@@ -18,8 +18,11 @@ use axum::http::StatusCode;
 use entity::partner_publish_consent;
 use entity::prelude::PartnerPublishConsent;
 use oxy_platform::db::establish_connection;
-use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait, TransactionTrait};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, DatabaseConnection, DbErr, EntityTrait, TransactionTrait,
+};
 use serde::{Deserialize, Serialize};
+use uuid::Uuid;
 
 use oxy_access::role_guards::{OrgAdmin, OrgAdminStrict};
 use oxy_surface_core::audit::{self, AuditEntry};
@@ -45,16 +48,33 @@ fn internal<E: std::fmt::Display>(ctx: &'static str) -> impl Fn(E) -> StatusCode
     }
 }
 
+/// Whether `org_id` has switched partner publishing on: its row's `enabled`,
+/// and `false` when it has no row (the default is OFF). What [`get_consent`]
+/// answers, and the partner console's fail-fast reads through
+/// [`consent_enabled`]; a database error is the caller's to answer.
+async fn stored_consent(db: &DatabaseConnection, org_id: Uuid) -> Result<bool, DbErr> {
+    Ok(PartnerPublishConsent::find_by_id(org_id)
+        .one(db)
+        .await?
+        .map(|c| c.enabled)
+        .unwrap_or(false))
+}
+
+/// [`stored_consent`], failing **closed**: a database error reads as no
+/// consent. For the partner console's fail-fast before it mints a publish
+/// token; the publish itself re-checks through `oxy-custom-apps`'
+/// `publish_authz`, which owns the real gate.
+pub(crate) async fn consent_enabled(db: &DatabaseConnection, org_id: Uuid) -> bool {
+    stored_consent(db, org_id).await.unwrap_or(false)
+}
+
 /// `GET /orgs/{org_id}/partner-publish-consent` — visible to any org
 /// admin/operator; `can_manage` is false under the global override.
 pub async fn get_consent(OrgAdmin(ctx): OrgAdmin) -> Result<Json<ConsentStatus>, StatusCode> {
     let db = establish_connection().await.map_err(internal("db"))?;
-    let enabled = PartnerPublishConsent::find_by_id(ctx.org.id)
-        .one(&db)
+    let enabled = stored_consent(&db, ctx.org.id)
         .await
-        .map_err(internal("load consent"))?
-        .map(|c| c.enabled)
-        .unwrap_or(false);
+        .map_err(internal("load consent"))?;
     Ok(Json(ConsentStatus {
         enabled,
         // A real officer may flip it; the synthetic-override operator may not.

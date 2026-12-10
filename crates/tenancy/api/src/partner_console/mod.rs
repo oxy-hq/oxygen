@@ -34,6 +34,7 @@ use axum::{Json, Router};
 use entity::prelude::{Apps, OrgMembers, Organizations, PartnerOrgs, Users};
 use entity::{apps, org_members, organizations, partner_orgs, users};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
+use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
@@ -62,13 +63,20 @@ pub use route_roles::route_roles;
 /// Needs no router state (domain S1): `partner_middleware` and every handler
 /// read only the request, so the router is `Router<()>`. `health_rollup` is the
 /// workspace-health rollup the `/health` route reads through
-/// ([`ports::HealthRollup`]); `oxy-server` hands it in.
-pub fn routes(health_rollup: Arc<dyn ports::HealthRollup>) -> Router {
+/// ([`ports::HealthRollup`]); `oxy-server` hands it in. So it does `caches`,
+/// the custom-app serve caches a publish, an unpublish or a member's new role
+/// clears once it commits ([`AppCacheInvalidation`]).
+pub fn routes(
+    health_rollup: Arc<dyn ports::HealthRollup>,
+    caches: Arc<dyn AppCacheInvalidation>,
+) -> Router {
     Router::new()
         .route("/partners", get(list_my_partners))
         .nest(
             "/partners/{partner_org_id}",
-            scoped_routes().layer(axum::Extension(health_rollup)),
+            scoped_routes()
+                .layer(axum::Extension(health_rollup))
+                .layer(axum::Extension(caches)),
         )
 }
 

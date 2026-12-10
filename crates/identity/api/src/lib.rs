@@ -75,6 +75,8 @@ mod token_session;
 pub mod user;
 pub mod user_tokens;
 
+use std::sync::Arc;
+
 use axum::Router;
 use axum::extract::FromRef;
 use axum::middleware::from_fn_with_state;
@@ -82,6 +84,7 @@ use axum::routing::{delete, get, patch, post};
 use oxy_access::PlatformDatabase;
 use oxy_access::org_context::org_middleware;
 use oxy_authz::Action;
+use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use oxy_observability::ObservabilityHandle;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use oxy_surface_core::seams::{AdminSection, GlobalTickSeam, TickPass};
@@ -416,7 +419,8 @@ fn surface_workspace_routes() -> Router<PlatformDatabase> {
 }
 
 /// The staff-console sections, each behind the capability it had in-tree.
-pub fn admin_sections() -> Vec<AdminSection> {
+/// `caches` reaches the user directory ([`admin_users_routes`]).
+pub fn admin_sections(caches: Arc<dyn AppCacheInvalidation>) -> Vec<AdminSection> {
     vec![
         // Every staff member's sandbox agent tokens: the cross-admin view,
         // which is what `operate_platform` buys. An App Operator may mint one
@@ -443,7 +447,7 @@ pub fn admin_sections() -> Vec<AdminSection> {
         AdminSection {
             capability: Action::PlatformUsers,
             reach: oxy_surface_core::seams::SectionReach::PerOrg,
-            routes: admin_users_routes().with_state(()),
+            routes: admin_users_routes(caches).with_state(()),
             decls: Vec::new(),
         },
     ]
@@ -451,9 +455,18 @@ pub fn admin_sections() -> Vec<AdminSection> {
 
 /// The user directory (`/users*`), relative to `/admin`: its own section
 /// (`PlatformUsers`), and its own function so the route catalog can seed it.
-pub fn admin_users_routes() -> Router {
-    Router::new().merge(admin::users_admin::router())
+/// `caches` is the custom-app access cache a membership added or a role
+/// changed clears once it commits ([`AppCacheInvalidation`]); the handlers
+/// read it as an `Extension`.
+pub fn admin_users_routes(caches: Arc<dyn AppCacheInvalidation>) -> Router {
+    Router::new()
+        .merge(admin::users_admin::router())
+        .layer(axum::Extension(caches))
 }
+
+/// The [`AppCacheInvalidation`] port as a handler takes it
+/// ([`admin_users_routes`] layers it on).
+pub(crate) type Caches = axum::Extension<Arc<dyn AppCacheInvalidation>>;
 
 /// The two token sections, relative to `/admin`, for the route catalog's
 /// seed only: [`admin_sections`] mounts them one capability each. The user

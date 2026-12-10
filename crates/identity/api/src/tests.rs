@@ -96,7 +96,12 @@ fn concrete(path: &str) -> String {
 /// sections, and the user directory (admin split, PR 5).
 #[test]
 fn the_admin_sections_keep_their_capabilities() {
-    let caps: Vec<Action> = admin_sections().iter().map(|s| s.capability).collect();
+    let caps: Vec<Action> = admin_sections(std::sync::Arc::new(
+        oxy_custom_apps::cache::ReplicaAppCacheInvalidation,
+    ))
+    .iter()
+    .map(|s| s.capability)
+    .collect();
     assert_eq!(
         caps,
         vec![

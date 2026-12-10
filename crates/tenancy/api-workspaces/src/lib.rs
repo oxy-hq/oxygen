@@ -128,8 +128,9 @@ pub fn workspace_routes(state: WorkspacesState) -> Router {
 }
 
 /// The router state of [`workspace_routes`]: the authority port and platform
-/// database `FactoryAccess` decides through, and the platform database the
-/// `OrgAdmin` and `WorkspaceAdmin` guards read their facts through.
+/// database `FactoryAccess` decides through, the platform database the
+/// `OrgAdmin` and `WorkspaceAdmin` guards read their facts through, and the
+/// custom-app caches the staff lockdown clears.
 #[derive(Clone)]
 pub struct WorkspacesState {
     pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
@@ -138,6 +139,17 @@ pub struct WorkspacesState {
     /// through, for its protected branches (domain S7-3b(vi); `oxy-server`
     /// wires `oxy`'s opener).
     pub opener: std::sync::Arc<dyn oxy_config::workspace_source::WorkspaceOpener>,
+    /// The custom-app access cache a lock or unlock clears once it commits
+    /// (`oxy-server` wires `oxy-custom-apps`' implementation).
+    pub caches: std::sync::Arc<dyn oxy_custom_apps_contracts::caches::AppCacheInvalidation>,
+}
+
+impl FromRef<WorkspacesState>
+    for std::sync::Arc<dyn oxy_custom_apps_contracts::caches::AppCacheInvalidation>
+{
+    fn from_ref(state: &WorkspacesState) -> Self {
+        state.caches.clone()
+    }
 }
 
 impl FromRef<WorkspacesState> for std::sync::Arc<dyn oxy_authz::AuthzEnforcer> {

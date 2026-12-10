@@ -12,11 +12,13 @@ use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
 /// Install the sections' declarations the way the admin seam does — under
 /// `/admin` — then ask the same `classify` the request path asks.
 fn install() {
-    let extra = admin_sections()
-        .iter()
-        .flat_map(|section| section.decls.clone())
-        .map(|d| (d.method, format!("/admin{}", d.path), d.role))
-        .collect();
+    let extra = admin_sections(std::sync::Arc::new(
+        oxy_custom_apps::cache::ReplicaAppCacheInvalidation,
+    ))
+    .iter()
+    .flat_map(|section| section.decls.clone())
+    .map(|d| (d.method, format!("/admin{}", d.path), d.role))
+    .collect();
     install_route_declarations_for_tests_with(extra);
 }
 

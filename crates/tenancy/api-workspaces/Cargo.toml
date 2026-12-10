@@ -25,8 +25,9 @@ oxy-authz = { workspace = true }
 oxy-config = { workspace = true }
 oxy-platform = { workspace = true }
 oxy-git = { workspace = true }           # git mode, HEAD, the detached label
-# The lockdown flushes the custom-app access cache it feeds.
-oxy-custom-apps = { workspace = true }
+# The lockdown flushes the custom-app access cache it feeds, through the
+# AppCacheInvalidation port oxy-server wires (custom-apps contracts PR2).
+oxy-custom-apps-contracts = { workspace = true }
 # A deleted workspace's Airhouse tenant record, and a member's broker grants.
 airhouse = { workspace = true, features = ["admin"] }
 entity = { workspace = true }

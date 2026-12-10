@@ -39,6 +39,7 @@ use oxy_surface_core::audit;
 pub async fn add_to_org(
     actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
+    axum::Extension(caches): crate::Caches,
     Path(user_id): Path<Uuid>,
     Json(body): Json<AddToOrgBody>,
 ) -> Result<StatusCode, Response> {
@@ -72,7 +73,10 @@ pub async fn add_to_org(
         .map_err(IntoResponse::into_response)?;
     refuse_service_account(&db, user_id).await?;
 
-    insert_membership(&db, &actor, &target, &org, role).await
+    let created = insert_membership(&db, &actor, &target, &org, role).await?;
+    // A role that can make the caller an app admin changed: drop the no-role memo.
+    caches.access_changed();
+    Ok(created)
 }
 
 /// A service account's standing is its `service_accounts` row. It is never an org
@@ -102,6 +106,7 @@ pub(super) async fn refuse_service_account(
 }
 
 /// The membership row and its `member.added` audit row, in one transaction.
+/// The caller clears the custom-app access cache once it returns.
 pub(super) async fn insert_membership(
     db: &sea_orm::DatabaseConnection,
     actor: &oxy_surface_core::audit::RequestActor,
@@ -140,14 +145,13 @@ pub(super) async fn insert_membership(
         .map_err(internal_resp)?;
 
     tx.commit().await.map_err(internal_resp)?;
-    // A role that can make the caller an app admin changed: drop the no-role memo.
-    oxy_custom_apps::auth::invalidate_access_cache();
     Ok(StatusCode::CREATED)
 }
 
 pub async fn update_role(
     actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
+    axum::Extension(caches): crate::Caches,
     Path((user_id, org_id)): Path<(Uuid, Uuid)>,
     Json(body): Json<UpdateRoleBody>,
 ) -> Result<StatusCode, Response> {
@@ -161,6 +165,8 @@ pub async fn update_role(
     change_role(&db, &actor, (user_id, org_id), role)
         .await
         .map_err(Response::from)?;
+    // A role that can make the caller an app admin changed: drop the no-role memo.
+    caches.access_changed();
     tracing::info!(
         admin_email = %actor.label(),
         target_id = %user_id,

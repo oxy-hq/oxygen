@@ -18,7 +18,10 @@ edition.workspace = true
 oxy-surface-core = { workspace = true }  # AppState, the audit writer, the emails
 oxy-notifications-contracts = { workspace = true }  # the PlatformNotices port the CLI approval notice goes through
 oxy-identity = { workspace = true }  # the token lifecycle audit
-oxy-custom-apps = { workspace = true }  # app platform-access approvals, the access cache
+oxy-custom-apps = { workspace = true }  # app platform-access approvals, the live builds
+# The AppCacheInvalidation port the user directory's membership writes clear the
+# custom-app access cache through (custom-apps contracts PR2).
+oxy-custom-apps-contracts = { workspace = true }
 oxy-authn = { workspace = true }      # the token, key and OIDC primitives
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port AuthPlatform is built on
 oxy-authz = { workspace = true }

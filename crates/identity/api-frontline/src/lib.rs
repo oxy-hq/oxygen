@@ -2,7 +2,8 @@
 //! kiosks a PIN may be typed on, and the org-admin routes that enrol workers and
 //! bind tablets.
 //!
-//! - [`frontline`]: the roster, the PIN login, enrolment and standing.
+//! - [`frontline`]: the roster, the PIN login and enrolment.
+//! - [`frontline_standing`]: suspending or reinstating a worker.
 //! - [`frontline_admin`]: the crew as a manager sees it — the worker list,
 //!   which apps each opens, a PIN re-issued.
 //! - [`frontline_grants`]: the app grants a worker holds, shared by enrolment
@@ -44,11 +45,15 @@ pub mod frontline_devices;
 pub mod frontline_grants;
 pub mod frontline_kiosk_cookie;
 pub mod frontline_kiosk_mode;
+pub mod frontline_standing;
+
+use std::sync::Arc;
 
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{get, patch, post, put};
 use oxy_access::org_context::org_middleware;
+use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 /// The unauthenticated half: sign-in and the kiosk binding it requires.
@@ -84,12 +89,25 @@ pub fn public_routes() -> Router {
 /// port the `OrgAdmin` guards read their facts through, is the one piece of
 /// router state the handlers take. It is applied here, so the router never
 /// names `AppState`; `org_middleware` is mounted with the same port.
-pub fn routes(platform: oxy_access::PlatformDatabase) -> Router {
+///
+/// `caches` is the custom-app access cache an enrolment's grants, a worker's
+/// new apps and a suspension clear once they commit
+/// ([`AppCacheInvalidation`]); `oxy-server` hands it in, and the handlers read
+/// it as an `Extension`.
+pub fn routes(
+    platform: oxy_access::PlatformDatabase,
+    caches: Arc<dyn AppCacheInvalidation>,
+) -> Router {
     Router::new()
         .nest("/orgs/{org_id}/frontline", org_frontline_routes())
         .layer(from_fn_with_state(platform.clone(), org_middleware))
         .with_state(platform)
+        .layer(axum::Extension(caches))
 }
+
+/// The [`AppCacheInvalidation`] port as a handler takes it ([`routes`] layers
+/// it on).
+pub(crate) type Caches = axum::Extension<Arc<dyn AppCacheInvalidation>>;
 
 fn org_frontline_routes() -> Router<oxy_access::PlatformDatabase> {
     Router::new()
@@ -109,7 +127,10 @@ fn org_frontline_routes() -> Router<oxy_access::PlatformDatabase> {
         )
         // The other half of enrolment. PATCH because nothing is deleted — a
         // worker who leaves keeps their row so their work stays attributed.
-        .route("/workers/{user_id}", patch(frontline::set_standing))
+        .route(
+            "/workers/{user_id}",
+            patch(frontline_standing::set_standing),
+        )
         // The kiosks a PIN may be entered on. Revoking is how a lost tablet is
         // switched off; PATCH tunes a kiosk's sign-out without a new enrol link.
         .route(
@@ -244,7 +265,10 @@ mod tests {
     /// surface — no server, no DB, no state.
     #[test]
     fn routes_build_without_conflict() {
-        let _ = routes(crate::workspace_ports::platform_db());
+        let _ = routes(
+            crate::workspace_ports::platform_db(),
+            std::sync::Arc::new(oxy_custom_apps::cache::ReplicaAppCacheInvalidation),
+        );
         let _ = public_routes();
     }
 
@@ -263,7 +287,10 @@ mod tests {
 
         let root: Router = Router::new()
             .nest("/orgs/{org_id}", Router::new().route("/members", get(h)))
-            .merge(routes(crate::workspace_ports::platform_db()));
+            .merge(routes(
+                crate::workspace_ports::platform_db(),
+                std::sync::Arc::new(oxy_custom_apps::cache::ReplicaAppCacheInvalidation),
+            ));
 
         let _ = (public, root);
     }

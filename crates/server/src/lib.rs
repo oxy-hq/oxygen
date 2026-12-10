@@ -254,15 +254,24 @@ fn api_seam_routes(platform: &oxy_access::PlatformDatabase) -> SeamRouter {
 /// [`api_seam_routes`] lifts the merged `Router<()>` into its tree once.
 fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> axum::Router {
     oxy_api_github::routes(platform.clone())
-        .merge(oxy_api_tenancy::routes(platform.clone()))
+        .merge(oxy_api_tenancy::routes(
+            platform.clone(),
+            custom_apps_contract_ports::app_cache_invalidation(),
+        ))
         // The partner console publishes a client's app through the custom-app
         // surface's `AppLifecycle`, which this root hands it (a surface may not
         // depend on another).
         .merge(
-            oxy_api_tenancy::partner_console::routes(workspace_health_ports::health_rollup())
-                .layer(axum::Extension(custom_apps_console_ports::app_lifecycle())),
+            oxy_api_tenancy::partner_console::routes(
+                workspace_health_ports::health_rollup(),
+                custom_apps_contract_ports::app_cache_invalidation(),
+            )
+            .layer(axum::Extension(custom_apps_console_ports::app_lifecycle())),
         )
-        .merge(oxy_api_frontline::routes(platform.clone()))
+        .merge(oxy_api_frontline::routes(
+            platform.clone(),
+            custom_apps_contract_ports::app_cache_invalidation(),
+        ))
         .merge(oxy_api_identity::routes(platform.clone()))
         .merge(oxy_api_operating_graph::routes(platform.clone()))
         .merge(oxy_api_slack::routes(platform.clone()))
@@ -580,7 +589,9 @@ pub fn surface_seams() -> SurfaceSeams {
         // place in the list does not matter.
         admin: oxy_api_billing::admin_sections()
             .into_iter()
-            .chain(oxy_api_tenancy::admin_sections())
+            .chain(oxy_api_tenancy::admin_sections(
+                custom_apps_contract_ports::app_cache_invalidation(),
+            ))
             // The per-org OLTP console (`PlatformOltp`) and the Airhouse fleet
             // (`PlatformAirhouse`): tenancy's third and fourth sections until
             // crate-depth B2 moved them beside their handlers. Right after
@@ -590,7 +601,9 @@ pub fn surface_seams() -> SurfaceSeams {
                 crate::runtime_host::task_queue(),
             ))
             .chain(oxy_api_airway::admin_sections())
-            .chain(oxy_api_identity::admin_sections())
+            .chain(oxy_api_identity::admin_sections(
+                custom_apps_contract_ports::app_cache_invalidation(),
+            ))
             // Admin → Observability is built over the state: `state_seams`.
             .chain(oxy_api_threads::admin_sections())
             // The custom-app CI publish tokens are built over the state:

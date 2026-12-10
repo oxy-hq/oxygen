@@ -82,7 +82,8 @@ async fn ensure_not_last_owner<C: ConnectionTrait>(
 
 /// Set the membership's role, with its `member.role.updated` audit row, in one
 /// transaction. Audited in the same transaction — see `add_to_org`: a role
-/// change that cannot be recorded must not commit.
+/// change that cannot be recorded must not commit. The caller clears the
+/// custom-app access cache once it returns.
 pub(super) async fn change_role(
     db: &DatabaseConnection,
     actor: &RequestActor,
@@ -114,8 +115,6 @@ pub(super) async fn change_role(
     audit::record_in_txn(&tx, entry).await?;
 
     tx.commit().await?;
-    // A role that can make the caller an app admin changed: drop the no-role memo.
-    oxy_custom_apps::auth::invalidate_access_cache();
     Ok(())
 }
 

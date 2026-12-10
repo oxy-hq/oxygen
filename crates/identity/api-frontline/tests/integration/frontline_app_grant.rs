@@ -11,7 +11,18 @@ use sea_orm::{
 use uuid::Uuid;
 
 use crate::common::{Schema, fresh_db};
+use oxy_api_frontline::frontline_grants::GrantStore;
+use oxy_custom_apps::cache::ReplicaAppCacheInvalidation;
 use oxy_custom_apps::gate::frontline_worker_with_app_grant;
+
+/// The grant helpers' store over `db`, with the caches port `oxy-server`
+/// wires (the real one: these cases check the gate after each write).
+fn store(db: &DatabaseConnection) -> GrantStore<'_> {
+    GrantStore {
+        db,
+        caches: &ReplicaAppCacheInvalidation,
+    }
+}
 
 /// Two orgs with a workspace each, and one app of `org`'s in each workspace.
 ///
@@ -219,7 +230,7 @@ async fn enrolment_grants_only_this_orgs_apps_and_is_idempotent() {
 
     // Both of this org's apps, then the same call again: two rows, not four,
     // and the gate opens both workspaces.
-    let granted = grant_apps_to_worker(&db, fx.org, crew, &[fx.app_a, fx.app_b], None)
+    let granted = grant_apps_to_worker(store(&db), fx.org, crew, &[fx.app_a, fx.app_b], None)
         .await
         .expect("grant");
     assert_eq!(granted.len(), 2);
@@ -227,7 +238,7 @@ async fn enrolment_grants_only_this_orgs_apps_and_is_idempotent() {
         granted.iter().all(|a| a.org_id == fx.org),
         "the rows come back named"
     );
-    grant_apps_to_worker(&db, fx.org, crew, &[fx.app_a, fx.app_b], None)
+    grant_apps_to_worker(store(&db), fx.org, crew, &[fx.app_a, fx.app_b], None)
         .await
         .expect("granting again is a no-op");
     let rows = app_members::Entity::find()
@@ -287,7 +298,7 @@ async fn an_admin_lists_the_crew_and_replaces_a_workers_apps() {
     );
 
     // Replace: app_a out, app_b in — one grant added, one revoked, the gate agrees.
-    let changed = replace_worker_apps(&db, fx.org, maria, &[fx.app_b], None)
+    let changed = replace_worker_apps(store(&db), fx.org, maria, &[fx.app_b], None)
         .await
         .expect("replace");
     assert_eq!(
@@ -307,11 +318,11 @@ async fn an_admin_lists_the_crew_and_replaces_a_workers_apps() {
     );
 
     // The same list again moves nothing; an empty list revokes everything.
-    let again = replace_worker_apps(&db, fx.org, maria, &[fx.app_b], None)
+    let again = replace_worker_apps(store(&db), fx.org, maria, &[fx.app_b], None)
         .await
         .expect("replace again");
     assert!(again.added.is_empty() && again.removed.is_empty());
-    let none = replace_worker_apps(&db, fx.org, maria, &[], None)
+    let none = replace_worker_apps(store(&db), fx.org, maria, &[], None)
         .await
         .expect("revoke all");
     assert_eq!(none.removed.len(), 1);
@@ -319,11 +330,11 @@ async fn an_admin_lists_the_crew_and_replaces_a_workers_apps() {
 
     // Another org's app: refused by id, nothing written. Unknown worker: 404.
     assert!(matches!(
-        replace_worker_apps(&db, fx.org, maria, &[other.app_a], None).await,
+        replace_worker_apps(store(&db), fx.org, maria, &[other.app_a], None).await,
         Err(ReplaceError::Grant(GrantError::NotThisOrg(_)))
     ));
     assert!(matches!(
-        replace_worker_apps(&db, fx.org, Uuid::new_v4(), &[fx.app_a], None).await,
+        replace_worker_apps(store(&db), fx.org, Uuid::new_v4(), &[fx.app_a], None).await,
         Err(ReplaceError::NotFound)
     ));
 }

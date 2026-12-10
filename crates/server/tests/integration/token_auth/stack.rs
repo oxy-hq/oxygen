@@ -84,6 +84,12 @@ fn custom_apps_state() -> oxy_api_custom_apps::CustomAppsState {
     oxy_server::custom_apps_state(&oxy_server::router::bare_app_state())
 }
 
+/// The custom-app caches the tenancy, frontline and identity routes clear,
+/// as `oxy-server` wires them (`custom_apps_contract_ports`).
+fn app_caches() -> std::sync::Arc<dyn oxy_custom_apps_contracts::caches::AppCacheInvalidation> {
+    std::sync::Arc::new(oxy_custom_apps::cache::ReplicaAppCacheInvalidation)
+}
+
 /// The api seam's surfaces whose routers are concrete over their own state
 /// (domain S1), each applied inside the surface: tenancy (the org half and the
 /// partner console, which publishes through the custom-app lifecycle this root
@@ -95,10 +101,11 @@ fn custom_apps_state() -> oxy_api_custom_apps::CustomAppsState {
 /// assume-role (`oxy-api-admin`'s since the admin split, 2026-11-20; was
 /// `build_global_routes`), which `assume_binding` drives, over none.
 fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> Router {
-    oxy_api_tenancy::routes(platform.clone())
+    oxy_api_tenancy::routes(platform.clone(), app_caches())
         .merge(
             oxy_api_tenancy::partner_console::routes(
                 oxy_server::workspace_health_ports::health_rollup(),
+                app_caches(),
             )
             .layer(axum::Extension(std::sync::Arc::new(
                 oxy_api_custom_apps_publish::app_lifecycle::Lifecycle {
@@ -108,7 +115,7 @@ fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> Router {
                 as std::sync::Arc<dyn oxy_surface_core::app_lifecycle::AppLifecycle>)),
         )
         .merge(oxy_api_github::routes(platform.clone()))
-        .merge(oxy_api_frontline::routes(platform.clone()))
+        .merge(oxy_api_frontline::routes(platform.clone(), app_caches()))
         .merge(oxy_api_identity::routes(platform.clone()))
         .merge(oxy_api_operating_graph::routes(platform.clone()))
         .merge(oxy_api_threads::routes())
@@ -177,11 +184,11 @@ pub(crate) fn flat_api() -> Router {
         // report's two sections (admin split PR 8b).
         oxy_api_billing::admin_sections()
             .into_iter()
-            .chain(oxy_api_tenancy::admin_sections())
+            .chain(oxy_api_tenancy::admin_sections(app_caches()))
             // The OLTP and Airhouse consoles, tenancy's until crate-depth B2,
             // in the place they had in tenancy's list.
             .chain(oxy_api_data_plane::admin_sections())
-            .chain(oxy_api_identity::admin_sections())
+            .chain(oxy_api_identity::admin_sections(app_caches()))
             .chain(oxy_api_custom_apps::admin_sections(custom_apps_state()))
             // The audit log, which `publish_token_mint` and `service_tokens`
             // read back, and the grant table `service_tokens` refuses a

@@ -223,6 +223,7 @@ pub async fn get_org(
 pub async fn update_org(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     OrgAdmin(ctx): OrgAdmin,
+    axum::Extension(caches): crate::Caches,
     Json(req): Json<UpdateOrgRequest>,
 ) -> Result<Json<OrgResponse>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
@@ -266,7 +267,7 @@ pub async fn update_org(
     // rename — an org admin renaming their own org — and is far more common than
     // the staff path in `admin::orgs_admin::rename_org`. Keyed on the OLD slug:
     // that is the entry that exists, and the new one was never cached.
-    oxy_custom_apps::cache::invalidate_app_resolution_cache_for_org(&ctx.org.slug);
+    caches.org_changed(&ctx.org.slug);
 
     let mut resp = org_response(
         &updated,
@@ -332,7 +333,10 @@ pub async fn delete_org_oltp_branches(db: &sea_orm::DatabaseConnection, org_id: 
 }
 
 /// DELETE /orgs/:org_id
-pub async fn delete_org(OrgOwner(ctx): OrgOwner) -> Result<StatusCode, StatusCode> {
+pub async fn delete_org(
+    OrgOwner(ctx): OrgOwner,
+    axum::Extension(caches): crate::Caches,
+) -> Result<StatusCode, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
         tracing::error!("DB connection error: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
@@ -393,7 +397,7 @@ pub async fn delete_org(OrgOwner(ctx): OrgOwner) -> Result<StatusCode, StatusCod
     // resolution outlives them — and the access check that follows is computed
     // from the cached app model, so without this a global app admin can still be
     // served bundle bytes from a deleted org until the TTL expires.
-    oxy_custom_apps::cache::invalidate_app_resolution_cache_for_org(&ctx.org.slug);
+    caches.org_changed(&ctx.org.slug);
 
     Ok(StatusCode::NO_CONTENT)
 }

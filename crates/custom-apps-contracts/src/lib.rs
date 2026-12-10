@@ -2,6 +2,8 @@
 //! when they talk to custom apps, with no database, no I/O and no internal
 //! crate under it.
 //!
+//! - [`caches`]: the custom-app serve caches on this replica, which a
+//!   mutation in another domain clears once it commits.
 //! - [`project_secrets`]: what a workspace's project-secrets routes owe custom
 //!   apps when they write a secret (`ProjectSecretHooks`): the audit of a
 //!   production app secret, and its grants revoked on delete.
@@ -19,6 +21,7 @@
 //! ("Crate tiers and depth", the ports table) and `internal-docs/crate-tiers.md`
 //! ("Kernel purity").
 
+pub mod caches;
 pub mod project_secrets;
 pub mod storage_metering;
 pub mod usage_report;

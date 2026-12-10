@@ -13,6 +13,15 @@
 #[path = "../../../../test-utils/harness/mod.rs"]
 mod common;
 
+/// The custom-app caches port the user directory's handlers take, as
+/// `oxy-server` wires it: the real per-replica implementation.
+fn caches()
+-> axum::Extension<std::sync::Arc<dyn oxy_custom_apps_contracts::caches::AppCacheInvalidation>> {
+    axum::Extension(std::sync::Arc::new(
+        oxy_custom_apps::cache::ReplicaAppCacheInvalidation,
+    ))
+}
+
 mod admin_membership_audit;
 mod admin_staff_scope;
 mod admin_users_mount;

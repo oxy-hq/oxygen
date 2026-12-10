@@ -10,6 +10,7 @@ use chrono::Utc;
 use entity::org_members::OrgRole;
 use entity::{org_members, organizations, workspaces};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
+use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use oxy_platform::db::establish_connection;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,
@@ -22,6 +23,7 @@ use oxy_access::staff::admin_scope::AdminScope;
 pub async fn rename_org(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     scope: AdminScope,
+    axum::Extension(caches): crate::Caches,
     Path(org_id): Path<Uuid>,
     Json(body): Json<RenameOrgBody>,
 ) -> Result<Json<AdminOrgMeta>, StatusCode> {
@@ -52,7 +54,7 @@ pub async fn rename_org(
     // base-path rewrite is computed against a prefix that no longer exists.
     // Same reason `update_app` invalidates on an app-slug change. Keyed on the
     // slug the entries were cached under, which is the one being left behind.
-    oxy_custom_apps::cache::invalidate_app_resolution_cache_for_org(&previous_slug);
+    caches.org_changed(&previous_slug);
 
     let (member_count, workspace_count, owner_email) = org_standing(&db, updated.id).await?;
 
@@ -135,6 +137,7 @@ async fn partner_standing(
 pub async fn delete_org(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     scope: AdminScope,
+    axum::Extension(caches): crate::Caches,
     Path(org_id): Path<Uuid>,
 ) -> Result<StatusCode, StatusCode> {
     let db = establish_connection().await.map_err(internal)?;
@@ -171,7 +174,7 @@ pub async fn delete_org(
     txn.commit().await.map_err(map_destructive_db_err)?;
     // Cascaded apps outlive their rows in the resolution cache — see the same
     // call in the tenant-facing `organizations::delete_org`.
-    oxy_custom_apps::cache::invalidate_app_resolution_cache();
+    caches.all_apps_changed();
     tracing::info!(
         admin_email = %actor.label(),
         target_id = %org_id,
@@ -184,6 +187,7 @@ pub async fn delete_org(
 pub async fn transfer_ownership(
     AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
     scope: AdminScope,
+    axum::Extension(caches): crate::Caches,
     Path(org_id): Path<Uuid>,
     Json(body): Json<TransferOwnershipBody>,
 ) -> Result<StatusCode, StatusCode> {
@@ -196,7 +200,7 @@ pub async fn transfer_ownership(
         .map_err(internal)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    promote_owner(&db, org_id, body.new_owner_user_id).await?;
+    promote_owner(&db, org_id, body.new_owner_user_id, &*caches).await?;
     tracing::info!(
         admin_email = %actor.label(),
         target_id = %org_id,
@@ -212,6 +216,7 @@ async fn promote_owner(
     db: &sea_orm::DatabaseConnection,
     org_id: Uuid,
     new_owner: Uuid,
+    caches: &dyn AppCacheInvalidation,
 ) -> Result<(), StatusCode> {
     let tx = db.begin().await.map_err(internal)?;
     let now = Utc::now().fixed_offset();
@@ -219,7 +224,7 @@ async fn promote_owner(
     seat_owner(&tx, (org_id, new_owner), now).await?;
     tx.commit().await.map_err(internal)?;
     // A role that can make the caller an app admin changed: drop the no-role memo.
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
     Ok(())
 }
 

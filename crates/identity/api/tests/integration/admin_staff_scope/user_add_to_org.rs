@@ -40,7 +40,7 @@ async fn add(db: &DatabaseConnection, actor: &AuthenticatedUser, user: Uuid, org
     });
     let scope = scope_of(db, actor).await;
     let actor = RequestActor::session(actor.clone());
-    reply(add_to_org(actor, scope, Path(user), body).await).await
+    reply(add_to_org(actor, scope, crate::caches(), Path(user), body).await).await
 }
 
 async fn suspend(actor: &AuthenticatedUser, user: Uuid) -> Reply {

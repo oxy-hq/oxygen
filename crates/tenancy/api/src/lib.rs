@@ -41,13 +41,20 @@ pub mod partner_publish_consent;
 pub mod workspace_logo;
 pub mod workspace_provisioning;
 
+use std::sync::Arc;
+
 use axum::Router;
 use axum::middleware::from_fn_with_state;
 use axum::routing::{delete, get, patch, post};
 use oxy_access::PlatformDatabase;
 use oxy_access::org_context::org_middleware;
+use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use oxy_surface_core::seams::AdminSection;
+
+/// The [`AppCacheInvalidation`] port as a handler takes it: [`routes`],
+/// [`partner_console::routes`] and [`admin_routes`] layer it on.
+pub(crate) type Caches = axum::Extension<Arc<dyn AppCacheInvalidation>>;
 
 /// The [`Caller`](oxy_access::Caller) behind a request's actor: its user
 /// and the key or token it authenticated with — what every email-keyed
@@ -73,8 +80,14 @@ pub(crate) fn caller_of(actor: &oxy_surface_core::audit::RequestActor) -> oxy_ac
 /// facts through, is the one piece of router state the handlers take. It is
 /// applied here, so the router never names `AppState`; `org_middleware` is
 /// mounted with the same port.
-pub fn routes(platform: PlatformDatabase) -> Router {
-    surface_routes(&platform).with_state(platform)
+///
+/// `caches` is the custom-app serve caches a membership, role, team, org or
+/// app-access write clears once it commits ([`AppCacheInvalidation`]);
+/// `oxy-server` hands it in, and every handler reads it as an `Extension`.
+pub fn routes(platform: PlatformDatabase, caches: Arc<dyn AppCacheInvalidation>) -> Router {
+    surface_routes(&platform)
+        .with_state(platform)
+        .layer(axum::Extension(caches))
 }
 
 /// [`routes`] before its state is applied.
@@ -211,13 +224,16 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 ///
 /// None declares anything: the console's `/{*rest}` FleetOk wildcard places
 /// them all, as before.
-pub fn admin_sections() -> Vec<AdminSection> {
+///
+/// `caches`: what the org rename, delete and ownership transfer clear once
+/// they commit ([`admin_routes`]).
+pub fn admin_sections(caches: Arc<dyn AppCacheInvalidation>) -> Vec<AdminSection> {
     vec![
         AdminSection {
             capability: oxy_authz::Action::PlatformOrgs,
             reach: oxy_surface_core::seams::SectionReach::PerOrg,
             // Lifted into the console's tree: the section needs no router state.
-            routes: admin_routes().with_state(()),
+            routes: admin_routes(caches).with_state(()),
             decls: vec![],
         },
         AdminSection {
@@ -232,11 +248,12 @@ pub fn admin_sections() -> Vec<AdminSection> {
 }
 
 /// Relative to `/admin`. Its own function so the route catalog can seed it.
-/// Needs no router state (domain S1).
-pub fn admin_routes() -> Router {
+/// Needs no router state (domain S1); `caches` rides as an `Extension`.
+pub fn admin_routes(caches: Arc<dyn AppCacheInvalidation>) -> Router {
     admin::orgs::router()
         .merge(admin::workspaces::router())
         .merge(admin::org_subdomains::router())
+        .layer(axum::Extension(caches))
 }
 
 /// The partner registry, relative to `/admin`. Its own function (and its own
@@ -259,15 +276,27 @@ pub fn openapi() -> utoipa::openapi::OpenApi {
 mod tests {
     use axum::body::Body;
     use axum::http::{Method, Request, StatusCode};
+    use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
     use oxy_shared::fleet_role::RouteRole;
+    use std::sync::Arc;
     use tower::ServiceExt;
+
+    /// The caches port for a router whose handlers these tests never reach.
+    struct NoCaches;
+
+    impl AppCacheInvalidation for NoCaches {
+        fn access_changed(&self) {}
+        fn app_changed(&self, _app_id: uuid::Uuid) {}
+        fn org_changed(&self, _org_slug: &str) {}
+        fn all_apps_changed(&self) {}
+    }
 
     /// Customers do not create orgs — staff and partners onboard them — so
     /// `POST /orgs` is a 405: the path stays mounted for the list, and nothing
     /// handles the write. Moved from `oxy-app`'s router tests with the route.
     #[tokio::test]
     async fn self_serve_org_creation_is_not_mounted() {
-        let router = super::routes(crate::workspace_ports::platform_db());
+        let router = super::routes(crate::workspace_ports::platform_db(), Arc::new(NoCaches));
         let req = Request::builder()
             .method("POST")
             .uri("/orgs")

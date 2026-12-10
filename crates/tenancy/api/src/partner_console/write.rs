@@ -189,6 +189,7 @@ pub struct UpdateRoleBody {
 /// and never grants Owner.
 pub async fn update_member_role(
     PartnerActor(scope): PartnerActor,
+    axum::Extension(caches): crate::Caches,
     actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, org_id, user_id)): Path<(Uuid, Uuid, Uuid)>,
     Json(body): Json<UpdateRoleBody>,
@@ -240,7 +241,7 @@ pub async fn update_member_role(
         .await
         .map_err(internal("commit role-change txn"))?;
     // A role that can make the caller an app admin changed: drop the no-role memo.
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
     Ok(StatusCode::NO_CONTENT)
 }
 

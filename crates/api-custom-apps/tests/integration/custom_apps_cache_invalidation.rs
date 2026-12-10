@@ -85,6 +85,18 @@ const ROW_WRITES: &[&str] = &[
 /// The call that discharges the obligation.
 const INVALIDATOR: &str = "invalidate_app_resolution_cache";
 
+/// The same call through the `AppCacheInvalidation` port
+/// (`oxy-custom-apps-contracts`), which a surface outside custom-apps holds
+/// instead of naming the core: tenancy's org rename and delete, and its
+/// app-access wrapper (custom-apps contracts PR2). Each method is one of the
+/// core's `invalidate_app_resolution_cache*` functions.
+const PORT_INVALIDATORS: &[&str] = &[".app_changed(", ".org_changed(", ".all_apps_changed("];
+
+/// Whether `source` invalidates the resolution cache, directly or through the port.
+fn invalidates(source: &str) -> bool {
+    source.contains(INVALIDATOR) || PORT_INVALIDATORS.iter().any(|call| source.contains(call))
+}
+
 /// Files that write one of the rows but cannot invalidate the cache, and why.
 const ALLOWED: &[(&str, &str)] = &[
     (
@@ -139,9 +151,9 @@ const DELEGATED: &[(&str, &str, &str)] = &[(
     "tenancy/core/src/org_teams/service.rs",
     "tenancy/api/src/org_teams/write_access.rs",
     "`write_access` updates `apps.visibility` and runs a caller-supplied \
-     `on_committed`; `oxy-api-tenancy`'s 4-arg wrapper (`org_teams::write_access`, \
+     `on_committed`; `oxy-api-tenancy`'s wrapper (`org_teams::write_access`, \
      was `oxy_custom_apps::app_access`), which both its doors call, passes \
-     `invalidate_app_resolution_cache`",
+     the `AppCacheInvalidation` port's `app_changed`",
 )];
 
 /// The seed commands, which are the only row writers outside the server. They
@@ -250,7 +262,7 @@ fn row_writers_acknowledge_the_resolution_cache() {
         let Some(needle) = ROW_WRITES.iter().find(|n| source.contains(**n)) else {
             continue;
         };
-        if source.contains(INVALIDATOR) {
+        if invalidates(&source) {
             continue;
         }
         let rel = relative_to_src(path);
@@ -259,7 +271,7 @@ fn row_writers_acknowledge_the_resolution_cache() {
         }
         if let Some((_, wrapper, _)) = DELEGATED.iter().find(|(w, _, _)| rel == *w) {
             let wrapper_src = fs::read_to_string(crates_root().join(wrapper)).unwrap_or_default();
-            if wrapper_src.contains(INVALIDATOR) {
+            if invalidates(&wrapper_src) {
                 continue;
             }
             offenders.push(format!(
@@ -279,7 +291,9 @@ fn row_writers_acknowledge_the_resolution_cache() {
          pointers, `visibility` and the rows' existence are cached VALUES — so an \
          update or a delete here leaves the serve path answering from a row that \
          no longer exists.\n\n\
-         Either call `custom_apps_cache::{INVALIDATOR}()` after the write, or — if \
+         Either call `custom_apps_cache::{INVALIDATOR}()` after the write (outside \
+         custom-apps: the `AppCacheInvalidation` port's `app_changed`, \
+         `org_changed` or `all_apps_changed`), or — if \
          this file only CREATES rows (a miss is never cached) or writes fields the \
          serve path never reads — add it to ALLOWED in this file with the reason.",
         offenders.join("\n")

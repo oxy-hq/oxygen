@@ -25,6 +25,7 @@ use std::sync::OnceLock;
 use std::time::Duration;
 
 use oxy_authz::UserRow;
+use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use uuid::Uuid;
 
 pub use oxy_shared::ttl_lru::TtlLru;
@@ -277,6 +278,32 @@ pub fn invalidate_app_resolution_cache_for_org(org_slug: &str) {
 pub fn invalidate_app_resolution_cache() {
     app_resolution_cache().clear();
     org_cache().clear();
+}
+
+/// [`AppCacheInvalidation`]: the caches above, on this replica, for another
+/// domain to clear once its write commits. Each method is one of this
+/// module's (or `auth`'s) invalidation hooks, which the core and its own
+/// surfaces keep calling directly. `oxy-server` hands it to the tenancy,
+/// frontline, workspaces and identity surfaces.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct ReplicaAppCacheInvalidation;
+
+impl AppCacheInvalidation for ReplicaAppCacheInvalidation {
+    fn access_changed(&self) {
+        crate::auth::invalidate_access_cache();
+    }
+
+    fn app_changed(&self, app_id: Uuid) {
+        invalidate_app_resolution_cache_for_app(app_id);
+    }
+
+    fn org_changed(&self, org_slug: &str) {
+        invalidate_app_resolution_cache_for_org(org_slug);
+    }
+
+    fn all_apps_changed(&self) {
+        invalidate_app_resolution_cache();
+    }
 }
 
 // ── Org-by-id cache (organizations by primary key) ──────────────────────────

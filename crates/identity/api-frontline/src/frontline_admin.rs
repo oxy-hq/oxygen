@@ -31,7 +31,7 @@ use serde::{Deserialize, Serialize};
 use tracing::{error, instrument, warn};
 use uuid::Uuid;
 
-use crate::frontline_grants::{self, GrantError};
+use crate::frontline_grants::{self, GrantError, GrantStore};
 use oxy_access::role_guards::OrgAdmin;
 
 #[derive(Debug, Serialize)]
@@ -134,7 +134,7 @@ pub struct AppsChanged {
 /// another org's apps — which a worker cannot hold anyway — are untouched;
 /// an app already held keeps its role. Validation runs before any write.
 pub async fn replace_worker_apps(
-    db: &DatabaseConnection,
+    GrantStore { db, caches }: GrantStore<'_>,
     org_id: Uuid,
     user_id: Uuid,
     wanted: &[Uuid],
@@ -169,7 +169,14 @@ pub async fn replace_worker_apps(
         .filter(|a| !wanted.contains(a))
         .collect();
 
-    let added = frontline_grants::grant_apps_to_worker(db, org_id, user_id, &to_add, actor).await?;
+    let added = frontline_grants::grant_apps_to_worker(
+        GrantStore { db, caches },
+        org_id,
+        user_id,
+        &to_add,
+        actor,
+    )
+    .await?;
     let removed = if to_remove.is_empty() {
         Vec::new()
     } else {
@@ -182,7 +189,7 @@ pub async fn replace_worker_apps(
             .filter(app_members::Column::AppId.is_in(to_remove))
             .exec(db)
             .await?;
-        oxy_custom_apps::auth::invalidate_access_cache();
+        caches.access_changed();
         rows
     };
     let mut apps: Vec<Uuid> = wanted_rows.iter().map(|a| a.id).collect();
@@ -226,6 +233,7 @@ pub struct WorkerAppsRequest {
 #[instrument(skip_all, fields(org = %org_id, worker = %user_id))]
 pub async fn set_worker_apps(
     OrgAdmin(ctx): OrgAdmin,
+    axum::Extension(caches): crate::Caches,
     actor: oxy_surface_core::audit::RequestActor,
     Path((org_id, user_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<WorkerAppsRequest>,
@@ -245,7 +253,11 @@ pub async fn set_worker_apps(
             "deciding a worker's apps needs the standing to manage app access",
         );
     }
-    match replace_worker_apps(&db, org_id, user_id, &req.apps, Some(actor.id)).await {
+    let store = GrantStore {
+        db: &db,
+        caches: &*caches,
+    };
+    match replace_worker_apps(store, org_id, user_id, &req.apps, Some(actor.id)).await {
         Ok(changed) => {
             // Gaining and losing access are both auditable: one entry per app
             // that moved, the same entry the access settings file.

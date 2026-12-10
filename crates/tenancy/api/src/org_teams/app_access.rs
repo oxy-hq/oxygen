@@ -52,6 +52,7 @@ pub async fn get_app_access(
 /// `PUT /orgs/{org_id}/apps/{app_id}/access`
 pub async fn set_app_access(
     OrgAdmin(ctx): OrgAdmin,
+    axum::Extension(caches): crate::Caches,
     actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, app_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<SetAppAccessRequest>,
@@ -60,7 +61,7 @@ pub async fn set_app_access(
     enforce_team_manage(&db, &crate::caller_of(&actor), ctx.org.id).await?;
     let app = service::load_app_in_org(&db, ctx.org.id, app_id).await?;
     let label = format!("{} ({})", app.name, app.slug);
-    let out = service::write_access(&db, &app, actor.id, &req).await?;
+    let out = service::write_access(&db, &app, actor.id, &req, &*caches).await?;
 
     // Both other doors onto `write_access` record; this one is the door the
     // launcher's Access button opens, so it is the likeliest of the three — and it

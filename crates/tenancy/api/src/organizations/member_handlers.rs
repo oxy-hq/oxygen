@@ -63,6 +63,7 @@ pub async fn list_members(
 /// PATCH /orgs/:org_id/members/:user_id
 pub async fn update_member_role(
     OrgAdmin(ctx): OrgAdmin,
+    axum::Extension(caches): crate::Caches,
     actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, target_user_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<UpdateRoleRequest>,
@@ -183,7 +184,7 @@ pub async fn update_member_role(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     // A role that can make the caller an app admin changed: drop the no-role memo.
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
 
     // Role change → the airhouse role of every outstanding credential the
     // user holds (Owner→Admin, Admin→Writer, Member→Reader) is now wrong.

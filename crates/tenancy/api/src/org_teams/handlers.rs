@@ -283,6 +283,7 @@ pub async fn update_team(
 /// has to be dropped, or a deleted team keeps working for up to its TTL.
 pub async fn delete_team(
     OrgAdmin(ctx): OrgAdmin,
+    axum::Extension(caches): crate::Caches,
     actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, team_id)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
@@ -296,7 +297,7 @@ pub async fn delete_team(
         .exec(&db)
         .await
         .map_err(db_err)?;
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
     audit::record(
         &db,
         &ctx,
@@ -317,6 +318,7 @@ pub async fn delete_team(
 /// nothing.
 pub async fn add_team_member(
     OrgAdmin(ctx): OrgAdmin,
+    axum::Extension(caches): crate::Caches,
     actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, team_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<AddTeamMemberRequest>,
@@ -350,7 +352,7 @@ pub async fn add_team_member(
         Err(e) if is_unique_violation(&e) => return Ok(StatusCode::NO_CONTENT),
         Err(e) => return Err(db_err(e)),
     }
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
     audit::record(
         &db,
         &ctx,
@@ -365,6 +367,7 @@ pub async fn add_team_member(
 /// `DELETE /orgs/{org_id}/teams/{team_id}/members/{user_id}`
 pub async fn remove_team_member(
     OrgAdmin(ctx): OrgAdmin,
+    axum::Extension(caches): crate::Caches,
     actor: oxy_surface_core::audit::RequestActor,
     Path((_org_id, team_id, user_id)): Path<(Uuid, Uuid, Uuid)>,
 ) -> Result<StatusCode, StatusCode> {
@@ -378,7 +381,7 @@ pub async fn remove_team_member(
         .exec(&db)
         .await
         .map_err(db_err)?;
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
     audit::record(
         &db,
         &ctx,

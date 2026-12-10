@@ -21,7 +21,10 @@ edition.workspace = true
 oxy-surface-core = { workspace = true }  # AppState (router state) + the audit writer
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
 oxy-tenancy = { workspace = true }
-oxy-custom-apps = { workspace = true }  # invalidate_access_cache
+# The AppCacheInvalidation port a grant, a replace or a suspension clears the
+# custom-app access cache through; oxy-server wires its one implementation
+# (custom-apps contracts PR2).
+oxy-custom-apps-contracts = { workspace = true }
 oxy-authn = { workspace = true }      # AuthenticatedUserExtractor + the PIN primitives
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port AuthPlatform is built on
 oxy-access = { workspace = true } # Caller: the actor with the credential they used
@@ -45,6 +48,9 @@ oxy-authz = { workspace = true } # Action
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
+# The gate a granted worker is checked against, and the caches port's real
+# implementation the grant helpers are handed (`frontline_app_grant`).
+oxy-custom-apps = { workspace = true }
 oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
 # The tests' hosts and states carry oxy-server's real workspace ports,
 # `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s

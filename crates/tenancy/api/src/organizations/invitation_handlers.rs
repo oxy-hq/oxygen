@@ -545,6 +545,7 @@ pub async fn list_my_invitations(
 /// POST /invitations/:token/accept
 pub async fn accept_invitation(
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    axum::Extension(caches): crate::Caches,
     Path(token): Path<String>,
 ) -> Result<Json<OrgResponse>, StatusCode> {
     let db = establish_connection().await.map_err(|e| {
@@ -632,7 +633,7 @@ pub async fn accept_invitation(
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
     // A role that can make the caller an app admin changed: drop the no-role memo.
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
 
     // Return org details.
     let org = Organizations::find_by_id(invitation.org_id)

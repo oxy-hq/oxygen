@@ -13,11 +13,12 @@
 //! access the toggle existed to gate**. The guard here rejects that synthetic
 //! override (`WorkspaceGlobalOverride`), so an operator cannot unlock themselves.
 //!
-//! See [`oxy_custom_apps::auth`] for how the lockdown is
-//! consulted on the request path.
+//! The request path consults the lockdown in `oxy-custom-apps`' access check
+//! (its `auth` module); a lock or unlock clears that check's cache through the
+//! `AppCacheInvalidation` port.
 
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use entity::prelude::{WorkspaceOxyLockdown, Workspaces};
 use entity::workspace_oxy_lockdown;
@@ -25,9 +26,10 @@ use oxy_authz::WorkspaceRole;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use uuid::Uuid;
 
-use oxy_custom_apps::auth::invalidate_access_cache;
+use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use oxy_workspace_request::WorkspaceGlobalOverride;
 use oxy_workspace_request::WorkspaceRoleExtractor;
 
@@ -159,6 +161,7 @@ pub async fn lock_oxy_access(
     ovr: WorkspaceGlobalOverride,
     Path(WorkspaceIdPath { workspace_id }): Path<WorkspaceIdPath>,
     actor: oxy_surface_core::audit::RequestActor,
+    State(caches): State<Arc<dyn AppCacheInvalidation>>,
 ) -> Result<Json<OxyLockdownStatus>, StatusCode> {
     let legacy = require_real_org_officer(role, ovr).is_ok();
     let db = establish_connection().await.map_err(|e| {
@@ -195,7 +198,7 @@ pub async fn lock_oxy_access(
     })?;
 
     // Staff lose access on the next request, not at TTL.
-    invalidate_access_cache();
+    caches.access_changed();
     tracing::info!(
         %workspace_id, actor = %actor.label(),
         "oxy-access: workspace LOCKED Oxy staff out"
@@ -209,6 +212,7 @@ pub async fn unlock_oxy_access(
     ovr: WorkspaceGlobalOverride,
     Path(WorkspaceIdPath { workspace_id }): Path<WorkspaceIdPath>,
     actor: oxy_surface_core::audit::RequestActor,
+    State(caches): State<Arc<dyn AppCacheInvalidation>>,
 ) -> Result<StatusCode, StatusCode> {
     let legacy = require_real_org_officer(role, ovr).is_ok();
     let db = establish_connection().await.map_err(|e| {
@@ -228,7 +232,7 @@ pub async fn unlock_oxy_access(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
-    invalidate_access_cache();
+    caches.access_changed();
     tracing::info!(
         %workspace_id, actor = %actor.label(),
         "oxy-access: workspace lockdown lifted"

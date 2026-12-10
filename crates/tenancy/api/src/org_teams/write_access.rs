@@ -11,12 +11,14 @@
 //! Up from `oxy-custom-apps`' `app_access` (2026-11-26), whose only callers were
 //! here, so that `oxy-custom-apps` no longer depends on `oxy-tenancy`
 //! (`internal-docs/crate-tiers.md`, stage A); both caches are still that
-//! crate's (`oxy_custom_apps::{auth, cache}`). The staff console's door
+//! crate's, cleared through its `AppCacheInvalidation` port (custom-apps
+//! contracts PR2), which the caller hands in. The staff console's door
 //! (`oxy-api-custom-apps`' `admin::apps::access`) still has its own copy of
 //! this wrapper.
 
 use axum::http::StatusCode;
 use entity::apps;
+use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use oxy_tenancy::org_teams::dto::{AppAccessDto, SetAppAccessRequest};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -30,10 +32,11 @@ pub async fn write_access(
     app: &apps::Model,
     actor_id: Uuid,
     req: &SetAppAccessRequest,
+    caches: &dyn AppCacheInvalidation,
 ) -> Result<AppAccessDto, StatusCode> {
     oxy_tenancy::org_teams::service::write_access(db, app, actor_id, req, &|| {
-        oxy_custom_apps::auth::invalidate_access_cache();
-        oxy_custom_apps::cache::invalidate_app_resolution_cache_for_app(app.id);
+        caches.access_changed();
+        caches.app_changed(app.id);
     })
     .await
 }

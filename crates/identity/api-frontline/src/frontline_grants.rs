@@ -17,6 +17,7 @@
 use entity::prelude::AppMembers;
 use entity::{app_members, apps};
 use oxy_authz::{Action, Resource};
+use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveValue, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
@@ -95,13 +96,22 @@ pub async fn validate_apps_in_org(
     }
 }
 
+/// Where a worker's grants are written: the database, and the custom-app
+/// caches told once a write commits. Together because a grant the caches do
+/// not hear about keeps the old verdict on this replica for the TTL.
+#[derive(Clone, Copy)]
+pub struct GrantStore<'a> {
+    pub db: &'a DatabaseConnection,
+    pub caches: &'a dyn AppCacheInvalidation,
+}
+
 /// Write a `member` grant on each app for the worker. Idempotent: an app they
 /// already hold is left as it is (its role included — enrolment does not
 /// demote an app admin). Returns the apps granted, which is all of `app_ids`
 /// when validation passed. Authorization is the CALLER's — see
 /// [`may_grant_apps`]; this writes what it is told.
 pub async fn grant_apps_to_worker(
-    db: &DatabaseConnection,
+    GrantStore { db, caches }: GrantStore<'_>,
     org_id: Uuid,
     user_id: Uuid,
     app_ids: &[Uuid],
@@ -132,7 +142,7 @@ pub async fn grant_apps_to_worker(
         .await?;
     // The `(user, app)` access verdict is cached per replica for a minute; a
     // worker granted just now must not wait it out at the kiosk.
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
     Ok(granted)
 }
 

@@ -122,6 +122,7 @@ async fn add_as_staff(
     add_to_org(
         actor_of(staff),
         AdminScope::unbounded(),
+        crate::caches(),
         Path(user_id),
         Json(AddToOrgBody {
             org_id,
@@ -160,6 +161,7 @@ async fn staff_membership_changes_are_audited_end_to_end() {
     update_role(
         actor_of(&staff),
         AdminScope::unbounded(),
+        crate::caches(),
         Path((target.id, org.id)),
         Json(UpdateRoleBody {
             role: "member".into(),
@@ -247,6 +249,7 @@ async fn a_refused_membership_change_writes_no_audit_row() {
     add_to_org(
         actor_of(&staff),
         AdminScope::unbounded(),
+        crate::caches(),
         Path(only_owner.id),
         Json(AddToOrgBody {
             org_id: org.id,
@@ -262,6 +265,7 @@ async fn a_refused_membership_change_writes_no_audit_row() {
     let demote = update_role(
         actor_of(&staff),
         AdminScope::unbounded(),
+        crate::caches(),
         Path((only_owner.id, org.id)),
         Json(UpdateRoleBody {
             role: "member".into(),

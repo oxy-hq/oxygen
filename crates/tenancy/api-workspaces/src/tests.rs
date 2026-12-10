@@ -158,6 +158,16 @@ fn persisted_data_routes_are_declared_fleet_ok() {
     }
 }
 
+/// The caches port for a router whose handlers these tests never run.
+struct NoCaches;
+
+impl oxy_custom_apps_contracts::caches::AppCacheInvalidation for NoCaches {
+    fn access_changed(&self) {}
+    fn app_changed(&self, _app_id: uuid::Uuid) {}
+    fn org_changed(&self, _org_slug: &str) {}
+    fn all_apps_changed(&self) {}
+}
+
 /// A declaration with no route behind it (or a route moved without its
 /// declaration) leaves the two lists disagreeing. TRACE, which no route here
 /// takes, answers 405 from a mounted path and 404 from an unmounted one,
@@ -168,6 +178,7 @@ async fn every_workspace_route_is_mounted() {
         authz: oxy_access::enforcer(),
         platform: crate::workspace_ports::platform_db(),
         opener: crate::workspace_ports::workspace_opener(),
+        caches: std::sync::Arc::new(NoCaches),
     });
     for uri in WORKSPACE_MOUNTED {
         assert_eq!(

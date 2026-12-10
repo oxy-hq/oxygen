@@ -403,12 +403,14 @@ fn workspace_config_workspace_routes(state: &AppState) -> axum::Router {
 }
 
 /// `oxy-api-workspaces`' state: the authority port and platform database
-/// `FactoryAccess` and the guards read through.
+/// `FactoryAccess` and the guards read through, and the custom-app caches the
+/// staff lockdown clears.
 fn workspaces_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_workspaces::workspace_routes(oxy_api_workspaces::WorkspacesState {
         authz: state.authz.clone(),
         platform: PlatformDatabase::from_ref(state),
         opener: crate::workspace_ports::workspace_opener(),
+        caches: crate::custom_apps_contract_ports::app_cache_invalidation(),
     })
     .with_state(())
 }

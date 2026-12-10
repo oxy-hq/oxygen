@@ -16,7 +16,12 @@ use tower::ServiceExt;
 
 fn admin_tree() -> Router {
     // The section needs no router state (domain S1).
-    Router::new().nest("/admin", oxy_api_identity::admin_users_routes())
+    Router::new().nest(
+        "/admin",
+        oxy_api_identity::admin_users_routes(std::sync::Arc::new(
+            oxy_custom_apps::cache::ReplicaAppCacheInvalidation,
+        )),
+    )
 }
 
 async fn status(router: &Router, method: &str, path: &str) -> StatusCode {
@@ -90,10 +95,12 @@ async fn the_user_directory_routes_are_mounted_under_admin() {
 #[test]
 fn the_user_directory_takes_platform_users() {
     use oxy_authz::Action;
-    let found: Vec<_> = oxy_api_identity::admin_sections()
-        .into_iter()
-        .filter(|s| s.capability == Action::PlatformUsers)
-        .collect();
+    let found: Vec<_> = oxy_api_identity::admin_sections(std::sync::Arc::new(
+        oxy_custom_apps::cache::ReplicaAppCacheInvalidation,
+    ))
+    .into_iter()
+    .filter(|s| s.capability == Action::PlatformUsers)
+    .collect();
     assert_eq!(found.len(), 1, "sections behind PlatformUsers");
     assert!(found[0].decls.is_empty(), "PlatformUsers declares nothing");
 }

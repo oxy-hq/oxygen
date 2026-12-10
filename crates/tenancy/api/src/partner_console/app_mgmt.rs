@@ -31,7 +31,8 @@ use oxy_tenancy::org_teams::dto::{
 };
 use oxy_tenancy::org_teams::service as access_service;
 use std::sync::Arc;
-// The cache-flushing wrapper (the flushed caches are `oxy-custom-apps`').
+// The cache-flushing wrapper (the flushed caches are `oxy-custom-apps`', through
+// the `AppCacheInvalidation` port).
 use crate::org_teams::write_access::write_access;
 use oxy_access::partner_authz::{PartnerCapability, PartnerScope};
 use oxy_surface_core::audit::{self, ActorType, AuditEntry};
@@ -244,6 +245,7 @@ pub async fn get_app_access(
 /// `PUT /partners/{id}/apps/{app_id}/access`
 pub async fn set_app_access(
     PartnerActor(scope): PartnerActor,
+    axum::Extension(caches): crate::Caches,
     actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, app_id)): Path<(Uuid, Uuid)>,
     Json(req): Json<SetAppAccessRequest>,
@@ -252,7 +254,7 @@ pub async fn set_app_access(
     let app = load_manageable_app(&db, &scope, &actor, app_id).await?;
     let (org_id, name, slug) = (app.org_id, app.name.clone(), app.slug.clone());
 
-    let out = write_access(&db, &app, actor.id, &req).await?;
+    let out = write_access(&db, &app, actor.id, &req, &*caches).await?;
 
     // Every partner action lands in the client org's append-only log — this one
     // especially, since it changes who can see the client's data.
@@ -312,6 +314,7 @@ pub async fn list_grantable_people(
 /// do. Every other failure is the bare status it always was.
 pub async fn publish_app(
     PartnerActor(scope): PartnerActor,
+    axum::Extension(caches): crate::Caches,
     Extension(lifecycle): Extension<Arc<dyn AppLifecycle>>,
     actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, app_id)): Path<(Uuid, Uuid)>,
@@ -332,7 +335,7 @@ pub async fn publish_app(
     // `oxy-api-custom-apps` implements.
     let saved = lifecycle.publish(&db, app_id, &actor).await?;
     // Viewers' cached access must drop now, not at TTL (admin does the same).
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
 
     audit::record_best_effort(
         &db,
@@ -349,6 +352,7 @@ pub async fn publish_app(
 /// `DELETE /partners/{id}/apps/{app_id}/publish` — take the app out of view.
 pub async fn unpublish_app(
     PartnerActor(scope): PartnerActor,
+    axum::Extension(caches): crate::Caches,
     Extension(lifecycle): Extension<Arc<dyn AppLifecycle>>,
     actor: oxy_surface_core::audit::RequestActor,
     Path((_partner_id, app_id)): Path<(Uuid, Uuid)>,
@@ -361,7 +365,7 @@ pub async fn unpublish_app(
     // Canonical unpublish: also clears production's build (no dangling pointer)
     // and drops the per-app canonical-dir caches.
     let saved = lifecycle.unpublish(&db, app_id, &actor).await?;
-    oxy_custom_apps::auth::invalidate_access_cache();
+    caches.access_changed();
 
     audit::record_best_effort(
         &db,

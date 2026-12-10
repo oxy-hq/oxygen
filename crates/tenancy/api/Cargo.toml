@@ -17,7 +17,10 @@ oxy-surface-core = { workspace = true }     # AppState (router state), the admin
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
 oxy-notifications-contracts = { workspace = true }  # the PlatformNotices port the workspace-ready notice goes through
 oxy-tenancy = { workspace = true }      # org teams / app-access grants
-oxy-custom-apps = { workspace = true }  # publish_authz (consent_enabled), the caches write_access flushes
+# The AppCacheInvalidation port: the custom-app caches a membership, team, org
+# or app-access write clears once it commits. oxy-server wires its one
+# implementation (custom-apps contracts PR2).
+oxy-custom-apps-contracts = { workspace = true }
 oxy-access = { workspace = true } # partner_authz, partner_allows, assume_liveness, enforce_for
 oxy-compile = { workspace = true } # CompileHost: the import's first compile (GitHub import)
 oxy-authz = { workspace = true }        # Action/Resource rings (app_mgmt access checks)
