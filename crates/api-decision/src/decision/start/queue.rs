@@ -3,11 +3,12 @@
 
 use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy, TaskSpec};
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use chrono::{Duration, Utc};
 use entity::decision_runs;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, PaginatorTrait,
-    QueryFilter, Statement, TransactionTrait,
+    ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction,
+    EntityTrait, PaginatorTrait, QueryFilter, Statement, TransactionTrait,
 };
 use serde_json::json;
 use uuid::Uuid;
@@ -22,6 +23,7 @@ use super::{IN_FLIGHT_MAX_AGE_HOURS, StartError, internal};
 /// all queue or none do, and they share one slot of the cap (DE-13). A refusal rolls back
 /// (the transaction is dropped).
 pub(super) async fn queue(
+    task_queue: &dyn TaskQueue<DatabaseTransaction>,
     db: &DatabaseConnection,
     runs: Vec<(&DecisionRunPayload, NewRun)>,
     max_in_flight: u32,
@@ -57,7 +59,7 @@ pub(super) async fn queue(
         store::queue_run(&txn, run)
             .await
             .map_err(internal("queue decision run"))?;
-        enqueue(&txn, payload).await?;
+        enqueue(task_queue, &txn, payload).await?;
     }
     txn.commit().await.map_err(internal("commit queue"))
 }
@@ -73,7 +75,8 @@ fn group_of(payload: &DecisionRunPayload) -> Option<(&'static str, Uuid)> {
 }
 
 async fn enqueue(
-    db: &impl ConnectionTrait,
+    task_queue: &dyn TaskQueue<DatabaseTransaction>,
+    db: &DatabaseTransaction,
     payload: &DecisionRunPayload,
 ) -> Result<(), StartError> {
     let task_id = payload.run_id.to_string();
@@ -101,17 +104,20 @@ async fn enqueue(
         payload: serde_json::to_value(payload)
             .map_err(|e| StartError::Internal(format!("encode payload: {e}")))?,
     };
-    agentic_runtime::crud::enqueue_task(
-        db,
-        &task_id,
-        &task_id,
-        None,
-        &spec,
-        Some(&retry_policy()),
-        TaskScope::Global,
-    )
-    .await
-    .map_err(internal("enqueue decision run"))
+    let policy = retry_policy();
+    let task = NewTask {
+        task_id: &task_id,
+        run_id: &task_id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: Some(&policy),
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    task_queue
+        .enqueue(db, task)
+        .await
+        .map_err(|e| StartError::Internal(format!("enqueue decision run: {}", e.source)))
 }
 
 /// A node without the decision host fails the task as an unknown kind, and its run row

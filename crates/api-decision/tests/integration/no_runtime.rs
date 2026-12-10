@@ -22,6 +22,7 @@ pub(crate) fn ports() -> oxy_surface_core::decision_ports::DecisionPorts {
         }),
         crate::workspace_ports::tenancy_membership(),
         std::sync::Arc::new(NoFrozenRuns),
+        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
     )
 }
 
@@ -41,7 +42,12 @@ impl oxy_surface_core::decision_ports::DecisionExperiments for NoFrozenRuns {
 
 /// The custom-app port of [`ports`], for tests that need it by `'static` reference.
 pub(crate) fn apps() -> &'static dyn oxy_surface_core::decision_ports::DecisionApps {
+    shared().apps.as_ref()
+}
+
+/// [`ports`], built once for the test binary.
+pub(crate) fn shared() -> &'static oxy_surface_core::decision_ports::DecisionPorts {
     static PORTS: std::sync::OnceLock<oxy_surface_core::decision_ports::DecisionPorts> =
         std::sync::OnceLock::new();
-    PORTS.get_or_init(ports).apps.as_ref()
+    PORTS.get_or_init(ports)
 }

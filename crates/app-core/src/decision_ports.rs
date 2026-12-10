@@ -129,4 +129,7 @@ pub struct DecisionPorts {
     pub semantics: Arc<dyn WorkspaceSemantics>,
     pub apps: Arc<dyn DecisionApps>,
     pub experiments: Arc<dyn DecisionExperiments>,
+    /// The queue a run's task goes on, on the start's transaction: the kernel
+    /// `TaskQueue` port, whose adapter `oxy-server` wires (ac1f-5).
+    pub queue: Arc<dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>>,
 }

@@ -62,7 +62,7 @@ async fn decision_routes_too_many_candidates_is_400_for_the_route_and_a_function
     );
 
     let refused = start_for_app(
-        crate::no_runtime::apps(),
+        crate::no_runtime::shared(),
         &db,
         function_start(&w, candidates(over)),
     )
@@ -79,7 +79,7 @@ async fn decision_routes_too_many_candidates_is_400_for_the_route_and_a_function
         .unwrap();
     assert_eq!(queued, 0, "a refused start writes no run");
     start_for_app(
-        crate::no_runtime::apps(),
+        crate::no_runtime::shared(),
         &db,
         function_start(&w, candidates(MAX_CANDIDATES)),
     )

@@ -25,16 +25,19 @@ use oxy_workspace_runtime::runtime_host::RuntimeHost;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
-/// The ports over `runtime`, the host ports the semantic model is opened with.
+/// The ports over `runtime`, the host ports the semantic model is opened with, and
+/// `queue`, the task queue a run is started on.
 pub fn decision_ports(
     runtime: RuntimeHost,
     tenancy: Arc<dyn oxy_shared::domain::tenancy::TenancyMembership>,
     experiments: Arc<dyn DecisionExperiments>,
+    queue: Arc<dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>>,
 ) -> DecisionPorts {
     DecisionPorts {
         semantics: Arc::new(OxyWorkspaceSemantics { runtime }),
         apps: Arc::new(OxyDecisionApps { tenancy }),
         experiments,
+        queue,
     }
 }
 

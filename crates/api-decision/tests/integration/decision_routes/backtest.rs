@@ -118,7 +118,12 @@ async fn backtest_window_longer_than_the_horizon_is_refused() {
         "{json}"
     );
 
-    let refused = start_for_app(crate::no_runtime::apps(), &db, function_backtest(&w, long)).await;
+    let refused = start_for_app(
+        crate::no_runtime::shared(),
+        &db,
+        function_backtest(&w, long),
+    )
+    .await;
     let Err(DecisionRunError::BadRequest(message)) = refused else {
         panic!("a function's over-long window is a bad request: {refused:?}");
     };
@@ -127,7 +132,7 @@ async fn backtest_window_longer_than_the_horizon_is_refused() {
         "{message}"
     );
     start_for_app(
-        crate::no_runtime::apps(),
+        crate::no_runtime::shared(),
         &db,
         function_backtest(&w, window()),
     )

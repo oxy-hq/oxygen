@@ -2,6 +2,7 @@
 //! revision, queue or read back a run. The work is
 //! [`super::executor::EvalRunExecutor`]'s.
 
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
@@ -11,7 +12,7 @@ use oxy_config::artifacts::{ArtifactError, EvalTest, EvalTests};
 use oxy_config::test_config::TestFileConfig;
 use oxy_workspace_request::WorkspaceRoleExtractor;
 use oxy_workspace_request::workspace_manager::WorkspaceManagerReadOnly;
-use sea_orm::{DatabaseConnection, EntityTrait, TransactionTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, EntityTrait, TransactionTrait};
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -32,7 +33,7 @@ pub(crate) struct CreatedRun {
 /// parse; 404 a test file the served revision does not have (a push compiles
 /// it); 503 the compile boundary could not be read (retryable).
 pub(crate) async fn create_run(
-    State(compile): State<CompileHost>,
+    State(crate::RunsState { compile, queue }): State<crate::RunsState>,
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     Path(_workspace_id): Path<Uuid>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
@@ -57,7 +58,7 @@ pub(crate) async fn create_run(
         tag: req.tag,
         regrade: req.regrade,
     };
-    let run_id = enqueue(&connect().await?, &payload).await?;
+    let run_id = enqueue(&connect().await?, &*queue, &payload).await?;
     Ok((
         StatusCode::ACCEPTED,
         Json(CreatedRun { run_id, test_files }),
@@ -114,10 +115,13 @@ async fn resolve_tests(
     Ok((vec![entry.file_path], case_index))
 }
 
-async fn enqueue(db: &DatabaseConnection, payload: &EvalRunPayload) -> Result<String, ApiError> {
+async fn enqueue(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    payload: &EvalRunPayload,
+) -> Result<String, ApiError> {
     use agentic_core::airconductor::TaskScope;
     use agentic_core::delegation::TaskSpec;
-    use agentic_runtime::crud::enqueue_task;
     use agentic_runtime::lifecycle::crud::runs::insert_run;
 
     let run_id = Uuid::new_v4().to_string();
@@ -148,9 +152,19 @@ async fn enqueue(db: &DatabaseConnection, payload: &EvalRunPayload) -> Result<St
         payload: serde_json::to_value(payload).map_err(internal)?,
     };
     // No policy: a retried eval would spend the suite's LLM calls twice.
-    enqueue_task(&txn, &run_id, &run_id, None, &spec, None, TaskScope::Global)
+    let task = NewTask {
+        task_id: &run_id,
+        run_id: &run_id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    queue
+        .enqueue(&txn, task)
         .await
-        .map_err(internal)?;
+        .map_err(|e| internal(e.source))?;
     txn.commit().await.map_err(internal)?;
     Ok(run_id)
 }

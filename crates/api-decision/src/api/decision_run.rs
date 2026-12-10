@@ -105,7 +105,7 @@ pub async fn start_decision_run(
         series: None,
         starter: Starter::Caller(Caller::from_user(&ctx.user)),
     };
-    match start_run(ports.apps.as_ref(), &ctx.db, req).await {
+    match start_run(&ports, &ctx.db, req).await {
         Ok(run_id) => (
             StatusCode::ACCEPTED,
             Json(json!({ "run_id": run_id, "status": "queued" })),

@@ -61,7 +61,7 @@ pub fn check_sides(sides: &[Side]) -> Result<(), String> {
 /// checked first, then all are queued in one transaction holding one slot of the in-flight
 /// cap, as a backtest series' windows are (DE-13).
 pub async fn start(
-    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
+    ports: &oxy_surface_core::decision_ports::DecisionPorts,
     db: &DatabaseConnection,
     base: StartRequest,
     sides: &[Side],
@@ -83,9 +83,9 @@ pub async fn start(
             series: None,
             ..base.clone()
         };
-        prepared.push(prepare_run(apps, db, req).await?);
+        prepared.push(prepare_run(ports.apps.as_ref(), db, req).await?);
     }
-    let ids = queue_all(db, prepared).await?;
+    let ids = queue_all(ports.queue.as_ref(), db, prepared).await?;
     let names = sides.iter().map(|s| s.name.clone());
     Ok((id, names.zip(ids).collect()))
 }

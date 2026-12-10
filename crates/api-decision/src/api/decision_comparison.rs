@@ -66,7 +66,7 @@ pub async fn start_decision_comparison(
         series: None,
         starter: Starter::Caller(Caller::from_user(&ctx.user)),
     };
-    match comparison::start(ports.apps.as_ref(), &ctx.db, base, &body.sides).await {
+    match comparison::start(&ports, &ctx.db, base, &body.sides).await {
         Ok((id, runs)) => {
             let runs: Vec<_> = (runs.iter())
                 .map(|(side, run_id)| json!({ "side": side, "run_id": run_id }))

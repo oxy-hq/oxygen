@@ -48,13 +48,26 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 ///
 /// Concrete over its own state (domain S1): the compile ports `create_run`
 /// reads the served revision through, which `oxy-server` copies out of
-/// `AppState::compile_host` at the mount (`state_seams`) and which are applied
-/// here.
-pub fn workspace_routes(compile: CompileHost) -> Router {
+/// `AppState::compile_host` at the mount (`state_seams`), and the queue it
+/// enqueues the run's task on, both applied here.
+pub fn workspace_routes(compile: CompileHost, queue: RunsQueue) -> Router {
     Router::new()
         .route("/evals/runs", post(runs::handlers::create_run))
         .route("/evals/runs/{run_id}", get(runs::handlers::get_run))
-        .with_state(compile)
+        .with_state(RunsState { compile, queue })
+}
+
+/// The queue an eval run's task goes on: the kernel `TaskQueue` port, on the
+/// run's transaction. `oxy-server` wires its adapter (ac1f-5).
+pub type RunsQueue =
+    std::sync::Arc<dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>>;
+
+/// [`workspace_routes`]' state: what `create_run` reads the served revision
+/// through, and the queue it enqueues on.
+#[derive(Clone)]
+pub struct RunsState {
+    pub compile: CompileHost,
+    pub queue: RunsQueue,
 }
 
 const fn fleet(path: &'static str) -> RouteRoleDecl {

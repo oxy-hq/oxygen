@@ -81,7 +81,7 @@ pub fn windows(span: &DecisionWindow, every: &str) -> Result<Vec<DecisionWindow>
 /// window refused (outside the history, longer than the horizon) refuses the series with
 /// nothing queued: every window is checked before the first is queued (review F15).
 pub async fn start(
-    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
+    ports: &oxy_surface_core::decision_ports::DecisionPorts,
     db: &DatabaseConnection,
     base: StartRequest,
     span: &DecisionWindow,
@@ -99,16 +99,19 @@ pub async fn start(
             series: Some(SeriesTag { id, index }),
             ..base.clone()
         };
-        let run = prepare_run(apps, db, req).await.map_err(|e| match e {
-            StartError::BadRequest(why) => {
-                StartError::BadRequest(format!("window {} to {}: {why}", window.start, window.end))
-            }
-            e => e,
-        })?;
+        let run = prepare_run(ports.apps.as_ref(), db, req)
+            .await
+            .map_err(|e| match e {
+                StartError::BadRequest(why) => StartError::BadRequest(format!(
+                    "window {} to {}: {why}",
+                    window.start, window.end
+                )),
+                e => e,
+            })?;
         prepared.push((window, run));
     }
     let (windows, runs): (Vec<_>, Vec<_>) = prepared.into_iter().unzip();
-    let ids = queue_all(db, runs).await?;
+    let ids = queue_all(ports.queue.as_ref(), db, runs).await?;
     Ok((id, windows.into_iter().zip(ids).collect()))
 }
 

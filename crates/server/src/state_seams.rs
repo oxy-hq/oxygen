@@ -162,7 +162,11 @@ fn previews_admin_nests(state: &AppState) -> Vec<AdminNest> {
 }
 
 fn eval_workspace_routes(state: &AppState) -> axum::Router {
-    oxy_api_eval::workspace_routes(CompileHost::from_ref(state)).with_state(())
+    oxy_api_eval::workspace_routes(
+        CompileHost::from_ref(state),
+        crate::runtime_host::task_queue(),
+    )
+    .with_state(())
 }
 
 /// `oxy-api-semantic`'s state: the ports its executes, scans and rollup

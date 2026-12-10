@@ -303,7 +303,7 @@ impl DecisionRuns for Runs {
         db: &DatabaseConnection,
         start: DecisionRunStart,
     ) -> Result<Uuid, DecisionRunError> {
-        decision::from_function::start_for_app(self.0.apps.as_ref(), db, start).await
+        decision::from_function::start_for_app(&self.0, db, start).await
     }
 
     async fn read_for_app(

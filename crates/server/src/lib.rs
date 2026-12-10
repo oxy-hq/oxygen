@@ -579,7 +579,9 @@ pub fn surface_seams() -> SurfaceSeams {
             // crate-depth B2 moved them beside their handlers. Right after
             // tenancy's, so the merge order is the one it had.
             .chain(oxy_api_data_plane::admin_sections())
-            .chain(oxy_api_workspace_health::admin_sections())
+            .chain(oxy_api_workspace_health::admin_sections(
+                crate::runtime_host::task_queue(),
+            ))
             .chain(oxy_api_airway::admin_sections())
             .chain(oxy_api_identity::admin_sections())
             // Admin → Observability is built over the state: `state_seams`.

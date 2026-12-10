@@ -27,11 +27,11 @@ use super::start::{StartError, StartRequest, Starter, start_run};
 
 /// Queue `start` as its app. Returns the run id.
 pub async fn start_for_app(
-    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
+    ports: &oxy_surface_core::decision_ports::DecisionPorts,
     db: &DatabaseConnection,
     start: DecisionRunStart,
 ) -> Result<Uuid, DecisionRunError> {
-    start_run(apps, db, request(start))
+    start_run(ports, db, request(start))
         .await
         .map_err(seam_error)
 }

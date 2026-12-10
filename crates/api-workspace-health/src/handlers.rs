@@ -6,7 +6,7 @@
 
 use axum::{
     Json,
-    extract::{Path, Query},
+    extract::{Path, Query, State},
     http::StatusCode,
     response::{IntoResponse, Response},
 };
@@ -97,6 +97,7 @@ pub struct TriggerEvalParams {
 /// warehouse queries and agent tokens on a smoke run, and a workspace outside the
 /// grant answers the same 404 a missing one does.
 pub async fn trigger_workspace_health_eval(
+    State(queue): State<crate::EvalQueue>,
     scope: AdminScope,
     Path(workspace_id): Path<uuid::Uuid>,
     Query(params): Query<TriggerEvalParams>,
@@ -109,9 +110,8 @@ pub async fn trigger_workspace_health_eval(
             StatusCode::NOT_FOUND => error_body(status, "workspace_not_found", None),
             other => error_body(other, "scope_unreadable", None),
         })?;
-    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
     let run_id =
-        agentic_runtime::schedules::enqueue_health_eval(&db, queue, workspace_id, params.smoke)
+        agentic_runtime::schedules::enqueue_health_eval(&db, &*queue, workspace_id, params.smoke)
             .await
             .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e).into_response())?;
     Ok((StatusCode::ACCEPTED, Json(TriggerEvalResponse { run_id })).into_response())

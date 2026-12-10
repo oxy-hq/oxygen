@@ -32,7 +32,7 @@ use axum::routing::{get, post};
 use oxy_surface_core::seams::AdminSection;
 use oxy_workspace_health::eval_pass::EvalRunners;
 use oxy_workspace_health::ports::AlertPoster;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 
 pub mod app_availability;
 pub mod compiled_config;
@@ -46,21 +46,27 @@ pub mod smoke;
 /// The staff console's workspace-health section, mounted under `/api/admin`
 /// through the admin seam behind `PlatformOperate` — the capability it had in
 /// `oxy-app`. No route declarations: the console is FleetOk wholesale.
-pub fn admin_sections() -> Vec<AdminSection> {
+pub fn admin_sections(queue: EvalQueue) -> Vec<AdminSection> {
     vec![AdminSection {
         capability: oxy_authz::Action::PlatformOperate,
         reach: oxy_surface_core::seams::SectionReach::PerOrg,
-        // Lifted into the console's tree: the routes need no router state.
-        routes: admin_routes().with_state(()),
+        // Lifted into the console's tree over the one state its routes read:
+        // the queue the eval trigger enqueues on.
+        routes: admin_routes().with_state(queue),
         decls: Vec::new(),
     }]
 }
 
+/// The queue the eval trigger enqueues on: the kernel `TaskQueue` port, on the
+/// trigger's transaction. `oxy-server` wires its adapter (ac1f-5), so this
+/// surface names no queue code.
+pub type EvalQueue = std::sync::Arc<dyn agentic_core::task_queue::TaskQueue<DatabaseTransaction>>;
+
 /// Relative to `/admin`. Its own function so the route catalog can seed it.
 ///
-/// Needs no router state (domain S1): no handler or extractor here reads any,
-/// so the router is `Router<()>` and never names `AppState`.
-pub fn admin_routes() -> Router {
+/// Its one router state is the [`EvalQueue`] (domain S1: it never names
+/// `AppState`).
+pub fn admin_routes() -> Router<EvalQueue> {
     Router::new()
         .route("/workspace-health", get(handlers::list_workspace_health))
         .route(

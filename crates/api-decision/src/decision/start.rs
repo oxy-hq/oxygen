@@ -7,9 +7,12 @@
 //! workspace's PROMOTED revision, the one the executor's entity lister reads, with its hashes
 //! empty: the executor pins them on the run's first start.
 
+use agentic_core::task_queue::TaskQueue;
 use entity::apps;
 use oxy_access::Caller;
-use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
+use sea_orm::{
+    ColumnTrait, DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait, QueryFilter,
+};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
@@ -98,12 +101,12 @@ fn internal(what: &'static str) -> impl Fn(DbErr) -> StartError {
 
 /// Queue a run. Returns its id, which is also its task's.
 pub async fn start_run(
-    apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
+    ports: &oxy_surface_core::decision_ports::DecisionPorts,
     db: &DatabaseConnection,
     req: StartRequest,
 ) -> Result<Uuid, StartError> {
-    let run = prepare_run(apps, db, req).await?;
-    queue_prepared(db, run).await
+    let run = prepare_run(ports.apps.as_ref(), db, req).await?;
+    queue_prepared(ports.queue.as_ref(), db, run).await
 }
 
 /// A run every check has passed, ready to queue ([`queue_prepared`]).
@@ -195,14 +198,19 @@ fn payload_of(req: &StartRequest, revision_id: Uuid, listing: Vec<Listing>) -> D
 }
 
 /// Queue a run [`prepare_run`] checked, under the workspace's in-flight cap.
-pub async fn queue_prepared(db: &DatabaseConnection, run: PreparedRun) -> Result<Uuid, StartError> {
-    let ids = queue_all(db, vec![run]).await?;
+pub async fn queue_prepared(
+    task_queue: &dyn TaskQueue<DatabaseTransaction>,
+    db: &DatabaseConnection,
+    run: PreparedRun,
+) -> Result<Uuid, StartError> {
+    let ids = queue_all(task_queue, db, vec![run]).await?;
     Ok(ids[0])
 }
 
 /// Queue the runs of one request ([`prepare_run`] checked each), in one transaction: all of
 /// them or, refused, none. Their ids, in order.
 pub async fn queue_all(
+    task_queue: &dyn TaskQueue<DatabaseTransaction>,
     db: &DatabaseConnection,
     runs: Vec<PreparedRun>,
 ) -> Result<Vec<Uuid>, StartError> {
@@ -210,7 +218,7 @@ pub async fn queue_all(
     let rows = (runs.iter())
         .map(|r| (&r.payload, new_run(&r.payload, r.app_slug.clone())))
         .collect();
-    queue(db, rows, max).await?;
+    queue(task_queue, db, rows, max).await?;
     for PreparedRun { payload: p, .. } in &runs {
         tracing::info!(run_id = %p.run_id, workspace_id = %p.workspace_id, decision = %p.decision_name, "decision run queued");
     }

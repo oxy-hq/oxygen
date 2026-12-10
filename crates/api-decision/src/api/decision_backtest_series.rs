@@ -76,15 +76,7 @@ pub async fn start_decision_backtest_series(
         series: None,
         starter: Starter::Caller(Caller::from_user(&ctx.user)),
     };
-    match backtest_series::start(
-        ports.apps.as_ref(),
-        &ctx.db,
-        base,
-        &body.window,
-        &body.every,
-    )
-    .await
-    {
+    match backtest_series::start(&ports, &ctx.db, base, &body.window, &body.every).await {
         Ok((id, runs)) => {
             let runs: Vec<_> = (runs.iter())
                 .map(|(window, run_id)| json!({ "window": window, "run_id": run_id }))

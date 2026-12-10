@@ -30,6 +30,16 @@ pub fn run_queue()
     std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue)
 }
 
+/// The kernel `TaskQueue` port over the durable task queue (ac1f-5): what a
+/// surface enqueues a task through, on its caller's transaction. The one place
+/// this binary names the adapter, handed to each surface as a required value,
+/// so the surfaces name no queue code and the queue can leave agentic-runtime
+/// as a pure move.
+pub fn task_queue()
+-> std::sync::Arc<dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>> {
+    std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue)
+}
+
 /// The run observers (domain AC0b): what every `RuntimeState` this binary
 /// builds reports to when a root run ends or stops for input, raising the
 /// `oxy.run_failed` / `oxy.ask_finished` / `oxy.ask_waiting` notices, and
@@ -104,11 +114,13 @@ pub fn start_slack_background(
     });
 }
 
-/// The decision surface's ports (`crate::decision_ports`) over [`runtime_host`].
+/// The decision surface's ports (`crate::decision_ports`) over [`runtime_host`] and
+/// [`task_queue`].
 pub fn decision_ports() -> oxy_surface_core::decision_ports::DecisionPorts {
     crate::decision_ports::decision_ports(
         runtime_host(),
         crate::workspace_ports::tenancy_membership(),
         crate::decision_experiments::port(),
+        task_queue(),
     )
 }
