@@ -23,12 +23,14 @@
 //!   depth F2 and `agentic-core`'s since domain R1, re-exported here at its old
 //!   path.
 //! - [`llm_usage`]: a run's token columns and the rate table that prices them,
-//!   for Admin → Metrics and `ctx.platform.facts()`.
+//!   for Admin → Metrics and `ctx.platform.facts()`. `oxy-shared`'s since
+//!   the domain backlog moved it to the kernel, re-exported here at its old
+//!   path.
 
 pub use agentic_core::customer_runs;
 pub mod email;
 pub mod highlights;
-pub mod llm_usage;
+pub use oxy_shared::llm_usage;
 pub mod model;
 pub mod period;
 pub mod store;

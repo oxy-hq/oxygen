@@ -11,7 +11,7 @@ use oxy_access::staff::scope::org_scope_clause;
 
 // Shared CTE
 
-pub(crate) use oxy_usage_report::llm_usage::RUN_TOKENS;
+pub(crate) use oxy_shared::llm_usage::RUN_TOKENS;
 
 /// Per-run token rollup over the window ([`RUN_TOKENS`] per run).
 ///

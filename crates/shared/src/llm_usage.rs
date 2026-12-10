@@ -4,8 +4,13 @@
 //! Admin -> Metrics and `ctx.platform.facts()` both read a run's tokens with
 //! [`RUN_TOKENS`] and price them with [`price`], so an account's cost to serve
 //! and the Metrics page come from one rate table.
+//!
+//! It lives in the kernel, beside [`crate::llm_pricing`], so both readers (the
+//! observability surface and the custom-app functions host) take it without
+//! naming the usage-report domain. `oxy_usage_report::llm_usage` re-exports it
+//! at its old path.
 
-use oxy_shared::llm_pricing::cost_for_call;
+use crate::llm_pricing::cost_for_call;
 
 /// One run's model and token sums, the columns every rollup here prices. Each
 /// run collapses to ONE model (the max `llm_end.model` — runs are effectively

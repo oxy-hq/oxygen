@@ -11,7 +11,7 @@
 //! fleet handler reads, this module decides, and the handler serializes.
 
 use oxy_observability::types::OrgAppTotals;
-use oxy_usage_report::llm_usage::price;
+use oxy_shared::llm_usage::price;
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Display;

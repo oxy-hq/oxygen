@@ -13,7 +13,7 @@ oxy-authz = { workspace = true }              # `Scope`, the reader's reach a re
 oxy-shared = { workspace = true }
 
 # `customer_runs` (re-exported from agentic-core): the customer-run
-# predicate. The token rate table `llm_usage` reads is `oxy_shared::llm_pricing`.
+# predicate. `llm_usage` is `oxy_shared`'s, re-exported at its old path.
 agentic-core = { workspace = true }
 
 chrono = { workspace = true }

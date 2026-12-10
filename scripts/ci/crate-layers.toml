@@ -368,7 +368,6 @@ allowed = [
   "oxy-api-notifications -> oxy-metric-monitoring",  # fix: severity_rank is one pure function: move to the kernel or oxy-notifications
   "oxy-api-notifications -> oxy-slack",  # fix: treat Slack as a channel inside the notifications domain, or an ACL port
   "oxy-api-observability -> oxy-custom-apps",  # fix: cluster B: storage::metering leaves the custom-apps core
-  "oxy-api-observability -> oxy-usage-report",  # fix: pure llm_usage module to the kernel
   "oxy-api-previews -> agentic-airway",  # fix: schema_compat and preview move to the kernel or oxy-previews, or an ACL port
   "oxy-api-previews -> agentic-automation",  # fix: pure variables and preview_names to the kernel or oxy-previews
   "oxy-api-tenancy -> oxy-custom-apps",  # fix: access-cache and app-resolution invalidation port in the kernel (cluster A)

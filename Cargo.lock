@@ -8566,7 +8566,6 @@ dependencies = [
  "oxy-surface-core",
  "oxy-tenancy",
  "oxy-test-utils",
- "oxy-usage-report",
  "oxy-workspace-runtime",
  "sea-orm",
  "serde",
