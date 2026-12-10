@@ -59,13 +59,13 @@ pub use oxy_custom_apps::automation_run::{automation_error_to_code, settle};
 
 use std::collections::HashMap;
 
-use agentic_automation::AutomationConfig;
 use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use chrono::Utc;
 use entity::customer_app_procedure_runs as proc_run;
+use oxy_config::model::AutomationConfig;
 use sea_orm::{ColumnTrait, EntityTrait, ExprTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;

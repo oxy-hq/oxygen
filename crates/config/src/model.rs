@@ -26,12 +26,14 @@ use crate::validate::{
     validate_omni_integration_exists,
 };
 pub use automation::{AutomationWithRawVariables, WorkflowWithRawVariables};
+pub use automation_config::AutomationConfig;
 pub use duckdb::{
     CatalogConfig, DuckDBOptions, DuckDbS3Mirror, DuckDbS3Table, DuckLakeAttach, DuckLakeConfig,
     S3StorageSecret, StorageConfig, build_s3_mirror_sql, redact_secret_values,
 };
 
 mod automation;
+mod automation_config;
 mod duckdb;
 mod task;
 mod task_body;

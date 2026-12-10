@@ -357,7 +357,6 @@ crates = [
 # is gone fails until its line is deleted. Never add one to turn a build green.
 allowed = [
   "oxy-api-custom-apps-functions -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
-  "oxy-api-custom-apps-agent -> agentic-automation",  # fix: AutomationConfig from oxy-config; canonical_hash to the kernel
   "oxy-api-custom-apps-agent -> oxy-metric-monitoring",  # fix: metric tree is a separate product: stays until a third consumer justifies extraction
   "oxy-api-custom-apps-agent -> oxy-previews",  # fix: previews orchestration: ACL port or move
   "oxy-api-experiment -> oxy-metric-monitoring",  # fix: as the metric tree above; scan_one needs a port

@@ -25,10 +25,10 @@
 //!   `CustomAppContext::build_project_context` goes through. (Not the free
 //!   `custom_apps_gates::build_project_context`, which ignores the pin.)
 
-use agentic_automation::AutomationConfig;
 use agentic_core::delegation::TaskSpec;
 use chrono::Utc;
 use entity::customer_app_procedure_runs::ActiveModel as ProcRunActiveModel;
+use oxy_config::model::AutomationConfig;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, DbErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;

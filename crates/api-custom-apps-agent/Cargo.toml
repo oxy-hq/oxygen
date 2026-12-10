@@ -50,7 +50,6 @@ uuid = { workspace = true }
 agentic-connector = { workspace = true, features = ["write-hold", "json-rows"] } # the write hold, the JSON row sinks
 oxy-sql-rules = { workspace = true } # the write hold's classifier (`sql_kind`)
 agentic-core = { workspace = true }
-agentic-automation = { workspace = true }
 # The agentic driver ports (depth agentic-4 B3, in `agentic-runtime` since
 # domain R5): the ask's start, check, seed and drive (`AnalyticsRuns`), the
 # automation run's (`AutomationRuns`).
@@ -70,6 +69,8 @@ tower-http = { workspace = true, features = ["compression-br", "compression-gzip
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# `hash::canonical_hash`: the queue-hop test compares an automation's stored hash.
+agentic-automation = { workspace = true }
 # Detached driver ports for the executor tests (`PipelineDrivers::detached`).
 agentic-pipeline = { workspace = true }
 # The automation run's tests build a workspace manager over a temp dir.

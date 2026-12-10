@@ -135,7 +135,7 @@ struct Job {
 pub struct PreparedRun {
     /// Built for the caller: their id as subject, no role, at their pin.
     pub context: Box<dyn AgentContext>,
-    pub automation: agentic_automation::AutomationConfig,
+    pub automation: oxy_config::model::AutomationConfig,
     pub render_context: Option<JsonValue>,
 }
 
