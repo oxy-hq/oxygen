@@ -30,7 +30,6 @@ oxy-slack-client = { workspace = true }    # the ops alert's adapter (`slack_ale
 entity = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }     # the task executor
-agentic-analytics = { workspace = true }   # the measure runner a semantic operand runs on
 
 async-trait = { workspace = true }
 axum = { workspace = true }

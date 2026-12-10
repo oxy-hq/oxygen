@@ -12,9 +12,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 use std::time::Duration;
 
-use agentic_analytics::MetricTreeRunner;
 use agentic_runtime::platform::ProjectContext;
 use async_trait::async_trait;
+use oxy_airlayer_compat::MetricTreeRunner;
 use sea_orm::DatabaseConnection;
 
 use crate::ports::{HealthWorkspace, HealthWorkspaces};
@@ -1054,7 +1054,7 @@ checks:
         }
     }
 
-    use agentic_analytics::MetricTreeRunnerError;
+    use oxy_airlayer_compat::MetricTreeRunnerError;
     use oxy_airlayer_compat::engine::query::{QueryFilter, QueryRequest};
 
     #[async_trait::async_trait]
