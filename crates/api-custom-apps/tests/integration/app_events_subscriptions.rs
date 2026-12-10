@@ -11,7 +11,7 @@ use agentic_core::delegation::TaskOutcome;
 use chrono::Utc;
 use entity::{app_event_subscriptions as subs, organizations};
 use oxy_custom_apps_data::event_store::subscriptions::listeners;
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };
@@ -142,7 +142,7 @@ async fn teardown_retires_the_environments_rows() {
     let app_id = app_of(&t, "subs-down", "b1", true, &[listener(on.clone())]).await;
     make_guest_staff();
     let app = app_row(&t.db, app_id).await;
-    ops::create(&t.db, &app, &sandbox("a1"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("a1"), &t.guest())
         .await
         .expect("create the sandbox");
     publish_sandbox(&t, "subs-down", "sbx-1", "a1", &[listener(on)]).await;
@@ -150,7 +150,7 @@ async fn teardown_retires_the_environments_rows() {
     assert_eq!(all.len(), 3, "{all:?}");
     assert!(all.iter().any(|r| r.starts_with("dev-a1/")));
 
-    let run_id = ops::begin_delete(
+    let run_id = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),

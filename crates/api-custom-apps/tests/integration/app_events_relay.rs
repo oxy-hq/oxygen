@@ -645,7 +645,7 @@ async fn a_relayed_event_reaches_each_listener_once() {
         let b = r.listener("relay-b", &types).await;
         let id = r.publish_event("production", EVENT, "statement:1", 0).await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -674,16 +674,20 @@ async fn relaying_again_after_a_crash_is_a_no_op() {
         let claim = outbox::claim(&r.t.db, r.org(), &OutboxTarget::Production, 500)
             .await
             .expect("claim");
-        let (first, discard) =
-            relay_rows(&r.t.db, r.org(), &OutboxTarget::Production, claim.rows())
-                .await
-                .expect("relay the claimed rows");
+        let (first, discard) = relay_rows(
+            (&r.t.db, crate::QUEUE),
+            r.org(),
+            &OutboxTarget::Production,
+            claim.rows(),
+        )
+        .await
+        .expect("relay the claimed rows");
         assert_eq!(first.deliveries, 2);
         assert!(discard.is_empty(), "the stored event points at its row");
         claim.release().await.expect("release");
         assert_eq!(r.waiting().await, 1, "the row is still waiting");
 
-        let again = relay_once(&r.t.db, r.org(), "production")
+        let again = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay again");
         assert_eq!(again, RelayStats::default(), "the event was already stored");
@@ -701,8 +705,8 @@ async fn concurrent_relays_deliver_once() {
         let id = r.publish_event("production", EVENT, "statement:1", 0).await;
 
         let (one, two) = tokio::join!(
-            relay_once(&r.t.db, r.org(), "production"),
-            relay_once(&r.t.db, r.org(), "production"),
+            relay_once(&r.t.db, crate::QUEUE, r.org(), "production"),
+            relay_once(&r.t.db, crate::QUEUE, r.org(), "production"),
         );
         let (one, two) = (one.expect("relay one"), two.expect("relay two"));
         assert_eq!(one.relayed + two.relayed, 1, "{one:?} {two:?}");
@@ -718,7 +722,7 @@ async fn an_event_with_no_listeners_is_stored() {
         r.listener("relay-a", &[r.event_type(EVENT)]).await;
         let id = r.publish_event("production", QUIET, "report:1", 0).await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -748,7 +752,7 @@ async fn an_undeclared_name_is_stored_with_a_relay_error_and_not_delivered() {
             .publish_event("production", "not.declared", "k:1", 0)
             .await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -788,7 +792,7 @@ async fn an_unknown_revision_is_a_relay_error() {
         };
         r.publish_row(&r.store.writer, &row).await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(stats.rejected, 1, "{stats:?}");
@@ -819,7 +823,7 @@ async fn an_event_at_the_previous_revision_delivers_after_a_newer_one_goes_live(
             .expect("production declares it");
         assert_eq!(live.revision, 2, "revision 2 is live");
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(stats.relayed, 1, "{stats:?}");
@@ -861,7 +865,7 @@ async fn a_forged_id_is_stored_under_the_derived_id_and_the_real_event_still_del
         };
         r.publish_row(&r.store.writer, &forged).await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -882,7 +886,7 @@ async fn a_forged_id_is_stored_under_the_derived_id_and_the_real_event_still_del
 
         let honest = r.publish_event("production", EVENT, "statement:1", 0).await;
         assert_eq!(honest, real);
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(stats.relayed, 1, "the real event was not taken: {stats:?}");
@@ -930,7 +934,7 @@ async fn a_squatted_id_does_not_stop_the_real_event() {
         assert_eq!(honest, real);
         assert_eq!(r.waiting().await, 2, "both rows landed");
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -1007,7 +1011,7 @@ async fn an_oversized_payload_is_refused_and_does_not_block_the_batch() {
         }
         let normal = r.publish_event("production", EVENT, "statement:1", 0).await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -1053,7 +1057,7 @@ async fn a_production_store_row_claiming_staging_is_rejected() {
         r.events_switch(a, "staging", true).await;
         let claimed = r.publish_event("staging", EVENT, "statement:1", 0).await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -1099,7 +1103,7 @@ async fn a_row_from_a_writer_with_no_app_is_dropped() {
         r.store.ensure_extra_writer(&orphan, r.workspace).await;
         let id = r.publish_as(&orphan, "production", EVENT, "k:1", 0).await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -1126,7 +1130,7 @@ async fn staging_with_the_switch_off_holds_the_delivery() {
     with_relay(|r| async move {
         let a = r.listener("relay-a", &[r.event_type(EVENT)]).await;
 
-        let stats = fan_out(&r.t.db, &[r.staging_event("statement:1")])
+        let stats = fan_out(&r.t.db, crate::QUEUE, &[r.staging_event("statement:1")])
             .await
             .expect("fan out");
         assert_eq!(stats.deliveries, 1);
@@ -1143,7 +1147,7 @@ async fn staging_with_the_switch_off_holds_the_delivery() {
 
         // With the switch on, the next event is delivered in staging.
         r.events_switch(a, "staging", true).await;
-        fan_out(&r.t.db, &[r.staging_event("statement:2")])
+        fan_out(&r.t.db, crate::QUEUE, &[r.staging_event("statement:2")])
             .await
             .expect("fan out");
         let tasks = r.event_tasks().await;
@@ -1168,7 +1172,7 @@ async fn a_listener_app_without_that_environment_is_held() {
             .await
             .expect("drop b's staging");
 
-        fan_out(&r.t.db, &[r.staging_event("statement:1")])
+        fan_out(&r.t.db, crate::QUEUE, &[r.staging_event("statement:1")])
             .await
             .expect("fan out");
         let deliveries = r.deliveries().await;
@@ -1194,7 +1198,7 @@ async fn a_delayed_event_waits() {
         r.publish_event("production", EVENT, "statement:1", 600)
             .await;
 
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         let tasks = r.event_tasks().await;
@@ -1246,10 +1250,10 @@ async fn a_queued_relay_runs_once_per_org_and_environment() {
         r.listener("relay-a", &[r.event_type(EVENT)]).await;
         r.publish_event("production", EVENT, "statement:1", 0).await;
 
-        enqueue_relay(&r.t.db, r.org(), "production")
+        enqueue_relay(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("queue");
-        enqueue_relay(&r.t.db, r.org(), "production")
+        enqueue_relay(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("queue again");
         let queued = r.relay_tasks().await;
@@ -1260,7 +1264,10 @@ async fn a_queued_relay_runs_once_per_org_and_environment() {
         assert_eq!(payload.org_id, r.org());
         assert_eq!(payload.environment, "production");
 
-        let executor = RelayExecutor { db: r.t.db.clone() };
+        let executor = RelayExecutor {
+            db: r.t.db.clone(),
+            queue: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        };
         let mut running = executor
             .execute(TaskAssignment {
                 task_id: task_id.clone(),
@@ -1291,14 +1298,23 @@ async fn the_sweep_queues_a_relay_for_a_due_mark() {
             .await
             .expect("mark");
         assert_eq!(
-            sweep_once(&r.t.db).await.expect("sweep").queued,
+            sweep_once(&r.t.db, crate::QUEUE)
+                .await
+                .expect("sweep")
+                .queued,
             0,
             "the nudge's minute"
         );
         assert!(r.relay_tasks().await.is_empty());
 
         set_mark(&r, Some(120), None).await;
-        assert_eq!(sweep_once(&r.t.db).await.expect("sweep").queued, 1);
+        assert_eq!(
+            sweep_once(&r.t.db, crate::QUEUE)
+                .await
+                .expect("sweep")
+                .queued,
+            1
+        );
         let queued = r.relay_tasks().await;
         assert_eq!(queued.len(), 1, "{queued:?}");
         assert_eq!(queued[0].1["payload"]["org_id"], json!(r.org().to_string()));
@@ -1318,7 +1334,7 @@ async fn a_flag_off_orgs_relay_does_nothing() {
         one_version_behind(&r).await;
         let before = r.tenant().await.platform_schema_version;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("a flag-off pass succeeds");
         assert_eq!(stats, RelayStats::default());
@@ -1355,19 +1371,28 @@ async fn without_a_staging_branch_a_branch_pass_drains_quietly() {
                 .await
                 .expect("a due mark");
         }
-        assert_eq!(sweep_once(&r.t.db).await.expect("sweep").queued, 1);
+        assert_eq!(
+            sweep_once(&r.t.db, crate::QUEUE)
+                .await
+                .expect("sweep")
+                .queued,
+            1
+        );
         let queued = r.relay_tasks().await;
         assert_eq!(queued.len(), 1, "{queued:?}");
         assert_eq!(queued[0].1["payload"]["environment"], json!("staging"));
 
         for environment in ["dev-a1b2c3", "nowhere"] {
-            let stats = relay_once(&r.t.db, r.org(), environment)
+            let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), environment)
                 .await
                 .unwrap_or_else(|e| panic!("{environment}: {e}"));
             assert_eq!(stats, RelayStats::default(), "{environment}");
         }
 
-        let executor = RelayExecutor { db: r.t.db.clone() };
+        let executor = RelayExecutor {
+            db: r.t.db.clone(),
+            queue: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        };
         let payload = RelayPayload {
             org_id: r.org(),
             environment: "staging".into(),
@@ -1405,7 +1430,10 @@ async fn without_a_staging_branch_a_branch_pass_drains_quietly() {
             .await
             .expect("clear this org's queued relay");
         assert_eq!(
-            sweep_once(&r.t.db).await.expect("sweep").queued,
+            sweep_once(&r.t.db, crate::QUEUE)
+                .await
+                .expect("sweep")
+                .queued,
             0,
             "a drained mark is not queued again"
         );
@@ -1454,7 +1482,14 @@ async fn one_version_behind(r: &Relay) {
 /// would have brought current — and queued nothing, though a row waits.
 async fn assert_swept_without_touching_the_store(r: &Relay, why: &str) {
     let before = r.tenant().await.platform_schema_version;
-    assert_eq!(sweep_once(&r.t.db).await.expect("sweep").queued, 0, "{why}");
+    assert_eq!(
+        sweep_once(&r.t.db, crate::QUEUE)
+            .await
+            .expect("sweep")
+            .queued,
+        0,
+        "{why}"
+    );
     assert!(r.relay_tasks().await.is_empty(), "{why}: nothing queued");
     assert_eq!(
         r.tenant().await.platform_schema_version,
@@ -1507,7 +1542,7 @@ async fn a_pass_that_empties_the_outbox_marks_it_drained() {
         marks::mark_published(&r.t.db, r.org(), "production")
             .await
             .expect("mark");
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         let mark = r.mark().await.expect("the mark");
@@ -1574,9 +1609,9 @@ async fn a_relay_that_keeps_failing_alarms_once_its_work_has_waited_five_minutes
         let published = backdate_mark(&r, "published_at", 120).await;
         let pending = backdate_mark(&r, "pending_since", 120).await;
 
-        let swept = sweep_once(&r.t.db).await.expect("sweep");
+        let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
         assert_eq!((swept.queued, swept.stale.len()), (1, 0), "{swept:?}");
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect_err("the pass fails");
         let mark = r.mark().await.expect("the mark");
@@ -1586,14 +1621,14 @@ async fn a_relay_that_keeps_failing_alarms_once_its_work_has_waited_five_minutes
             Some(pending),
             "still waiting since then"
         );
-        let swept = sweep_once(&r.t.db).await.expect("sweep");
+        let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
         assert_eq!(
             (swept.queued, swept.stale.len()),
             (0, 0),
             "the reopen has the nudge's minute: {swept:?}"
         );
         backdate_mark(&r, "published_at", 120).await;
-        let swept = sweep_once(&r.t.db).await.expect("sweep");
+        let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
         assert_eq!(
             (swept.queued, swept.stale.len()),
             (1, 0),
@@ -1601,7 +1636,7 @@ async fn a_relay_that_keeps_failing_alarms_once_its_work_has_waited_five_minutes
         );
 
         let pending = backdate_mark(&r, "pending_since", 6 * 60).await;
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect_err("the pass fails again");
         assert_eq!(
@@ -1609,14 +1644,14 @@ async fn a_relay_that_keeps_failing_alarms_once_its_work_has_waited_five_minutes
             Some(pending),
             "a failure does not restart the wait"
         );
-        let swept = sweep_once(&r.t.db).await.expect("sweep");
+        let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
         assert_eq!(
             swept.stale,
             [r.org()],
             "the alarm, though the failure stamped the mark just now"
         );
         backdate_mark(&r, "published_at", 120).await;
-        let swept = sweep_once(&r.t.db).await.expect("sweep");
+        let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
         assert_eq!(swept.queued, 1, "and queued again: {swept:?}");
         assert_eq!(swept.stale, [r.org()], "{swept:?}");
         assert_eq!(r.waiting().await, 1, "the row still waits");
@@ -1646,7 +1681,7 @@ async fn continuous_publishes_keep_the_time_work_began_waiting() {
         assert_eq!(mark.pending_since, Some(pending), "{mark:?}");
         assert!(mark.published_at > pending, "{mark:?}");
 
-        let swept = sweep_once(&r.t.db).await.expect("sweep");
+        let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
         assert_eq!(swept.stale, [r.org()], "{swept:?}");
         assert_eq!(swept.queued, 0, "the publish's own nudge has its minute");
     })
@@ -1664,7 +1699,7 @@ async fn a_drain_clears_the_time_work_began_waiting() {
             .await
             .expect("mark");
         assert!(r.mark().await.expect("the mark").pending_since.is_some());
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         let drained = r.mark().await.expect("the mark");
@@ -1684,13 +1719,13 @@ async fn a_drain_clears_the_time_work_began_waiting() {
         assert!(Some(since) > drained.drained_at, "{again:?}");
 
         // Drained again, then a pass that fails on a row nothing marked.
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(r.mark().await.expect("the mark").pending_since, None);
         r.publish_event("production", EVENT, "statement:2", 0).await;
         fail_every_relay(&r).await;
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect_err("the pass fails");
         let reopened = r.mark().await.expect("the mark");
@@ -1724,7 +1759,7 @@ async fn a_pass_that_began_before_a_failure_cannot_drain_its_reopen() {
         let b_started = marks::platform_now(&r.t.db).await.expect("now");
         // A fails and reopens the mark.
         fail_every_relay(&r).await;
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect_err("A fails");
         let reopened = r.mark().await.expect("the mark");
@@ -1793,7 +1828,7 @@ async fn a_pass_beside_a_hung_holder_never_drains_and_still_alarms() {
                     Utc::now().fixed_offset() - since > chrono::Duration::minutes(9),
                     "{why}: the wait follows the hung row: {mark:?}"
                 );
-                let swept = sweep_once(&r.t.db).await.expect("sweep");
+                let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
                 assert_eq!(swept.stale, [r.org()], "{why}: the alarm");
             }
         };
@@ -1804,7 +1839,7 @@ async fn a_pass_beside_a_hung_holder_never_drains_and_still_alarms() {
             .expect("hold the row");
         assert_eq!(held.rows().len(), 1);
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("an empty pass");
         assert_eq!(stats, RelayStats::default());
@@ -1814,7 +1849,7 @@ async fn a_pass_beside_a_hung_holder_never_drains_and_still_alarms() {
         marks::mark_published(&r.t.db, r.org(), "production")
             .await
             .expect("mark");
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("a short pass");
         assert_eq!(stats.relayed, 1, "{stats:?}");
@@ -1855,7 +1890,7 @@ async fn overlapping_passes_under_steady_publishing_do_not_pin_the_wait() {
             .expect("mark");
         let before = marks::platform_now(&r.t.db).await.expect("now");
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("the next pass");
         assert_eq!(stats.relayed, 1, "{stats:?}");
@@ -1869,7 +1904,7 @@ async fn overlapping_passes_under_steady_publishing_do_not_pin_the_wait() {
             since > pending && before.fixed_offset() - since < chrono::Duration::minutes(1),
             "the wait moved up to the held row, seconds old: {mark:?}"
         );
-        let swept = sweep_once(&r.t.db).await.expect("sweep");
+        let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
         assert!(swept.stale.is_empty(), "{swept:?}");
         held.release().await.expect("release");
     })
@@ -1948,7 +1983,9 @@ async fn a_backlog_past_a_batch_still_alarms() {
         backdate_mark(&r, "published_at", 600).await;
         backdate_mark(&r, "pending_since", 600).await;
 
-        let stats = relay_once(db, r.org(), "production").await.expect("relay");
+        let stats = relay_once(db, crate::QUEUE, r.org(), "production")
+            .await
+            .expect("relay");
         assert_eq!(stats.relayed, BATCH as usize, "{stats:?}");
         let mark = r.mark().await.expect("the mark");
         assert_eq!(mark.drained_at, None, "a full batch never drains");
@@ -1957,7 +1994,7 @@ async fn a_backlog_past_a_batch_still_alarms() {
             Utc::now().fixed_offset() - since > chrono::Duration::minutes(9),
             "the wait follows the oldest row left: {mark:?}"
         );
-        let swept = sweep_once(db).await.expect("sweep");
+        let swept = sweep_once(db, crate::QUEUE).await.expect("sweep");
         assert_eq!(swept.stale, [r.org()], "{swept:?}");
     })
     .await;
@@ -1979,7 +2016,7 @@ async fn a_pass_that_relayed_everything_older_moves_the_wait_up_to_its_start() {
         let published = backdate_mark(&r, "published_at", -60).await;
         let before = marks::platform_now(&r.t.db).await.expect("now");
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(stats.relayed, 1, "{stats:?}");
@@ -1994,7 +2031,7 @@ async fn a_pass_that_relayed_everything_older_moves_the_wait_up_to_its_start() {
             since >= before && since > pending,
             "the wait moved up to the pass's start: {mark:?}, pass began after {before}"
         );
-        let swept = sweep_once(&r.t.db).await.expect("sweep");
+        let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
         assert!(swept.stale.is_empty(), "{swept:?}");
     })
     .await;
@@ -2061,7 +2098,9 @@ async fn a_full_batch_queues_the_next_relay() {
         marks::mark_published(db, r.org(), "production")
             .await
             .expect("mark");
-        let stats = relay_once(db, r.org(), "production").await.expect("relay");
+        let stats = relay_once(db, crate::QUEUE, r.org(), "production")
+            .await
+            .expect("relay");
         assert_eq!(stats.relayed, BATCH as usize, "{stats:?}");
         assert_eq!(r.waiting().await, 1, "one row is left for the next pass");
         let queued = r.relay_tasks().await;
@@ -2073,7 +2112,7 @@ async fn a_full_batch_queues_the_next_relay() {
         );
 
         // A pass that drained the outbox queues nothing more.
-        let rest = relay_once(db, r.org(), "production")
+        let rest = relay_once(db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay the rest");
         assert_eq!(rest.relayed, 1);
@@ -2203,7 +2242,7 @@ async fn the_relay_never_reads_a_body() {
         )
         .await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -2271,7 +2310,7 @@ async fn the_relay_never_reads_a_body() {
 async fn an_events_body_stays_in_the_store_until_retention_deletes_it() {
     with_relay(|r| async move {
         let id = r.publish_event("production", QUIET, "report:1", 0).await;
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(bodies(&r, id).await, 1, "relayed, the body stays");
@@ -2323,7 +2362,7 @@ async fn retention_deletes_old_relayed_bodies_no_event_points_at() {
         let expired = r
             .publish_event("production", QUIET, "report:expired", 0)
             .await;
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         let waiting = r
@@ -2368,7 +2407,7 @@ async fn retention_deletes_old_relayed_bodies_no_event_points_at() {
 async fn retention_keeps_an_event_whose_store_it_cannot_reach() {
     with_relay(|r| async move {
         let id = r.publish_event("production", QUIET, "report:1", 0).await;
-        relay_once(&r.t.db, r.org(), "production")
+        relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         age_event(&r, id, 31).await;

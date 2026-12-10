@@ -63,6 +63,7 @@ use super::super::stalled::{self, Runner};
 use super::super::store::{self, AttemptKey};
 use super::super::{design_system, functions, settled, validation};
 use super::job::{self, Limits, ProductionRef};
+use crate::task_queue::OnQueue;
 use oxy_custom_apps::environments as custom_apps_environments;
 use oxy_custom_apps_runtime::function_runs::CheckRuns;
 
@@ -207,12 +208,13 @@ const BY_HAND: &str = ", by hand";
 /// Take `request`'s attempt of `build`'s checks in `environment` for the
 /// runner it names.
 pub async fn claim(
-    (db, runs): (&DatabaseConnection, &dyn CheckRuns),
+    (on, runs): (OnQueue<'_>, &dyn CheckRuns),
     (app, build): (&apps::Model, &app_builds::Model),
     request: &ClaimRequest,
     environment: CheckEnvironment,
     by: Claimant<'_>,
 ) -> Result<ClaimAnswer, ChecksError> {
+    let db = on.db;
     let named = runner_named(&request.runner)?;
     let key = super::attempt_of(db, build, environment, request.attempt).await?;
     let org = organizations::Entity::find_by_id(app.org_id)
@@ -220,7 +222,7 @@ pub async fn claim(
         .await?
         .ok_or(ChecksError::NotFound)?;
     let runner = by.runner(named, Utc::now());
-    let serving = take((db, runs), (app, build), &key, environment, &runner).await?;
+    let serving = take((on, runs), (app, build), &key, environment, &runner).await?;
     let rows = store::rows_of(db, &key).await?;
     tracing::info!(app_id = %app.id, build = %build.build_id, attempt = key.attempt,
         environment = environment.name(), runner = %runner.label,
@@ -260,12 +262,13 @@ pub async fn claim(
 /// platform decides. Answers whether the attempt's environment still serves
 /// the build.
 async fn take(
-    (db, runs): (&DatabaseConnection, &dyn CheckRuns),
+    (on, runs): (OnQueue<'_>, &dyn CheckRuns),
     (app, build): (&apps::Model, &app_builds::Model),
     key: &AttemptKey,
     environment: CheckEnvironment,
     runner: &Runner,
 ) -> Result<bool, ChecksError> {
+    let db = on.db;
     let txn = db.begin().await?;
     let rows = store::lock_rows(&txn, key).await?;
     if rows.is_empty() {
@@ -293,7 +296,7 @@ async fn take(
     let settled = store::settled_by(&txn, key, &rows).await?;
     txn.commit().await?;
     if settled {
-        settled::on_staging_attempt_settled(db, app, build, key).await;
+        settled::on_staging_attempt_settled(on, app, build, key).await;
     }
     Ok(serving)
 }

@@ -12,12 +12,16 @@
 
 use entity::{app_event_subscriptions as subs, apps};
 use oxy_custom_apps_data::events::table::TableRef;
-use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
+use sea_orm::{
+    ColumnTrait, DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait, QueryFilter,
+};
 use serde::Serialize;
 
 use super::breaker;
 use super::publish::{PublishError, publish_backfill};
 use super::reader::{ReadError, reader};
+use crate::task_queue::OnQueue;
+use agentic_core::task_queue::TaskQueue;
 use oxy_custom_apps_data::event_store::table_cursors::{self as cursors, force_place};
 
 /// One table a resync moved.
@@ -103,7 +107,7 @@ pub async fn sharers(
 
 /// Resync `function` of `app` in `environment`.
 pub async fn resync(
-    db: &DatabaseConnection,
+    (db, queue): (&DatabaseConnection, &dyn TaskQueue<DatabaseTransaction>),
     app: &apps::Model,
     function: &str,
     environment: &str,
@@ -164,7 +168,7 @@ pub async fn resync(
         force_place(db, cursor.id, head).await?;
         if backfill {
             let listener = (app.id, function.to_string());
-            match publish_backfill(db, &cursor, &table, head, listener).await {
+            match publish_backfill(OnQueue { db, queue }, &cursor, &table, head, listener).await {
                 Ok(_) => report.queued += 1,
                 Err(PublishError::NoStore) => {}
                 Err(e) => return Err(ResyncError::Failed(e.to_string())),

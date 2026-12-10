@@ -32,13 +32,14 @@ use entity::{api_tokens, apps};
 use oxy_surface_core::audit::{AuditContext, TxnAuditSink};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait, Statement,
-    TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait,
+    Statement, TransactionTrait,
 };
 use uuid::Uuid;
 
 use super::delete::{self, Expect};
 use super::{SandboxError, TeardownReason};
+use crate::task_queue::OnQueue;
 use oxy_custom_apps::sandbox_token_audit::{QueuedTeardown, SandboxTokenAudit};
 
 /// Ended tokens handled per pass; the next pass continues. Each holds at most
@@ -126,12 +127,12 @@ async fn ended_tokens<C: ConnectionTrait>(
 /// cannot be deleted is logged and left for the next pass; only a failed read
 /// of the list fails the pass.
 pub(super) async fn sweep(
-    (db, audit): (&DatabaseConnection, &dyn SandboxTokenAudit),
+    (on, audit): (OnQueue<'_>, &dyn SandboxTokenAudit),
     now: DateTime<Utc>,
 ) -> Result<usize, DbErr> {
     let mut queued = 0;
-    for (token_id, sandboxes) in ended_tokens(db, now - grace(), TOKENS_PER_PASS).await? {
-        match delete_sandboxes_of((db, audit), token_id, &sandboxes, now).await {
+    for (token_id, sandboxes) in ended_tokens(on.db, now - grace(), TOKENS_PER_PASS).await? {
+        match delete_sandboxes_of((on, audit), token_id, &sandboxes, now).await {
             Ok(count) => queued += count,
             Err(e) => {
                 tracing::warn!(%token_id, error = %e,
@@ -153,7 +154,7 @@ struct Queued {
 /// sandboxes that is still what the pass selected, and record the event.
 /// Answers how many teardowns were queued; none writes nothing.
 async fn delete_sandboxes_of(
-    (db, audit): (&DatabaseConnection, &dyn SandboxTokenAudit),
+    (OnQueue { db, queue }, audit): (OnQueue<'_>, &dyn SandboxTokenAudit),
     token_id: Uuid,
     sandboxes: &[Selected],
     now: DateTime<Utc>,
@@ -174,7 +175,8 @@ async fn delete_sandboxes_of(
     };
     let mut queued = Vec::new();
     for sandbox in sandboxes {
-        queued.extend(delete_one(&txn, sandbox, token.id).await?);
+        let at = OnQueue { db: &txn, queue };
+        queued.extend(delete_one(at, sandbox, token.id).await?);
     }
     if queued.is_empty() {
         return Ok(0);
@@ -220,8 +222,8 @@ impl Queued {
 /// Mark one selected sandbox and queue its teardown, under its row lock.
 /// `None`: it moved on since the pass selected it — deleted, torn down, or
 /// created again under the name — or its app is gone.
-async fn delete_one<C: ConnectionTrait>(
-    txn: &C,
+async fn delete_one(
+    at: OnQueue<'_, DatabaseTransaction>,
     sandbox: &Selected,
     token: Uuid,
 ) -> Result<Option<Queued>, SandboxError> {
@@ -229,7 +231,7 @@ async fn delete_one<C: ConnectionTrait>(
         return Ok(None);
     };
     let app = apps::Entity::find_by_id(sandbox.app_id)
-        .one(txn)
+        .one(at.db)
         .await
         .map_err(|e| SandboxError::db("load the app", e))?;
     let Some(app) = app else { return Ok(None) };
@@ -238,7 +240,7 @@ async fn delete_one<C: ConnectionTrait>(
         token,
     };
     let reason = TeardownReason::TokenEnded;
-    match delete::mark_and_queue(txn, &app, &environment, None, reason, expect).await {
+    match delete::mark_and_queue(at, &app, &environment, None, reason, expect).await {
         Ok(Some(deletion)) if deletion.queued => Ok(Some(Queued {
             app,
             environment,

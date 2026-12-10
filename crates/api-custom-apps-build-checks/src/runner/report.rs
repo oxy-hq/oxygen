@@ -65,6 +65,7 @@ use super::super::kind::{
 use super::super::production::failed;
 use super::super::store::{AttemptKey, Finished};
 use super::super::{dto, settled, store};
+use crate::task_queue::OnQueue;
 
 /// The largest detail one check may store, serialized.
 pub const MAX_DETAIL_BYTES: usize = 256 * 1024;
@@ -278,12 +279,13 @@ async fn write(
 /// `environment`, each unless its check already has one, and answer where the
 /// attempt stands. `by` says whose report it is ([`ReportedBy`]).
 pub async fn report(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     (app, build): (&apps::Model, &app_builds::Model),
     request: &ReportRequest,
     environment: CheckEnvironment,
     by: ReportedBy<'_>,
 ) -> Result<ReportAnswer, ChecksError> {
+    let db = on.db;
     let verdicts: Vec<(CheckKind, Outcome)> = request
         .checks
         .iter()
@@ -301,9 +303,9 @@ pub async fn report(
             "build checks: verdict reported");
     }
     if finished.settled {
-        settled::on_staging_attempt_settled(db, app, build, &key).await;
+        settled::on_staging_attempt_settled(on, app, build, &key).await;
     }
-    failed::after_report(db, (app, build), &key, &finished.wrote, &verdicts).await;
+    failed::after_report(on, (app, build), &key, &finished.wrote, &verdicts).await;
     let rows = store::rows_of(db, &key).await?;
     Ok(ReportAnswer {
         state: dto::attempt_state(&rows, Utc::now()),

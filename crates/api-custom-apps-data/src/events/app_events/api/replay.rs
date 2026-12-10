@@ -25,6 +25,7 @@ use super::queue::Queuer;
 use super::reply::ApiError;
 use crate::app_events::retention::RETENTION_DAYS;
 use crate::app_events::stores::Stores;
+use crate::task_queue::OnQueue;
 
 /// The most events one call replays.
 const BATCH: i64 = 500;
@@ -63,7 +64,8 @@ const CANDIDATES: &str = "\
 const NOT_DELIVERED: &str = "NOT EXISTS (SELECT 1 FROM app_event_deliveries d \
    WHERE d.event_id = e.id AND d.app_id = $6 AND d.function_name = $7)";
 
-pub(super) async fn replay(db: &DatabaseConnection, r: &Replay) -> Result<ReplayReply, ApiError> {
+pub(super) async fn replay(on: OnQueue<'_>, r: &Replay) -> Result<ReplayReply, ApiError> {
+    let db = on.db;
     let read = |e| ApiError::db("read the events to replay", e);
     let existing = count(db, r, &format!("{CANDIDATES} AND NOT {NOT_DELIVERED}"))
         .await
@@ -91,7 +93,7 @@ pub(super) async fn replay(db: &DatabaseConnection, r: &Replay) -> Result<Replay
     let count = if r.dry_run {
         kept.len() as u64
     } else {
-        create(db, r, &kept)
+        create(on, r, &kept)
             .await
             .map_err(|e| ApiError::db("replay", e))?
     };
@@ -167,13 +169,9 @@ fn body_key(event: &app_events::Model) -> OutboxKey {
 /// A pending delivery of each of `events` to the listener, its task queued,
 /// in one transaction; how many were created (one a concurrent replay made
 /// first is left alone).
-async fn create(
-    db: &DatabaseConnection,
-    r: &Replay,
-    events: &[app_events::Model],
-) -> Result<u64, DbErr> {
-    let txn = db.begin().await?;
-    let mut queuer = Queuer::new(db, r.org_id);
+async fn create(on: OnQueue<'_>, r: &Replay, events: &[app_events::Model]) -> Result<u64, DbErr> {
+    let txn = on.db.begin().await?;
+    let mut queuer = Queuer::new(on, r.org_id);
     let mut created = 0;
     for event in events {
         let id = Uuid::new_v4();

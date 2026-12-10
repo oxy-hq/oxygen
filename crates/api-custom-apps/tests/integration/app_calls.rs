@@ -468,7 +468,7 @@ async fn a_send_is_relayed_to_the_one_function_and_runs_as_a_call() {
 
         let sent = answer(&t.org_slug, &sender, "go", json!({ "app": callee, "fn": "handle" })).await;
         let event_id: uuid::Uuid = sent["eventId"].as_str().expect("an event id").parse().unwrap();
-        relay_once(&t.db, t.org_id, "production").await.expect("relay");
+        relay_once(&t.db, crate::QUEUE, t.org_id, "production").await.expect("relay");
 
         let delivery = entity::app_event_deliveries::Entity::find()
             .filter(entity::app_event_deliveries::Column::EventId.eq(event_id))
@@ -549,7 +549,7 @@ async fn a_send_to_a_function_that_is_not_callable_is_stored_and_delivered_to_no
             .expect("an event id")
             .parse()
             .unwrap();
-        relay_once(&t.db, t.org_id, "production")
+        relay_once(&t.db, crate::QUEUE, t.org_id, "production")
             .await
             .expect("relay");
 
@@ -705,7 +705,7 @@ async fn a_forged_send_row_is_refused_by_the_relay_and_a_declared_one_is_deliver
         let forged = forge(&fx, &rogue, &name("go"), "f1", Some("user:evil"), None).await;
         let wrong_fn = forge(&fx, &honest, &name("ghost"), "f2", Some("user:evil"), None).await;
         let declared = forge(&fx, &honest, &name("go"), "f3", Some("user:evil"), None).await;
-        relay_once(&t.db, t.org_id, "production")
+        relay_once(&t.db, crate::QUEUE, t.org_id, "production")
             .await
             .expect("relay");
 
@@ -784,7 +784,7 @@ async fn a_send_named_task_with_the_event_trigger_is_killed() {
             None,
         )
         .await;
-        relay_once(&t.db, t.org_id, "production")
+        relay_once(&t.db, crate::QUEUE, t.org_id, "production")
             .await
             .expect("relay");
         let delivery = entity::app_event_deliveries::Entity::find()
@@ -858,7 +858,7 @@ async fn a_send_row_without_an_invoker_runs_as_the_system_whatever_its_actor() {
         let actor = t.guest_id.to_string();
         let name = oxy_custom_apps::calls::send_name(&callee, "handle", "go");
         let id = forge(&fx, &sender, &name, "k", Some(&actor), Some(uuid::Uuid::new_v4())).await;
-        relay_once(&t.db, t.org_id, "production").await.expect("relay");
+        relay_once(&t.db, crate::QUEUE, t.org_id, "production").await.expect("relay");
         let delivery = entity::app_event_deliveries::Entity::find()
             .filter(entity::app_event_deliveries::Column::EventId.eq(id))
             .one(&t.db)

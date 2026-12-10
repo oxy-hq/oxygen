@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use super::reply::{ApiError, environment};
 use crate::app_events::table_watch::resync::{self, ResyncError};
+use crate::task_queue::OnQueue;
 
 /// The audit action of a resync.
 pub const RESYNCED: &str = "app.events.table_resync";
@@ -146,7 +147,7 @@ pub(super) async fn sharers_of(
 /// names the apps sharing the cursor that the caller may not manage: any, and
 /// nothing moves, since they would silently skip what changed meanwhile.
 pub(super) async fn resync(
-    db: &DatabaseConnection,
+    OnQueue { db, queue }: OnQueue<'_>,
     actor: &RequestActor,
     app: &apps::Model,
     body: &ResyncBody,
@@ -160,19 +161,24 @@ pub(super) async fn resync(
         .ok_or_else(|| ApiError::BadRequest("missing_field", "`function` is required".into()))?;
     let environment = environment(body.environment.as_deref())?.name();
     shared_cursor_refusal(&refused, &app.slug)?;
-    let report = resync::resync(db, app, function, &environment, body.backfill, body.dry_run)
-        .await
-        .map_err(|e| match e {
-            ResyncError::NothingWatched { .. } => {
-                ApiError::NotFound("no_table_watch", e.to_string())
-            }
-            ResyncError::NoAirhouse => ApiError::Conflict("no_airhouse", e.to_string()),
-            ResyncError::NoCursor(_) => ApiError::Conflict("no_cursor_yet", e.to_string()),
-            ResyncError::Failed(message) => {
-                tracing::error!(error = %message, "app events api: resync failed");
-                ApiError::Internal("could not resync; retry shortly".into())
-            }
-        })?;
+    let report = resync::resync(
+        (db, queue),
+        app,
+        function,
+        &environment,
+        body.backfill,
+        body.dry_run,
+    )
+    .await
+    .map_err(|e| match e {
+        ResyncError::NothingWatched { .. } => ApiError::NotFound("no_table_watch", e.to_string()),
+        ResyncError::NoAirhouse => ApiError::Conflict("no_airhouse", e.to_string()),
+        ResyncError::NoCursor(_) => ApiError::Conflict("no_cursor_yet", e.to_string()),
+        ResyncError::Failed(message) => {
+            tracing::error!(error = %message, "app events api: resync failed");
+            ApiError::Internal("could not resync; retry shortly".into())
+        }
+    })?;
     if !body.dry_run {
         let entry = AuditEntry::for_request(actor, RESYNCED)
             .org(app.org_id)

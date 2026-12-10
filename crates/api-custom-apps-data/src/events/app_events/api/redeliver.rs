@@ -18,6 +18,7 @@ use uuid::Uuid;
 
 use super::queue::Queuer;
 use super::reply::{ApiError, Counted};
+use crate::task_queue::OnQueue;
 
 /// What may be redelivered.
 pub(super) const REDELIVERABLE: [&str; 3] = ["dead", "expired", "held"];
@@ -45,10 +46,11 @@ const MATCHING: &str = "\
 
 /// Redeliver what `selection` names, or count it on a dry run.
 pub(super) async fn redeliver(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     selection: &Selection,
     dry_run: bool,
 ) -> Result<Counted, ApiError> {
+    let db = on.db;
     let total = matching(db, selection)
         .await
         .map_err(|e| ApiError::db("count deliveries", e))?;
@@ -60,7 +62,7 @@ pub(super) async fn redeliver(
             dry_run,
         });
     }
-    let queued = queue_batch(db, selection)
+    let queued = queue_batch(on, selection)
         .await
         .map_err(|e| ApiError::db("redeliver", e))?;
     Ok(Counted {
@@ -84,8 +86,8 @@ async fn matching(db: &DatabaseConnection, selection: &Selection) -> Result<u64,
 
 /// Lock a batch, queue each one's task and put it back to `pending`, in one
 /// transaction.
-async fn queue_batch(db: &DatabaseConnection, selection: &Selection) -> Result<u64, DbErr> {
-    let txn = db.begin().await?;
+async fn queue_batch(on: OnQueue<'_>, selection: &Selection) -> Result<u64, DbErr> {
+    let txn = on.db.begin().await?;
     let sql = format!(
         "SELECT d.id, e.type AS event_type {MATCHING} ORDER BY d.created_at, d.id LIMIT $7 \
          FOR UPDATE OF d"
@@ -93,7 +95,7 @@ async fn queue_batch(db: &DatabaseConnection, selection: &Selection) -> Result<u
     let rows = txn
         .query_all_raw(statement(&sql, selection, Some(BATCH)))
         .await?;
-    let mut queuer = Queuer::new(db, selection.org_id);
+    let mut queuer = Queuer::new(on, selection.org_id);
     let mut queued = 0;
     for row in rows {
         let id: Uuid = row.try_get("", "id")?;

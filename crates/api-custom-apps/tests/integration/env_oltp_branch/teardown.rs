@@ -203,7 +203,7 @@ async fn expiry_counts_from_the_fork_not_activity() {
         // Both were used a moment ago: activity is not what expires them.
         assert!(!is_deleting(&app, row.id, ENVIRONMENT).await);
 
-        let queued = sweep((&app.t.db, crate::token_audit()), now)
+        let queued = sweep((crate::env_on(&app.t.db), crate::token_audit()), now)
             .await
             .expect("sweep");
 
@@ -235,7 +235,7 @@ async fn a_sandbox_with_no_forking_plane_does_not_expire() {
         // The control: the same age, with a plane that does copy rows.
         let control = app_with_a_branch_sandbox_control(&app, &row).await;
 
-        sweep((&app.t.db, crate::token_audit()), now)
+        sweep((crate::env_on(&app.t.db), crate::token_audit()), now)
             .await
             .expect("sweep");
 
@@ -281,7 +281,7 @@ async fn leftover_airhouse_copies_expire_from_the_fork() {
         overlay_row(&app, &row, ENVIRONMENT, "shadow").await;
         overlay_row(&app, &row, SIBLING, "dropped").await;
 
-        sweep((&app.t.db, crate::token_audit()), now)
+        sweep((crate::env_on(&app.t.db), crate::token_audit()), now)
             .await
             .expect("sweep");
 
@@ -296,14 +296,9 @@ async fn leftover_airhouse_copies_expire_from_the_fork() {
 /// A third sandbox, `dev-c3`, 31 days past its fork and in OLTP `branch`.
 async fn app_with_a_branch_sandbox_control(app: &OltpApp, row: &apps::Model) -> String {
     let c3 = sandbox("c3");
-    oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops::create(
-        &app.t.db,
-        row,
-        &c3,
-        &app.t.guest(),
-    )
-    .await
-    .expect("create dev-c3");
+    crate::sandbox_create(&app.t.db, row, &c3, &app.t.guest())
+        .await
+        .expect("create dev-c3");
     set_planes(app, row, "dev-c3", json!({"oltp": "branch"})).await;
     set_fork_at(app, row.id, "dev-c3", Utc::now() - Duration::days(31)).await;
     "dev-c3".to_string()
@@ -324,11 +319,27 @@ async fn a_reset_between_select_and_delete_saves_the_sandbox() {
         set_fork_at(&app, row.id, ENVIRONMENT, now).await;
         let reason = TeardownReason::BranchExpired;
 
-        let saved = delete_if(&app.t.db, &row, &sandbox(HANDLE), None, reason, expect).await;
+        let saved = delete_if(
+            crate::env_on(&app.t.db),
+            &row,
+            &sandbox(HANDLE),
+            None,
+            reason,
+            expect,
+        )
+        .await;
         assert_eq!(saved.expect("the delete"), None, "nothing written");
         assert!(!is_deleting(&app, row.id, ENVIRONMENT).await);
 
-        let still = delete_if(&app.t.db, &row, &sandbox("b2"), None, reason, expect).await;
+        let still = delete_if(
+            crate::env_on(&app.t.db),
+            &row,
+            &sandbox("b2"),
+            None,
+            reason,
+            expect,
+        )
+        .await;
         let deletion = still.expect("the delete").expect("still forked before it");
         assert!(deletion.queued);
         assert!(is_deleting(&app, row.id, SIBLING).await, "the control");
@@ -362,7 +373,7 @@ async fn the_sweep_deletes_a_branch_no_sandbox_holds() {
             .await
             .expect("drop the sandbox's row");
 
-        sweep((&app.t.db, crate::token_audit()), Utc::now())
+        sweep((crate::env_on(&app.t.db), crate::token_audit()), Utc::now())
             .await
             .expect("sweep");
 

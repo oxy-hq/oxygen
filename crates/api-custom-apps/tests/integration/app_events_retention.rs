@@ -19,7 +19,7 @@ use oxy_custom_apps_data::events::{OxyEvent, event_id, qualified_type};
 use oxy_server::custom_apps_data_door::app_events::relay::RelayedEvent;
 use oxy_server::custom_apps_data_door::app_events::relay::testing::fan_out;
 use oxy_server::custom_apps_data_door::app_events::retention::{SweepStats, sweep_once, sweep_org};
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{OrgRef, PublishInput};
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend,
@@ -151,7 +151,9 @@ impl Fix {
             only_listener: None,
             invoker: None,
         };
-        fan_out(self.db(), &[event]).await.expect("fan out");
+        fan_out(self.db(), crate::QUEUE, &[event])
+            .await
+            .expect("fan out");
         id
     }
 
@@ -667,7 +669,7 @@ async fn teardown_deletes_the_environments_events_and_deliveries() {
     .app_id;
     make_guest_staff();
     let app = app_row(&t.db, app_id).await;
-    ops::create(&t.db, &app, &sandbox("r1"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("r1"), &t.guest())
         .await
         .expect("create the sandbox");
     publish_sandbox(
@@ -748,7 +750,7 @@ async fn teardown_deletes_the_environments_events_and_deliveries() {
         row.insert(&t.db).await.expect("seed a delivery");
     }
 
-    let run_id = ops::begin_delete(
+    let run_id = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("r1"),
@@ -837,7 +839,7 @@ async fn retiring_an_environment_deletes_its_outbox_mark() {
     make_guest_staff();
     for app_id in [a, b] {
         let app = app_row(&t.db, app_id).await;
-        ops::create(&t.db, &app, &sandbox("r1"), &t.guest())
+        crate::sandbox_create(&t.db, &app, &sandbox("r1"), &t.guest())
             .await
             .expect("create the sandbox");
     }

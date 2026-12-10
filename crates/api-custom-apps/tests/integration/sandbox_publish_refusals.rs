@@ -8,7 +8,7 @@
 use crate::publishing::publish_to;
 use axum::http::StatusCode;
 use entity::{app_builds, apps};
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{
     PublishError, PublishResult, PublishTarget,
 };
@@ -268,7 +268,7 @@ async fn a_sandbox_publish_is_refused_with_its_status_and_leaves_nothing_behind(
         "a sandbox publish never creates an app"
     );
 
-    ops::begin_delete(
+    crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),

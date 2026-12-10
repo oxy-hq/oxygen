@@ -21,6 +21,7 @@ use oxy_api_custom_apps_environments::custom_apps_nonproduction::staging_task::q
 use oxy_api_custom_apps_environments::custom_apps_sandboxes::publish::{
     SandboxBuild, queue_migrations,
 };
+use oxy_api_custom_apps_environments::task_queue::OnQueue;
 use oxy_custom_apps::app_migrations::oltp_install::{InstallError, InstallSummary};
 use oxy_custom_apps::app_migrations::types::{Applied, DeclaredMigration, MigrationError};
 use oxy_custom_apps::bundle_validation::BundleValidation;
@@ -264,7 +265,7 @@ impl PromoteMigrations for StorePromoteMigrations {
 
 /// Staging's tasks (`staging_task::queue_staging_migrations`) and a
 /// sandbox's (`custom_apps_sandboxes::publish::queue_migrations`), on the
-/// durable task queue.
+/// durable task queue ([`crate::runtime_host::task_queue`]).
 pub struct TaskQueuedMigrations;
 
 #[async_trait]
@@ -275,7 +276,12 @@ impl QueuedMigrations for TaskQueuedMigrations {
         build: StagingBuild<'_>,
         (oltp, airhouse): (&[DeclaredMigration], &[DeclaredMigration]),
     ) -> Vec<String> {
-        queue_staging_migrations(db, build, oltp, airhouse).await
+        let queue = crate::runtime_host::task_queue();
+        let on = OnQueue {
+            db,
+            queue: queue.as_ref(),
+        };
+        queue_staging_migrations(on, build, oltp, airhouse).await
     }
 
     async fn queue_sandbox(
@@ -293,7 +299,12 @@ impl QueuedMigrations for TaskQueuedMigrations {
             build_pk: built.build_pk,
             environment,
         };
-        queue_migrations(db, sandbox_build, oltp, airhouse).await
+        let queue = crate::runtime_host::task_queue();
+        let on = OnQueue {
+            db,
+            queue: queue.as_ref(),
+        };
+        queue_migrations(on, sandbox_build, oltp, airhouse).await
     }
 }
 

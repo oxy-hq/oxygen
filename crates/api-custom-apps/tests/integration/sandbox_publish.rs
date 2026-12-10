@@ -126,7 +126,7 @@ pub(crate) async fn app_with_two_sandboxes(t: &Tenant, slug: &str) -> apps::Mode
     unsafe { std::env::set_var("OXY_API_URL", "https://app-dev.oxygen-hq.com") };
     let app = app_row(&t.db, app).await;
     for handle in ["a1", "b2"] {
-        ops::create(&t.db, &app, &sandbox(handle), &t.guest())
+        crate::sandbox_create(&t.db, &app, &sandbox(handle), &t.guest())
             .await
             .expect("create the sandbox");
     }

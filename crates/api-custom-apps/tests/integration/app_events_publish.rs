@@ -615,7 +615,7 @@ async fn a_host_publish_is_signed_and_relays() {
             "every row carries the host's MAC: {rows:?}"
         );
 
-        let stats = relay_once(&p.t.db, p.org(), "production")
+        let stats = relay_once(&p.t.db, crate::QUEUE, p.org(), "production")
             .await
             .expect("relay");
         assert_eq!(

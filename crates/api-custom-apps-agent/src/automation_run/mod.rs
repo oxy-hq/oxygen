@@ -337,7 +337,7 @@ pub async fn start_automation_run(
             );
         }
     };
-    if let Err(e) = task::submit(&db, &queued).await {
+    if let Err(e) = task::submit(&db, state.run_queue.as_ref(), &queued).await {
         error!(run_id = %queued.run_id, error = %e, "automation run insert failed");
         return err(
             StatusCode::INTERNAL_SERVER_ERROR,

@@ -26,10 +26,13 @@
 //!   `custom_apps_gates::build_project_context`, which ignores the pin.)
 
 use agentic_core::delegation::TaskSpec;
+use agentic_core::run_queue::{NewRootRun, RunQueue, RunQueueError};
 use chrono::Utc;
 use entity::customer_app_procedure_runs::ActiveModel as ProcRunActiveModel;
 use oxy_config::model::AutomationConfig;
-use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection, DbErr, TransactionTrait};
+use sea_orm::{
+    ActiveModelTrait, ActiveValue, DatabaseConnection, DatabaseTransaction, DbErr, TransactionTrait,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as JsonValue;
 use uuid::Uuid;
@@ -125,8 +128,13 @@ impl ProcedureRunTask {
 /// for a task it can claim.
 ///
 /// Run row before queue row: `agentic_task_queue.run_id` references
-/// `agentic_runs.id`.
-pub async fn submit(db: &DatabaseConnection, task: &ProcedureRunTask) -> Result<(), DbErr> {
+/// `agentic_runs.id`. Both go through `queue`, the kernel `RunQueue` port
+/// `oxy-server` hands the surface's state (ac1f-5).
+pub async fn submit(
+    db: &DatabaseConnection,
+    queue: &dyn RunQueue<DatabaseTransaction>,
+    task: &ProcedureRunTask,
+) -> Result<(), DbErr> {
     let spec = task.spec()?;
     let task_id = task.run_id.to_string();
     let txn = db.begin().await?;
@@ -153,34 +161,36 @@ pub async fn submit(db: &DatabaseConnection, task: &ProcedureRunTask) -> Result<
     .insert(&txn)
     .await?;
 
-    agentic_runtime::crud::insert_run(
-        &txn,
-        &task_id,
-        &format!("procedure: {}", task.procedure_id),
-        None,
-        PROCEDURE_RUN_KIND,
-        Some(serde_json::json!({
+    let root = NewRootRun {
+        run_id: task_id,
+        workspace_id: task.workspace_id,
+        name: format!("procedure: {}", task.procedure_id),
+        source_type: PROCEDURE_RUN_KIND.to_string(),
+        metadata: Some(serde_json::json!({
             "workspace_id": task.workspace_id,
             "procedure_id": task.procedure_id,
             "user_id": task.user_id,
             "trigger": "custom_app",
         })),
-        task.workspace_id,
-    )
-    .await?;
-
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &task_id,
-        &task_id,
-        None,
-        &spec,
-        None,
-        agentic_core::airconductor::TaskScope::Global,
-    )
-    .await?;
+        spec,
+        policy: None,
+    };
+    queue
+        .submit_root(&txn, root)
+        .await
+        .map_err(run_queue_db_err)?;
 
     txn.commit().await
+}
+
+/// A run queue error as the `DbErr` the adapter raised, so the caller's error
+/// and its text are what the runtime's crud returned before the port.
+fn run_queue_db_err(e: RunQueueError) -> DbErr {
+    let RunQueueError { run_id, source } = e;
+    match source.downcast::<DbErr>() {
+        Ok(db) => *db,
+        Err(other) => DbErr::Custom(format!("task queue, task {run_id}: {other}")),
+    }
 }
 
 /// A run exactly as the start handler queues it — the row, its `agentic_runs`
@@ -206,7 +216,9 @@ pub(super) async fn submitted_for_test(db: &DatabaseConnection) -> Uuid {
         automation: serde_json::json!({ "name": "weekly", "tasks": [] }),
         params: None,
     };
-    submit(db, &task).await.expect("queue the run");
+    submit(db, &agentic_runtime::run_queue::DurableRunQueue, &task)
+        .await
+        .expect("queue the run");
     task.run_id
 }
 

@@ -48,6 +48,7 @@ fn target<'a>(
         // (`oxy-server`'s `FunctionsEnvCache` in production): a refused reset
         // must leave it untouched.
         env_cache: &ENV_CACHE,
+        queue: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
     }
 }
 

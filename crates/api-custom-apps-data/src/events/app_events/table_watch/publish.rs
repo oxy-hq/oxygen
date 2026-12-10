@@ -27,7 +27,9 @@ use oxy_custom_apps_data::events::table::{Changed, TableRef, backfill_data, chan
 use oxy_custom_apps_data::events::{OxyEvent, event_id, jsonb_text_len};
 use oxy_oltp::events::{EventsError, PLATFORM_WRITER, PlatformBody, write_platform_body};
 use oxy_shared::oltp_writer::OutboxTarget;
-use sea_orm::{DatabaseConnection, DbErr};
+use sea_orm::DbErr;
+
+use crate::task_queue::OnQueue;
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -118,7 +120,7 @@ fn prepare(
 }
 
 async fn publish(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     prepared: Prepared,
     cursor_move: &CursorMove,
 ) -> Result<RelayStats, PublishError> {
@@ -136,13 +138,13 @@ async fn publish(
         data: &data,
         created_at: event.envelope.time,
     };
-    write_platform_body(db, event.org_id, &target, &body)
+    write_platform_body(on.db, event.org_id, &target, &body)
         .await
         .map_err(|e| match e {
             EventsError::NoBranch { .. } => PublishError::NoStore,
             other => PublishError::Failed(other.to_string()),
         })?;
-    fan_out_with_cursor(db, &event, cursor_move)
+    fan_out_with_cursor(on, &event, cursor_move)
         .await
         .map_err(|e| match e {
             DbErr::Custom(m) if m == CURSOR_MOVED => PublishError::Raced,
@@ -152,7 +154,7 @@ async fn publish(
 
 /// Publish what `snapshot` changed and move the cursor from `from` to it.
 pub async fn publish_change(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     cursor: &cursors::Model,
     table: &TableRef,
     from: Option<i64>,
@@ -167,7 +169,7 @@ pub async fn publish_change(
         None,
     )?;
     publish(
-        db,
+        on,
         prepared,
         &CursorMove {
             id: cursor.id,
@@ -182,7 +184,7 @@ pub async fn publish_change(
 /// cursor already at `snapshot` (it moves to the same place: a no-op move
 /// that still guards against a concurrent pass).
 pub async fn publish_backfill(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     cursor: &cursors::Model,
     table: &TableRef,
     snapshot: i64,
@@ -191,7 +193,7 @@ pub async fn publish_backfill(
     let key = format!("backfill:{}:{}", cursor.workspace_id, Uuid::new_v4());
     let prepared = prepare(cursor, table, key, backfill_data(snapshot), Some(listener))?;
     publish(
-        db,
+        on,
         prepared,
         &CursorMove {
             id: cursor.id,

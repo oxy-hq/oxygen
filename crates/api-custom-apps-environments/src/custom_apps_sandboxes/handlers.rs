@@ -33,6 +33,7 @@ use super::copy_build;
 use super::env_diff::{EnvDiffDto, environment_diff};
 use super::planes_pin::{self, Pinner};
 use super::{EnvironmentDto, SandboxError, TeardownReason, ops};
+use crate::task_queue::{EnvironmentsQueue, OnQueue};
 use oxy_custom_apps::env_resolve::{
     may_open_environment, may_open_new_sandbox, may_open_non_production,
 };
@@ -203,7 +204,11 @@ pub async fn list(
 /// Optionally cut from an environment (`from`, `at`) and with planes chosen
 /// (`preset`, `planes`); see [`CreateEnvironmentRequest`].
 pub async fn create(
-    (State(publisher), actor): (State<Publisher>, RequestActor),
+    (State(publisher), State(queue), actor): (
+        State<Publisher>,
+        State<EnvironmentsQueue>,
+        RequestActor,
+    ),
     marker: Option<Extension<AppPublishTokenAuth>>,
     pinner: Option<Extension<Arc<dyn SemanticPinner>>>,
     Path(id): Path<Uuid>,
@@ -227,7 +232,11 @@ pub async fn create(
         pinner,
     )
     .await?;
-    ops::create_with(&db, &app, &environment, &actor, branch).await?;
+    let on = OnQueue {
+        db: &db,
+        queue: queue.as_ref(),
+    };
+    ops::create_with(on, &app, &environment, &actor, branch).await?;
     // A new sandbox holds no pin, so only a branch choice calls the port.
     let after = planes_pin::PinAfter::Create;
     planes_pin::settle(
@@ -345,14 +354,19 @@ pub async fn diff(
 /// the sandbox is already being deleted: it answers the teardown still on its
 /// way, and queues a new one only once that run has ended (`ops::delete`).
 pub async fn delete(
+    State(queue): State<EnvironmentsQueue>,
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path((id, name)): Path<(Uuid, String)>,
 ) -> Result<(StatusCode, Json<DeleteAccepted>), SandboxError> {
     let Admitted { db, app, .. } = admit(&actor.user, marker, id, Door::Sandbox(&name)).await?;
     let environment = parse(&name)?;
+    let on = OnQueue {
+        db: &db,
+        queue: queue.as_ref(),
+    };
     let teardown_run_id = ops::begin_delete(
-        &db,
+        on,
         &app,
         &environment,
         Some(&actor),

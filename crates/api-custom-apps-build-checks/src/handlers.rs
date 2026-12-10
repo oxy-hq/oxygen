@@ -58,12 +58,13 @@ pub struct ShowQuery {
     pub environment: Option<String>,
 }
 
-/// `GET /api/customer-apps/{id}/builds/{build}/checks`.
+/// `GET /api/customer-apps/{id}/builds/{build}/checks`. Over the surface's
+/// state: a read that closes an abandoned attempt queues its advisory notes.
 pub async fn show(
     _: RefuseSandboxAgent,
     actor: RequestActor,
     marker: Option<axum::Extension<AppPublishTokenAuth>>,
-    Path((id, build)): Path<(Uuid, String)>,
+    (State(checks), Path((id, build))): (State<BuildChecksState>, Path<(Uuid, String)>),
     Query(q): Query<ShowQuery>,
 ) -> Result<Json<ChecksResponse>, ChecksError> {
     let db = establish_connection().await.map_err(internal)?;
@@ -77,7 +78,7 @@ pub async fn show(
         return Err(ChecksError::NotFound);
     }
     let built = (&app, &build);
-    if settled::close_abandoned(&db, built, environment, &rows, q.attempt).await? {
+    if settled::close_abandoned(checks.on(&db), built, environment, &rows, q.attempt).await? {
         rows = store::rows_of_build(&db, build.id, environment).await?;
     }
     let now = chrono::Utc::now();

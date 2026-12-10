@@ -19,7 +19,10 @@ impl World {
             RefuseSandboxAgent,
             AdminScope::unbounded(),
             self.actor.clone(),
-            axum::extract::State(oxy_server::custom_apps_domain_routes()),
+            (
+                axum::extract::State(oxy_server::custom_apps_domain_routes()),
+                axum::extract::State(oxy_server::runtime_host::task_queue()),
+            ),
             Path(self.apps[i]),
         )
         .await
@@ -65,7 +68,7 @@ async fn an_outage_past_the_old_retry_window_leaves_the_purge_pending() {
     w.finish_queued_run(0).await;
     for _ in 0..288 {
         now += Duration::minutes(5);
-        if requeue_owed_at(&w.db, now).await.unwrap() == 1 {
+        if requeue_owed_at(&w.db, crate::QUEUE, now).await.unwrap() == 1 {
             assert!(attempt((&w.db, &*w.fake), &w.task(0), now).await.is_err());
             w.finish_queued_run(0).await;
         }
@@ -84,7 +87,7 @@ async fn an_outage_past_the_old_retry_window_leaves_the_purge_pending() {
     // Airhouse comes back: the next due run deletes the facts.
     w.fake.fail_deletes(false);
     now = row.next_attempt_at.with_timezone(&Utc);
-    assert_eq!(requeue_owed_at(&w.db, now).await.unwrap(), 1);
+    assert_eq!(requeue_owed_at(&w.db, crate::QUEUE, now).await.unwrap(), 1);
     attempt((&w.db, &*w.fake), &w.task(0), now)
         .await
         .expect("the purge runs");
@@ -102,7 +105,11 @@ async fn a_purge_is_abandoned_once_and_never_queued_after() {
     let mut outcomes = Vec::new();
     for i in 1..=MAX_ATTEMPTS {
         let now = t0 + Duration::hours(7 * i64::from(i));
-        assert_eq!(requeue_owed_at(&w.db, now).await.unwrap(), 1, "run {i}");
+        assert_eq!(
+            requeue_owed_at(&w.db, crate::QUEUE, now).await.unwrap(),
+            1,
+            "run {i}"
+        );
         outcomes.push(ledger::fail(&w.db, w.apps[0], "down", now).await.unwrap());
         w.finish_queued_run(0).await;
     }
@@ -124,7 +131,10 @@ async fn a_purge_is_abandoned_once_and_never_queued_after() {
     let runs = w.purges(w.apps[0]).await.len();
 
     let later = t0 + Duration::days(40);
-    assert_eq!(requeue_owed_at(&w.db, later).await.unwrap(), 0);
+    assert_eq!(
+        requeue_owed_at(&w.db, crate::QUEUE, later).await.unwrap(),
+        0
+    );
     assert_eq!(w.purges(w.apps[0]).await.len(), runs, "nothing was queued");
     assert_eq!(
         ledger::fail(&w.db, w.apps[0], "down", later).await.unwrap(),
@@ -143,13 +153,13 @@ async fn a_purge_that_succeeded_after_failures_is_not_requeued_once_the_queue_is
     assert!(attempt((&w.db, &*w.fake), &w.task(0), t0).await.is_err());
     w.finish_queued_run(0).await;
     let t1 = t0 + Duration::hours(1);
-    assert_eq!(requeue_owed_at(&w.db, t1).await.unwrap(), 1);
+    assert_eq!(requeue_owed_at(&w.db, crate::QUEUE, t1).await.unwrap(), 1);
     assert!(attempt((&w.db, &*w.fake), &w.task(0), t1).await.is_err());
     w.finish_queued_run(0).await;
 
     w.fake.fail_deletes(false);
     let t2 = t1 + Duration::hours(1);
-    assert_eq!(requeue_owed_at(&w.db, t2).await.unwrap(), 1);
+    assert_eq!(requeue_owed_at(&w.db, crate::QUEUE, t2).await.unwrap(), 1);
     attempt((&w.db, &*w.fake), &w.task(0), t2)
         .await
         .expect("the purge runs");
@@ -159,14 +169,14 @@ async fn a_purge_that_succeeded_after_failures_is_not_requeued_once_the_queue_is
     w.forget_queue(0).await;
     assert!(w.purges(w.apps[0]).await.is_empty());
     let t3 = t2 + Duration::days(30);
-    assert_eq!(requeue_owed_at(&w.db, t3).await.unwrap(), 0);
+    assert_eq!(requeue_owed_at(&w.db, crate::QUEUE, t3).await.unwrap(), 0);
     assert!(w.purges(w.apps[0]).await.is_empty());
     assert!(w.row(0).await.completed_at.is_some(), "kept as the record");
 
     // Completed rows are pruned after 90 days; owed ones are not.
     let (other, t4) = (w.delete(1).await, t3 + Duration::days(91));
     let _ = other;
-    requeue_owed_at(&w.db, t4).await.unwrap();
+    requeue_owed_at(&w.db, crate::QUEUE, t4).await.unwrap();
     assert!(
         purges::Entity::find_by_id(w.apps[0])
             .one(&w.db)

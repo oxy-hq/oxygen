@@ -30,15 +30,15 @@
 //! there and not marked, a newer sandbox. Only when the app itself is gone
 //! (its rows went with it, its homes did not) does a run go on without a row.
 
-use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
+use agentic_core::task_queue::TaskQueue;
 use airhouse::preview_sql::registry::clear_shadow;
 use entity::{app_environments, apps};
 use oxy_custom_apps::publisher::Publisher;
 use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
-    QueryFilter, QuerySelect, Statement,
+    ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr,
+    EntityTrait, QueryFilter, QuerySelect, Statement,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -56,6 +56,7 @@ use crate::custom_apps_nonproduction::staging_task_executor::{
     BUSY_RETRY_DELAYS, HUNG_APPLY_BACKSTOP, bounded, retry_busy,
 };
 use crate::custom_apps_secrets::delete_environment_secrets;
+use crate::task_queue::enqueue_root;
 use oxy_custom_apps::app_migrations::types::MigrationError;
 use oxy_custom_apps::storage::delete_environment_assets;
 use oxy_custom_apps_runtime::env_policy::airhouse_overlay::overlay_key;
@@ -148,8 +149,9 @@ pub(super) async fn is_pending<C: ConnectionTrait>(conn: &C, run_id: &str) -> Re
 /// Seed `task`'s run and queue it, on `conn` — the transaction that marked the
 /// row, so a sandbox is never marked without its teardown queued, nor queued
 /// without being marked. Exactly as `staging_task::enqueue` files its run.
-pub(super) async fn enqueue<C: ConnectionTrait>(
-    conn: &C,
+pub(super) async fn enqueue(
+    conn: &DatabaseTransaction,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     task: &SandboxTeardownTask,
 ) -> Result<String, DbErr> {
     let run_id = task.run_id();
@@ -172,16 +174,7 @@ pub(super) async fn enqueue<C: ConnectionTrait>(
         task.workspace_id,
     )
     .await?;
-    agentic_runtime::crud::enqueue_task(
-        conn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        None,
-        TaskScope::Global,
-    )
-    .await?;
+    enqueue_root(queue, conn, &run_id, &spec).await?;
     Ok(run_id)
 }
 

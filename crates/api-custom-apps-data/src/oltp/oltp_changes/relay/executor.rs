@@ -3,15 +3,17 @@
 //! (org, environment) unless one is already waiting, and [`RelayExecutor`]
 //! runs it, a panic included in its outcome.
 
-use agentic_core::airconductor::{ExecutingTask, TaskScope};
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
-use agentic_runtime::crud::{enqueue_task, insert_run};
+use agentic_core::task_queue::TaskQueue;
+use agentic_runtime::crud::insert_run;
 use async_trait::async_trait;
 use chrono::Utc;
 use futures::FutureExt;
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+    TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -21,6 +23,7 @@ use uuid::Uuid;
 
 use super::{RELAY_KIND, relay_once};
 use crate::app_events::relay::run_workspace;
+use crate::task_queue::{DataQueue, enqueue_root};
 
 /// The payload of one relay task: whose change stream, in which environment.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -54,6 +57,7 @@ impl RelayPayload {
 /// count). `false` when the org has no app to queue it under.
 pub async fn enqueue_relay(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     org_id: Uuid,
     environment: &str,
 ) -> Result<bool, DbErr> {
@@ -90,7 +94,7 @@ pub async fn enqueue_relay(
         workspace_id,
     )
     .await?;
-    enqueue_task(&txn, &run_id, &run_id, None, &spec, None, TaskScope::Global).await?;
+    enqueue_root(queue, &txn, &run_id, &spec).await?;
     txn.commit().await?;
     Ok(true)
 }
@@ -98,6 +102,8 @@ pub async fn enqueue_relay(
 /// Runs a queued relay pass on the worker fleet.
 pub struct RelayExecutor {
     pub db: DatabaseConnection,
+    /// The task queue the next pass goes on.
+    pub queue: DataQueue,
 }
 
 #[async_trait]
@@ -108,13 +114,14 @@ impl TaskExecutor for RelayExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let cancel = CancellationToken::new();
         let db = self.db.clone();
+        let queue = self.queue.clone();
         let stop = cancel.clone();
         tokio::spawn(async move {
             // A pass dropped mid-way leaves its batch declared and unconfirmed,
             // and its lease held until it expires: the next pass's check sees
             // a crash, and ships the batch again.
             let outcome = tokio::select! {
-                outcome = run_guarded(&db, &payload) => outcome,
+                outcome = run_guarded(&db, queue.as_ref(), &payload) => outcome,
                 _ = stop.cancelled() => TaskOutcome::Failed("cancelled".to_string()),
             };
             let _ = outcome_tx.send(outcome).await;
@@ -131,12 +138,16 @@ impl TaskExecutor for RelayExecutor {
 
 /// The task's outcome. A panic still ends in `Failed`, or the run would stay
 /// `running` with no terminal event.
-async fn run_guarded(db: &DatabaseConnection, payload: &RelayPayload) -> TaskOutcome {
+async fn run_guarded(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    payload: &RelayPayload,
+) -> TaskOutcome {
     let RelayPayload {
         org_id,
         environment,
     } = payload;
-    let pass = std::panic::AssertUnwindSafe(relay_once(db, *org_id, environment))
+    let pass = std::panic::AssertUnwindSafe(relay_once(db, queue, *org_id, environment))
         .catch_unwind()
         .await;
     match pass {

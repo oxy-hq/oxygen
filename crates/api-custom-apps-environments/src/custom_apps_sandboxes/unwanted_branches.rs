@@ -25,12 +25,13 @@ use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, EntityTrait, Statement
 use super::maintenance::{SANDBOXES_PER_PASS, stale_teardown};
 use crate::custom_apps_env_branch::task::{BranchOp, EnvBranchTask, enqueue};
 use crate::custom_apps_env_branch::wants_branch;
+use crate::task_queue::OnQueue;
 use oxy_shared::custom_apps_planes::PlaneSpec;
 
 /// One pass: how many drops were queued. Never fails the sweep: a failed read
 /// or queue is logged and left for the next pass.
-pub async fn sweep(db: &DatabaseConnection, now: DateTime<Utc>) -> usize {
-    match queue_drops(db, now).await {
+pub async fn sweep(on: OnQueue<'_>, now: DateTime<Utc>) -> usize {
+    match queue_drops(on, now).await {
         Ok(queued) => queued,
         Err(e) => {
             tracing::warn!(error = %e,
@@ -40,7 +41,10 @@ pub async fn sweep(db: &DatabaseConnection, now: DateTime<Utc>) -> usize {
     }
 }
 
-async fn queue_drops(db: &DatabaseConnection, now: DateTime<Utc>) -> Result<usize, DbErr> {
+async fn queue_drops(
+    OnQueue { db, queue }: OnQueue<'_>,
+    now: DateTime<Utc>,
+) -> Result<usize, DbErr> {
     let mut queued = 0;
     for row in unwanted(db, now - stale_teardown()).await? {
         if PlaneSpec::parse(&row.planes).is_err() || wants_branch(&row).is_some() {
@@ -57,7 +61,7 @@ async fn queue_drops(db: &DatabaseConnection, now: DateTime<Utc>) -> Result<usiz
             environment: row.name.clone(),
             op: BranchOp::Drop,
         };
-        match enqueue(db, &task).await {
+        match enqueue(db, queue, &task).await {
             Ok(_) => {
                 tracing::info!(app_id = %app.id, environment = %row.name,
                     "sandbox_maintenance: queued the drop of an OLTP branch its sandbox no longer asks for");

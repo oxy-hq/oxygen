@@ -556,8 +556,9 @@ pub async fn retire(
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     // One extractor, so the handler stays within five arguments.
-    (State(routes), Path(id)): (
+    (State(routes), State(queue), Path(id)): (
         State<std::sync::Arc<dyn oxy_custom_apps::custom_domains::DomainRoutes>>,
+        State<crate::task_queue::TaskQueueHandle>,
         Path<Uuid>,
     ),
 ) -> Result<StatusCode, ApiErr> {
@@ -582,7 +583,7 @@ pub async fn retire(
     // back what this removes.
     clear_default(&db, id).await?;
     for install in &installs {
-        super::ops::delete_one(&db, install.id, routes.as_ref())
+        super::ops::delete_one(&db, queue.as_ref(), install.id, routes.as_ref())
             .await
             .map_err(|e| api_err(e.status, e.message))?;
     }

@@ -131,7 +131,13 @@ impl Relay {
     }
 
     async fn try_pass(&self, environment: &str, limits: &Limits) -> Result<RelayStats, String> {
-        relay_once_with(self.db(), self.app.org(), environment, limits).await
+        relay_once_with(
+            (self.db(), crate::QUEUE),
+            self.app.org(),
+            environment,
+            limits,
+        )
+        .await
     }
 
     /// `"oltp_<writer>"."<table>"` in DuckDB.

@@ -18,6 +18,7 @@ use oxy_surface_core::app_lifecycle::AppLifecycle;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 use crate::admin::apps::data::AppDataStores;
+use crate::task_queue::TaskQueueHandle;
 
 /// What the custom-app routes take from router state.
 #[derive(Clone)]
@@ -68,6 +69,10 @@ pub struct CustomAppsState {
     /// required, and set by `oxy-server` to the one adapter,
     /// `OltpAppDataStores`, over the function host's `oltp_connection`.
     pub app_data: Arc<dyn AppDataStores>,
+    /// The task queue an app's delete enqueues its usage purge on, in the
+    /// delete's transaction (ac1f-5): required, and set by `oxy-server` to
+    /// its one adapter (`runtime_host::task_queue`).
+    pub task_queue: TaskQueueHandle,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -133,5 +138,11 @@ impl FromRef<CustomAppsState> for Arc<dyn OltpChangeStatus> {
 impl FromRef<CustomAppsState> for Arc<dyn AppDataStores> {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.app_data.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for TaskQueueHandle {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.task_queue.clone()
     }
 }

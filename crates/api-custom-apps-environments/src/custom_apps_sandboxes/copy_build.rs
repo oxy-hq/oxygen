@@ -24,6 +24,7 @@ use uuid::Uuid;
 
 use super::SandboxError;
 use super::publish::{SandboxBuild, queue_migrations};
+use crate::task_queue::OnQueue;
 use oxy_custom_apps::declared_migrations::declared_in_build;
 use oxy_custom_apps::env_resolve::load_environment_builds;
 
@@ -84,13 +85,13 @@ async fn fixed<C: ConnectionTrait>(
 /// publish migrated while it ran on a branch of its own. `cause` says which,
 /// in the log, where what a publish would return as warnings goes.
 pub(super) async fn queue_served_migrations(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     app: &apps::Model,
     environment: &AppEnvironment,
     build_pk: Uuid,
     cause: &'static str,
 ) {
-    let build = match app_builds::Entity::find_by_id(build_pk).one(db).await {
+    let build = match app_builds::Entity::find_by_id(build_pk).one(on.db).await {
         Ok(Some(build)) => build,
         Ok(None) => return,
         Err(e) => return not_queued(app, environment, cause, &e.to_string()),
@@ -107,7 +108,7 @@ pub(super) async fn queue_served_migrations(
         build_pk,
         environment,
     };
-    for warning in queue_migrations(db, sandbox, &declared.oltp, &declared.airhouse).await {
+    for warning in queue_migrations(on, sandbox, &declared.oltp, &declared.airhouse).await {
         tracing::warn!(app_id = %app.id, %environment, "{cause}: {warning}");
     }
 }

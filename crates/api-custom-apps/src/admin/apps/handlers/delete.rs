@@ -2,13 +2,14 @@
 
 use std::sync::Arc;
 
+use agentic_core::task_queue::TaskQueue;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use entity::prelude::Apps;
 use oxy_access::staff::admin_scope::AdminScope;
 use oxy_custom_apps::custom_domains::DomainRoutes;
 use oxy_platform::db::establish_connection;
-use sea_orm::EntityTrait;
+use sea_orm::{DatabaseTransaction, EntityTrait};
 use uuid::Uuid;
 
 use crate::admin::apps::dto::*;
@@ -18,7 +19,11 @@ pub async fn delete_app(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     scope: AdminScope,
     actor: oxy_surface_core::audit::RequestActor,
-    State(routes): State<Arc<dyn DomainRoutes>>,
+    // One extractor, so the handler stays within five arguments.
+    (State(routes), State(queue)): (
+        State<Arc<dyn DomainRoutes>>,
+        State<crate::task_queue::TaskQueueHandle>,
+    ),
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, ApiErr> {
     let db = establish_connection().await.map_err(internal)?;
@@ -40,7 +45,7 @@ pub async fn delete_app(
         };
         api_err(s, msg)
     })?;
-    delete_app_unscoped(id, &actor, routes.as_ref()).await
+    delete_app_unscoped(id, &actor, (routes.as_ref(), queue.as_ref())).await
 }
 
 /// Deletion, once [`delete_app`] has checked scope. Private for the same reason
@@ -48,12 +53,12 @@ pub async fn delete_app(
 async fn delete_app_unscoped(
     id: Uuid,
     actor: &oxy_surface_core::audit::RequestActor,
-    routes: &dyn DomainRoutes,
+    (routes, queue): (&dyn DomainRoutes, &dyn TaskQueue<DatabaseTransaction>),
 ) -> Result<StatusCode, ApiErr> {
     let db = establish_connection().await.map_err(internal)?;
     // Surface the AppOpError's message (not just its status) so the OLTP-store
     // refusal reaches the operator with its "deprovision first" instruction.
-    let deleted = delete_one(&db, id, routes)
+    let deleted = delete_one(&db, queue, id, routes)
         .await
         .map_err(|e| api_err(e.status, e.message))?;
     oxy_surface_core::audit::record_best_effort(&db, deleted_entry(actor, &deleted)).await;

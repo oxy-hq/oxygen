@@ -360,7 +360,7 @@ impl Fx {
         listener: &Listener,
     ) -> deliveries::Model {
         let id = self.publish(key, root, data).await;
-        relay_once(&self.t.db, self.t.org_id, "production")
+        relay_once(&self.t.db, crate::QUEUE, self.t.org_id, "production")
             .await
             .expect("relay the outbox");
         deliveries::Entity::find()

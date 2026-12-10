@@ -7,7 +7,7 @@
 use agentic_core::delegation::TaskOutcome;
 use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{
-    SandboxError, TeardownReason, ops,
+    SandboxError, TeardownReason,
 };
 
 use crate::custom_app_functions_fixture::seeded_tenant;
@@ -43,7 +43,7 @@ async fn a_worker_without_airhouse_does_not_finish_a_teardown_whose_sibling_exis
     let (a1, b2) = (sandbox("a1"), sandbox("b2"));
     let guest = t.guest();
     let delete = |environment| {
-        ops::begin_delete(
+        crate::sandbox_begin_delete(
             &t.db,
             &app,
             environment,
@@ -88,7 +88,7 @@ async fn a_failing_step_leaves_the_sandbox_deleting() {
     // The sandbox's sibling was migrated once, so its ledger holds rows.
     migrated_sibling(&t, &app, build, "a1").await;
 
-    let run_id = ops::begin_delete(
+    let run_id = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),
@@ -108,12 +108,12 @@ async fn a_failing_step_leaves_the_sandbox_deleting() {
         "the row stays, deleting"
     );
     assert_eq!(
-        ops::create(&t.db, &app, &sandbox("a1"), &t.guest()).await,
+        crate::sandbox_create(&t.db, &app, &sandbox("a1"), &t.guest()).await,
         Err(SandboxError::Deleting("dev-a1".into()))
     );
     // Its run has ended, failed: deleting it again is the retry, a run of
     // its own.
-    let again = ops::begin_delete(
+    let again = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),

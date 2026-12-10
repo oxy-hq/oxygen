@@ -171,7 +171,7 @@ async fn a_caller_without_reach_and_a_publish_token_get_the_not_found_of_an_unkn
         let malformed = runner::report(
             RefuseSandboxAgent,
             by,
-            caller.path(),
+            (checks_state(), caller.path()),
             HeaderMap::new(),
             Bytes::from_static(b"not json"),
         )
@@ -212,7 +212,7 @@ async fn the_read_route_answers_only_a_caller_who_may_open_staging() {
         RefuseSandboxAgent,
         staff,
         None,
-        path(),
+        (checks_state(), path()),
         Query(ShowQuery::default()),
     )
     .await
@@ -227,7 +227,7 @@ async fn the_read_route_answers_only_a_caller_who_may_open_staging() {
         RefuseSandboxAgent,
         stranger,
         None,
-        path(),
+        (checks_state(), path()),
         Query(ShowQuery::default()),
     )
     .await

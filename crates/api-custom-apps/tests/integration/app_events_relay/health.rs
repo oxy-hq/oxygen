@@ -27,7 +27,7 @@ async fn a_sweep_publishes_the_outbox_health_gauges() {
             .expect("after 1970")
             .as_secs();
 
-        let swept = sweep_once(&r.t.db).await.expect("sweep");
+        let swept = sweep_once(&r.t.db, crate::QUEUE).await.expect("sweep");
         assert!(swept.stale.contains(&r.org()), "{swept:?}");
         assert!(APP_EVENTS_OUTBOX_OLDEST_WAIT.load(Ordering::Relaxed) >= 6 * 60);
         assert!(APP_EVENTS_OUTBOX_STALE_ORGS.load(Ordering::Relaxed) >= 1);

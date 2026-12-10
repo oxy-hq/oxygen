@@ -132,7 +132,8 @@ fn the_relay_executor_is_registered_for_its_kind() {
     assert!(
         squeezed.contains(
             "TaskSeam{kind:app_events_relay::RELAY_KIND,\
-             build:|deps|{Arc::new(app_events_relay::RelayExecutor{db:deps.db.clone(),})},}"
+             build:|deps|{Arc::new(app_events_relay::RelayExecutor{db:deps.db.clone(),\
+             queue:crate::runtime_host::task_queue(),})},}"
         ),
         "`custom_apps_seams::tasks` no longer hands in the executor for RELAY_KIND"
     );

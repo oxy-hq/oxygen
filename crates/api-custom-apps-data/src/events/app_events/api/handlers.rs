@@ -8,7 +8,7 @@
 
 use axum::Json;
 use axum::extract::rejection::{JsonRejection, QueryRejection};
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 
@@ -19,6 +19,7 @@ use super::requests::{
 };
 use super::tables::ResyncBody;
 use super::{dead, destructive, door, feed, redeliver, replay, show, switch, tables, types};
+use crate::task_queue::{DataQueue, OnQueue};
 
 type Q<T> = Result<Query<T>, QueryRejection>;
 type B<T> = Result<Json<T>, JsonRejection>;
@@ -124,6 +125,7 @@ pub async fn app_dead(
 
 /// `POST /customer-apps/{org}/events/{event_id}/redeliver`
 pub async fn redeliver_event(
+    State(queue): State<DataQueue>,
     Path((org, id)): Path<(String, String)>,
     headers: HeaderMap,
     b: B<RedeliverBody>,
@@ -134,8 +136,12 @@ pub async fn redeliver_event(
             let event =
                 show::event(&a.db, a.org_id, requests::uuid(&id, "event_not_found")?).await?;
             let b = body(b)?;
+            let on = OnQueue {
+                db: &a.db,
+                queue: queue.as_ref(),
+            };
             match requests::single(&a.db, a.org_id, event.id, &b).await? {
-                Some(selection) => redeliver::redeliver(&a.db, &selection, b.dry_run).await,
+                Some(selection) => redeliver::redeliver(on, &selection, b.dry_run).await,
                 None => Ok(none(b.dry_run)),
             }
         }
@@ -145,6 +151,7 @@ pub async fn redeliver_event(
 
 /// `POST /customer-apps/{org}/events/redeliver`
 pub async fn redeliver_bulk(
+    State(queue): State<DataQueue>,
     Path(org): Path<String>,
     headers: HeaderMap,
     b: B<BulkRedeliverBody>,
@@ -153,8 +160,12 @@ pub async fn redeliver_bulk(
         async {
             let a = door::org_manager(&headers, &org).await?;
             let b = body(b)?;
+            let on = OnQueue {
+                db: &a.db,
+                queue: queue.as_ref(),
+            };
             match requests::bulk(&a.db, a.org_id, &b).await? {
-                Some(selection) => redeliver::redeliver(&a.db, &selection, b.dry_run).await,
+                Some(selection) => redeliver::redeliver(on, &selection, b.dry_run).await,
                 None => Ok(none(b.dry_run)),
             }
         }
@@ -164,6 +175,7 @@ pub async fn redeliver_bulk(
 
 /// `POST /customer-apps/{org}/events/replay`
 pub async fn replay_events(
+    State(queue): State<DataQueue>,
     Path(org): Path<String>,
     headers: HeaderMap,
     b: B<ReplayBody>,
@@ -172,7 +184,11 @@ pub async fn replay_events(
         async {
             let a = door::org_manager(&headers, &org).await?;
             let r = requests::replay(&a.db, a.org_id, &body(b)?).await?;
-            replay::replay(&a.db, &r).await
+            let on = OnQueue {
+                db: &a.db,
+                queue: queue.as_ref(),
+            };
+            replay::replay(on, &r).await
         }
         .await,
     )
@@ -212,6 +228,7 @@ pub async fn purge_events(
 
 /// `POST /customer-apps/{org}/{app}/events/resync`
 pub async fn resync_tables(
+    State(queue): State<DataQueue>,
     Path((org, app)): Path<(String, String)>,
     headers: HeaderMap,
     b: B<ResyncBody>,
@@ -227,7 +244,11 @@ pub async fn resync_tables(
                     refused.push(other.slug);
                 }
             }
-            tables::resync(&a.db, actor, &a.app, &req, refused).await
+            let on = OnQueue {
+                db: &a.db,
+                queue: queue.as_ref(),
+            };
+            tables::resync(on, actor, &a.app, &req, refused).await
         }
         .await,
     )

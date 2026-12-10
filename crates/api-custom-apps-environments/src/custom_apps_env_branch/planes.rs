@@ -17,11 +17,12 @@ use oxy_oltp::entity::env_branches::EnvBranchMode;
 use oxy_oltp::env_branches::{check_fork_at, find_for_app};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::sea_query::Expr;
-use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter};
+use sea_orm::{ColumnTrait, ConnectionTrait, DatabaseTransaction, DbErr, EntityTrait, QueryFilter};
 use serde_json::Value;
 
 use super::queue::{BranchOp, EnvBranchTask, enqueue_in};
 use super::{wants_branch, wants_branch_in};
+use crate::task_queue::OnQueue;
 
 /// The op a change of the OLTP plane from `before` to `after` queues, given
 /// whether the environment has a branch row now and the fork point `at` to
@@ -51,8 +52,8 @@ pub(crate) fn op_for_change(
 /// else now — in the same transaction, so the expiry pass (`maintenance`)
 /// counts the branch from when it was asked for; a run that fails puts the
 /// fork point of the branch the sandbox still has back (`task::restore_fork_at`).
-pub(crate) async fn queue_for_change<C: ConnectionTrait>(
-    conn: &C,
+pub(crate) async fn queue_for_change(
+    OnQueue { db: conn, queue }: OnQueue<'_, DatabaseTransaction>,
     app: &apps::Model,
     row: &app_environments::Model,
     before_planes: &Value,
@@ -92,7 +93,7 @@ pub(crate) async fn queue_for_change<C: ConnectionTrait>(
         environment: row.name.clone(),
         op,
     };
-    enqueue_in(conn, &task).await.map(Some)
+    enqueue_in(conn, queue, &task).await.map(Some)
 }
 
 /// The point to cut `row`'s environment at: its recorded `fork_at` while the

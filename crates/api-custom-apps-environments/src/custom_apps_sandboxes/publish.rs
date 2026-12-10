@@ -4,13 +4,13 @@
 //! move are `custom_apps_sandbox_publish`'s, in the publish group.
 
 use oxy_surface_core::custom_app_environment::AppEnvironment;
-use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use super::migrations_task::{self, SandboxMigrationsTask};
 use super::oltp_task::{self, SandboxOltpTask};
 use crate::custom_apps_env_branch::publish::queue_branch_migrations;
 use crate::custom_apps_nonproduction::staging_task::QueuedMigration;
+use crate::task_queue::OnQueue;
 use oxy_custom_apps::app_migrations::types::DeclaredMigration;
 
 /// The build a publish queues a sandbox's migrations for.
@@ -34,14 +34,15 @@ pub struct SandboxBuild<'a> {
 /// (`custom_apps_env_branch::publish`); and the build's Airhouse migrations
 /// for the sandbox's sibling. The warnings are the publish's.
 pub async fn queue_migrations(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     build: SandboxBuild<'_>,
     oltp: &[DeclaredMigration],
     airhouse: &[DeclaredMigration],
 ) -> Vec<String> {
-    let mut warnings = match queue_branch_migrations(db, build).await {
+    let OnQueue { db, queue } = on;
+    let mut warnings = match queue_branch_migrations(db, queue, build).await {
         Some(warnings) => warnings,
-        None => queue_oltp_schema(db, build, oltp).await,
+        None => queue_oltp_schema(on, build, oltp).await,
     };
     if airhouse.is_empty() {
         return warnings;
@@ -54,7 +55,7 @@ pub async fn queue_migrations(
         environment: build.environment.name(),
         migrations: queued(airhouse),
     };
-    if let Err(e) = migrations_task::enqueue(db, &task).await {
+    if let Err(e) = migrations_task::enqueue(db, queue, &task).await {
         tracing::warn!(app_id = %build.app_id, environment = %build.environment, error = %e,
             "publish: could not queue the sandbox's Airhouse migrations");
         warnings.push(format!(
@@ -84,7 +85,7 @@ fn queued(declared: &[DeclaredMigration]) -> Vec<QueuedMigration> {
 /// queued, and files the bundle declares are named in a warning rather than
 /// dropped in silence.
 async fn queue_oltp_schema(
-    db: &DatabaseConnection,
+    OnQueue { db, queue }: OnQueue<'_>,
     build: SandboxBuild<'_>,
     oltp: &[DeclaredMigration],
 ) -> Vec<String> {
@@ -110,7 +111,7 @@ async fn queue_oltp_schema(
         environment: environment.name(),
         migrations: queued(oltp),
     };
-    match oltp_task::enqueue(db, &task).await {
+    match oltp_task::enqueue(db, queue, &task).await {
         Ok(_) => Vec::new(),
         Err(e) => not_queued(e.to_string()),
     }

@@ -27,6 +27,7 @@
 
 mod events;
 mod oltp;
+pub mod task_queue;
 
 pub use events::app_events;
 pub use oltp::oltp_changes;
@@ -54,7 +55,10 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// `oxy-api-custom-apps`'s: the parameter is `{project_id}` in both, so the
 /// merged tree holds one route with both methods, and its role is declared
 /// there, once (not in [`public_route_roles`]).
-pub fn public_routes() -> Router {
+///
+/// Over `queue`, the task queue a redelivery, a replay and a table resync
+/// enqueue their runs on (oxy-server's one adapter, ac1f-5).
+pub fn public_routes(queue: task_queue::DataQueue) -> Router {
     Router::new()
         .route(
             "/customer-apps/{project_id}/events",
@@ -115,6 +119,7 @@ pub fn public_routes() -> Router {
             "/customer-apps/{org_slug}/{app_slug}/environments/{environment}/events",
             put(app_events::api::handlers::set_events_switch),
         )
+        .with_state(queue)
 }
 
 /// Every route [`public_routes`] mounts but the shared

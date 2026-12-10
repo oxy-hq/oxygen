@@ -326,6 +326,69 @@ mod no_monitoring;
 #[allow(dead_code)]
 mod workspace_ports;
 
+/// The durable task queue, the kernel `TaskQueue` port's one adapter: what the
+/// tests hand the functions that enqueue, as `oxy-server` hands its
+/// `runtime_host::task_queue()` (ac1f-5).
+pub(crate) const QUEUE: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue =
+    &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+
+/// `db` and [`QUEUE`], as a sandbox's create, delete and sweep take them.
+pub(crate) fn env_on(
+    db: &sea_orm::DatabaseConnection,
+) -> oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops::OnQueue<'_> {
+    oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops::OnQueue {
+        db,
+        queue: QUEUE,
+    }
+}
+
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{
+    SandboxError, TeardownReason, branch::NewBranch, ops as sandbox_ops,
+};
+
+/// `ops::create` over [`env_on`]: one call where a test creates a sandbox.
+pub(crate) async fn sandbox_create(
+    db: &sea_orm::DatabaseConnection,
+    app: &entity::apps::Model,
+    environment: &oxy_surface_core::custom_app_environment::AppEnvironment,
+    owner: &oxy_surface_core::audit::RequestActor,
+) -> Result<entity::app_environments::Model, SandboxError> {
+    sandbox_ops::create(env_on(db), app, environment, owner).await
+}
+
+/// `ops::create_with` over [`env_on`].
+pub(crate) async fn sandbox_create_with(
+    db: &sea_orm::DatabaseConnection,
+    app: &entity::apps::Model,
+    environment: &oxy_surface_core::custom_app_environment::AppEnvironment,
+    owner: &oxy_surface_core::audit::RequestActor,
+    branch: NewBranch,
+) -> Result<entity::app_environments::Model, SandboxError> {
+    sandbox_ops::create_with(env_on(db), app, environment, owner, branch).await
+}
+
+/// `ops::begin_delete` over [`env_on`].
+pub(crate) async fn sandbox_begin_delete(
+    db: &sea_orm::DatabaseConnection,
+    app: &entity::apps::Model,
+    environment: &oxy_surface_core::custom_app_environment::AppEnvironment,
+    actor: Option<&oxy_surface_core::audit::RequestActor>,
+    reason: TeardownReason,
+) -> Result<String, SandboxError> {
+    sandbox_ops::begin_delete(env_on(db), app, environment, actor, reason).await
+}
+
+/// `ops::delete` over [`env_on`].
+pub(crate) async fn sandbox_delete(
+    db: &sea_orm::DatabaseConnection,
+    app: &entity::apps::Model,
+    environment: &oxy_surface_core::custom_app_environment::AppEnvironment,
+    actor: Option<&oxy_surface_core::audit::RequestActor>,
+    reason: TeardownReason,
+) -> Result<sandbox_ops::Deletion, SandboxError> {
+    sandbox_ops::delete(env_on(db), app, environment, actor, reason).await
+}
+
 /// `oxy-api-custom-apps`' state (domain S1), built from a bare `AppState` by
 /// the door the mount builds it through.
 pub(crate) fn custom_apps_state() -> oxy_api_custom_apps::CustomAppsState {

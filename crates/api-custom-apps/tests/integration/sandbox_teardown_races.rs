@@ -8,11 +8,11 @@ use agentic_core::delegation::TaskOutcome;
 use entity::apps;
 use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::lock::SandboxLock;
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::teardown::{
     self, SandboxTeardownTask,
 };
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
 use oxy_server::custom_apps_environments_door::custom_apps_secrets::delete_named_secrets;
 use sea_orm::EntityTrait;
 
@@ -40,7 +40,7 @@ async fn a_late_run_removes_nothing_once_an_earlier_run_has_finished() {
     furnished_sandbox(&t, &app, build, "a1").await;
     let a1 = sandbox("a1");
     let guest = t.guest();
-    let delete = || ops::delete(&t.db, &app, &a1, Some(&guest), TeardownReason::Deleted);
+    let delete = || crate::sandbox_delete(&t.db, &app, &a1, Some(&guest), TeardownReason::Deleted);
 
     let first = delete().await.expect("delete dev-a1");
     assert!(first.queued && first.was_active, "{first:?}");
@@ -96,7 +96,7 @@ async fn a_run_that_cannot_take_the_sandboxs_lock_removes_nothing() {
     let t = seeded_tenant().await;
     let (app, build) = published(&t, "sbx-lock").await;
     furnished_sandbox(&t, &app, build, "a1").await;
-    let run_id = ops::begin_delete(
+    let run_id = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),

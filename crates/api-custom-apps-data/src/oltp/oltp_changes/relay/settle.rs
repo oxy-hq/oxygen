@@ -21,8 +21,9 @@
 
 use std::time::Duration;
 
+use agentic_core::task_queue::TaskQueue;
 use chrono::{DateTime, Utc};
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use uuid::Uuid;
 
 use super::{BACKOFF_BASE, BACKOFF_CAP, REDRAIN_MARGIN, RelayStats, enqueue_relay, marks};
@@ -58,7 +59,7 @@ impl Ran {
 /// Settle the mark after `ran`, the outcome of the pass under the lease:
 /// `Err` when it stopped.
 pub(super) async fn settle(
-    db: &DatabaseConnection,
+    (db, queue): (&DatabaseConnection, &dyn TaskQueue<DatabaseTransaction>),
     org_id: Uuid,
     environment: &str,
     ran: &Result<Ran, String>,
@@ -90,7 +91,7 @@ pub(super) async fn settle(
     if let Ok(ran) = ran
         && ran.failed.is_empty()
     {
-        drain_or_requeue(db, org_id, environment, ran).await;
+        drain_or_requeue((db, queue), org_id, environment, ran).await;
     }
 }
 
@@ -106,13 +107,18 @@ async fn wake(db: &DatabaseConnection, org_id: Uuid, environment: &str, after: O
 
 /// With no writer failed: the mark drained when nothing is left, the next
 /// pass queued when rows are.
-async fn drain_or_requeue(db: &DatabaseConnection, org_id: Uuid, environment: &str, ran: &Ran) {
+async fn drain_or_requeue(
+    (db, queue): (&DatabaseConnection, &dyn TaskQueue<DatabaseTransaction>),
+    org_id: Uuid,
+    environment: &str,
+    ran: &Ran,
+) {
     if !ran.left {
         let drained = marks::drained(db, org_id, environment, ran.started, REDRAIN_MARGIN).await;
         if let Err(e) = drained {
             tracing::warn!(%org_id, environment, error = %e, "oltp_changes: could not mark the change stream drained");
         }
-    } else if let Err(e) = enqueue_relay(db, org_id, environment).await {
+    } else if let Err(e) = enqueue_relay(db, queue, org_id, environment).await {
         tracing::warn!(%org_id, environment, error = %e, "oltp_changes: could not queue the next relay pass");
     }
 }

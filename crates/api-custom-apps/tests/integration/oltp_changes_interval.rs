@@ -254,13 +254,13 @@ async fn sweep_does_not_alarm_stale_within_interval() {
         t.org_id,
     )
     .await;
-    let report = sweep_once(&t.db).await.expect("sweep");
+    let report = sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
     assert!(!report.stale.contains(&t.org_id), "{report:?}");
 
     set_interval(&t.db, t.org_id, ENV, None)
         .await
         .expect("clear");
-    let report = sweep_once(&t.db).await.expect("sweep");
+    let report = sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
     assert!(report.stale.contains(&t.org_id), "{report:?}");
 }
 
@@ -292,7 +292,7 @@ async fn sweep_gives_a_paced_pass_in_flight_its_headroom() {
             Some((true, Some(Duration::from_secs(300)))),
             "due and waiting after {secs} s"
         );
-        sweep_once(&t.db)
+        sweep_once(&t.db, crate::QUEUE)
             .await
             .expect("sweep")
             .stale

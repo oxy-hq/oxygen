@@ -38,8 +38,12 @@ use uuid::Uuid;
 /// The staff console's port onto the relay (custom-apps split C5-prep):
 /// each method is the relay function it names, unchanged. `oxy-server` sets
 /// it in the surface's state (`custom_apps_seams::custom_apps_state`).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct PlatformOltpChangeStatus;
+#[derive(Clone)]
+pub struct PlatformOltpChangeStatus {
+    /// The task queue a relay pass is enqueued on (oxy-server's one adapter,
+    /// ac1f-5).
+    pub queue: crate::task_queue::DataQueue,
+}
 
 #[async_trait]
 impl OltpChangeStatus for PlatformOltpChangeStatus {
@@ -59,7 +63,7 @@ impl OltpChangeStatus for PlatformOltpChangeStatus {
         org_id: Uuid,
         environment: &str,
     ) -> Result<bool, DbErr> {
-        relay::enqueue_relay(db, org_id, environment).await
+        relay::enqueue_relay(db, self.queue.as_ref(), org_id, environment).await
     }
 
     async fn backlog(

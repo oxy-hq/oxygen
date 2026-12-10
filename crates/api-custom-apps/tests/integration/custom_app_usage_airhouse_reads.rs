@@ -1090,10 +1090,10 @@ async fn usage_backfill_sweep_queues_one_task_per_unfinished_workspace() {
         .await
         .expect("seed tenant");
 
-    assert_eq!(queue_unfinished(&world.db).await.unwrap(), 1);
+    assert_eq!(queue_unfinished(&world.db, crate::QUEUE).await.unwrap(), 1);
     assert!(is_pending(&world.db, world.workspace_id).await.unwrap());
     assert_eq!(
-        queue_unfinished(&world.db).await.unwrap(),
+        queue_unfinished(&world.db, crate::QUEUE).await.unwrap(),
         0,
         "a task already waiting is not queued again"
     );
@@ -1126,7 +1126,7 @@ async fn usage_backfill_sweep_queues_one_task_per_unfinished_workspace() {
         .await
         .unwrap();
     backfill(&world, &fake).await;
-    assert_eq!(queue_unfinished(&world.db).await.unwrap(), 0);
+    assert_eq!(queue_unfinished(&world.db, crate::QUEUE).await.unwrap(), 0);
 }
 
 /// The sweep tries the workspace attempted longest ago first, so one whose

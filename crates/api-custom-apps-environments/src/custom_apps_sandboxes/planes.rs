@@ -56,6 +56,7 @@ use super::{EnvironmentDto, SandboxError};
 use super::{copies, copy_build};
 use crate::custom_apps_env_branch::planes as branch_planes;
 use crate::custom_apps_env_branch::wants_branch;
+use crate::task_queue::{EnvironmentsQueue, OnQueue};
 use oxy_custom_apps::env_resolve::resolve_function_environment;
 use oxy_custom_apps::nonproduction_destinations::{
     check_overrides, destinations_from_build_manifest,
@@ -77,7 +78,11 @@ pub struct SetPlanesRequest {
 /// `PUT /api/customer-apps/{id}/environments/{name}/planes` — `200` with the
 /// environment as it is now.
 pub async fn set(
-    (State(publisher), actor): (State<Publisher>, RequestActor),
+    (State(publisher), State(queue), actor): (
+        State<Publisher>,
+        State<EnvironmentsQueue>,
+        RequestActor,
+    ),
     marker: Option<Extension<AppPublishTokenAuth>>,
     pinner: Option<Extension<Arc<dyn SemanticPinner>>>,
     Path((id, name)): Path<(Uuid, String)>,
@@ -97,9 +102,13 @@ pub async fn set(
     let compiled = &*publisher.workspace_config;
     let requested = checked((&db, compiled), &app, &environment, &body.planes, pinner).await?;
     let branch = requested.spec.semantic_branch();
-    let schema_again = replace(&db, &app, &environment, &actor, requested.stored, branch).await?;
+    let on = OnQueue {
+        db: &db,
+        queue: queue.as_ref(),
+    };
+    let schema_again = replace(on, &app, &environment, &actor, requested.stored, branch).await?;
     if let Some(build_pk) = schema_again {
-        copy_build::queue_served_migrations(&db, &app, &environment, build_pk, "planes change")
+        copy_build::queue_served_migrations(on, &app, &environment, build_pk, "planes change")
             .await;
     }
     planes_pin::settle(
@@ -271,7 +280,7 @@ async fn merged_destinations(
 /// while it serves `build`, whose migrations no publish applied to its schema
 /// meanwhile — the caller queues them, once the write has committed.
 async fn replace(
-    db: &DatabaseConnection,
+    OnQueue { db, queue }: OnQueue<'_>,
     app: &apps::Model,
     environment: &AppEnvironment,
     actor: &RequestActor,
@@ -316,7 +325,7 @@ async fn replace(
         .map_err(|e| SandboxError::db("start the copies' clock", e))?;
     // Queued with the write: a sandbox whose planes ask for a branch is never
     // stored without the cut that makes one (or the drop that removes it).
-    branch_planes::queue_for_change(&txn, app, &updated, &before)
+    branch_planes::queue_for_change(OnQueue { db: &txn, queue }, app, &updated, &before)
         .await
         .map_err(|e| SandboxError::db("queue the OLTP branch task", e))?;
     txn.commit()

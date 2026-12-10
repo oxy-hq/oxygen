@@ -67,7 +67,11 @@ async fn a_caller_without_reach_and_a_publish_token_are_refused_by_every_handler
     assert_eq!(
         refusal(
             handlers::create(
-                (State(crate::publisher()), RequestActor::session(tenant().0)),
+                (
+                    State(crate::publisher()),
+                    axum::extract::State(oxy_server::runtime_host::task_queue()),
+                    RequestActor::session(tenant().0)
+                ),
                 None,
                 None,
                 Path(app),
@@ -83,7 +87,16 @@ async fn a_caller_without_reach_and_a_publish_token_are_refused_by_every_handler
         expected
     );
     assert_eq!(
-        refusal(handlers::delete(RequestActor::session(tenant().0), None, named()).await).await,
+        refusal(
+            handlers::delete(
+                axum::extract::State(oxy_server::runtime_host::task_queue()),
+                RequestActor::session(tenant().0),
+                None,
+                named()
+            )
+            .await
+        )
+        .await,
         expected
     );
 
@@ -103,7 +116,11 @@ async fn a_caller_without_reach_and_a_publish_token_are_refused_by_every_handler
     assert_eq!(
         refusal(
             handlers::create(
-                (State(crate::publisher()), RequestActor::session(staff().0)),
+                (
+                    State(crate::publisher()),
+                    axum::extract::State(oxy_server::runtime_host::task_queue()),
+                    RequestActor::session(staff().0)
+                ),
                 token(),
                 None,
                 Path(app),
@@ -119,7 +136,16 @@ async fn a_caller_without_reach_and_a_publish_token_are_refused_by_every_handler
         expected
     );
     assert_eq!(
-        refusal(handlers::delete(RequestActor::session(staff().0), token(), named()).await).await,
+        refusal(
+            handlers::delete(
+                axum::extract::State(oxy_server::runtime_host::task_queue()),
+                RequestActor::session(staff().0),
+                token(),
+                named()
+            )
+            .await
+        )
+        .await,
         expected
     );
 

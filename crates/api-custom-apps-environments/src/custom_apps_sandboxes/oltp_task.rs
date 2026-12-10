@@ -39,13 +39,14 @@
 
 use std::time::Duration;
 
-use agentic_core::airconductor::{ExecutingTask, TaskScope};
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_queue::TaskQueue;
 use async_trait::async_trait;
 use futures::FutureExt;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
-use sea_orm::{DatabaseConnection, DbErr, SqlErr, TransactionTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, SqlErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -56,6 +57,7 @@ use super::lock::SandboxLock;
 use super::oltp_home;
 use crate::custom_apps_nonproduction::staging_task::QueuedMigration;
 use crate::custom_apps_nonproduction::staging_task_executor::BUSY_RETRY_DELAYS;
+use crate::task_queue::enqueue_root;
 use oxy_custom_apps::app_migrations::types::DeclaredMigration;
 use oxy_custom_apps::env_resolve::sandbox_row;
 
@@ -135,7 +137,11 @@ impl SandboxOltpTask {
 
 /// Queue `task` unless its run already exists. `Ok(true)`: this call queued
 /// it; `Ok(false)`: an earlier one had. Exactly as `migrations_task::enqueue`.
-pub async fn enqueue(db: &DatabaseConnection, task: &SandboxOltpTask) -> Result<bool, DbErr> {
+pub async fn enqueue(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    task: &SandboxOltpTask,
+) -> Result<bool, DbErr> {
     let run_id = task.run_id();
     let spec = task.spec().map_err(|e| DbErr::Custom(e.to_string()))?;
     let txn = db.begin().await?;
@@ -165,16 +171,7 @@ pub async fn enqueue(db: &DatabaseConnection, task: &SandboxOltpTask) -> Result<
         }
         Err(e) => return Err(e),
     }
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        None,
-        TaskScope::Global,
-    )
-    .await?;
+    enqueue_root(queue, &txn, &run_id, &spec).await?;
     txn.commit().await?;
     tracing::info!(app_id = %task.app_id, %run_id, "publish: sandbox OLTP schema queued");
     Ok(true)

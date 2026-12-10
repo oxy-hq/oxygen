@@ -45,7 +45,7 @@ pub(crate) async fn app_with(t: &Tenant, slug: &str, handles: &[&str]) -> (apps:
         .expect("the build")
         .id;
     for handle in handles {
-        ops::create(&t.db, &app, &sandbox(handle), &t.guest())
+        crate::sandbox_create(&t.db, &app, &sandbox(handle), &t.guest())
             .await
             .expect("create the sandbox");
     }
@@ -183,7 +183,7 @@ async fn the_sweep_expires_an_idle_sandbox_and_spares_one_invoked_recently() {
     }
 
     assert_eq!(
-        sweep((&t.db, crate::token_audit()), now)
+        sweep((crate::env_on(&t.db), crate::token_audit()), now)
             .await
             .expect("sweep"),
         1
@@ -214,7 +214,7 @@ async fn the_sweep_expires_an_idle_sandbox_and_spares_one_invoked_recently() {
 
     // A second replica that selected dev-idle in the same instant deletes
     // it too: its teardown is already on its way, so nothing is queued.
-    let again = ops::delete(&t.db, &app, &sandbox("idle"), None, TeardownReason::Expired)
+    let again = crate::sandbox_delete(&t.db, &app, &sandbox("idle"), None, TeardownReason::Expired)
         .await
         .expect("a second replica's delete");
     assert!(!again.queued, "{again:?}");
@@ -222,7 +222,7 @@ async fn the_sweep_expires_an_idle_sandbox_and_spares_one_invoked_recently() {
 
     // The next pass finds nothing new: a sandbox just marked is not stale.
     assert_eq!(
-        sweep((&t.db, crate::token_audit()), now)
+        sweep((crate::env_on(&t.db), crate::token_audit()), now)
             .await
             .expect("sweep again"),
         0
@@ -252,7 +252,7 @@ async fn the_sweep_requeues_a_teardown_stuck_for_six_hours() {
     )
     .await;
     // dev-waiting was deleted long ago too, and its run is still queued.
-    let waiting = ops::begin_delete(
+    let waiting = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("waiting"),
@@ -274,7 +274,7 @@ async fn the_sweep_requeues_a_teardown_stuck_for_six_hours() {
     .expect("backdate the queued run with its row");
 
     assert_eq!(
-        sweep((&t.db, crate::token_audit()), now)
+        sweep((crate::env_on(&t.db), crate::token_audit()), now)
             .await
             .expect("sweep"),
         1
@@ -306,7 +306,7 @@ async fn the_sweep_requeues_a_teardown_stuck_for_six_hours() {
     assert!(audited.is_empty(), "{audited:?}");
 
     assert_eq!(
-        sweep((&t.db, crate::token_audit()), Utc::now())
+        sweep((crate::env_on(&t.db), crate::token_audit()), Utc::now())
             .await
             .expect("sweep again"),
         0
@@ -348,7 +348,7 @@ async fn the_sweep_never_selects_staging_or_production() {
         .expect("select the idle");
     assert_eq!(idle, vec![(app.id, "dev-idle".to_string())]);
     assert_eq!(
-        sweep((&t.db, crate::token_audit()), now)
+        sweep((crate::env_on(&t.db), crate::token_audit()), now)
             .await
             .expect("sweep"),
         1

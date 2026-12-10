@@ -21,18 +21,21 @@
 
 use std::time::Duration;
 
-use agentic_core::airconductor::{ExecutingTask, TaskScope};
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_queue::TaskQueue;
 use async_trait::async_trait;
 use futures::FutureExt;
 use std::sync::Arc;
 
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps::usage_backfill::{self, Pass};
+
+use crate::task_queue::{TaskQueueHandle, enqueue_root};
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, SqlErr, Statement,
-    TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, SqlErr,
+    Statement, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -99,7 +102,11 @@ pub async fn is_pending(db: &DatabaseConnection, workspace_id: Uuid) -> Result<b
 
 /// Queue a task for `workspace_id`. `Ok(false)` when one is already waiting or
 /// running, or this exact run exists.
-pub async fn enqueue(db: &DatabaseConnection, workspace_id: Uuid) -> Result<bool, DbErr> {
+pub async fn enqueue(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    workspace_id: Uuid,
+) -> Result<bool, DbErr> {
     if is_pending(db, workspace_id).await? {
         return Ok(false);
     }
@@ -128,16 +135,7 @@ pub async fn enqueue(db: &DatabaseConnection, workspace_id: Uuid) -> Result<bool
         }
         Err(e) => return Err(e),
     }
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        None,
-        TaskScope::Global,
-    )
-    .await?;
+    enqueue_root(queue, &txn, &run_id, &spec).await?;
     txn.commit().await?;
     tracing::info!(%workspace_id, %run_id, "custom-app usage backfill queued");
     Ok(true)
@@ -146,7 +144,10 @@ pub async fn enqueue(db: &DatabaseConnection, workspace_id: Uuid) -> Result<bool
 /// Queue a task for each workspace that needs one, at most
 /// [`QUEUE_PER_SWEEP`]: a finished workspace with rows parked in Postgres
 /// first, then one not yet finished. Returns how many it queued.
-pub async fn queue_unfinished(db: &DatabaseConnection) -> Result<u64, DbErr> {
+pub async fn queue_unfinished(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+) -> Result<u64, DbErr> {
     let mut queued = 0;
     // A finished workspace with rows parked in Postgres after a failed append
     // first: those rows are missing from what its reads see until copied.
@@ -156,7 +157,7 @@ pub async fn queue_unfinished(db: &DatabaseConnection) -> Result<u64, DbErr> {
         if queued >= QUEUE_PER_SWEEP {
             break;
         }
-        if enqueue(db, workspace_id).await? {
+        if enqueue(db, queue, workspace_id).await? {
             queued += 1;
         }
     }
@@ -170,7 +171,8 @@ pub const SWEEP_JOB: &str = "custom_app_usage_backfill_sweep";
 /// shutdown. Every replica that runs singleton work starts it; the
 /// [`fleet_claim`](oxy_host_dispatch::fleet_claim) row lets one of them sweep per
 /// interval, since two sweeping would only race to queue the same tasks.
-pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
+/// `queue` is the task queue both passes enqueue on (oxy-server's one adapter).
+pub fn spawn_sweep(db: DatabaseConnection, queue: TaskQueueHandle, shutdown: CancellationToken) {
     let pass_db = db.clone();
     tokio::spawn(oxy_host_dispatch::fleet_claim::run_claimed(
         db,
@@ -179,15 +181,16 @@ pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
         shutdown.cancelled_owned(),
         move || {
             let db = pass_db.clone();
+            let queue = queue.clone();
             async move {
-                match queue_unfinished(&db).await {
+                match queue_unfinished(&db, queue.as_ref()).await {
                     Ok(0) => {}
                     Ok(queued) => tracing::info!(queued, "custom-app usage backfill swept"),
                     Err(e) => tracing::warn!(error = %e, "custom-app usage backfill sweep failed"),
                 }
                 // The same claimed interval queues again the purges of deleted
                 // apps' usage facts that are owed and due: one fleet job, not two.
-                match crate::custom_apps_usage_purge::requeue_owed(&db).await {
+                match crate::custom_apps_usage_purge::requeue_owed(&db, queue.as_ref()).await {
                     Ok(0) => {}
                     Ok(queued) => tracing::info!(queued, "custom-app usage purge requeued"),
                     Err(e) => tracing::warn!(error = %e, "custom-app usage purge sweep failed"),

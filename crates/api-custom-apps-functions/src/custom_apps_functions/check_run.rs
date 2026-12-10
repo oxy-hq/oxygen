@@ -21,7 +21,13 @@
 use entity::prelude::AppFunctions;
 use entity::{app_functions, apps};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, TransactionTrait};
+use std::sync::Arc;
+
+use agentic_core::task_queue::TaskQueue;
+use sea_orm::{
+    ColumnTrait, DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter,
+    TransactionTrait,
+};
 use uuid::Uuid;
 
 use super::environment_gate::{self, Admission, Entrance, EnvironmentRefused};
@@ -212,8 +218,10 @@ pub(crate) struct QueuedBy<'a> {
 /// other environment's task names it, so the worker resolves that
 /// environment's build and runs under its policy — and a worker that predates
 /// the field's writers refuses the task rather than run it on production.
+/// The task goes on `queue`, the kernel `TaskQueue` port oxy-server hands the
+/// adapters below (ac1f-5).
 pub(crate) async fn trigger(
-    db: &DatabaseConnection,
+    (db, queue): (&DatabaseConnection, &dyn TaskQueue<DatabaseTransaction>),
     app_id: Uuid,
     function_name: &str,
     input: Option<serde_json::Value>,
@@ -246,7 +254,6 @@ pub(crate) async fn trigger(
         policy,
         task,
     };
-    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
     let run_id = agentic_runtime::app_function_queue::enqueue_app_function_task(&txn, queue, seed)
         .await
         .map_err(|e| TriggerError::Enqueue(error_kind(&e)))?;
@@ -265,7 +272,10 @@ pub(crate) async fn trigger(
 /// body, empty when none. A function written to require a request body or
 /// caller will see an empty body, so author functions meant to run as jobs to
 /// read from `ctx`/secrets instead.
-pub struct QueuedFunctionRuns;
+pub struct QueuedFunctionRuns {
+    /// The task queue a run goes on (oxy-server's `runtime_host::task_queue`).
+    pub queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
+}
 
 #[async_trait::async_trait]
 impl oxy_custom_apps_runtime::function_runs::FunctionRuns for QueuedFunctionRuns {
@@ -276,7 +286,7 @@ impl oxy_custom_apps_runtime::function_runs::FunctionRuns for QueuedFunctionRuns
         input: Option<serde_json::Value>,
         asked: Asked<'_>,
     ) -> Result<String, TriggerError> {
-        trigger(db, app_id, name, input, asked).await
+        trigger((db, self.queue.as_ref()), app_id, name, input, asked).await
     }
 }
 
@@ -285,7 +295,10 @@ impl oxy_custom_apps_runtime::function_runs::FunctionRuns for QueuedFunctionRuns
 /// `"check": true` functions on staging through [`trigger`], as a person's
 /// manual run would be queued there, so it is admitted by the same rule. Wired
 /// by `oxy-server` into the build-checks piece's runner routes.
-pub struct StagingCheckRuns;
+pub struct StagingCheckRuns {
+    /// The task queue a run goes on (oxy-server's `runtime_host::task_queue`).
+    pub queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
+}
 
 #[async_trait::async_trait]
 impl oxy_custom_apps_runtime::function_runs::CheckRuns for StagingCheckRuns {
@@ -300,7 +313,7 @@ impl oxy_custom_apps_runtime::function_runs::CheckRuns for StagingCheckRuns {
             environment: &AppEnvironment::Staging,
             credential_token_id: None,
         };
-        trigger(db, app_id, name, None, asked)
+        trigger((db, self.queue.as_ref()), app_id, name, None, asked)
             .await
             .map_err(|e| e.to_string())
     }

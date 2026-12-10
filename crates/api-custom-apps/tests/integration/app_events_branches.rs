@@ -259,7 +259,7 @@ impl Fx {
     }
 
     async fn relay(&self, environment: &str) -> RelayStats {
-        relay_once(&self.t.db, self.org(), environment)
+        relay_once(&self.t.db, crate::QUEUE, self.org(), environment)
             .await
             .unwrap_or_else(|e| panic!("relay {environment}: {e}"))
     }

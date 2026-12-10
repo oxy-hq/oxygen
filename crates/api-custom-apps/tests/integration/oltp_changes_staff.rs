@@ -39,7 +39,9 @@ const STATUS_ROUTE: &str = "/{id}/oltp-changes/status";
 /// The three routes behind the admin stack and authentication, over the
 /// relay's one port adapter, as `oxy-server` mounts them.
 fn router() -> Router {
-    let relay: Arc<dyn OltpChangeStatus> = Arc::new(PlatformOltpChangeStatus);
+    let relay: Arc<dyn OltpChangeStatus> = Arc::new(PlatformOltpChangeStatus {
+        queue: oxy_server::runtime_host::task_queue(),
+    });
     let apps = guarded(
         Router::new()
             .route(INTERVAL_ROUTE, put(oltp_changes::set_interval))

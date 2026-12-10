@@ -6,11 +6,11 @@
 
 use crate::publishing::publish_to;
 use entity::app_builds;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::lock::SandboxLock;
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::migrations_task::{
     self, SANDBOX_MIGRATIONS_KIND, SandboxMigrationsExecutor, SandboxMigrationsTask,
 };
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
 use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishTarget;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, QueryFilter,
@@ -137,7 +137,7 @@ async fn a_sandbox_publish_queues_its_own_airhouse_migrations_and_applies_no_olt
 
     // A sandbox deleted since the publish gets nothing applied: its sibling
     // is the teardown's to drop, not this task's to create again.
-    ops::begin_delete(
+    crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),
@@ -191,7 +191,7 @@ async fn sandbox_publishes_do_not_prune_the_builds_production_rolls_back_to() {
     publish_build(&t, slug, demo_workspace_id(), "prod-2", true, &route()).await;
     make_guest_staff();
     let app = app_row(&t.db, app_id).await;
-    ops::create(&t.db, &app, &sandbox("a1"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("a1"), &t.guest())
         .await
         .expect("create dev-a1");
 

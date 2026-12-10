@@ -146,25 +146,34 @@ pub async fn claim(
         origin: &origin,
     };
     let runs = checks.runs.as_ref();
-    let answer = claim::claim((&db, runs), (&app, &build), &request, environment, by).await?;
+    let answer = claim::claim(
+        (checks.on(&db), runs),
+        (&app, &build),
+        &request,
+        environment,
+        by,
+    )
+    .await?;
     tracing::info!(%identity, app_id = %app.id, attempt = answer.attempt,
         "build checks: claimed by");
     Ok(Json(answer))
 }
 
 /// `POST /api/customer-apps/{id}/builds/{build}/checks/functions/settle`.
+/// The surface's state carries the queue the settled attempt's notes go on.
 pub async fn settle(
     _: RefuseSandboxAgent,
     actor: RequestActor,
     marker: Marker,
-    Path(path): Path<(Uuid, String)>,
+    (State(checks), Path(path)): (State<BuildChecksState>, Path<(Uuid, String)>),
     body: Bytes,
 ) -> Result<Json<SettleAnswer>, ChecksError> {
     let (db, app, build) = admitted(&actor, &marker, path).await?;
     let request: SettleRequest = parsed(&body)?;
     let named = request.environment.as_deref();
     let environment = in_environment(&db, (&actor, &marker), &app, named).await?;
-    let settled = settle::settle(&db, (&app, &build), &request, environment).await?;
+    let (on, reads) = (checks.on(&db), &checks.task_reads);
+    let settled = settle::settle(on, (&app, &build), &request, environment, reads).await?;
     Ok(Json(settled))
 }
 
@@ -203,11 +212,13 @@ pub async fn stylesheets(
     Ok(Json(Stylesheets { sources }))
 }
 
-/// `POST /api/customer-apps/{id}/builds/{build}/checks/report`.
+/// `POST /api/customer-apps/{id}/builds/{build}/checks/report`. The surface's
+/// state carries the queue a settled attempt's or a failed production check's
+/// follow-up goes on.
 pub async fn report(
     _: RefuseSandboxAgent,
     Requester { actor, marker }: Requester,
-    Path(path): Path<(Uuid, String)>,
+    (State(checks), Path(path)): (State<BuildChecksState>, Path<(Uuid, String)>),
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Json<ReportAnswer>, ChecksError> {
@@ -220,7 +231,8 @@ pub async fn report(
     } else {
         ReportedBy::Hand(&actor)
     };
-    let reported = report::report(&db, (&app, &build), &request, environment, by).await?;
+    let reported =
+        report::report(checks.on(&db), (&app, &build), &request, environment, by).await?;
     Ok(Json(reported))
 }
 

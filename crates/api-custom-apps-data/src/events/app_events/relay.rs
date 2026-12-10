@@ -115,14 +115,15 @@
 use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use agentic_core::airconductor::{ExecutingTask, TaskScope};
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{
     BackoffStrategy, RetryPolicy, TaskAssignment, TaskOutcome, TaskPolicy, TaskSpec,
 };
 use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_queue::TaskQueue;
 use agentic_runtime::app_function_queue::{AppFunctionSeed, enqueue_app_function_task_at};
 use agentic_runtime::app_function_task::AppFunctionTask;
-use agentic_runtime::crud::{enqueue_task, insert_run};
+use agentic_runtime::crud::insert_run;
 use async_trait::async_trait;
 use chrono::Utc;
 use entity::{app_environments, app_event_deliveries, app_events, apps};
@@ -153,6 +154,8 @@ use oxy_custom_apps_data::event_store::subscriptions::{Listener, listeners};
 use oxy_custom_apps_data::events::marks;
 use oxy_custom_apps_data::events::table::is_table_event_type;
 use oxy_custom_apps_runtime::function_manifest::function_task_policy;
+
+use crate::task_queue::{DataQueue, OnQueue, enqueue_root};
 
 // Which store an environment's events wait in, and what a store vouches for.
 mod vouch;
@@ -291,6 +294,7 @@ pub fn listener_task_policy(function_manifest: &Value) -> TaskPolicy {
 /// stored either.
 pub async fn enqueue_relay(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     org_id: Uuid,
     environment: &str,
 ) -> Result<bool, DbErr> {
@@ -327,7 +331,7 @@ pub async fn enqueue_relay(
         workspace_id,
     )
     .await?;
-    enqueue_task(&txn, &run_id, &run_id, None, &spec, None, TaskScope::Global).await?;
+    enqueue_root(queue, &txn, &run_id, &spec).await?;
     txn.commit().await?;
     Ok(true)
 }
@@ -367,6 +371,7 @@ pub(crate) struct Relayed {
 /// rows relayed afterwards, deleting the ones in [`Relayed::discard`].
 pub(crate) async fn relay_rows(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     org_id: Uuid,
     target: &OutboxTarget,
     rows: &[OutboxRow],
@@ -425,7 +430,9 @@ pub(crate) async fn relay_rows(
         events.push(event);
         sources.push(row);
     }
-    let (mut stats, points_here) = store_and_fan_out(db, &events, None).await.map_err(failed)?;
+    let (mut stats, points_here) = store_and_fan_out(OnQueue { db, queue }, &events, None)
+        .await
+        .map_err(failed)?;
     stats.rejected += dropped;
     log_quarantined(org_id, target, &events);
     unsigned.log(org_id);
@@ -538,11 +545,8 @@ async fn writer_app(
 ///
 /// Each event's environment is trusted as given: the caller is a store's
 /// relay, which decided it from the store ([`relay_rows`]).
-pub(crate) async fn fan_out(
-    db: &DatabaseConnection,
-    events: &[RelayedEvent],
-) -> Result<RelayStats, DbErr> {
-    Ok(store_and_fan_out(db, events, None).await?.0)
+pub(crate) async fn fan_out(on: OnQueue<'_>, events: &[RelayedEvent]) -> Result<RelayStats, DbErr> {
+    Ok(store_and_fan_out(on, events, None).await?.0)
 }
 
 /// A table cursor's move, made in the transaction that stores the event
@@ -561,12 +565,12 @@ pub(crate) const CURSOR_MOVED: &str = "the table cursor moved under this pass";
 /// move commit together, so a snapshot is delivered exactly when the cursor
 /// has moved past it.
 pub(crate) async fn fan_out_with_cursor(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     event: &RelayedEvent,
     cursor: &CursorMove,
 ) -> Result<RelayStats, DbErr> {
     Ok(
-        store_and_fan_out(db, std::slice::from_ref(event), Some(cursor))
+        store_and_fan_out(on, std::slice::from_ref(event), Some(cursor))
             .await?
             .0,
     )
@@ -576,7 +580,7 @@ pub(crate) async fn fan_out_with_cursor(
 /// stored now, or already stored from the same writer's row — rather than
 /// another writer's under the same id.
 async fn store_and_fan_out(
-    db: &DatabaseConnection,
+    OnQueue { db, queue }: OnQueue<'_>,
     events: &[RelayedEvent],
     cursor: Option<&CursorMove>,
 ) -> Result<(RelayStats, Vec<bool>), DbErr> {
@@ -660,7 +664,7 @@ async fn store_and_fan_out(
             let Some(&workspace_id) = workspaces.get(&listener.app_id) else {
                 continue;
             };
-            deliver(&txn, event, &listener, workspace_id, held).await?;
+            deliver((&txn, queue), event, &listener, workspace_id, held).await?;
             stats.deliveries += 1;
         }
     }
@@ -761,11 +765,10 @@ async fn store(txn: &DatabaseTransaction, event: &RelayedEvent) -> Result<Stored
 /// Seed a delivery's run and queue its task in `txn`, not claimable before
 /// `available_at`; its run id. Shared with the queue API's re-queue.
 pub(crate) async fn queue_delivery_run(
-    txn: &DatabaseTransaction,
+    (txn, queue): (&DatabaseTransaction, &dyn TaskQueue<DatabaseTransaction>),
     seed: AppFunctionSeed,
     available_at: chrono::DateTime<chrono::FixedOffset>,
 ) -> Result<String, DbErr> {
-    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
     enqueue_app_function_task_at(txn, queue, seed, available_at)
         .await
         .map_err(|e| match e {
@@ -777,7 +780,7 @@ pub(crate) async fn queue_delivery_run(
 /// `listener`'s delivery of `event`: `held`, or `pending` with its run queued
 /// (not before the event's `delaySeconds`) and named on the row.
 async fn deliver(
-    txn: &DatabaseTransaction,
+    (txn, queue): (&DatabaseTransaction, &dyn TaskQueue<DatabaseTransaction>),
     event: &RelayedEvent,
     listener: &Listener,
     workspace_id: Uuid,
@@ -809,7 +812,7 @@ async fn deliver(
             policy: Some(listener_task_policy(&listener.function_manifest)),
             task,
         };
-        Some(queue_delivery_run(txn, seed, available_at.fixed_offset()).await?)
+        Some(queue_delivery_run((txn, queue), seed, available_at.fixed_offset()).await?)
     };
     let now = Utc::now().fixed_offset();
     app_event_deliveries::ActiveModel {
@@ -834,6 +837,8 @@ async fn deliver(
 /// Runs a queued relay on the worker fleet.
 pub struct RelayExecutor {
     pub db: DatabaseConnection,
+    /// The task queue the relay's next pass and its deliveries' runs go on.
+    pub queue: DataQueue,
 }
 
 #[async_trait]
@@ -844,12 +849,13 @@ impl TaskExecutor for RelayExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let cancel = CancellationToken::new();
         let db = self.db.clone();
+        let queue = self.queue.clone();
         let stop = cancel.clone();
         tokio::spawn(async move {
             // A pass dropped mid-way rolls back its platform transaction and
             // its claim: the rows wait for the next relay.
             let outcome = tokio::select! {
-                outcome = run_guarded(&db, &payload) => outcome,
+                outcome = run_guarded(&db, queue.as_ref(), &payload) => outcome,
                 _ = stop.cancelled() => TaskOutcome::Failed("cancelled".to_string()),
             };
             let _ = outcome_tx.send(outcome).await;
@@ -866,12 +872,16 @@ impl TaskExecutor for RelayExecutor {
 
 /// The task's outcome. A panic still ends in `Failed`, or the run would stay
 /// `running` with no terminal event.
-async fn run_guarded(db: &DatabaseConnection, payload: &RelayPayload) -> TaskOutcome {
+async fn run_guarded(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    payload: &RelayPayload,
+) -> TaskOutcome {
     let RelayPayload {
         org_id,
         environment,
     } = payload;
-    let pass = std::panic::AssertUnwindSafe(relay_once(db, *org_id, environment))
+    let pass = std::panic::AssertUnwindSafe(relay_once(db, queue, *org_id, environment))
         .catch_unwind()
         .await;
     match pass {
@@ -902,19 +912,20 @@ pub mod testing {
 
     pub async fn fan_out(
         db: &DatabaseConnection,
+        queue: &dyn TaskQueue<DatabaseTransaction>,
         events: &[RelayedEvent],
     ) -> Result<RelayStats, DbErr> {
-        super::fan_out(db, events).await
+        super::fan_out(OnQueue { db, queue }, events).await
     }
 
     /// The counts, and the rows the claim is to delete rather than mark.
     pub async fn relay_rows(
-        db: &DatabaseConnection,
+        (db, queue): (&DatabaseConnection, &dyn TaskQueue<DatabaseTransaction>),
         org_id: Uuid,
         target: &OutboxTarget,
         rows: &[OutboxRow],
     ) -> Result<(RelayStats, Vec<OutboxKey>), String> {
-        super::relay_rows(db, org_id, target, rows)
+        super::relay_rows(db, queue, org_id, target, rows)
             .await
             .map(|relayed| (relayed.stats, relayed.discard))
     }

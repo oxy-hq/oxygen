@@ -45,21 +45,25 @@ pub mod track;
 
 use std::time::Duration;
 
-use agentic_core::airconductor::{ExecutingTask, TaskScope};
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
-use agentic_runtime::crud::{enqueue_task, insert_run};
+use agentic_core::task_queue::TaskQueue;
+use agentic_runtime::crud::insert_run;
 use async_trait::async_trait;
 use chrono::Utc;
 use futures::FutureExt;
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+    TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+
+use crate::task_queue::{DataQueue, enqueue_root};
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type`.
 pub const TASK_KIND: &str = "app_table_watch";
@@ -137,6 +141,7 @@ impl TrackPayload {
 /// waiting to run. `false` when the org has no app to queue it under.
 pub async fn enqueue_track(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     org_id: Uuid,
     environment: &str,
 ) -> Result<bool, DbErr> {
@@ -172,7 +177,7 @@ pub async fn enqueue_track(
         workspace_id,
     )
     .await?;
-    enqueue_task(&txn, &run_id, &run_id, None, &spec, None, TaskScope::Global).await?;
+    enqueue_root(queue, &txn, &run_id, &spec).await?;
     txn.commit().await?;
     Ok(true)
 }
@@ -181,7 +186,12 @@ pub async fn enqueue_track(
 /// environment of the workspace that watches a table. A no-op while the org's
 /// flag is off or nothing is watched. A failure is logged and left to the
 /// sweep.
-pub async fn nudge(db: &DatabaseConnection, org_id: Uuid, workspace_id: Uuid) {
+pub async fn nudge(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    org_id: Uuid,
+    workspace_id: Uuid,
+) {
     if !oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id) {
         return;
     }
@@ -189,7 +199,7 @@ pub async fn nudge(db: &DatabaseConnection, org_id: Uuid, workspace_id: Uuid) {
     {
         Ok(environments) => {
             for (org, environment) in environments {
-                if let Err(e) = enqueue_track(db, org, &environment).await {
+                if let Err(e) = enqueue_track(db, queue, org, &environment).await {
                     tracing::warn!(error = %e, "app events: a table pass could not be queued");
                 }
             }
@@ -208,7 +218,10 @@ pub struct SweepReport {
 
 /// One sweep: queue a pass for every (org, environment) with a cursor, in an
 /// org with `app_events` on.
-pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
+pub async fn sweep_once(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+) -> Result<SweepReport, DbErr> {
     let mut report = SweepReport::default();
     for (org_id, environment) in
         oxy_custom_apps_data::event_store::table_cursors::tracked(db).await?
@@ -216,7 +229,7 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
         if !oxy_custom_apps_data::events::enabled_for(oxy_feature_flags::port(), org_id) {
             continue;
         }
-        match enqueue_track(db, org_id, &environment).await {
+        match enqueue_track(db, queue, org_id, &environment).await {
             Ok(true) => report.queued += 1,
             Ok(false) => {}
             Err(e) => {
@@ -231,7 +244,7 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
 /// [`SWEEP_INTERVAL`] across the fleet until shutdown. Every worker starts it;
 /// the [`fleet_claim`](oxy_host_dispatch::fleet_claim) row lets one of them run per
 /// interval.
-pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
+pub fn spawn_sweep(db: DatabaseConnection, queue: DataQueue, shutdown: CancellationToken) {
     let pass_db = db.clone();
     tokio::spawn(oxy_host_dispatch::fleet_claim::run_claimed(
         db,
@@ -240,8 +253,9 @@ pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
         shutdown.cancelled_owned(),
         move || {
             let db = pass_db.clone();
+            let queue = queue.clone();
             async move {
-                if let Err(e) = sweep_once(&db).await {
+                if let Err(e) = sweep_once(&db, queue.as_ref()).await {
                     tracing::warn!(error = %e, "app events table sweep failed");
                 }
                 super::mirror::mirror_pass(&db).await;
@@ -253,6 +267,8 @@ pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
 /// Runs a queued pass on the worker fleet.
 pub struct TrackExecutor {
     pub db: DatabaseConnection,
+    /// The task queue the next pass and the deliveries' runs go on.
+    pub queue: DataQueue,
 }
 
 #[async_trait]
@@ -263,12 +279,13 @@ impl TaskExecutor for TrackExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let cancel = CancellationToken::new();
         let db = self.db.clone();
+        let queue = self.queue.clone();
         let stop = cancel.clone();
         tokio::spawn(async move {
             // A pass dropped mid-way rolls back its platform transaction: the
             // cursor stays where it was.
             let outcome = tokio::select! {
-                outcome = run_guarded(&db, &payload) => outcome,
+                outcome = run_guarded(&db, queue.as_ref(), &payload) => outcome,
                 _ = stop.cancelled() => TaskOutcome::Failed("cancelled".to_string()),
             };
             let _ = outcome_tx.send(outcome).await;
@@ -285,18 +302,22 @@ impl TaskExecutor for TrackExecutor {
 
 /// The task's outcome; a panic still ends in `Failed`, or the run would stay
 /// `running` with no terminal event.
-async fn run_guarded(db: &DatabaseConnection, payload: &TrackPayload) -> TaskOutcome {
+async fn run_guarded(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    payload: &TrackPayload,
+) -> TaskOutcome {
     let TrackPayload {
         org_id,
         environment,
     } = payload;
-    let pass = std::panic::AssertUnwindSafe(track::track_once(db, *org_id, environment))
+    let pass = std::panic::AssertUnwindSafe(track::track_once(db, queue, *org_id, environment))
         .catch_unwind()
         .await;
     match pass {
         Ok(Ok(stats)) => {
             if stats.more
-                && let Err(e) = enqueue_track(db, *org_id, environment).await
+                && let Err(e) = enqueue_track(db, queue, *org_id, environment).await
             {
                 tracing::warn!(%org_id, environment, error = %e, "could not queue the next table pass");
             }

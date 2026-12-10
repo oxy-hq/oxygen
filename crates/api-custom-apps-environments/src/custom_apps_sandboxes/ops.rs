@@ -26,6 +26,9 @@ use super::view::{View, is_sandbox};
 use super::{EnvironmentDto, MAX_SANDBOXES_PER_APP, MAX_SANDBOXES_PER_TOKEN, SandboxError};
 use crate::custom_apps_env_branch::planes as branch_planes;
 use crate::custom_apps_migrations::{AirhouseHome, schema_owner};
+/// What a create, a delete and the sweep take: the database and the task queue
+/// (`crate::task_queue`), here beside them.
+pub use crate::task_queue::OnQueue;
 use oxy_custom_apps::env_resolve::load_environment_builds;
 use oxy_custom_apps::environments::{EnvAction, record_move};
 
@@ -45,12 +48,12 @@ pub(super) fn require_sandbox(environment: &AppEnvironment) -> Result<(), Sandbo
 /// torn down count — or the sandbox's Airhouse sibling would carry the name
 /// of another app's own schema (`Reserved`).
 pub async fn create(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     app: &apps::Model,
     environment: &AppEnvironment,
     owner: &audit::RequestActor,
 ) -> Result<app_environments::Model, SandboxError> {
-    create_with(db, app, environment, owner, NewBranch::default()).await
+    create_with(on, app, environment, owner, NewBranch::default()).await
 }
 
 /// [`create`], recording where the sandbox was cut from and the planes it
@@ -62,12 +65,13 @@ pub async fn create(
 /// parent serves, and that build's migrations are queued for it
 /// ([`copy_build`]); a parent with no build gives a sandbox with none.
 pub async fn create_with(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     app: &apps::Model,
     environment: &AppEnvironment,
     owner: &audit::RequestActor,
     branch: NewBranch,
 ) -> Result<app_environments::Model, SandboxError> {
+    let OnQueue { db, queue } = on;
     require_sandbox(environment)?;
     let txn = db.begin().await.map_err(|e| SandboxError::db("begin", e))?;
     let creator = Creator {
@@ -76,14 +80,15 @@ pub async fn create_with(
     };
     let created = insert_within_limit(&txn, app.id, environment, creator, &branch).await?;
     // A sandbox created asking for an OLTP branch is created with the cut.
-    branch_planes::queue_for_change(&txn, app, &created, &serde_json::json!({}))
+    let at = OnQueue { db: &txn, queue };
+    branch_planes::queue_for_change(at, app, &created, &serde_json::json!({}))
         .await
         .map_err(|e| SandboxError::db("queue the OLTP branch cut", e))?;
     txn.commit()
         .await
         .map_err(|e| SandboxError::db("commit", e))?;
     if let Some(build_pk) = created.build_id {
-        copy_build::queue_served_migrations(db, app, environment, build_pk, "create from a parent")
+        copy_build::queue_served_migrations(on, app, environment, build_pk, "create from a parent")
             .await;
     }
     let entry = audit::AuditEntry::for_request(owner, "app.environment.created");

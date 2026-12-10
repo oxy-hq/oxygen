@@ -3,7 +3,7 @@
 //! row changed creator after the request was admitted touches nothing.
 
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{
-    MAX_SANDBOXES_PER_TOKEN, SandboxError, TeardownReason, ops,
+    MAX_SANDBOXES_PER_TOKEN, SandboxError, TeardownReason,
 };
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
@@ -28,11 +28,11 @@ async fn a_sandbox_being_torn_down_still_counts_toward_the_token_limit() {
     let actor = token_actor(&t, Uuid::new_v4(), &app);
     assert_eq!(MAX_SANDBOXES_PER_TOKEN, 3);
     for name in ["dev-t1", "dev-t2", "dev-t3"] {
-        ops::create(&t.db, &app, &sandbox(name), &actor)
+        crate::sandbox_create(&t.db, &app, &sandbox(name), &actor)
             .await
             .unwrap_or_else(|e| panic!("create {name}: {e}"));
     }
-    ops::begin_delete(
+    crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("dev-t1"),
@@ -49,7 +49,7 @@ async fn a_sandbox_being_torn_down_still_counts_toward_the_token_limit() {
         "the teardown is still pending: {deleting:?}"
     );
 
-    let fourth = ops::create(&t.db, &app, &sandbox("dev-t4"), &actor).await;
+    let fourth = crate::sandbox_create(&t.db, &app, &sandbox("dev-t4"), &actor).await;
     assert_eq!(
         fourth.err(),
         Some(SandboxError::TokenLimit(MAX_SANDBOXES_PER_TOKEN))
@@ -67,7 +67,7 @@ async fn a_token_delete_leaves_a_sandbox_someone_else_created() {
     seed_sandbox(&t.db, app.id, "dev-a", t.guest_id).await;
     let actor = token_actor(&t, Uuid::new_v4(), &app);
 
-    let refused = ops::begin_delete(
+    let refused = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("dev-a"),
@@ -94,11 +94,11 @@ async fn only_the_creating_token_deletes_its_sandbox() {
         token_actor(&t, Uuid::new_v4(), &app),
         token_actor(&t, Uuid::new_v4(), &app),
     );
-    ops::create(&t.db, &app, &sandbox("dev-own"), &owner)
+    crate::sandbox_create(&t.db, &app, &sandbox("dev-own"), &owner)
         .await
         .expect("create");
 
-    let by_other = ops::begin_delete(
+    let by_other = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("dev-own"),
@@ -110,7 +110,7 @@ async fn only_the_creating_token_deletes_its_sandbox() {
         by_other.err(),
         Some(SandboxError::NotFound("dev-own".into()))
     );
-    ops::begin_delete(
+    crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("dev-own"),

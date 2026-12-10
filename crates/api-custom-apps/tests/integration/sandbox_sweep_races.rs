@@ -14,7 +14,6 @@ use oxy_custom_apps::sandbox_activity::{self as activity, idle_ttl};
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::maintenance::{
     stale_teardown, sweep,
 };
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseTransaction, Statement, TransactionTrait};
 use uuid::Uuid;
 
@@ -62,7 +61,8 @@ async fn a_publish_between_the_sweeps_selection_and_its_delete_saves_the_sandbox
 
     let held = hold_row(app.id, "dev-first").await;
     let db = t.db.clone();
-    let pass = tokio::spawn(async move { sweep((&db, crate::token_audit()), now).await });
+    let pass =
+        tokio::spawn(async move { sweep((crate::env_on(&db), crate::token_audit()), now).await });
     until_blocked(&t.db, || pass.is_finished()).await;
     envs::record_move(
         &t.db,
@@ -113,7 +113,8 @@ async fn a_retry_never_deletes_a_sandbox_created_again_under_the_name() {
 
     let held = hold_row(app.id, "dev-first").await;
     let db = t.db.clone();
-    let pass = tokio::spawn(async move { sweep((&db, crate::token_audit()), now).await });
+    let pass =
+        tokio::spawn(async move { sweep((crate::env_on(&db), crate::token_audit()), now).await });
     until_blocked(&t.db, || pass.is_finished()).await;
     // dev-second's own teardown finishes, and the name is created again.
     t.db.execute_raw(Statement::from_sql_and_values(
@@ -123,7 +124,7 @@ async fn a_retry_never_deletes_a_sandbox_created_again_under_the_name() {
     ))
     .await
     .expect("the stale teardown removes its row");
-    ops::create(&t.db, &app, &sandbox("second"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("second"), &t.guest())
         .await
         .expect("create dev-second again");
     held.commit().await.expect("let the sweep go on");

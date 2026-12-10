@@ -27,6 +27,7 @@ use axum::routing::{delete, get, post, put};
 use oxy_access::PlatformDatabase;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use task_queue::EnvironmentsQueue;
 
 pub mod custom_apps_env_branch;
 pub mod custom_apps_env_schedules;
@@ -37,6 +38,7 @@ pub mod custom_apps_nonproduction;
 pub mod custom_apps_sandboxes;
 pub mod custom_apps_secrets;
 pub mod custom_apps_staging_held;
+pub mod task_queue;
 
 /// What this crate's routes take from router state: the platform database the
 /// `WorkspaceAdmin` guard reads, and the publish saga's carrier the sandboxes,
@@ -46,6 +48,15 @@ pub mod custom_apps_staging_held;
 pub struct EnvironmentsState {
     pub platform: PlatformDatabase,
     pub publisher: Publisher,
+    /// The task queue a sandbox's create, planes change, reset and delete
+    /// enqueue on (`runtime_host::task_queue()`, ac1f-5).
+    pub task_queue: EnvironmentsQueue,
+}
+
+impl FromRef<EnvironmentsState> for EnvironmentsQueue {
+    fn from_ref(state: &EnvironmentsState) -> Self {
+        state.task_queue.clone()
+    }
 }
 
 impl FromRef<EnvironmentsState> for PlatformDatabase {

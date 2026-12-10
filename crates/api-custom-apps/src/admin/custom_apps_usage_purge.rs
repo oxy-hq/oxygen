@@ -25,16 +25,19 @@
 //! sweep for "facts whose app is not in the apps table": a failed or empty
 //! apps query would read as "every app was deleted".
 
-use agentic_core::airconductor::{ExecutingTask, TaskScope};
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_queue::TaskQueue;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use futures::FutureExt;
 use std::sync::Arc;
 
 use oxy_custom_apps::usage_airhouse::{SinkError, UsageSink};
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, TransactionTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, TransactionTrait};
+
+use crate::task_queue::enqueue_root;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -86,12 +89,17 @@ impl UsagePurgeTask {
 
 /// Seed `task`'s run and queue it, on `conn`: the transaction that deletes the
 /// app's row, so the two commit or roll back together.
-pub async fn enqueue<C: ConnectionTrait>(conn: &C, task: &UsagePurgeTask) -> Result<(), DbErr> {
-    enqueue_run(conn, task, task.run_id()).await
+pub async fn enqueue(
+    conn: &DatabaseTransaction,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    task: &UsagePurgeTask,
+) -> Result<(), DbErr> {
+    enqueue_run(conn, queue, task, task.run_id()).await
 }
 
-async fn enqueue_run<C: ConnectionTrait>(
-    conn: &C,
+async fn enqueue_run(
+    conn: &DatabaseTransaction,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     task: &UsagePurgeTask,
     run_id: String,
 ) -> Result<(), DbErr> {
@@ -106,22 +114,17 @@ async fn enqueue_run<C: ConnectionTrait>(
         task.workspace_id,
     )
     .await?;
-    agentic_runtime::crud::enqueue_task(
-        conn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        None,
-        TaskScope::Global,
-    )
-    .await
+    enqueue_root(queue, conn, &run_id, &spec).await
 }
 
 /// Queue a new purge run for each owed purge due at `now` that has none
 /// waiting or running. Returns how many it queued. Also prunes old completed
 /// ledger rows.
-pub async fn requeue_owed_at(db: &DatabaseConnection, now: DateTime<Utc>) -> Result<u64, DbErr> {
+pub async fn requeue_owed_at(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    now: DateTime<Utc>,
+) -> Result<u64, DbErr> {
     if let Err(e) = ledger::prune_completed(db, now).await {
         tracing::warn!(error = %e, "{USAGE_PURGE_KIND}: pruning completed ledger rows failed");
     }
@@ -131,7 +134,7 @@ pub async fn requeue_owed_at(db: &DatabaseConnection, now: DateTime<Utc>) -> Res
         // The run row and its queue row commit together: a run committed
         // alone is "never started" to a booting server's cleanup, which fails it.
         let txn = db.begin().await?;
-        enqueue_run(&txn, &task, run_id).await?;
+        enqueue_run(&txn, queue, &task, run_id).await?;
         txn.commit().await?;
         queued += 1;
     }
@@ -139,8 +142,11 @@ pub async fn requeue_owed_at(db: &DatabaseConnection, now: DateTime<Utc>) -> Res
 }
 
 /// [`requeue_owed_at`] now.
-pub async fn requeue_owed(db: &DatabaseConnection) -> Result<u64, DbErr> {
-    requeue_owed_at(db, Utc::now()).await
+pub async fn requeue_owed(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+) -> Result<u64, DbErr> {
+    requeue_owed_at(db, queue, Utc::now()).await
 }
 
 /// Delete the app's facts. `Ok(summary)`, or `Err(why not)`, and then the

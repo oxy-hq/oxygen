@@ -17,8 +17,9 @@
 
 use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use entity::{app_builds, apps};
-use sea_orm::{DatabaseConnection, DbErr, SqlErr, TransactionTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, SqlErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -27,6 +28,7 @@ use super::super::environment::CheckEnvironment;
 use super::super::kind::{CheckKind, CheckStatus, Outcome};
 use super::super::settings;
 use super::super::store::AttemptKey;
+use crate::task_queue::{OnQueue, queue_db_err};
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type`: a platform
 /// daemon's, so the coordinator feed and workspace health leave it out.
@@ -96,7 +98,11 @@ impl ProductionFailedTask {
 
 /// Queue `task` unless its run already exists. `Ok(true)`: this call queued
 /// it; `Ok(false)`: an earlier one had.
-pub async fn enqueue(db: &DatabaseConnection, task: &ProductionFailedTask) -> Result<bool, DbErr> {
+pub async fn enqueue(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    task: &ProductionFailedTask,
+) -> Result<bool, DbErr> {
     let run_id = task.run_id();
     let spec = task.spec().map_err(|e| DbErr::Custom(e.to_string()))?;
     let txn = db.begin().await?;
@@ -123,16 +129,16 @@ pub async fn enqueue(db: &DatabaseConnection, task: &ProductionFailedTask) -> Re
         }
         Err(e) => return Err(e),
     }
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        None,
-        TaskScope::Global,
-    )
-    .await?;
+    let root = NewTask {
+        task_id: &run_id,
+        run_id: &run_id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    queue.enqueue(&txn, root).await.map_err(queue_db_err)?;
     txn.commit().await?;
     tracing::info!(app_id = %task.app_id, %run_id, "failed production check: follow-up queued");
     Ok(true)
@@ -152,7 +158,7 @@ pub fn wrote_a_failure(wrote: &[CheckKind], verdicts: &[(CheckKind, Outcome)]) -
 /// `production_smoke` (module docs). Never fails the report; a task that
 /// could not be queued is logged, and the check's row still says `failed`.
 pub async fn after_report(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     (app, build): (&apps::Model, &app_builds::Model),
     key: &AttemptKey,
     wrote: &[CheckKind],
@@ -166,7 +172,7 @@ pub async fn after_report(
         return;
     }
     let task = ProductionFailedTask::of(app, build, key.attempt);
-    if let Err(e) = enqueue(db, &task).await {
+    if let Err(e) = enqueue(on.db, on.queue, &task).await {
         tracing::error!(app_id = %app.id, build = %build.build_id, attempt = key.attempt,
             error = %e, "failed production check: the follow-up could not be queued");
     }

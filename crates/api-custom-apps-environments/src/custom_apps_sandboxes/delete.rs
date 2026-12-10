@@ -12,6 +12,7 @@
 //!   invocation, or a teardown and a re-create may have happened since. A
 //!   delete that no longer finds its reason true writes nothing.
 
+use agentic_core::task_queue::TaskQueue;
 use chrono::{DateTime, SubsecRound, Utc};
 use entity::{app_environments, apps};
 use oxy_custom_apps::sandbox_activity as activity;
@@ -20,8 +21,8 @@ use oxy_surface_core::audit;
 use oxy_surface_core::custom_app_environment::{AppEnvironment, AppEnvironmentKind};
 use sea_orm::sea_query::Expr;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect,
-    TransactionTrait,
+    ColumnTrait, ConnectionTrait, DatabaseConnection, DatabaseTransaction, EntityTrait,
+    QueryFilter, QuerySelect, TransactionTrait,
 };
 use uuid::Uuid;
 
@@ -29,6 +30,7 @@ use super::expiry_audit::expiry_entry;
 use super::ops::require_sandbox;
 use super::teardown::{self, SandboxTeardownTask};
 use super::{SandboxError, TeardownReason};
+use crate::task_queue::OnQueue;
 use oxy_custom_apps::environments::{self as custom_apps_environments, EnvAction};
 
 /// Mark the sandbox deleting, clear its pointer and queue its teardown;
@@ -39,13 +41,13 @@ use oxy_custom_apps::environments::{self as custom_apps_environments, EnvAction}
 /// sandbox agent token, the delete holds only on a sandbox the token created,
 /// checked on the row the delete locks; any other answers `NotFound`.
 pub async fn begin_delete(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     app: &apps::Model,
     environment: &AppEnvironment,
     actor: Option<&audit::RequestActor>,
     reason: TeardownReason,
 ) -> Result<String, SandboxError> {
-    Ok(delete(db, app, environment, actor, reason).await?.run_id)
+    Ok(delete(on, app, environment, actor, reason).await?.run_id)
 }
 
 /// What a delete did.
@@ -102,14 +104,14 @@ pub enum Expect {
 /// row is still there (the teardown failed), this marks the row again and
 /// queues a run of its own: how a `DELETE`, and the maintenance loop, retry.
 pub async fn delete(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     app: &apps::Model,
     environment: &AppEnvironment,
     actor: Option<&audit::RequestActor>,
     reason: TeardownReason,
 ) -> Result<Deletion, SandboxError> {
     let name = environment.name();
-    delete_if(db, app, environment, actor, reason, Expect::Any)
+    delete_if(on, app, environment, actor, reason, Expect::Any)
         .await?
         .ok_or(SandboxError::NotFound(name))
 }
@@ -117,7 +119,7 @@ pub async fn delete(
 /// [`delete`], only while `expect` still holds under the sandbox's row lock.
 /// `None`: it no longer does, and nothing was written.
 pub async fn delete_if(
-    db: &DatabaseConnection,
+    OnQueue { db, queue }: OnQueue<'_>,
     app: &apps::Model,
     environment: &AppEnvironment,
     actor: Option<&audit::RequestActor>,
@@ -126,7 +128,8 @@ pub async fn delete_if(
 ) -> Result<Option<Deletion>, SandboxError> {
     require_sandbox(environment)?;
     let txn = db.begin().await.map_err(|e| SandboxError::db("begin", e))?;
-    let deletion = mark_and_queue(&txn, app, environment, actor, reason, expect).await?;
+    let at = OnQueue { db: &txn, queue };
+    let deletion = mark_and_queue(at, app, environment, actor, reason, expect).await?;
     txn.commit()
         .await
         .map_err(|e| SandboxError::db("commit", e))?;
@@ -160,8 +163,8 @@ pub(super) async fn audit_deletion(
 /// Under a lock on the sandbox's row: leave it alone when `expect` no longer
 /// holds (`None`), answer the run already on its way, or mark the row and
 /// queue one.
-pub(super) async fn mark_and_queue<C: ConnectionTrait>(
-    txn: &C,
+pub(super) async fn mark_and_queue(
+    OnQueue { db: txn, queue }: OnQueue<'_, DatabaseTransaction>,
     app: &apps::Model,
     environment: &AppEnvironment,
     actor: Option<&audit::RequestActor>,
@@ -194,7 +197,7 @@ pub(super) async fn mark_and_queue<C: ConnectionTrait>(
         .await
         .map_err(|e| SandboxError::db("clear the sandbox's pointer", e))?;
     }
-    let run_id = mark_deleting_and_queue(txn, app, row.name, reason).await?;
+    let run_id = mark_deleting_and_queue(txn, queue, app, row.name, reason).await?;
     Ok(Some(Deletion {
         run_id,
         queued: true,
@@ -294,8 +297,9 @@ async fn run_on_its_way<C: ConnectionTrait>(
 }
 
 /// Mark the row deleting now, and queue the teardown that names that moment.
-async fn mark_deleting_and_queue<C: ConnectionTrait>(
-    txn: &C,
+async fn mark_deleting_and_queue(
+    txn: &DatabaseTransaction,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     app: &apps::Model,
     name: String,
     reason: TeardownReason,
@@ -321,7 +325,7 @@ async fn mark_deleting_and_queue<C: ConnectionTrait>(
         reason: reason.as_str().to_string(),
         marked_at_micros: marked_at.timestamp_micros(),
     };
-    teardown::enqueue(txn, &task)
+    teardown::enqueue(txn, queue, &task)
         .await
         .map_err(|e| SandboxError::db("queue the teardown", e))
 }

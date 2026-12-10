@@ -4,7 +4,7 @@
 
 use axum::http::StatusCode;
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{
-    MAX_SANDBOXES_PER_APP, SandboxError, ops,
+    MAX_SANDBOXES_PER_APP, SandboxError,
 };
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DatabaseBackend, EntityTrait, Statement};
@@ -78,7 +78,7 @@ async fn concurrent_creates_cannot_pass_the_limit() {
         let (app, owner) = (app.clone(), t.guest());
         racers.push(tokio::spawn(async move {
             let environment = AppEnvironment::parse(&format!("dev-race{i}")).unwrap();
-            ops::create(&db, &app, &environment, &owner).await
+            crate::sandbox_create(&db, &app, &environment, &owner).await
         }));
     }
     // Until every create waits on the lock — or, had one not taken it, until

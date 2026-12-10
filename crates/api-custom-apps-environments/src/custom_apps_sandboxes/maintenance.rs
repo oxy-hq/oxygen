@@ -65,6 +65,7 @@ use super::copies::{expires_row, holding_copies, overlay_key_of};
 use super::delete::forked_at;
 use super::ops::Expect;
 use super::{SandboxError, TeardownReason, ops};
+use crate::task_queue::{EnvironmentsQueue, OnQueue};
 
 pub const INTERVAL_ENV: &str = "OXY_APP_SANDBOX_MAINTENANCE_INTERVAL_SECS";
 const DEFAULT_INTERVAL_SECS: u64 = 900;
@@ -102,8 +103,14 @@ impl MaintenanceConfig {
 /// of `--no-workers`; the queued teardowns run wherever the worker fleet does.
 ///
 /// `audit` writes the event of a pass over sandboxes whose token ended
-/// (`SandboxTokenAudit`; `oxy-server` hands its one implementation).
-pub fn spawn(config: MaintenanceConfig, audit: Arc<dyn SandboxTokenAudit>) {
+/// (`SandboxTokenAudit`; `oxy-server` hands its one implementation); `queue`
+/// is the task queue the teardowns and branch drops go on (oxy-server's one
+/// adapter, ac1f-5).
+pub fn spawn(
+    config: MaintenanceConfig,
+    audit: Arc<dyn SandboxTokenAudit>,
+    queue: EnvironmentsQueue,
+) {
     tokio::spawn(async move {
         let db = match oxy_platform::db::establish_connection().await {
             Ok(db) => db,
@@ -124,7 +131,11 @@ pub fn spawn(config: MaintenanceConfig, audit: Arc<dyn SandboxTokenAudit>) {
         tick.tick().await; // skip the startup storm, as previews::maintenance does
         loop {
             tick.tick().await;
-            match sweep((&db, &*audit), Utc::now()).await {
+            let on = OnQueue {
+                db: &db,
+                queue: queue.as_ref(),
+            };
+            match sweep((on, &*audit), Utc::now()).await {
                 Ok(0) => {}
                 Ok(queued) => tracing::info!(queued, "sandbox_maintenance: teardowns queued"),
                 Err(e) => tracing::warn!(error = %e, "sandbox_maintenance: sweep failed"),
@@ -161,19 +172,20 @@ pub fn expires_from_fork(planes: &ResolvedPlanes) -> bool {
 /// Answers how many teardowns it queued. A sandbox that cannot be deleted is
 /// logged and left for the next pass; only a failed read fails the pass.
 pub async fn sweep(
-    (db, audit): (&DatabaseConnection, &dyn SandboxTokenAudit),
+    (on, audit): (OnQueue<'_>, &dyn SandboxTokenAudit),
     now: DateTime<Utc>,
 ) -> Result<usize, DbErr> {
-    sweep_with((db, audit), now, expires_from_fork).await
+    sweep_with((on, audit), now, expires_from_fork).await
 }
 
 /// [`sweep`], with the rule for which planes expire from the fork passed in:
 /// the seam the tests use to force it `true`.
 pub async fn sweep_with(
-    (db, audit): (&DatabaseConnection, &dyn SandboxTokenAudit),
+    (on, audit): (OnQueue<'_>, &dyn SandboxTokenAudit),
     now: DateTime<Utc>,
     expires: fn(&ResolvedPlanes) -> bool,
 ) -> Result<usize, DbErr> {
+    let db = on.db;
     let ttl = activity::idle_ttl();
     let idle_since = Expect::IdleSince(now - ttl);
     let idle = activity::idle_sandboxes(db, now, ttl, SANDBOXES_PER_PASS)
@@ -181,15 +193,15 @@ pub async fn sweep_with(
         .into_iter()
         .map(|(app_id, name)| (app_id, name, idle_since))
         .collect();
-    let mut queued = delete_each(db, idle, TeardownReason::Expired).await;
-    queued += super::token_ended::sweep((db, audit), now).await?;
+    let mut queued = delete_each(on, idle, TeardownReason::Expired).await;
+    queued += super::token_ended::sweep((on, audit), now).await?;
     let stale = stale_teardowns(db, now - stale_teardown(), SANDBOXES_PER_PASS).await?;
-    queued += delete_each(db, stale, TeardownReason::Retried).await;
+    queued += delete_each(on, stale, TeardownReason::Retried).await;
     let cutoff = now - chrono::Duration::days(EXPIRY_DAYS);
     let forked = forked_sandboxes(db, cutoff, SANDBOXES_PER_PASS as usize, expires).await?;
-    queued += delete_each(db, forked, TeardownReason::BranchExpired).await;
+    queued += delete_each(on, forked, TeardownReason::BranchExpired).await;
     super::orphan_branches::sweep(db).await;
-    queued += super::unwanted_branches::sweep(db, now).await;
+    queued += super::unwanted_branches::sweep(on, now).await;
     Ok(queued)
 }
 
@@ -293,14 +305,10 @@ async fn forked_sandboxes(
 }
 
 /// `ops::delete_if` for each selected sandbox; how many teardowns were queued.
-async fn delete_each(
-    db: &DatabaseConnection,
-    selected: Vec<Selected>,
-    reason: TeardownReason,
-) -> usize {
+async fn delete_each(on: OnQueue<'_>, selected: Vec<Selected>, reason: TeardownReason) -> usize {
     let mut queued = 0;
     for (app_id, name, expect) in selected {
-        match delete_one(db, app_id, &name, reason, expect).await {
+        match delete_one(on, app_id, &name, reason, expect).await {
             Ok(Some(deletion)) if deletion.queued => {
                 tracing::info!(%app_id, environment = %name, run_id = %deletion.run_id,
                     reason = reason.as_str(), "sandbox_maintenance: teardown queued");
@@ -327,7 +335,7 @@ async fn delete_each(
 }
 
 async fn delete_one(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     app_id: Uuid,
     name: &str,
     reason: TeardownReason,
@@ -336,11 +344,11 @@ async fn delete_one(
     let environment =
         AppEnvironment::parse(name).ok_or_else(|| SandboxError::InvalidName(name.to_string()))?;
     let app = apps::Entity::find_by_id(app_id)
-        .one(db)
+        .one(on.db)
         .await
         .map_err(|e| SandboxError::db("load the app", e))?
         .ok_or(SandboxError::AppNotFound)?;
-    ops::delete_if(db, &app, &environment, None, reason, expect).await
+    ops::delete_if(on, &app, &environment, None, reason, expect).await
 }
 
 #[cfg(test)]

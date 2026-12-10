@@ -12,6 +12,7 @@
 use std::collections::HashMap;
 
 use agentic_core::delegation::TaskPolicy;
+use agentic_core::task_queue::TaskQueue;
 use agentic_runtime::app_function_queue::AppFunctionSeed;
 use agentic_runtime::app_function_task::AppFunctionTask;
 use chrono::{DateTime, Duration, Utc};
@@ -25,6 +26,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::app_events::relay::{listener_task_policy, queue_delivery_run};
+use crate::task_queue::OnQueue;
 use oxy_custom_apps_data::event_store::envelope::Records;
 use oxy_custom_apps_data::event_store::subscriptions::listeners;
 
@@ -72,6 +74,7 @@ pub(super) fn is_directed(event_type: &str, function: &str) -> bool {
 /// What a call reads once per listener: its policy and its app's workspace.
 pub(super) struct Queuer<'a> {
     db: &'a DatabaseConnection,
+    queue: &'a dyn TaskQueue<DatabaseTransaction>,
     org_id: Uuid,
     policies: HashMap<(String, String), HashMap<(Uuid, String), Value>>,
     workspaces: HashMap<Uuid, Option<Uuid>>,
@@ -82,9 +85,10 @@ pub(super) struct Queuer<'a> {
 }
 
 impl<'a> Queuer<'a> {
-    pub(super) fn new(db: &'a DatabaseConnection, org_id: Uuid) -> Self {
+    pub(super) fn new(OnQueue { db, queue }: OnQueue<'a>, org_id: Uuid) -> Self {
         Self {
             db,
+            queue,
             org_id,
             policies: HashMap::new(),
             workspaces: HashMap::new(),
@@ -130,7 +134,7 @@ impl<'a> Queuer<'a> {
             policy: Some(policy),
             task,
         };
-        queue_delivery_run(txn, seed, available_at.fixed_offset())
+        queue_delivery_run((txn, self.queue), seed, available_at.fixed_offset())
             .await
             .map(Some)
     }

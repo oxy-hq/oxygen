@@ -276,7 +276,7 @@ impl Tw {
 
     /// One tracker pass over production, which must not fail.
     async fn pass(&self) {
-        track_once(&self.t.db, self.org(), "production")
+        track_once(&self.t.db, crate::QUEUE, self.org(), "production")
             .await
             .expect("pass");
     }
@@ -358,7 +358,7 @@ async fn a_changed_snapshot_is_one_event_with_its_delivery_and_the_cursor_moves_
             "unplaced until the first pass"
         );
 
-        let stats = track_once(&tw.t.db, tw.org(), "production")
+        let stats = track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         assert_eq!((stats.published, stats.deliveries), (2, 2));
@@ -411,7 +411,7 @@ async fn a_changed_snapshot_is_one_event_with_its_delivery_and_the_cursor_moves_
         assert_eq!(envelope.data["snapshotId"], 7);
 
         // Nothing new: nothing more.
-        let again = track_once(&tw.t.db, tw.org(), "production")
+        let again = track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         assert_eq!(again.published, 0);
@@ -426,7 +426,7 @@ async fn a_watch_starts_at_now_and_never_replays_what_came_before() {
         let _ = world(|w| w.at = Some(8));
         tw.watcher(&format!("{}-a", tw.slug), on_lines(), ECHO_JS, json!({}))
             .await;
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         let keys: Vec<String> = tw.events(TYPE).await.into_iter().map(|e| e.key).collect();
@@ -441,11 +441,11 @@ async fn compaction_alone_publishes_nothing_and_still_moves_the_cursor() {
         let fake = world(|w| w.changed = Vec::new());
         tw.watcher(&format!("{}-a", tw.slug), on_lines(), ECHO_JS, json!({}))
             .await;
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         fake.0.lock().unwrap().newest = 30;
-        let stats = track_once(&tw.t.db, tw.org(), "production")
+        let stats = track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         assert_eq!(stats.published, 0);
@@ -462,8 +462,8 @@ async fn two_passes_that_race_publish_a_snapshot_once() {
         tw.watcher(&format!("{}-a", tw.slug), on_lines(), ECHO_JS, json!({}))
             .await;
         let (a, b) = tokio::join!(
-            track_once(&tw.t.db, tw.org(), "production"),
-            track_once(&tw.t.db, tw.org(), "production")
+            track_once(&tw.t.db, crate::QUEUE, tw.org(), "production"),
+            track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
         );
         a.expect("pass a");
         b.expect("pass b");
@@ -500,7 +500,7 @@ async fn a_cursor_older_than_the_horizon_pages_and_publishes_nothing_until_resyn
             .await
             .expect("place");
 
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         let stuck = tw.cursor("production").await;
@@ -514,16 +514,30 @@ async fn a_cursor_older_than_the_horizon_pages_and_publishes_nothing_until_resyn
             .await
             .unwrap()
             .unwrap();
-        let dry = resync::resync(&tw.t.db, &app, FUNCTION, "production", false, true)
-            .await
-            .expect("dry");
+        let dry = resync::resync(
+            (&tw.t.db, crate::QUEUE),
+            &app,
+            FUNCTION,
+            "production",
+            false,
+            true,
+        )
+        .await
+        .expect("dry");
         assert_eq!((dry.tables[0].from, dry.tables[0].to), (Some(10), 60));
         assert_eq!(tw.cursor("production").await.state, BEHIND_HORIZON);
 
         // Resync with a backfill: the cursor at now, active, one event to `a` alone.
-        let done = resync::resync(&tw.t.db, &app, FUNCTION, "production", true, false)
-            .await
-            .expect("resync");
+        let done = resync::resync(
+            (&tw.t.db, crate::QUEUE),
+            &app,
+            FUNCTION,
+            "production",
+            true,
+            false,
+        )
+        .await
+        .expect("resync");
         assert_eq!(done.queued, 1);
         let moved = tw.cursor("production").await;
         assert_eq!(
@@ -606,9 +620,16 @@ async fn a_column_removed_or_retyped_breaks_the_watch_until_it_holds_again() {
             .await
             .unwrap()
             .unwrap();
-        resync::resync(&tw.t.db, &app, FUNCTION, "production", false, false)
-            .await
-            .expect("resync");
+        resync::resync(
+            (&tw.t.db, crate::QUEUE),
+            &app,
+            FUNCTION,
+            "production",
+            false,
+            false,
+        )
+        .await
+        .expect("resync");
         tw.pass().await;
         assert_eq!(
             tw.cursor("production").await.state,
@@ -632,7 +653,7 @@ async fn a_subscription_over_the_rate_is_paused_and_its_deliveries_held() {
             .watcher(&format!("{}-a", tw.slug), on_lines(), ECHO_JS, json!({}))
             .await;
         for _ in 0..=(total as usize / SNAPSHOTS_PER_PASS) + 1 {
-            track_once(&tw.t.db, tw.org(), "production")
+            track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
                 .await
                 .expect("pass");
         }
@@ -658,9 +679,16 @@ async fn a_subscription_over_the_rate_is_paused_and_its_deliveries_held() {
             .await
             .unwrap()
             .unwrap();
-        let done = resync::resync(&tw.t.db, &model, FUNCTION, "production", true, false)
-            .await
-            .expect("resync");
+        let done = resync::resync(
+            (&tw.t.db, crate::QUEUE),
+            &model,
+            FUNCTION,
+            "production",
+            true,
+            false,
+        )
+        .await
+        .expect("resync");
         assert_eq!(done.queued, 1);
         assert!(tw.subscription(app).await.paused_at.is_none());
         let backfill = tw
@@ -682,7 +710,7 @@ async fn a_subscription_over_the_rate_is_paused_and_its_deliveries_held() {
             let next = w.newest;
             w.changed = vec![next];
         }
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         assert!(
@@ -756,7 +784,7 @@ async fn staging_reads_its_own_copy_and_publishes_nothing_without_a_branch() {
         )
         .await;
         // Switch off: nothing is read, nothing recorded, no place kept.
-        track_once(&tw.t.db, tw.org(), "staging").await.expect("pass");
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "staging").await.expect("pass");
         assert!(fake.0.lock().unwrap().asked.is_empty(), "a staging watch with its switch off reads nothing");
         assert_eq!(tw.cursor("staging").await.snapshot_id, None);
         sea_orm::ConnectionTrait::execute_unprepared(
@@ -767,7 +795,7 @@ async fn staging_reads_its_own_copy_and_publishes_nothing_without_a_branch() {
         .expect("switch on");
         // The first pass after the switch places the cursor at now; a change
         // after that is what needs a branch to hold its body.
-        track_once(&tw.t.db, tw.org(), "staging")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "staging")
             .await
             .expect("place");
         {
@@ -775,7 +803,7 @@ async fn staging_reads_its_own_copy_and_publishes_nothing_without_a_branch() {
             w.newest = 12;
             w.changed = vec![11];
         }
-        let stats = track_once(&tw.t.db, tw.org(), "staging")
+        let stats = track_once(&tw.t.db, crate::QUEUE, tw.org(), "staging")
             .await
             .expect("pass");
         assert_eq!(
@@ -813,7 +841,7 @@ async fn a_function_woken_by_a_table_may_not_write_it() {
             json!({ "airhouse": { "enabled": true } }),
         )
         .await;
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         let event = tw.events(&format!("table:{table}")).await.remove(0);
@@ -841,7 +869,7 @@ async fn a_replaced_table_breaks_the_watch_until_resync_moves_it_onto_the_new_id
         let app = tw
             .watcher(&format!("{}-a", tw.slug), on_lines(), ECHO_JS, json!({}))
             .await;
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         assert_eq!(tw.cursor("production").await.table_id, Some(3));
@@ -852,7 +880,7 @@ async fn a_replaced_table_breaks_the_watch_until_resync_moves_it_onto_the_new_id
             w.newest = 20;
             w.changed = vec![15];
         }
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         let broken = tw.cursor("production").await;
@@ -868,10 +896,17 @@ async fn a_replaced_table_breaks_the_watch_until_resync_moves_it_onto_the_new_id
             .await
             .unwrap()
             .unwrap();
-        resync::resync(&tw.t.db, &model, FUNCTION, "production", false, false)
-            .await
-            .expect("resync");
-        track_once(&tw.t.db, tw.org(), "production")
+        resync::resync(
+            (&tw.t.db, crate::QUEUE),
+            &model,
+            FUNCTION,
+            "production",
+            false,
+            false,
+        )
+        .await
+        .expect("resync");
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         let moved = tw.cursor("production").await;
@@ -960,7 +995,7 @@ async fn an_event_purged_while_it_is_being_copied_is_deleted_from_the_log_again(
         let _ = world(|_| {});
         tw.watcher(&format!("{}-a", tw.slug), on_lines(), ECHO_JS, json!({}))
             .await;
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         let ids: Vec<Uuid> = tw.events(TYPE).await.into_iter().map(|e| e.id).collect();
@@ -1026,7 +1061,7 @@ async fn events_of_orgs_with_the_flag_off_never_stall_the_mirror_for_the_others(
         let _ = world(|_| {});
         tw.watcher(&format!("{}-a", tw.slug), on_lines(), ECHO_JS, json!({}))
             .await;
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         let ids: Vec<Uuid> = tw.events(TYPE).await.into_iter().map(|e| e.id).collect();
@@ -1079,8 +1114,8 @@ async fn the_environments_own_copy_appearing_is_not_a_replaced_table() {
         .await
         .expect("switch on");
         // Placed, reading production's table (id 3).
-        track_once(&tw.t.db, tw.org(), "staging").await.expect("place");
-        track_once(&tw.t.db, tw.org(), "staging").await.expect("pass");
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "staging").await.expect("place");
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "staging").await.expect("pass");
         assert_eq!(tw.cursor("staging").await.table_id, Some(3));
         // The environment's own copy appears: another table, another id.
         fake.0
@@ -1088,13 +1123,13 @@ async fn the_environments_own_copy_appearing_is_not_a_replaced_table() {
             .unwrap()
             .columns
             .insert(format!("{schema}__staging.lines"), cols(&[("id", "INTEGER")]));
-        track_once(&tw.t.db, tw.org(), "staging").await.expect("pass");
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "staging").await.expect("pass");
         let cursor = tw.cursor("staging").await;
         assert_eq!(cursor.state, "active", "{:?}", cursor.state_detail);
         assert_eq!(cursor.table_id, Some(103), "the copy's id is the new baseline");
         // A replace of the copy itself is still a break.
         fake.0.lock().unwrap().table_id = 4;
-        track_once(&tw.t.db, tw.org(), "staging").await.expect("pass");
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "staging").await.expect("pass");
         assert_eq!(tw.cursor("staging").await.state, BROKEN);
     })
     .await;
@@ -1106,7 +1141,7 @@ async fn more_events_of_flag_off_orgs_than_a_pass_reads_never_stall_the_mirror()
         let _ = world(|_| {});
         tw.watcher(&format!("{}-a", tw.slug), on_lines(), ECHO_JS, json!({}))
             .await;
-        track_once(&tw.t.db, tw.org(), "production")
+        track_once(&tw.t.db, crate::QUEUE, tw.org(), "production")
             .await
             .expect("pass");
         let ids: Vec<Uuid> = tw.events(TYPE).await.into_iter().map(|e| e.id).collect();

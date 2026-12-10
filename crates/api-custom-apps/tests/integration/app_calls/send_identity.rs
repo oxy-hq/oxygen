@@ -213,7 +213,7 @@ async fn callee_and_sender(fx: &Fx) -> (String, String, Uuid) {
 
 /// Relay the org's production outbox, then the one delivery of event `id`.
 async fn relay_and_deliver(fx: &Fx, id: Uuid) -> entity::app_event_deliveries::Model {
-    relay_once(&fx.t.db, fx.t.org_id, "production")
+    relay_once(&fx.t.db, crate::QUEUE, fx.t.org_id, "production")
         .await
         .expect("relay");
     let delivery = entity::app_event_deliveries::Entity::find()
@@ -308,7 +308,7 @@ async fn a_send_from_an_events_delivery_runs_as_the_system_whatever_its_actor() 
             .await
             .unwrap();
         assert!(stored.is_none(), "not relayed yet");
-        relay_once(&t.db, t.org_id, "production")
+        relay_once(&t.db, crate::QUEUE, t.org_id, "production")
             .await
             .expect("relay the ping");
         let ping_row = entity::app_events::Entity::find_by_id(ping)
@@ -330,7 +330,7 @@ async fn a_send_from_an_events_delivery_runs_as_the_system_whatever_its_actor() 
         fx.run(&to_listener).await;
         assert_eq!(fx.reload(&to_listener).await.status, "acked");
 
-        relay_once(&t.db, t.org_id, "production")
+        relay_once(&t.db, crate::QUEUE, t.org_id, "production")
             .await
             .expect("relay the send");
         let send = entity::app_events::Entity::find()
@@ -692,7 +692,7 @@ async fn a_login_sessions_identity_stops_at_the_first_hop() {
         let ran = invocations(&t.db, relay_id, "handle").await;
         assert_eq!(ran[0].user_id, Some(t.guest_id), "the first hop runs as the person");
 
-        relay_once(&t.db, t.org_id, "production")
+        relay_once(&t.db, crate::QUEUE, t.org_id, "production")
             .await
             .expect("relay the second send");
         let second = entity::app_events::Entity::find()

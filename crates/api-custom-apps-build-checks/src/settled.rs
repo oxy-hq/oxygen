@@ -45,12 +45,13 @@
 use chrono::Utc;
 use entity::{app_build_checks, app_builds, apps};
 use futures::future::BoxFuture;
-use sea_orm::{DatabaseConnection, DbErr};
+use sea_orm::DbErr;
 
 use super::ai::task::{self, BuildChecksAiTask};
 use super::environment::CheckEnvironment;
 use super::store::{self, AttemptKey};
 use super::{settings, stalled};
+use crate::task_queue::OnQueue;
 
 /// Close the advisory check a dead runner left open of one attempt of
 /// `build` (module docs), and hand the attempt on when that settled it.
@@ -58,7 +59,7 @@ use super::{settings, stalled};
 /// (any attempt), `attempt` the one it shows, the newest when `None`. `true`
 /// when the attempt was one to close: its rows are worth reading again.
 pub async fn close_abandoned(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     (app, build): (&apps::Model, &app_builds::Model),
     environment: &str,
     rows: &[app_build_checks::Model],
@@ -81,8 +82,8 @@ pub async fn close_abandoned(
         environment: environment.to_string(),
         attempt,
     };
-    if store::close_abandoned(db, &key, now).await? {
-        on_staging_attempt_settled(db, app, build, &key).await;
+    if store::close_abandoned(on.db, &key, now).await? {
+        on_staging_attempt_settled(on, app, build, &key).await;
     }
     Ok(true)
 }
@@ -91,16 +92,16 @@ pub async fn close_abandoned(
 /// advisory notes. Nothing for a production attempt, or where the gate is off
 /// for the app's org.
 pub fn on_staging_attempt_settled<'a>(
-    db: &'a DatabaseConnection,
+    on: OnQueue<'a>,
     app: &'a apps::Model,
     build: &'a app_builds::Model,
     key: &'a AttemptKey,
 ) -> BoxFuture<'a, ()> {
-    Box::pin(queue_the_notes(db, app, build, key))
+    Box::pin(queue_the_notes(on, app, build, key))
 }
 
 async fn queue_the_notes(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     app: &apps::Model,
     build: &app_builds::Model,
     key: &AttemptKey,
@@ -110,7 +111,7 @@ async fn queue_the_notes(
         return;
     }
     let notes = BuildChecksAiTask::of(app, build, key.attempt);
-    match task::enqueue(db, &notes).await {
+    match task::enqueue(on.db, on.queue, &notes).await {
         Ok(queued) => {
             tracing::info!(app_id = %app.id, build = %build.build_id, attempt = key.attempt,
                 queued, "build checks: the staging attempt settled");

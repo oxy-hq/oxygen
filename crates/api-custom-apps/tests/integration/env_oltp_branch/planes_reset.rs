@@ -209,9 +209,12 @@ async fn a_reset_restarts_the_forks_expiry_clock() {
         ));
 
         // Day 31 from creation.
-        sweep((&app.t.db, crate::token_audit()), now + Duration::days(2))
-            .await
-            .expect("sweep");
+        sweep(
+            (crate::env_on(&app.t.db), crate::token_audit()),
+            now + Duration::days(2),
+        )
+        .await
+        .expect("sweep");
 
         let deleting = |name: &'static str| {
             let (app, id) = (&app, row.id);

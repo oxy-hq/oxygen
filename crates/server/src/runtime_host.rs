@@ -40,6 +40,14 @@ pub fn task_queue()
     std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue)
 }
 
+/// The same adapter as [`task_queue`] on a bare connection: what a surface
+/// reads a run's root task through where it holds no transaction (the promote
+/// checks' `functions` settle, through `agentic_runtime::run_store`).
+pub fn task_reads()
+-> std::sync::Arc<dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseConnection>> {
+    std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue)
+}
+
 /// The run observers (domain AC0b): what every `RuntimeState` this binary
 /// builds reports to when a root run ends or stops for input, raising the
 /// `oxy.run_failed` / `oxy.ask_finished` / `oxy.ask_waiting` notices, and

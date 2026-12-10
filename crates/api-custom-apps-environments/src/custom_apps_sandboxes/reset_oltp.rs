@@ -84,7 +84,7 @@ pub(super) async fn reset_oltp(target: &ResetTarget<'_>) -> Result<PlaneReset, S
         environment: row.name.clone(),
         op,
     };
-    let run_id = enqueue_in(&txn, &task)
+    let run_id = enqueue_in(&txn, target.queue, &task)
         .await
         .map_err(|e| SandboxError::db("queue the OLTP branch reset", e))?;
     record_fork_at(&txn, app.id, &row.name, target.at.unwrap_or(now))

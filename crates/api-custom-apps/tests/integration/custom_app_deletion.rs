@@ -246,7 +246,10 @@ async fn deleting_an_app_writes_an_audit_row_and_queues_the_purge_of_its_facts()
         RefuseSandboxAgent,
         oxy_access::staff::admin_scope::AdminScope::unbounded(),
         w.actor.clone(),
-        axum::extract::State(oxy_server::custom_apps_domain_routes()),
+        (
+            axum::extract::State(oxy_server::custom_apps_domain_routes()),
+            axum::extract::State(oxy_server::runtime_host::task_queue()),
+        ),
         Path(w.apps[0]),
     )
     .await
@@ -299,7 +302,10 @@ async fn a_batch_delete_audits_and_queues_each_deleted_app() {
         RefuseSandboxAgent,
         w.actor.clone(),
         scope,
-        axum::extract::State(oxy_server::custom_apps_domain_routes()),
+        (
+            axum::extract::State(oxy_server::custom_apps_domain_routes()),
+            axum::extract::State(oxy_server::runtime_host::task_queue()),
+        ),
         Json(req),
     )
     .await

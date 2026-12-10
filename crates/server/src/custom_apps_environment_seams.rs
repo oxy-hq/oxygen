@@ -23,7 +23,8 @@ pub fn custom_apps_environment_routes(state: &AppState) -> oxy_api_custom_apps::
 }
 
 /// The environments piece's state: the platform database its `WorkspaceAdmin`
-/// guard reads and the publish saga's carrier. Public so a sibling surface's
+/// guard reads, the publish saga's carrier and the task queue its sandbox
+/// routes enqueue on. Public so a sibling surface's
 /// tests build it as served.
 pub fn custom_apps_environments_state(
     state: &AppState,
@@ -31,6 +32,7 @@ pub fn custom_apps_environments_state(
     oxy_api_custom_apps_environments::EnvironmentsState {
         platform: state.platform_db.clone(),
         publisher: custom_apps_publisher(),
+        task_queue: crate::runtime_host::task_queue(),
     }
 }
 

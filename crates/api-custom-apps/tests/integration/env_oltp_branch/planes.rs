@@ -141,14 +141,7 @@ async fn the_cap_counts_rows_in_every_status() {
         assert_eq!(count_for_org(&app.t.db, app.t.org_id).await.unwrap(), 2);
 
         let c3 = sandbox("c3");
-        let created =
-            oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops::create(
-                &app.t.db,
-                &row,
-                &c3,
-                &app.t.guest(),
-            )
-            .await;
+        let created = crate::sandbox_create(&app.t.db, &row, &c3, &app.t.guest()).await;
         created.expect("create dev-c3");
         let (status, refused) = put_planes(row.id, "dev-c3", json!({"oltp": "branch"})).await;
         assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");

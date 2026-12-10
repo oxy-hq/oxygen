@@ -241,6 +241,7 @@ async fn retire_removes_every_install_and_unlists() {
         None,
         (
             axum::extract::State(oxy_server::custom_apps_domain_routes()),
+            axum::extract::State(oxy_server::runtime_host::task_queue()),
             Path(c.app.id),
         ),
     )
@@ -324,6 +325,7 @@ async fn retire_refused_outside_scope() {
         None,
         (
             axum::extract::State(oxy_server::custom_apps_domain_routes()),
+            axum::extract::State(oxy_server::runtime_host::task_queue()),
             Path(c.app.id),
         ),
     )

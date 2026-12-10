@@ -20,7 +20,7 @@ use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use entity::apps;
 use hmac::{Hmac, KeyInit, Mac};
 use oxy_platform::secrets::secret_manager::SecretManagerService;
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
 use oxy_server::custom_apps_functions_door::webhooks::app_function::app_function_webhook;
 use oxy_server::custom_apps_functions_door::webhooks::app_function_env::app_function_env_webhook;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
@@ -91,7 +91,7 @@ async fn hooked_app(t: &Tenant, slug: &str) -> apps::Model {
     promote_staging(t, app_id).await;
     make_guest_staff();
     let app = app_row(&t.db, app_id).await;
-    ops::create(&t.db, &app, &sandbox("a1"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("a1"), &t.guest())
         .await
         .expect("create the sandbox");
     publish_sandbox(t, slug, "sbx-1", "a1", &[hook()]).await;
@@ -236,7 +236,7 @@ async fn every_unknown_endpoint_is_the_same_404() {
     let t = seeded_tenant().await;
     let app = hooked_app(&t, "env-hook-404").await;
     set_secret(&t, app.id, Some("dev-a1"), "a1-key").await;
-    ops::create(&t.db, &app, &sandbox("b2"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("b2"), &t.guest())
         .await
         .expect("create a sandbox with no build");
     let no_such = (StatusCode::NOT_FOUND, "no such webhook".to_string());
@@ -270,7 +270,7 @@ async fn every_unknown_endpoint_is_the_same_404() {
         deliver(&t, "dev-a1", "env-hook-404", "a1-key").await,
         no_such
     );
-    ops::begin_delete(
+    crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),

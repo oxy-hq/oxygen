@@ -178,7 +178,11 @@ pub async fn batch_delete_apps(
     _: oxy_surface_core::agent_refusal::RefuseSandboxAgent,
     actor: oxy_surface_core::audit::RequestActor,
     scope: AdminScope,
-    State(routes): State<Arc<dyn oxy_custom_apps::custom_domains::DomainRoutes>>,
+    // One extractor, so the handler stays within five arguments.
+    (State(routes), State(queue)): (
+        State<Arc<dyn oxy_custom_apps::custom_domains::DomainRoutes>>,
+        State<crate::task_queue::TaskQueueHandle>,
+    ),
     Json(req): Json<BatchIdsRequest>,
 ) -> Result<Json<BatchResponse>, ApiErr> {
     validate_batch(&req.ids)?;
@@ -188,14 +192,19 @@ pub async fn batch_delete_apps(
         .await
         .map_err(|s| api_err(s, "Could not verify grant scope."))?;
     for id in ids {
-        results.push(match delete_one(&db, id, routes.as_ref()).await {
-            Ok(deleted) => {
-                oxy_surface_core::audit::record_best_effort(&db, deleted_entry(&actor, &deleted))
+        results.push(
+            match delete_one(&db, queue.as_ref(), id, routes.as_ref()).await {
+                Ok(deleted) => {
+                    oxy_surface_core::audit::record_best_effort(
+                        &db,
+                        deleted_entry(&actor, &deleted),
+                    )
                     .await;
-                BatchItemResult::ok(id)
-            }
-            Err(e) => BatchItemResult::failed(id, e.message),
-        });
+                    BatchItemResult::ok(id)
+                }
+                Err(e) => BatchItemResult::failed(id, e.message),
+            },
+        );
     }
     Ok(Json(BatchResponse::from_results(results)))
 }

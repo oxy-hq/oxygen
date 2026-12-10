@@ -2,6 +2,7 @@
 //! rollback where the app asks for one.
 
 use agentic_core::delegation::{TaskOutcome, TaskSpec};
+use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use entity::org_members::{self, OrgRole};
 use entity::{notifications, users};
 use oxy_api_custom_apps_build_checks::PRODUCTION_FAILED_KIND;
@@ -310,7 +311,9 @@ async fn with_auto_rollback_production_is_rolled_back_once_and_never_in_a_loop()
         "what the row records"
     );
     assert!(
-        !enqueue(&agent.t.db, &task).await.unwrap(),
+        !enqueue(&agent.t.db, &DurableTaskQueue, &task)
+            .await
+            .unwrap(),
         "already queued"
     );
     assert_eq!(follow_ups(&agent).await.len(), 1);

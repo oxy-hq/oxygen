@@ -296,7 +296,7 @@ async fn an_own_branch_that_cannot_be_opened_holds_up_no_other_apps_events() {
         let pending = fx.mark(SANDBOX).await.pending_since;
         assert!(pending.is_some(), "the publishes left the mark due");
 
-        let error = relay_once(&fx.t.db, fx.org(), SANDBOX)
+        let error = relay_once(&fx.t.db, crate::QUEUE, fx.org(), SANDBOX)
             .await
             .expect_err("the broken store fails the pass");
         assert!(

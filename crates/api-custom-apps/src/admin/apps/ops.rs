@@ -4,6 +4,7 @@
 //! console port's (`oxy_surface_core::app_lifecycle`), and the moves
 //! themselves are reached through it (custom-apps split C10a).
 
+use agentic_core::task_queue::TaskQueue;
 use axum::Json;
 use axum::http::StatusCode;
 use entity::apps;
@@ -12,6 +13,7 @@ use entity::prelude::{AppBuilds, Apps, Organizations};
 use oxy_shared::utils::slugify;
 use sea_orm::ColumnTrait;
 use sea_orm::DatabaseConnection;
+use sea_orm::DatabaseTransaction;
 use sea_orm::EntityTrait;
 use sea_orm::ModelTrait;
 use sea_orm::QueryFilter;
@@ -317,6 +319,7 @@ pub(super) async fn load_org(
 /// ([`usage_purge`]), so an app is never gone without its facts owed a delete.
 pub(super) async fn delete_one(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     id: Uuid,
     routes: &dyn oxy_custom_apps::custom_domains::DomainRoutes,
 ) -> Result<apps::Model, AppOpError> {
@@ -389,10 +392,12 @@ pub(super) async fn delete_one(
         Ok(revoked) => revoked.forget(sessions, routes),
         Err(e) => tracing::warn!("delete_one {id}: custom-domain sessions not revoked: {e}"),
     }
-    delete_row_and_queue_purge(db, &row).await.map_err(|e| {
-        tracing::error!("delete_one {id}: row delete failed: {e}");
-        AppOpError::internal()
-    })?;
+    delete_row_and_queue_purge(db, queue, &row)
+        .await
+        .map_err(|e| {
+            tracing::error!("delete_one {id}: row delete failed: {e}");
+            AppOpError::internal()
+        })?;
     // A cached slug→row resolution would keep serving a deleted app until the
     // TTL expired. Drop it before returning.
     crate::custom_apps_cache::invalidate_app_resolution_cache();
@@ -402,6 +407,7 @@ pub(super) async fn delete_one(
 /// Delete `row` and queue the purge of its Airhouse usage facts, together.
 async fn delete_row_and_queue_purge(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     row: &apps::Model,
 ) -> Result<(), sea_orm::DbErr> {
     let txn = db.begin().await?;
@@ -410,7 +416,7 @@ async fn delete_row_and_queue_purge(
         workspace_id: row.project_id,
     };
     usage_purge::ledger::record_owed(&txn, &task, row.org_id, chrono::Utc::now()).await?;
-    usage_purge::enqueue(&txn, &task).await?;
+    usage_purge::enqueue(&txn, queue, &task).await?;
     row.clone().delete(&txn).await?;
     txn.commit().await
 }

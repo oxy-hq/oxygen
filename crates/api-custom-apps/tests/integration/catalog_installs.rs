@@ -464,7 +464,10 @@ impl Console {
             RefuseSandboxAgent,
             oxy_access::staff::admin_scope::AdminScope::unbounded(),
             RequestActor::session(self.staff.clone()),
-            axum::extract::State(oxy_server::custom_apps_domain_routes()),
+            (
+                axum::extract::State(oxy_server::custom_apps_domain_routes()),
+                axum::extract::State(oxy_server::runtime_host::task_queue()),
+            ),
             Path(id),
         )
         .await

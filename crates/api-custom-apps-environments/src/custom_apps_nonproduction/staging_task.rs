@@ -20,13 +20,14 @@
 //! **Once per (app, build, store).** The run id is derived from the three, so
 //! queueing the same build's apply again finds the run it already wrote.
 
-use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use sea_orm::{DatabaseConnection, DbErr, SqlErr, TransactionTrait};
+use agentic_core::task_queue::TaskQueue;
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, SqlErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
+use crate::task_queue::{OnQueue, enqueue_root};
 use oxy_custom_apps::app_migrations::types::DeclaredMigration;
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type` — a platform
@@ -153,7 +154,7 @@ impl StagingMigrationTask {
 /// files. The warnings are the publish's: only a task that could not be
 /// queued has one.
 pub async fn queue_staging_migrations(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     build: StagingBuild<'_>,
     oltp: &[DeclaredMigration],
     airhouse: &[DeclaredMigration],
@@ -167,7 +168,7 @@ pub async fn queue_staging_migrations(
             continue;
         }
         let task = StagingMigrationTask::new(store, &build, declared);
-        if let Err(e) = enqueue(db, &task).await {
+        if let Err(e) = enqueue(on.db, on.queue, &task).await {
             tracing::warn!(app_id = %build.app_id, store = store.as_str(), error = %e,
                 "publish: could not queue staging's migrations");
             warnings.push(format!(
@@ -182,7 +183,11 @@ pub async fn queue_staging_migrations(
 
 /// Queue `task` unless its run already exists. `Ok(true)`: this call queued
 /// it; `Ok(false)`: an earlier one had.
-pub async fn enqueue(db: &DatabaseConnection, task: &StagingMigrationTask) -> Result<bool, DbErr> {
+pub async fn enqueue(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    task: &StagingMigrationTask,
+) -> Result<bool, DbErr> {
     let run_id = task.run_id();
     let spec = task.spec().map_err(|e| DbErr::Custom(e.to_string()))?;
     let txn = db.begin().await?;
@@ -213,16 +218,7 @@ pub async fn enqueue(db: &DatabaseConnection, task: &StagingMigrationTask) -> Re
         }
         Err(e) => return Err(e),
     }
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        None,
-        TaskScope::Global,
-    )
-    .await?;
+    enqueue_root(queue, &txn, &run_id, &spec).await?;
     txn.commit().await?;
     tracing::info!(app_id = %task.app_id, %run_id, "publish: staging migrations queued");
     Ok(true)

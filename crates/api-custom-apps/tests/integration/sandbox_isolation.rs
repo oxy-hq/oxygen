@@ -11,7 +11,6 @@ use crate::publishing::publish_to;
 use entity::apps;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{
     OrgRef, PublishInput, PublishTarget,
 };
@@ -51,7 +50,7 @@ async fn sandbox_serving(
     functions: &[FunctionSpec],
     env: Value,
 ) {
-    ops::create(&t.db, app, &sandbox(handle), &t.guest())
+    crate::sandbox_create(&t.db, app, &sandbox(handle), &t.guest())
         .await
         .expect("create the sandbox");
     publish_into_sandbox(t, app, handle, build_id, functions, env).await;

@@ -11,7 +11,7 @@ use chrono::{DateTime, Duration, Utc};
 use entity::{api_tokens, audit_events};
 use oxy_custom_apps::sandbox_activity::idle_ttl;
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::maintenance::sweep;
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{ops, token_ended};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::token_ended;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -71,7 +71,7 @@ async fn deleting(agent: &Agent) -> Vec<String> {
 async fn a_revoked_tokens_sandboxes_are_torn_down_a_day_later_and_recorded_once() {
     let agent = agent().await;
     create_all(&agent, &["dev-a", "dev-b"]).await;
-    ops::create(&agent.t.db, &agent.app, &sandbox("p"), &agent.t.guest())
+    crate::sandbox_create(&agent.t.db, &agent.app, &sandbox("p"), &agent.t.guest())
         .await
         .expect("a colleague's sandbox");
     agent.end().await;
@@ -86,7 +86,7 @@ async fn a_revoked_tokens_sandboxes_are_torn_down_a_day_later_and_recorded_once(
     let early = ended + Duration::hours(23);
     assert!(!token_ended::is_due(Some(ended), early));
     assert_eq!(
-        sweep((&agent.t.db, crate::token_audit()), early)
+        sweep((crate::env_on(&agent.t.db), crate::token_audit()), early)
             .await
             .expect("sweep"),
         0
@@ -96,7 +96,7 @@ async fn a_revoked_tokens_sandboxes_are_torn_down_a_day_later_and_recorded_once(
     let due = ended + token_ended::grace() + Duration::seconds(1);
     assert!(token_ended::is_due(Some(ended), due));
     assert_eq!(
-        sweep((&agent.t.db, crate::token_audit()), due)
+        sweep((crate::env_on(&agent.t.db), crate::token_audit()), due)
             .await
             .expect("sweep"),
         2
@@ -141,7 +141,7 @@ async fn a_revoked_tokens_sandboxes_are_torn_down_a_day_later_and_recorded_once(
 
     // A second pass, and another replica's, finds nothing left to do.
     assert_eq!(
-        sweep((&agent.t.db, crate::token_audit()), due)
+        sweep((crate::env_on(&agent.t.db), crate::token_audit()), due)
             .await
             .expect("sweep again"),
         0
@@ -171,16 +171,19 @@ async fn an_expired_tokens_sandbox_is_torn_down_a_day_after_the_expiry() {
 
     let at_expiry = ended + Duration::minutes(1);
     assert_eq!(
-        sweep((&agent.t.db, crate::token_audit()), at_expiry)
-            .await
-            .expect("sweep"),
+        sweep(
+            (crate::env_on(&agent.t.db), crate::token_audit()),
+            at_expiry
+        )
+        .await
+        .expect("sweep"),
         0
     );
     let due = ended + token_ended::grace() + Duration::seconds(1);
     let still_alive = ended_at(&agent, longer).await;
     assert!(!token_ended::is_due(Some(still_alive), due));
     assert_eq!(
-        sweep((&agent.t.db, crate::token_audit()), due)
+        sweep((crate::env_on(&agent.t.db), crate::token_audit()), due)
             .await
             .expect("sweep"),
         1
@@ -208,16 +211,19 @@ async fn a_sandbox_whose_token_row_is_gone_falls_back_to_idle_expiry() {
     let long_after = now + token_ended::grace() * 3;
     assert!(long_after < now + idle_ttl());
     assert_eq!(
-        sweep((&agent.t.db, crate::token_audit()), long_after)
-            .await
-            .expect("sweep"),
+        sweep(
+            (crate::env_on(&agent.t.db), crate::token_audit()),
+            long_after
+        )
+        .await
+        .expect("sweep"),
         0
     );
     assert!(deleting(&agent).await.is_empty(), "no token row, no end");
 
     let idle = now + idle_ttl() + Duration::hours(1);
     assert_eq!(
-        sweep((&agent.t.db, crate::token_audit()), idle)
+        sweep((crate::env_on(&agent.t.db), crate::token_audit()), idle)
             .await
             .expect("sweep"),
         1

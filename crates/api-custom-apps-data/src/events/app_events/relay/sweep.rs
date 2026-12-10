@@ -2,9 +2,12 @@
 //! [`SWEEP_JOB`] claim, queues a relay for every due mark and logs the ones
 //! waiting past [`STALE_AFTER`]. Reads the platform database only.
 
-use sea_orm::{DatabaseConnection, DbErr};
+use agentic_core::task_queue::TaskQueue;
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+
+use crate::task_queue::DataQueue;
 
 use super::{
     SETTLE, STALE_AFTER, SWEEP_INTERVAL, SWEEP_JOB, drained, enqueue_relay, is_relayed, marks,
@@ -31,7 +34,10 @@ use super::{
 /// A completed sweep publishes the outbox's health gauges
 /// (`oxy_app_events_*`, `oxy_telemetry::metrics::sources`): the longest wait
 /// and the stale count of the marks it went through.
-pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
+pub async fn sweep_once(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+) -> Result<SweepReport, DbErr> {
     let mut report = SweepReport::default();
     let mut seen = oxy_telemetry::metrics::sources::SweepHealth::default();
     for due in marks::due(db, SETTLE, STALE_AFTER).await? {
@@ -50,7 +56,7 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
             // Its publish's own nudge has queued a relay.
             continue;
         }
-        match enqueue_relay(db, org_id, environment).await {
+        match enqueue_relay(db, queue, org_id, environment).await {
             Ok(true) => report.queued += 1,
             Ok(false) => match marks::platform_now(db).await {
                 Ok(now) => drained(db, org_id, environment, now).await,
@@ -80,7 +86,7 @@ pub struct SweepReport {
 /// shutdown. Every replica that runs singleton work starts it; the
 /// [`fleet_claim`](oxy_host_dispatch::fleet_claim) row lets one of them sweep per
 /// interval.
-pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
+pub fn spawn_sweep(db: DatabaseConnection, queue: DataQueue, shutdown: CancellationToken) {
     let pass_db = db.clone();
     tokio::spawn(oxy_host_dispatch::fleet_claim::run_claimed(
         db,
@@ -89,8 +95,9 @@ pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
         shutdown.cancelled_owned(),
         move || {
             let db = pass_db.clone();
+            let queue = queue.clone();
             async move {
-                if let Err(e) = sweep_once(&db).await {
+                if let Err(e) = sweep_once(&db, queue.as_ref()).await {
                     tracing::warn!(error = %e, "app events relay sweep failed");
                 }
             }

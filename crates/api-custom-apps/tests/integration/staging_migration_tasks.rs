@@ -87,7 +87,9 @@ pub(crate) async fn run_row(db: &DatabaseConnection, run_id: &str) -> (String, s
 pub(crate) async fn assert_queued_once(db: &DatabaseConnection, spec: &TaskSpec) {
     let task = StagingMigrationTask::from_spec(spec).expect("a staging task");
     assert!(
-        !enqueue(db, &task).await.expect("enqueue again"),
+        !enqueue(db, crate::QUEUE, &task)
+            .await
+            .expect("enqueue again"),
         "a second enqueue of {} queued it again",
         task.run_id()
     );

@@ -11,10 +11,14 @@
 //! marks said, catching a write no nudge announced. Its first run is at the
 //! first deploy: a fleet job with no claim row yet is due at once.
 
+use agentic_core::task_queue::TaskQueue;
 use oxy_host_dispatch::fleet_claim::run_claimed;
 use oxy_oltp::entity::tenants::{self as oltp_tenants, TenantStatus};
 use oxy_telemetry::metrics::sources::{SweepHealth, publish_oltp_changes_sweep};
-use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect};
+use sea_orm::{
+    ColumnTrait, DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait, QueryFilter,
+    QuerySelect,
+};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -23,6 +27,7 @@ use super::{
     health, marks,
 };
 use crate::oltp_changes::owner::CHANGES_STEP;
+use crate::task_queue::DataQueue;
 use oxy_custom_apps_data::events::marks::platform_now;
 
 /// The `fleet_job_claims` row the 5 s sweep claims each interval.
@@ -58,7 +63,10 @@ pub struct SweepReport {
 /// wait and the stale count of the marks it went through, and, from one more
 /// read, the marks backed off and the holds, all of production in orgs with
 /// `oltp_changes` on.
-pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
+pub async fn sweep_once(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+) -> Result<SweepReport, DbErr> {
     let mut report = SweepReport::default();
     let mut seen = SweepHealth::default();
     let now = platform_now(db).await?;
@@ -85,7 +93,7 @@ pub async fn sweep_once(db: &DatabaseConnection) -> Result<SweepReport, DbErr> {
             );
             report.stale.push(org_id);
         }
-        match enqueue_relay(db, org_id, environment).await {
+        match enqueue_relay(db, queue, org_id, environment).await {
             Ok(true) => report.queued += 1,
             Ok(false) => {
                 if let Err(e) = marks::drained(db, org_id, environment, now, REDRAIN_MARGIN).await {
@@ -120,7 +128,7 @@ async fn alarm_stale(db: &DatabaseConnection, due: &marks::Due) -> bool {
 /// shutdown. Every replica that runs singleton work starts it; the
 /// [`fleet_claim`](oxy_host_dispatch::fleet_claim) row lets one of them sweep per
 /// interval.
-pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
+pub fn spawn_sweep(db: DatabaseConnection, queue: DataQueue, shutdown: CancellationToken) {
     let pass_db = db.clone();
     tokio::spawn(run_claimed(
         db,
@@ -129,8 +137,9 @@ pub fn spawn_sweep(db: DatabaseConnection, shutdown: CancellationToken) {
         shutdown.cancelled_owned(),
         move || {
             let db = pass_db.clone();
+            let queue = queue.clone();
             async move {
-                if let Err(e) = sweep_once(&db).await {
+                if let Err(e) = sweep_once(&db, queue.as_ref()).await {
                     tracing::warn!(error = %e, "oltp_changes relay sweep failed");
                 }
             }

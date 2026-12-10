@@ -125,7 +125,7 @@ async fn a_backed_off_mark_alarms_stale_once_per_window() {
     )
     .await;
     let alarmed = async || {
-        let report = sweep_once(&t.db).await.expect("sweep");
+        let report = sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
         report.stale.contains(&t.org_id)
     };
     for window in 1..=2 {
@@ -227,7 +227,7 @@ async fn a_sweep_publishes_the_relay_health_gauges() {
         .expect("after 1970")
         .as_secs();
 
-    sweep_once(&t.db).await.expect("sweep");
+    sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
     assert!(OLTP_CHANGES_OLDEST_WAIT.load(Ordering::Relaxed) >= 600);
     assert!(OLTP_CHANGES_STALE_ORGS.load(Ordering::Relaxed) >= 1);
     assert!(OLTP_CHANGES_FAILING_ORGS.load(Ordering::Relaxed) >= 1);

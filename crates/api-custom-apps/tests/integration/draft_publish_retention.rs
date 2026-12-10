@@ -4,7 +4,6 @@
 //! and the drafts' window and the sandboxes' are what they were.
 
 use entity::app_builds;
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde_json::json;
 use uuid::Uuid;
@@ -81,7 +80,7 @@ async fn the_sandbox_window_is_what_it_was() {
     }
     make_guest_staff();
     let app = app_row(&t.db, app_id).await;
-    ops::create(&t.db, &app, &sandbox("a1"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("a1"), &t.guest())
         .await
         .expect("create dev-a1");
     for i in 1..=10 {

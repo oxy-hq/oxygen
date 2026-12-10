@@ -21,19 +21,16 @@ use crate::custom_apps_environment_seams::{
     custom_apps_env_branch_homes, custom_apps_environment_routes, custom_apps_environments_state,
     custom_apps_sandbox_token_audit,
 };
-use crate::router::{AppState, BackgroundSeam, FleetJobSeam, TaskSeam};
+use crate::router::{AppState, BackgroundSeam, TaskSeam};
 use crate::surface_contexts::custom_apps::DataPlaneQueryExecutor;
 use agentic_runtime::drivers::AgenticDrivers;
 use axum::Router;
 use axum::routing::any;
-use oxy_api_custom_apps::catalog_installs::sweep as catalog_installs_sweep;
 use oxy_api_custom_apps::custom_apps_usage_backfill::{self, USAGE_BACKFILL_KIND};
 use oxy_api_custom_apps::custom_apps_usage_purge::{self, USAGE_PURGE_KIND};
 use oxy_api_custom_apps_data::app_events::relay as app_events_relay;
-use oxy_api_custom_apps_data::app_events::retention as app_events_retention;
 use oxy_api_custom_apps_data::app_events::table_watch as app_table_watch;
 use oxy_api_custom_apps_data::oltp_changes::relay as oltp_changes_relay;
-use oxy_api_custom_apps_data::oltp_changes::relay::sweep as oltp_changes_sweep;
 use oxy_api_custom_apps_environments::custom_apps_env_branch::task as env_branch_task;
 use oxy_api_custom_apps_environments::custom_apps_nonproduction::{
     staging_task, staging_task_executor,
@@ -48,12 +45,17 @@ pub use crate::custom_apps_domain_routes::custom_apps_domain_routes;
 pub use crate::custom_apps_domain_routes::custom_apps_serve_public_state;
 pub use crate::custom_apps_usage_counter::custom_apps_usage_counter;
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
-use oxy_custom_apps::storage::{retention, sweeper};
 use oxy_custom_apps::{tracking as custom_apps_tracking, usage_queue as custom_apps_usage_queue};
 use oxy_surface_core::function_seam::{FunctionQueryExecutor, FunctionRuntime};
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_surface_core::semantic_pin_seam::SemanticPinner;
 use tower::ServiceBuilder;
+
+// The fleet jobs and their claim port, in a file of their own so this one stays
+// within the size limit.
+#[path = "custom_apps_fleet_jobs.rs"]
+mod fleet;
+pub(crate) use fleet::fleet_jobs;
 use tower_http::compression::CompressionLayer;
 use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Predicate};
 
@@ -79,6 +81,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(app_events_relay::RelayExecutor {
                     db: deps.db.clone(),
+                    queue: crate::runtime_host::task_queue(),
                 })
             },
         },
@@ -90,6 +93,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(oltp_changes_relay::RelayExecutor {
                     db: deps.db.clone(),
+                    queue: crate::runtime_host::task_queue(),
                 })
             },
         },
@@ -100,6 +104,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(app_table_watch::TrackExecutor {
                     db: deps.db.clone(),
+                    queue: crate::runtime_host::task_queue(),
                 })
             },
         },
@@ -252,8 +257,14 @@ pub fn custom_apps_build_check_routes() -> oxy_api_custom_apps::BuildCheckRoutes
 /// dev-dependency, never the build-checks piece itself.
 pub fn custom_apps_build_check_routers() -> (axum::Router, axum::Router) {
     let state = oxy_api_custom_apps_build_checks::BuildChecksState {
-        runs: Arc::new(oxy_api_custom_apps_functions::custom_apps_functions::StagingCheckRuns),
+        runs: Arc::new(
+            oxy_api_custom_apps_functions::custom_apps_functions::StagingCheckRuns {
+                queue: crate::runtime_host::task_queue(),
+            },
+        ),
         queue: crate::runtime_host::run_queue(),
+        task_queue: crate::runtime_host::task_queue(),
+        task_reads: crate::runtime_host::task_reads(),
     };
     (
         oxy_api_custom_apps_build_checks::console_routes(state.clone()),
@@ -273,7 +284,7 @@ impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
     }
 
     fn function_runs() -> Arc<dyn oxy_custom_apps_runtime::function_runs::FunctionRuns> {
-        Arc::new(oxy_api_custom_apps_functions::custom_apps_functions::QueuedFunctionRuns)
+        custom_apps_function_runs()
     }
 
     fn moves() -> Arc<dyn oxy_api_custom_apps::seed::SeedMoves> {
@@ -303,8 +314,13 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
         domain_routes: custom_apps_domain_routes(),
         usage_counter: custom_apps_usage_counter(),
-        oltp_status: Arc::new(oxy_api_custom_apps_data::oltp_changes::PlatformOltpChangeStatus),
+        oltp_status: Arc::new(
+            oxy_api_custom_apps_data::oltp_changes::PlatformOltpChangeStatus {
+                queue: crate::runtime_host::task_queue(),
+            },
+        ),
         app_data: crate::custom_apps_console_ports::app_data_stores(),
+        task_queue: crate::runtime_host::task_queue(),
     }
 }
 
@@ -312,7 +328,11 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
 /// reach them (`oxy_custom_apps_data::ports::AppEventsHost`, custom-apps split
 /// C5-prep): the one implementation, which each of them takes from this door.
 pub fn custom_apps_app_events_host() -> Arc<dyn oxy_custom_apps_data::ports::AppEventsHost> {
-    Arc::new(oxy_api_custom_apps_data::app_events::host_port::PlatformAppEventsHost)
+    Arc::new(
+        oxy_api_custom_apps_data::app_events::host_port::PlatformAppEventsHost {
+            queue: crate::runtime_host::task_queue(),
+        },
+    )
 }
 
 /// The custom-app usage sink (`oxy_custom_apps::usage_airhouse::UsageSink`,
@@ -456,7 +476,9 @@ pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router {
 pub fn custom_apps_public_routes(state: &AppState) -> Router {
     oxy_api_custom_apps::public_routes(custom_apps_state(state))
         .with_state(())
-        .merge(oxy_api_custom_apps_data::public_routes())
+        .merge(oxy_api_custom_apps_data::public_routes(
+            crate::runtime_host::task_queue(),
+        ))
         .merge(crate::custom_apps_console_ports::custom_apps_publish_public_routes())
         .merge(
             oxy_api_custom_apps_serve::public_routes(custom_apps_serve_public_state(state))
@@ -473,7 +495,11 @@ pub fn custom_apps_public_routes(state: &AppState) -> Router {
 /// surface's `QueuedFunctionRuns`.
 pub fn custom_apps_function_runs() -> Arc<dyn oxy_custom_apps_runtime::function_runs::FunctionRuns>
 {
-    Arc::new(oxy_api_custom_apps_functions::custom_apps_functions::QueuedFunctionRuns)
+    Arc::new(
+        oxy_api_custom_apps_functions::custom_apps_functions::QueuedFunctionRuns {
+            queue: crate::runtime_host::task_queue(),
+        },
+    )
 }
 
 /// What the custom-app public tree ([`custom_apps_public_routes`]) declares:
@@ -596,6 +622,7 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
                 maintenance::spawn(
                     maintenance::MaintenanceConfig::from_env(),
                     custom_apps_sandbox_token_audit(),
+                    crate::runtime_host::task_queue(),
                 );
                 None
             },
@@ -681,135 +708,6 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
                 None
             },
         },
-    ]
-}
-
-/// The storage jobs' fleet claims (`oxy_custom_apps::storage::fleet_claims`,
-/// domain CA6) over `oxy_host_dispatch::fleet_claim` and `fleet_job_claims`:
-/// the port's one implementation.
-pub(crate) struct FleetClaimRows;
-
-#[async_trait::async_trait]
-impl oxy_custom_apps::storage::fleet_claims::FleetClaims for FleetClaimRows {
-    async fn claim_once(
-        &self,
-        db: &sea_orm::DatabaseConnection,
-        job: &str,
-        key: &str,
-    ) -> Result<bool, sea_orm::DbErr> {
-        oxy_host_dispatch::fleet_claim::claim_once(db, job, key).await
-    }
-
-    async fn run_claimed(
-        &self,
-        (db, shutdown): (
-            sea_orm::DatabaseConnection,
-            tokio_util::sync::CancellationToken,
-        ),
-        job: &'static str,
-        interval: std::time::Duration,
-        pass: Box<dyn FnMut() -> oxy_custom_apps::storage::fleet_claims::Pass + Send>,
-    ) {
-        oxy_host_dispatch::fleet_claim::run_claimed(
-            db,
-            job,
-            interval,
-            shutdown.cancelled_owned(),
-            pass,
-        )
-        .await
-    }
-}
-
-/// The custom-app jobs whose answer is global rather than per replica. Every
-/// process that runs singleton work starts them — each `oxy worker`, and an
-/// `all`/`ide` serve — and each claims its interval in `fleet_job_claims`, so
-/// the fleet runs it once per interval (`crate::drivers::fleet_jobs`).
-pub(crate) fn fleet_jobs() -> Vec<FleetJobSeam> {
-    vec![
-        // Verify that the asset bucket enforces the TTL classes this binary
-        // stamps on objects: once per build across the fleet.
-        FleetJobSeam {
-            name: "custom_app_asset_lifecycle_verify",
-            start: |deps| {
-                retention::spawn_lifecycle_verify(
-                    (deps.db.clone(), crate::BUILD_COMMIT),
-                    Arc::new(FleetClaimRows),
-                )
-            },
-        },
-        // Re-measure each app's asset silo into `app_storage_usage`. Claimed per
-        // interval, or every replica would multiply the S3 LIST cost.
-        FleetJobSeam {
-            name: "custom_app_storage_sweeper",
-            start: |deps| {
-                sweeper::spawn_periodic_sweep(
-                    (deps.db.clone(), deps.shutdown.clone()),
-                    Arc::new(FleetClaimRows),
-                )
-            },
-        },
-        // Queue the usage backfill for each workspace that has an Airhouse and
-        // is not yet marked finished. Claimed per interval: two replicas
-        // sweeping would only race to queue the same tasks.
-        FleetJobSeam {
-            name: "custom_app_usage_backfill_sweep",
-            start: |deps| {
-                custom_apps_usage_backfill::spawn_sweep(deps.db.clone(), deps.shutdown.clone())
-            },
-        },
-        // Queue a relay for every org whose events outbox has a row waiting,
-        // catching what a crash left behind, and log a stale outbox. Claimed
-        // per interval: two replicas sweeping would only race to queue the
-        // same relays.
-        FleetJobSeam {
-            name: app_events_relay::SWEEP_JOB,
-            start: |deps| app_events_relay::spawn_sweep(deps.db.clone(), deps.shutdown.clone()),
-        },
-        // Sync a dead task into its delivery, expire what is unfinished at 30
-        // days, and prune events and schema revisions past retention. Claimed
-        // per interval: two replicas would only race over the same batches.
-        FleetJobSeam {
-            name: app_events_retention::SWEEP_JOB,
-            start: |deps| {
-                app_events_retention::spawn_retention(deps.db.clone(), deps.shutdown.clone())
-            },
-        },
-        // Queue a pass for every environment with a watched table (the writers
-        // a host nudge never sees: pipelines, rollups), and copy new events
-        // into the Airhouse event log. Claimed per interval.
-        FleetJobSeam {
-            name: app_table_watch::SWEEP_JOB,
-            start: |deps| app_table_watch::spawn_sweep(deps.db.clone(), deps.shutdown.clone()),
-        },
-        // Queue a change stream relay for every production mark that is due
-        // (the nudge's backstop, every 5 s), and log a stale one. Platform
-        // database only: it never opens an org's store. Claimed per interval.
-        FleetJobSeam {
-            name: oltp_changes_sweep::SWEEP_JOB,
-            start: |deps| oltp_changes_sweep::spawn_sweep(deps.db.clone(), deps.shutdown.clone()),
-        },
-        // Nudge every mark once a week, so each store is drained whatever its
-        // marks said. Claimed per interval.
-        FleetJobSeam {
-            name: oltp_changes_sweep::WEEKLY_JOB,
-            start: |deps| oltp_changes_sweep::spawn_weekly(deps.db.clone(), deps.shutdown.clone()),
-        },
-        // Keep every default catalog app installed in every org with a
-        // workspace, and bring each waiting install's store to production
-        // once an operator has provisioned it. Claimed per interval.
-        FleetJobSeam {
-            name: catalog_installs_sweep::SWEEP_JOB,
-            start: |deps| {
-                catalog_installs_sweep::spawn_sweep(
-                    deps.db.clone(),
-                    deps.shutdown.clone(),
-                    custom_apps_publisher().oltp,
-                )
-            },
-        },
-        // The read plane's lake sweep. Claimed per interval.
-        crate::custom_apps_read_plane::lake_sweep_seam(),
     ]
 }
 

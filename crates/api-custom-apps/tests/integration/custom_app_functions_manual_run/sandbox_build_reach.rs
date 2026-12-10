@@ -11,7 +11,7 @@
 
 use crate::publishing::publish_to;
 use axum::http::StatusCode;
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishTarget;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::json;
@@ -38,7 +38,7 @@ fn sandbox_host(t: &Tenant, handle: &str) -> String {
 /// The sandbox `dev-<handle>` of the app, serving its own build `build`.
 async fn sandbox_serving(t: &Tenant, app_id: Uuid, handle: &str, build: &str) {
     let app = app_row(&t.db, app_id).await;
-    ops::create(&t.db, &app, &sandbox(handle), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox(handle), &t.guest())
         .await
         .expect("create the sandbox");
     let whoami = FunctionSpec {
@@ -69,7 +69,7 @@ async fn naming_a_build_only_a_sandbox_serves_needs_reach_and_productions_build_
     sandbox_serving(&t, app_id, "a1", SANDBOX_BUILD).await;
     // A second sandbox with no build: the rule reads every sandbox at once.
     let app = app_row(&t.db, app_id).await;
-    ops::create(&t.db, &app, &sandbox("b2"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("b2"), &t.guest())
         .await
         .expect("create a second sandbox");
 
@@ -135,7 +135,7 @@ async fn naming_a_build_only_a_sandbox_serves_needs_reach_and_productions_build_
     }
 
     // Deleted: the pointer is cleared at once, so nothing serves the build.
-    ops::delete(
+    crate::sandbox_delete(
         &t.db,
         &app,
         &sandbox("a1"),

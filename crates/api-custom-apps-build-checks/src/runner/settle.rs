@@ -9,6 +9,9 @@
 //! them, writes the verdict unless the row already has one, and answers what
 //! the row holds.
 
+use std::sync::Arc;
+
+use agentic_core::task_queue::TaskQueue;
 use chrono::Utc;
 use entity::{app_build_checks, app_builds, apps};
 use sea_orm::DatabaseConnection;
@@ -20,6 +23,7 @@ use super::super::functions::{self, FUNCTIONS_DEADLINE, Settled};
 use super::super::kind::{CheckKind, CheckStatus, Outcome};
 use super::super::store::{self, AttemptKey};
 use super::super::{settled, stalled};
+use crate::task_queue::OnQueue;
 
 #[derive(Debug, Default, Deserialize)]
 pub struct SettleRequest {
@@ -81,11 +85,13 @@ fn elapsed(row: &app_build_checks::Model) -> std::time::Duration {
 /// Settle the `functions` check of `request`'s attempt of `build` in
 /// `environment`.
 pub async fn settle(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     (app, build): (&apps::Model, &app_builds::Model),
     request: &SettleRequest,
     environment: CheckEnvironment,
+    reads: &Arc<dyn TaskQueue<DatabaseConnection>>,
 ) -> Result<SettleAnswer, ChecksError> {
+    let db = on.db;
     let key = super::attempt_of(db, build, environment, request.attempt).await?;
     let row = functions_row(db, &key).await?;
     if !stalled::is_open(&row) {
@@ -94,9 +100,7 @@ pub async fn settle(
     let took = elapsed(&row);
     let verdict = match functions::pending_of(row.detail.as_ref()) {
         Some(started) => {
-            let runs = &agentic_runtime::run_store::DurableRunStore::new(std::sync::Arc::new(
-                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-            ));
+            let runs = &agentic_runtime::run_store::DurableRunStore::new(Arc::clone(reads));
             let readings = functions::readings((db, runs), &started).await;
             match functions::settle(&started, &readings, took, build.id) {
                 Settled::Done(verdict) => verdict,
@@ -122,7 +126,7 @@ pub async fn settle(
     // Under the attempt's lock: the write that settles the attempt hands it on.
     let finished = store::finish_all(db, &key, &[(CheckKind::Functions, verdict)]).await?;
     if finished.settled {
-        settled::on_staging_attempt_settled(db, app, build, &key).await;
+        settled::on_staging_attempt_settled(on, app, build, &key).await;
     }
     // Whoever wrote it, the row's verdict is the answer.
     Ok(SettleAnswer::of(functions_row(db, &key).await?))

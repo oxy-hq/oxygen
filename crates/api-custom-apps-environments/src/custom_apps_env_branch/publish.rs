@@ -12,8 +12,9 @@
 //! A failure to queue is a warning on the publish response, as for every
 //! other migration a publish queues; it never fails the publish.
 
+use agentic_core::task_queue::TaskQueue;
 use oxy_oltp::env_branches::find_for_app;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 
 use super::planes::fork_point;
 use super::task::{BranchOp, EnvBranchTask, enqueue};
@@ -26,6 +27,7 @@ use oxy_custom_apps::env_resolve::sandbox_row;
 /// task as before).
 pub(crate) async fn queue_branch_migrations(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     build: SandboxBuild<'_>,
 ) -> Option<Vec<String>> {
     let environment = build.environment;
@@ -73,7 +75,7 @@ pub(crate) async fn queue_branch_migrations(
         environment: environment.name(),
         op,
     };
-    match enqueue(db, &task).await {
+    match enqueue(db, queue, &task).await {
         Ok(_) => Some(Vec::new()),
         Err(e) => not_queued(e.to_string()),
     }

@@ -18,7 +18,7 @@ use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::teardown::
     self, SANDBOX_TEARDOWN_KIND, SandboxTeardownExecutor, SandboxTeardownTask,
 };
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{
-    SandboxError, TeardownReason, ops,
+    SandboxError, TeardownReason,
 };
 use oxy_shared::custom_apps_planes::storage::Silo;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
@@ -77,7 +77,7 @@ pub(crate) async fn published(t: &Tenant, slug: &str) -> (apps::Model, Uuid) {
 /// A sandbox serving `build`, holding one object and one secret.
 pub(crate) async fn furnished_sandbox(t: &Tenant, app: &apps::Model, build: Uuid, handle: &str) {
     let environment = sandbox(handle);
-    ops::create(&t.db, app, &environment, &t.guest())
+    crate::sandbox_create(&t.db, app, &environment, &t.guest())
         .await
         .expect("create the sandbox");
     envs::record_move(
@@ -303,7 +303,7 @@ async fn the_queued_teardown_removes_one_sandboxs_homes_and_row_and_keeps_the_re
     let events_before = count(&t.db, events, app.id).await;
     assert!(events_before >= 1, "the publish to dev-a1 is on record");
 
-    let run_id = ops::begin_delete(
+    let run_id = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),
@@ -320,7 +320,7 @@ async fn the_queued_teardown_removes_one_sandboxs_homes_and_row_and_keeps_the_re
         "the task removes it"
     );
     assert_eq!(
-        ops::create(&t.db, &app, &sandbox("a1"), &t.guest()).await,
+        crate::sandbox_create(&t.db, &app, &sandbox("a1"), &t.guest()).await,
         Err(SandboxError::Deleting("dev-a1".into()))
     );
 

@@ -32,6 +32,7 @@
 
 use std::time::Duration;
 
+use agentic_core::task_queue::TaskQueue;
 use axum::extract::{Path, State};
 use axum::{Extension, Json};
 use chrono::{DateTime, Utc};
@@ -41,7 +42,7 @@ use oxy_custom_apps::publisher::{EnvCache, Publisher};
 use oxy_surface_core::app_lifecycle::scoped;
 use oxy_surface_core::audit::{self, RequestActor};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -50,6 +51,7 @@ use super::lock::SandboxLock;
 use super::reset_arms;
 use super::reset_oltp::reset_oltp;
 use super::{SandboxError, branch};
+use crate::task_queue::EnvironmentsQueue;
 use oxy_custom_apps::env_resolve::sandbox_row;
 use oxy_shared::custom_apps_planes::Plane;
 
@@ -112,11 +114,13 @@ pub struct ResetTarget<'a> {
     /// The function runtime's `ctx.env` cache the secrets reset drops
     /// (domain CA3).
     pub env_cache: &'a dyn EnvCache,
+    /// The task queue an OLTP branch reset is enqueued on (ac1f-5).
+    pub queue: &'a dyn TaskQueue<DatabaseTransaction>,
 }
 
 /// `POST /api/customer-apps/{id}/environments/{name}/reset`
 pub async fn reset(
-    State(publisher): State<Publisher>,
+    (State(publisher), State(queue)): (State<Publisher>, State<EnvironmentsQueue>),
     actor: RequestActor,
     marker: Option<Extension<AppPublishTokenAuth>>,
     Path((id, name)): Path<(Uuid, String)>,
@@ -141,6 +145,7 @@ pub async fn reset(
         actor: &actor,
         at,
         env_cache: &*publisher.env_cache,
+        queue: queue.as_ref(),
     };
     let done = walk(&target, planes).await?;
     Ok(Json(ResetAnswer {

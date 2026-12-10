@@ -17,10 +17,10 @@ use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_oltp::OltpBranch::Staging;
 use oxy_oltp::entity::branches::{self, BranchStatus};
 use oxy_oltp::sandbox_schema::exists_on_branch;
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::teardown::{
     self, SandboxTeardownTask,
 };
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait,
     QueryFilter, Statement,
@@ -42,7 +42,7 @@ pub(crate) async fn begin_delete(
     row: &entity::apps::Model,
     handle: &str,
 ) -> SandboxTeardownTask {
-    let run_id = ops::begin_delete(
+    let run_id = crate::sandbox_begin_delete(
         &app.t.db,
         row,
         &sandbox(handle),

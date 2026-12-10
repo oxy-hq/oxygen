@@ -78,7 +78,7 @@ async fn app_sql_forging_the_actor_or_the_root_is_quarantined() {
         r.call_publish(&conn, &forged_root, &lineage, &hex::encode([0u8; 32]))
             .await;
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(
@@ -113,7 +113,7 @@ async fn a_signed_row_whose_causation_changed_afterwards_is_quarantined() {
             .await
             .expect("change the causation");
 
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(stats.rejected, 1, "{stats:?}");
@@ -139,14 +139,14 @@ async fn a_row_app_sql_wrote_while_the_flag_was_off_is_quarantined_once_it_is_on
             &hex::encode([7u8; 32]),
         )
         .await;
-        let off = relay_once(&r.t.db, r.org(), "production")
+        let off = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("a flag-off pass succeeds");
         assert_eq!(off, RelayStats::default());
         assert_eq!(r.waiting().await, 1, "inert while the flag is off");
 
         crate::app_events_publish::enable_app_events(&r.t, &[r.org()]).await;
-        let stats = relay_once(&r.t.db, r.org(), "production")
+        let stats = relay_once(&r.t.db, crate::QUEUE, r.org(), "production")
             .await
             .expect("relay");
         assert_eq!(

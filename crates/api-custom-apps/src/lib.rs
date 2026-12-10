@@ -70,6 +70,7 @@
 
 pub mod admin;
 mod state;
+pub mod task_queue;
 pub mod usage;
 
 pub use state::CustomAppsState;

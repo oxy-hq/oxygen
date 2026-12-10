@@ -4,9 +4,10 @@
 //! run does to the branch is `task`; `task` re-exports these, so their public
 //! paths are `custom_apps_env_branch::task::*`.
 
-use agentic_core::airconductor::{ExecutingTask, TaskScope};
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_queue::TaskQueue;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use futures::FutureExt;
@@ -15,8 +16,8 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use std::collections::HashSet;
 
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, SqlErr, Statement,
-    TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, SqlErr,
+    Statement, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -25,6 +26,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::task::run;
+use crate::task_queue::enqueue_root;
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type` — a platform
 /// daemon's, so the coordinator feed and workspace health both leave it out.
@@ -140,9 +142,13 @@ impl EnvBranchTask {
 /// Queue `task`. `Ok(true)`: this call queued it; `Ok(false)`: its run id
 /// already existed (it does not, with a fresh nonce, unless a caller reuses
 /// one).
-pub async fn enqueue(db: &DatabaseConnection, task: &EnvBranchTask) -> Result<bool, DbErr> {
+pub async fn enqueue(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    task: &EnvBranchTask,
+) -> Result<bool, DbErr> {
     let txn = db.begin().await?;
-    match enqueue_in(&txn, task).await {
+    match enqueue_in(&txn, queue, task).await {
         Ok(_) => {}
         Err(e) if matches!(e.sql_err(), Some(SqlErr::UniqueConstraintViolation(_))) => {
             txn.rollback().await?;
@@ -155,18 +161,23 @@ pub async fn enqueue(db: &DatabaseConnection, task: &EnvBranchTask) -> Result<bo
 }
 
 /// [`enqueue`], answering the queued run's id.
-pub async fn enqueue_run(db: &DatabaseConnection, task: &EnvBranchTask) -> Result<String, DbErr> {
+pub async fn enqueue_run(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    task: &EnvBranchTask,
+) -> Result<String, DbErr> {
     let txn = db.begin().await?;
-    let run_id = enqueue_in(&txn, task).await?;
+    let run_id = enqueue_in(&txn, queue, task).await?;
     txn.commit().await?;
     Ok(run_id)
 }
 
-/// Queue `task` on `conn`, which is a transaction when the queue entry must
-/// stand or fall with the write that asked for it (a change of planes, a
-/// reset's fork point). The queued run's id.
-pub async fn enqueue_in<C: ConnectionTrait>(
-    conn: &C,
+/// Queue `task` through `queue` in `conn`, the transaction the queue entry
+/// stands or falls with (a change of planes, a reset's fork point, or one of
+/// its own). The queued run's id.
+pub async fn enqueue_in(
+    conn: &DatabaseTransaction,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     task: &EnvBranchTask,
 ) -> Result<String, DbErr> {
     let run_id = task.run_id();
@@ -186,16 +197,7 @@ pub async fn enqueue_in<C: ConnectionTrait>(
         task.workspace_id,
     )
     .await?;
-    agentic_runtime::crud::enqueue_task(
-        conn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        None,
-        TaskScope::Global,
-    )
-    .await?;
+    enqueue_root(queue, conn, &run_id, &spec).await?;
     tracing::info!(app_id = %task.app_id, %run_id, "environment OLTP branch task queued");
     Ok(run_id)
 }

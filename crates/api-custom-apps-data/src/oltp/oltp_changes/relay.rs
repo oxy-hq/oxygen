@@ -176,8 +176,9 @@
 
 use std::time::Duration;
 
+use agentic_core::task_queue::TaskQueue;
 use oxy_custom_apps_data::oltp_changes::relay_marks::{self as marks, STALE_AFTER};
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use uuid::Uuid;
 
 // `error` in production, `warn` elsewhere: how each of the relay's alarm
@@ -378,17 +379,18 @@ impl RelayStats {
 /// [`Limits`]. See the module docs.
 pub async fn relay_once(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     org_id: Uuid,
     environment: &str,
 ) -> Result<RelayStats, String> {
-    relay_once_with(db, org_id, environment, &Limits::default()).await
+    relay_once_with((db, queue), org_id, environment, &Limits::default()).await
 }
 
 /// [`relay_once`] under `limits`. `Err` names every writer that failed, or
 /// the step that stopped the pass; the mark is then left due, backed off
 /// ([`BACKOFF_BASE`]).
 pub async fn relay_once_with(
-    db: &DatabaseConnection,
+    (db, queue): (&DatabaseConnection, &dyn TaskQueue<DatabaseTransaction>),
     org_id: Uuid,
     environment: &str,
     limits: &Limits,
@@ -413,7 +415,7 @@ pub async fn relay_once_with(
     if let Err(e) = marks::release(db, &lease).await {
         tracing::warn!(%org_id, environment, error = %e, "oltp_changes: could not release the relay lease");
     }
-    settle::settle(db, org_id, environment, &ran).await;
+    settle::settle((db, queue), org_id, environment, &ran).await;
     let ran = ran?;
     if !ran.failed.is_empty() {
         return Err(format!(

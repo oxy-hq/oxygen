@@ -24,10 +24,13 @@
 //!    queues itself. A snapshot that changed nothing the table holds
 //!    (compaction, other tables) is skipped by the cursor moving past it.
 
+use agentic_core::task_queue::TaskQueue;
 use entity::app_event_table_cursors as cursors;
 use oxy_custom_apps_data::events::table::TableRef;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
+
+use crate::task_queue::OnQueue;
 use serde_json::Value;
 use uuid::Uuid;
 
@@ -93,6 +96,7 @@ fn merged(stored: Option<Columns>, now: &Columns) -> Columns {
 /// Run one pass over every cursor of `org_id` in `environment`.
 pub async fn track_once(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     org_id: Uuid,
     environment: &str,
 ) -> Result<TrackStats, String> {
@@ -108,7 +112,7 @@ pub async fn track_once(
             .await
             .map_err(|e| e.to_string())?
     {
-        match track_cursor(db, reader.as_ref(), &cursor, &mut stats).await {
+        match track_cursor(OnQueue { db, queue }, reader.as_ref(), &cursor, &mut stats).await {
             Ok(Outcome::Done) => {}
             Ok(Outcome::More) => stats.more = true,
             Err(e) => tracing::warn!(
@@ -121,7 +125,7 @@ pub async fn track_once(
 }
 
 async fn track_cursor(
-    db: &DatabaseConnection,
+    OnQueue { db, queue }: OnQueue<'_>,
     reader: &dyn TableReader,
     cursor: &cursors::Model,
     stats: &mut TrackStats,
@@ -250,7 +254,7 @@ async fn track_cursor(
         return horizon(db, cursor, from, range.oldest).await;
     }
     publish_range(
-        db,
+        OnQueue { db, queue },
         reader,
         cursor,
         &table,
@@ -302,7 +306,7 @@ async fn placed(
 }
 
 async fn publish_range(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     reader: &dyn TableReader,
     cursor: &cursors::Model,
     table: &TableRef,
@@ -310,6 +314,7 @@ async fn publish_range(
     (from, head): (i64, i64),
     stats: &mut TrackStats,
 ) -> Result<Outcome, String> {
+    let db = on.db;
     if from >= head {
         return Ok(Outcome::Done);
     }
@@ -332,7 +337,7 @@ async fn publish_range(
             Err(ReadError::SnapshotGone(_)) => return horizon(db, cursor, at, snapshot).await,
             Err(e) => return Err(e.to_string()),
         };
-        match publish_change(db, cursor, table, Some(at), snapshot, &rows).await {
+        match publish_change(on, cursor, table, Some(at), snapshot, &rows).await {
             Ok(done) => {
                 stats.published += 1;
                 stats.deliveries += done.deliveries;

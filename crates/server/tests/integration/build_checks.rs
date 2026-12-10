@@ -202,9 +202,13 @@ pub(crate) fn checks_state()
 -> axum::extract::State<oxy_api_custom_apps_build_checks::BuildChecksState> {
     axum::extract::State(oxy_api_custom_apps_build_checks::BuildChecksState {
         runs: std::sync::Arc::new(
-            oxy_api_custom_apps_functions::custom_apps_functions::StagingCheckRuns,
+            oxy_api_custom_apps_functions::custom_apps_functions::StagingCheckRuns {
+                queue: oxy_server::runtime_host::task_queue(),
+            },
         ),
         queue: oxy_server::runtime_host::run_queue(),
+        task_queue: oxy_server::runtime_host::task_queue(),
+        task_reads: oxy_server::runtime_host::task_reads(),
     })
 }
 
@@ -305,7 +309,8 @@ impl Runner {
     async fn settle(&self, body: Value) -> Result<Value, (u16, Value)> {
         let (actor, marker) = (self.actor.clone(), self.marker.clone());
         let body = Self::body(body);
-        answer(runner::settle(RefuseSandboxAgent, actor, marker, self.path(), body).await).await
+        let at = (checks_state(), self.path());
+        answer(runner::settle(RefuseSandboxAgent, actor, marker, at, body).await).await
     }
 
     async fn stylesheets(&self) -> Result<Value, (u16, Value)> {
@@ -318,7 +323,8 @@ impl Runner {
         let body = Self::body(body);
         let by = Requester { actor, marker };
         let headers = HeaderMap::new();
-        answer(runner::report(RefuseSandboxAgent, by, self.path(), headers, body).await).await
+        let at = (checks_state(), self.path());
+        answer(runner::report(RefuseSandboxAgent, by, at, headers, body).await).await
     }
 }
 
@@ -375,7 +381,7 @@ async fn shown(t: &Tenant, app: Uuid, build: &str) -> Value {
         RefuseSandboxAgent,
         staff(t),
         None,
-        Path((app, build.to_string())),
+        (checks_state(), Path((app, build.to_string()))),
         Query(ShowQuery::default()),
     )
     .await

@@ -617,11 +617,11 @@ async fn the_sweep_queues_one_relay_per_due_mark() {
     enable_oltp_changes(&t).await;
     nudge(&t.db, t.org_id, ENV).await.expect("nudge");
 
-    let first = sweep_once(&t.db).await.expect("sweep");
+    let first = sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
     assert!(first.queued >= 1, "the due mark is queued: {first:?}");
     assert_eq!(queued_relays(&t.db, t.org_id).await, 1);
     // The mark is still due (no pass ran), and the waiting task is enough.
-    sweep_once(&t.db).await.expect("sweep again");
+    sweep_once(&t.db, crate::QUEUE).await.expect("sweep again");
     assert_eq!(queued_relays(&t.db, t.org_id).await, 1);
 }
 
@@ -632,7 +632,7 @@ async fn the_sweep_passes_over_orgs_without_the_flag() {
     nudge(&t.db, t.org_id, ENV).await.expect("nudge");
     assert!(is_due(&t.db, t.org_id, MARGIN).await);
 
-    let report = sweep_once(&t.db).await.expect("sweep");
+    let report = sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
     assert!(!report.stale.contains(&t.org_id));
     assert_eq!(queued_relays(&t.db, t.org_id).await, 0);
     assert!(
@@ -650,11 +650,11 @@ async fn the_weekly_sweep_makes_the_next_sweep_queue_a_drained_mark() {
     drained(&t.db, t.org_id, ENV, nudged + secs(31), MARGIN)
         .await
         .expect("drained");
-    sweep_once(&t.db).await.expect("sweep");
+    sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
     assert_eq!(queued_relays(&t.db, t.org_id).await, 0, "nothing is due");
 
     assert!(weekly_once(&t.db).await.expect("weekly") >= 1);
-    sweep_once(&t.db).await.expect("sweep");
+    sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
     assert_eq!(queued_relays(&t.db, t.org_id).await, 1);
 }
 
@@ -671,7 +671,7 @@ async fn a_mark_waiting_past_the_stale_bound_is_reported() {
         t.org_id,
     )
     .await;
-    let report = sweep_once(&t.db).await.expect("sweep");
+    let report = sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
     assert!(report.stale.contains(&t.org_id), "{report:?}");
 }
 
@@ -693,6 +693,6 @@ async fn a_mark_due_only_to_wake_is_not_reported_stale() {
     )
     .await;
     assert_eq!(due_entry(&t.db, t.org_id).await, Some(false));
-    let report = sweep_once(&t.db).await.expect("sweep");
+    let report = sweep_once(&t.db, crate::QUEUE).await.expect("sweep");
     assert!(!report.stale.contains(&t.org_id), "{report:?}");
 }

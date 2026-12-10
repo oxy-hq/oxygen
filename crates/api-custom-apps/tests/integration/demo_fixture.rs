@@ -53,7 +53,9 @@ async fn build_at(db: &DatabaseConnection, now: chrono::DateTime<Utc>) -> seed_f
         (
             db,
             &crate::publisher(),
-            &QueuedFunctionRuns,
+            &QueuedFunctionRuns {
+                queue: oxy_server::runtime_host::task_queue(),
+            },
             &*crate::seed_moves(),
         ),
         demo_workspace_id(),
@@ -289,7 +291,9 @@ async fn demo_fixture_a_second_run_finds_it_present_and_writes_nothing() {
         (
             &db,
             &crate::publisher(),
-            &QueuedFunctionRuns,
+            &QueuedFunctionRuns {
+                queue: oxy_server::runtime_host::task_queue(),
+            },
             &*crate::seed_moves(),
         ),
         demo_workspace_id(),
@@ -432,7 +436,9 @@ async fn demo_fixture_leaves_a_developers_own_pulse_demo_alone() {
         (
             &db,
             &crate::publisher(),
-            &QueuedFunctionRuns,
+            &QueuedFunctionRuns {
+                queue: oxy_server::runtime_host::task_queue(),
+            },
             &*crate::seed_moves(),
         ),
         demo_workspace_id(),

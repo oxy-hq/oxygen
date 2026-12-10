@@ -29,7 +29,7 @@ use oxy_custom_apps::sandbox_activity as activity;
 use oxy_server::custom_apps_environments_door::custom_apps_env_schedules::handlers::{
     self as switch, EnvironmentSchedules, SwitchRequest,
 };
-use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{TeardownReason, ops};
+use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
 use oxy_server::custom_apps_functions_door::app_function_executor::{
     APP_FUNCTION_KIND, AppFunctionTaskExecutor,
 };
@@ -92,7 +92,7 @@ pub(crate) async fn scheduled_app(t: &Tenant, slug: &str) -> apps::Model {
         .app_id;
     make_guest_staff();
     let app = app_row(&t.db, app_id).await;
-    ops::create(&t.db, &app, &sandbox("a1"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("a1"), &t.guest())
         .await
         .expect("create the sandbox");
     publish_sandbox(t, slug, "sbx-1", "a1", &[tick(), plain()]).await;
@@ -391,7 +391,7 @@ async fn the_teardown_retires_a_sandboxs_rows() {
     flip(&t, app.id, "dev-a1", true).await.expect("turn on");
     assert_eq!(rows(&t.db, app.id).await.len(), 2);
 
-    let run_id = ops::begin_delete(
+    let run_id = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),

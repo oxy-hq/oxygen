@@ -559,7 +559,7 @@ async fn the_checker_checks_each_environment_by_its_own_action_and_holds_no_reac
         RefuseSandboxAgent,
         actor.clone(),
         None,
-        path(),
+        (crate::build_checks::checks_state(), path()),
         Query(ShowQuery::default()),
     )
     .await;

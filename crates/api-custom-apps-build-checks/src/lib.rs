@@ -121,6 +121,7 @@ pub mod requester;
 pub mod runner;
 pub mod seen;
 pub mod settled;
+pub mod task_queue;
 pub mod validation;
 // The vocabulary, the settings and the producer (the task, its rows, how they
 // read, the moves that queue it) live in `oxy-custom-apps`, where the publish
@@ -136,13 +137,16 @@ pub use task::BUILD_CHECKS_KIND;
 use std::sync::Arc;
 
 use agentic_core::run_queue::RunQueue;
+use agentic_core::task_queue::TaskQueue;
 use axum::Router;
 use axum::routing::{get, post};
 use oxy_custom_apps_runtime::function_runs::CheckRuns;
-use sea_orm::DatabaseTransaction;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
+
+use task_queue::OnQueue;
 
 /// This surface's state (domain S1: concrete, applied inside the surface).
-/// Both fields required, both handed in by `oxy-server`.
+/// Every field required, every one handed in by `oxy-server`.
 #[derive(Clone)]
 pub struct BuildChecksState {
     /// The port the runner's claim starts the `functions` check through: the
@@ -152,6 +156,15 @@ pub struct BuildChecksState {
     /// The durable run queue a rerun queues the next attempt through
     /// (`runtime_host::run_queue()`).
     pub queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+    /// The task queue a settled attempt's advisory notes and a failed
+    /// production check's follow-up are enqueued on, in their transaction
+    /// (`runtime_host::task_queue()`, ac1f-5).
+    pub task_queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
+    /// The same queue on a bare connection: what the `functions` check's
+    /// settle reads the started runs' root tasks through
+    /// (`agentic_runtime::run_store::DurableRunStore`, which takes the queue on
+    /// a connection; `runtime_host::task_reads()`).
+    pub task_reads: Arc<dyn TaskQueue<DatabaseConnection>>,
 }
 
 impl BuildChecksState {
@@ -161,6 +174,15 @@ impl BuildChecksState {
         task::Producer {
             flags: oxy_feature_flags::port(),
             queue: self.queue.as_ref(),
+        }
+    }
+
+    /// `db` and [`Self::task_queue`]: what a route that may enqueue a
+    /// follow-up task writes through.
+    pub fn on<'a>(&'a self, db: &'a DatabaseConnection) -> OnQueue<'a> {
+        OnQueue {
+            db,
+            queue: self.task_queue.as_ref(),
         }
     }
 }

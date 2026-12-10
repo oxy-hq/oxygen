@@ -173,7 +173,9 @@ impl Fix {
             only_listener: None,
             invoker: None,
         };
-        fan_out(self.db(), &[event]).await.expect("fan out");
+        fan_out(self.db(), crate::QUEUE, &[event])
+            .await
+            .expect("fan out");
         id
     }
 

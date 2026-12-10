@@ -3,14 +3,16 @@
 //! marked in each, then the outbox's mark brought up to what is still waiting
 //! across them all (the module docs of `relay`).
 
+use agentic_core::task_queue::TaskQueue;
 use chrono::{DateTime, Utc};
 use oxy_oltp::events::{self as outbox, EventsError, OutboxClaim};
 use oxy_shared::oltp_writer::OutboxTarget;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use uuid::Uuid;
 
 use super::{BATCH, RelayStats, enqueue_relay, marks, relay_rows};
 use crate::app_events::stores::relayed_stores;
+use crate::task_queue::OnQueue;
 use oxy_custom_apps_data::event_store::is_relayed;
 
 /// Relay one batch from each store of `org_id`'s `environment` outbox
@@ -28,6 +30,7 @@ use oxy_custom_apps_data::event_store::is_relayed;
 /// naming each store that did.
 pub async fn relay_once(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     org_id: Uuid,
     environment: &str,
 ) -> Result<RelayStats, String> {
@@ -45,10 +48,10 @@ pub async fn relay_once(
     let stores = relayed_stores(db, org_id, environment)
         .await
         .map_err(|e| format!("find the stores of {environment}'s outbox: {e}"))?;
-    let (pass, failed) = relay_stores(db, org_id, environment, &stores).await;
+    let (pass, failed) = relay_stores(OnQueue { db, queue }, org_id, environment, &stores).await;
     if pass.full {
         // More may be waiting: drain it now rather than at the next sweep.
-        if let Err(e) = enqueue_relay(db, org_id, environment).await {
+        if let Err(e) = enqueue_relay(db, queue, org_id, environment).await {
             tracing::warn!(%org_id, environment, error = %e, "could not queue the next relay");
         }
     }
@@ -68,7 +71,7 @@ pub async fn relay_once(
 /// unreachable) is logged and passed over. What the others made, and each
 /// failure as `<store>: <error>`.
 async fn relay_stores(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     org_id: Uuid,
     environment: &str,
     stores: &[OutboxTarget],
@@ -76,7 +79,7 @@ async fn relay_stores(
     let mut pass = StorePass::default();
     let mut failed = Vec::new();
     for target in stores {
-        match relay_store(db, org_id, target).await {
+        match relay_store(on, org_id, target).await {
             Ok(one) => pass.add(one),
             Err(error) => {
                 let store = store_name(target);
@@ -130,7 +133,7 @@ impl StorePass {
 /// Steps 1 to 5 on one store: claim a batch, relay it, mark it. Nothing to
 /// do for a store the org does not have.
 async fn relay_store(
-    db: &DatabaseConnection,
+    OnQueue { db, queue }: OnQueue<'_>,
     org_id: Uuid,
     target: &OutboxTarget,
 ) -> Result<StorePass, String> {
@@ -148,7 +151,7 @@ async fn relay_store(
         });
     }
     let full = claim.rows().len() as i64 >= BATCH;
-    let relayed = match relay_rows(db, org_id, target, claim.rows()).await {
+    let relayed = match relay_rows(db, queue, org_id, target, claim.rows()).await {
         Ok(relayed) => relayed,
         Err(e) => {
             let _ = claim.release().await;

@@ -70,7 +70,9 @@ fn routes() -> Router {
         .route("/{id}/environments/{name}/outbox", get(outbox::list))
         // The reset's secrets arm drops the `ctx.env` cache through the
         // publisher it takes from router state (domain CA3).
-        .with_state(crate::publisher())
+        .with_state(oxy_server::custom_apps_environments_state(
+            &oxy_server::router::bare_app_state(),
+        ))
 }
 
 fn with_console_layers(routes: Router) -> Router {

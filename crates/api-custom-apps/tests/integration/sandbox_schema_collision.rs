@@ -108,7 +108,7 @@ async fn a_legacy_double_hyphen_slugs_schema_is_never_a_sandboxs_sibling() {
         self, SandboxTeardownTask,
     };
     use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::{
-        SandboxError, TeardownReason, ops,
+        SandboxError, TeardownReason,
     };
     use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
     const LEGACY: &str = "store-ops--dev-a1";
@@ -159,13 +159,13 @@ async fn a_legacy_double_hyphen_slugs_schema_is_never_a_sandboxs_sibling() {
 
     // The name cannot be created; a handle that collides with nothing can.
     assert_eq!(
-        ops::create(&t.db, &app, &sandbox("a1"), &t.guest()).await,
+        crate::sandbox_create(&t.db, &app, &sandbox("a1"), &t.guest()).await,
         Err(SandboxError::Reserved {
             name: "dev-a1".into(),
             app: LEGACY.into()
         })
     );
-    ops::create(&t.db, &app, &sandbox("b2"), &t.guest())
+    crate::sandbox_create(&t.db, &app, &sandbox("b2"), &t.guest())
         .await
         .expect("dev-b2 collides with nothing");
 
@@ -261,7 +261,7 @@ async fn a_legacy_double_hyphen_slugs_schema_is_never_a_sandboxs_sibling() {
     apply_airhouse_over(&t.db, app_id, build, &declared, &sibling, &client)
         .await
         .expect("ledger rows under the shared name");
-    let run_id = ops::begin_delete(
+    let run_id = crate::sandbox_begin_delete(
         &t.db,
         &app,
         &sandbox("a1"),

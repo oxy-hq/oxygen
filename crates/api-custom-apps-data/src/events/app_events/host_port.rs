@@ -15,10 +15,15 @@ use uuid::Uuid;
 use super::table_watch::reader::{ReadError, reader};
 use super::table_watch::{nudge, track};
 use super::{delivery_body, relay};
+use crate::task_queue::DataQueue;
 
 /// App events, as the functions group reaches them.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct PlatformAppEventsHost;
+#[derive(Clone)]
+pub struct PlatformAppEventsHost {
+    /// The task queue a relay and a table pass are enqueued on (oxy-server's
+    /// one adapter, ac1f-5).
+    pub queue: DataQueue,
+}
 
 #[async_trait]
 impl AppEventsHost for PlatformAppEventsHost {
@@ -28,11 +33,11 @@ impl AppEventsHost for PlatformAppEventsHost {
         org_id: Uuid,
         environment: &str,
     ) -> Result<bool, DbErr> {
-        relay::enqueue_relay(db, org_id, environment).await
+        relay::enqueue_relay(db, self.queue.as_ref(), org_id, environment).await
     }
 
     async fn nudge_tables(&self, db: &DatabaseConnection, org_id: Uuid, workspace_id: Uuid) {
-        nudge(db, org_id, workspace_id).await;
+        nudge(db, self.queue.as_ref(), org_id, workspace_id).await;
     }
 
     async fn table_changes(
