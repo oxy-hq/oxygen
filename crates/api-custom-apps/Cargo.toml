@@ -23,7 +23,10 @@ edition.workspace = true
 # router helpers its tests drive are oxy-server's (a dev-dependency, below).
 # What oxy-app's prelude used to hand on, imported from the crates that own it:
 oxy-surface-core = { workspace = true }       # AppState, the agent-token body, the function seam traits
-oxy-notifications = { workspace = true }  # the console's test notification and home widgets (domain S2)
+# The home widgets' vocabulary (and a kind's level), never the notifications
+# core: "Test notifications" is `oxy-api-notifications`' since notifications
+# contracts PR4, handed into the console by oxy-server.
+oxy-notifications-contracts = { workspace = true }
 oxy-host-dispatch = { workspace = true }  # the console's hosts and the custom-app host dispatch
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
 oxy-custom-apps = { workspace = true }    # the serve resolver, build store, caches, usage queue

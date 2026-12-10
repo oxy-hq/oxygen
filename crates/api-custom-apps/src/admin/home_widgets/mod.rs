@@ -30,10 +30,10 @@ use axum::{Extension, Json};
 use futures::StreamExt;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
-use oxy_notifications::widgets::layout::{
+use oxy_notifications_contracts::widgets::layout::{
     CatalogEntry, Drawn, Layout, Viewer, read, resolve, visible, without,
 };
-use oxy_notifications::widgets::view::{MAX_INPUT_BYTES, MAX_KEY_CHARS};
+use oxy_notifications_contracts::widgets::view::{MAX_INPUT_BYTES, MAX_KEY_CHARS};
 use oxy_platform::db::establish_connection;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_surface_core::function_seam::FunctionRuntime;

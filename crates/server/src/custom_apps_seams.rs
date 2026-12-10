@@ -305,7 +305,6 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         usage_counter: custom_apps_usage_counter(),
         oltp_status: Arc::new(oxy_api_custom_apps_data::oltp_changes::PlatformOltpChangeStatus),
         app_data: crate::custom_apps_console_ports::app_data_stores(),
-        inbox: crate::custom_apps_console_ports::notification_inbox(),
     }
 }
 
@@ -409,13 +408,12 @@ impl oxy_custom_apps::publisher::CompiledWorkspaceConfig for CompiledWorkspaceCo
 
 /// The custom-app console, the caller's own app lists and the home, on the
 /// api seam. The environment planes' writes pin a semantic branch through a
-/// port this root implements, and the console's "Test notifications" reads an
-/// app's kinds through a port the notifications surface implements (a surface
-/// may not depend on another). The promote checks' routes are a sibling's
+/// port this root implements. The promote checks' routes are a sibling's
 /// (domain CA3), and so are the publish saga's (custom-apps split C10b), both
 /// mounted inside the console's nest, and the serve surface's live tail and
-/// outbox (custom-apps split C7), merged inside the console's guard stack
-/// where they always were.
+/// outbox (custom-apps split C7) and the notifications surface's "Test
+/// notifications" (notifications contracts PR4), merged inside the console's
+/// guard stack where they always were.
 pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router {
     let environments = custom_apps_environment_routes(state);
     let state = custom_apps_state(state);
@@ -426,10 +424,9 @@ pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router {
         custom_apps_build_check_routes(),
         environments,
         publish,
-        oxy_api_custom_apps_serve::console_routes(),
+        crate::custom_apps_console_ports::custom_apps_console_routes(),
     )
     .layer(axum::Extension(semantic_pinner()))
-    .layer(axum::Extension(oxy_api_notifications::live_kinds()))
     .with_state(())
 }
 

@@ -467,7 +467,7 @@ pub(crate) fn flat_api_router() -> Router {
             oxy_server::custom_apps_build_check_routes(),
             oxy_server::custom_apps_environment_routes(&app_state),
             oxy_server::custom_apps_publish_routes(state.publisher.clone()),
-            custom_apps_serve::console_routes(),
+            oxy_server::custom_apps_console_routes(),
         )
         .with_state(()),
         // The agent piece's data plane, ask and automation run, built by

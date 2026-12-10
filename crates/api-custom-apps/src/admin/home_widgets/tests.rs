@@ -1,5 +1,5 @@
 use axum::http::StatusCode;
-use oxy_notifications::widgets::model::{ActionDef, Size, WidgetDef};
+use oxy_notifications_contracts::widgets::model::{ActionDef, Size, WidgetDef};
 use oxy_surface_core::function_answer::Outcome;
 use serde_json::{Value, json};
 
@@ -136,8 +136,8 @@ fn a_refused_credential_is_403_never_401() {
 }
 
 mod describe {
-    use oxy_notifications::widgets::layout::{CatalogEntry, check};
-    use oxy_notifications::widgets::model::{Size, WidgetDef};
+    use oxy_notifications_contracts::widgets::layout::{CatalogEntry, check};
+    use oxy_notifications_contracts::widgets::model::{Size, WidgetDef};
     use serde_json::json;
     use uuid::Uuid;
 
@@ -226,7 +226,7 @@ mod describe {
     fn copies_with_settings_and_what_a_widget_needs_are_described() {
         let ops = app("ops");
         let mut store = def("store", &[Size::Regular]);
-        store.params = oxy_notifications::widgets::params::parse(Some(&json!({
+        store.params = oxy_notifications_contracts::widgets::params::parse(Some(&json!({
             "type": "object",
             "properties": { "store": { "type": "string" } },
             "required": ["store"]

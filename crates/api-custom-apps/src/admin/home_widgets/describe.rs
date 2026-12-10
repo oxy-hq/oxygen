@@ -3,8 +3,10 @@
 //! document behind it — so `oxyc` and an LLM can read the home, change it, and
 //! write it back. `internal-docs/home-widgets.md` § Describing the home.
 
-use oxy_notifications::widgets::layout::{CatalogEntry, Drawn, Layout, effective, resolve};
-use oxy_notifications::widgets::model::Size;
+use oxy_notifications_contracts::widgets::layout::{
+    CatalogEntry, Drawn, Layout, effective, resolve,
+};
+use oxy_notifications_contracts::widgets::model::Size;
 use serde::Serialize;
 use serde_json::{Map, Value};
 use uuid::Uuid;

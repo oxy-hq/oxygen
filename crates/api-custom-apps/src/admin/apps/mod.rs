@@ -68,8 +68,6 @@ pub mod run_as_schedule;
 mod run_audit;
 pub mod storage;
 pub mod templates;
-/// The console's "Test notifications": one sent as the app, to the caller alone.
-pub mod test_notification;
 /// One answer to "is this app OK?" on the list rows and launcher summaries.
 pub mod verdict;
 
@@ -276,17 +274,10 @@ fn core_routes() -> Router<CustomAppsState> {
             post(crate::custom_domains_admin::verify_domain),
         )
         .route("/{id}/members", get(access::list_app_org_members))
-        // "Test notifications": the kinds the live build declares, and one sent
-        // as the app to the caller alone, through `ctx.notify`'s send path. DB
-        // reads and a queued delivery — FleetOk, like the rest of this tree.
-        .route(
-            "/{id}/notification-kinds",
-            get(test_notification::list_kinds),
-        )
-        .route(
-            "/{id}/notification-test",
-            post(test_notification::send_test_notification),
-        )
+    // "Test notifications" (`/{id}/notification-kinds`,
+    // `/{id}/notification-test`) is `oxy-api-notifications`'
+    // (`console_test`), handed in by `oxy-server` with the console routes
+    // in [`crate::routes`] and merged under the same guard stack.
 }
 
 /// The promote checks' console route here: the app's gate settings. One

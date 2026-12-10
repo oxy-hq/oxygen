@@ -2,10 +2,10 @@
 //! short of the database: who is left out before any function runs, what the
 //! restore list names, and the shape of the answer.
 
-use oxy_notifications::widgets::layout::{
+use oxy_notifications_contracts::widgets::layout::{
     CatalogEntry, Drawn, Viewer, check, resolve, visible, without,
 };
-use oxy_notifications::widgets::model::{Size, WidgetDef};
+use oxy_notifications_contracts::widgets::model::{Size, WidgetDef};
 use serde_json::json;
 use uuid::Uuid;
 

@@ -15,16 +15,16 @@
 //! publish routes for `oxy_api_custom_apps::routes`, and its public route and
 //! role for the public seam.
 //!
-//! And the console's two ports onto the function host (custom-apps split
-//! C8-prep), so the admin console names no part of the host:
+//! And the console's port onto the function host (custom-apps split
+//! C8-prep), so the admin console names no part of the host: the app-data
+//! browser's (`oxy_api_custom_apps::admin::apps::data::AppDataStores`), whose
+//! one implementation, [`OltpAppDataStores`], forwards to the host's
+//! `oltp_connection::{admitted_home, writer_connection}`, so the browser
+//! decides and connects an environment's store as a function run does.
 //!
-//! - **The app-data browser's port** (`oxy_api_custom_apps::admin::apps::data::
-//!   AppDataStores`): its one implementation, [`OltpAppDataStores`], forwards
-//!   to the host's `oltp_connection::{admitted_home, writer_connection}`, so
-//!   the browser decides and connects an environment's store as a function run
-//!   does.
-//! - **The test notification's inbox** (`oxy_notifications::ports::
-//!   InboxWriter`): the host's own writer for `ctx.notify`, `OltpInbox`.
+//! And the console routes siblings hand into the console's guard stack
+//! ([`custom_apps_console_routes`]): the serve surface's live tail and outbox,
+//! and the notifications surface's "Test notifications".
 //!
 //! No line here logs, so no Sentry path changes.
 
@@ -138,11 +138,17 @@ pub(crate) fn app_data_stores() -> Arc<dyn AppDataStores> {
     })
 }
 
-/// The inbox the console's test notification writes through: the one
-/// adapter of the port, `oxy-api-notifications`' (which `ctx.notify` writes
-/// through too, by way of `NotificationService`).
-pub(crate) fn notification_inbox() -> Arc<dyn oxy_notifications::ports::InboxWriter> {
-    Arc::new(oxy_api_notifications::inbox_store::OltpInbox)
+/// The console routes sibling surfaces hand into `oxy_api_custom_apps::routes`,
+/// merged there inside the console's guard stack (`/customer-apps`), where each
+/// always was: the serve surface's live tail and outbox (custom-apps split C7)
+/// and the notifications surface's "Test notifications" (notifications
+/// contracts PR4). Neither takes router state.
+pub fn custom_apps_console_routes<S>() -> axum::Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    oxy_api_custom_apps_serve::console_routes()
+        .merge(oxy_api_notifications::console_test::console_routes())
 }
 
 /// [`AppDataStores`] over the function host's `oltp_connection`: the home is

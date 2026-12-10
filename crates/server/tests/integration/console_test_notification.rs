@@ -1,6 +1,6 @@
 //! The console's "Test notifications" against a real Oxy database and a real
 //! org OLTP store: one notification of an app's kind, sent as the app to the
-//! caller alone, through `ctx.notify`'s send path.
+//! caller alone, through `ctx.notify`'s send path (`oxy_api_notifications::console_test`).
 //!
 //! What only a live schema can show: the signal is the caller's and nobody
 //! else's, the caller's mute of that kind holds while a critical kind ignores
@@ -16,8 +16,8 @@ use entity::{
     app_builds, apps, notification_deliveries, notification_sends, notifications, org_members,
     users, workspaces,
 };
-use oxy_api_custom_apps::admin::apps::test_notification::{TestOutcome, send_test, window};
 use oxy_api_custom_apps::custom_apps_environments::{EnvAction, record_move};
+use oxy_api_notifications::console_test::{TestOutcome, send_test, window};
 use oxy_api_notifications::delivery::{Channel, deliver_send};
 use oxy_api_notifications::settings::model::Node;
 use oxy_api_notifications::settings::store;
@@ -30,19 +30,6 @@ use uuid::Uuid;
 
 use crate::common::Schema;
 
-/// The catalogue port `oxy-server` layers onto the console's routes.
-/// The inbox the console's test notification writes through, as
-/// `oxy-server` hands it on the surface's state: the port's one adapter.
-fn inbox() -> &'static dyn oxy_notifications::ports::InboxWriter {
-    &oxy_api_notifications::inbox_store::OltpInbox
-}
-
-fn live_kinds() -> &'static dyn oxy_notifications::catalog::live_kinds::LiveKinds {
-    static LIVE: std::sync::OnceLock<
-        std::sync::Arc<dyn oxy_notifications::catalog::live_kinds::LiveKinds>,
-    > = std::sync::OnceLock::new();
-    LIVE.get_or_init(oxy_api_notifications::live_kinds).as_ref()
-}
 use crate::oltp_fx::with_fx_on;
 
 struct World {
@@ -204,16 +191,9 @@ async fn console_test_notification_reaches_the_caller_alone_as_the_app() {
         let w = seed_world(&fx.db, fx.org_id).await;
 
         let id = sent(
-            send_test(
-                (&fx.db, inbox()),
-                live_kinds(),
-                w.member,
-                &w.app,
-                "list_overdue",
-                Utc::now(),
-            )
-            .await
-            .expect("send"),
+            send_test(&fx.db, w.member, &w.app, "list_overdue", Utc::now())
+                .await
+                .expect("send"),
         );
 
         let rows = signals_of_app(&fx.db, w.app.id).await;
@@ -251,32 +231,18 @@ async fn console_test_notification_honours_the_callers_mute_but_not_for_a_critic
 
         let now = Utc::now();
         let muted = sent(
-            send_test(
-                (&fx.db, inbox()),
-                live_kinds(),
-                w.member,
-                &w.app,
-                "list_overdue",
-                now,
-            )
-            .await
-            .expect("send"),
+            send_test(&fx.db, w.member, &w.app, "list_overdue", now)
+                .await
+                .expect("send"),
         );
         deliver_send(&fx.db, muted).await;
         assert_eq!(push_reason(&fx.db, muted).await.as_deref(), Some("muted"));
 
         let later = now + Duration::seconds(11);
         let critical = sent(
-            send_test(
-                (&fx.db, inbox()),
-                live_kinds(),
-                w.member,
-                &w.app,
-                "temp_alarm",
-                later,
-            )
-            .await
-            .expect("send"),
+            send_test(&fx.db, w.member, &w.app, "temp_alarm", later)
+                .await
+                .expect("send"),
         );
         deliver_send(&fx.db, critical).await;
         assert_eq!(
@@ -299,22 +265,8 @@ async fn console_test_notification_sends_once_per_ten_seconds() {
         let w = seed_world(&fx.db, fx.org_id).await;
 
         let (a, b) = tokio::join!(
-            send_test(
-                (&fx.db, inbox()),
-                live_kinds(),
-                w.member,
-                &w.app,
-                "list_overdue",
-                Utc::now()
-            ),
-            send_test(
-                (&fx.db, inbox()),
-                live_kinds(),
-                w.member,
-                &w.app,
-                "list_overdue",
-                Utc::now()
-            ),
+            send_test(&fx.db, w.member, &w.app, "list_overdue", Utc::now()),
+            send_test(&fx.db, w.member, &w.app, "list_overdue", Utc::now()),
         );
         let outcomes = [a.expect("first"), b.expect("second")];
         let sends = outcomes
@@ -324,16 +276,9 @@ async fn console_test_notification_sends_once_per_ten_seconds() {
         assert_eq!(sends, 1, "{outcomes:?}");
         assert_eq!(signals_of_app(&fx.db, w.app.id).await.len(), 1);
 
-        let again = send_test(
-            (&fx.db, inbox()),
-            live_kinds(),
-            w.member,
-            &w.app,
-            "temp_alarm",
-            Utc::now(),
-        )
-        .await
-        .expect("again");
+        let again = send_test(&fx.db, w.member, &w.app, "temp_alarm", Utc::now())
+            .await
+            .expect("again");
         assert!(
             matches!(
                 again,
@@ -346,30 +291,16 @@ async fn console_test_notification_sends_once_per_ten_seconds() {
 
         // The teammate has their own allowance.
         sent(
-            send_test(
-                (&fx.db, inbox()),
-                live_kinds(),
-                w.teammate,
-                &w.app,
-                "list_overdue",
-                Utc::now(),
-            )
-            .await
-            .expect("teammate"),
+            send_test(&fx.db, w.teammate, &w.app, "list_overdue", Utc::now())
+                .await
+                .expect("teammate"),
         );
 
         let later = Utc::now() + Duration::seconds(11);
         sent(
-            send_test(
-                (&fx.db, inbox()),
-                live_kinds(),
-                w.member,
-                &w.app,
-                "list_overdue",
-                later,
-            )
-            .await
-            .expect("later"),
+            send_test(&fx.db, w.member, &w.app, "list_overdue", later)
+                .await
+                .expect("later"),
         );
         assert_eq!(signals_of_app(&fx.db, w.app.id).await.len(), 3);
     })
@@ -391,16 +322,9 @@ async fn console_test_notification_waits_out_ten_seconds_across_a_window_edge() 
         // the send's own, later clock read, and can fall in the next window.
         let clicked = Utc::now();
         let first = sent(
-            send_test(
-                (&fx.db, inbox()),
-                live_kinds(),
-                w.member,
-                &w.app,
-                "list_overdue",
-                clicked,
-            )
-            .await
-            .expect("send"),
+            send_test(&fx.db, w.member, &w.app, "list_overdue", clicked)
+                .await
+                .expect("send"),
         );
         let at = notification_sends::Entity::find_by_id(first)
             .one(&fx.db)
@@ -424,16 +348,9 @@ async fn console_test_notification_waits_out_ten_seconds_across_a_window_edge() 
             "under ten seconds after the send: {edge} vs {at}"
         );
 
-        let outcome = send_test(
-            (&fx.db, inbox()),
-            live_kinds(),
-            w.member,
-            &w.app,
-            "list_overdue",
-            edge,
-        )
-        .await
-        .expect("edge");
+        let outcome = send_test(&fx.db, w.member, &w.app, "list_overdue", edge)
+            .await
+            .expect("edge");
         assert!(
             matches!(outcome, TestOutcome::RateLimited { .. }),
             "{outcome:?}"
@@ -454,27 +371,13 @@ async fn console_test_notification_refuses_outsiders_and_undeclared_kinds() {
             .expect("provision");
         let w = seed_world(&fx.db, fx.org_id).await;
 
-        let outsider = send_test(
-            (&fx.db, inbox()),
-            live_kinds(),
-            w.stranger,
-            &w.app,
-            "list_overdue",
-            Utc::now(),
-        )
-        .await
-        .expect("outsider");
+        let outsider = send_test(&fx.db, w.stranger, &w.app, "list_overdue", Utc::now())
+            .await
+            .expect("outsider");
         assert_eq!(outsider, TestOutcome::NotInAudience);
-        let undeclared = send_test(
-            (&fx.db, inbox()),
-            live_kinds(),
-            w.member,
-            &w.app,
-            "made_up",
-            Utc::now(),
-        )
-        .await
-        .expect("undeclared");
+        let undeclared = send_test(&fx.db, w.member, &w.app, "made_up", Utc::now())
+            .await
+            .expect("undeclared");
         assert_eq!(undeclared, TestOutcome::UnknownKind);
         assert!(signals_of_app(&fx.db, w.app.id).await.is_empty());
     })

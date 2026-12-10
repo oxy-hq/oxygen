@@ -287,8 +287,10 @@ fn the_routes_are_mounted_inside_the_console_guards() {
         // router (custom-apps split C6), merged here inside the stack.
         position(".merge(environments.console)"),
         // The outbox and the live tail are the serve surface's since
-        // custom-apps split C7, handed in as `serve_console` and merged here.
-        position(".merge(serve_console)"),
+        // custom-apps split C7, and "Test notifications" the notifications
+        // surface's (notifications contracts PR4): handed in as `console`
+        // (`oxy_server::custom_apps_console_routes`) and merged here.
+        position(".merge(console)"),
     ] {
         assert!(
             open < route && route < close,

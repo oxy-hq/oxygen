@@ -3,9 +3,8 @@
 //!
 //! - `GET /api/customer-apps/{id}/notification-kinds` — the kinds the app's live
 //!   build declares, each with its label, level and whether a mute applies, and
-//!   whether the app can tell the caller anything at all. The catalogue is the
-//!   notifications surface's, read through the [`LiveKinds`] port `oxy-server`
-//!   layers onto these routes (one surface never imports another).
+//!   whether the app can tell the caller anything at all, read from the live
+//!   catalogue ([`live_kinds`]).
 //! - `POST /api/customer-apps/{id}/notification-test` `{ "kind": "…" }` — one
 //!   notification of that kind, from the app, to the caller alone.
 //!
@@ -23,14 +22,22 @@
 //! sends (an idempotency key per ten-second window), not from the app's real
 //! notifications. Two clicks in one window are one send: the key's unique
 //! index decides, so replicas need no lock.
+//!
+//! The routes are this surface's but sit in the staff console: [`console_routes`]
+//! is built by `oxy-server` and handed to `oxy_api_custom_apps::routes`, which
+//! merges it inside the console's guard stack (`/customer-apps`), where these
+//! routes always were, so the guards and their order are unchanged. They were
+//! `oxy-api-custom-apps`' `admin::apps::test_notification` until the
+//! notifications contracts (PR4); here they read the catalogue and write the
+//! inbox with this crate's own adapters, so no port carries either.
 
-use std::sync::Arc;
-
+use axum::Json;
+use axum::Router;
 use axum::body::Bytes;
-use axum::extract::{Path, State};
+use axum::extract::Path;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use axum::{Extension, Json};
+use axum::routing::{get, post};
 use chrono::{DateTime, Utc};
 use entity::{apps, notification_sends};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
@@ -42,11 +49,77 @@ use tracing::instrument;
 use uuid::Uuid;
 
 use oxy_notifications::audience::PersonReach;
-use oxy_notifications::catalog::live_kinds::{KindSummary, LiveKinds};
+use oxy_notifications::catalog::model::Level;
 use oxy_notifications::platform::self_test::{COOLDOWN, cooldown_left};
-use oxy_notifications::ports::InboxWriter;
 use oxy_notifications::send::{AppRef, Outgoing, SendError, key_hash, send};
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
+
+use crate::catalog;
+use crate::inbox_store::OltpInbox;
+
+/// The console routes, relative to `/customer-apps`: handed to
+/// `oxy_api_custom_apps::routes` by `oxy-server` and merged inside the
+/// console's guard stack. They take no router state.
+pub fn console_routes<S>() -> Router<S>
+where
+    S: Clone + Send + Sync + 'static,
+{
+    Router::new()
+        // "Test notifications": the kinds the live build declares, and one sent
+        // as the app to the caller alone, through `ctx.notify`'s send path. DB
+        // reads and a queued delivery — FleetOk, like the rest of the console.
+        .route("/{id}/notification-kinds", get(list_kinds))
+        .route("/{id}/notification-test", post(send_test_notification))
+}
+
+/// One kind of an app's live catalogue: what the console shows and what its
+/// test send needs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KindSummary {
+    pub kind: String,
+    pub label: String,
+    pub description: Option<String>,
+    pub level: Level,
+    /// The labels from the top category down to its own.
+    pub category_labels: Vec<String>,
+    /// Whether a person's mute stops it: false for a critical kind.
+    pub mutable: bool,
+}
+
+impl KindSummary {
+    pub fn critical(&self) -> bool {
+        self.level == Level::Critical
+    }
+}
+
+/// Every kind `app`'s live build describes or lets a function send, in kind
+/// order. An app with no live build has none.
+pub async fn live_kinds(
+    db: &DatabaseConnection,
+    app: &apps::Model,
+) -> Result<Vec<KindSummary>, DbErr> {
+    let catalogue = catalog::live::load(db, app).await?;
+    Ok(summaries(&catalogue))
+}
+
+/// Every kind `catalogue` describes or a function may send, in kind order.
+fn summaries(catalogue: &catalog::source::SourceCatalogue) -> Vec<KindSummary> {
+    catalogue
+        .kinds_with([])
+        .into_iter()
+        .map(|kind| {
+            let info = catalogue.describe(&kind);
+            KindSummary {
+                kind: info.kind,
+                label: info.label,
+                description: info.description,
+                level: info.level,
+                category_labels: info.category_labels,
+                mutable: info.mutable,
+            }
+        })
+        .collect()
+}
 
 /// The environment a test's send is recorded under: the live build's, whose
 /// `ctx.notify` calls the kinds describe. It scopes the idempotency key only.
@@ -97,18 +170,16 @@ pub enum TestOutcome {
 }
 
 /// Send `user_id` one notification of `kind` from `app`, at `now`, reading the
-/// app's kinds through `catalogue` and writing its inbox row through `inbox`
-/// (`ctx.notify`'s own writer, `OltpInbox`, which `oxy-server` hands in on
-/// `CustomAppsState`, custom-apps split C8-prep).
+/// app's live kinds ([`live_kinds`]) and writing its inbox row through the
+/// inbox port's one adapter, [`OltpInbox`] (`ctx.notify`'s writer too).
 pub async fn send_test(
-    (db, inbox): (&DatabaseConnection, &dyn InboxWriter),
-    catalogue: &dyn LiveKinds,
+    db: &DatabaseConnection,
     user_id: Uuid,
     app: &apps::Model,
     kind: &str,
     now: DateTime<Utc>,
 ) -> Result<TestOutcome, SendError> {
-    let kinds = catalogue.live_kinds(db, app).await?;
+    let kinds = live_kinds(db, app).await?;
     let Some(info) = kinds.into_iter().find(|k| k.kind == kind) else {
         return Ok(TestOutcome::UnknownKind);
     };
@@ -141,7 +212,13 @@ pub async fn send_test(
     };
     // `oxy_surface_core`'s send, not the notifications surface's inline-delivering
     // wrapper: this send always has a workspace, so it is always queued.
-    let sent = send(db, inbox, &agentic_runtime::run_queue::DurableRunQueue, out).await?;
+    let sent = send(
+        db,
+        &OltpInbox,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        out,
+    )
+    .await?;
     if sent.deduplicated {
         // Another click in this window sent it first.
         let retry_after_secs = cooling_down(db, user_id, app.id, now).await?.unwrap_or(1);
@@ -225,7 +302,6 @@ pub fn parse(raw: &[u8]) -> Result<String, &'static str> {
 /// `GET /api/customer-apps/{id}/notification-kinds`
 #[instrument(skip_all, fields(app = %id, user = %user.id))]
 pub async fn list_kinds(
-    Extension(catalogue): Extension<Arc<dyn LiveKinds>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path(id): Path<Uuid>,
 ) -> Response {
@@ -237,7 +313,7 @@ pub async fn list_kinds(
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(e) => return internal(e.into()),
     };
-    let kinds = match catalogue.live_kinds(&db, &app).await {
+    let kinds = match live_kinds(&db, &app).await {
         Ok(kinds) => kinds,
         Err(e) => return internal(e.into()),
     };
@@ -251,8 +327,7 @@ pub async fn list_kinds(
 /// `POST /api/customer-apps/{id}/notification-test`
 #[instrument(skip_all, fields(app = %id, user = %user.id))]
 pub async fn send_test_notification(
-    (_, State(inbox)): (RefuseSandboxAgent, State<Arc<dyn InboxWriter>>),
-    Extension(catalogue): Extension<Arc<dyn LiveKinds>>,
+    _: RefuseSandboxAgent,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path(id): Path<Uuid>,
     raw: Bytes,
@@ -269,14 +344,7 @@ pub async fn send_test_notification(
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(e) => return internal(e.into()),
     };
-    let sent = send_test(
-        (&db, inbox.as_ref()),
-        catalogue.as_ref(),
-        user.id,
-        &app,
-        &kind,
-        Utc::now(),
-    );
+    let sent = send_test(&db, user.id, &app, &kind, Utc::now());
     match sent.await {
         Ok(TestOutcome::Sent { id }) => Json(json!({ "id": id, "kind": kind })).into_response(),
         Ok(TestOutcome::UnknownKind) => refuse(StatusCode::BAD_REQUEST, "unknown_kind"),
@@ -310,5 +378,5 @@ fn internal(e: SendError) -> Response {
 }
 
 #[cfg(test)]
-#[path = "test_notification_tests.rs"]
+#[path = "console_test_tests.rs"]
 mod tests;

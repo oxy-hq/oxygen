@@ -13,7 +13,6 @@ use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps::usage_probe::UsageCounter;
 use oxy_custom_apps_data::ports::OltpChangeStatus;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
-use oxy_notifications::ports::InboxWriter;
 use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_surface_core::app_lifecycle::AppLifecycle;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
@@ -69,10 +68,6 @@ pub struct CustomAppsState {
     /// required, and set by `oxy-server` to the one adapter,
     /// `OltpAppDataStores`, over the function host's `oltp_connection`.
     pub app_data: Arc<dyn AppDataStores>,
-    /// Where the console's test notification writes its inbox row: the
-    /// `ctx.notify` writer (custom-apps split C8-prep), required, and set by
-    /// `oxy-server` to the one adapter, the functions group's `OltpInbox`.
-    pub inbox: Arc<dyn InboxWriter>,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -138,11 +133,5 @@ impl FromRef<CustomAppsState> for Arc<dyn OltpChangeStatus> {
 impl FromRef<CustomAppsState> for Arc<dyn AppDataStores> {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.app_data.clone()
-    }
-}
-
-impl FromRef<CustomAppsState> for Arc<dyn InboxWriter> {
-    fn from_ref(state: &CustomAppsState) -> Self {
-        state.inbox.clone()
     }
 }

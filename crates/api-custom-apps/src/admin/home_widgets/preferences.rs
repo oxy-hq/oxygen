@@ -24,7 +24,7 @@ use axum::extract::Query;
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
-use oxy_notifications::widgets::layout::{Drawn, Layout, read, resolve};
+use oxy_notifications_contracts::widgets::layout::{Drawn, Layout, read, resolve};
 use sea_orm::{DatabaseConnection, DbErr};
 use serde_json::{Value, json};
 use tracing::instrument;

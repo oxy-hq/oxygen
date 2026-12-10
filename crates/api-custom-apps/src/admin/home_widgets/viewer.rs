@@ -4,7 +4,7 @@
 use axum::http::StatusCode;
 use oxy_authz::AuthenticatedUser;
 use oxy_authz::PrincipalFacts;
-use oxy_notifications::widgets::layout::Viewer;
+use oxy_notifications_contracts::widgets::layout::Viewer;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, DbErr, Statement};
 use uuid::Uuid;

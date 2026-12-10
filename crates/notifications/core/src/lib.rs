@@ -15,10 +15,8 @@
 //! HTTP clients from `AppState`) and the user-facing settings are the
 //! notifications surface's (`oxy-api-notifications`), which re-exports these at
 //! their old paths. Also here, because their callers sit in contexts that may
-//! not reach that surface: the platform notices' write half ([`platform`]), the
-//! seam that hands the write path its inline transport ([`inline`]), and the
-//! port the staff console reads an app's kinds through
-//! ([`catalog::live_kinds`]).
+//! not reach that surface: the platform notices' write half ([`platform`]) and
+//! the seam that hands the write path its inline transport ([`inline`]).
 
 pub mod audience;
 pub mod catalog;

@@ -354,7 +354,6 @@ allowed = [
   "oxy-api-admin -> oxy-custom-apps",  # fix: cluster B: planes/storage leaves the custom-apps core
   "oxy-api-billing -> oxy-custom-apps",  # fix: usage_reads and UsageSink move into oxy-usage-report
   "oxy-api-custom-apps -> agentic-airway",  # fix: airway spec types are vocabulary: move to the kernel (oxy-config)
-  "oxy-api-custom-apps -> oxy-notifications",  # fix: widgets and send paths move to api-notifications; a kernel Notify port for send (largest edge)
   "oxy-api-custom-apps-functions -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
   "oxy-api-custom-apps-functions -> oxy-usage-report",  # fix: pure llm_usage (price, RUN_TOKENS) to the kernel; the rest are pure helpers
   "oxy-api-custom-apps-agent -> agentic-automation",  # fix: AutomationConfig from oxy-config; canonical_hash to the kernel

@@ -49,7 +49,7 @@
 //! `#[cfg(test)] mod x;` files named in [`TEST_ONLY_FILES`], and every
 //! `#[cfg(test)] mod … { … }` block (cut on rustfmt's column-0 `}`), so a test that
 //! spawns its own fixture does not flag. The rule is deliberately that narrow: a
-//! production handler can be *about* testing (`test_notification.rs`,
+//! production handler can be *about* testing (`console_test.rs`,
 //! `platform/self_test.rs`, `test_run.rs`) and must still be scanned. Comment lines
 //! are dropped too, so prose about a spawn is not one. Only the two literal call
 //! shapes are matched; `spawn_blocking` is a thread-pool hop for CPU work inside one
@@ -649,7 +649,7 @@ fn spawn_sites(path: &Path) -> Vec<(usize, String)> {
 /// Files that compile only under `cfg(test)` without saying so in their name: each
 /// is declared `#[cfg(test)] mod x;` by its parent. Named here rather than matched
 /// by a looser pattern, so a production file that merely mentions testing in its
-/// name (`test_notification.rs`, `self_test.rs`) stays in scope.
+/// name (`console_test.rs`, `self_test.rs`) stays in scope.
 const TEST_ONLY_FILES: &[&str] = &[
     "@ca/custom_apps_functions/runtime/test_calls.rs",
     "@ca/custom_apps_functions/sdk_testing_drift.rs",
@@ -870,7 +870,7 @@ mod scanner_tests {
         }
         // A handler that is *about* testing is production code and stays scanned.
         for production in [
-            "@ca/admin/apps/test_notification.rs",
+            "api-notifications/src/console_test.rs",
             "api-notifications/src/platform/self_test.rs",
             "app/src/server/api/test_run.rs",
             "app/src/server/api/contests.rs",

@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use axum::body::Bytes;
 use axum::http::{HeaderMap, StatusCode};
-use oxy_notifications::widgets::layout::Placed;
-use oxy_notifications::widgets::model::{ActionDef, Size, WidgetDef};
-use oxy_notifications::widgets::view::{self, View};
+use oxy_notifications_contracts::widgets::layout::Placed;
+use oxy_notifications_contracts::widgets::model::{ActionDef, Size, WidgetDef};
+use oxy_notifications_contracts::widgets::view::{self, View};
 use oxy_surface_core::function_answer::{Call, Outcome, call};
 use oxy_surface_core::function_seam::FunctionRuntime;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;

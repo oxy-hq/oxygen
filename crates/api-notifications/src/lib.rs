@@ -75,8 +75,9 @@
 //! - [`seam`] rides `SurfaceSeams::notifications`: what `oxy serve` and
 //!   `oxy worker` run at boot (the inline transport, the run observers, push,
 //!   the settings reconcile).
-//! - [`live_kinds`] is the port the staff console's app test reads an app's
-//!   kinds through, layered by `oxy-server` onto `oxy-api-custom-apps`' routes.
+//! - [`console_test::console_routes`] is the staff console's "Test
+//!   notifications", handed by `oxy-server` into `oxy-api-custom-apps`'
+//!   console guard stack.
 //!
 //! What every *source* of a notice needs — the app send, the platform notice
 //! write, the kinds, who — is `oxy_notifications`, because the
@@ -95,6 +96,9 @@ pub mod app_hosts;
 pub mod badge;
 pub mod catalog;
 pub mod channels;
+/// The staff console's "Test notifications" (`/customer-apps/{id}/notification-*`),
+/// handed into `oxy-api-custom-apps`' console guard stack by `oxy-server`.
+pub mod console_test;
 pub mod deliver;
 pub mod delivery;
 pub mod devices;
@@ -128,7 +132,6 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::routing::{get, patch, post};
-use oxy_notifications::catalog::live_kinds::{KindSummary, LiveKinds};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use oxy_surface_core::seams::{NotificationsSeam, TaskSeam};
 use oxy_surface_core::sub_states::SemanticCaches;
@@ -346,51 +349,8 @@ pub fn run_observers(
     )
 }
 
-/// The live catalogue, as the staff console's app test reads it
-/// (`oxy_notifications::catalog::live_kinds`).
-pub fn live_kinds() -> Arc<dyn LiveKinds> {
-    Arc::new(LiveCatalogue)
-}
-
-struct LiveCatalogue;
-
-#[async_trait::async_trait]
-impl LiveKinds for LiveCatalogue {
-    async fn live_kinds(
-        &self,
-        db: &sea_orm::DatabaseConnection,
-        app: &entity::apps::Model,
-    ) -> Result<Vec<KindSummary>, sea_orm::DbErr> {
-        let catalogue = catalog::live::load(db, app).await?;
-        Ok(summaries(&catalogue))
-    }
-}
-
-/// Every kind `catalogue` describes or a function may send, in kind order.
-fn summaries(catalogue: &catalog::source::SourceCatalogue) -> Vec<KindSummary> {
-    catalogue
-        .kinds_with([])
-        .into_iter()
-        .map(|kind| {
-            let info = catalogue.describe(&kind);
-            KindSummary {
-                kind: info.kind,
-                label: info.label,
-                description: info.description,
-                level: info.level,
-                category_labels: info.category_labels,
-                mutable: info.mutable,
-            }
-        })
-        .collect()
-}
-
 #[cfg(test)]
 mod surface_tests {
-    use std::collections::BTreeMap;
-
-    use serde_json::json;
-
     use super::*;
 
     /// axum checks for route conflicts eagerly as a router is built.
@@ -420,38 +380,5 @@ mod surface_tests {
     fn task_kinds_are_the_ones_oxy_app_requires() {
         let kinds: Vec<&str> = tasks().iter().map(|t| t.kind).collect();
         assert_eq!(kinds, oxy_surface_core::seams::NOTIFICATION_TASK_KINDS);
-    }
-
-    /// What the staff console's app test lists: moved here from
-    /// `oxy-api-custom-apps` with the catalogue it reads.
-    #[test]
-    fn the_console_reads_every_kind_with_its_level_and_whether_a_mute_applies() {
-        let manifest = json!({
-            "notifications": {
-                "kinds": {
-                    "check_failed": { "label": "Check failed", "level": "time_sensitive" },
-                    "fire_alarm": { "label": "Fire alarm", "level": "critical" }
-                }
-            },
-            "functions": {
-                "close": { "notify": { "kinds": { "check_failed": {}, "list_overdue": {} } } }
-            }
-        });
-        let kinds = summaries(&catalog::live::from_manifest(Some(&manifest)));
-        let by_kind: BTreeMap<_, _> = kinds.iter().map(|k| (k.kind.as_str(), k)).collect();
-        assert_eq!(by_kind.len(), 3, "{kinds:?}");
-        assert_eq!(by_kind["check_failed"].label, "Check failed");
-        assert_eq!(by_kind["check_failed"].level.as_str(), "time_sensitive");
-        assert!(by_kind["check_failed"].mutable);
-        assert_eq!(by_kind["fire_alarm"].level.as_str(), "critical");
-        assert!(
-            !by_kind["fire_alarm"].mutable,
-            "a critical kind ignores mutes"
-        );
-        assert!(
-            by_kind["list_overdue"].mutable,
-            "a kind only a function declares is listed too"
-        );
-        assert!(summaries(&catalog::live::from_manifest(None)).is_empty());
     }
 }

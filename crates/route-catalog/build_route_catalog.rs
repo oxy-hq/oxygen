@@ -415,6 +415,14 @@ const SEEDS: &[Seed] = &[
         "oxy_api_custom_apps_serve::routes",
         "console_routes",
     ),
+    // The staff console's "Test notifications", `oxy_api_custom_apps`' until
+    // notifications contracts PR4: handed into the same `/customer-apps` nest.
+    seed(
+        "org",
+        "/api/customer-apps",
+        "oxy_api_notifications::console_test",
+        "console_routes",
+    ),
     seed("org", "/api", "oxy_api_custom_apps", "routes"),
     // The publish saga (custom-apps split C10b): handed into that
     // `/customer-apps` nest, its console routes inside the guard stack and the

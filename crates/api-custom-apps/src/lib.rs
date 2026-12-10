@@ -9,7 +9,8 @@
 //!   client it injects, its beacon, health, the custom-domain handoff and the
 //!   live tail are `oxy-api-custom-apps-serve`'s since custom-apps split C7, a
 //!   sibling `oxy-server` mounts; the tail's console routes arrive in
-//!   [`routes`] as `serve_console`.
+//!   [`routes`] as `console`, beside the notifications surface's "Test
+//!   notifications" (`oxy_api_notifications::console_test`).
 //! - [`logs`]: `/customer-apps/{org}/{app}/logs`, `/errors`
 //!   ([`sourcemap`] resolves an error's stack for `/errors`).
 //! - The Oxy Functions host, its V8 runtime, the queued function job and the
@@ -251,15 +252,18 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// [`BuildCheckRoutes`]. `environments` are the environments' console routes
 /// (custom-apps split C6, see [`EnvironmentRoutes`]); `publish` are the publish
 /// saga's (custom-apps split C10b), mounted the same way: see [`PublishRoutes`].
-/// `serve_console` is the live tail and the outbox
-/// (`oxy_api_custom_apps_serve::console_routes`, custom-apps split C7), built by
-/// `oxy-server` and merged under the same guard stack, in the same place.
+/// `console` are the console routes sibling surfaces hand in, built by
+/// `oxy-server` (`custom_apps_console_routes`) and merged under the same guard
+/// stack, in the same place: the live tail and the outbox
+/// (`oxy_api_custom_apps_serve::console_routes`, custom-apps split C7) and
+/// "Test notifications" (`oxy_api_notifications::console_test`, notifications
+/// contracts PR4).
 pub fn routes(
     state: CustomAppsState,
     checks: BuildCheckRoutes,
     environments: EnvironmentRoutes,
     publish: PublishRoutes,
-    serve_console: Router<CustomAppsState>,
+    console: Router<CustomAppsState>,
 ) -> Router {
     let platform = &state.platform.clone();
     Router::new()
@@ -307,10 +311,11 @@ pub fn routes(
                     // `admin::oxy_access`.
                     .route("/oxy-access", get(admin::oxy_access::list_grants))
                     // The live tail and the outbox of one environment
-                    // (`oxy-api-custom-apps-serve`'s, custom-apps split C7),
+                    // (`oxy-api-custom-apps-serve`'s, custom-apps split C7)
+                    // and "Test notifications" (`oxy-api-notifications`'),
                     // handed in by `oxy-server` and kept under the four layers
                     // where they always were.
-                    .merge(serve_console)
+                    .merge(console)
                     // The publish saga's console routes, promote and rollback
                     // (environments design §5.5a) and the trusted-publishing
                     // config (`oxy_api_custom_apps_publish::console_routes`),

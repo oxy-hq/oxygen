@@ -15,7 +15,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{Router, get, put};
 use oxy_access::role_guards::OrgAdmin;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
-use oxy_notifications::widgets::layout::{CatalogEntry, check, read};
+use oxy_notifications_contracts::widgets::layout::{CatalogEntry, check, read};
 use oxy_platform::db::establish_connection;
 use sea_orm::DatabaseConnection;
 use serde::Deserialize;

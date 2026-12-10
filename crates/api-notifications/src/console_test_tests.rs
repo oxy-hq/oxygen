@@ -98,3 +98,35 @@ fn the_console_lists_every_kind_with_its_level_and_whether_a_mute_applies() {
 fn an_app_with_no_live_build_lists_no_kinds() {
     assert!(kinds_of(&[]).is_empty());
 }
+
+/// What the staff console's app test lists, read from a live build's catalogue.
+#[test]
+fn the_console_reads_every_kind_with_its_level_and_whether_a_mute_applies() {
+    let manifest = serde_json::json!({
+        "notifications": {
+            "kinds": {
+                "check_failed": { "label": "Check failed", "level": "time_sensitive" },
+                "fire_alarm": { "label": "Fire alarm", "level": "critical" }
+            }
+        },
+        "functions": {
+            "close": { "notify": { "kinds": { "check_failed": {}, "list_overdue": {} } } }
+        }
+    });
+    let kinds = summaries(&catalog::live::from_manifest(Some(&manifest)));
+    let by_kind: BTreeMap<_, _> = kinds.iter().map(|k| (k.kind.as_str(), k)).collect();
+    assert_eq!(by_kind.len(), 3, "{kinds:?}");
+    assert_eq!(by_kind["check_failed"].label, "Check failed");
+    assert_eq!(by_kind["check_failed"].level.as_str(), "time_sensitive");
+    assert!(by_kind["check_failed"].mutable);
+    assert_eq!(by_kind["fire_alarm"].level.as_str(), "critical");
+    assert!(
+        !by_kind["fire_alarm"].mutable,
+        "a critical kind ignores mutes"
+    );
+    assert!(
+        by_kind["list_overdue"].mutable,
+        "a kind only a function declares is listed too"
+    );
+    assert!(summaries(&catalog::live::from_manifest(None)).is_empty());
+}

@@ -50,8 +50,8 @@ mod custom_apps_read_plane;
 mod custom_apps_seams;
 mod custom_apps_usage_counter;
 pub use custom_apps_console_ports::{
-    custom_apps_publish_public_route_roles, custom_apps_publish_public_routes,
-    custom_apps_publish_routes, custom_apps_seed_moves,
+    custom_apps_console_routes, custom_apps_publish_public_route_roles,
+    custom_apps_publish_public_routes, custom_apps_publish_routes, custom_apps_seed_moves,
 };
 /// App events and the OLTP change stream (`oxy-api-custom-apps-data`,
 /// custom-apps split C5), as the integration tests of the custom-apps surfaces
@@ -85,6 +85,14 @@ pub mod custom_apps_environments_door {
         custom_apps_migrations, custom_apps_nonproduction, custom_apps_sandboxes,
         custom_apps_secrets, custom_apps_staging_held,
     };
+}
+/// The staff console's "Test notifications" (`oxy-api-notifications`'
+/// `console_test`, notifications contracts PR4), as `oxy-api-custom-apps`'
+/// integration tests reach its handler: a sibling surface's tests take
+/// `oxy-server` as a dev-dependency, never the notifications surface itself.
+/// A T3 re-export, which the re-export rule allows.
+pub mod custom_apps_notifications_door {
+    pub use oxy_api_notifications::console_test;
 }
 /// The serve surface (`/customer-apps/{*path}`: the bundle route, the function
 /// request it dispatches, the live tail and the read plane's stream), as the

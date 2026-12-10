@@ -194,8 +194,21 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
             "letpublish=crate::custom_apps_console_ports::custom_apps_publish_routes(state.publisher.clone());",
         )
         && api_routes.contains(
-            "oxy_api_custom_apps::routes(state,custom_apps_build_check_routes(),environments,publish,oxy_api_custom_apps_serve::console_routes())",
+            "oxy_api_custom_apps::routes(state,custom_apps_build_check_routes(),environments,publish,crate::custom_apps_console_ports::custom_apps_console_routes())",
         );
+    // The console router handed in is the siblings' hand-in one, and only it:
+    // the serve surface's live tail and outbox and the notifications
+    // surface's "Test notifications" (notifications contracts PR4).
+    let ports = code("crates/server/src/custom_apps_console_ports.rs");
+    let console = between(&ports, "pubfncustom_apps_console_routes<S>()", "}");
+    assert!(
+        console.ends_with(
+            "{oxy_api_custom_apps_serve::console_routes().merge(oxy_api_notifications::console_test::console_routes())"
+        ),
+        "`custom_apps_console_ports::custom_apps_console_routes` no longer hands the console \
+         exactly the serve surface's console routes merged with the notifications surface's \
+         (`oxy_api_notifications::console_test::console_routes`)"
+    );
     let state_seams = code("crates/server/src/state_seams.rs");
     let mounted = between(&state_seams, "api:&[", "]")
         .contains("crate::custom_apps_seams::custom_apps_api_routes");
