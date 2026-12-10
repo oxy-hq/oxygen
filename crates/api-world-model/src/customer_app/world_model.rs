@@ -123,7 +123,12 @@ pub async fn get_world_model_instances(
     // connection, no second workspace read. Reach only when asked, and it
     // goes into the scan rather than over the page.
     let reach = if q.scope.as_deref() == Some("reach") {
-        Some(super::viewer_reach(&app, state.tenancy.as_ref(), project_id, q.app_id()).await)
+        Some(
+            state
+                .boundaries
+                .viewer_reach(&app, project_id, q.app_id())
+                .await,
+        )
     } else {
         None
     };
@@ -144,7 +149,7 @@ pub async fn get_world_model_instances(
     let workspace_manager = boundary.source();
     let warehouse = WorkspaceWarehouse {
         workspace_manager: workspace_manager.clone(),
-        user_id: app.user.id,
+        user_id: app.user_id,
         role: WorkspaceRole::Viewer,
         sql: state.sql.clone(),
     };
@@ -193,7 +198,7 @@ pub async fn get_measure_breakdown(
     let workspace_manager = boundary.source();
     let warehouse = WorkspaceWarehouse {
         workspace_manager: workspace_manager.clone(),
-        user_id: app.user.id,
+        user_id: app.user_id,
         role: WorkspaceRole::Viewer,
         sql: state.sql.clone(),
     };

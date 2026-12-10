@@ -215,7 +215,10 @@ pub async fn post_cohort(
     // A cohort baseline is computed over a population, so the population is
     // the security boundary, not just the row set. Scope it to the caller's
     // reach the way `semantic_query.rs` does.
-    let reach = super::viewer_reach(&app, state.tenancy.as_ref(), project_id, req.app).await;
+    let reach = state
+        .boundaries
+        .viewer_reach(&app, project_id, req.app)
+        .await;
 
     // Resolve the binding BEFORE branching on `everywhere`. `apply_reach_scope`
     // refuses an unscopable query even for an everywhere caller, and for the
@@ -308,7 +311,7 @@ pub async fn post_cohort(
 
     let inner = state.executors.engine_executor_factory(
         workspace_manager.into_read_only(),
-        app.user.id,
+        app.user_id,
         oxy_authz::WorkspaceRole::Viewer,
         oxy_airlayer_compat::query::rollup_freshness::RunnerPreagg {
             cache: preagg_ctx.cache,

@@ -9,8 +9,8 @@ fn pin_not_ready() -> PinNotReady {
     PinNotReady::branch("staging", "feat-x".into(), Some("abc123".into()))
 }
 
-/// The world-model and cohort twins answer a gate refusal themselves (a
-/// surface may not import another), so their mapping is pinned here with the
+/// The world-model and cohort twins answer a gate refusal through this
+/// adapter (a surface may not import another), so its mapping is pinned here with the
 /// same cases as `oxy-api-custom-apps`' test of the same name: the decision
 /// half states a status, a message and a code as plain values, and the
 /// response must put exactly those on the wire, in the `{ message, code? }`

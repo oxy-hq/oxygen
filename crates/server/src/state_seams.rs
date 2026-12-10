@@ -202,8 +202,9 @@ fn github_public_routes(state: &AppState) -> axum::Router {
 }
 
 /// `oxy-api-world-model`'s state: the ports its warehouse, scans and
-/// customer-app boundary go through (domain S3-3), the preagg cache, the
-/// tenancy membership port the viewer's reach asks, and the serve profile.
+/// customer-app gate and boundary go through (domain S3-3; the boundary's
+/// adapter holds the tenancy membership port the viewer's reach asks), the
+/// preagg cache, and the serve profile.
 fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
     oxy_api_world_model::WorldModelState {
         sql: crate::workspace_sql::WorkspaceSqlAdapter::port(state.local_duckdb),
@@ -213,9 +214,9 @@ fn world_model_state(state: &AppState) -> oxy_api_world_model::WorldModelState {
         ),
         boundaries: crate::surface_contexts::world_model::CustomAppBoundariesAdapter::port(
             crate::surface_contexts::host_of(state),
+            state.tenancy.clone(),
         ),
         caches: oxy_surface_core::sub_states::SemanticCaches::from_ref(state),
-        tenancy: state.tenancy.clone(),
         revisions: state.compiled_revisions.clone(),
         // Read-only by pod (domain S7-3a-2): the world-model routes serve on
         // fleet replicas (the Toast webhook is FleetOk), so the state holds an

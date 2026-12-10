@@ -1,7 +1,8 @@
 //! The operating graph's cases that read a second surface crate: the
 //! `ctx.org` directory (`oxy-api-custom-apps`' `org_directory`) and the two
 //! `ctx.user.reach` compositions (`oxy-api-custom-apps`' `custom_apps_gates`
-//! and `oxy-api-world-model`'s `customer_app`). They were
+//! and the world-model adapter, `oxy_server::surface_contexts::world_model`).
+//! They were
 //! `oxy-api-operating-graph`'s until depth D5 moved `org_directory` up into a
 //! surface; a surface's tests may not depend on another surface
 //! (`internal-docs/domain-boundaries.md` S3), so they are the composition
@@ -95,7 +96,9 @@ async fn a_function_reads_the_registry_whole_and_the_roster_by_audience() {
 /// The surfaces that answer `ctx.user.reach` compose the viewer's standing
 /// (`oxy_custom_apps::reach::viewer_standing`) and positions (`held_by`) each
 /// on their own since depth D5 (`reach_of_viewer` in `oxy-api-custom-apps`'
-/// `custom_apps_gates`, in `oxy-api-world-model`'s `customer_app`, and, since
+/// `custom_apps_gates`, in `oxy-server`'s world-model adapter
+/// (`surface_contexts::world_model`, behind `oxy-api-world-model`'s
+/// `CustomAppBoundaries` port since the custom-apps contracts wave), and, since
 /// domain CA3, in `oxy-api-custom-apps-agent`'s `custom_apps_gates`, behind
 /// `/semantic-query`). They must agree, for every viewer, and agree with the
 /// rule over the same standing (`load_reach`): an app is named nowhere here,
@@ -141,7 +144,7 @@ async fn both_surfaces_compose_the_same_reach() {
             None,
         )
         .await;
-        let world_model = oxy_api_world_model::customer_app::reach_of_viewer(
+        let world_model = oxy_server::surface_contexts::world_model::reach_of_viewer(
             reads,
             fx.org,
             &viewer,

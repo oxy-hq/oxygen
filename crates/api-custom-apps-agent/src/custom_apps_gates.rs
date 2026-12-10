@@ -3,8 +3,9 @@
 //! the SDK reads (`oxy_host_dispatch::gate_response`).
 //!
 //! **A twin, on purpose.** `oxy-api-custom-apps` states the same chain in its
-//! `custom_apps_gates` for the routes it kept, and `oxy-api-world-model` in
-//! `customer_app`: a surface may not depend on a sibling surface (domain CA3,
+//! `custom_apps_gates` for the routes it kept, and `oxy-server` for
+//! `oxy-api-world-model` (its `CustomAppBoundaries` adapter,
+//! `surface_contexts::world_model`): a surface may not depend on a sibling surface (domain CA3,
 //! 2026-12-02, which cut this crate out of `oxy-api-custom-apps`), and every
 //! step lives below all three (`oxy_custom_apps::gate`, `oxy_access`, the
 //! workspace runtime), so each states only the composition. Three things keep
@@ -145,7 +146,7 @@ pub async fn viewer_reach(
 /// positions (`held_by`), read together, then the rule (`reach_of`). It only
 /// composes the two: a failed positions read is nowhere, as it always was. The
 /// operating-graph tests pin it against `oxy_api_custom_apps::custom_apps_gates::reach_of_viewer`
-/// and `oxy_api_world_model::customer_app::reach_of_viewer`.
+/// and `oxy_server::surface_contexts::world_model::reach_of_viewer`.
 pub async fn reach_of_viewer(
     reads: oxy_custom_apps::reach::StandingReads<'_>,
     org_id: Uuid,

@@ -375,7 +375,6 @@ allowed = [
   "oxy-api-workspace-config -> oxy-custom-apps",  # fix: secret grants/audit move to oxy-platform (org secret store) or oxy-access
   "oxy-api-workspace-health -> agentic-analytics",  # fix: MetricTreeRunner behind a driver port in agentic-runtime AgenticDrivers
   "oxy-api-workspaces -> oxy-custom-apps",  # fix: cluster A: invalidation port in the kernel
-  "oxy-api-world-model -> oxy-custom-apps",  # fix: the app gate/reach/staging_pin is a custom-apps surface concern: leaves with the split, or sinks into oxy-access
 ]
 
 [reexports]

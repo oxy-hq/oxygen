@@ -175,7 +175,7 @@ fn is_custom_app_namespace(name: &str) -> bool {
 /// (the folded agentic-semantic compile); `oxy_platform::db` is Oxy's own
 /// Postgres, not a tenant warehouse. Prefixes, matched a path segment at a time
 /// by [`is_data_plane_module`].
-const DATA_PLANE_MODULE_PREFIXES: [&str; 13] = [
+const DATA_PLANE_MODULE_PREFIXES: [&str; 14] = [
     // (The old `oxy_app::server::api::projects` prefix is gone with its crate. Its
     // `/query`, `/semantic-query` and metric-tree twins, the agent ask, its run
     // stream and the automation run's handlers moved to `oxy_api_custom_apps`,
@@ -202,6 +202,10 @@ const DATA_PLANE_MODULE_PREFIXES: [&str; 13] = [
     // The world model's customer-app twins (graph, instances, measure
     // breakdown, cohort), behind the same gate since they left `projects`.
     "oxy_api_world_model::customer_app",
+    // Their gate and the viewer's reach, which run in `oxy-server`'s adapter
+    // for world-model's `CustomAppBoundaries` port since the custom-apps
+    // contracts wave (2026-12-10): shaped, as they were under the prefix above.
+    "oxy_server::surface_contexts::world_model",
     // The Dev Portal's SQL execution and the world model's `WorkspaceWarehouse`
     // run tenant warehouse queries through here (`run_with_connector`), and a
     // failure line carries the warehouse's error text. Down from `api::data`
@@ -1598,6 +1602,8 @@ mod tests {
             "oxy_previews::queue::preview_settle",
             "oxy_api_world_model::customer_app::cohort",
             "oxy_api_world_model::customer_app::world_model",
+            // Their gate and reach, in the oxy-server adapter (2026-12-10).
+            "oxy_server::surface_contexts::world_model",
             "agentic_connector",
             "agentic_connector::duckdb",
             "agentic_semantic::compile",

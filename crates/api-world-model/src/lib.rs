@@ -364,9 +364,9 @@ mod tests {
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
                 }),
+                crate::workspace_ports::tenancy_membership(),
             ),
             caches: SemanticCaches::fresh(),
-            tenancy: crate::workspace_ports::tenancy_membership(),
             revisions: oxy_compile_runtime::compiled_revisions(),
             opener: crate::workspace_ports::read_only_workspace_opener(),
         }
@@ -622,5 +622,6 @@ mod workspace_metric_executors;
 mod workspace_sql;
 #[cfg(test)]
 #[path = "../../server/src/surface_contexts/world_model.rs"]
-// The real custom-app boundary port (domain S3-3), as `oxy-server` wires it.
+// The real custom-app boundary port (domain S3-3), as `oxy-server` wires it:
+// it names the custom-app gate, so `oxy-custom-apps` is a dev-dependency.
 mod world_model_boundaries;

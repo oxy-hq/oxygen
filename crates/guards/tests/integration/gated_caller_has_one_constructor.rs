@@ -10,19 +10,24 @@
 //! rest:
 //!
 //! - `from_gate` is called only from `crates/custom-apps/src/core/gate.rs`;
-//! - every surface that opens the semantic boundary (`oxy-api-custom-apps-agent`'s
-//!   `custom_apps_gates`, and `oxy-api-world-model`'s `customer_app`) passes
-//!   the context's `gated()`, so each gets its `staging_pin` from that
-//!   constructor. (`oxy-api-custom-apps`' own `AppState` copy of the wrapper,
+//! - every place that runs the gate and opens the semantic boundary
+//!   (`oxy-api-custom-apps-agent`'s `custom_apps_gates`, and, for
+//!   `oxy-api-world-model`, `oxy-server`'s adapter of its
+//!   `CustomAppBoundaries` port) passes the context's `gated()`, so each gets
+//!   its `staging_pin` from that constructor. (`oxy-api-custom-apps`' own `AppState` copy of the wrapper,
 //!   dead in `src`, was deleted in domain S1-6c.)
 //!
 //! And the boundary opens only after a gate: `open_semantic_boundary` runs no
 //! gate itself, so its production callers are exactly `oxy-server`'s adapters
-//! of the surfaces' boundary ports (`oxy-api-world-model`'s since domain
-//! S3-3d, `oxy-api-custom-apps-agent`'s since S3-7 CA-d2), each of which opens
-//! for the caller its port hands it, and each port's one production caller is
-//! its surface's wrapper, which runs `check_custom_app_gates` first
-//! ([`the_semantic_boundary_opens_only_behind_a_gate`]). A hand-built
+//! of the surfaces' boundary ports ([`the_semantic_boundary_opens_only_behind_a_gate`]):
+//!
+//! - `oxy-api-custom-apps-agent`'s (since S3-7 CA-d2) opens for the caller its
+//!   port hands it, and the port's one production caller is the surface's
+//!   wrapper, which runs `check_custom_app_gates` first;
+//! - `oxy-api-world-model`'s (since domain S3-3d) runs the gate itself, since
+//!   the custom-apps contracts wave (2026-12-10) moved the gate behind the
+//!   port: its `enter` runs `check_custom_app_gates` before it opens the
+//!   boundary with the answer. A hand-built
 //! `CustomAppContext` can't stand in for a gate that ran: its private
 //! `_gate_ran` field means only the gate module builds one.
 //!
@@ -35,23 +40,29 @@ use std::path::{Path, PathBuf};
 const CONSTRUCTOR_CALL: &str = "GatedCaller::from_gate(";
 /// The one file allowed to call [`CONSTRUCTOR_CALL`].
 const THE_ONE_CALLER: &str = "@ca/core/gate.rs";
-/// The surfaces that run the gate and then open the semantic boundary
-/// through their port, each with the call that hands the port the gate's
-/// answer.
-const SURFACES: &[(&str, &str)] = &[
+/// The places that run the gate and then open the semantic boundary, each
+/// with the function that does both and the call that hands on the gate's
+/// answer: `(file, wrapper, call)`.
+const SURFACES: &[(&str, &str, &str)] = &[
     // The agent piece's wrapper (domain CA3), which the data plane's
     // metric-tree twins enter by; through its `AgentWorkspaces` port since
     // domain S3-7 CA-d2.
     (
         "@ca/custom_apps_gates.rs",
+        "fn enter_semantic_boundary(",
         "workspaces.open_boundary(app.gated())",
     ),
-    // Through its boundary port since domain S3-3d.
+    // `oxy-api-world-model`'s twins enter through their `CustomAppBoundaries`
+    // port, whose oxy-server adapter runs the gate itself (2026-12-10).
     (
-        "../api-world-model/src/customer_app/mod.rs",
-        "boundaries.open(app.gated())",
+        "../server/src/surface_contexts/world_model.rs",
+        "async fn enter(",
+        "open_semantic_boundary(app.gated(), &self.host)",
     ),
 ];
+/// The port adapters that run the gate themselves (a [`SURFACES`] entry), so
+/// they open the boundary for the gate's own answer, not for a handed caller.
+const GATED_ADAPTERS: &[&str] = &["../server/src/surface_contexts/world_model.rs"];
 /// Each surface's port: a call of its opening method anywhere, the port's one
 /// adapter, the adapter's method, and the call by which that method opens the
 /// boundary for the caller the port was handed (its argument), nothing else.
@@ -62,22 +73,13 @@ struct PortAdapter {
     method: &'static str,
     opens_with: &'static str,
 }
-const PORT_ADAPTERS: &[PortAdapter] = &[
-    PortAdapter {
-        surface: "@ca/custom_apps_gates.rs",
-        open_call: ".open_boundary(",
-        adapter: "../server/src/surface_contexts/custom_apps_agent.rs",
-        method: "async fn open_boundary(",
-        opens_with: "open_semantic_boundary(caller, &self.host)",
-    },
-    PortAdapter {
-        surface: "../api-world-model/src/customer_app/mod.rs",
-        open_call: "boundaries.open(",
-        adapter: "../server/src/surface_contexts/world_model.rs",
-        method: "async fn open(",
-        opens_with: "open_semantic_boundary(caller, &self.host)",
-    },
-];
+const PORT_ADAPTERS: &[PortAdapter] = &[PortAdapter {
+    surface: "@ca/custom_apps_gates.rs",
+    open_call: ".open_boundary(",
+    adapter: "../server/src/surface_contexts/custom_apps_agent.rs",
+    method: "async fn open_boundary(",
+    opens_with: "open_semantic_boundary(caller, &self.host)",
+}];
 const BOUNDARY_CALL: &str = "open_semantic_boundary(";
 /// What each surface wrapper runs before it hands its port the gate's answer.
 const GATE_CALL: &str = "check_custom_app_gates(";
@@ -226,7 +228,7 @@ fn gated_caller_has_one_constructor() {
 #[test]
 fn both_surfaces_take_the_gates_answer_from_gated() {
     let root = crate::guards_root();
-    for (surface, call) in SURFACES {
+    for (surface, _, call) in SURFACES {
         let path = locate(&root, surface);
         let text = std::fs::read_to_string(&path)
             .unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
@@ -253,6 +255,7 @@ fn the_semantic_boundary_opens_only_behind_a_gate() {
     let mut expected: Vec<String> = PORT_ADAPTERS
         .iter()
         .map(|port| port.adapter.to_string())
+        .chain(GATED_ADAPTERS.iter().map(|adapter| adapter.to_string()))
         .collect();
     expected.sort();
     assert_eq!(
@@ -285,18 +288,18 @@ fn the_semantic_boundary_opens_only_behind_a_gate() {
             port.open_call
         );
     }
-    for (surface, call) in SURFACES {
+    for (surface, wrapper_fn, call) in SURFACES {
         let text = std::fs::read_to_string(locate(&root, surface)).expect("surface source");
         let wrapper = text
-            .find("fn enter_semantic_boundary(")
-            .unwrap_or_else(|| panic!("{surface} should define `enter_semantic_boundary`"));
+            .find(wrapper_fn)
+            .unwrap_or_else(|| panic!("{surface} should define `{wrapper_fn}`"));
         let boundary = wrapper
             + text[wrapper..]
                 .find(call)
                 .unwrap_or_else(|| panic!("{surface}'s wrapper should call `{call}`"));
         assert!(
             text[wrapper..boundary].contains(GATE_CALL),
-            "{surface}: `enter_semantic_boundary` must run `{GATE_CALL}` before `{call}`"
+            "{surface}: `{wrapper_fn}` must run `{GATE_CALL}` before `{call}`"
         );
     }
 }

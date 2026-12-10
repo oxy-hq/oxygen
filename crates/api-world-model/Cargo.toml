@@ -19,18 +19,13 @@ oxy-workspace-request = { workspace = true }
 # No dependency on oxy-app (dropped in decompose R1): everything this surface
 # took through oxy-app's surface module comes from the crates below that hold it.
 oxy-surface-core = { workspace = true }     # the sub-states (`WorldModelState`'s pieces), the background seam, PreaggCacheCtx, servability, the write hold
-oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
-oxy-access = { workspace = true } # the enforcer, Caller
 oxy-authz = { workspace = true } # WorkspaceRole, Caller
 oxy-world-model = { workspace = true }  # the live feed's write half; the graph + cohort cores
-oxy-custom-apps = { workspace = true }  # the customer-app twins: the viewer's reach (`reach::reach_for_viewer`)
 oxy-airlayer-compat = { workspace = true }
 oxy-authn = { workspace = true }
 # No `oxy` (domain S7-3b(iii)): the extractors and the reads are
 # oxy-workspace-request's and oxy-config's ports; `oxy` is a dev-dependency.
 oxy-platform = { workspace = true }
-# The custom-app gate's Sentry mark (`GateAuth::mark_surface`, domain CA10).
-oxy-telemetry = { workspace = true }
 oxy-git = { workspace = true }
 # The workspace ports the world-model cores take (depth G4c).
 oxy-config = { workspace = true }
@@ -63,6 +58,13 @@ oxy-compile = { workspace = true }       # the CompiledRevisions port the Toast 
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The custom-app gate and the viewer's reach, which the shipped crate reaches
+# only through its `CustomAppBoundaries` port: the tests `#[path]`-include
+# oxy-server's adapter (`surface_contexts/world_model.rs`), which runs them.
+oxy-custom-apps = { workspace = true }
+oxy-access = { workspace = true }        # the gate's enforcer, the viewer's Caller
+oxy-host-dispatch = { workspace = true } # the gate's hosts and its refusal envelope
+oxy-telemetry = { workspace = true }     # the gate's Sentry mark (`GateAuth::mark_surface`)
 # The runtime host the tests build `oxy-server`'s adapters over (`ports`'
 # implementations, `#[path]`-included); since domain S3-3 the shipped crate
 # reaches the runtime only through its ports and never names it.

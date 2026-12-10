@@ -8,7 +8,7 @@
 //! function here (`reach_for_viewer`) ran both; it named app-core, which this
 //! crate no longer depends on. Each surface now composes the two
 //! (`oxy_api_custom_apps::custom_apps_gates::reach_of_viewer`,
-//! `oxy_api_world_model::customer_app::reach_of_viewer`), reading them together
+//! `oxy_server::surface_contexts::world_model::reach_of_viewer`), reading them together
 //! in one `tokio::join!` as before, and the operating-graph tests pin that the
 //! two compositions agree.
 //!

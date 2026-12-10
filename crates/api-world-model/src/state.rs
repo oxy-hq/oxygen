@@ -6,7 +6,6 @@
 use std::sync::Arc;
 
 use axum::extract::FromRef;
-use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_surface_core::sub_states::SemanticCaches;
 
 use crate::ports::CustomAppBoundaries;
@@ -21,15 +20,13 @@ pub struct WorldModelState {
     /// The metric-executor port `ScanInputs` resolves the IDE scan through
     /// and the cohorts build their executors with (domain S3-3).
     pub executors: Executors,
-    /// What the customer-app twins open their semantic boundary through
-    /// (domain S3-3; `oxy-server`'s adapter over the workspace runtime).
+    /// What the customer-app twins enter through: the custom-app gate, the
+    /// viewer's reach and the semantic boundary (domain S3-3; `oxy-server`'s
+    /// adapter over the custom-apps gate and the workspace runtime).
     pub boundaries: Arc<dyn CustomAppBoundaries>,
     /// The Layer-1 pre-aggregation cache and its renewal threshold, which the
     /// customer-app cohort hands its executor.
     pub caches: SemanticCaches,
-    /// The kernel's org-membership port the viewer's reach is asked through
-    /// (`AppState::tenancy`).
-    pub tenancy: Arc<dyn TenancyMembership>,
     /// The compiled-revision resolver the Toast webhook pins its workspace
     /// read through (`AppState::compiled_revisions`, domain S2-f).
     pub revisions: Arc<dyn oxy_compile::CompiledRevisions>,
