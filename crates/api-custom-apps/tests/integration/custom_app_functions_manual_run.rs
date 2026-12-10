@@ -64,11 +64,11 @@ pub(crate) use slug_invocation_reads::SLUG_INVOCATIONS_ROUTE;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use agentic_core::task_executor::CustomTaskRegistry;
+use agentic_core::task_router::noop_router;
 use agentic_pipeline::platform::PlatformContext;
 use agentic_pipeline::recovery::recover_pending_global_runs;
-use agentic_runtime::router::noop_router;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::CustomTaskRegistry;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};

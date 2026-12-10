@@ -36,9 +36,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_core::run_queue::RunQueue;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use chrono::{DateTime, Utc};
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,

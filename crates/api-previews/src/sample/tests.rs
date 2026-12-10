@@ -5,8 +5,8 @@
 use std::time::Duration;
 
 use agentic_airway::AirwayPipelineSpec;
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
-use agentic_runtime::worker::ExecutingTask;
 use axum::http::StatusCode;
 use chrono::Utc;
 use serde_json::json;

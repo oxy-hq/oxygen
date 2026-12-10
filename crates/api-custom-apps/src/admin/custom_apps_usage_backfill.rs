@@ -21,9 +21,9 @@
 
 use std::time::Duration;
 
+use agentic_core::airconductor::{ExecutingTask, TaskScope};
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use futures::FutureExt;
 use std::sync::Arc;

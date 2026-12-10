@@ -9,9 +9,9 @@ use std::io::Write;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agentic_core::task_kind::COMPILE_SOURCE_TYPE;
 use agentic_pipeline::platform::PlatformContext;
 use agentic_pipeline::recovery::{DrivePolicy, recover_pending_global_runs};
-use agentic_runtime::coordinator::COMPILE_SOURCE_TYPE;
 use agentic_runtime::state::RuntimeState;
 use entity::workspaces::WorkspaceStatus;
 use entity::{git_namespaces, users, workspaces};
@@ -190,9 +190,9 @@ where
             state.clone(),
             platform.clone(),
             resolver.clone(),
-            Arc::new(agentic_runtime::router::NoopTaskRouter),
+            Arc::new(agentic_core::task_router::NoopTaskRouter),
             Some(ws),
-            agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+            agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
             policy,
         )
         .await;

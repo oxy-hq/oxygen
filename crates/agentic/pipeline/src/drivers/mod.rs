@@ -88,7 +88,7 @@ impl PipelineDrivers {
             // `oxy dev test` and tests: processes that never installed the
             // notification observers, so nobody was told before either.
             runtime: Arc::new(RuntimeState::telling_nobody()),
-            router: Arc::new(agentic_runtime::router::NoopTaskRouter),
+            router: Arc::new(agentic_core::task_router::NoopTaskRouter),
         })
     }
 

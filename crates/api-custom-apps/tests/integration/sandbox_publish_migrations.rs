@@ -160,7 +160,7 @@ async fn run_migrations(
     run_id: &str,
     task: &SandboxMigrationsTask,
 ) -> agentic_core::delegation::TaskOutcome {
-    use agentic_runtime::worker::TaskExecutor;
+    use agentic_core::task_executor::TaskExecutor;
     let executor = SandboxMigrationsExecutor { db: db.clone() };
     let mut running = executor
         .execute(agentic_core::delegation::TaskAssignment {

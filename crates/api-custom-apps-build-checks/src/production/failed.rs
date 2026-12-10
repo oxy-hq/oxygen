@@ -15,8 +15,8 @@
 //! Only where the app's org has the `promote_checks_gate` flag on, read when
 //! the verdict is stored: with the flag off nothing new happens.
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use entity::{app_builds, apps};
 use sea_orm::{DatabaseConnection, DbErr, SqlErr, TransactionTrait};
 use serde::{Deserialize, Serialize};

@@ -7,8 +7,8 @@
 //! and queues nothing: the settled seam calls once, and a second call would
 //! still queue once.
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use entity::{app_builds, apps};
 use sea_orm::{DatabaseConnection, DbErr, SqlErr, TransactionTrait};
 use serde::{Deserialize, Serialize};

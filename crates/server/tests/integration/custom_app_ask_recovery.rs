@@ -288,7 +288,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
                 HOST.clone(),
             ),
         ),
-        Arc::new(agentic_runtime::router::NoopTaskRouter),
+        Arc::new(agentic_core::task_router::NoopTaskRouter),
         Some(run_ws),
         agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,

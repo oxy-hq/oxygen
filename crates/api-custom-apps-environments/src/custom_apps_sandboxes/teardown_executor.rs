@@ -5,8 +5,9 @@
 //! The outcome is the record: `Done` with what was removed, or `Failed` with
 //! why not — and then the sandbox's row is still there, still `deleting`.
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use futures::FutureExt;
 use oxy_custom_apps::publisher::Publisher;

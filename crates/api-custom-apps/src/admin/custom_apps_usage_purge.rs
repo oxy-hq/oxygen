@@ -25,9 +25,9 @@
 //! sweep for "facts whose app is not in the apps table": a failed or empty
 //! apps query would read as "every app was deleted".
 
+use agentic_core::airconductor::{ExecutingTask, TaskScope};
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use futures::FutureExt;

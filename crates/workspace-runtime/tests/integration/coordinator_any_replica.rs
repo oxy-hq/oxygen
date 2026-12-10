@@ -19,10 +19,11 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_http::AgenticState;
 use agentic_pipeline::platform::PlatformContext;
-use agentic_runtime::crud::{TaskScope, enqueue_task, update_run_done, update_run_failed};
+use agentic_runtime::crud::{enqueue_task, update_run_done, update_run_failed};
 use agentic_runtime::lifecycle::crud::runs::insert_run;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};

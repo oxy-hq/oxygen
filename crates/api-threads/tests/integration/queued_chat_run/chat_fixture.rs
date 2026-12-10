@@ -47,7 +47,7 @@ pub(crate) fn analytics(
         agentic_pipeline::drivers::PipelineDeps {
             db: db.clone(),
             runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
-            router: agentic_runtime::router::noop_router(),
+            router: agentic_core::task_router::noop_router(),
         },
     )
     .analytics

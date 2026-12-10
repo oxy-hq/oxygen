@@ -355,7 +355,7 @@ pub(super) async fn latency_pass(db: &DatabaseConnection, ws: Uuid, host: &Arc<H
         Arc::new(RuntimeState::telling_nobody()),
         platform,
         Arc::new(IdentityResolver),
-        agentic_runtime::router::noop_router(),
+        agentic_core::task_router::noop_router(),
         Some(ws),
         Arc::new(registry),
         DrivePolicy::ALL,

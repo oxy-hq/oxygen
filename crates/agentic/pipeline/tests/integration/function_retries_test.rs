@@ -153,7 +153,7 @@ pub(crate) async fn latency_pass_with_state(
         state,
         Arc::new(FakePlatform),
         Arc::new(IdentityResolver),
-        agentic_runtime::router::noop_router(),
+        agentic_core::task_router::noop_router(),
         Some(ws),
         Arc::new(registry),
         DrivePolicy::ALL,

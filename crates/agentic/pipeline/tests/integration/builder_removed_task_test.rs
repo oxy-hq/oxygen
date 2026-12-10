@@ -51,7 +51,7 @@ async fn a_queued_builder_task_fails_the_run_with_a_terminal_builder_removed_err
         Arc::new(RuntimeState::telling_nobody()),
         Arc::new(FakePlatform),
         Arc::new(IdentityResolver),
-        agentic_runtime::router::noop_router(),
+        agentic_core::task_router::noop_router(),
         Some(ws),
         agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         DrivePolicy::ALL,

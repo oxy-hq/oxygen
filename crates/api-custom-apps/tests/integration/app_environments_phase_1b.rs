@@ -28,7 +28,7 @@
 //! `oxy_host_dispatch::custom_app_env_request`.
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use oxy_api_custom_apps::custom_apps_environments::{self, EnvAction};

@@ -4,7 +4,7 @@
 //! queue's half: one task per (app, build, store), queued without waiting.
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use oxy_server::custom_apps_environments_door::custom_apps_nonproduction::staging_task::{
     STAGING_MIGRATIONS_KIND, StagingMigrationTask, enqueue,
 };

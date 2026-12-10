@@ -2,8 +2,8 @@
 //! tenant is the org of the workspace its run belongs to, and its payload is that
 //! tenant's.
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use oxy_api_admin::internal_jobs::{

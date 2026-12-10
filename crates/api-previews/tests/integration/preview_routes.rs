@@ -13,7 +13,7 @@
 pub(crate) mod fixture;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use axum::http::StatusCode;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use serde_json::{Value, json};

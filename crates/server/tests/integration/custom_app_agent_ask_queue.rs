@@ -26,11 +26,11 @@ use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::task_executor::{CustomTaskRegistry, TaskExecutor};
+use agentic_core::task_router::noop_router;
 use agentic_pipeline::platform::{IdentityResolver, PlatformContext};
 use agentic_pipeline::recovery::recover_pending_global_runs;
 use agentic_pipeline::run_execution::{begin_execution, get_run_execution};
 use agentic_runtime::crud;
-use agentic_runtime::router::noop_router;
 use agentic_runtime::state::RuntimeState;
 use oxy_api_custom_apps_agent::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
 use oxy_api_custom_apps_agent::agent_ask::executor::{
@@ -131,7 +131,7 @@ fn executor(db: &DatabaseConnection) -> AgentAskExecutor {
             agentic_pipeline::drivers::PipelineDeps {
                 db: db.clone(),
                 runtime: Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
-                router: agentic_runtime::router::noop_router(),
+                router: agentic_core::task_router::noop_router(),
             },
         )
         .analytics,

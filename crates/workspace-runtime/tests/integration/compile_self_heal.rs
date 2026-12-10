@@ -459,8 +459,8 @@ impl Fx {
     /// self-heal (throttled to one call per process window) is still free to
     /// run once. `created_ago`/`updated_ago` are minutes.
     async fn seed_working_copy_row(&self, status: &str, created_ago: i32, updated_ago: i32) {
+        use agentic_core::airconductor::TaskScope;
         use agentic_core::delegation::TaskSpec;
-        use agentic_runtime::orchestrator::crud::queue::TaskScope;
         let id = Uuid::new_v4().to_string();
         agentic_runtime::crud::insert_run(
             &self.db,

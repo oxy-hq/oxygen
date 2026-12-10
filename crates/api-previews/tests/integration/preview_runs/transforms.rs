@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use axum::http::StatusCode;
 use oxy_api_previews::airhouse_duckdb::DuckDbAirhouse;
 use oxy_api_previews::analyze::PreviewAnalyzeExecutor;

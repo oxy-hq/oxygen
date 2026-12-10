@@ -35,7 +35,7 @@ pub async fn run_decision_run(_args: DecisionRunArgs, seams: SurfaceSeams) -> Re
             // A CLI process never installed the run notices, so its runs
             // tell nobody, as they did before the observers became a value.
             runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
-            router: agentic_runtime::router::noop_router(),
+            router: agentic_core::task_router::noop_router(),
         },
     );
     let host = crate::custom_apps_seams::decision_host(&drivers);

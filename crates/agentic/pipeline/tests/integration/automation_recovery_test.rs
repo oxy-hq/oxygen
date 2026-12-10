@@ -1426,7 +1426,7 @@ async fn test_recovery_processes_stuck_needs_resume_analytics_run() {
         state,
         platform,
         Arc::new(agentic_pipeline::platform::IdentityResolver),
-        Arc::new(agentic_runtime::router::NoopTaskRouter),
+        Arc::new(agentic_core::task_router::NoopTaskRouter),
         None,
         agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,

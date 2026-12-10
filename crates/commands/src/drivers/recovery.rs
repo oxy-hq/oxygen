@@ -965,7 +965,7 @@ const COMMIT_COMPILES_ONLY: DrivePolicy =
 /// Whether `workspace_id` has a pending commit compile this node may drive.
 /// `pending` is already filtered by the node's own policy.
 fn has_commit_compile(
-    pending: &[agentic_runtime::crud::StuckRun],
+    pending: &[agentic_core::airconductor::StuckRun],
     workspace_id: uuid::Uuid,
 ) -> bool {
     pending.iter().any(|r| {
@@ -1031,7 +1031,7 @@ fn classify_workspace(path: Option<Option<String>>) -> WorkspaceOutcome {
 async fn retire_orphaned_runs(
     db: &sea_orm::DatabaseConnection,
     ws_id: uuid::Uuid,
-    pending: &[agentic_runtime::crud::StuckRun],
+    pending: &[agentic_core::airconductor::StuckRun],
     reason: &'static str,
     observers: &agentic_runtime::state::RunObservers,
 ) {

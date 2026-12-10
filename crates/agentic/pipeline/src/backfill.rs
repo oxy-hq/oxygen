@@ -13,9 +13,9 @@
 
 use std::sync::Arc;
 
+use agentic_core::task_router::NoopTaskRouter;
 use agentic_runtime::crud;
 use agentic_runtime::event_registry::EventRegistry;
-use agentic_runtime::router::NoopTaskRouter;
 use agentic_runtime::state::RuntimeState;
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::backfill_checkpoints::{

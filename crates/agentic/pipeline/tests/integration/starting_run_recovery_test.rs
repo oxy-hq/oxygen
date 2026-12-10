@@ -153,7 +153,7 @@ async fn the_startup_pass_leaves_a_run_that_is_still_starting_alone() {
         Arc::new(RuntimeState::telling_nobody()),
         base,
         Arc::new(IdentityResolver),
-        Arc::new(agentic_runtime::router::NoopTaskRouter),
+        Arc::new(agentic_core::task_router::NoopTaskRouter),
         Some(ws),
         agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,

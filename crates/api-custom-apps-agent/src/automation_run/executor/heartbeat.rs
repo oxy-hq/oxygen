@@ -31,7 +31,7 @@ use uuid::Uuid;
 /// How often the executing attempt re-stamps the row: the queue claim's own
 /// cadence (15 s), since both tick in one process over one pool and so stall
 /// together.
-pub(super) const INTERVAL: Duration = agentic_runtime::orchestrator::worker::HEARTBEAT_INTERVAL;
+pub(super) const INTERVAL: Duration = agentic_core::airconductor::HEARTBEAT_INTERVAL;
 
 /// How many beats may be missed before the attempt reads as dead. The fourth
 /// consecutive miss is what makes it stale.

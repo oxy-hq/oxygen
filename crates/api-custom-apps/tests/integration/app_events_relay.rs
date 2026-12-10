@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use crate::publishing::publish;
 use agentic_core::delegation::{BackoffStrategy, TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use chrono::{DateTime, FixedOffset, Utc};
 use entity::{
     app_environments, app_event_deliveries as deliveries, app_event_outbox_marks, app_events,

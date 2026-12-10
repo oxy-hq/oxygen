@@ -111,7 +111,7 @@ fn resolver(m: &Arc<Marked>) -> Arc<dyn RunPlatformResolver> {
 }
 
 fn router() -> Arc<dyn agentic_core::task_router::TaskRouter> {
-    Arc::new(agentic_runtime::router::NoopTaskRouter)
+    Arc::new(agentic_core::task_router::NoopTaskRouter)
 }
 
 #[tokio::test(flavor = "multi_thread")]

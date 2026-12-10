@@ -29,7 +29,7 @@ fn drivers(db: &DatabaseConnection) -> AgenticDrivers {
     PipelineDrivers::agentic_drivers(PipelineDeps {
         db: db.clone(),
         runtime: Arc::new(RuntimeState::telling_nobody()),
-        router: Arc::new(agentic_runtime::router::NoopTaskRouter),
+        router: Arc::new(agentic_core::task_router::NoopTaskRouter),
     })
 }
 

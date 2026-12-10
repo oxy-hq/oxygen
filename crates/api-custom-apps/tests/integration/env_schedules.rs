@@ -18,8 +18,8 @@ use std::sync::Arc;
 
 use crate::publishing::publish_to;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::task_executor::TaskExecutor;
 use agentic_pipeline::WorkflowWorkspaceContext;
-use agentic_runtime::worker::TaskExecutor;
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;

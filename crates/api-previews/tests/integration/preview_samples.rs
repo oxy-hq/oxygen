@@ -12,8 +12,8 @@ mod fences;
 use std::sync::{Arc, Mutex};
 
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
+use agentic_core::task_executor::TaskExecutor;
 use agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE as PREVIEW_AIRWAY_SAMPLE_KIND;
-use agentic_runtime::worker::TaskExecutor;
 use axum::http::StatusCode;
 use oxy_api_previews::airhouse_duckdb::DuckDbAirhouse;
 use oxy_api_previews::sample::{PreviewAirwaySampleExecutor, Recorded, record_sample};
@@ -271,7 +271,7 @@ async fn no_scoped_writer_refuses_the_sample_and_writes_nothing() {
             agentic_pipeline::drivers::PipelineDeps {
                 db: fx.db.clone(),
                 runtime: Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
-                router: agentic_runtime::router::noop_router(),
+                router: agentic_core::task_router::noop_router(),
             },
         )
         .airway,

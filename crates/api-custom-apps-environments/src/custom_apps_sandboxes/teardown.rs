@@ -30,8 +30,8 @@
 //! there and not marked, a newer sandbox. Only when the app itself is gone
 //! (its rows went with it, its homes did not) does a run go on without a row.
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use airhouse::preview_sql::registry::clear_shadow;
 use entity::{app_environments, apps};
 use oxy_custom_apps::publisher::Publisher;

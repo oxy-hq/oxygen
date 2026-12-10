@@ -5,7 +5,7 @@
 //! runs meet is `sandbox_teardown_races`'.
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use entity::apps;
 use oxy_api_custom_apps::custom_apps_environments::{self as envs, EnvAction};
 use oxy_api_custom_apps::custom_apps_storage::{self as storage, PutOptions, RetentionPolicy};

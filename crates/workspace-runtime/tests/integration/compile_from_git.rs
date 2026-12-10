@@ -27,8 +27,8 @@ use std::sync::Arc;
 
 use crate::compile_dispatcher::OxyCompileDispatcher;
 use agentic_core::delegation::TaskOutcome;
+use agentic_core::task_kind::{COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use agentic_pipeline::platform::CompileDispatcher;
-use agentic_runtime::coordinator::{COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use entity::{revisions, semantic_views, workspaces};
 use oxy_compile::RevisionKind;
 use oxy_compile_runtime::git as compile_git;
@@ -266,7 +266,7 @@ async fn a_working_copy_compile_is_still_refused_on_a_worker() {
         None,
         &spec,
         None,
-        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("enqueue the working-copy compile");

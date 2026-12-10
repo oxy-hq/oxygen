@@ -16,7 +16,7 @@
 //!   with its sandbox, and a sandbox 30 days past its fork goes with it.
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use chrono::Utc;
 use entity::{app_environments, apps};
 use oxy_custom_apps::app_migrations::ledger::read_ledger;

@@ -7436,6 +7436,7 @@ version = "0.5.164"
 dependencies = [
  "agentic-airway",
  "agentic-connector",
+ "agentic-core",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -7482,6 +7483,7 @@ name = "oxy-api-automations"
 version = "0.5.164"
 dependencies = [
  "agentic-connector",
+ "agentic-core",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",
@@ -8767,6 +8769,7 @@ name = "oxy-api-tenancy"
 version = "0.5.164"
 dependencies = [
  "agentic-connector",
+ "agentic-core",
  "agentic-pipeline",
  "agentic-runtime",
  "airhouse",

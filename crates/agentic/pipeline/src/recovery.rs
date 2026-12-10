@@ -304,7 +304,7 @@ async fn leave_queued_work_for_the_fleet(
 /// lease has lapsed nothing else excludes it. Ungated, an OOM-killed airway run
 /// landed on whichever node's tick reaped it, which under
 /// [`DrivePolicy::Only`] is exactly the node that was configured not to run
-/// it. The gate reads [`StuckRun::unclaimed_secs`](agentic_runtime::crud::StuckRun),
+/// it. The gate reads [`StuckRun::unclaimed_secs`](agentic_core::airconductor::StuckRun),
 /// whose clock restarts at the reaper's re-queue, so a deferring node leaves
 /// the run for the fleet for one grace and takes it only if nobody did.
 /// `Except` is a no-op on this path by construction (the selection is

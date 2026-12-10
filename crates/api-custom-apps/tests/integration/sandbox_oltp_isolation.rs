@@ -26,7 +26,7 @@
 
 use crate::publishing::publish_to;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use axum::http::StatusCode;
 use entity::apps;
 use oxy_custom_apps::app_migrations::ledger::read_ledger;

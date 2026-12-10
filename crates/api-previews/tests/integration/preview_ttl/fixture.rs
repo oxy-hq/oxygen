@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::worker::TaskExecutor;
+use agentic_core::task_executor::TaskExecutor;
 use airhouse::preview_sql::registry as shadow;
 use airhouse::preview_sql::{PreviewNamespace, ShadowState};
 use entity::workspaces::WorkspaceStatus;

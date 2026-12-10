@@ -41,7 +41,7 @@ pub fn new_agentic_state(
             ))),
             // No cross-process wake until the host binds its own
             // (`AgenticState::with_router`).
-            router: agentic_runtime::router::noop_router(),
+            router: agentic_core::task_router::noop_router(),
             run_queue: Arc::new(agentic_runtime::run_queue::DurableRunQueue),
             task_queue: Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
             task_queue_tx: Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),

@@ -149,7 +149,7 @@ async fn the_tenant_schedules_api_never_sees_an_environments_row() {
             agentic_pipeline::drivers::PipelineDeps {
                 db: db.clone(),
                 runtime: Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
-                router: agentic_runtime::router::noop_router(),
+                router: agentic_core::task_router::noop_router(),
             },
         )
         .schedules,

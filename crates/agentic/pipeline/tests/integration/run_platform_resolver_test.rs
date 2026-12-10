@@ -203,7 +203,7 @@ async fn recovery_uses_the_run_platform_resolver_for_every_root() {
     };
     let base: Arc<dyn PlatformContext> = Arc::new(FakePlatform);
     let router = || -> Arc<dyn agentic_core::task_router::TaskRouter> {
-        Arc::new(agentic_runtime::router::NoopTaskRouter)
+        Arc::new(agentic_core::task_router::NoopTaskRouter)
     };
     let state = || Arc::new(RuntimeState::telling_nobody());
 

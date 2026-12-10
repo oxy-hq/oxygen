@@ -719,7 +719,7 @@ resources:
         Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
         platform,
         Arc::new(agentic_pipeline::platform::IdentityResolver),
-        Arc::new(agentic_runtime::orchestrator::router::NoopTaskRouter),
+        Arc::new(agentic_core::task_router::NoopTaskRouter),
         Some(workspace_id),
         agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
         agentic_pipeline::recovery::DrivePolicy::ALL,

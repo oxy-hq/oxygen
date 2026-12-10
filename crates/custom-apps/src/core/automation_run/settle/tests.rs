@@ -73,7 +73,7 @@ async fn queued_row(db: &DatabaseConnection) -> Uuid {
         None,
         &spec,
         None,
-        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("the run's queued entry");

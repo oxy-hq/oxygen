@@ -15,10 +15,10 @@
 
 use std::sync::Arc;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_runtime::compile_dispatch::{
     CompileDispatcher, CompileDispatcherFactory, TaskAssignment,
 };
-use agentic_runtime::worker::ExecutingTask;
 
 /// Hands out a [`RefusesCompiles`] dispatcher for any database.
 pub(crate) struct NoCompiles;

@@ -9,9 +9,10 @@
 //! An event's delivery (trigger `event`) runs through [`delivery`], which
 //! records each attempt on the delivery it answers for.
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::task_executor::TaskExecutor;
 use agentic_runtime::app_function_task::AppFunctionTask;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
 use async_trait::async_trait;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;

@@ -24,9 +24,9 @@
 
 use std::sync::Arc;
 
+use agentic_core::task_kind::COMPILE_GIT_SOURCE_TYPE;
 use agentic_pipeline::platform::PlatformContext;
 use agentic_pipeline::recovery::{DrivePolicy, recover_pending_global_runs};
-use agentic_runtime::coordinator::COMPILE_GIT_SOURCE_TYPE;
 use agentic_runtime::state::RuntimeState;
 use entity::{workspace_compile_checks, workspaces};
 use oxy_compile_runtime::reconcile::enqueue::enqueue_lazy_compile;
@@ -242,7 +242,7 @@ async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_fil
             payload: serde_json::json!({}),
         },
         None,
-        agentic_runtime::crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .unwrap();
@@ -280,9 +280,9 @@ async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_fil
             state.clone(),
             ctx.clone(),
             resolver.clone(),
-            Arc::new(agentic_runtime::router::NoopTaskRouter),
+            Arc::new(agentic_core::task_router::NoopTaskRouter),
             Some(fx.ws),
-            agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+            agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
             DrivePolicy::Exactly(&[COMPILE_GIT_SOURCE_TYPE]),
         )
         .await;

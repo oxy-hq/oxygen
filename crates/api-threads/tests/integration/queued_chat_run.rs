@@ -284,7 +284,7 @@ async fn drive_by_latency_passes(f: &Fixture, run_id: &str) -> agentic_runtime::
             state.clone(),
             base.clone(),
             Arc::new(IdentityResolver),
-            agentic_runtime::router::noop_router(),
+            agentic_core::task_router::noop_router(),
             Some(f.workspace_id),
             registry.clone(),
             agentic_pipeline::recovery::DrivePolicy::ALL,

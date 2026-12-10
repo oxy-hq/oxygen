@@ -116,7 +116,7 @@ pub(super) async fn insert_run_and_enqueue_compile(
         None,
         &spec,
         None,
-        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await?;
     txn.commit().await?;

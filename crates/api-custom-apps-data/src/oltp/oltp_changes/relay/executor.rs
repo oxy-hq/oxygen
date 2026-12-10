@@ -3,9 +3,10 @@
 //! (org, environment) unless one is already waiting, and [`RelayExecutor`]
 //! runs it, a panic included in its outcome.
 
+use agentic_core::airconductor::{ExecutingTask, TaskScope};
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::crud::{TaskScope, enqueue_task, insert_run};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
+use agentic_runtime::crud::{enqueue_task, insert_run};
 use async_trait::async_trait;
 use chrono::Utc;
 use futures::FutureExt;

@@ -149,9 +149,9 @@ pub(crate) async fn drive_with(
             state.clone(),
             base.clone(),
             resolver.clone(),
-            Arc::new(agentic_runtime::router::NoopTaskRouter),
+            Arc::new(agentic_core::task_router::NoopTaskRouter),
             Some(fx.ws),
-            agentic_runtime::worker::CustomTaskRegistry::without_host_kinds(),
+            agentic_core::task_executor::CustomTaskRegistry::without_host_kinds(),
             agentic_pipeline::recovery::DrivePolicy::ALL,
         )
         .await;

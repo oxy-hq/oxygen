@@ -4,9 +4,9 @@
 //! run does to the branch is `task`; `task` re-exports these, so their public
 //! paths are `custom_apps_env_branch::task::*`.
 
+use agentic_core::airconductor::{ExecutingTask, TaskScope};
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor};
+use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use futures::FutureExt;

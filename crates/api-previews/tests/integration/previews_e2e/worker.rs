@@ -8,9 +8,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use agentic_core::task_executor::CustomTaskRegistry;
 use agentic_pipeline::platform::PlatformContext;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::CustomTaskRegistry;
 use oxy_api_previews::analyze::PreviewAnalyzeExecutor;
 use oxy_api_previews::preview_runtime::PreviewRunResolver;
 use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
@@ -79,7 +79,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
                 state.clone(),
                 base.clone(),
                 resolver.clone(),
-                Arc::new(agentic_runtime::router::NoopTaskRouter),
+                Arc::new(agentic_core::task_router::NoopTaskRouter),
                 Some(ws),
                 registry.clone(),
                 agentic_pipeline::recovery::DrivePolicy::ALL,

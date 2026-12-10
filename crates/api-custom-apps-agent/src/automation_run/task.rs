@@ -176,7 +176,7 @@ pub async fn submit(db: &DatabaseConnection, task: &ProcedureRunTask) -> Result<
         None,
         &spec,
         None,
-        agentic_runtime::orchestrator::crud::queue::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await?;
 

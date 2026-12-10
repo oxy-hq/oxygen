@@ -20,8 +20,8 @@
 //! **Once per (app, build, store).** The run id is derived from the three, so
 //! queueing the same build's apply again finds the run it already wrote.
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::orchestrator::crud::queue::TaskScope;
 use sea_orm::{DatabaseConnection, DbErr, SqlErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
