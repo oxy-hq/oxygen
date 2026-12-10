@@ -145,6 +145,7 @@ jobs:
       - name: The harness's own tests
         run: |
           python3 scripts/load/compare.test.py
+          python3 scripts/load/push.test.py
           k6 run -q scripts/load/lib/target.test.js
           k6 run -q scripts/load/lib/budgets.test.js
 
@@ -183,6 +184,30 @@ jobs:
           } >"$OUT/compare.md"
           cat "$OUT/compare.md" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "status=$status" >>"$GITHUB_OUTPUT"
+
+      # Every run, a pull request's and a hand run's too. Only main's own runs (the
+      # nightly, a merge's image) are labelled ref=main, which the "Oxy load tests"
+      # dashboard (https://grafana-ci.ops.oxy.tech) shows by default: a hand run may load
+      # any image, so it is `dispatch:<branch>`, and a pull request's is `pr:<branch>`,
+      # the same split the regression issue makes. The store is vmsingle-load in this cluster (oxy-hq/infrastructure,
+      # terraform-arc/metrics.tf), so a runner outside oxy-ci cannot reach it; that warns and
+      # never fails the run, whose numbers are also in its artifact.
+      - name: Send the run to the trend dashboard
+        if: always() && hashFiles('load-out/run.json') != ''
+        env:
+          LOAD_RESULTS_URL: ${{ vars.LOAD_RESULTS_URL || 'http://vmsingle-load.metrics.svc:8428/api/v1/import/prometheus' }}
+          LOAD_EVENT: ${{ github.event_name }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          LOAD_IMAGE: ${{ needs.plan.outputs.image }}
+        run: |
+          export LOAD_SHA="${LOAD_IMAGE_TAG#main-}"
+          case "$LOAD_EVENT" in
+            schedule|repository_dispatch) export LOAD_REF="$BRANCH" ;;
+            workflow_dispatch) export LOAD_REF="dispatch:$BRANCH" ;;
+            *) export LOAD_REF="pr:$BRANCH" ;;
+          esac
+          python3 scripts/load/push.py "$OUT/run.json" --url "$LOAD_RESULTS_URL" ||
+            echo "::warning::the run was not sent to the trend dashboard (see above); it is in the artifact"
 
       - name: Stop the environment
         if: always()

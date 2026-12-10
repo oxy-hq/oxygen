@@ -1167,5 +1167,6 @@ load-baseline profile="load" rate="25":
 # The harness's own tests: the regression rules, the production refusal, every name budgeted.
 load-test:
     python3 scripts/load/compare.test.py
+    python3 scripts/load/push.test.py
     k6 run -q scripts/load/lib/target.test.js
     k6 run -q scripts/load/lib/budgets.test.js

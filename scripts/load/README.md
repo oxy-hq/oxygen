@@ -13,3 +13,5 @@ outcomes (ok / shed / failed), profiles and the summary; `lib/budgets.js` is the
 baseline; `stack/` boots the load environment CI runs against (`stack/up.sh <image>`), and
 `baselines/<env>/` holds its committed baselines. What each journey covers, where it may run and how to read a regression:
 [internal-docs/load-testing.md](../../internal-docs/load-testing.md).
+
+Trend over time: https://grafana-ci.ops.oxy.tech ("Oxy load tests"); `push.py` sends each CI run there.
