@@ -24,6 +24,7 @@ mod orchestrator_run_columns_test;
 mod orphaned_chat_selection_test;
 mod outcome_status_skip_test;
 mod pending_resume_test;
+mod queue_reads_test;
 mod queued_run_queue_port_test;
 mod react_store_test;
 mod reset_task_to_queued_test;

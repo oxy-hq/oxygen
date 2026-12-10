@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::automation_run::AutomationRunError;
-use crate::crud::TaskScope;
+use agentic_core::airconductor::TaskScope;
 use async_trait::async_trait;
 use serde_json::Value;
 use uuid::Uuid;
@@ -23,6 +23,31 @@ pub struct StartAutomation {
     /// Recorded on the run, so a driver without this request rebuilds the
     /// requester's context.
     pub requester: Option<Requester>,
+}
+
+impl StartAutomation {
+    /// A start whose scope follows who asked: a run started for a requester
+    /// goes on the queue (`Global`), driven by whichever worker claims it as
+    /// that requester; one with none is `Scoped`, for the caller to drive
+    /// ([`AutomationRuns::spawn_drive`]). The transport builds its start here,
+    /// so it names no queue vocabulary.
+    pub fn new(
+        request: StartAutomationRequest,
+        workspace_id: Uuid,
+        requester: Option<Requester>,
+    ) -> Self {
+        let scope = if requester.is_some() {
+            TaskScope::Global
+        } else {
+            TaskScope::Scoped
+        };
+        Self {
+            request,
+            scope,
+            workspace_id,
+            requester,
+        }
+    }
 }
 
 /// An automation run inline, in the caller's task

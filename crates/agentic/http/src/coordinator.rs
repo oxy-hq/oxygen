@@ -13,6 +13,7 @@ use std::sync::Arc;
 
 use agentic_runtime::crud;
 use agentic_runtime::platform::PlatformContext;
+use agentic_runtime::queue_reads;
 use agentic_runtime::retry::RetryError;
 use agentic_runtime::usage::LlmUsageReport;
 use axum::{
@@ -604,7 +605,7 @@ pub async fn get_run_tree(
     let parent_ids: Vec<String> = runs.iter().map(|r| r.id.clone()).collect();
     let mut outcome_map: HashMap<String, String> = HashMap::new();
     for pid in &parent_ids {
-        if let Ok(outcomes) = crud::get_outcomes_for_parent(&db, pid).await {
+        if let Ok(outcomes) = queue_reads::outcome_statuses_for_parent(&db, pid).await {
             for o in outcomes {
                 outcome_map.insert(o.child_id, o.status);
             }
@@ -937,7 +938,7 @@ pub struct QueueHealthResponse {
     pub dead_tasks_truncated: bool,
 }
 
-fn queue_row_to_entry(m: crud::QueueTaskRow) -> QueueTaskEntry {
+fn queue_row_to_entry(m: queue_reads::QueueTaskRow) -> QueueTaskEntry {
     QueueTaskEntry {
         task_id: m.task_id,
         run_id: m.run_id,
@@ -957,7 +958,7 @@ pub async fn get_queue_health(
 ) -> Response {
     let db = state.db.clone();
 
-    let stats = match crud::get_queue_stats(&db, workspace_id).await {
+    let stats = match queue_reads::get_queue_stats(&db, workspace_id).await {
         Ok(s) => s,
         Err(e) => {
             return (StatusCode::INTERNAL_SERVER_ERROR, format!("db error: {e}")).into_response();

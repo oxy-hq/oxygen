@@ -39,6 +39,13 @@ use thiserror::Error;
 /// would mean a change in `agentic-runtime`.
 pub const AIRWAY_UNAVAILABLE_RETRY_SECS: u64 = 30;
 
+/// Whether a run's stored `source_type` is an airway run's. The transport asks
+/// here rather than comparing against the kernel's `AIRWAY_SOURCE_TYPE`, which
+/// it may not name (rule `transport-enters-through-the-facade`).
+pub fn is_airway_source_type(source_type: &str) -> bool {
+    source_type == agentic_core::task_kind::AIRWAY_SOURCE_TYPE
+}
+
 /// One row in the run-history list for a pipeline.
 #[derive(Debug, Clone, serde::Serialize)]
 pub struct AirwayRunSummary {

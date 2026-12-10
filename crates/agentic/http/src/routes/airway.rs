@@ -615,10 +615,8 @@ pub async fn cancel_airway_run(
         // been written and is sufficient on its own, while a wrong defensive
         // write is not recoverable.
         let driver_may_hold_it =
-            match agentic_runtime::crud::get_queue_entry(&state.db, &run_id).await {
-                Ok(Some(entry)) => {
-                    matches!(entry.queue_status.as_str(), "queued" | "claimed")
-                }
+            match agentic_runtime::queue_reads::queue_status(&state.db, &run_id).await {
+                Ok(Some(status)) => matches!(status.as_str(), "queued" | "claimed"),
                 // No queue row at all, so nothing is going to drive it: the
                 // defensive write is exactly right here.
                 Ok(None) => false,

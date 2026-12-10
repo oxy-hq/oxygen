@@ -35,7 +35,6 @@ use tokio::sync::{mpsc, watch};
 use agentic_runtime::automation_request::StartAutomationRequest;
 use agentic_runtime::automation_run::AutomationRunError;
 use agentic_runtime::automation_run::SOURCE_TYPE as WORKFLOW_SOURCE_TYPE;
-use agentic_runtime::crud::TaskScope;
 use agentic_runtime::drivers::StartAutomation;
 use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::queued_run::{AutomationAdmission, close_if_never_claimed, held_by_the_queue};
@@ -115,18 +114,8 @@ pub async fn create_automation_run(
     } else {
         None
     };
-    let scope = if queued_for.is_some() {
-        TaskScope::Global
-    } else {
-        TaskScope::Scoped
-    };
     let queued = queued_for.is_some();
-    let start = StartAutomation {
-        request: body,
-        scope,
-        workspace_id,
-        requester: queued_for,
-    };
+    let start = StartAutomation::new(body, workspace_id, queued_for);
     let run_id = match drivers.automation.start_as(start).await {
         Ok(id) => id,
         Err(AutomationRunError::InvalidInput(msg)) => {

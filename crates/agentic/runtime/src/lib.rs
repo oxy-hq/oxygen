@@ -70,6 +70,10 @@ pub mod platform;
 /// [`project_host::ProjectHost`], the host piece of the facade's
 /// `ProjectContext` (depth E6).
 pub mod project_host;
+/// The queue reads the transport serves (the run tree's outcomes, the airway
+/// cancel's queue status, the workspace queue health), as plain SQL outside
+/// `orchestrator/` so they stay here when the orchestrator lifts (AC1f-5).
+pub mod queue_reads;
 /// Queue a suspended run's answer (domain R5, from `agentic-ports`).
 pub mod queued_answer;
 /// A queued analytics attempt's claim-safe sequence, and a queued chat's
@@ -184,13 +188,12 @@ pub mod crud {
         reaper_dead_letter_message,
     };
     pub use crate::orchestrator::crud::{
-        DeadTask, DeferOutcome, HeartbeatOutcome, QueueStats, QueueTaskRow, ReapOutcome, StuckRun,
-        TASKS_DEAD_LETTERED, TASKS_REQUEUED, TaskScope, TerminalWrite, cancel_queued_task,
-        cancel_queued_task_owned, cancel_queued_tasks_for_run, claim_task_under_root,
-        complete_queue_task, defer_task, drain_claims_for_worker, enqueue_task,
-        fail_orphaned_claim, fail_queue_task, find_pending_global_runs, find_stuck_runs,
-        get_outcomes_for_parent, get_queue_entry, get_queue_stats, heartbeat_queue_task,
-        insert_task_outcome, mark_released_roots_global, mark_task_global,
+        DeadTask, DeferOutcome, HeartbeatOutcome, ReapOutcome, StuckRun, TASKS_DEAD_LETTERED,
+        TASKS_REQUEUED, TaskScope, TerminalWrite, cancel_queued_task, cancel_queued_task_owned,
+        cancel_queued_tasks_for_run, claim_task_under_root, complete_queue_task, defer_task,
+        drain_claims_for_worker, enqueue_task, fail_orphaned_claim, fail_queue_task,
+        find_pending_global_runs, find_stuck_runs, get_outcomes_for_parent, get_queue_entry,
+        heartbeat_queue_task, insert_task_outcome, mark_released_roots_global, mark_task_global,
         purge_old_terminal_tasks, reap_stale_tasks, release_claim, release_claims_for_worker,
         requeue_task, reset_task_to_queued, set_terminal_status_owned, update_queue_heartbeat,
     };

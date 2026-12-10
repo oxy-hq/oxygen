@@ -10,7 +10,6 @@ pub mod adopt;
 pub mod dead_letter;
 pub mod outcomes;
 pub mod queue;
-pub mod queue_stats;
 pub mod recovery;
 pub mod retry;
 
@@ -28,9 +27,6 @@ pub use queue::{
     heartbeat_queue_task, mark_released_roots_global, mark_task_global, purge_old_terminal_tasks,
     reap_stale_tasks, release_claim, release_claims_for_worker, requeue_task, reset_task_to_queued,
     set_terminal_status_owned, update_queue_heartbeat,
-};
-pub use queue_stats::{
-    DEAD_TASKS_LIMIT, QueueStats, QueueTaskRow, STALE_TASKS_LIMIT, get_queue_stats,
 };
 pub use recovery::{
     LEASE_LIVENESS_SOURCE_TYPES, STRANDED_SOURCE_TYPES, StuckRun, find_pending_global_runs,

@@ -5,13 +5,14 @@
 //! the queue stays the orchestrator's. Read-only SQL may still join across the
 //! line, in both directions:
 //!
-//! - **the orchestrator reads the run record**: the recovery selections, the
-//!   queue stats, and the release of roots
-//!   (`orchestrator/crud/{recovery, queue, queue_stats}`), with the kernel
-//!   predicate `customer_run_sql` (`metadata`) they embed;
+//! - **the orchestrator reads the run record**: the recovery selections and
+//!   the release of roots (`orchestrator/crud/{recovery, queue}`), with the
+//!   kernel predicate `customer_run_sql` (`metadata`) they embed;
 //! - **the runtime reads the queue**: the guarded run writes, which re-check
 //!   that nothing in the run's queue tree is live in the same statement
-//!   (`lifecycle/crud/{guarded, boot_cleanup}`).
+//!   (`lifecycle/crud/{guarded, boot_cleanup}`), and the queue reads the
+//!   transport serves (`queue_reads`: the run tree's outcomes, the airway
+//!   cancel's queue status, the workspace queue health, AC1f-5).
 //!
 //! When the orchestrator leaves for its own crates (AC1), a rename or drop on
 //! one side would compile on both and fail only when the statement runs. This
@@ -47,6 +48,20 @@ const RUNTIME_READS: &[(&str, &str)] = &[
     ("agentic_task_queue", "task_id"),
     ("agentic_task_queue", "root_task_id"),
     ("agentic_task_queue", "queue_status"),
+    // `queue_reads::get_queue_stats`: the join, the stale filter and
+    // `QueueTaskRow`'s columns.
+    ("agentic_task_queue", "run_id"),
+    ("agentic_task_queue", "worker_id"),
+    ("agentic_task_queue", "claim_count"),
+    ("agentic_task_queue", "max_claims"),
+    ("agentic_task_queue", "last_heartbeat"),
+    ("agentic_task_queue", "visibility_timeout_secs"),
+    ("agentic_task_queue", "created_at"),
+    ("agentic_task_queue", "updated_at"),
+    // `queue_reads::outcome_statuses_for_parent`.
+    ("agentic_task_outcomes", "child_id"),
+    ("agentic_task_outcomes", "parent_id"),
+    ("agentic_task_outcomes", "status"),
 ];
 
 async fn columns_of(db: &sea_orm::DatabaseConnection, table: &str) -> BTreeSet<String> {
@@ -104,6 +119,6 @@ async fn every_queue_column_the_runtime_reads_exists() {
     let missing = missing(&db, RUNTIME_READS).await;
     assert!(
         missing.is_empty(),
-        "the runtime's guarded run writes read queue columns the migrations no longer have: {missing:?}"
+        "the runtime's SQL reads queue columns the migrations no longer have: {missing:?}"
     );
 }

@@ -1,4 +1,6 @@
-//! The workspace queue-health read behind `GET /coordinator/queue`.
+//! The workspace queue-health read behind `GET /coordinator/queue`. Moved out
+//! of `orchestrator/crud/queue_stats.rs` unchanged (AC1f-5); the parent module
+//! says why it lives here.
 
 use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement};
 

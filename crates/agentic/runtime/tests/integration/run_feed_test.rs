@@ -317,7 +317,7 @@ async fn queue_health_neither_counts_nor_lists_a_staff_runs_task() {
         }
     }
 
-    let stats = crud::get_queue_stats(&db, s.workspace)
+    let stats = agentic_runtime::queue_reads::get_queue_stats(&db, s.workspace)
         .await
         .expect("get_queue_stats");
     assert_eq!(

@@ -468,7 +468,7 @@ pub async fn stream_events(
     // like a slow UI with no error anywhere. There is no compile-time link
     // between the enqueue scope and this list — if you are moving a submit to
     // `Global`, this is the second place to change.
-    let driver_may_be_remote = source_type == agentic_runtime::coordinator::AIRWAY_SOURCE_TYPE;
+    let driver_may_be_remote = agentic_runtime::airway::is_airway_source_type(&source_type);
 
     // May the driver be in another process? Two ways, and `source_type` alone
     // covers just one: a kind that is enqueued `Global`, or a stream holding
