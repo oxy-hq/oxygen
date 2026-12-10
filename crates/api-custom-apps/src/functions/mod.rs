@@ -16,12 +16,6 @@ pub(crate) mod custom_apps_telemetry;
 // The production `FunctionProjectContext` and `FunctionQueryExecutor` are
 // `oxy-server`'s (`surface_contexts::custom_apps`, domain S3-7).
 pub mod function_runtime;
-/// The adapter the notification write path's inbox port takes
-/// (`oxy_notifications::ports::InboxWriter`), for `ctx.notify` and the
-/// console's test notification. Out of the `oltp` group with custom-apps split
-/// C5-prep.
-pub mod notification_inbox;
-pub(crate) mod notify_ports;
 /// The org directory `ctx.org.*` reads (out of the `serve` group with
 /// custom-apps split B5: the host is its one caller).
 pub mod org_directory;

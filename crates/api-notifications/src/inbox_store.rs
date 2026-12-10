@@ -6,7 +6,8 @@
 //! surface never imports another (S3) and this crate already reads the same
 //! store ([`crate::inbox_view`]). It only translates the store's answer; what is
 //! written, and when, is decided in `oxy_notifications::send`.
-//! `oxy-api-custom-apps` holds the same adapter for its own sends.
+//! The function host's `ctx.notify` and the console's test notification
+//! write through it too, by way of `oxy-server`.
 
 use async_trait::async_trait;
 use oxy_notifications::ports::{InboxContent, InboxWriteError, InboxWriter};

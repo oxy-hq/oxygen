@@ -248,12 +248,7 @@ async fn workspace_with(databases: &str, destinations: &[&str], with_reasons: bo
         function_ctx(&project),
         Arc::new(NoQueries),
         // Only a write that lands after the invocation ends touches it.
-        (
-            sea_orm::DatabaseConnection::default(),
-            crate::usage_sink(),
-            crate::app_events_host(),
-            crate::env_homes(),
-        ),
+        (sea_orm::DatabaseConnection::default(), crate::host_ports()),
         destinations.iter().map(|d| d.to_string()).collect(),
         Uuid::new_v4(),
         Uuid::new_v4(),

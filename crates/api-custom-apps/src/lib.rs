@@ -89,8 +89,8 @@ pub use admin::custom_apps_agent_refusal;
 // routes arrive in [`routes`] as [`BuildCheckRoutes`].
 pub(crate) use functions::app_function_agent;
 pub use functions::{
-    app_function_executor, custom_apps_functions, function_runtime, notification_inbox,
-    org_directory, staging_held, webhooks, write_record_audit,
+    app_function_executor, custom_apps_functions, function_runtime, org_directory, staging_held,
+    webhooks, write_record_audit,
 };
 
 // ── the names the moved modules reach their neighbours by ─────────────────────

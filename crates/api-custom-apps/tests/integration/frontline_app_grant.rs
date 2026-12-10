@@ -276,7 +276,9 @@ async fn the_directory_names_whoever_can_reach_this_app() {
     enrol(&db, fx.org, ungranted, "active").await;
 
     async fn names(db: &DatabaseConnection, org: Uuid, app: Uuid) -> Vec<String> {
-        org_directory(db, org, app).await.expect("directory")["people"]
+        org_directory((db, &*crate::host_ports().notifications), org, app)
+            .await
+            .expect("directory")["people"]
             .as_array()
             .expect("people array")
             .iter()

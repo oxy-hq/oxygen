@@ -9,10 +9,12 @@
 //! frontline tests do).
 //!
 //! Up from `oxy_custom_apps::org_directory` (depth D5): it reads app-core's
-//! `audience` and `operating_graph`, and `oxy-custom-apps` no longer depends on
+//! `operating_graph`, and `oxy-custom-apps` no longer depends on
 //! `oxy-surface-core`. The operating-graph tests reach it without the isolate.
+//! Who is in an app's audience is notifications' rule, read through its
+//! `AppNotifications` driver port (notifications contracts PR3).
 
-use oxy_notifications::audience::{Audience, app_audience};
+use oxy_notifications_contracts::app::{AppAudience, AppNotifications};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -31,13 +33,16 @@ pub async fn org_places_directory(
 /// `ctx.org.assignments()`'s query: every assignment held by somebody in the
 /// app's audience, with the names a screen shows.
 pub async fn org_assignments_directory(
-    db: &DatabaseConnection,
+    (db, notifications): (
+        &DatabaseConnection,
+        &dyn AppNotifications<DatabaseConnection>,
+    ),
     org_id: Uuid,
     app_id: Uuid,
 ) -> Result<serde_json::Value, String> {
     use oxy_surface_core::operating_graph::dto::AssignmentsQuery;
     use oxy_surface_core::operating_graph::readers as assignments;
-    let audience = app_audience(db, org_id, app_id).await?.ids;
+    let audience = notifications.audience(db, org_id, app_id).await?.ids;
     let rows: Vec<_> = assignments::rows(db, org_id, &AssignmentsQuery::default())
         .await
         .map_err(|e| format!("ctx.org.assignments: {e}"))?
@@ -58,7 +63,10 @@ pub async fn org_assignments_directory(
 }
 
 pub async fn org_directory(
-    db: &DatabaseConnection,
+    (db, notifications): (
+        &DatabaseConnection,
+        &dyn AppNotifications<DatabaseConnection>,
+    ),
     org_id: Uuid,
     app_id: Uuid,
 ) -> Result<serde_json::Value, String> {
@@ -68,10 +76,10 @@ pub async fn org_directory(
     // WHO is in the directory is `app_audience`'s decision — the one rule
     // `people()` and `assignments()` share. This function only decorates:
     // a name, an org role for a member, `kind` for both.
-    let Audience {
+    let AppAudience {
         ids: audience,
         mut members,
-    } = app_audience(db, org_id, app_id).await?;
+    } = notifications.audience(db, org_id, app_id).await?;
     members.sort_by_key(|m| m.user_id);
 
     // The members' names, one batch; the membership rows came with the
@@ -95,7 +103,7 @@ pub async fn org_directory(
             Some(serde_json::json!({
                 "id": m.user_id.to_string(),
                 "name": name,
-                "role": m.role.as_str(),
+                "role": m.role,
                 "kind": "member",
             }))
         })

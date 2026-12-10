@@ -124,6 +124,7 @@ impl Delivery<'_> {
     async fn start(&self) -> Result<(OxyEvent, DeliveryInfo, Option<Invoker>), TaskOutcome> {
         match self
             .job
+            .ports
             .app_events
             .begin_delivery(&self.job.db, self.id)
             .await

@@ -49,12 +49,7 @@ async fn loaders_answer(app: &OltpApp) -> Value {
     )
     .await
     .expect("the build is stored");
-    let host = DecisionHost::new(
-        crate::query_executor(),
-        crate::usage_sink(),
-        crate::app_events_host(),
-        crate::env_homes(),
-    );
+    let host = DecisionHost::new(crate::query_executor(), crate::host_ports());
     let opened = host
         .open(OpenDecisionModule {
             org_id: app.t.org_id,

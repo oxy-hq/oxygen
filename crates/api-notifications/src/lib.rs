@@ -109,6 +109,7 @@ pub mod operators;
 pub mod platform;
 pub mod preferences;
 pub mod push_routing;
+pub mod role_assignments;
 pub mod scope_mutes;
 pub mod send;
 pub mod settings;

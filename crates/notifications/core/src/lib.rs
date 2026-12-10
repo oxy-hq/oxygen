@@ -33,5 +33,6 @@ pub mod platform;
 pub mod ports;
 pub mod recipients;
 pub mod send;
+pub mod service;
 pub mod task;
 pub use oxy_notifications_contracts::widgets;

@@ -120,13 +120,11 @@ pub(super) fn register(
             // The shared data-plane query executor, as a trait object, so the
             // function module never imports `data_plane::query`.
             executor: crate::custom_apps_seams::query_executor(drivers),
-            // Where `ctx.platform.facts` reads page views (CA8).
-            usage_sink: crate::custom_apps_seams::custom_apps_usage_sink(),
-            // App events, as a run's host and an event delivery's start reach
-            // them (custom-apps split C5-prep).
-            app_events: crate::custom_apps_seams::custom_apps_app_events_host(),
-            // Where a sandbox's own OLTP branch is read from (C6-prep).
-            env_homes: crate::custom_apps_environment_seams::custom_apps_env_branch_homes(),
+            // The usage sink `ctx.platform.facts` reads page views through
+            // (CA8), app events as a run's host and an event delivery's start
+            // reach them (C5-prep), the sandbox branch homes (C6-prep) and
+            // notifications (notifications contracts PR3).
+            ports: crate::custom_apps_seams::custom_apps_host_ports(),
         }),
     );
     // A workspace preview's Airway sample, queued by the run queue's step.

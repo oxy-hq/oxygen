@@ -137,15 +137,10 @@ pub struct AppFunctionTaskExecutor {
     /// query executor as a trait object (`DataPlaneQueryExecutor`, built by
     /// `oxy-server`), so the function module never imports `data_plane::query`.
     pub executor: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-    /// Where a function's `ctx.platform.facts` reads page views (CA8).
-    pub usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-    /// App events, as a run's host and an event delivery's start reach them
-    /// (custom-apps split C5-prep).
-    pub app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
-    /// Where a sandbox's own OLTP branch is read from
-    /// (`env_policy::EnvBranchHomes`); set by `oxy-server` to
-    /// `custom_apps_env_branch_homes()`.
-    pub env_homes: std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
+    /// The ports a run's host reaches (the usage sink, app events, which an
+    /// event delivery's start reaches too, the sandbox branch homes and
+    /// notifications), each `oxy-server`'s one adapter.
+    pub ports: crate::custom_apps_functions::host::HostPorts,
 }
 
 #[async_trait]
@@ -203,9 +198,7 @@ impl AppFunctionTaskExecutor {
             db: self.db.clone(),
             preagg: self.preagg.clone(),
             executor: self.executor.clone(),
-            usage_sink: self.usage_sink.clone(),
-            app_events: self.app_events.clone(),
-            env_homes: self.env_homes.clone(),
+            ports: self.ports.clone(),
             app_id,
             environment,
             credential_token_id,
@@ -257,9 +250,7 @@ struct JobArgs {
     db: DatabaseConnection,
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     executor: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-    usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-    app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
-    env_homes: std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
+    ports: crate::custom_apps_functions::host::HostPorts,
     app_id: uuid::Uuid,
     environment: AppEnvironment,
     credential_token_id: Option<uuid::Uuid>,
@@ -358,12 +349,7 @@ async fn run_function(
         // Stream the run's log lines onto the run's event log so a
         // scheduled/manual function's output is persisted + observable.
         Some(job.event_tx.clone()),
-        (
-            job.executor.clone(),
-            job.usage_sink.clone(),
-            job.app_events.clone(),
-            job.env_homes.clone(),
-        ),
+        (job.executor.clone(), job.ports.clone()),
         job.preagg.clone(),
     )
     .await?;

@@ -23,12 +23,9 @@ use crate::audience::app_audience;
 /// names the same team for every row is caught here rather than in an inbox.
 pub const MAX_RECIPIENTS: usize = 500;
 
-/// A target that reached nobody, and why — returned to the app as it named it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Skipped {
-    pub target: Value,
-    pub reason: &'static str,
-}
+/// A target that reached nobody, and why: the driver port's type
+/// (`oxy_notifications_contracts::app`), kept at its old path.
+pub use oxy_notifications_contracts::app::Skipped;
 
 /// Distinct user ids in the order their targets named them, and the targets
 /// that named nobody. `roles` reads who holds a role (the operating graph,

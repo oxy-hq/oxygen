@@ -17,8 +17,9 @@
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use serde_json::{Value, json};
 
+use sha2::{Digest, Sha256};
+
 use super::ProjectFunctionHost;
-use oxy_notifications::send::key_hash;
 
 /// What a claim found.
 pub(super) enum EmailClaim {
@@ -30,7 +31,7 @@ pub(super) enum EmailClaim {
 
 impl ProjectFunctionHost {
     pub(super) async fn claim_email_key(&self, key: &str) -> Result<EmailClaim, String> {
-        let hash = key_hash(key);
+        let hash = sha256_hex(key);
         let environment = self.policy.environment().name();
         let inserted = self
             .db
@@ -103,4 +104,10 @@ impl ProjectFunctionHost {
             tracing::warn!(app = %self.app_id, error = %e, "could not settle an email idempotency claim");
         }
     }
+}
+
+/// Hex SHA-256 of an app's idempotency key: what `app_email_sends` keeps, never
+/// the key, which is the app's text. This table's own, so computed here.
+fn sha256_hex(key: &str) -> String {
+    hex::encode(Sha256::digest(key.as_bytes()))
 }

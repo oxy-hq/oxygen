@@ -136,10 +136,11 @@ pub(crate) fn app_data_stores() -> Arc<dyn AppDataStores> {
     })
 }
 
-/// The inbox the console's test notification writes through: `ctx.notify`'s
-/// own writer.
+/// The inbox the console's test notification writes through: the one
+/// adapter of the port, `oxy-api-notifications`' (which `ctx.notify` writes
+/// through too, by way of `NotificationService`).
 pub(crate) fn notification_inbox() -> Arc<dyn oxy_notifications::ports::InboxWriter> {
-    Arc::new(oxy_api_custom_apps::notification_inbox::OltpInbox)
+    Arc::new(oxy_api_notifications::inbox_store::OltpInbox)
 }
 
 /// [`AppDataStores`] over the function host's `oltp_connection`: the home is

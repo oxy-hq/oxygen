@@ -111,9 +111,6 @@ pub(super) struct PreparedRun {
     /// For an install, the OLTP writer named after its catalog app
     /// (`oxy_oltp::catalog_writer`); `None` for any other app.
     pub(super) install_store: Option<String>,
-    /// Where a sandbox's own OLTP branch is read from: the port the policy was
-    /// decided through, handed on to the run's host for a `ctx.call` it makes.
-    pub(super) env_homes: Arc<dyn EnvBranchHomes>,
 }
 
 /// Why a run did not reach the isolate, rendered by each door in its own
@@ -407,7 +404,6 @@ pub(super) async fn prepare(
         policy,
         artifact_js: String::from_utf8_lossy(&artifact).into_owned(),
         install_store: install_store(app, run_build),
-        env_homes: env_homes.clone(),
     })
 }
 

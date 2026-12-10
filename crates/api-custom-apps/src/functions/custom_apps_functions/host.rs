@@ -68,7 +68,7 @@ mod tx_ops;
 mod uploads;
 mod warehouse_home;
 
-pub use super::audience::{Audience, app_audience};
+pub use super::host_ports::HostPorts;
 pub use super::oltp_connection::writer_connection;
 use oxy_custom_apps_runtime::env_policy::{Capability, EnvPolicy, HeldTarget, HostOp};
 
@@ -109,6 +109,10 @@ pub struct ProjectFunctionHost {
     /// hands its callee's admission (`env_policy::EnvBranchHomes`). Required;
     /// handed in beside `db`.
     env_homes: Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
+    /// Notifications, as `ctx.notify` sends and `ctx.org.*` reads an app's
+    /// audience (the `AppNotifications` driver port). Required; handed in
+    /// beside `db`.
+    notifications: Arc<dyn oxy_notifications_contracts::app::AppNotifications<DatabaseConnection>>,
     http: reqwest::Client,
     /// §11.3 allowlist — database names `ctx.warehouse.*` may write to. Empty →
     /// the function may not write to any database (fail-closed).
@@ -515,12 +519,7 @@ impl ProjectFunctionHost {
     pub fn new(
         proj_ctx: Arc<dyn FunctionProjectContext>,
         query_exec: Arc<dyn FunctionQueryExecutor>,
-        (db, usage_sink, app_events, env_homes): (
-            DatabaseConnection,
-            Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-            Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
-            Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
-        ),
+        (db, ports): (DatabaseConnection, HostPorts),
         write_destinations: Vec<String>,
         project_id: Uuid,
         app_id: Uuid,
@@ -561,9 +560,10 @@ impl ProjectFunctionHost {
             proj_ctx,
             query_exec,
             db,
-            usage_sink,
-            app_events,
-            env_homes,
+            usage_sink: ports.usage_sink,
+            app_events: ports.app_events,
+            env_homes: ports.env_homes,
+            notifications: ports.notifications,
             write_destinations,
             project_id,
             app_id,
@@ -1425,9 +1425,13 @@ impl FunctionHost for ProjectFunctionHost {
     /// function, so a manifest cannot point this at another tenant.
     async fn org_people(&self) -> Result<serde_json::Value, HostError> {
         // The `org.read` gate is the broker's (`FunctionCapabilities::refuse`).
-        org_directory(&self.db, self.org_id, self.app_id)
-            .await
-            .map_err(HostError::from)
+        org_directory(
+            (&self.db, self.notifications.as_ref()),
+            self.org_id,
+            self.app_id,
+        )
+        .await
+        .map_err(HostError::from)
     }
 
     /// `ctx.org.places()` — the org's locations, hierarchy and external ids.
@@ -1444,9 +1448,13 @@ impl FunctionHost for ProjectFunctionHost {
     /// `people()`: the assignments of people who can reach this app, which is
     /// what makes it not a widening of the directory.
     async fn org_assignments(&self) -> Result<serde_json::Value, HostError> {
-        org_assignments_directory(&self.db, self.org_id, self.app_id)
-            .await
-            .map_err(HostError::from)
+        org_assignments_directory(
+            (&self.db, self.notifications.as_ref()),
+            self.org_id,
+            self.app_id,
+        )
+        .await
+        .map_err(HostError::from)
     }
 
     /// `ctx.platform.facts(opts)` — ids and counts about every org on the

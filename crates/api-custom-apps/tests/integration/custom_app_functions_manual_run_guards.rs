@@ -243,9 +243,14 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&server, "custom_apps_function_invoker")
-            .contains("HostFunctionInvoker::new(query_exec,custom_apps_usage_sink()"),
+            .contains("HostFunctionInvoker::new(query_exec,custom_apps_host_ports()"),
         "`custom_apps_seams::custom_apps_function_invoker` no longer builds the function host \
-         over the executor it is handed and the binary's usage sink (`custom_apps_usage_sink()`)"
+         over the executor it is handed and the binary's host ports (`custom_apps_host_ports()`)"
+    );
+    assert!(
+        fn_body(&server, "custom_apps_host_ports").contains("usage_sink:custom_apps_usage_sink(),"),
+        "`custom_apps_seams::custom_apps_host_ports` no longer hands the function host the \
+         binary's usage sink (`custom_apps_usage_sink()`)"
     );
     assert!(
         fn_body(&server, "query_executor").contains(
@@ -302,9 +307,14 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&tests, "function_invoker")
-            .contains("HostFunctionInvoker::new(query_exec,usage_sink()"),
+            .contains("HostFunctionInvoker::new(query_exec,host_ports()"),
         "the tests' `function_invoker()` no longer builds production's function host \
          (`oxy_server::function_invoker::HostFunctionInvoker`)"
+    );
+    assert!(
+        fn_body(&tests, "host_ports").contains("oxy_server::custom_apps_host_ports()"),
+        "the tests' `host_ports()` no longer hands the host production's ports \
+         (`oxy_server::custom_apps_host_ports()`)"
     );
 }
 

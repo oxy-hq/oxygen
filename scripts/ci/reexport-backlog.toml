@@ -231,10 +231,6 @@ allowed = [
   "oxy-api-custom-apps-publish::custom_apps_publish <- oxy_custom_apps::catalog::CATALOG_INSTALL_CODE",
   "oxy-api-custom-apps::admin::custom_apps_gates <- oxy_custom_apps::gate::CustomAppContext",
   "oxy-api-custom-apps::admin::custom_apps_gates <- oxy_custom_apps::gate::frontline_worker_with_app_grant",
-  # oxy-api-custom-apps -> oxy-notifications (1): the surface over a lower crate: old
-  # paths kept when the code moved down to oxy-notifications. Remove: callers import
-  # from oxy-notifications.
-  "oxy-api-custom-apps::functions::custom_apps_functions <- oxy_notifications::audience",
   # oxy-api-custom-apps-agent -> agentic-runtime (1): the surface over a lower crate:
   # old paths kept when the code moved down to agentic-runtime. Remove: callers import
   # from agentic-runtime.

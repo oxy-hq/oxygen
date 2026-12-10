@@ -3,8 +3,8 @@
 //! host config (`oxy_host_dispatch`), for the link an email or a Slack message
 //! carries ([`crate::channels`]).
 //!
-//! A surface never imports another (S3), so `oxy-api-custom-apps` holds the
-//! same adapter for its own sends. It only reads the host config; what the
+//! The function host's `ctx.notify` reaches it too, through the
+//! `NotificationService` `oxy-server` builds over it. It only reads the host config; what the
 //! link is, is decided in `oxy_notifications::links`.
 
 use oxy_host_dispatch::custom_apps_host_dispatch::{admin_base_url, environment_url_for};

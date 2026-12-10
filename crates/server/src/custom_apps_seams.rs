@@ -503,10 +503,20 @@ pub fn custom_apps_function_invoker(
 ) -> Arc<dyn oxy_api_custom_apps_serve::function_request::FunctionInvoker> {
     Arc::new(crate::function_invoker::HostFunctionInvoker::new(
         query_exec,
-        custom_apps_usage_sink(),
-        custom_apps_app_events_host(),
-        custom_apps_env_branch_homes(),
+        custom_apps_host_ports(),
     ))
+}
+
+/// The ports every function host carries, each this binary's one adapter:
+/// the usage sink, app events, the sandbox branch homes and notifications
+/// (`oxy_api_custom_apps::custom_apps_functions::host::HostPorts`).
+pub fn custom_apps_host_ports() -> oxy_api_custom_apps::custom_apps_functions::host::HostPorts {
+    oxy_api_custom_apps::custom_apps_functions::host::HostPorts {
+        usage_sink: custom_apps_usage_sink(),
+        app_events: custom_apps_app_events_host(),
+        env_homes: custom_apps_env_branch_homes(),
+        notifications: crate::notifications_ports::app_notifications(),
+    }
 }
 
 /// The relay a function invocation this pod cannot run takes to the Factory
@@ -534,9 +544,7 @@ pub(crate) fn decision_host(
 ) -> Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost> {
     oxy_api_custom_apps::function_runtime::decision_host(
         query_executor(drivers),
-        custom_apps_usage_sink(),
-        custom_apps_app_events_host(),
-        custom_apps_env_branch_homes(),
+        custom_apps_host_ports(),
     )
 }
 

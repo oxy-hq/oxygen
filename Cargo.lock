@@ -7655,6 +7655,7 @@ dependencies = [
  "oxy-host-dispatch",
  "oxy-http",
  "oxy-notifications",
+ "oxy-notifications-contracts",
  "oxy-observability",
  "oxy-oltp",
  "oxy-platform",
@@ -9714,6 +9715,7 @@ dependencies = [
  "once_cell",
  "oxy-notifications-contracts",
  "oxy-shared",
+ "proptest",
  "sea-orm",
  "serde",
  "serde_json",
@@ -9728,9 +9730,11 @@ dependencies = [
 name = "oxy-notifications-contracts"
 version = "0.5.164"
 dependencies = [
+ "async-trait",
  "chrono",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "uuid",
  "workspace-hack",
 ]
@@ -9975,6 +9979,7 @@ dependencies = [
  "oxy-identity",
  "oxy-metric-monitoring",
  "oxy-notifications",
+ "oxy-notifications-contracts",
  "oxy-observability",
  "oxy-oltp",
  "oxy-platform",

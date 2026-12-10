@@ -24,8 +24,6 @@ mod artifact_cache;
 /// Drift guard: `oxyc`'s copy of the capability gates
 /// (`sdk/cli/src/publish/capabilities.ts`) names exactly the fields of
 /// `FunctionCapabilities`. Text scans of `host.rs` and the TypeScript.
-/// Who can reach an app — the rule `ctx.org.*` and `ctx.notify` share.
-pub use oxy_notifications::audience;
 /// `x-oxy-live-build` on every `/fn` answer, and `409 ClientBuildStale` for a
 /// stale page's call to a function the live build lacks.
 mod build_handshake;
@@ -79,6 +77,8 @@ mod host_contract_gen;
 /// The kind-first `error.type` of a failed host call, over `host_call_attrs`'s
 /// text classification.
 mod host_error_class;
+/// The ports every function host carries (`host::HostPorts`).
+mod host_ports;
 /// How many invocations may run at once, globally and per org. Bounds the
 /// thread and heap count the per-isolate ceiling cannot.
 pub mod limits;
@@ -633,17 +633,14 @@ pub struct RouteInvocation<'a> {
     pub headers: &'a HeaderMap,
     pub body: &'a axum::body::Bytes,
     pub function_name: &'a str,
-    /// The query executor, the usage sink and the Layer-1 preagg cache
-    /// (default: no rollup short-circuit, so `ctx.semantic` compiles to
-    /// warehouse SQL), as the serve route was handed them.
+    /// The query executor and the Layer-1 preagg cache (default: no rollup
+    /// short-circuit, so `ctx.semantic` compiles to warehouse SQL), as the
+    /// serve route was handed them.
     pub query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
-    pub usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-    /// App events, as the host reaches them (custom-apps split C5-prep).
-    pub app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
-    /// Where a sandbox's own OLTP branch is read from
-    /// (`env_policy::EnvBranchHomes`), as the serve route was handed it.
-    pub env_homes: std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
+    /// The ports the host reaches: the usage sink, app events, the sandbox
+    /// branch homes and notifications ([`host::HostPorts`]).
+    pub ports: host::HostPorts,
 }
 
 /// Admit, run and answer a route call the serve route has authenticated and
@@ -670,10 +667,8 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
         body,
         function_name,
         query_exec,
-        usage_sink,
-        app_events,
         preagg,
-        env_homes,
+        ports,
     } = invocation;
     let app = &outcome.app;
     let request = RouteRequest {
@@ -699,7 +694,7 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
         let call = admit_route_call(&db, &outcome, &admitted, &request).await?;
         let admission = admitted.admission.clone();
         let prepared = pipeline::prepare(
-            (&db, &env_homes),
+            (&db, &ports.env_homes),
             app,
             admission,
             admitted.build(),
@@ -723,8 +718,7 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
             call: &call,
             invocation_id,
             query_exec,
-            usage_sink,
-            app_events,
+            ports,
             preagg,
             query: query.as_mut().map(read_plane::route::QueryRun::run_input),
         };
@@ -928,8 +922,7 @@ struct RouteRun<'a> {
     call: &'a RouteCall<'a>,
     invocation_id: Uuid,
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
-    usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-    app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+    ports: host::HostPorts,
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// Set for a query-mode call: what its lookup resolved.
     query: Option<read_plane::route::RunInput>,
@@ -988,9 +981,7 @@ async fn isolate_route(
     let args = RunArgs {
         db: run.db,
         query_exec: run.query_exec,
-        usage_sink: run.usage_sink,
-        app_events: run.app_events,
-        env_homes: prepared.env_homes.clone(),
+        ports: run.ports,
         app,
         caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
@@ -1176,13 +1167,11 @@ pub(crate) async fn run_scheduled_function(
     input: Vec<u8>,
     cancel: tokio_util::sync::CancellationToken,
     events: Option<RunEventSink>,
-    // The query executor, the usage sink, app events and the sandbox branch
-    // homes, from the node draining the queue.
-    (query_exec, usage_sink, app_events, env_homes): (
+    // The query executor and the host's ports, from the node draining the
+    // queue.
+    (query_exec, ports): (
         std::sync::Arc<dyn seam::FunctionQueryExecutor>,
-        std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-        std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
-        std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
+        host::HostPorts,
     ),
     // Layer-1 preagg cache from the node draining the queue, so a scheduled
     // `ctx.semantic` resolves rollups like its HTTP-invoked twin.
@@ -1207,7 +1196,7 @@ pub(crate) async fn run_scheduled_function(
     .map_err(|e| e.into_message(function_name))?;
     let admission = admitted.admission.clone();
     let prepared = pipeline::prepare(
-        (db, &env_homes),
+        (db, &ports.env_homes),
         &app,
         admission,
         admitted.build(),
@@ -1255,8 +1244,7 @@ pub(crate) async fn run_scheduled_function(
         invocation_id,
         cancel,
         query_exec,
-        usage_sink,
-        app_events,
+        ports,
         preagg,
         event_run,
         call: None,
@@ -1339,8 +1327,7 @@ struct QueuedRun<'a> {
     invocation_id: Uuid,
     cancel: tokio_util::sync::CancellationToken,
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
-    usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-    app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
+    ports: host::HostPorts,
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     event_run: Option<EventRun>,
     /// Set for another app's `ctx.apps.call` (`call_run`).
@@ -1466,9 +1453,7 @@ fn system_run_args<'a>(
     RunArgs {
         db: run.db,
         query_exec: run.query_exec,
-        usage_sink: run.usage_sink,
-        app_events: run.app_events,
-        env_homes: prepared.env_homes.clone(),
+        ports: run.ports,
         app,
         caps: prepared.capabilities(manifest, app),
         artifact_js: prepared.artifact_js,
@@ -1649,12 +1634,10 @@ struct RunArgs<'a> {
     /// Runs `ctx.query`/`ctx.queryStream`; injected at the composition root so
     /// the runtime depends on the trait, not on `data_plane::query`.
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
-    /// The usage sink `ctx.platform.facts` reads page views through (CA8).
-    usage_sink: std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-    app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
-    /// Where a sandbox's own OLTP branch is read from, for a `ctx.call` the
-    /// run makes (`env_policy::EnvBranchHomes`).
-    env_homes: std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
+    /// The ports the host reaches: the usage sink `ctx.platform.facts` reads
+    /// page views through (CA8), app events, the sandbox branch homes a
+    /// `ctx.call` the run makes reads, and notifications.
+    ports: host::HostPorts,
     app: &'a entity::apps::Model,
     artifact_js: String,
     body: Vec<u8>,
@@ -1744,22 +1727,9 @@ struct RunArgs<'a> {
 }
 
 impl RunArgs<'_> {
-    /// The platform database, the usage sink, app events and the sandbox
-    /// branch homes, as the host takes them.
-    fn store(
-        &self,
-    ) -> (
-        sea_orm::DatabaseConnection,
-        std::sync::Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink>,
-        std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
-        std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
-    ) {
-        (
-            self.db.clone(),
-            self.usage_sink.clone(),
-            self.app_events.clone(),
-            self.env_homes.clone(),
-        )
+    /// The platform database and the ports, as the host takes them.
+    fn store(&self) -> (sea_orm::DatabaseConnection, host::HostPorts) {
+        (self.db.clone(), self.ports.clone())
     }
 }
 

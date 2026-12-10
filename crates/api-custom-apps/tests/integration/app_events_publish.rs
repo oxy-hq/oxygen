@@ -374,12 +374,7 @@ impl Publisher {
             ProjectFunctionHost::new(
                 project.ctx(),
                 crate::query_executor(),
-                (
-                    self.t.db.clone(),
-                    crate::usage_sink(),
-                    crate::app_events_host(),
-                    crate::env_homes(),
-                ),
+                (self.t.db.clone(), crate::host_ports()),
                 Vec::new(),
                 self.workspace,
                 self.app_id,

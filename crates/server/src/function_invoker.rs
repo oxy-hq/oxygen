@@ -8,38 +8,23 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use axum::response::Response;
+use oxy_api_custom_apps::custom_apps_functions::host::HostPorts;
 use oxy_api_custom_apps::custom_apps_functions::{RouteInvocation, invoke_admitted};
 use oxy_api_custom_apps_serve::function_request::{FunctionCall, FunctionInvoker};
-use oxy_custom_apps::usage_airhouse::UsageSink;
-use oxy_custom_apps_data::ports::AppEventsHost;
-use oxy_custom_apps_runtime::env_policy::EnvBranchHomes;
 use oxy_surface_core::function_seam::FunctionQueryExecutor;
 
 /// Runs a placed call on the function host, over the data plane a function's
-/// `ctx.query` reads through, the usage sink `ctx.platform.facts` reads, and
-/// app events as the host reaches them (custom-apps split C5-prep).
+/// `ctx.query` reads through and the ports every host carries (the usage
+/// sink, app events, the sandbox branch homes and notifications).
 pub struct HostFunctionInvoker {
     query_exec: Arc<dyn FunctionQueryExecutor>,
-    usage_sink: Arc<dyn UsageSink>,
-    app_events: Arc<dyn AppEventsHost>,
-    env_homes: Arc<dyn EnvBranchHomes>,
+    ports: HostPorts,
 }
 
 impl HostFunctionInvoker {
-    /// `env_homes` is where a sandbox's own OLTP branch is read from
-    /// (`custom_apps_env_branch_homes()`).
-    pub fn new(
-        query_exec: Arc<dyn FunctionQueryExecutor>,
-        usage_sink: Arc<dyn UsageSink>,
-        app_events: Arc<dyn AppEventsHost>,
-        env_homes: Arc<dyn EnvBranchHomes>,
-    ) -> Self {
-        Self {
-            query_exec,
-            usage_sink,
-            app_events,
-            env_homes,
-        }
+    /// `ports` is `custom_apps_host_ports()`.
+    pub fn new(query_exec: Arc<dyn FunctionQueryExecutor>, ports: HostPorts) -> Self {
+        Self { query_exec, ports }
     }
 }
 
@@ -67,10 +52,8 @@ impl FunctionInvoker for HostFunctionInvoker {
             body,
             function_name,
             query_exec: self.query_exec.clone(),
-            usage_sink: self.usage_sink.clone(),
-            app_events: self.app_events.clone(),
             preagg,
-            env_homes: self.env_homes.clone(),
+            ports: self.ports.clone(),
         })
         .await
     }

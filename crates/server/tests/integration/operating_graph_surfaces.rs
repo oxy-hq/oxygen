@@ -12,11 +12,34 @@ use oxy_api_custom_apps::org_directory::{org_assignments_directory, org_places_d
 use oxy_api_operating_graph::locations as places;
 use oxy_surface_core::operating_graph::assignments;
 use oxy_surface_core::operating_graph::dto::{AssignmentSpec, UpdateLocation};
-use sea_orm::{ActiveModelTrait, ActiveValue};
+use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
 
 use crate::common::{Schema, fresh_db};
 use crate::operating_graph_fixture::*;
+
+/// Notifications' audience rule, as production wires it
+/// (`oxy_server::notifications_ports::app_notifications`), over the test's
+/// own database.
+fn audience() -> std::sync::Arc<
+    dyn oxy_notifications_contracts::app::AppNotifications<sea_orm::DatabaseConnection>,
+> {
+    oxy_server::notifications_ports::app_notifications()
+}
+
+/// `ctx.org.assignments()` for `app` of `org`.
+async fn assignments_of(db: &DatabaseConnection, org: Uuid, app: Uuid) -> serde_json::Value {
+    org_assignments_directory((db, &*audience()), org, app)
+        .await
+        .expect("assignments")
+}
+
+/// `ctx.org.people()` for `app` of `org`.
+async fn people_of(db: &DatabaseConnection, org: Uuid, app: Uuid) -> serde_json::Value {
+    oxy_api_custom_apps::org_directory::org_directory((db, &*audience()), org, app)
+        .await
+        .expect("people")
+}
 
 #[tokio::test]
 async fn a_function_reads_the_registry_whole_and_the_roster_by_audience() {
@@ -52,9 +75,7 @@ async fn a_function_reads_the_registry_whole_and_the_roster_by_audience() {
     assert_eq!(v["places"][0]["external_ids"]["toast"], "guid-1");
 
     // assignments(): the member and the granted worker; not the ungranted one.
-    let v = org_assignments_directory(&db, fx.org, fx.app)
-        .await
-        .expect("assignments");
+    let v = assignments_of(&db, fx.org, fx.app).await;
     let names: Vec<&str> = v["assignments"]
         .as_array()
         .expect("array")
@@ -217,9 +238,7 @@ async fn review_round_two_a_taken_name_a_changed_supervisor_and_a_supervisor_out
     .insert(&db)
     .await
     .expect("grant");
-    let v = org_assignments_directory(&db, fx.org, fx.app)
-        .await
-        .expect("assignments");
+    let v = assignments_of(&db, fx.org, fx.app).await;
     let row = &v["assignments"][0];
     assert_eq!(row["user_name"], "Nia");
     assert_eq!(row["supervisor_name"], "Other Boss");
@@ -235,18 +254,14 @@ async fn review_round_two_a_taken_name_a_changed_supervisor_and_a_supervisor_out
     )
     .await
     .expect("supervisor changed to an ungranted worker");
-    let v = org_assignments_directory(&db, fx.org, fx.app)
-        .await
-        .expect("assignments");
+    let v = assignments_of(&db, fx.org, fx.app).await;
     let row = &v["assignments"][0];
     assert_eq!(row["user_name"], "Nia");
     assert_eq!(row["supervisor_id"], serde_json::Value::Null);
     assert_eq!(row["supervisor_name"], serde_json::Value::Null);
 
     // And `people()` is built on the same audience: Nia is named, Lead is not.
-    let people = oxy_api_custom_apps::org_directory::org_directory(&db, fx.org, fx.app)
-        .await
-        .expect("people");
+    let people = people_of(&db, fx.org, fx.app).await;
     let names: Vec<&str> = people["people"]
         .as_array()
         .unwrap()

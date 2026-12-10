@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
 use agentic_connector::SqlDialect;
-use oxy_notifications::input::{MAX_THREAD_CHARS, RESERVED_KIND_PREFIX};
+use oxy_notifications_contracts::input::{MAX_THREAD_CHARS, RESERVED_KIND_PREFIX};
 use oxy_oltp::schema::MAX_NAME_LEN;
 
 use super::host::FETCH_MAX_BYTES;

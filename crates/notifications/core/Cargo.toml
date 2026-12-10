@@ -33,5 +33,9 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
+[dev-dependencies]
+# `service`: the environment round trip through the driver port.
+proptest = { workspace = true }
+
 [lints]
 workspace = true

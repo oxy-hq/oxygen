@@ -2,6 +2,8 @@
 //! name when they talk to notifications, with no database, no I/O and no
 //! internal crate under it.
 //!
+//! - [`app`]: [`app::AppNotifications`], the driver port a custom app's
+//!   function host sends `ctx.notify` and reads an app's audience through.
 //! - [`input`]: what a custom app's `ctx.notify` sends, its parse and limits,
 //!   and the reserved `oxy.` kind prefix.
 //! - [`links`]: the check an app-supplied link passes.
@@ -17,6 +19,7 @@
 //! depth", the ports table) and `internal-docs/crate-tiers.md` ("Kernel
 //! purity").
 
+pub mod app;
 pub mod catalog;
 pub mod input;
 pub mod links;

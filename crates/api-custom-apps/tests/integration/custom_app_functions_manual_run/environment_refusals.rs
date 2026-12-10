@@ -217,9 +217,7 @@ async fn a_queued_task_naming_staging_for_a_function_that_is_not_a_check_is_refu
         db: t.db.clone(),
         preagg: Default::default(),
         executor: crate::query_executor(),
-        usage_sink: crate::usage_sink(),
-        app_events: crate::app_events_host(),
-        env_homes: crate::env_homes(),
+        ports: crate::host_ports(),
     };
     for function in ["plain", "was-a-check"] {
         let assignment = TaskAssignment {

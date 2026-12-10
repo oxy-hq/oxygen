@@ -11,10 +11,13 @@ edition.workspace = true
 # no internal crate and takes only `[kernel] base` libraries (no exceptions).
 # The domain core, `oxy-notifications`, re-exports it at the old paths.
 [dependencies]
+# `app::AppNotifications`, the driver port, is an async trait behind `Arc<dyn _>`.
+async-trait = { workspace = true }
 # `platform::kinds`: a test notice's moment.
 chrono = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 

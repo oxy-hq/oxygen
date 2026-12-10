@@ -75,15 +75,9 @@ impl Outgoing {
     }
 }
 
-/// What a send did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Sent {
-    /// The send's id — also the content row's.
-    pub id: Uuid,
-    pub recipients: usize,
-    /// An earlier send with the same idempotency key answered instead.
-    pub deduplicated: bool,
-}
+/// What a send did: the driver port's type (`oxy_notifications_contracts::app`),
+/// kept at its old path.
+pub use oxy_notifications_contracts::app::Sent;
 
 #[derive(Debug, thiserror::Error)]
 pub enum SendError {

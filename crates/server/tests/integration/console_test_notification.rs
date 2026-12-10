@@ -32,9 +32,9 @@ use crate::common::Schema;
 
 /// The catalogue port `oxy-server` layers onto the console's routes.
 /// The inbox the console's test notification writes through, as
-/// `oxy-server` hands it on the surface's state: `ctx.notify`'s writer.
+/// `oxy-server` hands it on the surface's state: the port's one adapter.
 fn inbox() -> &'static dyn oxy_notifications::ports::InboxWriter {
-    &oxy_api_custom_apps::notification_inbox::OltpInbox
+    &oxy_api_notifications::inbox_store::OltpInbox
 }
 
 fn live_kinds() -> &'static dyn oxy_notifications::catalog::live_kinds::LiveKinds {

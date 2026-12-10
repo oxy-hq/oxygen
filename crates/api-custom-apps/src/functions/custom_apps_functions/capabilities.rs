@@ -134,11 +134,12 @@ fn notify_kinds(
     entry: &FunctionManifestEntry,
     build: &entity::app_builds::Model,
 ) -> Option<std::collections::BTreeMap<String, bool>> {
-    let catalogue = oxy_notifications::catalog::parse::catalogue(build.manifest_json.as_ref());
+    let catalogue =
+        oxy_notifications_contracts::catalog::parse::catalogue(build.manifest_json.as_ref());
     entry.notify_kinds().map(|mut kinds| {
         for (kind, critical) in kinds.iter_mut() {
             *critical |= catalogue.kinds.get(kind).and_then(|k| k.level)
-                == Some(oxy_notifications::catalog::model::Level::Critical);
+                == Some(oxy_notifications_contracts::catalog::model::Level::Critical);
         }
         kinds
     })

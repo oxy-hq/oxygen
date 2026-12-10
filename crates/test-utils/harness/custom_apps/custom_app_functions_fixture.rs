@@ -540,16 +540,15 @@ pub(crate) fn function_invoker(
 ) -> std::sync::Arc<dyn custom_apps_serve::function_request::FunctionInvoker> {
     std::sync::Arc::new(oxy_server::function_invoker::HostFunctionInvoker::new(
         query_exec,
-        usage_sink(),
-        app_events_host(),
-        oxy_server::custom_apps_env_branch_homes(),
+        host_ports(),
     ))
 }
 
-/// Production's port onto app events (custom-apps split C5-prep), as
-/// `oxy-server`'s seam hands it to the function host and the queued job.
-pub(crate) fn app_events_host() -> std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost> {
-    oxy_server::custom_apps_app_events_host()
+/// The ports every function host carries, as production builds them
+/// (`oxy-server`'s `custom_apps_host_ports()`): the usage sink, app events,
+/// the sandbox branch homes and notifications.
+pub(crate) fn host_ports() -> oxy_api_custom_apps::custom_apps_functions::host::HostPorts {
+    oxy_server::custom_apps_host_ports()
 }
 
 /// Production's relay to the Factory (domain S2-j: `oxy-server`'s
@@ -570,14 +569,6 @@ pub(crate) fn token_audit() -> &'static dyn oxy_custom_apps::sandbox_token_audit
         std::sync::Arc<dyn oxy_custom_apps::sandbox_token_audit::SandboxTokenAudit>,
     > = std::sync::LazyLock::new(oxy_server::custom_apps_sandbox_token_audit);
     &**AUDIT
-}
-
-/// Production's sandbox branch homes (`oxy-server`'s
-/// `custom_apps_env_branch_homes()`, custom-apps split C6-prep), which every
-/// function host and queued run carries.
-pub(crate) fn env_homes() -> std::sync::Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>
-{
-    oxy_server::custom_apps_env_branch_homes()
 }
 
 /// Production's custom-app usage sink (domain CA8), which in a test process,
