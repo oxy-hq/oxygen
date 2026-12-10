@@ -19,6 +19,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::AnalyticsEvent;
+/// Kernel vocabulary (`agentic_core::analytics_events`), since the
+/// `ResultChart` event carries it; re-exported at its old path.
+pub use agentic_core::analytics_events::ChartKind;
 
 /// The most rows a chart draws. A row is one x value (per series), so this
 /// is the number of x positions, whatever the number of y columns.
@@ -27,26 +30,6 @@ pub const MAX_CHART_ROWS: usize = 500;
 const AGGREGATE_HINT: &str = "a chart draws the rows as the query returned them and sums \
     nothing: GROUP BY the x column (and the series column) in a new query, then chart that \
     result";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ChartKind {
-    Line,
-    Bar,
-    Pie,
-    Scatter,
-}
-
-impl ChartKind {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Line => "line",
-            Self::Bar => "bar",
-            Self::Pie => "pie",
-            Self::Scatter => "scatter",
-        }
-    }
-}
 
 /// What the model asks for: columns of `result_id`, by name.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

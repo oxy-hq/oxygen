@@ -41,7 +41,7 @@ use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
-use agentic_analytics::{AnalyticsEvent, ChartConfig, QuerySource};
+use agentic_core::analytics_events::{AnalyticsEvent, ChartConfig, QuerySource};
 use agentic_core::events::Event;
 use agentic_runtime::drivers::{AnalyticsRuns, EventRow, HeadlessMode, HeadlessRequest};
 use agentic_runtime::platform::PlatformContext;

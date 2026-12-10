@@ -10,6 +10,10 @@ use crate::catalog::QueryContext;
 use super::intent::AnalyticsIntent;
 use super::query_request::QueryRequestItem;
 
+/// Kernel vocabulary (`agentic_core::analytics_events`), since the
+/// `ChartRendered` event carries it; re-exported at its old path.
+pub use agentic_core::analytics_events::ChartConfig;
+
 // Spec
 
 /// The shape of the result set the query is expected to return.
@@ -282,30 +286,6 @@ impl AnalyticsResult {
             .first()
             .expect("AnalyticsResult must have at least one result set")
     }
-}
-
-/// Chart configuration produced by the Interpret stage when the LLM decides
-/// a visualisation would help answer the question.
-///
-/// Column names must match actual columns in the query result.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ChartConfig {
-    /// Chart variant: `"line_chart"`, `"bar_chart"`, `"pie_chart"`, or `"table"`.
-    pub chart_type: String,
-    /// X-axis column name (line / bar charts).
-    pub x: Option<String>,
-    /// Y-axis column name (line / bar charts).
-    pub y: Option<String>,
-    /// Optional grouping / series column (line / bar charts).
-    pub series: Option<String>,
-    /// Category column name (pie charts).
-    pub name: Option<String>,
-    /// Value column name (pie charts).
-    pub value: Option<String>,
-    /// Optional chart title.
-    pub title: Option<String>,
-    pub x_axis_label: Option<String>,
-    pub y_axis_label: Option<String>,
 }
 
 /// A self-contained display block produced by the Interpret stage.

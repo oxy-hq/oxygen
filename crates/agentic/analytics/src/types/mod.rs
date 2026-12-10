@@ -20,7 +20,7 @@ pub use intent::{
 #[allow(unused_imports)]
 pub use query_request::{
     OrderItem, QueryRequestEnvelope, QueryRequestItem, SpecHint, StructuredFilter,
-    TimeDimensionItem,
+    TimeDimensionItem, ToQueryRequest,
 };
 pub use spec::{
     AnalyticsAnswer, AnalyticsResult, AnalyticsSolution, ChartConfig, DisplayBlock, QueryResultSet,

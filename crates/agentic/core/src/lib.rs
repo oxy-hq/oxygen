@@ -30,6 +30,9 @@ pub mod airway_request;
 /// [`airway_reset::ResetSchemaError`] and the cursor-reset vocabulary an airway
 /// reset answers with (domain R5, from `agentic-ports`).
 pub mod airway_reset;
+/// The analytics domain's event and chart vocabulary (domain backlog,
+/// `oxy-api-slack -> agentic-analytics`).
+pub mod analytics_events;
 /// [`app_function_task::AppFunctionTask`], the payload of a queued app-function
 /// run (domain R5, from `agentic-ports`).
 pub mod app_function_task;

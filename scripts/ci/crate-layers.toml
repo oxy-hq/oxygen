@@ -372,7 +372,6 @@ allowed = [
   "oxy-api-observability -> oxy-usage-report",  # fix: pure llm_usage module to the kernel
   "oxy-api-previews -> agentic-airway",  # fix: schema_compat and preview move to the kernel or oxy-previews, or an ACL port
   "oxy-api-previews -> agentic-automation",  # fix: pure variables and preview_names to the kernel or oxy-previews
-  "oxy-api-slack -> agentic-analytics",  # fix: event and chart vocabulary to the kernel (agentic-core or oxy-exec-types)
   "oxy-api-tenancy -> oxy-custom-apps",  # fix: access-cache and app-resolution invalidation port in the kernel (cluster A)
   "oxy-api-workspace-config -> oxy-custom-apps",  # fix: secret grants/audit move to oxy-platform (org secret store) or oxy-access
   "oxy-api-workspace-health -> agentic-analytics",  # fix: MetricTreeRunner behind a driver port in agentic-runtime AgenticDrivers

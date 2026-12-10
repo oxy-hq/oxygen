@@ -412,7 +412,7 @@ impl AnalyticsSolver {
             )
             .await;
 
-            let query_request = semantic_query.to_query_request();
+            let query_request = crate::types::ToQueryRequest::to_query_request(&semantic_query);
             match self.catalog.engine().compile_query(&query_request) {
                 Ok(result) => {
                     let sql = crate::airlayer_compat::substitute_params(

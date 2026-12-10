@@ -29,8 +29,7 @@ oxy-platform = { workspace = true }    # database client, the secret stores
 oxy-authn = { workspace = true }      # OptionalAuthenticatedUser on the link landing page
 oxy-shared = { workspace = true }    # OxyError, fleet_role::RouteRoleDecl
 entity = { workspace = true }
-agentic-analytics = { workspace = true }
-agentic-core = { workspace = true }
+agentic-core = { workspace = true }  # the analytics event vocabulary the bridge decodes (`analytics_events`)
 agentic-runtime = { workspace = true }    # the run's headless driver port + PlatformContext
 
 async-trait = { workspace = true }

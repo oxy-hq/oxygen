@@ -2,6 +2,12 @@
 
 use serde::{Deserialize, Serialize};
 
+// The query structure is kernel vocabulary (`agentic_core::analytics_events`),
+// since the analytics events carry it; re-exported at its old path.
+pub use agentic_core::analytics_events::{
+    OrderItem, QueryRequestItem, StructuredFilter, TimeDimensionItem,
+};
+
 /// Confirmed query structure from a prior Specifying attempt.
 ///
 /// Uses the airlayer `QueryRequestItem` grammar (measures, dimensions,
@@ -20,68 +26,15 @@ pub struct QueryRequestEnvelope {
     pub specs: Vec<QueryRequestItem>,
 }
 
-/// A single query spec in airlayer-native format.
-///
-/// Mirrors `oxy_airlayer_compat::engine::query::QueryRequest` but includes an
-/// `assumptions` field for human review and uses owned deserialization types.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-pub struct QueryRequestItem {
-    /// Measure members to aggregate (e.g. `["orders.total_revenue"]`).
-    #[serde(default)]
-    pub measures: Vec<String>,
-    /// Non-time dimension members to group by (e.g. `["orders.status"]`).
-    #[serde(default)]
-    pub dimensions: Vec<String>,
-    #[serde(default)]
-    pub filters: Vec<StructuredFilter>,
-    /// Time dimensions with granularity and optional date range.
-    #[serde(default)]
-    pub time_dimensions: Vec<TimeDimensionItem>,
-    /// Sort order.
-    #[serde(default)]
-    pub order: Vec<OrderItem>,
-    /// Row limit (null for no limit).
-    pub limit: Option<u64>,
-    /// Assumptions made during resolution.
-    #[serde(default)]
-    pub assumptions: Vec<String>,
-}
-
-/// A structured filter condition from the LLM response.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct StructuredFilter {
-    /// Member path in `view.member` format.
-    pub member: String,
-    /// Filter operator (camelCase, matching airlayer's `FilterOperator`).
-    pub operator: String,
-    #[serde(default)]
-    pub values: Vec<String>,
-}
-
-/// A time dimension entry from the LLM response.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TimeDimensionItem {
-    /// Time dimension member in `view.member` format.
-    pub dimension: String,
-    /// Granularity (e.g. "month", "day") or null.
-    pub granularity: Option<String>,
-    /// Date range as `[start, end]` or null.
-    pub date_range: Option<Vec<String>>,
-}
-
-/// An order-by entry from the LLM response.
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct OrderItem {
-    /// Member to order by in `view.member` format.
-    pub id: String,
-    /// True for descending.
-    #[serde(default)]
-    pub desc: bool,
-}
-
-impl QueryRequestItem {
+/// Compiling a [`QueryRequestItem`]: a trait because the type is the kernel's
+/// and the airlayer grammar it compiles to is not.
+pub trait ToQueryRequest {
     /// Convert to an airlayer `QueryRequest` for compilation.
-    pub fn to_query_request(&self) -> oxy_airlayer_compat::engine::query::QueryRequest {
+    fn to_query_request(&self) -> oxy_airlayer_compat::engine::query::QueryRequest;
+}
+
+impl ToQueryRequest for QueryRequestItem {
+    fn to_query_request(&self) -> oxy_airlayer_compat::engine::query::QueryRequest {
         use oxy_airlayer_compat::engine::query::{
             OrderBy, QueryFilter, QueryRequest, TimeDimensionQuery,
         };
@@ -224,7 +177,7 @@ pub fn filter_problem(operator: &str, values: &[String]) -> Option<String> {
 /// (the clarifying shortcut) was checked; `parse_query_request_response` (the
 /// main specify path) was not, and that path is the common one. Worse, the two
 /// halves failed in opposite directions: the gated path narrowed to nothing,
-/// while the ungated one reached [`QueryRequestItem::to_query_request`], whose
+/// while the ungated one reached [`ToQueryRequest::to_query_request`], whose
 /// `filter_map` DROPS an uncompilable filter — so "revenue last week" answered
 /// with all-time revenue. Both are wrong answers nobody can see; neither is
 /// worth a second copy of the rules.

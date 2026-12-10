@@ -790,7 +790,7 @@ impl AnalyticsSolver {
         }
 
         for item in &envelope.specs {
-            let query_request = item.to_query_request();
+            let query_request = crate::types::ToQueryRequest::to_query_request(item);
 
             // Try compiling via airlayer.
             let compile_input = serde_json::to_string(&serde_json::json!({

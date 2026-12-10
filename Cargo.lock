@@ -8717,7 +8717,6 @@ dependencies = [
 name = "oxy-api-slack"
 version = "0.5.164"
 dependencies = [
- "agentic-analytics",
  "agentic-connector",
  "agentic-core",
  "agentic-pipeline",

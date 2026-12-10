@@ -8,7 +8,7 @@
 //! every kind but scatter, so nothing here sums, groups or sorts: each point
 //! is placed where its x falls.
 
-use agentic_analytics::react::ChartKind;
+use agentic_core::analytics_events::ChartKind;
 use serde_json::{Value, json};
 
 /// The fields of `AnalyticsEvent::ResultChart` a picture needs.
