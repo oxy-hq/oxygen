@@ -7547,6 +7547,7 @@ dependencies = [
  "oxy-compile-runtime",
  "oxy-config-loader",
  "oxy-custom-apps",
+ "oxy-custom-apps-contracts",
  "oxy-feature-flags",
  "oxy-host-dispatch",
  "oxy-observability",
@@ -9464,7 +9465,9 @@ dependencies = [
 name = "oxy-custom-apps-contracts"
 version = "0.5.164"
 dependencies = [
+ "async-trait",
  "chrono",
+ "thiserror 2.0.21",
  "uuid",
  "workspace-hack",
 ]
@@ -10044,6 +10047,7 @@ dependencies = [
  "oxy-config",
  "oxy-config-loader",
  "oxy-custom-apps",
+ "oxy-custom-apps-contracts",
  "oxy-custom-apps-data",
  "oxy-custom-apps-runtime",
  "oxy-decision",

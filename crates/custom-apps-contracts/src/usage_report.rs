@@ -2,10 +2,13 @@
 //! asks about, and what an app's usage store answers.
 //!
 //! The reads themselves (an app's workspace Airhouse, else Postgres) are the
-//! custom-apps core's `usage_reads`; the report, its judgement and its delivery
-//! are `oxy-usage-report` and `oxy-api-billing`'s. These are plain rows so
-//! either side names them without the other's store.
+//! custom-apps core's `usage_reads`, behind [`AppUsageReports`]; the report, its
+//! judgement and its delivery are `oxy-usage-report` and `oxy-api-billing`'s.
+//! These are plain rows so either side names them without the other's store.
 
+use std::collections::HashSet;
+
+use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
@@ -62,4 +65,34 @@ pub struct ReportUsage {
     pub views: Vec<ViewRow>,
     pub errors: Vec<ErrorRow>,
     pub people: Vec<PersonRow>,
+}
+
+/// Why a usage read failed: the store's own words.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("{0}")]
+pub struct UsageReadError(pub String);
+
+/// The weekly report's reads of custom-app usage. Each app is answered by its
+/// workspace's store (its Airhouse once its history is copied there, else
+/// Postgres); an Airhouse that cannot answer hands its apps to Postgres. The
+/// database is the caller's own, handed to every call.
+#[async_trait]
+pub trait AppUsageReports<Db: Sync>: Send + Sync {
+    /// The page views, error sessions and per-person views of `apps` over the
+    /// two weeks of `window`.
+    async fn report_usage(
+        &self,
+        db: &Db,
+        apps: &[ReportApp],
+        window: ReportWindow,
+    ) -> Result<ReportUsage, UsageReadError>;
+
+    /// Which of `apps` had a production page view before `before`: for an app
+    /// that first appears this week, was it ever opened earlier?
+    async fn apps_seen_before(
+        &self,
+        db: &Db,
+        apps: &[ReportApp],
+        before: DateTime<Utc>,
+    ) -> Result<HashSet<Uuid>, UsageReadError>;
 }

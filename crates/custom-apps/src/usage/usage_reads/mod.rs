@@ -40,11 +40,13 @@
 
 mod activity;
 mod report;
+mod sink_reports;
 mod views;
 mod vitals;
 
 pub use activity::*;
 pub use report::*;
+pub use sink_reports::SinkAppUsageReports;
 pub use views::*;
 pub use vitals::*;
 

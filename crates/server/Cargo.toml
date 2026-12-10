@@ -104,6 +104,7 @@ oxy-custom-apps-runtime = { workspace = true }
 # also the tests' (`console_test_notification`, `token_auth::service_accounts`).
 oxy-notifications = { workspace = true }
 oxy-notifications-contracts = { workspace = true }  # the driver ports `notifications_ports` builds
+oxy-custom-apps-contracts = { workspace = true }  # the driver ports `custom_apps_contract_ports` builds
 oxy-airlayer-compat = { workspace = true }  # `MetricTreeRunner`, which the decision port answers with; `request_caches`, the semantic caches the workspace middleware leaves (domain S3)
 oxy-decision-wire = { workspace = true }   # `Listing`, which the decision port answers with
 oxy-authz = { workspace = true }     # the caller the decision port takes

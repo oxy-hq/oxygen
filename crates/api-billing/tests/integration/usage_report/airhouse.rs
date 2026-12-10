@@ -16,10 +16,19 @@ use chrono::Duration as Hours;
 use oxy_api_billing::usage_report::collect::collect;
 use oxy_custom_apps::usage_backfill::{self, Pass};
 use oxy_custom_apps::usage_fixtures::{Cast, FakeAirhouse, history};
+use oxy_custom_apps::usage_reads::SinkAppUsageReports;
+use oxy_usage_report::model::Snapshot;
 use sea_orm::ActiveModelTrait;
 use uuid::Uuid;
 
 use super::world::World;
+
+/// The week's report, read through the port `oxy-server` hands the weekly
+/// job, with `fake` as the workspaces' Airhouse.
+async fn report(w: &World, fake: &std::sync::Arc<FakeAirhouse>) -> Snapshot {
+    let reports = SinkAppUsageReports::new(fake.sink());
+    collect((&w.db, &reports), w.period).await.unwrap()
+}
 
 async fn copy(w: &World, fake: &FakeAirhouse, workspace: Uuid) {
     let pass = usage_backfill::run_with(&w.db, fake, workspace, Duration::from_secs(60), 7)
@@ -108,7 +117,7 @@ async fn usage_report_is_identical_in_postgres_and_airhouse() {
     fake.with_airhouse(first).with_airhouse(second);
 
     // Nothing copied: Postgres answers, and its numbers are the fixture's.
-    let from_postgres = collect((&w.db, &*fake), w.period).await.unwrap();
+    let from_postgres = report(&w, &fake).await;
     assert_eq!(fake.queries(), 0, "no workspace is finished");
     assert_eq!(from_postgres.orgs.len(), 2);
     let org_usage = |id: Uuid| {
@@ -136,14 +145,14 @@ async fn usage_report_is_identical_in_postgres_and_airhouse() {
     // One workspace copied: its org's apps are read from Airhouse, the other
     // org's from Postgres, and the report does not change.
     copy(&w, &fake, first).await;
-    let mixed = collect((&w.db, &*fake), w.period).await.unwrap();
+    let mixed = report(&w, &fake).await;
     assert!(fake.queries() > 0, "the copied workspace answered");
     assert_eq!(mixed, from_postgres);
 
     // Both copied: every app is read from Airhouse.
     copy(&w, &fake, second).await;
     let queries = fake.queries();
-    let from_airhouse = collect((&w.db, &*fake), w.period).await.unwrap();
+    let from_airhouse = report(&w, &fake).await;
     assert!(fake.queries() > queries);
     assert_eq!(from_airhouse, from_postgres);
 }
@@ -168,7 +177,7 @@ async fn usage_report_keeps_reading_postgres_for_a_workspace_with_no_airhouse() 
             .await
             .unwrap();
     assert_eq!(pass, Pass::NoAirhouse);
-    let report = collect((&w.db, &*fake), w.period).await.unwrap();
+    let report = report(&w, &fake).await;
     let usage = &report.orgs[0].apps[0];
     assert_eq!((usage.current.views, usage.current.people), (1, 1));
     assert_eq!(fake.queries(), 0);

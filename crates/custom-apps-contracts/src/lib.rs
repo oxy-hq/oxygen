@@ -6,7 +6,8 @@
 //!   time-weighted average over a sample series, and how far back the opening
 //!   reading is looked for.
 //! - [`usage_report`]: the rows the weekly usage report reads from an app's
-//!   usage store, and the apps and weeks it asks about.
+//!   usage store, the apps and weeks it asks about, and the port it reads
+//!   them through (`AppUsageReports`).
 //!
 //! One module per port or topic, so PRs adding the next ones only meet on this
 //! file's `pub mod` lines. The reads, the sweeper and the ports'

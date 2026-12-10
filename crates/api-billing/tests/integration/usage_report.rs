@@ -23,10 +23,14 @@ use oxy_usage_report::store;
 
 use world::{Outbox, World, now};
 
-/// A usage sink with no Airhouse for any workspace: every app's usage is read
-/// from Postgres, as it is on a deployment with no Airhouse.
-fn postgres_only() -> Arc<dyn oxy_custom_apps::usage_airhouse::UsageSink> {
-    oxy_custom_apps::usage_fixtures::FakeAirhouse::new().sink()
+/// The usage reads over a sink with no Airhouse for any workspace: every
+/// app's usage is read from Postgres, as it is on a deployment with no
+/// Airhouse.
+fn postgres_only()
+-> Arc<dyn oxy_custom_apps_contracts::usage_report::AppUsageReports<sea_orm::DatabaseConnection>> {
+    Arc::new(oxy_custom_apps::usage_reads::SinkAppUsageReports::new(
+        oxy_custom_apps::usage_fixtures::FakeAirhouse::new().sink(),
+    ))
 }
 
 /// The week's report, collected over [`postgres_only`].
@@ -40,7 +44,7 @@ async fn collected(w: &World) -> oxy_usage_report::model::Snapshot {
 async fn deliverable(
     w: &World,
     now: chrono::DateTime<chrono::Utc>,
-) -> Result<Option<store::StoredReport>, sea_orm::DbErr> {
+) -> Result<Option<store::StoredReport>, oxy_api_billing::usage_report::collect::ReadError> {
     job::report_to_deliver((&w.db, postgres_only().as_ref()), now).await
 }
 

@@ -4,9 +4,10 @@
 //!
 //! Five sources, all of which the platform already writes: the view row per
 //! page served and the page's own error beacon (name `oxy-error` — counted, its
-//! payload never read), which `oxy_custom_apps::usage_reads` reads from
-//! `custom_app_view_event` / `custom_app_event` or from the workspace's
-//! `oxy_custom_app_usage` — the same choice the Activity tab makes — the row per
+//! payload never read), which the custom-apps domain reads, behind its
+//! `AppUsageReports` port, from `custom_app_view_event` / `custom_app_event` or
+//! from the workspace's `oxy_custom_app_usage` — the same choice the Activity
+//! tab makes — the row per
 //! function invocation (`app_function_invocations`), the release log
 //! (`app_environment_events`, promotions to production) and the storage
 //! sweeper's size samples (`app_storage_usage_samples`). Only the `production`
@@ -19,7 +20,10 @@
 //! Up from `oxy_usage_report::collect` (2026-11-26): this surface's weekly
 //! job is its only caller, and the custom-app usage reads it runs are
 //! `oxy-custom-apps`', so the report's domain half need not depend on custom
-//! apps (`internal-docs/crate-tiers.md`). The model it fills stays there.
+//! apps (`internal-docs/crate-tiers.md`). The model it fills stays there. It
+//! reads them through the `AppUsageReports` driver port
+//! (`oxy-custom-apps-contracts`), which `oxy-server` builds, so this surface
+//! names no custom-apps core either (custom-apps contracts PR 4).
 
 use std::collections::{HashMap, HashSet};
 
@@ -27,9 +31,10 @@ use chrono::{DateTime, Utc};
 use sea_orm::{DatabaseConnection, DbErr, FromQueryResult, Statement, Value};
 use uuid::Uuid;
 
-use oxy_custom_apps::usage_airhouse::UsageSink;
-use oxy_custom_apps::usage_reads::{self, Reads, ReportApp};
-pub(super) use oxy_custom_apps::usage_reads::{ErrorRow, PersonRow, ViewRow};
+use oxy_custom_apps_contracts::usage_report::{
+    AppUsageReports, ReportApp, ReportWindow, UsageReadError,
+};
+pub(super) use oxy_custom_apps_contracts::usage_report::{ErrorRow, PersonRow, ViewRow};
 
 use oxy_usage_report::model::{AppUsage, Counts, OrgUsage, Snapshot};
 use oxy_usage_report::period::Period;
@@ -65,6 +70,17 @@ SELECT DISTINCT ON (app_id) app_id, bytes \
 FROM app_storage_usage_samples \
 WHERE app_id = ANY($1) AND measured_at < $2 \
 ORDER BY app_id, measured_at DESC";
+
+/// Why the report could not be read: a query of this surface's own, or a
+/// usage read behind the port. Each is shown in its own words, as it was
+/// before the port.
+#[derive(Debug, thiserror::Error)]
+pub enum ReadError {
+    #[error(transparent)]
+    Db(#[from] DbErr),
+    #[error(transparent)]
+    Usage(#[from] UsageReadError),
+}
 
 #[derive(Clone, Debug, FromQueryResult)]
 pub(super) struct CatalogRow {
@@ -125,12 +141,16 @@ pub(super) struct Raw {
     pub seen_before: HashSet<Uuid>,
 }
 
-/// The usage report for `period`, read fresh. `sink` is the workspaces'
-/// Airhouse, for the apps whose usage is there (domain CA8).
+/// The usage report for `period`, read fresh. `reports` reads the page views
+/// and error beacons, from the workspaces' Airhouse for the apps whose usage
+/// is there (domain CA8).
 pub async fn collect(
-    (db, sink): (&DatabaseConnection, &dyn UsageSink),
+    (db, reports): (
+        &DatabaseConnection,
+        &dyn AppUsageReports<DatabaseConnection>,
+    ),
     period: Period,
-) -> Result<Snapshot, DbErr> {
+) -> Result<Snapshot, ReadError> {
     let catalog: Vec<CatalogRow> = rows(db, CATALOG_SQL, vec![]).await?;
     if catalog.is_empty() {
         return Ok(assemble(period, catalog, Raw::default()));
@@ -146,7 +166,7 @@ pub async fn collect(
     };
     let size_before = |at: DateTime<Utc>| -> Vec<Value> { vec![app_ids.clone().into(), at.into()] };
     // Page views and error beacons: each app's workspace says which store holds
-    // them (`usage_reads`), the same way it does for the Activity tab.
+    // them (`AppUsageReports`), the same way it does for the Activity tab.
     let apps: Vec<ReportApp> = catalog
         .iter()
         .map(|a| ReportApp {
@@ -154,16 +174,17 @@ pub async fn collect(
             workspace_id: a.workspace_id,
         })
         .collect();
-    let usage = usage_reads::report_usage(
-        Reads { db, sink },
-        &apps,
-        usage_reads::ReportWindow {
-            previous_start: period.previous().start,
-            start: period.start,
-            end: period.end,
-        },
-    )
-    .await?;
+    let usage = reports
+        .report_usage(
+            db,
+            &apps,
+            ReportWindow {
+                previous_start: period.previous().start,
+                start: period.start,
+                end: period.end,
+            },
+        )
+        .await?;
     let returning: HashSet<Uuid> = usage
         .views
         .iter()
@@ -177,9 +198,9 @@ pub async fn collect(
         .filter(|a| returning.contains(&a.app_id))
         .copied()
         .collect();
-    let seen_before =
-        usage_reads::apps_seen_before(Reads { db, sink }, &returning, period.previous().start)
-            .await?;
+    let seen_before = reports
+        .apps_seen_before(db, &returning, period.previous().start)
+        .await?;
     let raw = Raw {
         org_people: org_people(&catalog, &usage.people),
         errors: usage.errors,

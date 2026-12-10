@@ -30,10 +30,10 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use futures::future::FutureExt;
-use oxy_custom_apps::usage_airhouse::UsageSink;
+use oxy_custom_apps_contracts::usage_report::AppUsageReports;
 use sea_orm::{DatabaseConnection, DbErr};
 
-use super::collect;
+use super::collect::{self, ReadError};
 use oxy_surface_core::emails::usage_report::ReportMailer;
 use oxy_usage_report::period::Period;
 use oxy_usage_report::store::{self, StoredReport};
@@ -75,11 +75,16 @@ fn due(now: Instant) -> bool {
 ///
 /// A panic stops here. This runs inside the loop that fires every schedule on
 /// the deployment, and a report is not worth that loop.
-pub async fn tick((db, sink): (&DatabaseConnection, &dyn UsageSink)) {
+pub async fn tick(
+    (db, reports): (
+        &DatabaseConnection,
+        &dyn AppUsageReports<DatabaseConnection>,
+    ),
+) {
     if !due(Instant::now()) {
         return;
     }
-    let outcome = std::panic::AssertUnwindSafe(pass((db, sink), Utc::now()))
+    let outcome = std::panic::AssertUnwindSafe(pass((db, reports), Utc::now()))
         .catch_unwind()
         .await;
     match outcome {
@@ -98,10 +103,13 @@ pub async fn tick((db, sink): (&DatabaseConnection, &dyn UsageSink)) {
 /// One pass with this deployment's mailer. `None` when there was nothing to
 /// send, nobody to send it to, or no way to send it.
 async fn pass(
-    (db, sink): (&DatabaseConnection, &dyn UsageSink),
+    (db, reports): (
+        &DatabaseConnection,
+        &dyn AppUsageReports<DatabaseConnection>,
+    ),
     now: DateTime<Utc>,
-) -> Result<Option<Delivered>, DbErr> {
-    let Some(report) = report_to_deliver((db, sink), now).await? else {
+) -> Result<Option<Delivered>, ReadError> {
+    let Some(report) = report_to_deliver((db, reports), now).await? else {
         return Ok(None);
     };
     let readers = delivery::pending(db, &report).await?;
@@ -121,16 +129,19 @@ async fn pass(
 /// missing. `None` before the week's report is due, and — the report written
 /// all the same — once its Monday is over.
 pub async fn report_to_deliver(
-    (db, sink): (&DatabaseConnection, &dyn UsageSink),
+    (db, reports): (
+        &DatabaseConnection,
+        &dyn AppUsageReports<DatabaseConnection>,
+    ),
     now: DateTime<Utc>,
-) -> Result<Option<StoredReport>, DbErr> {
+) -> Result<Option<StoredReport>, ReadError> {
     let period = Period::last_completed(now);
     if !is_due(&period, now) {
         return Ok(None);
     }
     let report = match store::for_period(db, period.start).await? {
         Some(report) => report,
-        None => write((db, sink), period).await?,
+        None => write((db, reports), period).await?,
     };
     Ok(still_mailing(&period, now).then_some(report))
 }
@@ -146,10 +157,13 @@ fn still_mailing(period: &Period, now: DateTime<Utc>) -> bool {
 /// Read the week and store it. Whoever's insert lands, the row read back is the
 /// report — two nodes writing at once agree on it.
 async fn write(
-    (db, sink): (&DatabaseConnection, &dyn UsageSink),
+    (db, reports): (
+        &DatabaseConnection,
+        &dyn AppUsageReports<DatabaseConnection>,
+    ),
     period: Period,
-) -> Result<StoredReport, DbErr> {
-    let snapshot = collect::collect((db, sink), period).await?;
+) -> Result<StoredReport, ReadError> {
+    let snapshot = collect::collect((db, reports), period).await?;
     if store::insert_if_absent(db, &snapshot).await? {
         tracing::info!(
             week = %period.label(),
@@ -160,9 +174,9 @@ async fn write(
             tracing::warn!(error = %e, "usage report: old reports were not pruned");
         }
     }
-    store::for_period(db, period.start)
-        .await?
-        .ok_or_else(|| DbErr::Custom("the usage report was not there after it was written".into()))
+    store::for_period(db, period.start).await?.ok_or_else(|| {
+        DbErr::Custom("the usage report was not there after it was written".into()).into()
+    })
 }
 
 #[cfg(test)]

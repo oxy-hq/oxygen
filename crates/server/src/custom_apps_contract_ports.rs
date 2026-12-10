@@ -3,5 +3,17 @@
 //! together; each caller takes its port as a required value, never through
 //! `AppState`, as `notifications_ports` does for notifications.
 //!
-//! Empty until the ports land (custom-apps contracts PRs 2-5): created first so
-//! those PRs each append a constructor rather than meet on a new file.
+//! Custom-apps contracts PRs 2-5 each append their port's constructor here.
+
+/// [`AppUsageReports`](oxy_custom_apps_contracts::usage_report::AppUsageReports):
+/// what the weekly usage report (`oxy-api-billing`) reads custom-app usage
+/// through, over the workspaces' Airhouse behind the one usage sink
+/// ([`custom_apps_usage_sink`](crate::custom_apps_seams::custom_apps_usage_sink))
+/// and Oxy's Postgres. Custom-apps contracts PR 4.
+pub fn app_usage_reports() -> std::sync::Arc<
+    dyn oxy_custom_apps_contracts::usage_report::AppUsageReports<sea_orm::DatabaseConnection>,
+> {
+    std::sync::Arc::new(oxy_custom_apps::usage_reads::SinkAppUsageReports::new(
+        crate::custom_apps_seams::custom_apps_usage_sink(),
+    ))
+}

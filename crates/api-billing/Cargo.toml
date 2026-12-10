@@ -18,7 +18,11 @@ oxy-surface-core = { workspace = true }     # AppState, admin_db, audit, emails:
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
 oxy-platform = { workspace = true }  # ProcessPlatformDb, the port admin_db::connect opens (domain S2-d)
 oxy-usage-report = { workspace = true } # the report's domain half: period, store, model, email, view
-oxy-custom-apps = { workspace = true }  # `usage_reads`, the Postgres-or-Airhouse usage reads `usage_report::collect` runs
+# `AppUsageReports`, the port the Postgres-or-Airhouse usage reads
+# `usage_report::collect` runs are behind, and their rows. oxy-server hands it
+# in; the core (`oxy-custom-apps`) is a dev-dependency, for the tests' fakes
+# (custom-apps contracts PR 4).
+oxy-custom-apps-contracts = { workspace = true }
 oxy-authn = { workspace = true }         # the authenticated-user extractor
 oxy-authz = { workspace = true }        # `Cap` (the audience), `Scope` (a reader's reach)
 oxy-access = { workspace = true } # staff::scope (the reader's reach), globals (who holds the audience)

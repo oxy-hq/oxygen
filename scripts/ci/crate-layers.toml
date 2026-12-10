@@ -356,7 +356,6 @@ crates = [
 # fix beside it. Only ever shrinks: an unlisted one fails, and a listed one that
 # is gone fails until its line is deleted. Never add one to turn a build green.
 allowed = [
-  "oxy-api-billing -> oxy-custom-apps",  # fix: usage_reads and UsageSink move into oxy-usage-report
   "oxy-api-custom-apps -> agentic-airway",  # fix: airway spec types are vocabulary: move to the kernel (oxy-config)
   "oxy-api-custom-apps-functions -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
   "oxy-api-custom-apps-agent -> agentic-automation",  # fix: AutomationConfig from oxy-config; canonical_hash to the kernel

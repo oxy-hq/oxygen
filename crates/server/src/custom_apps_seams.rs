@@ -337,17 +337,18 @@ pub fn custom_apps_usage_sink() -> Arc<dyn oxy_custom_apps::usage_airhouse::Usag
 /// It reports nothing advanced: it logs its own outcome, as it did.
 ///
 /// Here, not in `oxy-api-billing`, since domain CA8: the pass reads usage
-/// through the custom-app usage sink, which this composition builds, and a
-/// tick is a plain `fn` that can capture nothing. Each run takes a fresh
-/// sink; a throttled run returns before it reads anything.
+/// through the custom-app usage sink, which this composition builds, behind
+/// the `AppUsageReports` port (custom-apps contracts PR 4), and a tick is a
+/// plain `fn` that can capture nothing. Each run takes a fresh port; a
+/// throttled run returns before it reads anything.
 pub(crate) fn usage_report_ticks() -> Vec<oxy_surface_core::seams::GlobalTickSeam> {
     vec![oxy_surface_core::seams::GlobalTickSeam {
         name: "usage_report",
         pass: oxy_surface_core::seams::TickPass::EveryLoop,
         tick: |deps, _now| {
             Box::pin(async move {
-                let sink = custom_apps_usage_sink();
-                oxy_api_billing::usage_report::job::tick((deps.db, sink.as_ref())).await;
+                let reports = crate::custom_apps_contract_ports::app_usage_reports();
+                oxy_api_billing::usage_report::job::tick((deps.db, reports.as_ref())).await;
                 0
             })
         },
