@@ -1,0 +1,22 @@
+[package]
+name = "oxy-notifications-contracts"
+version.workspace = true
+authors.workspace = true
+description = "The notifications domain's vocabulary, in the kernel: ctx.notify's input and link check, the kind catalogue, the platform notice kinds and the home widgets. Pure: no database, no I/O, no internal crate"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# A kernel crate (T0, scripts/ci/crate-layers.toml): vocabulary only, so it names
+# no internal crate and takes only `[kernel] base` libraries (no exceptions).
+# The domain core, `oxy-notifications`, re-exports it at the old paths.
+[dependencies]
+# `platform::kinds`: a test notice's moment.
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

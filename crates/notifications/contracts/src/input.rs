@@ -61,7 +61,7 @@ pub struct NotifyInput {
     pub idempotency_key: Option<String>,
     /// The thread it belongs to (`store:clovis`), for clients to collapse and
     /// phones to group. The app's text: stored only as
-    /// [`super::send::thread_key`].
+    /// `oxy_notifications::send::thread_key`.
     pub thread: Option<String>,
 }
 

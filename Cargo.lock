@@ -9712,6 +9712,7 @@ dependencies = [
  "handlebars",
  "hex",
  "once_cell",
+ "oxy-notifications-contracts",
  "oxy-shared",
  "sea-orm",
  "serde",
@@ -9719,6 +9720,17 @@ dependencies = [
  "sha2 0.11.2",
  "thiserror 2.0.21",
  "tracing",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "oxy-notifications-contracts"
+version = "0.5.164"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
  "uuid",
  "workspace-hack",
 ]

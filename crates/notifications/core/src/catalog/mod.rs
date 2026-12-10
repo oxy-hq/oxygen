@@ -4,6 +4,7 @@
 //! catalogue are the notifications surface's (`oxy-api-notifications`).
 
 pub mod live_kinds;
-pub mod model;
-pub mod parse;
-pub mod validate;
+
+// The model, its parse and its publish check are vocabulary, in the contracts
+// crate; kept at their old paths.
+pub use oxy_notifications_contracts::catalog::{model, parse, validate};

@@ -22,7 +22,8 @@
 //! (`oxy-api-notifications`, `platform`).
 
 pub mod cli_approval;
-pub mod kinds;
+// The notice vocabulary is the contracts crate's; kept at its old path.
+pub use oxy_notifications_contracts::platform::kinds;
 pub mod people;
 pub mod self_test;
 pub mod send;

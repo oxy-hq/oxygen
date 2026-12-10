@@ -51,7 +51,8 @@ members = [
   "crates/api-data-plane",
   "crates/cli-shim",
   "crates/app-core",
-  "crates/notifications",
+  "crates/notifications/core",
+  "crates/notifications/contracts",
   "crates/host-dispatch",
   "crates/auth",
   "crates/authz",
@@ -143,7 +144,8 @@ oxy-airlayer-compat = { path = "crates/infrastructure/semantic" }
 oxy-authn = { path = "crates/auth" }
 oxy-surface-core = { path = "crates/app-core" }
 oxy-decision-wire = { path = "crates/decision-wire" }
-oxy-notifications = { path = "crates/notifications" }
+oxy-notifications = { path = "crates/notifications/core" }
+oxy-notifications-contracts = { path = "crates/notifications/contracts" }
 oxy-host-dispatch = { path = "crates/host-dispatch" }
 oxy-tenancy = { path = "crates/tenancy/core" }
 oxy-identity = { path = "crates/identity/core" }

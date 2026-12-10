@@ -25,11 +25,13 @@ pub mod catalog;
 pub mod compose;
 pub mod default_email;
 pub mod inline;
-pub mod input;
+// Vocabulary, in `oxy-notifications-contracts` (the kernel) since PR1 of the
+// notifications contracts; kept at its old path.
+pub use oxy_notifications_contracts::input;
 pub mod links;
 pub mod platform;
 pub mod ports;
 pub mod recipients;
 pub mod send;
 pub mod task;
-pub mod widgets;
+pub use oxy_notifications_contracts::widgets;

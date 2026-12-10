@@ -465,8 +465,10 @@ fn typed_labels_in_host_sources() -> BTreeSet<String> {
         // The notifications surface moved out of `oxy-app`.
         "../api-notifications/src",
         // The notification input and recipient errors moved to the prelude,
-        // then to `oxy-notifications` (domain S2).
-        "../notifications/src",
+        // then to `oxy-notifications` (domain S2), whose core is in `core/` and
+        // whose input parse is in `contracts/` since notifications contracts PR1.
+        "../notifications/core/src",
+        "../notifications/contracts/src",
         // The loop guard's refusal is written beside the guard, in `host`
         // (`host/table_loop_guard.rs`) since custom-apps split C5-prep.
     ];

@@ -389,7 +389,8 @@ jobs:
               - "crates/server/src/router/**"
               - "crates/app-core/**"
               # `ctx.notify`'s write path and home widgets, out of app-core in
-              # domain S2.
+              # domain S2; `core/` and, since notifications contracts PR1, its
+              # vocabulary in `contracts/`.
               - "crates/notifications/**"
               - "crates/auth/**"
               - "crates/agentic/connector/**"

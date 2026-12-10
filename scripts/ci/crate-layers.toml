@@ -98,6 +98,11 @@ t0 = [
   "oxy-authz", "oxy-cli-shim", "oxy-config", "oxy-semantic",
   "oxy-decision-wire", "oxy-duckdb-limits", "oxy-experiment", "oxy-forecast", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
   "oxy-simulation", "oxy-web",
+  # oxy-notifications-contracts (notifications contracts PR1): the
+  # notifications domain's vocabulary (ctx.notify's input, the kind catalogue,
+  # the platform notice kinds, the home widgets), so another domain names it
+  # without the notifications core. Base libraries only, no exceptions.
+  "oxy-notifications-contracts",
   # oxy-sql-rules came in with domain A1 (user decision 2026-12-02): the SQL
   # rules contract (`sql_parse`, `sql_rules`, `sql_retarget`, `preview_sql`
   # but its registry, and `app_schema`), down from `airhouse` and

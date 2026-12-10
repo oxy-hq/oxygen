@@ -94,7 +94,7 @@ const ALLOWED: &[Allowed] = &[
     },
     // `seen.insert(u)`: a set of recipient user ids, not a request.
     Allowed {
-        file: "../notifications/src/recipients.rs",
+        file: "../notifications/core/src/recipients.rs",
         layers_principal: false,
     },
     // Up from `oxy-api-custom-apps`' group with the agent piece's cases (domain CA3).
