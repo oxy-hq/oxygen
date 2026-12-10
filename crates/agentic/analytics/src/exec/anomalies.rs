@@ -265,7 +265,7 @@ fn previous_period_for(record: &AnomalyRecord) -> Option<(String, String)> {
     use chrono::{DateTime, FixedOffset};
     let s: DateTime<FixedOffset> = record.period_start.parse().ok()?;
     let e: DateTime<FixedOffset> = record.period_end.parse().ok()?;
-    let (prev_start, prev_end) = crate::anomaly_period::previous_seasonal_range(
+    let (prev_start, prev_end) = oxy_airlayer_compat::anomaly_period::previous_seasonal_range(
         s,
         e,
         &record.granularity,

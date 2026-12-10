@@ -12,6 +12,11 @@
 //! the column existed) we fall back to the granularity's default cycle, which
 //! matches the detector's own defaults in
 //! `metric_monitoring::config::Granularity::default_seasonality`.
+//!
+//! It lives in the kernel, beside [`crate::anomaly_store`], because two domains
+//! read it: the analytics explain tool (`agentic-analytics`) and the anomaly
+//! inbox's explain route (`oxy-api-metric-monitoring`), and neither may name the
+//! other.
 
 use chrono::{DateTime, Duration, FixedOffset, Months, NaiveDate};
 

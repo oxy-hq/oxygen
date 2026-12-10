@@ -8431,7 +8431,6 @@ dependencies = [
 name = "oxy-api-metric-monitoring"
 version = "0.5.164"
 dependencies = [
- "agentic-analytics",
  "agentic-connector",
  "agentic-core",
  "agentic-pipeline",

@@ -6,7 +6,6 @@
 
 #[doc(hidden)]
 pub mod airlayer_compat;
-pub mod anomaly_period;
 /// The anomaly-store port, owned by `oxy-airlayer-compat` so its platform
 /// implementor needs no agentic dependency. Re-exported at its old path.
 pub use oxy_airlayer_compat::anomaly_store;

@@ -30,7 +30,7 @@ pub struct AnomalyRecord {
     /// monitor's detection config, snapshotted at scan time. Drives the
     /// same-phase comparison window in root-cause explains. `None` for rows
     /// detected before the column existed — callers fall back to the
-    /// granularity default via `agentic_analytics::anomaly_period::resolve_seasonal_period`.
+    /// granularity default via [`crate::anomaly_period::resolve_seasonal_period`].
     pub seasonal_period: Option<i32>,
     /// The monitor filters this anomaly was detected under, as a JSON array of
     /// `{member, values}` (e.g. the per-restaurant `group_by` value). Used to

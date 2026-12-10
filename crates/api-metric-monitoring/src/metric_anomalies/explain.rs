@@ -75,19 +75,19 @@ pub async fn explain_anomaly(
     // period — not a hardcoded offset — is what keeps a daily/weekly-seasonal
     // anomaly compared against the same weekday rather than the weekend.
     let current = row.period_start.date_naive();
-    let periods = agentic_analytics::anomaly_period::resolve_seasonal_period(
+    let periods = oxy_airlayer_compat::anomaly_period::resolve_seasonal_period(
         row.seasonal_period,
         &row.granularity,
     );
     let previous =
-        agentic_analytics::anomaly_period::shift_date_back(current, &row.granularity, periods);
+        oxy_airlayer_compat::anomaly_period::shift_date_back(current, &row.granularity, periods);
     let current_str = current.format("%Y-%m-%d").to_string();
     let previous_str = previous.format("%Y-%m-%d").to_string();
 
     // Scope the explain to the anomaly's segment (e.g. the specific restaurant
     // a `group_by` monitor flagged) so the totals and decomposition reflect
     // that segment, not the chain-wide aggregate.
-    let filters = agentic_analytics::anomaly_store::segment_query_filters(&row.filters);
+    let filters = oxy_airlayer_compat::anomaly_store::segment_query_filters(&row.filters);
 
     // Explain is the heaviest metric-tree op there is — a recursive driver
     // search that fires tens of queries — so it is the one that gains most from

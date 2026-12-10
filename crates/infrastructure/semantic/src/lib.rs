@@ -32,6 +32,7 @@
 //! enforces it — if you are here to add `airlayer` to another manifest, add a
 //! re-export or a helper above instead.
 
+pub mod anomaly_period;
 pub mod anomaly_store;
 pub mod authoring;
 pub mod content_alias;
