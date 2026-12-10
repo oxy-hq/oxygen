@@ -96,6 +96,10 @@ async fn an_enqueue_writes_the_same_row_either_way_and_reads_back_through_the_po
         assert_eq!(entry.scope, scope, "scope_owned reads back as the scope");
         assert_eq!(entry.run_id, port);
         assert!(entry.worker_id.is_none());
+        assert_eq!(
+            entry.claim_count, 0,
+            "claim_count reads back: never claimed"
+        );
     }
     assert!(
         TaskQueue::<DatabaseConnection>::entry(&DurableTaskQueue, &db, "no-such-task")

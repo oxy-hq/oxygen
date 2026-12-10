@@ -42,6 +42,7 @@ pub mod memory_merge;
 mod sequence;
 mod stamp;
 
+use agentic_core::task_queue::{NewTask, TaskQueue};
 pub(crate) use agentic_runtime::queued_run::recorded_runtime;
 pub use agentic_runtime::queued_run::{
     CHAT_RUN_KIND, ChatStart, INTERRUPTED_MESSAGE, QueuedAnalyticsRun, chat_run_spec,
@@ -88,16 +89,21 @@ pub async fn seed_queued_analytics_run(
     .await?;
     agentic_analytics::insert_run_meta(&txn, &run.run_id, &run.agent_id, run.thinking_mode.to_db())
         .await?;
-    crud::enqueue_task(
-        &txn,
-        &run.run_id,
-        &run.run_id,
-        None,
-        &run.spec,
-        None,
-        agentic_core::airconductor::TaskScope::Global,
-    )
-    .await?;
+    crate::drivers::TASK_QUEUE
+        .enqueue(
+            &txn,
+            NewTask {
+                task_id: &run.run_id,
+                run_id: &run.run_id,
+                parent_task_id: None,
+                spec: &run.spec,
+                policy: None,
+                scope: agentic_core::airconductor::TaskScope::Global,
+                available_at: None,
+            },
+        )
+        .await
+        .map_err(crate::drivers::queue_db_err)?;
     txn.commit().await
 }
 

@@ -12,6 +12,7 @@
 use std::sync::Arc;
 
 use agentic_core::hub_task::spawn_with_hub;
+use agentic_core::task_queue::{QueueStatus, TaskQueue};
 use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::state::RuntimeState;
 use agentic_runtime::transport::DurableTransport;
@@ -1030,8 +1031,8 @@ async fn recover_single_run_owned(
                 // idempotently.
                 let is_root_with_queued_entry = task_run.id == root.id
                     && matches!(
-                        agentic_runtime::crud::get_queue_entry(&db, &task_run.id).await,
-                        Ok(Some(q)) if q.queue_status == "queued"
+                        TaskQueue::entry(crate::drivers::TASK_QUEUE, &db, &task_run.id).await,
+                        Ok(Some(q)) if q.status == QueueStatus::Queued
                     );
 
                 // Only ever the root, and only when its entry is the resume

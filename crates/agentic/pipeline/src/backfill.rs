@@ -341,8 +341,8 @@ async fn run_airway_window(
                     // Fails CLOSED on a read error: guessing "reaped" wrongly
                     // releases a running worker's lease and starts a second
                     // run; guessing "live" wrongly costs one deferred chunk.
-                    let live = match crud::get_queue_entry(db, rid).await {
-                        Ok(entry) => entry.is_some(),
+                    let live = match crate::drivers::has_queue_entry(db, rid).await {
+                        Ok(live) => live,
                         Err(e) => {
                             tracing::warn!(run_id = %rid, error = %e,
                                 "backfill retry: queue-state read failed; assuming live");

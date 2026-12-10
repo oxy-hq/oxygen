@@ -198,8 +198,8 @@ async fn retry_airway(
             // cost of guessing wrong is releasing a running worker's lease and
             // starting a second run, while the cost of a false positive is one
             // refused retry.
-            let live = match agentic_runtime::crud::get_queue_entry(db, &run_id).await {
-                Ok(entry) => entry.is_some(),
+            let live = match crate::drivers::has_queue_entry(db, &run_id).await {
+                Ok(live) => live,
                 Err(e) => {
                     tracing::warn!(%run_id, error = %e,
                         "airway retry: queue-state read failed; assuming the run is live");

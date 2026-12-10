@@ -67,6 +67,7 @@ impl TaskQueue<Rows> for InMemory {
                 status: QueueStatus::Queued,
                 worker_id: None,
                 scope: task.scope,
+                claim_count: 0,
             },
         );
         Ok(())

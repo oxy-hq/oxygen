@@ -128,6 +128,9 @@ pub struct QueueEntry {
     /// [`TaskScope::Scoped`] when a co-located coordinator owns the tree
     /// (`scope_owned`).
     pub scope: TaskScope,
+    /// How many times the task has been claimed: the retry budget the claim
+    /// spends toward its `max_claims` (`claim_count`).
+    pub claim_count: i32,
 }
 
 /// An ownership-scoped terminal write: the status lands only while

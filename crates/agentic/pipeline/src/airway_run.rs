@@ -9,6 +9,7 @@
 //! coordinator + worker pair drives the queued task to completion
 //! through [`crate::executor::PipelineTaskExecutor::execute_airway`].
 
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use std::sync::Arc;
 
 use agentic_airway::AirwayPipelineSpec;
@@ -292,7 +293,21 @@ async fn seed_airway_run_rows(
     }
     .into_task_spec()
     .map_err(|e| AirwayRunError::InvalidInput(format!("the airway task does not store: {e}")))?;
-    crud::enqueue_task(&txn, &run_id, &run_id, None, &task_spec, None, scope).await?;
+    crate::drivers::TASK_QUEUE
+        .enqueue(
+            &txn,
+            NewTask {
+                task_id: &run_id,
+                run_id: &run_id,
+                parent_task_id: None,
+                spec: &task_spec,
+                policy: None,
+                scope: scope,
+                available_at: None,
+            },
+        )
+        .await
+        .map_err(crate::drivers::queue_db_err)?;
     txn.commit().await?;
 
     Ok(())

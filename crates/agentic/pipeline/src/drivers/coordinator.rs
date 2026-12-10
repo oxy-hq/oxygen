@@ -9,6 +9,7 @@
 
 use std::sync::Arc;
 
+use agentic_core::task_queue::{QueueError, TaskQueue};
 use agentic_core::task_router::TaskRouter;
 use agentic_runtime::coordinator::CoordinatorPorts;
 use agentic_runtime::crud::{DeadLetterPorts, RetirePorts};
@@ -17,6 +18,32 @@ use agentic_runtime::run_ledger::{DurableRunLedger, DurableRunWakes};
 use agentic_runtime::state::{RunObservers, RuntimeState};
 use agentic_runtime::transport::DurableTransport;
 use sea_orm::{DatabaseConnection, DbErr};
+
+/// The durable queue as the kernel `TaskQueue` port, for the pipeline's own
+/// enqueues and queue reads (ac1f-5): this module is the one place the pipeline
+/// names the adapter.
+pub(crate) const TASK_QUEUE: &DurableTaskQueue = &DurableTaskQueue;
+
+/// Whether `task_id` has a queue row (`queued` or `claimed`; a finished task's
+/// row is gone), read through [`TASK_QUEUE`]; a failed read is the adapter's
+/// `DbErr`.
+pub(crate) async fn has_queue_entry(db: &DatabaseConnection, task_id: &str) -> Result<bool, DbErr> {
+    TASK_QUEUE
+        .entry(db, task_id)
+        .await
+        .map(|entry| entry.is_some())
+        .map_err(queue_db_err)
+}
+
+/// A [`task_queue`] error as the `DbErr` the adapter raised, so a caller's
+/// error and its text are what the queue's crud returned before the port.
+pub(crate) fn queue_db_err(e: QueueError) -> DbErr {
+    let QueueError { task_id, source } = e;
+    match source.downcast::<DbErr>() {
+        Ok(db) => *db,
+        Err(other) => DbErr::Custom(format!("task queue, task {task_id}: {other}")),
+    }
+}
 
 /// A coordinator's ports over `state`: the run record and the queue in
 /// Postgres, `state`'s wake-ups and status cache, and the observers `state`

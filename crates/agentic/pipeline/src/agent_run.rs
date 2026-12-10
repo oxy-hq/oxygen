@@ -12,6 +12,7 @@
 //! SSE stream) treat scheduled and chat runs identically.
 
 use agentic_core::delegation::TaskSpec;
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use agentic_runtime::crud;
 use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
 use serde::Deserialize;
@@ -162,7 +163,21 @@ pub async fn start_agent_run(
         question: request.question,
         extra: None,
     };
-    crud::enqueue_task(&txn, &run_id, &run_id, None, &spec, None, scope).await?;
+    crate::drivers::TASK_QUEUE
+        .enqueue(
+            &txn,
+            NewTask {
+                task_id: &run_id,
+                run_id: &run_id,
+                parent_task_id: None,
+                spec: &spec,
+                policy: None,
+                scope: scope,
+                available_at: None,
+            },
+        )
+        .await
+        .map_err(crate::drivers::queue_db_err)?;
     txn.commit().await?;
 
     Ok(run_id)

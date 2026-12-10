@@ -50,6 +50,7 @@ fn queue_entry(row: task_queue::Model) -> Result<QueueEntry, QueueError> {
     Ok(QueueEntry {
         status,
         scope: scope_of(row.scope_owned),
+        claim_count: row.claim_count,
         task_id: row.task_id,
         run_id: row.run_id,
         parent_task_id: row.parent_task_id,

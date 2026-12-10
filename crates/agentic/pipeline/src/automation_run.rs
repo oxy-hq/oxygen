@@ -11,6 +11,7 @@
 //! it to completion (events stream out via `agentic_run_events` to the
 //! shared SSE registry).
 
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -110,7 +111,7 @@ pub async fn start_automation_run_as(
             workspace_id,
             requester,
         };
-        let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+        let queue = crate::drivers::TASK_QUEUE;
         crate::automation_seed::seed_automation_run(&txn, queue, request, seed).await?;
         txn.commit().await?;
         return Ok(run_id);
@@ -131,7 +132,21 @@ pub async fn start_automation_run_as(
     )
     .await?;
     let spec = crate::automation_seed::automation_task_spec(request);
-    crud::enqueue_task(&txn, &run_id, &run_id, None, &spec, None, scope).await?;
+    crate::drivers::TASK_QUEUE
+        .enqueue(
+            &txn,
+            NewTask {
+                task_id: &run_id,
+                run_id: &run_id,
+                parent_task_id: None,
+                spec: &spec,
+                policy: None,
+                scope: scope,
+                available_at: None,
+            },
+        )
+        .await
+        .map_err(crate::drivers::queue_db_err)?;
     txn.commit().await?;
     Ok(run_id)
 }

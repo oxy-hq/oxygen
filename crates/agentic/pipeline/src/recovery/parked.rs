@@ -15,6 +15,7 @@
 //! live entry (a dead process's claim the reaper just requeued) is not parked
 //! yet, and is recovered as before: that recovery is what parks it.
 
+use agentic_core::task_queue::TaskQueue;
 use agentic_runtime::entity::run;
 use sea_orm::DatabaseConnection;
 
@@ -39,13 +40,14 @@ async fn read_is_parked(db: &DatabaseConnection, root: &run::Model) -> Result<bo
         .await
         .map_err(|e| format!("failed to read the root's suspension: {e}"))?
         .is_some();
-    let entry = agentic_runtime::crud::get_queue_entry(db, &root.id)
+    let entry = TaskQueue::entry(crate::drivers::TASK_QUEUE, db, &root.id)
         .await
+        .map_err(crate::drivers::queue_db_err)
         .map_err(|e| format!("failed to read the root's queue entry: {e}"))?;
     Ok(is_parked(
         root,
         has_checkpoint,
-        entry.as_ref().map(|e| e.queue_status.as_str()),
+        entry.as_ref().map(|e| e.status.as_str()),
     ))
 }
 

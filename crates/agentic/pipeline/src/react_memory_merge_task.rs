@@ -17,7 +17,7 @@
 
 use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud::enqueue_task;
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use agentic_runtime::lifecycle::crud::runs::insert_run;
 use agentic_runtime::react::{
     DbMemoryStore, MemoryStore, MergeError, NoteOwner, fits, latest, merge_notes,
@@ -101,8 +101,21 @@ pub async fn enqueue_memory_merge(
     )
     .await
     .map_err(|e| e.to_string())?;
-    enqueue_task(&txn, &run_id, &run_id, None, &spec, None, TaskScope::Global)
+    crate::drivers::TASK_QUEUE
+        .enqueue(
+            &txn,
+            NewTask {
+                task_id: &run_id,
+                run_id: &run_id,
+                parent_task_id: None,
+                spec: &spec,
+                policy: None,
+                scope: TaskScope::Global,
+                available_at: None,
+            },
+        )
         .await
+        .map_err(crate::drivers::queue_db_err)
         .map_err(|e| e.to_string())?;
     txn.commit().await.map_err(|e| e.to_string())?;
     Ok(Some(run_id))

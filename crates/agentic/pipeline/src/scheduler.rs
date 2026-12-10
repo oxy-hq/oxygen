@@ -519,13 +519,7 @@ pub async fn tick_health_schedules(db: &DatabaseConnection) -> usize {
             force_smoke: false,
             metadata: None,
         };
-        match start_health_eval_run(
-            db,
-            &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-            fire,
-        )
-        .await
-        {
+        match start_health_eval_run(db, crate::drivers::TASK_QUEUE, fire).await {
             Ok(run_id) => {
                 fired += 1;
                 record_fire_success(db, &s.id, &run_id).await;
@@ -637,13 +631,7 @@ pub async fn tick_preagg_schedules(db: &DatabaseConnection) -> usize {
             target: None,
             trigger: "scheduled",
         };
-        match start_preagg_cycle_run(
-            db,
-            &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-            fire,
-        )
-        .await
-        {
+        match start_preagg_cycle_run(db, crate::drivers::TASK_QUEUE, fire).await {
             Ok(run_id) => {
                 fired += 1;
                 record_fire_success(db, &s.id, &run_id).await;
@@ -797,14 +785,9 @@ async fn fire_schedule(
             // host-side `AppFunctionTaskExecutor` (Custom-task registry) runs
             // it under the org-owner identity, after admitting it there; this
             // arm stays entity/oxy-free (`function_schedule`).
-            crate::function_schedule::fire(
-                db,
-                &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                s,
-                trigger,
-            )
-            .await
-            .map(FireOutcome::Seeded)
+            crate::function_schedule::fire(db, crate::drivers::TASK_QUEUE, s, trigger)
+                .await
+                .map(FireOutcome::Seeded)
         }
         // The per-workspace pre-aggregation cycle. Unlike `monitor_scan` /
         // `health_eval` — which the host runs inline and therefore special-cases
@@ -829,7 +812,7 @@ async fn fire_schedule(
             })?;
             start_preagg_cycle_run(
                 db,
-                &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                crate::drivers::TASK_QUEUE,
                 PreaggFire {
                     workspace_id,
                     schedule_id: Some(&s.id),

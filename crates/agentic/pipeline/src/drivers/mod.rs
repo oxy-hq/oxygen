@@ -16,6 +16,7 @@ mod analytics;
 mod automation;
 mod coordinator;
 pub(crate) use automation::DECISION_PORTS;
+pub(crate) use coordinator::{TASK_QUEUE, has_queue_entry, queue_db_err};
 pub use coordinator::{coordinator_ports, dead_letter_ports, retire_ports, retire_run, transport};
 mod schedules;
 
