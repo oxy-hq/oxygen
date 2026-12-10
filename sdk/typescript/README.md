@@ -302,7 +302,10 @@ put a badge on such a control in a child element, not in its `::before`.
 An `AskDock` an app mounts itself opens, in the phone layout, as a full-screen layer
 over the app (the app keeps its width and is inert behind it) rather than docked
 beside it, and Back closes it; a tablet and a desktop keep the docked side panel.
-(`OxyShell` mounts none since 2.34.0: it has no Ask entry.)
+(`OxyShell` mounts one, with the top bar's Ask Oxygen button and ⌘K / Ctrl+K, only
+where the org's `app_shell_ask` flag is on (shell-context `ask_enabled`, from 2.37.0)
+and the app binds an agent; anywhere else it has no Ask entry, as since 2.34.0.
+`askHotkey={false}` leaves ⌘K to the app and keeps the button.)
 In the phone layout an open Today panel also holds a history entry, as a
 `PhoneSheet` does, so the phone's Back closes it and the app stays; a row or the
 home link replaces that entry rather than leaving it behind. A tablet and a desktop

@@ -160,6 +160,24 @@ pub static FLAGS: &[FlagDef] = &[
         sunset: None,
     },
     FlagDef {
+        key: super::APP_SHELL_ASK,
+        description: "Ask Oxygen in the custom-app shell for an org: the top bar's Ask \
+                      Oxygen button, ⌘K / Ctrl+K and the Ask dock, in an app whose manifest \
+                      binds an agent (ask.agent). The shell-context answer carries it as \
+                      ask_enabled, so a flip reaches an app on its next load, with no \
+                      republish; the app must be built on @oxy-hq/sdk 2.37.0 or later. Off, \
+                      the shell draws no Ask, as since SDK 2.34.0. Turn it on per org with an \
+                      org override.",
+        default_enabled: false,
+        variants: BOOLEAN,
+        unit: Unit::Org,
+        // Read by the shell-context handler with the workspace's org (`FlagScope::Org`).
+        per_org: true,
+        client: false,
+        kind: FlagKind::Product,
+        sunset: None,
+    },
+    FlagDef {
         key: super::rollout::COMPILE_REFUSE_FILE_CREDENTIALS_FLAG,
         description: "Fail, instead of warn on, a compile whose config.yml reads a key file \
                       from the repository (BigQuery key_path, Snowflake private-key path) on \
@@ -360,6 +378,23 @@ mod tests {
         assert!(flag.per_org, "read with the app's org");
         assert!(!flag.client, "server-only");
         assert!(matches!(flag.kind, FlagKind::Rollout));
+    }
+
+    #[test]
+    fn app_shell_ask_flag_is_registered_per_org_and_off() {
+        let flag = get(super::super::APP_SHELL_ASK).expect("app_shell_ask is declared");
+        assert_eq!(flag.key, "app_shell_ask");
+        assert!(flag.per_org, "read with the workspace's org");
+        assert!(
+            !flag.default_enabled,
+            "off until an org is opted in: off, the shell draws no Ask, as since SDK 2.34.0"
+        );
+        assert!(
+            !flag.client,
+            "the shell reads it on the shell-context answer, not the web app's flag read"
+        );
+        assert!(matches!(flag.kind, FlagKind::Product));
+        assert!(flag.sunset.is_none());
     }
 
     #[test]

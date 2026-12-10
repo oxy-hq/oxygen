@@ -134,6 +134,15 @@ pub use oxy_shared::feature_flags::REACT_MEMORY;
 /// [`is_enabled_for`]: `observe` and `serve` are both "on".
 pub use oxy_shared::feature_flags::FN_READ_PLANE;
 
+/// Ask Oxygen in the custom-app shell, per org: where this serves `on`, the
+/// shell-context answer carries `ask_enabled: true`, and `OxyShell` (SDK 2.37.0
+/// on) draws the top bar's Ask Oxygen button, binds ⌘K / Ctrl+K and mounts the
+/// Ask dock for an app whose manifest binds an agent. Off (the default), the
+/// shell draws no Ask, as since SDK 2.34.0. Read with [`is_enabled_for`] and the
+/// workspace's org by the shell-context handler alone, a surface, so the key
+/// lives here rather than in `oxy_shared::feature_flags`.
+pub const APP_SHELL_ASK: &str = "app_shell_ask";
+
 #[cfg(test)]
 mod port_tests {
     //! The port answers exactly what the functions it wraps answer, so moving
@@ -157,7 +166,13 @@ mod port_tests {
     fn global_and_org_reads_are_the_direct_functions() {
         let flags = port();
         let org_id = uuid::Uuid::new_v4();
-        for key in [REACT_RUNTIME, REACT_MEMORY, APP_EVENTS, OLTP_CHANGES] {
+        for key in [
+            REACT_RUNTIME,
+            REACT_MEMORY,
+            APP_EVENTS,
+            OLTP_CHANGES,
+            APP_SHELL_ASK,
+        ] {
             assert_eq!(
                 flags.enabled(key, FlagScope::Global),
                 is_enabled(key),
@@ -173,12 +188,16 @@ mod port_tests {
 
     /// The defaults the domain callers rely on, as this binary serves them
     /// (it never loads the cache, so the registry default is what serves):
-    /// react on, react memory off, whatever the scope.
+    /// react on, react memory and the shell's Ask off, whatever the scope.
     #[test]
     fn the_registry_defaults_serve_through_the_port() {
         let flags = port();
         let org_id = uuid::Uuid::new_v4();
-        for (key, default) in [(REACT_RUNTIME, true), (REACT_MEMORY, false)] {
+        for (key, default) in [
+            (REACT_RUNTIME, true),
+            (REACT_MEMORY, false),
+            (APP_SHELL_ASK, false),
+        ] {
             let def = registry::get(key).expect("registered");
             assert_eq!(def.default_enabled, default, "{key}");
             assert_eq!(flags.enabled(key, FlagScope::Global), default, "{key}");

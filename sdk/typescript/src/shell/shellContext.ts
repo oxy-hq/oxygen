@@ -48,6 +48,13 @@ export interface ShellContextData {
    * then the shell applies no mode and draws no switch. `OxyShell` applies it with theme.css only.
    */
   mode?: "light" | "dark" | "system" | null;
+  /**
+   * Whether the shell offers Ask Oxygen: the org's `app_shell_ask` flag, which staff turn on per
+   * org. `OxyShell` draws the Ask button, binds ⌘K / Ctrl+K and mounts the dock only when this is
+   * `true` and the app binds an agent (`apps[].default_agent`). Absent on a server older than the
+   * field, which reads as off.
+   */
+  ask_enabled?: boolean;
 }
 
 /**

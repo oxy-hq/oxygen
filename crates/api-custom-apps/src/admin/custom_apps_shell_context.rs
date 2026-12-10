@@ -40,6 +40,12 @@
 //! both come from the 60 s process caches, so a boot costs the per-viewer
 //! reads only: the published-apps list the viewer may see, their reach, and
 //! their light/dark mode (one primary-key read, `appearance`).
+//!
+//! `ask_enabled` is the org's `app_shell_ask` flag, an in-memory read
+//! (`oxy-feature-flags`' cache). Since the answer is `no-store`, a flip from
+//! `/admin/feature-flags` reaches an app on its next load: at once on the
+//! instance that took it, within the flag refresh (15 s) on the others. A tab
+//! already open keeps the shell it booted with until it reloads.
 
 use std::sync::Arc;
 
@@ -55,6 +61,7 @@ use uuid::Uuid;
 use crate::custom_apps_cache::{cached_org, set_cached_org};
 use crate::custom_apps_gates::{CustomAppContext, check_custom_app_read_gates};
 use crate::workspace_custom_apps::published_app_summaries;
+use oxy_feature_flags::{APP_SHELL_ASK, FeatureFlags, FlagScope};
 use oxy_host_dispatch::custom_apps_host_dispatch::{admin_base_url, parse_subdomain};
 use oxy_shared::domain::tenancy::TenancyMembership;
 
@@ -80,6 +87,12 @@ pub struct ShellContextResponse {
     /// so the bundle keeps its own mode and shows no switch.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mode: Option<Option<&'static str>>,
+    /// Whether the shell offers Ask Oxygen: the org's `app_shell_ask` flag.
+    /// `OxyShell` (SDK 2.37.0 on) draws the Ask button, binds ⌘K / Ctrl+K and
+    /// mounts the dock only when this is `true` AND the app binds an agent
+    /// (`apps[].default_agent`). An older SDK ignores it; a newer SDK reads its
+    /// absence (an older server) as off.
+    pub ask_enabled: bool,
 }
 
 #[derive(Serialize)]
@@ -218,6 +231,13 @@ async fn viewer_mode(ctx: &CustomAppContext) -> Option<Option<&'static str>> {
     }
 }
 
+/// The org's `app_shell_ask` flag, for [`ShellContextResponse::ask_enabled`].
+/// Asked of the port so a test can hand it a fake; the handler passes
+/// [`oxy_feature_flags::port`], an in-memory read.
+fn ask_enabled(flags: &dyn FeatureFlags, org_id: Uuid) -> bool {
+    flags.enabled(APP_SHELL_ASK, FlagScope::Org(org_id))
+}
+
 /// The checker's rail: the app its runner names (`x-oxy-app`, which the read
 /// gate held to an app of this workspace the checker may check) and no other.
 fn only_the_checked_app(
@@ -354,6 +374,7 @@ pub async fn get_shell_context(
         },
         user,
         mode,
+        ask_enabled: ask_enabled(oxy_feature_flags::port(), ctx.org_id),
     };
 
     // Never cached: the payload embeds the viewer's identity and the URL
@@ -398,6 +419,10 @@ mod tests {
     }
 
     fn body_with_mode(mode: Option<Option<&'static str>>) -> serde_json::Value {
+        body_with(mode, false)
+    }
+
+    fn body_with(mode: Option<Option<&'static str>>, ask_enabled: bool) -> serde_json::Value {
         let id = Uuid::nil();
         serde_json::to_value(ShellContextResponse {
             workspace: ShellWorkspace {
@@ -419,6 +444,7 @@ mod tests {
             },
             user: None,
             mode,
+            ask_enabled,
         })
         .unwrap()
     }
@@ -429,6 +455,43 @@ mod tests {
         assert!(body_with_mode(None).get("mode").is_none());
         assert_eq!(body_with_mode(Some(None))["mode"], serde_json::Value::Null);
         assert_eq!(body_with_mode(Some(Some("dark")))["mode"], "dark");
+    }
+
+    /// Answers `on` for `app_shell_ask` in one org, and off for every other
+    /// org and every other key.
+    struct AskOnFor(Uuid);
+
+    impl FeatureFlags for AskOnFor {
+        fn enabled(&self, key: &'static str, scope: FlagScope) -> bool {
+            key == APP_SHELL_ASK && scope == FlagScope::Org(self.0)
+        }
+
+        fn rollout_on(&self, _flag: &'static str) -> bool {
+            false
+        }
+    }
+
+    #[test]
+    fn ask_enabled_is_the_orgs_app_shell_ask_flag() {
+        let on = Uuid::new_v4();
+        let flags = AskOnFor(on);
+        assert!(ask_enabled(&flags, on));
+        assert!(
+            !ask_enabled(&flags, Uuid::new_v4()),
+            "another org's override does not reach this one"
+        );
+    }
+
+    #[test]
+    fn ask_enabled_reads_off_for_an_org_with_no_override() {
+        // The registry default, which this binary serves (its cache is never loaded).
+        assert!(!ask_enabled(oxy_feature_flags::port(), Uuid::new_v4()));
+    }
+
+    #[test]
+    fn ask_enabled_is_always_in_the_answer_true_or_false() {
+        assert_eq!(body_with(None, true)["ask_enabled"], true);
+        assert_eq!(body_with(None, false)["ask_enabled"], false);
     }
 
     #[test]

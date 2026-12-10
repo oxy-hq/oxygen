@@ -25,6 +25,7 @@ import { PhoneTapHintFrame } from "./phone/PhoneTapHintFrame";
 import { ShellPortalContext, useShellPortalContainer } from "./portal";
 import { railMonogram } from "./railMonogram";
 import { type RailItem, ShellRail } from "./ShellRail";
+import { AskButton, ShellAskDock, useShellAsk } from "./shellAsk";
 import { type ShellContextData, useShellContext } from "./shellContext";
 import { TodayClock } from "./TodayClock";
 import { Breadcrumb, SystemIndicator, TopBar, WorkspaceClock } from "./TopBar";
@@ -52,7 +53,7 @@ export interface OxyShellProps {
    *  so the app never loses its header by adopting the shell. */
   topBarLeft?: ReactNode;
   /** Extra right-side top bar content, rendered after the status cluster
-   *  (Sys · clock). */
+   *  (Sys · clock) and before the Ask Oxygen button, when there is one. */
   topBarExtra?: ReactNode;
   /** Rail bottom slot content. The shell adds no built-in entries here —
    *  a bundle that wants a Settings link supplies its own. */
@@ -64,9 +65,11 @@ export interface OxyShellProps {
    *  that is not one person's, such as a store's shared tablet, where the
    *  viewer's widgets have no place. Default false: the clock opens Today. */
   plainClock?: boolean;
-  /** No effect since 2.34.0, kept so an app that passes it still builds: the
-   *  shell has no Ask entry any more (no top-bar button, no ⌘K / Ctrl+K, no
-   *  dock), as Oxygen's own chrome has none. The shortcut is the app's to use. */
+  /** Bind ⌘K / Ctrl+K to toggle the Ask dock (default true), when the shell
+   *  offers Ask. It does only where the org's `app_shell_ask` flag is on
+   *  (shell-context `ask_enabled`, 2.37.0) and the app binds an agent; anywhere
+   *  else the shell has no Ask and binds no key, as in 2.34.0–2.36.x. Set false
+   *  when the host app owns that shortcut; the top-bar button still works. */
   askHotkey?: boolean;
   /** Origin of the Oxygen product (e.g. `https://app.oxygen-hq.com`).
    *  shell-context returns product links as relative paths, which resolve
@@ -176,6 +179,34 @@ function railParts(
   };
 }
 
+/** The breadcrumb's page when the host names none: the app's registered name, else its own. */
+function appLabel(
+  app: ShellContextData["apps"][number] | undefined,
+  manifestName: string | undefined,
+  slug: string | undefined
+): string {
+  return app?.name ?? manifestName ?? slug ?? "";
+}
+
+/** Chrome color overrides. We set the HOST tokens (--sidebar-background,
+ *  --foreground, --muted-foreground) rather than the derived --oxy-shell-*
+ *  ones: every sub-component (rail, top bar, AskDock…) is its own
+ *  `.oxy-shell-scope` and re-derives `--oxy-shell-*` from these host tokens,
+ *  so overriding a derived token here wouldn't reach them — overriding the
+ *  host token (which they all read via `var()`) does. Only the tokens the
+ *  caller provides are set; the theme keeps the rest. */
+function chromeStyleOf(background?: string, foreground?: string): CSSProperties {
+  return {
+    ...(background ? { "--sidebar-background": background } : {}),
+    ...(foreground
+      ? {
+          "--foreground": foreground,
+          "--muted-foreground": `color-mix(in srgb, ${foreground} 65%, transparent)`
+        }
+      : {})
+  } as CSSProperties;
+}
+
 /**
  * The workspace chrome around a custom app: icon rail + universal top bar
  * + content column — visually identical to the main web-app shell.
@@ -188,6 +219,7 @@ export function OxyShell({
   railBottom,
   hideTopBar,
   plainClock = false,
+  askHotkey,
   productBaseUrl,
   className,
   chromeBackground,
@@ -196,22 +228,7 @@ export function OxyShell({
   touchTargets
 }: OxyShellProps) {
   const abs = makeAbs(productBaseUrl);
-  // Chrome color overrides. We set the HOST tokens (--sidebar-background,
-  // --foreground, --muted-foreground) rather than the derived --oxy-shell-*
-  // ones: every sub-component (rail, top bar, AskDock…) is its own
-  // `.oxy-shell-scope` and re-derives `--oxy-shell-*` from these host tokens,
-  // so overriding a derived token here wouldn't reach them — overriding the
-  // host token (which they all read via `var()`) does. Only the tokens the
-  // caller provides are set; the theme keeps the rest.
-  const chromeStyle = {
-    ...(chromeBackground ? { "--sidebar-background": chromeBackground } : {}),
-    ...(chromeForeground
-      ? {
-          "--foreground": chromeForeground,
-          "--muted-foreground": `color-mix(in srgb, ${chromeForeground} 65%, transparent)`
-        }
-      : {})
-  } as CSSProperties;
+  const chromeStyle = chromeStyleOf(chromeBackground, chromeForeground);
   const { appSlug } = useOxyApp();
   // Safe here: OxyAppProvider only renders children once the manifest is
   // resolved, and OxyShell must sit inside the provider.
@@ -238,7 +255,9 @@ export function OxyShell({
   const effectiveSlug = appSlug || manifest.slug;
   const currentApp = data?.apps.find((app) => app.slug === effectiveSlug);
   const { groups, workspaceTile, workspaceLabel } = railParts(data, effectiveSlug, abs);
-  const page = pageLabel ?? currentApp?.name ?? manifest.name ?? effectiveSlug ?? "";
+  const page = pageLabel ?? appLabel(currentApp, manifest.name, effectiveSlug);
+  // Ask Oxygen: only with the org's flag on (shell-context `ask_enabled`) and an agent bound.
+  const ask = useShellAsk(data, currentApp, manifest.ask, askHotkey);
 
   // Bottom rail slot: the host app's custom content, then the mode switch,
   // where Oxygen keeps its user menu. The built-in Settings link was removed —
@@ -323,6 +342,7 @@ export function OxyShell({
                       <WorkspaceClock />
                     )}
                     {topBarExtra}
+                    <AskButton ask={ask} />
                   </>
                 }
               />
@@ -331,6 +351,7 @@ export function OxyShell({
               its own main landmark (the scaffolded template does). */}
             <div className='oxy-shell__main'>{children}</div>
           </div>
+          <ShellAskDock ask={ask} data={data} abs={abs} />
           {navSheet && (
             <NavSheetPanel
               sheet={sheet}

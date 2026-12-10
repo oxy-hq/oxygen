@@ -7,7 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.37.0] - 2026-12-10
+
 ### Added
+
+- **Ask Oxygen is back in `OxyShell`, behind the org's `app_shell_ask` flag.** Staff turn it on
+  for one org at a time (`/admin/feature-flags`, an org override; off by default), and
+  shell-context then answers `ask_enabled: true` (`ShellContextData.ask_enabled`, optional). Where
+  it is on and the app binds an agent (`ask.agent` in `oxy-app.json`, shell-context's
+  `default_agent`), the shell is as before 2.34.0: the top bar's Ask Oxygen button, ⌘K / Ctrl+K
+  toggling the dock (`askHotkey={false}` leaves the shortcut to the app and keeps the button),
+  and the Ask dock beside the app. With the flag off, the field absent (a server older than it)
+  or no agent bound, the shell is exactly 2.36.0's: no button, no dock, and no key listener.
+  The rail still has no Chat entry. An app gets it by upgrading to 2.37.0 and republishing; a
+  flag flip then needs no republish and reaches the app on its next load (`askFlag.test.tsx`).
 
 - **`DecisionCandidate.score.holdout` and `score.holdout_infeasible`.** An `optimize` run's
   baseline and top candidates carry their goal re-scored on the fresh holdout scenarios

@@ -477,8 +477,11 @@ await ctx.oxygen.sourceUploads.report({ file, fileName, pipeline: "ubereats_tran
 
 **The dock.** Wrap the app in `<OxyShell>` (every `create-oxy-app` template
 does) so it shows Oxygen's rail and top bar: Home and the viewer's apps, each drawn as its
-grey mark, opening in this tab and warmed on hover. From SDK 2.34.0 the shell has no
-Chat entry and no Ask (no top-bar button, no ⌘K), as Oxygen's own chrome has none. Pass `hideTopBar` if the app draws its
+grey mark, opening in this tab and warmed on hover. The shell has no Chat entry. It has no Ask
+either (no top-bar button, no ⌘K) unless staff turned the org's `app_shell_ask` flag on and the
+app binds an agent (`ask.agent`): then, from SDK 2.37.0, the top bar's Ask Oxygen button and
+⌘K / Ctrl+K open the Ask dock (`askHotkey={false}` leaves ⌘K to the app). An app on an older SDK
+never shows it: upgrade `@oxy-hq/sdk` and republish. Pass `hideTopBar` if the app draws its
 own header. From SDK 2.33.0 the viewer opens and closes the rail from its
 toggle, and the app's column narrows by 176px while it is open: lay screens out
 to shrink (`min-width: 0` on flex children), never for a fixed width. Link to another app with a plain `<a href>`, never `target="_blank"`;
