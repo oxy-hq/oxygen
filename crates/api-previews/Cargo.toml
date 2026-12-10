@@ -31,7 +31,6 @@ entity = { workspace = true }
 # (`sample::record`).
 airhouse = { workspace = true, features = ["admin", "preview-registry"] }
 agentic-airway = { workspace = true }
-agentic-automation = { workspace = true }
 agentic-connector = { workspace = true, features = ["preview-airhouse"] } # the preview connector, its ports and values (domain S3-7)
 agentic-core = { workspace = true }
 # The airway driver port the Airway sample starts on and the platform and
@@ -60,6 +59,8 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+# The integration tests drive `run_automation_step` and its config types.
+agentic-automation = { workspace = true }
 # The tests build the preview platform the runs execute on through oxy-server's
 # previews context adapter (`#[path]`-included); the crate itself names no
 # workspace runtime since domain S3-7 (P-2).

@@ -149,7 +149,7 @@ fn check_ref(target_ref: &str) -> Result<(), RunRequestError> {
         || path
             .components()
             .any(|c| matches!(c, std::path::Component::ParentDir))
-        || agentic_automation::preview_names::is_scoped(target_ref)
+        || agentic_core::preview_names::is_scoped(target_ref)
     {
         return Err(RunRequestError::BadRequest(format!(
             "ref {target_ref:?} is not a workspace-relative path"
