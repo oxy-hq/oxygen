@@ -160,8 +160,7 @@ async fn seed_batch(
         workspace_id: ctx.run.workspace_id,
         requester: None,
     };
-    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
-    match seed_automation_run(&txn, queue, request, seed).await {
+    match seed_automation_run(&txn, ctx.queue, request, seed).await {
         Ok(()) => {
             txn.commit().await?;
             Ok(units.len())

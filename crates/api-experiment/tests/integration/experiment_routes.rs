@@ -64,7 +64,9 @@ async fn three_candidates_are_three_pending_rows_sharing_a_request_id() {
     ];
     let input = input(&f, "promo_pilot", candidates.clone());
     let requested_by = input.requested_by;
-    let started = start_price(&f.db, input).await.expect("enqueue");
+    let started = start_price(&f.db, crate::queue(), input)
+        .await
+        .expect("enqueue");
     assert_eq!(started.proposal_ids.len(), 3);
 
     // Every row exists the instant the handler would return, in candidate order,
@@ -133,9 +135,13 @@ async fn three_candidates_are_three_pending_rows_sharing_a_request_id() {
 #[serial_test::serial]
 async fn an_unknown_experiment_inserts_and_enqueues_nothing() {
     let f = Fixture::new("enqueue-missing").await;
-    let err = start_price(&f.db, input(&f, "no_such", vec![f.waves(&[8])]))
-        .await
-        .unwrap_err();
+    let err = start_price(
+        &f.db,
+        crate::queue(),
+        input(&f, "no_such", vec![f.waves(&[8])]),
+    )
+    .await
+    .unwrap_err();
     assert!(matches!(err, StartError::NotFound(ref n) if n == "no_such"));
     for table in ["experiment_proposals", "agentic_task_queue", "agentic_runs"] {
         assert_eq!(
@@ -155,6 +161,7 @@ async fn every_done_candidate_is_a_draw() {
     let f = Fixture::new("draws").await;
     let started = start_price(
         &f.db,
+        crate::queue(),
         input(
             &f,
             "promo_pilot",
@@ -271,10 +278,14 @@ async fn a_switchback_draft_lists_with_its_first_period_as_the_next_switch() {
 #[serial_test::serial]
 async fn the_proposal_list_is_newest_first_and_carries_every_status() {
     let f = Fixture::new("proposals").await;
-    let pending = start_price(&f.db, input(&f, "promo_pilot", vec![f.waves(&[8])]))
-        .await
-        .expect("pending, never run")
-        .proposal_ids[0];
+    let pending = start_price(
+        &f.db,
+        crate::queue(),
+        input(&f, "promo_pilot", vec![f.waves(&[8])]),
+    )
+    .await
+    .expect("pending, never run")
+    .proposal_ids[0];
     let refused = f.price(&f.waves(&[24]), now()).await;
     let done = f.price(&f.waves(&[8]), now()).await;
 
@@ -414,9 +425,13 @@ async fn a_pending_proposal_whose_price_task_stopped_reads_back_failed() {
     let f = Fixture::new("stopped-task").await;
     let mut ids = Vec::new();
     for _ in 0..7 {
-        let started = start_price(&f.db, input(&f, "promo_pilot", vec![f.waves(&[8])]))
-            .await
-            .expect("enqueue");
+        let started = start_price(
+            &f.db,
+            crate::queue(),
+            input(&f, "promo_pilot", vec![f.waves(&[8])]),
+        )
+        .await
+        .expect("enqueue");
         ids.push(started.proposal_ids[0]);
     }
     let [queued, claimed, settled, dead, failed, cancelled, purged] = ids[..] else {
@@ -499,9 +514,13 @@ async fn pricing_after_the_draft_is_edited_prices_the_edit_and_the_earlier_propo
         "same row"
     );
 
-    let started = start_price(&f.db, input(&f, "promo_pilot", vec![f.waves(&[8])]))
-        .await
-        .expect("enqueue");
+    let started = start_price(
+        &f.db,
+        crate::queue(),
+        input(&f, "promo_pilot", vec![f.waves(&[8])]),
+    )
+    .await
+    .expect("enqueue");
     let rows = proposal_store::list_request(&f.db, f.ws, started.request_id)
         .await
         .unwrap();

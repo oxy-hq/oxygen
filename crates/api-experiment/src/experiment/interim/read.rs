@@ -114,12 +114,13 @@ pub async fn read_interim(
 /// Enqueue a fresh reading unless one is already being computed, then answer as the read.
 pub async fn request_interim(
     db: &DatabaseConnection,
+    queue: &dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>,
     workspace_id: Uuid,
     name: &str,
     now: DateTime<Utc>,
 ) -> Result<InterimResponse, InterimError> {
     let run = run_in_progress(db, workspace_id, name).await?;
-    enqueue_interim(db, &run, now, Duration::zero())
+    enqueue_interim(db, queue, &run, now, Duration::zero())
         .await
         .map_err(db_err)?;
     let row = interim_of(db, run.id).await.map_err(db_err)?;

@@ -315,7 +315,7 @@ impl Fx {
     /// Make the run due at `at`, then tick at `at`.
     pub(crate) async fn tick(&self, at: DateTime<Utc>) -> usize {
         self.make_due(at).await;
-        oxy_api_experiment::experiment::tick::tick_experiments(&self.db, at).await
+        oxy_api_experiment::experiment::tick::tick_experiments(&self.db, crate::queue(), at).await
     }
 
     /// The `agentic_runs.metadata` of the lever run for (unit, state).

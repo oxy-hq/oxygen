@@ -1,5 +1,5 @@
 use axum::Json;
-use axum::extract::Path;
+use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use serde::Serialize;
@@ -25,12 +25,14 @@ pub struct PriceResponse {
 ///
 /// `_guard` is the check: `Action::ExperimentPrice` on the `WorkspaceEdit` ring.
 pub async fn post_price(
+    State(queue): State<crate::task_queue::ExperimentQueue>,
     _guard: ExperimentPricer,
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path((_workspace_id, name)): Path<(Uuid, String)>,
     Json(body): Json<PriceBody>,
 ) -> Result<(StatusCode, Json<PriceResponse>), ApiError> {
+    // bca: suppress(nargs) -- an axum handler: each extractor is a parameter
     body.validate()
         .map_err(|reason| (StatusCode::BAD_REQUEST, reason))?;
     let db = connect().await?;
@@ -40,7 +42,7 @@ pub async fn post_price(
         requested_by: user.id,
         candidates: body.candidates,
     };
-    match start_price(&db, input).await {
+    match start_price(&db, &*queue, input).await {
         Ok(started) => Ok((
             StatusCode::ACCEPTED,
             Json(PriceResponse {

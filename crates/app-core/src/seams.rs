@@ -19,6 +19,7 @@ use std::sync::{Arc, OnceLock};
 
 use agentic_core::run_queue::RunQueue;
 use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_queue::TaskQueue;
 use axum::Router;
 use chrono::{DateTime, Utc};
 use oxy_authz::Action;
@@ -306,9 +307,18 @@ pub struct GlobalTickSeam {
     /// `OXY_INPROC_GLOBAL_WORKER_INTERVAL_SECS` (30 s), so it must be cheap when
     /// nothing is due: an indexed SELECT of due rows.
     pub tick: for<'a> fn(
-        &'a DatabaseConnection,
+        &'a TickDeps<'a>,
         DateTime<Utc>,
     ) -> Pin<Box<dyn Future<Output = usize> + Send + 'a>>,
+}
+
+/// What a [`GlobalTickSeam`] runs with.
+pub struct TickDeps<'a> {
+    pub db: &'a DatabaseConnection,
+    /// The kernel `TaskQueue` port a tick enqueues a task through, on its
+    /// transaction (ac1f-5): the driver hands in oxy-server's one adapter, so a
+    /// surface names no queue code.
+    pub task_queue: &'a Arc<dyn TaskQueue<DatabaseTransaction>>,
 }
 
 /// Where in the global driver's loop a [`GlobalTickSeam`] runs.
@@ -358,26 +368,36 @@ pub fn global_ticks() -> &'static [GlobalTickSeam] {
 /// many items they advanced in all. Called by the global driver
 /// (`recovery.rs`) after its own schedule ticks, in both the local and the
 /// cloud pass.
-pub async fn run_global_ticks(db: &DatabaseConnection, now: DateTime<Utc>) -> usize {
-    run_ticks(global_ticks(), TickPass::AfterSchedules, db, now).await
+pub async fn run_global_ticks(
+    db: &DatabaseConnection,
+    task_queue: &Arc<dyn TaskQueue<DatabaseTransaction>>,
+    now: DateTime<Utc>,
+) -> usize {
+    let deps = TickDeps { db, task_queue };
+    run_ticks(global_ticks(), TickPass::AfterSchedules, &deps, now).await
 }
 
 /// One run of every installed [`TickPass::EveryLoop`] tick, in order; how many
 /// items they advanced in all. Called by the global driver's loop
 /// (`recovery::spawn_recovery`) after each pass.
-pub async fn run_loop_ticks(db: &DatabaseConnection, now: DateTime<Utc>) -> usize {
-    run_ticks(global_ticks(), TickPass::EveryLoop, db, now).await
+pub async fn run_loop_ticks(
+    db: &DatabaseConnection,
+    task_queue: &Arc<dyn TaskQueue<DatabaseTransaction>>,
+    now: DateTime<Utc>,
+) -> usize {
+    let deps = TickDeps { db, task_queue };
+    run_ticks(global_ticks(), TickPass::EveryLoop, &deps, now).await
 }
 
 async fn run_ticks(
     ticks: &[GlobalTickSeam],
     pass: TickPass,
-    db: &DatabaseConnection,
+    deps: &TickDeps<'_>,
     now: DateTime<Utc>,
 ) -> usize {
     let mut total = 0;
     for seam in ticks.iter().filter(|t| t.pass == pass) {
-        let advanced = (seam.tick)(db, now).await;
+        let advanced = (seam.tick)(deps, now).await;
         if advanced > 0 {
             tracing::info!(target: "global_tick", tick = seam.name, advanced, "global tick advanced work");
         }

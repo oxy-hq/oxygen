@@ -269,7 +269,14 @@ async fn decision_routes_the_sweep_closes_a_lost_run_nobody_reads() {
         sweep.pass,
         oxy_surface_core::seams::TickPass::AfterSchedules
     );
-    let closed = (sweep.tick)(&db, chrono::Utc::now()).await;
+    let task_queue: std::sync::Arc<
+        dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>,
+    > = std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue);
+    let deps = oxy_surface_core::seams::TickDeps {
+        db: &db,
+        task_queue: &task_queue,
+    };
+    let closed = (sweep.tick)(&deps, chrono::Utc::now()).await;
     assert!(closed >= 2, "closed {closed}");
     assert_eq!(status_of(&db, ended).await, "failed");
     assert_eq!(status_of(&db, purged).await, "failed");

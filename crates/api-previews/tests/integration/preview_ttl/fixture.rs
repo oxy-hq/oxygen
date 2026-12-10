@@ -133,7 +133,9 @@ impl Fx {
     }
 
     pub async fn sweep_at(&self, now: chrono::DateTime<chrono::Utc>) -> Vec<DropClaim> {
-        sweep_expired(&self.db, now).await.expect("sweep")
+        sweep_expired(&self.db, &agentic_runtime::run_queue::DurableRunQueue, now)
+            .await
+            .expect("sweep")
     }
 
     /// The spec the sweep queued for `run_id`, as the worker would claim it.

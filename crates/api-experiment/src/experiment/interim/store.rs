@@ -12,6 +12,9 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::experiment::jobs::seed_custom;
+use crate::task_queue::OnQueue;
+use agentic_core::task_queue::TaskQueue;
+use sea_orm::DatabaseTransaction;
 
 pub const INTERIM_KIND: &str = "experiment_interim";
 /// A job still marked in flight after this long is presumed lost: a new request replaces it.
@@ -52,6 +55,7 @@ pub fn in_flight(row: &experiment_interims::Model, now: DateTime<Utc>) -> bool {
 /// call did.
 pub async fn enqueue_interim(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     run: &experiment_runs::Model,
     now: DateTime<Utc>,
     min_gap: Duration,
@@ -82,7 +86,8 @@ pub async fn enqueue_interim(
         txn.rollback().await?;
         return Ok(false);
     }
-    seed_custom(&txn, task, INTERIM_KIND, json!({ "run_id": run.id }), run).await?;
+    let at = OnQueue { db: &txn, queue };
+    seed_custom(at, task, INTERIM_KIND, json!({ "run_id": run.id }), run).await?;
     txn.commit().await?;
     Ok(true)
 }

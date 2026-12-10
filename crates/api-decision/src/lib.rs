@@ -224,7 +224,7 @@ pub fn global_ticks() -> Vec<GlobalTickSeam> {
     vec![GlobalTickSeam {
         name: "decision_lost_run_sweep",
         pass: TickPass::AfterSchedules,
-        tick: |db, _now| Box::pin(decision::reconcile::sweep_tick(db)),
+        tick: |deps, _now| Box::pin(decision::reconcile::sweep_tick(deps.db)),
     }]
 }
 

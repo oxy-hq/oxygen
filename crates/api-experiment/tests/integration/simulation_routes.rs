@@ -387,6 +387,7 @@ async fn enqueueing_an_unknown_world_is_a_404_not_a_queued_run() {
 
     let root = empty_workspace();
     let err = start_run(
+        crate::queue(),
         ws_id,
         &compiled(ws_id, rev_id, root.path()),
         RunRequest::new("no_such_world"),
@@ -416,6 +417,7 @@ async fn enqueueing_writes_a_payload_the_executor_can_read_back() {
 
     let root = empty_workspace();
     let queued = start_run(
+        crate::queue(),
         ws_id,
         &compiled(ws_id, rev_id, root.path()),
         RunRequest::new("confounded"),
@@ -470,6 +472,7 @@ async fn a_run_is_readable_the_instant_it_is_queued_not_once_a_worker_claims_it(
 
     let root = empty_workspace();
     let queued = start_run(
+        crate::queue(),
         ws_id,
         &compiled(ws_id, rev_id, root.path()),
         RunRequest::new("confounded"),
@@ -611,6 +614,7 @@ async fn a_world_only_on_disk_can_still_be_run() {
     write_world(root.path(), "marketing_lift");
 
     let queued = start_run(
+        crate::queue(),
         ws_id,
         &manager(Origin::Disk, root.path()),
         RunRequest::new("marketing_lift"),
@@ -735,6 +739,7 @@ async fn racing_two_arms_queues_two_runs_of_one_world() {
 
     let root = empty_workspace();
     let queued = start_run(
+        crate::queue(),
         ws_id,
         &compiled(ws_id, rev_id, root.path()),
         RunRequest {
@@ -770,6 +775,7 @@ async fn replicates_fan_out_onto_distinct_seeds() {
 
     let root = empty_workspace();
     let queued = start_run(
+        crate::queue(),
         ws_id,
         &compiled(ws_id, rev_id, root.path()),
         RunRequest {
@@ -896,6 +902,7 @@ async fn an_unknown_world_on_a_replica_asks_for_a_retry_rather_than_denying_it_e
 
     let root = empty_workspace();
     let err = start_run(
+        crate::queue(),
         ws_id,
         &compiled(ws_id, rev_id, root.path()).without_working_copy(),
         RunRequest::new("no_such_world"),
@@ -941,6 +948,7 @@ async fn the_in_flight_cap_holds_when_requests_arrive_together() {
         let manager = compiled(ws_id, rev_id, root.path());
         async move {
             start_run(
+                crate::queue(),
                 ws_id,
                 &manager,
                 RunRequest {

@@ -4,6 +4,7 @@
 //! claims a schedule on `next_run_at`. Database-only: warehouse reads are the
 //! `experiment_check` job's. Never errors the caller.
 
+use agentic_core::task_queue::TaskQueue;
 use chrono::{DateTime, Duration, Utc};
 use entity::experiment_flips;
 use entity::experiment_runs;
@@ -13,7 +14,7 @@ use oxy_experiment::run::{
     step_retrospective,
 };
 use oxy_experiment::timeline::local_hour_in;
-use sea_orm::{DatabaseConnection, DbErr};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr};
 
 use super::dispatch::{self, RunCtx};
 use super::estimate::store as estimate_store;
@@ -25,7 +26,11 @@ pub const MAX_RUNS_PER_TICK: u64 = 50;
 
 /// Advances every due run this replica claims; returns how many advanced.
 /// Registration is an explicit action (`register::register`), never the tick's.
-pub async fn tick_experiments(db: &DatabaseConnection, now: DateTime<Utc>) -> usize {
+pub async fn tick_experiments(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    now: DateTime<Utc>,
+) -> usize {
     let due = match store::due_runs(db, now, MAX_RUNS_PER_TICK).await {
         Ok(rows) => rows,
         Err(e) => {
@@ -39,7 +44,7 @@ pub async fn tick_experiments(db: &DatabaseConnection, now: DateTime<Utc>) -> us
         if !store::claim(db, &run, claimed_until).await {
             continue; // another replica has it
         }
-        match advance(db, run.id, now, claimed_until).await {
+        match advance(db, queue, run.id, now, claimed_until).await {
             Ok(()) => advanced += 1,
             Err(e) => tracing::warn!(
                 target: "experiment", run_id = %run.id, error = %e,
@@ -52,6 +57,7 @@ pub async fn tick_experiments(db: &DatabaseConnection, now: DateTime<Utc>) -> us
 
 async fn advance(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     run_id: uuid::Uuid,
     now: DateTime<Utc>,
     claimed_until: DateTime<Utc>,
@@ -72,6 +78,7 @@ async fn advance(
         c: &c,
         local,
         now,
+        queue,
     };
     dispatch::sync_lever_outcomes(db, &ctx).await.map_err(e)?;
     let done = estimate == EstimateState::Done;
@@ -95,10 +102,12 @@ async fn advance(
     // A check reads back flips and guardrails of a run in progress; a retrospective
     // run has neither, and its estimate pins what a first check would have.
     if !t.next.is_terminal() && !run.retrospective {
-        jobs::maybe_enqueue_check(db, &run, now).await.map_err(e)?;
+        jobs::maybe_enqueue_check(db, queue, &run, now)
+            .await
+            .map_err(e)?;
     }
     if t.next == RunState::Live && !run.retrospective {
-        schedule_interim(db, &run, now).await;
+        schedule_interim(db, queue, &run, now).await;
     }
     let estimate_owed = estimate_owed(&estimate, retry);
     let next = next_check_at(
@@ -176,11 +185,12 @@ async fn estimate_for_step(
 /// back, and the next tick tries again.
 async fn schedule_interim(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     run: &experiment_runs::Model,
     now: DateTime<Utc>,
 ) {
     let every = Duration::seconds(interim::store::INTERIM_EVERY_SECS);
-    if let Err(e) = interim::store::enqueue_interim(db, run, now, every).await {
+    if let Err(e) = interim::store::enqueue_interim(db, queue, run, now, every).await {
         tracing::warn!(
             target: "experiment", run_id = %run.id, error = %e,
             "tick: interim reading not enqueued"

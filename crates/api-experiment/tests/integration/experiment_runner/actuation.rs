@@ -201,6 +201,7 @@ async fn a_terminal_off_is_recorded_once_across_midnight() {
         let (run, c, db) = (run.clone(), c.clone(), fx.db.clone());
         async move {
             let ctx = RunCtx {
+                queue: crate::queue(),
                 run: &run,
                 c: &c,
                 local: d(day).into(),

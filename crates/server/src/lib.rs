@@ -312,7 +312,13 @@ fn workspace_seam_routes(platform: &oxy_access::PlatformDatabase) -> SeamRouter 
         // Airway's leases and the schedules' fires need the driver ports:
         // `driver_seams`. The workspace's custom apps and their secrets are
         // built over the state: `state_seams`.
-        .merge(oxy_api_experiment::workspace_routes(platform.clone()).with_state(()))
+        .merge(
+            oxy_api_experiment::workspace_routes(
+                platform.clone(),
+                crate::runtime_host::task_queue(),
+            )
+            .with_state(()),
+        )
         // Metric monitoring, the staging compile (`oxy-api-previews`), the
         // eval runs and the observability console are built over the state:
         // `state_seams`.

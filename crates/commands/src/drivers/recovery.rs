@@ -508,6 +508,11 @@ pub fn spawn_recovery(
         );
         // The preview step's run ports, built once for the loop's life.
         let preview_runs = host.preview_runs();
+        // The queue the every-loop ticks enqueue through (`TickDeps`, ac1f-5):
+        // the durable task queue, which this composition names.
+        let task_queue: std::sync::Arc<
+            dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>,
+        > = std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue);
         loop {
             tokio::select! {
                 _ = shutdown.cancelled() => {
@@ -555,7 +560,8 @@ pub fn spawn_recovery(
                     // emailed to the staff who want it. Claimed by a unique row
                     // per week and per address, throttled per process, so every
                     // driver running it writes and sends once between them.
-                    oxy_surface_core::seams::run_loop_ticks(&db, chrono::Utc::now()).await;
+                    oxy_surface_core::seams::run_loop_ticks(&db, &task_queue, chrono::Utc::now())
+                        .await;
                 }
             }
         }

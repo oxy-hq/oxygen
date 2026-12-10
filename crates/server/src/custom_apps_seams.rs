@@ -344,10 +344,10 @@ pub(crate) fn usage_report_ticks() -> Vec<oxy_surface_core::seams::GlobalTickSea
     vec![oxy_surface_core::seams::GlobalTickSeam {
         name: "usage_report",
         pass: oxy_surface_core::seams::TickPass::EveryLoop,
-        tick: |db, _now| {
+        tick: |deps, _now| {
             Box::pin(async move {
                 let sink = custom_apps_usage_sink();
-                oxy_api_billing::usage_report::job::tick((db, sink.as_ref())).await;
+                oxy_api_billing::usage_report::job::tick((deps.db, sink.as_ref())).await;
                 0
             })
         },

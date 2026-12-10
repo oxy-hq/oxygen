@@ -478,9 +478,9 @@ pub fn global_ticks() -> Vec<GlobalTickSeam> {
     vec![GlobalTickSeam {
         name: "token_sweep",
         pass: TickPass::AfterSchedules,
-        tick: |db, _now| {
+        tick: |deps, _now| {
             Box::pin(async move {
-                token_sweep::sweep(db).await;
+                token_sweep::sweep(deps.db).await;
                 0
             })
         },

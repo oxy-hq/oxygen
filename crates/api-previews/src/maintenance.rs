@@ -36,9 +36,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
-use agentic_core::run_queue::RunQueue;
+use agentic_core::run_queue::{NewRootRun, RunQueue, RunQueueError};
 use chrono::{DateTime, Utc};
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
@@ -116,7 +115,7 @@ pub fn spawn(config: MaintenanceConfig, run_queue: Arc<dyn RunQueue<DatabaseTran
         tick.tick().await; // skip the startup storm, as compile_maintenance does
         loop {
             tick.tick().await;
-            if let Err(e) = sweep_expired(&db, Utc::now()).await {
+            if let Err(e) = sweep_expired(&db, run_queue.as_ref(), Utc::now()).await {
                 tracing::warn!(error = %e, "preview_maintenance: sweep failed");
             }
             if let Err(e) = enqueue_compares(&db, run_queue.as_ref()).await {
@@ -130,12 +129,13 @@ pub fn spawn(config: MaintenanceConfig, run_queue: Arc<dyn RunQueue<DatabaseTran
 /// (up to 50) with a schema due before `now`.
 pub async fn sweep_expired(
     db: &DatabaseConnection,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     now: DateTime<Utc>,
 ) -> Result<Vec<DropClaim>, DbErr> {
     release_lost_claims(db).await?;
     let mut claims = Vec::new();
     for (workspace_id, preview_key) in find_expired_keys(db, now).await? {
-        if let Some(claim) = claim_key(db, workspace_id, &preview_key, now).await? {
+        if let Some(claim) = claim_key(db, run_queue, workspace_id, &preview_key, now).await? {
             claims.push(claim);
         }
     }
@@ -248,6 +248,7 @@ pub async fn find_expired_keys(
 /// its task, all or nothing. `None` when nothing of the key is due any more.
 pub async fn claim_key(
     db: &DatabaseConnection,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     preview_key: &str,
     now: DateTime<Utc>,
@@ -290,7 +291,7 @@ pub async fn claim_key(
         preview_key: preview_key.to_string(),
         schemas: schemas.clone(),
     };
-    seed_and_enqueue(&txn, &run_id, &payload).await?;
+    seed_and_enqueue(&txn, run_queue, &run_id, &payload).await?;
     txn.commit().await?;
     tracing::info!(%workspace_id, %preview_key, %run_id, schemas = schemas.len(),
         "preview_maintenance: queued the drop of expired preview schemas");
@@ -302,38 +303,37 @@ pub async fn claim_key(
     }))
 }
 
-/// The drop's `agentic_runs` row and its `TaskSpec::Custom`. No retry policy:
+/// The drop's `agentic_runs` row and its `TaskSpec::Custom`, as a root run
+/// through the kernel `RunQueue` port (ac1f-5): the same two rows the queue's
+/// crud wrote here before, a root task on the global queue. No retry policy:
 /// a failed drop is released and re-queued by the next sweep, under a new run.
-async fn seed_and_enqueue<C: ConnectionTrait>(
-    db: &C,
+async fn seed_and_enqueue(
+    txn: &DatabaseTransaction,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
     run_id: &str,
     payload: &DropPayload,
 ) -> Result<(), DbErr> {
     let payload_json =
         serde_json::to_value(payload).map_err(|e| DbErr::Custom(format!("drop payload: {e}")))?;
-    agentic_runtime::crud::insert_run(
-        db,
-        run_id,
-        &format!("Drop expired preview schemas: {}", payload.preview_key),
-        None,
-        PREVIEW_SCHEMA_DROP_KIND,
-        Some(payload_json.clone()),
-        payload.workspace_id,
-    )
-    .await?;
-    agentic_runtime::crud::enqueue_task(
-        db,
-        run_id,
-        run_id,
-        None,
-        &TaskSpec::Custom {
+    let run = NewRootRun {
+        run_id: run_id.to_string(),
+        workspace_id: payload.workspace_id,
+        name: format!("Drop expired preview schemas: {}", payload.preview_key),
+        source_type: PREVIEW_SCHEMA_DROP_KIND.to_string(),
+        metadata: Some(payload_json.clone()),
+        spec: TaskSpec::Custom {
             kind: PREVIEW_SCHEMA_DROP_KIND.to_string(),
             payload: payload_json,
         },
-        None,
-        TaskScope::Global,
-    )
-    .await
+        policy: None,
+    };
+    run_queue.submit_root(txn, run).await.map_err(|e| {
+        let RunQueueError { run_id, source } = e;
+        match source.downcast::<DbErr>() {
+            Ok(db) => *db,
+            Err(other) => DbErr::Custom(format!("run queue, run {run_id}: {other}")),
+        }
+    })
 }
 
 #[cfg(test)]

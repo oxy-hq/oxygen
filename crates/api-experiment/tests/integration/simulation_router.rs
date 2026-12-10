@@ -89,8 +89,11 @@ async fn workspace_tree() -> Router {
         .expect("manager");
     // Kept for the life of the process: the manager reads it per request.
     std::mem::forget(root);
-    let routes =
-        oxy_api_experiment::workspace_routes(crate::workspace_ports::platform_db()).with_state(());
+    let routes = oxy_api_experiment::workspace_routes(
+        crate::workspace_ports::platform_db(),
+        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+    )
+    .with_state(());
     Router::new()
         .nest("/{workspace_id}", routes)
         .layer(middleware::from_fn(

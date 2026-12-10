@@ -7,14 +7,17 @@
 //! policy is what someone does about it, and a profit race is only attributable
 //! if every arm saw the same world.
 
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use entity::simulation_runs;
 use sea_orm::{
-    ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, PaginatorTrait,
-    QueryFilter, Statement, TransactionTrait,
+    ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction,
+    EntityTrait, PaginatorTrait, QueryFilter, Statement, TransactionTrait,
 };
+
+use crate::task_queue::OnQueue;
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -103,6 +106,7 @@ impl<'a> RunRequest<'a> {
 /// the response names them plus what did not happen rather than answering 500
 /// over runs the fleet is already spending minutes on.
 pub async fn enqueue_run(
+    State(queue): State<crate::task_queue::ExperimentQueue>,
     WorkspaceManagerReadOnly(workspace_manager): WorkspaceManagerReadOnly,
     // The tuple is not optional: this router is mounted under
     // `/{workspace_id}`, so a bare `Path<String>` sees two segments and axum
@@ -112,6 +116,7 @@ pub async fn enqueue_run(
 ) -> Result<Json<QueuedRuns>, ApiError> {
     let policies = parse_policies(q.policies.as_deref())?;
     start_run(
+        &*queue,
         workspace_manager.workspace_id(),
         workspace_manager.as_ref(),
         RunRequest {
@@ -162,6 +167,7 @@ pub fn parse_policies(raw: Option<&str>) -> Result<Vec<PolicyKind>, ApiError> {
 /// `workspace_id` is still its own argument: it keys the run rows, which is a
 /// different question from where the world was read.
 pub async fn start_run(
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     workspace_id: Uuid,
     config_manager: &dyn oxy_config::workspace_source::CompiledDefinitions,
     req: RunRequest<'_>,
@@ -209,7 +215,8 @@ pub async fn start_run(
     let mut queued = QueuedRuns::default();
     'arms: for policy in policies {
         for replicate in 0..replicates {
-            match queue_one(&db, workspace_id, world, policy, replicate).await {
+            let at = OnQueue { db: &db, queue };
+            match queue_one(at, workspace_id, world, policy, replicate).await {
                 Ok(run) => queued.runs.push(run),
                 Err(err) => {
                     // Stop here rather than skipping the arm: the runs behind
@@ -275,12 +282,13 @@ struct DeclaredWorld<'a> {
 /// rather than rolling back runs the caller can see and reuse; the response
 /// says which — see [`QueuedRuns`].
 async fn queue_one(
-    db: &DatabaseConnection,
+    at: OnQueue<'_, DatabaseConnection>,
     workspace_id: Uuid,
     world: DeclaredWorld<'_>,
     policy: PolicyKind,
     replicate: u32,
 ) -> Result<EnqueuedRun, ApiError> {
+    let OnQueue { db, queue } = at;
     let name = world.spec.name.as_str();
     let seed = replicate_seed(world.spec.seed, replicate);
 
@@ -351,6 +359,7 @@ async fn queue_one(
 
     register_and_enqueue(
         &txn,
+        queue,
         &payload,
         &format!("simulation {name} · {} #{replicate}", policy.as_str()),
     )
@@ -381,7 +390,8 @@ async fn queue_one(
 /// below this level. Generic over the connection so it runs inside
 /// [`queue_one`]'s transaction.
 async fn register_and_enqueue(
-    db: &impl ConnectionTrait,
+    db: &DatabaseTransaction,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     payload: &SimulationRunPayload,
     label: &str,
 ) -> Result<(), ApiError> {
@@ -407,17 +417,19 @@ async fn register_and_enqueue(
         kind: SIMULATION_RUN_KIND.to_string(),
         payload: serde_json::to_value(payload).map_err(internal("encode payload"))?,
     };
-    agentic_runtime::crud::enqueue_task(
-        db,
-        &task_id,
-        &task_id,
-        None,
-        &task_spec,
-        None,
-        agentic_core::airconductor::TaskScope::Global,
-    )
-    .await
-    .map_err(internal("enqueue simulation run"))?;
+    let task = NewTask {
+        task_id: &task_id,
+        run_id: &task_id,
+        parent_task_id: None,
+        spec: &task_spec,
+        policy: None,
+        scope: agentic_core::airconductor::TaskScope::Global,
+        available_at: None,
+    };
+    queue
+        .enqueue(db, task)
+        .await
+        .map_err(|e| internal("enqueue simulation run")(e.source))?;
     Ok(())
 }
 

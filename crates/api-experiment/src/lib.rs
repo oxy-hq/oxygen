@@ -50,8 +50,10 @@ pub mod api;
 pub mod experiment;
 pub mod ports;
 pub mod simulation;
+pub mod task_queue;
 
 use axum::Router;
+use axum::extract::FromRef;
 use axum::routing::{get, post};
 use oxy_shared::fleet_role::RouteRoleDecl;
 use oxy_surface_core::seams::{GlobalTickSeam, TickPass};
@@ -79,19 +81,40 @@ use api::{experiment as experiment_api, simulation as simulation_api};
 /// simulation POST. The one exception is write-back apply — see
 /// [`workspace_route_roles`].
 ///
-/// Concrete over its own state (domain S1): `platform`, the platform database
-/// port the `Experiment*` role guards read their facts through, is the one
-/// piece of router state the handlers take. It is applied here, so the router
-/// never names `AppState`.
-pub fn workspace_routes(platform: oxy_access::PlatformDatabase) -> Router {
+/// Concrete over its own state (domain S1): [`ExperimentState`], applied here,
+/// so the router never names `AppState`.
+pub fn workspace_routes(
+    platform: oxy_access::PlatformDatabase,
+    queue: task_queue::ExperimentQueue,
+) -> Router {
     Router::new()
         .merge(declared_world_routes())
         .merge(experiment_record_routes())
-        .with_state(platform)
+        .with_state(ExperimentState { platform, queue })
+}
+
+/// The routes' state: the platform database port the `Experiment*` role guards
+/// read their facts through, and the queue the POSTs enqueue their tasks on.
+#[derive(Clone)]
+pub struct ExperimentState {
+    pub platform: oxy_access::PlatformDatabase,
+    pub queue: task_queue::ExperimentQueue,
+}
+
+impl FromRef<ExperimentState> for oxy_access::PlatformDatabase {
+    fn from_ref(state: &ExperimentState) -> Self {
+        state.platform.clone()
+    }
+}
+
+impl FromRef<ExperimentState> for task_queue::ExperimentQueue {
+    fn from_ref(state: &ExperimentState) -> Self {
+        state.queue.clone()
+    }
 }
 
 /// The declared worlds and their runs, in [`workspace_routes`].
-fn declared_world_routes() -> Router<oxy_access::PlatformDatabase> {
+fn declared_world_routes() -> Router<ExperimentState> {
     Router::new()
         .route("/simulations", get(simulation_api::list_simulations))
         .route(
@@ -111,7 +134,7 @@ fn declared_world_routes() -> Router<oxy_access::PlatformDatabase> {
 }
 
 /// The experiments, in [`workspace_routes`].
-fn experiment_record_routes() -> Router<oxy_access::PlatformDatabase> {
+fn experiment_record_routes() -> Router<ExperimentState> {
     Router::new()
         .route(
             "/experiments",
@@ -181,7 +204,13 @@ pub fn global_ticks() -> Vec<GlobalTickSeam> {
     vec![GlobalTickSeam {
         name: "experiment_tick",
         pass: TickPass::AfterSchedules,
-        tick: |db, now| Box::pin(experiment::tick::tick_experiments(db, now)),
+        tick: |deps, now| {
+            Box::pin(experiment::tick::tick_experiments(
+                deps.db,
+                deps.task_queue.as_ref(),
+                now,
+            ))
+        },
     }]
 }
 
@@ -193,7 +222,10 @@ mod tests {
     /// eagerly on `.route`, which would otherwise surface only as a boot panic.
     #[test]
     fn the_workspace_routes_compose() {
-        let _: Router<()> = workspace_routes(crate::workspace_ports::platform_db());
+        let _: Router<()> = workspace_routes(
+            crate::workspace_ports::platform_db(),
+            std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        );
     }
 
     /// Every route is mounted — the half of "declared by a mount" that the
@@ -212,7 +244,10 @@ mod tests {
 
         let router: Router<()> = Router::new().nest(
             "/{workspace_id}",
-            workspace_routes(crate::workspace_ports::platform_db()),
+            workspace_routes(
+                crate::workspace_ports::platform_db(),
+                std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            ),
         );
         let ws = uuid::Uuid::nil();
         let id = uuid::Uuid::nil();

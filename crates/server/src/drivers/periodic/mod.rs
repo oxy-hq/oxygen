@@ -253,7 +253,8 @@ async fn tick_global(db: &DatabaseConnection) {
     }
     // The surfaces' global ticks (`SurfaceSeams::global_ticks`; the experiment
     // tick). Exactly-once per item across replicas by each tick's own CAS.
-    oxy_surface_core::seams::run_global_ticks(db, chrono::Utc::now()).await;
+    let task_queue = crate::runtime_host::task_queue();
+    oxy_surface_core::seams::run_global_ticks(db, &task_queue, chrono::Utc::now()).await;
     oxy_compile_runtime::reconcile::tick(db).await;
 }
 

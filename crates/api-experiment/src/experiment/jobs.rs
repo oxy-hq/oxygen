@@ -10,12 +10,15 @@
 
 use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use entity::experiment_runs;
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement,
-    TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr,
+    FromQueryResult, Statement, TransactionTrait,
 };
+
+use crate::task_queue::{OnQueue, queue_db_err};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
@@ -148,6 +151,7 @@ pub async fn estimate_state(
 /// Enqueue the run's estimate job once. Returns whether this call did.
 pub async fn enqueue_estimate(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     run: &experiment_runs::Model,
 ) -> Result<bool, DbErr> {
     let task = Uuid::new_v4();
@@ -168,7 +172,8 @@ pub async fn enqueue_estimate(
     }
     let payload = serde_json::to_value(EstimatePayload { run_id: run.id })
         .map_err(|e| DbErr::Custom(e.to_string()))?;
-    seed_custom(&txn, task, ESTIMATE_KIND, payload, run).await?;
+    let at = OnQueue { db: &txn, queue };
+    seed_custom(at, task, ESTIMATE_KIND, payload, run).await?;
     txn.commit().await?;
     Ok(true)
 }
@@ -196,6 +201,7 @@ pub async fn release_failed_estimate(
 /// whether this call did.
 pub async fn maybe_enqueue_check(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     run: &experiment_runs::Model,
     now: DateTime<Utc>,
 ) -> Result<bool, DbErr> {
@@ -220,18 +226,20 @@ pub async fn maybe_enqueue_check(
         txn.rollback().await?;
         return Ok(false);
     }
-    seed_custom(&txn, task, CHECK_KIND, json!({ "run_id": run.id }), run).await?;
+    let at = OnQueue { db: &txn, queue };
+    seed_custom(at, task, CHECK_KIND, json!({ "run_id": run.id }), run).await?;
     txn.commit().await?;
     Ok(true)
 }
 
 pub(crate) async fn seed_custom(
-    txn: &impl ConnectionTrait,
+    at: OnQueue<'_, DatabaseTransaction>,
     task: Uuid,
     kind: &str,
     payload: serde_json::Value,
     run: &experiment_runs::Model,
 ) -> Result<(), DbErr> {
+    let OnQueue { db: txn, queue } = at;
     let id = task.to_string();
     let name = super::store::experiment_name(txn, run).await?;
     agentic_runtime::crud::insert_run(
@@ -248,7 +256,16 @@ pub(crate) async fn seed_custom(
         kind: kind.to_string(),
         payload,
     };
-    agentic_runtime::crud::enqueue_task(txn, &id, &id, None, &spec, None, TaskScope::Global).await
+    let task = NewTask {
+        task_id: &id,
+        run_id: &id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    queue.enqueue(txn, task).await.map_err(queue_db_err)
 }
 
 #[cfg(test)]

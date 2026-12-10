@@ -28,6 +28,9 @@ pub struct RunCtx<'a> {
     /// Now in `design.timezone`, floored to the hour (see `RunFacts::now`).
     pub local: oxy_experiment::Moment,
     pub now: DateTime<Utc>,
+    /// The queue a step's tasks go on (an estimate, a lever's automation
+    /// run): the kernel `TaskQueue` port the tick was handed (ac1f-5).
+    pub queue: &'a dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>,
 }
 
 pub(super) fn exec(sql: &str, values: Vec<sea_orm::Value>) -> Statement {
@@ -48,7 +51,7 @@ pub async fn apply(db: &DatabaseConnection, ctx: &RunCtx<'_>, t: &Transition) ->
                 retry_flip(db, ctx.run.id, unit, *state, *due_at).await?;
             }
             RunAction::EnqueueEstimate => {
-                jobs::enqueue_estimate(db, ctx.run).await?;
+                jobs::enqueue_estimate(db, ctx.queue, ctx.run).await?;
             }
             RunAction::NotifyOwner { reason } => {
                 notify::notify_owner(db, ctx.run, &ctx.c.owner, reason).await;

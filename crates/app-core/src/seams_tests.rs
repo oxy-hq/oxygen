@@ -128,13 +128,18 @@ async fn each_runner_runs_only_the_ticks_of_its_pass() {
         tick("c", TickPass::AfterSchedules),
     ];
     let db = DatabaseConnection::default();
+    let task_queue: Arc<dyn TaskQueue<DatabaseTransaction>> = Arc::new(NoQueue);
+    let deps = TickDeps {
+        db: &db,
+        task_queue: &task_queue,
+    };
     let now = Utc::now();
     assert_eq!(
-        run_ticks(&ticks, TickPass::AfterSchedules, &db, now).await,
+        run_ticks(&ticks, TickPass::AfterSchedules, &deps, now).await,
         5
     );
     assert_eq!(std::mem::take(&mut *RAN.lock().unwrap()), ["a", "c"]);
-    assert_eq!(run_ticks(&ticks, TickPass::EveryLoop, &db, now).await, 2);
+    assert_eq!(run_ticks(&ticks, TickPass::EveryLoop, &deps, now).await, 2);
     assert_eq!(std::mem::take(&mut *RAN.lock().unwrap()), ["b"]);
 }
 
@@ -312,4 +317,35 @@ fn a_missing_background_job_is_a_startup_error() {
         .retain(|b| b.name != "custom_app_usage_drain");
     let err = seams.require_custom_apps().unwrap_err();
     assert!(err.contains("custom_app_usage_drain"), "{err}");
+}
+
+/// A queue these ticks never reach: they enqueue nothing.
+struct NoQueue;
+
+#[async_trait::async_trait]
+impl TaskQueue<DatabaseTransaction> for NoQueue {
+    async fn enqueue(
+        &self,
+        _: &DatabaseTransaction,
+        task: agentic_core::task_queue::NewTask<'_>,
+    ) -> Result<(), agentic_core::task_queue::QueueError> {
+        unreachable!("no tick here enqueues {}", task.task_id)
+    }
+
+    async fn entry(
+        &self,
+        _: &DatabaseTransaction,
+        task_id: &str,
+    ) -> Result<Option<agentic_core::task_queue::QueueEntry>, agentic_core::task_queue::QueueError>
+    {
+        unreachable!("no tick here reads {task_id}")
+    }
+
+    async fn cancel_for_run(
+        &self,
+        _: &DatabaseTransaction,
+        run_id: &str,
+    ) -> Result<u64, agentic_core::task_queue::QueueError> {
+        unreachable!("no tick here cancels {run_id}")
+    }
 }

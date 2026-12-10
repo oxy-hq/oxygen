@@ -88,7 +88,10 @@ async fn double_tick_dispatches_each_flip_once() {
     let fx = registered().await;
     let at = switch_at("2026-03-02");
     fx.make_due(at).await;
-    let (a, b) = tokio::join!(tick_experiments(&fx.db, at), tick_experiments(&fx.db, at));
+    let (a, b) = tokio::join!(
+        tick_experiments(&fx.db, crate::queue(), at),
+        tick_experiments(&fx.db, crate::queue(), at)
+    );
     assert_eq!(a + b, 1, "exactly one replica claims the run");
     // Repeated ticks hit the unique key and the stamp, and send nothing.
     fx.tick(at + Duration::minutes(1)).await;
@@ -152,7 +155,7 @@ async fn flip_dispatches_once_at_the_first_local_instant_of_a_dst_switch_day() {
         "wakes on that instant"
     );
 
-    oxy_api_experiment::experiment::tick::tick_experiments(&fx.db, first).await;
+    oxy_api_experiment::experiment::tick::tick_experiments(&fx.db, crate::queue(), first).await;
     assert_eq!(fx.lever_runs("bondi", "on").await, 1);
     fx.tick(first + Duration::hours(20)).await;
     assert_eq!(
@@ -234,6 +237,7 @@ async fn two_senders_racing_on_one_orphan_send_it_once() {
     let (run, c) = (fx.run().await, fx.design().await);
     orphan_on(&fx, run.id, "bondi", "2026-03-02").await;
     let ctx = RunCtx {
+        queue: crate::queue(),
         run: &run,
         c: &c,
         local: d("2026-03-02").into(),
@@ -274,6 +278,7 @@ async fn a_late_on_after_an_abort_is_cancelled_not_sent() {
     let (run, c) = (fx.run().await, fx.design().await);
     orphan_on(&fx, run.id, "bondi", "2026-03-02").await;
     let ctx = RunCtx {
+        queue: crate::queue(),
         run: &run,
         c: &c,
         local: d("2026-03-02").into(),

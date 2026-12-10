@@ -7,8 +7,11 @@
 
 use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use oxy_experiment::ExperimentConfig;
-use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, TransactionTrait};
+
+use crate::task_queue::{OnQueue, queue_db_err};
 use uuid::Uuid;
 
 use super::candidate::Candidate;
@@ -52,6 +55,7 @@ pub enum StartError {
 /// failure part-way leaves nothing behind.
 pub async fn start_price(
     db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
     input: StartInput,
 ) -> Result<Started, StartError> {
     // Pricing prices the draft; the proposal remembers its hash, so a later edit
@@ -110,12 +114,7 @@ pub async fn start_price(
             input.workspace_id,
         )
         .await?;
-        let spec = TaskSpec::Custom {
-            kind: EXPERIMENT_PRICE_KIND.to_string(),
-            payload: serde_json::to_value(ExperimentPricePayload { proposal_id })?,
-        };
-        agentic_runtime::crud::enqueue_task(&txn, &id, &id, None, &spec, None, TaskScope::Global)
-            .await?;
+        enqueue_price(OnQueue { db: &txn, queue }, &id, proposal_id).await?;
         proposal_ids.push(proposal_id);
     }
     txn.commit().await?;
@@ -124,4 +123,27 @@ pub async fn start_price(
         request_id,
         proposal_ids,
     })
+}
+
+/// The price job of one candidate's proposal, on the run row `id` just seeded.
+async fn enqueue_price(
+    at: OnQueue<'_, DatabaseTransaction>,
+    id: &str,
+    proposal_id: Uuid,
+) -> Result<(), StartError> {
+    let spec = TaskSpec::Custom {
+        kind: EXPERIMENT_PRICE_KIND.to_string(),
+        payload: serde_json::to_value(ExperimentPricePayload { proposal_id })?,
+    };
+    let task = NewTask {
+        task_id: id,
+        run_id: id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    at.queue.enqueue(at.db, task).await.map_err(queue_db_err)?;
+    Ok(())
 }

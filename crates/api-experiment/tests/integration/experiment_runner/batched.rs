@@ -43,7 +43,10 @@ async fn double_tick_sends_one_task_per_wave() {
     let fx = registered(&per_wave()).await;
     let at = switch_at("2026-03-02");
     fx.make_due(at).await;
-    let (a, b) = tokio::join!(tick_experiments(&fx.db, at), tick_experiments(&fx.db, at));
+    let (a, b) = tokio::join!(
+        tick_experiments(&fx.db, crate::queue(), at),
+        tick_experiments(&fx.db, crate::queue(), at)
+    );
     assert_eq!(a + b, 1, "exactly one replica claims the run");
     fx.tick(at + Duration::minutes(1)).await;
     fx.tick(at + Duration::minutes(2)).await;
@@ -77,6 +80,7 @@ async fn two_senders_racing_on_one_wave_send_it_once() {
         .await;
     let (run, c) = (fx.run().await, fx.design().await);
     let ctx = RunCtx {
+        queue: crate::queue(),
         run: &run,
         c: &c,
         local: d("2026-03-02").into(),

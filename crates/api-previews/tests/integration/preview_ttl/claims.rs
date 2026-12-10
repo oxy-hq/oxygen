@@ -106,9 +106,15 @@ async fn a_run_started_between_the_find_and_the_claim_keeps_the_key() {
 
     fx.preview_run("run-2", "procedure", "running", Some("running"))
         .await;
-    let claim = maintenance::claim_key(&fx.db, fx.ws, fx.key(), now)
-        .await
-        .unwrap();
+    let claim = maintenance::claim_key(
+        &fx.db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        fx.ws,
+        fx.key(),
+        now,
+    )
+    .await
+    .unwrap();
 
     assert!(claim.is_none(), "{claim:?}");
     assert!(fx.row(&schema).await.drop_run_id.is_none());

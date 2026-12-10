@@ -50,7 +50,11 @@ async fn a_trigger_breach_while_live_aborts_the_run_on_the_next_tick() {
         "the next tick is pulled to now"
     );
 
-    assert_eq!(tick_experiments(&fx.db, at).await, 1, "due without forcing");
+    assert_eq!(
+        tick_experiments(&fx.db, crate::queue(), at).await,
+        1,
+        "due without forcing"
+    );
     assert_eq!(fx.run().await.state, "aborted");
     assert_eq!(fx.lever_runs("bondi", "off").await, 1);
     let notices = fx.notices().await;

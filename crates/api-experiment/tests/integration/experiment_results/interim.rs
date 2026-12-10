@@ -64,7 +64,7 @@ fn report(r: &Reading) -> ReportView {
 async fn run_queued_interim(db: &DatabaseConnection, run: Uuid) -> TaskOutcome {
     let row = run_row(db, run).await;
     assert!(
-        enqueue_interim(db, &row, Utc::now(), Duration::zero())
+        enqueue_interim(db, crate::queue(), &row, Utc::now(), Duration::zero())
             .await
             .unwrap()
     );
@@ -166,7 +166,7 @@ async fn only_a_live_or_closing_run_has_an_interim() {
         );
         assert!(
             matches!(
-                request_interim(&db, ws, NAME, Utc::now()).await,
+                request_interim(&db, crate::queue(), ws, NAME, Utc::now()).await,
                 Err(InterimError::NotInProgress { .. })
             ),
             "{state}"
@@ -189,10 +189,12 @@ async fn one_job_at_a_time_and_only_the_job_the_row_names_writes_it() {
     let now = Utc::now();
     let day = Duration::seconds(INTERIM_EVERY_SECS);
 
-    let first = request_interim(&db, ws, NAME, now).await.unwrap();
+    let first = request_interim(&db, crate::queue(), ws, NAME, now)
+        .await
+        .unwrap();
     assert!(first.running && first.reading.is_none());
     assert!(
-        !enqueue_interim(&db, &row, now, Duration::zero())
+        !enqueue_interim(&db, crate::queue(), &row, now, Duration::zero())
             .await
             .unwrap(),
         "a second request while one is in flight enqueues nothing"
@@ -217,8 +219,16 @@ async fn one_job_at_a_time_and_only_the_job_the_row_names_writes_it() {
     assert_eq!(r.error.as_deref(), Some("no history"));
 
     // On demand runs again at once; the schedule waits a day from the last request.
-    assert!(!enqueue_interim(&db, &row, now, day).await.unwrap());
-    assert!(enqueue_interim(&db, &row, now + day, day).await.unwrap());
+    assert!(
+        !enqueue_interim(&db, crate::queue(), &row, now, day)
+            .await
+            .unwrap()
+    );
+    assert!(
+        enqueue_interim(&db, crate::queue(), &row, now + day, day)
+            .await
+            .unwrap()
+    );
 }
 
 #[tokio::test]
@@ -229,7 +239,7 @@ async fn a_failed_attempt_keeps_the_previous_reading() {
     let row = run_row(&db, run).await;
     let now = Utc::now();
     assert!(
-        enqueue_interim(&db, &row, now, Duration::zero())
+        enqueue_interim(&db, crate::queue(), &row, now, Duration::zero())
             .await
             .unwrap()
     );

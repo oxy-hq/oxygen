@@ -45,6 +45,13 @@ mod no_monitoring;
 #[allow(dead_code)]
 mod workspace_ports;
 
+/// The queue the surface enqueues on, as `oxy-server` wires it: the durable
+/// task queue (ac1f-5).
+pub(crate) fn queue()
+-> &'static dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction> {
+    &agentic_runtime::orchestrator::task_queue::DurableTaskQueue
+}
+
 /// The experiment jobs' ports as `oxy-server` wires them (domain S3-3): its
 /// adapters over a runtime host that queues no compiles and runs no monitors.
 fn experiment_ports() -> oxy_api_experiment::ports::ExperimentPorts {
