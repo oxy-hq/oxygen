@@ -47,7 +47,7 @@ use oxy_shared::errors::OxyError;
 use serde::Serialize;
 use uuid::Uuid;
 
-use oxy_usage_report::period::Period;
+use oxy_shared::usage_period::Period;
 
 /// Weeks returned when the caller names none.
 pub const DEFAULT_WEEKS: u32 = 8;

@@ -29,7 +29,6 @@ oxy-previews = { workspace = true }             # `ctx.fetch`'s provider sources
 oxy-notifications-contracts = { workspace = true }
 oxy-host-dispatch = { workspace = true }        # the console base URL, the pin gate's refusal body
 oxy-feature-flags = { workspace = true }        # `ctx.events.publish` asks the org's `app_events` flag first
-oxy-usage-report = { workspace = true }         # platform facts: the report's week (`period::Period`)
 oxy-decision-wire = { workspace = true }        # the decision module's columnar wire, the backtest window
 oxy-config = { workspace = true }               # the workspace ports (`FunctionProjectContext::workspace`)
 oxy-authn = { workspace = true }

@@ -7921,7 +7921,6 @@ dependencies = [
  "oxy-telemetry",
  "oxy-tenancy",
  "oxy-test-utils",
- "oxy-usage-report",
  "oxy-workspace-runtime",
  "parking_lot 0.13.0",
  "reqwest 0.13.5",

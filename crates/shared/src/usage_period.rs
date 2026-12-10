@@ -1,4 +1,6 @@
-//! The week a report covers.
+//! The week a report covers: the weekly custom-app usage report's and
+//! `ctx.platform.facts()`'s. Kernel vocabulary since the domain backlog moved it out
+//! of `oxy_usage_report::period`, which re-exports it at its old path.
 
 use chrono::{DateTime, Datelike, Duration, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};

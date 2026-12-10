@@ -53,6 +53,8 @@ pub mod state_dir;
 pub mod theme;
 pub mod token_shape;
 pub mod ttl_lru;
+/// The usage report's week (moved from `oxy_usage_report::period`, domain backlog).
+pub mod usage_period;
 pub mod utils;
 pub mod workspace_actions;
 pub mod workspace_fs_probe;

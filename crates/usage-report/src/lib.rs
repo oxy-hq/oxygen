@@ -7,7 +7,8 @@
 //! recipients and the routes are the surface's, `oxy-api-billing` (admin split
 //! PR 8b). Operator notes: `internal-docs/custom-app-usage-report.md`.
 //!
-//! - [`period`] names the week; [`model::Snapshot`] is what the surface's
+//! - [`period`] names the week (`oxy_shared`'s since the domain backlog moved
+//!   it to the kernel, re-exported here at its old path); [`model::Snapshot`] is what the surface's
 //!   `usage_report::collect` reads it into (out of Postgres, or the workspace's
 //!   Airhouse, through `oxy-custom-apps`' usage reads); [`store`] keeps it.
 //! - [`highlights`] is the judgement — what counts as quiet, falling, failing,
@@ -32,6 +33,6 @@ pub mod email;
 pub mod highlights;
 pub use oxy_shared::llm_usage;
 pub mod model;
-pub mod period;
+pub use oxy_shared::usage_period as period;
 pub mod store;
 pub mod view;
