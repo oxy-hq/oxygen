@@ -181,6 +181,9 @@ oxy-api-automations = { path = "../api-automations" }
 oxy-api-workspace-config = { path = "../api-workspace-config" }
 oxy-api-previews = { path = "../api-previews" }
 oxy-api-workspace-health = { path = "../api-workspace-health" }
+# The partner console's `HealthRollup` port, implemented over the rollup read
+# (`workspace_health_ports`).
+oxy-workspace-health = { workspace = true }
 oxy-api-threads = { path = "../api-threads" }
 oxy-api-workspaces = { path = "../tenancy/api-workspaces" }
 oxy-api-semantic = { path = "../api-semantic" }
@@ -239,7 +242,9 @@ sea-orm = { workspace = true }
 # The health probes and route discovery (`core_routes`): their bodies, their
 # OpenAPI operations and the probes' share of the served document.
 serde = { workspace = true }
-serde_json = { workspace = true }
+# `raw_value`: `workspace_health_ports` hands the partner console its health
+# rows as serialized JSON text.
+serde_json = { workspace = true, features = ["raw_value"] }
 utoipa = { workspace = true }
 utoipa-axum = { workspace = true }
 tokio-util = { workspace = true }

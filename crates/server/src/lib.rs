@@ -178,6 +178,9 @@ mod static_assets;
 pub mod surface_contexts;
 mod worker_metrics;
 mod worker_runtime;
+/// Workspace health's reads other contexts take through their own ports
+/// (the partner console's `HealthRollup`).
+pub mod workspace_health_ports;
 pub mod workspace_metric_executors;
 pub mod workspace_ports;
 /// The workspace runtime's request state, built from `AppState` (depth E11).
@@ -253,7 +256,7 @@ fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> axum::Route
         // surface's `AppLifecycle`, which this root hands it (a surface may not
         // depend on another).
         .merge(
-            oxy_api_tenancy::partner_console::routes()
+            oxy_api_tenancy::partner_console::routes(workspace_health_ports::health_rollup())
                 .layer(axum::Extension(custom_apps_console_ports::app_lifecycle())),
         )
         .merge(oxy_api_frontline::routes(platform.clone()))

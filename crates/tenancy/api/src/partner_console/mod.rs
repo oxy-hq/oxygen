@@ -21,6 +21,7 @@ mod health;
 mod orgs;
 mod partner_context;
 mod people;
+pub mod ports;
 mod publish_tokens;
 mod route_roles;
 mod workspaces;
@@ -37,6 +38,7 @@ use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::partner_console::partner_context::{PartnerActor, partner_middleware};
@@ -58,11 +60,16 @@ pub use route_roles::route_roles;
 /// [`route_roles`].
 ///
 /// Needs no router state (domain S1): `partner_middleware` and every handler
-/// read only the request, so the router is `Router<()>`.
-pub fn routes() -> Router {
+/// read only the request, so the router is `Router<()>`. `health_rollup` is the
+/// workspace-health rollup the `/health` route reads through
+/// ([`ports::HealthRollup`]); `oxy-server` hands it in.
+pub fn routes(health_rollup: Arc<dyn ports::HealthRollup>) -> Router {
     Router::new()
         .route("/partners", get(list_my_partners))
-        .nest("/partners/{partner_org_id}", scoped_routes())
+        .nest(
+            "/partners/{partner_org_id}",
+            scoped_routes().layer(axum::Extension(health_rollup)),
+        )
 }
 
 fn scoped_routes() -> Router {

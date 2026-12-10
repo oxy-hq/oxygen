@@ -1,7 +1,8 @@
 //! The cross-tenant health rollup as the console reads it: the persisted sweep
 //! state, joined with display labels, worst-first. Pure Postgres read — no live
 //! evaluation. The admin route that serves it is `oxy-api-workspace-health`'s;
-//! the partner console reads the same rows through [`health_rollup`].
+//! the partner console reads the same rows through [`health_rollup`], behind
+//! its `HealthRollup` port (`oxy-server`'s `workspace_health_ports`).
 
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::Serialize;

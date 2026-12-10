@@ -97,7 +97,10 @@ fn custom_apps_state() -> oxy_api_custom_apps::CustomAppsState {
 fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> Router {
     oxy_api_tenancy::routes(platform.clone())
         .merge(
-            oxy_api_tenancy::partner_console::routes().layer(axum::Extension(std::sync::Arc::new(
+            oxy_api_tenancy::partner_console::routes(
+                oxy_server::workspace_health_ports::health_rollup(),
+            )
+            .layer(axum::Extension(std::sync::Arc::new(
                 oxy_api_custom_apps_publish::app_lifecycle::Lifecycle {
                     publisher: crate::publisher(),
                 },

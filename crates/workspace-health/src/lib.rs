@@ -20,7 +20,8 @@
 //! either: the compiled `config.yml` read is the [`ports::CompiledConfigReader`]
 //! port, and the admin base URL the Slack links use is handed in with the
 //! runners. The partner console reads
-//! [`rollup::health_rollup`] from here directly.
+//! [`rollup::health_rollup`] through its own `HealthRollup` port, which
+//! `oxy-server` implements over it.
 
 // The release build overflows rustc's default (128) computing the layout of
 // `eval_pass::eval_and_persist`'s future. 256 is what rustc suggests, and what

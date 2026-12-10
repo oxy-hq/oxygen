@@ -16,7 +16,6 @@ agentic-runtime = { workspace = true }  # reconcile_health_schedule, cleanup_wor
 oxy-surface-core = { workspace = true }     # AppState (router state), the admin seam (AdminSection) + the audit reader
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
 oxy-notifications-contracts = { workspace = true }  # the PlatformNotices port the workspace-ready notice goes through
-oxy-workspace-health = { workspace = true } # the partner console's health rollup
 oxy-tenancy = { workspace = true }      # org teams / app-access grants
 oxy-custom-apps = { workspace = true }  # publish_authz (consent_enabled), the caches write_access flushes
 oxy-access = { workspace = true } # partner_authz, partner_allows, assume_liveness, enforce_for
@@ -33,7 +32,9 @@ entity = { workspace = true }
 axum = { workspace = true }
 sea-orm = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
+# `raw_value`: the partner health rows arrive through the `HealthRollup` port
+# as the JSON text workspace health serialized, served unchanged.
+serde_json = { workspace = true, features = ["raw_value"] }
 uuid = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }

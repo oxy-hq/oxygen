@@ -374,7 +374,6 @@ allowed = [
   "oxy-api-previews -> agentic-automation",  # fix: pure variables and preview_names to the kernel or oxy-previews
   "oxy-api-slack -> agentic-analytics",  # fix: event and chart vocabulary to the kernel (agentic-core or oxy-exec-types)
   "oxy-api-tenancy -> oxy-custom-apps",  # fix: access-cache and app-resolution invalidation port in the kernel (cluster A)
-  "oxy-api-tenancy -> oxy-workspace-health",  # fix: health_rollup and WorkspaceHealthRow to the kernel or oxy-tenancy
   "oxy-api-workspace-config -> oxy-custom-apps",  # fix: secret grants/audit move to oxy-platform (org secret store) or oxy-access
   "oxy-api-workspace-health -> agentic-analytics",  # fix: MetricTreeRunner behind a driver port in agentic-runtime AgenticDrivers
   "oxy-api-workspaces -> oxy-custom-apps",  # fix: cluster A: invalidation port in the kernel
