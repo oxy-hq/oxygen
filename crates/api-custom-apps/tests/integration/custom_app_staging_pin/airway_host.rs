@@ -56,7 +56,9 @@ impl FunctionQueryExecutor for NoQueries {
 fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
     oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
+                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            )),
             dispatcher: crate::no_compiles::factory(),
             monitoring: crate::no_monitoring::adapters(),
             revisions: oxy_compile_runtime::compiled_revisions(),

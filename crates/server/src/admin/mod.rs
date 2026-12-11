@@ -523,7 +523,7 @@ mod tests {
             semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
             semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
             authz: oxy_access::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_host: crate::runtime_host::compile_host(),
             monitoring: crate::runtime_host::monitoring(),
             compiled_revisions: oxy_compile_runtime::compiled_revisions(),
             workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -533,7 +533,9 @@ mod tests {
             tenancy: crate::workspace_ports::tenancy_membership(),
             platform_db: crate::workspace_ports::platform_db(),
             compile_dispatcher: std::sync::Arc::new(
-                crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                crate::compile_dispatcher::OxyCompileDispatcherFactory {
+                    queue: crate::runtime_host::task_queue(),
+                },
             ),
         }
     }

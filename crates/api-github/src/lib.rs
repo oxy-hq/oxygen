@@ -148,7 +148,9 @@ mod tests {
         use axum::http::{Method, Request, StatusCode};
         use tower::ServiceExt;
 
-        let router = public_routes(oxy_compile_runtime::reconcile::enqueue::compile_host());
+        let router = public_routes(oxy_compile_runtime::reconcile::enqueue::compile_host(
+            std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        ));
         for (uri, want) in [
             ("/webhooks/github", StatusCode::METHOD_NOT_ALLOWED),
             ("/webhooks/nothing-mounts-this", StatusCode::NOT_FOUND),

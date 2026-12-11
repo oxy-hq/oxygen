@@ -26,7 +26,7 @@ use uuid::Uuid;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::compile_from_git::{TOKEN, seed_workspace};
+use super::compile_from_git::{TOKEN, on_queue, seed_workspace};
 use crate::common::{Schema, test_db_with};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -73,7 +73,7 @@ impl Fx {
     async fn an_interval_passes(&self) {
         // The first tick only gives each workspace a row, at a random point
         // in the coming interval.
-        let seeded = tick(&self.db).await;
+        let seeded = tick(on_queue(&self.db)).await;
         assert_eq!(seeded.checked, 0, "a freshly seeded check is not due yet");
         self.db
             .execute_unprepared(
@@ -188,7 +188,7 @@ async fn a_branch_head_that_is_being_served_queues_nothing() {
     fx.branch_head_is(HEAD).await;
     fx.an_interval_passes().await;
 
-    let ran = tick(&fx.db).await;
+    let ran = tick(on_queue(&fx.db)).await;
 
     assert_eq!((ran.checked, ran.enqueued), (1, 0));
     assert!(fx.compile_tasks().await.is_empty());
@@ -213,7 +213,7 @@ async fn a_head_served_by_an_older_compiler_is_compiled_again_once() {
     fx.branch_head_is(HEAD).await;
     fx.an_interval_passes().await;
 
-    let ran = tick(&fx.db).await;
+    let ran = tick(on_queue(&fx.db)).await;
 
     assert_eq!((ran.checked, ran.enqueued), (1, 1), "{ran:?}");
     assert_eq!(
@@ -222,7 +222,7 @@ async fn a_head_served_by_an_older_compiler_is_compiled_again_once() {
     );
     // Not queued again beside the one in flight, however many checks come.
     fx.an_interval_passes().await;
-    tick(&fx.db).await;
+    tick(on_queue(&fx.db)).await;
     assert_eq!(fx.compile_tasks().await.len(), 1);
 }
 
@@ -231,7 +231,7 @@ async fn a_head_served_by(stamp: &str) {
     fx.serving_stamped(HEAD, stamp).await;
     fx.branch_head_is(HEAD).await;
     fx.an_interval_passes().await;
-    let ran = tick(&fx.db).await;
+    let ran = tick(on_queue(&fx.db)).await;
     assert_eq!((ran.checked, ran.enqueued), (1, 0), "{stamp}");
     assert!(fx.compile_tasks().await.is_empty(), "{stamp}");
 }
@@ -255,7 +255,7 @@ async fn a_moved_branch_head_queues_one_commit_compile_however_many_replicas_tic
     fx.branch_head_is(HEAD).await;
     fx.an_interval_passes().await;
 
-    let replicas = futures::future::join_all((0..6).map(|_| tick(&fx.db))).await;
+    let replicas = futures::future::join_all((0..6).map(|_| tick(on_queue(&fx.db)))).await;
 
     let checked: usize = replicas.iter().map(|t| t.checked).sum();
     let enqueued: usize = replicas.iter().map(|t| t.enqueued).sum();
@@ -266,7 +266,7 @@ async fn a_moved_branch_head_queues_one_commit_compile_however_many_replicas_tic
 
     // The next interval: the compile is still queued, so nothing is added.
     fx.an_interval_passes().await;
-    let again = tick(&fx.db).await;
+    let again = tick(on_queue(&fx.db)).await;
     assert_eq!(again.checked, 1);
     assert_eq!(fx.compile_tasks().await, expected);
 }
@@ -282,7 +282,7 @@ async fn a_head_that_is_already_compiled_is_left_alone() {
     fx.branch_head_is(HEAD).await;
     fx.an_interval_passes().await;
 
-    let ran = tick(&fx.db).await;
+    let ran = tick(on_queue(&fx.db)).await;
 
     assert_eq!((ran.checked, ran.enqueued), (1, 0));
     assert!(fx.compile_tasks().await.is_empty());
@@ -301,7 +301,7 @@ async fn a_branch_github_will_not_answer_for_queues_nothing_and_backs_off() {
         fx.github_answers(ResponseTemplate::new(status)).await;
         fx.an_interval_passes().await;
 
-        let ran = tick(&fx.db).await;
+        let ran = tick(on_queue(&fx.db)).await;
 
         assert_eq!((ran.checked, ran.enqueued, ran.rate_limited), (1, 0, false));
         assert!(fx.compile_tasks().await.is_empty(), "HTTP {status}");
@@ -325,7 +325,7 @@ async fn a_rate_limit_stops_the_whole_loop() {
         .await;
     fx.an_interval_passes().await;
 
-    let ran = tick(&fx.db).await;
+    let ran = tick(on_queue(&fx.db)).await;
 
     assert_eq!((ran.checked, ran.rate_limited), (1, true));
     assert_eq!(fx.requests().await, 1, "the second workspace is not asked");
@@ -337,7 +337,7 @@ async fn a_rate_limit_stops_the_whole_loop() {
     assert_eq!(outcomes, [None, Some("rate_limited".to_string())]);
 
     // Still paused on the next tick, with a check still due.
-    assert_eq!(tick(&fx.db).await, Tick::default());
+    assert_eq!(tick(on_queue(&fx.db)).await, Tick::default());
     assert_eq!(fx.requests().await, 1);
     assert!(fx.compile_tasks().await.is_empty());
 }
@@ -353,7 +353,7 @@ async fn an_unanswered_check_ends_the_tick_without_pausing_the_loop() {
     fx.github_answers(ResponseTemplate::new(503)).await;
     fx.an_interval_passes().await;
 
-    let first = tick(&fx.db).await;
+    let first = tick(on_queue(&fx.db)).await;
 
     assert_eq!((first.checked, first.rate_limited), (1, false));
     assert_eq!(
@@ -364,7 +364,7 @@ async fn an_unanswered_check_ends_the_tick_without_pausing_the_loop() {
 
     // Not paused: the workspace that was not reached is still due, and the
     // next tick asks about it.
-    let second = tick(&fx.db).await;
+    let second = tick(on_queue(&fx.db)).await;
     assert_eq!(second.checked, 1);
     assert_eq!(fx.requests().await, 2);
     assert!(fx.compile_tasks().await.is_empty());
@@ -384,7 +384,7 @@ async fn a_workspace_with_no_github_connection_is_skipped_for_hours() {
     unlinked.update(&fx.db).await.expect("unlink");
     fx.an_interval_passes().await;
 
-    let ran = tick(&fx.db).await;
+    let ran = tick(on_queue(&fx.db)).await;
 
     assert_eq!((ran.checked, ran.enqueued), (1, 0));
     assert_eq!(fx.requests().await, 0, "there is no token to ask with");

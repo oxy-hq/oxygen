@@ -3,21 +3,32 @@
 //! caller. The IDE's Compile button and its status read, which compiled and
 //! described the working copy, were removed with the IDE.
 
+use agentic_core::task_queue::NewTask;
 use http::StatusCode;
+use oxy_compile::request::CommitCompile;
 use sea_orm::TransactionTrait;
 use uuid::Uuid;
+
+use crate::task_queue::{OnQueue, queue_db_err};
 
 /// Materialise the run row and enqueue one durable compile task on the
 /// global queue, for the staging branch compile (never promoted). Returns the
 /// task id, which is also the run id (compile is 1:1, no fan-out).
+///
+/// `branch` is the branch of `commit`, which a working-copy compile always
+/// has; the caller checks, and `commit.branch` is not read again here.
 pub(crate) async fn enqueue_compile_task(
-    db: &sea_orm::DatabaseConnection,
+    on: OnQueue<'_>,
     workspace_id: Uuid,
-    git_sha: &str,
     branch: &str,
-    kind: oxy_compile::RevisionKind,
-    promote: bool,
+    commit: CommitCompile<'_>,
 ) -> Result<String, (StatusCode, String)> {
+    let CommitCompile {
+        git_sha,
+        kind,
+        promote,
+        ..
+    } = commit;
     let task_id = Uuid::new_v4().to_string();
     let spec = crate::task::CompileTask {
         git_sha: Some(git_sha.to_string()),
@@ -40,7 +51,7 @@ pub(crate) async fn enqueue_compile_task(
     // same UUID for compile tasks (1:1, no fan-out). Both commit in one
     // transaction: a run committed alone is "never started" to a booting
     // server's cleanup, which fails it.
-    let txn = db.begin().await.map_err(|e| {
+    let txn = on.db.begin().await.map_err(|e| {
         tracing::error!(?e, "compile: begin failed");
         (
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -70,23 +81,28 @@ pub(crate) async fn enqueue_compile_task(
         )
     })?;
 
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &task_id,
-        &task_id,
-        None,
-        &spec,
-        None,
-        agentic_core::airconductor::TaskScope::Global,
-    )
-    .await
-    .map_err(|e| {
-        tracing::error!(?e, "compile: enqueue failed");
-        (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "failed to enqueue compile task".into(),
+    on.queue
+        .enqueue(
+            &txn,
+            NewTask {
+                task_id: &task_id,
+                run_id: &task_id,
+                parent_task_id: None,
+                spec: &spec,
+                policy: None,
+                scope: agentic_core::airconductor::TaskScope::Global,
+                available_at: None,
+            },
         )
-    })?;
+        .await
+        .map_err(queue_db_err)
+        .map_err(|e| {
+            tracing::error!(?e, "compile: enqueue failed");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "failed to enqueue compile task".into(),
+            )
+        })?;
     txn.commit().await.map_err(|e| {
         tracing::error!(?e, "compile: commit failed");
         (

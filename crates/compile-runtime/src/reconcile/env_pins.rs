@@ -56,6 +56,7 @@ use uuid::Uuid;
 use super::push::PushEvent;
 use crate::git::github_slug_of;
 use crate::request::{self as compile_request, Refusal, Target};
+use crate::task_queue::OnQueue;
 
 /// What [`pin_to_branch`] left the environment on.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,15 +88,16 @@ pub enum PinOutcome {
 /// the pin for a compile that never succeeds, so asking again is the retry.
 #[tracing::instrument(skip_all, fields(workspace_id = %workspace.id, %app_id, env = env_name))]
 pub async fn pin_to_branch(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     workspace: &workspaces::Model,
     app_id: Uuid,
     env_name: &str,
     branch: &str,
 ) -> Result<PinOutcome, Refusal> {
     let state =
-        compile_request::compile(db, workspace, Target::Branch(branch), RevisionKind::Staging)
+        compile_request::compile(on, workspace, Target::Branch(branch), RevisionKind::Staging)
             .await?;
+    let db = on.db;
     let ready = state.revision_id.filter(|_| state.status == "ready");
     match write_pin(db, app_id, env_name, branch, ready, &state.git_sha).await? {
         PinWrite::Written => {}
@@ -294,16 +296,16 @@ pub async fn move_after_compile(
 /// the first such error is returned at the end (the way [`super::push::handle`]
 /// treats its own loop). A deleted branch never reaches here: the caller has no
 /// head for it.
-#[tracing::instrument(skip(db, push))]
+#[tracing::instrument(skip(on, push))]
 pub async fn on_branch_push(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     push: &PushEvent,
     branch: &str,
 ) -> Result<usize, DbErr> {
     let mut queued = 0;
     let mut failed: Option<DbErr> = None;
-    for workspace in pinned_workspaces(db, push, branch).await? {
-        match follow_push(db, &workspace, branch).await {
+    for workspace in pinned_workspaces(on.db, push, branch).await? {
+        match follow_push(on, &workspace, branch).await {
             Ok(was_queued) => queued += usize::from(was_queued),
             Err(e) => {
                 tracing::warn!(
@@ -324,12 +326,12 @@ pub async fn on_branch_push(
 /// One workspace's steps of [`on_branch_push`]. `Ok(true)` when a compile was
 /// queued for it; a refusal to compile is logged and is `Ok(false)`.
 async fn follow_push(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     workspace: &workspaces::Model,
     branch: &str,
 ) -> Result<bool, DbErr> {
     let target = Target::Branch(branch);
-    let state = match compile_request::compile(db, workspace, target, RevisionKind::Staging).await {
+    let state = match compile_request::compile(on, workspace, target, RevisionKind::Staging).await {
         Ok(state) => state,
         Err(refusal) => {
             tracing::warn!(
@@ -340,6 +342,7 @@ async fn follow_push(
             return Ok(false);
         }
     };
+    let db = on.db;
     mark_waiting(db, workspace.id, branch, &state.git_sha).await?;
     match state.revision_id.filter(|_| state.status == "ready") {
         Some(revision_id) => {

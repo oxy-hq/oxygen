@@ -140,7 +140,11 @@ impl Fx {
 
     pub async fn compile(&self, target: Target<'_>) -> Result<CompileState, Refusal> {
         let workspace = self.workspace().await;
-        compile_request::compile(&self.db, &workspace, target, RevisionKind::Staging).await
+        let on = oxy_compile_runtime::task_queue::OnQueue {
+            db: &self.db,
+            queue: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        };
+        compile_request::compile(on, &workspace, target, RevisionKind::Staging).await
     }
 
     pub async fn status(&self, sha: &str) -> CompileState {

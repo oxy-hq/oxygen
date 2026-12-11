@@ -23,9 +23,10 @@ use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use oxy_compile::RevisionKind;
+use oxy_compile::request::CommitCompile;
 use oxy_compile_runtime::git as compile_git;
 
-use super::compile_from_git::{drive_worker_queue, seed_workspace, workspace_tree};
+use super::compile_from_git::{drive_worker_queue, on_queue, seed_workspace, workspace_tree};
 use crate::common::{Schema, test_db_with};
 
 const SHA: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -132,7 +133,7 @@ async fn a_workspace_serving_a_commit_recompiles_that_commit_over_the_older_comp
     fx.github_has_the_commit().await;
     let old = fx.serving(SHA, "oxy-compile/0.0.1").await;
 
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
     assert_eq!(
         fx.tasks().await,
         [("compile_git".to_string(), Some(SHA.to_string()))],
@@ -168,9 +169,18 @@ async fn commit_compile_over(stamp: &str) -> (Fx, Uuid) {
     let fx = Fx::new().await;
     fx.github_has_the_commit().await;
     let kept = fx.serving(SHA, stamp).await;
-    compile_git::enqueue(&fx.db, fx.ws, SHA, Some("main"), RevisionKind::Main, true)
-        .await
-        .expect("enqueue");
+    compile_git::enqueue(
+        on_queue(&fx.db),
+        fx.ws,
+        CommitCompile {
+            git_sha: SHA,
+            branch: Some("main"),
+            kind: RevisionKind::Main,
+            promote: true,
+        },
+    )
+    .await
+    .expect("enqueue");
     let finished = drive_worker_queue(&fx.db, fx.ws, || async {
         fx.db
             .query_one_raw(Statement::from_string(
@@ -222,7 +232,7 @@ async fn an_equal_compilers_revision_is_not_stepped_aside_by_a_commit_compile() 
 async fn a_served_revision_the_recompile_could_not_replace_keeps_the_working_copy_self_heal() {
     let fx = Fx::new().await;
     fx.serving(SHA, &oxy_compile::compiler_version()).await;
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
     assert_eq!(fx.tasks().await, [("compile".to_string(), None)]);
 }
 
@@ -230,7 +240,7 @@ async fn a_served_revision_the_recompile_could_not_replace_keeps_the_working_cop
 async fn a_served_revision_from_a_newer_build_keeps_the_working_copy_self_heal() {
     let fx = Fx::new().await;
     fx.serving(SHA, "oxy-compile/999.0.0").await;
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
     assert_eq!(fx.tasks().await, [("compile".to_string(), None)]);
 }
 
@@ -287,7 +297,7 @@ async fn a_never_compiled_workspace_the_branch_check_cannot_look_at_keeps_the_wo
         ))
         .await
         .unwrap();
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
     assert_eq!(fx.tasks().await, [("compile".to_string(), None)]);
 }
 
@@ -299,7 +309,7 @@ async fn a_local_revision_keeps_the_working_copy_self_heal() {
         "oxy-compile/0.0.1",
     )
     .await;
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
     assert_eq!(fx.tasks().await, [("compile".to_string(), None)]);
 }
 
@@ -314,7 +324,7 @@ async fn a_workspace_with_no_github_connection_keeps_the_working_copy_self_heal(
         ))
         .await
         .unwrap();
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
     assert_eq!(fx.tasks().await, [("compile".to_string(), None)]);
 }
 
@@ -343,9 +353,9 @@ async fn a_compiler_bump_reaches_a_workspace_whose_head_has_not_moved() {
             .await
             .unwrap();
     };
-    tick(&fx.db).await; // gives the workspace its check row
+    tick(on_queue(&fx.db)).await; // gives the workspace its check row
     make_due().await;
-    let ran = tick(&fx.db).await;
+    let ran = tick(on_queue(&fx.db)).await;
     assert_eq!((ran.checked, ran.enqueued), (1, 1), "{ran:?}");
 
     let done = drive_worker_queue(&fx.db, fx.ws, || async { fx.served().await != Some(old) }).await;
@@ -359,7 +369,7 @@ async fn a_compiler_bump_reaches_a_workspace_whose_head_has_not_moved() {
     assert_eq!(served.compiler_version, oxy_compile::compiler_version());
 
     make_due().await;
-    let again = tick(&fx.db).await;
+    let again = tick(on_queue(&fx.db)).await;
     assert_eq!((again.checked, again.enqueued), (1, 0), "{again:?}");
 }
 
@@ -376,7 +386,7 @@ impl Fx {
             ))
             .await
             .unwrap();
-        enqueue_lazy_compile(&self.db, self.ws).await;
+        enqueue_lazy_compile(on_queue(&self.db), self.ws).await;
         assert_eq!(self.tasks().await, [("compile".to_string(), None)]);
         self.db
             .execute_unprepared(&format!(
@@ -407,7 +417,7 @@ impl Fx {
 
     async fn a_new_head_arrives(&self) {
         oxy_compile_runtime::reconcile::enqueue::enqueue_import_compile(
-            &self.db,
+            on_queue(&self.db),
             self.ws,
             SHA.to_string(),
             "main".to_string(),
@@ -519,7 +529,7 @@ async fn retiring_a_stranded_working_copy_compile_does_not_queue_another() {
     let fx = Fx::new().await;
     fx.seed_working_copy_row("queued", 30, 30).await;
 
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
 
     assert_eq!(fx.tasks().await, [("compile".to_string(), None)]);
     let (queue, _, _) = fx.working_copy_compile_outcome().await;
@@ -532,7 +542,7 @@ async fn a_recently_retired_working_copy_compile_stops_the_next_one_being_queued
     let fx = Fx::new().await;
     fx.seed_working_copy_row("cancelled", 40, 20).await;
 
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
 
     assert_eq!(fx.tasks().await, [("compile".to_string(), None)]);
 }
@@ -542,7 +552,7 @@ async fn a_recently_retired_working_copy_compile_stops_the_next_one_being_queued
 async fn a_commit_hand_off_still_queues_after_a_stranded_row_was_retired() {
     let fx = Fx::new().await;
     fx.seed_working_copy_row("queued", 30, 30).await;
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
 
     fx.a_new_head_arrives().await;
 

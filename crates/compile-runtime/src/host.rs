@@ -16,8 +16,23 @@ use oxy_compile::{CompileCommands, RevisionKind};
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
-/// The production [`CompileCommands`]: `request`, `git` and `reconcile`.
-pub struct CompileRuntimeCommands;
+use crate::task_queue::{CompileQueue, OnQueue};
+
+/// The production [`CompileCommands`]: `request`, `git` and `reconcile`, over
+/// the queue `oxy-server` hands in ([`crate::task_queue`]).
+pub struct CompileRuntimeCommands {
+    pub queue: CompileQueue,
+}
+
+impl CompileRuntimeCommands {
+    /// The database `db` and this host's queue, as the functions take them.
+    fn on<'a>(&'a self, db: &'a DatabaseConnection) -> OnQueue<'a> {
+        OnQueue {
+            db,
+            queue: self.queue.as_ref(),
+        }
+    }
+}
 
 #[async_trait]
 impl CompileCommands for CompileRuntimeCommands {
@@ -28,7 +43,7 @@ impl CompileCommands for CompileRuntimeCommands {
         target: Target<'_>,
         kind: RevisionKind,
     ) -> Result<CompileState, Refusal> {
-        crate::request::compile(db, workspace, target, kind).await
+        crate::request::compile(self.on(db), workspace, target, kind).await
     }
 
     async fn main_source(
@@ -60,13 +75,7 @@ impl CompileCommands for CompileRuntimeCommands {
         workspace_id: Uuid,
         commit: CommitCompile<'_>,
     ) -> Result<String, DbErr> {
-        let CommitCompile {
-            git_sha,
-            branch,
-            kind,
-            promote,
-        } = commit;
-        crate::git::enqueue(db, workspace_id, git_sha, branch, kind, promote).await
+        crate::git::enqueue(self.on(db), workspace_id, commit).await
     }
 
     async fn enqueue_import_compile(
@@ -76,7 +85,13 @@ impl CompileCommands for CompileRuntimeCommands {
         git_sha: String,
         branch: String,
     ) {
-        crate::reconcile::enqueue::enqueue_import_compile(db, workspace_id, git_sha, branch).await;
+        crate::reconcile::enqueue::enqueue_import_compile(
+            self.on(db),
+            workspace_id,
+            git_sha,
+            branch,
+        )
+        .await;
     }
 
     async fn handle_push(
@@ -84,6 +99,6 @@ impl CompileCommands for CompileRuntimeCommands {
         db: &DatabaseConnection,
         push: &PushEvent,
     ) -> Result<Handled, DbErr> {
-        crate::reconcile::push::handle(db, push).await
+        crate::reconcile::push::handle(self.on(db), push).await
     }
 }

@@ -22,6 +22,7 @@ use uuid::Uuid;
 
 use oxy_compile_runtime::ports::{CompiledConfigReader, PreviewChangeCheck};
 use oxy_compile_runtime::task::CompileTask;
+use oxy_compile_runtime::task_queue::CompileQueue;
 use oxy_compile_runtime::worker as compile_worker;
 
 /// The compile worker's [`PreviewChangeCheck`]: after a `Ready` staging
@@ -100,27 +101,32 @@ impl CompiledConfigReader for OxyCompiledConfigReader {
 /// The [`agentic_runtime::compile_dispatch::CompileDispatcherFactory`] the
 /// composition root wires into every [`oxy_workspace_runtime::runtime_host::RuntimeHost`]: an
 /// [`OxyCompileDispatcher`] over the context's database.
-pub struct OxyCompileDispatcherFactory;
+pub struct OxyCompileDispatcherFactory {
+    /// The queue each worker's post-promote rollup cycle goes on.
+    pub queue: CompileQueue,
+}
 
 impl agentic_runtime::compile_dispatch::CompileDispatcherFactory for OxyCompileDispatcherFactory {
     fn for_db(&self, db: Arc<DatabaseConnection>) -> Arc<dyn CompileDispatcher> {
-        Arc::new(OxyCompileDispatcher::new(db))
+        Arc::new(OxyCompileDispatcher::new(db, self.queue.clone()))
     }
 }
 
 pub struct OxyCompileDispatcher {
     db: Arc<DatabaseConnection>,
+    queue: CompileQueue,
 }
 
 impl OxyCompileDispatcher {
-    pub fn new(db: Arc<DatabaseConnection>) -> Self {
-        Self { db }
+    pub fn new(db: Arc<DatabaseConnection>, queue: CompileQueue) -> Self {
+        Self { db, queue }
     }
 
     /// A compile worker over this dispatcher's database, with its adapters.
     fn worker(&self) -> compile_worker::CompileWorker {
         compile_worker::CompileWorker::new(
             self.db.clone(),
+            self.queue.clone(),
             Arc::new(OxyPreviewChangeCheck),
             Arc::new(OxyCompiledConfigReader),
             crate::workspace_ports::feature_flags(),

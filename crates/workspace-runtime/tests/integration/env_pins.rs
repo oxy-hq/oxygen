@@ -33,6 +33,7 @@ use sea_orm::{
 use uuid::Uuid;
 use wiremock::ResponseTemplate;
 
+use crate::compile_from_git::on_queue;
 use crate::compile_request::fixture::{BRANCH, Fx, HEAD};
 
 mod push;
@@ -232,9 +233,15 @@ async fn pinning_a_compiled_branch_sets_both_columns() {
     fx.branch_is_at(BRANCH, HEAD).await;
     let revision = fx.ready_revision(HEAD, "staging").await;
 
-    let outcome = pin_to_branch(&fx.db, &fx.workspace().await, app, "staging", BRANCH)
-        .await
-        .expect("pin");
+    let outcome = pin_to_branch(
+        on_queue(&fx.db),
+        &fx.workspace().await,
+        app,
+        "staging",
+        BRANCH,
+    )
+    .await
+    .expect("pin");
 
     assert_eq!(
         outcome,
@@ -262,9 +269,15 @@ async fn repinning_to_an_uncompiled_branch_keeps_serving_the_old_revision() {
         .expect("pin old");
     fx.branch_is_at(BRANCH, HEAD).await;
 
-    let outcome = pin_to_branch(&fx.db, &fx.workspace().await, app, "staging", BRANCH)
-        .await
-        .expect("pin");
+    let outcome = pin_to_branch(
+        on_queue(&fx.db),
+        &fx.workspace().await,
+        app,
+        "staging",
+        BRANCH,
+    )
+    .await
+    .expect("pin");
 
     assert_eq!(
         outcome,
@@ -299,7 +312,14 @@ async fn production_takes_no_pin() {
         .expect("seed production");
     fx.branch_is_at(BRANCH, HEAD).await;
 
-    let refused = pin_to_branch(&fx.db, &fx.workspace().await, app, "production", BRANCH).await;
+    let refused = pin_to_branch(
+        on_queue(&fx.db),
+        &fx.workspace().await,
+        app,
+        "production",
+        BRANCH,
+    )
+    .await;
 
     assert!(matches!(refused, Err(Refusal::Conflict(_))), "{refused:?}");
 }
@@ -313,7 +333,7 @@ async fn an_unknown_branch_is_refused_by_name_and_nothing_is_written() {
 
     let workspace = fx.workspace().await;
     let refused = branch_exists(&workspace, "nope").await;
-    let pinned = pin_to_branch(&fx.db, &workspace, app, "staging", "nope").await;
+    let pinned = pin_to_branch(on_queue(&fx.db), &workspace, app, "staging", "nope").await;
 
     assert!(refused.is_err(), "{refused:?}");
     assert!(pinned.is_err(), "{pinned:?}");
@@ -334,7 +354,10 @@ async fn the_seam_pinner_checks_pins_and_clears() {
     fx.branch_is_at(BRANCH, HEAD).await;
     let revision = fx.ready_revision(HEAD, "staging").await;
 
-    let refused = EnvPinner
+    let pinner = EnvPinner {
+        queue: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+    };
+    let refused = pinner
         .check_branch(fx.ws, "nope")
         .await
         .expect_err("unknown");
@@ -342,15 +365,15 @@ async fn the_seam_pinner_checks_pins_and_clears() {
     assert_eq!(refused.status, axum::http::StatusCode::NOT_FOUND);
     assert!(refused.message.contains("nope"), "{refused}");
     assert_eq!(pin_of(&fx.db, app).await, (None, None));
-    EnvPinner.check_branch(fx.ws, BRANCH).await.expect("known");
+    pinner.check_branch(fx.ws, BRANCH).await.expect("known");
 
-    let missing = EnvPinner
+    let missing = pinner
         .check_branch(Uuid::new_v4(), BRANCH)
         .await
         .expect_err("no such workspace");
     assert!(!missing.is_bad_branch(), "{missing:?}");
 
-    EnvPinner
+    pinner
         .pin(fx.ws, app, "staging", BRANCH)
         .await
         .expect("pin");
@@ -409,7 +432,14 @@ async fn an_environment_being_deleted_takes_no_pin_and_no_move() {
         .await
         .expect("move");
     fx.branch_is_at(BRANCH, HEAD).await;
-    let refused = pin_to_branch(&fx.db, &fx.workspace().await, app, "staging", BRANCH).await;
+    let refused = pin_to_branch(
+        on_queue(&fx.db),
+        &fx.workspace().await,
+        app,
+        "staging",
+        BRANCH,
+    )
+    .await;
 
     assert_eq!(moved, 0);
     assert!(matches!(refused, Err(Refusal::Conflict(_))), "{refused:?}");
@@ -430,9 +460,15 @@ async fn a_pin_for_a_branch_the_row_has_since_left_writes_nothing() {
     name_branch(&fx.db, app, BRANCH).await;
     name_branch(&fx.db, app, "other").await;
 
-    let outcome = pin_to_branch(&fx.db, &fx.workspace().await, app, "staging", BRANCH)
-        .await
-        .expect("a superseded pin is not an error");
+    let outcome = pin_to_branch(
+        on_queue(&fx.db),
+        &fx.workspace().await,
+        app,
+        "staging",
+        BRANCH,
+    )
+    .await
+    .expect("a superseded pin is not an error");
 
     assert_eq!(
         outcome,

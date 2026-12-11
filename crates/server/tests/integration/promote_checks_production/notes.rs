@@ -507,7 +507,7 @@ async fn with_no_model_the_two_rows_are_skipped_and_say_so() {
         workspaces: oxy_server::surface_contexts::build_checks::BuildChecksWorkspacesAdapter::port(
             oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    compile: oxy_server::runtime_host::compile_host(),
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),
                     revisions: oxy_compile_runtime::compiled_revisions(),

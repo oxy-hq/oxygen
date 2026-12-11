@@ -48,6 +48,8 @@ use std::time::Duration;
 
 use sea_orm::DatabaseConnection;
 
+use crate::task_queue::OnQueue;
+
 pub use check::Outcome;
 
 /// How often one workspace's branch head is compared with what it serves.
@@ -139,7 +141,7 @@ pub struct Tick {
 
 /// One pass of the loop. Does nothing at all — no query, no request — while a
 /// rate limit pauses this process.
-pub async fn tick(db: &DatabaseConnection) -> Tick {
+pub async fn tick(on: OnQueue<'_>) -> Tick {
     if paused() {
         return Tick::default();
     }
@@ -149,7 +151,7 @@ pub async fn tick(db: &DatabaseConnection) -> Tick {
     // row; learn the branch from GitHub first (the Factory's fetch sweep used
     // to record it from the checkout). The futures are lazy: the checks start
     // only once the pass is over.
-    sequence(default_branch_pass(db), check_due(db, started)).await
+    sequence(default_branch_pass(on.db), check_due(on, started)).await
 }
 
 /// The default-branch pass, then the checks — always both. Whatever the pass
@@ -198,7 +200,8 @@ async fn default_branch_pass(db: &DatabaseConnection) -> default_branch::Pass {
 
 /// Seed check rows, then run the due checks with what is left of the tick's
 /// budget since `started`.
-async fn check_due(db: &DatabaseConnection, started: std::time::Instant) -> Tick {
+async fn check_due(on: OnQueue<'_>, started: std::time::Instant) -> Tick {
+    let db = on.db;
     let interval = CHECK_INTERVAL.as_secs() as i64;
     if let Err(e) = state::seed(db, interval).await {
         tracing::warn!(target: "compile_reconcile", error = %e, "seeding checks failed");
@@ -228,7 +231,7 @@ async fn check_due(db: &DatabaseConnection, started: std::time::Instant) -> Tick
         // What is left of the budget, not a fresh one: a check that starts
         // late must not get to run the tick to twice its length.
         let remaining = TICK_BUDGET.saturating_sub(started.elapsed());
-        let checking = check::check(db, due.workspace_id, due.last_head_sha.as_deref());
+        let checking = check::check(on, due.workspace_id, due.last_head_sha.as_deref());
         let outcome = tokio::time::timeout(remaining, checking)
             .await
             .unwrap_or_else(|_| Outcome::Unavailable("the check ran out of time".into()));

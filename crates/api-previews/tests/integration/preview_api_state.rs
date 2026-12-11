@@ -17,7 +17,9 @@ impl ApiState {
     /// The real ports, as `AppState` carries them.
     pub(crate) fn real() -> Self {
         Self {
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(
+                std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            ),
             platform: crate::workspace_ports::platform_db(),
             run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
         }

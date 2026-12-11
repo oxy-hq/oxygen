@@ -38,7 +38,7 @@ use uuid::Uuid;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::compile_from_git::{TOKEN, seed_workspace, workspace_tree};
+use super::compile_from_git::{TOKEN, on_queue, seed_workspace, workspace_tree};
 use crate::common::{Schema, test_db_with};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -65,9 +65,17 @@ impl Fx {
         let ws = seed_workspace(&db, None).await;
         let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
+                    std::sync::Arc::new(
+                        agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                    ),
+                ),
                 dispatcher: std::sync::Arc::new(
-                    crate::compile_dispatcher::OxyCompileDispatcherFactory,
+                    crate::compile_dispatcher::OxyCompileDispatcherFactory {
+                        queue: std::sync::Arc::new(
+                            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                        ),
+                    },
                 ),
                 monitoring: crate::no_monitoring::adapters(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
@@ -143,7 +151,7 @@ impl Fx {
 #[tokio::test]
 async fn a_request_for_an_empty_workspace_asks_for_the_check_not_a_compile() {
     let fx = Fx::new().await;
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
     assert!(
         fx.tasks().await.is_empty(),
         "a working-copy compile nobody can run would block the commit compile"
@@ -166,7 +174,7 @@ async fn a_workspace_the_check_will_not_look_at_still_gets_the_working_copy_comp
         ))
         .await
         .unwrap();
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
     assert_eq!(
         fx.tasks().await,
         [("compile".to_string(), "queued".to_string())]
@@ -183,7 +191,7 @@ async fn a_workspace_that_is_not_ready_still_gets_the_working_copy_compile() {
         ))
         .await
         .unwrap();
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
     assert_eq!(
         fx.tasks().await,
         [("compile".to_string(), "queued".to_string())]
@@ -196,7 +204,7 @@ async fn asking_again_straight_after_a_check_does_not_bring_the_next_one_forward
     let fx = Fx::new().await;
     fx.github_has_the_branch().await;
     request_check(&fx.db, fx.ws).await;
-    let first = tick(&fx.db).await;
+    let first = tick(on_queue(&fx.db)).await;
     assert_eq!(first.checked, 1, "{first:?}");
 
     // The check has just run and claimed its next one an interval away.
@@ -208,7 +216,7 @@ async fn asking_again_straight_after_a_check_does_not_bring_the_next_one_forward
         after.next_check_at,
         "a page that keeps retrying must not turn into a request a tick"
     );
-    assert_eq!(tick(&fx.db).await.checked, 0);
+    assert_eq!(tick(on_queue(&fx.db)).await.checked, 0);
 }
 
 #[tokio::test]
@@ -218,8 +226,8 @@ async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_fil
     let fx = Fx::new().await;
     fx.github_has_the_branch().await;
 
-    enqueue_lazy_compile(&fx.db, fx.ws).await;
-    let ticked = tick(&fx.db).await;
+    enqueue_lazy_compile(on_queue(&fx.db), fx.ws).await;
+    let ticked = tick(on_queue(&fx.db)).await;
     assert_eq!((ticked.checked, ticked.enqueued), (1, 1), "{ticked:?}");
     assert_eq!(
         fx.tasks().await,

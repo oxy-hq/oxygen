@@ -46,7 +46,7 @@ fn replica(t: &Tenant) -> (Router, Arc<AgenticState>) {
     ));
     let mut state = bare_app_state(oxy_server::app_state::BareAppStateParts {
         authz: oxy_access::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_host: oxy_server::runtime_host::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
         compiled_revisions: oxy_compile_runtime::compiled_revisions(),

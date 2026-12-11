@@ -19,6 +19,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::ports::{CompiledConfigReader, PreviewChangeCheck, queue_preview_check};
+use crate::task_queue::{CompileQueue, OnQueue};
 use oxy_compile::{
     CompileError, CompileOutcome, CompileRequest, RevisionKind, RevisionStatus, compile_workspace,
     compiler_version,
@@ -52,6 +53,9 @@ pub struct CompileSpec {
 #[derive(Clone)]
 pub struct CompileWorker {
     db: Arc<DatabaseConnection>,
+    /// The queue the post-promote rollup cycle is enqueued on
+    /// ([`crate::preagg_promote::nudge_after_promote`]); `oxy-server` hands it in.
+    queue: CompileQueue,
     preview_check: Arc<dyn PreviewChangeCheck>,
     compiled_config: Arc<dyn CompiledConfigReader>,
     /// The feature-flags port the config gate reads its rollout gates through
@@ -62,12 +66,14 @@ pub struct CompileWorker {
 impl CompileWorker {
     pub fn new(
         db: Arc<DatabaseConnection>,
+        queue: CompileQueue,
         preview_check: Arc<dyn PreviewChangeCheck>,
         compiled_config: Arc<dyn CompiledConfigReader>,
         flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
     ) -> Self {
         Self {
             db,
+            queue,
             preview_check,
             compiled_config,
             flags,
@@ -119,6 +125,7 @@ async fn drive(
     mut spec: CompileSpec,
     CompileWorker {
         db,
+        queue,
         preview_check,
         compiled_config,
         flags,
@@ -340,7 +347,10 @@ async fn drive(
                                 false
                             });
                     crate::preagg_promote::nudge_after_promote(
-                        &db,
+                        OnQueue {
+                            db: &db,
+                            queue: queue.as_ref(),
+                        },
                         spec.workspace_id,
                         served_before,
                         preagg_enabled,

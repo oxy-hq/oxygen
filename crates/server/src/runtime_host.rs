@@ -6,16 +6,20 @@
 use oxy_compile::CompileHost;
 use oxy_workspace_runtime::runtime_host::RuntimeHost;
 
-/// The compile ports `AppState::compile_host` carries.
+/// The compile ports `AppState::compile_host` carries, enqueueing their
+/// compile tasks on [`task_queue`].
 pub fn compile_host() -> CompileHost {
-    oxy_compile_runtime::reconcile::enqueue::compile_host()
+    oxy_compile_runtime::reconcile::enqueue::compile_host(task_queue())
 }
 
 /// What runs a `TaskSpec::Compile`: `AppState::compile_dispatcher` carries
-/// it, and every context's host holds it.
+/// it, and every context's host holds it. Its workers enqueue the post-promote
+/// rollup cycle on [`task_queue`].
 pub fn compile_dispatcher()
 -> std::sync::Arc<dyn agentic_runtime::compile_dispatch::CompileDispatcherFactory> {
-    std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory)
+    std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory {
+        queue: task_queue(),
+    })
 }
 
 /// The kernel `RunQueue` port (domain R2) over its one adapter, the runtime's

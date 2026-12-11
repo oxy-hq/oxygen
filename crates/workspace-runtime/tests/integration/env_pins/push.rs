@@ -18,6 +18,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::{NEW, OLD, pin_of, seed_app, seed_org, wait_on};
+use crate::compile_from_git::on_queue;
 use crate::compile_request::fixture::{BRANCH, Fx, HEAD};
 
 fn event(branch: &str, after: &str, repo: &str) -> PushEvent {
@@ -122,7 +123,7 @@ async fn push_to_pinned_branch_marks_env_sha() {
     )
     .await;
 
-    let queued = on_branch_push(&fx.db, &push_to(BRANCH, HEAD), BRANCH)
+    let queued = on_branch_push(on_queue(&fx.db), &push_to(BRANCH, HEAD), BRANCH)
         .await
         .expect("push");
 
@@ -160,7 +161,7 @@ async fn a_plane_written_as_an_object_matches_too() {
     )
     .await;
 
-    let queued = on_branch_push(&fx.db, &push_to(BRANCH, HEAD), BRANCH)
+    let queued = on_branch_push(on_queue(&fx.db), &push_to(BRANCH, HEAD), BRANCH)
         .await
         .expect("push");
 
@@ -178,7 +179,7 @@ async fn a_head_that_is_already_compiled_moves_the_pin_at_once() {
     set_planes(&fx.db, app, "staging", on_feature_branch()).await;
     let revision = fx.ready_revision(HEAD, "staging").await;
 
-    let queued = on_branch_push(&fx.db, &push_to(BRANCH, HEAD), BRANCH)
+    let queued = on_branch_push(on_queue(&fx.db), &push_to(BRANCH, HEAD), BRANCH)
         .await
         .expect("push");
 
@@ -197,7 +198,7 @@ async fn a_push_to_another_repository_touches_no_pin() {
     let app = seed_app(&fx.db, org, fx.ws).await;
     set_planes(&fx.db, app, "staging", on_feature_branch()).await;
 
-    let queued = on_branch_push(&fx.db, &event(BRANCH, HEAD, "other/repo"), BRANCH)
+    let queued = on_branch_push(on_queue(&fx.db), &event(BRANCH, HEAD, "other/repo"), BRANCH)
         .await
         .expect("push");
 
@@ -217,12 +218,12 @@ async fn stale_compile_does_not_move_pin() {
     let app = seed_app(&fx.db, org, fx.ws).await;
     set_planes(&fx.db, app, "staging", on_feature_branch()).await;
     fx.branch_is_at(BRANCH, FIRST).await;
-    on_branch_push(&fx.db, &push_to(BRANCH, FIRST), BRANCH)
+    on_branch_push(on_queue(&fx.db), &push_to(BRANCH, FIRST), BRANCH)
         .await
         .expect("first push");
     fx.github.reset().await;
     fx.branch_is_at(BRANCH, NEW).await;
-    on_branch_push(&fx.db, &push_to(BRANCH, NEW), BRANCH)
+    on_branch_push(on_queue(&fx.db), &push_to(BRANCH, NEW), BRANCH)
         .await
         .expect("second push");
 
@@ -250,7 +251,7 @@ async fn a_redelivered_older_push_cannot_roll_the_pin_back() {
     set_planes(&fx.db, app, "staging", on_feature_branch()).await;
     fx.branch_is_at(BRANCH, NEW).await;
 
-    on_branch_push(&fx.db, &push_to(BRANCH, FIRST), BRANCH)
+    on_branch_push(on_queue(&fx.db), &push_to(BRANCH, FIRST), BRANCH)
         .await
         .expect("push");
 
@@ -273,7 +274,9 @@ async fn push_handle_ignores_deleted_branch_for_env_pins() {
     let mut deleted = push_to(BRANCH, &"0".repeat(40));
     deleted.deleted = true;
 
-    let handled = push::handle(&fx.db, &deleted).await.expect("handle");
+    let handled = push::handle(on_queue(&fx.db), &deleted)
+        .await
+        .expect("handle");
 
     assert!(matches!(handled, Handled::Ignored(_)), "{handled:?}");
     assert_eq!(pin_of(&fx.db, app).await, (None, None));
@@ -288,7 +291,7 @@ async fn push_handle_counts_env_pin_compiles_as_queued() {
     let app = seed_app(&fx.db, org, fx.ws).await;
     set_planes(&fx.db, app, "staging", on_feature_branch()).await;
 
-    let handled = push::handle(&fx.db, &push_to(BRANCH, HEAD))
+    let handled = push::handle(on_queue(&fx.db), &push_to(BRANCH, HEAD))
         .await
         .expect("handle");
 

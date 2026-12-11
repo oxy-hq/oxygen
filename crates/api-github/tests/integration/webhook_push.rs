@@ -67,7 +67,9 @@ async fn deliver(event: &str, body: &Value, secret: Option<&str>) -> (StatusCode
     }
     let router = Router::new()
         .route(PATH_TO_ROUTE, post(github_webhook))
-        .with_state(oxy_compile_runtime::reconcile::enqueue::compile_host());
+        .with_state(oxy_compile_runtime::reconcile::enqueue::compile_host(
+            std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        ));
     let response = router
         .oneshot(request.body(Body::from(raw)).unwrap())
         .await

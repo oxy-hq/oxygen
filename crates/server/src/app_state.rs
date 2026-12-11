@@ -64,7 +64,7 @@ pub struct AppState {
     pub authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
     /// The compile ports (`oxy_compile::CompileHost`): how a request that
     /// found nothing compiled asks for a lazy compile. The host builds it with
-    /// `oxy_compile_runtime::reconcile::enqueue::compile_host()` and hands it in
+    /// `crate::runtime_host::compile_host()` and hands it in
     /// (a required argument of [`bare_app_state`], a required field otherwise).
     /// The API crates read it and pass it to the workspace runtime, which never
     /// reads `AppState` for it (depth E3; E11 takes the runtime off this crate).
@@ -304,7 +304,7 @@ mod tests {
             semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
             semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
             authz: oxy_access::enforcer(),
-            compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile_host: crate::runtime_host::compile_host(),
             compile_dispatcher: crate::runtime_host::compile_dispatcher(),
             monitoring: crate::runtime_host::monitoring(),
             compiled_revisions: oxy_compile_runtime::compiled_revisions(),

@@ -37,6 +37,7 @@ use uuid::Uuid;
 use super::check::{Decision, compiled_state, decide};
 use super::enqueue::{CompileEnqueue, enqueue_compile_deduped_as};
 use crate::git::github_slug_of;
+use crate::task_queue::OnQueue;
 
 // The payload and the answer are the compile domain's (`oxy_compile::push`,
 // domain wave S6), so the receiver names them without this crate; re-exported
@@ -61,7 +62,8 @@ pub(super) fn concerns(
 }
 
 /// Act on one verified `push` delivery.
-pub async fn handle(db: &DatabaseConnection, push: &PushEvent) -> Result<Handled, DbErr> {
+pub async fn handle(on: OnQueue<'_>, push: &PushEvent) -> Result<Handled, DbErr> {
+    let db = on.db;
     let Some(branch) = push.branch() else {
         return Ok(Handled::Ignored("not a branch"));
     };
@@ -85,7 +87,7 @@ pub async fn handle(db: &DatabaseConnection, push: &PushEvent) -> Result<Handled
         match compiled_state(db, &row, &head).await {
             Ok((promoted, ready)) => {
                 if decide(&head, promoted.as_deref(), ready) == Decision::Compile {
-                    queue(db, row.id, &head, branch).await;
+                    queue(on, row.id, &head, branch).await;
                     queued += 1;
                 }
             }
@@ -101,7 +103,7 @@ pub async fn handle(db: &DatabaseConnection, push: &PushEvent) -> Result<Handled
     // Environments pinned to this branch follow it too, whether or not it is
     // a workspace's default. After the loop above, so a default-branch commit
     // already queued there is joined rather than compiled twice.
-    match super::env_pins::on_branch_push(db, push, branch).await {
+    match super::env_pins::on_branch_push(on, push, branch).await {
         Ok(pinned) => queued += pinned,
         Err(e) => {
             failed.get_or_insert(e);
@@ -136,9 +138,9 @@ async fn candidates(
         .await
 }
 
-async fn queue(db: &DatabaseConnection, workspace_id: Uuid, head: &str, branch: &str) {
+async fn queue(on: OnQueue<'_>, workspace_id: Uuid, head: &str, branch: &str) {
     enqueue_compile_deduped_as(
-        db,
+        on,
         workspace_id,
         Some(head.to_string()),
         Some(branch.to_string()),

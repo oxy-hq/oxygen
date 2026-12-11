@@ -40,6 +40,8 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use serde_json::Value;
 use uuid::Uuid;
 
+use crate::task_queue::OnQueue;
+
 /// The revision a workspace is currently serving (a Postgres read), in the
 /// compile domain since wave S6 so a route can read it without this crate.
 pub use oxy_compile::served_revision::promoted_revision;
@@ -58,7 +60,7 @@ pub use oxy_compile::served_revision::promoted_revision;
 /// enqueue is logged and the workspace falls back to its heartbeat, which is
 /// exactly the behaviour this replaces.
 pub async fn nudge_after_promote(
-    db: &DatabaseConnection,
+    OnQueue { db, queue }: OnQueue<'_>,
     workspace_id: Uuid,
     baseline: Option<Uuid>,
     enabled: bool,
@@ -134,7 +136,6 @@ pub async fn nudge_after_promote(
         return;
     }
 
-    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
     match agentic_runtime::schedules::enqueue_preagg_cycle_for_promote(db, queue, workspace_id)
         .await
     {

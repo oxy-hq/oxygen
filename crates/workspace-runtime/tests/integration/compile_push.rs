@@ -33,7 +33,7 @@ use uuid::Uuid;
 use wiremock::matchers::{method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::compile_from_git::{drive_worker_queue, seed_workspace, workspace_tree};
+use super::compile_from_git::{drive_worker_queue, on_queue, seed_workspace, workspace_tree};
 use crate::common::{Schema, test_db_with};
 
 const HEAD: &str = "0123456789abcdef0123456789abcdef01234567";
@@ -79,7 +79,7 @@ impl Fx {
     /// checks out, and answer with the line the receiver puts in its `202`.
     async fn push(&self, body: &Value) -> String {
         let push: PushEvent = serde_json::from_value(body.clone()).expect("a push payload");
-        push::handle(&self.db, &push)
+        push::handle(on_queue(&self.db), &push)
             .await
             .expect("push handled")
             .describe()

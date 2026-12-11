@@ -33,8 +33,10 @@ mod main_source;
 mod working_copy;
 
 use oxy_compile::RevisionKind;
-use sea_orm::DatabaseConnection;
+use oxy_compile::request::CommitCompile;
 use uuid::Uuid;
+
+use crate::task_queue::OnQueue;
 
 pub use main_source::main_source;
 // The vocabulary and the status read are the compile domain's
@@ -61,7 +63,7 @@ struct Commit {
 /// task is queued; [`status`] says how it went.
 #[tracing::instrument(skip_all, fields(workspace_id = %workspace.id, kind = kind.as_str()))]
 pub async fn compile(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     workspace: &entity::workspaces::Model,
     target: Target<'_>,
     kind: RevisionKind,
@@ -70,11 +72,11 @@ pub async fn compile(
     let commit = resolve(workspace, target).await?;
     let (ws, sha) = (workspace.id, commit.git_sha.clone());
 
-    if let Some(revision_id) = oxy_compile::find_reusable_revision(db, ws, kind, &sha).await? {
+    if let Some(revision_id) = oxy_compile::find_reusable_revision(on.db, ws, kind, &sha).await? {
         return Ok(CompileState::ready(ws, sha, revision_id));
     }
     // One in flight already: answer with it rather than compiling twice.
-    if let Some(latest) = compile_status::latest_for_sha(db, ws, &sha, kind).await?
+    if let Some(latest) = compile_status::latest_for_sha(on.db, ws, &sha, kind).await?
         && latest.status == "compiling"
     {
         return Ok(compile_status::from_row(ws, sha, latest));
@@ -82,11 +84,11 @@ pub async fn compile(
     // Queued but not yet claimed has no revision row, so the check above cannot
     // see it; the queue can. Without this a second request before a worker
     // picks the first up compiles the same commit twice.
-    if compile_task_in_flight(db, ws, &sha).await? {
+    if compile_task_in_flight(on.db, ws, &sha).await? {
         return Ok(CompileState::pending(ws, sha, None));
     }
 
-    let task_id = enqueue(db, ws, &commit, kind).await?;
+    let task_id = enqueue(on, ws, &commit, kind).await?;
     tracing::info!(
         %task_id,
         git_sha = %sha,
@@ -172,20 +174,24 @@ async fn resolve(
 /// Queue the compile. `promote` is `false` whatever is asked: the only kind
 /// compiled here is one that must never become what the workspace serves.
 async fn enqueue(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     workspace_id: Uuid,
     commit: &Commit,
     kind: RevisionKind,
 ) -> Result<String, Refusal> {
     const PROMOTE: bool = false;
     let branch = commit.branch.as_deref();
+    let compile = CommitCompile {
+        git_sha: &commit.git_sha,
+        branch,
+        kind,
+        promote: PROMOTE,
+    };
     if commit.from_git {
-        return Ok(
-            crate::git::enqueue(db, workspace_id, &commit.git_sha, branch, kind, PROMOTE).await?,
-        );
+        return Ok(crate::git::enqueue(on, workspace_id, compile).await?);
     }
     let branch = branch.ok_or_else(|| Refusal::internal("a working-copy compile has no branch"))?;
-    enqueue_task::enqueue_compile_task(db, workspace_id, &commit.git_sha, branch, kind, PROMOTE)
+    enqueue_task::enqueue_compile_task(on, workspace_id, branch, compile)
         .await
         .map_err(|(_, message)| Refusal::Internal(message))
 }

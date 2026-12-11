@@ -31,7 +31,9 @@ use agentic_core::task_kind::{COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use agentic_pipeline::platform::CompileDispatcher;
 use entity::{revisions, semantic_views, workspaces};
 use oxy_compile::RevisionKind;
+use oxy_compile::request::CommitCompile;
 use oxy_compile_runtime::git as compile_git;
+use oxy_compile_runtime::task_queue::OnQueue;
 use oxy_shared::workspace_fs_probe::{leaks, process_owns_workspace_files, reset_leaks};
 use oxy_surface_core::pods::role_manifest::{init_process_role_from_env, process_can_compile};
 use sea_orm::{
@@ -43,6 +45,15 @@ use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
 use crate::common::{Schema, test_db_with};
+
+/// `db` on the durable task queue, the adapter `oxy-server` hands the compile
+/// runtime (`runtime_host::task_queue`).
+pub(crate) fn on_queue(db: &DatabaseConnection) -> OnQueue<'_> {
+    OnQueue {
+        db,
+        queue: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+    }
+}
 
 #[path = "../../../test-utils/harness/compile_from_git_support.rs"]
 mod support;
@@ -113,16 +124,19 @@ impl Fx {
         }
         .to_spec()
         .expect("a compile task stores");
-        let task = OxyCompileDispatcher::new(Arc::new(self.db.clone()))
-            .dispatch(&agentic_runtime::compile_dispatch::TaskAssignment {
-                task_id: "test-task".into(),
-                parent_task_id: None,
-                run_id: "test-task".into(),
-                spec,
-                policy: None,
-                claim_epoch: agentic_core::delegation::NO_CLAIM,
-            })
-            .await?;
+        let task = OxyCompileDispatcher::new(
+            Arc::new(self.db.clone()),
+            Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        )
+        .dispatch(&agentic_runtime::compile_dispatch::TaskAssignment {
+            task_id: "test-task".into(),
+            parent_task_id: None,
+            run_id: "test-task".into(),
+            spec,
+            policy: None,
+            claim_epoch: agentic_core::delegation::NO_CLAIM,
+        })
+        .await?;
         let mut outcomes = task.outcomes;
         Ok(outcomes.recv().await.expect("a compile outcome"))
     }
@@ -203,9 +217,18 @@ async fn a_worker_claims_a_commit_compile_and_promotes_it() {
     let fx = Fx::new(None).await;
     fx.serve_commit(SHA, workspace_tree()).await;
 
-    compile_git::enqueue(&fx.db, fx.ws, SHA, Some("main"), RevisionKind::Main, true)
-        .await
-        .expect("enqueue the commit compile");
+    compile_git::enqueue(
+        on_queue(&fx.db),
+        fx.ws,
+        CommitCompile {
+            git_sha: SHA,
+            branch: Some("main"),
+            kind: RevisionKind::Main,
+            promote: true,
+        },
+    )
+    .await
+    .expect("enqueue the commit compile");
     assert_eq!(
         tasks(&fx).await,
         [("queued".to_string(), COMPILE_GIT_SOURCE_TYPE.to_string())]
@@ -235,9 +258,18 @@ async fn a_working_copy_compile_is_still_refused_on_a_worker() {
     let fx = Fx::new(None).await;
     fx.serve_commit(SHA, workspace_tree()).await;
 
-    compile_git::enqueue(&fx.db, fx.ws, SHA, Some("main"), RevisionKind::Main, true)
-        .await
-        .expect("enqueue the commit compile");
+    compile_git::enqueue(
+        on_queue(&fx.db),
+        fx.ws,
+        CommitCompile {
+            git_sha: SHA,
+            branch: Some("main"),
+            kind: RevisionKind::Main,
+            promote: true,
+        },
+    )
+    .await
+    .expect("enqueue the commit compile");
     let working_copy = Uuid::new_v4().to_string();
     agentic_runtime::crud::insert_run(
         &fx.db,

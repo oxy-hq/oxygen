@@ -218,8 +218,16 @@ fn airhouse_resolver(
 ) -> Arc<PreviewRunResolver> {
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
-            dispatcher: std::sync::Arc::new(crate::compile_dispatcher::OxyCompileDispatcherFactory),
+            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
+                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            )),
+            dispatcher: std::sync::Arc::new(
+                crate::compile_dispatcher::OxyCompileDispatcherFactory {
+                    queue: std::sync::Arc::new(
+                        agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                    ),
+                },
+            ),
             monitoring: crate::no_monitoring::adapters(),
             revisions: oxy_compile_runtime::compiled_revisions(),
             pool_ceiling: oxy_surface_core::config::BootConfig::current()

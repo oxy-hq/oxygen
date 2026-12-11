@@ -180,17 +180,20 @@ async fn compile_main(db: &DatabaseConnection, ws: Uuid) -> Uuid {
     }
     .to_spec()
     .expect("a compile task stores");
-    let task = OxyCompileDispatcher::new(Arc::new(db.clone()))
-        .dispatch(&agentic_runtime::compile_dispatch::TaskAssignment {
-            task_id: "test-task".into(),
-            parent_task_id: None,
-            run_id: "test-task".into(),
-            spec,
-            policy: None,
-            claim_epoch: agentic_core::delegation::NO_CLAIM,
-        })
-        .await
-        .expect("dispatch the main compile");
+    let task = OxyCompileDispatcher::new(
+        Arc::new(db.clone()),
+        Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+    )
+    .dispatch(&agentic_runtime::compile_dispatch::TaskAssignment {
+        task_id: "test-task".into(),
+        parent_task_id: None,
+        run_id: "test-task".into(),
+        spec,
+        policy: None,
+        claim_epoch: agentic_core::delegation::NO_CLAIM,
+    })
+    .await
+    .expect("dispatch the main compile");
     let mut outcomes = task.outcomes;
     let outcome = outcomes.recv().await.expect("a compile outcome");
     assert!(

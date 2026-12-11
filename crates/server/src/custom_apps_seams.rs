@@ -595,7 +595,9 @@ pub(crate) fn decision_host(
 /// lookup, the compile and the pin columns; they find this on the request as an
 /// `Extension`, and answer `503` to a `branch:` choice when it is missing.
 pub(crate) fn semantic_pinner() -> Arc<dyn SemanticPinner> {
-    Arc::new(EnvPinner)
+    Arc::new(EnvPinner {
+        queue: crate::runtime_host::task_queue(),
+    })
 }
 
 /// What `oxy migrate` prints after the migrations: the functions preflight.

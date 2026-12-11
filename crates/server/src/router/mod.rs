@@ -59,7 +59,7 @@ pub use crate::app_state::AppState;
 pub fn bare_app_state() -> crate::app_state::AppState {
     crate::app_state::bare_app_state(crate::app_state::BareAppStateParts {
         authz: oxy_access::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_host: crate::runtime_host::compile_host(),
         compile_dispatcher: crate::runtime_host::compile_dispatcher(),
         monitoring: crate::runtime_host::monitoring(),
         compiled_revisions: oxy_compile_runtime::compiled_revisions(),

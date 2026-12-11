@@ -16,6 +16,8 @@
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, revisions, semantic_views, workspaces};
 use oxy_compile_runtime::preagg_promote::nudge_after_promote;
+
+use crate::compile_from_git::on_queue;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, DatabaseConnection, DbBackend, EntityTrait, FromQueryResult,
     Statement,
@@ -200,7 +202,7 @@ async fn adding_a_measure_and_promoting_enqueues_a_cycle() {
     // before the compile that follows.
     let _ = promote_revision(&db, ws, orders_view(&["total_orders", "total_order_value"])).await;
 
-    nudge_after_promote(&db, ws, Some(first), true).await;
+    nudge_after_promote(on_queue(&db), ws, Some(first), true).await;
 
     let cycles = queued_cycles(&db, ws).await;
     assert_eq!(cycles.len(), 1, "the promote owed exactly one cycle");
@@ -225,7 +227,7 @@ async fn a_promote_that_leaves_the_rollups_alone_queues_nothing() {
     let first = promote_revision(&db, ws, orders_view(&["total_orders"])).await;
     let _ = promote_revision(&db, ws, orders_view(&["total_orders"])).await;
 
-    nudge_after_promote(&db, ws, Some(first), true).await;
+    nudge_after_promote(on_queue(&db), ws, Some(first), true).await;
 
     assert!(
         queued_cycles(&db, ws).await.is_empty(),
@@ -242,7 +244,7 @@ async fn a_first_promote_enqueues_a_cycle() {
     let ws = seed_workspace(&db).await;
     promote_revision(&db, ws, orders_view(&["total_orders"])).await;
 
-    nudge_after_promote(&db, ws, None, true).await;
+    nudge_after_promote(on_queue(&db), ws, None, true).await;
 
     assert_eq!(queued_cycles(&db, ws).await.len(), 1);
 }
@@ -258,7 +260,7 @@ async fn a_workspace_with_pre_aggregation_disabled_is_not_nudged() {
     let first = promote_revision(&db, ws, orders_view(&["total_orders"])).await;
     let _ = promote_revision(&db, ws, orders_view(&["total_orders", "total_order_value"])).await;
 
-    nudge_after_promote(&db, ws, Some(first), false).await;
+    nudge_after_promote(on_queue(&db), ws, Some(first), false).await;
 
     assert!(
         queued_cycles(&db, ws).await.is_empty(),
@@ -277,7 +279,7 @@ async fn a_promote_that_did_not_move_the_pointer_queues_nothing() {
     let ws = seed_workspace(&db).await;
     let current = promote_revision(&db, ws, orders_view(&["total_orders"])).await;
 
-    nudge_after_promote(&db, ws, Some(current), true).await;
+    nudge_after_promote(on_queue(&db), ws, Some(current), true).await;
 
     assert!(queued_cycles(&db, ws).await.is_empty());
 }
@@ -299,7 +301,7 @@ async fn a_revision_declaring_no_rollups_queues_nothing() {
     )
     .await;
 
-    nudge_after_promote(&db, ws, Some(first), true).await;
+    nudge_after_promote(on_queue(&db), ws, Some(first), true).await;
 
     assert!(queued_cycles(&db, ws).await.is_empty());
     // And nothing was queued for anyone else either: the removed rollup is

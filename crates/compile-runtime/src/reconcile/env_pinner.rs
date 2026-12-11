@@ -4,8 +4,9 @@
 //! refusal the route answers with.
 //!
 //! Installed by the composition root (`oxy-server`) as an
-//! `Extension<Arc<dyn SemanticPinner>>` on the custom-app routes. It holds no
-//! state: each call opens its own connection, as the planes handlers do.
+//! `Extension<Arc<dyn SemanticPinner>>` on the custom-app routes. It holds
+//! only the queue a pin's compile is enqueued on ([`crate::task_queue`]): each
+//! call opens its own connection, as the planes handlers do.
 
 use entity::workspaces;
 use oxy_shared::semantic_pin_seam::{PinRefusal, SemanticPinner};
@@ -14,10 +15,13 @@ use uuid::Uuid;
 
 use super::env_pins;
 use crate::request::Refusal;
+use crate::task_queue::{CompileQueue, OnQueue};
 
-/// The production [`SemanticPinner`].
-#[derive(Debug, Clone, Copy, Default)]
-pub struct EnvPinner;
+/// The production [`SemanticPinner`], over the queue `oxy-server` hands in.
+#[derive(Clone)]
+pub struct EnvPinner {
+    pub queue: CompileQueue,
+}
 
 #[async_trait::async_trait]
 impl SemanticPinner for EnvPinner {
@@ -38,7 +42,11 @@ impl SemanticPinner for EnvPinner {
     ) -> Result<(), PinRefusal> {
         let db = connect().await?;
         let workspace = workspace(&db, workspace_id).await?;
-        let outcome = env_pins::pin_to_branch(&db, &workspace, app_id, env_name, branch)
+        let on = OnQueue {
+            db: &db,
+            queue: self.queue.as_ref(),
+        };
+        let outcome = env_pins::pin_to_branch(on, &workspace, app_id, env_name, branch)
             .await
             .map_err(refusal)?;
         tracing::info!(%app_id, env = env_name, %branch, ?outcome, "pinned an environment's semantic plane");

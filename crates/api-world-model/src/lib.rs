@@ -342,7 +342,9 @@ mod tests {
     fn test_state() -> WorldModelState {
         use oxy_surface_core::sub_states::SemanticCaches;
         use oxy_workspace_runtime::runtime_host::{RuntimeHost, RuntimeHostParts};
-        let compile_host = oxy_compile_runtime::reconcile::enqueue::compile_host();
+        let compile_host = oxy_compile_runtime::reconcile::enqueue::compile_host(
+            std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        );
         let local_duckdb = crate::workspace_ports::local_duckdb();
         WorldModelState {
             sql: crate::workspace_sql::WorkspaceSqlAdapter::port(local_duckdb),

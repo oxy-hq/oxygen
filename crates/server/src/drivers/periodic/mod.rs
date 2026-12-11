@@ -255,7 +255,11 @@ async fn tick_global(db: &DatabaseConnection) {
     // tick). Exactly-once per item across replicas by each tick's own CAS.
     let task_queue = crate::runtime_host::task_queue();
     oxy_surface_core::seams::run_global_ticks(db, &task_queue, chrono::Utc::now()).await;
-    oxy_compile_runtime::reconcile::tick(db).await;
+    let on = oxy_compile_runtime::task_queue::OnQueue {
+        db,
+        queue: task_queue.as_ref(),
+    };
+    oxy_compile_runtime::reconcile::tick(on).await;
 }
 
 #[cfg(test)]

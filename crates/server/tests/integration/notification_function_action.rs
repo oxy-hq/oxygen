@@ -204,7 +204,7 @@ fn state() -> AppState {
         semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
         semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
         authz: oxy_access::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_host: oxy_server::runtime_host::compile_host(),
         monitoring: oxy_server::runtime_host::monitoring(),
         compiled_revisions: oxy_compile_runtime::compiled_revisions(),
         workspace_opener: crate::workspace_ports::workspace_opener(),
@@ -214,7 +214,9 @@ fn state() -> AppState {
         tenancy: crate::workspace_ports::tenancy_membership(),
         platform_db: crate::workspace_ports::platform_db(),
         compile_dispatcher: std::sync::Arc::new(
-            oxy_server::compile_dispatcher::OxyCompileDispatcherFactory,
+            oxy_server::compile_dispatcher::OxyCompileDispatcherFactory {
+                queue: oxy_server::runtime_host::task_queue(),
+            },
         ),
     }
 }

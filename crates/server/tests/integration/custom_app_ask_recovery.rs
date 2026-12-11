@@ -44,7 +44,7 @@ use crate::staging_agent_ask_fixture::{
 fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> {
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            compile: oxy_server::runtime_host::compile_host(),
             dispatcher: crate::no_compiles::factory(),
             monitoring: crate::no_monitoring::adapters(),
             revisions: oxy_compile_runtime::compiled_revisions(),
@@ -73,7 +73,7 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
 fn handler_state() -> oxy_server::app_state::AppState {
     oxy_server::app_state::bare_app_state(oxy_server::app_state::BareAppStateParts {
         authz: oxy_access::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_host: oxy_server::runtime_host::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
         compiled_revisions: oxy_compile_runtime::compiled_revisions(),
@@ -124,7 +124,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
         oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
             oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                    compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                    compile: oxy_server::runtime_host::compile_host(),
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),
                     revisions: oxy_compile_runtime::compiled_revisions(),

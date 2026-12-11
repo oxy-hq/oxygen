@@ -7,9 +7,12 @@
 //! re-exports [`enqueue_lazy_compile`] and [`enqueue_import_compile`] so their
 //! callers are unchanged.
 
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use chrono::Utc;
 use sea_orm::EntityTrait;
 use uuid::Uuid;
+
+use crate::task_queue::{CompileQueue, OnQueue, queue_db_err};
 
 /// Enqueue a promoting compile for an uncompiled workspace, deduped against any
 /// compile already queued/claimed for it. Best-effort — failures are logged,
@@ -203,27 +206,27 @@ fn lazy_compile_backoff_secs(consecutive_failures: u32, content_change: bool) ->
 /// recompiles that commit (`compile_git`, any worker can take it); anything
 /// else compiles the working copy, as before. See
 /// [`crate::git::self_heal`].
-pub async fn enqueue_lazy_compile(db: &sea_orm::DatabaseConnection, workspace_id: Uuid) {
+pub async fn enqueue_lazy_compile(on: OnQueue<'_>, workspace_id: Uuid) {
     use crate::git::self_heal::{Heal, heal};
     // A burst of requests for one workspace decides once, before any read
     // (see `lazy_compile_throttle`).
     if !super::lazy_compile_throttle::first_in_window(workspace_id) {
         return;
     }
-    let target = match heal(db, workspace_id).await {
+    let target = match heal(on.db, workspace_id).await {
         Heal::Commit(target) => target,
         Heal::CheckBranch => {
             // Only when a check will look at the workspace. When it will not
             // (not ready, or the last check found something a person has to
             // fix) no commit compile is coming, and the working-copy compile
             // is the only way to a first revision.
-            if crate::reconcile::request_check(db, workspace_id).await {
+            if crate::reconcile::request_check(on.db, workspace_id).await {
                 return;
             }
-            return enqueue_compile_deduped(db, workspace_id, "lazy self-heal").await;
+            return enqueue_compile_deduped(on, workspace_id, "lazy self-heal").await;
         }
         Heal::WorkingCopy => {
-            return enqueue_compile_deduped(db, workspace_id, "lazy self-heal").await;
+            return enqueue_compile_deduped(on, workspace_id, "lazy self-heal").await;
         }
     };
     // The same content again, so a failure backs off the way a self-heal
@@ -233,7 +236,7 @@ pub async fn enqueue_lazy_compile(db: &sea_orm::DatabaseConnection, workspace_id
         new_content: false,
     };
     enqueue_compile_deduped_as(
-        db,
+        on,
         workspace_id,
         Some(target.git_sha),
         target.branch,
@@ -244,24 +247,34 @@ pub async fn enqueue_lazy_compile(db: &sea_orm::DatabaseConnection, workspace_id
 }
 
 /// The compile runtime's [`oxy_compile::LazyCompile`]: the port the workspace
-/// runtime asks through, delegating to [`enqueue_lazy_compile`]. `oxy-server`
-/// builds it into the [`oxy_compile::CompileHost`] it hands every holder.
-pub struct EnqueueLazyCompile;
+/// runtime asks through, delegating to [`enqueue_lazy_compile`] on its queue.
+/// `oxy-server` builds it into the [`oxy_compile::CompileHost`] it hands every
+/// holder.
+pub struct EnqueueLazyCompile {
+    pub queue: CompileQueue,
+}
 
 #[async_trait::async_trait]
 impl oxy_compile::LazyCompile for EnqueueLazyCompile {
     async fn request_lazy_compile(&self, db: &sea_orm::DatabaseConnection, workspace_id: Uuid) {
-        enqueue_lazy_compile(db, workspace_id).await;
+        let on = OnQueue {
+            db,
+            queue: self.queue.as_ref(),
+        };
+        enqueue_lazy_compile(on, workspace_id).await;
     }
 }
 
 /// The [`oxy_compile::CompileHost`] over this crate's lazy compile and its
-/// [`crate::host::CompileRuntimeCommands`]: what `oxy-server` wires into
-/// `AppState` and the workspace runtime, and what the surfaces ask through.
-pub fn compile_host() -> oxy_compile::CompileHost {
+/// [`crate::host::CompileRuntimeCommands`], both enqueueing on `queue`: what
+/// `oxy-server` wires into `AppState` and the workspace runtime, and what the
+/// surfaces ask through.
+pub fn compile_host(queue: CompileQueue) -> oxy_compile::CompileHost {
     oxy_compile::CompileHost::new(
-        std::sync::Arc::new(EnqueueLazyCompile),
-        std::sync::Arc::new(crate::host::CompileRuntimeCommands),
+        std::sync::Arc::new(EnqueueLazyCompile {
+            queue: queue.clone(),
+        }),
+        std::sync::Arc::new(crate::host::CompileRuntimeCommands { queue }),
     )
 }
 
@@ -270,7 +283,7 @@ pub fn compile_host() -> oxy_compile::CompileHost {
 /// whichever pod claims it. The same enqueue a push to that branch makes
 /// (`compile_reconcile::push`), so the import needs no working copy.
 pub async fn enqueue_import_compile(
-    db: &sea_orm::DatabaseConnection,
+    on: OnQueue<'_>,
     workspace_id: Uuid,
     git_sha: String,
     branch: String,
@@ -280,7 +293,7 @@ pub async fn enqueue_import_compile(
         new_content: true,
     };
     enqueue_compile_deduped_as(
-        db,
+        on,
         workspace_id,
         Some(git_sha),
         Some(branch),
@@ -295,16 +308,12 @@ pub async fn enqueue_import_compile(
 /// opts out of the idempotency index, so every call produces a fresh revision;
 /// the enqueue-side dedupe in [`enqueue_compile_deduped_as`] is what keeps a
 /// burst of requests from queuing a burst of compiles.
-pub(crate) async fn enqueue_compile_deduped(
-    db: &sea_orm::DatabaseConnection,
-    workspace_id: Uuid,
-    reason: &str,
-) {
+pub(crate) async fn enqueue_compile_deduped(on: OnQueue<'_>, workspace_id: Uuid, reason: &str) {
     let how = CompileEnqueue {
         from_git: false,
         new_content: false,
     };
-    enqueue_compile_deduped_as(db, workspace_id, None, None, reason, how).await
+    enqueue_compile_deduped_as(on, workspace_id, None, None, reason, how).await
 }
 
 /// The two things an automatic trigger decides about the compile it queues.
@@ -337,7 +346,7 @@ impl CompileEnqueue {
 /// in-flight test — is the same for both kinds, and sees both kinds: a commit
 /// compile is not queued behind a working-copy one, or the other way round.
 pub(crate) async fn enqueue_compile_deduped_as(
-    db: &sea_orm::DatabaseConnection,
+    on: OnQueue<'_>,
     workspace_id: Uuid,
     git_sha: Option<String>,
     branch: Option<String>,
@@ -363,7 +372,7 @@ pub(crate) async fn enqueue_compile_deduped_as(
     // guards — we don't want N request-hot-path connections parked on a lock
     // for the one workspace that's already unhealthy. The lock auto-releases
     // on commit/rollback; distinct workspaces hash to distinct keys.
-    let txn = match db.begin().await {
+    let txn = match on.db.begin().await {
         Ok(t) => t,
         Err(e) => {
             tracing::warn!(?e, %workspace_id, "lazy compile: begin txn failed");
@@ -550,7 +559,7 @@ pub(crate) async fn enqueue_compile_deduped_as(
         from_git: how.from_git,
         ..crate::task::CompileTask::new(workspace_id, oxy_compile::RevisionKind::Main)
     };
-    if let Err(e) = queue_main_compile(&txn, task, reason, how).await {
+    if let Err(e) = queue_main_compile(&txn, on.queue, task, reason, how).await {
         tracing::warn!(error = %e, %workspace_id, %reason, "auto compile enqueue failed");
         let _ = txn.rollback().await;
         return;
@@ -566,6 +575,7 @@ pub(crate) async fn enqueue_compile_deduped_as(
 /// caller's advisory-locked `txn`. The caller rolls back on `Err`.
 async fn queue_main_compile(
     txn: &sea_orm::DatabaseTransaction,
+    queue: &dyn TaskQueue<sea_orm::DatabaseTransaction>,
     task: crate::task::CompileTask,
     reason: &str,
     how: CompileEnqueue,
@@ -595,19 +605,22 @@ async fn queue_main_compile(
     .await
     .map_err(|e| format!("insert_run failed: {e}"))?;
     let retry = how.from_git.then(crate::git::retry_policy);
-    agentic_runtime::crud::enqueue_task(
-        txn,
-        &task_id,
-        &task_id,
-        None,
-        &spec,
+    let task = NewTask {
+        task_id: &task_id,
+        run_id: &task_id,
+        parent_task_id: None,
+        spec: &spec,
         // A commit compile rides out a brief GitHub or Postgres outage on the
         // queue itself; a working-copy compile has nothing to retry.
-        retry.as_ref(),
-        agentic_core::airconductor::TaskScope::Global,
-    )
-    .await
-    .map_err(|e| format!("enqueue failed: {e}"))
+        policy: retry.as_ref(),
+        scope: agentic_core::airconductor::TaskScope::Global,
+        available_at: None,
+    };
+    queue
+        .enqueue(txn, task)
+        .await
+        .map_err(queue_db_err)
+        .map_err(|e| format!("enqueue failed: {e}"))
 }
 
 /// End the workspace's working-copy compiles that no node has claimed within

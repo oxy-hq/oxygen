@@ -53,7 +53,7 @@ pub(crate) fn replica(db: &DatabaseConnection) -> Router {
         semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
         semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
         authz: oxy_access::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_host: oxy_server::runtime_host::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
         compiled_revisions: oxy_compile_runtime::compiled_revisions(),
@@ -86,7 +86,7 @@ fn registry(db: &DatabaseConnection) -> Arc<CustomTaskRegistry> {
                 oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
                     oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-                            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+                            compile: oxy_server::runtime_host::compile_host(),
                             dispatcher: crate::no_compiles::factory(),
                             monitoring: crate::no_monitoring::adapters(),
                             revisions: oxy_compile_runtime::compiled_revisions(),

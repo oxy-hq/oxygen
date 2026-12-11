@@ -11,6 +11,7 @@ use uuid::Uuid;
 
 use super::enqueue::{CompileEnqueue, enqueue_compile_deduped_as};
 use crate::git::github_repository;
+use crate::task_queue::OnQueue;
 
 /// How long a workspace GitHub will not answer for is left alone: its
 /// repository or branch is gone, or the token cannot see it. An hour is short
@@ -111,11 +112,8 @@ pub(super) fn decide(head: &str, promoted: Option<&str>, ready_for_head: bool) -
 }
 
 /// Check one workspace. `last_head` is the head its previous check saw.
-pub(super) async fn check(
-    db: &DatabaseConnection,
-    workspace_id: Uuid,
-    last_head: Option<&str>,
-) -> Outcome {
+pub(super) async fn check(on: OnQueue<'_>, workspace_id: Uuid, last_head: Option<&str>) -> Outcome {
+    let db = on.db;
     let row = match workspaces::Entity::find_by_id(workspace_id).one(db).await {
         Ok(Some(row)) => row,
         Ok(None) => return Outcome::Uncheckable("the workspace is gone"),
@@ -162,7 +160,7 @@ pub(super) async fn check(
                 new_content: last_head != Some(head.as_str()),
             };
             enqueue_compile_deduped_as(
-                db,
+                on,
                 workspace_id,
                 Some(head.clone()),
                 Some(branch),

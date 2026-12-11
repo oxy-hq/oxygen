@@ -21,6 +21,7 @@
 pub(super) mod fixture;
 
 use oxy_compile::RevisionKind;
+use oxy_compile::request::CommitCompile;
 use oxy_compile_runtime::request::{self as compile_request, NotFromGit, Refusal, Target};
 use oxy_shared::workspace_fs_probe::leaks;
 use sea_orm::ActiveValue;
@@ -28,7 +29,7 @@ use wiremock::ResponseTemplate;
 
 use fixture::{BRANCH, Fx, HEAD, SERVED, working_copy};
 
-use super::compile_from_git::{tarball, workspace_tree};
+use super::compile_from_git::{on_queue, tarball, workspace_tree};
 
 fn needs_working_copy(refusal: Refusal) -> NotFromGit {
     match refusal {
@@ -148,7 +149,8 @@ async fn only_staging_is_compiled_through_this_call() {
 
     for kind in [RevisionKind::Main, RevisionKind::Draft] {
         let refused =
-            compile_request::compile(&fx.db, &workspace, Target::Branch(BRANCH), kind).await;
+            compile_request::compile(on_queue(&fx.db), &workspace, Target::Branch(BRANCH), kind)
+                .await;
         let refused = refused.unwrap_err();
         assert!(
             matches!(refused, Refusal::UnsupportedKind(_)),
@@ -425,9 +427,18 @@ async fn a_joined_main_compile_that_fails_before_a_revision_is_reported_to_the_s
     fx.serve_commit(HEAD, tarball(&[("README.md", "not a workspace")]))
         .await;
     // What the periodic check queues when a branch head moved.
-    oxy_compile_runtime::git::enqueue(&fx.db, fx.ws, HEAD, Some("main"), RevisionKind::Main, true)
-        .await
-        .expect("queue the main compile");
+    oxy_compile_runtime::git::enqueue(
+        on_queue(&fx.db),
+        fx.ws,
+        CommitCompile {
+            git_sha: HEAD,
+            branch: Some("main"),
+            kind: RevisionKind::Main,
+            promote: true,
+        },
+    )
+    .await
+    .expect("queue the main compile");
 
     let joined = fx.compile(Target::Branch(BRANCH)).await.expect("joined");
     assert_eq!(joined.status, "pending");

@@ -8,11 +8,14 @@ use std::time::Duration;
 use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy};
 use agentic_core::task_kind::COMPILE_GIT_SOURCE_TYPE;
-use oxy_compile::RevisionKind;
+use agentic_core::task_queue::NewTask;
+use oxy_compile::request::CommitCompile;
 use oxy_telemetry::metrics::record;
 use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+
+use crate::task_queue::{OnQueue, queue_db_err};
 
 use super::{CommitSource, CompileGitError, FetchedTree, RETRYABLE_MARKER, fetch};
 
@@ -33,13 +36,16 @@ use super::{CommitSource, CompileGitError, FetchedTree, RETRYABLE_MARKER, fetch}
 /// `promote` is only a request: the compiler promotes a `main` revision and no
 /// other kind, whatever is asked here.
 pub async fn enqueue(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     workspace_id: Uuid,
-    git_sha: &str,
-    branch: Option<&str>,
-    kind: RevisionKind,
-    promote: bool,
+    commit: CommitCompile<'_>,
 ) -> Result<String, DbErr> {
+    let CommitCompile {
+        git_sha,
+        branch,
+        kind,
+        promote,
+    } = commit;
     let task_id = Uuid::new_v4().to_string();
     let spec = crate::task::CompileTask {
         git_sha: Some(git_sha.to_string()),
@@ -54,7 +60,7 @@ pub async fn enqueue(
     // comes first. One task per run: a compile does not fan out. Both commit in
     // one transaction: a run committed alone is "never started" to a booting
     // server's cleanup, which fails it.
-    let txn = db.begin().await?;
+    let txn = on.db.begin().await?;
     agentic_runtime::crud::insert_run(
         &txn,
         &task_id,
@@ -70,16 +76,21 @@ pub async fn enqueue(
         workspace_id,
     )
     .await?;
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &task_id,
-        &task_id,
-        None,
-        &spec,
-        None,
-        TaskScope::Global,
-    )
-    .await?;
+    on.queue
+        .enqueue(
+            &txn,
+            NewTask {
+                task_id: &task_id,
+                run_id: &task_id,
+                parent_task_id: None,
+                spec: &spec,
+                policy: None,
+                scope: TaskScope::Global,
+                available_at: None,
+            },
+        )
+        .await
+        .map_err(queue_db_err)?;
     txn.commit().await?;
     Ok(task_id)
 }

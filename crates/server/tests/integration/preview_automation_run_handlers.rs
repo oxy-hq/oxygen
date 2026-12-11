@@ -66,7 +66,7 @@ fn state(t: &Tenant) -> AppState {
         semantic_layer_cache: oxy_surface_core::workspace_cache::new_semantic_layer_cache(),
         semantic_engine_cache: oxy_surface_core::workspace_cache::new_semantic_engine_cache(),
         authz: oxy_access::enforcer(),
-        compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile_host: oxy_server::runtime_host::compile_host(),
         compile_dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
         compiled_revisions: oxy_compile_runtime::compiled_revisions(),

@@ -31,7 +31,9 @@ fn compiles_uri() -> OriginalUri {
 }
 
 fn host() -> State<oxy_compile::CompileHost> {
-    State(oxy_compile_runtime::reconcile::enqueue::compile_host())
+    State(oxy_compile_runtime::reconcile::enqueue::compile_host(
+        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+    ))
 }
 
 /// A `ready` `main` revision of `workspace` — promotable.
@@ -528,7 +530,9 @@ async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
     let refused = enqueue_main(
         CompileVia {
             db: &w.db,
-            host: &oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
+                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            )),
         },
         ws,
         None,
@@ -562,7 +566,9 @@ async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
     let no_branch = enqueue_main(
         CompileVia {
             db: &w.db,
-            host: &oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
+                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            )),
         },
         w.ws_a,
         None,
@@ -585,7 +591,9 @@ async fn a_process_that_owns_the_working_copy_still_compiles_it() {
     enqueue_main(
         CompileVia {
             db: &w.db,
-            host: &oxy_compile_runtime::reconcile::enqueue::compile_host(),
+            host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
+                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            )),
         },
         ws,
         None,

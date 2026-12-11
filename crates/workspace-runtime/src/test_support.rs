@@ -14,7 +14,9 @@ pub(crate) async fn test_db() -> Option<sea_orm::DatabaseConnection> {
 /// the one `oxy-server` wires (depth E3).
 pub(crate) fn host() -> crate::runtime_host::RuntimeHost {
     crate::runtime_host::RuntimeHost::new(crate::runtime_host::RuntimeHostParts {
-        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(),
+        compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
+            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        )),
         dispatcher: crate::no_compiles::factory(),
         monitoring: crate::no_monitoring::adapters(),
         revisions: oxy_compile_runtime::compiled_revisions(),
