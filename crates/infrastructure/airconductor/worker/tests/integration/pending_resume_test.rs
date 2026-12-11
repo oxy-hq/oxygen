@@ -10,7 +10,7 @@
 //! than one still waiting on children.
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(pending_resume_test)'
+//!   cargo nextest run -p oxy-airconductor-worker --test integration -E 'test(pending_resume_test)'
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -21,12 +21,12 @@ use agentic_core::delegation::{
 };
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-use agentic_runtime::coordinator::{Coordinator, PendingResume};
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
 use oxy_airconductor::transport::LocalTransport;
+use oxy_airconductor_worker::coordinator::{Coordinator, PendingResume};
+use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
 use sea_orm::{ConnectionTrait, DatabaseConnection, Statement};
 use serde_json::json;
 use tokio::sync::mpsc;

@@ -356,7 +356,7 @@ async fn seed_pending_global(db: &DatabaseConnection, source_type: &str) -> Stri
             question: "Q".into(),
             extra: None,
         },
-        t if t == agentic_runtime::coordinator::COMPILE_SOURCE_TYPE => TaskSpec::Compile {
+        t if t == agentic_core::task_kind::COMPILE_SOURCE_TYPE => TaskSpec::Compile {
             workspace_id: uuid::Uuid::nil(),
             git_sha: None,
             branch: None,
@@ -784,7 +784,7 @@ async fn the_per_workspace_reselect_returns_compiles_next_to_other_work() {
 
     // The const, not the literal: renaming the source_type must break this
     // test rather than silently disarming the gate that matches on it.
-    let compile = seed_pending_global(&db, agentic_runtime::coordinator::COMPILE_SOURCE_TYPE).await;
+    let compile = seed_pending_global(&db, agentic_core::task_kind::COMPILE_SOURCE_TYPE).await;
     let airway = seed_pending_global(&db, "airway").await;
 
     // Nil workspace: what `seed_pending_global` inserts, and what the latency
@@ -812,7 +812,7 @@ async fn the_per_workspace_reselect_returns_compiles_next_to_other_work() {
         .expect("seeded compile must be selected");
     assert_eq!(
         compile_row.source_type.as_deref(),
-        Some(agentic_runtime::coordinator::COMPILE_SOURCE_TYPE),
+        Some(agentic_core::task_kind::COMPILE_SOURCE_TYPE),
         "StuckRun must carry source_type; without it the gate is a no-op"
     );
 
@@ -880,7 +880,7 @@ async fn a_globally_submitted_airway_run_is_selected_by_the_latency_worker() {
         .expect("a Global airway submit must be selectable by the latency worker");
     assert_eq!(
         row.source_type.as_deref(),
-        Some(agentic_runtime::coordinator::AIRWAY_SOURCE_TYPE),
+        Some(agentic_core::task_kind::AIRWAY_SOURCE_TYPE),
         "StuckRun must carry source_type as `airway`, or the ide's \
          OXY_IDE_DEFER_AIRWAY gate has nothing to match on and silently \
          declines nothing — the pipeline then keeps running on the ide, which \

@@ -104,7 +104,7 @@ serial-db = { max-threads = 1 }
 db-per-test = { max-threads = 4 }
 
 [[profile.default.overrides]]
-filter = "kind(test) & (package(=oxy-config-loader) | package(=agentic-pipeline) | package(=agentic-runtime) | package(=oxy-airconductor) | package(=agentic-connector) | package(=agentic-airway))"
+filter = "kind(test) & (package(=oxy-config-loader) | package(=agentic-pipeline) | package(=agentic-runtime) | package(=oxy-airconductor) | package(=oxy-airconductor-worker) | package(=agentic-connector) | package(=agentic-airway))"
 test-group = "serial-db"
 # Small retry budget scoped to ONLY the DB-backed serial tests. The suite runs
 # with `--no-fail-fast`, so before this a single flaky DB/timing test (a

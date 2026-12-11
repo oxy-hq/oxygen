@@ -1434,9 +1434,9 @@ fn every_agentic_spawn_carries_a_hub() {
         },
     ];
 
-    // Two roots: the agentic crates, and Airconductor's (the queue left
-    // `agentic-runtime/src/orchestrator/` in AC1, and its spawns stay
-    // under this rule). Paths are relative to `crates/`.
+    // Two roots: the agentic crates, and Airconductor's (the queue and the
+    // worker left `agentic-runtime/src/orchestrator/` in AC1, and their spawns
+    // stay under this rule). Paths are relative to `crates/`.
     let crates_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut files = Vec::new();
     rust_files(&crates_root.join("agentic"), &mut files);

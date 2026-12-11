@@ -6,7 +6,7 @@
 //! Hardening plan items 6 and 9 (`internal-docs/2026-10-13-orchestrator-hardening-plan.md`).
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(task_end_reaches_run_test)'
+//!   cargo nextest run -p oxy-airconductor-worker --test integration -E 'test(task_end_reaches_run_test)'
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,11 +17,11 @@ use agentic_core::transport::{
 };
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
 use oxy_airconductor::crud as queue_crud;
 use oxy_airconductor::crud::queue::TaskScope;
 use oxy_airconductor::transport::DurableTransport;
+use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;

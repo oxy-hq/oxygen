@@ -8,7 +8,7 @@ use agentic_runtime::react::{
 };
 use chrono::{TimeZone, Utc};
 
-use crate::integration_tests::test_db;
+use crate::db_support::test_db;
 
 fn fact(id: &str, op: NoteOp, text: &str, secs: i64) -> NoteFact {
     NoteFact {

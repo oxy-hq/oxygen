@@ -11,7 +11,7 @@ Per Oxy's scaling design (`internal-docs/multi-instance-fleet.md`, refinement H)
 
 ## What this means concretely
 
-- New background work **defaults to** enqueueing a `TaskSpec` in `agentic_task_queue` via the existing durable orchestrator: the queue in `crates/infrastructure/airconductor/queue` (`oxy-airconductor`), drained by the worker and coordinator in `crates/agentic/runtime/src/orchestrator/`.
+- New background work **defaults to** enqueueing a `TaskSpec` in `agentic_task_queue` via the existing durable orchestrator: the queue in `crates/infrastructure/airconductor/queue` (`oxy-airconductor`), drained by the worker and coordinator in `crates/infrastructure/airconductor/worker` (`oxy-airconductor-worker`).
 - New `tokio::spawn` inside HTTP handlers requires written justification (sub-second fire-and-forget only).
 - The worker fleet (`oxy worker`) drains the queue; the HTTP fleet (`oxy serve`) only enqueues.
 

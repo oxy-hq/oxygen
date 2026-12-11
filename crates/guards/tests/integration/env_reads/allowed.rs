@@ -1022,7 +1022,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_WORKER_MAX_INFLIGHT",
-        "crates/agentic/runtime/src/orchestrator/worker.rs",
+        "crates/infrastructure/airconductor/worker/src/worker.rs",
         "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (

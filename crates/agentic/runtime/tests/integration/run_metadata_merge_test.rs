@@ -7,7 +7,7 @@
 use agentic_runtime::crud;
 use serde_json::json;
 
-use crate::integration_tests::test_db;
+use crate::db_support::test_db;
 
 #[tokio::test]
 async fn merge_keeps_existing_keys_and_fills_a_null_column() {

@@ -10,25 +10,21 @@
 //!
 //! # Layout
 //!
-//! The crate is split into two sub-layers — Stage 1 of the airway/airform
-//! extraction. Pick the layer your code actually needs; the layered model
-//! also makes it clearer which parts a future ELT or transformation
-//! runtime would reuse.
-//!
 //! - [`lifecycle`] — run row + event log + suspensions + SSE plumbing.
-//!   The "what a run *is*" layer. Zero orchestrator dependencies.
-//! - [`orchestrator`] — coordinator + worker pool. The "how a run
-//!   *executes*" layer. The durable task queue, the transports and the
-//!   LISTEN router it drives are `oxy-airconductor`'s (AC1), reached
-//!   through the agentic-core ports.
+//!   The "what a run *is*" layer.
+//!
+//! The "how a run *executes*" half left in the Airconductor lift (AC1): the
+//! durable task queue is `oxy-airconductor`'s, and the coordinator and worker
+//! pool are `oxy-airconductor-worker`'s. Both reach this crate only through
+//! the agentic-core ports (`RunLedger`, `RunWakes`, `TaskQueue`).
 //!
 //! Cross-cutting:
-//! - [`migration`] — single SeaORM migrator covering both layers'
-//!   tables (`seaql_migrations_orchestrator` tracking table).
+//! - [`migration`] — single SeaORM migrator covering the run tables and the
+//!   queue tables (`seaql_migrations_orchestrator` tracking table).
 //!
 //! For backward compatibility with the pre-Stage-1 flat layout the
-//! legacy top-level paths (`agentic_runtime::coordinator`,
-//! `agentic_runtime::state`, `agentic_runtime::crud`, etc.) are
+//! legacy top-level paths (`agentic_runtime::state`,
+//! `agentic_runtime::crud`, etc.) are
 //! re-exported below so existing callers keep working without
 //! touching every import.
 
@@ -63,7 +59,6 @@ pub mod lifecycle;
 pub mod migration;
 /// [`monitor_scan::MonitorScanPort`], the host port a workspace anomaly scan runs through.
 pub mod monitor_scan;
-pub mod orchestrator;
 /// The platform handle a run is given: [`platform::ProjectContext`],
 /// [`platform::PlatformContext`] and [`platform::RunPlatformResolver`]
 /// (domain R5, from `agentic-ports`).
@@ -124,14 +119,13 @@ pub use agentic_core::{app_function_task, automation_runs, schedule_fire, thinki
 
 // ── Back-compat top-level paths ────────────────────────────────────────────
 //
-// These flatten the new two-layer structure back into the pre-Stage-1
-// surface so the ~180 external `agentic_runtime::<flat>::…` imports
-// across analytics/builder/automation/pipeline/http keep compiling.
-// New code should prefer the explicit `lifecycle::…` / `orchestrator::…`
-// paths so the layering shows up in `use` statements.
+// These flatten `lifecycle` back into the pre-Stage-1 surface so the
+// external `agentic_runtime::<flat>::…` imports across
+// analytics/automation/pipeline/http keep compiling. New code should prefer
+// the explicit `lifecycle::…` paths so the layering shows up in `use`
+// statements.
 
 pub use lifecycle::{event_registry, handle, state};
-pub use orchestrator::{coordinator, worker};
 
 /// The hub-carrying `spawn` / `spawn_blocking` the agentic crates use in
 /// place of tokio's, re-exported for `agentic-http`: it may name this crate

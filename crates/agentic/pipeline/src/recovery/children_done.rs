@@ -15,7 +15,7 @@
 
 use std::collections::HashSet;
 
-use agentic_runtime::coordinator::PendingResume;
+use oxy_airconductor_worker::coordinator::PendingResume;
 
 use super::root_entry::RootEntry;
 

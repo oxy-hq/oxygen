@@ -15,7 +15,7 @@
 //! Durations are >= 1s: this machine is loaded and shorter ones flake.
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(late_child_and_recovery_status_test)'
+//!   cargo nextest run -p oxy-airconductor-worker --test integration -E 'test(late_child_and_recovery_status_test)'
 
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -27,12 +27,12 @@ use agentic_core::delegation::{
 use agentic_core::events::HumanInputQuestion;
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
 use oxy_airconductor::transport::LocalTransport;
+use oxy_airconductor_worker::coordinator::Coordinator;
+use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -381,7 +381,7 @@ async fn rebuild(
     root: &str,
 ) -> (
     Coordinator,
-    Vec<agentic_runtime::coordinator::PendingResume>,
+    Vec<oxy_airconductor_worker::coordinator::PendingResume>,
     Arc<LocalTransport>,
 ) {
     let transport = LocalTransport::with_defaults();

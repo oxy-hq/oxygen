@@ -6,7 +6,7 @@ use std::time::Duration;
 use agentic_runtime::crud;
 use serde_json::json;
 
-use crate::integration_tests::test_db;
+use crate::db_support::test_db;
 
 #[tokio::test]
 async fn events_for_runs_carry_the_time_each_was_written() {

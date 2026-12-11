@@ -239,7 +239,7 @@ impl Worker {
         // run can see exactly when a worker picked up each task, which is
         // helpful for triaging "stuck claiming" vs "stuck executing"
         // cases that the existing tracing logs make hard to distinguish.
-        let spec_kind = crate::orchestrator::coordinator::source_type_for_spec(&assignment.spec);
+        let spec_kind = crate::coordinator::source_type_for_spec(&assignment.spec);
         tracing::Span::current().record("spec_kind", spec_kind.as_str());
         let _ = transport
             .send(WorkerMessage::Event {

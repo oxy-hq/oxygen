@@ -2011,55 +2011,55 @@ metric = "abc"
 value = 81.00617260431454
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/fanout.rs"
+path = "crates/infrastructure/airconductor/worker/src/coordinator/fanout.rs"
 qualified = "Coordinator"
 metric = "wmc"
 value = 72.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/fanout.rs"
+path = "crates/infrastructure/airconductor/worker/src/coordinator/fanout.rs"
 qualified = "Coordinator::record_child_result"
 metric = "abc"
 value = 47.12748667179272
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/fanout.rs"
+path = "crates/infrastructure/airconductor/worker/src/coordinator/fanout.rs"
 qualified = "Coordinator::record_child_result"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/fanout.rs"
+path = "crates/infrastructure/airconductor/worker/src/coordinator/fanout.rs"
 qualified = "Coordinator::record_child_result"
 metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/recovery.rs"
+path = "crates/infrastructure/airconductor/worker/src/coordinator/recovery.rs"
 qualified = "Coordinator::from_db"
 metric = "abc"
 value = 79.78721702127478
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/recovery.rs"
+path = "crates/infrastructure/airconductor/worker/src/coordinator/recovery.rs"
 qualified = "Coordinator::from_db"
 metric = "cognitive"
 value = 22.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/suspension.rs"
+path = "crates/infrastructure/airconductor/worker/src/coordinator/suspension.rs"
 qualified = "Coordinator::handle_suspended"
 metric = "abc"
 value = 126.19033243477885
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/suspension.rs"
+path = "crates/infrastructure/airconductor/worker/src/coordinator/suspension.rs"
 qualified = "Coordinator::handle_suspended"
 metric = "cognitive"
 value = 39.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/coordinator/suspension.rs"
+path = "crates/infrastructure/airconductor/worker/src/coordinator/suspension.rs"
 qualified = "Coordinator::handle_suspended"
 metric = "cyclomatic"
 value = 23.0
@@ -2155,31 +2155,31 @@ metric = "loc.ploc"
 value = 741.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/worker.rs"
+path = "crates/infrastructure/airconductor/worker/src/worker.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1065.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/worker.rs"
+path = "crates/infrastructure/airconductor/worker/src/worker.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1482.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/worker.rs"
+path = "crates/infrastructure/airconductor/worker/src/worker.rs"
 qualified = "Worker::handle_task"
 metric = "abc"
 value = 50.61620293937506
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/worker.rs"
+path = "crates/infrastructure/airconductor/worker/src/worker.rs"
 qualified = "Worker::handle_task"
 metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/agentic/runtime/src/orchestrator/worker.rs"
+path = "crates/infrastructure/airconductor/worker/src/worker.rs"
 qualified = "Worker::handle_task"
 metric = "cyclomatic"
 value = 17.0
@@ -2203,97 +2203,97 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/delegating_child_metadata_test.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/delegating_child_metadata_test.rs"
 qualified = "a_delegating_child_keeps_its_original_spec"
 metric = "abc"
 value = 41.44876355212541
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/duplicate_delegation_test.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/duplicate_delegation_test.rs"
 qualified = "re_delegation_while_waiting_on_children_spawns_no_second_child"
 metric = "abc"
 value = 40.53393639902249
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "LongLivedOrchestrator::execute"
 metric = "abc"
 value = 43.485629810317796
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_agent_delegation_child_has_parent_run_id"
 metric = "abc"
 value = 46.49731175025068
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_coordinator_cancel_updates_run_status"
 metric = "abc"
 value = 41.49698784249286
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_coordinator_delegation_emits_awaiting_and_resolved_pair"
 metric = "abc"
 value = 47.138094997570704
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_coordinator_delegation_persists_task_tree"
 metric = "abc"
 value = 40.85339643163099
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_coordinator_event_seq_continuity"
 metric = "abc"
 value = 44.48595283907045
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_coordinator_human_input_emits_awaiting_and_resolved_pair"
 metric = "abc"
 value = 49.8196748283246
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_coordinator_human_input_suspend_and_resume"
 metric = "abc"
 value = 53.9351462406472
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_coordinator_suspend_timeout"
 metric = "abc"
 value = 45.36518488885502
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_delegation_child_run_has_terminal_status"
 metric = "abc"
 value = 40.8166632639171
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_delegation_events_propagate_to_parent_and_child"
 metric = "abc"
 value = 63.89835678638379
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_from_db_with_orphaned_children_from_previous_attempt"
 metric = "abc"
 value = 52.66877632905477
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_parallel_delegation_all_succeed"
 metric = "abc"
 value = 49.34571916590131
 
 [[entry]]
-path = "crates/agentic/runtime/tests/integration/integration_tests.rs"
+path = "crates/infrastructure/airconductor/worker/tests/integration/integration_tests.rs"
 qualified = "test_parallel_delegation_fail_fast"
 metric = "abc"
 value = 44.01136216933077

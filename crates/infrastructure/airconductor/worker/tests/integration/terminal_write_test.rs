@@ -15,7 +15,7 @@
 //! (`internal-docs/2026-10-13-orchestrator-hardening-plan.md`).
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(terminal_write_test)'
+//!   cargo nextest run -p oxy-airconductor-worker --test integration -E 'test(terminal_write_test)'
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -27,10 +27,10 @@ use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::crud;
 use agentic_runtime::state::{RunStatus, RuntimeState};
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
 use oxy_airconductor::crud as queue_crud;
 use oxy_airconductor::transport::LocalTransport;
+use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
 use sea_orm::{ConnectionTrait, DatabaseConnection};
 use serde_json::json;
 use tokio::sync::mpsc;

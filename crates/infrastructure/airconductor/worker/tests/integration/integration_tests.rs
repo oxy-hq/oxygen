@@ -1,12 +1,12 @@
-//! Integration tests for agentic-runtime against a real PostgreSQL database.
+//! Integration tests for the worker and coordinator against a real PostgreSQL database.
 //!
 //! Uses testcontainers to automatically spin up a Postgres instance — no manual
 //! setup needed. Just run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(integration_tests)'
+//!   cargo nextest run -p oxy-airconductor-worker --test integration -E 'test(integration_tests)'
 //!
 //! To use an external DB instead (e.g. oxy-postgres), set OXY_DATABASE_URL:
 //!   OXY_DATABASE_URL=postgresql://postgres:postgres@localhost:15432/oxy \
-//!     cargo nextest run -p agentic-runtime --test integration -E 'test(integration_tests)'
+//!     cargo nextest run -p oxy-airconductor-worker --test integration -E 'test(integration_tests)'
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::transport::{CoordinatorTransport, WorkerMessage, WorkerTransport};
@@ -20,7 +20,8 @@ use serde_json::json;
 
 /// Get a database connection for testing: this run's shared test database
 /// (`oxy_test_utils::containers::shared_db_url`), or OXY_DATABASE_URL if set. Shared with sibling
-/// modules (e.g. `run_feed_test`) so they don't copy the container setup.
+/// modules (e.g. `terminal_write_test`) so they don't copy the container setup.
+/// agentic-runtime's `db_support` holds the same fixture for its own modules.
 pub(crate) async fn test_db() -> Option<DatabaseConnection> {
     let url = oxy_test_utils::containers::shared_db_url::<RuntimeMigrator>().await;
 
@@ -61,13 +62,6 @@ pub(crate) async fn test_db() -> Option<DatabaseConnection> {
     cleanup_queued_entries(&db).await;
 
     Some(db)
-}
-
-/// The URL [`test_db`] connects to, for a test that needs a database of its
-/// own in the same server (`root_task_id_migration_test`).
-pub(crate) async fn test_db_url() -> Option<String> {
-    test_db().await?;
-    Some(oxy_test_utils::containers::shared_db_url::<RuntimeMigrator>().await)
 }
 
 /// Generate a unique run ID for test isolation.
@@ -594,9 +588,9 @@ mod coordinator_tests {
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::state::RuntimeState;
-    use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
     use async_trait::async_trait;
     use oxy_airconductor::transport::LocalTransport;
+    use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
     use serde_json::json;
     use std::sync::Arc;
     use std::time::Duration;
@@ -1986,9 +1980,9 @@ mod task_tree_tests {
         use agentic_core::human_input::SuspendedRunData;
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
         use agentic_runtime::state::RuntimeState;
-        use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
         use async_trait::async_trait;
         use oxy_airconductor::transport::LocalTransport;
+        use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
         use std::sync::Arc;
         use std::time::Duration;
         use tokio::sync::mpsc;
@@ -2122,9 +2116,9 @@ mod fanout_tests {
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::state::RuntimeState;
-    use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
     use async_trait::async_trait;
     use oxy_airconductor::transport::LocalTransport;
+    use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::mpsc;
@@ -3121,9 +3115,9 @@ mod crash_recovery_tests {
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
         use agentic_runtime::state::RuntimeState;
-        use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
         use async_trait::async_trait;
         use oxy_airconductor::transport::LocalTransport;
+        use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
         use std::sync::Arc;
         use std::time::Duration;
         use tokio::sync::mpsc;
@@ -3261,9 +3255,9 @@ mod crash_recovery_tests {
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
         use agentic_runtime::state::RuntimeState;
-        use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
         use async_trait::async_trait;
         use oxy_airconductor::transport::LocalTransport;
+        use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
         use std::sync::Arc;
         use std::time::Duration;
         use tokio::sync::mpsc;
@@ -3396,9 +3390,9 @@ mod answer_channel_tests {
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::state::RuntimeState;
-    use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
     use async_trait::async_trait;
     use oxy_airconductor::transport::LocalTransport;
+    use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::mpsc;
@@ -4235,7 +4229,7 @@ mod recovery_attempt_tests {
 // ── Task Queue CRUD tests ──────────────────────────────────────────────────
 
 /// Reset the global task-queue tables so each queue test starts from a clean
-/// slate. The whole `agentic-runtime` integration binary shares ONE Postgres
+/// slate. This integration binary shares ONE Postgres with the others
 /// (a reused testcontainer locally / a single CI service) and outcome `recv`
 /// is GLOBAL — so any row a prior test left behind (e.g. a
 /// requeued/reaped task left `queued`) would be poached by the next test's

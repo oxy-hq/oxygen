@@ -17,7 +17,7 @@ use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::integration_tests::test_db;
+use crate::db_support::test_db;
 
 fn llm_end(state: &str, input_tokens: Option<i64>, output_tokens: i64) -> (&'static str, Value) {
     let mut p = json!({

@@ -3,8 +3,7 @@
 use std::sync::Arc;
 
 use crate::airway_request::StartAirwayRequest;
-use crate::worker::ExecutingTask;
-use agentic_core::airconductor::TaskScope;
+use agentic_core::airconductor::{ExecutingTask, TaskScope};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sea_orm::DbErr;

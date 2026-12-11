@@ -212,7 +212,7 @@ fn every_failure_a_person_has_to_fix_is_not_retryable() {
 /// (`agentic-runtime` depends on `agentic-core` only), so it matches the
 /// leading `compile from git failed [<code>]: ` as text —
 /// `is_workspace_config_refusal` in
-/// `crates/agentic/runtime/src/orchestrator/coordinator/outcomes.rs`. Renaming
+/// `crates/infrastructure/airconductor/worker/src/coordinator/outcomes.rs`. Renaming
 /// one of these codes without editing that list would silently put the
 /// refusal back in Sentry's error events, which is what this pins.
 #[test]

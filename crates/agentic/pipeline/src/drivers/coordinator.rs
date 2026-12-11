@@ -11,13 +11,13 @@ use std::sync::Arc;
 
 use agentic_core::task_queue::{QueueError, TaskQueue};
 use agentic_core::task_router::TaskRouter;
-use agentic_runtime::coordinator::CoordinatorPorts;
 use agentic_runtime::crud::RetirePorts;
 use agentic_runtime::run_ledger::{DurableRunLedger, DurableRunWakes};
 use agentic_runtime::state::{RunObservers, RuntimeState};
 use oxy_airconductor::crud::DeadLetterPorts;
 use oxy_airconductor::task_queue::DurableTaskQueue;
 use oxy_airconductor::transport::DurableTransport;
+use oxy_airconductor_worker::coordinator::CoordinatorPorts;
 use sea_orm::{DatabaseConnection, DbErr};
 
 /// The durable queue as the kernel `TaskQueue` port, for the pipeline's own

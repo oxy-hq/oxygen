@@ -1,0 +1,47 @@
+[package]
+name = "oxy-airconductor-worker"
+description = "Airconductor's worker: the coordinator and the worker pool that drain the durable task queue"
+version.workspace = true
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+# T1 infrastructure (crates/infrastructure/airconductor, AC1 PR 2). It names the
+# kernel only (agentic-core); the queue (oxy-airconductor) and agentic-runtime
+# meet it through the agentic-core ports (`TaskStore`, `RunLedger`, `RunWakes`,
+# the transports' traits), never a normal dependency (rule
+# `airconductor-below-runtime`).
+[dependencies]
+agentic-core = { workspace = true }
+sea-orm = { workspace = true }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+futures = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../../workspace-hack" }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
+# Capturing subscriber for the span-shape tests in `worker`.
+tracing-subscriber = { workspace = true, features = ["registry"] }
+uuid = { workspace = true }
+# The queue and the runtime, as fixtures: the in-src tests drive the worker
+# over the queue's `LocalTransport` and `DurableTaskQueue` and the runtime's
+# `DurableRunLedger`, and the integration group seeds runs and queue rows
+# through both. Dev-dependencies only: the worker never names either in its
+# shipped graph.
+oxy-airconductor = { workspace = true }
+agentic-runtime = { workspace = true }
+# The analytics extension's migrator and event handler, for the integration
+# group's full test surface (`integration_tests`).
+agentic-analytics = { workspace = true }
+# `migrate_shared_test_db` — central-then-runtime migration ordering shared
+# with agentic-runtime / agentic-pipeline fixtures. See oxy-test-utils::migration.
+oxy-test-utils = { workspace = true }
+
+[lints]
+workspace = true

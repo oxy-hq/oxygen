@@ -936,8 +936,8 @@ pub async fn drive_with_coordinator(
     router: Arc<dyn agentic_core::task_router::TaskRouter>,
 ) {
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-    use agentic_runtime::coordinator::Coordinator;
-    use agentic_runtime::worker::{SlotPool, Worker};
+    use oxy_airconductor_worker::coordinator::Coordinator;
+    use oxy_airconductor_worker::worker::{SlotPool, Worker};
 
     let run_id = started.run_id.clone();
     let _source_type = started.source_type.clone();

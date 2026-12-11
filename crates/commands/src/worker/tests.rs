@@ -50,20 +50,22 @@ fn recovery_interval_resolution() {
 #[test]
 fn max_inflight_resolution() {
     let _g = ENV_LOCK.lock().unwrap();
-    let prev = std::env::var(agentic_runtime::worker::MAX_INFLIGHT_ENV).ok();
+    let prev = std::env::var(oxy_airconductor_worker::worker::MAX_INFLIGHT_ENV).ok();
 
-    unsafe { std::env::remove_var(agentic_runtime::worker::MAX_INFLIGHT_ENV) };
+    unsafe { std::env::remove_var(oxy_airconductor_worker::worker::MAX_INFLIGHT_ENV) };
     assert_eq!(
         read_max_inflight(),
-        agentic_runtime::worker::DEFAULT_MAX_INFLIGHT
+        oxy_airconductor_worker::worker::DEFAULT_MAX_INFLIGHT
     );
 
-    unsafe { std::env::set_var(agentic_runtime::worker::MAX_INFLIGHT_ENV, "64") };
+    unsafe { std::env::set_var(oxy_airconductor_worker::worker::MAX_INFLIGHT_ENV, "64") };
     assert_eq!(read_max_inflight(), 64);
 
     match prev {
-        Some(v) => unsafe { std::env::set_var(agentic_runtime::worker::MAX_INFLIGHT_ENV, v) },
-        None => unsafe { std::env::remove_var(agentic_runtime::worker::MAX_INFLIGHT_ENV) },
+        Some(v) => unsafe {
+            std::env::set_var(oxy_airconductor_worker::worker::MAX_INFLIGHT_ENV, v)
+        },
+        None => unsafe { std::env::remove_var(oxy_airconductor_worker::worker::MAX_INFLIGHT_ENV) },
     }
 }
 

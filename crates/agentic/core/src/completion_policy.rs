@@ -120,7 +120,7 @@ pub trait CompletionPolicy: Send + Sync {
 /// Always returns [`CompletionAction::Finalize`]. Right behavior for
 /// any domain that doesn't chain follow-ups or defer terminals.
 ///
-/// Used as the `agentic_runtime::coordinator::Coordinator` default so the
+/// Used as the `oxy_airconductor_worker::coordinator::Coordinator` default so the
 /// runtime tests + non-automation callers work without configuring a
 /// policy. Production wires in `agentic_automation::AutomationCompletionPolicy`.
 pub struct DefaultCompletionPolicy;

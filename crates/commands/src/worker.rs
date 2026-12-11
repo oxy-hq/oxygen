@@ -768,11 +768,11 @@ pub fn require_database_url() -> Result<(), OxyError> {
 }
 
 fn read_max_inflight() -> usize {
-    std::env::var(agentic_runtime::worker::MAX_INFLIGHT_ENV)
+    std::env::var(oxy_airconductor_worker::worker::MAX_INFLIGHT_ENV)
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
         .filter(|&n| n > 0)
-        .unwrap_or(agentic_runtime::worker::DEFAULT_MAX_INFLIGHT)
+        .unwrap_or(oxy_airconductor_worker::worker::DEFAULT_MAX_INFLIGHT)
 }
 
 fn resolve_recovery_interval(arg: Option<u64>) -> Duration {

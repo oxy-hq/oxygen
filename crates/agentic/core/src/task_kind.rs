@@ -1,7 +1,7 @@
 //! [`TaskKind`], the key a queued task is dispatched by (domain AC0a).
 //!
 //! A worker no longer matches a closed enum to pick what runs a task. It reads
-//! the task's kind and asks a registry (`agentic_runtime::worker::TaskRegistry`)
+//! the task's kind and asks a registry (`oxy_airconductor_worker::worker::TaskRegistry`)
 //! for the executor registered under it; a kind nobody registered fails the
 //! task. The kind is the `type` tag the task is already stored under in
 //! `agentic_task_queue.spec`, so naming it changes no stored byte: see

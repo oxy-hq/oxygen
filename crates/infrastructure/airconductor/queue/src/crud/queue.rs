@@ -219,7 +219,7 @@ pub async fn get_queue_entry<C: ConnectionTrait>(
 ///
 /// The `worker_id = $2 AND queue_status = 'claimed'` predicate is
 /// load-bearing, not defensive. The heartbeat ticker is cancelled only when
-/// `handle_task` returns (see agentic-runtime's `orchestrator/worker.rs`), so a tick can land
+/// `handle_task` returns (see `oxy-airconductor-worker`'s `worker.rs`), so a tick can land
 /// *after* graceful shutdown has already handed this process's claims back to
 /// the queue via [`release_claims_for_worker`]. An unconditional UPDATE by
 /// primary key would then either:

@@ -22,10 +22,10 @@ use agentic_automation::{
 use agentic_core::delegation::{ChildCompletion, DelegationItem, DelegationTarget, TaskSpec};
 use agentic_core::hub_task::spawn_with_hub;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
-use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{SlotPool, Worker};
+use oxy_airconductor_worker::coordinator::Coordinator;
+use oxy_airconductor_worker::worker::{SlotPool, Worker};
 use sea_orm::{DatabaseConnection, TransactionTrait};
 use serde_json::Value;
 use uuid::Uuid;

@@ -32,7 +32,7 @@ use sea_orm::DatabaseConnection;
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::integration_tests::test_db;
+use crate::db_support::test_db;
 
 struct Seeded {
     workspace: Uuid,

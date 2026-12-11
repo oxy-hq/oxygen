@@ -887,7 +887,7 @@ mod tests {
     /// Regression: the automation→coordinator delegation hop must
     /// preserve `TaskSpec::Agent.extra` by nesting it under
     /// `{"extra": ...}` so the coordinator's `resolve_agent`
-    /// (`crates/agentic/runtime/src/orchestrator/coordinator/policy.rs`)
+    /// (`crates/infrastructure/airconductor/worker/src/coordinator/policy.rs`)
     /// can pull it back out. A bare `{}` here silently drops the
     /// per-step `output_mode` payload.
     #[test]

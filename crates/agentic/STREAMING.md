@@ -78,7 +78,7 @@ Sender clones are cheap; fan-out workers each get their own clone.
 
 ### Persistence path (coordinator event bursts)
 
-The pipeline's bridge task (`agentic-pipeline`, `spawn_bridge_tasks`) serializes each `Event<Ev>` and the worker forwards it to the coordinator as a `WorkerMessage::Event` over the transport's bounded channel. The coordinator writes every event a worker sends ([runtime/src/orchestrator/coordinator/event_burst.rs](runtime/src/orchestrator/coordinator/event_burst.rs)).
+The pipeline's bridge task (`agentic-pipeline`, `spawn_bridge_tasks`) serializes each `Event<Ev>` and the worker forwards it to the coordinator as a `WorkerMessage::Event` over the transport's bounded channel. The coordinator writes every event a worker sends ([`oxy-airconductor-worker`'s `coordinator/event_burst.rs`](../infrastructure/airconductor/worker/src/coordinator/event_burst.rs)).
 
 **Loop behavior**:
 

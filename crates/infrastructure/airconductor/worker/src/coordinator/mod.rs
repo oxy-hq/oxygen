@@ -390,8 +390,8 @@ impl LoopAction {
 
 // The stored `source_type` strings and the spec-to-source-type mapping are
 // `agentic-core`'s since domain AC0a, beside the `TaskSpec` they read, so the
-// orchestrator spells no variant. Re-exported so every
-// `agentic_runtime::coordinator::*_SOURCE_TYPE` path keeps resolving.
+// orchestrator spells no variant. Re-exported here (T0 vocabulary); callers
+// outside this crate name them at `agentic_core::task_kind`.
 pub use agentic_core::task_kind::{
     AIRWAY_SOURCE_TYPE, COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE,
 };

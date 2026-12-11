@@ -32,16 +32,15 @@ workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
-# Capturing subscriber for the span-shape tests in `orchestrator::worker`.
-tracing-subscriber = { workspace = true, features = ["registry"] }
 agentic-analytics = { path = "../analytics" }
 # `migrate_shared_test_db` — central-then-runtime migration ordering shared
 # with agentic-pipeline / agentic-airway fixtures. See oxy-test-utils::migration.
 oxy-test-utils = { workspace = true }
 # The queue (T1 beside this crate, AC1): the tests that stay here seed and
-# drive queue rows through it, and the worker's in-src tests use its
-# `LocalTransport`. A dev-dependency only: the runtime reaches the queue
-# through the agentic-core ports (rule `airconductor-below-runtime`).
+# drive queue rows through it. A dev-dependency only: the runtime reaches the
+# queue through the agentic-core ports (rule `airconductor-below-runtime`).
+# The worker and coordinator (oxy-airconductor-worker) left with their tests
+# in AC1 PR 2, so this crate names neither, even in tests.
 oxy-airconductor = { workspace = true }
 # A raw LISTEN connection for the notify-payload tests.
 tokio-postgres = { workspace = true }

@@ -22,7 +22,7 @@
 //! minting another `{task_id}.{n}`.
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(duplicate_delegation_test)'
+//!   cargo nextest run -p oxy-airconductor-worker --test integration -E 'test(duplicate_delegation_test)'
 
 use agentic_core::delegation::{
     DelegationTarget, SuspendReason, TaskAssignment, TaskOutcome, TaskSpec,
@@ -32,10 +32,10 @@ use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
 use oxy_airconductor::crud as queue_crud;
 use oxy_airconductor::transport::LocalTransport;
+use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
 use sea_orm::{Database, DatabaseConnection};
 use serde_json::json;
 use std::sync::Arc;
@@ -230,7 +230,7 @@ async fn spawning_a_heartbeat_retires_the_previous_one_for_that_task() {
     };
     let transport =
         oxy_airconductor::transport::DurableTransport::new(db, &crate::dead_letter_ports());
-    let interval = agentic_runtime::orchestrator::worker::HEARTBEAT_INTERVAL;
+    let interval = oxy_airconductor_worker::worker::HEARTBEAT_INTERVAL;
 
     let first = WorkerTransport::spawn_heartbeat(transport.as_ref(), "hb-task", 1, interval);
     assert!(

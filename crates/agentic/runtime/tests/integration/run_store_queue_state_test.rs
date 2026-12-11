@@ -20,7 +20,7 @@ use oxy_airconductor::crud as queue_crud;
 use oxy_airconductor::task_queue::DurableTaskQueue;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 
-use super::integration_tests::test_db;
+use super::db_support::test_db;
 
 fn store() -> DurableRunStore {
     DurableRunStore::new(Arc::new(DurableTaskQueue))

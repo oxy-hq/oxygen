@@ -433,6 +433,7 @@ dependencies = [
  "jsonwebtoken 11.1.0",
  "omni",
  "oxy-airconductor",
+ "oxy-airconductor-worker",
  "oxy-airlayer-compat",
  "oxy-config",
  "oxy-http",
@@ -479,7 +480,6 @@ dependencies = [
  "tokio-postgres",
  "tokio-util",
  "tracing",
- "tracing-subscriber",
  "uuid",
  "workspace-hack",
 ]
@@ -7391,6 +7391,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-airconductor-worker"
+version = "0.5.164"
+dependencies = [
+ "agentic-analytics",
+ "agentic-core",
+ "agentic-runtime",
+ "async-trait",
+ "chrono",
+ "futures",
+ "oxy-airconductor",
+ "oxy-test-utils",
+ "sea-orm",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-airlayer-compat"
 version = "0.5.164"
 dependencies = [
@@ -9317,6 +9339,7 @@ dependencies = [
  "migration",
  "oxy-access",
  "oxy-airconductor",
+ "oxy-airconductor-worker",
  "oxy-authn",
  "oxy-authz",
  "oxy-config",

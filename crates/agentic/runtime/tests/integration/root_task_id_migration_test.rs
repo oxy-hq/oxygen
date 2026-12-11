@@ -26,7 +26,7 @@ use sea_orm_migration::MigratorTrait;
 use tokio::sync::mpsc;
 use uuid::Uuid;
 
-use crate::integration_tests::{test_db, test_db_url};
+use crate::db_support::{test_db, test_db_url};
 
 const MIGRATION: &str = "m20261105_000001_add_task_queue_root_task_id";
 

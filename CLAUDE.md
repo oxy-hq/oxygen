@@ -67,6 +67,8 @@ crates/
   infrastructure/semantic/  # (oxy-airlayer-compat) airlayer compatibility shim
   infrastructure/airconductor/queue/  # (oxy-airconductor) the durable task queue, out of
                             #   agentic-runtime's orchestrator (AC1); T1, below the runtime
+  infrastructure/airconductor/worker/  # (oxy-airconductor-worker) the coordinator and worker
+                            #   pool, the rest of that orchestrator (AC1); T1, beside the queue
   integration/{looker,unifi,omni}
 web-app/                    # Frontend (see web-app/CLAUDE.md)
 sdk/cli/                    # (@oxy-hq/cli) the `oxyc` CLI — the gh-api-style client for

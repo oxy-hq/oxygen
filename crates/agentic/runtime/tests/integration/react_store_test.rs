@@ -7,7 +7,7 @@ use agentic_runtime::crud;
 use agentic_runtime::react::{DbTranscriptStore, TranscriptStore};
 use serde_json::json;
 
-use crate::integration_tests::test_db;
+use crate::db_support::test_db;
 
 #[tokio::test]
 async fn db_store_loads_rows_in_seq_order() {

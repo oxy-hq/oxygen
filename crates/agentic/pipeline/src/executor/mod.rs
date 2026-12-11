@@ -22,7 +22,7 @@ pub use agentic_core::task_executor::no_custom_executor;
 
 /// Knows how to start analytics pipelines and automation executions.
 ///
-/// Injected into the [`Worker`](agentic_runtime::worker::Worker) by the
+/// Injected into the [`Worker`](oxy_airconductor_worker::worker::Worker) by the
 /// HTTP/CLI layer.
 #[derive(Clone)]
 pub struct PipelineTaskExecutor {
@@ -538,7 +538,7 @@ impl PipelineTaskExecutor {
         // `Unavailable` DEFERS rather than fails. This is the read the compile
         // boundary exists for, and the one most exposed to a mid-deploy blip:
         // the pre-enqueue admission resolve has its own retry, but the task is
-        // re-resolved HERE at claim, and `orchestrator::worker` turns an
+        // re-resolved HERE at claim, and `oxy_airconductor_worker::worker` turns an
         // executor `Err` into `TaskOutcome::Failed` with nothing in the
         // orchestrator re-queueing it. So a run claimed while its revision was
         // still compiling died permanently for a condition that clears in

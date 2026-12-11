@@ -8,7 +8,7 @@
 //! run's poller in every process back to the queue.
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(worker_cap_and_wake_test)'
+//!   cargo nextest run -p oxy-airconductor-worker --test integration -E 'test(worker_cap_and_wake_test)'
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -18,11 +18,11 @@ use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskS
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::WorkerTransport;
 use agentic_runtime::crud;
-use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
 use oxy_airconductor::crud as queue_crud;
 use oxy_airconductor::router::{PostgresTaskRouter, TaskRouter, noop_router};
 use oxy_airconductor::transport::DurableTransport;
+use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use tokio::sync::{Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
