@@ -135,6 +135,8 @@ oxy-previews = { workspace = true }
 # moved the dispatcher here from `oxy-workspace-runtime`).
 oxy-git = { workspace = true }
 oxy-metric-monitoring = { workspace = true }
+# `surface_contexts::experiment`'s anomaly scan reads the design's time zone.
+chrono-tz = { workspace = true }
 aws-sdk-s3 = { workspace = true }
 # The feature-flag cache `serve` and `worker` load at boot.
 oxy-feature-flags = { workspace = true }
@@ -282,6 +284,8 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 chrono = { workspace = true }
 
 [dev-dependencies]
+# `surface_contexts::experiment`'s test names a guardrail direction.
+oxy-experiment = { workspace = true }
 # `sentry::test::with_captured_events`, so the event filter below is pinned
 # against what sentry-tracing actually does rather than against a reading of it.
 sentry = { workspace = true, features = ["test"] }

@@ -18,10 +18,25 @@ use crate::engine::metric_tree_ops::{
     MeasureValues, PredictResult, SensitivityResult, predict as al_predict,
     predict_with_values as al_predict_with_values, sensitivity as al_sensitivity,
 };
+use crate::schema::models::AggregateSpace;
 use crate::{Dialect, SemanticLayer};
 
 pub fn build(layer: &SemanticLayer) -> MetricTree {
     MetricTree::build(layer)
+}
+
+/// What `node_id`'s value over a window is, for airlayer's response arithmetic.
+///
+/// Resolved by `MetricTree::build`, which is the only thing that can: a
+/// composite's space follows its expression, not its measure type. An id with
+/// no node refuses rather than defaulting to `Total` — the permissive answer is
+/// the one that produces a number.
+pub fn space_of(tree: &MetricTree, node_id: &str) -> AggregateSpace {
+    tree.nodes
+        .iter()
+        .find(|n| n.id == node_id)
+        .map(|n| n.aggregate_space)
+        .unwrap_or(AggregateSpace::Unaggregatable)
 }
 
 /// The subtree rooted at `root_id`, or `None` if the measure is absent.

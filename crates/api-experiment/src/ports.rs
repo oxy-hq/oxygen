@@ -2,21 +2,30 @@
 //! DOMAIN-DESIGN §19.3): the promoted revision's semantic model for a panel
 //! read, and the system-mode metric-tree runner the check reads.
 //!
-//! A driven port this surface alone shapes. Its one production implementation
-//! is `oxy-server`'s adapter over the workspace runtime
-//! (`crates/server/src/surface_contexts/experiment.rs`), so this crate never
-//! names `oxy-workspace-runtime`. The query executor comes from the shared
-//! metric-executor port ([`WorkspaceMetricExecutors`], domain S3-2), over the
-//! engine this crate caches itself.
+//! Driven ports this surface alone shapes. Each one production implementation
+//! is `oxy-server`'s adapter (`crates/server/src/surface_contexts/experiment.rs`):
+//! the workspace one over the workspace runtime, so this crate never names
+//! `oxy-workspace-runtime`, and the anomaly scan and the metric-tree fit over
+//! the metric-monitoring domain, so it never names `oxy-metric-monitoring`
+//! (domain backlog, `oxy-api-experiment -> oxy-metric-monitoring`). The query
+//! executor comes from the shared metric-executor port
+//! ([`WorkspaceMetricExecutors`], domain S3-2), over the engine this crate
+//! caches itself.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use oxy_airlayer_compat::MetricTreeRunner;
+use chrono_tz::Tz;
+use oxy_airlayer_compat::engine::metric_tree::MetricTree;
+use oxy_airlayer_compat::engine::metric_tree_fit::FittedDriver;
+use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
+use oxy_airlayer_compat::{MetricTreeRunner, SemanticLayer};
 use oxy_config::workspace_source::WorkspaceSource;
 use oxy_workspace_request::{MetricScan, WorkspaceMetricExecutors};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
+
+use crate::experiment::check::reader::{AnomalyScan, Axis};
 
 /// A workspace opened at its promoted revision, its semantic model resolved
 /// from the compile boundary only.
@@ -78,4 +87,43 @@ pub trait ExperimentWorkspaces: Send + Sync {
 pub struct ExperimentPorts {
     pub workspaces: Arc<dyn ExperimentWorkspaces>,
     pub executors: Arc<dyn WorkspaceMetricExecutors>,
+    /// The check's anomaly scan over a guardrail measure.
+    pub anomaly_scans: Arc<dyn AnomalyScans>,
+    /// Pricing's fit of the lever's driver edge, when the edge declares no slope.
+    pub tree_fits: Arc<dyn TreeFits>,
+}
+
+/// Builds the check's [`AnomalyScan`] over a workspace's system-mode runner:
+/// the detector a monitor runs, over one treated unit or group at a time.
+pub trait AnomalyScans: Send + Sync {
+    /// The scan for one check: `axis` names the unit and the day, `tz` the
+    /// design's local calendar.
+    fn for_check(
+        &self,
+        runner: Arc<dyn MetricTreeRunner>,
+        layer: SemanticLayer,
+        axis: Axis,
+        tz: Tz,
+    ) -> Box<dyn AnomalyScan>;
+}
+
+/// One metric-tree fit: every fittable edge forward of `roots`, over `period`.
+pub struct TreeFit<'a> {
+    pub tree: &'a MetricTree,
+    pub layer: &'a SemanticLayer,
+    /// The measures the fit walks forward from.
+    pub roots: &'a [String],
+    pub time_dimension: &'a str,
+    /// `(from, to)`, as dates.
+    pub period: (&'a str, &'a str),
+    pub executor: &'a QueryExecutor,
+}
+
+/// The metric tree's grouped fit, which sizes an edge that declares no slope.
+///
+/// Synchronous: pricing reads inside one blocking thread (`source.rs`), and
+/// the fit borrows that thread's query executor.
+pub trait TreeFits: Send + Sync {
+    /// One [`FittedDriver`] per fittable edge, a refusal among them.
+    fn grouped_fit(&self, fit: TreeFit<'_>) -> Vec<FittedDriver>;
 }

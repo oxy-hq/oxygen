@@ -372,7 +372,7 @@ pub fn baseline_reads(
         // The profile has to be sampled in the same space `predict` will apply
         // the coefficients in, or the curve the UI draws and the number it
         // reports come from two different evaluations of one fit.
-        let space = crate::metric_tree_groups::space_of(tree, &f.to);
+        let space = oxy_airlayer_compat::metric_tree::space_of(tree, &f.to);
         f.with_profile(target, space)
     })
     .collect();

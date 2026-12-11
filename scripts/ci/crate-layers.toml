@@ -359,7 +359,6 @@ allowed = [
   "oxy-api-custom-apps-functions -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
   "oxy-api-custom-apps-agent -> oxy-metric-monitoring",  # fix: metric tree is a separate product: stays until a third consumer justifies extraction
   "oxy-api-custom-apps-agent -> oxy-previews",  # fix: previews orchestration: ACL port or move
-  "oxy-api-experiment -> oxy-metric-monitoring",  # fix: as the metric tree above; scan_one needs a port
   "oxy-api-identity -> oxy-custom-apps",  # fix: env_resolve behind the LiveBuilds port (the invalidation port is in), then platform_access and the legacy-admins warning to oxy-access
   "oxy-api-metric-monitoring -> oxy-slack",  # fix: OrgSecretStore to a kernel secrets port; delivery goes through the notifications ACL port
   "oxy-api-notifications -> oxy-custom-apps",  # fix: env_resolve to oxy-host-dispatch; agent_built goes with the custom-apps split

@@ -92,3 +92,25 @@ pub(super) fn with_guardrails(yaml: &str, items: &str) -> String {
 
 /// An anomaly guardrail and a trigger guardrail, on different measures.
 pub(super) const ANOMALY_AND_TRIGGER: &str = "  - criteria: { type: anomaly, measure: store_days.refund_rate, significance: 0.95 }\n    action: abort\n  - criteria: { type: trigger, when: \"{{store_days.labor_pct}} > 0.34\" }\n    action: abort\n";
+
+/// The [`TreeFits`](crate::ports::TreeFits) port over the real metric-tree fit,
+/// as `oxy-server`'s adapter forwards it. A unit test cannot take that adapter:
+/// `oxy-server` links this crate's non-test build, whose port is another trait.
+pub(super) struct GroupedFit;
+
+impl crate::ports::TreeFits for GroupedFit {
+    fn grouped_fit(
+        &self,
+        fit: crate::ports::TreeFit<'_>,
+    ) -> Vec<oxy_airlayer_compat::engine::metric_tree_fit::FittedDriver> {
+        oxy_metric_monitoring::metric_tree_groups::grouped_fit(
+            fit.tree,
+            fit.layer,
+            fit.roots,
+            fit.time_dimension,
+            fit.period,
+            &[],
+            fit.executor,
+        )
+    }
+}

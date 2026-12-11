@@ -9,7 +9,7 @@ use oxy_airlayer_compat::engine::metric_tree_ops::QueryExecutor;
 use oxy_airlayer_compat::schema::models::DriverForm;
 use oxy_experiment::{PriorCoefficient, PriorSource};
 
-use oxy_metric_monitoring::metric_tree_groups::grouped_fit;
+use crate::ports::{TreeFit, TreeFits};
 
 /// How far back the fit looks, up to and including today.
 pub const PRIOR_FIT_DAYS: i64 = 365;
@@ -118,11 +118,19 @@ fn absent(why: String) -> PriorReading {
     PriorReading::Absent { why }
 }
 
+/// What a prior is read from: the semantic model, the warehouse, and the
+/// metric-tree fit that sizes an edge declaring no slope.
+#[derive(Clone, Copy)]
+pub struct PriorReads<'a> {
+    pub layer: &'a SemanticLayer,
+    pub executor: &'a QueryExecutor,
+    pub fits: &'a dyn TreeFits,
+}
+
 /// Freeze the edge's slope: declared if it is, else fitted over the last
 /// [`PRIOR_FIT_DAYS`]; absent, with the reason, if neither.
 pub fn read_prior(
-    layer: &SemanticLayer,
-    executor: &QueryExecutor,
+    reads: PriorReads<'_>,
     edge: &PriorEdge,
     time_dimension: &str,
     today: NaiveDate,
@@ -139,7 +147,7 @@ pub fn read_prior(
                 .to_string(),
         );
     }
-    match edge_fact(layer, target, driver) {
+    match edge_fact(reads.layer, target, driver) {
         EdgeFact::Declared(value) => PriorReading::Frozen(PriorCoefficient {
             value,
             source: PriorSource::Declared,
@@ -150,32 +158,30 @@ pub fn read_prior(
         EdgeFact::NotALinearSlope { form } => absent(format!(
             "the driver edge `{driver}` -> `{target}` declares {form}, which is not a per-unit slope, so the report has no prediction to test"
         )),
-        EdgeFact::Qualitative => fitted(layer, executor, edge, time_dimension, today),
+        EdgeFact::Qualitative => fitted(reads, edge, time_dimension, today),
     }
 }
 
 fn fitted(
-    layer: &SemanticLayer,
-    executor: &QueryExecutor,
+    reads: PriorReads<'_>,
     edge: &PriorEdge,
     time_dimension: &str,
     today: NaiveDate,
 ) -> PriorReading {
-    let tree = oxy_airlayer_compat::metric_tree::build(layer);
+    let tree = oxy_airlayer_compat::metric_tree::build(reads.layer);
     let (from, to) = (
         (today - Duration::days(PRIOR_FIT_DAYS)).to_string(),
         today.to_string(),
     );
     // Rooted at the driver: the fit walks forward from its roots.
-    let fits = grouped_fit(
-        &tree,
-        layer,
-        std::slice::from_ref(&edge.driver),
+    let fits = reads.fits.grouped_fit(TreeFit {
+        tree: &tree,
+        layer: reads.layer,
+        roots: std::slice::from_ref(&edge.driver),
         time_dimension,
-        (&from, &to),
-        &[],
-        executor,
-    );
+        period: (&from, &to),
+        executor: reads.executor,
+    });
     match pick_fit(&fits, &edge.driver, &edge.target) {
         Ok(value) => PriorReading::Frozen(PriorCoefficient {
             value,
@@ -199,6 +205,15 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    /// The prior's reads over `layer` and `executor`, with the real fit.
+    fn reads<'a>(layer: &'a SemanticLayer, executor: &'a QueryExecutor) -> PriorReads<'a> {
+        PriorReads {
+            layer,
+            executor,
+            fits: &crate::experiment::testing::GroupedFit,
+        }
+    }
 
     const ADS: &str = r#"
 name: ads
@@ -339,8 +354,7 @@ measures:
         let exec: Box<QueryExecutor> =
             Box::new(|_r: &QueryRequest| panic!("a declared slope needs no query"));
         let got = read_prior(
-            &layer(),
-            &*exec,
+            reads(&layer(), &*exec),
             &edge("rev_declared"),
             "ads.ad_date",
             today(),
@@ -366,7 +380,7 @@ measures:
             filtered: true,
             ..edge("rev_declared")
         };
-        let got = read_prior(&layer(), &*exec, &filtered, "ads.ad_date", today());
+        let got = read_prior(reads(&layer(), &*exec), &filtered, "ads.ad_date", today());
         let PriorReading::Absent { why } = &got else {
             panic!("{got:?}")
         };
@@ -378,8 +392,7 @@ measures:
         let exec: Box<QueryExecutor> =
             Box::new(|_r: &QueryRequest| panic!("no query for a missing edge"));
         let got = read_prior(
-            &layer(),
-            &*exec,
+            reads(&layer(), &*exec),
             &edge("rev_unlinked"),
             "ads.ad_date",
             today(),
@@ -400,8 +413,7 @@ measures:
     fn a_non_linear_edge_is_absent_naming_its_form() {
         let exec: Box<QueryExecutor> = Box::new(|_r: &QueryRequest| panic!("no query"));
         let got = read_prior(
-            &layer(),
-            &*exec,
+            reads(&layer(), &*exec),
             &edge("rev_loglog"),
             "ads.ad_date",
             today(),
@@ -423,8 +435,7 @@ measures:
             ))
         });
         let got = read_prior(
-            &layer(),
-            &*exec,
+            reads(&layer(), &*exec),
             &edge("rev_qualitative"),
             "ads.ad_date",
             today(),

@@ -85,7 +85,12 @@ impl PanelSource for FixturePanelSource {
     }
 
     async fn read(&self, _ctx: &PanelContext, ask: &ReadAsk) -> Result<Readings, OxyError> {
-        fetch_readings(&self.layer, &*self.executor, ask)
+        fetch_readings(
+            &self.layer,
+            &*self.executor,
+            &oxy_server::surface_contexts::experiment::TreeFitsAdapter,
+            ask,
+        )
     }
 }
 

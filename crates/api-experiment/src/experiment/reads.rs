@@ -21,8 +21,9 @@ use super::panel::{
     measure_view, resolve_spec, time_dimension,
 };
 use super::panel_groups::fetch_groups;
-use super::prior::{PriorEdge, PriorReading, read_prior};
+use super::prior::{PriorEdge, PriorReading, PriorReads, read_prior};
 use super::spread::{UnitMeans, read_unit_means, spread_warnings, trigger_measures};
+use crate::ports::TreeFits;
 
 /// What the job wants read for one candidate.
 #[derive(Debug, Clone)]
@@ -174,9 +175,12 @@ fn td_for<'a>(measure: &str, ask: &'a ReadAsk) -> Option<&'a str> {
 }
 
 /// Membership, then the panel, then — only if there is a panel — the diagnostics.
+///
+/// `fits` sizes the driver edge when it declares no slope.
 pub fn fetch_readings(
     layer: &SemanticLayer,
     executor: &QueryExecutor,
+    fits: &dyn TreeFits,
     ask: &ReadAsk,
 ) -> Result<Readings, OxyError> {
     if let Some(reason) = calendar_refusal(layer, ask) {
@@ -200,7 +204,7 @@ pub fn fetch_readings(
         notes: Vec::new(),
     };
     if matches!(readings.panel, PanelOutcome::Panel(_)) {
-        diagnostics(layer, executor, ask, &mut readings);
+        diagnostics(layer, executor, fits, ask, &mut readings);
     }
     Ok(readings)
 }
@@ -235,7 +239,13 @@ pub fn hour_read_back_notes(layer: &SemanticLayer, ask: &ReadAsk) -> Vec<String>
         .collect()
 }
 
-fn diagnostics(layer: &SemanticLayer, executor: &QueryExecutor, ask: &ReadAsk, out: &mut Readings) {
+fn diagnostics(
+    layer: &SemanticLayer,
+    executor: &QueryExecutor,
+    fits: &dyn TreeFits,
+    ask: &ReadAsk,
+    out: &mut Readings,
+) {
     out.notes.extend(hour_read_back_notes(layer, ask));
     for m in &ask.lag_measures {
         match read_lag(layer, executor, m, td_for(m, ask), ask.today) {
@@ -264,7 +274,14 @@ fn diagnostics(layer: &SemanticLayer, executor: &QueryExecutor, ask: &ReadAsk, o
     }
     if let Some(edge) = &ask.prior_edge {
         out.prior = match resolve_spec(layer, &ask.panel) {
-            Ok(spec) => read_prior(layer, executor, edge, &spec.time_dimension, ask.today),
+            Ok(spec) => {
+                let reads = PriorReads {
+                    layer,
+                    executor,
+                    fits,
+                };
+                read_prior(reads, edge, &spec.time_dimension, ask.today)
+            }
             Err(e) => PriorReading::Absent {
                 why: format!("the target's calendar could not be resolved: {e}"),
             },

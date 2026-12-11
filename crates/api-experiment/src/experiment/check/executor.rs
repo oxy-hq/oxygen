@@ -17,7 +17,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use super::reader::{Axis, MonitorAnomalyScan, PanelGroups, RunnerUnitDays};
+use super::reader::{Axis, PanelGroups, RunnerUnitDays};
 use super::universe::PanelUnits;
 use super::{Readers, run_check};
 use crate::experiment::jobs::CHECK_KIND;
@@ -127,12 +127,9 @@ async fn check_workspace(
         axis: Axis::of(&c),
         tz: c.design.timezone,
     };
-    let anomalies = MonitorAnomalyScan {
-        runner,
-        layer,
-        axis: Axis::of(&c),
-        tz: c.design.timezone,
-    };
+    let anomalies = ports
+        .anomaly_scans
+        .for_check(runner, layer, Axis::of(&c), c.design.timezone);
     let ctx = panel_context(db, run.workspace_id).await?;
     let groups = PanelGroups {
         db: db.clone(),
@@ -149,7 +146,7 @@ async fn check_workspace(
     };
     let readers = Readers {
         days: &days,
-        anomalies: &anomalies,
+        anomalies: &*anomalies,
         groups: &groups,
         units: &units,
     };

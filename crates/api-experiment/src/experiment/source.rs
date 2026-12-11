@@ -57,9 +57,10 @@ impl PanelSource for WorkspacePanelSource {
     async fn read(&self, ctx: &PanelContext, ask: &ReadAsk) -> Result<Readings, OxyError> {
         let opened = super::panel_workspace::open(&self.db, ctx, &self.ports).await?;
         let ask = ask.clone();
+        let fits = std::sync::Arc::clone(&self.ports.tree_fits);
         tokio::task::spawn_blocking(move || {
             let (layer, executor) = opened.into_executor();
-            fetch_readings(&layer, &*executor, &ask)
+            fetch_readings(&layer, &*executor, &*fits, &ask)
         })
         .await
         .map_err(|e| OxyError::RuntimeError(format!("the pricing read panicked: {e}")))?

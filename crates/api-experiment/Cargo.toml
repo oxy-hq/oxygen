@@ -23,7 +23,9 @@ agentic-connector = { workspace = true, features = ["duckdb"] }  # local_duckdb_
 oxy-experiment = { workspace = true }       # the file, its refusals and the calendar
 oxy-simulation = { path = "../simulation" } # the declared-world loop
 oxy-airlayer-compat = { workspace = true }  # airlayer's engine::experiment (the statistics), the metric tree, `MetricTreeRunner`
-oxy-metric-monitoring = { workspace = true } # the metric-tree fit the read-back reader uses
+# No oxy-metric-monitoring (domain backlog): the check's anomaly scan and
+# pricing's metric-tree fit come through `ports::{AnomalyScans, TreeFits}`, which
+# oxy-server implements; it is a dev-dependency for the unit tests' fit.
 oxy-platform = { workspace = true }         # owner notices
 oxy-authn = { workspace = true }             # AuthenticatedUserExtractor
 oxy-access = { workspace = true }     # the Experiment* role guards
@@ -58,6 +60,8 @@ oxy-config = { workspace = true } # Config, ArtifactError, Origin
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The real metric-tree fit behind the unit tests' `TreeFits` (`experiment::testing`).
+oxy-metric-monitoring = { workspace = true }
 # The runtime host the tests build `oxy-server`'s experiment adapters over
 # (`experiment_ports` in `tests/integration/main.rs`); since domain S3-3 the
 # shipped crate opens its workspaces through its own port and never names it.

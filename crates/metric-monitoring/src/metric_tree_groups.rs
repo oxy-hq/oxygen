@@ -53,7 +53,6 @@ use oxy_airlayer_compat::engine::metric_tree_fit::{
 };
 use oxy_airlayer_compat::engine::metric_tree_ops::{BaselineOutcome, QueryExecutor};
 use oxy_airlayer_compat::engine::query::{FilterOperator, QueryFilter, QueryRequest};
-use oxy_airlayer_compat::schema::models::AggregateSpace;
 
 use super::metric_tree_inputs::{ExprInput, baseline_inputs};
 
@@ -62,20 +61,6 @@ type Row = serde_json::Map<String, serde_json::Value>;
 /// The view half of a `view.measure` node id.
 pub fn view_of(node_id: &str) -> &str {
     node_id.split('.').next().unwrap_or(node_id)
-}
-
-/// What `node_id`'s value over a window is, for airlayer's response arithmetic.
-///
-/// Resolved by `MetricTree::build`, which is the only thing that can: a
-/// composite's space follows its expression, not its measure type. An id with
-/// no node refuses rather than defaulting to `Total` — the permissive answer is
-/// the one that produces a number.
-pub fn space_of(tree: &MetricTree, node_id: &str) -> AggregateSpace {
-    tree.nodes
-        .iter()
-        .find(|n| n.id == node_id)
-        .map(|n| n.aggregate_space)
-        .unwrap_or(AggregateSpace::Unaggregatable)
 }
 
 /// How a view came to have no values.

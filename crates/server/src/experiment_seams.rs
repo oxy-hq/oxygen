@@ -90,6 +90,8 @@ fn ports() -> ExperimentPorts {
             crate::runtime_host::compile_host(),
             crate::workspace_ports::local_duckdb(),
         ),
+        anomaly_scans: crate::surface_contexts::experiment::AnomalyScansAdapter::port(),
+        tree_fits: crate::surface_contexts::experiment::TreeFitsAdapter::port(),
     }
 }
 

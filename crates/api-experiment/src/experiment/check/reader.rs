@@ -4,7 +4,9 @@
 //! `MetricTreeRunner`, one `run_time_series` per unit: PR 3's `PanelMatrix`
 //! keeps its values private to the engine, so it cannot answer "what was
 //! `promo_active` at bondi on 3 March". Which member is the unit and which the
-//! day is PR 3's `resolve_spec` — one rule for pricing and read-back.
+//! day is PR 3's `resolve_spec` — one rule for pricing and read-back. The
+//! anomaly scan runs the metric-monitoring detector, so its production impl is
+//! `oxy-server`'s, built through the [`crate::ports::AnomalyScans`] port.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -18,8 +20,6 @@ use oxy_airlayer_compat::engine::query::{FilterOperator, QueryFilter};
 use oxy_experiment::Moment;
 use oxy_experiment::compliance::Sampling;
 use oxy_experiment::config::GuardDirection;
-use oxy_metric_monitoring::MonitorEntry;
-use oxy_metric_monitoring::service::scan_one;
 
 use sea_orm::DatabaseConnection;
 
@@ -288,66 +288,6 @@ impl UnitDays for RunnerUnitDays {
     }
 }
 
-/// A `MonitorEntry` scanning `q.measure` over exactly `q.members` — what
-/// `group_by` expands one value into (`service.rs:172-200`), built through the
-/// entry's own deserializer (it is `deny_unknown_fields`).
-pub fn monitor_entry(
-    axis: &UnitAxis,
-    q: &AnomalyQuery<'_>,
-    tz: Tz,
-) -> Result<MonitorEntry, String> {
-    serde_json::from_value(serde_json::json!({
-        "measure": q.measure,
-        "time_dimension": axis.time_member,
-        "granularity": "day",
-        "sensitivity": super::guardrails::sensitivity_for(q.significance)?,
-        "direction": q.direction.as_str(),
-        "filters": [{ "member": axis.unit_member, "values": q.members }],
-        "timezone": tz.name(),
-    }))
-    .map_err(|e| format!("building the anomaly scan for `{}`: {e}", q.measure))
-}
-
-pub struct MonitorAnomalyScan {
-    pub runner: Arc<dyn MetricTreeRunner>,
-    pub layer: SemanticLayer,
-    pub axis: Axis,
-    pub tz: Tz,
-}
-
-#[async_trait]
-impl AnomalyScan for MonitorAnomalyScan {
-    async fn flagged(&self, q: &AnomalyQuery<'_>) -> Result<Vec<(NaiveDate, String)>, String> {
-        let axis = unit_axis(&self.layer, &self.axis, q.measure)?;
-        let entry = monitor_entry(&axis, q, self.tz)?;
-        let scan = scan_one(self.runner.clone(), &entry, q.now, None)
-            .await
-            .map_err(|e| e.to_string())?;
-        if scan.coverage.is_warming_up() {
-            return Err(format!(
-                "`{}` at `{}` has {} of the {} days of history the detector needs",
-                q.measure,
-                q.members.join("`, `"),
-                scan.coverage.measured,
-                scan.coverage.required
-            ));
-        }
-        Ok(scan
-            .anomalies
-            .iter()
-            .map(|a| (a.timestamp.with_timezone(&self.tz).date_naive(), a))
-            .filter(|(day, _)| *day >= q.since)
-            .map(|(day, a)| {
-                let detail = format!(
-                    "observed {:.4}, expected {:.4} (band {:.4} to {:.4})",
-                    a.observed, a.expected, a.lower, a.upper
-                );
-                (day, detail)
-            })
-            .collect())
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -526,47 +466,6 @@ measures:
                 && !err.contains("is not a date or datetime dimension"),
             "names the candidates, and why design.time_dimension does not settle it: {err}"
         );
-    }
-
-    #[test]
-    fn the_anomaly_scan_is_one_unit_as_its_own_group_by_value() {
-        let axis = UnitAxis {
-            unit_member: "store_days.store".into(),
-            time_member: "store_days.day".into(),
-        };
-        let members = vec!["bondi".to_string()];
-        let q = AnomalyQuery {
-            measure: "store_days.refund_rate",
-            members: &members,
-            significance: 0.95,
-            direction: GuardDirection::Decrease,
-            since: "2026-03-02".parse().unwrap(),
-            now: "2026-03-10T00:00:00Z".parse().unwrap(),
-        };
-        let entry =
-            monitor_entry(&axis, &q, chrono_tz::Australia::Sydney).expect("a valid monitor entry");
-        assert_eq!(entry.measure, "store_days.refund_rate");
-        assert_eq!(entry.time_dimension, "store_days.day");
-        assert_eq!(entry.granularity, oxy_metric_monitoring::Granularity::Day);
-        assert_eq!(entry.sensitivity, oxy_metric_monitoring::Sensitivity::High);
-        assert_eq!(
-            entry.direction,
-            oxy_metric_monitoring::Direction::Decrease,
-            "only the side that hurts is flagged"
-        );
-        assert_eq!(
-            entry.group_by, None,
-            "the runner expands it, over exactly the treated units"
-        );
-        assert_eq!(entry.filters.len(), 1);
-        assert_eq!(
-            (
-                entry.filters[0].member.as_str(),
-                entry.filters[0].values.clone()
-            ),
-            ("store_days.store", members)
-        );
-        assert_eq!(entry.timezone.as_deref(), Some("Australia/Sydney"));
     }
 }
 

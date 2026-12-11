@@ -78,5 +78,7 @@ fn experiment_ports() -> oxy_api_experiment::ports::ExperimentPorts {
         workspaces: oxy_server::surface_contexts::experiment::ExperimentWorkspacesAdapter::port(
             host,
         ),
+        anomaly_scans: oxy_server::surface_contexts::experiment::AnomalyScansAdapter::port(),
+        tree_fits: oxy_server::surface_contexts::experiment::TreeFitsAdapter::port(),
     }
 }

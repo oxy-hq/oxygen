@@ -17,7 +17,7 @@ use super::panel::PanelOutcome;
 use super::prior::PriorReading;
 use super::reads::*;
 use super::spread::UnitMeans;
-use super::testing::{ANOMALY_AND_TRIGGER, with_guardrails, yaml};
+use super::testing::{ANOMALY_AND_TRIGGER, GroupedFit, with_guardrails, yaml};
 
 const STORES: &str = r#"
 name: stores
@@ -250,7 +250,8 @@ fn read_ask_collects_what_the_job_needs() {
 #[test]
 fn a_unit_request_reads_the_panel_the_lags_and_the_spreads_in_one_pass() {
     let (exec, calls) = warehouse(Script::default());
-    let r = fetch_readings(&layer(), &*exec, &ask(&unit_candidate())).expect("readings");
+    let r =
+        fetch_readings(&layer(), &*exec, &GroupedFit, &ask(&unit_candidate())).expect("readings");
     let PanelOutcome::Panel(panel) = &r.panel else {
         panic!("expected a panel")
     };
@@ -284,7 +285,8 @@ fn a_unit_request_reads_the_panel_the_lags_and_the_spreads_in_one_pass() {
 #[test]
 fn a_group_request_resolves_the_membership_first_and_sums_the_panel_by_it() {
     let (exec, calls) = warehouse(Script::default());
-    let r = fetch_readings(&layer(), &*exec, &ask(&group_candidate())).expect("readings");
+    let r =
+        fetch_readings(&layer(), &*exec, &GroupedFit, &ask(&group_candidate())).expect("readings");
     assert_eq!(kinds(&calls)[0], "membership");
     let PanelOutcome::Panel(panel) = &r.panel else {
         panic!("expected a panel")
@@ -309,7 +311,8 @@ fn a_diagnostic_that_cannot_be_read_becomes_a_note_and_the_panel_survives() {
         fail_lag: true,
         ..Script::default()
     });
-    let r = fetch_readings(&layer(), &*exec, &ask(&unit_candidate())).expect("readings");
+    let r =
+        fetch_readings(&layer(), &*exec, &GroupedFit, &ask(&unit_candidate())).expect("readings");
     assert!(matches!(r.panel, PanelOutcome::Panel(_)));
     assert!(r.lags.is_empty());
     assert_eq!(
@@ -333,7 +336,8 @@ fn an_empty_panel_skips_every_diagnostic() {
         empty_panel: true,
         ..Script::default()
     });
-    let r = fetch_readings(&layer(), &*exec, &ask(&unit_candidate())).expect("readings");
+    let r =
+        fetch_readings(&layer(), &*exec, &GroupedFit, &ask(&unit_candidate())).expect("readings");
     assert!(matches!(r.panel, PanelOutcome::NoHistory { .. }));
     assert_eq!(
         kinds(&calls),
@@ -348,7 +352,7 @@ fn a_non_additive_target_under_assign_by_is_a_refused_value_that_skips_the_diagn
     let mut a = ask(&group_candidate());
     a.panel.measure = "store_days.avg_price".to_string();
     let (exec, calls) = warehouse(Script::default());
-    let r = fetch_readings(&layer(), &*exec, &a).expect("a value, not an Err");
+    let r = fetch_readings(&layer(), &*exec, &GroupedFit, &a).expect("a value, not an Err");
     let PanelOutcome::Refused { reason } = &r.panel else {
         panic!("expected a refused outcome")
     };
@@ -366,7 +370,7 @@ fn a_panel_fault_is_an_error_not_a_note() {
         fail_panel: true,
         ..Script::default()
     });
-    let err = fetch_readings(&layer(), &*exec, &ask(&unit_candidate()))
+    let err = fetch_readings(&layer(), &*exec, &GroupedFit, &ask(&unit_candidate()))
         .err()
         .expect("must be an Err");
     assert!(
@@ -380,7 +384,7 @@ fn a_model_refusal_is_a_validation_error_the_job_settles_as_refused() {
     let (exec, _) = warehouse(Script::default());
     let mut a = ask(&unit_candidate());
     a.panel.measure = "store_days.no_such".to_string();
-    let err = fetch_readings(&layer(), &*exec, &a)
+    let err = fetch_readings(&layer(), &*exec, &GroupedFit, &a)
         .err()
         .expect("must be an Err");
     assert!(matches!(err, OxyError::ValidationError(_)), "{err:?}");
@@ -526,7 +530,13 @@ fn cross_view_ask() -> ReadAsk {
 #[test]
 fn a_measure_on_another_view_with_one_date_prices_on_that_date() {
     let (exec, calls) = warehouse(Script::default());
-    let r = fetch_readings(&layer_with(PROMO_LOG), &*exec, &cross_view_ask()).expect("readings");
+    let r = fetch_readings(
+        &layer_with(PROMO_LOG),
+        &*exec,
+        &GroupedFit,
+        &cross_view_ask(),
+    )
+    .expect("readings");
     assert!(
         r.notes.iter().all(|n| !n.contains("promo_log")),
         "{:?}",
@@ -547,9 +557,14 @@ fn a_measure_on_another_view_with_several_dates_is_refused_before_registration()
         "  - name: shipped_on\n    type: date\n    expr: shipped_on\nmeasures:",
     );
     let (exec, _) = warehouse(Script::default());
-    let err = fetch_readings(&layer_with(&two_dates), &*exec, &cross_view_ask())
-        .err()
-        .expect("a refusal, not a warning");
+    let err = fetch_readings(
+        &layer_with(&two_dates),
+        &*exec,
+        &GroupedFit,
+        &cross_view_ask(),
+    )
+    .err()
+    .expect("a refusal, not a warning");
     let OxyError::ValidationError(why) = &err else {
         panic!("expected a validation error, got {err:?}")
     };
@@ -568,9 +583,14 @@ fn a_measure_on_another_view_with_no_date_is_refused_before_registration() {
         "",
     );
     let (exec, _) = warehouse(Script::default());
-    let err = fetch_readings(&layer_with(&dateless), &*exec, &cross_view_ask())
-        .err()
-        .expect("a refusal, not a warning");
+    let err = fetch_readings(
+        &layer_with(&dateless),
+        &*exec,
+        &GroupedFit,
+        &cross_view_ask(),
+    )
+    .err()
+    .expect("a refusal, not a warning");
     assert!(
         matches!(&err, OxyError::ValidationError(why)
             if why.contains("`promo_log`") && why.contains("no date or datetime dimension")),
