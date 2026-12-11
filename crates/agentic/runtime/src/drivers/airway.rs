@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::airway::backfill::{BackfillRangeInfo, ChunkGranularity, CoverageReport};
 use crate::airway::change_check::{ChangeCheck, ChangeCheckRequest, LiveColumnReads};
 use crate::airway::preview::{
-    PlanSampleError, PlanSampleRequest, PlannedSample, PreviewSampleRequest,
+    PlanSampleError, PlanSampleRequest, PlannedSample, PreviewSampleRequest, SampleComparison,
 };
 use crate::airway::reset::{ClearedCursors, CursorScope, ResetCursorsError, ResetSchemaError};
 use crate::airway::{AirwayLease, AirwayRunError, AirwayRunSummary};
@@ -130,6 +130,15 @@ pub trait AirwayRuns: Send + Sync {
         &self,
         request: PlanSampleRequest,
     ) -> Result<PlannedSample, PlanSampleError>;
+
+    /// `preview::compare::compare_sample`: the sample of `pipeline` in
+    /// preview `preview_key`, its stored schema compared with production's.
+    async fn compare_sample(
+        &self,
+        workspace_id: Uuid,
+        preview_key: &str,
+        pipeline: &str,
+    ) -> Result<SampleComparison, String>;
 
     /// `backfill::create_backfill_range`: the new range's id.
     async fn create_backfill_range(&self, range: CreateBackfillRange) -> Result<Uuid, DbErr>;

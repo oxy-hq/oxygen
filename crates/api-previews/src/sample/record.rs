@@ -1,8 +1,8 @@
 //! What a sample leaves behind, recorded for the preview: its tables in the
 //! shadow map (`workspace_preview_tables`, `state = 'sample'`) — which is what
 //! the TTL drop may drop and what later preview runs read instead of live — and
-//! its stored schema compared with production's (`schema_compat::
-//! compare_schemas`, the empirical half of the change check).
+//! its stored schema compared with production's (`AirwayRuns::
+//! compare_sample`, the empirical half of the change check).
 //!
 //! Tables are recorded twice: as the load is about to start (the
 //! `destination_load_started` event names them, so a sample that dies mid-load
@@ -12,12 +12,10 @@
 //! schema; one made but never recorded keeps its schema from being dropped
 //! (left, and warned about), never dropped by mistake.
 
-use agentic_airway::WriteDisposition;
-use agentic_airway::preview::scoped_pipeline_name;
-use agentic_airway::schema_compat::{self, Finding, PipelineCheck, Schema, compare_schemas};
 use agentic_runtime::airway::change_check::Verdict;
+use agentic_runtime::drivers::AirwayRuns;
 use airhouse::preview_sql::ShadowState;
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
+use sea_orm::DatabaseConnection;
 use serde::Serialize;
 use uuid::Uuid;
 
@@ -68,32 +66,32 @@ pub async fn record_tables(
         .map_err(|e| format!("recording the sample's tables: {e}"))
 }
 
-/// Compare the sample's stored schema with production's and record its
-/// tables (module doc).
+/// Compare the sample's stored schema with production's, through `airway`,
+/// and record its tables (module doc).
 pub async fn record_sample(
     db: &DatabaseConnection,
+    airway: &dyn AirwayRuns,
     at: &Recorded<'_>,
 ) -> Result<SampleReport, String> {
-    let preview_pipeline = scoped_pipeline_name(at.preview_key, at.pipeline);
-    let sample = stored_schema(db, at.workspace_id, &preview_pipeline).await?;
-    let live = stored_schema(db, at.workspace_id, at.pipeline).await?;
-    let findings = match (&live, &sample) {
-        (Some(live), Some(sample)) => compare_schemas(live, sample),
-        _ => Vec::new(),
-    };
-    let compared = live.is_some() && sample.is_some();
-    let mut tables: Vec<String> = sample
-        .as_ref()
-        .map(|s| s.tables.keys().cloned().collect())
-        .unwrap_or_default();
-    tables.sort();
-    if let (Some(dataset), Some(sample)) = (at.dataset, &sample) {
+    let compared = airway
+        .compare_sample(at.workspace_id, at.preview_key, at.pipeline)
+        .await?;
+    let tables: Vec<String> = compared
+        .tables
+        .iter()
+        .flatten()
+        .map(|t| t.name.clone())
+        .collect();
+    if let (Some(dataset), Some(sampled)) = (at.dataset, &compared.tables) {
         let raw = format!("{dataset}_raw");
         let mut entries = Vec::new();
-        for (name, table) in &sample.tables {
-            entries.push(((dataset.to_string(), name.clone()), ShadowState::Sample));
-            if table.write_disposition == WriteDisposition::Replacing {
-                entries.push(((raw.clone(), name.clone()), ShadowState::Sample));
+        for table in sampled {
+            entries.push((
+                (dataset.to_string(), table.name.clone()),
+                ShadowState::Sample,
+            ));
+            if table.replacing {
+                entries.push(((raw.clone(), table.name.clone()), ShadowState::Sample));
             }
         }
         entries.sort_by(|a, b| a.0.cmp(&b.0));
@@ -103,54 +101,10 @@ pub async fn record_sample(
     }
     Ok(SampleReport {
         pipeline: at.pipeline.to_string(),
-        preview_pipeline,
+        preview_pipeline: compared.preview_pipeline,
         tables,
-        compared_with_live: compared,
-        verdict: compared.then(|| verdict(PipelineCheck::from_findings(findings.clone()).verdict)),
-        findings: findings.iter().map(view).collect(),
+        compared_with_live: compared.compared_with_live,
+        verdict: compared.verdict,
+        findings: compared.findings.iter().map(FindingView::from).collect(),
     })
-}
-
-/// A finding as the change check's report shows it.
-fn view(f: &Finding) -> FindingView {
-    FindingView {
-        kind: f.kind(),
-        verdict: verdict(f.verdict()),
-        detail: f.detail(),
-        prod_action: f.prod_action().map(str::to_string),
-    }
-}
-
-fn verdict(v: schema_compat::Verdict) -> Verdict {
-    match v {
-        schema_compat::Verdict::Additive => Verdict::Additive,
-        schema_compat::Verdict::Warning => Verdict::Warning,
-        schema_compat::Verdict::NeedsReset => Verdict::NeedsReset,
-    }
-}
-
-/// `airway_workspace_pipeline_state.schema_json` for `(workspace, name)`.
-pub(super) async fn stored_schema(
-    db: &DatabaseConnection,
-    workspace_id: Uuid,
-    name: &str,
-) -> Result<Option<Schema>, String> {
-    let row = db
-        .query_one_raw(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            "SELECT schema_json FROM airway_workspace_pipeline_state \
-             WHERE workspace_id = $1 AND pipeline_name = $2",
-            [workspace_id.into(), name.into()],
-        ))
-        .await
-        .map_err(|e| format!("reading the stored schema of {name}: {e}"))?;
-    let Some(row) = row else {
-        return Ok(None);
-    };
-    let json: Option<serde_json::Value> = row
-        .try_get("", "schema_json")
-        .map_err(|e| format!("reading the stored schema of {name}: {e}"))?;
-    json.map(serde_json::from_value)
-        .transpose()
-        .map_err(|e| format!("the stored schema of {name} does not parse: {e}"))
 }

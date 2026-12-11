@@ -2,9 +2,11 @@
 //! `agentic_airway::preview::{PreviewSample, SampleWindow}`, mirrored field for
 //! field (depth agentic-4, B1), and its submit-time plan,
 //! `agentic_airway::preview::{RequestedWindow, plan::PlannedSample}` and the
-//! refusal as its code and text (domain backlog PV-C). `agentic-pipeline`'s
+//! refusal as its code and text, and a finished sample's comparison with
+//! production, `agentic_airway::preview::compare` (domain backlog PV-C). `agentic-pipeline`'s
 //! `drivers` maps them. The sandbox source is already the runtime's.
 
+use crate::airway::change_check::{ChangeFinding, Verdict};
 use crate::preview_sample::SandboxSource;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -92,4 +94,26 @@ pub enum PlanSampleError {
     Refused(SampleRefusal),
     /// Production's stored schema could not be read.
     Internal(String),
+}
+
+/// One table a sample's stored schema holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SampleTable {
+    pub name: String,
+    /// Loaded as `replacing`, so it has a `<dataset>_raw` buffer too.
+    pub replacing: bool,
+}
+
+/// What a finished sample left, against production.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SampleComparison {
+    /// `preview:<key>:<name>`, which the sample's rows are keyed by.
+    pub preview_pipeline: String,
+    /// The sample's stored schema's tables, by name; `None` when it has none.
+    pub tables: Option<Vec<SampleTable>>,
+    /// Production and the sample both had a stored schema to compare.
+    pub compared_with_live: bool,
+    /// The worst finding's verdict; `None` when nothing was compared.
+    pub verdict: Option<Verdict>,
+    pub findings: Vec<ChangeFinding>,
 }

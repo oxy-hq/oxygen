@@ -88,6 +88,7 @@ fn engine(finish: Option<TaskOutcome>) -> (ExecutingTask, CancellationToken) {
 fn watched(after: Duration) -> Watched {
     Watched {
         db: sea_orm::DatabaseConnection::default(),
+        airway: agentic_pipeline::drivers::PipelineDrivers::detached().airway,
         workspace_id: uuid::Uuid::nil(),
         preview_key: "feat_x_abc123".into(),
         run_id: "r".into(),

@@ -383,7 +383,9 @@ async fn a_finished_sample_is_compared_with_live_and_its_tables_recorded() {
         pipeline: "orders_api",
         dataset: Some("raw_orders"),
     };
-    let report = record_sample(&fx.db, &at).await.expect("recorded");
+    let report = record_sample(&fx.db, crate::airway_port(&fx.db).as_ref(), &at)
+        .await
+        .expect("recorded");
     assert_eq!(report.preview_pipeline, preview_name);
     assert_eq!(
         report.tables,

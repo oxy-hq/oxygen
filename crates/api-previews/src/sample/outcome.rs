@@ -11,11 +11,13 @@
 //! `Done` sample's are recorded again from its stored schema, and its metadata
 //! carries its compare with live under `sample` ([`super::record`]).
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
 use agentic_core::hub_task::spawn_with_hub;
+use agentic_runtime::drivers::AirwayRuns;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -26,6 +28,8 @@ use super::record::{Recorded, record_sample, record_tables};
 /// Everything [`watch`] needs to record the sample it watches.
 pub(super) struct Watched {
     pub db: DatabaseConnection,
+    /// The airway driver port a finished sample is compared through.
+    pub airway: Arc<dyn AirwayRuns>,
     pub workspace_id: uuid::Uuid,
     pub preview_key: String,
     pub run_id: String,
@@ -138,7 +142,7 @@ async fn settle(watched: &Watched, outcome: Option<TaskOutcome>, cut: bool) -> T
     };
     match cut_by {
         Ok((metadata, cut_by)) => {
-            let recorded = record_sample(&watched.db, &watched.at()).await;
+            let recorded = record_sample(&watched.db, watched.airway.as_ref(), &watched.at()).await;
             done(watched, metadata, recorded, cut_by)
         }
         Err(outcome) => outcome,

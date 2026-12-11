@@ -84,6 +84,7 @@ impl TaskExecutor for PreviewAirwaySampleExecutor {
         };
         let watched = Watched {
             db: self.db.clone(),
+            airway: Arc::clone(&self.airway),
             workspace_id: row.workspace_id,
             preview_key: row.preview_key,
             run_id,

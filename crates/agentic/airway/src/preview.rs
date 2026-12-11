@@ -26,6 +26,7 @@ use crate::config::RESERVED_NAME_PREFIX;
 pub use crate::task_spec::WINDOWED_BACKFILL_KINDS;
 
 mod apply;
+pub mod compare;
 pub mod plan;
 #[cfg(test)]
 mod plan_tests;

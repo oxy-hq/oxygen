@@ -30,7 +30,6 @@ entity = { workspace = true }
 # with; `preview-registry`: the preview namespace and the shadow map
 # (`sample::record`).
 airhouse = { workspace = true, features = ["admin", "preview-registry"] }
-agentic-airway = { workspace = true }
 agentic-connector = { workspace = true, features = ["preview-airhouse"] } # the preview connector, its ports and values (domain S3-7)
 agentic-core = { workspace = true }
 # The Airway spec a sample's submit reads its pipeline's name, kind and
@@ -62,6 +61,10 @@ urlencoding = { workspace = true }
 duckdb = { workspace = true }
 
 [dev-dependencies]
+# The ceiling case holds a sample's single-flight lease through Airway's entity
+# (`preview_samples::ceiling`). `src/` reaches Airway only through the
+# `AirwayRuns` driver port since PV-C.
+agentic-airway = { workspace = true }
 # The integration tests drive `run_automation_step` and its config types.
 agentic-automation = { workspace = true }
 # The tests build the preview platform the runs execute on through oxy-server's
