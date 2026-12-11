@@ -108,6 +108,11 @@ t0 = [
   # report's rows; the driver ports in later PRs), so another domain names it
   # without the custom-apps core. Base libraries only, no exceptions.
   "oxy-custom-apps-contracts",
+  # oxy-slack-contracts (Slack contracts PR1): the Slack domain's driver ports
+  # (a DM to a person, a post to a channel), so notifications and insights
+  # delivery reach the org's Slack without the Slack core. Base libraries only,
+  # no exceptions.
+  "oxy-slack-contracts",
   # oxy-sql-rules came in with domain A1 (user decision 2026-12-02): the SQL
   # rules contract (`sql_parse`, `sql_rules`, `sql_retarget`, `preview_sql`
   # but its registry, and `app_schema`), down from `airhouse` and
@@ -360,9 +365,7 @@ allowed = [
   "oxy-api-custom-apps-agent -> oxy-metric-monitoring",  # fix: metric tree is a separate product: stays until a third consumer justifies extraction
   "oxy-api-custom-apps-agent -> oxy-previews",  # fix: previews orchestration: ACL port or move
   "oxy-api-identity -> oxy-custom-apps",  # fix: env_resolve behind the LiveBuilds port (the invalidation port is in), then platform_access and the legacy-admins warning to oxy-access
-  "oxy-api-metric-monitoring -> oxy-slack",  # fix: OrgSecretStore to a kernel secrets port; delivery goes through the notifications ACL port
   "oxy-api-notifications -> oxy-custom-apps",  # fix: env_resolve to oxy-host-dispatch; agent_built goes with the custom-apps split
-  "oxy-api-notifications -> oxy-slack",  # fix: treat Slack as a channel inside the notifications domain, or an ACL port
   "oxy-api-previews -> agentic-airway",  # fix: extend the AirwayRuns driver port with mirrored types (check_change, plan_sample, compare_sample, live_columns)
 ]
 

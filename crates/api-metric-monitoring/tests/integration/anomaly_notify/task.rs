@@ -1,8 +1,14 @@
-//! The edges of the feature: the request Slack receives, the task a scan
-//! queues, and the executor that runs it.
+//! The edges of the feature: what the Slack destination posts, the task a
+//! scan queues, and the executor that runs it.
+//!
+//! The post goes through the Slack domain's `SlackChannels` port, so the
+//! destination is handed a poster that records what it was asked to post.
+//! The request Slack itself receives is the port's adapter's, pinned in
+//! `oxy-api-slack` (`slack_channel_post`).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use super::{CHANNEL, HEADING, Row, central_db, claims, due, seed};
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
 use agentic_runtime::run_queue::DurableRunQueue;
@@ -13,21 +19,64 @@ use oxy_api_metric_monitoring::anomaly_notify::executor::{AnomalyNotifyExecutor,
 use oxy_metric_monitoring::notify::{ANOMALY_NOTIFY_KIND, enqueue_if_due};
 use oxy_metric_monitoring::notify::{Heading, announce, ledger};
 use oxy_metric_monitoring::{NotifyConfig, Severity};
-use oxy_slack_client::SlackClient;
+use oxy_slack_contracts::SlackError;
+use oxy_slack_contracts::channels::{
+    ChannelPostError, ChannelRefusal, SlackChannelPoster, SlackChannels,
+};
 use sea_orm::ActiveValue::Set;
 use sea_orm::{ActiveModelTrait, DatabaseConnection, DbBackend, FromQueryResult, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;
-use wiremock::matchers::{header, method, path};
-use wiremock::{Mock, MockServer, ResponseTemplate};
 
-use super::{CHANNEL, HEADING, Row, central_db, claims, due, seed};
+/// One post the destination asked for: the channel, the text and the blocks.
+type Posted = (String, String, Value);
 
-fn slack_channel(server: &MockServer) -> SlackChannel {
+/// The org's Slack as the port hands it out: records each post, and answers
+/// every one with `refusal` when it has one.
+#[derive(Clone, Default)]
+struct Recorder {
+    posts: Arc<Mutex<Vec<Posted>>>,
+    refusal: Option<ChannelPostError>,
+}
+
+#[async_trait::async_trait]
+impl SlackChannelPoster for Recorder {
+    async fn post(
+        &self,
+        channel: &str,
+        text: &str,
+        blocks: &Value,
+    ) -> Result<(), ChannelPostError> {
+        self.posts
+            .lock()
+            .unwrap()
+            .push((channel.into(), text.into(), blocks.clone()));
+        self.refusal.clone().map_or(Ok(()), Err)
+    }
+}
+
+fn slack_channel(recorder: &Recorder) -> SlackChannel {
     SlackChannel {
-        client: SlackClient::with_base_url(server.uri()),
-        bot_token: "xoxb-test".into(),
+        poster: Box::new(recorder.clone()),
         channel: CHANNEL.into(),
+    }
+}
+
+/// The `SlackChannels` port for an org that has not connected Slack.
+struct NoSlack;
+
+#[async_trait::async_trait]
+impl SlackChannels<DatabaseConnection> for NoSlack {
+    async fn open(
+        &self,
+        _: &DatabaseConnection,
+        _: Uuid,
+    ) -> Result<Option<Box<dyn SlackChannelPoster>>, SlackError> {
+        Ok(None)
+    }
+
+    fn links_base_url(&self) -> Option<String> {
+        None
     }
 }
 
@@ -36,55 +85,47 @@ async fn slack_receives_the_message_as_the_orgs_app() {
     let db = central_db().await;
     let workspace = Uuid::new_v4();
     seed(&db, Row::due(workspace, Uuid::new_v4())).await;
-    let server = MockServer::start().await;
-    Mock::given(method("POST"))
-        .and(path("/chat.postMessage"))
-        .and(header("authorization", "Bearer xoxb-test"))
-        .respond_with(ResponseTemplate::new(200).set_body_json(json!({ "ok": true })))
-        .expect(1)
-        .mount(&server)
-        .await;
+    let slack = Recorder::default();
 
     let heading = Heading {
         workspace_name: "Acme",
         inbox_url: Some("https://app.example.com/acme/workspaces/w/ide/semantic?view=anomalies"),
     };
-    let announced = announce(&db, due(workspace), heading, &slack_channel(&server))
+    let announced = announce(&db, due(workspace), heading, &slack_channel(&slack))
         .await
         .unwrap();
 
     assert_eq!(announced, 1);
-    let requests = server.received_requests().await.expect("recorded requests");
-    let body: Value = requests[0].body_json().expect("a JSON body");
-    assert_eq!(body["channel"], CHANNEL);
-    assert_eq!(body["text"], "1 new insight in Acme");
-    let line = body["blocks"][1]["text"]["text"].as_str().unwrap();
+    let posts = slack.posts.lock().unwrap().clone();
+    assert_eq!(posts.len(), 1, "{posts:?}");
+    let (channel, text, blocks) = &posts[0];
+    assert_eq!(channel, CHANNEL);
+    assert_eq!(text, "1 new insight in Acme");
+    let line = blocks[1]["text"]["text"].as_str().unwrap();
     assert!(line.starts_with("🔴 *Net sales* · store="), "{line}");
     assert!(line.contains("23.4% below expected"), "{line}");
-    let footer = body["blocks"][2]["elements"][0]["text"].as_str().unwrap();
+    let footer = blocks[2]["elements"][0]["text"].as_str().unwrap();
     assert!(footer.contains("|Open the Insights Inbox>"), "{footer}");
     assert!(claims(&db, workspace).await[0].delivered);
 }
 
-/// Slack answers a refusal with HTTP 200 and `ok: false`. That has to fail the
-/// delivery — a client that read the status code would record it as sent and
-/// the insight would never be announced.
+/// A refusal has to fail the delivery and leave the insight due — recorded as
+/// sent, it would never be announced. (That Slack's HTTP 200 `ok: false` is a
+/// refusal is the adapter's to get right: `oxy-api-slack`'s `slack_channel_post`.)
 #[tokio::test]
 async fn a_slack_refusal_fails_the_delivery_and_says_what_to_fix() {
     let db = central_db().await;
     let workspace = Uuid::new_v4();
     seed(&db, Row::due(workspace, Uuid::new_v4())).await;
-    let server = MockServer::start().await;
-    Mock::given(method("POST"))
-        .and(path("/chat.postMessage"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_json(json!({ "ok": false, "error": "not_in_channel" })),
-        )
-        .mount(&server)
-        .await;
+    let slack = Recorder {
+        refusal: Some(ChannelPostError {
+            refusal: ChannelRefusal::NotInChannel,
+            detail: "slack chat.postMessage not ok: not_in_channel".into(),
+        }),
+        ..Recorder::default()
+    };
 
-    let err = announce(&db, due(workspace), HEADING, &slack_channel(&server))
+    let err = announce(&db, due(workspace), HEADING, &slack_channel(&slack))
         .await
         .expect_err("ok:false is a refusal");
 
@@ -214,6 +255,7 @@ async fn the_executor_refuses_what_is_not_its_task() {
     let db = central_db().await;
     let executor = AnomalyNotifyExecutor {
         notices: super::platform_notices(),
+        slack: Arc::new(NoSlack),
         db,
     };
     let payload = json!({ "workspace_id": Uuid::new_v4(), "notify": notify_block() });
@@ -243,6 +285,7 @@ async fn a_task_for_a_vanished_workspace_ends_failed_rather_than_hanging() {
     let db = central_db().await;
     let executor = AnomalyNotifyExecutor {
         notices: super::platform_notices(),
+        slack: Arc::new(NoSlack),
         db,
     };
     let payload = json!({ "workspace_id": Uuid::new_v4(), "notify": notify_block() });

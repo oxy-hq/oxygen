@@ -32,6 +32,7 @@
 pub mod blocks;
 pub mod boot;
 pub mod chart_render;
+pub mod delivery;
 pub mod error;
 pub mod events;
 pub mod home;

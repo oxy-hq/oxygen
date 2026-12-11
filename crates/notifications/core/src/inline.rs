@@ -15,22 +15,23 @@
 //! not ask for delivery — still writes the inbox row, which is the contract;
 //! the skipped delivery is logged at `warn`.
 
-use std::future::Future;
-use std::pin::Pin;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
+use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 /// Delivers one send now and describes what happened, for the caller's log.
-pub type InlineDeliver =
-    for<'a> fn(&'a DatabaseConnection, Uuid) -> Pin<Box<dyn Future<Output = String> + Send + 'a>>;
+#[async_trait]
+pub trait InlineDeliver: Send + Sync {
+    async fn deliver(&self, db: &DatabaseConnection, send_id: Uuid) -> String;
+}
 
-static DELIVER: OnceLock<InlineDeliver> = OnceLock::new();
+static DELIVER: OnceLock<Arc<dyn InlineDeliver>> = OnceLock::new();
 
 /// Install the transport for this process. First install wins; the
-/// composition root hands in one function, so a second is the same one.
-pub fn install(deliver: InlineDeliver) {
+/// composition root hands in one transport, so a second is the same one.
+pub fn install(deliver: Arc<dyn InlineDeliver>) {
     let _ = DELIVER.set(deliver);
 }
 
@@ -43,7 +44,7 @@ pub fn installed() -> bool {
 /// inbox row stands alone and this says so.
 pub async fn deliver(db: &DatabaseConnection, send_id: Uuid) -> String {
     match DELIVER.get() {
-        Some(deliver) => deliver(db, send_id).await,
+        Some(deliver) => deliver.deliver(db, send_id).await,
         None => {
             tracing::warn!(
                 send = %send_id,

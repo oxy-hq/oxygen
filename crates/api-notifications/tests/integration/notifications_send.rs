@@ -265,6 +265,7 @@ async fn notifications_send_keeps_content_in_the_orgs_store() {
         let sent = send(
             &fx.db,
             &agentic_runtime::run_queue::DurableRunQueue,
+            &crate::NoSlack,
             outgoing(fx.org_id, &w, vec![w.member, w.teammate]),
         )
         .await
@@ -341,6 +342,7 @@ async fn notifications_send_dedupes_a_repeated_key() {
         let first = send(
             &fx.db,
             &agentic_runtime::run_queue::DurableRunQueue,
+            &crate::NoSlack,
             out.clone(),
         )
         .await
@@ -348,6 +350,7 @@ async fn notifications_send_dedupes_a_repeated_key() {
         let again = send(
             &fx.db,
             &agentic_runtime::run_queue::DurableRunQueue,
+            &crate::NoSlack,
             out.clone(),
         )
         .await
@@ -358,9 +361,14 @@ async fn notifications_send_dedupes_a_repeated_key() {
 
         // The scope is the environment too: staging's key is not production's.
         out.environment = "staging".into();
-        let staging = send(&fx.db, &agentic_runtime::run_queue::DurableRunQueue, out)
-            .await
-            .expect("staging");
+        let staging = send(
+            &fx.db,
+            &agentic_runtime::run_queue::DurableRunQueue,
+            &crate::NoSlack,
+            out,
+        )
+        .await
+        .expect("staging");
         assert!(!staging.deduplicated);
         assert_ne!(staging.id, first.id);
     })
@@ -393,11 +401,12 @@ async fn notifications_send_delivers_each_channel_once_and_honours_mutes() {
         let sent = send(
             &fx.db,
             &agentic_runtime::run_queue::DurableRunQueue,
+            &crate::NoSlack,
             outgoing(fx.org_id, &w, vec![w.member, w.teammate]),
         )
         .await
         .expect("send");
-        let first = deliver_send(&fx.db, sent.id).await;
+        let first = deliver_send(&fx.db, sent.id, &crate::NoSlack).await;
         assert_eq!(first.failed, 0, "{first:?}");
         let rows = signals(&fx.db, sent.id).await;
         let of = |user: Uuid| rows.iter().find(|r| r.user_id == user).unwrap().id;
@@ -414,7 +423,7 @@ async fn notifications_send_delivers_each_channel_once_and_honours_mutes() {
             ("skipped", Some("not_configured"))
         );
 
-        let again = deliver_send(&fx.db, sent.id).await;
+        let again = deliver_send(&fx.db, sent.id, &crate::NoSlack).await;
         assert_eq!((again.sent, again.failed), (0, 0), "{again:?}");
         assert_eq!(
             delivery(&fx.db, of(w.member), "push")
@@ -430,11 +439,12 @@ async fn notifications_send_delivers_each_channel_once_and_honours_mutes() {
         let sent = send(
             &fx.db,
             &agentic_runtime::run_queue::DurableRunQueue,
+            &crate::NoSlack,
             critical,
         )
         .await
         .expect("critical send");
-        deliver_send(&fx.db, sent.id).await;
+        deliver_send(&fx.db, sent.id, &crate::NoSlack).await;
         let row = signals(&fx.db, sent.id).await.remove(0);
         assert_eq!(
             delivery(&fx.db, row.id, "push").await.reason.as_deref(),
@@ -455,6 +465,7 @@ async fn notifications_send_refuses_an_org_with_no_store() {
         let err = send(
             &fx.db,
             &agentic_runtime::run_queue::DurableRunQueue,
+            &crate::NoSlack,
             outgoing(org, &w, vec![w.member]),
         )
         .await

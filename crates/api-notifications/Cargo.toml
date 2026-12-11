@@ -19,8 +19,9 @@ oxy-notifications = { workspace = true }  # the notifications domain this surfac
 oxy-custom-apps = { workspace = true }     # an app's environments and live build
 oxy-oltp = { workspace = true }            # the org's inbox store
 oxy-host-dispatch = { workspace = true }  # the notifications `AppHosts` port's adapter (domain S2)
-oxy-slack-client = { workspace = true }
-oxy-slack = { workspace = true }         # installation, links, link-by-email
+# The Slack domain's DM port (Slack contracts PR1): who a recipient is in Slack,
+# the first-time lookup and the post are oxy-slack's, which oxy-server hands in.
+oxy-slack-contracts = { workspace = true }
 oxy-platform = { workspace = true }          # database client
 oxy-authn = { workspace = true }            # AuthenticatedUserExtractor, device-login codes
 # The one authority that decides who runs a workspace (`Action::FactoryUse`), which
@@ -76,7 +77,6 @@ agentic-analytics = { workspace = true }
 agentic-automation = { workspace = true }
 agentic-connector = { workspace = true }
 oxy-airlayer-compat = { workspace = true }
-wiremock = { workspace = true }            # slack_notify_dm: a fake Slack
 oxy-cameras = { workspace = true }
 tempfile = { workspace = true }
 oxy-test-utils = { workspace = true }      # the harness takes its Postgres from here

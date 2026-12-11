@@ -199,7 +199,10 @@ impl BootHost for WorkerComposition {
         // `require_and_install` already refused a worker without the hooks.
         Ok(matches!(
             self.seams.notifications,
-            Some(hooks) if !(hooks.install)(crate::runtime_host::run_queue())
+            Some(hooks) if !(hooks.install)(
+                crate::runtime_host::run_queue(),
+                crate::slack_ports::slack_direct_messages(),
+            )
         ))
     }
 

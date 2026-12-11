@@ -20,9 +20,12 @@
 //!   per person (`settings::summary`).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use entity::{notification_sends, notifications};
+use oxy_slack_contracts::dm::SlackDirectMessages;
 use sea_orm::{
     ColumnTrait, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, Statement,
@@ -93,18 +96,27 @@ impl DeliveryReport {
 /// the platform-notice write path below this surface delivers a send that has
 /// no workspace to queue under through it. Installed at boot by `oxy serve` and
 /// `oxy worker`, which refuse to start without it.
-pub fn deliver_inline(
-    db: &DatabaseConnection,
-    send_id: Uuid,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = String> + Send + '_>> {
-    Box::pin(async move { format!("{:?}", deliver_send(db, send_id).await) })
+pub struct InlineDelivery {
+    /// The Slack domain's DM port, as the delivery executor has it.
+    pub slack: Arc<dyn SlackDirectMessages<DatabaseConnection>>,
+}
+
+#[async_trait]
+impl oxy_notifications::inline::InlineDeliver for InlineDelivery {
+    async fn deliver(&self, db: &DatabaseConnection, send_id: Uuid) -> String {
+        format!("{:?}", deliver_send(db, send_id, self.slack.as_ref()).await)
+    }
 }
 
 /// Deliver send `send_id` to everyone it was sent to. Never fails: what went
 /// wrong is in the report, and a report with `failed > 0` fails the task so
-/// the queue retries.
-pub async fn deliver_send(db: &DatabaseConnection, send_id: Uuid) -> DeliveryReport {
-    match deliver(db, send_id).await {
+/// the queue retries. `slack` is the Slack domain's DM port.
+pub async fn deliver_send(
+    db: &DatabaseConnection,
+    send_id: Uuid,
+    slack: &dyn SlackDirectMessages<DatabaseConnection>,
+) -> DeliveryReport {
+    match deliver(db, send_id, slack).await {
         Ok(report) => report,
         Err(e) => {
             tracing::warn!(%send_id, error = %e, "notification delivery could not run");
@@ -117,7 +129,11 @@ pub async fn deliver_send(db: &DatabaseConnection, send_id: Uuid) -> DeliveryRep
     }
 }
 
-async fn deliver(db: &DatabaseConnection, send_id: Uuid) -> Result<DeliveryReport, String> {
+async fn deliver(
+    db: &DatabaseConnection,
+    send_id: Uuid,
+    slack: &dyn SlackDirectMessages<DatabaseConnection>,
+) -> Result<DeliveryReport, String> {
     let send = notification_sends::Entity::find_by_id(send_id)
         .one(db)
         .await
@@ -141,7 +157,7 @@ async fn deliver(db: &DatabaseConnection, send_id: Uuid) -> Result<DeliveryRepor
     let people = People::load(db, &send, &info, &users)
         .await
         .map_err(|e| format!("load settings: {e}"))?;
-    let channels = Channels::load(db, &send, &signals, &info).await?;
+    let channels = Channels::load(db, &send, &signals, &info, slack).await?;
     let kind = KindFacts::of(&info, send.critical);
     let now = Utc::now();
     let mut held = Vec::new();

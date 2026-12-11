@@ -33,11 +33,9 @@ agentic-core = { workspace = true }            # the delivery task's spec and ou
 async-trait = { workspace = true }
 futures = { workspace = true }
 tokio-util = { workspace = true }
-oxy-slack = { workspace = true }               # the org's Slack installation (insights delivery)
-oxy-slack-client = { workspace = true }        # the channel post
-# The bot token's org-secrets adapter (`anomaly_notify::slack_secrets`); the tests'
-# shared harness also installs its platform port per test database.
-oxy-platform = { workspace = true }
+# Insights delivery's channel post: the Slack domain's `SlackChannels` driver
+# port, which oxy-server hands in (Slack contracts PR1).
+oxy-slack-contracts = { workspace = true }
 axum = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 sea-orm = { workspace = true }
@@ -51,6 +49,8 @@ oxy-config = { workspace = true } # ScanDir
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests' shared harness installs its platform port per test database.
+oxy-platform = { workspace = true }
 # The tests' `PlatformNotices`: the real service over the test database, so the
 # people destination's notices land as they do in production.
 oxy-notifications = { workspace = true }
@@ -85,7 +85,6 @@ url = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }
-wiremock = { workspace = true }          # the insights delivery's Slack, mocked
 oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 
 [lints]

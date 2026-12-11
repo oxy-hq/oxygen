@@ -19,6 +19,8 @@ oxy-access = { workspace = true }       # the OrgAdmin role guard, OrgContextExt
 oxy-surface-core = { workspace = true }  # the router sub-states (`sub_states`), PreaggCacheCtx
 oxy-slack = { workspace = true }     # config, installations, user links (shared with notifications)
 oxy-slack-client = { workspace = true }
+# The channel refusals its `delivery::ClientPoster` sorts Slack's answers into.
+oxy-slack-contracts = { workspace = true }
 # The run-output vocabulary (events, outputs, content blocks, the renderer), down
 # from `oxy` in domain S7.
 oxy-exec-types = { workspace = true }
@@ -81,6 +83,7 @@ oxy-compile-runtime = { workspace = true }
 # dev-dependency only, the crate's own code names the ports in agentic-runtime.
 agentic-pipeline = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
+wiremock = { workspace = true }  # slack_notify_dm: a fake Slack
 tower = { workspace = true, features = ["util"] }
 oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 

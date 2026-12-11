@@ -8,8 +8,10 @@
 //! only that clause keeps out, beside a control that must come through.
 //!
 //! Slack is the one external boundary. Most cases hand `announce` a recorder;
-//! two drive the real `SlackChannel` at a mock server, so the request Slack
-//! would receive is asserted rather than assumed.
+//! two hand the real `SlackChannel` a recording poster in place of the Slack
+//! domain's `SlackChannels` port, so what it asks Slack to post is asserted
+//! rather than assumed (the request itself is pinned at the port's adapter,
+//! `oxy-api-slack`'s `slack_channel_post`).
 //!
 //! Own database per test through `common::fresh_db`, so this sits in
 //! `db-per-test` with the rest of the group.

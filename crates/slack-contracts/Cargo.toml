@@ -1,0 +1,23 @@
+[package]
+name = "oxy-slack-contracts"
+version.workspace = true
+authors.workspace = true
+description = "The Slack domain's driver ports, in the kernel: what another domain asks of an org's Slack (a direct message to a person, a post to a channel). Pure: no database, no I/O, no internal crate"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# A kernel crate (T0, scripts/ci/crate-layers.toml): vocabulary only, so it names
+# no internal crate and takes only `[kernel] base` libraries (no exceptions).
+# The domain core, `oxy-slack`, implements the ports (`delivery::SlackDelivery`).
+[dependencies]
+# The driver ports are async traits behind `Arc<dyn _>`.
+async-trait = { workspace = true }
+# A message's Block Kit blocks.
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[lints]
+workspace = true

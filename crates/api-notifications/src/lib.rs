@@ -119,9 +119,7 @@ pub mod send;
 pub mod settings;
 #[cfg(debug_assertions)]
 mod simulator_push;
-pub mod slack_directory;
 pub mod slack_dm;
-pub mod slack_secrets;
 pub mod stream;
 pub mod task;
 pub mod test_notice;
@@ -133,8 +131,10 @@ use std::sync::Arc;
 use axum::Router;
 use axum::routing::{get, patch, post};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
+use oxy_slack_contracts::dm::SlackDirectMessages;
 use oxy_surface_core::seams::{NotificationsSeam, TaskSeam};
 use oxy_surface_core::sub_states::SemanticCaches;
+use sea_orm::DatabaseConnection;
 
 /// The notification routes, relative to the `/api` root — moved out of
 /// `oxy-app`'s `build_global_routes` with their paths unchanged.
@@ -286,6 +286,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(task::NotificationDeliverExecutor {
                     db: deps.db.clone(),
+                    slack: deps.slack_messages.clone(),
                 })
             },
         },
@@ -317,9 +318,14 @@ pub fn seam() -> NotificationsSeam {
 /// notices, and the push transports; whether any push transport is configured.
 ///
 /// `queue` is the kernel `RunQueue` the observers' notices are delivered
-/// through: oxy-server's one adapter, handed in through the seam.
-fn install_process_hooks(queue: Arc<oxy_notifications::ports::DeliveryQueue>) -> bool {
-    oxy_notifications::inline::install(delivery::deliver_inline);
+/// through, and `slack` the Slack domain's DM port the inline transport
+/// delivers through: oxy-server's one adapter and implementation, handed in
+/// through the seam.
+fn install_process_hooks(
+    queue: Arc<oxy_notifications::ports::DeliveryQueue>,
+    slack: Arc<dyn SlackDirectMessages<DatabaseConnection>>,
+) -> bool {
+    oxy_notifications::inline::install(Arc::new(delivery::InlineDelivery { slack }));
     // The run notices themselves are not installed here: they are
     // `run_observers`, which the host hands every `RuntimeState` it builds.
     // What stays process-wide is the request route's observer, for a run that

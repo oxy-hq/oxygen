@@ -3,7 +3,8 @@
 //! [`Channels::load`] reads everything a run needs in a handful of queries —
 //! device tokens, addresses, Slack links, the content — so the per-recipient
 //! loop in [`super::delivery`] does no lookups of its own, except Slack's
-//! first-time lookup of an unlinked member by email ([`super::slack_dm`]).
+//! first-time lookup of an unlinked member by email, which the Slack domain
+//! makes behind its driver port ([`SlackDirectMessages`]).
 //! Content is read from the org's store only when email or Slack needs it: a
 //! push carries none.
 
@@ -12,7 +13,7 @@ use std::sync::Arc;
 
 use entity::{device_tokens, notification_sends, notifications, organizations, users};
 use oxy_oltp::inbox::{self, InboxMessage};
-use oxy_slack_client::SlackClient;
+use oxy_slack_contracts::dm::{SlackDirectMessages, SlackDmRun};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
@@ -23,7 +24,7 @@ use super::delivery::Channel;
 use super::platform::render;
 use super::settings::decide::Reason;
 use super::settings::model::DeviceSettings;
-use super::slack_dm::{SlackDm, SlackMessage};
+use super::slack_dm::{self, SlackMessage};
 use oxy_surface_core::emails::app_emailer::{AppEmailer, EmailSendInput};
 
 /// How one channel went for one person. Reasons are fixed codes, stored as-is.
@@ -42,7 +43,7 @@ pub struct Channels {
     /// Present only when the send asked for email.
     email: Option<(AppEmailer, HashMap<Uuid, String>)>,
     /// Present only when the send asked for Slack and the org has it.
-    slack: Option<SlackDm>,
+    slack: Option<Box<dyn SlackDmRun>>,
     content: Option<InboxMessage>,
     url: Option<String>,
     /// Who the notification is from: the app's name, or "Oxygen". Email and
@@ -56,6 +57,7 @@ impl Channels {
         send: &notification_sends::Model,
         signals: &[notifications::Model],
         info: &KindInfo,
+        slack: &dyn SlackDirectMessages<DatabaseConnection>,
     ) -> Result<Self, String> {
         let users: Vec<Uuid> = signals.iter().map(|s| s.user_id).collect();
         let tokens = tokens(db, &users).await?;
@@ -70,7 +72,10 @@ impl Channels {
             None
         };
         let slack = if send.slack {
-            SlackDm::load(db, send.org_id, &users, SlackClient::new()).await?
+            slack
+                .open(db, send.org_id, &users)
+                .await
+                .map_err(|e| e.to_string())?
         } else {
             None
         };
@@ -188,7 +193,7 @@ impl Channels {
             url: self.url.as_deref(),
             sender: &self.sender,
         };
-        dm.send(user, &message).await
+        slack_dm::outcome(dm.send(user, &slack_dm::dm(&message)).await)
     }
 }
 

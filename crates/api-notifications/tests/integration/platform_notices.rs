@@ -134,7 +134,7 @@ async fn platform_notices_mutes_apply_per_kind_and_channel() {
         .await
         .unwrap()
         .unwrap();
-    deliver_send(&db, sent.id.unwrap()).await;
+    deliver_send(&db, sent.id.unwrap(), &crate::NoSlack).await;
     let rows = told(&db, WORKSPACE_READY, &ws.to_string()).await;
     let member = rows.iter().find(|r| r.user_id == org.member).unwrap();
     let owner = rows.iter().find(|r| r.user_id == org.owner).unwrap();

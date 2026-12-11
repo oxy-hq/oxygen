@@ -1,22 +1,24 @@
 //! A notification's Slack DM reaches the right person: a member who never
 //! talked to the bot is found by their email, linked once, and DMed; anyone
-//! who cannot be matched safely is `not_linked`, never someone else.
+//! who cannot be matched safely is `NotLinked`, never someone else.
 //!
-//! Drives [`SlackDm`] against the real database and a wiremock Slack, so the
-//! link it writes and the calls it makes are both observable. Skips when
-//! `OXY_DATABASE_URL` is unset.
+//! Drives the `SlackDirectMessages` port's one implementation (`oxy-slack`'s
+//! `SlackDelivery`, over this crate's adapters) against the real database and
+//! a wiremock Slack, so the link it writes and the calls it makes are both
+//! observable. Out of `oxy-api-notifications` with the implementation (Slack
+//! contracts PR1); the message itself is still that crate's, unit-tested there.
+//! Skips when `OXY_DATABASE_URL` is unset.
 //!
-//! `cargo nextest run -p oxy-api-notifications --test integration -E 'test(slack_notify_dm)'`
+//! `cargo nextest run -p oxy-api-slack --test integration -E 'test(slack_notify_dm)'`
 
 use entity::{org_members, organizations, slack_user_links, users};
-use oxy_api_notifications::channels::ChannelOutcome;
-use oxy_api_notifications::slack_dm::{SlackDm, SlackMessage};
-use oxy_api_notifications::slack_secrets::PlatformOrgSecrets;
-use oxy_oltp::inbox::InboxMessage;
+use oxy_api_slack::delivery::slack_delivery_on;
+use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_platform::db::establish_connection;
 use oxy_slack::installations::{InstallationsService, UpsertInstallation};
 use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};
 use oxy_slack_client::SlackClient;
+use oxy_slack_contracts::dm::{DmOutcome, SlackDirectMessages, SlackDm};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
 };
@@ -158,45 +160,32 @@ async fn dm(server: &MockServer, slack_user: &str, times: u64) {
         .await;
 }
 
-fn content() -> InboxMessage {
-    InboxMessage {
-        id: Uuid::new_v4(),
-        app_id: None,
-        kind: "account_needs_attention".into(),
-        title: "BMG: trust at risk".into(),
-        body: Some("17% of runs failed this week.".into()),
-        link: None,
-        email_subject: None,
-        email_html: None,
-        email_text: None,
+fn message() -> SlackDm {
+    SlackDm {
+        text: "*BMG: trust at risk*\n17% of runs failed this week.".into(),
+        blocks: json!([
+            { "type": "section", "text": { "type": "mrkdwn", "text": "*BMG: trust at risk*" } },
+        ]),
     }
 }
 
-async fn send(org: &Org, server: &MockServer, user: Uuid) -> ChannelOutcome {
+async fn send(org: &Org, server: &MockServer, user: Uuid) -> DmOutcome {
     send_run(org, server, &[user]).await.remove(0)
 }
 
-/// One delivery run to `users`, in order, as `delivery` makes it: one
-/// [`SlackDm`] for the whole send.
-async fn send_run(org: &Org, server: &MockServer, users: &[Uuid]) -> Vec<ChannelOutcome> {
-    let dm = SlackDm::load(
-        &org.db,
-        org.id,
-        users,
-        SlackClient::with_base_url(server.uri()),
-    )
-    .await
-    .expect("load")
-    .expect("the org has Slack");
-    let content = content();
-    let message = SlackMessage {
-        content: &content,
-        url: Some("https://app.example/customer-apps/o/a/?account=1"),
-        sender: "Accounts Insight",
-    };
+/// One delivery run to `users`, in order, as notifications' delivery makes it:
+/// one opened run for the whole send.
+async fn send_run(org: &Org, server: &MockServer, users: &[Uuid]) -> Vec<DmOutcome> {
+    let delivery = slack_delivery_on(SlackClient::with_base_url(server.uri()));
+    let run = delivery
+        .open(&org.db, org.id, users)
+        .await
+        .expect("load")
+        .expect("the org has Slack");
+    let message = message();
     let mut out = Vec::new();
     for user in users {
-        out.push(dm.send(*user, &message).await);
+        out.push(run.send(*user, &message).await);
     }
     out
 }
@@ -230,13 +219,13 @@ async fn a_member_who_never_talked_to_the_bot_is_found_by_email_once_and_dmed() 
     .await;
     dm(&server, &slack_user, 2).await;
 
-    assert_eq!(send(&org, &server, member).await, ChannelOutcome::Sent);
+    assert_eq!(send(&org, &server, member).await, DmOutcome::Sent);
     let link = link_of(&org, member).await.expect("linked");
     assert_eq!(link.slack_user_id, slack_user);
     assert_eq!(link.link_method, "email_lookup");
 
     // The next notification goes through the saved link: no second lookup.
-    assert_eq!(send(&org, &server, member).await, ChannelOutcome::Sent);
+    assert_eq!(send(&org, &server, member).await, DmOutcome::Sent);
     server.verify().await;
 }
 
@@ -258,14 +247,8 @@ async fn someone_not_in_slack_is_not_linked_and_not_looked_up_again_within_the_h
     )
     .await;
 
-    assert_eq!(
-        send(&org, &server, member).await,
-        ChannelOutcome::Skipped("not_linked")
-    );
-    assert_eq!(
-        send(&org, &server, member).await,
-        ChannelOutcome::Skipped("not_linked")
-    );
+    assert_eq!(send(&org, &server, member).await, DmOutcome::NotLinked);
+    assert_eq!(send(&org, &server, member).await, DmOutcome::NotLinked);
     assert!(link_of(&org, member).await.is_none());
     server.verify().await;
 }
@@ -289,10 +272,7 @@ async fn a_bot_or_a_slack_account_linked_to_someone_else_is_never_used() {
         1,
     )
     .await;
-    assert_eq!(
-        send(&org, &server, botted).await,
-        ChannelOutcome::Skipped("not_linked")
-    );
+    assert_eq!(send(&org, &server, botted).await, DmOutcome::NotLinked);
 
     // A Slack account another member linked first, by magic link.
     let (first, _) = seed_user(&org.db).await;
@@ -322,10 +302,7 @@ async fn a_bot_or_a_slack_account_linked_to_someone_else_is_never_used() {
     .await;
     dm(&server, &taken, 0).await;
 
-    assert_eq!(
-        send(&org, &server, second).await,
-        ChannelOutcome::Skipped("not_linked")
-    );
+    assert_eq!(send(&org, &server, second).await, DmOutcome::NotLinked);
     assert!(link_of(&org, second).await.is_none());
     assert_eq!(
         link_of(&org, first).await.expect("kept").slack_user_id,
@@ -352,10 +329,7 @@ async fn nobody_outside_the_org_and_no_install_without_the_scope_is_looked_up() 
         0,
     )
     .await;
-    assert_eq!(
-        send(&org, &server, outsider).await,
-        ChannelOutcome::Skipped("not_linked")
-    );
+    assert_eq!(send(&org, &server, outsider).await, DmOutcome::NotLinked);
 
     // An installation granted before `users:read.email` was requested.
     let old = seed_org("chat:write,users:read").await;
@@ -369,10 +343,7 @@ async fn nobody_outside_the_org_and_no_install_without_the_scope_is_looked_up() 
         0,
     )
     .await;
-    assert_eq!(
-        send(&old, &server, member).await,
-        ChannelOutcome::Skipped("not_linked")
-    );
+    assert_eq!(send(&old, &server, member).await, DmOutcome::NotLinked);
     server.verify().await;
 }
 
@@ -423,11 +394,7 @@ async fn a_rate_limited_lookup_fails_the_delivery_and_stops_the_runs_other_looku
 
     assert_eq!(
         send_run(&org, &server, &[first, second, linked]).await,
-        vec![
-            ChannelOutcome::Failed("provider_error"),
-            ChannelOutcome::Failed("provider_error"),
-            ChannelOutcome::Sent,
-        ],
+        vec![DmOutcome::Failed, DmOutcome::Failed, DmOutcome::Sent,],
         "both unlinked people are left for the retry; the linked one is still told"
     );
     assert!(link_of(&org, first).await.is_none());

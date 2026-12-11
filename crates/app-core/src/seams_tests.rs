@@ -279,7 +279,7 @@ fn missing_notification_hooks_are_a_startup_error() {
     assert!(SurfaceSeams::empty().require_notifications().is_err());
     let seams = SurfaceSeams {
         notifications: Some(NotificationsSeam {
-            install: |_| false,
+            install: |_, _| false,
             after_migrations: || Box::pin(async {}),
         }),
         ..SurfaceSeams::empty()

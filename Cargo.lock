@@ -8457,8 +8457,7 @@ dependencies = [
  "oxy-oltp",
  "oxy-platform",
  "oxy-shared",
- "oxy-slack",
- "oxy-slack-client",
+ "oxy-slack-contracts",
  "oxy-surface-core",
  "oxy-tenancy",
  "oxy-test-utils",
@@ -8474,7 +8473,6 @@ dependencies = [
  "tracing",
  "url",
  "uuid",
- "wiremock",
  "workspace-hack",
 ]
 
@@ -8513,8 +8511,7 @@ dependencies = [
  "oxy-oltp",
  "oxy-platform",
  "oxy-shared",
- "oxy-slack",
- "oxy-slack-client",
+ "oxy-slack-contracts",
  "oxy-surface-core",
  "oxy-test-utils",
  "oxy-workspace-runtime",
@@ -8529,7 +8526,6 @@ dependencies = [
  "tracing",
  "url",
  "uuid",
- "wiremock",
  "workspace-hack",
 ]
 
@@ -8739,6 +8735,7 @@ dependencies = [
  "oxy-shared",
  "oxy-slack",
  "oxy-slack-client",
+ "oxy-slack-contracts",
  "oxy-surface-core",
  "oxy-tenancy",
  "oxy-workspace-runtime",
@@ -8755,6 +8752,7 @@ dependencies = [
  "tracing",
  "urlencoding",
  "uuid",
+ "wiremock",
  "workspace-hack",
 ]
 
@@ -10071,6 +10069,7 @@ dependencies = [
  "oxy-route-catalog",
  "oxy-semantic",
  "oxy-shared",
+ "oxy-slack-contracts",
  "oxy-surface-core",
  "oxy-telemetry",
  "oxy-tenancy",
@@ -10162,7 +10161,9 @@ dependencies = [
  "chrono",
  "entity",
  "oxy-shared",
+ "oxy-slack-contracts",
  "sea-orm",
+ "serde_json",
  "tokio",
  "tracing",
  "uuid",
@@ -10181,6 +10182,17 @@ dependencies = [
  "tokio",
  "tracing",
  "wiremock",
+ "workspace-hack",
+]
+
+[[package]]
+name = "oxy-slack-contracts"
+version = "0.5.164"
+dependencies = [
+ "async-trait",
+ "serde_json",
+ "thiserror 2.0.21",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -10225,6 +10237,7 @@ dependencies = [
  "oxy-duckdb-limits",
  "oxy-notifications-contracts",
  "oxy-shared",
+ "oxy-slack-contracts",
  "sea-orm",
  "serde",
  "serde_json",

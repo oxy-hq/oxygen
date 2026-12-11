@@ -17,6 +17,7 @@ oxy-decision-wire = { workspace = true }   # the backtest window `ctx.math` take
 # build a `TaskExecutor` (`agentic_core::delegation::TaskAssignment`).
 agentic-core = { workspace = true }
 oxy-notifications-contracts = { workspace = true }  # `TaskDeps::platform_notices`, the PlatformNotices port
+oxy-slack-contracts = { workspace = true }  # `TaskDeps::slack_messages` / `slack_channels`, the Slack driver ports
 # The config model and the workspace ports (depth G4c: no `oxy`).
 oxy-config = { workspace = true }
 oxy-shared = { workspace = true }

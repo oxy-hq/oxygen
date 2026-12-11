@@ -1,38 +1,20 @@
-//! The Slack channel: who each recipient is in their org's Slack, and the DM.
+//! The Slack channel: what a notification says in Slack, and how its DM went.
 //!
-//! A recipient is reached through their `slack_user_links` row. A member with
-//! no row is looked up by their Oxygen email the first time Slack is asked for
-//! ([`link_by_email`]), so a person is told in Slack without ever having
-//! talked to the bot. Frontline crew have no address and are never looked up;
-//! a crew member who linked through the bot is still reached.
-//!
-//! The first lookup that fails with something a retry can fix (Slack's rate
-//! limit, usually) stops the lookups for the rest of the run: `users.lookupByEmail`
-//! allows about 50 calls a minute, and every further call would only be another
-//! 429 that keeps the token throttled. Those people are `failed` and the
-//! queue's retry looks them up with a fresh budget; recipients already linked
-//! are still DMed. Whoever is still unlinked when the retries run out has the
-//! inbox row, and is looked up again by the next notification that asks for
-//! Slack.
+//! Who each recipient is in their org's Slack, the first-time lookup by email
+//! and the post itself are the Slack domain's, behind its driver port
+//! (`oxy_slack_contracts::dm::SlackDirectMessages`, which `oxy-server` hands
+//! the delivery executor and the inline transport). This keeps the message:
+//! its text and blocks, the same for every recipient, and what the DM's
+//! outcome is in the delivery ledger.
 //!
 //! The DM says which app sent it: every notification comes from the same
 //! Oxygen bot, and "Opening list is late" means nothing without its source.
 
-use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
-
-use entity::{org_members, slack_installations, slack_user_links, users};
 use oxy_oltp::inbox::InboxMessage;
-use oxy_slack_client::{SlackClient, SlackPost};
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QuerySelect};
+use oxy_slack_contracts::dm::{DmOutcome, SlackDm};
 use serde_json::{Value, json};
-use uuid::Uuid;
 
 use super::channels::ChannelOutcome;
-use super::slack_directory::ClientDirectory;
-use super::slack_secrets::PlatformOrgSecrets;
-use oxy_slack::by_email::{SlackIdentity, link_by_email};
-use oxy_slack::installations::InstallationsService;
 
 /// Slack refuses a section whose text is longer than this.
 const SECTION_LIMIT: usize = 3000;
@@ -48,161 +30,23 @@ pub struct SlackMessage<'a> {
     pub sender: &'a str,
 }
 
-/// The org's Slack, loaded once per delivery run.
-pub struct SlackDm {
-    client: SlackClient,
-    db: DatabaseConnection,
-    installation: slack_installations::Model,
-    bot_token: String,
-    /// Oxygen user → Slack user id, for the recipients already linked.
-    links: HashMap<Uuid, String>,
-    /// The recipients who could be looked up: unlinked members with an active
-    /// account, by their Oxygen email.
-    lookups: HashMap<Uuid, String>,
-    /// Set by the first lookup that failed in a way a retry can fix; no
-    /// lookup is made after it in this run.
-    lookups_paused: AtomicBool,
-}
-
-impl SlackDm {
-    /// `None` when the org has not connected Slack: every Slack delivery is
-    /// then `not_configured`.
-    pub async fn load(
-        db: &DatabaseConnection,
-        org_id: Uuid,
-        recipients: &[Uuid],
-        client: SlackClient,
-    ) -> Result<Option<Self>, String> {
-        let Some((installation, bot_token)) =
-            InstallationsService::active_with_token(db, &PlatformOrgSecrets, org_id)
-                .await
-                .map_err(|e| e.to_string())?
-        else {
-            return Ok(None);
-        };
-        let links = links(db, installation.id, recipients).await?;
-        let unlinked: Vec<Uuid> = recipients
-            .iter()
-            .copied()
-            .filter(|u| !links.contains_key(u))
-            .collect();
-        let lookups = member_emails(db, org_id, &unlinked).await?;
-        Ok(Some(Self {
-            client,
-            db: db.clone(),
-            installation,
-            bot_token,
-            links,
-            lookups,
-            lookups_paused: AtomicBool::new(false),
-        }))
-    }
-
-    /// DM `user`. A lookup or a post that can be retried is `failed`, so the
-    /// queue's retry runs it again; a person who cannot be found is
-    /// `not_linked`.
-    pub async fn send(&self, user: Uuid, message: &SlackMessage<'_>) -> ChannelOutcome {
-        let slack_user = match self.slack_user(user).await {
-            Ok(Some(id)) => id,
-            Ok(None) => return ChannelOutcome::Skipped("not_linked"),
-            Err(e) => {
-                tracing::warn!(%user, error = %e, "notification Slack lookup failed");
-                return ChannelOutcome::Failed("provider_error");
-            }
-        };
-        let text = slack_text(message);
-        let post = SlackPost::new(&slack_user, &text).with_blocks(slack_blocks(message));
-        match self.client.send(&self.bot_token, &post).await {
-            Ok(_) => ChannelOutcome::Sent,
-            Err(e) => {
-                tracing::warn!(%user, class = e.class(), error = %e, "notification Slack DM failed");
-                ChannelOutcome::Failed("provider_error")
-            }
-        }
-    }
-
-    async fn slack_user(&self, user: Uuid) -> Result<Option<String>, String> {
-        if let Some(id) = self.links.get(&user) {
-            return Ok(Some(id.clone()));
-        }
-        let Some(email) = self.lookups.get(&user) else {
-            return Ok(None);
-        };
-        if self.lookups_paused.load(Ordering::Relaxed) {
-            return Err("an earlier lookup in this run failed; left for the retry".into());
-        }
-        let found = link_by_email(
-            &self.db,
-            &ClientDirectory(&self.client),
-            &self.installation,
-            &self.bot_token,
-            user,
-            email,
-        )
-        .await
-        .map_err(|e| {
-            self.lookups_paused.store(true, Ordering::Relaxed);
-            e.to_string()
-        })?;
-        Ok(match found {
-            SlackIdentity::Linked(id) => Some(id),
-            SlackIdentity::NotFound => None,
-        })
+/// The DM every recipient of `message` gets.
+pub fn dm(message: &SlackMessage<'_>) -> SlackDm {
+    SlackDm {
+        text: slack_text(message),
+        blocks: slack_blocks(message),
     }
 }
 
-async fn links(
-    db: &DatabaseConnection,
-    installation_id: Uuid,
-    recipients: &[Uuid],
-) -> Result<HashMap<Uuid, String>, String> {
-    Ok(slack_user_links::Entity::find()
-        .filter(slack_user_links::Column::InstallationId.eq(installation_id))
-        .filter(slack_user_links::Column::OxyUserId.is_in(recipients.iter().copied()))
-        .all(db)
-        .await
-        .map_err(|e| format!("load Slack links: {e}"))?
-        .into_iter()
-        .map(|l| (l.oxy_user_id, l.slack_user_id))
-        .collect())
-}
-
-/// The email of each of `users` who is a member of the org with an active
-/// account. Slack belongs to the org, so nobody else is looked up in it.
-async fn member_emails(
-    db: &DatabaseConnection,
-    org_id: Uuid,
-    users: &[Uuid],
-) -> Result<HashMap<Uuid, String>, String> {
-    if users.is_empty() {
-        return Ok(HashMap::new());
+/// The DM's outcome in the delivery ledger. Reasons are fixed codes, stored
+/// as-is: a person who cannot be found is `not_linked`; a lookup or a post that
+/// can be retried is `failed`, so the queue's retry runs it again.
+pub fn outcome(dm: DmOutcome) -> ChannelOutcome {
+    match dm {
+        DmOutcome::Sent => ChannelOutcome::Sent,
+        DmOutcome::NotLinked => ChannelOutcome::Skipped("not_linked"),
+        DmOutcome::Failed => ChannelOutcome::Failed("provider_error"),
     }
-    let members: HashSet<Uuid> = org_members::Entity::find()
-        .select_only()
-        .column(org_members::Column::UserId)
-        .filter(org_members::Column::OrgId.eq(org_id))
-        .filter(org_members::Column::UserId.is_in(users.iter().copied()))
-        .into_tuple::<Uuid>()
-        .all(db)
-        .await
-        .map_err(|e| format!("load org members: {e}"))?
-        .into_iter()
-        .collect();
-    if members.is_empty() {
-        return Ok(HashMap::new());
-    }
-    Ok(users::Entity::find()
-        .filter(users::Column::Id.is_in(members.iter().copied()))
-        .filter(users::Column::Status.eq(users::UserStatus::Active))
-        .all(db)
-        .await
-        .map_err(|e| format!("load member emails: {e}"))?
-        .into_iter()
-        .filter_map(|u| {
-            let email = u.email?.trim().to_lowercase();
-            (!email.is_empty()).then_some((u.id, email))
-        })
-        .collect())
 }
 
 /// Slack's three reserved characters, escaped as Slack documents.
@@ -261,6 +105,7 @@ fn slack_blocks(message: &SlackMessage<'_>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use uuid::Uuid;
 
     fn content(title: &str, body: Option<&str>) -> InboxMessage {
         InboxMessage {
@@ -335,6 +180,19 @@ mod tests {
                 .len(),
             2,
             "Slack refuses the whole message over a too-long button URL"
+        );
+    }
+
+    #[test]
+    fn each_dm_outcome_keeps_its_ledger_code() {
+        assert_eq!(outcome(DmOutcome::Sent), ChannelOutcome::Sent);
+        assert_eq!(
+            outcome(DmOutcome::NotLinked),
+            ChannelOutcome::Skipped("not_linked")
+        );
+        assert_eq!(
+            outcome(DmOutcome::Failed),
+            ChannelOutcome::Failed("provider_error")
         );
     }
 

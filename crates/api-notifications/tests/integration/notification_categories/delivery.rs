@@ -65,11 +65,12 @@ async fn sent(db: &DatabaseConnection, org: Uuid, w: &World, kind: &str) -> Uuid
     let sent = send(
         db,
         &agentic_runtime::run_queue::DurableRunQueue,
+        &crate::NoSlack,
         outgoing(org, w, kind),
     )
     .await
     .expect("send");
-    let report = deliver_send(db, sent.id).await;
+    let report = deliver_send(db, sent.id, &crate::NoSlack).await;
     assert_eq!(report.failed, 0, "{report:?}");
     sent.id
 }

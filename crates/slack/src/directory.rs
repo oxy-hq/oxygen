@@ -4,9 +4,8 @@
 //! A port, not a call to `oxy-slack-client`, because this crate is a domain and
 //! the Slack Web API client is infrastructure beside it (domain phase, wave D).
 //! The trait and its answer are this crate's own words; the adapter that asks
-//! `users.lookupByEmail` lives with its caller, `oxy-api-notifications`
-//! (`slack_directory::ClientDirectory`), and is handed in as a required
-//! argument, so no lookup can be made without one.
+//! `users.lookupByEmail` is `oxy-api-slack`'s (`delivery::ClientDirectory`),
+//! handed in as a required argument, so no lookup can be made without one.
 //!
 //! Deciding who counts (not deleted, not a bot, not a Slack Connect stranger)
 //! stays in [`crate::by_email`]: the adapter only translates Slack's answer.

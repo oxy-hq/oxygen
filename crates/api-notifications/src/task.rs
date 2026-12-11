@@ -8,7 +8,9 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use futures::future::FutureExt;
+use oxy_slack_contracts::dm::SlackDirectMessages;
 use sea_orm::DatabaseConnection;
+use std::sync::Arc;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -17,6 +19,8 @@ use oxy_notifications::task::{DeliverPayload, NOTIFICATION_DELIVER_KIND};
 
 pub struct NotificationDeliverExecutor {
     pub db: DatabaseConnection,
+    /// The Slack domain's DM port (`TaskDeps::slack_messages`).
+    pub slack: Arc<dyn SlackDirectMessages<DatabaseConnection>>,
 }
 
 #[async_trait]
@@ -37,6 +41,7 @@ impl TaskExecutor for NotificationDeliverExecutor {
         let (event_tx, event_rx) = mpsc::channel(16);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let db = self.db.clone();
+        let slack = self.slack.clone();
         tokio::spawn(async move {
             let _ = event_tx
                 .send((
@@ -45,7 +50,7 @@ impl TaskExecutor for NotificationDeliverExecutor {
                 ))
                 .await;
             let _ = outcome_tx
-                .send(outcome_of(&db, payload.send_id).await)
+                .send(outcome_of(&db, payload.send_id, slack.as_ref()).await)
                 .await;
         });
         Ok(ExecutingTask {
@@ -59,8 +64,12 @@ impl TaskExecutor for NotificationDeliverExecutor {
 
 /// Deliver and turn whatever happened into a terminal outcome — a panic
 /// included, or the run would sit `running` with nothing left to end it.
-async fn outcome_of(db: &DatabaseConnection, send_id: Uuid) -> TaskOutcome {
-    let result = std::panic::AssertUnwindSafe(super::delivery::deliver_send(db, send_id))
+async fn outcome_of(
+    db: &DatabaseConnection,
+    send_id: Uuid,
+    slack: &dyn SlackDirectMessages<DatabaseConnection>,
+) -> TaskOutcome {
+    let result = std::panic::AssertUnwindSafe(super::delivery::deliver_send(db, send_id, slack))
         .catch_unwind()
         .await;
     match result {

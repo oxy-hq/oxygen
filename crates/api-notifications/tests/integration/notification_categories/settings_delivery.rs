@@ -82,10 +82,15 @@ async fn reasons(
     db: &DatabaseConnection,
     out: Outgoing,
 ) -> Vec<(Uuid, String, String, Option<String>)> {
-    let sent = send(db, &agentic_runtime::run_queue::DurableRunQueue, out)
-        .await
-        .expect("send");
-    let report = deliver_send(db, sent.id).await;
+    let sent = send(
+        db,
+        &agentic_runtime::run_queue::DurableRunQueue,
+        &crate::NoSlack,
+        out,
+    )
+    .await
+    .expect("send");
+    let report = deliver_send(db, sent.id, &crate::NoSlack).await;
     assert_eq!(report.failed, 0, "{report:?}");
     let signals = notifications::Entity::find()
         .filter(notifications::Column::MessageId.eq(sent.id))
@@ -224,6 +229,38 @@ async fn notification_categories_delivery_records_the_decided_reason() {
     .await;
 }
 
+/// When `me`'s quiet-hours summary for the window ending `due` may be claimed.
+async fn summary_available_at(
+    db: &DatabaseConnection,
+    me: Uuid,
+    due: chrono::DateTime<Utc>,
+) -> chrono::DateTime<chrono::FixedOffset> {
+    let queued = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT available_at FROM agentic_task_queue WHERE task_id = $1",
+            [run_id(me, due).into()],
+        ))
+        .await
+        .unwrap()
+        .expect("the summary task");
+    queued.try_get("", "available_at").unwrap()
+}
+
+/// How many quiet-hours summaries are queued for `me`.
+async fn summaries_queued(db: &DatabaseConnection, me: Uuid) -> i64 {
+    let count = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT count(*) AS n FROM agentic_task_queue WHERE task_id LIKE $1",
+            [format!("notification-quiet-summary-{me}-%").into()],
+        ))
+        .await
+        .unwrap()
+        .unwrap();
+    count.try_get::<i64>("", "n").unwrap()
+}
+
 #[tokio::test]
 async fn notification_categories_quiet_hours_hold_pushes_and_summarize_them_once() {
     with_fx_on(Schema::All, |fx| async move {
@@ -249,30 +286,14 @@ async fn notification_categories_quiet_hours_hold_pushes_and_summarize_them_once
         // One summary is queued, due when the window ends.
         let (global, _) = store::person(db, me).await.unwrap();
         let due = window_end(Some(&global), Utc::now()).expect("inside the window");
-        let queued = db
-            .query_one_raw(Statement::from_sql_and_values(
-                DatabaseBackend::Postgres,
-                "SELECT available_at FROM agentic_task_queue WHERE task_id = $1",
-                [run_id(me, due).into()],
-            ))
-            .await
-            .unwrap()
-            .expect("the summary task");
-        let available: chrono::DateTime<chrono::FixedOffset> =
-            queued.try_get("", "available_at").unwrap();
-        assert_eq!(available, due.fixed_offset(), "not claimable before the window ends");
+        assert_eq!(
+            summary_available_at(db, me, due).await,
+            due.fixed_offset(),
+            "not claimable before the window ends"
+        );
         // A second hold in the same window queues nothing new.
         reasons(db, outgoing(org, &w, "list_overdue", false, vec![me])).await;
-        let count = db
-            .query_one_raw(Statement::from_sql_and_values(
-                DatabaseBackend::Postgres,
-                "SELECT count(*) AS n FROM agentic_task_queue WHERE task_id LIKE $1",
-                [format!("notification-quiet-summary-{me}-%").into()],
-            ))
-            .await
-            .unwrap()
-            .unwrap();
-        assert_eq!(count.try_get::<i64>("", "n").unwrap(), 1);
+        assert_eq!(summaries_queued(db, me).await, 1);
 
         // Still inside the window: nothing is told yet.
         assert_eq!(summarize(db, me, Utc::now()).await.unwrap(), Summary::StillQuiet(due));

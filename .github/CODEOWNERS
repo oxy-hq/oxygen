@@ -220,6 +220,8 @@ crates/notifications/                              @luong-komorebi @haitrr
 # reach the right person #3614), out of oxy-app since 2026-11-12 (was
 # `crates/app/src/integrations/slack/`; Tay's #4085/#4089 are the extraction).
 crates/slack/                                      @luong-komorebi @NTtanh
+# Its driver ports (Slack contracts PR1); owners unchanged.
+crates/slack-contracts/                            @luong-komorebi @NTtanh
 crates/api-slack/                                  @luong-komorebi @NTtanh
 # The notifications page and its settings UI (#3626, #3640), uncovered until
 # 2026-10-19. A feature leaf inside the shared components/ tree, like Crew/.

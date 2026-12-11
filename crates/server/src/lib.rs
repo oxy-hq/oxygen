@@ -154,6 +154,8 @@ mod logging;
 /// The notifications driver ports over their one implementation
 /// (notifications contracts PR3).
 pub mod notifications_ports;
+/// The Slack driver ports over their one implementation (Slack contracts PR1).
+pub mod slack_ports;
 // Core's managed-connection port, installed by `cli::prepare` (decompose CLI).
 /// The decision surface's experiments port and its retention fleet job (DE-12).
 pub mod decision_experiments;

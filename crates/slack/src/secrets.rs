@@ -4,9 +4,10 @@
 //! A port, not a call to `oxy_platform::secrets::OrgSecretsService`, because
 //! this crate is a domain and the platform's secret store is infrastructure
 //! beside it (domain phase, wave D). The adapter is a newtype over that service
-//! in each crate that reads or writes the token (`oxy-api-slack`,
-//! `oxy-api-notifications`, `oxy-api-metric-monitoring`), handed in as a
-//! required argument, so no token can be stored or read without one.
+//! in each crate that reads or writes the token through this crate
+//! (`oxy-api-slack`; notifications and insights delivery reach it through
+//! `crate::delivery`, which `oxy-server` builds over that adapter), handed in
+//! as a required argument, so no token can be stored or read without one.
 
 use async_trait::async_trait;
 use oxy_shared::errors::OxyError;

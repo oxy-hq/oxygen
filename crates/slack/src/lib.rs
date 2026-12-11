@@ -12,17 +12,22 @@
 //! - `secrets`: the port the bot token is kept and read through (the org's
 //!   secrets); the caller hands in the adapter. The database is handed in too:
 //!   every read and write here takes the caller's `DatabaseConnection`.
+//! - `delivery`: the one implementation of the driver ports in
+//!   `oxy-slack-contracts`, a DM to a person and a post to a channel, over the
+//!   ports above and `poster`.
+//! - `poster`: the port `delivery` posts through (`chat.postMessage`); the
+//!   adapter is `oxy-api-slack`'s.
 //!
-//! Three contexts read these: the Slack bot and its routes (still in
-//! `oxy-app`), the Slack DM notification channel (`oxy-api-notifications`)
-//! and the anomaly notifier's channel post (`oxy-app`). Two of them are
-//! surfaces, and a surface never imports another (S3), so the shared part
-//! sits below both. `oxy-app` re-exports each module at its old
-//! `integrations::slack` path. See internal-docs/domain-boundaries.md.
+//! The Slack bot and its routes (`oxy-api-slack`) read these modules directly.
+//! The other domains that tell people things through Slack, notifications'
+//! DM and insights delivery's channel post, reach it only through the driver
+//! ports, which `oxy-server` hands them. See internal-docs/domain-boundaries.md.
 
 pub mod by_email;
 pub mod config;
+pub mod delivery;
 pub mod directory;
 pub mod installations;
+pub mod poster;
 pub mod secrets;
 pub mod user_links;

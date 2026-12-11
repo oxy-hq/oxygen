@@ -249,6 +249,8 @@ pub(super) fn build_custom_task_registry(
     let decision_ports = crate::runtime_host::decision_ports();
     let run_queue = crate::runtime_host::run_queue();
     let platform_notices = crate::notifications_ports::platform_notices();
+    let slack_messages = crate::slack_ports::slack_direct_messages();
+    let slack_channels = crate::slack_ports::slack_channels();
     let deps = oxy_surface_core::seams::TaskDeps {
         db,
         preagg,
@@ -256,6 +258,8 @@ pub(super) fn build_custom_task_registry(
         decision_ports: &decision_ports,
         run_queue: &run_queue,
         platform_notices: &platform_notices,
+        slack_messages: &slack_messages,
+        slack_channels: &slack_channels,
     };
     // A decision run's module runs on the isolate the composition root's host opens.
     // No host, no kind: a queued run fails as unknown here and is retried where there

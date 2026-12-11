@@ -84,6 +84,7 @@ members = [
   "crates/sql-rules",
   "crates/simulation",
   "crates/slack",
+  "crates/slack-contracts",
   "crates/test-utils",
   "crates/world-model",
   "crates/config",
@@ -175,6 +176,7 @@ oxy-config = { path = "crates/config" }
 oxy-looker = { path = "crates/integration/looker" }
 oxy-slack-client = { path = "crates/integration/slack-client" }
 oxy-slack = { path = "crates/slack" }
+oxy-slack-contracts = { path = "crates/slack-contracts" }
 oxy-metric-monitoring = { path = "crates/metric-monitoring" }
 oxy-forecast = { path = "crates/forecast" }
 oxy-migration-tolerance = { path = "crates/migration-tolerance" }

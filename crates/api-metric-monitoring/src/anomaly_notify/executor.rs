@@ -19,17 +19,16 @@ use entity::{organizations, workspaces};
 use futures::future::FutureExt;
 use oxy_metric_monitoring::notify::{Destination, Due, Heading, SlackMessage, announce};
 use oxy_notifications_contracts::platform::PlatformNotices;
-use oxy_slack_client::{SendError, SlackClient, SlackPost};
+use oxy_slack_contracts::channels::{
+    ChannelPostError, ChannelRefusal, SlackChannelPoster, SlackChannels,
+};
 use sea_orm::{DatabaseConnection, EntityTrait};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::people::PeopleInbox;
-use super::slack_secrets::PlatformOrgSecrets;
 use oxy_metric_monitoring::notify::{ANOMALY_NOTIFY_KIND, AnomalyNotifyPayload};
-use oxy_slack::config::SlackConfig;
-use oxy_slack::installations::InstallationsService;
 
 pub struct AnomalyNotifyExecutor {
     pub db: DatabaseConnection,
@@ -37,6 +36,9 @@ pub struct AnomalyNotifyExecutor {
     /// notifications domain's `PlatformNotices` port, through
     /// `TaskDeps::platform_notices`.
     pub notices: Arc<dyn PlatformNotices<DatabaseConnection>>,
+    /// Where the Slack destination posts: the Slack domain's `SlackChannels`
+    /// port, through `TaskDeps::slack_channels`.
+    pub slack: Arc<dyn SlackChannels<DatabaseConnection>>,
 }
 
 #[async_trait]
@@ -59,6 +61,7 @@ impl TaskExecutor for AnomalyNotifyExecutor {
         let cancel = CancellationToken::new();
         let db = self.db.clone();
         let notices = self.notices.clone();
+        let slack = self.slack.clone();
 
         tokio::spawn(async move {
             let _ = event_tx
@@ -68,7 +71,7 @@ impl TaskExecutor for AnomalyNotifyExecutor {
                 ))
                 .await;
             let _ = outcome_tx
-                .send(outcome_of(&db, notices, &payload).await)
+                .send(outcome_of(&db, notices, slack.as_ref(), &payload).await)
                 .await;
         });
 
@@ -86,10 +89,11 @@ impl TaskExecutor for AnomalyNotifyExecutor {
 async fn outcome_of(
     db: &DatabaseConnection,
     notices: Arc<dyn PlatformNotices<DatabaseConnection>>,
+    slack: &dyn SlackChannels<DatabaseConnection>,
     payload: &AnomalyNotifyPayload,
 ) -> TaskOutcome {
     let workspace_id = payload.workspace_id;
-    let result = std::panic::AssertUnwindSafe(deliver(db, notices, payload))
+    let result = std::panic::AssertUnwindSafe(deliver(db, notices, slack, payload))
         .catch_unwind()
         .await;
     match result {
@@ -113,6 +117,7 @@ async fn outcome_of(
 async fn deliver(
     db: &DatabaseConnection,
     notices: Arc<dyn PlatformNotices<DatabaseConnection>>,
+    slack: &dyn SlackChannels<DatabaseConnection>,
     payload: &AnomalyNotifyPayload,
 ) -> Result<String, String> {
     let workspace = workspaces::Entity::find_by_id(payload.workspace_id)
@@ -123,7 +128,7 @@ async fn deliver(
     let org_id = workspace
         .org_id
         .ok_or("the workspace belongs to no org, so it has nobody to tell")?;
-    let inbox_url = inbox_url(db, org_id, workspace.id).await;
+    let inbox_url = inbox_url(db, slack.links_base_url(), org_id, workspace.id).await;
     let heading = Heading {
         workspace_name: &workspace.name,
         inbox_url: inbox_url.as_deref(),
@@ -136,7 +141,7 @@ async fn deliver(
     let mut said = Vec::new();
     let mut failed = Vec::new();
     if let Some(channel) = &payload.notify.slack_channel {
-        match slack_channel(db, org_id, channel).await {
+        match slack_channel(db, slack, org_id, channel).await {
             Ok(to) => match announce(db, due, heading, &to).await {
                 Ok(0) => {}
                 Ok(events) => said.push(format!("announced {events} insight(s) in {channel}")),
@@ -170,28 +175,32 @@ async fn deliver(
 /// The org's Slack, posting to `channel` as the org's Oxygen app.
 async fn slack_channel(
     db: &DatabaseConnection,
+    slack: &dyn SlackChannels<DatabaseConnection>,
     org_id: Uuid,
     channel: &str,
 ) -> Result<SlackChannel, String> {
-    let (_installation, bot_token) = InstallationsService::active_with_token(
-        db,
-        &PlatformOrgSecrets,
-        org_id,
-    )
-    .await
-    .map_err(|e| e.to_string())?
-    .ok_or("`.monitor.yml` names a `notify.slack_channel`, but this org has not connected Slack")?;
+    let poster = slack
+        .open(db, org_id)
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or(
+            "`.monitor.yml` names a `notify.slack_channel`, but this org has not connected Slack",
+        )?;
     Ok(SlackChannel {
-        client: SlackClient::new(),
-        bot_token,
+        poster,
         channel: channel.to_string(),
     })
 }
 
 /// The workspace's Insights Inbox on the main site, when this deployment knows
-/// its own address. The same base the Slack bot links threads with.
-async fn inbox_url(db: &DatabaseConnection, org_id: Uuid, workspace_id: Uuid) -> Option<String> {
-    let base = &SlackConfig::cached().as_runtime()?.app_base_url;
+/// its own address (`base`). The same base the Slack bot links threads with.
+async fn inbox_url(
+    db: &DatabaseConnection,
+    base: Option<String>,
+    org_id: Uuid,
+    workspace_id: Uuid,
+) -> Option<String> {
+    let base = base?;
     let slug = organizations::Entity::find_by_id(org_id)
         .one(db)
         .await
@@ -207,8 +216,7 @@ async fn inbox_url(db: &DatabaseConnection, org_id: Uuid, workspace_id: Uuid) ->
 
 /// One channel in an org's Slack, posted to as that org's Oxygen app.
 pub struct SlackChannel {
-    pub client: SlackClient,
-    pub bot_token: String,
+    pub poster: Box<dyn SlackChannelPoster>,
     pub channel: String,
 }
 
@@ -219,26 +227,28 @@ impl Destination for SlackChannel {
     }
 
     async fn post(&self, message: &SlackMessage) -> Result<(), String> {
-        let post = SlackPost::new(&self.channel, &message.text).with_blocks(message.blocks.clone());
-        self.client
-            .send(&self.bot_token, &post)
+        self.poster
+            .post(&self.channel, &message.text, &message.blocks)
             .await
-            .map(|_| ())
             .map_err(|e| explain(&self.channel, &e))
     }
 }
 
 /// Slack's refusals that a person can fix, said as the fix. Anything else is
 /// passed through as Slack worded it.
-fn explain(channel: &str, error: &SendError) -> String {
-    let fix = match error {
-        SendError::NotInChannel => "the Oxygen Slack app is not in that channel; invite it there",
-        SendError::ChannelNotFound => {
+fn explain(channel: &str, error: &ChannelPostError) -> String {
+    let fix = match error.refusal {
+        ChannelRefusal::NotInChannel => {
+            "the Oxygen Slack app is not in that channel; invite it there"
+        }
+        ChannelRefusal::ChannelNotFound => {
             "Slack knows no such channel for the Oxygen app; check the id, and invite the app if \
              the channel is private"
         }
-        SendError::IsArchived => "that channel is archived",
-        _ => return format!("posting to Slack channel {channel} failed: {error}"),
+        ChannelRefusal::IsArchived => "that channel is archived",
+        ChannelRefusal::Other => {
+            return format!("posting to Slack channel {channel} failed: {error}");
+        }
     };
     format!("posting to Slack channel {channel} failed: {fix} ({error})")
 }
@@ -247,9 +257,20 @@ fn explain(channel: &str, error: &SendError) -> String {
 mod tests {
     use super::*;
 
+    /// As the Slack adapter words each refusal (`oxy_api_slack::delivery`).
+    fn refused(refusal: ChannelRefusal, code: &str) -> ChannelPostError {
+        ChannelPostError {
+            refusal,
+            detail: format!("slack chat.postMessage not ok: {code}"),
+        }
+    }
+
     #[test]
     fn a_refusal_someone_can_fix_says_how() {
-        let said = explain("C0123ABCDEF", &SendError::NotInChannel);
+        let said = explain(
+            "C0123ABCDEF",
+            &refused(ChannelRefusal::NotInChannel, "not_in_channel"),
+        );
         assert!(
             said.contains("C0123ABCDEF") && said.contains("invite it"),
             "{said}"
@@ -263,7 +284,10 @@ mod tests {
     #[test]
     fn any_other_refusal_is_passed_through_as_slack_worded_it() {
         assert_eq!(
-            explain("C0123ABCDEF", &SendError::from_code("ratelimited")),
+            explain(
+                "C0123ABCDEF",
+                &refused(ChannelRefusal::Other, "ratelimited")
+            ),
             "posting to Slack channel C0123ABCDEF failed: slack chat.postMessage not ok: ratelimited"
         );
     }

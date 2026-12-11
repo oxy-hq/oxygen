@@ -81,7 +81,10 @@ impl BootHost for ServeComposition {
             .map_err(OxyError::RuntimeError)?;
         Ok(matches!(
             notifications,
-            Some(hooks) if !(hooks.install)(crate::runtime_host::run_queue())
+            Some(hooks) if !(hooks.install)(
+                crate::runtime_host::run_queue(),
+                crate::slack_ports::slack_direct_messages(),
+            )
         ))
     }
 

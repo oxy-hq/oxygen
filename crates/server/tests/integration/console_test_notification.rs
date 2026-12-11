@@ -235,7 +235,12 @@ async fn console_test_notification_honours_the_callers_mute_but_not_for_a_critic
                 .await
                 .expect("send"),
         );
-        deliver_send(&fx.db, muted).await;
+        deliver_send(
+            &fx.db,
+            muted,
+            oxy_server::slack_ports::slack_direct_messages().as_ref(),
+        )
+        .await;
         assert_eq!(push_reason(&fx.db, muted).await.as_deref(), Some("muted"));
 
         let later = now + Duration::seconds(11);
@@ -244,7 +249,12 @@ async fn console_test_notification_honours_the_callers_mute_but_not_for_a_critic
                 .await
                 .expect("send"),
         );
-        deliver_send(&fx.db, critical).await;
+        deliver_send(
+            &fx.db,
+            critical,
+            oxy_server::slack_ports::slack_direct_messages().as_ref(),
+        )
+        .await;
         assert_eq!(
             push_reason(&fx.db, critical).await.as_deref(),
             Some("not_configured")

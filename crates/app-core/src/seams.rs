@@ -176,6 +176,15 @@ pub struct TaskDeps<'a> {
     /// a failed production check); oxy-server's one implementation.
     pub platform_notices:
         &'a Arc<dyn oxy_notifications_contracts::platform::PlatformNotices<DatabaseConnection>>,
+    /// The Slack domain's `SlackDirectMessages` driver port, which the
+    /// notifications delivery executor DMs a recipient through; oxy-server's one
+    /// implementation (Slack contracts PR1).
+    pub slack_messages:
+        &'a Arc<dyn oxy_slack_contracts::dm::SlackDirectMessages<DatabaseConnection>>,
+    /// The Slack domain's `SlackChannels` driver port, which insights delivery
+    /// posts to the org's channel through; oxy-server's one implementation.
+    pub slack_channels:
+        &'a Arc<dyn oxy_slack_contracts::channels::SlackChannels<DatabaseConnection>>,
 }
 
 /// One `TaskSpec::Custom` kind an extracted surface runs, with the executor
@@ -425,8 +434,13 @@ pub struct NotificationsSeam {
     /// `oxy.ask_finished`, `oxy.ask_waiting`), and the push transports. Answers
     /// whether any push transport is configured, for the boot log. The queue
     /// the observers' notices are delivered through is the kernel `RunQueue`
-    /// (domain R2), required: oxy-server passes its one adapter.
-    pub install: fn(Arc<dyn RunQueue<DatabaseTransaction>>) -> bool,
+    /// (domain R2), and the inline transport DMs through the Slack domain's
+    /// `SlackDirectMessages` port (Slack contracts PR1); both required:
+    /// oxy-server passes its one adapter and its one implementation.
+    pub install: fn(
+        Arc<dyn RunQueue<DatabaseTransaction>>,
+        Arc<dyn oxy_slack_contracts::dm::SlackDirectMessages<DatabaseConnection>>,
+    ) -> bool,
     /// After migrations: the settings reconcile (mutes written while a release
     /// was rolled back, into the settings table). Best-effort, never a reason
     /// not to start.

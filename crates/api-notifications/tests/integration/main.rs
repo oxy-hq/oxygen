@@ -1,14 +1,15 @@
 //! `oxy-api-notifications`' integration tests — one binary, per the workspace
 //! rule (add a case as a `mod` here, never a new top-level `tests/*.rs`).
 //!
-//! These moved out of `oxy-app`'s `tests/platform/` (and `slack_notify_dm` out of
-//! `tests/slack/`) with the notifications surface. The DB-backed ones keep using
+//! These moved out of `oxy-app`'s `tests/platform/` with the notifications
+//! surface. The DB-backed ones keep using
 //! `oxy-app`'s harness, included by path rather than copied: it owns the per-run
 //! template database and the stray-database sweep, and a second copy would drift
 //! from both. Like the oxy-app binaries it serves, it requires nextest's
 //! process-per-test mode; the `db-per-test` group in `.config/nextest.toml`
-//! covers this binary, and `slack_notify_dm` (the shared database) sits in
-//! `serial-db`.
+//! covers this binary. The Slack DM's own test (`slack_notify_dm`) went to
+//! `oxy-api-slack` with its implementation (Slack contracts PR1); a delivery
+//! here runs with [`NoSlack`], an org that has not connected Slack.
 //!
 //! The two tests that need this surface *and* the custom-app one
 //! (`console_test_notification`, `notification_function_action`) are
@@ -29,5 +30,22 @@ mod notification_categories;
 mod notification_devices;
 mod notifications_send;
 mod platform_notices;
-mod slack_notify_dm;
 mod test_notices;
+
+/// The Slack domain's DM port for an org that has not connected Slack: every
+/// Slack delivery is `not_configured`, as it is for such an org in production.
+/// The real implementation is driven by `oxy-api-slack`'s `slack_notify_dm`.
+pub struct NoSlack;
+
+#[async_trait::async_trait]
+impl oxy_slack_contracts::dm::SlackDirectMessages<sea_orm::DatabaseConnection> for NoSlack {
+    async fn open(
+        &self,
+        _db: &sea_orm::DatabaseConnection,
+        _org_id: uuid::Uuid,
+        _recipients: &[uuid::Uuid],
+    ) -> Result<Option<Box<dyn oxy_slack_contracts::dm::SlackDmRun>>, oxy_slack_contracts::SlackError>
+    {
+        Ok(None)
+    }
+}
