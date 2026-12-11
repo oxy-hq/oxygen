@@ -16,6 +16,7 @@ use serde::Deserialize;
 use serde_yaml::Value;
 
 use super::{ControlSchema, fail};
+use crate::keys::Keys;
 use crate::spec::{ParameterSpec, SpecError};
 
 /// The descriptive sections are read only so an unknown key is refused; the compiled row
@@ -65,8 +66,8 @@ enum Read {
     List,
 }
 
-pub(super) fn parse(root: Value) -> Result<ControlSchema, SpecError> {
-    let file: LeverFile = serde_yaml::from_value(root).map_err(fail)?;
+pub(super) fn parse(root: Value, keys: &mut Keys) -> Result<ControlSchema, SpecError> {
+    let file: LeverFile = keys.read("", root).map_err(fail)?;
     let mut problems = vec![];
     if file.version != 1 {
         problems.push(format!(
@@ -77,11 +78,13 @@ pub(super) fn parse(root: Value) -> Result<ControlSchema, SpecError> {
     let mut out = ControlSchema::default();
     for (section, entries) in [("levers", &file.levers), ("constants", &file.constants)] {
         for (name, at, value) in flatten(section, entries, &mut problems) {
-            add_entry(&mut out, &mut problems, name, &at, value);
+            let parsed = entry(keys, &at, value).and_then(|e| read(&at, e));
+            add_entry(&mut out, &mut problems, name, &at, parsed);
         }
     }
     for (name, value) in &file.mode {
-        if let Err(more) = read(&format!("mode.{name}"), value) {
+        let at = format!("mode.{name}");
+        if let Err(more) = entry(keys, &at, value).and_then(|e| read(&at, e)) {
             problems.extend(more);
         }
     }
@@ -98,7 +101,7 @@ fn add_entry(
     problems: &mut Vec<String>,
     name: String,
     at: &str,
-    value: &Value,
+    parsed: Result<Read, Vec<String>>,
 ) {
     if out.parameters.contains_key(&name) || out.not_searchable.contains_key(&name) {
         problems.push(format!("{at}: `{name}` is declared twice"));
@@ -110,7 +113,7 @@ fn add_entry(
         ));
         return;
     }
-    match read(at, value) {
+    match parsed {
         Ok(Read::Parameter(p)) => {
             problems.extend(engine_problems(at, &name, &p));
             out.parameters.insert(name, p);
@@ -170,8 +173,12 @@ fn flatten<'a>(
     out
 }
 
-fn read(at: &str, value: &Value) -> Result<Read, Vec<String>> {
-    let e: Entry = serde_yaml::from_value(value.clone()).map_err(|e| vec![format!("{at}: {e}")])?;
+/// One declared value as written, in the parse's mode.
+fn entry(keys: &mut Keys, at: &str, value: &Value) -> Result<Entry, Vec<String>> {
+    (keys.read(at, value.clone())).map_err(|e| vec![format!("{at}: {e}")])
+}
+
+fn read(at: &str, e: Entry) -> Result<Read, Vec<String>> {
     let mut p = vec![];
     only_keys(at, &e, &mut p);
     let read = match e.kind.as_str() {

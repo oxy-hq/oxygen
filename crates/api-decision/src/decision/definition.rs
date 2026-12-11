@@ -3,7 +3,7 @@
 //! spec the engine runs. Never the workspace FS, never a `ConfigManager`.
 
 use oxy_decision::DecisionSpec;
-use oxy_decision::file::{DecisionFile, parse_control, parse_file, resolve};
+use oxy_decision::file::{DecisionFile, parse_stored_control, parse_stored_file, resolve};
 use oxy_decision::spec::ParameterSpec;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -14,10 +14,15 @@ use uuid::Uuid;
 pub struct Definition {
     pub file: DecisionFile,
     pub spec: DecisionSpec,
-    /// sha256 of the decision file as compiled.
+    /// sha256 of the decision file as compiled, and of the keys this read dropped when it
+    /// dropped any ([`pin_hash`]): what a resume proves it reads the same of.
     pub spec_hash: String,
     /// `<revision_id>:<sha256 of the control schema>`, when the file names one.
     pub control_schema_revision: Option<String>,
+    /// Keys the stored rows hold that this binary does not know, by path (`control.` for
+    /// the control schema's): a newer binary compiled them, and this run reads without them
+    /// (DE-14). Empty in the ordinary case.
+    pub ignored_keys: Vec<String>,
 }
 
 /// Hex sha256 of `v` with every object's keys sorted, so the same data hashes the same
@@ -68,20 +73,50 @@ pub fn from_rows(
     control: Option<Value>,
 ) -> Result<Definition, String> {
     let invalid = |e: String| format!("decision `{name}` is invalid: {e}");
-    // A JSON document is a YAML document: the parsers take the row as compiled.
-    let file = parse_file(&definition.to_string()).map_err(|e| invalid(e.to_string()))?;
-    let schema = control
-        .as_ref()
-        .map(|c| parse_control(&c.to_string()))
-        .transpose()
-        .map_err(|e| invalid(e.to_string()))?;
+    // A JSON document is a YAML document: the parsers take the row as compiled. The compile
+    // read it strictly; this read drops a key only a newer binary knows (DE-14).
+    let (file, mut ignored_keys) =
+        parse_stored_file(&definition.to_string()).map_err(|e| invalid(e.to_string()))?;
+    let schema = match control.as_ref() {
+        Some(c) => {
+            let (schema, ignored) =
+                parse_stored_control(&c.to_string()).map_err(|e| invalid(e.to_string()))?;
+            ignored_keys.extend(ignored.into_iter().map(|k| format!("control.{k}")));
+            Some(schema)
+        }
+        None => None,
+    };
+    if !ignored_keys.is_empty() {
+        tracing::warn!(
+            decision = name,
+            %revision_id,
+            ignored_keys = ?ignored_keys,
+            "decision compiled by a newer Oxy: reading it without the keys this binary does not know"
+        );
+    }
     let spec = resolve(&file, schema.as_ref()).map_err(|e| invalid(e.to_string()))?;
     Ok(Definition {
         file,
         spec,
-        spec_hash: hash_json(definition),
+        spec_hash: pin_hash(definition, &ignored_keys),
         control_schema_revision: control.map(|c| format!("{revision_id}:{}", hash_json(&c))),
+        ignored_keys,
     })
+}
+
+/// What pins the spec a run reads (DE-14). A read that dropped keys runs a different spec
+/// from one that read the row whole, so its hash covers what it dropped: a resume across
+/// binaries that read one row differently is refused (`pin::SPEC_CHANGED`) rather than
+/// mixing batches of both specs in one answer. A whole read hashes the row, as before.
+fn pin_hash(definition: &Value, ignored_keys: &[String]) -> String {
+    match ignored_keys {
+        [] => hash_json(definition),
+        dropped => {
+            let mut dropped = dropped.to_vec();
+            dropped.sort_unstable();
+            hash_json(&json!({ "definition": definition, "ignored_keys": dropped }))
+        }
+    }
 }
 
 /// The resolved bounds the run searches, stored on the run: per parameter its type and

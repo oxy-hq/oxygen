@@ -31,6 +31,7 @@ mod run_errors;
 mod search_trace;
 mod span;
 mod start_hold;
+mod stored_spec;
 
 type Groups = BTreeMap<String, BTreeMap<String, Vec<f64>>>;
 

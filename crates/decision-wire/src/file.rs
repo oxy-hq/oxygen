@@ -14,13 +14,14 @@ use std::collections::BTreeMap;
 use serde::Deserialize;
 use serde_yaml::Value;
 
+use crate::keys::Keys;
 use crate::spec::{DecisionSpec, ParameterSpec, SpecError};
 
 mod control;
 mod lever_file;
 mod resolve;
 
-pub use control::{ControlSchema, parse_control};
+pub use control::{ControlSchema, parse_control, parse_stored_control};
 pub use resolve::{MAX_LOOKBACK, resolve};
 
 /// A `*.decision.yml` file. `spec` is every `DecisionSpec` key (its `parameters` empty:
@@ -91,25 +92,40 @@ fn fail(message: impl ToString) -> SpecError {
     }
 }
 
-fn parameters_decl(value: Value) -> Result<ParametersDecl, String> {
+fn parameters_decl(value: Value, keys: &mut Keys) -> Result<ParametersDecl, String> {
     let is_ref = value.get("schema").is_some();
     let err = |e: serde_yaml::Error| format!("parameters: {e}");
     match is_ref {
         true => {
-            let r: SchemaRef = serde_yaml::from_value(value).map_err(err)?;
+            let r: SchemaRef = keys.read("parameters", value).map_err(err)?;
             Ok(ParametersDecl::Schema {
                 schema: r.schema,
                 search: r.search,
             })
         }
-        false => serde_yaml::from_value(value)
+        false => (keys.read("parameters", value))
             .map(ParametersDecl::Inline)
             .map_err(err),
     }
 }
 
-/// Parse a `*.decision.yml` document without resolving or validating it.
+/// Parse a `*.decision.yml` document without resolving or validating it. Strict: an
+/// unknown key anywhere fails it. The compile's read.
 pub fn parse_file(yaml: &str) -> Result<DecisionFile, SpecError> {
+    parse_file_with(yaml, &mut Keys::strict())
+}
+
+/// Parse a decision file as the compile stored it, for a run: a key this binary does not
+/// know (the row was compiled by a newer one) is dropped rather than failing the run, and
+/// returned by its path for the caller to report (DE-14). Anything else fails as
+/// [`parse_file`] does.
+pub fn parse_stored_file(yaml: &str) -> Result<(DecisionFile, Vec<String>), SpecError> {
+    let mut keys = Keys::lenient();
+    let file = parse_file_with(yaml, &mut keys)?;
+    Ok((file, keys.ignored))
+}
+
+fn parse_file_with(yaml: &str, keys: &mut Keys) -> Result<DecisionFile, SpecError> {
     let mut root: Value = serde_yaml::from_str(yaml).map_err(fail)?;
     let inline = (root.get("parameters")).is_some_and(|p| p.get("schema").is_none());
     if inline {
@@ -131,13 +147,13 @@ pub fn parse_file(yaml: &str) -> Result<DecisionFile, SpecError> {
     }
     let mut take = |key: &str| map.remove(key);
     let limits = take("limits")
-        .map(serde_yaml::from_value::<Limits>)
+        .map(|v| keys.read::<Limits>("limits", v))
         .transpose()
         .map_err(|e| fail(format!("limits: {e}")))?;
     let decl = take("parameters").ok_or_else(|| fail("missing field `parameters`"))?;
-    let parameters = parameters_decl(decl).map_err(fail)?;
+    let parameters = parameters_decl(decl, keys).map_err(fail)?;
     map.insert("parameters".into(), Value::Mapping(Default::default()));
-    let spec = serde_yaml::from_value(root).map_err(fail)?;
+    let spec = keys.read("", root).map_err(fail)?;
     Ok(DecisionFile {
         limits,
         parameters,

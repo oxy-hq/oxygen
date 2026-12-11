@@ -447,6 +447,10 @@ why = "It is the FSM runtime framework: async execution, cancellation and its er
 crates = ["statrs"]
 why = "Its pure functions are statistics."
 
+[kernel.exceptions.oxy-decision-wire]
+crates = ["serde_path_to_error"]
+why = "It is the decision spec's parse (DE-14): a run reads the compiled row leniently, and serde_path_to_error (dtolnay, serde only, no I/O; already in the lock through axum) gives the path of a key a newer binary added, so that key is dropped and reported rather than failing every run. The compile's read stays strict and does not use it."
+
 [kernel.exceptions.oxy-sql-rules]
 crates = ["hex", "sha2", "sqlparser"]
 why = "It is the SQL rules contract (domain A1, user decisions 2026-12-02/03, this crate only): `sqlparser` because the rules are written over its tree, so parsing is its job; `sha2` and `hex` because a preview namespace's key is a sha256 of its workspace and branch, written as hex. Pure: no I/O, and no process state (the copy-on-write cap's environment variable is read by `airhouse::preview_sql::cow_max_rows`, which passes it to `parse_cow_max_rows`)."

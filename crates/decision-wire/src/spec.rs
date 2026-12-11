@@ -406,8 +406,15 @@ fn ordered_edges<'de, D: Deserializer<'de>>(
                 .as_str()
                 .ok_or_else(|| serde::de::Error::custom("causal edge names must be strings"))?
                 .to_string();
-            let edge = serde_yaml::from_value(v)
-                .map_err(|e| serde::de::Error::custom(format!("causal.{name}: {e}")))?;
+            // Named from the document's root, down to the key that failed, so a run's
+            // lenient read (`crate::keys`) can find a key this binary does not know.
+            let edge = serde_path_to_error::deserialize(v).map_err(|e| {
+                let at = match e.path().iter().next() {
+                    None => format!("causal.{name}"),
+                    Some(_) => format!("causal.{name}.{}", e.path()),
+                };
+                serde::de::Error::custom(format!("{at}: {}", e.inner()))
+            })?;
             Ok((name, edge))
         })
         .collect()

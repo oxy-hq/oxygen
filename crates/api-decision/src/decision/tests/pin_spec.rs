@@ -3,9 +3,12 @@
 
 use entity::decision_runs;
 use serde_json::{Value, json};
+use uuid::Uuid;
 
+use super::super::definition::{from_rows, hash_json};
 use super::super::pin::{self, CONTROL_SCHEMA_CHANGED, INPUTS_CHANGED, PinStep, SPEC_CHANGED};
 use super::super::store::PinnedInputs;
+use super::stored_spec::newer;
 
 /// A run its first attempt pinned with spec `spec-a`.
 fn pinned_row() -> decision_runs::Model {
@@ -89,4 +92,33 @@ fn decision_resume_with_another_control_schema_is_refused() {
         PinStep::Changed(CONTROL_SCHEMA_CHANGED),
         "a control schema the decision stopped naming is a change too"
     );
+}
+
+/// DE-14 review F1: a binary that drops a key it does not know runs a different spec from
+/// one that reads the row whole, so neither may resume a run the other started, or one
+/// answer would mix batches of both. Two reads that drop the same keys agree.
+#[test]
+fn decision_resume_across_a_lenient_and_a_whole_read_of_one_row_is_refused() {
+    let (def, control) = newer();
+    let read = || from_rows(Uuid::nil(), "stored", &def, Some(control.clone())).unwrap();
+    let lenient = read();
+    let now = |spec_hash: &str| PinnedInputs {
+        control_schema_revision: lenient.control_schema_revision.clone(),
+        ..read_now(spec_hash, "initial")
+    };
+    let mut run = pinned_row();
+    run.control_schema_revision = lenient.control_schema_revision.clone();
+    // Started by a binary that knows every key: it pins the row's own hash.
+    run.spec_hash = hash_json(&def);
+    assert_eq!(
+        pin::compare(&run, &now(&lenient.spec_hash)),
+        PinStep::Changed(SPEC_CHANGED)
+    );
+    // Started by one that dropped the keys, resumed by one that knows them.
+    run.spec_hash = lenient.spec_hash.clone();
+    assert_eq!(
+        pin::compare(&run, &now(&hash_json(&def))),
+        PinStep::Changed(SPEC_CHANGED)
+    );
+    assert_eq!(pin::compare(&run, &now(&read().spec_hash)), PinStep::Same);
 }
