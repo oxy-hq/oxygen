@@ -406,6 +406,10 @@ crates/api-experiment/                             @haitrr @luong-komorebi
 web-app/src/pages/ide/Experiments/                 @haitrr @luong-komorebi
 internal-docs/experiments*.md                      @haitrr @luong-komorebi
 
+# Decision (crates/decision/{wire,core,api}, moved in #5303) had no owner line;
+# Hai chosen by the user.
+crates/decision/                                   @haitrr @hotay
+
 
 # ═══════════════════════════════════════════════════════════════════════════
 # Tay (@hotay) primary

@@ -270,6 +270,11 @@ AREAS = [
     # Experiments (new 2026-10, #3662) — crate, API and the IDE page, one row.
     ("crates/experiment",                                 "Experiments"),
     ("crates/app/src/server/api/experiment",              "Experiments"),
+    # Decision: crates/decision/{wire,core,api} since #5303; the pre-move crates
+    # (api-decision, decision-wire) keep their history.
+    ("crates/decision",                                   "Decision"),
+    ("crates/api-decision",                               "Decision"),
+    ("crates/decision-wire",                              "Decision"),
     ("web-app/src/pages/ide/Experiments",                 "Experiments"),
     # The camera routes moved into crates/api-cameras 2026-12-01 (domain wave D).
     ("crates/api-cameras",                                "Cameras / edge / video"),
