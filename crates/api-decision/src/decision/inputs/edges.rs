@@ -74,7 +74,9 @@ pub async fn resolve(
     Ok(out)
 }
 
-fn fitted_note(f: &FittedEdge, e: &CausalEdgeSpec, unit: StepUnit) -> Value {
+/// A `fitted` edge's `fit`: the coefficient, its standard error and `t`, the range the run
+/// samples, what the fit read, and whether `fit_only_when` masked it.
+pub(crate) fn fitted_note(f: &FittedEdge, e: &CausalEdgeSpec, unit: StepUnit) -> Value {
     json!({
         "coefficient": f.coefficient,
         "std_error": f.std_error,
@@ -246,9 +248,20 @@ async fn measured(
             ),
         ));
     }
-    let mut note = json!({ "coefficient": value, "experiments": experiments });
-    if lift_at.is_some() {
+    let note = measured_note(value, &experiments, lift_at.map(|_| b));
+    Ok((CoefficientRange::fixed(value), note))
+}
+
+/// A `measured` edge's `fit`: its coefficient and the experiments that measured it, with
+/// the lift per unit it was derived from when the edge reads one (a multiply edge's `at`).
+pub(crate) fn measured_note(
+    coefficient: f64,
+    experiments: &[&String],
+    lift_per_unit: Option<f64>,
+) -> Value {
+    let mut note = json!({ "coefficient": coefficient, "experiments": experiments });
+    if let Some(b) = lift_per_unit {
         note["lift_per_unit"] = json!(b);
     }
-    Ok((CoefficientRange::fixed(value), note))
+    note
 }

@@ -1,0 +1,121 @@
+{
+  "run": {
+    "run_id": "0193f6a0-0000-7000-8000-000000000001",
+    "decision": "restock",
+    "app": "replenish",
+    "apps": [
+      {
+        "app": "replenish",
+        "levers": [
+          "ship_qty"
+        ]
+      }
+    ],
+    "environment": "production",
+    "mode": "backtest",
+    "status": "done",
+    "progress": {
+      "batches_done": 4,
+      "batches_planned": 4
+    },
+    "hashes": {
+      "spec": "a1",
+      "control_schema_revision": null,
+      "module": "b2",
+      "initial_state": "c3",
+      "current_parameters": "d4"
+    },
+    "seed": "18446744073709551615",
+    "partial_reason": null,
+    "detail_status": "written 120",
+    "error": null,
+    "budgets": {
+      "max_cells": 1000000
+    },
+    "inputs_as_of": {
+      "demand": "2026-12-01T00:00:00+00:00"
+    },
+    "input_notes": null,
+    "span": null,
+    "queued_at": "2026-12-01T00:00:00+00:00",
+    "started_at": "2026-12-01T00:00:01+00:00",
+    "finished_at": "2026-12-01T00:01:00+00:00"
+  },
+  "candidates": [],
+  "sensitivity": null,
+  "backtest": {
+    "window": {
+      "start": "2026-09-01",
+      "end": "2026-09-11",
+      "as_of": "2026-09-01T00:00:00Z",
+      "step": "day",
+      "steps": 2
+    },
+    "per_entity": [
+      {
+        "simulated": 1.0,
+        "actual": 4.0,
+        "error_pct": -0.75,
+        "entity": "A",
+        "output": "sold"
+      },
+      {
+        "simulated": 0.0,
+        "actual": 0.0,
+        "error_pct": null,
+        "entity": "B",
+        "output": "sold"
+      }
+    ],
+    "total": [
+      {
+        "simulated": 1.0,
+        "actual": 4.0,
+        "error_pct": -0.75,
+        "output": "sold"
+      }
+    ],
+    "counterfactual": [
+      {
+        "candidate": 1,
+        "scored": true,
+        "total": [
+          {
+            "output": "sold",
+            "simulated": 1.0,
+            "then_live": 1.0,
+            "diff": 0.0
+          }
+        ]
+      },
+      {
+        "candidate": 2,
+        "scored": false,
+        "total": null
+      }
+    ],
+    "edges_used": [
+      {
+        "edge": "stockout_lost",
+        "source": "assumed"
+      }
+    ],
+    "skipped": [
+      {
+        "entity": "C",
+        "reason": "no_actuals",
+        "detail": "sales.sold returned nothing over the window"
+      }
+    ],
+    "notes": {
+      "forecast_view_omitted": [
+        "demand"
+      ],
+      "observed_actions": {},
+      "observable": {
+        "sold": 1
+      }
+    }
+  },
+  "reach": null
+}

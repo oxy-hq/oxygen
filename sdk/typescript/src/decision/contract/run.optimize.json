@@ -1,0 +1,343 @@
+{
+  "run": {
+    "run_id": "0193f6a0-0000-7000-8000-000000000001",
+    "decision": "restock",
+    "app": "replenish",
+    "apps": [
+      {
+        "app": "replenish",
+        "levers": [
+          "ship_qty"
+        ]
+      }
+    ],
+    "environment": "production",
+    "mode": "optimize",
+    "status": "done",
+    "progress": {
+      "batches_done": 4,
+      "batches_planned": 4
+    },
+    "hashes": {
+      "spec": "a1",
+      "control_schema_revision": null,
+      "module": "b2",
+      "initial_state": "c3",
+      "current_parameters": "d4"
+    },
+    "seed": "18446744073709551615",
+    "partial_reason": null,
+    "detail_status": "written 120",
+    "error": null,
+    "budgets": {
+      "max_cells": 1000000
+    },
+    "inputs_as_of": {
+      "demand": "2026-12-01T00:00:00+00:00"
+    },
+    "input_notes": {
+      "demand": {
+        "source": "projection",
+        "group": "day",
+        "independent": false,
+        "fitted_without_censoring": true,
+        "declared_spread": false,
+        "negative_draws": null,
+        "negative_draws_partial": true,
+        "history_steps": 90,
+        "observable_steps": 84,
+        "regressors": {
+          "promo": 0.12
+        }
+      },
+      "lead_days": {
+        "source": "forecast",
+        "independent": true,
+        "fitted_without_censoring": false,
+        "declared_spread": true,
+        "negative_draws": 4
+      }
+    },
+    "span": {
+      "entities": 2,
+      "entity_key": "sku",
+      "periods": 12,
+      "step": "day"
+    },
+    "queued_at": "2026-12-01T00:00:00+00:00",
+    "started_at": "2026-12-01T00:00:01+00:00",
+    "finished_at": "2026-12-01T00:01:00+00:00"
+  },
+  "candidates": [
+    {
+      "ordinal": 0,
+      "role": "baseline",
+      "parameters": {
+        "express": true,
+        "mode": "air",
+        "ship_qty": 0
+      },
+      "scenarios_scored": 64,
+      "score": {
+        "value": null,
+        "feasible": false,
+        "violations": [
+          {
+            "constraint": "p95(lost) <= 1",
+            "lhs": null,
+            "rhs": 1.0,
+            "margin": null
+          }
+        ],
+        "holdout": {
+          "value": -1.5,
+          "feasible": false,
+          "violations": [
+            {
+              "constraint": "p95(lost) <= 1",
+              "lhs": 2.0,
+              "rhs": 1.0,
+              "margin": 1.0
+            }
+          ]
+        },
+        "holdout_infeasible": false
+      },
+      "metrics": {
+        "lost": {
+          "mean": null,
+          "quantiles": {
+            "p5": null,
+            "p50": 10.0
+          }
+        }
+      },
+      "vs_baseline": null
+    },
+    {
+      "ordinal": 1,
+      "role": "top",
+      "parameters": {
+        "express": true,
+        "mode": "air",
+        "ship_qty": 150
+      },
+      "scenarios_scored": 64,
+      "score": {
+        "value": -1.0,
+        "feasible": true,
+        "violations": [],
+        "holdout": null,
+        "holdout_infeasible": false
+      },
+      "metrics": {
+        "lost": {
+          "mean": 12.0,
+          "quantiles": {
+            "p5": null,
+            "p50": 10.0
+          }
+        }
+      },
+      "vs_baseline": [
+        {
+          "metric": "lost",
+          "n_pairs": 3,
+          "mean_diff": 2.0,
+          "inference": {
+            "std_error": 0.8819171036881969,
+            "t": 2.6457513110645907,
+            "dof": 2,
+            "p_value": 0.11808289631180349,
+            "confidence": 0.95,
+            "interval": [
+              -1.4612497002634308,
+              6.127916366930098
+            ],
+            "p_adjusted": 0.04
+          }
+        }
+      ]
+    },
+    {
+      "ordinal": 2,
+      "role": "infeasible",
+      "parameters": {
+        "express": true,
+        "mode": "air",
+        "ship_qty": 300
+      },
+      "scenarios_scored": 16,
+      "score": {
+        "value": null,
+        "feasible": false,
+        "violations": [
+          {
+            "constraint": "p95(lost) <= 1",
+            "lhs": null,
+            "rhs": 1.0,
+            "margin": null
+          }
+        ],
+        "holdout": null,
+        "holdout_infeasible": false
+      },
+      "metrics": {
+        "lost": {
+          "mean": 30.0,
+          "quantiles": {
+            "p5": null,
+            "p50": 10.0
+          }
+        }
+      },
+      "vs_baseline": [
+        {
+          "metric": "lost",
+          "n_pairs": 0,
+          "mean_diff": null,
+          "inference": {
+            "withheld": "NoPairs"
+          }
+        }
+      ]
+    }
+  ],
+  "sensitivity": {
+    "parameters": [
+      {
+        "parameter": "ship_qty",
+        "points": [
+          [
+            0.0,
+            -2.0
+          ],
+          [
+            150.0,
+            -1.0
+          ]
+        ],
+        "spread": 1.0
+      }
+    ],
+    "edges": [
+      {
+        "edge": "price",
+        "best": {
+          "at_low": -1.2,
+          "at_high": null
+        },
+        "baseline": {
+          "at_low": -2.2,
+          "at_high": -1.8
+        }
+      }
+    ],
+    "edges_used": [
+      {
+        "edge": "price",
+        "source": "assumed"
+      },
+      {
+        "edge": "lift",
+        "source": "fitted",
+        "fit": {
+          "coefficient": 0.2,
+          "std_error": 0.05,
+          "t": 4.0,
+          "range": {
+            "low": 0.1,
+            "likely": 0.2,
+            "high": 0.3
+          },
+          "observations": 900,
+          "entities": 2,
+          "lookback_steps": 365,
+          "fitted_without_censoring": true
+        }
+      },
+      {
+        "edge": "promo",
+        "source": "measured",
+        "fit": {
+          "coefficient": 0.3,
+          "experiments": [
+            "experiment:promo-lift"
+          ],
+          "lift_per_unit": 0.03
+        }
+      }
+    ],
+    "overridden": [
+      {
+        "entity": "SKU-1",
+        "parameter": "ship_qty",
+        "value": 90.0
+      }
+    ],
+    "causal_floor_hits": {
+      "price": 3
+    },
+    "per_entity": {
+      "method": "coordinate_ascent",
+      "rows": [
+        {
+          "entity": "SKU-1",
+          "parameter": "ship_qty",
+          "live": 0,
+          "suggested": 150
+        },
+        {
+          "entity": "SKU-2",
+          "parameter": "mode",
+          "live": null,
+          "suggested": "air"
+        }
+      ],
+      "score": {
+        "value": null,
+        "feasible": false,
+        "violations": [
+          {
+            "constraint": "p95(lost) <= 1",
+            "lhs": null,
+            "rhs": 1.0,
+            "margin": null
+          }
+        ]
+      },
+      "metrics": {
+        "lost": {
+          "mean": null,
+          "quantiles": {
+            "p5": null,
+            "p50": 10.0
+          }
+        }
+      },
+      "vs_baseline": [
+        {
+          "metric": "lost",
+          "n_pairs": 3,
+          "mean_diff": 2.0,
+          "inference": {
+            "std_error": 0.8819171036881969,
+            "t": 2.6457513110645907,
+            "dof": 2,
+            "p_value": 0.11808289631180349,
+            "confidence": 0.95,
+            "interval": [
+              -1.4612497002634308,
+              6.127916366930098
+            ],
+            "p_adjusted": null
+          }
+        }
+      ],
+      "passes": 2,
+      "converged": true
+    }
+  },
+  "backtest": null,
+  "reach": null
+}

@@ -1,0 +1,144 @@
+{
+  "run": {
+    "run_id": "0193f6a0-0000-7000-8000-000000000001",
+    "decision": "restock",
+    "app": "replenish",
+    "apps": [
+      {
+        "app": "replenish",
+        "levers": [
+          "ship_qty"
+        ]
+      }
+    ],
+    "environment": "production",
+    "mode": "optimize",
+    "status": "done",
+    "progress": {
+      "batches_done": 4,
+      "batches_planned": 4
+    },
+    "hashes": {
+      "spec": "a1",
+      "control_schema_revision": null,
+      "module": "b2",
+      "initial_state": "c3",
+      "current_parameters": "d4"
+    },
+    "seed": "18446744073709551615",
+    "partial_reason": null,
+    "detail_status": "written",
+    "error": null,
+    "budgets": {
+      "max_cells": 1000000
+    },
+    "inputs_as_of": {
+      "demand": "2026-12-01T00:00:00+00:00"
+    },
+    "input_notes": {
+      "demand": {
+        "source": "projection",
+        "group": "day",
+        "independent": false,
+        "fitted_without_censoring": true,
+        "declared_spread": false,
+        "observable_steps": 84,
+        "history_steps": 90
+      },
+      "lead_days": {
+        "source": "forecast",
+        "independent": true,
+        "fitted_without_censoring": false,
+        "declared_spread": true
+      }
+    },
+    "span": {
+      "entities": null,
+      "entity_key": "sku",
+      "periods": 12,
+      "step": "day"
+    },
+    "queued_at": "2026-12-01T00:00:00+00:00",
+    "started_at": "2026-12-01T00:00:01+00:00",
+    "finished_at": "2026-12-01T00:01:00+00:00"
+  },
+  "candidates": [
+    {
+      "ordinal": 0,
+      "role": "baseline",
+      "parameters": {
+        "express": true,
+        "mode": "air",
+        "ship_qty": 0
+      },
+      "scenarios_scored": 64,
+      "score": null,
+      "metrics": null,
+      "vs_baseline": null
+    },
+    {
+      "ordinal": null,
+      "role": null,
+      "parameters": {
+        "express": true,
+        "mode": "air",
+        "ship_qty": 150
+      },
+      "scenarios_scored": null,
+      "score": null,
+      "metrics": null,
+      "vs_baseline": null
+    },
+    {
+      "ordinal": null,
+      "role": null,
+      "parameters": {
+        "express": true,
+        "mode": "air",
+        "ship_qty": 300
+      },
+      "scenarios_scored": null,
+      "score": null,
+      "metrics": null,
+      "vs_baseline": null
+    }
+  ],
+  "sensitivity": {
+    "per_entity": {
+      "method": "coordinate_ascent",
+      "rows": [
+        {
+          "entity": "SKU-1",
+          "parameter": "ship_qty",
+          "live": 0,
+          "suggested": 150
+        }
+      ],
+      "converged": true,
+      "passes": 2
+    },
+    "overridden": [
+      {
+        "entity": "SKU-1",
+        "parameter": "ship_qty",
+        "value": 90.0
+      }
+    ],
+    "edges_used": [
+      {
+        "edge": "price",
+        "source": "assumed"
+      },
+      {
+        "edge": "lift",
+        "source": "fitted"
+      },
+      {
+        "edge": "promo",
+        "source": "measured"
+      }
+    ]
+  },
+  "backtest": null,
+  "reach": "candidates' score, metrics, vs_baseline and ranking (their ordinal, role and scenarios_scored; the baseline is listed first, the rest by their parameters), every candidate's detail but the baseline's, the detail row count, the sensitivity entries and a backtest's totals are hidden: they are computed over every entity of the run, and the run covers entities outside your access"
+}

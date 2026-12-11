@@ -39,10 +39,10 @@ export const initialState: InitialState = async (ctx, entities) => {
 export const currentParameters: CurrentParameters = async (ctx, opts) => {
   // A backtest asks as of its window's start.
   const rows = opts
-    ? await ctx.oltp.query("SELECT cover FROM settings_history WHERE at <= $1", [opts.asOf])
-    : await ctx.oltp.query("SELECT cover FROM settings");
+    ? await ctx.query(`SELECT cover FROM settings_history WHERE at <= '${opts.asOf}'`)
+    : await ctx.query("SELECT cover FROM settings");
   return {
-    values: { cover: Number(rows[0]?.cover ?? 7), mode: "auto", enabled: true },
+    values: { cover: Number(rows.rows[0]?.cover ?? 7), mode: "auto", enabled: true },
     overrides: [{ entity: "SKU-1", parameter: "cover", value: 9 }]
   };
 };
@@ -127,6 +127,18 @@ export const ctxPolicy: Policy = (_batch, ctx) => ({ action: { order: ctx } });
 
 // @ts-expect-error a decision module reads only: its ctx has no oltp.exec
 export const writes: CurrentParameters = async (ctx) => ctx.oltp.exec("DELETE FROM settings");
+
+export const oltpRead: CurrentParameters = async (ctx) => {
+  // @ts-expect-error a loader opens no app store: `ctx.oltp.query` always refuses there
+  await ctx.oltp.query("SELECT 1");
+  return null;
+};
+
+export const airhouseRead: CurrentParameters = async (ctx) => {
+  // @ts-expect-error a loader opens no app store: `ctx.airhouse.query` always refuses there
+  await ctx.airhouse.query("SELECT 1");
+  return null;
+};
 
 // @ts-expect-error budgets name only what a run can lower
 export const typo: DecisionBudgets = { maxCells: 1 };

@@ -28,6 +28,7 @@ mod poll_reach;
 mod prepare_bound;
 mod run;
 mod run_errors;
+pub(super) mod sdk_contract;
 mod search_trace;
 mod span;
 mod start_hold;

@@ -196,6 +196,13 @@ test-crate crate="oxy-server":
 test-filter expr *pkgs:
     {{lease}} cargo nextest run {{ if pkgs == "" { "--workspace" } else { "-p " + replace(pkgs, " ", " -p ") } }} -E '{{expr}}'
 
+# Rewrite the TypeScript SDK's decision-run contract fixtures
+# (sdk/typescript/src/decision/contract/run.*.json) from the run views the server
+# serializes (DE-17). Run it after changing what a decision run's poll view sends,
+# then make `DecisionRun` type the rewritten files and commit both.
+bless-decision-contract:
+    OXY_BLESS=1 {{lease}} cargo nextest run -p oxy-api-decision --lib -E 'test(decision_sdk_contract)'
+
 # Regenerate the committed json-schemas/*.json from the Rust config types: the
 # `json_schemas_are_current` test in bless mode (it replaced `oxy gen-config-schema`).
 # Run it after changing a config type, then commit the files it rewrites.

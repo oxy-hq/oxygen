@@ -563,3 +563,31 @@ fn backtest_observable_names_a_compared_output() {
     let e = parse(&observable_spec("unsold")).unwrap_err().to_string();
     assert!(e.contains("backtest.observable.unsold"), "{e}");
 }
+
+/// DE-17: a backtest run as the poll route sends it, pinned to the SDK's
+/// `contract/run.backtest.json` (`tests::sdk_contract`): an actual of 0 (no error ratio), a
+/// candidate wall time cut short (no total), a skipped entity and the report's notes.
+#[test]
+fn decision_sdk_contract_a_backtest_run_matches_the_sdk_fixture() {
+    use super::super::read::RunView;
+    use super::super::tests::sdk_contract::{assert_contract, summary};
+    let full = || detail(&[[1.0, 2.0], [1.0, 2.0]]);
+    let r = replayed(vec![full(), full(), detail(&[[1.0, 2.0]])]);
+    let mut p = plan(4.0, 0.0);
+    p.skipped = vec![super::churn::Skipped {
+        entity: "C".into(),
+        reason: "no_actuals",
+        detail: "sales.sold returned nothing over the window".into(),
+    }];
+    p.forecast_view_omitted = vec!["demand".into()];
+    (p.actuals.observable).insert("sold".into(), [("A".to_string(), vec![true, false])].into());
+    let report = compare::report(&p, &spec(), &r).expect("the then-live run is whole");
+    let view = RunView {
+        run: summary("backtest", None, None),
+        candidates: vec![],
+        sensitivity: None,
+        backtest: Some(report),
+        reach: None,
+    };
+    assert_contract("backtest", &view);
+}

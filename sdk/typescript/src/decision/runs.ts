@@ -44,8 +44,11 @@ export interface DecisionCandidate {
    * `null` only when the poll route withheld it (`DecisionRun.reach`).
    */
   score: DecisionCandidateScore | null;
-  /** `null` only when the poll route withheld it (`DecisionRun.reach`). */
-  metrics: Record<string, { mean: number; quantiles: Record<string, number | null> }> | null;
+  /**
+   * `null` only when the poll route withheld it (`DecisionRun.reach`). A `mean`
+   * or quantile is `null` where it was not a finite number.
+   */
+  metrics: Record<string, DecisionMetricSummary> | null;
   /**
    * Paired differences against the baseline; `null` on the baseline itself,
    * and when the poll route withheld it. A tested entry's `inference` has the
@@ -55,11 +58,35 @@ export interface DecisionCandidate {
   vs_baseline: unknown[] | null;
 }
 
-/** A goal score: `value` is higher-is-better (negated when minimizing). */
+/** One metric's total over the scenarios: its mean and quantiles (`p5`, `p50`, …). */
+export interface DecisionMetricSummary {
+  /** `null` when it was not a finite number. */
+  mean: number | null;
+  /** `null` where the quantile was not a finite number. */
+  quantiles: Record<string, number | null>;
+}
+
+/**
+ * A goal score: `value` is higher-is-better (negated when minimizing); `null`
+ * when the goal could not be computed (no scenarios, or not finite).
+ */
 export interface DecisionScore {
-  value: number;
+  value: number | null;
   feasible: boolean;
-  violations: { constraint: string; lhs: number; rhs: number; margin: number }[];
+  violations: DecisionViolation[];
+}
+
+/**
+ * A constraint the score breaks. A side that could not be evaluated (no values,
+ * or not finite) is `null`, and so is `margin` then: there is no distance to
+ * report. An unevaluable constraint counts as violated.
+ */
+export interface DecisionViolation {
+  constraint: string;
+  lhs: number | null;
+  rhs: number | null;
+  /** How far off: > 0, or 0 on a strict tie. */
+  margin: number | null;
 }
 
 /** A candidate's `score`, with its holdout re-score when it has one. */
@@ -106,6 +133,12 @@ export interface DecisionInputNote {
   history_steps?: number;
   /** Of those, the steps no `fit_only_when` masked: the dates the bootstrap may draw. */
   observable_steps?: number;
+  /**
+   * A `projection`'s regressors: each one's fitted effect (the lift per unit of
+   * the regressor), the mean over the entities. Absent without regressors, and
+   * when withheld from a narrowed caller (`DecisionRun.reach`).
+   */
+  regressors?: Record<string, number>;
 }
 
 /**
@@ -129,7 +162,12 @@ export interface EdgeUsed {
         lookback_steps: number;
         fitted_without_censoring: boolean;
       }
-    | { coefficient: number; experiments: string[] };
+    | {
+        coefficient: number;
+        experiments: string[];
+        /** The measured lift per unit of the driver, when the edge reads one. */
+        lift_per_unit?: number;
+      };
 }
 
 /**
@@ -145,11 +183,12 @@ export interface DecisionPerEntitySuggestion {
   rows: {
     entity: string;
     parameter: string;
-    live: ParameterValue;
-    suggested: ParameterValue;
+    /** `null` when the value could not be decoded as one the lever takes. */
+    live: ParameterValue | null;
+    suggested: ParameterValue | null;
   }[];
   score?: unknown;
-  metrics?: Record<string, { mean: number; quantiles: Record<string, number> }>;
+  metrics?: Record<string, DecisionMetricSummary>;
   vs_baseline?: unknown[];
   passes: number;
   converged: boolean;
@@ -193,6 +232,12 @@ export interface DecisionRun {
      * run with only `custom` inputs.
      */
     input_notes: Record<string, DecisionInputNote> | null;
+    /**
+     * What the candidates' metric totals sum over: the entities simulated and
+     * the horizon. `null` before the run starts, for a backtest, or when the
+     * decision's spec no longer loads.
+     */
+    span: DecisionRunSpan | null;
     queued_at: string;
     started_at: string | null;
     finished_at: string | null;
@@ -219,6 +264,17 @@ export interface DecisionRun {
   reach: string | null;
   /** A backtest's report; `null` for every other mode, and until it closes. */
   backtest: DecisionBacktest | null;
+}
+
+/** `DecisionRun.run.span`: what a run's metric totals sum over. */
+export interface DecisionRunSpan {
+  /** Entities simulated; `null` when withheld from a narrowed caller (`DecisionRun.reach`). */
+  entities: number | null;
+  /** The decision's `entities.key`: what one entity is. */
+  entity_key: string;
+  /** Horizon steps each scenario ran. */
+  periods: number;
+  step: "hour" | "day" | "week";
 }
 
 /** One compared output of a backtest against its actual measure. */

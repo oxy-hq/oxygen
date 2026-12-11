@@ -24,12 +24,7 @@
 // The shapes follow what the engine sends a module and reads back from it, which
 // the decision spec format may still move.
 
-import type {
-  OxyAirhouseApi,
-  OxyFunctionContext,
-  OxyOltpApi,
-  OxySemanticApi
-} from "../custom-app/function-context";
+import type { OxyFunctionContext, OxySemanticApi } from "../custom-app/function-context";
 
 /**
  * Throw from a batched export to say which row of the batch failed: the run's
@@ -156,14 +151,16 @@ export type BusinessLogic = (batch: BusinessLogicBatch) => MaybePromise<{
 
 /**
  * The read-only ctx a loader gets: it runs as the app (`appRole: admin`), as a
- * scheduled function does, whoever started the run. Every write a function's
- * ctx has refuses here with "decision models read only".
+ * scheduled function does, whoever started the run. It reads the warehouse and
+ * the semantic model only: a decision belongs to no app, so no app store
+ * (`ctx.oltp`, `ctx.airhouse`, storage, secrets) is open to it, and every write
+ * a function's ctx has refuses with "decision models read only". Settings an
+ * app keeps in its own database reach a run as `ctx.math.optimize`'s
+ * `parameters`, or as live values the app stores (`ctx.math.setLiveParameters`).
  */
 export interface DecisionReadContext {
   query: OxyFunctionContext["query"];
   semantic: Pick<OxySemanticApi, "query">;
-  oltp: Pick<OxyOltpApi, "query">;
-  airhouse: Pick<OxyAirhouseApi, "query">;
   log(...args: unknown[]): void;
 }
 

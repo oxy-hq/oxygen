@@ -130,6 +130,7 @@
       "!sdk/cli/template",
       "!sdk/cli/skills",
       "!sdk/typescript/src/testing/shape-zoo.json",
+      "!sdk/typescript/src/decision/contract",
       "!sdk/typescript/src/testing/host-contract.gen.ts",
       "!sdk/cli/src/publish/host-contract.gen.ts",
       "!sdk/cli/fixtures/evals/results.json",

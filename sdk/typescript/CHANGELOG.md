@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **`@oxy-hq/sdk/decision` types match what a decision run sends.** A goal or constraint side
+  that could not be computed arrives as `null`, so `DecisionScore.value` and each violation's
+  `lhs`, `rhs` and `margin` (`DecisionViolation`) are `number | null`, as are a metric's `mean`
+  (`DecisionMetricSummary`, candidates and the per-entity suggestion alike) and a per-entity
+  row's `live` / `suggested` that no longer decodes. Added what the server already sent:
+  `DecisionRun.run.span` (`DecisionRunSpan`), an input note's `regressors`, and a measured
+  edge's `lift_per_unit`. These types are now checked against runs the server serializes, so a
+  change to either side fails CI until the other follows.
+
+- **`DecisionReadContext` drops `oltp` and `airhouse`.** A decision belongs to no app, so its
+  loaders never had an app store open: every `ctx.oltp.query` / `ctx.airhouse.query` in
+  `initialState`, `currentParameters` or `sampler` was refused at run time. It is now a type
+  error. Read settings through `ctx.query` or `ctx.semantic.query`, or hand them to a run as
+  `ctx.math.optimize`'s `parameters` or as stored live values (`ctx.math.setLiveParameters`).
+
 ## [2.37.0] - 2026-12-10
 
 ### Added
