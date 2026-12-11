@@ -458,10 +458,10 @@ fn typed_labels_in_host_sources() -> BTreeSet<String> {
         "src/custom_apps_functions/host.rs",
         "src/custom_apps_functions/host",
         // App-call errors: their labels are written with the kinds.
-        "../custom-apps/src/core/calls.rs",
+        "../custom-apps/core/src/core/calls.rs",
         // The storage module moved down with the serving lift, then into
         // the `planes` group (CA0).
-        "../custom-apps/src/planes/storage",
+        "../custom-apps/core/src/planes/storage",
         // The notifications surface moved out of `oxy-app`.
         "../notifications/api/src",
         // The notification input and recipient errors moved to the prelude,

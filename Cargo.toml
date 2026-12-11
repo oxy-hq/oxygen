@@ -32,10 +32,10 @@ members = [
   "crates/compile-runtime",
   "crates/previews",
   "crates/feature-flags",
-  "crates/custom-apps",
-  "crates/custom-apps-contracts",
-  "crates/custom-apps-data",
-  "crates/custom-apps-runtime",
+  "crates/custom-apps/core",
+  "crates/custom-apps/contracts",
+  "crates/custom-apps/core-data",
+  "crates/custom-apps/core-runtime",
   "crates/custom-apps-seed",
   "crates/api-airway",
   "crates/api-experiment",
@@ -167,10 +167,10 @@ oxy-exec-types = { path = "crates/exec-types" }
 oxy-compile-runtime = { path = "crates/compile-runtime" }
 oxy-previews = { path = "crates/previews" }
 oxy-feature-flags = { path = "crates/feature-flags" }
-oxy-custom-apps = { path = "crates/custom-apps" }
-oxy-custom-apps-contracts = { path = "crates/custom-apps-contracts" }
-oxy-custom-apps-data = { path = "crates/custom-apps-data" }
-oxy-custom-apps-runtime = { path = "crates/custom-apps-runtime" }
+oxy-custom-apps = { path = "crates/custom-apps/core" }
+oxy-custom-apps-contracts = { path = "crates/custom-apps/contracts" }
+oxy-custom-apps-data = { path = "crates/custom-apps/core-data" }
+oxy-custom-apps-runtime = { path = "crates/custom-apps/core-runtime" }
 oxy-authz = { path = "crates/authz" }
 oxy-access = { path = "crates/server-authz" }
 oxy-cameras = { path = "crates/cameras" }

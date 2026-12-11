@@ -256,7 +256,7 @@ fn row_writers_acknowledge_the_resolution_cache() {
     );
     // It anchored on reaching past oxy-app's `app/` until decompose DEL deleted that
     // crate (2026-11-25); now on two crates the walk must reach separately.
-    for anchor in ["api-custom-apps/src/", "custom-apps/src/"] {
+    for anchor in ["api-custom-apps/src/", "custom-apps/core/src/"] {
         assert!(
             files.iter().any(|f| relative_to_src(f).starts_with(anchor)),
             "walk did not cover crates/{anchor} — a sibling crate would escape this test"

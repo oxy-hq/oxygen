@@ -13,16 +13,16 @@ use serde::{Deserialize, Serialize};
 /// under `sdk/create-oxy-app/templates/` and add the matching `include_dir!`
 /// call below.
 static VITE_TEMPLATE: Dir<'static> =
-    include_dir!("$CARGO_MANIFEST_DIR/../../sdk/create-oxy-app/templates/vite");
+    include_dir!("$CARGO_MANIFEST_DIR/../../../sdk/create-oxy-app/templates/vite");
 
 static FUNCTIONS_TEMPLATE: Dir<'static> =
-    include_dir!("$CARGO_MANIFEST_DIR/../../sdk/create-oxy-app/templates/functions");
+    include_dir!("$CARGO_MANIFEST_DIR/../../../sdk/create-oxy-app/templates/functions");
 
 static DASHBOARD_TEMPLATE: Dir<'static> =
-    include_dir!("$CARGO_MANIFEST_DIR/../../sdk/create-oxy-app/templates/dashboard");
+    include_dir!("$CARGO_MANIFEST_DIR/../../../sdk/create-oxy-app/templates/dashboard");
 
 static SINGLE_STORE_TEMPLATE: Dir<'static> =
-    include_dir!("$CARGO_MANIFEST_DIR/../../sdk/create-oxy-app/templates/single-store");
+    include_dir!("$CARGO_MANIFEST_DIR/../../../sdk/create-oxy-app/templates/single-store");
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TemplateMeta {

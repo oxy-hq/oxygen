@@ -8,7 +8,7 @@
  * downloads the full ~7.5 MB of JS and CSS.
  *
  * This is the same trade the custom-app bundles already make
- * (`crates/custom-apps/src/bundles/precompress.rs`): compress once per build rather
+ * (`crates/custom-apps/core/src/bundles/precompress.rs`): compress once per build rather
  * than once per request per replica. A content-hashed `index-a1b2c3.js` has
  * exactly one set of bytes for its whole lifetime, so compressing it on each
  * request is pure CPU burn — and here the output is embedded by `include_dir!`
@@ -50,7 +50,7 @@ export const PRECOMPRESSED_SUFFIX = ".br";
 
 /**
  * Below this, the sibling adds more to the binary than it removes from the
- * wire. Roughly one TCP segment, matching `crates/custom-apps/src/bundles/precompress.rs`.
+ * wire. Roughly one TCP segment, matching `crates/custom-apps/core/src/bundles/precompress.rs`.
  */
 const MIN_PRECOMPRESS_BYTES = 1024;
 

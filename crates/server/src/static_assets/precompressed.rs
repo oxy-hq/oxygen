@@ -5,7 +5,7 @@
 //! `/customer-apps/{*path}`; the static handler in [`super::commands::serve`]
 //! had none, so a first visit downloaded every byte of JS and CSS raw.
 //!
-//! The fix is the one `crates/custom-apps/src/bundles/precompress.rs` already made for
+//! The fix is the one `crates/custom-apps/core/src/bundles/precompress.rs` already made for
 //! custom-app bundles, applied to our own `dist/`: compress once per *build*
 //! rather than once per *request per replica*. `web-app/vite-plugins/precompress.ts`
 //! writes a `<path>.br` beside each compressible asset, `include_dir!` embeds

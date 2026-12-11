@@ -74,6 +74,8 @@ AREAS = [
     ("crates/app/src/server/api/custom_apps_functions",   "Custom Apps — functions"),
     # Storage moved into the domain crate (oxy-custom-apps) in the same lift,
     # then into its `planes` group (CA0, 2026-12-01); the old path keeps its history.
+    # In the crates/custom-apps folder since phase D (crates/custom-apps/core).
+    ("crates/custom-apps/core/src/planes/storage",        "Custom Apps — storage"),
     ("crates/custom-apps/src/planes/storage",             "Custom Apps — storage"),
     ("crates/custom-apps/src/storage",                    "Custom Apps — storage"),
     ("crates/app/src/server/api/custom_apps_storage",     "Custom Apps — storage"),

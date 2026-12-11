@@ -41,7 +41,7 @@
 //! (`crates/app/src/integrations/**` too, until its last request path, the OAuth
 //! connects, left for `oxy-api-workspace-config` on 2026-11-21), and the request-path
 //! cores in `crates/world-model/src/{graph,cohort}/**` that the World Model handlers
-//! call into, and `crates/custom-apps-runtime/src/tail/**`, the live tail's producing
+//! call into, and `crates/custom-apps/core-runtime/src/tail/**`, the live tail's producing
 //! half the `/fn` route and the tail stream run (lowered out of
 //! `oxy-api-custom-apps`' `serve::custom_apps_tail` by custom-apps split B5): the handler layer, the surface crates `oxy-server` mounts, and the
 //! handler bodies lowered out of them. Test code is out:
@@ -568,7 +568,7 @@ fn scan_roots() -> Vec<PathBuf> {
         // split B5), then cut with it into `oxy-custom-apps-runtime` (C3): the
         // follower every `/fn` call starts and the lease a tail stream holds are
         // still request paths. The rest of that crate is not walked.
-        crates.join("custom-apps-runtime/src/tail"),
+        crates.join("custom-apps/core-runtime/src/tail"),
     ];
     let mut surfaces: Vec<PathBuf> = crate::surface_crates()
         .into_iter()

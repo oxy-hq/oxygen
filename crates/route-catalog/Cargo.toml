@@ -23,7 +23,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # went up to oxy-server's integration group, and the rest read lower crates.
 # The sandbox agent token's route allow-list (`sandbox_reach`: `SANDBOX_ALLOWED`,
 # `PUBLIC_ROUTES`, `sandbox_admits`), walked against the generated table.
-oxy-custom-apps = { path = "../custom-apps" }
+oxy-custom-apps = { path = "../custom-apps/core" }
 # The sandbox-agent refusal tables the console owns (`custom_apps_agent_refusal`).
 oxy-api-custom-apps = { path = "../api-custom-apps" }
 # The authority model the sandbox-agent stack tests ask (`allows`, re-exported

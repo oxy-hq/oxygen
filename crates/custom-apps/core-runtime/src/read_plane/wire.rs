@@ -112,7 +112,7 @@ mod tests {
     use super::*;
 
     const WIRE_TS: &str =
-        include_str!("../../../../sdk/typescript/src/custom-app/read-plane-wire.ts");
+        include_str!("../../../../../sdk/typescript/src/custom-app/read-plane-wire.ts");
 
     /// Every string the server sends or reads is the one the browser's copy
     /// names, quoted as a TypeScript literal.

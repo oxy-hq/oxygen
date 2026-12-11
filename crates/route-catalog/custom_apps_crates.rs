@@ -86,26 +86,26 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         surface: true,
     },
     CustomAppsCrate {
-        dir: "custom-apps",
+        dir: "custom-apps/core",
         surface: false,
     },
     // The domain's kernel vocabulary and driver ports (T0), custom-apps
     // contracts PR1.
     CustomAppsCrate {
-        dir: "custom-apps-contracts",
+        dir: "custom-apps/contracts",
         surface: false,
     },
     // App events and the OLTP change stream's vocabulary, cut out of the core
     // in custom-apps split C2.
     CustomAppsCrate {
-        dir: "custom-apps-data",
+        dir: "custom-apps/core-data",
         surface: false,
     },
     // The function runtime's vocabulary (environment policy, log line, live
     // tail's producing half, the FunctionRuns port), cut out of the core in
     // custom-apps split C3.
     CustomAppsCrate {
-        dir: "custom-apps-runtime",
+        dir: "custom-apps/core-runtime",
         surface: false,
     },
     // The demo seed's custom-app half, cut out of `api-custom-apps` in
@@ -125,7 +125,7 @@ pub const NEUTRAL_TESTS: &str = "@ca-tests/";
 /// `path` with the custom-apps crate it sits in made neutral, so a guard's pin names
 /// a file by its path inside a crate, whichever custom-apps crate holds it: the first
 /// `<custom-apps crate dir>/src/` segment pair and everything before it become
-/// [`NEUTRAL`] (`../api-custom-apps/src/admin/x.rs`, `crates/custom-apps/src/admin/x.rs`
+/// [`NEUTRAL`] (`../api-custom-apps/src/admin/x.rs`, `crates/custom-apps/core/src/admin/x.rs`
 /// and `api-custom-apps/src/admin/x.rs` are all `@ca/admin/x.rs`), and `…/tests/`
 /// becomes [`NEUTRAL_TESTS`]. A path in no custom-apps crate, a crate root (`lib.rs`,
 /// the same name in every crate) and an already-neutral path come back unchanged.

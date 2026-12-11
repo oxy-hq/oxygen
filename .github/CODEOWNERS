@@ -63,12 +63,12 @@ crates/api-custom-apps-operate/                    @luong-komorebi @NTtanh
 # custom_apps_gates.rs, went down to crates/workspace-runtime/ on 2026-11-22,
 # which has the same owners.)
 # The domain crate the custom_apps_* modules are moving into (domain-boundaries Pending 7).
-crates/custom-apps/                                @luong-komorebi @NTtanh
+crates/custom-apps/core/                           @luong-komorebi @NTtanh
 # Its kernel vocabulary and driver ports (custom-apps contracts PR1); owners unchanged.
-crates/custom-apps-contracts/                      @luong-komorebi @NTtanh
+crates/custom-apps/contracts/                      @luong-komorebi @NTtanh
 # App events and the OLTP change stream's vocabulary, cut out of it in
 # custom-apps split C2; owners unchanged.
-crates/custom-apps-data/                           @luong-komorebi @NTtanh
+crates/custom-apps/core-data/                      @luong-komorebi @NTtanh
 # Oxy Functions — kept BELOW the catch-all on purpose: the backup differs, and
 # last-match-wins is the only thing that makes it stick. Tay is the reliable
 # second here, not Mars — webhooks (#3137), the airhouse-managed write fix
@@ -80,9 +80,9 @@ crates/api-custom-apps-functions/src/custom_apps_functions/  @luong-komorebi @ho
 # The functions' environment policy sank into the core (custom-apps split B2b),
 # then into the function runtime's crate with the live tail (split C3). Its two
 # queued-run files keep the core's owners.
-crates/custom-apps-runtime/                        @luong-komorebi @hotay
-crates/custom-apps-runtime/src/function_runs.rs    @luong-komorebi @NTtanh
-crates/custom-apps-runtime/src/function_trigger.rs @luong-komorebi @NTtanh
+crates/custom-apps/core-runtime/                   @luong-komorebi @hotay
+crates/custom-apps/core-runtime/src/function_runs.rs @luong-komorebi @NTtanh
+crates/custom-apps/core-runtime/src/function_trigger.rs @luong-komorebi @NTtanh
 crates/api-custom-apps/src/admin/custom_app_template/      @luong-komorebi @NTtanh
 sdk/create-oxy-app/                                @luong-komorebi @NTtanh
 internal-docs/customer-apps*.md                    @luong-komorebi @NTtanh

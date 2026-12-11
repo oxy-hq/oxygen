@@ -9,7 +9,7 @@
 //! its one constructor is `GatedCaller::from_gate`, and this guard holds the
 //! rest:
 //!
-//! - `from_gate` is called only from `crates/custom-apps/src/core/gate.rs`;
+//! - `from_gate` is called only from `crates/custom-apps/core/src/core/gate.rs`;
 //! - every place that runs the gate and opens the semantic boundary
 //!   (`oxy-api-custom-apps-agent`'s `custom_apps_gates`, and, for
 //!   `oxy-api-world-model`, `oxy-server`'s adapter of its

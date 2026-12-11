@@ -227,7 +227,8 @@ fn declared_reads_objects_only() {
 /// fails here until the other has it.
 #[test]
 fn the_sdk_mirror_reads_the_same_keywords_and_caps() {
-    const TS: &str = include_str!("../../../../sdk/typescript/src/custom-app/function-schema.ts");
+    const TS: &str =
+        include_str!("../../../../../sdk/typescript/src/custom-app/function-schema.ts");
     let block = TS
         .split("export const FUNCTION_SCHEMA_KEYWORDS = [")
         .nth(1)

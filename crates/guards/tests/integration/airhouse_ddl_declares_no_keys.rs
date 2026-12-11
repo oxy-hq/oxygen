@@ -42,7 +42,7 @@ const AIRHOUSE_DDL: &[&str] = &[
     // Camera events and their rollups.
     "cameras/src/airhouse/schema.rs",
     // Custom-app usage events.
-    "custom-apps/src/usage/usage_airhouse.rs",
+    "custom-apps/core/src/usage/usage_airhouse.rs",
 ];
 
 /// Files or directories (a trailing `/`) whose DDL reaches some other store,
@@ -62,7 +62,7 @@ const NOT_AIRHOUSE: &[(&str, &str)] = &[
         "synthetic procedure SQL for the transform-detection tests",
     ),
     (
-        "custom-apps-runtime/src/env_policy/differential.rs",
+        "custom-apps/core-runtime/src/env_policy/differential.rs",
         "a sample statement in the differential host-op test",
     ),
 ];

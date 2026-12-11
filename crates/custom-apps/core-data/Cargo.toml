@@ -37,7 +37,7 @@ sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"
 thiserror = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true, features = ["v5"] }
-workspace-hack = { version = "0.1", path = "../workspace-hack" }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 # Tests only: the change-capture settings' names the provenance test pins
