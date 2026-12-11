@@ -171,6 +171,10 @@ pub struct TaskDeps<'a> {
     /// through, e.g. insights delivery's inbox notices; oxy-server's one
     /// adapter (`runtime_host::run_queue`).
     pub run_queue: &'a Arc<dyn RunQueue<DatabaseTransaction>>,
+    /// The kernel `TaskQueue` port an executor enqueues a task of its own
+    /// through, e.g. the quiet-hours summary a notification delivery queues;
+    /// oxy-server's one adapter (`runtime_host::task_queue`).
+    pub task_queue: &'a Arc<dyn TaskQueue<DatabaseTransaction>>,
     /// The notifications domain's `PlatformNotices` driver port, which an
     /// executor raises a platform notice through (insights delivery's people,
     /// a failed production check); oxy-server's one implementation.

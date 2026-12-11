@@ -8,17 +8,24 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use futures::future::FutureExt;
-use oxy_slack_contracts::dm::SlackDirectMessages;
-use sea_orm::DatabaseConnection;
 use std::sync::Arc;
+
+use agentic_core::task_queue::TaskQueue;
+use oxy_slack_contracts::dm::SlackDirectMessages;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use oxy_notifications::task::{DeliverPayload, NOTIFICATION_DELIVER_KIND};
 
+use crate::task_queue::OnQueue;
+
 pub struct NotificationDeliverExecutor {
     pub db: DatabaseConnection,
+    /// The queue a quiet-hours summary is queued on, when quiet hours held a
+    /// push (`TaskDeps::task_queue`).
+    pub queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
     /// The Slack domain's DM port (`TaskDeps::slack_messages`).
     pub slack: Arc<dyn SlackDirectMessages<DatabaseConnection>>,
 }
@@ -41,6 +48,7 @@ impl TaskExecutor for NotificationDeliverExecutor {
         let (event_tx, event_rx) = mpsc::channel(16);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let db = self.db.clone();
+        let queue = self.queue.clone();
         let slack = self.slack.clone();
         tokio::spawn(async move {
             let _ = event_tx
@@ -50,7 +58,17 @@ impl TaskExecutor for NotificationDeliverExecutor {
                 ))
                 .await;
             let _ = outcome_tx
-                .send(outcome_of(&db, payload.send_id, slack.as_ref()).await)
+                .send(
+                    outcome_of(
+                        OnQueue {
+                            db: &db,
+                            queue: &*queue,
+                        },
+                        payload.send_id,
+                        slack.as_ref(),
+                    )
+                    .await,
+                )
                 .await;
         });
         Ok(ExecutingTask {
@@ -65,11 +83,11 @@ impl TaskExecutor for NotificationDeliverExecutor {
 /// Deliver and turn whatever happened into a terminal outcome — a panic
 /// included, or the run would sit `running` with nothing left to end it.
 async fn outcome_of(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     send_id: Uuid,
     slack: &dyn SlackDirectMessages<DatabaseConnection>,
 ) -> TaskOutcome {
-    let result = std::panic::AssertUnwindSafe(super::delivery::deliver_send(db, send_id, slack))
+    let result = std::panic::AssertUnwindSafe(super::delivery::deliver_queued(on, send_id, slack))
         .catch_unwind()
         .await;
     match result {

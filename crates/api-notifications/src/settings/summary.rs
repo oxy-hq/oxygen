@@ -46,6 +46,7 @@ use super::quiet::parse_tz;
 use super::store;
 use crate::catalog::model::Level;
 use crate::deliver::{PushSignal, push};
+use crate::task_queue::OnQueue;
 
 /// The kind a summary push carries.
 pub const SUMMARY_KIND: &str = "oxy.quiet_hours_summary";
@@ -63,11 +64,11 @@ pub fn window_end(global: Option<&GlobalSettings>, now: DateTime<Utc>) -> Option
 }
 
 /// After a delivery run: a summary for each of `held` — the people whose
-/// push quiet hours held — due when their window ends. Best-effort: the hold
-/// is recorded and the inbox has the notification, so a failure here is
-/// logged, never the run's.
+/// push quiet hours held — due when their window ends, queued on `on.queue`.
+/// Best-effort: the hold is recorded and the inbox has the notification, so a
+/// failure here is logged, never the run's.
 pub async fn schedule_for(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     send: &notification_sends::Model,
     global: &HashMap<Uuid, GlobalSettings>,
     held: &[Uuid],
@@ -78,7 +79,7 @@ pub async fn schedule_for(
     }
     // Recorded under the delivery run's workspace. An org with no workspace
     // delivers inline, with no run to borrow one from: the inbox it is.
-    let workspace = match run_workspace(db, send.run_id.as_deref()).await {
+    let workspace = match run_workspace(on.db, send.run_id.as_deref()).await {
         Ok(Some(workspace)) => workspace,
         Ok(None) => return,
         Err(e) => {
@@ -91,7 +92,7 @@ pub async fn schedule_for(
         let Some(due) = window_end(global.get(&user), now) else {
             continue;
         };
-        if let Err(e) = super::summary_task::schedule(db, user, due, workspace).await {
+        if let Err(e) = super::summary_task::schedule(on, user, due, workspace).await {
             tracing::warn!(%user, error = %e, "quiet-hours summary not scheduled");
         }
     }

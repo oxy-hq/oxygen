@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex};
 use chrono::{Duration, Timelike, Utc};
 use entity::{device_tokens, notification_deliveries, notifications};
 use oxy_api_notifications::deliver::{Push, PushReport, PushSignal, set_push};
-use oxy_api_notifications::delivery::deliver_send;
+use oxy_api_notifications::delivery::deliver_queued;
 use oxy_api_notifications::devices::register::{Registration, upsert_device};
 use oxy_api_notifications::devices::{self, DevicePatch};
 use oxy_api_notifications::send::send;
@@ -90,7 +90,7 @@ async fn reasons(
     )
     .await
     .expect("send");
-    let report = deliver_send(db, sent.id, &crate::NoSlack).await;
+    let report = deliver_queued(on_queue(db), sent.id, &crate::NoSlack).await;
     assert_eq!(report.failed, 0, "{report:?}");
     let signals = notifications::Entity::find()
         .filter(notifications::Column::MessageId.eq(sent.id))
@@ -311,4 +311,13 @@ async fn notification_categories_quiet_hours_hold_pushes_and_summarize_them_once
         assert_eq!(summarize(db, me, after).await.unwrap(), Summary::Nothing);
     })
     .await;
+}
+
+/// The delivery task's path, which alone queues a quiet-hours summary: `db`
+/// and the durable task queue, as `oxy-server` wires the executor.
+fn on_queue(db: &DatabaseConnection) -> oxy_api_notifications::task_queue::OnQueue<'_> {
+    oxy_api_notifications::task_queue::OnQueue {
+        db,
+        queue: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+    }
 }

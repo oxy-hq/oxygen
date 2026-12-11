@@ -122,6 +122,7 @@ mod simulator_push;
 pub mod slack_dm;
 pub mod stream;
 pub mod task;
+pub mod task_queue;
 pub mod test_notice;
 pub mod web_push;
 pub mod web_push_payload;
@@ -286,6 +287,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(task::NotificationDeliverExecutor {
                     db: deps.db.clone(),
+                    queue: deps.task_queue.clone(),
                     slack: deps.slack_messages.clone(),
                 })
             },
@@ -298,6 +300,7 @@ pub fn tasks() -> Vec<TaskSeam> {
             build: |deps| {
                 Arc::new(settings::summary_task::QuietSummaryExecutor {
                     db: deps.db.clone(),
+                    queue: deps.task_queue.clone(),
                 })
             },
         },

@@ -37,6 +37,7 @@ use super::channels::{ChannelOutcome, Channels};
 use super::settings::decide::{Device, KindFacts, Settings, decide};
 use super::settings::model::{DeviceSettings, GlobalSettings};
 use super::settings::store::{self, SourceNodes};
+use super::task_queue::OnQueue;
 
 /// The out-of-band channels, as stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -95,7 +96,8 @@ impl DeliveryReport {
 /// [`deliver_send`] in the shape `oxy_notifications::inline` takes:
 /// the platform-notice write path below this surface delivers a send that has
 /// no workspace to queue under through it. Installed at boot by `oxy serve` and
-/// `oxy worker`, which refuse to start without it.
+/// `oxy worker`, which refuse to start without it. Queues no quiet-hours
+/// summary: a send without a workspace has no run to record one under.
 pub struct InlineDelivery {
     /// The Slack domain's DM port, as the delivery executor has it.
     pub slack: Arc<dyn SlackDirectMessages<DatabaseConnection>>,
@@ -108,23 +110,65 @@ impl oxy_notifications::inline::InlineDeliver for InlineDelivery {
     }
 }
 
-/// Deliver send `send_id` to everyone it was sent to. Never fails: what went
-/// wrong is in the report, and a report with `failed > 0` fails the task so
-/// the queue retries. `slack` is the Slack domain's DM port.
+/// Deliver send `send_id` to everyone it was sent to, inline: the send has no
+/// workspace, so no run, and a push quiet hours held waits in the inbox with
+/// no summary queued (as [`super::settings::summary::schedule_for`] decides for
+/// a send with no run). Never fails: what went wrong is in the report. `slack`
+/// is the Slack domain's DM port.
 pub async fn deliver_send(
     db: &DatabaseConnection,
     send_id: Uuid,
     slack: &dyn SlackDirectMessages<DatabaseConnection>,
 ) -> DeliveryReport {
+    run(db, send_id, slack).await.0
+}
+
+/// [`deliver_send`] for the delivery task: and then, for the people whose push
+/// quiet hours held, a summary queued on `on.queue`, due when their window
+/// ends. A report with `failed > 0` fails the task so the queue retries.
+pub async fn deliver_queued(
+    on: OnQueue<'_>,
+    send_id: Uuid,
+    slack: &dyn SlackDirectMessages<DatabaseConnection>,
+) -> DeliveryReport {
+    let (report, holds) = run(on.db, send_id, slack).await;
+    if let Some(Holds {
+        send,
+        global,
+        held,
+        now,
+    }) = holds
+    {
+        super::settings::summary::schedule_for(on, &send, &global, &held, now).await;
+    }
+    report
+}
+
+/// Who quiet hours held in one delivery run, and what their summary is
+/// scheduled from.
+struct Holds {
+    send: notification_sends::Model,
+    global: HashMap<Uuid, GlobalSettings>,
+    held: Vec<Uuid>,
+    now: DateTime<Utc>,
+}
+
+/// [`deliver`] with what went wrong turned into the report.
+async fn run(
+    db: &DatabaseConnection,
+    send_id: Uuid,
+    slack: &dyn SlackDirectMessages<DatabaseConnection>,
+) -> (DeliveryReport, Option<Holds>) {
     match deliver(db, send_id, slack).await {
-        Ok(report) => report,
+        Ok(delivered) => delivered,
         Err(e) => {
             tracing::warn!(%send_id, error = %e, "notification delivery could not run");
-            DeliveryReport {
+            let report = DeliveryReport {
                 failed: 1,
                 error: Some(e),
                 ..DeliveryReport::default()
-            }
+            };
+            (report, None)
         }
     }
 }
@@ -133,7 +177,7 @@ async fn deliver(
     db: &DatabaseConnection,
     send_id: Uuid,
     slack: &dyn SlackDirectMessages<DatabaseConnection>,
-) -> Result<DeliveryReport, String> {
+) -> Result<(DeliveryReport, Option<Holds>), String> {
     let send = notification_sends::Entity::find_by_id(send_id)
         .one(db)
         .await
@@ -146,7 +190,7 @@ async fn deliver(
         .map_err(|e| format!("load the recipients: {e}"))?;
     let mut report = DeliveryReport::default();
     if signals.is_empty() {
-        return Ok(report);
+        return Ok((report, None));
     }
     let users: Vec<Uuid> = signals.iter().map(|s| s.user_id).collect();
     // Where the kind sits today: its category decides which category and
@@ -180,8 +224,15 @@ async fn deliver(
             report.add(&outcome);
         }
     }
-    super::settings::summary::schedule_for(db, &send, &people.global, &held, now).await;
-    Ok(report)
+    Ok((
+        report,
+        Some(Holds {
+            send,
+            global: people.global,
+            held,
+            now,
+        }),
+    ))
 }
 
 /// The channels a send asked for. Push always; email and Slack when asked.

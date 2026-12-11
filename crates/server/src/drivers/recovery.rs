@@ -248,6 +248,7 @@ pub(super) fn build_custom_task_registry(
     // `oxy-server`'s own test holds the experiment ones to the composition.
     let decision_ports = crate::runtime_host::decision_ports();
     let run_queue = crate::runtime_host::run_queue();
+    let task_queue = crate::runtime_host::task_queue();
     let platform_notices = crate::notifications_ports::platform_notices();
     let slack_messages = crate::slack_ports::slack_direct_messages();
     let slack_channels = crate::slack_ports::slack_channels();
@@ -257,6 +258,7 @@ pub(super) fn build_custom_task_registry(
         decision_host: tasks.decision_host.as_ref(),
         decision_ports: &decision_ports,
         run_queue: &run_queue,
+        task_queue: &task_queue,
         platform_notices: &platform_notices,
         slack_messages: &slack_messages,
         slack_channels: &slack_channels,

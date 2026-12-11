@@ -1,7 +1,8 @@
 //! The quiet-hours summary as a durable task: queued not to run before the
-//! window ends (`enqueue_task_at`), drained by whichever pod takes it. What
-//! it does is [`super::summary::summarize`]; this is the queue plumbing,
-//! after `notifications::task`.
+//! window ends (`NewTask::available_at`, on the kernel `TaskQueue` port the
+//! delivery executor holds), drained by whichever pod takes it. What it does
+//! is [`super::summary::summarize`]; this is the queue plumbing, after
+//! `notifications::task`.
 //!
 //! One task per (person, window end): its id names both, and queueing takes a
 //! transaction-scoped advisory lock on that id and checks for the run first,
@@ -13,18 +14,21 @@
 //! re-pinned previous release the task fails as an unknown kind; the holds
 //! stay in the inbox.
 
+use std::sync::Arc;
+
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::{
     BackoffStrategy, RetryPolicy, TaskAssignment, TaskOutcome, TaskPolicy, TaskSpec,
 };
 use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_queue::{NewTask, TaskQueue};
 use agentic_runtime::crud::insert_run;
-use agentic_runtime::crud::queue::enqueue_task_at;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
+    TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
@@ -32,6 +36,7 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use super::summary::{Summary, summarize};
+use crate::task_queue::{OnQueue, queue_db_err};
 
 /// The `kind` of the summary task, and the `source_type` of its run.
 pub const QUIET_SUMMARY_KIND: &str = "notification_quiet_summary";
@@ -66,16 +71,16 @@ fn policy() -> TaskPolicy {
     }
 }
 
-/// Queue `user_id`'s summary, due at `due`, unless it is already queued.
-/// `true` when this call queued it.
+/// Queue `user_id`'s summary on `on.queue`, due at `due`, unless it is
+/// already queued. `true` when this call queued it.
 pub async fn schedule(
-    db: &DatabaseConnection,
+    on: OnQueue<'_>,
     user_id: Uuid,
     due: DateTime<Utc>,
     workspace_id: Uuid,
 ) -> Result<bool, DbErr> {
     let run_id = run_id(user_id, due);
-    let txn = db.begin().await?;
+    let txn = on.db.begin().await?;
     txn.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
@@ -113,24 +118,26 @@ pub async fn schedule(
         workspace_id,
     )
     .await?;
-    let not_before = due.fixed_offset();
-    enqueue_task_at(
-        &txn,
-        &run_id,
-        &run_id,
-        None,
-        &spec,
-        Some(&policy()),
-        TaskScope::Global,
-        not_before,
-    )
-    .await?;
+    let policy = policy();
+    let task = NewTask {
+        task_id: &run_id,
+        run_id: &run_id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: Some(&policy),
+        scope: TaskScope::Global,
+        available_at: Some(due.fixed_offset()),
+    };
+    on.queue.enqueue(&txn, task).await.map_err(queue_db_err)?;
     txn.commit().await?;
     Ok(true)
 }
 
 pub struct QuietSummaryExecutor {
     pub db: DatabaseConnection,
+    /// The queue a summary that finds the person still quiet is moved on
+    /// (`TaskDeps::task_queue`).
+    pub queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
 }
 
 #[async_trait]
@@ -150,6 +157,7 @@ impl TaskExecutor for QuietSummaryExecutor {
         let (event_tx, event_rx) = mpsc::channel(4);
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let db = self.db.clone();
+        let queue = self.queue.clone();
         tokio::spawn(async move {
             let _ = event_tx
                 .send((
@@ -157,7 +165,11 @@ impl TaskExecutor for QuietSummaryExecutor {
                     serde_json::json!({ "user_id": payload.user_id }),
                 ))
                 .await;
-            let _ = outcome_tx.send(outcome_of(&db, &payload).await).await;
+            let on = OnQueue {
+                db: &db,
+                queue: &*queue,
+            };
+            let _ = outcome_tx.send(outcome_of(on, &payload).await).await;
         });
         Ok(ExecutingTask {
             events: event_rx,
@@ -181,13 +193,13 @@ pub fn moved_to(end: DateTime<Utc>, now: DateTime<Utc>) -> DateTime<Utc> {
 }
 
 /// Summarize and turn whatever happened into a terminal outcome.
-async fn outcome_of(db: &DatabaseConnection, payload: &SummaryPayload) -> TaskOutcome {
+async fn outcome_of(on: OnQueue<'_>, payload: &SummaryPayload) -> TaskOutcome {
     let user = payload.user_id;
     let now = Utc::now();
-    match summarize(db, user, now).await {
+    match summarize(on.db, user, now).await {
         Ok(Summary::StillQuiet(end)) => {
             let due = moved_to(end, now);
-            let answer = match schedule(db, user, due, payload.workspace_id).await {
+            let answer = match schedule(on, user, due, payload.workspace_id).await {
                 Ok(_) => format!("still quiet; summary moved to {}", due.to_rfc3339()),
                 Err(e) => {
                     tracing::warn!(%user, error = %e, "quiet-hours summary not rescheduled");
