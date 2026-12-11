@@ -58,6 +58,7 @@ use staging_hold::{Hold, staging_hold};
 pub use oxy_custom_apps::automation_run::{automation_error_to_code, settle};
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Path, State};
@@ -74,6 +75,7 @@ use uuid::Uuid;
 
 use crate::CustomAppsAgentState;
 use crate::custom_apps_gates::check_custom_app_gates;
+use crate::ports::EnvironmentPreviewRuns;
 use oxy_custom_apps::staging_held::HeldLog;
 use oxy_workspace_request::custom_app_http::parse_versioned_body;
 
@@ -488,9 +490,9 @@ pub async fn cancel_automation_run(
     // cancelled (the guard let this through because its plane is `preview`).
     if let Err(refusal) = preview_mode::may_cancel(
         &agentic_state.db,
+        state.preview_runs.as_ref(),
         &headers,
-        &gates_ctx.user,
-        project_id,
+        &gates_ctx,
         run_uuid,
     )
     .await
@@ -548,7 +550,12 @@ pub async fn cancel_automation_run(
         // write. The terminal row is the right answer; nothing more to do.
         Ok(false) => return StatusCode::NO_CONTENT.into_response(),
         Ok(true) => {
-            preview_mode::end_queued_of_closed_polls(&agentic_state.db, Some(run_uuid)).await
+            preview_mode::end_queued_of_closed_polls(
+                &agentic_state.db,
+                state.preview_runs.as_ref(),
+                Some(run_uuid),
+            )
+            .await
         }
         Err(e) => {
             warn!(run_id = %run_id, error = %e, "cancel: DB stamp failed");
@@ -593,6 +600,7 @@ pub async fn cancel_automation_run(
 ///    driver gave up on is closed sooner, by the poll endpoint.
 pub async fn sweep_terminal_runs(
     db: &sea_orm::DatabaseConnection,
+    preview_runs: &dyn EnvironmentPreviewRuns,
 ) -> Result<SweepReport, sea_orm::DbErr> {
     use sea_orm::sea_query::Expr;
 
@@ -655,7 +663,7 @@ pub async fn sweep_terminal_runs(
     // never started: end that too, or it would run what the bundle was told
     // had failed.
     if stuck_cancelled + stuck_failed > 0 {
-        preview_mode::end_queued_of_closed_polls(db, None).await;
+        preview_mode::end_queued_of_closed_polls(db, preview_runs, None).await;
     }
 
     Ok(SweepReport {
@@ -678,6 +686,7 @@ pub struct SweepReport {
 /// many sweeps. Stops cleanly on shutdown.
 pub fn spawn_periodic_sweep(
     db: sea_orm::DatabaseConnection,
+    preview_runs: Arc<dyn EnvironmentPreviewRuns>,
     shutdown: tokio_util::sync::CancellationToken,
 ) {
     tokio::spawn(async move {
@@ -687,7 +696,7 @@ pub fn spawn_periodic_sweep(
         loop {
             tokio::select! {
                 _ = ticker.tick() => {
-                    match sweep_terminal_runs(&db).await {
+                    match sweep_terminal_runs(&db, preview_runs.as_ref()).await {
                         Ok(report) => {
                             if report.evicted + report.stuck_cancelled + report.stuck_failed > 0 {
                                 tracing::info!(

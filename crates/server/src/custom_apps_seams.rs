@@ -748,6 +748,9 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
             start: |deps| {
                 oxy_api_custom_apps_agent::automation_run::spawn_periodic_sweep(
                     deps.db.clone(),
+                    crate::surface_contexts::custom_apps_agent_preview_runs::EnvironmentPreviewRunsAdapter::port(
+                        crate::runtime_host::run_queue(),
+                    ),
                     deps.shutdown.clone(),
                 );
                 None

@@ -10,14 +10,15 @@
 
 use axum::http::HeaderMap;
 use axum::response::Response;
-use oxy_custom_apps::gate::GateUser;
+use oxy_custom_apps::gate::CustomAppContext;
 use oxy_host_dispatch::custom_app_env_request::{env_request_error_response, request_environment};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
-use sea_orm::{DatabaseConnection, EntityTrait};
+use sea_orm::DatabaseConnection;
 use tracing::warn;
 use uuid::Uuid;
 
 use crate::agent_ask_staging::{non_production_app, refused};
+use crate::ports::EnvironmentPreviewRuns;
 
 /// `Ok(())` in production, where a cancel behaves as it always did. Outside
 /// it, `Ok(())` only for a caller who may open the request's environment,
@@ -25,9 +26,9 @@ use crate::agent_ask_staging::{non_production_app, refused};
 /// EnvironmentRefused` a refused write gets. A failed lookup refuses.
 pub(in crate::automation_run) async fn may_cancel(
     db: &DatabaseConnection,
+    preview_runs: &dyn EnvironmentPreviewRuns,
     headers: &HeaderMap,
-    user: &GateUser,
-    project_id: Uuid,
+    gate: &CustomAppContext,
     run_id: Uuid,
 ) -> Result<(), Response> {
     let environment = request_environment(headers).map_err(|e| env_request_error_response(&e))?;
@@ -35,15 +36,14 @@ pub(in crate::automation_run) async fn may_cancel(
         return Ok(());
     }
     let refusal = || refused(&environment, "cancelling an automation run");
-    let Some(app) = non_production_app(db, headers, user, project_id, &environment).await else {
+    let Some(app) =
+        non_production_app(db, headers, &gate.user, gate.project_id, &environment).await
+    else {
         return Err(refusal());
     };
     let branch = super::environment_branch(app.id, &environment);
-    match entity::workspace_preview_runs::Entity::find_by_id(run_id.to_string())
-        .one(db)
-        .await
-    {
-        Ok(Some(row)) if row.kind == "procedure" && row.branch == branch => Ok(()),
+    match preview_runs.procedure_run_branch(db, run_id).await {
+        Ok(Some(run_branch)) if run_branch == branch => Ok(()),
         Ok(_) => Err(refusal()),
         Err(e) => {
             warn!(%run_id, error = %e, "preview cancel: run lookup failed; refusing");

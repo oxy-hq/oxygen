@@ -3,16 +3,18 @@
 //! whole cycle). Rows only — the run itself is driven on the worker fleet.
 //!
 //! Below the line the previews lift draws: the custom-app automation run's
-//! preview mode registers its run through [`register_environment_run`] and
-//! starts it through [`advance`], from `oxy-api-custom-apps-agent` by way of
+//! preview mode registers its run through [`register_environment_run`],
+//! starts it through [`advance`], checks a cancel against
+//! [`procedure_run_branch`] and ends a closed request's queued run through
+//! [`end_queued_of_closed_polls`], from `oxy-api-custom-apps-agent` by way of
 //! the port that surface owns (`oxy-server` implements it over these).
 
 mod automation_seed;
 
 use agentic_core::run_queue::RunQueue;
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
-    TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait,
+    Statement, TransactionTrait,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -61,6 +63,40 @@ pub async fn register_environment_run(
             run.options.into(),
             run.requested_by.into(),
         ],
+    ))
+    .await?;
+    Ok(())
+}
+
+/// The branch of the preview automation run `run_id`: `None` when there is no
+/// such run, or it is not a `procedure` run.
+pub async fn procedure_run_branch(
+    db: &DatabaseConnection,
+    run_id: Uuid,
+) -> Result<Option<String>, DbErr> {
+    let row = entity::workspace_preview_runs::Entity::find_by_id(run_id.to_string())
+        .one(db)
+        .await?;
+    Ok(row
+        .filter(|row| row.kind == "procedure")
+        .map(|row| row.branch))
+}
+
+/// End the queued preview run of every custom-app automation poll row that is
+/// closed `failed` or `cancelled` (`only`: just that run), so a request the
+/// bundle was told ended does not start later.
+pub async fn end_queued_of_closed_polls(
+    db: &DatabaseConnection,
+    only: Option<Uuid>,
+) -> Result<(), DbErr> {
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "UPDATE workspace_preview_runs p SET state = 'finished', finished_at = now() \
+         FROM customer_app_automation_runs a \
+         WHERE a.id::text = p.run_id AND p.state = 'queued' AND p.kind = 'procedure' \
+           AND a.status IN ('failed', 'cancelled') \
+           AND ($1::text IS NULL OR p.run_id = $1)",
+        [only.map(|id| id.to_string()).into()],
     ))
     .await?;
     Ok(())

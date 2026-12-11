@@ -195,8 +195,9 @@ pub struct EnvironmentRun<'a> {
 
 /// The workspace preview queue, as a `workspace-actions: preview` automation
 /// run uses it: whether the deployment runs previews at all, registering a run
-/// beside its poll row, and starting the next queued run. The queue is the
-/// previews domain's; `oxy-server` implements this over it.
+/// beside its poll row, starting the next queued run, reading a run's branch
+/// for a cancel, and ending the queued runs of closed poll rows. The queue is
+/// the previews domain's; `oxy-server` implements this over it.
 #[async_trait]
 pub trait EnvironmentPreviewRuns: Send + Sync {
     /// Whether preview runs are on for this deployment (`OXY_PREVIEW_RUNS`).
@@ -215,5 +216,21 @@ pub trait EnvironmentPreviewRuns: Send + Sync {
         &self,
         db: &sea_orm::DatabaseConnection,
         workspace_id: Uuid,
+    ) -> Result<(), sea_orm::DbErr>;
+
+    /// The branch of the preview automation run `run_id`: `None` when there
+    /// is no such run, or it is not an automation (`procedure`) run.
+    async fn procedure_run_branch(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        run_id: Uuid,
+    ) -> Result<Option<String>, sea_orm::DbErr>;
+
+    /// End the queued preview run of every poll row closed `failed` or
+    /// `cancelled` (`only`: just that run's).
+    async fn end_queued_of_closed_polls(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        only: Option<Uuid>,
     ) -> Result<(), sea_orm::DbErr>;
 }

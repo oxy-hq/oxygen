@@ -357,19 +357,12 @@ fn lookup_failed(e: &DbErr) -> Response {
 /// must not start later: used by the cancel endpoint and by the stuck-run
 /// sweep (`sweep_terminal_runs`). A run already running is stopped by the
 /// durable cancel flag the cancel endpoint writes.
-pub(super) async fn end_queued_of_closed_polls(db: &DatabaseConnection, only: Option<Uuid>) {
-    let result = db
-        .execute_raw(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            "UPDATE workspace_preview_runs p SET state = 'finished', finished_at = now() \
-             FROM customer_app_automation_runs a \
-             WHERE a.id::text = p.run_id AND p.state = 'queued' AND p.kind = 'procedure' \
-               AND a.status IN ('failed', 'cancelled') \
-               AND ($1::text IS NULL OR p.run_id = $1)",
-            [only.map(|id| id.to_string()).into()],
-        ))
-        .await;
-    if let Err(e) = result {
+pub(super) async fn end_queued_of_closed_polls(
+    db: &DatabaseConnection,
+    preview_runs: &dyn EnvironmentPreviewRuns,
+    only: Option<Uuid>,
+) {
+    if let Err(e) = preview_runs.end_queued_of_closed_polls(db, only).await {
         warn!(error = %e, "could not end the queued preview runs of closed poll rows");
     }
 }

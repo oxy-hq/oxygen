@@ -480,7 +480,10 @@ async fn a_queued_preview_run_ended_for_the_bundle_never_starts() {
     )
     .await;
     assert_eq!(aged, 1, "the stuck run's poll row");
-    let report = sweep_terminal_runs(&t.db).await.expect("sweep");
+    let preview_runs = oxy_server::driver_seams::custom_apps_agent_state(&state(&t)).preview_runs;
+    let report = sweep_terminal_runs(&t.db, preview_runs.as_ref())
+        .await
+        .expect("sweep");
     assert!(report.stuck_failed >= 1, "{report:?}");
     assert_eq!(preview_row(&t, stuck).await.4, "finished");
 
