@@ -68,7 +68,7 @@ mod tx_ops;
 mod uploads;
 mod warehouse_home;
 
-pub use super::host_ports::HostPorts;
+pub use super::host_ports::{HostPorts, SandboxCompanies};
 pub use super::oltp_connection::writer_connection;
 use oxy_custom_apps_runtime::env_policy::{Capability, EnvPolicy, HeldTarget, HostOp};
 
@@ -227,6 +227,8 @@ pub struct ProjectFunctionHost {
     /// The workspace's registered QuickBooks sandbox companies, read at most
     /// once per invocation, and only for a QuickBooks sandbox call.
     sandbox_companies: tokio::sync::OnceCell<std::collections::BTreeSet<String>>,
+    /// Where those companies are read from (`HostPorts::sandbox_companies`).
+    registered_companies: Arc<dyn super::host_ports::SandboxCompanies>,
     /// Every `ctx.oltp` statement runs held, whatever the environment: a
     /// decision model's loaders, and a `readOnly` function, never write (`oltp_guard`).
     reads_only: bool,
@@ -564,6 +566,7 @@ impl ProjectFunctionHost {
             app_events: ports.app_events,
             env_homes: ports.env_homes,
             notifications: ports.notifications,
+            registered_companies: ports.sandbox_companies,
             write_destinations,
             project_id,
             app_id,

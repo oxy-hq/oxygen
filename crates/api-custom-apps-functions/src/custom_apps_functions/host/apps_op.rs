@@ -197,6 +197,7 @@ impl ProjectFunctionHost {
                 app_events: self.app_events.clone(),
                 env_homes: self.env_homes.clone(),
                 notifications: self.notifications.clone(),
+                sandbox_companies: self.registered_companies.clone(),
             },
         )
     }

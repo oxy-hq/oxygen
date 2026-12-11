@@ -15,7 +15,8 @@ use oxy_surface_core::function_seam::FunctionQueryExecutor;
 
 /// Runs a placed call on the function host, over the data plane a function's
 /// `ctx.query` reads through and the ports every host carries (the usage
-/// sink, app events, the sandbox branch homes and notifications).
+/// sink, app events, the sandbox branch homes, notifications and the
+/// registered sandbox companies).
 pub struct HostFunctionInvoker {
     query_exec: Arc<dyn FunctionQueryExecutor>,
     ports: HostPorts,

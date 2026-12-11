@@ -1636,7 +1636,8 @@ struct RunArgs<'a> {
     query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
     /// The ports the host reaches: the usage sink `ctx.platform.facts` reads
     /// page views through (CA8), app events, the sandbox branch homes a
-    /// `ctx.call` the run makes reads, and notifications.
+    /// `ctx.call` the run makes reads, notifications and the registered
+    /// sandbox companies a provider-sandbox `ctx.fetch` may reach.
     ports: host::HostPorts,
     app: &'a entity::apps::Model,
     artifact_js: String,

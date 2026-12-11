@@ -361,7 +361,6 @@ crates = [
 # fix beside it. Only ever shrinks: an unlisted one fails, and a listed one that
 # is gone fails until its line is deleted. Never add one to turn a build green.
 allowed = [
-  "oxy-api-custom-apps-functions -> oxy-previews",  # fix: sources::list into custom-apps or a kernel port
   "oxy-api-custom-apps-agent -> oxy-metric-monitoring",  # fix: metric tree is a separate product: stays until a third consumer justifies extraction
   "oxy-api-custom-apps-agent -> oxy-previews",  # fix: previews orchestration: ACL port or move
   "oxy-api-identity -> oxy-custom-apps",  # fix: env_resolve behind the LiveBuilds port (the invalidation port is in), then platform_access and the legacy-admins warning to oxy-access

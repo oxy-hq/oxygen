@@ -21,7 +21,6 @@ oxy-custom-apps = { workspace = true }          # the serve resolver, gate, buil
 oxy-custom-apps-data = { workspace = true }     # app events (`AppEventsHost`), the OLTP change stream's provenance and marks
 oxy-custom-apps-runtime = { workspace = true }  # the environment policy, failure classification, log line, tail, FunctionRuns
 oxy-surface-core = { workspace = true }         # the agent-token body, the function and decision seams
-oxy-previews = { workspace = true }             # `ctx.fetch`'s provider sources (`sources::list`)
 # ctx.notify's driver port (`AppNotifications`), the kind catalogue and the
 # notify input: the notifications vocabulary (notifications contracts PR3).
 # Never oxy-notifications itself: a surface reaches another domain through

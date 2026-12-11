@@ -223,9 +223,10 @@ impl ProjectFunctionHost {
         }
         self.sandbox_companies
             .get_or_init(|| async {
-                let read = oxy_previews::sources::list(&self.db, self.project_id)
-                    .await
-                    .map(|items| items.into_iter().map(|i| i.overrides.realm_id).collect());
+                let read = self
+                    .registered_companies
+                    .registered(&self.db, self.project_id)
+                    .await;
                 companies_from(read)
             })
             .await

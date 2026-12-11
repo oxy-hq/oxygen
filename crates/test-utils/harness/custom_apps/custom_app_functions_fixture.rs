@@ -557,7 +557,7 @@ pub(crate) fn function_invoker(
 
 /// The ports every function host carries, as production builds them
 /// (`oxy-server`'s `custom_apps_host_ports()`): the usage sink, app events,
-/// the sandbox branch homes and notifications.
+/// the sandbox branch homes, notifications and the registered sandbox companies.
 pub(crate) fn host_ports()
 -> oxy_server::custom_apps_functions_door::custom_apps_functions::host::HostPorts {
     oxy_server::custom_apps_host_ports()

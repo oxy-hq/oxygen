@@ -15,6 +15,7 @@
 //! | `app_preflight` | the deploy preflight's raw SQL over prod's live apps, against Postgres |
 //! | `frontline_app_grant` | the custom-app gate's frontline term and the org directory it feeds, against a real database |
 //! | `oxygen_access` | `ctx.oxygen.*` through the real host: refused until approved, then run as the app's service account |
+//! | `sandbox_companies` | the registered QuickBooks sandbox companies a provider-sandbox `ctx.fetch` may reach, through the host port production wires: the workspace's own preview sources' realm ids, nobody else's |
 
 #[path = "../../../test-utils/harness/mod.rs"]
 mod common;
@@ -39,6 +40,7 @@ mod canary_coverage;
 mod frontline_app_grant;
 mod oxygen_access;
 mod platform_facts;
+mod sandbox_companies;
 mod staging_airhouse_sibling;
 
 /// Production's custom-app usage sink (domain CA8), which in a test process,
@@ -49,7 +51,7 @@ pub(crate) fn usage_sink() -> std::sync::Arc<dyn oxy_custom_apps::usage_airhouse
 
 /// The ports every function host carries, as production builds them
 /// (`oxy-server`'s `custom_apps_host_ports()`): the usage sink, app events,
-/// the sandbox branch homes and notifications.
+/// the sandbox branch homes, notifications and the registered sandbox companies.
 pub(crate) fn host_ports() -> oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts
 {
     oxy_server::custom_apps_host_ports()

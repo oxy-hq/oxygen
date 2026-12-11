@@ -548,7 +548,8 @@ pub fn custom_apps_function_invoker(
 }
 
 /// The ports every function host carries, each this binary's one adapter:
-/// the usage sink, app events, the sandbox branch homes and notifications
+/// the usage sink, app events, the sandbox branch homes, notifications and
+/// the registered sandbox companies
 /// (`oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts`).
 pub fn custom_apps_host_ports()
 -> oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts {
@@ -557,6 +558,8 @@ pub fn custom_apps_host_ports()
         app_events: custom_apps_app_events_host(),
         env_homes: custom_apps_env_branch_homes(),
         notifications: crate::notifications_ports::app_notifications(),
+        sandbox_companies:
+            crate::surface_contexts::custom_apps_functions::SandboxCompaniesAdapter::port(),
     }
 }
 
