@@ -123,7 +123,7 @@ const CLAIMABLE: [&str; 2] = ["queued", "running"];
 ///
 /// The same payload executes more than once as a matter of routine: the durable
 /// queue's reaper requeues a task whose lease expired
-/// (`oxy_airconductor::crud::queue::reap_stale_tasks`), and an
+/// (`oxy_airconductor::crud::reap::reap_stale_tasks`), and an
 /// outcome message can be dropped *after* the run row was already closed out —
 /// the transport says so out loud when a peer holds the claim
 /// (`TerminalWrite::NotOwned`: "this process just finished work the queue is

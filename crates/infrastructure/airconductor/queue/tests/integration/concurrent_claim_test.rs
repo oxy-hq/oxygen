@@ -19,10 +19,10 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud as run_crud;
 use oxy_airconductor::crud;
-use oxy_airconductor::crud::queue::TaskScope;
 use sea_orm::DatabaseConnection;
 use tokio::sync::Barrier;
 

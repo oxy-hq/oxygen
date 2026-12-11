@@ -11,7 +11,10 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use agentic_core::airconductor::ExecutingTask;
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::{ClaimEpoch, TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::task_executor::TaskExecutor;
 use agentic_core::transport::{
     CoordinatorTransport, TransportError, WorkerMessage, WorkerTransport,
 };
@@ -19,9 +22,8 @@ use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
 use async_trait::async_trait;
 use oxy_airconductor::crud as queue_crud;
-use oxy_airconductor::crud::queue::TaskScope;
 use oxy_airconductor::transport::DurableTransport;
-use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
+use oxy_airconductor_worker::worker::Worker;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;

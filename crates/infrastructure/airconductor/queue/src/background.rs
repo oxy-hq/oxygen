@@ -46,7 +46,7 @@ use sea_orm::DatabaseConnection;
 use tokio_util::sync::CancellationToken;
 
 use crate::crud;
-use crate::router::TaskRouter;
+use agentic_core::task_router::TaskRouter;
 
 /// How often the reaper scans `agentic_task_queue` for stale claims.
 ///

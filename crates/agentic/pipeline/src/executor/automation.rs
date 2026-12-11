@@ -683,7 +683,7 @@ fn spec_to_delegation_parts(
             question.clone(),
             // The delegation resolver expects `extra` nested under the
             // context (`context.get("extra")` in
-            // `coordinator/policy.rs::resolve_agent`). Without this
+            // `agentic_core::completion_policy`'s `resolve_agent`). Without this
             // envelope, the automation's per-step `extra` payload
             // (analytics `output_mode`) is silently lost on the
             // delegation hop.
@@ -887,7 +887,7 @@ mod tests {
     /// Regression: the automation→coordinator delegation hop must
     /// preserve `TaskSpec::Agent.extra` by nesting it under
     /// `{"extra": ...}` so the coordinator's `resolve_agent`
-    /// (`crates/infrastructure/airconductor/worker/src/coordinator/policy.rs`)
+    /// (`crates/agentic/core/src/completion_policy.rs`)
     /// can pull it back out. A bare `{}` here silently drops the
     /// per-step `output_mode` payload.
     #[test]

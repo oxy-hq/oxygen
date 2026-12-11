@@ -77,7 +77,7 @@ use agentic_runtime::airway::AIRWAY_UNAVAILABLE_RETRY_SECS;
 /// lowered.** `defer_task` measures the ceiling against `first_deferred_at`,
 /// which is the first defer of the current streak *whatever its reason* —
 /// `COALESCE(first_deferred_at, now())`, written once and deliberately not
-/// cleared on claim-side paths (`runtime/orchestrator/crud/queue.rs`). Both
+/// cleared on claim-side paths (`oxy-airconductor`'s `crud/queue.rs`). Both
 /// deferral kinds in `execute_airway` therefore share one clock, so the
 /// smaller ceiling silently governs the larger.
 ///

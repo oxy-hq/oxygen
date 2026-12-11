@@ -70,7 +70,7 @@ async fn seed_airway_task(db: &DatabaseConnection) -> String {
             extra: None,
         },
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .unwrap();

@@ -3,6 +3,7 @@
 //! path for a kind nobody registered.
 
 use agentic_core::delegation::{NO_CLAIM, TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::task_executor::{DuplicateTaskKind, TaskRegistry};
 use agentic_core::task_kind::TaskKind;
 use async_trait::async_trait;
 use tokio_util::sync::CancellationToken;

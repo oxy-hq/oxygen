@@ -4,7 +4,7 @@
 //! the only producer and named `agentic-automation` for this type alone.
 //!
 //! Converts to the `(event_type, serde_json::Value)` wire format that
-//! `oxy_airconductor_worker::worker::ExecutingTask::events` expects.
+//! `agentic_core::airconductor::ExecutingTask::events` expects.
 //!
 //! # Serialize-only
 //!

@@ -5,12 +5,13 @@
 //! --test integration -E 'test(router_test)'`.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use agentic_core::task_router::TaskRouter;
 use agentic_runtime::crud as run_crud;
 use agentic_runtime::migration::RuntimeMigrator;
 use oxy_airconductor::crud;
-use oxy_airconductor::router::{PostgresTaskRouter, PostgresTaskRouterOptions, TaskRouter};
+use oxy_airconductor::router::{PostgresTaskRouter, PostgresTaskRouterOptions};
 use sea_orm::{Database, DatabaseConnection};
 
 /// Spin up (or reuse) a Postgres testcontainer and return `(url, db)`.
@@ -40,6 +41,29 @@ pub(crate) async fn test_db() -> Option<(String, DatabaseConnection)> {
     Some((url, db))
 }
 
+/// Wait until `router`'s listener has issued its `LISTEN`s, by emitting
+/// health probes until one comes back. The listener subscribes to the task,
+/// probe and run-event channels in one batch, so a received probe means the
+/// task channel is listened too; a probe wakes no waiter. A condition, not a
+/// fixed sleep: connection setup time grows with the load on the box, and a
+/// NOTIFY sent before `LISTEN` is lost.
+///
+/// `since` scopes it to a connection: after a reconnect, pass a time taken
+/// once the old connection was killed, and only a probe received after it
+/// counts (receipt times are whole milliseconds, hence the 1ms slack).
+async fn wait_until_listening(router: &PostgresTaskRouter, since: SystemTime) {
+    let since = since - Duration::from_millis(1);
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    while !router.last_probe_received_at().is_some_and(|t| t >= since) {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "listener never issued LISTEN"
+        );
+        router.emit_health_probe().await;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 /// Happy path: `notify_enqueued` wakes a parked `wait_for_task` well
 /// inside the backstop timeout.
 ///
@@ -55,29 +79,19 @@ async fn notify_wakes_waiting_caller() {
     let factory = PostgresTaskRouter::password_factory_from_url(&url).expect("valid url");
     let (router, cancel) = PostgresTaskRouter::start(db, factory);
 
-    // The driver task needs a moment to open the listener connection
-    // and issue `LISTEN`. Without this, the very first `notify_enqueued`
-    // can race ahead of the listener and the test sees a spurious
-    // backstop wake instead of a real notification.
-    //
-    // 200ms is well below the per-test budget but well above the
-    // typical connection setup time (~10-30ms locally).
-    tokio::time::sleep(Duration::from_millis(200)).await;
+    // The very first `notify_enqueued` must not race ahead of `LISTEN`.
+    wait_until_listening(&router, UNIX_EPOCH).await;
 
-    let waiter_router = Arc::clone(&router);
-    let waiter = tokio::spawn(async move {
-        let start = tokio::time::Instant::now();
-        waiter_router
-            .wait_for_task(&[], Duration::from_secs(5))
-            .await;
-        start.elapsed()
-    });
-
-    // Small delay so the waiter is definitely parked before NOTIFY fires.
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    // Poll the wait once so it has subscribed before NOTIFY fires: a
+    // receiver sees only what is sent after it exists.
+    let start = tokio::time::Instant::now();
+    let wait = router.wait_for_task(&[], Duration::from_secs(5));
+    tokio::pin!(wait);
+    assert!(futures::poll!(&mut wait).is_pending());
     router.notify_enqueued(Some("io_bound")).await;
+    wait.await;
 
-    let elapsed = waiter.await.expect("waiter panicked");
+    let elapsed = start.elapsed();
     assert!(
         elapsed < Duration::from_millis(500),
         "wake took {elapsed:?}, expected < 500ms (should come from NOTIFY, \
@@ -127,28 +141,30 @@ async fn notify_wakes_every_listener() {
     let factory_b = PostgresTaskRouter::password_factory_from_url(&url).expect("valid url");
     let (router_a, cancel_a) = PostgresTaskRouter::start(db, factory_a);
     let (router_b, cancel_b) = PostgresTaskRouter::start(db2, factory_b);
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    wait_until_listening(&router_a, UNIX_EPOCH).await;
+    wait_until_listening(&router_b, UNIX_EPOCH).await;
 
-    let a = Arc::clone(&router_a);
-    let b = Arc::clone(&router_b);
-    let waiter_a = tokio::spawn(async move {
-        let start = tokio::time::Instant::now();
-        a.wait_for_task(&[], Duration::from_secs(5)).await;
+    // Build each waiter with its receiver already subscribed (polled once),
+    // so the NOTIFY below cannot land before either is listening for it.
+    let mut a_wait = Box::pin(router_a.wait_for_task(&[], Duration::from_secs(5)));
+    let mut b_wait = Box::pin(router_b.wait_for_task(&[], Duration::from_secs(5)));
+    let start = tokio::time::Instant::now();
+    assert!(futures::poll!(&mut a_wait).is_pending());
+    assert!(futures::poll!(&mut b_wait).is_pending());
+    let waiter_a = async move {
+        a_wait.await;
         start.elapsed()
-    });
-    let waiter_b = tokio::spawn(async move {
-        let start = tokio::time::Instant::now();
-        b.wait_for_task(&[], Duration::from_secs(5)).await;
+    };
+    let waiter_b = async move {
+        b_wait.await;
         start.elapsed()
-    });
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    };
 
     // Fire from router_a's pool — both A and B should hear it because
     // they both `LISTEN` on the same channel on the same Postgres.
     router_a.notify_enqueued(None).await;
 
-    let elapsed_a = waiter_a.await.unwrap();
-    let elapsed_b = waiter_b.await.unwrap();
+    let (elapsed_a, elapsed_b) = tokio::join!(waiter_a, waiter_b);
     assert!(
         elapsed_a < Duration::from_millis(500),
         "router A waiter took {elapsed_a:?}"
@@ -184,7 +200,7 @@ async fn listener_recovers_from_terminated_backend() {
     let factory = PostgresTaskRouter::password_factory_from_url(&url).expect("valid url");
     let (router, cancel) = PostgresTaskRouter::start(db.clone(), factory);
     // Let the listener establish before we yank it.
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    wait_until_listening(&router, UNIX_EPOCH).await;
 
     // Kill any backend that has issued LISTEN oxy_task_enqueued.
     // `pg_stat_activity.query` is best-effort — different PG versions
@@ -200,8 +216,9 @@ async fn listener_recovers_from_terminated_backend() {
     .await
     .expect("terminate listener backend");
 
-    // Give the router's reconnect loop time to re-establish.
-    tokio::time::sleep(Duration::from_millis(800)).await;
+    // Wait for the router's reconnect loop to LISTEN again, on the new
+    // connection: only a probe received after the kill counts.
+    wait_until_listening(&router, SystemTime::now()).await;
 
     // Now do an enqueue. If reconnection worked, the parked waiter
     // wakes within ~500ms; if not, we'd hit the 5s timeout.
@@ -210,15 +227,11 @@ async fn listener_recovers_from_terminated_backend() {
         .await
         .expect("insert run");
 
-    let waiter_router = Arc::clone(&router);
-    let waiter = tokio::spawn(async move {
-        let start = tokio::time::Instant::now();
-        waiter_router
-            .wait_for_task(&[], Duration::from_secs(5))
-            .await;
-        start.elapsed()
-    });
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    // Poll the wait once so it has subscribed before the trigger fires.
+    let start = tokio::time::Instant::now();
+    let wait = router.wait_for_task(&[], Duration::from_secs(5));
+    tokio::pin!(wait);
+    assert!(futures::poll!(&mut wait).is_pending());
 
     let spec = TaskSpec::Agent {
         agent_id: "test_agent".into(),
@@ -232,12 +245,13 @@ async fn listener_recovers_from_terminated_backend() {
         None,
         &spec,
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("enqueue task");
 
-    let elapsed = waiter.await.expect("waiter panicked");
+    wait.await;
+    let elapsed = start.elapsed();
     assert!(
         elapsed < Duration::from_millis(1500),
         "wake after listener-kill took {elapsed:?}; reconnect path \
@@ -259,29 +273,16 @@ async fn emit_health_probe_round_trips_to_last_probe_received_at() {
 
     let factory = PostgresTaskRouter::password_factory_from_url(&url).expect("valid url");
     let (router, cancel) = PostgresTaskRouter::start(db, factory);
-    // Let LISTEN be issued before we fire.
-    tokio::time::sleep(Duration::from_millis(300)).await;
 
     assert!(
         router.last_probe_received_at().is_none(),
         "no probe should have been seen before we emit one"
     );
 
-    router.emit_health_probe().await;
-
-    // Wait briefly for NOTIFY → listener → AtomicI64 store.
-    let mut latest: Option<std::time::SystemTime> = None;
-    for _ in 0..20 {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        if let Some(ts) = router.last_probe_received_at() {
-            latest = Some(ts);
-            break;
-        }
-    }
-    assert!(
-        latest.is_some(),
-        "router never recorded a probe receipt within 1s"
-    );
+    // NOTIFY → listener → AtomicI64 store. A probe sent before the listener
+    // has issued LISTEN is lost, and setup time varies with load, so keep
+    // emitting until one lands rather than sleeping a fixed time first.
+    wait_until_listening(&router, UNIX_EPOCH).await;
 
     cancel.cancel();
 }
@@ -302,22 +303,25 @@ async fn health_probe_fans_out_to_every_listener() {
     let factory_b = PostgresTaskRouter::password_factory_from_url(&url).expect("valid url");
     let (router_a, cancel_a) = PostgresTaskRouter::start(db, factory_a);
     let (router_b, cancel_b) = PostgresTaskRouter::start(db2, factory_b);
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    // Both listeners up (each proven by a probe of its own), then a probe
+    // only router A emits must reach both.
+    wait_until_listening(&router_a, UNIX_EPOCH).await;
+    wait_until_listening(&router_b, UNIX_EPOCH).await;
+    let since = SystemTime::now() - Duration::from_millis(1);
 
     router_a.emit_health_probe().await;
 
-    let mut a_ts = None;
-    let mut b_ts = None;
-    for _ in 0..20 {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        a_ts = a_ts.or_else(|| router_a.last_probe_received_at());
-        b_ts = b_ts.or_else(|| router_b.last_probe_received_at());
-        if a_ts.is_some() && b_ts.is_some() {
-            break;
-        }
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+    let seen = |r: &PostgresTaskRouter| r.last_probe_received_at().is_some_and(|t| t >= since);
+    while !(seen(&router_a) && seen(&router_b)) {
+        assert!(
+            tokio::time::Instant::now() < deadline,
+            "a router missed A's probe: emitter {}, peer {}",
+            seen(&router_a),
+            seen(&router_b)
+        );
+        tokio::time::sleep(Duration::from_millis(20)).await;
     }
-    assert!(a_ts.is_some(), "emitting router missed its own probe");
-    assert!(b_ts.is_some(), "peer router missed the probe");
 
     cancel_a.cancel();
     cancel_b.cancel();
@@ -337,7 +341,7 @@ async fn background_task_fires_probes_on_interval() {
     };
     let factory = PostgresTaskRouter::password_factory_from_url(&url).expect("valid url");
     let (router, listener_cancel) = PostgresTaskRouter::start(db.clone(), factory);
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    wait_until_listening(&router, UNIX_EPOCH).await;
 
     let router_trait: Arc<dyn TaskRouter> = router.clone();
     let bg_cancel = background::start_with_options(
@@ -352,14 +356,28 @@ async fn background_task_fires_probes_on_interval() {
         crate::dead_letter_ports(),
     );
 
-    // First probe fires after ~150ms (we drain the immediate tick at
-    // background startup). Wait long enough for at least two probes
-    // — proves the tick keeps firing, not just the first one.
-    tokio::time::sleep(Duration::from_millis(450)).await;
-
-    let first = router.last_probe_received_at().expect("first probe");
-    tokio::time::sleep(Duration::from_millis(200)).await;
-    let second = router.last_probe_received_at().expect("second probe");
+    // Two probe receipts after the task started, each later than the last
+    // — proves the tick keeps firing, not just the first one. Waited for by
+    // condition, with a deadline far past the 150ms interval.
+    let started = SystemTime::now() - Duration::from_millis(1);
+    let next_after = |after: SystemTime| {
+        let router = Arc::clone(&router);
+        async move {
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+            loop {
+                if let Some(t) = router.last_probe_received_at().filter(|t| *t > after) {
+                    return t;
+                }
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "no probe after {after:?}"
+                );
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+    };
+    let first = next_after(started).await;
+    let second = next_after(first).await;
     assert!(
         second > first,
         "second probe timestamp ({second:?}) should advance past first ({first:?})"
@@ -389,7 +407,9 @@ async fn listener_keepalive_runs_silently_when_healthy() {
         ..Default::default()
     };
     let (router, cancel) = PostgresTaskRouter::start_with_options(db.clone(), factory, options);
-    // Let the listener establish and let several keepalive ticks fire.
+    // Let the listener establish, then let several keepalive ticks fire:
+    // the idle time is what this test exercises.
+    wait_until_listening(&router, UNIX_EPOCH).await;
     tokio::time::sleep(Duration::from_millis(600)).await;
 
     // After all that idle time + keepalive activity, the listener must
@@ -401,15 +421,11 @@ async fn listener_keepalive_runs_silently_when_healthy() {
         .await
         .expect("insert run");
 
-    let waiter_router = Arc::clone(&router);
-    let waiter = tokio::spawn(async move {
-        let start = tokio::time::Instant::now();
-        waiter_router
-            .wait_for_task(&[], Duration::from_secs(5))
-            .await;
-        start.elapsed()
-    });
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    // Poll the wait once so it has subscribed before the trigger fires.
+    let start = tokio::time::Instant::now();
+    let wait = router.wait_for_task(&[], Duration::from_secs(5));
+    tokio::pin!(wait);
+    assert!(futures::poll!(&mut wait).is_pending());
 
     let spec = TaskSpec::Agent {
         agent_id: "test_agent".into(),
@@ -423,12 +439,13 @@ async fn listener_keepalive_runs_silently_when_healthy() {
         None,
         &spec,
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("enqueue task");
 
-    let elapsed = waiter.await.expect("waiter panicked");
+    wait.await;
+    let elapsed = start.elapsed();
     assert!(
         elapsed < Duration::from_millis(500),
         "wake after several keepalive cycles took {elapsed:?}; \
@@ -452,23 +469,19 @@ async fn enqueue_task_wakes_via_trigger() {
 
     let factory = PostgresTaskRouter::password_factory_from_url(&url).expect("valid url");
     let (router, cancel) = PostgresTaskRouter::start(db.clone(), factory);
-    tokio::time::sleep(Duration::from_millis(200)).await;
-
-    let waiter_router = Arc::clone(&router);
-    let waiter = tokio::spawn(async move {
-        let start = tokio::time::Instant::now();
-        waiter_router
-            .wait_for_task(&[], Duration::from_secs(5))
-            .await;
-        start.elapsed()
-    });
-    tokio::time::sleep(Duration::from_millis(50)).await;
+    wait_until_listening(&router, UNIX_EPOCH).await;
 
     // Insert a parent run row first (FK target for the task queue).
     let run_id = format!("router-trigger-{}", uuid::Uuid::new_v4());
     run_crud::insert_run(&db, &run_id, "test", None, "test", None, uuid::Uuid::nil())
         .await
         .expect("insert run");
+
+    // Poll the wait once so it has subscribed before the trigger fires.
+    let start = tokio::time::Instant::now();
+    let wait = router.wait_for_task(&[], Duration::from_secs(5));
+    tokio::pin!(wait);
+    assert!(futures::poll!(&mut wait).is_pending());
 
     // Now enqueue a task. We do NOT call `router.notify_enqueued`;
     // the SQL trigger should fire `pg_notify` itself.
@@ -484,12 +497,13 @@ async fn enqueue_task_wakes_via_trigger() {
         None,
         &spec,
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("enqueue task");
 
-    let elapsed = waiter.await.expect("waiter panicked");
+    wait.await;
+    let elapsed = start.elapsed();
     assert!(
         elapsed < Duration::from_millis(500),
         "wake took {elapsed:?}, expected < 500ms via SQL trigger \

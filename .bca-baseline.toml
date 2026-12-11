@@ -2078,18 +2078,6 @@ value = 7.0
 
 [[entry]]
 path = "crates/infrastructure/airconductor/queue/src/crud/queue.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 693.0
-
-[[entry]]
-path = "crates/infrastructure/airconductor/queue/src/crud/queue.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1261.0
-
-[[entry]]
-path = "crates/infrastructure/airconductor/queue/src/crud/queue.rs"
 qualified = "defer_task"
 metric = "nargs"
 value = 6.0
@@ -2147,24 +2135,6 @@ path = "crates/infrastructure/airconductor/queue/src/router/postgres.rs"
 qualified = "run_listener"
 metric = "nargs"
 value = 7.0
-
-[[entry]]
-path = "crates/infrastructure/airconductor/queue/src/transport/durable.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 741.0
-
-[[entry]]
-path = "crates/infrastructure/airconductor/worker/src/worker.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 1065.0
-
-[[entry]]
-path = "crates/infrastructure/airconductor/worker/src/worker.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1482.0
 
 [[entry]]
 path = "crates/infrastructure/airconductor/worker/src/worker.rs"

@@ -97,10 +97,10 @@ use tokio_postgres::AsyncMessage;
 use tokio_postgres_rustls::MakeRustlsConnect;
 use tokio_util::sync::CancellationToken;
 
-use super::TaskRouter;
 use super::run_events::RunEventFanout;
 use super::wake::{WAKE_BUFFER, Wake, next_wake_for};
 use agentic_core::airconductor::{RUN_EVENTS_CHANNEL, RunEventWaker};
+use agentic_core::task_router::TaskRouter;
 
 /// Postgres NOTIFY channel name. Single global channel for v1 — every
 /// worker hears every enqueue regardless of class, and `SKIP LOCKED`

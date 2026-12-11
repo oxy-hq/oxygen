@@ -8,13 +8,9 @@
 //!   OXY_DATABASE_URL=postgresql://postgres:postgres@localhost:15432/oxy \
 //!     cargo nextest run -p oxy-airconductor-worker --test integration -E 'test(integration_tests)'
 
-use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_core::transport::{CoordinatorTransport, WorkerMessage, WorkerTransport};
 use agentic_runtime::crud;
-use agentic_runtime::event_registry::EventRegistry;
 use agentic_runtime::migration::RuntimeMigrator;
 use oxy_airconductor::crud as queue_crud;
-use oxy_airconductor::transport::DurableTransport;
 use sea_orm::{Database, DatabaseConnection};
 use serde_json::json;
 
@@ -69,528 +65,45 @@ fn test_run_id() -> String {
     format!("test-{}", uuid::Uuid::new_v4())
 }
 
-// ── CRUD round-trip tests ───────────────────────────────────────────────────
-
-#[tokio::test]
-async fn test_insert_and_get_run() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-
-    crud::insert_run(
-        &db,
-        &run_id,
-        "What is the revenue?",
-        None,
-        "analytics",
-        Some(json!({ "agent_id": "test_agent" })),
-        uuid::Uuid::nil(),
-    )
-    .await
-    .expect("insert_run failed");
-
-    let run = crud::get_run(&db, &run_id)
+/// Reset the global task-queue tables so each queue test starts from a clean
+/// slate. This integration binary shares ONE Postgres with the others
+/// (a reused testcontainer locally / a single CI service) and outcome `recv`
+/// is GLOBAL — so any row a prior test left behind (e.g. a
+/// requeued/reaped task left `queued`) would be poached by the next test's
+/// "claim my task" / "queue is empty" assertions. Called from `test_db()` so
+/// every test gets the clean slate. The `serial-db` nextest group runs these DB
+/// tests one at a time, so this unconditional delete can't race a concurrent
+/// test. (The previous `created_at < now() - 30s` guard was insufficient:
+/// serial tests run far less than 30s apart, so recent rows survived and
+/// polluted the next test.)
+async fn cleanup_queued_entries(db: &DatabaseConnection) {
+    use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
+    for sql in [
+        "DELETE FROM agentic_task_queue",
+        "DELETE FROM agentic_task_outcomes",
+    ] {
+        db.execute_raw(Statement::from_string(
+            DatabaseBackend::Postgres,
+            sql.to_string(),
+        ))
         .await
-        .expect("get_run failed")
-        .expect("run not found");
-
-    assert_eq!(run.id, run_id);
-    assert_eq!(run.question, "What is the revenue?");
-    assert_eq!(
-        crud::user_facing_status(run.task_status.as_deref()),
-        "running"
-    );
-    assert_eq!(run.source_type.as_deref(), Some("analytics"));
-    assert!(run.answer.is_none());
-}
-
-#[tokio::test]
-async fn test_update_run_lifecycle() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-
-    crud::insert_run(
-        &db,
-        &run_id,
-        "Q",
-        None,
-        "analytics",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .unwrap();
-
-    // running → suspended
-    crud::update_run_suspended(&db, &run_id).await.unwrap();
-    let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert_eq!(
-        crud::user_facing_status(run.task_status.as_deref()),
-        "suspended"
-    );
-
-    // suspended → running
-    crud::update_run_running(&db, &run_id).await.unwrap();
-    let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert_eq!(
-        crud::user_facing_status(run.task_status.as_deref()),
-        "running"
-    );
-
-    // running → done
-    crud::update_run_done(&db, &run_id, "42", None)
-        .await
-        .unwrap();
-    let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert_eq!(crud::user_facing_status(run.task_status.as_deref()), "done");
-    assert_eq!(run.answer.as_deref(), Some("42"));
-}
-
-#[tokio::test]
-async fn test_update_run_failed() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-
-    crud::insert_run(&db, &run_id, "Q", None, "builder", None, uuid::Uuid::nil())
-        .await
-        .unwrap();
-
-    crud::update_run_failed(&db, &run_id, "something broke")
-        .await
-        .unwrap();
-    let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert_eq!(
-        crud::user_facing_status(run.task_status.as_deref()),
-        "failed"
-    );
-    assert_eq!(run.error_message.as_deref(), Some("something broke"));
-}
-
-#[tokio::test]
-async fn test_batch_insert_and_get_events() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-
-    crud::insert_run(
-        &db,
-        &run_id,
-        "Q",
-        None,
-        "analytics",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .unwrap();
-
-    let events = vec![
-        (
-            0,
-            "state_enter".to_string(),
-            json!({"state": "clarifying", "revision": 0, "trace_id": "t"}).to_string(),
-            0,
-        ),
-        (
-            1,
-            "llm_token".to_string(),
-            json!({"token": "hello"}).to_string(),
-            0,
-        ),
-        (
-            2,
-            "done".to_string(),
-            json!({"answer": "42", "trace_id": "t"}).to_string(),
-            0,
-        ),
-    ];
-    crud::batch_insert_events(&db, &run_id, &events)
-        .await
-        .unwrap();
-
-    let rows = crud::get_events_after(&db, &run_id, -1).await.unwrap();
-    assert_eq!(rows.len(), 3);
-    assert_eq!(rows[0].event_type, "state_enter");
-    assert_eq!(rows[1].event_type, "llm_token");
-    assert_eq!(rows[2].event_type, "done");
-
-    let max_seq = crud::get_max_seq(&db, &run_id).await.unwrap();
-    assert_eq!(max_seq, 2);
-
-    let rows = crud::get_events_after(&db, &run_id, 0).await.unwrap();
-    assert_eq!(rows.len(), 2);
-    assert_eq!(rows[0].seq, 1);
-}
-
-#[tokio::test]
-async fn test_suspension_round_trip() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-
-    crud::insert_run(
-        &db,
-        &run_id,
-        "Q",
-        None,
-        "analytics",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .unwrap();
-
-    let resume_data = agentic_core::human_input::SuspendedRunData {
-        from_state: "clarifying".to_string(),
-        original_input: "Q".to_string(),
-        trace_id: "t".to_string(),
-        stage_data: serde_json::Value::Null,
-        question: "which metric?".to_string(),
-        suggestions: vec!["revenue".to_string()],
-    };
-    crud::upsert_suspension(
-        &db,
-        &run_id,
-        "which metric?",
-        &["revenue".into()],
-        &resume_data,
-    )
-    .await
-    .unwrap();
-
-    let loaded = crud::get_suspension(&db, &run_id)
-        .await
-        .unwrap()
-        .expect("suspension not found");
-    assert_eq!(loaded.question, "which metric?");
-}
-
-#[tokio::test]
-async fn test_cleanup_stale_runs() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-
-    crud::insert_run(
-        &db,
-        &run_id,
-        "Q",
-        None,
-        "analytics",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .unwrap();
-    // Run is "running" — cleanup should mark it failed.
-    let count = crud::cleanup_stale_runs(&db).await.unwrap();
-    assert!(count >= 1);
-
-    let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert_eq!(
-        crud::user_facing_status(run.task_status.as_deref()),
-        "failed"
-    );
-}
-
-// ── EventRegistry integration tests ─────────────────────────────────────────
-
-#[tokio::test]
-async fn test_registry_processes_analytics_core_events() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-
-    crud::insert_run(
-        &db,
-        &run_id,
-        "Q",
-        None,
-        "analytics",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .unwrap();
-
-    let events = vec![
-        (
-            0,
-            "state_enter".to_string(),
-            json!({"state": "clarifying", "revision": 0, "trace_id": "t"}).to_string(),
-            0,
-        ),
-        (
-            1,
-            "llm_token".to_string(),
-            json!({"token": "hello", "sub_spec_index": null}).to_string(),
-            0,
-        ),
-        (
-            2,
-            "state_exit".to_string(),
-            json!({"state": "clarifying", "outcome": "advanced", "trace_id": "t"}).to_string(),
-            0,
-        ),
-        (
-            3,
-            "done".to_string(),
-            json!({"answer": "42", "trace_id": "t"}).to_string(),
-            0,
-        ),
-    ];
-    crud::batch_insert_events(&db, &run_id, &events)
-        .await
-        .unwrap();
-
-    let mut registry = EventRegistry::new();
-    registry.register("analytics", agentic_analytics::event_handler());
-    let mut processor = registry.stream_processor("analytics");
-
-    let rows = crud::get_events_after(&db, &run_id, -1).await.unwrap();
-    let mut ui_events = Vec::new();
-    for row in rows {
-        ui_events.extend(processor.process(&row.event_type, &row.payload));
+        .expect("cleanup_queued_entries failed");
     }
-
-    // Verify core events are transformed correctly.
-    let event_types: Vec<&str> = ui_events.iter().map(|(et, _)| et.as_str()).collect();
-    assert!(event_types.contains(&"step_start"));
-    assert!(event_types.contains(&"text_delta"));
-    assert!(event_types.contains(&"step_end"));
-    assert!(event_types.contains(&"done"));
-}
-
-#[tokio::test]
-async fn test_registry_processes_builder_domain_events() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-
-    crud::insert_run(&db, &run_id, "Q", None, "builder", None, uuid::Uuid::nil())
-        .await
-        .unwrap();
-
-    let events = vec![
-        (
-            0,
-            "state_enter".to_string(),
-            json!({"state": "solving", "revision": 0, "trace_id": "t"}).to_string(),
-            0,
-        ),
-        (
-            1,
-            "tool_used".to_string(),
-            json!({"tool_name": "read_file", "summary": "Read config.yml"}).to_string(),
-            0,
-        ),
-        (
-            2,
-            "file_change_pending".to_string(),
-            json!({"file_path": "config.yml", "description": "Update DB", "new_content": "..."})
-                .to_string(),
-            0,
-        ),
-        (
-            3,
-            "done".to_string(),
-            json!({"answer": "done", "trace_id": "t"}).to_string(),
-            0,
-        ),
-    ];
-    crud::batch_insert_events(&db, &run_id, &events)
-        .await
-        .unwrap();
-
-    // The runtime routes by source type and never knows a domain's events:
-    // an inline handler that passes its rows through stands in for one.
-    let mut registry = EventRegistry::new();
-    registry.register("builder", pass_through_handler());
-    let mut processor = registry.stream_processor("builder");
-
-    let rows = crud::get_events_after(&db, &run_id, -1).await.unwrap();
-    let mut ui_events = Vec::new();
-    for row in rows {
-        ui_events.extend(processor.process(&row.event_type, &row.payload));
-    }
-
-    let event_types: Vec<&str> = ui_events.iter().map(|(et, _)| et.as_str()).collect();
-    assert!(
-        event_types.contains(&"step_start"),
-        "missing step_start: {:?}",
-        event_types
-    );
-    assert!(
-        event_types.contains(&"tool_used"),
-        "missing tool_used: {:?}",
-        event_types
-    );
-    assert!(
-        event_types.contains(&"file_change_pending"),
-        "missing file_change_pending: {:?}",
-        event_types
-    );
-    assert!(
-        event_types.contains(&"done"),
-        "missing done: {:?}",
-        event_types
-    );
-}
-
-/// A domain handler that hands every domain row on unchanged.
-fn pass_through_handler() -> agentic_runtime::event_registry::DomainHandler {
-    use std::sync::Arc;
-    agentic_runtime::event_registry::DomainHandler {
-        processor: Arc::new(|ty, payload| Some(vec![(ty.to_string(), payload.clone())])),
-        summary_fn: Arc::new(|_| None),
-        tool_summary_fn: Arc::new(|_, _| None),
-        should_accumulate: Some(Arc::new(|_| false)),
-    }
-}
-
-/// `delegation_started` and `delegation_completed` are coordinator-emitted events.
-/// They must survive the StreamProcessor and appear as UiBlocks on the frontend.
-/// This test persists them to the DB then replays through the registry, asserting
-/// that both event types are present in the output — not silently dropped.
-#[tokio::test]
-async fn test_registry_passes_through_delegation_ui_blocks() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-    let child_run_id = test_run_id();
-
-    crud::insert_run(
-        &db,
-        &run_id,
-        "Q",
-        None,
-        "analytics",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .unwrap();
-
-    // Simulate the exact sequence the coordinator persists for a builder delegation.
-    let events = vec![
-        (
-            0,
-            "state_enter".to_string(),
-            json!({"state": "clarifying", "revision": 0, "trace_id": "t"}).to_string(),
-            0,
-        ),
-        (
-            1,
-            "delegation_started".to_string(),
-            json!({
-                "event_type": "delegation_started",
-                "child_task_id": child_run_id,
-                "target": "agent:__builder__",
-                "request": "create missing metric",
-            })
-            .to_string(),
-            0,
-        ),
-        (
-            2,
-            "delegation_completed".to_string(),
-            json!({
-                "event_type": "delegation_completed",
-                "child_task_id": child_run_id,
-                "success": true,
-                "answer": "built the metric",
-            })
-            .to_string(),
-            0,
-        ),
-        (
-            3,
-            "done".to_string(),
-            json!({"answer": "analytics answer", "trace_id": "t"}).to_string(),
-            0,
-        ),
-    ];
-    crud::batch_insert_events(&db, &run_id, &events)
-        .await
-        .unwrap();
-
-    let mut registry = EventRegistry::new();
-    registry.register("analytics", agentic_analytics::event_handler());
-    let mut processor = registry.stream_processor("analytics");
-
-    let rows = crud::get_events_after(&db, &run_id, -1).await.unwrap();
-    let mut ui_events: Vec<(String, serde_json::Value)> = Vec::new();
-    for row in rows {
-        ui_events.extend(processor.process(&row.event_type, &row.payload));
-    }
-
-    let event_types: Vec<&str> = ui_events.iter().map(|(et, _)| et.as_str()).collect();
-
-    assert!(
-        event_types.contains(&"delegation_started"),
-        "delegation_started must reach the frontend as a UiBlock: {event_types:?}"
-    );
-    assert!(
-        event_types.contains(&"delegation_completed"),
-        "delegation_completed must reach the frontend as a UiBlock: {event_types:?}"
-    );
-
-    // Verify payload fields the frontend relies on.
-    let started = ui_events
-        .iter()
-        .find(|(et, _)| et == "delegation_started")
-        .map(|(_, p)| p)
-        .unwrap();
-    assert_eq!(
-        started["child_task_id"].as_str(),
-        Some(child_run_id.as_str()),
-        "delegation_started payload must carry child_task_id"
-    );
-    assert_eq!(
-        started["target"].as_str(),
-        Some("agent:__builder__"),
-        "delegation_started payload must carry target"
-    );
-
-    let completed = ui_events
-        .iter()
-        .find(|(et, _)| et == "delegation_completed")
-        .map(|(_, p)| p)
-        .unwrap();
-    assert_eq!(
-        completed["success"].as_bool(),
-        Some(true),
-        "delegation_completed payload must carry success flag"
-    );
-    assert_eq!(
-        completed["child_task_id"].as_str(),
-        Some(child_run_id.as_str()),
-        "delegation_completed payload must carry child_task_id"
-    );
 }
 
 // ── Coordinator suspend/resume integration tests ──────────────────────────
 
 mod coordinator_tests {
     use super::*;
+    use agentic_core::airconductor::ExecutingTask;
     use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
     use agentic_core::human_input::SuspendedRunData;
+    use agentic_core::task_executor::TaskExecutor;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::state::RuntimeState;
     use async_trait::async_trait;
     use oxy_airconductor::transport::LocalTransport;
-    use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
+    use oxy_airconductor_worker::worker::Worker;
     use serde_json::json;
     use std::sync::Arc;
     use std::time::Duration;
@@ -648,11 +161,11 @@ mod coordinator_tests {
                         answer: "step done".into(),
                         metadata: None,
                     },
-                    _ => {
-                        unreachable!("AutomationDecision/Custom not used in runtime tests")
-                    }
                     TaskSpec::Airway { .. } => {
                         unreachable!("Airway not used in runtime tests")
+                    }
+                    _ => {
+                        unreachable!("AutomationDecision/Custom not used in runtime tests")
                     }
                 };
                 let _ = outcome_tx.send(outcome).await;
@@ -1066,13 +579,13 @@ mod coordinator_tests {
                                 })
                                 .await;
                         }
-                        _ => {
-                            drop(event_tx);
-                            unreachable!("AutomationDecision/Custom not used in runtime tests");
-                        }
                         TaskSpec::Airway { .. } => {
                             drop(event_tx);
                             unreachable!("Airway not used in runtime tests");
+                        }
+                        _ => {
+                            drop(event_tx);
+                            unreachable!("AutomationDecision/Custom not used in runtime tests");
                         }
                     }
                 });
@@ -1976,13 +1489,15 @@ mod task_tree_tests {
         .await
         .unwrap();
 
+        use agentic_core::airconductor::ExecutingTask;
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
         use agentic_core::human_input::SuspendedRunData;
+        use agentic_core::task_executor::TaskExecutor;
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
         use agentic_runtime::state::RuntimeState;
         use async_trait::async_trait;
         use oxy_airconductor::transport::LocalTransport;
-        use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
+        use oxy_airconductor_worker::worker::Worker;
         use std::sync::Arc;
         use std::time::Duration;
         use tokio::sync::mpsc;
@@ -2036,11 +1551,11 @@ mod task_tree_tests {
                             answer: "step done".into(),
                             metadata: None,
                         },
-                        _ => {
-                            unreachable!("AutomationDecision/Custom not used in runtime tests")
-                        }
                         TaskSpec::Airway { .. } => {
                             unreachable!("Airway not used in runtime tests")
+                        }
+                        _ => {
+                            unreachable!("AutomationDecision/Custom not used in runtime tests")
                         }
                     };
                     let _ = outcome_tx.send(outcome).await;
@@ -2109,16 +1624,18 @@ mod task_tree_tests {
 
 mod fanout_tests {
     use super::*;
+    use agentic_core::airconductor::ExecutingTask;
     use agentic_core::delegation::{
         DelegationItem, DelegationTarget, FanoutFailurePolicy, SuspendReason, TaskAssignment,
         TaskOutcome, TaskSpec,
     };
     use agentic_core::human_input::SuspendedRunData;
+    use agentic_core::task_executor::TaskExecutor;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::state::RuntimeState;
     use async_trait::async_trait;
     use oxy_airconductor::transport::LocalTransport;
-    use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
+    use oxy_airconductor_worker::worker::Worker;
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::mpsc;
@@ -2184,11 +1701,11 @@ mod fanout_tests {
                         answer: "step done".into(),
                         metadata: None,
                     },
-                    _ => {
-                        unreachable!("AutomationDecision/Custom not used in runtime tests")
-                    }
                     TaskSpec::Airway { .. } => {
                         unreachable!("Airway not used in runtime tests")
+                    }
+                    _ => {
+                        unreachable!("AutomationDecision/Custom not used in runtime tests")
                     }
                 };
                 let _ = outcome_tx.send(outcome).await;
@@ -2270,11 +1787,11 @@ mod fanout_tests {
                         answer: "step done".into(),
                         metadata: None,
                     },
-                    _ => {
-                        unreachable!("AutomationDecision/Custom not used in runtime tests")
-                    }
                     TaskSpec::Airway { .. } => {
                         unreachable!("Airway not used in runtime tests")
+                    }
+                    _ => {
+                        unreachable!("AutomationDecision/Custom not used in runtime tests")
                     }
                 };
                 let _ = outcome_tx.send(outcome).await;
@@ -3112,12 +2629,14 @@ mod crash_recovery_tests {
         .await
         .unwrap();
 
+        use agentic_core::airconductor::ExecutingTask;
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
+        use agentic_core::task_executor::TaskExecutor;
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
         use agentic_runtime::state::RuntimeState;
         use async_trait::async_trait;
         use oxy_airconductor::transport::LocalTransport;
-        use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
+        use oxy_airconductor_worker::worker::Worker;
         use std::sync::Arc;
         use std::time::Duration;
         use tokio::sync::mpsc;
@@ -3160,11 +2679,11 @@ mod crash_recovery_tests {
                             answer: "step done".into(),
                             metadata: None,
                         },
-                        _ => {
-                            unreachable!("AutomationDecision/Custom not used in runtime tests")
-                        }
                         TaskSpec::Airway { .. } => {
                             unreachable!("Airway not used in runtime tests")
+                        }
+                        _ => {
+                            unreachable!("AutomationDecision/Custom not used in runtime tests")
                         }
                     };
                     let _ = outcome_tx.send(outcome).await;
@@ -3252,12 +2771,14 @@ mod crash_recovery_tests {
         .await
         .unwrap();
 
+        use agentic_core::airconductor::ExecutingTask;
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
+        use agentic_core::task_executor::TaskExecutor;
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
         use agentic_runtime::state::RuntimeState;
         use async_trait::async_trait;
         use oxy_airconductor::transport::LocalTransport;
-        use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
+        use oxy_airconductor_worker::worker::Worker;
         use std::sync::Arc;
         use std::time::Duration;
         use tokio::sync::mpsc;
@@ -3300,11 +2821,11 @@ mod crash_recovery_tests {
                             answer: "step done".into(),
                             metadata: None,
                         },
-                        _ => {
-                            unreachable!("AutomationDecision/Custom not used in runtime tests")
-                        }
                         TaskSpec::Airway { .. } => {
                             unreachable!("Airway not used in runtime tests")
+                        }
+                        _ => {
+                            unreachable!("AutomationDecision/Custom not used in runtime tests")
                         }
                     };
                     let _ = outcome_tx.send(outcome).await;
@@ -3384,15 +2905,17 @@ mod crash_recovery_tests {
 
 mod answer_channel_tests {
     use super::*;
+    use agentic_core::airconductor::ExecutingTask;
     use agentic_core::delegation::{
         DelegationTarget, SuspendReason, TaskAssignment, TaskOutcome, TaskSpec,
     };
     use agentic_core::human_input::SuspendedRunData;
+    use agentic_core::task_executor::TaskExecutor;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::state::RuntimeState;
     use async_trait::async_trait;
     use oxy_airconductor::transport::LocalTransport;
-    use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
+    use oxy_airconductor_worker::worker::Worker;
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::mpsc;
@@ -3545,11 +3068,11 @@ mod answer_channel_tests {
                         answers: None,
                     })
                 }
-                _ => {
-                    unreachable!("AutomationDecision/Custom not used in runtime tests")
-                }
                 TaskSpec::Airway { .. } => {
                     unreachable!("Airway not used in runtime tests")
+                }
+                _ => {
+                    unreachable!("AutomationDecision/Custom not used in runtime tests")
                 }
             }
         }
@@ -4224,1007 +3747,4 @@ mod recovery_attempt_tests {
             "attempt should not increment on transparent recovery"
         );
     }
-}
-
-// ── Task Queue CRUD tests ──────────────────────────────────────────────────
-
-/// Reset the global task-queue tables so each queue test starts from a clean
-/// slate. This integration binary shares ONE Postgres with the others
-/// (a reused testcontainer locally / a single CI service) and outcome `recv`
-/// is GLOBAL — so any row a prior test left behind (e.g. a
-/// requeued/reaped task left `queued`) would be poached by the next test's
-/// "claim my task" / "queue is empty" assertions. Called from `test_db()` so
-/// every test gets the clean slate. The `serial-db` nextest group runs these DB
-/// tests one at a time, so this unconditional delete can't race a concurrent
-/// test. (The previous `created_at < now() - 30s` guard was insufficient:
-/// serial tests run far less than 30s apart, so recent rows survived and
-/// polluted the next test.)
-async fn cleanup_queued_entries(db: &DatabaseConnection) {
-    use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
-    for sql in [
-        "DELETE FROM agentic_task_queue",
-        "DELETE FROM agentic_task_outcomes",
-    ] {
-        db.execute_raw(Statement::from_string(
-            DatabaseBackend::Postgres,
-            sql.to_string(),
-        ))
-        .await
-        .expect("cleanup_queued_entries failed");
-    }
-}
-
-/// Helper: create a parent run and enqueue a task for it. The clean slate is
-/// established once per test in `test_db()`, so this just enqueues — letting a
-/// single test enqueue multiple coexisting tasks without wiping the earlier ones.
-async fn enqueue_test_task(db: &DatabaseConnection) -> (String, String) {
-    let run_id = test_run_id();
-    let task_id = run_id.clone(); // root tasks share run_id as task_id
-
-    crud::insert_run(
-        db,
-        &run_id,
-        "test question",
-        None,
-        "analytics",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .expect("insert_run failed");
-
-    let spec = TaskSpec::Agent {
-        agent_id: "test_agent".into(),
-        question: "test question".into(),
-        extra: None,
-    };
-
-    queue_crud::enqueue_task(
-        db,
-        &task_id,
-        &run_id,
-        None,
-        &spec,
-        None,
-        queue_crud::TaskScope::Global,
-    )
-    .await
-    .expect("enqueue_task failed");
-
-    (task_id, run_id)
-}
-
-#[tokio::test]
-async fn test_enqueue_and_claim_task() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (task_id, _run_id) = enqueue_test_task(&db).await;
-
-    // Verify it was enqueued.
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .expect("get_queue_entry failed")
-        .expect("queue entry not found");
-    assert_eq!(entry.queue_status, "queued");
-
-    let claimed = queue_crud::claim_task_under_root(&db, "worker-1", &task_id)
-        .await
-        .expect("claim_task_under_root failed")
-        .expect("no task to claim");
-    assert_eq!(claimed.task_id, task_id);
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "claimed");
-    assert_eq!(entry.worker_id.as_deref(), Some("worker-1"));
-    assert_eq!(entry.claim_count, 1);
-
-    let nothing = queue_crud::claim_task_under_root(&db, "worker-2", &task_id)
-        .await
-        .expect("claim_task_under_root failed");
-    assert!(nothing.is_none());
-}
-
-#[tokio::test]
-async fn test_complete_and_fail_task() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-
-    let (task_id_1, _) = enqueue_test_task(&db).await;
-    queue_crud::claim_task_under_root(&db, "w1", &task_id_1)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        queue_crud::complete_queue_task(&db, &task_id_1, "w1", None)
-            .await
-            .expect("complete_queue_task failed"),
-        queue_crud::TerminalWrite::Stamped,
-        "the claim holder's completion must land"
-    );
-    let entry = queue_crud::get_queue_entry(&db, &task_id_1)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "completed");
-
-    // Test fail.
-    let (task_id_2, _) = enqueue_test_task(&db).await;
-    queue_crud::claim_task_under_root(&db, "w1", &task_id_2)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(
-        queue_crud::fail_queue_task(&db, &task_id_2, "w1", None)
-            .await
-            .expect("fail_queue_task failed"),
-        queue_crud::TerminalWrite::Stamped,
-        "the claim holder's failure must land"
-    );
-    let entry = queue_crud::get_queue_entry(&db, &task_id_2)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "failed");
-}
-
-#[tokio::test]
-async fn test_cancel_queued_task() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (task_id, _) = enqueue_test_task(&db).await;
-
-    queue_crud::cancel_queued_task(&db, &task_id)
-        .await
-        .expect("cancel_queued_task failed");
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "cancelled");
-
-    // Cancelled tasks should not be claimable.
-    let nothing = queue_crud::claim_task_under_root(&db, "w1", &task_id)
-        .await
-        .unwrap();
-    assert!(nothing.is_none());
-}
-
-#[tokio::test]
-async fn test_heartbeat_and_reap() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (task_id, _) = enqueue_test_task(&db).await;
-
-    queue_crud::claim_task_under_root(&db, "w1", &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-
-    // Heartbeat should update last_heartbeat. Keyed on the claiming worker —
-    // a heartbeat may only stamp a row its own worker still holds.
-    let stamped = queue_crud::update_queue_heartbeat(&db, &task_id, "w1", None)
-        .await
-        .expect("update_queue_heartbeat failed");
-    assert!(stamped, "the claim holder's heartbeat must stamp the row");
-
-    // A heartbeat from anyone else must not touch it.
-    let stolen = queue_crud::update_queue_heartbeat(&db, &task_id, "someone-else", None)
-        .await
-        .expect("update_queue_heartbeat failed");
-    assert!(
-        !stolen,
-        "a heartbeat must never stamp a row held by another worker"
-    );
-
-    // Backdate last_heartbeat to simulate stale worker.
-    use oxy_airconductor::entity::task_queue;
-    use sea_orm::{EntityTrait, Set};
-    let mut active: task_queue::ActiveModel = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap()
-        .into();
-    active.last_heartbeat = Set(Some(
-        chrono::Utc::now().fixed_offset() - chrono::Duration::seconds(120),
-    ));
-    task_queue::Entity::update(active).exec(&db).await.unwrap();
-
-    // Reap stale tasks → should re-queue.
-    let reaped = queue_crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
-        .await
-        .expect("reap failed");
-    assert_eq!(reaped.requeued, 1);
-    assert_eq!(reaped.dead_lettered, 0);
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "queued");
-    assert!(entry.worker_id.is_none());
-
-    let claimed = queue_crud::claim_task_under_root(&db, "w2", &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(claimed.claim_count, 2);
-}
-
-#[tokio::test]
-async fn test_dead_letter_after_max_claims() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (task_id, _) = enqueue_test_task(&db).await;
-
-    // Claim and reap repeatedly until max_claims (default 3).
-    for i in 0..3 {
-        queue_crud::claim_task_under_root(&db, &format!("w{i}"), &task_id)
-            .await
-            .unwrap()
-            .unwrap();
-
-        // Backdate heartbeat to simulate stale.
-        use oxy_airconductor::entity::task_queue;
-        use sea_orm::{EntityTrait, Set};
-        let mut active: task_queue::ActiveModel = queue_crud::get_queue_entry(&db, &task_id)
-            .await
-            .unwrap()
-            .unwrap()
-            .into();
-        active.last_heartbeat = Set(Some(
-            chrono::Utc::now().fixed_offset() - chrono::Duration::seconds(120),
-        ));
-        task_queue::Entity::update(active).exec(&db).await.unwrap();
-
-        queue_crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
-            .await
-            .unwrap();
-    }
-
-    // After 3 claims + reaps, should be dead.
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "dead");
-
-    // Dead tasks should not be claimable.
-    let nothing = queue_crud::claim_task_under_root(&db, "w-final", &task_id)
-        .await
-        .unwrap();
-    assert!(nothing.is_none());
-}
-
-// ── DurableTransport tests ─────────────────────────────────────────────────
-
-/// Helper: create a DurableTransport and a parent run for testing.
-/// Cleans up stale queued entries first to avoid cross-test interference.
-async fn setup_durable_transport(
-    db: &DatabaseConnection,
-) -> (std::sync::Arc<DurableTransport>, String) {
-    cleanup_queued_entries(db).await;
-    let run_id = test_run_id();
-    crud::insert_run(
-        db,
-        &run_id,
-        "durable test",
-        None,
-        "analytics",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .unwrap();
-    // Scoped to the run, as every production worker's transport is: an
-    // unscoped `DurableTransport` claims nothing.
-    let transport =
-        DurableTransport::new_scoped(db.clone(), run_id.clone(), &crate::dead_letter_ports());
-    (transport, run_id)
-}
-
-fn test_assignment(task_id: &str, run_id: &str) -> TaskAssignment {
-    TaskAssignment {
-        task_id: task_id.to_string(),
-        parent_task_id: None,
-        run_id: run_id.to_string(),
-        spec: TaskSpec::Agent {
-            agent_id: "test_agent".into(),
-            question: "test question".into(),
-            extra: None,
-        },
-        policy: None,
-        claim_epoch: agentic_core::NO_CLAIM,
-    }
-}
-
-#[tokio::test]
-async fn test_durable_transport_assign_and_recv() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (transport, run_id) = setup_durable_transport(&db).await;
-    let task_id = run_id.clone();
-
-    let assignment = test_assignment(&task_id, &run_id);
-    CoordinatorTransport::assign(transport.as_ref(), assignment)
-        .await
-        .unwrap();
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "queued");
-
-    let received = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        WorkerTransport::recv_assignment(transport.as_ref()),
-    )
-    .await
-    .expect("recv_assignment timed out")
-    .expect("no assignment");
-
-    assert_eq!(received.task_id, task_id);
-    assert_eq!(received.run_id, run_id);
-
-    // After claim, queue status should be "claimed".
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "claimed");
-}
-
-#[tokio::test]
-async fn test_durable_transport_cancel() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (transport, run_id) = setup_durable_transport(&db).await;
-    let task_id = run_id.clone();
-
-    // Assign then cancel.
-    let assignment = test_assignment(&task_id, &run_id);
-    CoordinatorTransport::assign(transport.as_ref(), assignment)
-        .await
-        .unwrap();
-    CoordinatorTransport::cancel(transport.as_ref(), &task_id)
-        .await
-        .unwrap();
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "cancelled");
-}
-
-#[tokio::test]
-async fn test_durable_transport_worker_outcome_updates_queue() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (transport, run_id) = setup_durable_transport(&db).await;
-    let task_id = run_id.clone();
-
-    let assignment = test_assignment(&task_id, &run_id);
-    CoordinatorTransport::assign(transport.as_ref(), assignment)
-        .await
-        .unwrap();
-    let _received = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        WorkerTransport::recv_assignment(transport.as_ref()),
-    )
-    .await
-    .unwrap()
-    .unwrap();
-
-    WorkerTransport::send(
-        transport.as_ref(),
-        WorkerMessage::Outcome {
-            task_id: task_id.clone(),
-            outcome: TaskOutcome::Done {
-                answer: "42".into(),
-                metadata: None,
-            },
-            claim_epoch: agentic_core::NO_CLAIM,
-        },
-    )
-    .await
-    .unwrap();
-
-    // Coordinator receives the outcome.
-    let msg = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        CoordinatorTransport::recv(transport.as_ref()),
-    )
-    .await
-    .expect("recv timed out")
-    .expect("no message");
-    assert!(matches!(msg, WorkerMessage::Outcome { .. }));
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "completed");
-}
-
-#[tokio::test]
-async fn test_durable_transport_events_pass_through() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (transport, run_id) = setup_durable_transport(&db).await;
-    let task_id = run_id.clone();
-
-    let assignment = test_assignment(&task_id, &run_id);
-    CoordinatorTransport::assign(transport.as_ref(), assignment)
-        .await
-        .unwrap();
-    let _received = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        WorkerTransport::recv_assignment(transport.as_ref()),
-    )
-    .await
-    .unwrap()
-    .unwrap();
-
-    // Worker sends an event (not an outcome).
-    WorkerTransport::send(
-        transport.as_ref(),
-        WorkerMessage::Event {
-            task_id: task_id.clone(),
-            event_type: "step_start".into(),
-            payload: json!({"state": "clarifying"}),
-        },
-    )
-    .await
-    .unwrap();
-
-    // Coordinator receives the event. Queue status should still be claimed.
-    let msg = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        CoordinatorTransport::recv(transport.as_ref()),
-    )
-    .await
-    .unwrap()
-    .unwrap();
-    assert!(matches!(msg, WorkerMessage::Event { .. }));
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "claimed");
-}
-
-// ── Heartbeat + Reaper tests ───────────────────────────────────────────────
-
-#[tokio::test]
-async fn test_durable_transport_heartbeat() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (transport, run_id) = setup_durable_transport(&db).await;
-    let task_id = run_id.clone();
-
-    let assignment = test_assignment(&task_id, &run_id);
-    CoordinatorTransport::assign(transport.as_ref(), assignment)
-        .await
-        .unwrap();
-    let received = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        WorkerTransport::recv_assignment(transport.as_ref()),
-    )
-    .await
-    .unwrap()
-    .unwrap();
-
-    let entry_before = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    let hb_before = entry_before.last_heartbeat.unwrap();
-
-    // Wait a moment then heartbeat via the WorkerTransport trait method.
-    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    WorkerTransport::heartbeat(transport.as_ref(), &task_id, received.claim_epoch)
-        .await
-        .unwrap();
-
-    let entry_after = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    let hb_after = entry_after.last_heartbeat.unwrap();
-    assert!(hb_after > hb_before);
-}
-
-#[tokio::test]
-async fn test_durable_transport_reaper_requeues_stale() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (transport, run_id) = setup_durable_transport(&db).await;
-    let task_id = run_id.clone();
-
-    let assignment = test_assignment(&task_id, &run_id);
-    CoordinatorTransport::assign(transport.as_ref(), assignment)
-        .await
-        .unwrap();
-    let _received = tokio::time::timeout(
-        std::time::Duration::from_secs(5),
-        WorkerTransport::recv_assignment(transport.as_ref()),
-    )
-    .await
-    .unwrap()
-    .unwrap();
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "claimed");
-
-    // Backdate the heartbeat to simulate a stale worker.
-    use oxy_airconductor::entity::task_queue;
-    use sea_orm::{EntityTrait, Set};
-    let mut active: task_queue::ActiveModel = entry.into();
-    active.last_heartbeat = Set(Some(
-        chrono::Utc::now().fixed_offset() - chrono::Duration::seconds(120),
-    ));
-    task_queue::Entity::update(active).exec(&db).await.unwrap();
-
-    let reaped = transport.run_reaper().await;
-    assert_eq!(reaped.requeued, 1);
-    assert_eq!(reaped.dead_lettered, 0);
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "queued");
-}
-
-// ── Recovery re-enqueue tests ──────────────────────────────────────────────
-
-#[tokio::test]
-async fn test_requeue_task_upserts_existing_entry() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let (task_id, _run_id) = enqueue_test_task(&db).await;
-
-    // Claim the task (simulates worker picking it up).
-    let claimed = queue_crud::claim_task_under_root(&db, "worker-1", &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(claimed.task_id, task_id);
-
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "claimed");
-    assert_eq!(entry.claim_count, 1);
-
-    // Re-enqueue using requeue_task (upsert). This should reset the row
-    // instead of failing with a PK violation.
-    let new_spec = TaskSpec::Agent {
-        agent_id: "__builder__".into(),
-        question: "rebuild semantic model".into(),
-        extra: None,
-    };
-    queue_crud::requeue_task(&db, &task_id, &new_spec)
-        .await
-        .expect("requeue_task should not fail with PK violation");
-
-    // Verify the entry is back to queued with reset counters.
-    let entry = queue_crud::get_queue_entry(&db, &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(entry.queue_status, "queued");
-    assert_eq!(entry.claim_count, 0);
-    assert!(entry.worker_id.is_none());
-    assert!(entry.last_heartbeat.is_none());
-
-    // Verify the spec was updated.
-    let spec: TaskSpec = serde_json::from_value(entry.spec).unwrap();
-    match spec {
-        TaskSpec::Agent { agent_id, .. } => assert_eq!(agent_id, "__builder__"),
-        _ => panic!("expected Agent spec"),
-    }
-
-    // The re-queued task should be claimable.
-    let reclaimed = queue_crud::claim_task_under_root(&db, "worker-2", &task_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(reclaimed.task_id, task_id);
-}
-
-/// Driver lease: CAS acquire/renew, contention rejection, stale-takeover,
-/// the recovery-selection gate, scoped release, and terminal auto-clear.
-#[tokio::test]
-async fn test_driver_lease() {
-    use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
-
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-    crud::insert_run(
-        &db,
-        &run_id,
-        "Q",
-        None,
-        "analytics",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .expect("insert_run");
-
-    // Acquire, then idempotent re-acquire by the same driver.
-    assert!(
-        crud::try_acquire_driver(&db, &run_id, "drv-A")
-            .await
-            .unwrap()
-    );
-    assert!(
-        crud::try_acquire_driver(&db, &run_id, "drv-A")
-            .await
-            .unwrap()
-    );
-    // A different driver is rejected while A's lease is fresh.
-    assert!(
-        !crud::try_acquire_driver(&db, &run_id, "drv-B")
-            .await
-            .unwrap()
-    );
-
-    // Heartbeat only succeeds for the lease holder.
-    assert!(!crud::heartbeat_driver(&db, &run_id, "drv-B").await.unwrap());
-    assert!(crud::heartbeat_driver(&db, &run_id, "drv-A").await.unwrap());
-
-    // A fresh lease excludes the run from recovery selection (the F1 gate).
-    let resumable = crud::get_resumable_root_runs(&db, None).await.unwrap();
-    assert!(
-        !resumable.iter().any(|r| r.id == run_id),
-        "run with a live lease must not be resumable"
-    );
-
-    // Age A's heartbeat past the TTL → B can steal it, and the run becomes
-    // resumable again.
-    db.execute_raw(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        "UPDATE agentic_runs SET driver_heartbeat_at = now() - make_interval(secs => $1) \
-         WHERE id = $2",
-        [
-            (agentic_runtime::crud::DRIVER_LEASE_TTL_SECS as i32 + 60).into(),
-            run_id.clone().into(),
-        ],
-    ))
-    .await
-    .unwrap();
-    let resumable = crud::get_resumable_root_runs(&db, None).await.unwrap();
-    assert!(
-        resumable.iter().any(|r| r.id == run_id),
-        "run with a stale lease must be resumable"
-    );
-    assert!(
-        crud::try_acquire_driver(&db, &run_id, "drv-B")
-            .await
-            .unwrap()
-    );
-
-    // A non-owner release is a no-op; the owner can release.
-    crud::release_driver(&db, &run_id, "drv-A").await.unwrap();
-    assert!(
-        !crud::try_acquire_driver(&db, &run_id, "drv-C")
-            .await
-            .unwrap(),
-        "drv-B still owns it, drv-A's release must not have cleared it"
-    );
-    crud::release_driver(&db, &run_id, "drv-B").await.unwrap();
-    let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert!(run.driver_id.is_none(), "owner release clears the lease");
-
-    // Terminal transition auto-clears any held lease.
-    assert!(
-        crud::try_acquire_driver(&db, &run_id, "drv-D")
-            .await
-            .unwrap()
-    );
-    crud::update_run_done(&db, &run_id, "ok", None)
-        .await
-        .expect("update_run_done");
-    let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert!(
-        run.driver_id.is_none() && run.driver_heartbeat_at.is_none(),
-        "terminal transition clears the driver lease"
-    );
-}
-
-/// Rung-2 acceptance proof (claim + lease layers).
-///
-///   1. The scoped path claims an interactive (`scope_owned`) task, so the
-///      per-request coordinator never stalls. (That no other driver takes
-///      the run is a property of the global selections, which skip
-///      `scope_owned` rows — see `stuck_run_sweeper_test`.)
-///   2. The driver-lease CAS rejects a second concurrent driver for the
-///      same run, so two loops/replicas can't double-drive.
-#[tokio::test]
-async fn test_rung2_scoped_claim_and_single_driver() {
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_scoped = test_run_id();
-
-    // Queue rows FK to agentic_runs — seed the run row first.
-    crud::insert_run(
-        &db,
-        &run_scoped,
-        "Q",
-        None,
-        "workflow",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .expect("insert run_scoped");
-
-    // An interactive run's root task (a per-request coordinator owns it).
-    queue_crud::enqueue_task(
-        &db,
-        &run_scoped,
-        &run_scoped,
-        None,
-        &TaskSpec::AutomationDecision {
-            run_id: run_scoped.clone(),
-            pending_child_answer: None,
-        },
-        None,
-        queue_crud::TaskScope::Scoped,
-    )
-    .await
-    .expect("enqueue scoped");
-
-    // (1) The scoped path claims the interactive task → the
-    // per-request coordinator is not starved.
-    let scoped = queue_crud::claim_task_under_root(&db, "scoped-coordinator", &run_scoped)
-        .await
-        .expect("claim_task_under_root")
-        .expect("scoped worker must still claim its own task");
-    assert_eq!(scoped.task_id, run_scoped);
-
-    // (2) Driver-lease CAS rejects a concurrent second driver.
-    let leased_run = test_run_id();
-    crud::insert_run(
-        &db,
-        &leased_run,
-        "Q",
-        None,
-        "workflow",
-        None,
-        uuid::Uuid::nil(),
-    )
-    .await
-    .expect("insert_run");
-    assert!(
-        crud::try_acquire_driver(&db, &leased_run, "driver-A")
-            .await
-            .unwrap(),
-        "first driver acquires the lease"
-    );
-    assert!(
-        !crud::try_acquire_driver(&db, &leased_run, "driver-B")
-            .await
-            .unwrap(),
-        "a concurrent second driver must be rejected (no double-drive)"
-    );
-}
-
-/// Rung-4 acceptance proof: kill a Global run's driver mid-flight, the
-/// reaper re-queues its task, and the periodic loop becomes able to drive
-/// it exactly once — with no partial-state corruption.
-///
-/// Deterministic at the data layer (no real coordinators / timing): the
-/// rung-4 invariant is the composition of reaper + stranded-selection +
-/// lease-CAS, each provable directly.
-#[tokio::test]
-async fn test_rung4_kill_and_recover() {
-    use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
-
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-    crud::insert_run(&db, &run_id, "Q", None, "workflow", None, uuid::Uuid::nil())
-        .await
-        .expect("insert_run");
-    // A scheduler-seeded / orphan Global root task.
-    queue_crud::enqueue_task(
-        &db,
-        &run_id,
-        &run_id,
-        None,
-        &TaskSpec::AutomationDecision {
-            run_id: run_id.clone(),
-            pending_child_answer: None,
-        },
-        None,
-        queue_crud::TaskScope::Global,
-    )
-    .await
-    .expect("enqueue");
-
-    // A driver claims it and takes the lease — then is hard-killed
-    // (no further heartbeats).
-    let claimed = queue_crud::claim_task_under_root(&db, "dead-worker", &run_id)
-        .await
-        .unwrap()
-        .expect("the driver claims the Global task");
-    assert_eq!(claimed.task_id, run_id);
-    assert!(
-        crud::try_acquire_driver(&db, &run_id, "dead-driver")
-            .await
-            .unwrap()
-    );
-
-    // Age everything past the relevant windows: queue heartbeat past the
-    // visibility timeout, driver lease past its TTL, run past the grace.
-    db.execute_raw(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        "UPDATE agentic_task_queue \
-         SET last_heartbeat = now() - make_interval(secs => 3600) \
-         WHERE task_id = $1",
-        [run_id.clone().into()],
-    ))
-    .await
-    .unwrap();
-    db.execute_raw(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        "UPDATE agentic_runs \
-         SET driver_heartbeat_at = now() - make_interval(secs => 3600), \
-             updated_at = now() - make_interval(secs => 3600) \
-         WHERE id = $1",
-        [run_id.clone().into()],
-    ))
-    .await
-    .unwrap();
-
-    // Reaper re-queues the dead worker's task.
-    queue_crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
-        .await
-        .expect("reap");
-    let entry = queue_crud::get_queue_entry(&db, &run_id)
-        .await
-        .unwrap()
-        .expect("queue row still present");
-    assert_eq!(entry.queue_status, "queued", "reaper must re-queue");
-    assert!(entry.worker_id.is_none(), "reaper clears the dead worker");
-    assert!(
-        !entry.scope_owned,
-        "scope_owned must be preserved across reaping"
-    );
-
-    // Rung-4 invariant: a reaper-requeued Global task (queued,
-    // scope_owned=false) IS now stranded — the periodic loop will pick it
-    // up. (Pre-fix this was excluded forever → nothing drove it.)
-    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
-    assert!(
-        stuck.iter().any(|r| r.run_id == run_id),
-        "a reaper-requeued Global run must be selectable by the periodic loop"
-    );
-
-    // Exactly-once: the dead driver's lease is stale, so a fresh driver
-    // takes it — and a second concurrent driver is then rejected.
-    assert!(
-        crud::try_acquire_driver(&db, &run_id, "recovery-driver")
-            .await
-            .unwrap(),
-        "fresh driver takes over the stale lease"
-    );
-    assert!(
-        !crud::try_acquire_driver(&db, &run_id, "other-driver")
-            .await
-            .unwrap(),
-        "no second driver while the recovery driver holds a fresh lease"
-    );
-
-    // No partial-state corruption: run still non-terminal, and the
-    // recovered driver's scoped reconstruction reclaims the same task with
-    // its original spec intact.
-    let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert_eq!(run.task_status.as_deref(), Some("running"));
-    let reclaimed = queue_crud::claim_task_under_root(&db, "recovery-coordinator", &run_id)
-        .await
-        .unwrap()
-        .expect("scoped reconstruction reclaims the requeued task");
-    assert_eq!(reclaimed.task_id, run_id);
-    let spec: TaskSpec = serde_json::from_value(reclaimed.spec).unwrap();
-    assert!(matches!(spec, TaskSpec::AutomationDecision { .. }));
-}
-
-/// §12 FU4a: the durable cross-process cancel flag — `request_cancel` is
-/// idempotent (preserves the first timestamp) and `is_cancel_requested`
-/// reflects it. This is the DB-observable signal the recovered/Global
-/// run's cancel forwarder polls.
-#[tokio::test]
-async fn test_request_cancel_flag() {
-    use sea_orm::{DatabaseBackend, FromQueryResult, Statement};
-
-    let Some(db) = test_db().await else {
-        return;
-    };
-    let run_id = test_run_id();
-    crud::insert_run(&db, &run_id, "Q", None, "workflow", None, uuid::Uuid::nil())
-        .await
-        .expect("insert_run");
-
-    assert!(
-        !crud::is_cancel_requested(&db, &run_id).await.unwrap(),
-        "fresh run has no cancel request"
-    );
-
-    crud::request_cancel(&db, &run_id).await.unwrap();
-    assert!(crud::is_cancel_requested(&db, &run_id).await.unwrap());
-
-    #[derive(FromQueryResult)]
-    struct Ts {
-        cancel_requested_at: Option<chrono::DateTime<chrono::FixedOffset>>,
-    }
-    let first = Ts::find_by_statement(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        "SELECT cancel_requested_at FROM agentic_runs WHERE id = $1",
-        [run_id.clone().into()],
-    ))
-    .one(&db)
-    .await
-    .unwrap()
-    .unwrap()
-    .cancel_requested_at
-    .expect("set");
-
-    // Idempotent: a second request must not move the timestamp.
-    crud::request_cancel(&db, &run_id).await.unwrap();
-    let second = Ts::find_by_statement(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        "SELECT cancel_requested_at FROM agentic_runs WHERE id = $1",
-        [run_id.clone().into()],
-    ))
-    .one(&db)
-    .await
-    .unwrap()
-    .unwrap()
-    .cancel_requested_at
-    .expect("still set");
-    assert_eq!(first, second, "request_cancel must be idempotent");
-
-    // Unknown run → false, not an error.
-    assert!(!crud::is_cancel_requested(&db, "no-such-run").await.unwrap());
-
-    // Cleared on terminal transition (terminal nulls the lease; the
-    // cancel flag is separate and intentionally NOT auto-cleared, so a
-    // late observer still sees it — assert it persists through terminal).
-    crud::update_run_done(&db, &run_id, "ok", None)
-        .await
-        .unwrap();
-    assert!(
-        crud::is_cancel_requested(&db, &run_id).await.unwrap(),
-        "cancel flag persists across terminal (audit trail)"
-    );
 }

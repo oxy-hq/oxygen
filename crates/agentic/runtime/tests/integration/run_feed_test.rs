@@ -284,7 +284,7 @@ async fn task_in(db: &DatabaseConnection, run_id: &str, status: &str) {
         None,
         &spec,
         None,
-        queue_crud::TaskScope::Scoped,
+        agentic_core::airconductor::TaskScope::Scoped,
     )
     .await
     .expect("enqueue_task");

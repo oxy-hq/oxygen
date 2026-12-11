@@ -1,7 +1,7 @@
 //! Ending the run of a task the queue dead-lettered.
 //!
 //! A queue row reaches `dead` two ways: the reaper finds its claim abandoned
-//! with `max_claims` spent ([`super::queue::reap_stale_tasks`]), or a deferral
+//! with `max_claims` spent ([`super::reap::reap_stale_tasks`]), or a deferral
 //! waits past its domain's ceiling ([`super::queue::defer_task`]). Either way
 //! nothing claims the row again, so unless something ends the run it reads
 //! `running` for ever: `find_pending_global_runs` wants a `queued` row and no

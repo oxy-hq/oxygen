@@ -232,7 +232,7 @@ async fn a_closed_run_is_never_reopened_or_rewritten() {
 // ── The poll's reconcile: closes only what nothing holds ─────────────────────
 
 /// What `cleanup_stale_runs` (`agentic-runtime`,
-/// `orchestrator/crud/recovery.rs`) writes at an `oxy serve` boot for a root
+/// `lifecycle/crud/boot_cleanup.rs`) writes at an `oxy serve` boot for a root
 /// run with no events that it takes for an orphan. Today that needs an absent
 /// or terminal queue entry; a build from before it spared `claimed` entries
 /// writes it under a live driver too, and that is the case the first test

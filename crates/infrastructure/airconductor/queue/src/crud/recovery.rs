@@ -1,11 +1,8 @@
 //! Resume enumeration for the `agentic_runs` table.
 
-use agentic_core::airconductor::DRIVER_LEASE_TTL_SECS;
-pub use agentic_core::airconductor::StuckRun;
+use agentic_core::airconductor::{DRIVER_LEASE_TTL_SECS, PENDING_GLOBAL_STATUSES, StuckRun};
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
-
-pub use agentic_core::airconductor::PENDING_GLOBAL_STATUSES;
 
 /// Render [`PENDING_GLOBAL_STATUSES`] as the body of a SQL `IN (...)` list.
 pub fn pending_global_status_sql() -> String {

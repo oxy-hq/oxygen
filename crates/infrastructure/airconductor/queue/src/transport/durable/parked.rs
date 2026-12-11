@@ -2,6 +2,8 @@
 
 use super::DurableTransport;
 use super::claims::fence;
+use agentic_core::airconductor::TerminalWrite;
+
 use crate::crud;
 
 impl DurableTransport {
@@ -27,9 +29,9 @@ impl DurableTransport {
     pub async fn release_parked_claim(
         &self,
         task_id: &str,
-    ) -> Result<crud::TerminalWrite, sea_orm::DbErr> {
+    ) -> Result<TerminalWrite, sea_orm::DbErr> {
         let Some(claim) = self.heartbeats.held(task_id) else {
-            return Ok(crud::TerminalWrite::NotOwned);
+            return Ok(TerminalWrite::NotOwned);
         };
         let db = &self.db;
         let w = self.worker_id.as_str();

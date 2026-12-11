@@ -119,11 +119,11 @@ pub async fn platform_now(db: &impl ConnectionTrait) -> Result<DateTime<Utc>, Db
 /// - a worker heartbeats its claimed task every 15 s
 ///   (`crates/infrastructure/airconductor/worker/src/worker.rs`); a task is
 ///   enqueued with a 60 s visibility timeout and `max_claims = 3`
-///   (`crates/infrastructure/airconductor/queue/src/crud/queue.rs:117,120`);
-/// - the reaper, every 30 s (`orchestrator/background.rs:60`, its loop
-///   spawned at `:192`, calling `reap_stale_tasks` at `:267`), puts a
-///   claimed task whose heartbeat is older than that back to `queued`
-///   (`crud/queue.rs:856-864`), whatever its kind — the relay's included;
+///   (`crates/infrastructure/airconductor/queue/src/crud/queue.rs`);
+/// - the reaper, every 30 s (`crates/infrastructure/airconductor/queue/src/
+///   background.rs`, calling `reap_stale_tasks`), puts a claimed task whose
+///   heartbeat is older than that back to `queued` (`crud/reap.rs`),
+///   whatever its kind — the relay's included;
 /// - the queued root is claimed and its spec run again from the top
 ///   (`crates/agentic/pipeline/src/recovery.rs:1050-1061`, "reaper-requeued
 ///   roots — the worker re-executes"), so the rows the dead pass held are

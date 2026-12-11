@@ -6,11 +6,13 @@
 //! receipt). Only the assignment direction needs durability — the single gap
 //! that existed with [`super::LocalTransport`].
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, LazyLock, OnceLock};
 use std::time::Duration;
 
+use agentic_core::airconductor::{TaskScope, TerminalWrite};
 use agentic_core::delegation::{ClaimEpoch, TaskAssignment, TaskOutcome};
+use agentic_core::task_router::{NoopTaskRouter, TaskRouter};
 use agentic_core::transport::{
     CoordinatorTransport, TransportError, WorkerMessage, WorkerTransport,
 };
@@ -20,15 +22,21 @@ use tokio::sync::{Mutex, Notify, OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 
 use crate::crud;
-use crate::router::{NoopTaskRouter, TaskRouter};
 
 mod adopt;
 mod beat;
 mod claims;
 mod dead_letter;
 mod parked;
+mod process;
 mod recv;
 mod retry;
+
+use process::build_worker_id;
+pub use process::{
+    begin_shutdown, is_shutting_down, process_worker_id, process_worker_id_if_initialized,
+    shutdown_signal,
+};
 
 use claims::{ClaimTokens, Heartbeats, fence};
 
@@ -155,165 +163,6 @@ pub struct DurableTransport {
 
 /// Hands each `DurableTransport` in this process a distinct backoff offset.
 static BACKOFF_OFFSET_SEQ: AtomicU64 = AtomicU64::new(0);
-
-/// The process-wide worker identity, generated once on first use.
-///
-/// Every `DurableTransport` in this process shares it, so
-/// `WHERE worker_id = process_worker_id()` selects exactly the claims this
-/// process holds — the predicate graceful release is built on.
-static PROCESS_WORKER_ID: OnceLock<String> = OnceLock::new();
-
-/// The process-wide worker identity. See [`build_worker_id`] for the format.
-pub fn process_worker_id() -> &'static str {
-    PROCESS_WORKER_ID.get_or_init(compute_worker_identity)
-}
-
-/// The process worker identity, but **only if it has already been minted**.
-///
-/// [`process_worker_id`] is lazily initialized, so calling it from a shutdown
-/// path is not free of consequence: a process that never constructed a
-/// `DurableTransport` has never written a `worker_id` into
-/// `agentic_task_queue`, and asking for the id at shutdown would mint a brand
-/// new one that matches zero rows by construction — a pointless UPDATE against
-/// a database that may be exactly the thing making shutdown slow.
-///
-/// Shutdown paths use this instead. `None` is a *fact* ("this process holds no
-/// claims, because it never claimed anything"), not a guess, so skipping the
-/// release on `None` cannot lose a claim.
-pub fn process_worker_id_if_initialized() -> Option<&'static str> {
-    PROCESS_WORKER_ID.get().map(String::as_str)
-}
-
-/// Set once this process starts shutting down; never cleared.
-static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
-
-/// Edge-triggered companion to [`SHUTTING_DOWN`], cancelled by
-/// [`begin_shutdown`] and never reset.
-///
-/// The bool is the *level-triggered gate* a loop checks at its top; this token
-/// is the *edge-triggered wake* that lets an operation already in flight
-/// abandon promptly. During a co-located-DB shutdown (Ctrl-C in local/dev),
-/// the database dies at the same instant as the app, so a DB poll already
-/// awaiting would otherwise block the full pool `ACQUIRE_TIMEOUT` (~30s) before
-/// failing. Racing it against `shutdown_signal().cancelled()` collapses that
-/// wait to nothing — the loop parks on its bool gate instead.
-static SHUTDOWN_SIGNAL: LazyLock<CancellationToken> = LazyLock::new(CancellationToken::new);
-
-/// The process-wide shutdown signal, cancelled exactly when [`begin_shutdown`]
-/// is called.
-///
-/// `select!` an in-flight DB round-trip against `shutdown_signal().cancelled()`
-/// so a shutdown that races the poll abandons it instead of waiting out the
-/// pool acquire timeout. It is *only* for background polls (claim / heartbeat /
-/// latency); the graceful *release* itself must still run to completion, so it
-/// is bounded by its own hook timeout, not by this signal.
-pub fn shutdown_signal() -> &'static CancellationToken {
-    &SHUTDOWN_SIGNAL
-}
-
-/// Declare that this process is shutting down: no worker in it will claim
-/// another task from the durable queue.
-///
-/// **Must be called before [`crate::crud::release_claims_for_worker`].** The
-/// release's `claimed -> queued` transition fires the `agentic_task_queue`
-/// NOTIFY trigger, which actively *wakes* every in-process worker through the
-/// shared `PostgresTaskRouter`. Without this gate they immediately re-claim
-/// the rows just released (recharging `claim_count`), and then the process
-/// exits leaving those rows `claimed` by a dead worker with the budget spent —
-/// precisely the failure graceful release exists to prevent, relocated into a
-/// smaller window.
-///
-/// Sets the level-triggered [`SHUTTING_DOWN`] gate *and* cancels the
-/// edge-triggered [`shutdown_signal`] so an in-flight DB poll can abandon at
-/// once. The store happens before the cancel, so any task woken by the signal
-/// observes the flag already `true`.
-///
-/// Monotonic and idempotent: shutdown is a one-way door, and both `oxy serve`
-/// and `oxy worker` may reach it more than once.
-pub fn begin_shutdown() {
-    SHUTTING_DOWN.store(true, Ordering::SeqCst);
-    SHUTDOWN_SIGNAL.cancel();
-}
-
-/// Whether [`begin_shutdown`] has been called in this process.
-pub fn is_shutting_down() -> bool {
-    SHUTTING_DOWN.load(Ordering::SeqCst)
-}
-
-/// Build a human-readable worker identity, used as the `worker_id` column of
-/// `agentic_task_queue` and surfaced in the admin "Internal jobs" console.
-///
-/// Format: `{env}·{host}·{short}` — e.g. `prod·ip-10-2-3-4·5f3a9c1b`.
-///
-/// - `env`   — deployment environment from `OXY_ENV` / `ENVIRONMENT`, else
-///   `local`. Lets an operator tell a prod worker from a staging one at a
-///   glance.
-/// - `host`  — pod / container host from `POD_NAME` / `HOSTNAME`. In
-///   Kubernetes `HOSTNAME` defaults to the pod name, so this correlates a
-///   worker straight to real infrastructure (the whole point of the rename
-///   away from the opaque `worker-<uuid>`). Falls back to `unknown`.
-/// - `short` — first 8 hex chars of a fresh UUID, so multiple worker
-///   processes on one host stay distinct.
-///
-/// Process-stable: every transport in this process returns the same id.
-///
-/// Legacy `worker-<uuid>` ids already in the DB are unaffected: `worker_id` is
-/// an opaque display string everywhere it is read.
-fn build_worker_id() -> String {
-    process_worker_id().to_string()
-}
-
-/// Generate a fresh identity. Called exactly once per process, via
-/// [`PROCESS_WORKER_ID`].
-fn compute_worker_identity() -> String {
-    let env =
-        first_nonempty_env(&["OXY_ENV", "ENVIRONMENT"]).unwrap_or_else(|| "local".to_string());
-    let host =
-        first_nonempty_env(&["POD_NAME", "HOSTNAME"]).unwrap_or_else(|| "unknown".to_string());
-    let uuid = uuid::Uuid::new_v4().simple().to_string();
-    let short = &uuid[..8];
-    format!(
-        "{}·{}·{}",
-        sanitize_segment(&env),
-        sanitize_segment(&host),
-        short
-    )
-}
-
-/// Return the first env var in `keys` that is set and non-empty (trimmed).
-fn first_nonempty_env(keys: &[&str]) -> Option<String> {
-    keys.iter().find_map(|k| {
-        std::env::var(k)
-            .ok()
-            .map(|v| v.trim().to_string())
-            .filter(|v| !v.is_empty())
-    })
-}
-
-/// Lowercase and keep only `[a-z0-9._-]`, mapping anything else to `-`,
-/// trimming stray dashes, and capping length so a pathological hostname can't
-/// bloat the id. Empty input collapses to `unknown` so a segment is never
-/// blank.
-fn sanitize_segment(s: &str) -> String {
-    let cleaned: String = s
-        .trim()
-        .to_lowercase()
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') {
-                c
-            } else {
-                '-'
-            }
-        })
-        .collect();
-    let capped: String = cleaned.trim_matches('-').chars().take(40).collect();
-    if capped.is_empty() {
-        "unknown".to_string()
-    } else {
-        capped
-    }
-}
 
 impl DurableTransport {
     /// Create a new durable transport.
@@ -456,10 +305,10 @@ impl DurableTransport {
         claim: ClaimEpoch,
         why: &'static str,
         op: F,
-    ) -> Result<crud::TerminalWrite, sea_orm::DbErr>
+    ) -> Result<TerminalWrite, sea_orm::DbErr>
     where
         F: FnMut() -> Fut,
-        Fut: std::future::Future<Output = Result<crud::TerminalWrite, sea_orm::DbErr>>,
+        Fut: std::future::Future<Output = Result<TerminalWrite, sea_orm::DbErr>>,
     {
         let result =
             retry_terminal_write(task_id, TERMINAL_WRITE_ATTEMPTS, TERMINAL_WRITE_BACKOFF, op)
@@ -480,7 +329,7 @@ impl DurableTransport {
             return Forward::Nothing;
         };
         match result {
-            Ok(crud::TerminalWrite::Stamped) => {}
+            Ok(TerminalWrite::Stamped) => {}
             // The row is already terminal — first terminal status wins.
             // `CoordinatorTransport::cancel` fires the in-memory token
             // BEFORE it awaits its DB write, so on a user Stop either
@@ -491,20 +340,20 @@ impl DurableTransport {
             // landed, so the order is immaterial. This arm is reached
             // when the requester wins, or when the task finished on
             // its own a moment before. Nothing is lost.
-            Ok(crud::TerminalWrite::AlreadyTerminal) => tracing::debug!(
+            Ok(TerminalWrite::AlreadyTerminal) => tracing::debug!(
                 task_id,
                 "queue row was already terminal; keeping the first status"
             ),
             // Root tasks registered via `Coordinator::register_root`
             // are driven by a virtual worker and never published as an
             // assignment, so they have no queue row to stamp. Routine.
-            Ok(crud::TerminalWrite::NoRow) => {
+            Ok(TerminalWrite::NoRow) => {
                 tracing::trace!(task_id, "no queue row for this task; nothing to stamp")
             }
             // The one case worth a warning: a different claim holds the row —
             // a peer, or this process's own re-claim — so this execution's
             // work is being discarded by the queue. Nothing was written.
-            Ok(crud::TerminalWrite::NotOwned) => {
+            Ok(TerminalWrite::NotOwned) => {
                 tracing::warn!(
                     task_id,
                     claim,
@@ -535,7 +384,7 @@ impl DurableTransport {
         task_id: &str,
         claim: ClaimEpoch,
         outcome: &TaskOutcome,
-    ) -> Option<Result<crud::TerminalWrite, sea_orm::DbErr>> {
+    ) -> Option<Result<TerminalWrite, sea_orm::DbErr>> {
         let fence = fence(claim);
         let db = &self.db;
         let w = self.worker_id.as_str();
@@ -573,7 +422,7 @@ impl DurableTransport {
             // can resume, and the heartbeat ticker stays running to say
             // so. Retiring it here is exactly the bug this arm's
             // silence used to cause; see `Worker::handle_task`.
-            TaskOutcome::Suspended { .. } => Ok(crud::TerminalWrite::Stamped),
+            TaskOutcome::Suspended { .. } => Ok(TerminalWrite::Stamped),
         };
         Some(result)
     }
@@ -678,9 +527,9 @@ impl CoordinatorTransport for DurableTransport {
         // it; an unscoped transport (the global/recovery driver) enqueues
         // work that no co-located coordinator owns.
         let scope = if self.task_id_root.is_some() {
-            crud::TaskScope::Scoped
+            TaskScope::Scoped
         } else {
-            crud::TaskScope::Global
+            TaskScope::Global
         };
         crud::enqueue_task(
             &self.db,
@@ -763,10 +612,10 @@ async fn retry_terminal_write<F, Fut>(
     attempts: u32,
     backoff: Duration,
     mut op: F,
-) -> Result<crud::TerminalWrite, sea_orm::DbErr>
+) -> Result<TerminalWrite, sea_orm::DbErr>
 where
     F: FnMut() -> Fut,
-    Fut: std::future::Future<Output = Result<crud::TerminalWrite, sea_orm::DbErr>>,
+    Fut: std::future::Future<Output = Result<TerminalWrite, sea_orm::DbErr>>,
 {
     let mut delay = backoff;
     let mut attempt = 1;
@@ -1009,156 +858,7 @@ impl WorkerTransport for DurableTransport {
 }
 
 #[cfg(test)]
-mod worker_id_tests {
-    use super::{build_worker_id, sanitize_segment};
-
-    #[test]
-    fn sanitize_keeps_safe_chars_and_lowercases() {
-        assert_eq!(sanitize_segment("Prod"), "prod");
-        assert_eq!(sanitize_segment("ip-10-2-3-4"), "ip-10-2-3-4");
-        assert_eq!(sanitize_segment("oxy_worker.1"), "oxy_worker.1");
-    }
-
-    #[test]
-    fn sanitize_maps_unsafe_chars_and_trims_dashes() {
-        assert_eq!(sanitize_segment("a/b:c d"), "a-b-c-d");
-        assert_eq!(sanitize_segment("--edge--"), "edge");
-        assert_eq!(sanitize_segment("staging!!"), "staging");
-    }
-
-    #[test]
-    fn sanitize_empty_becomes_unknown() {
-        assert_eq!(sanitize_segment(""), "unknown");
-        assert_eq!(sanitize_segment("   "), "unknown");
-        assert_eq!(sanitize_segment("///"), "unknown");
-    }
-
-    #[test]
-    fn sanitize_caps_length() {
-        let long = "h".repeat(100);
-        assert_eq!(sanitize_segment(&long).len(), 40);
-    }
-
-    #[test]
-    fn worker_id_has_three_dot_separated_segments() {
-        let id = build_worker_id();
-        let parts: Vec<&str> = id.split('·').collect();
-        assert_eq!(parts.len(), 3, "worker id should be env·host·short: {id}");
-        // short suffix is 8 hex chars
-        assert_eq!(parts[2].len(), 8);
-        assert!(parts[2].chars().all(|c| c.is_ascii_hexdigit()));
-        // env + host segments are never blank
-        assert!(!parts[0].is_empty());
-        assert!(!parts[1].is_empty());
-    }
-
-    #[test]
-    fn worker_id_is_stable_within_a_process() {
-        let a = build_worker_id();
-        let b = build_worker_id();
-        assert_eq!(a, b, "worker_id must be process-stable, not per-transport");
-    }
-
-    #[test]
-    fn process_worker_id_matches_build_worker_id() {
-        assert_eq!(super::process_worker_id(), build_worker_id());
-    }
-}
-
-#[cfg(test)]
-mod shutdown_tests {
-    use super::{begin_shutdown, is_shutting_down, shutdown_signal};
-
-    /// `begin_shutdown` must set BOTH the level-triggered gate and cancel the
-    /// edge-triggered signal — the signal is what lets an in-flight DB poll
-    /// abandon promptly instead of blocking the pool acquire timeout.
-    ///
-    /// Relies on nextest's process-per-test isolation: the two globals are
-    /// process-wide and monotonic (never reset), so this test owns a fresh
-    /// process where both start clear. Under a shared-process runner it would
-    /// still pass on a first run but is not re-entrant by design — shutdown is
-    /// a one-way door.
-    #[test]
-    fn begin_shutdown_sets_flag_and_cancels_signal() {
-        assert!(
-            !is_shutting_down(),
-            "flag must start clear in a fresh process"
-        );
-        assert!(
-            !shutdown_signal().is_cancelled(),
-            "signal must start un-cancelled in a fresh process"
-        );
-
-        begin_shutdown();
-
-        assert!(
-            is_shutting_down(),
-            "begin_shutdown must set the shutting-down flag"
-        );
-        assert!(
-            shutdown_signal().is_cancelled(),
-            "begin_shutdown must cancel the shutdown signal so in-flight polls can race it"
-        );
-
-        // Idempotent: shutdown is monotonic, so a second call is a no-op, not a
-        // panic or a reset.
-        begin_shutdown();
-        assert!(is_shutting_down());
-        assert!(shutdown_signal().is_cancelled());
-    }
-}
-
-#[cfg(test)]
 mod pool_backoff_tests;
 
 #[cfg(test)]
-mod terminal_retry_tests {
-    use std::sync::atomic::{AtomicU32, Ordering};
-    use std::time::Duration;
-
-    use super::retry_terminal_write;
-    use crate::crud::TerminalWrite;
-
-    fn err() -> sea_orm::DbErr {
-        sea_orm::DbErr::Custom("boom".into())
-    }
-
-    #[tokio::test]
-    async fn retries_until_the_write_lands() {
-        let calls = AtomicU32::new(0);
-        let res = retry_terminal_write("t", 4, Duration::from_millis(1), || async {
-            if calls.fetch_add(1, Ordering::SeqCst) < 2 {
-                Err(err())
-            } else {
-                Ok(TerminalWrite::Stamped)
-            }
-        })
-        .await;
-        assert_eq!(res.unwrap(), TerminalWrite::Stamped);
-        assert_eq!(calls.load(Ordering::SeqCst), 3);
-    }
-
-    #[tokio::test]
-    async fn gives_up_after_the_bounded_number_of_attempts() {
-        let calls = AtomicU32::new(0);
-        let res = retry_terminal_write("t", 4, Duration::from_millis(1), || async {
-            calls.fetch_add(1, Ordering::SeqCst);
-            Err::<TerminalWrite, _>(err())
-        })
-        .await;
-        assert!(res.is_err());
-        assert_eq!(calls.load(Ordering::SeqCst), 4);
-    }
-
-    #[tokio::test]
-    async fn does_not_retry_a_write_that_succeeds_first_time() {
-        let calls = AtomicU32::new(0);
-        let res = retry_terminal_write("t", 4, Duration::from_millis(1), || async {
-            calls.fetch_add(1, Ordering::SeqCst);
-            Ok(TerminalWrite::AlreadyTerminal)
-        })
-        .await;
-        assert_eq!(res.unwrap(), TerminalWrite::AlreadyTerminal);
-        assert_eq!(calls.load(Ordering::SeqCst), 1);
-    }
-}
+mod terminal_retry_tests;

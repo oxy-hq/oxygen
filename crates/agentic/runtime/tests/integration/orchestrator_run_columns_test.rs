@@ -6,7 +6,7 @@
 //! line, in both directions:
 //!
 //! - **the orchestrator reads the run record**: the recovery selections and
-//!   the release of roots (`orchestrator/crud/{recovery, queue}`), with the
+//!   the release of roots (`oxy-airconductor`'s `crud/{recovery, queue}`), with the
 //!   kernel predicate `customer_run_sql` (`metadata`) they embed;
 //! - **the runtime reads the queue**: the guarded run writes, which re-check
 //!   that nothing in the run's queue tree is live in the same statement

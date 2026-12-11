@@ -7,9 +7,9 @@ use serde_json::Value;
 use agentic_core::run_ledger::RunStatus;
 
 use super::child_end::{self, ChildEnd};
-use super::policy::{CompletionAction, CompletionContext};
 use super::terminal_write::{TerminalWriteTarget, write_terminal};
 use super::{ChildResult, Coordinator, TaskStatus};
+use agentic_core::completion_policy::{CompletionAction, CompletionContext};
 
 impl Coordinator {
     // ── Outcome handling ────────────────────────────────────────────────

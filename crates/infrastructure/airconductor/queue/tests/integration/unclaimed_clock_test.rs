@@ -42,7 +42,7 @@ async fn seed_global(db: &DatabaseConnection, kind: &str) -> String {
             payload: serde_json::json!({}),
         },
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .unwrap();

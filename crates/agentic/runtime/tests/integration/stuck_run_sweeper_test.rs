@@ -91,7 +91,7 @@ async fn find_stuck_runs_excludes_run_with_live_queue_entry() {
             pending_child_answer: None,
         },
         None,
-        queue_crud::TaskScope::Scoped,
+        agentic_core::airconductor::TaskScope::Scoped,
     )
     .await
     .unwrap();
@@ -266,7 +266,7 @@ async fn cleanup_stale_runs_preserves_pending_global_seed() {
             initial_render_context: None,
         },
         None,
-        queue_crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .unwrap();
@@ -374,7 +374,7 @@ async fn seed_pending_global(db: &DatabaseConnection, source_type: &str) -> Stri
         None,
         &spec,
         None,
-        queue_crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .unwrap();
@@ -470,7 +470,7 @@ async fn find_pending_global_runs_excludes_scope_owned_for_all_source_types() {
             None,
             &spec,
             None,
-            queue_crud::TaskScope::Scoped,
+            agentic_core::airconductor::TaskScope::Scoped,
         )
         .await
         .unwrap();
@@ -658,7 +658,7 @@ async fn a_live_direct_driven_run_is_excluded_by_the_queue_gated_selections_only
         // `airway_run` function) and `pipeline/src/retry.rs` both submit
         // `TaskScope::Global`. The invariant that actually holds is that scope
         // decides who drives, and the two never overlap.
-        queue_crud::TaskScope::Scoped,
+        agentic_core::airconductor::TaskScope::Scoped,
     )
     .await
     .unwrap();
@@ -732,7 +732,7 @@ async fn a_just_submitted_scoped_run_is_excluded_by_the_queue_gated_selections_o
             environment: None,
         },
         None,
-        queue_crud::TaskScope::Scoped,
+        agentic_core::airconductor::TaskScope::Scoped,
     )
     .await
     .unwrap();
@@ -866,7 +866,7 @@ async fn a_globally_submitted_airway_run_is_selected_by_the_latency_worker() {
         // The Phase 2 shape. Deliberately NOT aged: a fresh submit is exactly
         // the case, and it must be picked up without waiting out any grace
         // window.
-        queue_crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .unwrap();
@@ -939,7 +939,7 @@ async fn an_unclaimed_global_airway_run_falls_back_to_the_periodic_tick() {
             environment: None,
         },
         None,
-        queue_crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .unwrap();

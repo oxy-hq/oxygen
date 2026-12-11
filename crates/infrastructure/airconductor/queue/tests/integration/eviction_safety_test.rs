@@ -4,11 +4,11 @@
 //! Run:
 //!   cargo nextest run -p oxy-airconductor --test integration -E 'test(eviction_safety_test)'
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud as run_crud;
 use agentic_runtime::migration::RuntimeMigrator;
 use oxy_airconductor::crud;
-use oxy_airconductor::crud::queue::TaskScope;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, Statement};
 
 pub(crate) async fn test_db() -> Option<DatabaseConnection> {
@@ -199,7 +199,7 @@ async fn terminal_write(
     task_id: &str,
     worker: &str,
     kind: &str,
-) -> crud::TerminalWrite {
+) -> agentic_core::airconductor::TerminalWrite {
     match kind {
         "complete" => crud::complete_queue_task(db, task_id, worker, None).await,
         "fail" => crud::fail_queue_task(db, task_id, worker, None).await,
@@ -277,8 +277,8 @@ async fn reap_counters_increment_via_a_call_site_other_than_run_reaper_cycle() {
     use oxy_airconductor::transport::DurableTransport;
     use std::sync::atomic::Ordering;
 
-    let before_requeued = crud::queue::TASKS_REQUEUED.load(Ordering::Relaxed);
-    let before_dead = crud::queue::TASKS_DEAD_LETTERED.load(Ordering::Relaxed);
+    let before_requeued = crud::reap::TASKS_REQUEUED.load(Ordering::Relaxed);
+    let before_dead = crud::reap::TASKS_DEAD_LETTERED.load(Ordering::Relaxed);
 
     // One task under the cap -> requeued. See the identical comment on
     // `reap_reports_requeue_and_dead_letter_separately` for why the claim is
@@ -310,13 +310,13 @@ async fn reap_counters_increment_via_a_call_site_other_than_run_reaper_cycle() {
     );
 
     assert_eq!(
-        crud::queue::TASKS_REQUEUED.load(Ordering::Relaxed),
+        crud::reap::TASKS_REQUEUED.load(Ordering::Relaxed),
         before_requeued + outcome.requeued,
         "TASKS_REQUEUED must count a reap reached via DurableTransport::run_reaper, \
          not just background::run_reaper_cycle"
     );
     assert_eq!(
-        crud::queue::TASKS_DEAD_LETTERED.load(Ordering::Relaxed),
+        crud::reap::TASKS_DEAD_LETTERED.load(Ordering::Relaxed),
         before_dead + outcome.dead_lettered,
         "TASKS_DEAD_LETTERED must count a reap reached via DurableTransport::run_reaper, \
          not just background::run_reaper_cycle"
@@ -637,7 +637,7 @@ async fn terminal_writes_cannot_stamp_a_peers_reclaimed_row() {
 
         assert_eq!(
             write,
-            crud::TerminalWrite::NotOwned,
+            agentic_core::airconductor::TerminalWrite::NotOwned,
             "{label}: a terminal write from the evicted worker must match zero rows, \
              and must report the peer takeover rather than any of the benign misses"
         );
@@ -675,7 +675,7 @@ async fn terminal_writes_still_land_for_the_holder() {
 
         assert_eq!(
             write,
-            crud::TerminalWrite::Stamped,
+            agentic_core::airconductor::TerminalWrite::Stamped,
             "{kind}: the claim holder's terminal write must land"
         );
         assert_eq!(row(&db, &task_id).await.queue_status, expected);
@@ -829,13 +829,13 @@ async fn user_cancel_then_worker_cancelled_is_not_a_lost_claim() {
 
     assert_ne!(
         write,
-        crud::TerminalWrite::NotOwned,
+        agentic_core::airconductor::TerminalWrite::NotOwned,
         "the worker still holds this claim — reporting it as lost is a false alarm \
          on every single user-pressed Stop"
     );
     assert_eq!(
         write,
-        crud::TerminalWrite::AlreadyTerminal,
+        agentic_core::airconductor::TerminalWrite::AlreadyTerminal,
         "the requester got there first; the write is a no-op, not a failure"
     );
     assert_eq!(
@@ -867,7 +867,7 @@ async fn a_cancelled_row_is_not_reopened_by_a_later_outcome() {
 
         assert_eq!(
             write,
-            crud::TerminalWrite::AlreadyTerminal,
+            agentic_core::airconductor::TerminalWrite::AlreadyTerminal,
             "{kind}: a late outcome on a cancelled row is a no-op, not a lost claim"
         );
         assert_eq!(
@@ -895,7 +895,7 @@ async fn a_task_with_no_queue_row_is_not_a_lost_claim() {
     for kind in ["complete", "fail", "cancel"] {
         assert_eq!(
             terminal_write(&db, &absent, "w-virtual", kind).await,
-            crud::TerminalWrite::NoRow,
+            agentic_core::airconductor::TerminalWrite::NoRow,
             "{kind}: a task with no queue row must be distinguishable from a peer takeover"
         );
     }

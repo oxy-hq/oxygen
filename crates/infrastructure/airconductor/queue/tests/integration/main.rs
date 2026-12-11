@@ -16,6 +16,7 @@ mod concurrent_claim_test;
 mod eviction_safety_test;
 mod orphaned_chat_selection_test;
 mod outcome_status_skip_test;
+mod queue_crud_test;
 mod reset_task_to_queued_test;
 mod router_test;
 mod run_event_fanout_test;

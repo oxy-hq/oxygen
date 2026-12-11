@@ -15,12 +15,12 @@
 
 use std::time::Duration;
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
 use futures::StreamExt;
 use oxy_airconductor::crud as queue_crud;
-use oxy_airconductor::crud::queue::TaskScope;
 use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};
 use sea_orm_migration::MigratorTrait;
 use tokio::sync::mpsc;

@@ -6,7 +6,8 @@
 
 use agentic_core::delegation::TaskSpec;
 
-use super::{COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE, source_type_for_spec};
+use super::source_type_for_spec;
+use agentic_core::task_kind::{COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 
 fn compile(from_git: bool) -> TaskSpec {
     TaskSpec::Compile {

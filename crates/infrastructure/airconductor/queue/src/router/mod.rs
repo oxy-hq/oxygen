@@ -36,15 +36,9 @@
 mod postgres;
 mod run_events;
 mod wake;
-/// The third channel the listener subscribes to: a run id per append to
-/// `agentic_run_events`. Owned by the lifecycle layer, where the write path
-/// is; re-exported here beside the two channels this module owns.
-pub use agentic_core::airconductor::{RUN_EVENTS_CHANNEL, RunEventWaker};
 pub use postgres::{
     DEFAULT_LISTENER_KEEPALIVE_INTERVAL, HEALTH_PROBE_CHANNEL, LAST_PROBE_RECEIVED_MILLIS,
     ListenerConfigFactory, PROBES_RECEIVED, PostgresTaskRouter, PostgresTaskRouterOptions,
     TASK_ENQUEUED_CHANNEL, TlsVerification, connect_listener,
 };
 pub use run_events::RunEventFanout;
-
-pub use agentic_core::task_router::{NoopTaskRouter, TaskRouter, noop_router};

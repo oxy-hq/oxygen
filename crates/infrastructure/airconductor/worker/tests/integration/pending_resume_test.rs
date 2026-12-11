@@ -16,17 +16,19 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{
     DelegationTarget, SuspendReason, TaskAssignment, TaskOutcome, TaskSpec,
 };
 use agentic_core::human_input::SuspendedRunData;
+use agentic_core::task_executor::TaskExecutor;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
 use async_trait::async_trait;
 use oxy_airconductor::transport::LocalTransport;
 use oxy_airconductor_worker::coordinator::{Coordinator, PendingResume};
-use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
+use oxy_airconductor_worker::worker::Worker;
 use sea_orm::{ConnectionTrait, DatabaseConnection, Statement};
 use serde_json::json;
 use tokio::sync::mpsc;

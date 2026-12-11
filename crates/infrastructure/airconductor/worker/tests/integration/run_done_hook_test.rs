@@ -11,9 +11,11 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::events::HumanInputQuestion;
 use agentic_core::human_input::SuspendedRunData;
+use agentic_core::task_executor::TaskExecutor;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::crud;
 use agentic_runtime::lifecycle::notice_request::{
@@ -25,7 +27,7 @@ use agentic_runtime::lifecycle::run_observers::{
 use agentic_runtime::state::RuntimeState;
 use async_trait::async_trait;
 use oxy_airconductor::transport::DurableTransport;
-use oxy_airconductor_worker::worker::{ExecutingTask, TaskExecutor, Worker};
+use oxy_airconductor_worker::worker::Worker;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;

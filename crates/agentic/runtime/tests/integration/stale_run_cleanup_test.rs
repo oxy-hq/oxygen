@@ -43,7 +43,11 @@ const NEVER_STARTED: &str = "server restarted: run never started";
 const GRACE: u64 = 30;
 
 /// A root run of `kind` with no events and one `queued` entry of its own.
-async fn seed_queued(db: &DatabaseConnection, kind: &str, scope: queue_crud::TaskScope) -> String {
+async fn seed_queued(
+    db: &DatabaseConnection,
+    kind: &str,
+    scope: agentic_core::airconductor::TaskScope,
+) -> String {
     let run_id = seed_run(db, kind).await;
     queue_crud::enqueue_task(
         db,
@@ -63,7 +67,11 @@ async fn seed_queued(db: &DatabaseConnection, kind: &str, scope: queue_crud::Tas
 }
 
 /// The same run once a driver has claimed it — and written nothing yet.
-async fn seed_claimed(db: &DatabaseConnection, kind: &str, scope: queue_crud::TaskScope) -> String {
+async fn seed_claimed(
+    db: &DatabaseConnection,
+    kind: &str,
+    scope: agentic_core::airconductor::TaskScope,
+) -> String {
     let run_id = seed_queued(db, kind, scope).await;
     queue_crud::claim_task_under_root(db, WORKER, &run_id)
         .await
@@ -124,7 +132,7 @@ async fn a_claimed_root_with_no_events_survives_the_cleanup() {
         eprintln!("skipping: no DB available");
         return;
     };
-    let run_id = seed_claimed(&db, KIND, queue_crud::TaskScope::Global).await;
+    let run_id = seed_claimed(&db, KIND, agentic_core::airconductor::TaskScope::Global).await;
     assert_eq!(queue_status(&db, &run_id).await.as_deref(), Some("claimed"));
 
     crud::cleanup_stale_runs(&db).await.unwrap();
@@ -151,7 +159,7 @@ async fn an_abandoned_claim_is_left_for_the_reaper_which_retries_the_run() {
         eprintln!("skipping: no DB available");
         return;
     };
-    let run_id = seed_claimed(&db, KIND, queue_crud::TaskScope::Global).await;
+    let run_id = seed_claimed(&db, KIND, agentic_core::airconductor::TaskScope::Global).await;
     abandon_claim(&db, &run_id, false).await;
 
     crud::cleanup_stale_runs(&db).await.unwrap();
@@ -203,7 +211,7 @@ async fn a_root_with_no_events_and_a_terminal_entry_is_failed() {
     };
     let mut runs = Vec::new();
     for terminal in ["completed", "failed", "cancelled", "dead"] {
-        let run_id = seed_claimed(&db, KIND, queue_crud::TaskScope::Global).await;
+        let run_id = seed_claimed(&db, KIND, agentic_core::airconductor::TaskScope::Global).await;
         match terminal {
             "completed" => {
                 queue_crud::complete_queue_task(&db, &run_id, WORKER, None)
@@ -257,8 +265,8 @@ async fn a_queued_root_with_no_events_survives_the_cleanup() {
         eprintln!("skipping: no DB available");
         return;
     };
-    let global = seed_queued(&db, KIND, queue_crud::TaskScope::Global).await;
-    let scoped = seed_queued(&db, KIND, queue_crud::TaskScope::Scoped).await;
+    let global = seed_queued(&db, KIND, agentic_core::airconductor::TaskScope::Global).await;
+    let scoped = seed_queued(&db, KIND, agentic_core::airconductor::TaskScope::Scoped).await;
 
     crud::cleanup_stale_runs(&db).await.unwrap();
 
@@ -295,13 +303,15 @@ async fn a_live_peers_run_is_not_stamped_and_its_selections_are_unchanged() {
     };
     // `airway`: a kind the periodic tick does select, so its exclusion below
     // is the lease or the queue predicate at work and not the kind filter.
-    let queue_driven = seed_claimed(&db, "airway", queue_crud::TaskScope::Global).await;
+    let queue_driven =
+        seed_claimed(&db, "airway", agentic_core::airconductor::TaskScope::Global).await;
     assert!(
         crud::try_acquire_driver(&db, &queue_driven, "a-live-worker")
             .await
             .unwrap()
     );
-    let direct_driven = seed_claimed(&db, "airway", queue_crud::TaskScope::Scoped).await;
+    let direct_driven =
+        seed_claimed(&db, "airway", agentic_core::airconductor::TaskScope::Scoped).await;
 
     let mut before = Vec::new();
     for run_id in [&queue_driven, &direct_driven] {

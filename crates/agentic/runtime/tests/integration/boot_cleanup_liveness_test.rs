@@ -138,7 +138,7 @@ async fn a_run_whose_child_task_a_worker_holds_is_not_stamped() {
             payload: serde_json::json!({}),
         },
         None,
-        queue_crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .unwrap();

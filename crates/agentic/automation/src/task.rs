@@ -23,7 +23,7 @@
 //!
 //! For `workflow` the same holds of the decider's sub-automation delegation,
 //! and the shim is still built below or beside this crate by agentic-runtime
-//! (the default `DelegationResolver` in `coordinator/policy.rs`,
+//! (the default `DelegationResolver` in `agentic_core::completion_policy`,
 //! `automation_seed.rs`), `oxy-previews` (`queue/run/automation_seed.rs`) and
 //! agentic-pipeline's inline runner and recovery (`automation_run.rs`,
 //! `recovery/root_entry.rs`), none of which this PR moves.

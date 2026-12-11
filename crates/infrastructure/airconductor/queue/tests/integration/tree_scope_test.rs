@@ -20,10 +20,10 @@
 //! Run:
 //!   cargo nextest run -p oxy-airconductor --test integration -E 'test(tree_scope_test)'
 
+use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud as run_crud;
 use oxy_airconductor::crud;
-use oxy_airconductor::crud::queue::TaskScope;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 

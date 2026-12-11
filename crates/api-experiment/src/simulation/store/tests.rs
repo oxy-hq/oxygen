@@ -145,7 +145,7 @@ fn a_fit_rewrites_rather_than_conflicting() {
 /// `running`.
 ///
 /// The durable queue's reaper requeues a task whose lease expired
-/// (`crud::queue::reap_stale_tasks`), and an outcome message can be dropped
+/// (`crud::reap::reap_stale_tasks`), and an outcome message can be dropped
 /// after the run row was already closed out
 /// (`TerminalWrite::NotOwned` — "this process just finished work the queue is
 /// discarding"). Either way the same payload executes twice, and the second

@@ -10,6 +10,7 @@ pub mod adopt;
 pub mod dead_letter;
 pub mod outcomes;
 pub mod queue;
+pub mod reap;
 pub mod recovery;
 pub mod retry;
 
@@ -20,17 +21,16 @@ pub use dead_letter::{
 };
 pub use outcomes::{get_outcomes_for_parent, insert_task_outcome};
 pub use queue::{
-    DeadTask, DeferOutcome, HeartbeatOutcome, ReapOutcome, TASKS_DEAD_LETTERED, TASKS_REQUEUED,
-    TaskScope, TerminalWrite, cancel_queued_task, cancel_queued_task_owned,
+    DeferOutcome, HeartbeatOutcome, cancel_queued_task, cancel_queued_task_owned,
     cancel_queued_tasks_for_run, claim_task_under_root, complete_queue_task, defer_task,
     drain_claims_for_worker, enqueue_task, fail_orphaned_claim, fail_queue_task, get_queue_entry,
     heartbeat_queue_task, mark_released_roots_global, mark_task_global, purge_old_terminal_tasks,
-    reap_stale_tasks, release_claim, release_claims_for_worker, requeue_task, reset_task_to_queued,
+    release_claim, release_claims_for_worker, requeue_task, reset_task_to_queued,
     set_terminal_status_owned, update_queue_heartbeat,
 };
+pub use reap::{DeadTask, ReapOutcome, TASKS_DEAD_LETTERED, TASKS_REQUEUED, reap_stale_tasks};
 pub use recovery::{
-    LEASE_LIVENESS_SOURCE_TYPES, STRANDED_SOURCE_TYPES, StuckRun, find_pending_global_runs,
-    find_stuck_runs,
+    LEASE_LIVENESS_SOURCE_TYPES, STRANDED_SOURCE_TYPES, find_pending_global_runs, find_stuck_runs,
 };
 pub use retry::{
     RetryState, cancel_waiting_retry, final_failure_message, requeue_failed_attempt, retry_state,

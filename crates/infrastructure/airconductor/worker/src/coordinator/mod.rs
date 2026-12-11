@@ -22,6 +22,11 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use agentic_core::airconductor::DEFAULT_SUSPEND_TIMEOUT;
+use agentic_core::completion_policy::{
+    CompletionPolicy, DefaultCompletionPolicy, DefaultDelegationResolver, DelegationResolver,
+    ResumeContext,
+};
 use agentic_core::delegation::{FanoutFailurePolicy, TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::transport::{CoordinatorTransport, WorkerMessage};
 use sea_orm::DatabaseConnection;
@@ -35,7 +40,6 @@ mod event_burst;
 pub mod events;
 pub mod fanout;
 pub mod outcomes;
-pub mod policy;
 pub mod recovery;
 mod recovery_status;
 pub mod run_loop;
@@ -43,15 +47,10 @@ mod run_record;
 pub mod suspension;
 mod terminal_write;
 
-pub use policy::{
-    CompletionAction, CompletionContext, CompletionPolicy, DefaultCompletionPolicy,
-    DefaultDelegationResolver, DelegationResolver, ParentResume, ResumeContext,
-};
 pub use recovery::PendingResume;
 
 // ── Defaults ────────────────────────────────────────────────────────────────
 
-pub use agentic_core::airconductor::DEFAULT_SUSPEND_TIMEOUT;
 const DEFAULT_DRAIN_TIMEOUT: Duration = Duration::from_millis(500);
 
 // ── TaskNode ────────────────────────────────────────────────────────────────
@@ -387,14 +386,6 @@ impl LoopAction {
         }
     }
 }
-
-// The stored `source_type` strings and the spec-to-source-type mapping are
-// `agentic-core`'s since domain AC0a, beside the `TaskSpec` they read, so the
-// orchestrator spells no variant. Re-exported here (T0 vocabulary); callers
-// outside this crate name them at `agentic_core::task_kind`.
-pub use agentic_core::task_kind::{
-    AIRWAY_SOURCE_TYPE, COMPILE_GIT_SOURCE_TYPE, COMPILE_SOURCE_TYPE,
-};
 
 /// Derive the `source_type` for a child run from its `TaskSpec`
 /// ([`TaskSpec::source_type`]).

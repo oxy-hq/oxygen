@@ -380,7 +380,7 @@ fn push_compile_health(body: &mut String, compile: &CompileHealthRow) {
 /// Reap-event counters.
 ///
 /// Monotonic, process-local counters incremented inside
-/// `oxy_airconductor::crud::queue::reap_stale_tasks` itself
+/// `oxy_airconductor::crud::reap::reap_stale_tasks` itself
 /// (re-exported as `oxy_airconductor::crud::TASKS_REQUEUED` /
 /// `TASKS_DEAD_LETTERED`), not by the caller — that function is the
 /// single choke point every reap path funnels through (the periodic

@@ -40,7 +40,7 @@ async fn requeued_root(db: &DatabaseConnection) -> String {
         None,
         &spec(),
         None,
-        crud::TaskScope::Global,
+        agentic_core::airconductor::TaskScope::Global,
     )
     .await
     .expect("enqueue");

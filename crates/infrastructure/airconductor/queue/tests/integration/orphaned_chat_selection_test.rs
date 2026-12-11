@@ -76,7 +76,7 @@ async fn seed_scoped_child(db: &DatabaseConnection, root: &str) -> String {
             extra: None,
         },
         None,
-        crud::TaskScope::Scoped,
+        agentic_core::airconductor::TaskScope::Scoped,
     )
     .await
     .unwrap();
