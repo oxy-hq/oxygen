@@ -235,6 +235,15 @@ test-build:
 test-gc *args:
     python3 scripts/test-gc.py {{ args }}
 
+# Detached dev servers, orphaned or long-exited containers, merged worktrees.
+# `--root DIR` scans every repo under DIR; --fetch first so deleted branches show.
+#   just reap --root /Volumes/work --fetch
+#   just reap --root /Volumes/work --apply
+#
+# Clean up what finished agent sessions left behind (dry run without --apply)
+reap *args:
+    python3 scripts/reap.py {{ args }}
+
 # Force-remove EVERY testcontainer, shared and in-use ones included (prefer test-gc)
 clean-test-containers:
     @docker ps -aq --filter "label=org.testcontainers.managed-by=testcontainers" | xargs -r docker rm -f
