@@ -12,9 +12,13 @@
 //!   caller (the handler's, the driver's rebuild of it, and a workspace
 //!   request's recorded requester for recovery).
 //!
+//! And what a preview-mode automation run is queued and started through, so
+//! it never names `oxy-previews`: [`EnvironmentPreviewRuns`].
+//!
 //! One production implementation each, in `oxy-server`
-//! (`crates/server/src/workspace_metric_executors.rs` and
-//! `crates/server/src/surface_contexts/custom_apps_agent.rs`).
+//! (`crates/server/src/workspace_metric_executors.rs`,
+//! `crates/server/src/surface_contexts/custom_apps_agent.rs` and
+//! `crates/server/src/surface_contexts/custom_apps_agent_preview_runs.rs`).
 
 use std::sync::Arc;
 
@@ -171,4 +175,45 @@ pub trait AgentWorkspaces: Send + Sync {
     /// Queue a deduped lazy compile of `project_id` (the stateless-fleet
     /// refusal's retry signal).
     async fn request_lazy_compile(&self, db: &sea_orm::DatabaseConnection, project_id: Uuid);
+}
+
+/// A custom-app environment's preview automation run, as the request
+/// registers it ([`EnvironmentPreviewRuns::register`]).
+pub struct EnvironmentRun<'a> {
+    pub run_id: Uuid,
+    pub workspace_id: Uuid,
+    /// `app-env/<app_id>/<environment>`.
+    pub branch: &'a str,
+    /// The revision the run reads.
+    pub revision_id: Uuid,
+    /// The automation's file path in `revision_id`.
+    pub automation_path: &'a str,
+    /// The run's variables and the app environment that asked.
+    pub options: serde_json::Value,
+    pub requested_by: Uuid,
+}
+
+/// The workspace preview queue, as a `workspace-actions: preview` automation
+/// run uses it: whether the deployment runs previews at all, registering a run
+/// beside its poll row, and starting the next queued run. The queue is the
+/// previews domain's; `oxy-server` implements this over it.
+#[async_trait]
+pub trait EnvironmentPreviewRuns: Send + Sync {
+    /// Whether preview runs are on for this deployment (`OXY_PREVIEW_RUNS`).
+    fn enabled(&self) -> bool;
+
+    /// Queue `run` in `txn`, the caller's transaction, so it is written with
+    /// the poll row or not at all.
+    async fn register(
+        &self,
+        txn: &sea_orm::DatabaseTransaction,
+        run: EnvironmentRun<'_>,
+    ) -> Result<(), sea_orm::DbErr>;
+
+    /// Start `workspace_id`'s oldest queued run if none is running there.
+    async fn advance(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        workspace_id: Uuid,
+    ) -> Result<(), sea_orm::DbErr>;
 }

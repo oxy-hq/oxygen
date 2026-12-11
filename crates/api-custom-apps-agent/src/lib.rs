@@ -106,9 +106,13 @@ pub struct CustomAppsAgentState {
     /// are recorded through. Required: a router built without it does not
     /// compile.
     pub held: &'static dyn HeldLog,
-    /// The kernel `RunQueue` port (domain R7) a preview-mode automation run
-    /// is started through (`oxy-server`'s `runtime_host::run_queue`).
+    /// The kernel `RunQueue` port (domain R7) a live automation run's task
+    /// is submitted through (`oxy-server`'s `runtime_host::run_queue`).
     pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+    /// The workspace preview queue a `workspace-actions: preview` automation
+    /// run is registered on and started through (`oxy-server`'s
+    /// `surface_contexts::custom_apps_agent_preview_runs::EnvironmentPreviewRunsAdapter`).
+    pub preview_runs: Arc<dyn ports::EnvironmentPreviewRuns>,
 }
 
 /// Every route this crate serves, at the `/api` root of the public seam,

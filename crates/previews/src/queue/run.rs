@@ -3,7 +3,9 @@
 //! whole cycle). Rows only — the run itself is driven on the worker fleet.
 //!
 //! Below the line the previews lift draws: the custom-app automation run's
-//! preview mode starts its run through [`advance`], from `oxy-api-custom-apps`.
+//! preview mode registers its run through [`register_environment_run`] and
+//! starts it through [`advance`], from `oxy-api-custom-apps-agent` by way of
+//! the port that surface owns (`oxy-server` implements it over these).
 
 mod automation_seed;
 
@@ -20,6 +22,48 @@ pub const RUNS_FLAG_ENV: &str = "OXY_PREVIEW_RUNS";
 
 pub fn runs_enabled() -> bool {
     std::env::var(RUNS_FLAG_ENV).is_ok_and(|v| matches!(v.trim(), "1" | "true" | "yes" | "on"))
+}
+
+/// A custom-app environment's preview automation run, as its request
+/// registers it: queued, `kind = 'procedure'`, its key derived from `branch`.
+pub struct NewEnvironmentRun<'a> {
+    pub run_id: Uuid,
+    pub workspace_id: Uuid,
+    /// `app-env/<app_id>/<environment>`.
+    pub branch: &'a str,
+    pub revision_id: Uuid,
+    /// The automation's file path in `revision_id`.
+    pub target_ref: &'a str,
+    /// The run's variables and the app environment that asked.
+    pub options: Value,
+    pub requested_by: Uuid,
+}
+
+/// Queue `run` in the caller's transaction, beside the poll row the bundle
+/// reads, so both are written or neither is. [`advance`] starts it.
+pub async fn register_environment_run(
+    txn: &DatabaseTransaction,
+    run: NewEnvironmentRun<'_>,
+) -> Result<(), DbErr> {
+    txn.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "INSERT INTO workspace_preview_runs \
+             (run_id, workspace_id, branch, preview_key, revision_id, kind, target_ref, \
+              options, state, requested_by) \
+         VALUES ($1, $2, $3, $4, $5, 'procedure', $6, $7, 'queued', $8)",
+        [
+            run.run_id.to_string().into(),
+            run.workspace_id.into(),
+            run.branch.to_string().into(),
+            crate::namespace::preview_key(run.workspace_id, run.branch).into(),
+            run.revision_id.into(),
+            run.target_ref.into(),
+            run.options.into(),
+            run.requested_by.into(),
+        ],
+    ))
+    .await?;
+    Ok(())
 }
 
 /// The P3 queue step: the oldest queued run of the workspace — a procedure

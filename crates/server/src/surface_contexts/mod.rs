@@ -10,6 +10,7 @@
 pub mod build_checks;
 pub mod custom_apps;
 pub mod custom_apps_agent;
+pub mod custom_apps_agent_preview_runs;
 pub mod custom_apps_functions;
 pub mod documents;
 pub mod eval;

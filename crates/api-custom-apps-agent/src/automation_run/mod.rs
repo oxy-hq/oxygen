@@ -228,7 +228,7 @@ pub async fn start_automation_run(
     if let Some(target) = preview {
         return preview_mode::start(
             &gates_ctx,
-            state.run_queue.as_ref(),
+            state.preview_runs.as_ref(),
             target,
             &automation_id,
             req.params,

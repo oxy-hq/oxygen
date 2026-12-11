@@ -24,7 +24,6 @@ oxy-workspace-request = { workspace = true }
 utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
 utoipa-axum = { workspace = true }
 indexmap = { workspace = true }  # `data_plane::query`: column order in a result row
-oxy-previews = { workspace = true }          # the preview run queue and namespace (a preview automation run)
 oxy-surface-core = { workspace = true }          # the sub-states (`CustomAppsAgentState`'s pieces), the gate's response envelope, the environment request
 oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
 oxy-metric-monitoring = { workspace = true } # the metric-tree twins' request shapes, baseline reads and budget

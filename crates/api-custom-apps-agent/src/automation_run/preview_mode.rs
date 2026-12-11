@@ -30,7 +30,6 @@
 //! that ends `failed` is closed here with its real error, not as
 //! `automation_run_orphaned` by a poll that got there first.
 
-use agentic_core::run_queue::RunQueue;
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -44,19 +43,19 @@ use oxy_custom_apps::write_record::WriteRecord;
 use oxy_host_dispatch::gate_response::{NotReady, pin_refused};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection,
-    DatabaseTransaction, DbErr, EntityTrait, Statement, TransactionTrait,
+    ActiveModelTrait, ActiveValue, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr,
+    EntityTrait, Statement, TransactionTrait,
 };
 use serde_json::{Value as JsonValue, json};
 use tracing::{error, warn};
 use uuid::Uuid;
 
 use super::{AUTOMATION_SURFACE, err, err_with_code, err_with_hint};
+use crate::ports::{EnvironmentPreviewRuns, EnvironmentRun};
 
 mod cancel;
 
 pub(super) use cancel::may_cancel;
-use oxy_previews::queue::run as preview_runs;
 
 /// The `mode` an automation run's held row carries when it ran as a preview.
 const PREVIEW_MODE: &str = "preview";
@@ -204,12 +203,12 @@ async fn automation_path(
 /// so a deployment without preview runs never touches a table.
 pub(super) async fn start(
     gate: &CustomAppContext,
-    run_queue: &dyn RunQueue<DatabaseTransaction>,
+    preview_runs: &dyn EnvironmentPreviewRuns,
     target: PreviewTarget,
     automation_id: &str,
     params: Option<JsonValue>,
 ) -> Response {
-    if !preview_runs::runs_enabled() {
+    if !preview_runs.enabled() {
         return preview_runs_disabled();
     }
     let db = &gate.db;
@@ -231,7 +230,7 @@ pub(super) async fn start(
         branch: environment_branch(target.app.id, &target.environment),
         params,
     };
-    start_preview_run(db, run_queue, gate, &target, run).await
+    start_preview_run(db, preview_runs, gate, &target, run).await
 }
 
 /// One preview run to register, built once from the request.
@@ -262,20 +261,20 @@ impl NewPreviewRun<'_> {
 /// plus `"mode": "preview"`.
 async fn start_preview_run(
     db: &DatabaseConnection,
-    run_queue: &dyn RunQueue<DatabaseTransaction>,
+    preview_runs: &dyn EnvironmentPreviewRuns,
     gate: &CustomAppContext,
     target: &PreviewTarget,
     run: NewPreviewRun<'_>,
 ) -> Response {
     let run_id = run.run_id;
-    if let Err(e) = insert_rows(db, gate, target, &run).await {
+    if let Err(e) = insert_rows(db, preview_runs, gate, target, &run).await {
         error!(%run_id, error = %e, "preview automation run insert failed");
         return err(
             StatusCode::INTERNAL_SERVER_ERROR,
             "could not register automation run",
         );
     }
-    if let Err(e) = preview_runs::advance(db, run_queue, gate.project_id).await {
+    if let Err(e) = preview_runs.advance(db, gate.project_id).await {
         // The row is queued; the sweep's next tick starts it.
         warn!(%run_id, error = %e, "preview automation run queued but not started");
     }
@@ -289,6 +288,7 @@ async fn start_preview_run(
 
 async fn insert_rows(
     db: &DatabaseConnection,
+    preview_runs: &dyn EnvironmentPreviewRuns,
     gate: &CustomAppContext,
     target: &PreviewTarget,
     run: &NewPreviewRun<'_>,
@@ -307,24 +307,20 @@ async fn insert_rows(
     }
     .insert(&txn)
     .await?;
-    txn.execute_raw(Statement::from_sql_and_values(
-        DatabaseBackend::Postgres,
-        "INSERT INTO workspace_preview_runs \
-             (run_id, workspace_id, branch, preview_key, revision_id, kind, target_ref, \
-              options, state, requested_by) \
-         VALUES ($1, $2, $3, $4, $5, 'procedure', $6, $7, 'queued', $8)",
-        [
-            run.run_id.to_string().into(),
-            gate.project_id.into(),
-            run.branch.clone().into(),
-            oxy_previews::namespace::preview_key(gate.project_id, &run.branch).into(),
-            run.revision_id.into(),
-            run.automation_path.into(),
-            run.options(target).into(),
-            gate.user.id.into(),
-        ],
-    ))
-    .await?;
+    preview_runs
+        .register(
+            &txn,
+            EnvironmentRun {
+                run_id: run.run_id,
+                workspace_id: gate.project_id,
+                branch: &run.branch,
+                revision_id: run.revision_id,
+                automation_path: run.automation_path,
+                options: run.options(target),
+                requested_by: gate.user.id,
+            },
+        )
+        .await?;
     txn.commit().await
 }
 
