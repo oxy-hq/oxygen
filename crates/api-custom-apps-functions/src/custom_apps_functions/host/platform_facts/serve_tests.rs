@@ -1,8 +1,12 @@
 //! The host op's gates and what it hands the isolate, without an isolate:
 //! `serve` (`platform_facts_gate`, the span, the replies). The cache has its
-//! own tests (`cache.rs`); the build has `tests.rs` and the integration suite.
+//! own tests (`cache.rs`); the build has its own in `oxy_custom_apps::platform_facts`,
+//! and the integration suite.
 
+use chrono::Utc;
+use oxy_custom_apps::platform_facts::{DEFAULT_WEEKS, MAX_WEEKS};
 use oxy_surface_core::internal_orgs::INTERNAL_ORGS_ENV;
+use uuid::Uuid;
 
 use super::*;
 

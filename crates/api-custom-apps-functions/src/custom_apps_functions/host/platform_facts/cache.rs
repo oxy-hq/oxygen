@@ -1,4 +1,5 @@
-//! The in-process cache in front of [`super::build_platform_facts`].
+//! The in-process cache in front of
+//! [`oxy_custom_apps::platform_facts::build_platform_facts`].
 //!
 //! One build reads every org on the deployment, and every caller in an
 //! internal org gets the same answer: the internal orgs decide `internal` and

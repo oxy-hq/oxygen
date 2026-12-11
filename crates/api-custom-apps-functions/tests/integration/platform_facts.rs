@@ -26,7 +26,7 @@ mod host_op;
 mod llm_cost;
 mod world;
 
-use oxy_api_custom_apps_functions::custom_apps_functions::host::platform_facts::OxyPlatformWeek;
+use oxy_custom_apps::platform_facts::OxyPlatformWeek;
 use world::{World, at, now, org};
 
 #[tokio::test]

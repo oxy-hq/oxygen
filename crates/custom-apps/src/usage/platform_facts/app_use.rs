@@ -3,7 +3,7 @@
 //! opened it in `last7d`, and each org's views, viewers and active people per
 //! window.
 //!
-//! The views come from `oxy_custom_apps::usage_reads`, which answers each app
+//! The views come from `crate::usage_reads`, which answers each app
 //! from its workspace's usage store (its Airhouse once the workspace's usage
 //! history is copied there, Postgres until then). The counting is done here,
 //! from the people themselves, because a count of distinct people per org
@@ -15,8 +15,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::usage_reads::{self, Customers, Reads, ReportApp, TimeWindow};
 use chrono::{DateTime, Utc};
-use oxy_custom_apps::usage_reads::{self, Customers, Reads, ReportApp, TimeWindow};
 use sea_orm::{DbErr, FromQueryResult};
 use uuid::Uuid;
 

@@ -6,7 +6,7 @@
 
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_function_invocations, custom_app_view_event};
-use oxy_api_custom_apps_functions::custom_apps_functions::host::platform_facts::LAST_ACTIVITY_HORIZON_DAYS;
+use oxy_custom_apps::platform_facts::LAST_ACTIVITY_HORIZON_DAYS;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set};
 use uuid::Uuid;
 

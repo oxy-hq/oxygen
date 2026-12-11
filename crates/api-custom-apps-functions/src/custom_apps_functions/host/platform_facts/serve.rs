@@ -16,7 +16,9 @@ use oxy_surface_core::internal_orgs::{self, INTERNAL_ORGS_ENV};
 use uuid::Uuid;
 
 use super::cache::{TTL, TtlCache};
-use super::{DEFAULT_WEEKS, MAX_WEEKS, build_platform_facts, clamp_weeks, facts_enabled_for};
+use oxy_custom_apps::platform_facts::{
+    DEFAULT_WEEKS, MAX_WEEKS, build_platform_facts, clamp_weeks, facts_enabled_for,
+};
 
 /// What a function sees when the build fails. Fixed text: the database's own
 /// error can name tables, columns and values, and none of that is the app's to

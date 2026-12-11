@@ -8,9 +8,7 @@ use entity::{
     org_billing, org_members, organizations, partner_grants, partner_orgs, threads, users,
     workspaces,
 };
-use oxy_api_custom_apps_functions::custom_apps_functions::host::platform_facts::{
-    OxyPlatformFacts, OxyPlatformOrg, build_platform_facts,
-};
+use oxy_custom_apps::platform_facts::{OxyPlatformFacts, OxyPlatformOrg, build_platform_facts};
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ConnectionTrait, DatabaseConnection, DbBackend, Statement,
 };

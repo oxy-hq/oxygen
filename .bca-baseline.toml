@@ -3163,13 +3163,13 @@ metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/host/platform_facts/app_use.rs"
+path = "crates/custom-apps/src/usage/platform_facts/app_use.rs"
 qualified = "read"
 metric = "abc"
 value = 58.08614292583042
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/host/platform_facts/app_use.rs"
+path = "crates/custom-apps/src/usage/platform_facts/app_use.rs"
 qualified = "read"
 metric = "nargs"
 value = 6.0

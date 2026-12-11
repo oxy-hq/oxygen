@@ -7,6 +7,7 @@
 
 pub mod call_trace;
 pub mod call_trace_store;
+pub mod platform_facts;
 pub mod tracking;
 pub mod usage_airhouse;
 pub mod usage_backfill;

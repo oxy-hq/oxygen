@@ -47,6 +47,9 @@
 //! - `usage_reads`: the Activity tab's and the weekly report's reads of usage,
 //!   from a workspace's Airhouse once its backfill finished and from Postgres
 //!   until then.
+//! - `platform_facts`: `ctx.platform.facts()`'s read model, ids and counts
+//!   about every org on the deployment, built over `usage_reads`. The host op's
+//!   gate and cache in front of it are `oxy-api-custom-apps-functions`'.
 //! - `gate`: the data-plane gate's decision half (user, workspace row, access
 //!   verdict) and the context it resolves; `oxy-app` keeps the request-facing entry.
 //! - `call_trace`, `call_trace_store`: every `ctx.*` call of one function
@@ -103,8 +106,8 @@ pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{
-    call_trace, call_trace_store, tracking, usage_airhouse, usage_backfill, usage_queue,
-    usage_reads, usage_rows, usage_writes,
+    call_trace, call_trace_store, platform_facts, tracking, usage_airhouse, usage_backfill,
+    usage_queue, usage_reads, usage_rows, usage_writes,
 };
 
 /// The shared in-source DB harness (`oxy_test_utils::db`), so these tests migrate
