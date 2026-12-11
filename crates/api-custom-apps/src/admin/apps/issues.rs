@@ -229,7 +229,7 @@ pub async fn issues_of(
     now: DateTime<Utc>,
 ) -> Result<IssueList, ScopeError> {
     let since: DateTime<FixedOffset> = (now - Duration::days(days)).into();
-    let live_build = crate::custom_apps_environments::pointer(
+    let live_build = oxy_custom_apps::environments::pointer(
         db,
         app.id,
         &oxy_surface_core::custom_app_environment::AppEnvironment::Production,

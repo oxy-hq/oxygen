@@ -11,6 +11,7 @@ use oxy_custom_apps::custom_domains::DomainRoutes;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps::usage_probe::UsageCounter;
+use oxy_custom_apps::verdicts::AppVerdicts;
 use oxy_custom_apps_data::ports::OltpChangeStatus;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_shared::domain::tenancy::TenancyMembership;
@@ -73,6 +74,12 @@ pub struct CustomAppsState {
     /// delete's transaction (ac1f-5): required, and set by `oxy-server` to
     /// its one adapter (`runtime_host::task_queue`).
     pub task_queue: TaskQueueHandle,
+    /// What the launcher's app cards ask for their `verdict`
+    /// (`?verdict=true`, custom-apps split C11 prep): required, and set by
+    /// `oxy-server` to the one adapter, `ConsoleAppVerdicts`, over the
+    /// console's own evaluator (`admin::apps::verdict::verdicts_for`), whose
+    /// cache and evaluation cap are process-wide and so have one owner.
+    pub verdicts: Arc<dyn AppVerdicts>,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
@@ -144,5 +151,11 @@ impl FromRef<CustomAppsState> for Arc<dyn AppDataStores> {
 impl FromRef<CustomAppsState> for TaskQueueHandle {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.task_queue.clone()
+    }
+}
+
+impl FromRef<CustomAppsState> for Arc<dyn AppVerdicts> {
+    fn from_ref(state: &CustomAppsState) -> Self {
+        state.verdicts.clone()
     }
 }

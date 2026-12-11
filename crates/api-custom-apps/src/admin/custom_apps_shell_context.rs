@@ -58,9 +58,9 @@ use sea_orm::EntityTrait;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::custom_apps_cache::{cached_org, set_cached_org};
 use crate::custom_apps_gates::{CustomAppContext, check_custom_app_read_gates};
 use crate::workspace_custom_apps::published_app_summaries;
+use oxy_custom_apps::cache::{cached_org, set_cached_org};
 use oxy_feature_flags::{APP_SHELL_ASK, FeatureFlags, FlagScope};
 use oxy_host_dispatch::custom_apps_host_dispatch::{admin_base_url, parse_subdomain};
 use oxy_shared::domain::tenancy::TenancyMembership;

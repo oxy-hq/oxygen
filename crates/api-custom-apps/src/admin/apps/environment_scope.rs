@@ -31,11 +31,21 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 
-use super::dto::RunFunctionJobResponse;
-use crate::custom_apps_env_resolve::may_open_non_production;
+use oxy_custom_apps::env_resolve::may_open_non_production;
 use oxy_custom_apps::non_production::may_read_non_production;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger, TriggerError};
+
+/// Response for a manual function-job trigger: the seeded run to watch. Here,
+/// beside the trigger every one of its producers goes through, since
+/// custom-apps split C11 prep (it was the console's `dto`).
+#[derive(Debug, serde::Serialize)]
+pub struct RunFunctionJobResponse {
+    pub run_id: String,
+    /// The app environment the run was queued in: `production` unless the
+    /// request named another with `?environment=`.
+    pub environment: String,
+}
 
 /// `?environment=<name>` on a verify or read-back route.
 #[derive(Debug, Default, serde::Deserialize)]

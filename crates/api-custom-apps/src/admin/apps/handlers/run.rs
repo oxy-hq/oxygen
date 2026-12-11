@@ -15,6 +15,7 @@ use std::sync::Arc;
 use uuid::Uuid;
 
 use crate::admin::apps::dto::*;
+use crate::admin::apps::environment_scope::RunFunctionJobResponse;
 
 // `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
 // client's app through these.
@@ -228,7 +229,7 @@ pub(in crate::admin::apps) async fn machine_may_run(
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .ok_or(StatusCode::NOT_FOUND)?;
     // The build the run will use, resolved the way `list_functions` does.
-    let active = crate::custom_apps_env_resolve::load_environment_builds(db, &app)
+    let active = oxy_custom_apps::env_resolve::load_environment_builds(db, &app)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
         .active();
@@ -254,3 +255,7 @@ pub(in crate::admin::apps) async fn machine_may_run(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "run_tests.rs"]
+mod tests;

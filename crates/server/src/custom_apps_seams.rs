@@ -321,6 +321,7 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         ),
         app_data: crate::custom_apps_console_ports::app_data_stores(),
         task_queue: crate::runtime_host::task_queue(),
+        verdicts: crate::custom_apps_console_ports::app_verdicts(),
     }
 }
 
@@ -435,8 +436,10 @@ impl oxy_custom_apps::publisher::CompiledWorkspaceConfig for CompiledWorkspaceCo
 /// mounted inside the console's nest, and the serve surface's live tail and
 /// outbox (custom-apps split C7) and the notifications surface's "Test
 /// notifications" (notifications contracts PR4), merged inside the console's
-/// guard stack where they always were.
-pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router {
+/// guard stack where they always were. Public as the custom-apps assembly door
+/// (custom-apps split C11 prep): the harnesses that mount the console build
+/// it through this, so a later cut of the surface edits no harness.
+pub fn custom_apps_api_routes(state: &AppState) -> Router {
     let environments = custom_apps_environment_routes(state);
     let state = custom_apps_state(state);
     let publish =
@@ -453,8 +456,8 @@ pub(crate) fn custom_apps_api_routes(state: &AppState) -> Router {
 }
 
 /// The workspace's own app list and its app and shared secrets, inside
-/// `/{workspace_id}`.
-pub(crate) fn custom_apps_workspace_routes(state: &AppState) -> Router {
+/// `/{workspace_id}`. Public for the same reason as [`custom_apps_api_routes`].
+pub fn custom_apps_workspace_routes(state: &AppState) -> Router {
     oxy_api_custom_apps::workspace_routes(custom_apps_state(state))
         .merge(oxy_api_custom_apps_environments::workspace_routes(
             custom_apps_environments_state(state),
@@ -503,9 +506,27 @@ pub fn custom_apps_function_runs() -> Arc<dyn oxy_custom_apps_runtime::function_
     )
 }
 
+/// What the custom-app api tree ([`custom_apps_api_routes`]) declares: the
+/// console's, the lists' and the home's. The assembly door's roles, which
+/// `surface_seams` chains and the harnesses read (custom-apps split C11 prep).
+pub fn custom_apps_route_roles()
+-> impl Iterator<Item = &'static oxy_shared::fleet_role::RouteRoleDecl> {
+    oxy_api_custom_apps::route_roles().iter()
+}
+
+/// What the custom-app workspace tree ([`custom_apps_workspace_routes`])
+/// declares: each piece's routes, in the order the tree merges them.
+pub fn custom_apps_workspace_route_roles()
+-> impl Iterator<Item = &'static oxy_shared::fleet_role::RouteRoleDecl> {
+    oxy_api_custom_apps::workspace_route_roles()
+        .iter()
+        .chain(oxy_api_custom_apps_environments::workspace_route_roles())
+}
+
 /// What the custom-app public tree ([`custom_apps_public_routes`]) declares:
-/// each piece's routes, in the order the tree merges them.
-pub(crate) fn public_route_roles()
+/// each piece's routes, in the order the tree merges them. Public as the
+/// assembly door's roles, beside [`custom_apps_route_roles`].
+pub fn custom_apps_public_route_roles()
 -> impl Iterator<Item = &'static oxy_shared::fleet_role::RouteRoleDecl> {
     oxy_api_custom_apps::public_route_roles()
         .iter()
@@ -515,10 +536,9 @@ pub(crate) fn public_route_roles()
         .chain(oxy_api_custom_apps_functions::public_route_roles())
 }
 
-/// The staff console's CI publish tokens, behind `PlatformApps`.
-pub(crate) fn custom_apps_admin_sections(
-    state: &AppState,
-) -> Vec<oxy_surface_core::seams::AdminSection> {
+/// The staff console's CI publish tokens, behind `PlatformApps`. Public for the
+/// same reason as [`custom_apps_api_routes`].
+pub fn custom_apps_admin_sections(state: &AppState) -> Vec<oxy_surface_core::seams::AdminSection> {
     oxy_api_custom_apps::admin_sections(custom_apps_state(state))
 }
 

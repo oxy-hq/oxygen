@@ -184,7 +184,7 @@ pub(super) async fn icon_art_by_app(
             let slug = org_slugs.get(&app.org_id)?;
             Some((
                 app.id,
-                crate::workspace_custom_apps::icon_art_urls(
+                oxy_custom_apps::manifest::icon_art_urls(
                     manifests.get(&app.id),
                     slug,
                     &app.slug,

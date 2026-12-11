@@ -23,8 +23,7 @@ use oxy_surface_core::app_lifecycle::AppLifecycle;
 use oxy_surface_core::audit::RequestActor;
 use uuid::Uuid;
 
-use super::dto::RunFunctionJobResponse;
-use super::environment_scope::{self, RouteError, ScopeError};
+use super::environment_scope::{self, RouteError, RunFunctionJobResponse, ScopeError};
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger};
 

@@ -23,8 +23,8 @@ use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use super::environment_scope::ScopeError;
-use crate::custom_apps_env_resolve::may_open_environment;
-use crate::custom_apps_sandbox_instance::own_since;
+use oxy_custom_apps::env_resolve::may_open_environment;
+use oxy_custom_apps::sandbox_instance::own_since;
 
 /// The sandbox agent token `user` authenticated with, if that is their
 /// credential.

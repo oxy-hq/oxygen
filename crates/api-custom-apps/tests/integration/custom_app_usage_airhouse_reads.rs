@@ -36,7 +36,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use chrono::Utc;
 use entity::{apps, custom_app_event, custom_app_view_event, organizations, users, workspaces};
-use oxy_api_custom_apps::custom_apps_activity::{
+use oxy_api_custom_apps::admin::apps::activity::{
     EventsQuery, VisitorsQuery, get_events, get_summary, get_visitors,
 };
 use oxy_api_custom_apps::custom_apps_usage_backfill::{
@@ -563,7 +563,7 @@ async fn lists_and_vitals(
     fake: &std::sync::Arc<FakeAirhouse>,
     build: Uuid,
 ) -> Value {
-    use oxy_api_custom_apps::custom_apps_activity::last_active_at_by_app;
+    use oxy_api_custom_apps::admin::apps::activity::last_active_at_by_app;
     use oxy_custom_apps::usage_reads::{
         self, Customers, ReportApp, VitalsStretch, last_views, viewers_by_window,
     };

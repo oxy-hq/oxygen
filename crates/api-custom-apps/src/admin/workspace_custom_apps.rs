@@ -10,8 +10,10 @@
 //! unpublished app reach it via `/admin/apps`, not the customer
 //! sidebar.
 
+use std::sync::Arc;
+
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use entity::organizations;
 use entity::prelude::{Apps, Organizations};
@@ -22,8 +24,9 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::admin::apps::verdict::{AppRef, ListVerdict, verdicts_for};
-use crate::custom_apps_manifest::OxyAppManifest;
+use oxy_custom_apps::manifest::OxyAppManifest;
+use oxy_custom_apps::manifest::icon_art_urls;
+use oxy_custom_apps::verdicts::{AppRef, AppVerdicts, ListVerdict};
 use oxy_shared::utils::custom_app_url::build_pretty_url;
 
 #[derive(Deserialize)]
@@ -73,7 +76,8 @@ pub struct CustomAppSummary {
     /// wire — the same way the access gates read it.
     pub visibility: String,
     /// Is this app OK, per the server: `AppHealth`'s values plus `draft`, from the
-    /// same evaluator as `/customer-apps/fleet-health` (`admin::apps::verdict`).
+    /// same evaluator as `/customer-apps/fleet-health` (`admin::apps::verdict`),
+    /// asked through `oxy_custom_apps::verdicts::AppVerdicts`.
     /// Unlike [`status`](Self::status) — free text the app's author writes — this
     /// is measured.
     ///
@@ -91,72 +95,17 @@ pub struct CustomAppSummary {
     pub built_in: bool,
 }
 
-/// The predicate is `oxy_custom_apps::manifest::safe_relative_art_path`; it moved
-/// down because the serve path checks a manifest icon with it too.
-pub(crate) use oxy_custom_apps::manifest::safe_relative_art_path;
-
 /// Card metadata resolved from a manifest. Everything defaults to empty
 /// when the manifest is missing or unreadable so the summary endpoint
 /// never fails on a metadata problem. Plain display data only — `icon`/`art`
-/// become URLs through [`icon_art_urls`], the one builder every surface uses.
+/// become URLs through `oxy_custom_apps::manifest::icon_art_urls`, the one
+/// builder every surface uses.
 #[derive(Default)]
 struct CardFields {
     description: Option<String>,
     default_agent: Option<String>,
     suggested_questions: Vec<String>,
     status: Option<String>,
-}
-
-/// Resolve a manifest's `icon`/`art` relative paths to same-origin URLs under
-/// the app's canonical bundle URL, returning `(icon_url, art_url)`. Shared by
-/// the homepage launcher list and the admin apps list so every surface shows
-/// the same picture from the one manifest source. See the
-/// `oxy-app-visual-identity` skill.
-///
-/// ## `?v=<production's build id>`
-///
-/// Icon and art are unfingerprinted bundle-root files, so a bare URL is only
-/// ever `public, max-age=300` at the origin — a longer lifetime would show a
-/// stale picture after a publish. Every launcher render past five minutes paid
-/// a round trip and an auth check per image as a result. Naming the published
-/// build in the URL gives each publish its own URL, which lets the serve route
-/// (`custom_apps_serve::headers::cache_control_for`) answer `immutable` for it.
-///
-/// `v` is the `app_builds` **primary key** (production's `app_environments.build_id`), not the
-/// engineer-facing `app_builds.build_id` string: the pk is what a promote or
-/// rollback repoints, and it is what the serve route compares `v` against.
-///
-/// `None` — never published — emits the bare URL exactly as before; there is no
-/// build to pin, so the origin keeps its revalidating policy. The `?` cannot
-/// collide with a query already in the path: `safe_relative_art_path` rejects
-/// `?` and `#`.
-pub(crate) fn icon_art_urls(
-    manifest: Option<&OxyAppManifest>,
-    org_slug: &str,
-    app_slug: &str,
-    production_build: Option<Uuid>,
-) -> (Option<String>, Option<String>) {
-    let Some(m) = manifest else {
-        return (None, None);
-    };
-    // Trailing slash matches `build_pretty_url`, so the relative path appends
-    // to a valid same-origin URL.
-    let base = build_pretty_url(org_slug, app_slug);
-    let version = production_build
-        .map(|id| format!("?v={id}"))
-        .unwrap_or_default();
-    let to_url = |p: &str| format!("{base}{p}{version}");
-    let icon = m
-        .icon
-        .as_deref()
-        .filter(|p| safe_relative_art_path(p))
-        .map(to_url);
-    let art = m
-        .art
-        .as_deref()
-        .filter(|p| safe_relative_art_path(p))
-        .map(to_url);
-    (icon, art)
 }
 
 fn manifest_card_fields(manifest: Option<&OxyAppManifest>) -> CardFields {
@@ -220,6 +169,7 @@ pub struct ListCustomAppsQuery {
 }
 
 pub async fn list_custom_apps(
+    State(verdicts): State<Arc<dyn AppVerdicts>>,
     OptionalUserExtractor(viewer): OptionalUserExtractor,
     Path(WorkspaceIdPath { workspace_id }): Path<WorkspaceIdPath>,
     Query(query): Query<ListCustomAppsQuery>,
@@ -239,14 +189,19 @@ pub async fn list_custom_apps(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
     if query.verdict {
-        attach_verdicts(&db, &mut out).await;
+        attach_verdicts(&db, verdicts.as_ref(), &mut out).await;
     }
     Ok(Json(out))
 }
 
-/// Fill each card's `verdict` from the fleet-health evaluator. Best-effort: a
-/// failed lookup leaves the cards without one rather than failing the launcher.
-async fn attach_verdicts(db: &sea_orm::DatabaseConnection, summaries: &mut [CustomAppSummary]) {
+/// Fill each card's `verdict` from the fleet-health evaluator, through
+/// `verdicts`. Best-effort: a failed lookup leaves the cards without one rather
+/// than failing the launcher.
+async fn attach_verdicts(
+    db: &sea_orm::DatabaseConnection,
+    verdicts: &dyn AppVerdicts,
+    summaries: &mut [CustomAppSummary],
+) {
     use sea_orm::QuerySelect;
     if summaries.is_empty() {
         return;
@@ -277,7 +232,7 @@ async fn attach_verdicts(db: &sea_orm::DatabaseConnection, summaries: &mut [Cust
             published: true,
         })
         .collect();
-    let verdicts = verdicts_for(&refs).await;
+    let verdicts = verdicts.verdicts_for(&refs).await;
     for summary in summaries {
         summary.verdict = verdicts.get(&summary.id).copied();
     }
@@ -410,11 +365,11 @@ pub(crate) async fn launcher_apps(
     let environments = oxy_custom_apps::catalog::with_installs_serving(
         db,
         &rows,
-        crate::custom_apps_env_resolve::load_environment_builds_batch(db, &rows).await?,
+        oxy_custom_apps::env_resolve::load_environment_builds_batch(db, &rows).await?,
     )
     .await?;
     let manifests =
-        crate::custom_apps_manifest::resolve_manifests_batch(db, &rows, &environments).await;
+        oxy_custom_apps::manifest::resolve_manifests_batch(db, &rows, &environments).await;
     let mut out = Vec::with_capacity(rows.len());
     for app in rows {
         let Some((org_slug, org_name)) = orgs.get(&app.org_id) else {
@@ -473,16 +428,6 @@ mod summary_mapping_tests {
         assert!(!summary(app("s3", serde_json::json!({}))).built_in);
     }
 
-    fn manifest_with_images() -> OxyAppManifest {
-        serde_json::from_value(serde_json::json!({
-            "schemaVersion": 2,
-            "slug": "x",
-            "icon": "icon.svg",
-            "art": "shots/card.png"
-        }))
-        .unwrap()
-    }
-
     #[test]
     fn missing_manifest_yields_empty_card_fields() {
         let f = manifest_card_fields(None);
@@ -493,34 +438,6 @@ mod summary_mapping_tests {
         assert_eq!(
             icon_art_urls(None, "acme", "ops", Some(Uuid::from_u128(1))),
             (None, None)
-        );
-    }
-
-    /// Each publish gets its own image URLs, which is what lets the serve route
-    /// call them `immutable` instead of revalidating every five minutes.
-    #[test]
-    fn icon_and_art_urls_carry_the_published_build() {
-        let build = Uuid::from_u128(0x2a);
-        let (icon, art) = icon_art_urls(Some(&manifest_with_images()), "acme", "ops", Some(build));
-        assert_eq!(
-            icon.as_deref(),
-            Some(format!("/customer-apps/acme/ops/icon.svg?v={build}").as_str())
-        );
-        assert_eq!(
-            art.as_deref(),
-            Some(format!("/customer-apps/acme/ops/shots/card.png?v={build}").as_str())
-        );
-    }
-
-    /// Never published: no build to pin, so the URL is exactly what it was
-    /// before pinning existed — no `?v=`, not even an empty one.
-    #[test]
-    fn an_unpublished_app_gets_the_bare_urls() {
-        let (icon, art) = icon_art_urls(Some(&manifest_with_images()), "acme", "ops", None);
-        assert_eq!(icon.as_deref(), Some("/customer-apps/acme/ops/icon.svg"));
-        assert_eq!(
-            art.as_deref(),
-            Some("/customer-apps/acme/ops/shots/card.png")
         );
     }
 
@@ -547,46 +464,5 @@ mod summary_mapping_tests {
             art.as_deref(),
             Some("/customer-apps/acme/ops/shots/card.png")
         );
-    }
-
-    #[test]
-    fn unsafe_icon_path_is_dropped_but_other_fields_survive() {
-        let m: OxyAppManifest = serde_json::from_value(serde_json::json!({
-            "schemaVersion": 2,
-            "slug": "x",
-            "art": "card.png",
-            "icon": "../escape.svg"
-        }))
-        .unwrap();
-        let (icon, art) = icon_art_urls(Some(&m), "acme", "ops", Some(Uuid::from_u128(3)));
-        assert!(
-            icon.is_none(),
-            "an escaping path must not become a URL, pinned or not"
-        );
-        assert_eq!(
-            art.as_deref(),
-            Some(format!("/customer-apps/acme/ops/card.png?v={}", Uuid::from_u128(3)).as_str())
-        );
-    }
-
-    #[test]
-    fn unsafe_art_paths_are_rejected() {
-        let cases: &[(&str, bool)] = &[
-            ("../x.png", false),
-            ("/abs.png", false),
-            ("https://evil/x.png", false),
-            ("a\\b.png", false),
-            ("card.png?v=1", false),
-            ("card.png#anchor", false),
-            ("card.png", true),
-            ("shots/card.png", true),
-        ];
-        for (path, expect_some) in cases {
-            let result = safe_relative_art_path(path);
-            assert_eq!(
-                result, *expect_some,
-                "safe_relative_art_path({path:?}) should be {expect_some}"
-            );
-        }
     }
 }

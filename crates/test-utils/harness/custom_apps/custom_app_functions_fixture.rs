@@ -434,18 +434,17 @@ pub(crate) fn surface_seams() -> oxy_surface_core::seams::SurfaceSeams {
     SurfaceSeams {
         api: SurfaceSeam {
             routes: Router::new(),
-            decls: oxy_api_custom_apps::route_roles().to_vec(),
+            decls: oxy_server::custom_apps_route_roles().copied().collect(),
         },
         workspace: SurfaceSeam {
             routes: Router::new(),
-            decls: oxy_api_custom_apps::workspace_route_roles().to_vec(),
+            decls: oxy_server::custom_apps_workspace_route_roles()
+                .copied()
+                .collect(),
         },
         public: SurfaceSeam {
             routes: Router::new(),
-            decls: oxy_api_custom_apps::public_route_roles()
-                .iter()
-                .chain(oxy_server::custom_apps_publish_public_route_roles())
-                .chain(oxy_server::custom_apps_functions_door::public_route_roles())
+            decls: oxy_server::custom_apps_public_route_roles()
                 .copied()
                 .collect(),
         },
@@ -460,46 +459,25 @@ pub(crate) fn surface_seams() -> oxy_surface_core::seams::SurfaceSeams {
 /// `oxy-server`'s mount builds it, and lifted into the tree.
 pub(crate) fn flat_api_router() -> Router {
     let app_state = oxy_server::router::bare_app_state();
-    let state = oxy_server::custom_apps_state(&app_state);
     oxy_server::router::flat_api_surface(
-        oxy_api_custom_apps::routes(
-            state.clone(),
-            oxy_server::custom_apps_build_check_routes(),
-            oxy_server::custom_apps_environment_routes(&app_state),
-            oxy_server::custom_apps_publish_routes(state.publisher.clone()),
-            oxy_server::custom_apps_console_routes(),
-        )
-        .with_state(()),
-        // The agent piece's data plane, ask and automation run, built by
-        // `oxy-server`'s own door over detached driver ports and the same bare
-        // state `flat_api_surface` applies (no test here starts an ask).
-        oxy_api_custom_apps::public_routes(state.clone())
-            .with_state(())
-            .merge(oxy_server::custom_apps_publish_public_routes().with_state(()))
-            // The provider webhooks (`oxy-api-custom-apps-functions`, custom-apps
-            // split C8), as `custom_apps_seams::custom_apps_public_routes` merges them.
-            .merge(
-                oxy_server::custom_apps_functions_door::public_routes(
-                    oxy_server::custom_apps_function_runs(),
-                )
-                .with_state(()),
-            )
-            // The serve surface's health and custom-domain handoff (custom-apps
-            // split C7), as `custom_apps_seams::custom_apps_public_routes` merges them.
-            .merge(
-                custom_apps_serve::public_routes(oxy_server::custom_apps_serve_public_state(
-                    &oxy_server::router::bare_app_state(),
-                ))
-                .with_state(()),
-            )
+        // The console, the lists and the home, through `oxy-server`'s assembly
+        // door: the tree the api seam mounts, every sibling's piece merged in.
+        oxy_server::custom_apps_api_routes(&app_state).with_state(()),
+        // The public tree the seam mounts (`custom_apps_seams::
+        // custom_apps_public_routes`), then the agent piece's data plane, ask
+        // and automation run, built by `oxy-server`'s own door over detached
+        // driver ports and the same bare state `flat_api_surface` applies (no
+        // test here starts an ask).
+        oxy_server::custom_apps_public_routes(&app_state)
             .merge(
                 oxy_server::driver_seams::custom_apps_agent_routes(
                     &agentic_pipeline::drivers::PipelineDrivers::detached(),
-                    &oxy_server::router::bare_app_state(),
+                    &app_state,
                 )
                 .with_state(()),
-            ),
-        oxy_api_custom_apps::admin_sections(state),
+            )
+            .with_state(()),
+        oxy_server::custom_apps_admin_sections(&app_state),
         Vec::new(),
     )
 }

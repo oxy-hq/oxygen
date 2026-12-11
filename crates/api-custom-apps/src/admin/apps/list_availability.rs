@@ -42,10 +42,11 @@ use std::time::Duration;
 use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 
-use super::verdict::{AppRef, BUDGET, ListVerdict, Measured, measure};
+use super::verdict::{BUDGET, Measured, list_verdict, measure};
 use crate::availability::AvailabilityReading;
 use crate::custom_apps_cache::{CACHE_MAX_ENTRIES, TtlLru};
 use crate::open_builds::{self, OpenBuilds};
+use oxy_custom_apps::verdicts::{AppRef, ListVerdict};
 
 /// Same freshness as the verdict cache beside it: the two describe the same
 /// recent traffic, and a reading older than its verdict would contradict it.
@@ -115,7 +116,7 @@ where
                             .unwrap_or_else(OpenBuilds::not_measured);
                         AvailabilityReading::from_windows(windows, line)
                     });
-                    (m.health.into(), reading)
+                    (list_verdict(m.health), reading)
                 }
             };
             (app.id, (verdict, reading))

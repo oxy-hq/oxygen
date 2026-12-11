@@ -51,7 +51,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::environment_scope::{self, Caller, ScopeError};
-use crate::custom_apps_env_resolve::non_production_environment_serving;
+use oxy_custom_apps::env_resolve::non_production_environment_serving;
 
 /// Rows returned when the caller names no `limit`.
 pub(crate) const DEFAULT_LIMIT: u64 = 50;

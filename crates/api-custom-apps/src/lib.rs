@@ -28,7 +28,9 @@
 //! - [`admin`]: the staff console, `/api/customer-apps`, behind
 //!   [`admin::apps::guarded`], and the CI publish tokens,
 //!   `/api/admin/app-publish-tokens`, on the admin seam ([`admin_sections`]).
-//! - [`custom_apps_activity`], [`custom_apps_shell_context`],
+//! - [`custom_apps_activity`] (the bundle SDK's event ingest; the Activity
+//!   tab's reads are the console's, `admin::apps::activity`),
+//!   [`custom_apps_shell_context`],
 //!   [`availability`] (the reading the list rows carry),
 //!   [`custom_apps_debug`], [`workspace_custom_apps`], [`me_apps`]: the reads
 //!   a bundle and the launcher make.
@@ -423,20 +425,20 @@ pub struct PublishRoutes {
 /// The AppDetail "Activity" tab's reads, under [`routes`]' guard stack.
 fn activity_routes() -> Router<CustomAppsState> {
     Router::new()
-        // Activity (usage tracking) — see `custom_apps_activity`.
+        // Activity (usage tracking) — see `admin::apps::activity`.
         // Reads usage through `oxy_custom_apps::usage_reads` to
         // power the AppDetail "Activity" tab.
         .route(
             "/{id}/activity/summary",
-            get(custom_apps_activity::get_summary),
+            get(admin::apps::activity::get_summary),
         )
         .route(
             "/{id}/activity/visitors",
-            get(custom_apps_activity::get_visitors),
+            get(admin::apps::activity::get_visitors),
         )
         .route(
             "/{id}/activity/events",
-            get(custom_apps_activity::get_events),
+            get(admin::apps::activity::get_events),
         )
 }
 

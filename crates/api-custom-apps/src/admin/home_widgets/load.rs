@@ -117,7 +117,7 @@ pub async fn with_widgets(
         return Ok(vec![]);
     }
     let environments =
-        crate::custom_apps_env_resolve::load_environment_builds_batch(db, &rows).await?;
+        oxy_custom_apps::env_resolve::load_environment_builds_batch(db, &rows).await?;
     // Production's build only: the home links to production, and an action is a
     // write that runs nowhere else.
     let production: HashMap<Uuid, Uuid> = environments

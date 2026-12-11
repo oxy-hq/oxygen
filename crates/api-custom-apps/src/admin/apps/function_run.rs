@@ -186,7 +186,7 @@ async fn own_run(
     queued_at: DateTime<Utc>,
 ) -> Result<(), RouteError> {
     use super::agent_scope::{instance_since_named, require_own_named};
-    use crate::custom_apps_sandbox_instance::is_of_instance;
+    use oxy_custom_apps::sandbox_instance::is_of_instance;
     let not_found = |_| RouteError::from(StatusCode::NOT_FOUND);
     require_own_named(db, app, caller.user, environment)
         .await

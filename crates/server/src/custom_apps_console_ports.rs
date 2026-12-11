@@ -23,6 +23,13 @@
 //! `oltp_connection::{admitted_home, writer_connection}`, so the browser
 //! decides and connects an environment's store as a function run does.
 //!
+//! And the launcher's port onto the console's app verdicts (custom-apps split
+//! C11 prep): `oxy_custom_apps::verdicts::AppVerdicts`, whose one
+//! implementation, [`ConsoleAppVerdicts`], forwards to the console's evaluator
+//! (`oxy_api_custom_apps::admin::apps::verdict::verdicts_for`). The evaluator
+//! holds a process-wide cache and evaluation cap, so it has one owner, and
+//! the launcher asks it here rather than copying it.
+//!
 //! And the console routes siblings hand into the console's guard stack
 //! ([`custom_apps_console_routes`]): the serve surface's live tail and outbox,
 //! and the notifications surface's "Test notifications".
@@ -137,6 +144,26 @@ pub(crate) fn app_data_stores() -> Arc<dyn AppDataStores> {
     Arc::new(OltpAppDataStores {
         homes: crate::custom_apps_environment_seams::custom_apps_env_branch_homes(),
     })
+}
+
+/// The launcher's verdict port over the console's evaluator: the one adapter.
+pub(crate) fn app_verdicts() -> Arc<dyn oxy_custom_apps::verdicts::AppVerdicts> {
+    Arc::new(ConsoleAppVerdicts)
+}
+
+/// [`oxy_custom_apps::verdicts::AppVerdicts`] over the console's evaluator
+/// (`admin::apps::verdict`), the same one its `/customer-apps` list rows and
+/// `GET /customer-apps/fleet-health` answer from.
+pub(crate) struct ConsoleAppVerdicts;
+
+#[async_trait]
+impl oxy_custom_apps::verdicts::AppVerdicts for ConsoleAppVerdicts {
+    async fn verdicts_for(
+        &self,
+        apps: &[oxy_custom_apps::verdicts::AppRef],
+    ) -> std::collections::HashMap<Uuid, oxy_custom_apps::verdicts::ListVerdict> {
+        oxy_api_custom_apps::admin::apps::verdict::verdicts_for(apps).await
+    }
 }
 
 /// The console routes sibling surfaces hand into `oxy_api_custom_apps::routes`,

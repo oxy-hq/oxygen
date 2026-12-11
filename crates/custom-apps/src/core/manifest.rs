@@ -556,6 +556,11 @@ pub fn safe_relative_art_path(p: &str) -> bool {
         && !p.contains('#')
 }
 
+// `icon_art_urls`, over the predicate above: its own file (`manifest_art.rs`).
+#[path = "manifest_art.rs"]
+mod art;
+pub use art::icon_art_urls;
+
 #[cfg(test)]
 mod card_metadata_tests {
     use super::*;

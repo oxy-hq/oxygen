@@ -387,7 +387,7 @@ pub(super) fn requested_build_version(query: Option<&str>) -> Option<&str> {
 /// and no more: longer would show a stale file after a publish. The launcher's
 /// icon and art are such files and it renders them on every visit, so past
 /// five minutes every card image paid a round trip plus the auth gate.
-/// `workspace_custom_apps::icon_art_urls` therefore appends
+/// `oxy_custom_apps::manifest::icon_art_urls` therefore appends
 /// `?v=<published build pk>` — one URL per publish — and a URL that names
 /// its build can be cached forever.
 ///

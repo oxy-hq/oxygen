@@ -22,7 +22,7 @@ use entity::{
     app_members, apps, custom_app_event, custom_app_view_event, org_members, org_members::OrgRole,
     organizations, users, workspaces,
 };
-use oxy_api_custom_apps::custom_apps_activity::{VisitorsQuery, get_summary, get_visitors};
+use oxy_api_custom_apps::admin::apps::activity::{VisitorsQuery, get_summary, get_visitors};
 use oxy_api_custom_apps::custom_apps_tracking::{Viewer, queue_event, record_view};
 use oxy_api_custom_apps::custom_apps_usage_airhouse::{
     self as airhouse_sink, SinkError, UsageFact, UsageSink,

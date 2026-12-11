@@ -71,7 +71,7 @@ async fn of_own_instance(
     caller: &environment_scope::Caller<'_>,
     invocation: &app_function_invocations::Model,
 ) -> Result<(), ScopeError> {
-    use crate::custom_apps_sandbox_instance::is_of_instance;
+    use oxy_custom_apps::sandbox_instance::is_of_instance;
     let environment = invocation.environment.as_str();
     let since = super::agent_scope::instance_since_named(db, app, caller.user, environment)
         .await

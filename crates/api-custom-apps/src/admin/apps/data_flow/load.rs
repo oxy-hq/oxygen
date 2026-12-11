@@ -22,7 +22,7 @@ use super::assemble::{AppIn, FunctionIn, Inputs, PipelineIn, WorkspaceIn};
 use super::sync::OrgSync;
 use super::{OrgRef, Params, not_found};
 use crate::admin::apps::environment_scope::ScopeError;
-use crate::custom_apps_env_resolve::load_environment_builds_batch;
+use oxy_custom_apps::env_resolve::load_environment_builds_batch;
 use oxy_custom_apps_data::oltp_changes::relay_vocab::PRODUCTION;
 use oxy_custom_apps_data::oltp_changes::status;
 

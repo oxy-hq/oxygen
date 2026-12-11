@@ -2,9 +2,10 @@
 
 use super::*;
 use crate::custom_apps_agent_fixture as fixture;
-use crate::custom_apps_manifest::OxyAppManifest;
-use crate::workspace_custom_apps::{CustomAppSummary, icon_art_urls};
+use crate::workspace_custom_apps::CustomAppSummary;
 use oxy_authz::{RoleCeiling, ServiceAccountStanding, TokenGrant, TokenReach};
+use oxy_custom_apps::manifest::OxyAppManifest;
+use oxy_custom_apps::manifest::icon_art_urls;
 
 const ORG_A: Uuid = Uuid::from_u128(0xA);
 const ORG_B: Uuid = Uuid::from_u128(0xB);

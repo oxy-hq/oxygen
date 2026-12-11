@@ -41,10 +41,10 @@ use axum::extract::{OriginalUri, Query, State};
 use axum::http::{StatusCode, Uri};
 use axum::response::Response;
 use oxy_access::staff::admin_scope::AdminScope;
+use oxy_custom_apps::verdicts::{AppRef, ListVerdict};
 use oxy_observability::fleet_health::AppHealth;
 use oxy_observability::types::AppAvailabilityWindow;
 use oxy_surface_core::pagination::{PageLinks, page_links};
-use serde::Serialize;
 use uuid::Uuid;
 
 use super::dto::{ListAppsQuery, ListAppsResponse};
@@ -52,37 +52,18 @@ use super::fleet_health::{AppKey, evaluate_fleet};
 use super::{handlers, list_availability};
 use crate::custom_apps_cache::{CACHE_MAX_ENTRIES, TtlLru};
 
-/// `AppHealth` plus `draft`. The wire values are `AppHealth`'s snake_case ones,
-/// plus `"draft"`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ListVerdict {
-    Down,
-    Degraded,
-    NotMeasured,
-    Quiet,
-    Operational,
-    Draft,
-}
-
-impl From<AppHealth> for ListVerdict {
-    fn from(health: AppHealth) -> Self {
-        match health {
-            AppHealth::Down => Self::Down,
-            AppHealth::Degraded => Self::Degraded,
-            AppHealth::NotMeasured => Self::NotMeasured,
-            AppHealth::Quiet => Self::Quiet,
-            AppHealth::Operational => Self::Operational,
-        }
+/// The wire verdict for an evaluated health: `AppHealth`'s own value, word for
+/// word. A function rather than `From`, since [`ListVerdict`] sits in
+/// `oxy-custom-apps`, which names no observability crate (custom-apps split
+/// C11 prep).
+pub(crate) fn list_verdict(health: AppHealth) -> ListVerdict {
+    match health {
+        AppHealth::Down => ListVerdict::Down,
+        AppHealth::Degraded => ListVerdict::Degraded,
+        AppHealth::NotMeasured => ListVerdict::NotMeasured,
+        AppHealth::Quiet => ListVerdict::Quiet,
+        AppHealth::Operational => ListVerdict::Operational,
     }
-}
-
-/// An app the caller wants a verdict for.
-#[derive(Debug, Clone, Copy)]
-pub(crate) struct AppRef {
-    pub id: Uuid,
-    pub org_id: Uuid,
-    pub published: bool,
 }
 
 /// The longest this module waits on the observability store. Past it every
@@ -123,11 +104,14 @@ static CACHE: LazyLock<TtlLru<Uuid, Measured>> =
     LazyLock::new(|| TtlLru::new(CACHE_MAX_ENTRIES, TTL));
 
 /// A verdict per app in `apps`. Every app asked about is in the result.
-pub(crate) async fn verdicts_for(apps: &[AppRef]) -> HashMap<Uuid, ListVerdict> {
+/// Public for `oxy-server`'s one `oxy_custom_apps::verdicts::AppVerdicts`
+/// adapter, which the launcher asks through: this module's cache and
+/// evaluation cap are process-wide, so they have exactly one owner.
+pub async fn verdicts_for(apps: &[AppRef]) -> HashMap<Uuid, ListVerdict> {
     measure(apps)
         .await
         .into_iter()
-        .map(|(id, m)| (id, m.map_or(ListVerdict::Draft, |m| m.health.into())))
+        .map(|(id, m)| (id, m.map_or(ListVerdict::Draft, |m| list_verdict(m.health))))
         .collect()
 }
 
@@ -319,15 +303,13 @@ mod tests {
         );
     }
 
+    /// Every `AppHealth` value maps to the same word, so the evaluator's
+    /// vocabulary reaches the wire unchanged (the wire values themselves are
+    /// `oxy_custom_apps::verdicts`' test).
     #[test]
     fn the_wire_values_are_app_health_plus_draft() {
         let wire = |v: ListVerdict| serde_json::to_string(&v).unwrap();
-        assert_eq!(wire(ListVerdict::Down), "\"down\"");
-        assert_eq!(wire(ListVerdict::NotMeasured), "\"not_measured\"");
-        assert_eq!(wire(ListVerdict::Quiet), "\"quiet\"");
         assert_eq!(wire(ListVerdict::Draft), "\"draft\"");
-        // Every `AppHealth` value maps to the same word, so the evaluator's
-        // vocabulary reaches the wire unchanged.
         for health in [
             AppHealth::Down,
             AppHealth::Degraded,
@@ -336,7 +318,7 @@ mod tests {
             AppHealth::Operational,
         ] {
             assert_eq!(
-                wire(health.into()),
+                wire(list_verdict(health)),
                 serde_json::to_string(&health).unwrap(),
                 "{health:?}"
             );

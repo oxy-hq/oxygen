@@ -47,7 +47,7 @@ fn router() -> Router {
     Router::new()
         .route(
             "/{workspace_id}/custom-apps",
-            get(workspace_custom_apps::list_custom_apps),
+            get(workspace_custom_apps::list_custom_apps).with_state(crate::custom_apps_state()),
         )
         .route(
             "/customer-apps/{*path}",

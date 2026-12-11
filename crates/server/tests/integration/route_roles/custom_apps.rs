@@ -17,7 +17,6 @@
 //! Both halves are asserted, because a declaration that covered only one would
 //! look right.
 
-use oxy_api_custom_apps::public_route_roles;
 use oxy_server::custom_apps_serve_door::serve::serve_dispatch_roles;
 use oxy_server::role_manifest::install_route_declarations_for_tests_with;
 use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
@@ -25,11 +24,11 @@ use oxy_surface_core::pods::role_manifest::{RouteRole, classify};
 const ORG: &str = "acme";
 const APP: &str = "dash";
 
-/// The public seam merges this crate at the `/api` root with no prefix, so its
-/// declared paths are absolute and the installer only adds `/api`.
+/// The public seam merges the custom-app public tree (`oxy-server`'s assembly
+/// door) at the `/api` root with no prefix, so its declared paths are absolute
+/// and the installer only adds `/api`.
 fn install() {
-    let extra = public_route_roles()
-        .iter()
+    let extra = oxy_server::custom_apps_public_route_roles()
         .map(|d| (d.method, d.path.to_string(), d.role))
         .collect();
     install_route_declarations_for_tests_with(extra);

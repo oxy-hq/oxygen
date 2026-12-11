@@ -229,7 +229,7 @@ async fn environment_build(
 ) -> Result<Option<Uuid>, ScopeError> {
     let environment = environment_scope::resolve(db, app, user, marker, raw).await?;
     let resolved =
-        crate::custom_apps_env_resolve::resolve_function_environment(db, app, &environment)
+        oxy_custom_apps::env_resolve::resolve_function_environment(db, app, &environment)
             .await
             .map_err(|e| ScopeError::internal("environment lookup failed", e))?;
     Ok(resolved.build_id)
@@ -263,7 +263,7 @@ pub async fn list_functions(
     // absent parameter is resolved, and refused, like any other.
     let build_id = match q.environment.as_deref() {
         None if !super::agent_scope::is_agent(&user) => {
-            crate::custom_apps_env_resolve::load_environment_builds(&db, &app)
+            oxy_custom_apps::env_resolve::load_environment_builds(&db, &app)
                 .await
                 .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
                 .active()

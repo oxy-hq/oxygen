@@ -216,7 +216,7 @@ pub struct AppResponse {
     /// Populated on the `/customer-apps` list only; `None` on the cheap single
     /// responses, which a consumer reads as "not asked", never as healthy.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub verdict: Option<super::verdict::ListVerdict>,
+    pub verdict: Option<oxy_custom_apps::verdicts::ListVerdict>,
     /// The app's availability reading, built by
     /// [`super::list_availability`]. Additive.
     ///
@@ -411,15 +411,6 @@ pub struct UpdateAppRequest {
     /// left over from a removed source kind (`v0`, `local`) is moved onto
     /// the build store without delete + recreate.
     pub source: Option<SourceSpec>,
-}
-
-/// Response for a manual function-job trigger: the seeded run to watch.
-#[derive(Debug, Serialize)]
-pub struct RunFunctionJobResponse {
-    pub run_id: String,
-    /// The app environment the run was queued in: `production` unless the
-    /// request named another with `?environment=`.
-    pub environment: String,
 }
 
 /// One row of an app's build history (newest first), with flags marking

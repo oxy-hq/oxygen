@@ -72,5 +72,6 @@ pub mod staging_pin;
 pub mod sync;
 pub mod thread_source;
 pub mod usage_probe;
+pub mod verdicts;
 pub mod workspace_actions;
 pub mod write_record;

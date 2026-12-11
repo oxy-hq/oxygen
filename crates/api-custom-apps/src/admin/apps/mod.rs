@@ -12,6 +12,9 @@
 //! per-app repo variables.
 
 pub mod access;
+/// The AppDetail "Activity" tab's reads and the list's "last active"
+/// column (from `custom_apps_activity`, custom-apps split C11 prep).
+pub mod activity;
 /// A sandbox agent token on the verify and read-back routes: an own sandbox
 /// is required, everything else is a not-found.
 pub(crate) mod agent_scope;

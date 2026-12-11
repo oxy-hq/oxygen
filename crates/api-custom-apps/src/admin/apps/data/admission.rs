@@ -35,8 +35,8 @@ use uuid::Uuid;
 
 use super::super::environment_scope::{self, ScopeError};
 use super::error::{self, Locked};
-use crate::custom_apps_auth::{is_oxy_locked_down, resolve_app_role};
-use crate::custom_apps_env_resolve::{may_open_non_production, sandbox_row};
+use oxy_custom_apps::auth::{is_oxy_locked_down, resolve_app_role};
+use oxy_custom_apps::env_resolve::{may_open_non_production, sandbox_row};
 
 /// A request the gate let through.
 pub struct Admitted {

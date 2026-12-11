@@ -178,7 +178,7 @@ async fn last_active_for_page(
             workspace_id: r.project_id,
         })
         .collect();
-    crate::custom_apps_activity::last_active_at_by_app(
+    crate::admin::apps::activity::last_active_at_by_app(
         oxy_custom_apps::usage_reads::Reads { db, sink },
         &page,
     )
@@ -407,7 +407,7 @@ pub async fn get_app(
         &by_app,
     )
     .await;
-    let (icon_url, art_url) = crate::workspace_custom_apps::icon_art_urls(
+    let (icon_url, art_url) = oxy_custom_apps::manifest::icon_art_urls(
         manifests.get(&row.id),
         &org.slug,
         &row.slug,

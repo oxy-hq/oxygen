@@ -130,6 +130,15 @@ pub use custom_apps_environment_seams::{
     custom_apps_env_branch_homes, custom_apps_environment_routes, custom_apps_environments_state,
     custom_apps_sandbox_token_audit,
 };
+/// The custom-apps assembly door (custom-apps split C11 prep): the api,
+/// workspace and public trees and the admin sections exactly as the seams
+/// mount them, with each tree's role declarations. The harnesses that mount
+/// the custom-app surface build it through these rather than by hand, so a cut
+/// of the surface into another crate edits no harness.
+pub use custom_apps_seams::{
+    custom_apps_admin_sections, custom_apps_api_routes, custom_apps_public_route_roles,
+    custom_apps_route_roles, custom_apps_workspace_route_roles, custom_apps_workspace_routes,
+};
 pub use custom_apps_seams::{
     custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
     custom_apps_domain_routes, custom_apps_function_invoker, custom_apps_function_relay,
@@ -529,7 +538,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .chain(oxy_api_identity::route_roles())
                 .chain(oxy_api_operating_graph::route_roles())
                 .chain(oxy_api_notifications::route_roles())
-                .chain(oxy_api_custom_apps::route_roles())
+                .chain(custom_apps_seams::custom_apps_route_roles())
                 .chain(oxy_api_slack::route_roles())
                 .chain(oxy_api_threads::route_roles())
                 .chain(oxy_api_workspaces::route_roles())
@@ -544,8 +553,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .iter()
                 .chain(oxy_api_tenancy::workspace_route_roles())
                 .chain(oxy_api_airway::route_roles())
-                .chain(oxy_api_custom_apps::workspace_route_roles())
-                .chain(oxy_api_custom_apps_environments::workspace_route_roles())
+                .chain(custom_apps_seams::custom_apps_workspace_route_roles())
                 .chain(oxy_api_experiment::workspace_route_roles())
                 .chain(oxy_api_world_model::workspace_route_roles())
                 .chain(oxy_api_metric_monitoring::workspace_route_roles())
@@ -574,7 +582,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .iter()
                 .chain(oxy_api_frontline::public_route_roles())
                 .chain(oxy_api_identity::public_route_roles())
-                .chain(custom_apps_seams::public_route_roles())
+                .chain(custom_apps_seams::custom_apps_public_route_roles())
                 .chain(oxy_api_custom_apps_agent::route_roles())
                 .chain(oxy_api_decision::public_route_roles())
                 .chain(oxy_api_slack::public_route_roles())

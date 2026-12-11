@@ -1,19 +1,11 @@
-//! The admin app handlers' own unit tests: publish-token scope, batch limits.
+//! The admin app handlers' own unit tests: who published, names, batch limits.
+//! The publish-token scope of Run now is `run.rs`'s (`run_tests.rs`).
 
 use super::read::{LivePublisher, live_published_via};
-use super::run::token_names_app;
 use crate::admin::apps::dto::*;
 use crate::admin::apps::ops::*;
 use oxy_custom_apps::app_names::{is_valid_slug, validate_display_name};
 use uuid::Uuid;
-
-fn marker(app_id: Option<Uuid>) -> oxy_authn::types::AppPublishTokenAuth {
-    oxy_authn::types::AppPublishTokenAuth {
-        token_id: Uuid::new_v4(),
-        app_id,
-        machine_identity: None,
-    }
-}
 
 #[test]
 fn a_live_build_published_via_trusted_publishing_is_ci() {
@@ -46,24 +38,6 @@ fn nothing_live_or_no_publisher_says_nothing() {
     assert_eq!(live_published_via(None), None);
     // A live build that predates both columns: unknown is not "person".
     assert_eq!(live_published_via(Some(&LivePublisher::default())), None);
-}
-
-#[test]
-fn an_app_scoped_token_names_its_own_app_and_no_other() {
-    let mine = Uuid::new_v4();
-    let theirs = Uuid::new_v4();
-    assert!(token_names_app(&marker(Some(mine)), mine));
-    // The whole point of the route being on the allow-list: publishing to
-    // an app already lets a token cause anything that app can cause, and
-    // that argument covers exactly the app the token may publish to.
-    assert!(!token_names_app(&marker(Some(mine)), theirs));
-}
-
-#[test]
-fn an_unscoped_token_is_bounded_by_the_allow_list_alone() {
-    // A staff token carries no app id; nothing here narrows it, and the
-    // scope middleware is what keeps it to publish + checks.
-    assert!(token_names_app(&marker(None), Uuid::new_v4()));
 }
 
 #[test]

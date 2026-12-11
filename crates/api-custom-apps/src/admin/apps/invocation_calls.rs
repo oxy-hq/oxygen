@@ -16,8 +16,8 @@ use uuid::Uuid;
 
 use super::environment_scope::{self, ScopeError};
 use super::invocation_read::{build_label, invocation_of, require_readable};
-use crate::custom_apps_call_trace::{CallRecord, calls_of};
-use crate::custom_apps_call_trace_store as store;
+use oxy_custom_apps::call_trace::{CallRecord, calls_of};
+use oxy_custom_apps::call_trace_store as store;
 
 /// How long a `running` row may still be running: past the 300 s function
 /// ceiling and the isolate's grace. Older, it is an orphan a crash left, and

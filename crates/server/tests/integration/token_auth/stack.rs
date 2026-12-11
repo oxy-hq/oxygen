@@ -53,22 +53,13 @@ fn documents_routes() -> Router<oxy_server::app_state::AppState> {
     .with_state(())
 }
 
-/// `oxy-api-custom-apps`' public tree, and the agent piece's
-/// (`oxy-api-custom-apps-agent`, domain CA3) over detached driver ports, as
-/// `oxy_server::driver_seams` builds it: its ask starts through them (depth
-/// agentic-4 B3), over its own state, lifted into the tree.
+/// The custom-app public tree as the public seam mounts it, through
+/// `oxy-server`'s assembly door (`custom_apps_public_routes`), and the agent
+/// piece's (`oxy-api-custom-apps-agent`, domain CA3) over detached driver
+/// ports, as `oxy_server::driver_seams` builds it: its ask starts through them
+/// (depth agentic-4 B3), over its own state, lifted into the tree.
 fn custom_apps_public_routes() -> Router<oxy_server::app_state::AppState> {
-    oxy_api_custom_apps::public_routes(custom_apps_state())
-        .with_state(())
-        .merge(oxy_api_custom_apps_publish::public_routes().with_state(()))
-        // The serve surface's health and custom-domain handoff (custom-apps
-        // split C7), as `custom_apps_seams::custom_apps_public_routes` merges them.
-        .merge(
-            oxy_server::custom_apps_serve_door::serve::public_routes(
-                oxy_server::custom_apps_serve_public_state(&oxy_server::router::bare_app_state()),
-            )
-            .with_state(()),
-        )
+    oxy_server::custom_apps_public_routes(&oxy_server::router::bare_app_state())
         .merge(
             oxy_server::driver_seams::custom_apps_agent_routes(
                 &oxy_server::agentic_surface::detached_drivers(),
@@ -76,12 +67,7 @@ fn custom_apps_public_routes() -> Router<oxy_server::app_state::AppState> {
             )
             .with_state(()),
         )
-}
-
-/// `oxy-api-custom-apps`' state (domain S1), built from a bare `AppState` by
-/// the door the mount builds it through.
-fn custom_apps_state() -> oxy_api_custom_apps::CustomAppsState {
-    oxy_server::custom_apps_state(&oxy_server::router::bare_app_state())
+        .with_state(())
 }
 
 /// The custom-app caches the tenancy, frontline and identity routes clear,
@@ -168,14 +154,8 @@ pub(crate) fn flat_api() -> Router {
         .merge(state_built_api_surfaces().with_state(()))
         .merge(documents_routes())
         .merge(
-            oxy_api_custom_apps::routes(
-                custom_apps_state(),
-                oxy_server::custom_apps_build_check_routes(),
-                oxy_server::custom_apps_environment_routes(&oxy_server::router::bare_app_state()),
-                oxy_server::custom_apps_publish_routes(custom_apps_state().publisher),
-                oxy_server::custom_apps_console_routes(),
-            )
-            .with_state(()),
+            oxy_server::custom_apps_api_routes(&oxy_server::router::bare_app_state())
+                .with_state(()),
         );
     let public_seam = oxy_api_frontline::public_routes()
         .with_state(())
@@ -193,7 +173,9 @@ pub(crate) fn flat_api() -> Router {
             // in the place they had in tenancy's list.
             .chain(oxy_api_data_plane::admin_sections())
             .chain(oxy_api_identity::admin_sections(app_caches()))
-            .chain(oxy_api_custom_apps::admin_sections(custom_apps_state()))
+            .chain(oxy_server::custom_apps_admin_sections(
+                &oxy_server::router::bare_app_state(),
+            ))
             // The audit log, which `publish_token_mint` and `service_tokens`
             // read back, and the grant table `service_tokens` refuses a
             // service (`oxy-api-admin`'s since 2026-11-20).

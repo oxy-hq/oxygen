@@ -19,8 +19,8 @@ use tracing::instrument;
 use uuid::Uuid;
 
 use crate::custom_apps_auth::{AuthOutcome, authenticate_and_authorize};
-use crate::custom_apps_manifest::{pick_channel_for, resolve_manifest};
-use crate::custom_apps_sync::Channel;
+use oxy_custom_apps::manifest::{pick_channel_for, resolve_manifest};
+use oxy_custom_apps::sync::Channel;
 
 // ── Response types ───────────────────────────────────────────────────────────
 
@@ -92,7 +92,7 @@ pub async fn get_debug(
     // A lookup failure reads as "serves nothing" here; the manifest read below
     // reports a database that cannot be reached.
     let environments = match &db {
-        Ok(db) => crate::custom_apps_env_resolve::load_environment_builds(db, &app)
+        Ok(db) => oxy_custom_apps::env_resolve::load_environment_builds(db, &app)
             .await
             .unwrap_or_else(|e| {
                 tracing::warn!(app_id = %app.id, error = %e, "debug: environments unreadable");
@@ -127,9 +127,7 @@ pub async fn get_debug(
 
     let manifest = match &db {
         Ok(db) => resolve_manifest(db, &app, channel).await,
-        Err(e) => Err(crate::custom_apps_manifest::ManifestError::Io(
-            e.to_string(),
-        )),
+        Err(e) => Err(oxy_custom_apps::manifest::ManifestError::Io(e.to_string())),
     };
     match manifest {
         Ok(m) => {
@@ -160,5 +158,5 @@ async fn on_staging_host(
         oxy_host_dispatch::custom_app_env_request::request_environment(headers),
         Ok(AppEnvironment::Staging)
     );
-    staging && crate::custom_apps_env_resolve::may_open_non_production(caller, app).await
+    staging && oxy_custom_apps::env_resolve::may_open_non_production(caller, app).await
 }

@@ -12,8 +12,9 @@
 //!    loop from DoSing the server.
 //!
 //! 2. **Admin Activity tab** — three read endpoints serving the
-//!    headline card, visitors table, and events table. All gated by
-//!    app-admin (mirrors the rest of `/api/admin/apps/` access).
+//!    headline card, visitors table, and events table. They are the
+//!    console's, `admin::apps::activity` (split from this file in
+//!    custom-apps split C11 prep, so the ingest can leave with the launcher).
 //!
 //! Storage is PostgreSQL — see the design (now embedded in
 //! `internal-docs/customer-apps.md` §13) for the rationale — and, for a
@@ -21,17 +22,14 @@
 //! Activity reads go through [`oxy_custom_apps::usage_reads`], which makes that
 //! choice; the report mail makes it the same way.
 
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use axum::Json;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
-use chrono::{DateTime, FixedOffset, Utc};
 use entity::apps;
 use oxy_custom_apps::usage_airhouse::UsageSink;
-use oxy_custom_apps::usage_reads::{self, Reads};
 use oxy_platform::db::establish_connection;
 use oxy_surface_core::rate_limit::Deferred;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
@@ -39,7 +37,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::custom_apps_gates::check_custom_app_gates;
-use crate::custom_apps_tracking::{self, EventError};
+use oxy_custom_apps::tracking::{self as custom_apps_tracking, EventError};
 
 // ── Rate limit (per user+app) ───────────────────────────────────────────
 
@@ -119,7 +117,7 @@ pub enum EventAppRefusal {
 /// published from THIS workspace **and the sender can open it**: the
 /// workspace-keyed gate proves reach into the workspace's data, not into every
 /// app there, and a restricted app's audience is decided by
-/// [`crate::custom_apps_auth::user_can_access_app`] — the same cached check the
+/// [`oxy_custom_apps::auth::user_can_access_app`] — the same cached check the
 /// shell and every function invoke run. The client naming a resource is exactly
 /// when the resource-level check has to run.
 ///
@@ -144,7 +142,7 @@ pub async fn resolve_event_app(
             .ok_or(EventAppRefusal::NotYours)?,
         None => only_app_in(db, project_id).await?,
     };
-    let can_open = crate::custom_apps_auth::user_can_access_app(db, caller, &app)
+    let can_open = oxy_custom_apps::auth::user_can_access_app(db, caller, &app)
         .await
         .map_err(db_err)?;
     if can_open {
@@ -317,235 +315,4 @@ pub async fn post_event(
             err(StatusCode::INTERNAL_SERVER_ERROR, "insert failed")
         }
     }
-}
-
-// ── Admin endpoints: activity queries ───────────────────────────────────
-//
-// Every read below counts **production only** (design §3.4). A staff member
-// opening an app's staging host is not an app user, and a staging page's
-// events are not the app's: counting them would put release testing in the
-// numbers a customer is shown.
-
-#[derive(Debug, Serialize)]
-pub struct ActivitySummary {
-    pub total_views_7d: i64,
-    pub unique_users_7d: i64,
-    pub total_events_7d: i64,
-    pub last_viewed_at: Option<DateTime<FixedOffset>>,
-}
-
-/// `GET /api/admin/apps/<app_id>/activity/summary`
-pub async fn get_summary(
-    State(sink): State<Arc<dyn UsageSink>>,
-    Path(app_id): Path<Uuid>,
-) -> Result<Json<ActivitySummary>, (StatusCode, String)> {
-    let db = establish_connection()
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let cutoff = Utc::now() - chrono::Duration::days(7);
-    let found = usage_reads::summary(
-        Reads {
-            db: &db,
-            sink: sink.as_ref(),
-        },
-        app_id,
-        cutoff,
-    )
-    .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    Ok(Json(ActivitySummary {
-        total_views_7d: found.views,
-        unique_users_7d: found.unique_users,
-        total_events_7d: found.events,
-        last_viewed_at: found.last_viewed_at,
-    }))
-}
-
-#[derive(Debug, Deserialize)]
-pub struct VisitorsQuery {
-    #[serde(default = "default_days")]
-    pub days: i64,
-    #[serde(default = "default_limit")]
-    pub limit: i64,
-}
-
-fn default_days() -> i64 {
-    7
-}
-
-fn default_limit() -> i64 {
-    50
-}
-
-#[derive(Debug, Serialize)]
-pub struct VisitorRow {
-    pub user_id: Uuid,
-    pub user_email: String,
-    pub sessions: i64,
-    pub views: i64,
-    pub first_seen_at: DateTime<FixedOffset>,
-    pub last_seen_at: DateTime<FixedOffset>,
-    /// The visitor's app role on their **most recent view that recorded one**,
-    /// not their role today — see the query below for why the two differ.
-    pub app_role: Option<String>,
-    /// Their org role, same basis.
-    pub org_role: Option<String>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct VisitorsResponse {
-    pub rows: Vec<VisitorRow>,
-}
-
-/// `GET /api/admin/apps/<app_id>/activity/visitors`
-pub async fn get_visitors(
-    State(sink): State<Arc<dyn UsageSink>>,
-    Path(app_id): Path<Uuid>,
-    Query(q): Query<VisitorsQuery>,
-) -> Result<Json<VisitorsResponse>, (StatusCode, String)> {
-    let db = establish_connection()
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let cutoff = Utc::now() - chrono::Duration::days(q.days);
-    let rows = usage_reads::visitors(
-        Reads {
-            db: &db,
-            sink: sink.as_ref(),
-        },
-        app_id,
-        cutoff,
-        q.limit,
-    )
-    .await
-    .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    Ok(Json(VisitorsResponse {
-        rows: rows
-            .into_iter()
-            .map(|r| VisitorRow {
-                user_id: r.user_id,
-                user_email: r.user_email,
-                sessions: r.sessions,
-                views: r.views,
-                first_seen_at: r.first_seen_at,
-                last_seen_at: r.last_seen_at,
-                app_role: r.app_role,
-                org_role: r.org_role,
-            })
-            .collect(),
-    }))
-}
-
-#[derive(Debug, Deserialize)]
-pub struct EventsQuery {
-    #[serde(default = "default_days")]
-    pub days: i64,
-    #[serde(default)]
-    pub event_name: Option<String>,
-    #[serde(default = "default_limit")]
-    pub limit: i64,
-}
-
-#[derive(Debug, Serialize)]
-pub struct EventGroupRow {
-    pub event_name: String,
-    pub count: i64,
-    pub last_fired_at: DateTime<FixedOffset>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct EventOccurrenceRow {
-    pub id: Uuid,
-    pub event_name: String,
-    pub user_email: String,
-    pub payload: serde_json::Value,
-    pub occurred_at: DateTime<FixedOffset>,
-}
-
-#[derive(Debug, Serialize)]
-#[serde(untagged)]
-pub enum EventsResponse {
-    Grouped { groups: Vec<EventGroupRow> },
-    Occurrences { rows: Vec<EventOccurrenceRow> },
-}
-
-/// `GET /api/admin/apps/<app_id>/activity/events`
-///
-/// Without `event_name`: returns per-event-name counts + last-fired
-/// timestamps (the rolled-up Events table). With `event_name`:
-/// returns the recent occurrences for that one name (the drill-down).
-pub async fn get_events(
-    State(sink): State<Arc<dyn UsageSink>>,
-    Path(app_id): Path<Uuid>,
-    Query(q): Query<EventsQuery>,
-) -> Result<Json<EventsResponse>, (StatusCode, String)> {
-    let db = establish_connection()
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-    let cutoff = Utc::now() - chrono::Duration::days(q.days);
-
-    if let Some(name) = q.event_name {
-        let rows = usage_reads::event_occurrences(
-            Reads {
-                db: &db,
-                sink: sink.as_ref(),
-            },
-            app_id,
-            &name,
-            cutoff,
-            q.limit,
-        )
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-        Ok(Json(EventsResponse::Occurrences {
-            rows: rows
-                .into_iter()
-                .map(|r| EventOccurrenceRow {
-                    id: r.id,
-                    event_name: r.event_name,
-                    user_email: r.user_email,
-                    payload: r.payload,
-                    occurred_at: r.occurred_at,
-                })
-                .collect(),
-        }))
-    } else {
-        let groups = usage_reads::event_groups(
-            Reads {
-                db: &db,
-                sink: sink.as_ref(),
-            },
-            app_id,
-            cutoff,
-            q.limit,
-        )
-        .await
-        .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
-        Ok(Json(EventsResponse::Grouped {
-            groups: groups
-                .into_iter()
-                .map(|r| EventGroupRow {
-                    event_name: r.event_name,
-                    count: r.count,
-                    last_fired_at: r.last_fired_at,
-                })
-                .collect(),
-        }))
-    }
-}
-
-// ── List-level: last_active_at per app ──────────────────────────────────
-
-/// Each app's newest production view, for the list-level "last active"
-/// column on the Custom apps admin page. No entry for an app with no views.
-/// One read per usage store for the whole page: N+1 would kill the list page
-/// for an org with 100+ apps.
-pub async fn last_active_at_by_app(
-    reads: Reads<'_>,
-    apps: &[usage_reads::ReportApp],
-) -> Result<HashMap<Uuid, DateTime<FixedOffset>>, sea_orm::DbErr> {
-    Ok(usage_reads::last_views(reads, apps, None)
-        .await?
-        .into_iter()
-        .map(|(app_id, last)| (app_id, last.anyone.fixed_offset()))
-        .collect())
 }

@@ -97,7 +97,7 @@ pub use self::core::{
     read_only_sql, resolve, sandbox_activity, sandbox_instance, sandbox_own, sandbox_reach,
     sandbox_retention, sandbox_token_audit, secret_audit, secret_declared, secret_grants,
     secret_required, shared_env, source, staging_build, staging_held, staging_pin, sync,
-    thread_source, usage_probe, workspace_actions, write_record,
+    thread_source, usage_probe, verdicts, workspace_actions, write_record,
 };
 pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]
