@@ -403,6 +403,12 @@ pub(crate) fn launcher_state() -> oxy_server::custom_apps_launcher_door::Launche
     oxy_server::custom_apps_launcher_state(&oxy_server::router::bare_app_state())
 }
 
+/// `oxy-api-custom-apps-operate`'s state (custom-apps split C11b), built from a
+/// bare `AppState` by the door the mount builds it through.
+pub(crate) fn operate_state() -> oxy_server::custom_apps_operate_door::OperateState {
+    oxy_server::custom_apps_operate_state(&oxy_server::router::bare_app_state())
+}
+
 /// The publisher `oxy-server`'s seam builds (domain CA3), for the tests that
 /// drive a publish, a promote, a secret write or a teardown directly.
 pub(crate) fn publisher() -> oxy_custom_apps::publisher::Publisher {

@@ -135,6 +135,17 @@ pub mod custom_apps_functions_door {
 pub mod custom_apps_seed_door {
     pub use oxy_custom_apps_seed::{SeedMoves, seed_fixture};
 }
+/// The operate surface (`oxy-api-custom-apps-operate`, custom-apps split
+/// C11b): the read-backs, Run now, the app-data browser, the OLTP change
+/// stream and the operator logs, as `oxy-api-custom-apps`' integration tests
+/// reach them: a sibling's tests take `oxy-server` as a dev-dependency, never
+/// the surface itself. A T3 re-export, which the re-export rule allows.
+pub mod custom_apps_operate_door {
+    pub use oxy_api_custom_apps_operate::{
+        OperateState, environment_scope, function_failures, functions, held_writes,
+        invocation_calls, invocations, issues, logs, oltp_changes, releases, run, run_as_schedule,
+    };
+}
 mod threads_seams;
 pub use custom_apps_environment_seams::{
     custom_apps_env_branch_homes, custom_apps_environment_routes, custom_apps_environments_state,
@@ -153,8 +164,9 @@ pub use custom_apps_seams::{
     custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
     custom_apps_domain_routes, custom_apps_function_invoker, custom_apps_function_relay,
     custom_apps_function_runs, custom_apps_host_ports, custom_apps_launcher_state,
-    custom_apps_public_routes, custom_apps_publisher, custom_apps_serve_public_state,
-    custom_apps_state, custom_apps_usage_counter, custom_apps_usage_sink,
+    custom_apps_operate_state, custom_apps_public_routes, custom_apps_publisher,
+    custom_apps_serve_public_state, custom_apps_state, custom_apps_usage_counter,
+    custom_apps_usage_sink,
 };
 /// The cameras sink's adapter onto the world-model live feed.
 mod camera_live_feed;

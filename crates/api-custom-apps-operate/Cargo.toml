@@ -1,0 +1,52 @@
+[package]
+name = "oxy-api-custom-apps-operate"
+version.workspace = true
+authors.workspace = true
+description = "Custom Apps operate surface: the function, invocation, release and issue read-backs, Run now, the app-data browser, the data flow, the OLTP change-stream routes and the operator logs — a sibling crate mounted by oxy-server (custom-apps split C11b)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Cut out of oxy-api-custom-apps (custom-apps split C11b, 2026-12-11). Its
+# console routes are handed into that crate's `/customer-apps` guard stack by
+# oxy-server; its log reads ride the public seam. It names no other surface.
+[dependencies]
+oxy-custom-apps = { workspace = true }          # the gate, env resolve, call traces, usage reads
+oxy-custom-apps-data = { workspace = true }     # the OLTP change stream's marks and status, `OltpChangeStatus`
+oxy-custom-apps-runtime = { workspace = true }  # the `FunctionRuns` port and job triggers, the env policy
+oxy-surface-core = { workspace = true }         # the request actor, audit, the console port, sandbox refusal
+oxy-access = { workspace = true }               # the staff scope, `PlatformOperate`'s guard, the enforcer
+oxy-authn = { workspace = true }                # credentials and the token kinds
+oxy-authz = { workspace = true }
+oxy-platform = { workspace = true }             # ProcessPlatformDb, the connection
+oxy-observability = { workspace = true }        # the log store
+oxy-feature-flags = { workspace = true }
+oxy-oltp = { workspace = true }                 # the app-data browser's writer connection
+oxy-config = { workspace = true }               # the airway spec the data flow reads
+oxy-host-dispatch = { workspace = true }        # the gate's hosts
+oxy-telemetry = { workspace = true }            # the custom-app Sentry surface mark
+oxy-shared = { workspace = true }               # RouteRoleDecl
+agentic-runtime = { workspace = true }          # a function run's row and events
+oxy-airconductor = { workspace = true }         # the function-run console: its queue entry (AC1)
+migration = { workspace = true }                # the invocation failure predicate
+entity = { workspace = true }
+axum = { workspace = true }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+futures = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_urlencoded = { workspace = true }
+sourcemap = "9"
+tokio = { workspace = true }
+tokio-postgres = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
+
+[lints]
+workspace = true

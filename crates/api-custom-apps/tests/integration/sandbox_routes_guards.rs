@@ -357,3 +357,37 @@ fn the_routes_are_mounted_inside_the_console_guards() {
     in_console("custom_apps_sandboxes::planes::set)");
     in_console("custom_apps_sandboxes::reset::reset)");
 }
+
+/// The operate surface's console routes (custom-apps split C11b) arrive the way
+/// the serve and notifications pieces' do, inside `console`, which
+/// [`the_routes_are_mounted_inside_the_console_guards`] finds merged inside
+/// the stack (`oxy_server::custom_apps_console_routes` merges them;
+/// `custom_app_functions_manual_run_guards` pins that), under the same `id` name.
+#[test]
+fn the_operate_routes_arrive_in_the_console_hand_in() {
+    let operate = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../api-custom-apps-operate/src/lib.rs"),
+    )
+    .expect("read the operate piece's src/lib.rs");
+    let operate = operate
+        .lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let operate_console = &operate[operate
+        .find("pub fn console_routes(")
+        .expect("the operate piece builds its console routes")..];
+    for route in [
+        "\"/{id}/functions/{name}/runs\",",
+        "\"/{id}/invocations\",",
+        "\"/{id}/data/tables\",",
+        "\"/{id}/data/rows\",",
+        "\"/data-flow\",",
+    ] {
+        assert!(
+            operate_console.contains(route),
+            "the operate piece's console routes no longer contain {route:?}"
+        );
+    }
+}

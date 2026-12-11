@@ -14,7 +14,7 @@ use super::metrics::MetricsRow;
 use super::reads::EventRow;
 use super::rule::{self, Kind, Screen, Side, Verdict};
 use super::timeline::{self, Applied, FirstSeen, Stretch};
-use super::vitals::{MAX_SCREENS, VitalsRow};
+use oxy_custom_apps::usage_reads::{MAX_SCREENS, VitalsRow};
 
 /// What the bounded reads returned; `None` is a part that was unavailable.
 pub struct Reads {

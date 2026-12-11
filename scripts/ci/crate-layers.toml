@@ -258,6 +258,11 @@ t2 = [
   # `AppVerdicts` port (oxy-custom-apps) that oxy-server wires, so it names no
   # other custom-apps adapter.
   "oxy-api-custom-apps-launcher",
+  # oxy-api-custom-apps-operate (custom-apps split C11b): the read-backs, Run
+  # now, the app-data browser, the data flow, the OLTP change stream and the
+  # operator logs, cut out of oxy-api-custom-apps. Its console routes are handed
+  # into that crate's guard stack by oxy-server, so it names no other adapter.
+  "oxy-api-custom-apps-operate",
   "oxy-api-data-plane", "oxy-api-decision",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
@@ -325,7 +330,7 @@ analytics     = ["agentic-analytics", "oxy-api-eval"]
 automation    = ["agentic-automation", "oxy-api-automations"]
 billing       = ["oxy-usage-report", "oxy-api-billing"]
 cameras       = ["oxy-cameras", "oxy-api-cameras"]
-custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-environments", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data", "oxy-api-custom-apps-serve", "oxy-api-custom-apps-functions", "oxy-custom-apps-seed", "oxy-api-custom-apps-launcher"]
+custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-environments", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data", "oxy-api-custom-apps-serve", "oxy-api-custom-apps-functions", "oxy-custom-apps-seed", "oxy-api-custom-apps-launcher", "oxy-api-custom-apps-operate"]
 data-plane    = ["oxy-api-data-plane"]
 decision      = ["oxy-decision", "oxy-api-decision"]
 documents     = ["oxy-api-documents"]

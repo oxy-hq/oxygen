@@ -18,7 +18,8 @@
 //!
 //! And the console's port onto the function host (custom-apps split
 //! C8-prep), so the admin console names no part of the host: the app-data
-//! browser's (`oxy_api_custom_apps::admin::apps::data::AppDataStores`), whose
+//! browser's (`oxy_api_custom_apps_operate::data::AppDataStores`, custom-apps
+//! split C11b), whose
 //! one implementation, [`OltpAppDataStores`], forwards to the host's
 //! `oltp_connection::{admitted_home, writer_connection}`, so the browser
 //! decides and connects an environment's store as a function run does.
@@ -39,10 +40,10 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use oxy_api_custom_apps::admin::apps::data::{AppDataStores, HomeReadError};
 use oxy_api_custom_apps_functions::custom_apps_functions::oltp_connection::{
     self, AdmittedHomeError,
 };
+use oxy_api_custom_apps_operate::data::{AppDataStores, HomeReadError};
 use oxy_api_custom_apps_publish::custom_apps_seed_moves as seed_moves;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, OltpHome};
@@ -168,21 +169,25 @@ impl oxy_custom_apps::verdicts::AppVerdicts for ConsoleAppVerdicts {
 
 /// The console routes sibling surfaces hand into `oxy_api_custom_apps::routes`,
 /// merged there inside the console's guard stack (`/customer-apps`), where each
-/// always was: the serve surface's live tail and outbox (custom-apps split C7)
-/// and the notifications surface's "Test notifications" (notifications
-/// contracts PR4), which reads which build is live through the custom-apps
-/// `LiveBuilds` port and queues its delivery on [`crate::runtime_host::run_queue`].
-/// Neither takes router state.
-pub fn custom_apps_console_routes<S>() -> axum::Router<S>
+/// always was: the serve surface's live tail and outbox (custom-apps split C7),
+/// the notifications surface's "Test notifications" (notifications contracts
+/// PR4), which reads which build is live through the custom-apps `LiveBuilds`
+/// port and queues its delivery on [`crate::runtime_host::run_queue`], and the
+/// operate surface's read-backs, Run now, app-data browser, data flow and OLTP
+/// change stream (custom-apps split C11b), over its own state built from `state`.
+pub fn custom_apps_console_routes<S>(state: &crate::app_state::AppState) -> axum::Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
-    oxy_api_custom_apps_serve::console_routes().merge(
-        oxy_api_notifications::console_test::console_routes(
+    oxy_api_custom_apps_serve::console_routes()
+        .merge(oxy_api_notifications::console_test::console_routes(
             crate::custom_apps_contract_ports::live_builds(),
             crate::runtime_host::run_queue(),
-        ),
-    )
+        ))
+        .merge(
+            oxy_api_custom_apps_operate::console_routes(crate::custom_apps_operate_state(state))
+                .with_state(()),
+        )
 }
 
 /// [`AppDataStores`] over the function host's `oltp_connection`: the home is

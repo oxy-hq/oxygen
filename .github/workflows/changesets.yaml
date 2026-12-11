@@ -400,6 +400,10 @@ jobs:
               # home widgets and the event ingest), cut out of
               # `crates/api-custom-apps/` in custom-apps split C11a.
               - "crates/api-custom-apps-launcher/**"
+              # The staff read-backs, Run now, the app-data browser and the
+              # operator logs the canary's console reads, cut out of
+              # `crates/api-custom-apps/` in custom-apps split C11b.
+              - "crates/api-custom-apps-operate/**"
               - "crates/server/src/router/**"
               - "crates/app-core/**"
               # `ctx.notify`'s write path and home widgets, out of app-core in

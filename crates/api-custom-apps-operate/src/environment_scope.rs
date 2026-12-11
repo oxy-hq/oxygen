@@ -329,7 +329,7 @@ pub(crate) async fn admit(
 
 /// Queue a run of function `name` of `app` in `environment`, which the caller
 /// has already been admitted to ([`resolve`]). The body of
-/// `handlers::run_function_job` when `?environment=` is present.
+/// `run::run_function_job` when `?environment=` is present.
 ///
 /// `asked_by_token` is the sandbox agent token the request used, when that is
 /// its credential: it rides the task, and the worker admits it again before

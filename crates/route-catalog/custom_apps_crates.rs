@@ -78,6 +78,13 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "api-custom-apps-launcher",
         surface: true,
     },
+    // The read-backs, Run now, the app-data browser, the data flow, the OLTP
+    // change stream and the operator logs, cut out of `api-custom-apps` in
+    // custom-apps split C11b.
+    CustomAppsCrate {
+        dir: "api-custom-apps-operate",
+        surface: true,
+    },
     CustomAppsCrate {
         dir: "custom-apps",
         surface: false,

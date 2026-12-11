@@ -168,12 +168,9 @@ test("an invocation row's id is under the key the listings serialize", () => {
   // `InvocationSummary` is the row of both listings; the loop reads its id to
   // find a call it made. The held route and the run detail call the same id
   // `invocation_id`; a row calls it `id`.
-  const dto = readFileSync(
-    join(REPO, "crates/api-custom-apps/src/admin/apps/invocations.rs"),
-    "utf8"
-  );
+  const dto = readFileSync(join(REPO, "crates/api-custom-apps-operate/src/invocations.rs"), "utf8");
   const m = /pub struct InvocationSummary \{([\s\S]*?)\n\}/.exec(dto);
-  assert.ok(m, "no InvocationSummary in admin/apps/invocations.rs");
+  assert.ok(m, "no InvocationSummary in api-custom-apps-operate/src/invocations.rs");
   const fields = [...m[1].matchAll(/^\s+pub (\w+):/gm)].map((x) => x[1]);
   assert.ok(fields.includes(INVOCATION_ROW_ID), `InvocationSummary has no ${INVOCATION_ROW_ID}`);
   assert.ok(!fields.includes("invocation_id"), "the row gained invocation_id: read that instead");

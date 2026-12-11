@@ -6,7 +6,7 @@
 
 use chrono::{Duration, Utc};
 use entity::{app_builds, app_function_invocations, apps};
-use oxy_api_custom_apps::admin::apps::issues::{Issue, MAX_ISSUES, issues_of};
+use oxy_server::custom_apps_operate_door::issues::{Issue, MAX_ISSUES, issues_of};
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection, EntityTrait};
 use uuid::Uuid;
 

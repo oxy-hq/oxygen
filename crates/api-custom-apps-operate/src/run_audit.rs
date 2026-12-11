@@ -1,5 +1,5 @@
 //! The audit row of "run now" — `app.function.run_queued` — for **every**
-//! credential (`POST …/functions/{name}/runs`, `handlers::run_function_job`).
+//! credential (`POST …/functions/{name}/runs`, `run::run_function_job`).
 //!
 //! Queueing a run executes an app's code against its data and its third
 //! parties, so who asked, and with what, is on the record: one row per run

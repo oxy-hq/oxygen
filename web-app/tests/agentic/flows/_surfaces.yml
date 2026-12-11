@@ -41,7 +41,7 @@
   paths:
     - "src/pages/admin/AdminDataFlow/"
     - "src/types/dataFlow.ts"
-    - "crates/api-custom-apps/src/admin/apps/data_flow.rs"
+    - "crates/api-custom-apps-operate/src/data_flow.rs"
   flows:
     - pipeline-data-flow
 

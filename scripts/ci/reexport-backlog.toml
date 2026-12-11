@@ -194,8 +194,6 @@ allowed = [
   "oxy-api-custom-apps <- oxy_custom_apps::updates as custom_apps_updates",
   "oxy-api-custom-apps <- oxy_custom_apps::usage_airhouse as custom_apps_usage_airhouse",
   "oxy-api-custom-apps <- oxy_custom_apps::usage_reads as custom_apps_usage_reads",
-  "oxy-api-custom-apps::admin::apps::releases::vitals <- oxy_custom_apps::usage_reads::MAX_SCREENS",
-  "oxy-api-custom-apps::admin::apps::releases::vitals <- oxy_custom_apps::usage_reads::VitalsRow",
   "oxy-api-custom-apps::custom_apps_agent <- oxy_custom_apps::agent::*",
   "oxy-api-custom-apps::custom_apps_agent <- oxy_custom_apps::usage_probe::seen",
   "oxy-api-custom-apps::custom_apps_auth <- oxy_custom_apps::auth::*",

@@ -3,11 +3,11 @@
 use axum::Extension;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
-use oxy_api_custom_apps::admin::apps::releases::{ReleaseQuery, list_app_releases};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
+use oxy_server::custom_apps_operate_door::releases::{ReleaseQuery, list_app_releases};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;

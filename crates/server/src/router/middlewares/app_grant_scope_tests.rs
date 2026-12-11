@@ -69,10 +69,12 @@ fn only_four_entry_points_admit_a_sandbox_agent_token() {
     assert_eq!(
         admitting,
         [
-            "@ca/admin/logs.rs",
             // The `/fn` route's authentication (custom-apps split B5 moved it
             // out of `functions/custom_apps_functions/mod.rs`).
             "@ca/function_request.rs",
+            // The operator log reads: the operate surface's since custom-apps
+            // split C11b (`admin/logs.rs` in `oxy-api-custom-apps` before).
+            "@ca/logs.rs",
             // The serve route itself: the serve surface's crate root since
             // custom-apps split C7 (a crate root keeps its crate).
             "api-custom-apps-serve/src/lib.rs",

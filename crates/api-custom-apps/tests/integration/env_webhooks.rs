@@ -118,7 +118,7 @@ async fn deliver(t: &Tenant, environment: &str, slug: &str, key: &str) -> (Statu
         slug.to_string(),
         "hook".to_string(),
     ));
-    let runs = State(crate::custom_apps_state().function_runs);
+    let runs = State(oxy_server::custom_apps_function_runs());
     match app_function_env_webhook(runs, path, signed(key), Bytes::from_static(BODY)).await {
         Ok(status) => (status, String::new()),
         Err(refused) => refused,
@@ -127,7 +127,7 @@ async fn deliver(t: &Tenant, environment: &str, slug: &str, key: &str) -> (Statu
 
 async fn deliver_to_production(t: &Tenant, slug: &str, key: &str) -> (StatusCode, String) {
     let path = Path((t.org_slug.clone(), slug.to_string(), "hook".to_string()));
-    let runs = State(crate::custom_apps_state().function_runs);
+    let runs = State(oxy_server::custom_apps_function_runs());
     match app_function_webhook(runs, path, signed(key), Bytes::from_static(BODY)).await {
         Ok(status) => (status, String::new()),
         Err(refused) => refused,

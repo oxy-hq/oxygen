@@ -2,7 +2,7 @@
 //! functions + their manifest config, their recent invocation history, and a
 //! single function-job run's status + persisted logs. Powers the AppDetail
 //! "Functions" section (manage / debug). The write side — triggering a job — is
-//! `handlers::run_function_job` (`POST .../functions/{name}/runs`).
+//! `run::run_function_job` (`POST .../functions/{name}/runs`).
 //!
 //! All handlers are admin-gated at the router layer and DB-only (FleetOk): they
 //! read `app_functions` (the per-build registry), `app_function_invocations`

@@ -20,12 +20,12 @@ use axum::Extension;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use oxy_api_custom_apps::admin::apps::invocations::InvocationQuery;
-use oxy_api_custom_apps::admin::apps::{
-    functions as admin_functions, invocations as admin_invocations,
-};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_server::custom_apps_operate_door::invocations::InvocationQuery;
+use oxy_server::custom_apps_operate_door::{
+    functions as admin_functions, invocations as admin_invocations,
+};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::Value;
 use uuid::Uuid;

@@ -2,7 +2,7 @@
 
 use chrono::Duration;
 use entity::app_builds;
-use oxy_api_custom_apps::admin::apps::releases::{bounded, releases_of};
+use oxy_server::custom_apps_operate_door::releases::{bounded, releases_of};
 use sea_orm::{EntityTrait, FromQueryResult};
 use serde_json::Value;
 

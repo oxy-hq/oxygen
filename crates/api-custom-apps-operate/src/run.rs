@@ -14,8 +14,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use std::sync::Arc;
 use uuid::Uuid;
 
-use crate::admin::apps::dto::*;
-use crate::admin::apps::environment_scope::RunFunctionJobResponse;
+use crate::environment_scope::RunFunctionJobResponse;
 
 // `pub`: the extracted `oxy-api-partner-console` surface publishes/unpublishes a
 // client's app through these.
@@ -52,13 +51,13 @@ pub async fn run_function_job(
     // The function, and where and how to run it (`?environment=`, `?as=`).
     (Path((id, name)), Query(q)): (
         Path<(Uuid, String)>,
-        Query<crate::admin::apps::run_as_schedule::RunJobQuery>,
+        Query<crate::run_as_schedule::RunJobQuery>,
     ),
     body: axum::body::Bytes,
-) -> Result<Json<RunFunctionJobResponse>, crate::admin::apps::environment_scope::RouteError> {
+) -> Result<Json<RunFunctionJobResponse>, crate::environment_scope::RouteError> {
     let marker = marker.as_ref().map(|axum::Extension(marker)| marker);
     if let Some(run_as) = q.run_as.as_deref() {
-        let request = crate::admin::apps::run_as_schedule::ScheduleNowRequest {
+        let request = crate::run_as_schedule::ScheduleNowRequest {
             id,
             name: &name,
             environment: q.environment.as_deref(),
@@ -66,7 +65,7 @@ pub async fn run_function_job(
             body: &body,
         };
         let ports = (runs.as_ref(), lifecycle.as_ref());
-        return crate::admin::apps::run_as_schedule::queue(ports, &actor, marker, request)
+        return crate::run_as_schedule::queue(ports, &actor, marker, request)
             .await
             .map(Json);
     }
@@ -75,7 +74,7 @@ pub async fn run_function_job(
         tracing::error!("run_function_job DB connect failed: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
-    let asked = crate::admin::apps::run_audit::Asked {
+    let asked = crate::run_audit::Asked {
         actor: &actor,
         marker,
         lifecycle: lifecycle.as_ref(),
@@ -101,35 +100,35 @@ fn parse_input(body: &[u8]) -> Result<Option<serde_json::Value>, StatusCode> {
 /// No environment named is production.
 async fn run_production(
     (db, runs): (&sea_orm::DatabaseConnection, &dyn FunctionRuns),
-    asked: crate::admin::apps::run_audit::Asked<'_>,
+    asked: crate::run_audit::Asked<'_>,
     (id, name): (Uuid, &str),
     input: Option<serde_json::Value>,
-) -> Result<Json<RunFunctionJobResponse>, crate::admin::apps::environment_scope::RouteError> {
+) -> Result<Json<RunFunctionJobResponse>, crate::environment_scope::RouteError> {
     // A sandbox agent token queues a run in a sandbox it created and nowhere
     // else: refused here, in the handler, whatever the route allow-list in
     // front of it admits.
-    if crate::admin::apps::agent_scope::token_of(&asked.actor.user).is_some() {
-        return Err(crate::admin::apps::agent_scope::not_found().into());
+    if crate::agent_scope::token_of(&asked.actor.user).is_some() {
+        return Err(crate::agent_scope::not_found().into());
     }
     if let Some(marker) = asked.marker {
         machine_may_run(db, marker, id, name).await?;
     }
     let queued = run_in_production((db, runs), id, name, input).await?;
     let run = (name, queued.run_id.as_str());
-    crate::admin::apps::run_audit::run_queued_in_production(db, asked, id, run).await;
+    crate::run_audit::run_queued_in_production(db, asked, id, run).await;
     Ok(Json(queued))
 }
 
 async fn run_named_environment(
     (db, runs): (&sea_orm::DatabaseConnection, &dyn FunctionRuns),
-    asked: crate::admin::apps::run_audit::Asked<'_>,
+    asked: crate::run_audit::Asked<'_>,
     (id, name): (Uuid, &str),
     raw: &str,
     input: Option<serde_json::Value>,
-) -> Result<Json<RunFunctionJobResponse>, crate::admin::apps::environment_scope::RouteError> {
-    use crate::admin::apps::environment_scope;
+) -> Result<Json<RunFunctionJobResponse>, crate::environment_scope::RouteError> {
+    use crate::environment_scope;
     let (user, marker) = (&asked.actor.user, asked.marker);
-    let agent = crate::admin::apps::agent_scope::token_of(user);
+    let agent = crate::agent_scope::token_of(user);
     // A token scoped to another app gets one answer whether or not this id
     // exists (the scope middleware already refused it; this holds if that
     // layer is ever reordered). Then the environment is resolved BEFORE the
@@ -146,7 +145,7 @@ async fn run_named_environment(
         environment_scope::run_in_environment((db, runs), &app, &environment, name, input, agent)
             .await?;
     let run = (name, queued.run_id.as_str());
-    crate::admin::apps::run_audit::run_queued(db, asked, &app, &environment, run).await;
+    crate::run_audit::run_queued(db, asked, &app, &environment, run).await;
     Ok(Json(queued))
 }
 
@@ -184,10 +183,7 @@ async fn run_in_production(
 /// handler whose only protection is a middleware someone could reorder: the
 /// manifest check below cannot be moved up there, so this one stays down here
 /// beside it. A token with no `app_id` is not app-scoped at all and passes.
-pub(in crate::admin::apps) fn token_names_app(
-    marker: &oxy_authn::types::AppPublishTokenAuth,
-    id: Uuid,
-) -> bool {
+pub(crate) fn token_names_app(marker: &oxy_authn::types::AppPublishTokenAuth, id: Uuid) -> bool {
     marker.app_id.is_none_or(|scoped| scoped == id)
 }
 
@@ -209,7 +205,7 @@ pub(in crate::admin::apps) fn token_names_app(
 ///
 /// A staff token with no `app_id` still faces condition 2: it is a machine
 /// credential either way.
-pub(in crate::admin::apps) async fn machine_may_run(
+pub(crate) async fn machine_may_run(
     db: &sea_orm::DatabaseConnection,
     marker: &oxy_authn::types::AppPublishTokenAuth,
     id: Uuid,

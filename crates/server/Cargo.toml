@@ -105,6 +105,12 @@ oxy-api-custom-apps-launcher = { path = "../api-custom-apps-launcher" }
 # split C11c: its example-apps seam handed to the seed (`surface_seams`), its
 # `SeedPublisher` and `SeedMoves` ports implemented here over the publish saga.
 oxy-custom-apps-seed = { path = "../custom-apps-seed" }
+# The function, invocation, release and issue read-backs, Run now, the app-data
+# browser, the data flow, the OLTP change stream and the operator logs, cut out
+# of oxy-api-custom-apps in custom-apps split C11b: its console routes handed
+# into the console's guard stack (`custom_apps_console_routes`), its log reads
+# on the public seam, its state built here (`custom_apps_operate_state`).
+oxy-api-custom-apps-operate = { path = "../api-custom-apps-operate" }
 oxy-custom-apps = { workspace = true }
 oxy-custom-apps-data = { workspace = true }  # the event subscriptions' rows the publish saga's `EventReconcile` adapter writes (`custom_apps_publisher_adapters`, custom-apps split B7b)
 # The `FunctionRuns` port the custom-apps seams wire (custom-apps split C3).

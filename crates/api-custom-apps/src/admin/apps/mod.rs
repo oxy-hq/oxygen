@@ -15,42 +15,15 @@ pub mod access;
 /// The AppDetail "Activity" tab's reads and the list's "last active"
 /// column (from `custom_apps_activity`, custom-apps split C11 prep).
 pub mod activity;
-/// A sandbox agent token on the verify and read-back routes: an own sandbox
-/// is required, everything else is a not-found.
-pub(crate) mod agent_scope;
 /// Whether the app is offered for other orgs to install, and its installs.
 pub mod catalog;
 /// The staff Catalog page: built-in apps, their installs and stores (§2.6).
 pub mod catalog_console;
-/// A read-only browser of an app's own OLTP data, in one environment.
-pub mod data;
-/// The org's declared data flow: sources, pipelines, stores and apps.
-pub mod data_flow;
 mod dto;
-/// The `?environment=` parameter and who may name a non-production one.
-pub mod environment_scope;
 pub mod fleet_health;
-/// Failed production invocations across every app in scope, in a time window.
-pub mod function_failures;
-/// One function-job run read back; the promote checks poll theirs through it.
-pub(crate) mod function_run;
-pub mod functions;
 pub mod handlers;
-/// The held-write read-back of one non-production invocation.
-pub mod held_writes;
-/// The call trace of one invocation: the console's waterfall.
-pub mod invocation_calls;
-/// The fences the per-invocation read-back routes share.
-mod invocation_read;
-/// The invocation query, its DTO, and the app-wide listing.
-pub mod invocations;
-/// An app's failures grouped per `(function, fingerprint)` — the pager's key.
-pub mod issues;
 /// The list rows' `availability` field: the per-app availability reading, in one read.
 pub mod list_availability;
-/// The staff routes over an app's OLTP change stream: resync, interval, sync
-/// now and status.
-pub mod oltp_changes;
 mod ops;
 /// Which promote checks hold the app's promote to production.
 pub mod promotion_checks;
@@ -59,16 +32,7 @@ pub mod promotion_rule;
 /// `GET /{id}/publishes`: every publish attempt, failed ones included, with
 /// its stage timings.
 pub mod publishes;
-/// Each function's latest recorded traces, digested: the console's app map.
-pub mod recent_traces;
 mod registry;
-/// Production's releases over a window, each beside the one before it, and
-/// the three environments' pointer moves.
-pub mod releases;
-/// Run now `as=schedule`: a scheduled function run once as its schedule would.
-pub mod run_as_schedule;
-/// The audit row of "run now", for every credential.
-mod run_audit;
 pub mod storage;
 pub mod templates;
 /// One answer to "is this app OK?" on the list rows and launcher summaries.
@@ -137,33 +101,20 @@ where
 }
 
 /// Every admin app handler, paths relative to `/api/customer-apps`.
-pub(crate) fn router(platform: &PlatformDatabase) -> Router<CustomAppsState> {
+pub(crate) fn router() -> Router<CustomAppsState> {
     core_routes()
         .merge(console_routes())
         .merge(checks_routes())
-        // Staff only, and off a publish token's allow-list.
-        .merge(oltp_changes::routes())
-        .merge(data_flow_routes(platform))
         .merge(catalog::routes())
         .merge(catalog_console::routes())
         .merge(registry::routes())
 }
 
-/// The org's declared data flow, across its apps and Airway pipelines: the
-/// admin Data flow page. `PlatformOperate` on top of the stack, the page's gate
-/// beside Airway's, since it reads pipelines as well as apps. Platform DB only
-/// — FleetOk.
-fn data_flow_routes(platform: &PlatformDatabase) -> Router<CustomAppsState> {
-    Router::new().route(
-        "/data-flow",
-        get(data_flow::get_data_flow).route_layer(middleware::from_fn_with_state(
-            platform.clone(),
-            platform_cap_guard::require(Action::PlatformOperate),
-        )),
-    )
-}
-
-/// The registry, publish, functions, read-back, access, builds and storage routes.
+/// The registry, publish, access, builds and storage routes. The function,
+/// invocation, release and issue read-backs, Run now, the app-data browser,
+/// the data flow and the OLTP change stream are `oxy-api-custom-apps-operate`'s
+/// since custom-apps split C11b, handed into [`crate::routes`] as `console`
+/// and merged under the same guard stack.
 fn core_routes() -> Router<CustomAppsState> {
     Router::new()
         // The list wraps `handlers::list_apps` to add each row's `verdict`.
@@ -181,12 +132,6 @@ fn core_routes() -> Router<CustomAppsState> {
         // into this one in `entry::api_router`, so the two names must differ or the
         // whole router panics at construction (#3207 shipped exactly that).
         .route("/fleet-health", get(fleet_health::get_fleet_health))
-        // Failed production invocations across every app in scope, by time:
-        // what ties one platform bug to every app it broke.
-        .route(
-            "/function-failures",
-            get(function_failures::list_function_failures),
-        )
         .route(
             "/{id}",
             get(handlers::get_app)
@@ -200,54 +145,6 @@ fn core_routes() -> Router<CustomAppsState> {
         .route(
             "/{id}/promotion-rule",
             axum::routing::put(promotion_rule::set_promotion_rule),
-        )
-        // Oxy Functions management/debug surface for the AppDetail Functions
-        // section: list the app's functions + config, one function's recent
-        // invocation history, and a job run's status + logs. The write —
-        // triggering a run — is the `runs` route below.
-        // See internal-docs/customer-apps-functions.md.
-        .route("/{id}/functions", get(functions::list_functions))
-        .route(
-            "/{id}/functions/{name}/invocations",
-            get(functions::list_invocations),
-        )
-        .route(
-            "/{id}/function-runs/{run_id}",
-            get(functions::get_function_run),
-        )
-        // Read-back: every function's invocations for the app, filtered by
-        // environment and build, and what one non-production invocation's policy
-        // held instead of performing. DB reads — FleetOk.
-        .route("/{id}/invocations", get(invocations::list_app_invocations))
-        .route(
-            "/{id}/invocations/{invocation_id}/held",
-            get(held_writes::get_held_writes),
-        )
-        // Every ctx.* call one invocation made, as timed records (the
-        // console's waterfall). A DB read, like its neighbours.
-        .route(
-            "/{id}/invocations/{invocation_id}/calls",
-            get(invocation_calls::get_invocation_calls),
-        )
-        // Each function's latest recorded traces in one environment, folded to
-        // what they touched: the console's app map. One bounded DB read.
-        .route(
-            "/{id}/recent-traces",
-            get(recent_traces::list_recent_traces),
-        )
-        // The same failed invocations, one row per distinct failure. Derived
-        // on every read, production only — a DB read like its neighbours.
-        .route("/{id}/issues", get(issues::list_app_issues))
-        // Production's releases over `?days=`, each with its failure rate, route
-        // p95, Web Vitals per screen and migrations beside the release before it,
-        // and staging's and sandboxes' moves for a caller with non-production
-        // reach. Derived on every read from Postgres — FleetOk.
-        .route("/{id}/releases", get(releases::list_app_releases))
-        // Manually trigger a one-off background run of one of the app's Oxy
-        // Functions as a job (the "run now" that isn't tied to a cron schedule).
-        .route(
-            "/{id}/functions/{name}/runs",
-            post(handlers::run_function_job),
         )
         // Who may open the app. Staff-gated twin of the org's own
         // `/organizations/{id}/apps/{id}/access` — the org route needs an
@@ -346,10 +243,4 @@ fn console_routes() -> Router<CustomAppsState> {
         // not a number a sweep old.
         .route("/{id}/storage/objects", get(storage::browse))
         .route("/{id}/storage/delete", post(storage::delete_objects))
-        // An app's own OLTP data, read-only, in `?environment=`: its schema's
-        // tables, then one page of one. Gated like the function-output tail,
-        // refused under a lockdown, and audited before a result leaves.
-        .route("/{id}/data/tables", get(data::list_tables))
-        // One page (`?table=&limit=&offset=&order=&dir=`) of one table.
-        .route("/{id}/data/rows", get(data::list_rows))
 }

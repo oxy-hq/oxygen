@@ -17,15 +17,15 @@ use axum::body::Bytes;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use oxy_api_custom_apps::admin::apps::environment_scope::EnvironmentQuery;
-use oxy_api_custom_apps::admin::apps::run_as_schedule::RunJobQuery;
-use oxy_api_custom_apps::admin::apps::{functions as admin_functions, handlers};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_authz::AuthenticatedUser;
 use oxy_server::custom_apps_functions_door::app_function_executor::{
     APP_FUNCTION_KIND, AppFunctionTaskExecutor,
 };
+use oxy_server::custom_apps_operate_door::environment_scope::EnvironmentQuery;
+use oxy_server::custom_apps_operate_door::run_as_schedule::RunJobQuery;
+use oxy_server::custom_apps_operate_door::{functions as admin_functions, run as handlers};
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -69,7 +69,7 @@ async fn run_as(
     });
     let outcome = handlers::run_function_job(
         {
-            let state = crate::custom_apps_state();
+            let state = crate::operate_state();
             (
                 axum::extract::State(state.function_runs),
                 axum::extract::State(state.lifecycle),

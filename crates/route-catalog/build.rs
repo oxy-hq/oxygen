@@ -30,6 +30,7 @@ fn emit_route_catalog() {
         .to_path_buf();
     println!("cargo:rerun-if-changed=build_route_catalog.rs");
     println!("cargo:rerun-if-changed=custom_apps_crates.rs");
+    println!("cargo:rerun-if-changed=custom_apps_seeds.rs");
 
     let routes = route_catalog::collect(&repo_root, &route_catalog::DOC_DIRS);
 

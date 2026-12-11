@@ -70,7 +70,7 @@ fn validate(run_as: &str, body: &[u8]) -> Result<(), ScopeError> {
     Ok(())
 }
 
-/// Queue the run. The body of `handlers::run_function_job` when `?as=` is
+/// Queue the run. The body of `run::run_function_job` when `?as=` is
 /// present.
 pub(super) async fn queue(
     (runs, lifecycle): (&dyn FunctionRuns, &dyn AppLifecycle),
@@ -80,7 +80,7 @@ pub(super) async fn queue(
 ) -> Result<RunFunctionJobResponse, RouteError> {
     validate(request.run_as, request.body)?;
     let db = environment_scope::connect().await?;
-    if marker.is_some_and(|marker| !super::handlers::token_names_app(marker, request.id)) {
+    if marker.is_some_and(|marker| !crate::run::token_names_app(marker, request.id)) {
         return Err(StatusCode::FORBIDDEN.into());
     }
     let named = request.environment.unwrap_or_default();
@@ -89,7 +89,7 @@ pub(super) async fn queue(
     // A publish token is admitted to production alone, and runs a check there
     // and nothing else — as for the plain Run now.
     if let Some(marker) = marker {
-        super::handlers::machine_may_run(&db, marker, request.id, request.name).await?;
+        crate::run::machine_may_run(&db, marker, request.id, request.name).await?;
     }
     let asked = Asked {
         trigger: FunctionJobTrigger::ScheduleNow,

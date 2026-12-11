@@ -450,7 +450,7 @@ pub(crate) async fn environment_of_build(
 
 /// `app`'s invocations in the environment a caller was already admitted to
 /// (`None`: every environment), newest first: the slug-addressed read
-/// (`crate::admin::logs::invocations`), whose access check is the logs route's and
+/// (`crate::logs::invocations`), whose access check is the logs route's and
 /// was made before this call. `function`, `build` and `limit` mean what they
 /// mean on [`list`]; the query's own `environment` is not read here.
 pub(crate) async fn list_in_environment(

@@ -74,10 +74,7 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::middleware;
 use axum::routing::{get, post};
-use oxy_api_custom_apps::admin::apps::{
-    functions as admin_functions, guarded, handlers, held_writes, invocation_calls,
-    invocations as admin_invocations,
-};
+use oxy_api_custom_apps::admin::apps::guarded;
 use oxy_authn::middleware::{AuthState, auth_middleware};
 use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
@@ -85,6 +82,10 @@ use oxy_config::workspace_origin::OnMissing;
 use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_server::custom_apps_functions_door::app_function_executor::{
     APP_FUNCTION_KIND, AppFunctionTaskExecutor,
+};
+use oxy_server::custom_apps_operate_door::{
+    functions as admin_functions, held_writes, invocation_calls, invocations as admin_invocations,
+    run as handlers,
 };
 use oxy_server::router::middlewares::app_publish_token_scope::app_publish_token_scope_middleware;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
@@ -212,7 +213,7 @@ fn guarded_admin() -> Router {
     )
     // Run now queues through the function-runs port the mount wires, and
     // stamps a publish token's row through its console port.
-    .with_state(crate::custom_apps_state());
+    .with_state(crate::operate_state());
     Router::new().nest("/api/customer-apps", apps)
 }
 

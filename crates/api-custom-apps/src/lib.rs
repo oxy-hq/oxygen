@@ -1,9 +1,8 @@
-//! Custom Apps HTTP surface: the staff console and logs
-//! — what is left of the custom-app vertical's one surface crate
-//! after its pieces were cut out as siblings `oxy-server` mounts. `sourcemap`
-//! links into this crate and the one binary that composes it, not into
-//! `oxy-app` and every one of its test binaries; V8 went with the functions
-//! surface (custom-apps split C8).
+//! Custom Apps HTTP surface: the staff console — what is left of the
+//! custom-app vertical's one surface crate after its pieces were cut out as
+//! siblings `oxy-server` mounts. V8 went with the functions surface
+//! (custom-apps split C8), and `sourcemap` with the operate surface
+//! (custom-apps split C11b).
 //!
 //! - The `/customer-apps/{*path}` route that serves a published bundle, the
 //!   client it injects, its beacon, health, the custom-domain handoff and the
@@ -11,13 +10,16 @@
 //!   sibling `oxy-server` mounts; the tail's console routes arrive in
 //!   [`routes`] as `console`, beside the notifications surface's "Test
 //!   notifications" (`oxy_api_notifications::console_test`).
-//! - [`logs`]: `/customer-apps/{org}/{app}/logs`, `/errors`
-//!   ([`sourcemap`] resolves an error's stack for `/errors`).
+//! - The function, invocation, release and issue read-backs, Run now, the
+//!   app-data browser, the data flow, the OLTP change-stream routes and the
+//!   operator logs (`/customer-apps/{org}/{app}/logs`, `/errors`) are
+//!   `oxy-api-custom-apps-operate`'s since custom-apps split C11b, a sibling
+//!   this crate does not name: its console routes arrive in [`routes`] as
+//!   `console`, and its log reads ride the public seam beside [`public_routes`].
 //! - The Oxy Functions host, its V8 runtime, the queued function job and the
 //!   provider webhooks are `oxy-api-custom-apps-functions`' since custom-apps
 //!   split C8, a sibling `oxy-server` mounts; the console reaches the host
-//!   through the ports it owns (`admin::apps::data::AppDataStores` and the
-//!   state's `InboxWriter`).
+//!   through the operate surface's `AppDataStores` port.
 //! - Publish, promote and rollback are `oxy-api-custom-apps-publish`'s
 //!   (custom-apps split C10b), a sibling this crate does not name: its routes
 //!   arrive in [`routes`] as [`PublishRoutes`]. The environments (sandboxes,
@@ -82,7 +84,7 @@ pub use usage::{availability, open_builds};
 // Every grouped module at the root, where its paths have always been.
 pub use admin::{
     catalog_installs, custom_app_template, custom_apps_scaffold, custom_apps_usage_backfill,
-    custom_apps_usage_purge, custom_domains_admin, logs, sourcemap,
+    custom_apps_usage_purge, custom_domains_admin,
 };
 // The agent ask, its run stream, the automation run, the bundle's thread
 // history and the data plane's query twins are `oxy-api-custom-apps-agent`'s
@@ -244,8 +246,7 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 ///
 /// The custom-app admin surface, and the ONE registration of the admin app
 /// handlers: [`admin::apps::router`] (create / list / get / update / delete,
-/// publish, functions, read-back, issues, access, builds, rollback, batch,
-/// templates, storage) plus the sibling modules' routes below, all behind the
+/// publish, access, builds, rollback, batch, templates, storage) plus the sibling modules' routes below, all behind the
 /// single [`admin::apps::guarded`] stack. Gated by `PlatformApps`, not by
 /// OXY_OWNER, so an App Operator can run the lifecycle without org or billing
 /// access.
@@ -259,9 +260,11 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 /// `console` are the console routes sibling surfaces hand in, built by
 /// `oxy-server` (`custom_apps_console_routes`) and merged under the same guard
 /// stack, in the same place: the live tail and the outbox
-/// (`oxy_api_custom_apps_serve::console_routes`, custom-apps split C7) and
+/// (`oxy_api_custom_apps_serve::console_routes`, custom-apps split C7),
 /// "Test notifications" (`oxy_api_notifications::console_test`, notifications
-/// contracts PR4).
+/// contracts PR4) and the operate surface's read-backs, Run now, app-data
+/// browser, data flow and OLTP change stream
+/// (`oxy_api_custom_apps_operate::console_routes`, custom-apps split C11b).
 pub fn routes(
     state: CustomAppsState,
     checks: BuildCheckRoutes,
@@ -275,7 +278,7 @@ pub fn routes(
         .nest(
             "/customer-apps",
             admin::apps::guarded(
-                admin::apps::router(platform)
+                admin::apps::router()
                     .merge(activity_routes())
                     // The promote checks' console routes: one build's checks,
                     // their next attempt, a kept file and the seen mark
@@ -429,11 +432,11 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// handoff sit beside this tree on the same public seam since custom-apps
 /// split C7: they are `oxy-api-custom-apps-serve`'s `public_routes`.
 ///
-/// Per-app debuggability — persisted Oxy Function output, and browser errors
-/// with source maps applied server-side — has the same inline AUTHENTICATION as
-/// its neighbours, but a narrower AUTHORIZATION: both call `require_app_admin`,
-/// because function log output is what the author printed while debugging, not
-/// the app's own data that every org member may already see.
+/// Per-app debuggability — persisted Oxy Function output, browser errors with
+/// source maps applied server-side and the slug-keyed invocations — is
+/// `oxy-api-custom-apps-operate`'s since custom-apps split C11b
+/// (`public_routes` there), merged beside this tree on the same public seam by
+/// `oxy-server`.
 ///
 /// The provider webhooks that queue a function run are
 /// `oxy-api-custom-apps-functions`' since custom-apps split C8 (`public_routes`
@@ -445,21 +448,6 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
 /// `state` is applied inside (domain S1).
 pub fn public_routes(state: CustomAppsState) -> Router {
     Router::new()
-        .route(
-            "/customer-apps/{org_slug}/{app_slug}/logs",
-            get(logs::get_logs),
-        )
-        .route(
-            "/customer-apps/{org_slug}/{app_slug}/errors",
-            get(logs::get_errors),
-        )
-        // The app's recorded function invocations, by slug, behind the `/logs`
-        // gate (app admin; non-production also needs non-production reach).
-        // Metadata only — see `logs::invocations`.
-        .route(
-            "/customer-apps/{org_slug}/{app_slug}/invocations",
-            get(logs::invocations::get_invocations),
-        )
         // The trusted-publishing OIDC exchange is `oxy-api-custom-apps-publish`'s
         // since custom-apps split C10b, merged beside this tree on the same
         // public seam by `oxy-server`.
@@ -517,16 +505,11 @@ pub fn admin_routes(state: CustomAppsState) -> Router {
 }
 
 /// Every route [`public_routes`] mounts, and which pod may serve it. All FleetOk:
-/// logs are ClickHouse reads plus
-/// build-store maps, and the rest are Postgres and the secret store, which every
-/// replica has — declared explicitly because the type gate
+/// Postgres and the secret store, which every replica has — declared explicitly because the type gate
 /// `RoleRouter::route_fleet` used to provide does not reach across the crate
 /// line. Paths are absolute: the public seam merges this crate at the `/api` root.
 pub fn public_route_roles() -> &'static [RouteRoleDecl] {
     const ROLES: &[RouteRoleDecl] = &[
-        fleet("/customer-apps/{org_slug}/{app_slug}/logs"),
-        fleet("/customer-apps/{org_slug}/{app_slug}/errors"),
-        fleet("/customer-apps/{org_slug}/{app_slug}/invocations"),
         fleet("/apps/{org_slug}/{app_slug}/build-config"),
         fleet("/org-for-project/{project_id}"),
     ];

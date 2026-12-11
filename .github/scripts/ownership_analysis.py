@@ -66,6 +66,9 @@ AREAS = [
     # The launcher, cut out of crates/api-custom-apps/ in custom-apps split
     # C11a: the same area it counted toward there.
     ("crates/api-custom-apps-launcher",                   "Custom Apps — serve"),
+    # The operate surface, cut out of crates/api-custom-apps/ in custom-apps
+    # split C11b: the same area it counted toward there.
+    ("crates/api-custom-apps-operate",                    "Custom Apps — serve"),
     # Pre-lift path of what moved into crates/api-custom-apps/.
     ("crates/app/src/server/api/custom_apps_serve",       "Custom Apps — serve"),
     ("crates/app/src/server/api/custom_apps_functions",   "Custom Apps — functions"),

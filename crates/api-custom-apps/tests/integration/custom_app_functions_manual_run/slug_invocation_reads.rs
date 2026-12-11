@@ -17,7 +17,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::routing::get;
-use oxy_api_custom_apps::logs::invocations as slug_invocations;
+use oxy_server::custom_apps_operate_door::logs::invocations as slug_invocations;
 use serde_json::Value;
 use tower::ServiceExt;
 

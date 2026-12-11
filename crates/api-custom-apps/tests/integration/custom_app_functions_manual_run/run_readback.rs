@@ -18,9 +18,9 @@ use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use oxy_airconductor::task_queue::DurableTaskQueue;
-use oxy_api_custom_apps::admin::apps::functions as admin_functions;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
+use oxy_server::custom_apps_operate_door::functions as admin_functions;
 use serde_json::Value;
 use uuid::Uuid;
 

@@ -5,7 +5,7 @@ authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
 # tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
-description = "Custom Apps HTTP surface: the staff console, the launcher reads and logs — a sibling crate mounted by oxy-server"
+description = "Custom Apps HTTP surface: the staff console — a sibling crate mounted by oxy-server"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -30,8 +30,6 @@ oxy-notifications-contracts = { workspace = true }
 oxy-host-dispatch = { workspace = true }  # the console's hosts and the custom-app host dispatch
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
 oxy-custom-apps = { workspace = true }    # the serve resolver, build store, caches, usage queue
-oxy-custom-apps-data = { workspace = true }  # app events (envelope, catalogue, event store) and the OLTP change stream's provenance and marks (custom-apps split C2)
-oxy-custom-apps-runtime = { workspace = true }  # the environment policy, log line, live tail producer, FunctionRuns port and job triggers (custom-apps split C3)
 # The workspace ports (`FunctionProjectContext::workspace`, depth G4c).
 oxy-config = { workspace = true }
 oxy-authn = { workspace = true }           # credentials and the token kinds
@@ -52,8 +50,6 @@ serde = { workspace = true }
 # `raw_value`: the change stream relay keeps each row-image value as its JSON
 # lexeme, so a wide `numeric` keeps every digit (`oltp_changes::relay::render`).
 serde_json = { workspace = true, features = ["raw_value"] }
-# Applies the build's source maps to a browser error's stack (`sourcemap`).
-sourcemap = "9"
 tokio = { workspace = true }
 tracing = { workspace = true }
 urlencoding = { workspace = true }
@@ -69,9 +65,7 @@ airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", 
 oxy-oltp = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }
-oxy-airconductor = { workspace = true }  # the function-run queue console: the queue entry (AC1)
 oxy-tenancy = { workspace = true }
-migration = { workspace = true }
 async-trait = { workspace = true }
 futures = { workspace = true }
 serde_yaml = { workspace = true }
@@ -89,7 +83,6 @@ tar = { workspace = true }
 flate2 = { workspace = true }
 base64 = { workspace = true, features = ["std"] }
 regex = { workspace = true }
-serde_urlencoded = { workspace = true }
 slugify = { workspace = true }
 sentry = { workspace = true }
 dirs = { workspace = true }
@@ -100,6 +93,15 @@ oxy-git = { workspace = true } # GitHubAppAuth
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+# The tests' queue (`DurableTaskQueue`) and the read plane's TLS setting. The
+# function-run console that named it in `src` left for oxy-api-custom-apps-operate
+# (custom-apps split C11b).
+oxy-airconductor = { workspace = true }
+# Used by the integration group only since the operate surface left
+# (custom-apps split C11b).
+oxy-custom-apps-data = { workspace = true }  # app events (envelope, catalogue, event store) and the OLTP change stream's provenance and marks (custom-apps split C2)
+oxy-custom-apps-runtime = { workspace = true }  # the environment policy, log line, live tail producer, FunctionRuns port and job triggers (custom-apps split C3)
+migration = { workspace = true }
 # What the functions host brought and only the tests still use since the host
 # left for oxy-api-custom-apps-functions (custom-apps split C8): the engines the
 # warehouse-write cases drive, the read plane's SQL check, the trace capture.

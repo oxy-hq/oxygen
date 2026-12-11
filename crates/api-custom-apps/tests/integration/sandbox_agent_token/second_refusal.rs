@@ -19,10 +19,10 @@ use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use axum::routing::post;
 use axum::{Router, middleware};
-use oxy_api_custom_apps::admin::apps::handlers::run_function_job;
 use oxy_authn::middleware::{AuthState, auth_middleware};
 use oxy_authn::token::SandboxAgent;
 use oxy_server::custom_apps_functions_door::custom_apps_functions::seam::FunctionQueryExecutor;
+use oxy_server::custom_apps_operate_door::run::run_function_job;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{
     PublishError, PublishTarget, publish_handler,
 };
@@ -216,7 +216,7 @@ async fn a_production_run_is_refused_with_no_allow_list_in_front() {
         // stamps a publish token's row through its console port.
         let router = Router::new()
             .route(path, post(run_function_job))
-            .with_state(crate::custom_apps_state());
+            .with_state(crate::operate_state());
         let (status, body) = sent(authenticated(router), request).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{query:?}: {body}");
     }

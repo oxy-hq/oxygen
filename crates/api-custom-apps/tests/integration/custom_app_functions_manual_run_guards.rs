@@ -154,8 +154,11 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
          `block_admin_while_acting`, `enforce_app_scope`, `PlatformApps` and the \
          owner-or-app-admin guard, in that order"
     );
+    // The read-backs and Run now are `oxy-api-custom-apps-operate`'s since
+    // custom-apps split C11b, handed into the console's guard stack below.
+    let operate = code("crates/api-custom-apps-operate/src/lib.rs");
     for route in [
-        format!(".route(\"{RUNS_ROUTE}\",post(handlers::run_function_job))"),
+        format!(".route(\"{RUNS_ROUTE}\",post(run::run_function_job))"),
         format!(".route(\"{RUN_DETAIL_ROUTE}\",get(functions::get_function_run))"),
         format!(".route(\"{FUNCTIONS_ROUTE}\",get(functions::list_functions))"),
         format!(".route(\"{FUNCTION_INVOCATIONS_ROUTE}\",get(functions::list_invocations))"),
@@ -164,9 +167,9 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
         format!(".route(\"{CALLS_ROUTE}\",get(invocation_calls::get_invocation_calls))"),
     ] {
         assert!(
-            between(&apps, "fncore_routes(", "fnconsole_routes(").contains(&route),
-            "`admin::apps::core_routes()` no longer registers `{route}`; the manual-run tests \
-             exercise a path production does not serve"
+            fn_body(&operate, "console_routes").contains(&route),
+            "`oxy_api_custom_apps_operate::console_routes()` no longer registers `{route}`; the \
+             manual-run tests exercise a path production does not serve"
         );
     }
 
@@ -175,9 +178,8 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
     // router mounts neither it nor `/admin/apps`.
     let lib = code("crates/api-custom-apps/src/lib.rs");
     assert!(
-        fn_body(&lib, "routes").contains(
-            ".nest(\"/customer-apps\",admin::apps::guarded(admin::apps::router(platform)"
-        ),
+        fn_body(&lib, "routes")
+            .contains(".nest(\"/customer-apps\",admin::apps::guarded(admin::apps::router()"),
         "the `/customer-apps` nest of `oxy_api_custom_apps::routes()` is no longer \
          `admin::apps::guarded(admin::apps::router()…)`"
     );
@@ -189,25 +191,33 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
     let seams = code("crates/server/src/custom_apps_seams.rs");
     let api_routes = fn_body(&seams, "custom_apps_api_routes");
     let builds_routes = api_routes.contains("letenvironments=custom_apps_environment_routes(state);")
+        && api_routes
+            .contains("letconsole=crate::custom_apps_console_ports::custom_apps_console_routes(state);")
         && api_routes.contains("letstate=custom_apps_state(state);")
         && api_routes.contains(
             "letpublish=crate::custom_apps_console_ports::custom_apps_publish_routes(state.publisher.clone());",
         )
         && api_routes.contains(
-            "oxy_api_custom_apps::routes(state,custom_apps_build_check_routes(),environments,publish,crate::custom_apps_console_ports::custom_apps_console_routes())",
+            "oxy_api_custom_apps::routes(state,custom_apps_build_check_routes(),environments,publish,console)",
         );
     // The console router handed in is the siblings' hand-in one, and only it:
-    // the serve surface's live tail and outbox and the notifications
-    // surface's "Test notifications" (notifications contracts PR4).
+    // the serve surface's live tail and outbox, the notifications surface's
+    // "Test notifications" (notifications contracts PR4) and the operate
+    // surface's read-backs and Run now (custom-apps split C11b).
     let ports = code("crates/server/src/custom_apps_console_ports.rs");
-    let console = between(&ports, "pubfncustom_apps_console_routes<S>()", "}");
+    let console = between(
+        &ports,
+        "pubfncustom_apps_console_routes<S>(state:&crate::app_state::AppState)",
+        "}",
+    );
     assert!(
         console.ends_with(
-            "{oxy_api_custom_apps_serve::console_routes().merge(oxy_api_notifications::console_test::console_routes(crate::custom_apps_contract_ports::live_builds(),crate::runtime_host::run_queue()))"
+            "{oxy_api_custom_apps_serve::console_routes().merge(oxy_api_notifications::console_test::console_routes(crate::custom_apps_contract_ports::live_builds(),crate::runtime_host::run_queue())).merge(oxy_api_custom_apps_operate::console_routes(crate::custom_apps_operate_state(state)).with_state(()))"
         ),
         "`custom_apps_console_ports::custom_apps_console_routes` no longer hands the console \
          exactly the serve surface's console routes merged with the notifications surface's \
-         (`oxy_api_notifications::console_test::console_routes`)"
+         (`oxy_api_notifications::console_test::console_routes`) and the operate surface's \
+         (`oxy_api_custom_apps_operate::console_routes`)"
     );
     let state_seams = code("crates/server/src/state_seams.rs");
     let mounted = between(&state_seams, "api:&[", "]")
@@ -337,15 +347,15 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
 /// handlers on the same paths.
 #[test]
 fn the_log_route_the_readback_test_copies_still_matches_production() {
-    let public = code("crates/api-custom-apps/src/lib.rs");
+    let public = code("crates/api-custom-apps-operate/src/lib.rs");
     assert!(
         public.contains(&format!(".route(\"{LOGS_ROUTE}\",get(logs::get_logs))")),
-        "`oxy-api-custom-apps` no longer mounts `logs::get_logs` on `{LOGS_ROUTE}`; \
+        "`oxy-api-custom-apps-operate` no longer mounts `logs::get_logs` on `{LOGS_ROUTE}`; \
          the read-back test exercises a path production does not serve"
     );
     assert!(
         public.contains(&format!(".route(\"{ERRORS_ROUTE}\",get(logs::get_errors))")),
-        "`oxy-api-custom-apps` no longer mounts `logs::get_errors` on `{ERRORS_ROUTE}`; \
+        "`oxy-api-custom-apps-operate` no longer mounts `logs::get_errors` on `{ERRORS_ROUTE}`; \
          the read-back test exercises a path production does not serve"
     );
     let copy = code(
@@ -363,12 +373,12 @@ fn the_log_route_the_readback_test_copies_still_matches_production() {
 /// `public_routes`, and it authenticates in its handler.
 #[test]
 fn the_slug_invocation_route_the_test_copies_still_matches_production() {
-    let public = code("crates/api-custom-apps/src/lib.rs");
+    let public = code("crates/api-custom-apps-operate/src/lib.rs");
     assert!(
         public.contains(&format!(
             ".route(\"{SLUG_INVOCATIONS_ROUTE}\",get(logs::invocations::get_invocations))"
         )),
-        "`oxy-api-custom-apps` no longer mounts `logs::invocations::get_invocations` on \
+        "`oxy-api-custom-apps-operate` no longer mounts `logs::invocations::get_invocations` on \
          `{SLUG_INVOCATIONS_ROUTE}`; the read test exercises a path production does not serve"
     );
     let copy = code(

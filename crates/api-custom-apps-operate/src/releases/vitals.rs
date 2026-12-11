@@ -11,7 +11,7 @@ use oxy_custom_apps::usage_reads::{self, VitalsStretch};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-pub use oxy_custom_apps::usage_reads::{MAX_SCREENS, VitalsRow};
+use oxy_custom_apps::usage_reads::VitalsRow;
 
 use super::metrics::{BUDGET, STATEMENT_TIMEOUT_MS};
 use super::timeline::Stretch;
@@ -20,7 +20,7 @@ use super::timeline::Stretch;
 /// Postgres, which then still has the whole [`BUDGET`].
 const AIRHOUSE_SHARE: Duration = Duration::from_secs(2);
 
-/// Every release's screens, up to [`MAX_SCREENS`] each, plus one more where
+/// Every release's screens, up to [`MAX_SCREENS`](oxy_custom_apps::usage_reads::MAX_SCREENS) each, plus one more where
 /// there are more (`rank > MAX_SCREENS`), which the caller reports as a count.
 /// `None`: the read failed or ran out of time.
 pub async fn release_vitals(

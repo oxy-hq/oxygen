@@ -2599,7 +2599,7 @@ metric = "abc"
 value = 43.520110293977886
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/environment_scope.rs"
+path = "crates/api-custom-apps-operate/src/environment_scope.rs"
 qualified = "run_in_environment"
 metric = "nargs"
 value = 6.0
@@ -2623,19 +2623,19 @@ metric = "abc"
 value = 55.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/recent_traces.rs"
+path = "crates/api-custom-apps-operate/src/recent_traces.rs"
 qualified = "read"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/releases/rule.rs"
+path = "crates/api-custom-apps-operate/src/releases/rule.rs"
 qualified = "vital"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/releases/rule.rs"
+path = "crates/api-custom-apps-operate/src/releases/rule.rs"
 qualified = "vitals_rule"
 metric = "cognitive"
 value = 18.0
@@ -3625,13 +3625,13 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/sourcemap.rs"
+path = "crates/api-custom-apps-operate/src/sourcemap.rs"
 qualified = "resolve_stack"
 metric = "abc"
 value = 40.64480286580315
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/sourcemap.rs"
+path = "crates/api-custom-apps-operate/src/sourcemap.rs"
 qualified = "resolve_stack"
 metric = "cognitive"
 value = 22.0

@@ -22,7 +22,6 @@ use axum::routing::{MethodRouter, delete, patch, post, put};
 use oxy_api_custom_apps::admin::app_publish_tokens as publish_tokens;
 use oxy_api_custom_apps::admin::apps::access::set_app_access;
 use oxy_api_custom_apps::admin::apps::handlers as admin;
-use oxy_api_custom_apps::admin::apps::oltp_changes;
 use oxy_api_custom_apps::admin::apps::promotion_checks::set_promotion_checks;
 use oxy_api_custom_apps::admin::apps::promotion_rule::set_promotion_rule;
 use oxy_api_custom_apps::admin::apps::storage;
@@ -30,6 +29,7 @@ use oxy_api_custom_apps::custom_apps_agent_refusal::REFUSED_WRITES;
 use oxy_api_custom_apps::custom_domains_admin as domains;
 use oxy_server::custom_apps_environments_door::custom_apps_env_schedules::handlers as env_schedules;
 use oxy_server::custom_apps_notifications_door::console_test as test_notification;
+use oxy_server::custom_apps_operate_door::oltp_changes;
 use oxy_server::custom_apps_publish_door::custom_apps_promote::handlers as promote;
 use oxy_server::custom_apps_publish_door::custom_apps_publish_oidc::{
     delete_publisher, register_publisher,
@@ -63,6 +63,22 @@ fn write(
         handler: Router::new()
             .route(path, handler)
             .with_state(crate::custom_apps_state()),
+    }
+}
+
+/// [`write`] for a handler of `oxy-api-custom-apps-operate` (custom-apps split
+/// C11b), over that surface's state as the seam builds it.
+fn operate_write(
+    method: &'static str,
+    path: &'static str,
+    handler: MethodRouter<oxy_server::custom_apps_operate_door::OperateState>,
+) -> Write {
+    Write {
+        method,
+        path,
+        handler: Router::new()
+            .route(path, handler)
+            .with_state(crate::operate_state()),
     }
 }
 
@@ -212,17 +228,17 @@ fn fixed_state_writes() -> Vec<Write> {
             "/customer-apps/{id}/storage/delete",
             post(storage::delete_objects),
         ),
-        write(
+        operate_write(
             "POST",
             "/customer-apps/{id}/oltp-changes/resync",
             post(oltp_changes::resync),
         ),
-        write(
+        operate_write(
             "PUT",
             "/customer-apps/{id}/oltp-changes/interval",
             put(oltp_changes::set_interval),
         ),
-        write(
+        operate_write(
             "POST",
             "/customer-apps/{id}/oltp-changes/sync",
             post(oltp_changes::sync),

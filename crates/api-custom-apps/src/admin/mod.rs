@@ -30,9 +30,5 @@ pub mod custom_apps_usage_purge;
 // `oxy-api-custom-apps-launcher`'s since custom-apps split C11a.
 /// The console's custom-domain routes and the session port implementation they use.
 pub mod custom_domains_admin;
-/// The operator read side of per-app debuggability: `/logs`, `/errors` and the
-/// slug-keyed `/invocations` listing, moved from `serve` (domain CA8b, 2026-12-06).
-pub mod logs;
-// Source-map resolution for `/errors`, its only caller (custom-apps split
-// C7-prep; it sat in `serve` with the route that refuses to serve a map).
-pub mod sourcemap;
+// The operator log reads (`logs`) and their source maps (`sourcemap`) are
+// `oxy-api-custom-apps-operate`'s since custom-apps split C11b.

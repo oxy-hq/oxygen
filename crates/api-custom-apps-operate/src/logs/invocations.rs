@@ -45,9 +45,7 @@ use oxy_custom_apps::env_resolve::may_open_non_production;
 use oxy_custom_apps::usage_probe::{UsageCounter, UsageProbe};
 use std::sync::Arc;
 
-use crate::admin::apps::invocations::{
-    InvocationQuery, environment_of_build, list_in_environment, rejected,
-};
+use crate::invocations::{InvocationQuery, environment_of_build, list_in_environment, rejected};
 
 /// The route template an API token's read is counted under.
 const INVOCATIONS_ROUTE: &str = "/api/customer-apps/{org_slug}/{app_slug}/invocations";

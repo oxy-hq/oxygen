@@ -8,7 +8,7 @@ use oxy_custom_apps_data::oltp_changes::status::HoldStatus;
 /// `customer-apps/examples/lease-desk/oxy-app.json`, the example the relay's
 /// end-to-end tests publish.
 const LEASE_DESK_EXAMPLE: &str =
-    include_str!("../../../../../../../customer-apps/examples/lease-desk/oxy-app.json");
+    include_str!("../../../../../customer-apps/examples/lease-desk/oxy-app.json");
 
 /// The example as a promote records it: its manifest, and one function row
 /// per `functions` entry.

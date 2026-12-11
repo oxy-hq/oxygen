@@ -110,5 +110,5 @@ function through the serve route and runs the relay. It checks the history,
 the current state, the excluded column, and the app beside a second app in the
 same org.
 
-`crates/api-custom-apps/src/admin/apps/data_flow/tests/lease_desk_example.rs`
+`crates/api-custom-apps-operate/src/data_flow/tests/lease_desk_example.rs`
 draws this directory's manifest on the data flow map.

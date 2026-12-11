@@ -6,7 +6,7 @@
 
 use chrono::{DateTime, Duration, Utc};
 use entity::{app_builds, app_function_invocations, apps, org_billing, organizations, workspaces};
-use oxy_api_custom_apps::admin::apps::function_failures::{
+use oxy_server::custom_apps_operate_door::function_failures::{
     Cursor, FailuresPage, Request, failed_rows_query, failures,
 };
 use sea_orm::{

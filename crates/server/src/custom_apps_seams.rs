@@ -303,9 +303,27 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         platform: state.platform_db.clone(),
         publisher: custom_apps_publisher(),
         usage_sink: custom_apps_usage_sink(),
-        function_runs: custom_apps_function_runs(),
         lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
         domain_routes: custom_apps_domain_routes(),
+        task_queue: crate::runtime_host::task_queue(),
+    }
+}
+
+/// `oxy-api-custom-apps-operate`'s state (domain S1, custom-apps split C11b):
+/// the platform database port its data-flow layer reads, the function
+/// runtime's run trigger (`QueuedFunctionRuns`) Run now queues through, the
+/// console port (`app_lifecycle`) that stamps a publish token's run, the usage
+/// sink the release read-back's Web Vitals come from, the API-token usage
+/// counter the log reads charge, the OLTP change stream relay's port
+/// (`PlatformOltpChangeStatus`) and the app-data browser's port
+/// (`app_data_stores`). Public so the surface's tests build the state the
+/// mount builds.
+pub fn custom_apps_operate_state(state: &AppState) -> oxy_api_custom_apps_operate::OperateState {
+    oxy_api_custom_apps_operate::OperateState {
+        platform: state.platform_db.clone(),
+        function_runs: custom_apps_function_runs(),
+        lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
+        usage_sink: custom_apps_usage_sink(),
         usage_counter: custom_apps_usage_counter(),
         oltp_status: Arc::new(
             oxy_api_custom_apps_data::oltp_changes::PlatformOltpChangeStatus {
@@ -313,7 +331,6 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
             },
         ),
         app_data: crate::custom_apps_console_ports::app_data_stores(),
-        task_queue: crate::runtime_host::task_queue(),
     }
 }
 
@@ -457,6 +474,7 @@ pub fn custom_apps_api_routes(state: &AppState) -> Router {
     // console in custom-apps split C11a: merged beside it, under the same
     // layer, as they were inside it.
     let launcher = oxy_api_custom_apps_launcher::routes(custom_apps_launcher_state(state));
+    let console = crate::custom_apps_console_ports::custom_apps_console_routes(state);
     let state = custom_apps_state(state);
     let publish =
         crate::custom_apps_console_ports::custom_apps_publish_routes(state.publisher.clone());
@@ -465,7 +483,7 @@ pub fn custom_apps_api_routes(state: &AppState) -> Router {
         custom_apps_build_check_routes(),
         environments,
         publish,
-        crate::custom_apps_console_ports::custom_apps_console_routes(),
+        console,
     )
     .merge(launcher)
     .layer(axum::Extension(semantic_pinner()))
@@ -505,6 +523,10 @@ pub fn custom_apps_public_routes(state: &AppState) -> Router {
             oxy_api_custom_apps_launcher::public_routes(custom_apps_launcher_state(state))
                 .with_state(()),
         )
+        // The operator log reads (custom-apps split C11b).
+        .merge(oxy_api_custom_apps_operate::public_routes(
+            custom_apps_operate_state(state),
+        ))
         .merge(oxy_api_custom_apps_data::public_routes(
             crate::runtime_host::task_queue(),
         ))
@@ -558,6 +580,7 @@ pub fn custom_apps_public_route_roles()
     oxy_api_custom_apps::public_route_roles()
         .iter()
         .chain(oxy_api_custom_apps_launcher::public_route_roles())
+        .chain(oxy_api_custom_apps_operate::public_route_roles())
         .chain(oxy_api_custom_apps_data::public_route_roles())
         .chain(crate::custom_apps_console_ports::custom_apps_publish_public_route_roles())
         .chain(oxy_api_custom_apps_serve::public_route_roles())
