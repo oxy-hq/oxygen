@@ -567,27 +567,27 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_FUNCTION_MAX_CONCURRENCY",
-        "@ca/custom_apps_functions/limits.rs",
+        "@ca/function_limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_ORG_CONCURRENCY",
-        "@ca/custom_apps_functions/limits.rs",
+        "@ca/function_limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_CHAIN_IN_FLIGHT",
-        "@ca/custom_apps_functions/limits.rs",
+        "@ca/custom_apps_functions/call_limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_NESTED_CONCURRENCY",
-        "@ca/custom_apps_functions/limits.rs",
+        "@ca/custom_apps_functions/call_limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
         "OXY_FUNCTION_MAX_ORG_NESTED_CONCURRENCY",
-        "@ca/custom_apps_functions/limits.rs",
+        "@ca/custom_apps_functions/call_limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (
@@ -597,7 +597,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_FUNCTION_QUEUE_BUDGET_SECS",
-        "@ca/custom_apps_functions/limits.rs",
+        "@ca/function_limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

@@ -160,7 +160,10 @@ fn run_child_lingering(case: &str, heap_mb: &str, v8_flags: Option<&str>, linger
         .env(LINGER_ENV, linger_s.to_string())
         // One permit per org, so the follow-up call on the same org proves
         // whether the stuck isolate still holds one.
-        .env(super::super::limits::MAX_ORG_CONCURRENCY_ENV, "1")
+        .env(
+            oxy_custom_apps_runtime::function_limits::MAX_ORG_CONCURRENCY_ENV,
+            "1",
+        )
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     match v8_flags {

@@ -36,12 +36,16 @@
 //! - [`function_host`], [`function_ctx`], [`isolate_heap`], and the read
 //!   plane's [`read_plane::class`] and [`read_plane::recorder`]: the function
 //!   ABI, what the V8 runtime, the function host and the functions surface all
-//!   name and none of them owns (custom-apps functions split F1).
+//!   name and none of them owns (custom-apps functions split F1); and
+//!   [`app_calls`], `ctx.apps.call`'s port, which the host asks and the
+//!   surface answers (F2).
 
+pub mod app_calls;
 pub mod env_policy;
 pub mod failure_signal;
 pub mod function_ctx;
 pub mod function_host;
+pub mod function_limits;
 pub mod function_manifest;
 pub mod function_runs;
 pub mod function_trigger;

@@ -15,7 +15,8 @@
 //! chain's person when there is one (`ctx.user` is that person, their
 //! credential's ceiling included, with their role, teams and reach resolved
 //! again for the callee's app), after `Action::AppCall` asks whether they may
-//! open the target app ([`ProjectFunctionHost::authorize_target`]); a chain with
+//! open the target app (asked by the run's [`AppCalls`], at the functions
+//! surface, `call_run`); a chain with
 //! no person (a schedule, an event, a send delivered as the system) runs it as
 //! the system. A send delivered as its sender (`host::apps_send`) is such a
 //! chain's person too. The callee sees `ctx.caller` for attribution. It is admitted only if it is
@@ -28,7 +29,7 @@
 //!
 //! **Capacity.** A callee runs on its root's admission and takes no org or
 //! global permit: its caller takes it a nested permit and a slot in the chain
-//! (`limits`). Only a root caller waits for either, up to its budget; a callee
+//! (`call_limits`, the run's [`AppCalls`]). Only a root caller waits for either, up to its budget; a callee
 //! that calls on is refused at once (`AppCallBusy`), so no run waits for
 //! capacity that only a run like it can free and a chain cannot park the pool.
 //!
@@ -37,18 +38,18 @@
 //! starts with an `AppCall…` label ([`CallErrorKind`]); a callee's thrown
 //! message passes through, truncated.
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use oxy_custom_apps::calls::{CallErrorKind, MAX_CALL_BODY_BYTES, cycle_refusal, truncate_error};
 use oxy_custom_apps_data::events::MAX_DEPTH;
 
-use super::super::limits::{self, ChainBudget, ChainRefusal, NestedRefusal};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use super::super::call_run::{self, CallRun, ChainStart};
 use super::ProjectFunctionHost;
 use entity::apps;
+use oxy_custom_apps_runtime::app_calls::{AppCall, AppCallReport, AppCalls, ChainPlace};
 use oxy_custom_apps_runtime::env_policy::HostOp;
 use oxy_custom_apps_runtime::function_ctx::CtxCaller;
 use oxy_custom_apps_runtime::function_ctx::EventCause;
@@ -93,6 +94,16 @@ pub struct Person {
     pub relayed_session: bool,
 }
 
+/// A run's [`AppCalls`], in a [`ChainScope`] that is `Debug`.
+#[derive(Clone)]
+struct CallsPort(Arc<dyn AppCalls>);
+
+impl std::fmt::Debug for CallsPort {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("AppCalls")
+    }
+}
+
 /// How an invocation sits in a chain of calls and events, and what it may
 /// spend. Built once per run ([`ChainScope::for_run`]); the default is a run
 /// outside any chain with no budget (a test double).
@@ -105,10 +116,9 @@ pub struct ChainScope {
     deadline: Option<Instant>,
     /// Ended when the run ends, which ends every call it is still waiting on.
     cancel: CancellationToken,
-    /// The chain of calls this run is in: shared with its callees.
-    chain: std::sync::Arc<ChainBudget>,
-    /// Whether this run is itself a callee (it holds a nested permit).
-    callee: bool,
+    /// Runs this run's calls (`call_run`): `None` for a host no surface ran,
+    /// whose calls fail.
+    calls: Option<CallsPort>,
     /// The (app, function) pairs of the synchronous chain above this run,
     /// its caller last. Empty for a root run.
     path: Vec<(String, String)>,
@@ -122,8 +132,7 @@ impl Default for ChainScope {
             actor: None,
             deadline: None,
             cancel: CancellationToken::new(),
-            chain: ChainBudget::new(),
-            callee: false,
+            calls: None,
             path: Vec::new(),
         }
     }
@@ -134,7 +143,7 @@ impl ChainScope {
     /// does.
     pub fn for_run(
         event: Option<&EventCause>,
-        chain: Option<&ChainStart>,
+        chain: Option<&ChainPlace>,
         timeout: Duration,
         cancel: &CancellationToken,
     ) -> Self {
@@ -144,22 +153,20 @@ impl ChainScope {
             actor: chain.and_then(|c| c.actor.clone()),
             deadline: Some(Instant::now() + timeout),
             cancel: cancel.child_token(),
-            chain: chain.map_or_else(ChainBudget::new, |c| c.budget.clone()),
-            callee: chain.is_some(),
+            calls: None,
             path: chain.map_or_else(Vec::new, |c| c.path.clone()),
         }
+    }
+
+    /// The scope whose calls `calls` runs.
+    pub fn with_calls(mut self, calls: Arc<dyn AppCalls>) -> Self {
+        self.calls = Some(CallsPort(calls));
+        self
     }
 
     /// The run is over: stop whatever it still has waiting.
     pub fn end(&self) {
         self.cancel.cancel();
-    }
-
-    /// What is left of the run's budget.
-    fn remaining(&self) -> Duration {
-        self.deadline.map_or(Duration::from_secs(300), |d| {
-            d.saturating_duration_since(Instant::now())
-        })
     }
 }
 
@@ -185,26 +192,6 @@ pub(super) struct Target {
 }
 
 impl ProjectFunctionHost {
-    /// The query executor and the ports a call hands its callee: this
-    /// host's own.
-    fn call_ports(
-        &self,
-    ) -> (
-        std::sync::Arc<dyn super::FunctionQueryExecutor>,
-        super::HostPorts,
-    ) {
-        (
-            self.query_exec.clone(),
-            super::HostPorts {
-                usage_sink: self.usage_sink.clone(),
-                app_events: self.app_events.clone(),
-                env_homes: self.env_homes.clone(),
-                notifications: self.notifications.clone(),
-                sandbox_companies: self.registered_companies.clone(),
-            },
-        )
-    }
-
     /// This run's place in its chain.
     pub(super) fn chain(&self) -> Chain {
         if let Some(cause) = &self.event_cause {
@@ -309,75 +296,25 @@ impl ProjectFunctionHost {
     }
 
     /// May the person this run is for open `app` in this run's environment?
-    /// The one question a call asks, at the target's door ([`app_call_access::may_call_as`](super::app_call_access::may_call_as)).
-    /// A run with no person (a schedule, an event, a send delivered as the
-    /// system) is the system and is not asked; it carries no more than a
-    /// background run has.
+    /// Asked by the run's [`AppCalls`]; a run with no person is the system
+    /// and is not asked.
     pub(super) async fn authorize_target(&self, app: &apps::Model) -> Result<(), String> {
-        let Some(person) = &self.person else {
+        if self.person.is_none() {
             return Ok(());
-        };
-        let environment = self.policy.environment();
-        if super::app_call_access::may_call_as(
-            &self.db,
-            &person.caller,
-            app,
-            environment,
-            "custom_app_call",
-        )
-        .await
-        {
-            Ok(())
-        } else {
-            Err(CallErrorKind::Refused.message(format!(
-                "the person this call runs for may not open `{}` in {environment}",
+        }
+        match &self.chain_scope.calls {
+            Some(CallsPort(calls)) => calls.authorize(app).await,
+            None => Err(CallErrorKind::Refused.message(format!(
+                "the person this call runs for may not open `{}` here",
                 app.slug
-            )))
+            ))),
         }
     }
 
-    /// The capacity one callee of this run needs: a slot in the chain and a
-    /// nested permit, both held until the callee ends. A root caller waits for
-    /// them up to what it has left; a callee that calls on never waits.
-    async fn callee_capacity(&self) -> Result<(limits::ChainSlot, limits::NestedPermit), String> {
-        let busy = |text: &str| CallErrorKind::Busy.message(text);
-        let scope = &self.chain_scope;
-        let wait = scope
-            .remaining()
-            .saturating_sub(oxy_custom_apps::calls::BUDGET_MARGIN);
-        let give_up = Instant::now() + if scope.callee { Duration::ZERO } else { wait };
-        let slot = loop {
-            match scope.chain.try_slot() {
-                Ok(slot) => break slot,
-                Err(ChainRefusal::Total) => {
-                    return Err(busy("this chain of calls has made its 32 calls"));
-                }
-                Err(ChainRefusal::InFlight) if Instant::now() >= give_up => {
-                    return Err(busy(
-                        "this chain of calls has its callees in flight already",
-                    ));
-                }
-                Err(ChainRefusal::InFlight) => {
-                    tokio::time::sleep(Duration::from_millis(20)).await;
-                }
-            }
-        };
-        let left = give_up.saturating_duration_since(Instant::now());
-        let permit = if scope.callee {
-            limits::try_nested(self.org_id)
-        } else {
-            limits::wait_nested(self.org_id, left).await
-        };
-        let permit = permit.map_err(|why| {
-            busy(match why {
-                NestedRefusal::Org => "this org has all its nested function isolates running",
-                NestedRefusal::Global => "this server has all its nested function isolates running",
-            })
-        })?;
-        Ok((slot, permit))
-    }
-
-    /// `ctx.apps.call`: run the callee now and answer with its JSON.
+    /// `ctx.apps.call`: run the callee now and answer with its JSON. The
+    /// arguments, the cycle and the target app are checked here; whether the
+    /// run's person may open it, the chain's capacity and the run itself are
+    /// the run's [`AppCalls`].
     async fn call(&self, target: Target, payload: &Value) -> Result<Value, HostError> {
         let asked = timeout_of(payload).map_err(HostError::backend)?;
         let path = self.call_path();
@@ -388,47 +325,35 @@ impl ProjectFunctionHost {
             .find_target_app(&target.app)
             .await
             .map_err(HostError::backend)?;
-        self.authorize_target(&app)
-            .await
-            .map_err(HostError::backend)?;
-        let (_slot, _permit) = self.callee_capacity().await.map_err(HostError::backend)?;
+        let CallsPort(calls) = self.chain_scope.calls.as_ref().ok_or_else(|| {
+            HostError::backend(CallErrorKind::Failed.message("app calls are not available here"))
+        })?;
         let chain = self.chain();
-        let input = serde_json::to_vec(&target.body)
-            .map_err(|e| HostError::backend(CallErrorKind::Refused.message(e.to_string())))?;
-        let run = CallRun {
-            caller: CtxCaller {
-                app: self.identity.app_slug.clone(),
-                function: self.identity.function_name.clone(),
-                invocation_id: self.identity.invocation_id,
-                actor: chain.actor.clone(),
-            },
-            position: next_depth(chain.position),
-            root: chain.root,
-            asked,
-            remaining: self.chain_scope.remaining(),
-            parent: self.identity.invocation_id,
-            person: self.person.clone(),
-            chain_budget: self.chain_scope.chain.clone(),
-            path,
-            budget: Duration::ZERO,
-        };
         // Ends the callee when this call is dropped (the caller's isolate was
         // stopped) as well as when the caller's run ends.
         let cancel = self.chain_scope.cancel.child_token();
         let _stop_callee = cancel.clone().drop_guard();
-        let reported = call_run::run_call(
-            &self.db,
-            &app,
-            self.policy.environment(),
-            &target.function,
-            run,
-            input,
-            cancel,
-            self.call_ports(),
-            self.preagg.clone(),
-        )
-        .await
-        .map_err(|f| HostError::backend(f.kind.message(f.message)))?;
+        let reported = calls
+            .call(AppCall {
+                app,
+                function: target.function,
+                body: target.body,
+                caller: CtxCaller {
+                    app: self.identity.app_slug.clone(),
+                    function: self.identity.function_name.clone(),
+                    invocation_id: self.identity.invocation_id,
+                    actor: chain.actor.clone(),
+                },
+                position: next_depth(chain.position),
+                root: chain.root,
+                asked,
+                deadline: self.chain_scope.deadline,
+                parent: self.identity.invocation_id,
+                path,
+                cancel,
+            })
+            .await
+            .map_err(HostError::backend)?;
         answer_of(reported).map_err(HostError::backend)
     }
 }
@@ -446,7 +371,7 @@ fn timeout_of(payload: &Value) -> Result<Option<Duration>, String> {
 }
 
 /// The caller's answer from how the callee's run ended.
-fn answer_of(report: super::super::QueuedReport) -> Result<Value, String> {
+fn answer_of(report: AppCallReport) -> Result<Value, String> {
     let label = |kind: CallErrorKind, text: &str| kind.message(truncate_error(text));
     match report.status {
         "success" if (200..300).contains(&report.http_status) => parse_answer(&report.body),
@@ -493,18 +418,12 @@ fn parse_answer(body: &str) -> Result<Value, String> {
 mod tests {
     use super::*;
 
-    fn report(
-        status: &'static str,
-        http_status: u16,
-        body: &str,
-    ) -> super::super::super::QueuedReport {
-        super::super::super::QueuedReport {
-            invocation_id: Uuid::nil(),
+    fn report(status: &'static str, http_status: u16, body: &str) -> AppCallReport {
+        AppCallReport {
             status,
             http_status,
             body: body.to_string(),
             error: Some("boom".into()),
-            memory_limit: false,
         }
     }
 

@@ -36,9 +36,9 @@ pub fn decision_host(
 pub fn resolve_limits_at_boot() {
     use crate::custom_apps_functions::limits;
     let max_concurrency = limits::max_concurrency();
-    let max_org_concurrency = limits::max_org_concurrency();
+    let max_org_concurrency = oxy_custom_apps_runtime::function_limits::max_org_concurrency();
     let max_queued = limits::max_queued();
-    let queue_budget_secs = limits::queue_budget().as_secs();
+    let queue_budget_secs = oxy_custom_apps_runtime::function_limits::queue_budget().as_secs();
     let heap_limit_bytes = oxy_custom_apps_runtime::isolate_heap::heap_limit_bytes();
     tracing::info!(
         target: "oxy.custom_app.admission",

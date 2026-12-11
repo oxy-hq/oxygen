@@ -34,88 +34,18 @@
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use oxy_telemetry::metrics::sources::QueueGuard;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 use uuid::Uuid;
 
-/// Global concurrent-invocation ceiling. `0` disables the cap entirely.
-pub const MAX_CONCURRENCY_ENV: &str = "OXY_FUNCTION_MAX_CONCURRENCY";
-/// Per-org ceiling, applied under the global one.
-pub const MAX_ORG_CONCURRENCY_ENV: &str = "OXY_FUNCTION_MAX_ORG_CONCURRENCY";
-/// How long an invocation may queue for a permit before it is shed.
-pub const QUEUE_BUDGET_SECS_ENV: &str = "OXY_FUNCTION_QUEUE_BUDGET_SECS";
+use oxy_custom_apps_runtime::function_limits::{
+    self, max_org_concurrency, parse_env, queue_budget,
+};
+
 /// How many invocations may be queued at once. `0` disables the queue ceiling.
 pub const MAX_QUEUED_ENV: &str = "OXY_FUNCTION_MAX_QUEUED";
-
-/// Default global ceiling.
-///
-/// Sized against the observed fleet, not a round number: the serve process
-/// peaked at **888 MiB** against a 2 GiB cgroup limit in the 14 days to
-/// 2026-09-11, leaving roughly 1.1 GiB of headroom. At the 128 MiB default heap
-/// ceiling that is ~8 isolates simultaneously at their *worst case*. Typical
-/// usage is far below the ceiling — mean init is 6 ms and p95 duration 637 ms,
-/// so invocations are short and rarely resident together — so 64 is deliberately
-/// generous: it bounds the catastrophic case without binding on traffic that
-/// works today.
-///
-/// **This is a starting point, not a measurement.** Tune it from
-/// `oxy_custom_app_isolates_live_peak` once that has run in production; that
-/// gauge exists precisely because a scrape-interval average cannot tell you
-/// what concurrency actually reaches.
-///
-/// # Loose first, then tighten — and why that order is not negotiable
-///
-/// These three numbers are **arithmetic against a dev cluster that has served
-/// zero custom-app invocations**. Shipping a guess *tight* is how you
-/// manufacture the incident the cap exists to prevent: a refused invocation and
-/// a failed one are the same event to the person holding the tablet, so a cap
-/// set below real traffic converts a slow app into a broken one — and does it
-/// on the first busy shift, not gradually.
-///
-/// The asymmetry that settles it: these ceilings are **not** what protects the
-/// box's memory. `64 × 128 MiB` is already 8 GiB against a 2 GiB cgroup, so the
-/// global cap was never the binding memory protection — the per-isolate heap
-/// ceiling is, backed by invocations being short (mean init 6 ms, p95 637 ms).
-/// Loosening a *rejecting* ceiling therefore costs approximately nothing in
-/// memory risk, while tightening one costs refused work immediately.
-///
-/// So: generous until `oxy_custom_app_admission_shed_total` and
-/// `oxy_custom_app_isolates_live_peak` have a week of production traffic
-/// underneath them, then close down to what was actually observed. The heap
-/// ceiling is deliberately **not** loosened with them — see
-/// `DEFAULT_HEAP_LIMIT_BYTES`.
-pub const DEFAULT_MAX_CONCURRENCY: usize = 64;
-
-/// Default per-org ceiling.
-///
-/// Three quarters of the global one, not a quarter. It still binds before the
-/// global cap — so "one tenant is eating the box" stays a distinguishable
-/// `ShedReason::Org` rather than a generic `Global` — but it no longer refuses
-/// a single customer's burst on a box that is otherwise idle.
-///
-/// The old value (8, a quarter) was the sharpest edge in the whole cap: at p95
-/// 637 ms it refuses one org at roughly 12 invocations/sec/replica, which a
-/// shift-change burst from one tablet fleet can reach while the fleet as a
-/// whole is doing nothing. Per-org fairness only means anything under
-/// contention, and with six orgs there is none to arbitrate — so until there
-/// is, the limit could only take work away.
-pub const DEFAULT_MAX_ORG_CONCURRENCY: usize = 48;
-
-/// Default queue budget.
-///
-/// Waiting is strictly better than refusing for a request whose caller is
-/// already waiting on it, and `admit()` is cancel-aware: if the caller goes
-/// away the wait ends as `ShedReason::Cancelled`, which is explicitly not
-/// counted as a shed. So a longer budget cannot inflate the shed rate — it can
-/// only convert a refusal into a served request or into a disconnect that was
-/// going to happen anyway.
-///
-/// 15 s sits far above p95 invocation duration (637 ms), so a permit freed by
-/// normal completion is one a queued caller still catches even several
-/// invocations deep, and far below any client timeout worth respecting.
-pub const DEFAULT_QUEUE_BUDGET: Duration = Duration::from_secs(15);
 
 /// Which ceiling refused an invocation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -175,33 +105,14 @@ impl std::fmt::Debug for Admission {
     }
 }
 
-fn parse_env(key: &str, default: usize) -> usize {
-    std::env::var(key)
-        .ok()
-        .and_then(|v| v.trim().parse::<usize>().ok())
-        .unwrap_or(default)
-}
-
-/// The global ceiling in force. `0` disables admission control.
+/// The global ceiling in force (`function_limits::max_concurrency`), and the
+/// `oxy_custom_app_admission_limit` gauge published the first time it is read
+/// here. `0` disables admission control.
 pub fn max_concurrency() -> usize {
-    static VALUE: OnceLock<usize> = OnceLock::new();
-    *VALUE.get_or_init(|| {
-        let limit = parse_env(MAX_CONCURRENCY_ENV, DEFAULT_MAX_CONCURRENCY);
-        oxy_telemetry::metrics::sources::set_admission_limit(limit as i64);
-        limit
-    })
-}
-
-/// The per-org ceiling, clamped to the global one so an env misconfiguration
-/// cannot make the inner limit looser than the outer — which would read as
-/// "per-org limiting is on" while doing nothing.
-pub fn max_org_concurrency() -> usize {
-    static VALUE: OnceLock<usize> = OnceLock::new();
-    *VALUE.get_or_init(|| {
-        let global = max_concurrency();
-        let org = parse_env(MAX_ORG_CONCURRENCY_ENV, DEFAULT_MAX_ORG_CONCURRENCY);
-        if global == 0 { org } else { org.min(global) }
-    })
+    static PUBLISHED: std::sync::Once = std::sync::Once::new();
+    let limit = function_limits::max_concurrency();
+    PUBLISHED.call_once(|| oxy_telemetry::metrics::sources::set_admission_limit(limit as i64));
+    limit
 }
 
 /// The wait-queue ceiling, as a multiple of the global permit count.
@@ -224,18 +135,6 @@ pub fn max_queued() -> usize {
         // Cap disabled ⇒ nothing ever queues, so a queue ceiling is moot.
         0 => 0,
         n => parse_env(MAX_QUEUED_ENV, n * QUEUE_DEPTH_MULTIPLE),
-    })
-}
-
-/// How long a caller may queue before being shed.
-pub fn queue_budget() -> Duration {
-    static VALUE: OnceLock<Duration> = OnceLock::new();
-    *VALUE.get_or_init(|| {
-        std::env::var(QUEUE_BUDGET_SECS_ENV)
-            .ok()
-            .and_then(|v| v.trim().parse::<u64>().ok())
-            .map(Duration::from_secs)
-            .unwrap_or(DEFAULT_QUEUE_BUDGET)
     })
 }
 
@@ -348,164 +247,14 @@ pub fn elapsed_since(started: Instant) -> f64 {
     started.elapsed().as_secs_f64()
 }
 
-/// Nested-isolate ceiling per process: how many callee isolates may run at
-/// once, beside the roots `MAX_CONCURRENCY_ENV` bounds. Defaults to the root
-/// ceiling.
-pub const MAX_NESTED_ENV: &str = "OXY_FUNCTION_MAX_NESTED_CONCURRENCY";
-/// Nested-isolate ceiling per org, under the process one. Defaults to the org
-/// root ceiling.
-pub const MAX_ORG_NESTED_ENV: &str = "OXY_FUNCTION_MAX_ORG_NESTED_CONCURRENCY";
-/// Callee isolates in flight in one chain of calls.
-pub const MAX_CHAIN_IN_FLIGHT_ENV: &str = "OXY_FUNCTION_MAX_CHAIN_IN_FLIGHT";
-/// Callee isolates one chain may start in all.
-pub const MAX_CALLS_PER_CHAIN: usize = 32;
-const DEFAULT_CHAIN_IN_FLIGHT: usize = 4;
-
-/// Why a callee could not be given capacity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum NestedRefusal {
-    /// The org's nested pool is full.
-    Org,
-    /// The process's nested pool is full.
-    Global,
-}
-
-/// Capacity of one callee isolate, held while it runs. A callee runs on its
-/// root's admission (the root holds the `Admission` for the whole chain), so it
-/// takes these instead: its own pools, which only callees draw on.
-pub struct NestedPermit {
-    _org: OwnedSemaphorePermit,
-    _global: OwnedSemaphorePermit,
-}
-
-impl std::fmt::Debug for NestedPermit {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str("NestedPermit")
-    }
-}
-
-fn nested_global_permits() -> usize {
-    match parse_env(MAX_NESTED_ENV, max_concurrency()) {
-        0 => Semaphore::MAX_PERMITS,
-        n => n,
-    }
-}
-
-fn nested_org_permits() -> usize {
-    match parse_env(MAX_ORG_NESTED_ENV, max_org_concurrency()) {
-        0 => Semaphore::MAX_PERMITS,
-        n => n.min(nested_global_permits()),
-    }
-}
-
-fn nested_global_semaphore() -> &'static Arc<Semaphore> {
-    static SEM: OnceLock<Arc<Semaphore>> = OnceLock::new();
-    SEM.get_or_init(|| Arc::new(Semaphore::new(nested_global_permits())))
-}
-
-fn nested_org_semaphore(org_id: Uuid) -> Arc<Semaphore> {
-    static ORGS: OnceLock<Mutex<HashMap<Uuid, Arc<Semaphore>>>> = OnceLock::new();
-    let map = ORGS.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut guard = map.lock().unwrap_or_else(|e| e.into_inner());
-    guard
-        .entry(org_id)
-        .or_insert_with(|| Arc::new(Semaphore::new(nested_org_permits())))
-        .clone()
-}
-
-/// Capacity for a callee that must not wait: a callee only ever waits for its
-/// own callee's completion, which its deadline bounds, so no wait here can
-/// close a cycle (the waits-for graph over permits has no edges).
-pub fn try_nested(org_id: Uuid) -> Result<NestedPermit, NestedRefusal> {
-    let org = nested_org_semaphore(org_id)
-        .try_acquire_owned()
-        .map_err(|_| NestedRefusal::Org)?;
-    let global = Arc::clone(nested_global_semaphore())
-        .try_acquire_owned()
-        .map_err(|_| NestedRefusal::Global)?;
-    Ok(NestedPermit {
-        _org: org,
-        _global: global,
-    })
-}
-
-/// [`try_nested`] for a root caller, which holds no nested permit and so may
-/// wait for one, up to `wait` (and the queue budget).
-pub async fn wait_nested(org_id: Uuid, wait: Duration) -> Result<NestedPermit, NestedRefusal> {
-    let started = Instant::now();
-    let budget = wait.min(queue_budget());
-    let org = tokio::time::timeout(budget, nested_org_semaphore(org_id).acquire_owned())
-        .await
-        .map_err(|_| NestedRefusal::Org)?
-        .map_err(|_| NestedRefusal::Org)?;
-    let left = budget.saturating_sub(started.elapsed());
-    let global = tokio::time::timeout(left, Arc::clone(nested_global_semaphore()).acquire_owned())
-        .await
-        .map_err(|_| NestedRefusal::Global)?
-        .map_err(|_| NestedRefusal::Global)?;
-    Ok(NestedPermit {
-        _org: org,
-        _global: global,
-    })
-}
-
-/// Callee isolates a chain may have in flight at once.
-pub fn chain_in_flight_limit() -> usize {
-    static VALUE: OnceLock<usize> = OnceLock::new();
-    *VALUE.get_or_init(|| parse_env(MAX_CHAIN_IN_FLIGHT_ENV, DEFAULT_CHAIN_IN_FLIGHT).max(1))
-}
-
-/// Why a chain could not start another callee.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ChainRefusal {
-    InFlight,
-    Total,
-}
-
-/// The one chain of calls a root run and its callees make together: how many
-/// callees are running and how many it has started. Shared by `Arc` down the
-/// chain; a send's delivery starts a new one.
-#[derive(Debug, Default)]
-pub struct ChainBudget {
-    in_flight: std::sync::atomic::AtomicUsize,
-    total: std::sync::atomic::AtomicUsize,
-}
-
-/// A callee's place in its chain, given back when the callee ends.
-pub struct ChainSlot(Arc<ChainBudget>);
-
-impl Drop for ChainSlot {
-    fn drop(&mut self) {
-        self.0
-            .in_flight
-            .fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
-    }
-}
-
-impl ChainBudget {
-    pub fn new() -> Arc<Self> {
-        Arc::new(Self::default())
-    }
-
-    /// A slot for one more callee, or why there is none. Never waits.
-    pub fn try_slot(self: &Arc<Self>) -> Result<ChainSlot, ChainRefusal> {
-        use std::sync::atomic::Ordering::SeqCst;
-        if self.total.load(SeqCst) >= MAX_CALLS_PER_CHAIN {
-            return Err(ChainRefusal::Total);
-        }
-        let in_flight = self.in_flight.fetch_add(1, SeqCst);
-        if in_flight >= chain_in_flight_limit() {
-            self.in_flight.fetch_sub(1, SeqCst);
-            return Err(ChainRefusal::InFlight);
-        }
-        self.total.fetch_add(1, SeqCst);
-        Ok(ChainSlot(Arc::clone(self)))
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oxy_custom_apps_runtime::function_limits::{
+        DEFAULT_MAX_CONCURRENCY, DEFAULT_MAX_ORG_CONCURRENCY, DEFAULT_QUEUE_BUDGET,
+        MAX_CONCURRENCY_ENV, MAX_ORG_CONCURRENCY_ENV, QUEUE_BUDGET_SECS_ENV,
+    };
+    use std::time::Duration;
 
     #[test]
     fn a_zero_global_limit_disables_the_cap_without_a_special_case() {
@@ -793,47 +542,5 @@ mod tests {
             "resolving the cap must publish it — a gauge left at 0 is \
              indistinguishable from the cap being disabled"
         );
-    }
-
-    /// A callee never waits for capacity that only its own kind can free: with
-    /// the nested pool full it is refused at once, and a root waits only its
-    /// budget. The permits come back when the chain unwinds.
-    #[tokio::test]
-    async fn the_nested_pool_refuses_a_callee_at_once_and_a_root_after_its_budget() {
-        unsafe {
-            std::env::set_var(MAX_NESTED_ENV, "2");
-            std::env::set_var(MAX_ORG_NESTED_ENV, "2");
-        }
-        let org = Uuid::new_v4();
-        let first = try_nested(org).expect("first fits");
-        let second = try_nested(org).expect("second fits");
-        let started = Instant::now();
-        assert_eq!(try_nested(org).err(), Some(NestedRefusal::Org));
-        assert!(
-            started.elapsed() < Duration::from_millis(100),
-            "a callee does not wait"
-        );
-        let waited = wait_nested(org, Duration::from_millis(200)).await.err();
-        assert_eq!(waited, Some(NestedRefusal::Org));
-        assert!(started.elapsed() < Duration::from_secs(5));
-        drop((first, second));
-        assert!(try_nested(org).is_ok(), "the permits came back");
-    }
-
-    /// A chain is held to four callees in flight and thirty-two calls.
-    #[test]
-    fn a_chain_is_bounded_in_flight_and_in_total() {
-        let chain = ChainBudget::new();
-        let held: Vec<_> = (0..chain_in_flight_limit())
-            .map(|_| chain.try_slot().expect("within the limit"))
-            .collect();
-        assert_eq!(chain.try_slot().err(), Some(ChainRefusal::InFlight));
-        drop(held);
-        let mut total = chain_in_flight_limit();
-        while total < MAX_CALLS_PER_CHAIN {
-            drop(chain.try_slot().expect("slots come back"));
-            total += 1;
-        }
-        assert_eq!(chain.try_slot().err(), Some(ChainRefusal::Total));
     }
 }

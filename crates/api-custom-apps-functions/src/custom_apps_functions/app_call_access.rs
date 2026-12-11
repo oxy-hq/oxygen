@@ -1,7 +1,7 @@
 //! The AppCall door: may a person open another app, as a run for them asks it.
 //!
 //! One decision, asked from two places: a `ctx.apps.call` at the target's door
-//! ([`may_call_as`], via `apps_op::authorize_target`) and a send's delivery
+//! ([`may_call_as`], via the run's `AppCalls`, `call_run::RunAppCalls`) and a send's delivery
 //! before it runs as its sender ([`may_call_as_checked`],
 //! `app_function_executor::sender`). Production goes through
 //! `Action::AppCall` (the ring of `AppAccess`, with the shipped

@@ -34,7 +34,6 @@ mod airhouse_ops;
 mod airhouse_overlay;
 mod airhouse_overlay_copy;
 pub mod app_access_op;
-pub(crate) mod app_call_access;
 pub(crate) mod apps_op;
 mod apps_send;
 mod capability_refusals;
@@ -108,10 +107,6 @@ pub struct ProjectFunctionHost {
     /// write's nudge and `ctx.tables.changes` (custom-apps split C5-prep).
     /// Required; handed in beside `db`.
     app_events: Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
-    /// Where a sandbox's own OLTP branch is read from, which a `ctx.apps.call`
-    /// hands its callee's admission (`env_policy::EnvBranchHomes`). Required;
-    /// handed in beside `db`.
-    env_homes: Arc<dyn oxy_custom_apps_runtime::env_policy::EnvBranchHomes>,
     /// Notifications, as `ctx.notify` sends and `ctx.org.*` reads an app's
     /// audience (the `AppNotifications` driver port). Required; handed in
     /// beside `db`.
@@ -567,7 +562,6 @@ impl ProjectFunctionHost {
             db,
             usage_sink: ports.usage_sink,
             app_events: ports.app_events,
-            env_homes: ports.env_homes,
             notifications: ports.notifications,
             registered_companies: ports.sandbox_companies,
             write_destinations,

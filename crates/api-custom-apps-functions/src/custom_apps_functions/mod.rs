@@ -18,6 +18,8 @@
 
 /// A sandbox agent token at the function gate: its entrance, and its id.
 mod agent_gate;
+/// Whether a person may open an app, as `ctx.apps.call` and a send's delivery ask it.
+pub(crate) mod app_call_access;
 /// Drift guard: `oxyc`'s copy of the capability gates
 /// (`sdk/cli/src/publish/capabilities.ts`) names exactly the fields of
 /// `FunctionCapabilities`. Text scans of `host.rs` and the TypeScript.
@@ -40,6 +42,8 @@ pub use check_run::{QueuedFunctionRuns, StagingCheckRuns};
 #[cfg(test)]
 mod cli_capabilities_drift;
 // Settles a route invocation as `cancelled` when its caller hangs up mid-run.
+/// The capacity `ctx.apps.call` takes for a callee: nested pools and the chain's budget.
+pub(crate) mod call_limits;
 mod client_gone;
 /// The audit record for every data-plane write a function makes (session
 /// tag, statement trailer, `audit_events` row).
@@ -1929,15 +1933,6 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     // add its whole size to the invocation future every frame above reserves
     // — the overflow `invoke_admitted` boxes against.
     let human = args.identity_kind == oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User;
-    // Where this run sits in a chain of calls and events, and what it may
-    // spend: its timeout from now, and a token that ends every call it made
-    // when the run ends (`host::apps_op`).
-    let chain_scope = host::apps_op::ChainScope::for_run(
-        args.event.as_ref(),
-        args.chain.as_ref(),
-        args.timeout,
-        &args.cancel,
-    );
     let person = human.then(|| host::apps_op::Person {
         caller: args.caller.clone(),
         user_id: args.user_id,
@@ -1946,6 +1941,29 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         picture: args.user_picture.clone(),
         relayed_session: args.relayed_session,
     });
+    // Where this run sits in a chain of calls and events, and what it may
+    // spend: its timeout from now, and a token that ends every call it made
+    // when the run ends (`host::apps_op`). Its calls run here (`call_run`).
+    let place = args.chain.as_ref().map(call_run::ChainStart::place);
+    let chain_scope = host::apps_op::ChainScope::for_run(
+        args.event.as_ref(),
+        place.as_ref(),
+        args.timeout,
+        &args.cancel,
+    )
+    .with_calls(std::sync::Arc::new(call_run::RunAppCalls {
+        db: args.db.clone(),
+        environment: args.policy.environment().clone(),
+        org_id: args.org_id,
+        person: person.clone(),
+        chain: args
+            .chain
+            .as_ref()
+            .map_or_else(call_limits::ChainBudget::new, |c| c.budget.clone()),
+        callee: args.chain.is_some(),
+        ports: (args.query_exec.clone(), args.ports.clone()),
+        preagg: args.preagg.clone(),
+    }));
     let (project, facts) = match args.facts.take() {
         Some(facts) => (Box::pin(resolve_project_context(&args)).await, facts),
         None => tokio::join!(

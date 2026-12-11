@@ -12,14 +12,17 @@
 //! (their credential's ceiling included, after `Action::AppCall` allowed it
 //! at the host), else as the system. Its output never enters Oxy's Postgres.
 
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use entity::apps;
 use oxy_custom_apps::calls::{CallErrorKind, callee_budget};
+use oxy_custom_apps_runtime::app_calls::{AppCall, AppCallReport, AppCalls, ChainPlace};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
+use super::call_limits::{self, ChainBudget, ChainRefusal, NestedRefusal};
 use super::pipeline::{self, PrepareError};
 use super::queued_admission::{QueuedRefusal, QueuedTrigger};
 use super::{QueuedBy, QueuedReport, QueuedRun};
@@ -31,7 +34,7 @@ pub(crate) struct ChainStart {
     pub position: i32,
     pub root: Uuid,
     pub actor: Option<String>,
-    pub budget: std::sync::Arc<super::limits::ChainBudget>,
+    pub budget: Arc<ChainBudget>,
     /// The (app, function) pairs above the callee on its synchronous chain,
     /// its caller last: what a cycle is detected against.
     pub path: Vec<(String, String)>,
@@ -56,7 +59,7 @@ pub(crate) struct CallRun {
     /// `None` runs it as the system.
     pub person: Option<super::host::apps_op::Person>,
     /// The chain's shared budget, which the callee's own calls draw on too.
-    pub chain_budget: std::sync::Arc<super::limits::ChainBudget>,
+    pub chain_budget: Arc<ChainBudget>,
     /// The synchronous chain down to and including the caller.
     pub path: Vec<(String, String)>,
     /// What the callee may spend ([`callee_budget`]); set once the callee's own
@@ -71,6 +74,18 @@ impl CallRun {
             root: self.root,
             actor: self.caller.actor.clone(),
             budget: self.chain_budget.clone(),
+            path: self.path.clone(),
+        }
+    }
+}
+
+impl ChainStart {
+    /// The callee's place in its chain, as its host keeps it.
+    pub(super) fn place(&self) -> ChainPlace {
+        ChainPlace {
+            position: self.position,
+            root: self.root,
+            actor: self.actor.clone(),
             path: self.path.clone(),
         }
     }
@@ -202,4 +217,145 @@ pub(crate) async fn run_call(
         call: Some(call),
     };
     Ok(super::run_queued(run, prepared, input, None).await)
+}
+
+/// One run's [`AppCalls`]: what every call the run makes shares, so the host
+/// hands it only the call. Built where the run is (`run_with_runtime_inner`).
+pub(crate) struct RunAppCalls {
+    pub db: DatabaseConnection,
+    /// The run's environment: the callee runs in it.
+    pub environment: AppEnvironment,
+    pub org_id: Uuid,
+    /// The person the run is for: a call runs as them, once they may open the
+    /// target app. `None` runs it as the system.
+    pub person: Option<super::host::apps_op::Person>,
+    /// The chain of calls this run is in: shared with its callees.
+    pub chain: Arc<ChainBudget>,
+    /// Whether this run is itself a callee (it holds a nested permit).
+    pub callee: bool,
+    /// The query executor and the ports the callee runs with: the caller's.
+    pub ports: (
+        Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
+        super::host::HostPorts,
+    ),
+    pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+}
+
+#[async_trait::async_trait]
+impl AppCalls for RunAppCalls {
+    async fn call(&self, call: AppCall) -> Result<AppCallReport, String> {
+        self.authorize(&call.app).await?;
+        let (_slot, _permit) = self.callee_capacity(call.deadline).await?;
+        let input = serde_json::to_vec(&call.body)
+            .map_err(|e| CallErrorKind::Refused.message(e.to_string()))?;
+        let run = CallRun {
+            caller: call.caller,
+            position: call.position,
+            root: call.root,
+            asked: call.asked,
+            remaining: remaining(call.deadline),
+            parent: call.parent,
+            person: self.person.clone(),
+            chain_budget: self.chain.clone(),
+            path: call.path,
+            budget: Duration::ZERO,
+        };
+        let reported = run_call(
+            &self.db,
+            &call.app,
+            &self.environment,
+            &call.function,
+            run,
+            input,
+            call.cancel,
+            self.ports.clone(),
+            self.preagg.clone(),
+        )
+        .await
+        .map_err(|f| f.kind.message(f.message))?;
+        Ok(AppCallReport {
+            status: reported.status,
+            http_status: reported.http_status,
+            body: reported.body,
+            error: reported.error,
+        })
+    }
+
+    /// May the person this run is for open `app` in this run's environment?
+    /// The one question a call asks, at the target's door
+    /// ([`may_call_as`](super::app_call_access::may_call_as)). A run with no
+    /// person (a schedule, an event, a send delivered as the system) is the
+    /// system and is not asked; it carries no more than a background run has.
+    async fn authorize(&self, app: &apps::Model) -> Result<(), String> {
+        let Some(person) = &self.person else {
+            return Ok(());
+        };
+        let environment = &self.environment;
+        if super::app_call_access::may_call_as(
+            &self.db,
+            &person.caller,
+            app,
+            environment,
+            "custom_app_call",
+        )
+        .await
+        {
+            Ok(())
+        } else {
+            Err(CallErrorKind::Refused.message(format!(
+                "the person this call runs for may not open `{}` in {environment}",
+                app.slug
+            )))
+        }
+    }
+}
+
+impl RunAppCalls {
+    /// The capacity one callee of this run needs: a slot in the chain and a
+    /// nested permit, both held until the callee ends. A root caller waits for
+    /// them up to what it has left; a callee that calls on never waits.
+    async fn callee_capacity(
+        &self,
+        deadline: Option<Instant>,
+    ) -> Result<(call_limits::ChainSlot, call_limits::NestedPermit), String> {
+        let busy = |text: &str| CallErrorKind::Busy.message(text);
+        let wait = remaining(deadline).saturating_sub(oxy_custom_apps::calls::BUDGET_MARGIN);
+        let give_up = Instant::now() + if self.callee { Duration::ZERO } else { wait };
+        let slot = loop {
+            match self.chain.try_slot() {
+                Ok(slot) => break slot,
+                Err(ChainRefusal::Total) => {
+                    return Err(busy("this chain of calls has made its 32 calls"));
+                }
+                Err(ChainRefusal::InFlight) if Instant::now() >= give_up => {
+                    return Err(busy(
+                        "this chain of calls has its callees in flight already",
+                    ));
+                }
+                Err(ChainRefusal::InFlight) => {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            }
+        };
+        let left = give_up.saturating_duration_since(Instant::now());
+        let permit = if self.callee {
+            call_limits::try_nested(self.org_id)
+        } else {
+            call_limits::wait_nested(self.org_id, left).await
+        };
+        let permit = permit.map_err(|why| {
+            busy(match why {
+                NestedRefusal::Org => "this org has all its nested function isolates running",
+                NestedRefusal::Global => "this server has all its nested function isolates running",
+            })
+        })?;
+        Ok((slot, permit))
+    }
+}
+
+/// What is left of a run's budget, from its deadline (`None`: no deadline).
+fn remaining(deadline: Option<Instant>) -> Duration {
+    deadline.map_or(Duration::from_secs(300), |d| {
+        d.saturating_duration_since(Instant::now())
+    })
 }
