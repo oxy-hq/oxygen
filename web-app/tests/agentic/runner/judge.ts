@@ -4,6 +4,8 @@ import { type ExpectResult, emptyJudgeUsage, type FlowExpect, type JudgeUsage } 
 
 const ANTHROPIC_VERSION = "2023-06-01";
 const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
+/** Pause before the one retry of a judge call whose network request threw. */
+const JUDGE_NETWORK_RETRY_DELAY_MS = 1500;
 
 // The judge reports through a forced tool call, so its verdict is the
 // tool_use block's `input`, which the API hands back as an object. Nothing is
@@ -259,6 +261,15 @@ async function runAssert(
   );
 }
 
+async function fetchJudge(request: RequestInit): Promise<Response> {
+  try {
+    return await fetch(ANTHROPIC_API_URL, request);
+  } catch {
+    await new Promise((resolve) => setTimeout(resolve, JUDGE_NETWORK_RETRY_DELAY_MS));
+    return await fetch(ANTHROPIC_API_URL, request);
+  }
+}
+
 async function evaluateJudge(
   page: Page,
   claim: string,
@@ -306,7 +317,7 @@ async function evaluateJudge(
     }
   ];
 
-  const res = await fetch(ANTHROPIC_API_URL, {
+  const request: RequestInit = {
     method: "POST",
     headers: {
       "x-api-key": opts.apiKey,
@@ -325,7 +336,23 @@ async function evaluateJudge(
       // as judge_model those fail closed below, as "judge API error 400".
       tool_choice: { type: "tool", name: VERDICT_TOOL.name }
     })
-  });
+  };
+
+  // A network-level throw ("fetch failed") is retried once; a second one
+  // fails the expectation closed. Non-OK HTTP responses are not retried: they
+  // return from fetch and are handled below.
+  let res: Response;
+  try {
+    res = await fetchJudge(request);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      kind: "judge",
+      passed: false,
+      claim,
+      rationale: `judge unavailable: network error calling the Anthropic API: ${message}`
+    };
+  }
 
   if (!res.ok) {
     const body = await res.text();

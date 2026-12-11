@@ -122,6 +122,65 @@ describe("evaluateExpectations judge call", () => {
     expect(results[0].passed).toBe(false);
     expect(results[0].rationale).toBe("judge API error 529: overloaded");
   });
+
+  describe("network errors", () => {
+    const opts = { apiKey: "test", model: "claude-haiku-4-5-20251001" };
+    const okResponse = () =>
+      new Response(
+        JSON.stringify({
+          ...toolVerdict({ passed: true, rationale: "looks right" }),
+          usage: { input_tokens: 10, output_tokens: 5 }
+        }),
+        { status: 200 }
+      );
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("retries once when fetch throws, and passes if the retry succeeds", async () => {
+      vi.useFakeTimers();
+      const fetchMock = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("fetch failed"))
+        .mockResolvedValueOnce(okResponse());
+      vi.stubGlobal("fetch", fetchMock);
+      const pending = evaluateExpectations(fakePage("x"), [{ judge: "claim" }], opts);
+      await vi.runAllTimersAsync();
+      const { results, usage } = await pending;
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(results).toEqual([
+        { kind: "judge", passed: true, claim: "claim", rationale: "looks right" }
+      ]);
+      expect(usage.calls).toBe(1);
+    });
+
+    it("fails closed with a reason, without throwing, when fetch throws twice", async () => {
+      vi.useFakeTimers();
+      const fetchMock = vi.fn().mockRejectedValue(new TypeError("fetch failed"));
+      vi.stubGlobal("fetch", fetchMock);
+      const pending = evaluateExpectations(fakePage("x"), [{ judge: "claim" }], opts);
+      await vi.runAllTimersAsync();
+      const { results, usage } = await pending;
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(results).toEqual([
+        {
+          kind: "judge",
+          passed: false,
+          claim: "claim",
+          rationale: "judge unavailable: network error calling the Anthropic API: fetch failed"
+        }
+      ]);
+      expect(usage.calls).toBe(0);
+    });
+
+    it("does not retry a non-OK HTTP response", async () => {
+      const fetchMock = vi.fn(async () => new Response("overloaded", { status: 529 }));
+      vi.stubGlobal("fetch", fetchMock);
+      await evaluateExpectations(fakePage("x"), [{ judge: "claim" }], opts);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
+  });
 });
 
 describe("url matches assert", () => {
