@@ -1,16 +1,16 @@
 //! What production has today, for the change check to compare against: the
-//! stored schema Airway keeps per pipeline (Oxy's Postgres), and the columns
-//! the live tables actually have (the workspace's Airhouse, read through a
-//! Reader credential minted for `SystemPurpose::Preview`).
+//! columns the live tables actually have (the workspace's Airhouse, read
+//! through a Reader credential minted for `SystemPurpose::Preview`). The
+//! stored schema Airway keeps per pipeline is Airway's own to read, behind
+//! `AirwayRuns::check_change`.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
-use agentic_airway::extension::workspace_pipeline_state;
-use agentic_airway::schema_compat::{LiveColumn, Schema};
+use agentic_runtime::airway::change_check::{LiveColumn, LiveColumnReads, LiveRead};
 use async_trait::async_trait;
 use sea_orm::{DatabaseConnection, DbErr, EntityTrait};
-use tokio::sync::OnceCell;
+use tokio::sync::{Mutex, OnceCell};
 use tokio_postgres::SimpleQueryMessage;
 use uuid::Uuid;
 
@@ -140,27 +140,60 @@ fn quote_literal(s: &str) -> String {
     format!("'{}'", s.replace('\'', "''"))
 }
 
-/// Production's stored schema for the live pipeline `name`, or `None` when it
-/// never loaded (or a reset left a tombstone). A stored schema that will not
-/// deserialize is also `None`, with a warning: the check then compares against
-/// the live spec alone, which can only under-report a reset, not invent one.
-pub(super) async fn stored_schema(
-    db: &DatabaseConnection,
-    workspace_id: Uuid,
-    name: &str,
-) -> Result<Option<Schema>, DbErr> {
-    let row = workspace_pipeline_state::Entity::find_by_id((workspace_id, name.to_string()))
-        .one(db)
-        .await?;
-    let Some(json) = row.and_then(|r| r.schema_json) else {
-        return Ok(None);
-    };
-    Ok(serde_json::from_value(json)
-        .map_err(|e| {
-            tracing::warn!(%workspace_id, pipeline = name, error = %e,
-                "previews: stored airway schema does not deserialize; checking without it");
-        })
-        .ok())
+/// The check's live-column reads: only a database that is the promoted
+/// revision's managed Airhouse is read, one read per dataset however many
+/// pipelines land in it. Which databases those are is read on first need, so
+/// a branch that needs no live read reads nothing.
+pub(super) struct ManagedLiveReads<'a> {
+    db: &'a DatabaseConnection,
+    promoted: Option<Uuid>,
+    live: &'a dyn LiveTables,
+    managed: OnceCell<HashSet<String>>,
+    reads: Mutex<HashMap<String, LiveRead>>,
+}
+
+impl<'a> ManagedLiveReads<'a> {
+    pub(super) fn new(
+        db: &'a DatabaseConnection,
+        promoted: Option<Uuid>,
+        live: &'a dyn LiveTables,
+    ) -> Self {
+        Self {
+            db,
+            promoted,
+            live,
+            managed: OnceCell::new(),
+            reads: Mutex::new(HashMap::new()),
+        }
+    }
+}
+
+#[async_trait]
+impl LiveColumnReads for ManagedLiveReads<'_> {
+    async fn columns(&self, database: &str, dataset: &str) -> Result<LiveRead, DbErr> {
+        let managed = self
+            .managed
+            .get_or_try_init(|| async {
+                match self.promoted {
+                    Some(rev) => managed_airhouse_databases(self.db, rev).await,
+                    None => Ok(HashSet::new()),
+                }
+            })
+            .await?;
+        if !managed.contains(database) {
+            return Ok(LiveRead::NotRead);
+        }
+        let mut reads = self.reads.lock().await;
+        if let Some(read) = reads.get(dataset) {
+            return Ok(read.clone());
+        }
+        let read = match self.live.columns(dataset).await {
+            Ok(columns) => LiveRead::Columns(columns),
+            Err(reason) => LiveRead::Unavailable(reason),
+        };
+        reads.insert(dataset.to_string(), read.clone());
+        Ok(read)
+    }
 }
 
 /// The `config.yml` databases of `revision` that are the workspace's own

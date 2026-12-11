@@ -147,13 +147,15 @@ pub(super) fn register(
     // the compare of a finished transform build with live, queued by its
     // maintenance: both read the workspace's Airhouse through the previews'
     // context port, which a seam cannot carry (domain S3-7; `TaskSeam`s in
-    // `oxy-api-previews` before).
+    // `oxy-api-previews` before). The check judges each pipeline on the airway
+    // port (PV-C).
     reg.register(
         oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND,
         Arc::new(oxy_api_previews::analyze::PreviewAnalyzeExecutor::airhouse(
             deps.db.clone(),
             Arc::clone(deps.run_queue),
             preview_contexts(),
+            drivers.airway.clone(),
         )),
     );
     reg.register(

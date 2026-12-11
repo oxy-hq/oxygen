@@ -133,6 +133,58 @@ impl Finding {
         }
     }
 
+    /// The finding's name, e.g. `WriteDispositionChanged`: its variant, read
+    /// back from the serialized tag so a new variant needs no second list.
+    pub fn kind(&self) -> String {
+        let value = serde_json::to_value(self).unwrap_or_default();
+        let tag = value["finding"].as_str().unwrap_or_default();
+        tag.split('_')
+            .map(|word| {
+                let mut chars = word.chars();
+                chars.next().map_or_else(String::new, |first| {
+                    first.to_uppercase().chain(chars).collect()
+                })
+            })
+            .collect()
+    }
+
+    /// One line naming what changed, e.g. `orders: append → merge`, as the
+    /// Previews tab shows it. Exhaustive on purpose: a new finding must say
+    /// how it reads before it can ship. (Out of `oxy-api-previews`' report.)
+    pub fn detail(&self) -> String {
+        match self {
+            Finding::ResourceAdded { resource } | Finding::ResourceRemoved { resource } => {
+                resource.clone()
+            }
+            Finding::TableAdded { table } | Finding::LiveDrift { table } => table.clone(),
+            Finding::ColumnAdded { table, column } | Finding::ColumnRemoved { table, column } => {
+                format!("{table}.{column}")
+            }
+            Finding::ConfigOnly { field } => (*field).to_string(),
+            Finding::PipelineRenamed { from, to }
+            | Finding::DestinationMoved { from, to }
+            | Finding::SourceKindChanged { from, to } => arrow(from, to),
+            Finding::SchemaSeparatorChanged { from, to } => {
+                arrow(&or_none(from.as_deref()), &or_none(to.as_deref()))
+            }
+            Finding::WriteDispositionChanged { resource, from, to }
+            | Finding::TableRenamed { resource, from, to } => {
+                format!("{resource}: {}", arrow(from, to))
+            }
+            Finding::PrimaryKeyChanged { resource, from, to } => {
+                format!("{resource}: {}", arrow(&key(from), &key(to)))
+            }
+            Finding::ColumnTypeChanged {
+                table,
+                column,
+                live,
+                candidate,
+            } => format!("{table}.{column}: {}", arrow(live, candidate)),
+            Finding::PipelineRemoved { name } => name.clone(),
+            Finding::Unevaluated { reason } => reason.clone(),
+        }
+    }
+
     /// What production needs after merge, in the words the Previews tab shows.
     /// `None` for an additive finding: nothing to do.
     pub fn prod_action(&self) -> Option<&'static str> {
@@ -161,5 +213,100 @@ impl Finding {
             Finding::LiveDrift { .. } => "Investigate before merging",
             Finding::Unevaluated { .. } => "Check this pipeline by hand before merging",
         })
+    }
+}
+
+fn arrow(from: &str, to: &str) -> String {
+    format!("{from} → {to}")
+}
+
+fn or_none(v: Option<&str>) -> String {
+    v.map_or_else(|| "none".to_string(), |s| format!("\"{s}\""))
+}
+
+fn key(k: &Option<Vec<String>>) -> String {
+    match k {
+        Some(cols) if !cols.is_empty() => format!("({})", cols.join(", ")),
+        _ => "none".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_finding_reads_as_the_contract_shows_it() {
+        let f = Finding::WriteDispositionChanged {
+            resource: "orders".into(),
+            from: "append".into(),
+            to: "merge".into(),
+        };
+        assert_eq!(f.kind(), "WriteDispositionChanged");
+        assert_eq!(f.verdict(), Verdict::NeedsReset);
+        assert_eq!(f.detail(), "orders: append → merge");
+        assert_eq!(f.prod_action(), Some("Reset schema, then backfill"));
+    }
+
+    #[test]
+    fn an_additive_finding_names_no_prod_action() {
+        let f = Finding::ResourceAdded {
+            resource: "refunds".into(),
+        };
+        assert_eq!(f.verdict(), Verdict::Additive);
+        assert_eq!(f.prod_action(), None);
+        assert_eq!(f.detail(), "refunds");
+    }
+
+    #[test]
+    fn a_changed_key_names_both_sides() {
+        let f = Finding::PrimaryKeyChanged {
+            resource: "schools".into(),
+            from: None,
+            to: Some(vec!["ncessch".into(), "year".into()]),
+        };
+        assert_eq!(f.detail(), "schools: none → (ncessch, year)");
+    }
+
+    /// The kind is the variant's name for every finding, multi-word ones too:
+    /// the Previews tab and stored reports key on it.
+    #[test]
+    fn every_kind_is_its_variant_name() {
+        let s = String::new;
+        let cases = [
+            (
+                Finding::ConfigOnly {
+                    field: "description",
+                },
+                "ConfigOnly",
+            ),
+            (
+                Finding::SchemaSeparatorChanged {
+                    from: None,
+                    to: Some("__".into()),
+                },
+                "SchemaSeparatorChanged",
+            ),
+            (
+                Finding::ColumnTypeChanged {
+                    table: s(),
+                    column: s(),
+                    live: s(),
+                    candidate: s(),
+                },
+                "ColumnTypeChanged",
+            ),
+            (Finding::LiveDrift { table: s() }, "LiveDrift"),
+            (Finding::Unevaluated { reason: s() }, "Unevaluated"),
+            (Finding::PipelineRemoved { name: s() }, "PipelineRemoved"),
+        ];
+        for (finding, kind) in cases {
+            assert_eq!(finding.kind(), kind);
+        }
+        let separator = Finding::SchemaSeparatorChanged {
+            from: None,
+            to: Some("__".into()),
+        };
+        assert_eq!(separator.detail(), "none → \"__\"");
     }
 }

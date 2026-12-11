@@ -11,6 +11,7 @@ use sea_orm::DbErr;
 use uuid::Uuid;
 
 use crate::airway::backfill::{BackfillRangeInfo, ChunkGranularity, CoverageReport};
+use crate::airway::change_check::{ChangeCheck, ChangeCheckRequest, LiveColumnReads};
 use crate::airway::preview::PreviewSampleRequest;
 use crate::airway::reset::{ClearedCursors, CursorScope, ResetCursorsError, ResetSchemaError};
 use crate::airway::{AirwayLease, AirwayRunError, AirwayRunSummary};
@@ -37,8 +38,8 @@ pub struct CreateBackfillRange {
 }
 
 /// Start and submit airway runs, and the operations a transport makes on a
-/// pipeline: its leases, its two resets, its backfill ranges and a preview's
-/// sample.
+/// pipeline: its leases, its two resets, its backfill ranges, and a preview's
+/// sample and change check.
 #[async_trait]
 pub trait AirwayRuns: Send + Sync {
     /// `start_airway_run`: seed a run (no admission, no coalescing).
@@ -111,6 +112,15 @@ pub trait AirwayRuns: Send + Sync {
         pipeline_ref: &str,
         sample: &PreviewSampleRequest,
     ) -> Result<ExecutingTask, String>;
+
+    /// `schema_compat::change::check_changes`: a workspace preview's change
+    /// check, one answer per change in order. `live` reads the live columns
+    /// an edited pipeline is checked for drift against.
+    async fn check_change(
+        &self,
+        request: ChangeCheckRequest,
+        live: &dyn LiveColumnReads,
+    ) -> Result<Vec<ChangeCheck>, DbErr>;
 
     /// `backfill::create_backfill_range`: the new range's id.
     async fn create_backfill_range(&self, range: CreateBackfillRange) -> Result<Uuid, DbErr>;

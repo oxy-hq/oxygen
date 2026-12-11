@@ -4,16 +4,18 @@
 //! Airway's schema migration is additive only, so a renamed pipeline, a moved
 //! destination, a changed write disposition or key, a renamed table or a
 //! retyped column needs an explicit **Reset schema** after merge. The judgement
-//! is `agentic_airway::schema_compat::classify` (pure); this module feeds it:
+//! is Airway's (`schema_compat::classify`), asked through the airway driver
+//! port, `AirwayRuns::check_change`; this module feeds it:
 //!
 //! 1. **What changed** ([`changes`]) — the staging revision's compiled
 //!    `airway_pipelines` rows against the promoted revision's, by file path.
-//! 2. **What each side advertises** (`agentic_airway::schema_compat::change`)
-//!    — every changed definition parsed and its source connector built
-//!    offline with placeholder credentials, off the async threads.
-//! 3. **What production has** ([`live`]) — Airway's stored schema for the live
-//!    pipeline, and, for an edited pipeline landing in the workspace's managed
-//!    Airhouse, the live columns read through a `SystemPurpose::Preview` Reader.
+//! 2. **What each side advertises, and production's stored schema** — Airway's
+//!    side of the port: every changed definition parsed and its source
+//!    connector built offline with placeholder credentials, off the async
+//!    threads, and the live pipeline's stored schema read.
+//! 3. **What the live tables have** ([`live`]) — for an edited pipeline landing
+//!    in the workspace's managed Airhouse, the live columns read through a
+//!    `SystemPurpose::Preview` Reader, which the port asks this module for.
 //!    That credential is minted only when such a pipeline changed.
 //!
 //! Nothing here fails a check for being unable to look: a definition that will
@@ -49,7 +51,6 @@ mod transform_tests;
 mod transform_vars;
 mod transforms;
 
-use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
@@ -70,8 +71,9 @@ pub(crate) use oxy_previews::queue::analyze::ensure_enqueued;
 pub use report::{AnalyzeReport, FindingView, PipelineReport};
 pub use transforms::{Build, TransformReport, classify, database_types, detect};
 
-use agentic_airway::DestinationSpec;
-use agentic_airway::schema_compat::change::{self, LiveRead, Prepared};
+use agentic_runtime::airway::change_check::ChangeCheckRequest;
+use agentic_runtime::drivers::AirwayRuns;
+use live::ManagedLiveReads;
 
 use crate::airhouse_ports::WorkspaceAirhouse;
 use agentic_connector::preview_airhouse::PreviewAirhousePorts;
@@ -79,38 +81,27 @@ use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 pub(crate) use oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND;
 
 /// Check the staging revision `run` names against the workspace's promoted
-/// revision. `live` answers the live-column reads.
+/// revision, through Airway's change check (`airway`). `live` answers the
+/// live-column reads.
 pub async fn analyze(
     db: &DatabaseConnection,
     run: &entity::workspace_preview_runs::Model,
+    airway: &dyn AirwayRuns,
     live: &dyn LiveTables,
 ) -> Result<AnalyzeReport, DbErr> {
     let promoted = oxy_compile::served_revision::promoted_revision(db, run.workspace_id).await?;
     let changed = changed_pipelines(db, run.revision_id, promoted).await?;
-    let definitions = changed.iter().map(ChangedPipeline::definitions).collect();
-    let prepared = change::prepare_all(definitions).await;
-    let managed = match promoted {
-        Some(rev) if prepared.iter().any(|p| p.live_spec().is_some()) => {
-            live::managed_airhouse_databases(db, rev).await?
-        }
-        _ => HashSet::new(),
+    let request = ChangeCheckRequest {
+        workspace_id: run.workspace_id,
+        changes: changed.iter().map(ChangedPipeline::definitions).collect(),
     };
-    let mut reads: HashMap<String, LiveRead> = HashMap::new();
-    let mut pipelines = Vec::with_capacity(changed.len());
-    for (c, p) in changed.iter().zip(&prepared) {
-        let stored = match (c.change(), p.live_spec()) {
-            (Change::Modified, Some(spec)) => {
-                live::stored_schema(db, run.workspace_id, &spec.name).await?
-            }
-            _ => None,
-        };
-        let read = match (stored.is_some(), airhouse_dataset(p, &managed)) {
-            (true, Some(dataset)) => live_read(&mut reads, live, &dataset).await,
-            _ => &NOT_READ,
-        };
-        let check = change::check(p, stored.as_ref(), read);
-        pipelines.push(PipelineReport::new(c, check));
-    }
+    let reads = ManagedLiveReads::new(db, promoted, live);
+    let checks = airway.check_change(request, &reads).await?;
+    let pipelines = changed
+        .iter()
+        .zip(checks)
+        .map(|(c, check)| PipelineReport::new(c, check))
+        .collect();
     Ok(AnalyzeReport {
         revision_id: run.revision_id,
         promoted_revision_id: promoted,
@@ -144,35 +135,6 @@ pub(super) async fn changed_transforms(
     detect(db, staging, promoted, &database_types(&databases)).await
 }
 
-static NOT_READ: LiveRead = LiveRead::NotRead;
-
-/// The live dataset of an edited pipeline whose destination is the
-/// workspace's managed Airhouse. Drift is only judged there.
-fn airhouse_dataset(prepared: &Prepared, managed: &HashSet<String>) -> Option<String> {
-    match &prepared.live_spec()?.destination {
-        DestinationSpec::Reference(r) if managed.contains(&r.database) => {
-            Some(r.dataset_name.clone())
-        }
-        _ => None,
-    }
-}
-
-/// One read per dataset, however many pipelines land in it.
-async fn live_read<'a>(
-    reads: &'a mut HashMap<String, LiveRead>,
-    live: &dyn LiveTables,
-    dataset: &str,
-) -> &'a LiveRead {
-    if !reads.contains_key(dataset) {
-        let read = match live.columns(dataset).await {
-            Ok(columns) => LiveRead::Columns(columns),
-            Err(reason) => LiveRead::Unavailable(reason),
-        };
-        reads.insert(dataset.to_string(), read);
-    }
-    &reads[dataset]
-}
-
 /// Runs a `preview_analyze` task. Registered in
 /// `drivers::recovery::build_custom_task_registry`. `airhouse` answers
 /// whether this deployment can take a preview's writes: builds are queued
@@ -182,6 +144,9 @@ pub struct PreviewAnalyzeExecutor {
     pub airhouse: Arc<dyn PreviewAirhousePorts>,
     /// The kernel `RunQueue` port (domain R7) a check's builds start through.
     pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+    /// The airway driver port: `AirwayRuns::check_change` judges each changed
+    /// pipeline.
+    pub airway: Arc<dyn AirwayRuns>,
 }
 
 impl PreviewAnalyzeExecutor {
@@ -190,11 +155,13 @@ impl PreviewAnalyzeExecutor {
         db: DatabaseConnection,
         run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
         contexts: Arc<dyn crate::ports::PreviewContexts>,
+        airway: Arc<dyn AirwayRuns>,
     ) -> Self {
         Self {
             db,
             airhouse: WorkspaceAirhouse::shared(contexts),
             run_queue,
+            airway,
         }
     }
 }
@@ -207,6 +174,7 @@ impl TaskExecutor for PreviewAnalyzeExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let (db, airhouse) = (self.db.clone(), Arc::clone(&self.airhouse));
         let run_queue = Arc::clone(&self.run_queue);
+        let airway = Arc::clone(&self.airway);
         tokio::spawn(async move {
             let _ = event_tx
                 .send((
@@ -216,7 +184,13 @@ impl TaskExecutor for PreviewAnalyzeExecutor {
                 .await;
             // A panic still owes the runtime a terminal outcome, or the run
             // sits `running` forever.
-            let task = run_task(&db, run_queue.as_ref(), airhouse.as_ref(), &run_id);
+            let task = run_task(
+                &db,
+                run_queue.as_ref(),
+                airhouse.as_ref(),
+                airway.as_ref(),
+                &run_id,
+            );
             let outcome = match std::panic::AssertUnwindSafe(task).catch_unwind().await {
                 Ok(outcome) => outcome,
                 Err(_) => {
@@ -255,6 +229,7 @@ async fn run_task(
     db: &DatabaseConnection,
     run_queue: &dyn RunQueue<DatabaseTransaction>,
     airhouse: &dyn PreviewAirhousePorts,
+    airway: &dyn AirwayRuns,
     run_id: &str,
 ) -> TaskOutcome {
     let result = async {
@@ -264,7 +239,8 @@ async fn run_task(
             .filter(|r| r.kind == "analyze")
             .ok_or_else(|| DbErr::RecordNotFound(format!("no analyze preview run {run_id}")))?;
         enqueue::mark_running(db, run_id).await?;
-        let mut report = analyze(db, &run, &AirhouseLiveTables::new(run.workspace_id)).await?;
+        let live = AirhouseLiveTables::new(run.workspace_id);
+        let mut report = analyze(db, &run, airway, &live).await?;
         queue_builds(db, run_queue, airhouse, &run, &mut report.transforms).await?;
         enqueue::mark_finished(db, run_id).await?;
         Ok::<_, DbErr>(report)

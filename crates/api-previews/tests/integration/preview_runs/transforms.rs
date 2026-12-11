@@ -111,6 +111,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
         db: fx.db.clone(),
         airhouse: ports(),
         run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        airway: crate::airway_port(&fx.db),
     };
     run_custom(&fx.db, &analyze, PREVIEW_ANALYZE_KIND, &check).await;
     let (status, checks) = send_json(

@@ -7,6 +7,7 @@
 //! domain: every caller only ever formatted it, and its `Display` is unchanged.
 
 pub mod backfill;
+pub mod change_check;
 pub mod preview;
 /// The kernel's since domain R5 (`agentic_core::airway_reset`).
 pub use agentic_core::airway_reset as reset;

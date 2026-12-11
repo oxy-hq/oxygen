@@ -141,6 +141,21 @@ pub(crate) fn contexts() -> std::sync::Arc<dyn oxy_api_previews::ports::PreviewC
     preview_contexts::PreviewContextsAdapter::port(runtime_host())
 }
 
+/// Production's airway driver port over `db` (depth agentic-4 B4): the change
+/// check and the sample go through it.
+pub(crate) fn airway_port(
+    db: &sea_orm::DatabaseConnection,
+) -> std::sync::Arc<dyn agentic_runtime::drivers::AirwayRuns> {
+    agentic_pipeline::drivers::PipelineDrivers::agentic_drivers(
+        agentic_pipeline::drivers::PipelineDeps {
+            db: db.clone(),
+            runtime: std::sync::Arc::new(agentic_runtime::state::RuntimeState::telling_nobody()),
+            router: agentic_core::task_router::noop_router(),
+        },
+    )
+    .airway
+}
+
 /// The runtime host the previews' routers and workers here are built with:
 /// production's compile dispatcher, no monitoring, and the real workspace and
 /// feature-flags ports.

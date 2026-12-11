@@ -68,6 +68,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
             db.clone(),
             std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
             crate::contexts(),
+            crate::airway_port(&db),
         )),
     );
     let registry = Arc::new(registry);

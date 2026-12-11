@@ -12,6 +12,7 @@
 //! tests that mount a surface build it with [`PipelineDrivers::over`].
 
 mod airway;
+mod airway_change;
 mod analytics;
 mod automation;
 mod coordinator;

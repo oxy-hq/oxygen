@@ -3,7 +3,7 @@
 //! `TaskOutcome::Done` metadata, so it holds ids, names and verdicts only —
 //! never rows.
 
-use agentic_airway::schema_compat::{Finding, PipelineCheck, Verdict};
+use agentic_runtime::airway::change_check::{ChangeCheck, ChangeFinding, Verdict};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -75,7 +75,7 @@ impl AnalyzeReport {
 }
 
 impl PipelineReport {
-    pub fn new(changed: &ChangedPipeline, check: PipelineCheck) -> Self {
+    pub fn new(changed: &ChangedPipeline, check: ChangeCheck) -> Self {
         Self {
             name: changed.name.clone(),
             file_path: changed.file_path.clone(),
@@ -86,117 +86,20 @@ impl PipelineReport {
     }
 }
 
-impl From<&Finding> for FindingView {
-    fn from(f: &Finding) -> Self {
-        let (kind, detail) = describe(f);
+impl From<&ChangeFinding> for FindingView {
+    fn from(f: &ChangeFinding) -> Self {
         Self {
-            kind: kind.to_string(),
-            verdict: f.verdict(),
-            detail,
-            prod_action: f.prod_action().map(str::to_string),
+            kind: f.kind.clone(),
+            verdict: f.verdict,
+            detail: f.detail.clone(),
+            prod_action: f.prod_action.clone(),
         }
-    }
-}
-
-/// The finding's name and its one-line detail. Exhaustive on purpose: a new
-/// finding must say how it reads before it can ship.
-fn describe(f: &Finding) -> (&'static str, String) {
-    match f {
-        Finding::ResourceAdded { resource } => ("ResourceAdded", resource.clone()),
-        Finding::TableAdded { table } => ("TableAdded", table.clone()),
-        Finding::ColumnAdded { table, column } => ("ColumnAdded", format!("{table}.{column}")),
-        Finding::ConfigOnly { field } => ("ConfigOnly", (*field).to_string()),
-        Finding::PipelineRenamed { from, to } => ("PipelineRenamed", arrow(from, to)),
-        Finding::DestinationMoved { from, to } => ("DestinationMoved", arrow(from, to)),
-        Finding::SchemaSeparatorChanged { from, to } => (
-            "SchemaSeparatorChanged",
-            arrow(&or_none(from.as_deref()), &or_none(to.as_deref())),
-        ),
-        Finding::SourceKindChanged { from, to } => ("SourceKindChanged", arrow(from, to)),
-        Finding::WriteDispositionChanged { resource, from, to } => (
-            "WriteDispositionChanged",
-            format!("{resource}: {}", arrow(from, to)),
-        ),
-        Finding::PrimaryKeyChanged { resource, from, to } => (
-            "PrimaryKeyChanged",
-            format!("{resource}: {}", arrow(&key(from), &key(to))),
-        ),
-        Finding::TableRenamed { resource, from, to } => {
-            ("TableRenamed", format!("{resource}: {}", arrow(from, to)))
-        }
-        Finding::ColumnTypeChanged {
-            table,
-            column,
-            live,
-            candidate,
-        } => (
-            "ColumnTypeChanged",
-            format!("{table}.{column}: {}", arrow(live, candidate)),
-        ),
-        Finding::ColumnRemoved { table, column } => ("ColumnRemoved", format!("{table}.{column}")),
-        Finding::ResourceRemoved { resource } => ("ResourceRemoved", resource.clone()),
-        Finding::PipelineRemoved { name } => ("PipelineRemoved", name.clone()),
-        Finding::LiveDrift { table } => ("LiveDrift", table.clone()),
-        Finding::Unevaluated { reason } => ("Unevaluated", reason.clone()),
-    }
-}
-
-fn arrow(from: &str, to: &str) -> String {
-    format!("{from} → {to}")
-}
-
-fn or_none(v: Option<&str>) -> String {
-    v.map_or_else(|| "none".to_string(), |s| format!("\"{s}\""))
-}
-
-fn key(k: &Option<Vec<String>>) -> String {
-    match k {
-        Some(cols) if !cols.is_empty() => format!("({})", cols.join(", ")),
-        _ => "none".to_string(),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_finding_reads_as_the_contract_shows_it() {
-        let view = FindingView::from(&Finding::WriteDispositionChanged {
-            resource: "orders".into(),
-            from: "append".into(),
-            to: "merge".into(),
-        });
-        assert_eq!(
-            serde_json::to_value(&view).unwrap(),
-            serde_json::json!({
-                "kind": "WriteDispositionChanged",
-                "verdict": "needs_reset",
-                "detail": "orders: append → merge",
-                "prod_action": "Reset schema, then backfill",
-            })
-        );
-    }
-
-    #[test]
-    fn an_additive_finding_names_no_prod_action() {
-        let view = FindingView::from(&Finding::ResourceAdded {
-            resource: "refunds".into(),
-        });
-        assert_eq!(view.verdict, Verdict::Additive);
-        assert_eq!(view.prod_action, None);
-        assert_eq!(view.detail, "refunds");
-    }
-
-    #[test]
-    fn a_changed_key_names_both_sides() {
-        let view = FindingView::from(&Finding::PrimaryKeyChanged {
-            resource: "schools".into(),
-            from: None,
-            to: Some(vec!["ncessch".into(), "year".into()]),
-        });
-        assert_eq!(view.detail, "schools: none → (ncessch, year)");
-    }
 
     fn transform(name: &str) -> TransformReport {
         TransformReport {

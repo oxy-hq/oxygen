@@ -8,15 +8,23 @@
 //! shared with that scan): construction issues no request, and this module
 //! only reads `resources()`, `table_name_mappings()` and `column_hints()`.
 //!
-//! Moved from `oxy-api-previews`' `analyze::evaluate`; the host keeps the
-//! queueing, the reads and the report.
+//! [`check_changes`] drives it for a branch: production's stored schema is
+//! this crate's own table, read here; the live Airhouse columns are the
+//! host's to read, so it is asked through a callback.
+//!
+//! Moved from `oxy-api-previews`' `analyze::{evaluate, live}`; the host keeps
+//! the queueing, the Airhouse read and the report.
 
 use std::collections::HashMap;
+use std::future::Future;
 
+use sea_orm::{DatabaseConnection, DbErr, EntityTrait};
 use serde_json::Value;
+use uuid::Uuid;
 
 use super::{ColumnHintsByResource, Finding, LiveColumn, PipelineCheck, PipelineInputs, Schema};
-use crate::config::AirwayPipelineSpec;
+use crate::config::{AirwayPipelineSpec, DestinationSpec};
+use crate::extension::workspace_pipeline_state;
 use crate::placeholder::offline_source_connector;
 use crate::{Environment, ResourceInfo, SourceConnector};
 
@@ -74,6 +82,66 @@ pub enum LiveRead {
     NotRead,
     /// The destination is the workspace's Airhouse and it could not be read.
     Unavailable(String),
+}
+
+/// Check every change of a branch in `workspace_id`, in order. An edited
+/// pipeline (both sides ready) is compared with production's stored schema;
+/// when it has one, `live(database, dataset)` reads the live columns its
+/// destination holds, which answers [`LiveRead::NotRead`] for a database the
+/// host cannot read. Only a database error fails the check.
+pub async fn check_changes<F, Fut>(
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+    changes: Vec<ChangedDefinitions>,
+    mut live: F,
+) -> Result<Vec<PipelineCheck>, DbErr>
+where
+    F: FnMut(String, String) -> Fut,
+    Fut: Future<Output = Result<LiveRead, DbErr>>,
+{
+    let modified: Vec<bool> = changes
+        .iter()
+        .map(ChangedDefinitions::is_modified)
+        .collect();
+    let prepared = prepare_all(changes).await;
+    let mut checks = Vec::with_capacity(prepared.len());
+    for (p, edited) in prepared.iter().zip(modified) {
+        let stored = match p.live_spec() {
+            Some(spec) if edited => stored_schema(db, workspace_id, &spec.name).await?,
+            _ => None,
+        };
+        let read = match (stored.is_some(), p.live_spec().map(|s| &s.destination)) {
+            (true, Some(DestinationSpec::Reference(r))) => {
+                live(r.database.clone(), r.dataset_name.clone()).await?
+            }
+            _ => LiveRead::NotRead,
+        };
+        checks.push(check(p, stored.as_ref(), &read));
+    }
+    Ok(checks)
+}
+
+/// Production's stored schema for the live pipeline `name`, or `None` when it
+/// never loaded (or a reset left a tombstone). A stored schema that will not
+/// deserialize is also `None`, with a warning: the check then compares against
+/// the live spec alone, which can only under-report a reset, not invent one.
+pub async fn stored_schema(
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+    name: &str,
+) -> Result<Option<Schema>, DbErr> {
+    let row = workspace_pipeline_state::Entity::find_by_id((workspace_id, name.to_string()))
+        .one(db)
+        .await?;
+    let Some(json) = row.and_then(|r| r.schema_json) else {
+        return Ok(None);
+    };
+    Ok(serde_json::from_value(json)
+        .map_err(|e| {
+            tracing::warn!(%workspace_id, pipeline = name, error = %e,
+                "previews: stored airway schema does not deserialize; checking without it");
+        })
+        .ok())
 }
 
 /// [`prepare`] for every changed pipeline, off the async threads.

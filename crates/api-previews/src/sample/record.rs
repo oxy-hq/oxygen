@@ -14,7 +14,8 @@
 
 use agentic_airway::WriteDisposition;
 use agentic_airway::preview::scoped_pipeline_name;
-use agentic_airway::schema_compat::{PipelineCheck, Schema, Verdict, compare_schemas};
+use agentic_airway::schema_compat::{self, Finding, PipelineCheck, Schema, compare_schemas};
+use agentic_runtime::airway::change_check::Verdict;
 use airhouse::preview_sql::ShadowState;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde::Serialize;
@@ -105,9 +106,27 @@ pub async fn record_sample(
         preview_pipeline,
         tables,
         compared_with_live: compared,
-        verdict: compared.then(|| PipelineCheck::from_findings(findings.clone()).verdict),
-        findings: findings.iter().map(FindingView::from).collect(),
+        verdict: compared.then(|| verdict(PipelineCheck::from_findings(findings.clone()).verdict)),
+        findings: findings.iter().map(view).collect(),
     })
+}
+
+/// A finding as the change check's report shows it.
+fn view(f: &Finding) -> FindingView {
+    FindingView {
+        kind: f.kind(),
+        verdict: verdict(f.verdict()),
+        detail: f.detail(),
+        prod_action: f.prod_action().map(str::to_string),
+    }
+}
+
+fn verdict(v: schema_compat::Verdict) -> Verdict {
+    match v {
+        schema_compat::Verdict::Additive => Verdict::Additive,
+        schema_compat::Verdict::Warning => Verdict::Warning,
+        schema_compat::Verdict::NeedsReset => Verdict::NeedsReset,
+    }
 }
 
 /// `airway_workspace_pipeline_state.schema_json` for `(workspace, name)`.

@@ -8,6 +8,7 @@ use agentic_airway::preview::{PreviewSample, SampleWindow};
 use agentic_airway::reset::CursorResetRefusal;
 use agentic_core::airconductor::ExecutingTask;
 use agentic_runtime::airway::backfill::{BackfillRangeInfo, CoverageReport};
+use agentic_runtime::airway::change_check::{ChangeCheck, ChangeCheckRequest, LiveColumnReads};
 use agentic_runtime::airway::preview::PreviewSampleRequest;
 use agentic_runtime::airway::reset::{
     ClearedCursors, CursorRefusal, CursorScope, ResetCursorsError, ResetSchemaError,
@@ -197,6 +198,14 @@ impl AirwayRuns for PipelineDrivers {
         self.executor(platform)
             .execute_airway_preview_sample(run_id, pipeline_ref, &domain_sample(sample))
             .await
+    }
+
+    async fn check_change(
+        &self,
+        request: ChangeCheckRequest,
+        live: &dyn LiveColumnReads,
+    ) -> Result<Vec<ChangeCheck>, DbErr> {
+        super::airway_change::check_change(self.db(), request, live).await
     }
 
     async fn create_backfill_range(&self, range: CreateBackfillRange) -> Result<Uuid, DbErr> {
