@@ -37,7 +37,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agentic_core::delegation::TaskSpec;
-use agentic_core::run_queue::{NewRootRun, RunQueue, RunQueueError};
+use agentic_core::run_queue::{NewRootRun, RunQueue};
 use chrono::{DateTime, Utc};
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
@@ -327,13 +327,10 @@ async fn seed_and_enqueue(
         },
         policy: None,
     };
-    run_queue.submit_root(txn, run).await.map_err(|e| {
-        let RunQueueError { run_id, source } = e;
-        match source.downcast::<DbErr>() {
-            Ok(db) => *db,
-            Err(other) => DbErr::Custom(format!("run queue, run {run_id}: {other}")),
-        }
-    })
+    run_queue
+        .submit_root(txn, run)
+        .await
+        .map_err(crate::run_queue_db_err)
 }
 
 #[cfg(test)]

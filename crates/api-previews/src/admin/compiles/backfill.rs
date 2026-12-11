@@ -8,7 +8,7 @@ use oxy_access::staff::admin_scope::AdminScope;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use serde::Serialize;
 
-use super::source::{CompileVia, enqueue_main};
+use super::source::enqueue_main;
 use super::{connect, db_err};
 
 /// Max workspaces enqueued per backfill call. Bounds the in-memory load, the
@@ -45,7 +45,7 @@ pub struct SkippedWorkspace {
 /// `remaining` counts only those — it is not told how much of the rest of the
 /// deployment is uncompiled.
 pub async fn backfill_uncompiled(
-    State(compile): State<oxy_compile::CompileHost>,
+    State(console): State<super::CompileConsole>,
     scope: AdminScope,
 ) -> Result<Json<BackfillResponse>, Response> {
     let db = connect().await?;
@@ -70,10 +70,7 @@ pub async fn backfill_uncompiled(
     let mut task_ids = Vec::new();
     let mut skipped = Vec::new();
     for ws in uncompiled.into_iter().take(BACKFILL_BATCH as usize) {
-        let via = CompileVia {
-            db: &db,
-            host: &compile,
-        };
+        let via = console.via(&db);
         match enqueue_main(via, ws.id, None, None, true, owns).await {
             Ok(task_id) => task_ids.push(task_id),
             // One bad workspace shouldn't abort the whole backfill — report it

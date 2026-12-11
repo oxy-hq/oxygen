@@ -81,6 +81,17 @@ use oxy_surface_core::seams::{BackgroundSeam, TaskSeam};
 pub use admin::admin_nests;
 pub use state::{PreviewPorts, PreviewsState};
 
+/// A `RunQueue` port's error as the `DbErr` the durable adapter wraps, so a
+/// caller answers and logs as it did when it wrote the rows itself (ac1f-5).
+/// Any other source keeps its run id in the message.
+pub(crate) fn run_queue_db_err(e: agentic_core::run_queue::RunQueueError) -> sea_orm::DbErr {
+    let agentic_core::run_queue::RunQueueError { run_id, source } = e;
+    match source.downcast::<sea_orm::DbErr>() {
+        Ok(db) => *db,
+        Err(other) => sea_orm::DbErr::Custom(format!("run queue, run {run_id}: {other}")),
+    }
+}
+
 /// The previews routes, relative to `/{workspace_id}/previews`.
 ///
 /// Mounted BESIDE the workspace tree rather than inside it, behind the access

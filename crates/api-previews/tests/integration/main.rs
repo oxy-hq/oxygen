@@ -69,6 +69,7 @@ pub(crate) fn harness_run_resolver(
             ),
         ),
         agentic_runtime::state::RunObservers::none(),
+        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
     )
 }
 
@@ -131,6 +132,7 @@ pub(crate) fn preview_resolver(
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(contexts()),
         preview_contexts::PreviewContextsAdapter::port(host),
         agentic_runtime::state::RunObservers::none(),
+        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
     )
 }
 

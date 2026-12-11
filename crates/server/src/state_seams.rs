@@ -158,7 +158,10 @@ fn previews_workspace_routes(state: &AppState) -> axum::Router {
 }
 
 fn previews_admin_nests(state: &AppState) -> Vec<AdminNest> {
-    oxy_api_previews::admin_nests(CompileHost::from_ref(state))
+    oxy_api_previews::admin_nests(
+        CompileHost::from_ref(state),
+        crate::runtime_host::run_queue(),
+    )
 }
 
 fn eval_workspace_routes(state: &AppState) -> axum::Router {

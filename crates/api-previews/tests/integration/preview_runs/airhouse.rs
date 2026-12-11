@@ -99,6 +99,7 @@ impl Lake {
                 ),
             ),
             agentic_runtime::state::RunObservers::none(),
+            std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
         ))
     }
 }

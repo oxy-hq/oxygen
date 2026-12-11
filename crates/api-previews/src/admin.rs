@@ -9,10 +9,14 @@
 
 pub mod compiles;
 
+use std::sync::Arc;
+
+use agentic_core::run_queue::RunQueue;
 use oxy_authz::Action;
 use oxy_compile::CompileHost;
 use oxy_surface_core::pods::role_manifest::RouteRole;
 use oxy_surface_core::seams::AdminNest;
+use sea_orm::DatabaseTransaction;
 
 /// The compile operator surface, nested at `/api/admin/compiles` behind the
 /// staff door, the refusal while acting and `PlatformOperate` — compile history
@@ -20,15 +24,23 @@ use oxy_surface_core::seams::AdminNest;
 /// (the revisions tables and the task queue); a working-copy compile is queued
 /// only where this process owns one.
 ///
-/// `compile` is the one piece of router state its handlers take (domain S1),
-/// applied here; `oxy-server` copies it out of `AppState::compile_host` at the
-/// mount (`state_seams`).
-pub fn admin_nests(compile: CompileHost) -> Vec<AdminNest> {
+/// `compile` and `run_queue` are the router state its handlers take (domain
+/// S1; the queue since ac1f-5), applied here as a [`compiles::CompileConsole`];
+/// `oxy-server` copies the host out of `AppState::compile_host` and passes its
+/// `RunQueue` adapter at the mount (`state_seams`).
+pub fn admin_nests(
+    compile: CompileHost,
+    run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+) -> Vec<AdminNest> {
+    let console = compiles::CompileConsole {
+        host: compile,
+        run_queue,
+    };
     vec![AdminNest {
         prefix: "/compiles",
         capability: Action::PlatformOperate,
         reach: oxy_surface_core::seams::SectionReach::PerOrg,
-        routes: compiles::router().with_state::<()>(compile).with_state(()),
+        routes: compiles::router().with_state::<()>(console).with_state(()),
         role: RouteRole::FleetOk,
         why: "the compile operator surface reads the revisions tables",
     }]

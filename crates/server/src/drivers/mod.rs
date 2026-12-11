@@ -76,6 +76,7 @@ pub(crate) fn run_resolver(
             preview_airhouse(),
             crate::surface_contexts::previews::PreviewContextsAdapter::port(host.clone()),
             crate::runtime_host::run_observers(),
+            crate::runtime_host::task_queue(),
         ),
         crate::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(host),
     )

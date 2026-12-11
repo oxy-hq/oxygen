@@ -31,15 +31,40 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, Statement, TransactionTrait,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, EntityTrait,
+    Statement, TransactionTrait,
 };
 use serde::Serialize;
+use std::sync::Arc;
 use uuid::Uuid;
+
+use agentic_core::run_queue::{NewRootRun, RunQueue};
 
 use oxy_access::staff::admin_scope::AdminScope;
 use oxy_compile::CompileHost;
 
-pub(crate) fn router() -> Router<CompileHost> {
+/// The compile console's router state (domain S1, ac1f-5): the compile host
+/// `oxy-server` wires, and the kernel `RunQueue` a working-copy compile's run
+/// and root task are written through. Both required; `oxy-server` builds them
+/// at the mount (`state_seams`).
+#[derive(Clone)]
+pub struct CompileConsole {
+    pub host: CompileHost,
+    pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+}
+
+impl CompileConsole {
+    /// Where a compile this console asks for is queued, on `db`.
+    pub(super) fn via<'a>(&'a self, db: &'a DatabaseConnection) -> source::CompileVia<'a> {
+        source::CompileVia {
+            db,
+            host: &self.host,
+            run_queue: self.run_queue.as_ref(),
+        }
+    }
+}
+
+pub(crate) fn router() -> Router<CompileConsole> {
     Router::new()
         .route("/", get(crud::list_compiles))
         .route("/workspaces", get(workspaces::list_workspaces))
@@ -66,59 +91,53 @@ pub(super) async fn connect() -> Result<DatabaseConnection, Response> {
 
 // Shared enqueue helper
 
-/// Materialise the `agentic_runs` row, then enqueue the Compile task.
+/// Materialise the `agentic_runs` row, then enqueue the Compile task, as one
+/// root run through the kernel `RunQueue` (ac1f-5): the run row, then a root
+/// task whose id is the run id, no parent, no retry policy, the global queue.
 /// `agentic_task_queue.run_id` FKs to `agentic_runs.id`, so the run row MUST
-/// exist before the task insert or it fails with `agentic_task_queue_run_id_fkey`
-/// (mirrors the IDE/webhook path in `compile_request::enqueue_task`). Returns the shared task/run id.
+/// exist before the task insert (mirrors the IDE/webhook path in
+/// `compile_request::enqueue_task`). Returns the shared task/run id.
 pub(super) async fn insert_run_and_enqueue_compile(
-    db: &DatabaseConnection,
+    via: source::CompileVia<'_>,
     workspace_id: Uuid,
     git_sha: Option<String>,
     branch: Option<String>,
     promote: bool,
 ) -> Result<String, sea_orm::DbErr> {
     let task_id = Uuid::new_v4().to_string();
-    // Both rows commit in one transaction: a run committed alone is "never
-    // started" to a booting server's cleanup, which fails it.
-    let txn = db.begin().await?;
-    agentic_runtime::crud::insert_run(
-        &txn,
-        &task_id,
-        &format!("compile main ({})", git_sha.as_deref().unwrap_or("local")),
-        None,
-        "compile",
-        Some(serde_json::json!({
-            "workspace_id": workspace_id,
-            "git_sha": git_sha,
-            "branch": branch,
-        })),
-        workspace_id,
-    )
-    .await?;
     // Still the shim variant, not `oxy_compile_runtime::task::CompileTask`:
     // this surface may not name `oxy-compile-runtime` (domain S6), so the
     // admin compile moves onto the payload when it is queued through a
     // `CompileHost` port instead (domain AC0a part 2 leaves it here; the stored
     // form is the same either way).
-    let spec = agentic_core::delegation::TaskSpec::Compile {
+    let run = NewRootRun {
+        run_id: task_id.clone(),
         workspace_id,
-        git_sha,
-        branch,
-        promote,
-        kind: Some("main".to_string()),
-        owner_user_id: None,
-        from_git: false,
+        name: format!("compile main ({})", git_sha.as_deref().unwrap_or("local")),
+        source_type: "compile".to_string(),
+        metadata: Some(serde_json::json!({
+            "workspace_id": workspace_id,
+            "git_sha": git_sha,
+            "branch": branch,
+        })),
+        spec: agentic_core::delegation::TaskSpec::Compile {
+            workspace_id,
+            git_sha,
+            branch,
+            promote,
+            kind: Some("main".to_string()),
+            owner_user_id: None,
+            from_git: false,
+        },
+        policy: None,
     };
-    agentic_runtime::crud::enqueue_task(
-        &txn,
-        &task_id,
-        &task_id,
-        None,
-        &spec,
-        None,
-        agentic_core::airconductor::TaskScope::Global,
-    )
-    .await?;
+    // Both rows commit in one transaction: a run committed alone is "never
+    // started" to a booting server's cleanup, which fails it.
+    let txn = via.db.begin().await?;
+    via.run_queue
+        .submit_root(&txn, run)
+        .await
+        .map_err(crate::run_queue_db_err)?;
     txn.commit().await?;
     Ok(task_id)
 }

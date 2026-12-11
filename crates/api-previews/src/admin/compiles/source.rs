@@ -1,8 +1,9 @@
 //! Where an operator-requested compile reads the workspace from.
 
+use agentic_core::run_queue::RunQueue;
 use axum::http::StatusCode;
 use axum::response::Response;
-use sea_orm::{DatabaseConnection, EntityTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, EntityTrait};
 use serde::Deserialize;
 use uuid::Uuid;
 
@@ -23,13 +24,15 @@ pub enum CompileSource {
     Git,
 }
 
-/// Where an operator's compile is queued: the platform database, and the
+/// Where an operator's compile is queued: the platform database, the
 /// compile host `oxy-server` wires (the compile runtime behind its ports,
-/// domain wave S6).
+/// domain wave S6), and the kernel `RunQueue` a working-copy compile is
+/// written through (ac1f-5).
 #[derive(Clone, Copy)]
 pub struct CompileVia<'a> {
     pub db: &'a DatabaseConnection,
     pub host: &'a CompileHost,
+    pub run_queue: &'a dyn RunQueue<DatabaseTransaction>,
 }
 
 /// Enqueue the compile `source` asks for. Returns the task id.
@@ -50,7 +53,7 @@ pub(super) async fn enqueue(
     promote: bool,
     owns_working_copy: bool,
 ) -> Result<String, Response> {
-    let CompileVia { db, host } = via;
+    let CompileVia { db, host, .. } = via;
     match source {
         CompileSource::WorkingCopy => enqueue_main(
             via,
@@ -97,7 +100,7 @@ pub async fn enqueue_main(
     promote: bool,
     owns_working_copy: bool,
 ) -> Result<String, Refusal> {
-    let CompileVia { db, host } = via;
+    let CompileVia { db, host, .. } = via;
     let workspace = entity::workspaces::Entity::find_by_id(workspace_id)
         .one(db)
         .await?
@@ -119,7 +122,7 @@ pub async fn enqueue_main(
                 .await?)
         }
         MainSource::WorkingCopy => {
-            Ok(insert_run_and_enqueue_compile(db, workspace_id, git_sha, branch, promote).await?)
+            Ok(insert_run_and_enqueue_compile(via, workspace_id, git_sha, branch, promote).await?)
         }
     }
 }

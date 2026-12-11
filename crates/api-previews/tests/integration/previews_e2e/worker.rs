@@ -59,6 +59,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(crate::contexts()),
         crate::contexts(),
         agentic_runtime::state::RunObservers::none(),
+        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
     );
     let mut registry = CustomTaskRegistry::new();
     registry.register(

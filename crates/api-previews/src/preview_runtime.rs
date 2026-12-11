@@ -23,9 +23,10 @@
 
 use std::sync::Arc;
 
+use agentic_core::task_queue::TaskQueue;
 use agentic_runtime::platform::{PlatformContext, RunPlatformResolver};
 use async_trait::async_trait;
-use sea_orm::{DatabaseConnection, EntityTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, EntityTrait};
 
 use agentic_connector::preview_airhouse::PreviewAirhousePorts;
 
@@ -51,6 +52,9 @@ pub struct PreviewRunResolver {
     contexts: Arc<dyn PreviewContexts>,
     /// Told of each preview run this resolver retires (domain AC0b).
     observers: agentic_runtime::state::RunObservers,
+    /// Cancels a retired run's live queue rows (ac1f-5): the kernel
+    /// `TaskQueue` port, which `oxy-server` wires with its one adapter.
+    task_queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
 }
 
 impl PreviewRunResolver {
@@ -58,18 +62,21 @@ impl PreviewRunResolver {
     /// own (`oxy_api_previews::airhouse_ports::WorkspaceAirhouse`, which
     /// `oxy-server` wires), or an in-process stand-in in tests. Required: this crate builds no
     /// Airhouse port of its own. `observers` is who a retired run is told to:
-    /// oxy-server passes its own.
+    /// oxy-server passes its own. `task_queue` is the queue a retired run's
+    /// rows are cancelled on: oxy-server's adapter, required.
     pub fn new(
         db: DatabaseConnection,
         airhouse: Arc<dyn PreviewAirhousePorts>,
         contexts: Arc<dyn PreviewContexts>,
         observers: agentic_runtime::state::RunObservers,
+        task_queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
     ) -> Self {
         Self {
             db,
             airhouse,
             contexts,
             observers,
+            task_queue,
         }
     }
 
@@ -78,8 +85,15 @@ impl PreviewRunResolver {
         airhouse: Arc<dyn PreviewAirhousePorts>,
         contexts: Arc<dyn PreviewContexts>,
         observers: agentic_runtime::state::RunObservers,
+        task_queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
     ) -> Arc<dyn RunPlatformResolver> {
-        Arc::new(Self::new(db.clone(), airhouse, contexts, observers))
+        Arc::new(Self::new(
+            db.clone(),
+            airhouse,
+            contexts,
+            observers,
+            task_queue,
+        ))
     }
 }
 
@@ -140,7 +154,7 @@ impl PreviewRunResolver {
     async fn retire(&self, root: &agentic_runtime::entity::run::Model, reason: &str) -> String {
         tracing::warn!(target: "preview", run_id = %root.id, reason, "retiring a preview run");
         let ports = agentic_runtime::crud::RetirePorts::new(
-            Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            Arc::clone(&self.task_queue),
             Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
             self.observers.clone(),
         );

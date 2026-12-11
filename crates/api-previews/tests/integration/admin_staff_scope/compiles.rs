@@ -30,10 +30,15 @@ fn compiles_uri() -> OriginalUri {
     OriginalUri("/api/admin/compiles".parse().unwrap())
 }
 
-fn host() -> State<oxy_compile::CompileHost> {
-    State(oxy_compile_runtime::reconcile::enqueue::compile_host(
-        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
-    ))
+/// The console's router state: the real compile host and the durable run
+/// queue `oxy-server` wires.
+fn host() -> State<oxy_api_previews::admin::compiles::CompileConsole> {
+    State(oxy_api_previews::admin::compiles::CompileConsole {
+        host: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
+            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        )),
+        run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+    })
 }
 
 /// A `ready` `main` revision of `workspace` — promotable.
@@ -533,6 +538,7 @@ async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
             host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
                 agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
             )),
+            run_queue: &agentic_runtime::run_queue::DurableRunQueue,
         },
         ws,
         None,
@@ -569,6 +575,7 @@ async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
             host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
                 agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
             )),
+            run_queue: &agentic_runtime::run_queue::DurableRunQueue,
         },
         w.ws_a,
         None,
@@ -594,6 +601,7 @@ async fn a_process_that_owns_the_working_copy_still_compiles_it() {
             host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
                 agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
             )),
+            run_queue: &agentic_runtime::run_queue::DurableRunQueue,
         },
         ws,
         None,

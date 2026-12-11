@@ -38,7 +38,7 @@ pub struct BatchRunResponse {
 /// workspace, enqueue failure) is reported in its result row and does not abort
 /// the rest of the batch.
 pub async fn batch_run_compile(
-    State(compile): State<oxy_compile::CompileHost>,
+    State(console): State<super::CompileConsole>,
     scope: AdminScope,
     Json(req): Json<BatchRunRequest>,
 ) -> Result<Json<BatchRunResponse>, Response> {
@@ -66,10 +66,7 @@ pub async fn batch_run_compile(
     let mut results = Vec::with_capacity(workspace_ids.len());
     let mut enqueued = 0usize;
     for workspace_id in workspace_ids {
-        let via = CompileVia {
-            db: &db,
-            host: &compile,
-        };
+        let via = console.via(&db);
         let row = match run_one_compile(via, &scope, workspace_id, req.promote).await {
             Ok(task_id) => {
                 enqueued += 1;

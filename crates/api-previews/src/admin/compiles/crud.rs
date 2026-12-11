@@ -328,7 +328,7 @@ pub struct RunCompileResponse {
 }
 
 pub async fn run_compile_now(
-    State(compile): State<oxy_compile::CompileHost>,
+    State(console): State<super::CompileConsole>,
     scope: AdminScope,
     Json(req): Json<RunCompileRequest>,
 ) -> Result<Json<RunCompileResponse>, Response> {
@@ -350,10 +350,7 @@ pub async fn run_compile_now(
             other => error_body(other, "scope_unreadable", None),
         })?;
 
-    let via = source::CompileVia {
-        db: &db,
-        host: &compile,
-    };
+    let via = console.via(&db);
     let task_id = source::enqueue(
         via,
         req.source,
