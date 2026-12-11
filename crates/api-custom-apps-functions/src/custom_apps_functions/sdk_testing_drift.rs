@@ -67,7 +67,11 @@ const SOURCES: &[(&str, &str)] = &[
         "host/app_access_op.rs",
         include_str!("host/app_access_op.rs"),
     ),
-    ("host_call_attrs.rs", include_str!("host_call_attrs.rs")),
+    // The isolate's, `oxy-custom-apps-isolate` since custom-apps functions split F4.
+    (
+        "host_call_attrs.rs",
+        include_str!("../../../custom-apps/isolate/src/host_call_attrs.rs"),
+    ),
     ("upsert_support.rs", include_str!("upsert_support.rs")),
     ("tx.rs", include_str!("tx.rs")),
     // `host-contract.ts` cites `runtime.rs` for the bootstrap script's refusals
@@ -75,8 +79,8 @@ const SOURCES: &[(&str, &str)] = &[
     (
         "runtime.rs",
         concat!(
-            include_str!("runtime.rs"),
-            include_str!("runtime/bootstrap.js")
+            include_str!("../../../custom-apps/isolate/src/runtime.rs"),
+            include_str!("../../../custom-apps/isolate/src/runtime/bootstrap.js")
         ),
     ),
     (

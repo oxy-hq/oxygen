@@ -9,7 +9,7 @@ use oxy_surface_core::decision_seam::DecisionCallError;
 
 use super::IsolateOpts;
 use super::tests::{batch, column, open, open_with};
-use crate::custom_apps_functions::runtime::TIMEOUT_GRACE;
+use crate::runtime::TIMEOUT_GRACE;
 
 /// A loop TurboFan compiles with no interrupt check on V8 150.4 (see
 /// `decision_turbofan_fill_loop_terminates`), with bounded memory.

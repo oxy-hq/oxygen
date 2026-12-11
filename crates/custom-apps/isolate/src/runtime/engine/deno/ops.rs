@@ -16,10 +16,8 @@ use std::rc::Rc;
 use deno_core::{OpState, op2};
 use deno_error::JsErrorBox;
 
-use crate::custom_apps_functions::runtime::host_call::HostCall;
-use crate::custom_apps_functions::runtime::ops::{
-    self as neutral, HostSender, OpContext, OpError, RequestBody,
-};
+use crate::runtime::host_call::HostCall;
+use crate::runtime::ops::{self as neutral, HostSender, OpContext, OpError, RequestBody};
 
 impl From<OpError> for JsErrorBox {
     fn from(e: OpError) -> Self {

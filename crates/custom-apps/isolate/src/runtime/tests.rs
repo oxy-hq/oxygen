@@ -29,8 +29,8 @@ use oxy_custom_apps_runtime::isolate_heap::{HEAP_LIMIT_MB_ENV, heap_limit_bytes}
 // What `runtime.rs` had in scope before it was split, and the topic modules
 // still reach through `use super::*`. Kept as one block so the split moved
 // names, not meanings.
-use super::super::host::FunctionCapabilities;
 use super::host_call::HostCall;
+use oxy_api_custom_apps_functions::custom_apps_functions::host::FunctionCapabilities;
 use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HeldTarget, HostOp};
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -161,7 +161,7 @@ impl oxy_custom_apps_runtime::function_host::MathHost for MockHost {
 impl FunctionHost for MockHost {
     fn capabilities(&self) -> &dyn oxy_custom_apps_runtime::function_host::RunGrants {
         static EVERYTHING: std::sync::LazyLock<FunctionCapabilities> =
-            std::sync::LazyLock::new(FunctionCapabilities::granting_everything);
+            std::sync::LazyLock::new(crate::test_grants::granting_everything);
         self.caps.as_ref().unwrap_or(&EVERYTHING)
     }
     fn env_policy(&self) -> &EnvPolicy {

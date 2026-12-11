@@ -22,13 +22,11 @@ use std::sync::atomic::AtomicBool;
 use deno_core::{OpState, op2};
 use deno_error::JsErrorBox;
 
-use crate::custom_apps_functions::decision::LoaderCallOpen;
-use crate::custom_apps_functions::decision::transport::{DecisionIo, answer_byte_cap};
-use crate::custom_apps_functions::runtime::HostCallSender;
-use crate::custom_apps_functions::runtime::host_call::HostCall;
-use crate::custom_apps_functions::runtime::ops::{
-    self as neutral, FunctionLogs, HostReply, OpContext,
-};
+use crate::decision::LoaderCallOpen;
+use crate::decision::transport::{DecisionIo, answer_byte_cap};
+use crate::runtime::HostCallSender;
+use crate::runtime::host_call::HostCall;
+use crate::runtime::ops::{self as neutral, FunctionLogs, HostReply, OpContext};
 
 /// What a ctx op says outside a loader call: a ctx a loader stashed is inert
 /// in `policy` and `businessLogic`.

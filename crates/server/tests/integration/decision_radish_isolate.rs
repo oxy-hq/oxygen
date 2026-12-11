@@ -20,9 +20,6 @@ use std::sync::Arc;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
 use entity::{decision_control_schemas, decision_definitions};
-use oxy_api_custom_apps_functions::custom_apps_functions::decision::{
-    DecisionIsolate, IsolateOpts,
-};
 use oxy_api_decision::decision::detail::NoDetailSink;
 use oxy_api_decision::decision::entities::EntityLister;
 use oxy_api_decision::decision::store::{self, NewRun};
@@ -30,6 +27,7 @@ use oxy_api_decision::decision::{
     DECISION_RUN_KIND, DecisionRunExecutor, DecisionRunPayload, Mode, RequestBudgets,
     RunEnvironment,
 };
+use oxy_custom_apps_isolate::decision::{DecisionIsolate, IsolateOpts};
 use oxy_decision::spec::EntitiesSpec;
 use oxy_surface_core::decision_seam::{
     DecisionCallError, DecisionHostError, DecisionModuleHost, DecisionModuleSession,

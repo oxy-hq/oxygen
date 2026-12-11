@@ -392,6 +392,9 @@ jobs:
               # The function runtime's vocabulary, cut out of it in custom-apps
               # split C3.
               - "crates/custom-apps/core-runtime/**"
+              # The V8 isolates, cut out of the functions surface in custom-apps
+              # functions split F4.
+              - "crates/custom-apps/isolate/**"
               # The demo seed's custom-app half (the example apps and the demo
               # fixture the canary's console reads), cut out of
               # `crates/api-custom-apps/` in custom-apps split C11c.

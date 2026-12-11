@@ -381,22 +381,24 @@ fn every_typed_label_the_host_writes_is_placed() {
 /// literal (a char, a comment) yields nothing.
 fn typed_labels_in_host_sources() -> BTreeSet<String> {
     const HOST_SOURCES: &[&str] = &[
-        // The emailer moved down to `oxy-surface-core`; the host and its ops came here.
-        "../app-core/src/emails",
-        "src/custom_apps_functions/host.rs",
-        "src/custom_apps_functions/host",
+        // The emailer moved down to `oxy-surface-core`; the host and its ops are
+        // the functions surface's (this crate is `crates/custom-apps/isolate`
+        // since custom-apps functions split F4, two levels under `crates/`).
+        "../../app-core/src/emails",
+        "../../api-custom-apps-functions/src/custom_apps_functions/host.rs",
+        "../../api-custom-apps-functions/src/custom_apps_functions/host",
         // App-call errors: their labels are written with the kinds.
-        "../custom-apps/core/src/core/calls.rs",
+        "../core/src/core/calls.rs",
         // The storage module moved down with the serving lift, then into
         // the `planes` group (CA0).
-        "../custom-apps/core/src/planes/storage",
+        "../core/src/planes/storage",
         // The notifications surface moved out of `oxy-app`.
-        "../notifications/api/src",
+        "../../notifications/api/src",
         // The notification input and recipient errors moved to the prelude,
         // then to `oxy-notifications` (domain S2), whose core is in `core/` and
         // whose input parse is in `contracts/` since notifications contracts PR1.
-        "../notifications/core/src",
-        "../notifications/contracts/src",
+        "../../notifications/core/src",
+        "../../notifications/contracts/src",
         // The loop guard's refusal is written beside the guard, in `host`
         // (`host/table_loop_guard.rs`) since custom-apps split C5-prep.
     ];

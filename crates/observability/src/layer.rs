@@ -831,7 +831,7 @@ mod tests {
         assert_eq!(events[0]["attributes"]["status"], "success");
     }
 
-    /// The invariant `custom_apps_functions::runtime::run` depends on.
+    /// The invariant `oxy_custom_apps_isolate::runtime::run` depends on.
     ///
     /// Oxy Functions execute the V8 isolate on its own OS thread and emit every
     /// `ctx.log()` / `console.*` line from there. `tracing`'s current span is
@@ -841,7 +841,7 @@ mod tests {
     /// was discarded this way.
     ///
     /// The production span is parentless rather than a clone of the caller's
-    /// (see `custom_apps_functions::runtime::run`), because an isolate thread
+    /// (see `oxy_custom_apps_isolate::runtime::run`), because an isolate thread
     /// that outlives a cancel or a timeout would otherwise hold the caller's
     /// span open and inflate its duration. What this test pins is the mechanism
     /// underneath both: entering on the thread is what makes the event land.
@@ -875,7 +875,7 @@ mod tests {
             lost_events.is_empty(),
             "an event emitted from another thread WITHOUT the span carried over \
              must be dropped. If this starts capturing, entering a span on the \
-             isolate thread in custom_apps_functions::runtime::run is redundant \
+             isolate thread in oxy_custom_apps_isolate::runtime::run is redundant \
              and this test is guarding nothing: {lost_events:?}"
         );
 

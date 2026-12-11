@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use deno_core::{JsRuntime, ModuleId, RuntimeOptions, v8};
 
 use super::{IsolateConfig, JsEngine, TerminateHandle};
-use crate::custom_apps_functions::runtime::ops::{OpContext, RequestBody};
+use crate::runtime::ops::{OpContext, RequestBody};
 use oxy_custom_apps_runtime::function_ctx::RuntimeError;
 
 mod decision_ops;
@@ -18,7 +18,7 @@ mod ops;
 mod snapshot;
 mod v8_platform;
 
-/// The decision isolate's ops (`custom_apps_functions::decision`).
+/// The decision isolate's ops (`crate::decision`).
 pub(crate) use decision_ops::{DecisionCtx, oxy_decision_ext};
 
 /// How much headroom the near-limit callback grants so V8 can finish unwinding.

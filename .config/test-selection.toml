@@ -69,6 +69,19 @@ globs = ["crates/api-custom-apps-serve/src/client/**"]
 mark-changed = ["oxy-custom-apps-seed", "oxy-route-catalog", "oxy-api-previews"]
 post-rule = "skip-rules"
 
+# The functions surface's drift tests (`sdk_testing_drift`) include_str! three
+# of the isolate's files, which left that crate for oxy-custom-apps-isolate with
+# custom-apps functions split F4. The surface takes the isolate only as a
+# dev-dependency, for other tests; this rule does not lean on that edge.
+[[determinator.path-rule]]
+globs = [
+  "crates/custom-apps/isolate/src/runtime.rs",
+  "crates/custom-apps/isolate/src/runtime/bootstrap.js",
+  "crates/custom-apps/isolate/src/host_call_attrs.rs",
+]
+mark-changed = ["oxy-api-custom-apps-functions"]
+post-rule = "skip-rules"
+
 # oxy-route-catalog's build script reads every api-* crate's routes (it depends
 # normally only on oxy-surface-core, so nothing else marks it), and
 # oxy-api-previews' `airhouse_duckdb` scan walks every api-* crate's `src`

@@ -3145,7 +3145,7 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/host_call_attrs.rs"
+path = "crates/custom-apps/isolate/src/host_call_attrs.rs"
 qualified = "classify_host_error_for"
 metric = "cyclomatic"
 value = 19.0
@@ -3199,43 +3199,43 @@ metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/runtime.rs"
+path = "crates/custom-apps/isolate/src/runtime.rs"
 qualified = "run"
 metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/runtime/bootstrap.js"
+path = "crates/custom-apps/isolate/src/runtime/bootstrap.js"
 qualified = "<anon@L36>"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/runtime/bootstrap.js"
+path = "crates/custom-apps/isolate/src/runtime/bootstrap.js"
 qualified = "<anon@L70>"
 metric = "cognitive"
 value = 27.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/runtime/broker.rs"
+path = "crates/custom-apps/isolate/src/runtime/broker.rs"
 qualified = "run_in"
 metric = "nargs"
 value = 11.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/runtime/host_call.rs"
+path = "crates/custom-apps/isolate/src/runtime/host_call.rs"
 qualified = "dispatch_host_call"
 metric = "abc"
 value = 50.695167422546305
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/runtime/host_call.rs"
+path = "crates/custom-apps/isolate/src/runtime/host_call.rs"
 qualified = "dispatch_host_call"
 metric = "cyclomatic"
 value = 25.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/runtime/host_call_span.rs"
+path = "crates/custom-apps/isolate/src/runtime/host_call_span.rs"
 qualified = "span_for"
 metric = "cyclomatic"
 value = 23.0

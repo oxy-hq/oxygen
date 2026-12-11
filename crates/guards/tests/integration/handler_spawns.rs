@@ -421,12 +421,12 @@ const ALLOWED: &[(&str, &str)] = &[
          life of one function invocation and ends with it",
     ),
     (
-        "@ca/custom_apps_functions/runtime/decision_bridge.rs",
+        "@ca/runtime/decision_bridge.rs",
         "the broker for one decision module's host calls: runs while its isolate holds a \
          sender and ends the invocation when the isolate thread ends",
     ),
     (
-        "@ca/custom_apps_functions/runtime/host_call_task.rs",
+        "@ca/runtime/host_call_task.rs",
         "one host call dispatched off the isolate thread, for the invocation that made \
          it; ends when the call answers",
     ),
@@ -569,6 +569,11 @@ fn scan_roots() -> Vec<PathBuf> {
         // follower every `/fn` call starts and the lease a tail stream holds are
         // still request paths. The rest of that crate is not walked.
         crates.join("custom-apps/core-runtime/src/tail"),
+        // The V8 isolates a `/fn` request runs in (the broker's host-call
+        // tasks, the decision bridge), cut out of the functions surface into
+        // `oxy-custom-apps-isolate` with custom-apps functions split F4: still
+        // the request path it was there, so still walked, whole.
+        crates.join("custom-apps/isolate/src"),
     ];
     let mut surfaces: Vec<PathBuf> = crate::surface_crates()
         .into_iter()
@@ -651,7 +656,7 @@ fn spawn_sites(path: &Path) -> Vec<(usize, String)> {
 /// by a looser pattern, so a production file that merely mentions testing in its
 /// name (`console_test.rs`, `self_test.rs`) stays in scope.
 const TEST_ONLY_FILES: &[&str] = &[
-    "@ca/custom_apps_functions/runtime/test_calls.rs",
+    "@ca/runtime/test_calls.rs",
     "@ca/custom_apps_functions/sdk_testing_drift.rs",
 ];
 
@@ -802,6 +807,12 @@ fn handlers_do_not_spawn_outside_the_allowlist() {
             "walk did not cover the custom-apps surface crate {dir}"
         );
     }
+    assert!(
+        files
+            .iter()
+            .any(|f| rel_of(f).starts_with("custom-apps/isolate/src/runtime/")),
+        "walk did not cover the V8 isolates (oxy-custom-apps-isolate)"
+    );
 
     let mut violations = Vec::new();
     for path in &files {
@@ -864,7 +875,7 @@ mod scanner_tests {
             "app/src/server/api/foo/tests.rs",
             "app/src/server/api/foo/bar_tests.rs",
             "app/src/server/api/foo/tests/cases.rs",
-            "@ca/custom_apps_functions/runtime/test_calls.rs",
+            "@ca/runtime/test_calls.rs",
         ] {
             assert!(is_test_file(test), "{test} is test code");
         }

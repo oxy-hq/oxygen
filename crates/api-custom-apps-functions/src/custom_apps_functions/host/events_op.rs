@@ -562,11 +562,13 @@ mod tests {
     /// nobody — never the store's text. Every other refusal stays as it was.
     #[test]
     fn the_definers_size_refusal_is_event_too_large() {
-        use super::super::super::host_call_attrs::{classify_host_error, counts_toward_paging};
+        use oxy_custom_apps_isolate::host_call_attrs::{
+            classify_host_error_for, counts_toward_paging,
+        };
         let refused = "query failed: [22023] oxy_events.publish: data is 75812 bytes as jsonb \
                        text; the limit is 65536\nSQL: SELECT oxy_events.publish($1,$2)";
         assert!(
-            counts_toward_paging(classify_host_error(refused)),
+            counts_toward_paging(classify_host_error_for(refused, false)),
             "the store's own text would page"
         );
         let mapped = definer_size_refusal(refused).expect("the size refusal");
@@ -574,7 +576,7 @@ mod tests {
             mapped,
             "EventTooLarge: payload is 75812 bytes; the limit is 65536"
         );
-        let kind = classify_host_error(&mapped);
+        let kind = classify_host_error_for(&mapped, false);
         assert_eq!(kind, "bad_request");
         assert!(!counts_toward_paging(kind));
         for other in [
@@ -596,7 +598,9 @@ mod tests {
     /// (which would abort a `tx` handle), and pages nobody.
     #[test]
     fn a_payload_holding_nul_anywhere_is_found() {
-        use super::super::super::host_call_attrs::{classify_host_error, counts_toward_paging};
+        use oxy_custom_apps_isolate::host_call_attrs::{
+            classify_host_error_for, counts_toward_paging,
+        };
         for held in [
             json!("a\u{0}b"),
             json!({ "a": ["x", { "b": "\u{0}" }] }),
@@ -614,7 +618,7 @@ mod tests {
             assert!(!holds_nul(&clean), "{clean}");
         }
         for refusal in [PAYLOAD_HOLDS_NUL, KEY_HOLDS_NUL] {
-            let kind = classify_host_error(refusal);
+            let kind = classify_host_error_for(refusal, false);
             assert_eq!(kind, "bad_request", "{refusal}");
             assert!(!counts_toward_paging(kind), "{refusal}");
         }

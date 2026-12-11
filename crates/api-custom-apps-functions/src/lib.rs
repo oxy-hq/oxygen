@@ -1,8 +1,10 @@
 //! The Oxy Functions surface (custom-apps split C8, out of
-//! `oxy-api-custom-apps`' `functions` group): the function host and its V8
-//! runtime, the pipeline every invocation walks, the job that runs a queued
-//! function, the decision isolate, the read plane's result cache, the failure
-//! pages, and the provider webhooks that queue a run.
+//! `oxy-api-custom-apps`' `functions` group): the function host, the pipeline
+//! every invocation walks, the job that runs a queued function, the read
+//! plane's result cache, the failure pages, and the provider webhooks that
+//! queue a run. The V8 isolates (the function runtime, the decision isolate,
+//! admission) are `oxy-custom-apps-isolate`'s since custom-apps functions split
+//! F4; this crate reaches them only through the `IsolateEngine` port.
 //!
 //! A sibling surface of `oxy-api-custom-apps`: it names neither that crate
 //! nor any other `oxy-api-custom-apps-*` surface, and none of them names it.
@@ -13,8 +15,8 @@
 //!   (`QueuedFunctionRuns`, this crate's one adapter);
 //! - the serve route's `/fn` reaches [`custom_apps_functions::invoke_admitted`]
 //!   through `oxy-server`'s `HostFunctionInvoker`; the task executor
-//!   ([`app_function_executor`]), the decision host ([`custom_apps_functions::decision::DecisionHost`]),
-//!   `oxy migrate`'s preflight and the read plane's sweep are wired there too;
+//!   ([`app_function_executor`]), `oxy migrate`'s preflight and the read
+//!   plane's sweep are wired there too;
 //! - the admin console reaches the host through the ports it owns
 //!   (`AppDataStores`, an `InboxWriter`; custom-apps split C8-prep), whose
 //!   adapters `oxy-server` builds: the data stores over

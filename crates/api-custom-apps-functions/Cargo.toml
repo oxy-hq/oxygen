@@ -5,7 +5,7 @@ authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
 # tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
-description = "Custom Apps functions surface: the Oxy Functions host and its V8 runtime, the invocation pipeline, the queued function job, the decision isolate, the read plane's result cache, the failure pages and the provider webhooks — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C8)"
+description = "Custom Apps functions surface: the Oxy Functions host, the invocation pipeline, the queued function job, the read plane's result cache, the failure pages and the provider webhooks — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C8). The V8 isolates are oxy-custom-apps-isolate's (split F4)"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -29,7 +29,7 @@ oxy-surface-core = { workspace = true }         # the agent-token body, the func
 oxy-notifications-contracts = { workspace = true }
 oxy-host-dispatch = { workspace = true }        # the console base URL, the pin gate's refusal body
 oxy-feature-flags = { workspace = true }        # `ctx.events.publish` asks the org's `app_events` flag first
-oxy-decision-wire = { workspace = true }        # the decision module's columnar wire, the backtest window
+oxy-decision-wire = { workspace = true }        # the backtest window `ctx.math` reads
 oxy-config = { workspace = true }               # the workspace ports (`FunctionProjectContext::workspace`)
 oxy-authn = { workspace = true }
 oxy-platform = { workspace = true }             # the master key, ProcessPlatformDb
@@ -61,9 +61,6 @@ agentic-connector = { workspace = true, features = [
 # `tenant`: the platform's own Airhouse clients.
 airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry", "tenant"] }
 
-# The V8 isolate the host runs every function in.
-deno_core = { workspace = true }
-deno_error = { workspace = true }
 axum = { workspace = true }
 async-trait = { workspace = true }
 base64 = { workspace = true, features = ["std"] }
@@ -90,8 +87,11 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# `decision::seed`'s unit tests check the isolate's stream against the engine's.
-oxy-decision = { path = "../decision/core" }
+# The host's tests classify its refusals as the broker does
+# (`host_call_attrs`, the isolate's since custom-apps functions split F4). Never
+# a normal dependency: the surface reaches the isolate only through the
+# `IsolateEngine` port oxy-server wires.
+oxy-custom-apps-isolate = { workspace = true }
 # `usage_fixtures`: an in-memory stand-in for a workspace's Airhouse.
 oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
 oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
@@ -101,7 +101,6 @@ serde_yaml = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 tokio-postgres = { workspace = true }
-tracing-subscriber = { workspace = true, features = ["env-filter", "fmt", "json"] }
 # `sentry::test::with_captured_events` for the custom-app surface tag tests.
 sentry = { workspace = true, features = ["test"] }
 wiremock = { workspace = true }

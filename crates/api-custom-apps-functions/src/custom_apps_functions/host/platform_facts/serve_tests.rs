@@ -95,9 +95,7 @@ fn weeks_default_and_clamp() {
 /// broker files it `bad_request`, which never pages, wherever it runs.
 #[test]
 fn a_bad_weeks_is_the_apps_own_error_and_never_pages() {
-    use crate::custom_apps_functions::host_call_attrs::{
-        classify_host_error_for, counts_toward_paging,
-    };
+    use oxy_custom_apps_isolate::host_call_attrs::{classify_host_error_for, counts_toward_paging};
     let message = requested_weeks(&serde_json::json!({ "weeks": "8" })).unwrap_err();
     for environment_labels in [false, true] {
         let kind = classify_host_error_for(&message, environment_labels);
@@ -130,9 +128,7 @@ async fn a_database_failure_reaches_the_function_as_the_fixed_message() {
 /// three page, in production and where the environment policy decides.
 #[test]
 fn the_real_messages_classify_as_paging_failures() {
-    use crate::custom_apps_functions::host_call_attrs::{
-        classify_host_error_for, counts_toward_paging,
-    };
+    use oxy_custom_apps_isolate::host_call_attrs::{classify_host_error_for, counts_toward_paging};
     let org = uuid(APP_ORG);
     let cases = [
         (

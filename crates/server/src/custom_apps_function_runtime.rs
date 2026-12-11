@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use oxy_api_custom_apps_functions::custom_apps_functions::{decision::DecisionHost, limits};
+use oxy_custom_apps_isolate::{decision::DecisionHost, limits};
 use oxy_custom_apps_runtime::function_host_factory::FunctionHostFactory;
 
 /// Opens decision modules for `oxy-app`'s decision runs

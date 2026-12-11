@@ -21,7 +21,7 @@ pub struct Model {
     /// `"shed"`.
     ///
     /// `shed` means the platform declined to start the invocation for want of
-    /// a concurrency permit (`custom_apps_functions::limits`). It is not a
+    /// a concurrency permit (`oxy_custom_apps_isolate::limits`). It is not a
     /// failure of the app: it raises no failure signal, pages nothing, and does
     /// not count against the app's availability.
     pub status: String,

@@ -592,7 +592,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_FUNCTION_MAX_QUEUED",
-        "@ca/custom_apps_functions/limits.rs",
+        "@ca/limits.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

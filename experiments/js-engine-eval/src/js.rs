@@ -2,7 +2,7 @@
 //! by both columns, so a difference in a number is a difference in the engine.
 
 /// The **real** bootstrap script the Oxy Functions runtime runs
-/// (`crates/api-custom-apps-functions/src/custom_apps_functions/runtime/bootstrap.js`,
+/// (`crates/custom-apps/isolate/src/runtime/bootstrap.js`,
 /// ~29 KB), included from the tree rather than restated, so the create cost is
 /// the cost of the script that actually ships.
 ///
@@ -10,7 +10,7 @@
 /// script parses and evaluates on a bare context with only [`DENO_STUB`] in
 /// scope — which is what lets QuickJS run the identical text.
 pub const BOOTSTRAP: &str = include_str!(
-    "../../../crates/api-custom-apps-functions/src/custom_apps_functions/runtime/bootstrap.js"
+    "../../../crates/custom-apps/isolate/src/runtime/bootstrap.js"
 );
 
 /// What stands in for `deno_core`'s own `Deno.core.ops` table.

@@ -20,7 +20,7 @@
 //! | `oxy_tasks_dead_lettered_total` | counter | (none) | `oxy_airconductor::crud::TASKS_DEAD_LETTERED` |
 //! | `oxy_router_probes_received_total` | counter | (none) | `oxy_airconductor::router::PROBES_RECEIVED` |
 //! | `oxy_router_last_probe_received_timestamp_seconds` | gauge | (none) | `oxy_airconductor::router::LAST_PROBE_RECEIVED_MILLIS` |
-//! | `oxy_abandoned_isolates_total` | counter | (none) | `custom_apps_functions::runtime::abandoned_isolates` |
+//! | `oxy_abandoned_isolates_total` | counter | (none) | `oxy_custom_apps_isolate::runtime::abandoned_isolates` |
 //! | `oxy_periodic_ticks_total` | counter | (none) | `drivers::periodic::metrics` — this process's periodic cloud ticks |
 //! | `oxy_periodic_workspaces_claimed_total` | counter | (none) | same — workspaces this process claimed |
 //! | `oxy_periodic_reconciles_skipped_unchanged_total` | counter | (none) | same — schedule reconciles the revision gate skipped |

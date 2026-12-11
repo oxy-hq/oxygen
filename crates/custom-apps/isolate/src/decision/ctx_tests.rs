@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::tests::{batch, column, open_with};
 use super::{IsolateOpts, ReadCtx};
-use crate::custom_apps_functions::host::FunctionCapabilities;
+use oxy_api_custom_apps_functions::custom_apps_functions::host::FunctionCapabilities;
 use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::host_error::HostError;
 
@@ -39,7 +39,7 @@ impl oxy_custom_apps_runtime::function_host::ReadPlaneHost for ReadsHost {}
 impl FunctionHost for ReadsHost {
     fn capabilities(&self) -> &dyn oxy_custom_apps_runtime::function_host::RunGrants {
         static EVERYTHING: std::sync::LazyLock<FunctionCapabilities> =
-            std::sync::LazyLock::new(FunctionCapabilities::granting_everything);
+            std::sync::LazyLock::new(crate::test_grants::granting_everything);
         &*EVERYTHING
     }
     async fn query(&self, sql: String) -> Result<Value, HostError> {

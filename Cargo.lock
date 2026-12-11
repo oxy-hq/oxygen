@@ -7928,8 +7928,6 @@ dependencies = [
  "base64 0.23.1",
  "bytes",
  "chrono",
- "deno_core",
- "deno_error",
  "duckdb",
  "entity",
  "flate2",
@@ -7951,8 +7949,8 @@ dependencies = [
  "oxy-custom-apps",
  "oxy-custom-apps-contracts",
  "oxy-custom-apps-data",
+ "oxy-custom-apps-isolate",
  "oxy-custom-apps-runtime",
- "oxy-decision",
  "oxy-decision-wire",
  "oxy-feature-flags",
  "oxy-host-dispatch",
@@ -7986,7 +7984,6 @@ dependencies = [
  "tokio-postgres",
  "tokio-util",
  "tracing",
- "tracing-subscriber",
  "url",
  "urlencoding",
  "uuid",
@@ -9637,6 +9634,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-custom-apps-isolate"
+version = "0.5.164"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "deno_core",
+ "deno_error",
+ "hex",
+ "hmac 0.13.0",
+ "oxy-api-custom-apps-functions",
+ "oxy-custom-apps",
+ "oxy-custom-apps-contracts",
+ "oxy-custom-apps-runtime",
+ "oxy-decision",
+ "oxy-decision-wire",
+ "oxy-shared",
+ "oxy-surface-core",
+ "oxy-telemetry",
+ "sentry",
+ "serde",
+ "serde_json",
+ "sha2 0.11.2",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-custom-apps-runtime"
 version = "0.5.164"
 dependencies = [
@@ -10223,6 +10251,7 @@ dependencies = [
  "oxy-custom-apps",
  "oxy-custom-apps-contracts",
  "oxy-custom-apps-data",
+ "oxy-custom-apps-isolate",
  "oxy-custom-apps-runtime",
  "oxy-custom-apps-seed",
  "oxy-decision",

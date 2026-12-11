@@ -69,6 +69,7 @@ crates/
                             #   agentic-runtime's orchestrator (AC1); T1, below the runtime
   infrastructure/airconductor/worker/  # (oxy-airconductor-worker) the coordinator and worker
                             #   pool, the rest of that orchestrator (AC1); T1, beside the queue
+  custom-apps/isolate/      # (oxy-custom-apps-isolate) the V8 isolates Oxy Functions run in; T2, implements IsolateEngine
   integration/{looker,unifi,omni}
 web-app/                    # Frontend (see web-app/CLAUDE.md)
 sdk/cli/                    # (@oxy-hq/cli) the `oxyc` CLI — the gh-api-style client for
@@ -332,8 +333,9 @@ and `oxy-task-spec-default` from `crates/app` when decompose DEL deleted that cr
 (2026-11-25).
 
 ³ **A platform skill, symlinked, not at the root** (`sdk/cli/skills/oxy-custom-app-testing/`):
-it loads from `customer-apps/`, `sdk/cli/`, `sdk/typescript/` and
-`crates/api-custom-apps-functions/src/custom_apps_functions/`, each the same way, after a file
+it loads from `customer-apps/`, `sdk/cli/`, `sdk/typescript/`,
+`crates/api-custom-apps-functions/src/custom_apps_functions/` and `crates/custom-apps/isolate/src/`,
+each the same way, after a file
 there is read, and is invoked as `/<that directory>:oxy-custom-app-testing` (for example
 `/customer-apps:oxy-custom-app-testing`). Outside those, read its `SKILL.md` directly. App
 repos get it through the `oxy` plugin; `oxy-custom-apps` sends every change through it.

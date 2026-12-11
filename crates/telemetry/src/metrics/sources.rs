@@ -80,8 +80,8 @@ pub fn isolate_finished() {
 
 /// Isolate threads detached after their termination grace period expired.
 ///
-/// The home of the count that `oxy-app`'s
-/// `custom_apps_functions::runtime::abandoned_isolates()` reads. It lives here
+/// The home of the count that
+/// `oxy_custom_apps_isolate::runtime::abandoned_isolates()` reads. It lives here
 /// rather than in that module so the value is reachable from the metrics layer
 /// on **every** role — the counter was previously a private static that only
 /// `worker_metrics` read, so it was exported by `oxy worker` alone. The worker

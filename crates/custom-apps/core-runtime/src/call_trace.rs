@@ -6,7 +6,7 @@
 //! custom-apps functions split F3b, so the isolate engine port can name them.
 //!
 //! **What a record holds is a subset of what that op's platform span (F2,
-//! `custom_apps_functions::runtime::host_call_span`) already records, never
+//! `oxy_custom_apps_isolate::runtime::host_call_span`) already records, never
 //! more**: the registry op and family, the start offset from the invocation's
 //! zero, the duration, a status, the fixed `error.type` facet, and the
 //! identifiers the span carries — a SQL verb and table, a fetch's host and
@@ -163,7 +163,7 @@ impl CallTrace {
 
 // ── Invocation meters ────────────────────────────────────────────────────────
 //
-// These live here rather than in `custom_apps_functions::runtime` because that
+// These live here rather than in `oxy_custom_apps_isolate::runtime` because that
 // module holds the deno_core runtime and this type is plain atomics with no
 // deno_core in it, which the isolate engine port names.
 

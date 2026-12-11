@@ -50,7 +50,7 @@ presigned PUT are both credentials.
 `functions/steps.ts` names the host ops each step makes; `pnpm test` checks each
 list against the calls the step makes on the fake host, and
 `crates/app/tests/custom_apps/canary_coverage.rs` fails when a name in the
-platform's closed list (`HOST_OPS` in `custom_apps_functions/host_call_attrs.rs`)
+platform's closed list (`HOST_OPS` in `crates/custom-apps/isolate/src/host_call_attrs.rs`)
 has neither a step nor an exemption with a reason. Adding a host op means adding
 a step, or an exemption that says what would unblock one.
 
@@ -62,7 +62,7 @@ would fail in the engine's words, one row late.
 
 **Publish a bundle with those two steps only to a server carrying that
 classification** — one that predates `classify_host_error`'s `bad_request` for
-these refusals (`custom_apps_functions/host_call_attrs.rs`) notes the refusal
+these refusals (`crates/custom-apps/isolate/src/host_call_attrs.rs`) notes the refusal
 as a paging host-call failure before the isolate sees it. The condition, what
 it costs on an older server, and the order to republish in are in
 [custom-app-observability.md § Deploy day for a pager change](../../../internal-docs/custom-app-observability.md#deploy-day-for-a-pager-change).

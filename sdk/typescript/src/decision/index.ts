@@ -2,7 +2,7 @@
 // is written against, and what `ctx.math` answers.
 //
 // Types only, plus `DecisionRowError`. The module runs in the decision isolate
-// (`crates/api-custom-apps/src/custom_apps_functions/decision/bootstrap.js`),
+// (`crates/custom-apps/isolate/src/decision/bootstrap.js`),
 // which calls its named exports:
 //
 //   - `initialState(ctx, entities, opts?)`, `currentParameters(ctx, opts?)`

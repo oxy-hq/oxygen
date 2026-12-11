@@ -47,9 +47,6 @@ mod client_gone;
 /// The audit record for every data-plane write a function makes (session
 /// tag, statement trailer, `audit_events` row).
 pub(crate) mod data_audit;
-/// The decision isolate: one warm V8 isolate per decision run, calling the
-/// decision module's batched named exports.
-pub mod decision;
 /// `ctx.env` per (project, app, environment, shared keys), validated by one
 /// stamp read over the app's secret rows in place of listing and fetching
 /// each secret on every run. The secrets write path invalidates it.
@@ -67,23 +64,14 @@ mod failure_page;
 /// build is created and never rewritten, so an entry never goes stale.
 mod function_cache;
 pub mod host;
-/// What a host op may say about itself on the platform trace (shape, never
-/// payload) — the helpers behind `runtime`'s per-op spans.
-mod host_call_attrs;
 /// Renders `host-contract.gen.ts` (the op list, gates, limits and dialect facts
 /// the SDK and `oxyc` copy) from the host's compiled values and fails when the
 /// committed file is stale.
 /// The policy it reads is `oxy_custom_apps_runtime::env_policy` (custom-apps split B2b).
 #[cfg(test)]
 mod host_contract_gen;
-/// The kind-first `error.type` of a failed host call, over `host_call_attrs`'s
-/// text classification.
-mod host_error_class;
 /// The ports every function host carries (`host::HostPorts`).
 mod host_ports;
-/// How many invocations may run at once, globally and per org. Bounds the
-/// thread and heap count the per-isolate ceiling cannot.
-pub mod limits;
 /// This run's lines to a live tail of its environment (`oxy_custom_apps_runtime::tail`).
 mod live_tail;
 /// What a function's `oxy-app.json` entry declares, as the host reads it.
@@ -110,12 +98,9 @@ pub mod read_plane;
 mod result_cache;
 /// What a run is handed to build its host through.
 pub mod run_hosts;
-/// How one run ended (`RunOutcome`), settled from the isolate's result.
-mod run_outcome;
 /// The one place a run's `EnvPolicy` is assembled, for a route call and a
 /// queued run alike.
 mod run_policy;
-pub mod runtime;
 /// Drift guard: `@oxy-hq/sdk/testing`'s copy of the host's refusal words,
 /// absent globals and fetch rules (`sdk/typescript/src/testing/host-contract.ts`)
 /// says what the host says. Same shape as `cli_capabilities_drift`: text scans,

@@ -503,6 +503,35 @@ fn custom_app_sources(files: &mut Vec<PathBuf>) {
     for dir in crate::custom_apps::surface_src_dirs() {
         rust_files(&dir, files);
     }
+    // The V8 isolates, which make a hub rather than inherit one: not a surface
+    // (no routes), so named (custom-apps functions split F4).
+    rust_files(&crate::guards_root().join(ISOLATE_SRC), files);
+}
+
+/// `oxy-custom-apps-isolate`'s sources: the function runtime and the decision
+/// isolate, cut out of `custom_apps_functions/` with custom-apps functions
+/// split F4. Kept in the data-plane walk by name, as that directory is
+/// ([`is_function_runtime`]).
+const ISOLATE_SRC: &str = "../custom-apps/isolate/src";
+
+/// Whether a walked file is the function runtime, kept in the data-plane walk
+/// by name: the functions surface's `custom_apps_functions/`, or any file of
+/// the isolate crate. The isolate's files are labelled neutrally (`@ca/runtime/…`),
+/// so a label is resolved back to its file; its crate root keeps its path.
+fn is_function_runtime(relative: &str) -> bool {
+    if relative.starts_with("@ca/custom_apps_functions/")
+        || relative.starts_with(&format!("{ISOLATE_SRC}/"))
+    {
+        return true;
+    }
+    let isolate = crate::guards_root()
+        .parent()
+        .expect("crates/guards has a parent")
+        .join("custom-apps/isolate/src");
+    relative.starts_with(crate::custom_apps::NEUTRAL)
+        && crate::custom_apps::find(relative)
+            .iter()
+            .any(|path| path.starts_with(&isolate))
 }
 
 /// Every source file under `src/server`, under `oxy-api-custom-apps`
@@ -691,7 +720,7 @@ fn data_plane_scope(entry_points: &[&str]) -> Vec<(String, String)> {
     server_sources()
         .into_iter()
         .filter(|(relative, text)| {
-            let always_scanned = relative.starts_with("@ca/custom_apps_functions/")
+            let always_scanned = is_function_runtime(relative)
                 || relative == "@ca/app_function_executor.rs"
                 || relative == PROCEDURE_RUN_EXECUTOR
                 || relative == CUSTOM_APPS_PUBLISH
@@ -729,8 +758,9 @@ fn data_plane_scope(entry_points: &[&str]) -> Vec<(String, String)> {
 /// the walk, each running warehouse reads on a bare `spawn_blocking`. Plus
 /// three files kept in by name: the two places a hub is *made* rather than
 /// inherited from a request — the function runtime
-/// (`custom_apps_functions/`: the isolate thread, the host-call reply
-/// tasks, the blocking-pool hops in `host.rs`) and the job executor
+/// (`custom_apps_functions/` and the isolate crate, [`is_function_runtime`]:
+/// the isolate thread, the host-call reply tasks, the blocking-pool hops in
+/// `host.rs`) and the job executor
 /// (`app_function_executor.rs`, which mints [`custom_app_hub`] for a
 /// scheduled run) — and `custom_apps_publish.rs`, which passes no gate but
 /// carries the request hub across its pool hops deliberately. Those are
@@ -758,7 +788,7 @@ fn every_custom_app_data_plane_spawn_carries_a_hub() {
                   in the platform logs. A `custom_app_hub()` would change nothing.",
         },
         Unhubbed {
-            file: "@ca/custom_apps_functions/runtime/warm_pool.rs",
+            file: "@ca/runtime/warm_pool.rs",
             site: "oxy-function-refill",
             why: "the warm pool's refill thread, started once on the first take, not \
                   request work: it only builds idle isolates ahead of demand, so there is \
@@ -971,6 +1001,10 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
                 .iter()
                 .any(|path| path.starts_with("@ca/custom_apps_functions/")),
             "the function runtime directory is kept in the scope by name but names no file"
+        );
+        assert!(
+            paths.iter().any(|path| path == "@ca/runtime/warm_pool.rs"),
+            "the isolate crate is kept in the scope by name but names no file in it"
         );
         // So is the semantic boundary, whose gate moved up into the surfaces:
         // its layer parse is still request work under the gate's hub.

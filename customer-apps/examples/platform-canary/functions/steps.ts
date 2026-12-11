@@ -54,7 +54,7 @@ export const ALL_STEPS: StepName[] = [
 
 /**
  * Every name the host pages an op under: `HOST_OPS` in
- * `crates/app/src/server/api/custom_apps_functions/host_call_attrs.rs`.
+ * `crates/custom-apps/isolate/src/host_call_attrs.rs`.
  * `crates/app/tests/custom_apps/canary_coverage.rs` holds this union equal to
  * that list, so a new host op fails there until it is named here and either
  * exercised by a step or exempted with a reason.

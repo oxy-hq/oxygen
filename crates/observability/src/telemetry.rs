@@ -73,7 +73,7 @@ fn observability_filter_for(level: &str) -> EnvFilter {
         // Custom-app host-op spans (one per `ctx.query` / `ctx.fetch` / …) are
         // platform telemetry: they go to the OTLP trace, not to this store,
         // which keeps one row per invocation rather than one per query. See
-        // `custom_apps_functions::host_call_attrs::HOST_CALL_TARGET`.
+        // `oxy_custom_apps_isolate::host_call_attrs::HOST_CALL_TARGET`.
         .add_directive("oxy::host_call=off".parse().unwrap())
         // The platform's line for a failed custom-app invocation
         // (`oxy_custom_apps_runtime::failure_signal`): on-call's, in the stderr

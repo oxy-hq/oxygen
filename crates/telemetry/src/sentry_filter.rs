@@ -570,7 +570,7 @@ mod tests {
         }
     }
 
-    /// A tenant's `ctx.log()` line, `error` included (`custom_apps_functions/runtime.rs`).
+    /// A tenant's `ctx.log()` line, `error` included (`oxy-custom-apps-isolate`'s `runtime.rs`).
     #[test]
     fn a_tenants_ctx_log_target_is_dropped_at_every_level() {
         for level in ALL_LEVELS {
@@ -1066,7 +1066,8 @@ mod tests {
     /// Every line custom-app code emits is emitted *from* a `custom_apps_*`
     /// module, so the module path a `Log` does carry stands in for the target it
     /// does not — including the two hand-set targets, whose modules are
-    /// `…::custom_apps_functions::{runtime, failure_page, failure_alert, …}`.
+    /// `oxy_custom_apps_isolate::runtime` and
+    /// `…::custom_apps_functions::{failure_page, failure_alert, …}`.
     #[test]
     fn a_log_from_a_custom_app_module_is_dropped() {
         for module in [

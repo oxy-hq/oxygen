@@ -1,0 +1,51 @@
+[package]
+name = "oxy-custom-apps-isolate"
+version.workspace = true
+authors.workspace = true
+description = "The V8 isolates Oxy Functions run in: the function runtime and its warm pool, the decision isolate, admission limits, a run's settle and the host-call span attributes. Implements the IsolateEngine port; an adapter with no routes, wired by oxy-server (custom-apps functions split F4)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Cut out of oxy-api-custom-apps-functions (custom-apps functions split F4). An
+# adapter (T2): it implements `oxy_custom_apps_runtime::isolate_engine::IsolateEngine`
+# and runs each `ctx.*` call through the `FunctionHost` port. It names neither the
+# functions surface nor the host, and neither names it; oxy-server wires it.
+[dependencies]
+oxy-custom-apps = { workspace = true }          # the artifact cache, the build store, the call note
+oxy-custom-apps-contracts = { workspace = true }  # the call trace's records and statuses
+oxy-custom-apps-runtime = { workspace = true }  # the function ABI, the environment policy, the ports
+oxy-surface-core = { workspace = true }         # the decision seam, the app environment
+oxy-decision-wire = { workspace = true }        # the decision module's columnar wire
+oxy-shared = { workspace = true }
+oxy-telemetry = { workspace = true }            # the isolate and admission gauges, the custom-app hub
+
+# The V8 isolate every function and decision module runs in.
+deno_core = { workspace = true }
+deno_error = { workspace = true }
+async-trait = { workspace = true }
+base64 = { workspace = true, features = ["std"] }
+hex = { workspace = true }
+hmac = { workspace = true }
+sentry = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+# The real `FunctionCapabilities` the broker's gate tests run against, so they
+# assert the host's own refusal words (`test_grants`). Tests only: the isolate
+# names the host through the `FunctionHost` port alone.
+oxy-api-custom-apps-functions = { path = "../../api-custom-apps-functions" }
+# `decision::seed`'s unit tests check the isolate's stream against the engine's.
+oxy-decision = { path = "../../decision/core" }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber = { workspace = true, features = ["env-filter", "fmt", "json"] }
+
+[lints]
+workspace = true

@@ -10,7 +10,7 @@ use deno_core::v8;
 use oxy_surface_core::decision_seam::{DecisionCallError, DecisionHostError};
 
 use super::session::{self, Command, SessionStart, Startup};
-use crate::custom_apps_functions::runtime::{
+use crate::runtime::{
     HostCallSender, MIN_SESSION_HEAP_MB, TIMEOUT_GRACE, serve_host_calls, session_heap_limit_bytes,
 };
 use oxy_custom_apps_runtime::function_host::FunctionHost;

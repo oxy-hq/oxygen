@@ -18,9 +18,7 @@ use super::buffer_budget::budgeted_allocator;
 use super::glue::{as_function, bind_module, load_module, text};
 use super::seed::{RowDraws, call_seed};
 use super::transport::{DecisionIo, check_answer, check_batch};
-use crate::custom_apps_functions::runtime::{
-    DecisionCtx, HostCallSender, oxy_decision_ext, terminate_near_heap_limit,
-};
+use crate::runtime::{DecisionCtx, HostCallSender, oxy_decision_ext, terminate_near_heap_limit};
 
 const BOOTSTRAP_JS: &str = include_str!("bootstrap.js");
 /// The placeholder in [`BOOTSTRAP_JS`] for the top level's `Math.random` seed.

@@ -77,6 +77,9 @@ crates/custom-apps/core-data/                      @luong-komorebi @NTtanh
 # Functions and the template moved into oxy-api-custom-apps 2026-10-21 (#3717);
 # the old oxy-app paths no longer exist.
 crates/api-custom-apps-functions/src/custom_apps_functions/  @luong-komorebi @hotay
+# The V8 isolates, cut out of that directory in custom-apps functions split F4;
+# its owners.
+crates/custom-apps/isolate/                        @luong-komorebi @hotay
 # The functions' environment policy sank into the core (custom-apps split B2b),
 # then into the function runtime's crate with the live tail (split C3). Its two
 # queued-run files keep the core's owners.

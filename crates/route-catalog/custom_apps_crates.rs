@@ -108,6 +108,13 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "custom-apps/core-runtime",
         surface: false,
     },
+    // The V8 isolates Oxy Functions run in (the function runtime, the decision
+    // isolate, admission), cut out of `api-custom-apps-functions` in custom-apps
+    // functions split F4. An adapter with no routes.
+    CustomAppsCrate {
+        dir: "custom-apps/isolate",
+        surface: false,
+    },
     // The demo seed's custom-app half, cut out of `api-custom-apps` in
     // custom-apps split C11c. It mounts no route.
     CustomAppsCrate {

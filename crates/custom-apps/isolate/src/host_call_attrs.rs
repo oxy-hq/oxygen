@@ -47,7 +47,7 @@ pub(super) fn classify_host_error(message: &str) -> &'static str {
 /// error nor the platform's, and never a page. Anywhere else the label means
 /// nothing and the message classifies as any other, so a production failure
 /// always pages.
-pub(super) fn classify_host_error_for(message: &str, environment_labels: bool) -> &'static str {
+pub fn classify_host_error_for(message: &str, environment_labels: bool) -> &'static str {
     if environment_labels && let Some(kind) = environment_decision_kind(message) {
         return kind;
     }
@@ -444,7 +444,7 @@ fn is_caller_error_label(label: &str) -> bool {
 ///
 /// `quota_exceeded` and `unreachable` count: they were `host_call_failed`
 /// until they had names, and a name must not take a page away.
-pub(super) fn counts_toward_paging(kind: &str) -> bool {
+pub fn counts_toward_paging(kind: &str) -> bool {
     matches!(
         kind,
         "host_call_failed"

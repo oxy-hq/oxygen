@@ -117,8 +117,8 @@ pub mod custom_apps_notifications_door {
 pub mod custom_apps_serve_door {
     pub use oxy_api_custom_apps_serve as serve;
 }
-/// The functions surface (the host, its V8 runtime, the queued function job,
-/// the decision isolate, the read plane's cache and the webhooks), as
+/// The functions surface (the host, the queued function job, the read plane's
+/// cache and the webhooks), as
 /// `oxy-api-custom-apps`' integration tests and the shared harness fixtures
 /// reach it (custom-apps split C8): a sibling surface's tests take
 /// `oxy-server` as a dev-dependency, never the functions piece itself. A T4
@@ -128,6 +128,14 @@ pub mod custom_apps_functions_door {
         app_function_executor, custom_apps_functions, org_directory, public_route_roles,
         public_routes, staging_held, webhooks, write_record_audit,
     };
+}
+/// The V8 isolates (`oxy-custom-apps-isolate`, custom-apps functions split
+/// F4): the function runtime, the decision isolate and admission, as
+/// `oxy-api-custom-apps`' integration tests reach the decision host. The
+/// functions door's shape: a sibling's tests take `oxy-server` as a
+/// dev-dependency. A T3 re-export, which the re-export rule allows.
+pub mod custom_apps_isolate_door {
+    pub use oxy_custom_apps_isolate::decision;
 }
 /// The demo seed's custom-app half (`oxy-custom-apps-seed`, custom-apps split
 /// C11c): the demo fixture and the seed's ports, as `oxy-api-custom-apps`'
