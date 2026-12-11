@@ -20,8 +20,8 @@
 
 use std::collections::HashMap;
 
-use agentic_airway::placeholder::substitute_secret_vars;
-use agentic_airway::{AirwayPipelineSpec, ContractPolicy, Environment, build_source_connector};
+use agentic_airway::placeholder::offline_source_connector;
+use agentic_airway::{AirwayPipelineSpec, ContractPolicy, Environment};
 use sea_orm::{
     ColumnTrait, Condition, DatabaseConnection, DbErr, EntityTrait, FromQueryResult, JoinType,
     PaginatorTrait, QueryFilter, QuerySelect,
@@ -397,7 +397,7 @@ fn evaluate_rows(
 /// rather than a clean scan borrowed from the other environment.
 ///
 /// Synchronous, and that is the point: no filesystem, no network. See
-/// [`substitute_secret_vars`] (in `agentic_airway::placeholder`, shared with
+/// [`offline_source_connector`] (in `agentic_airway::placeholder`, shared with
 /// the workspace previews' Airway change check) for why placeholder
 /// credentials are safe.
 pub(crate) fn evaluate_pipeline(
@@ -414,28 +414,9 @@ pub(crate) fn evaluate_pipeline(
     if spec.source.kind != source_kind {
         return Ok(None);
     }
-    let mut source = spec.source;
-    // Read before substitution — the key is preserved (see
-    // `agentic_airway::placeholder::NON_CREDENTIAL_VARS`), but reading here
-    // keeps the decision next to the config it is made from.
-    let read_only = source
-        .config
-        .get("access_token_var")
-        .and_then(|v| v.as_str())
-        .is_some();
-    substitute_secret_vars(&mut source.config);
-    // A config declaring read-only custody must be handed a matching source or
-    // `build_quickbooks` refuses it — correctly, since the alternative is
-    // falling back to refreshing. The stub is safe for the same reason the
-    // placeholder secrets are: connector construction performs no I/O, and
-    // nothing in this scan ever issues a request, so `access_token` is never
-    // called.
-    let tokens = read_only.then(|| {
-        agentic_airway::QuickBooksTokens::ReadOnly(std::sync::Arc::new(
-            agentic_airway::placeholder::PlaceholderAccessToken,
-        ))
-    });
-    let connector = build_source_connector(&source, tokens, environment)
+    // Placeholder credentials, and the read-only QuickBooks custody stub when
+    // the config declares it; nothing in this scan ever issues a request.
+    let connector = offline_source_connector(spec.source, environment)
         .map_err(|e| format!("connector could not be built: {e}"))?;
     Ok(Some(verdicts(
         source_kind,

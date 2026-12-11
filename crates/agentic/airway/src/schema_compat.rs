@@ -20,6 +20,7 @@
 //! finding. The one exception is [`Finding::LiveDrift`], which is about the
 //! live tables themselves and is reported whenever the pipeline changed.
 
+pub mod change;
 mod compare;
 mod finding;
 #[cfg(test)]

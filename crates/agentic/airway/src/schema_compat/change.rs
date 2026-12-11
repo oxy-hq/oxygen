@@ -1,33 +1,50 @@
-//! The CPU half of the change check: parse each side's compiled definition,
-//! build its source connector offline, read what it advertises, and classify.
+//! The CPU half of the workspace previews' change check: parse each side's
+//! compiled definition, build its source connector offline, read what it
+//! advertises, and [`classify`](super::classify).
 //!
-//! No I/O of any kind, so [`prepare_all`] runs under `spawn_blocking`, as
+//! No I/O of any kind, so [`prepare_all`] runs on a blocking thread, as
 //! `oxy-api-airway`'s `admin::preview_scan` does. Connectors are built with
-//! placeholder credentials (`agentic_airway::placeholder`): construction issues
-//! no request, and this module only reads `resources()`,
-//! `table_name_mappings()` and `column_hints()`.
+//! placeholder credentials ([`crate::placeholder::offline_source_connector`],
+//! shared with that scan): construction issues no request, and this module
+//! only reads `resources()`, `table_name_mappings()` and `column_hints()`.
+//!
+//! Moved from `oxy-api-previews`' `analyze::evaluate`; the host keeps the
+//! queueing, the reads and the report.
 
 use std::collections::HashMap;
 
-use agentic_airway::placeholder::substitute_secret_vars;
-use agentic_airway::schema_compat::{
-    self, ColumnHintsByResource, Finding, LiveColumn, PipelineCheck, PipelineInputs, Schema,
-};
-use agentic_airway::{
-    AirwayPipelineSpec, Environment, ResourceInfo, SourceConnector, build_source_connector,
-};
+use serde_json::Value;
 
-use super::changes::{Change, ChangedPipeline};
+use super::{ColumnHintsByResource, Finding, LiveColumn, PipelineCheck, PipelineInputs, Schema};
+use crate::config::AirwayPipelineSpec;
+use crate::placeholder::offline_source_connector;
+use crate::{Environment, ResourceInfo, SourceConnector};
+
+/// One pipeline file a branch changed, as its two compiled definitions:
+/// `live_def` the promoted revision's (`None`: added), `branch_def` the
+/// staging revision's (`None`: removed).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChangedDefinitions {
+    pub live_def: Option<Value>,
+    pub branch_def: Option<Value>,
+}
+
+impl ChangedDefinitions {
+    /// Both sides exist: an edit, not an addition or a removal.
+    pub fn is_modified(&self) -> bool {
+        self.live_def.is_some() && self.branch_def.is_some()
+    }
+}
 
 /// One side of a changed pipeline, read offline.
-pub(super) struct Side {
+pub struct Side {
     pub spec: AirwayPipelineSpec,
     resources: Vec<ResourceInfo>,
     mappings: HashMap<String, String>,
     hints: ColumnHintsByResource,
 }
 
-pub(super) enum Prepared {
+pub enum Prepared {
     /// `None` for the side the branch added or removed.
     Ready {
         live: Option<Box<Side>>,
@@ -49,7 +66,8 @@ impl Prepared {
 }
 
 /// What the live tables said, for the drift half of the check.
-pub(super) enum LiveRead {
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LiveRead {
     Columns(Vec<LiveColumn>),
     /// Not read: nothing to check drift against (no stored schema, not an
     /// edit), or a destination that is not the workspace's managed Airhouse.
@@ -59,9 +77,9 @@ pub(super) enum LiveRead {
 }
 
 /// [`prepare`] for every changed pipeline, off the async threads.
-pub(super) async fn prepare_all(changed: Vec<ChangedPipeline>) -> Vec<Prepared> {
+pub async fn prepare_all(changed: Vec<ChangedDefinitions>) -> Vec<Prepared> {
     let count = changed.len();
-    tokio::task::spawn_blocking(move || changed.iter().map(prepare).collect())
+    agentic_core::hub_task::spawn_blocking_with_hub(move || changed.iter().map(prepare).collect())
         .await
         .unwrap_or_else(|e| {
             let reason = format!("the offline connector build panicked: {e}");
@@ -73,8 +91,8 @@ pub(super) async fn prepare_all(changed: Vec<ChangedPipeline>) -> Vec<Prepared> 
 
 /// Read both sides of one change. A removed pipeline's live side is only
 /// parsed: `PipelineRemoved` needs its name, not what its source advertises.
-pub(super) fn prepare(changed: &ChangedPipeline) -> Prepared {
-    let build_live = changed.change() == Change::Modified;
+pub fn prepare(changed: &ChangedDefinitions) -> Prepared {
+    let build_live = changed.is_modified();
     let live = match changed.live_def.as_ref() {
         Some(def) => match side("live", def, build_live) {
             Ok(s) => Some(Box::new(s)),
@@ -92,7 +110,7 @@ pub(super) fn prepare(changed: &ChangedPipeline) -> Prepared {
     Prepared::Ready { live, branch }
 }
 
-fn side(label: &str, definition: &serde_json::Value, build: bool) -> Result<Side, String> {
+fn side(label: &str, definition: &Value, build: bool) -> Result<Side, String> {
     let spec: AirwayPipelineSpec = serde_json::from_value(definition.clone())
         .map_err(|e| format!("the {label} definition is not an airway pipeline: {e}"))?;
     spec.validate()
@@ -115,35 +133,18 @@ fn side(label: &str, definition: &serde_json::Value, build: bool) -> Result<Side
     })
 }
 
-/// The connector a run would build, with placeholder credentials. Mirrors
-/// `preview_scan::evaluate_pipeline`, including the read-only QuickBooks
-/// custody stub that can never be asked for a token.
-pub(crate) fn offline_connector(
-    spec: &AirwayPipelineSpec,
-) -> Result<Box<dyn SourceConnector>, String> {
-    let mut source = spec.source.clone();
-    let read_only = source
-        .config
-        .get("access_token_var")
-        .and_then(|v| v.as_str())
-        .is_some();
-    substitute_secret_vars(&mut source.config);
-    let tokens = read_only.then(|| {
-        agentic_airway::QuickBooksTokens::ReadOnly(std::sync::Arc::new(
-            agentic_airway::placeholder::PlaceholderAccessToken,
-        ))
-    });
-    build_source_connector(&source, tokens, Environment::Production).map_err(|e| e.to_string())
+/// The connector a run of `spec` would build, with placeholder credentials,
+/// in production. A preview's Airway sample counts a source's resources with
+/// it too.
+pub fn offline_connector(spec: &AirwayPipelineSpec) -> Result<Box<dyn SourceConnector>, String> {
+    offline_source_connector(spec.source.clone(), Environment::Production)
+        .map_err(|e| e.to_string())
 }
 
 /// Classify one change. Drift is judged only against columns actually read:
 /// when the live tables were not read its findings are dropped, and when they
 /// could not be read that is said as an `Unevaluated` finding.
-pub(super) fn check(
-    prepared: &Prepared,
-    stored: Option<&Schema>,
-    live: &LiveRead,
-) -> PipelineCheck {
+pub fn check(prepared: &Prepared, stored: Option<&Schema>, live: &LiveRead) -> PipelineCheck {
     let (live_side, branch_side) = match prepared {
         Prepared::Unevaluated(reason) => return PipelineCheck::unevaluated(reason.clone()),
         Prepared::Ready { live, branch } => (live.as_ref(), branch.as_ref()),
@@ -154,7 +155,7 @@ pub(super) fn check(
         LiveRead::Columns(c) => c,
         _ => &[],
     };
-    let check = schema_compat::classify(&PipelineInputs {
+    let check = super::classify(&PipelineInputs {
         live_spec: live_side.map(|s| &s.spec),
         branch_spec: branch_side.map(|s| &s.spec),
         live_resources: live_side.map_or(&[][..], |s| &s.resources),
@@ -192,7 +193,7 @@ fn without_drift(check: PipelineCheck, unavailable: Option<&str>) -> PipelineChe
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agentic_airway::schema_compat::Verdict;
+    use crate::schema_compat::Verdict;
     use serde_json::json;
 
     /// An edit that changes only the description, over a stored schema that
@@ -208,9 +209,7 @@ mod tests {
                 "destination": { "database": "airhouse", "dataset_name": "nces" },
             })
         };
-        prepare(&ChangedPipeline {
-            name: "nces".into(),
-            file_path: "airway/nces.airway.yml".into(),
+        prepare(&ChangedDefinitions {
             live_def: Some(def("old")),
             branch_def: Some(def("new")),
         })
@@ -224,11 +223,17 @@ mod tests {
         .unwrap()
     }
 
+    /// Each finding's serialized tag (`live_drift`, `config_only`, …).
     fn kinds(check: &PipelineCheck) -> Vec<String> {
         check
             .findings
             .iter()
-            .map(|f| crate::analyze::FindingView::from(f).kind)
+            .map(|f| {
+                serde_json::to_value(f).unwrap()["finding"]
+                    .as_str()
+                    .unwrap()
+                    .to_string()
+            })
             .collect()
     }
 
@@ -238,22 +243,20 @@ mod tests {
         let s = stored();
         let read = check(&p, Some(&s), &LiveRead::Columns(Vec::new()));
         assert_eq!(read.verdict, Verdict::Warning);
-        assert!(kinds(&read).contains(&"LiveDrift".to_string()), "{read:?}");
+        assert!(kinds(&read).contains(&"live_drift".to_string()), "{read:?}");
 
         let not_read = check(&p, Some(&s), &LiveRead::NotRead);
         assert_eq!(not_read.verdict, Verdict::Additive, "{not_read:?}");
-        assert!(!kinds(&not_read).contains(&"LiveDrift".to_string()));
+        assert!(!kinds(&not_read).contains(&"live_drift".to_string()));
 
         let unavailable = check(&p, Some(&s), &LiveRead::Unavailable("down".into()));
         assert_eq!(unavailable.verdict, Verdict::Warning);
-        assert_eq!(kinds(&unavailable), vec!["ConfigOnly", "Unevaluated"]);
+        assert_eq!(kinds(&unavailable), vec!["config_only", "unevaluated"]);
     }
 
     #[test]
     fn a_source_that_will_not_build_is_unevaluated_not_clean() {
-        let p = prepare(&ChangedPipeline {
-            name: "mystery".into(),
-            file_path: "airway/mystery.airway.yml".into(),
+        let p = prepare(&ChangedDefinitions {
             live_def: None,
             branch_def: Some(json!({
                 "name": "mystery",
@@ -263,6 +266,6 @@ mod tests {
         });
         let c = check(&p, None, &LiveRead::NotRead);
         assert_eq!(c.verdict, Verdict::Warning);
-        assert_eq!(kinds(&c), vec!["Unevaluated"]);
+        assert_eq!(kinds(&c), vec!["unevaluated"]);
     }
 }

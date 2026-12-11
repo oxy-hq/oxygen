@@ -98,7 +98,7 @@ pub fn check(
     stored: Option<&Schema>,
     now: DateTime<Utc>,
 ) -> Result<SampleOptions, SampleRefusal> {
-    let infos = crate::analyze::offline_connector(spec)
+    let infos = agentic_airway::schema_compat::change::offline_connector(spec)
         .ok()
         .map(|c| c.resources());
     let advertised = if spec.resources.is_empty() {

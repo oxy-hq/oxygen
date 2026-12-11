@@ -113,6 +113,31 @@ pub fn substitute_secret_vars(value: &mut serde_json::Value) {
     }
 }
 
+/// The connector a run of `source` would build, with placeholder credentials:
+/// both offline callers above build it here, so they cannot drift on how.
+///
+/// A config declaring read-only token custody (`access_token_var`, read before
+/// substitution) is handed [`PlaceholderAccessToken`], or `build_quickbooks`
+/// refuses it, correctly, since the alternative is falling back to refreshing.
+/// The stub is safe for the same reason the placeholder secrets are:
+/// construction performs no I/O, so `access_token` is never called.
+///
+/// The error is the factory's own; each caller words its wrapper.
+pub fn offline_source_connector(
+    mut source: crate::SourceConfig,
+    environment: crate::Environment,
+) -> Result<Box<dyn crate::SourceConnector>, crate::AirwayError> {
+    let read_only = source
+        .config
+        .get("access_token_var")
+        .and_then(|v| v.as_str())
+        .is_some();
+    substitute_secret_vars(&mut source.config);
+    let tokens = read_only
+        .then(|| crate::QuickBooksTokens::ReadOnly(std::sync::Arc::new(PlaceholderAccessToken)));
+    crate::build_source_connector(&source, tokens, environment)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

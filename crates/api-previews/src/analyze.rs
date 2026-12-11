@@ -8,9 +8,9 @@
 //!
 //! 1. **What changed** ([`changes`]) — the staging revision's compiled
 //!    `airway_pipelines` rows against the promoted revision's, by file path.
-//! 2. **What each side advertises** ([`evaluate`]) — every changed definition
-//!    parsed and its source connector built offline with placeholder
-//!    credentials, off the async threads.
+//! 2. **What each side advertises** (`agentic_airway::schema_compat::change`)
+//!    — every changed definition parsed and its source connector built
+//!    offline with placeholder credentials, off the async threads.
 //! 3. **What production has** ([`live`]) — Airway's stored schema for the live
 //!    pipeline, and, for an edited pipeline landing in the workspace's managed
 //!    Airhouse, the live columns read through a `SystemPurpose::Preview` Reader.
@@ -36,7 +36,6 @@
 
 mod builds;
 mod changes;
-mod evaluate;
 mod live;
 mod report;
 #[cfg(test)]
@@ -65,9 +64,6 @@ use tokio_util::sync::CancellationToken;
 
 pub use builds::queue_builds;
 pub use changes::{Change, ChangedPipeline, changed_pipelines};
-/// The connector a run would build, with placeholder credentials; an Airway
-/// sample counts a source's resources with it (`previews::sample`).
-pub(crate) use evaluate::offline_connector;
 pub use live::{AirhouseLiveTables, LiveTables};
 use oxy_previews::queue::analyze as enqueue;
 pub(crate) use oxy_previews::queue::analyze::ensure_enqueued;
@@ -75,7 +71,7 @@ pub use report::{AnalyzeReport, FindingView, PipelineReport};
 pub use transforms::{Build, TransformReport, classify, database_types, detect};
 
 use agentic_airway::DestinationSpec;
-use evaluate::{LiveRead, Prepared};
+use agentic_airway::schema_compat::change::{self, LiveRead, Prepared};
 
 use crate::airhouse_ports::WorkspaceAirhouse;
 use agentic_connector::preview_airhouse::PreviewAirhousePorts;
@@ -91,7 +87,8 @@ pub async fn analyze(
 ) -> Result<AnalyzeReport, DbErr> {
     let promoted = oxy_compile::served_revision::promoted_revision(db, run.workspace_id).await?;
     let changed = changed_pipelines(db, run.revision_id, promoted).await?;
-    let prepared = evaluate::prepare_all(changed.clone()).await;
+    let definitions = changed.iter().map(ChangedPipeline::definitions).collect();
+    let prepared = change::prepare_all(definitions).await;
     let managed = match promoted {
         Some(rev) if prepared.iter().any(|p| p.live_spec().is_some()) => {
             live::managed_airhouse_databases(db, rev).await?
@@ -111,7 +108,7 @@ pub async fn analyze(
             (true, Some(dataset)) => live_read(&mut reads, live, &dataset).await,
             _ => &NOT_READ,
         };
-        let check = evaluate::check(p, stored.as_ref(), read);
+        let check = change::check(p, stored.as_ref(), read);
         pipelines.push(PipelineReport::new(c, check));
     }
     Ok(AnalyzeReport {

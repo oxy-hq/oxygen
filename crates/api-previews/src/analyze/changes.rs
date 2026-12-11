@@ -36,6 +36,14 @@ impl Change {
 }
 
 impl ChangedPipeline {
+    /// Both compiled definitions, as Airway's change check reads them.
+    pub fn definitions(&self) -> agentic_airway::schema_compat::change::ChangedDefinitions {
+        agentic_airway::schema_compat::change::ChangedDefinitions {
+            live_def: self.live_def.clone(),
+            branch_def: self.branch_def.clone(),
+        }
+    }
+
     pub fn change(&self) -> Change {
         match (&self.live_def, &self.branch_def) {
             (None, _) => Change::Added,
