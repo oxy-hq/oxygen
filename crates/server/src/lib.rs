@@ -46,6 +46,8 @@ mod custom_apps_console_ports;
 mod custom_apps_contract_ports;
 mod custom_apps_domain_routes;
 mod custom_apps_environment_seams;
+/// The function limits' boot step and the decision host (custom-apps functions split F3b).
+mod custom_apps_function_runtime;
 mod custom_apps_publisher_adapters;
 mod custom_apps_read_plane;
 mod custom_apps_seams;
@@ -123,8 +125,8 @@ pub mod custom_apps_serve_door {
 /// re-export, which the re-export rule allows.
 pub mod custom_apps_functions_door {
     pub use oxy_api_custom_apps_functions::{
-        app_function_executor, custom_apps_functions, function_runtime, org_directory,
-        public_route_roles, public_routes, staging_held, webhooks, write_record_audit,
+        app_function_executor, custom_apps_functions, org_directory, public_route_roles,
+        public_routes, staging_held, webhooks, write_record_audit,
     };
 }
 /// The demo seed's custom-app half (`oxy-custom-apps-seed`, custom-apps split

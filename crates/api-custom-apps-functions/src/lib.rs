@@ -13,7 +13,7 @@
 //!   (`QueuedFunctionRuns`, this crate's one adapter);
 //! - the serve route's `/fn` reaches [`custom_apps_functions::invoke_admitted`]
 //!   through `oxy-server`'s `HostFunctionInvoker`; the task executor
-//!   ([`app_function_executor`]), the decision host ([`function_runtime`]),
+//!   ([`app_function_executor`]), the decision host ([`custom_apps_functions::decision::DecisionHost`]),
 //!   `oxy migrate`'s preflight and the read plane's sweep are wired there too;
 //! - the admin console reaches the host through the ports it owns
 //!   (`AppDataStores`, an `InboxWriter`; custom-apps split C8-prep), whose
@@ -45,7 +45,6 @@ pub mod custom_apps_functions;
 pub(crate) mod custom_apps_telemetry;
 // The production `FunctionProjectContext` and `FunctionQueryExecutor` are
 // `oxy-server`'s (`surface_contexts::custom_apps`, domain S3-7).
-pub mod function_runtime;
 /// The org directory `ctx.org.*` reads (out of the `serve` group with
 /// custom-apps split B5: the host is its one caller).
 pub mod org_directory;

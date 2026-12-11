@@ -106,8 +106,8 @@ pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{
-    call_note, call_trace, call_trace_store, platform_facts, tracking, usage_airhouse,
-    usage_backfill, usage_queue, usage_reads, usage_rows, usage_writes,
+    call_note, call_trace_store, platform_facts, tracking, usage_airhouse, usage_backfill,
+    usage_queue, usage_reads, usage_rows, usage_writes,
 };
 
 /// The shared in-source DB harness (`oxy_test_utils::db`), so these tests migrate

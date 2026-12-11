@@ -37,9 +37,9 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use super::environment_scope::{self, ScopeError};
-use oxy_custom_apps::call_trace::{CallRecord, CallStatus, calls_of};
 use oxy_custom_apps::call_trace_store as store;
 use oxy_custom_apps::env_resolve::{load_environment_builds, resolve_function_environment};
+use oxy_custom_apps_contracts::call_trace::{CallRecord, CallStatus, calls_of};
 
 /// Runs per function when the caller names none.
 pub(crate) const DEFAULT_PER_FUNCTION: u64 = 5;

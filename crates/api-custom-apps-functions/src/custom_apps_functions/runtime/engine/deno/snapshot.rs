@@ -13,7 +13,7 @@
 //! by the same extension at snapshot time and at start-up, so the snapshot
 //! refers to them by position; nothing per-invocation is in it, and the
 //! `OpContext` is parked in the op state after the isolate exists
-//! (`IsolateEngine::bind_invocation`), never captured in the heap.
+//! (`JsEngine::bind_invocation`), never captured in the heap.
 //!
 //! ## V8 must not be initialized for snapshotting
 //!

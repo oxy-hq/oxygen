@@ -10,7 +10,7 @@
  * `snowflake`, …). Three refusals the host makes are then answerable before
  * the upload:
  *
- * - `customer-warehouse` — `host/destinations.rs` `destination_write_policy`:
+ * - `customer-warehouse` — `core-runtime/destinations.rs` `destination_write_policy`:
  *   Airhouse (`airhouse` / `airhouse_managed`) takes the write; the org's OLTP
  *   (`postgres_managed`) is refused with a pointer at `ctx.oltp`; anything else
  *   is a customer warehouse, read-only unless the function names it in

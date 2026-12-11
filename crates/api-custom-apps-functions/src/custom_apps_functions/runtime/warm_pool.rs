@@ -36,7 +36,7 @@ use std::time::Duration;
 
 use tokio::sync::oneshot;
 
-use super::engine::{ActiveEngine, IsolateConfig, IsolateEngine};
+use super::engine::{ActiveEngine, IsolateConfig, JsEngine};
 use super::{BOOTSTRAP_JS, IsolateRun, execute_on_engine, spawn_cold};
 use oxy_custom_apps_runtime::function_ctx::FnResponse;
 use oxy_custom_apps_runtime::function_ctx::RuntimeError;
@@ -56,7 +56,7 @@ const REFILL_RETRY_PAUSE: Duration = Duration::from_secs(1);
 /// Everything one invocation hands to the thread that will run it.
 pub(super) struct Job {
     pub run: IsolateRun,
-    pub handle_tx: oneshot::Sender<<ActiveEngine as IsolateEngine>::Terminate>,
+    pub handle_tx: oneshot::Sender<<ActiveEngine as JsEngine>::Terminate>,
     pub done_tx: oneshot::Sender<Result<FnResponse, RuntimeError>>,
     /// Sentry hubs are per thread: this carries the invocation's hub onto the
     /// isolate thread.

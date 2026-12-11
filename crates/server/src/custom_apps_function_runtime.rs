@@ -1,20 +1,21 @@
 //! The boot step that publishes the function limits, and the decision host.
 //! The runtime `oxy-app` runs a `/fn` request through is the serve route's
-//! (`serve::function_request::Runtime`, custom-apps split B5).
+//! (`serve::function_request::Runtime`, custom-apps split B5). Out of the
+//! functions crate with custom-apps functions split F3b (K4): the composition
+//! root names the runtime's pieces directly, so the surface does not.
 
 use std::sync::Arc;
 
+use oxy_api_custom_apps_functions::custom_apps_functions::{decision::DecisionHost, limits};
 use oxy_custom_apps_runtime::function_host_factory::FunctionHostFactory;
 
 /// Opens decision modules for `oxy-app`'s decision runs
 /// (`SurfaceSeams::decision_host`), their loaders reading through the host
 /// `factory` builds, as a function's does.
-pub fn decision_host(
+pub(crate) fn decision_host(
     factory: Arc<dyn FunctionHostFactory>,
 ) -> Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost> {
-    Arc::new(crate::custom_apps_functions::decision::DecisionHost::new(
-        factory,
-    ))
+    Arc::new(DecisionHost::new(factory))
 }
 
 /// Resolve the function concurrency ceilings and the isolate heap limit at boot.
@@ -32,8 +33,7 @@ pub fn decision_host(
 /// on a default serve an `info!` is disabled everywhere and anything called inside
 /// its field list NEVER RUNS. Prod happened to be covered only because it runs at
 /// `info`.
-pub fn resolve_limits_at_boot() {
-    use crate::custom_apps_functions::limits;
+pub(crate) fn resolve_limits_at_boot() {
     let max_concurrency = limits::max_concurrency();
     let max_org_concurrency = oxy_custom_apps_runtime::function_limits::max_org_concurrency();
     let max_queued = limits::max_queued();

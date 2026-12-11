@@ -17,7 +17,8 @@ edition.workspace = true
 # the agent piece's `HeldLog`, every caller's `FunctionRuns`, and the console's
 # `AppDataStores` and `InboxWriter` (C8-prep).
 [dependencies]
-oxy-custom-apps = { workspace = true }          # the serve resolver, gate, build store, caches, call trace, storage
+oxy-custom-apps = { workspace = true }          # the serve resolver, gate, build store, caches, call trace store, storage
+oxy-custom-apps-contracts = { workspace = true }  # the call trace's records and statuses
 oxy-custom-apps-data = { workspace = true }     # app events (`AppEventsHost`), the OLTP change stream's provenance and marks
 oxy-custom-apps-runtime = { workspace = true }  # the environment policy, failure classification, log line, tail, FunctionRuns
 oxy-surface-core = { workspace = true }         # the agent-token body, the function and decision seams

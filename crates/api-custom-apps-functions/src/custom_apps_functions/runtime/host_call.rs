@@ -10,7 +10,7 @@
 //! only ever sees an op the registry knows.
 
 use super::ops::HostReply;
-use oxy_custom_apps::call_trace::CallStatus;
+use oxy_custom_apps_contracts::call_trace::CallStatus;
 use oxy_custom_apps_runtime::env_policy::{Decision, Family, HeldTarget, HoldBy, HostOp, Verb};
 use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::host_error::{HostError, PolicyErrors};
@@ -437,7 +437,7 @@ async fn admit_by_environment(
 }
 
 /// How a host op ended, read once from its result: what the op's span
-/// records and what its trace record keeps (`oxy_custom_apps::call_trace`),
+/// records and what its trace record keeps (`oxy_custom_apps_runtime::call_trace`),
 /// so the two cannot disagree.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Facets {

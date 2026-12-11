@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::{
     DEFAULT_PER_FUNCTION, MAX_PER_FUNCTION, TraceRow, assemble, parse_per_function, touches_of,
 };
-use oxy_custom_apps::call_trace::{CallRecord, CallStatus, calls_of};
+use oxy_custom_apps_contracts::call_trace::{CallRecord, CallStatus, calls_of};
 
 fn call(family: &str, op: &str, verb: Option<&str>, target: Option<&str>) -> CallRecord {
     CallRecord {

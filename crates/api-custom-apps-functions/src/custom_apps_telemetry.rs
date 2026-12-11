@@ -30,9 +30,9 @@ fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
 
-// The per-invocation meters are `oxy_custom_apps::call_trace`'s since domain
-// CA4: plain atomics the call-trace store reads too, so they stay in the
-// domain, and the host imports them from there. This emit side, over the
+// The per-invocation meters are `oxy_custom_apps_runtime::call_trace`'s since
+// custom-apps functions split F3b: plain atomics the isolate engine port names,
+// so they sit in the function ABI, and the host imports them from there. This emit side, over the
 // observability sink, is the functions group's, its one caller, since
 // custom-apps split C8-prep (it was `usage::telemetry`).
 

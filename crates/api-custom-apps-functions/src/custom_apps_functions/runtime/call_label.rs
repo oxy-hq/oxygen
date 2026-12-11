@@ -17,7 +17,8 @@
 
 use super::host_call::{Facets, HostCall};
 use oxy_custom_apps::call_note::CallNote;
-use oxy_custom_apps::call_trace::{CallFacts, CallStatus};
+use oxy_custom_apps_contracts::call_trace::CallStatus;
+use oxy_custom_apps_runtime::call_trace::CallFacts;
 use oxy_custom_apps_runtime::sql_shape::db_query_summary;
 use oxy_custom_apps_runtime::url_shape::fetch_target;
 

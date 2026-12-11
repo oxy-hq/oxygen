@@ -2,6 +2,8 @@
 //! when they talk to custom apps, with no database, no I/O and no internal
 //! crate under it.
 //!
+//! - [`call_trace`]: a function invocation's call trace as stored and served:
+//!   the records, their status and the versioned document.
 //! - [`caches`]: the custom-app serve caches on this replica, which a
 //!   mutation in another domain clears once it commits.
 //! - [`live_builds`]: which build production runs, per app, which another
@@ -25,6 +27,7 @@
 //! ("Kernel purity").
 
 pub mod caches;
+pub mod call_trace;
 pub mod live_builds;
 pub mod project_secrets;
 pub mod storage_metering;

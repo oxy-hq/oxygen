@@ -1,5 +1,5 @@
 //! The call trace of one invocation: every `ctx.*` call it made as a timed
-//! record, for the console's waterfall (`oxy_custom_apps::call_trace`).
+//! record, for the console's waterfall (`oxy_custom_apps_contracts::call_trace`).
 //!
 //! `GET /api/customer-apps/{id}/invocations/{invocation_id}/calls`, behind the
 //! same fences as `/held` (`invocation_read`): the mount's staff guards, the
@@ -16,8 +16,8 @@ use uuid::Uuid;
 
 use super::environment_scope::{self, ScopeError};
 use super::invocation_read::{build_label, invocation_of, require_readable};
-use oxy_custom_apps::call_trace::{CallRecord, calls_of};
 use oxy_custom_apps::call_trace_store as store;
+use oxy_custom_apps_contracts::call_trace::{CallRecord, calls_of};
 
 /// How long a `running` row may still be running: past the 300 s function
 /// ceiling and the isolate's grace. Older, it is an orphan a crash left, and

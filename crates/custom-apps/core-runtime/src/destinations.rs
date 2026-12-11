@@ -1,6 +1,9 @@
 //! Customer warehouses are read-only to apps: where a `ctx.warehouse` /
 //! `ctx.tx` write would land, and whether the function said why it may write
-//! there (`internal-docs/data-placement.md`).
+//! there (`internal-docs/data-placement.md`). The function host's own write
+//! rule, and `oxy migrate`'s preflight judges live manifests with it too, so it
+//! sits in the function ABI rather than in the host (custom-apps functions
+//! split F3b; it was the host's `host/destinations.rs`).
 
 use std::collections::BTreeMap;
 
@@ -9,7 +12,7 @@ use oxy_config::model::DatabaseType;
 /// Where a `ctx.warehouse` / `ctx.tx` write would land, as the read-only rule
 /// for customer warehouses sees it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::custom_apps_functions) enum DestinationKind {
+pub enum DestinationKind {
     /// The workspace's Airhouse — the facts store Oxy runs.
     Airhouse,
     /// The org's managed OLTP, which `ctx.warehouse` reaches as the read-only analyst.
@@ -20,7 +23,7 @@ pub(in crate::custom_apps_functions) enum DestinationKind {
 
 /// Which surface is writing, so a refusal can speak to what the author did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::custom_apps_functions) enum WriteSurface {
+pub enum WriteSurface {
     /// `ctx.warehouse.insert / upsert / exec`.
     Warehouse,
     /// `ctx.tx(database, fn)` — checked as a write even when the callback only
@@ -30,9 +33,7 @@ pub(in crate::custom_apps_functions) enum WriteSurface {
 
 /// Unknown and future database types land on `CustomerWarehouse`: the rule
 /// fails closed.
-pub(in crate::custom_apps_functions) fn destination_kind(
-    database_type: &DatabaseType,
-) -> DestinationKind {
+pub fn destination_kind(database_type: &DatabaseType) -> DestinationKind {
     match database_type {
         DatabaseType::Airhouse(_) | DatabaseType::AirhouseManaged(_) => DestinationKind::Airhouse,
         DatabaseType::PostgresManaged(_) => DestinationKind::ManagedOltp,
@@ -43,7 +44,7 @@ pub(in crate::custom_apps_functions) fn destination_kind(
 /// Customer warehouses are read-only to apps (`internal-docs/data-placement.md`).
 /// A function writes one only when its manifest names the database in
 /// `customerWarehouseWrites` with a non-blank reason.
-pub(in crate::custom_apps_functions) fn destination_write_policy(
+pub fn destination_write_policy(
     database: &str,
     kind: DestinationKind,
     exceptions: &BTreeMap<String, String>,

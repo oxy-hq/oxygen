@@ -19,12 +19,12 @@
 //! held unsent.
 
 use super::ProjectFunctionHost;
-use super::destinations::WriteSurface;
 use super::env_guard::HeldTarget;
 use agentic_connector::SqlDialect;
 use oxy_custom_apps::nonproduction_destinations::{
     Unresolved, chain_refusal, configured_names, identity,
 };
+use oxy_custom_apps_runtime::destinations::WriteSurface;
 use oxy_custom_apps_runtime::env_policy::destination_sql::{
     DestinationFence, admit_mapped_statement, mapped_statement_suffix,
 };

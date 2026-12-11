@@ -8,7 +8,8 @@ use super::call_label::CallLabel;
 use super::host_call::{Facets, HostCall, HostCallKind, host_call_span, outcome_facets};
 use super::test_calls::{SENTINEL, loaded};
 use oxy_custom_apps::call_note::CallNote;
-use oxy_custom_apps::call_trace::{CallRecord, CallStatus, CallTrace};
+use oxy_custom_apps_contracts::call_trace::{CallRecord, CallStatus};
+use oxy_custom_apps_runtime::call_trace::CallTrace;
 use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HostOp};
 use oxy_custom_apps_runtime::host_error::{HostError, PolicyErrors};
 

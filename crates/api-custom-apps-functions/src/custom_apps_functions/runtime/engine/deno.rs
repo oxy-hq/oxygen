@@ -1,4 +1,4 @@
-//! The `deno_core` (V8) engine: the only [`IsolateEngine`] today.
+//! The `deno_core` (V8) engine: the only [`JsEngine`] today.
 //!
 //! Everything that names a `deno_core` type lives under this module — the
 //! `#[op2]` bindings and `extension!` in [`ops`], and the `JsRuntime`
@@ -9,7 +9,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use deno_core::{JsRuntime, ModuleId, RuntimeOptions, v8};
 
-use super::{IsolateConfig, IsolateEngine, TerminateHandle};
+use super::{IsolateConfig, JsEngine, TerminateHandle};
 use crate::custom_apps_functions::runtime::ops::{OpContext, RequestBody};
 use oxy_custom_apps_runtime::function_ctx::RuntimeError;
 
@@ -87,7 +87,7 @@ impl DenoEngine {
     }
 
     /// An isolate that runs the bootstrap script itself instead of starting
-    /// from the snapshot — what [`IsolateEngine::create`] did before the
+    /// from the snapshot — what [`JsEngine::create`] did before the
     /// snapshot existed. Kept so a test can compare the two.
     #[cfg(test)]
     pub(in super::super) fn create_without_snapshot(config: IsolateConfig) -> Result<Self, String> {
@@ -95,7 +95,7 @@ impl DenoEngine {
     }
 }
 
-impl IsolateEngine for DenoEngine {
+impl JsEngine for DenoEngine {
     type Terminate = DenoTerminate;
     type Module = ModuleId;
 

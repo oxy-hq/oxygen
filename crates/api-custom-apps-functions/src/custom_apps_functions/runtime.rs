@@ -40,7 +40,7 @@
 //! This module is the engine-neutral runtime: the bootstrap script, admission and the
 //! broker loop ([`broker`]), the isolate thread ([`isolate_thread`]) and
 //! its limits ([`isolate_limits`]). The JS engine sits
-//! behind [`engine::IsolateEngine`] (`deno_core` is its only implementation,
+//! behind [`engine::JsEngine`] (`deno_core` is its only implementation,
 //! in `engine/deno`); what each `ctx.*` op does is in [`ops`], and the
 //! broker's side of a host call in [`host_call`].
 
@@ -70,6 +70,8 @@ mod test_calls;
 #[cfg(test)]
 mod tests;
 mod warm_pool;
+/// The one production `IsolateEngine` port, over [`run`] on the warm pool.
+mod warm_pool_engine;
 #[cfg(test)]
 mod warm_pool_tests;
 
@@ -81,7 +83,7 @@ pub(crate) use isolate_limits::{MIN_SESSION_HEAP_MB, TIMEOUT_GRACE, session_heap
 
 #[cfg(test)]
 use host_call::{dispatch_host_call, host_call_span, host_call_target};
-use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::call_trace::InvocationMeters;
 use oxy_custom_apps_runtime::log_line::LogLine;
 
 use broker::run_in;
@@ -89,6 +91,7 @@ pub use isolate_limits::abandoned_isolates;
 use isolate_thread::{IsolateRun, execute_on_engine, spawn_cold};
 use oxy_custom_apps_runtime::function_ctx::{FnRequest, FnResponse, InvocationCtx, RuntimeError};
 use oxy_custom_apps_runtime::function_host::FunctionHost;
+pub use warm_pool_engine::WarmPoolIsolateEngine;
 
 /// Bootstrap script: polyfills the minimal `Response` the function author's
 /// code expects, and assembles `globalThis.__buildCtx` from the host ops.
@@ -112,8 +115,11 @@ const BOOTSTRAP_JS: &str = include_str!("runtime/bootstrap.js");
 /// wedged in a not-yet-returned host call (which `terminate_execution` cannot
 /// interrupt), we return `Timeout` after the grace period and let that thread
 /// unwind on its own once the (individually bounded) host op completes.
+///
+/// A run reaches this through the `IsolateEngine` port
+/// ([`WarmPoolIsolateEngine`]); the tests here call it directly.
 #[allow(clippy::too_many_arguments)]
-pub async fn run(
+async fn run(
     artifact_js: String,
     org_id: uuid::Uuid,
     ctx: InvocationCtx,

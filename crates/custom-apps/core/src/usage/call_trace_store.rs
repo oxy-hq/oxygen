@@ -1,4 +1,4 @@
-//! Where an invocation's call trace ([`crate::call_trace`]) is kept:
+//! Where an invocation's call trace (`oxy_custom_apps_contracts::call_trace`) is kept:
 //! `app_function_invocation_calls`, one row per invocation that reached
 //! tenant code, Control-placed (`crates/workspace-runtime/tests/integration/data_placement.rs`).
 //!
@@ -21,7 +21,7 @@ use sea_orm::{
 use sentry::SentryFutureExt;
 use uuid::Uuid;
 
-use crate::call_trace::CallSnapshot;
+use oxy_custom_apps_contracts::call_trace::CallSnapshot;
 
 /// Days a trace is kept, unless `OXY_APP_CALL_TRACE_RETENTION_DAYS` says
 /// otherwise. A debugging aid, not history.
@@ -74,29 +74,31 @@ pub fn spawn_write(db: DatabaseConnection, row: TraceRow) {
     );
 }
 
-/// Close the trace a settled run left on `meters` and write it off the
-/// request path. A run that made no calls still gets its row, so "made no
-/// calls" reads apart from "not recorded"; one whose tenant code never ran (a
-/// compile failure, a timeout during setup) gets a row with no `init_ms`,
-/// which reads as "did not start". A `shed` run writes nothing: it was
-/// refused for load, and a write per refusal would add to the load.
+/// Write a settled run's trace off the request path. `settled` closes the
+/// trace the run left and hands back its snapshot and `init_ms`; it is called
+/// only when a row is written. A run that made no calls still gets its row, so
+/// "made no calls" reads apart from "not recorded"; one whose tenant code
+/// never ran (a compile failure, a timeout during setup) gets a row with no
+/// `init_ms`, which reads as "did not start". A `shed` run writes nothing,
+/// and its trace is never closed: it was refused for load, and a write per
+/// refusal would add to the load.
 pub fn spawn_settled(
     db: &DatabaseConnection,
     app_id: Uuid,
     invocation_id: Uuid,
     status: &str,
-    meters: &crate::call_trace::InvocationMeters,
+    settled: impl FnOnce() -> (CallSnapshot, Option<u32>),
 ) {
     if status == "shed" {
         return;
     }
-    let snapshot = meters.calls.finish(meters.host_calls());
+    let (snapshot, init_ms) = settled();
     spawn_write(
         db.clone(),
         TraceRow {
             invocation_id,
             app_id,
-            init_ms: meters.init_ms(),
+            init_ms,
             snapshot,
         },
     );
@@ -166,5 +168,36 @@ mod tests {
         for bad in ["0", "-2", "soon", ""] {
             assert_eq!(parse_retention(Some(bad)), 3, "{bad}");
         }
+    }
+
+    fn empty() -> (CallSnapshot, Option<u32>) {
+        let snapshot = CallSnapshot {
+            calls: Vec::new(),
+            total_calls: 0,
+            dropped: 0,
+            unfinished: 0,
+        };
+        (snapshot, None)
+    }
+
+    /// A settled run's trace is closed and handed to the write; a shed run's
+    /// is never closed. The write itself fails against no database and is
+    /// only logged: it runs on a task of its own.
+    #[tokio::test]
+    async fn a_settled_run_closes_its_trace_and_a_shed_run_does_not() {
+        let db = DatabaseConnection::default();
+        let closed = std::cell::Cell::new(false);
+        spawn_settled(&db, Uuid::nil(), Uuid::nil(), "success", || {
+            closed.set(true);
+            empty()
+        });
+        assert!(closed.get(), "a settled run's trace is written");
+
+        let closed = std::cell::Cell::new(false);
+        spawn_settled(&db, Uuid::nil(), Uuid::nil(), "shed", || {
+            closed.set(true);
+            empty()
+        });
+        assert!(!closed.get(), "a shed run writes nothing");
     }
 }

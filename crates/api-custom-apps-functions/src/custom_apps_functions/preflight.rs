@@ -30,7 +30,9 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, State
 use uuid::Uuid;
 
 use super::FunctionManifestEntry;
-use super::host::{WriteSurface, destination_kind, destination_write_policy};
+use oxy_custom_apps_runtime::destinations::{
+    WriteSurface, destination_kind, destination_write_policy,
+};
 
 /// A function counts as working when it answered this recently.
 pub const WORKING_WITHIN_DAYS: i64 = 7;

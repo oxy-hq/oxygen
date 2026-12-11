@@ -176,7 +176,6 @@ allowed = [
   "oxy-api-custom-apps <- oxy_custom_apps::build_state as custom_apps_build_state",
   "oxy-api-custom-apps <- oxy_custom_apps::build_store as custom_apps_build_store",
   "oxy-api-custom-apps <- oxy_custom_apps::cache as custom_apps_cache",
-  "oxy-api-custom-apps <- oxy_custom_apps::call_trace as custom_apps_call_trace",
   "oxy-api-custom-apps <- oxy_custom_apps::call_trace_store as custom_apps_call_trace_store",
   "oxy-api-custom-apps <- oxy_custom_apps::env_resolve as custom_apps_env_resolve",
   "oxy-api-custom-apps <- oxy_custom_apps::environments as custom_apps_environments",

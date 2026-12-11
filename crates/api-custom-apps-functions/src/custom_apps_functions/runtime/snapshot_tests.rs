@@ -3,7 +3,7 @@
 
 use super::BOOTSTRAP_JS;
 use super::engine::deno::DenoEngine;
-use super::engine::{ActiveEngine, IsolateConfig, IsolateEngine};
+use super::engine::{ActiveEngine, IsolateConfig, JsEngine};
 use oxy_custom_apps_runtime::isolate_heap::heap_limit_bytes;
 
 fn config() -> IsolateConfig {

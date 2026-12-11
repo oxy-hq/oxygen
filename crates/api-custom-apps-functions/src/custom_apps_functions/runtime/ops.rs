@@ -178,7 +178,7 @@ impl OpContext {
 }
 
 /// [`OpContext::host_sender`] for an op that may run before any invocation is
-/// bound (`IsolateEngine::bind_invocation`): the refusal is the one a dropped
+/// bound (`JsEngine::bind_invocation`): the refusal is the one a dropped
 /// broker gives, so an op reaching an isolate with nothing bound fails that
 /// call instead of panicking the isolate thread.
 pub(super) fn host_sender_of(ctx: Option<&OpContext>) -> Result<HostSender, OpError> {

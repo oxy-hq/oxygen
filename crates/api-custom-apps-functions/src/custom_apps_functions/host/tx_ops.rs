@@ -23,9 +23,9 @@
 //! rolls back.
 
 use super::super::data_audit;
-use super::destinations::WriteSurface;
 use super::{ProjectFunctionHost, TxAudit, enforce_result_byte_cap, with_db_timeout};
 use agentic_connector::{SqlDialect, SqlTransaction};
+use oxy_custom_apps_runtime::destinations::WriteSurface;
 use oxy_custom_apps_runtime::env_policy::destination_sql::DestinationFence;
 use oxy_custom_apps_runtime::env_policy::{HostOp, Target};
 use oxy_custom_apps_runtime::sql_shape::{QuerySummary, db_query_summary};

@@ -6,7 +6,7 @@
 //! The trace record is added **before** the reply, so an awaited call is in
 //! the trace before the isolate can resume and finish. A call still running
 //! when the invocation settles finds the trace closed and is counted as
-//! unfinished (`oxy_custom_apps::call_trace`).
+//! unfinished (`oxy_custom_apps_runtime::call_trace`).
 
 use std::sync::Arc;
 
@@ -20,7 +20,7 @@ use super::host_call::{
     HostCall, dispatch_host_call, host_call_span, host_call_target, outcome_facets,
     record_host_call_outcome,
 };
-use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::call_trace::InvocationMeters;
 use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::host_error::HostError;
 

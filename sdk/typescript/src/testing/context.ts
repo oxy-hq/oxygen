@@ -92,7 +92,7 @@ const nodeCryptoModule: NodeCryptoLike = nodeCryptoImport as unknown as NodeCryp
 export interface TestDatabase {
   dialect: Dialect;
   /**
-   * `destination_kind`'s mapping (`host/destinations.rs`): `airhouse` /
+   * `destination_kind`'s mapping (`core-runtime/destinations.rs`): `airhouse` /
    * `airhouse_managed` may be written; `postgres_managed` is the org's OLTP
    * store, refused; anything else is a customer warehouse, read-only without a
    * `customerWarehouseWrites` reason. An unknown kind fails closed the same way.
@@ -419,7 +419,7 @@ export function createTestContext(
 
   // ── gates, in the host's order ───────────────────────────────────────────
 
-  /** `check_write_destination` then `destination_write_policy` (`host.rs`, `destinations.rs`). */
+  /** `check_write_destination` then `destination_write_policy` (`host.rs`, `core-runtime/destinations.rs`). */
   function checkWriteDestination(
     surface: string,
     database: string,

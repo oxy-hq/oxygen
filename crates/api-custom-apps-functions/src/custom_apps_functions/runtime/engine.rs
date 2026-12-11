@@ -4,7 +4,7 @@
 //! [`run`](super::run) owns everything engine-neutral — admission, the
 //! isolate thread, the broker loop, timeouts and cancellation, the bootstrap
 //! script and the invoke script — and drives one isolate through
-//! [`IsolateEngine`]. An engine owns only what is genuinely its own: creating
+//! [`JsEngine`]. An engine owns only what is genuinely its own: creating
 //! an isolate under a heap ceiling (started from a snapshot of the bootstrap
 //! script where the engine has one), binding the `ctx.*` ops (whose logic is in
 //! [`super::ops`]), compiling and evaluating the tenant's ES module, running a
@@ -54,13 +54,13 @@
 //!   The messages are part of what an app and its logs see, so they are the
 //!   engine's contract, not its choice.
 //! - **Heap-limit reporting.** When the engine terminates an isolate for
-//!   nearing its ceiling it sets the flag [`IsolateEngine::oom_flag`] returns
+//!   nearing its ceiling it sets the flag [`JsEngine::oom_flag`] returns
 //!   *before* terminating, so the caller can tell that kill from a timeout or
 //!   a cancel.
 //! - **Per-invocation state is bound after creation.** Everything one
 //!   invocation owns (the broker channel, the cancellation flag, the log
 //!   buffer, the parked request body) reaches the ops through the isolate's
-//!   op state at call time ([`IsolateEngine::bind_invocation`]), never through
+//!   op state at call time ([`JsEngine::bind_invocation`]), never through
 //!   a value captured when the isolate was created. That is what lets the
 //!   state be replaced, and cleared, without rebuilding the isolate.
 
@@ -102,8 +102,10 @@ pub(super) struct IsolateConfig {
 }
 
 /// One JS isolate, driven through a single invocation. Lives and dies on the
-/// isolate thread, so it need not be `Send`.
-pub(super) trait IsolateEngine: Sized {
+/// isolate thread, so it need not be `Send`. Named `IsolateEngine` until
+/// custom-apps functions split F3b gave that name to the port a run reaches
+/// the whole runtime through (`oxy_custom_apps_runtime::isolate_engine`).
+pub(super) trait JsEngine: Sized {
     type Terminate: TerminateHandle;
     /// A compiled-but-not-evaluated module.
     type Module;

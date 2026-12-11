@@ -39,10 +39,10 @@ use super::{
 use crate::custom_apps_telemetry::{self, FunctionEvent};
 use oxy_custom_apps::artifact_cache;
 use oxy_custom_apps::cache::{cached_build, set_cached_build};
-use oxy_custom_apps::call_trace::InvocationMeters;
 use oxy_custom_apps::env_resolve::{
     ResolvedEnvironment, resolve_function_environment, resolve_function_environment_cached,
 };
+use oxy_custom_apps_runtime::call_trace::InvocationMeters;
 use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, EnvPolicy};
 use oxy_custom_apps_runtime::failure_signal;
 use oxy_custom_apps_runtime::log_line::LogLine;
@@ -550,7 +550,10 @@ pub(super) async fn record(
         finished.app.id,
         finished.invocation_id,
         status,
-        &finished.clock.meters,
+        || {
+            let meters = &finished.clock.meters;
+            (meters.calls.finish(meters.host_calls()), meters.init_ms())
+        },
     );
     record_telemetry(
         &finished,

@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 /// The call trace of one Oxy Function invocation: every `ctx.*` host call it
 /// made, as timed records for the console's waterfall. One row per invocation
 /// that reached tenant code, written once after the run and pruned after a
-/// few days. See `oxy_custom_apps::call_trace`.
+/// few days. See `oxy_custom_apps_contracts::call_trace`.
 #[sea_orm::model]
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq, Serialize, Deserialize)]
 #[sea_orm(table_name = "app_function_invocation_calls")]

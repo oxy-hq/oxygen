@@ -7,7 +7,6 @@
 
 /// What the host learned about one `ctx.*` call, for its trace record.
 pub mod call_note;
-pub mod call_trace;
 pub mod call_trace_store;
 pub mod platform_facts;
 pub mod tracking;

@@ -34,10 +34,10 @@ use oxy_sql_rules::read_tables::{ReadTables, TableName, read_tables};
 use oxy_sql_rules::sql_kind::ParseDialect;
 
 use super::airhouse_overlay::OverlayMode;
-use super::destinations::DestinationKind;
 use super::read_invalidate::Committed;
 use super::relation_catalog::{self, RelationCatalog};
-use super::{DatabaseConnector, ProjectFunctionHost, destination_kind};
+use super::{DatabaseConnector, ProjectFunctionHost};
+use oxy_custom_apps_runtime::destinations::{DestinationKind, destination_kind};
 use oxy_custom_apps_runtime::env_policy::OltpHome;
 use oxy_custom_apps_runtime::function_host::ReadPlaneHost;
 use oxy_custom_apps_runtime::read_plane::recorder::{CLOCK_TTL_SECS, ReadRecorder, cap};

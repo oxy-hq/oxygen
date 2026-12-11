@@ -109,7 +109,6 @@ pub use oxy_custom_apps::asset_manifest as custom_apps_asset_manifest;
 pub use oxy_custom_apps::build_state as custom_apps_build_state;
 pub use oxy_custom_apps::build_store as custom_apps_build_store;
 pub use oxy_custom_apps::cache as custom_apps_cache;
-pub use oxy_custom_apps::call_trace as custom_apps_call_trace;
 pub use oxy_custom_apps::call_trace_store as custom_apps_call_trace_store;
 pub use oxy_custom_apps::env_resolve as custom_apps_env_resolve;
 pub use oxy_custom_apps::environments as custom_apps_environments;

@@ -46,6 +46,7 @@ pub use crate::custom_apps_domain_routes::custom_apps_serve_public_state;
 pub use crate::custom_apps_usage_counter::custom_apps_usage_counter;
 use oxy_api_custom_apps_functions::custom_apps_functions::host::factory::ProjectFunctionHostFactory;
 use oxy_api_custom_apps_functions::custom_apps_functions::run_hosts::Hosts;
+use oxy_api_custom_apps_functions::custom_apps_functions::runtime::WarmPoolIsolateEngine;
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
 use oxy_custom_apps::{tracking as custom_apps_tracking, usage_queue as custom_apps_usage_queue};
 use oxy_surface_core::function_seam::{FunctionQueryExecutor, FunctionRuntime};
@@ -622,14 +623,16 @@ pub fn custom_apps_function_invoker(
 /// What a function run builds its host through: the one
 /// `FunctionHostFactory` (`ProjectFunctionHostFactory`), over `query_exec`,
 /// this binary's host ports and `preagg`, the Layer-1 preagg cache a run's
-/// `ctx.semantic` resolves rollups through; and the sandbox branch homes a
-/// run's policy is decided against (custom-apps functions split F3).
+/// `ctx.semantic` resolves rollups through; the one `IsolateEngine`
+/// (`WarmPoolIsolateEngine`) it runs on; and the sandbox branch homes a run's
+/// policy is decided against (custom-apps functions split F3, F3b).
 pub fn custom_apps_function_hosts(
     query_exec: Arc<dyn FunctionQueryExecutor>,
     preagg: PreaggCacheCtx,
 ) -> Hosts {
     Hosts {
         factory: ProjectFunctionHostFactory::port(query_exec, custom_apps_host_ports(), preagg),
+        engine: WarmPoolIsolateEngine::port(),
         env_homes: custom_apps_env_branch_homes(),
     }
 }
@@ -675,7 +678,7 @@ pub(crate) fn decision_host(
 ) -> Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost> {
     // A decision module's loaders read with no rollup cache
     // (`FunctionHostFactory::decision_loader`), whatever the factory holds.
-    oxy_api_custom_apps_functions::function_runtime::decision_host(
+    crate::custom_apps_function_runtime::decision_host(
         custom_apps_function_hosts(query_executor(drivers), PreaggCacheCtx::default()).factory,
     )
 }
@@ -800,7 +803,7 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
         BackgroundSeam {
             name: "custom_app_function_limits",
             start: |_| {
-                oxy_api_custom_apps_functions::function_runtime::resolve_limits_at_boot();
+                crate::custom_apps_function_runtime::resolve_limits_at_boot();
                 None
             },
         },

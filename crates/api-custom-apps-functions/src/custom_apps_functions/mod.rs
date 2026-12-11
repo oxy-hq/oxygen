@@ -3,12 +3,12 @@
 //!
 //! See `internal-docs/customer-apps-functions.md`. This
 //! handler covers the **route** invocation mode (§2); schedule and Airway
-//! triggers reuse [`crate::custom_apps_functions::runtime::run`]
+//! triggers reuse the `IsolateEngine` port (`run_hosts::Hosts::engine`)
 //! from their own call sites and are not wired here.
 //!
 //! **Three run concepts, easy to conflate** (see the "Run concepts" section of
 //! `internal-docs/customer-apps-functions.md`): the **V8 isolate
-//! run** (`runtime::run`) is the raw JS execution; an **invocation**
+//! run** (`IsolateEngine::run`) is the raw JS execution; an **invocation**
 //! (`app_function_invocations`, `mode`) is the audit row for *every* run —
 //! including a plain request-time **route** call; a **job** (`agentic_runs`,
 //! `source_type="app_function"`) is the *durable, orchestrated, monitored*
@@ -1549,7 +1549,7 @@ struct RunArgs<'a> {
     /// Subrequest count and setup time, read back after the run. Shared rather
     /// than returned because the isolate thread can outlive it — see
     /// `runtime::InvocationMeters`.
-    meters: oxy_custom_apps::call_trace::InvocationMeters,
+    meters: oxy_custom_apps_runtime::call_trace::InvocationMeters,
     timeout: Duration,
     /// Shared log buffer: the isolate appends `console.*`/`ctx.log`; the handler
     /// drains it after the run and sends it back as `log` frames (batched with
@@ -1623,7 +1623,7 @@ fn isolate_span(
 /// enclosing span, and `SpanCollectorLayer::on_event` drops those on the floor —
 /// so route-mode logs reached the server's stdout and nowhere else, while the
 /// scheduled path persisted its own as `agentic_run_events`. The two modes
-/// disagreed. Note the span alone is not sufficient: `runtime::run` also has to
+/// disagreed. Note the span alone is not sufficient: `IsolateEngine::run` also has to
 /// carry it onto the isolate thread, because `tracing`'s current span is
 /// thread-local.
 ///
@@ -1867,49 +1867,51 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     // The host outlives the run by one call: the audit rows for the writes
     // this invocation made are written once, here, not on every write.
     let host_for_audit = host.clone();
-    let result = runtime::run(
-        args.artifact_js,
-        org_id,
-        ctx,
-        oxy_custom_apps_runtime::function_ctx::FnRequest {
-            method: args.method,
-            headers: args.headers,
-            body: args.body,
-        },
-        host,
-        cancel_rx,
-        args.timeout,
-        args.logs,
-        args.meters,
-        // No `tracing` parent, carrying the same identifying fields as the
-        // invocation span above. See `runtime::run`: a clone of the caller's
-        // span would be pinned open by an isolate thread that outlives a cancel
-        // or a timeout, exporting the invocation late and with a `duration_ns`
-        // that includes the leaked thread. The product layer correlates the two
-        // by `invocation_id`. The platform trace joins them properly:
-        // `adopt_current_parent` parents by OpenTelemetry *context* — a pair
-        // of ids — which pins nothing open.
-        {
-            let span = isolate_span(
-                app_id,
-                org_id,
-                build_id,
-                invocation_id,
-                &function_name,
-                &mode,
-            );
-            span.record("app_slug", app_slug.as_str());
-            if let Some(id) = request_id {
-                span.record("request_id", tracing::field::display(id));
-            }
-            span
-        },
-    )
-    .await;
+    let engine = &args.hosts.engine;
+    let result = engine
+        .run(oxy_custom_apps_runtime::isolate_engine::IsolateInvocation {
+            artifact_js: args.artifact_js,
+            org_id,
+            ctx,
+            request: oxy_custom_apps_runtime::function_ctx::FnRequest {
+                method: args.method,
+                headers: args.headers,
+                body: args.body,
+            },
+            host,
+            cancel: cancel_rx,
+            timeout: args.timeout,
+            logs: args.logs,
+            meters: args.meters,
+            // No `tracing` parent, carrying the same identifying fields as the
+            // invocation span above. See `IsolateInvocation`: a clone of the caller's
+            // span would be pinned open by an isolate thread that outlives a cancel
+            // or a timeout, exporting the invocation late and with a `duration_ns`
+            // that includes the leaked thread. The product layer correlates the two
+            // by `invocation_id`. The platform trace joins them properly:
+            // `adopt_current_parent` parents by OpenTelemetry *context* — a pair
+            // of ids — which pins nothing open.
+            isolate_span: {
+                let span = isolate_span(
+                    app_id,
+                    org_id,
+                    build_id,
+                    invocation_id,
+                    &function_name,
+                    &mode,
+                );
+                span.record("app_slug", app_slug.as_str());
+                if let Some(id) = request_id {
+                    span.record("request_id", tracing::field::display(id));
+                }
+                span
+            },
+        })
+        .await;
     watchdog.abort();
     chain_cancel.cancel();
     host_for_audit.end_of_invocation().await;
-    run_outcome::settle(result, host_for_audit.as_ref(), org_id)
+    engine.settle(result, host_for_audit.as_ref(), org_id)
 }
 
 /// Resolve `cancel_tx` (which terminates the isolate) on the first of two

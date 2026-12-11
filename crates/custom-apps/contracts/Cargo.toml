@@ -17,6 +17,9 @@ edition.workspace = true
 async-trait = { workspace = true }
 # `storage_metering`: the sample series' instants; `usage_report`: the weeks.
 chrono = { workspace = true }
+# `call_trace`: a function invocation's stored call trace document.
+serde = { workspace = true }
+serde_json = { workspace = true }
 thiserror = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }

@@ -12,6 +12,7 @@ edition.workspace = true
 # oxy-server; its log reads ride the public seam. It names no other surface.
 [dependencies]
 oxy-custom-apps = { workspace = true }          # the gate, env resolve, call traces, usage reads
+oxy-custom-apps-contracts = { workspace = true }  # the call trace's records
 oxy-custom-apps-data = { workspace = true }     # the OLTP change stream's marks and status, `OltpChangeStatus`
 oxy-custom-apps-runtime = { workspace = true }  # the `FunctionRuns` port and job triggers, the env policy
 oxy-surface-core = { workspace = true }         # the request actor, audit, the console port, sandbox refusal

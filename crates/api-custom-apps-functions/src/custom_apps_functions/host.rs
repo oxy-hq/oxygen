@@ -40,7 +40,6 @@ mod apps_send;
 mod capability_refusals;
 mod config_source;
 mod connector_cache;
-mod destinations;
 mod email_idempotency;
 mod env_guard;
 mod env_homes;
@@ -76,9 +75,9 @@ pub use super::host_ports::{HostPorts, SandboxCompanies};
 use oxy_custom_apps_runtime::env_policy::{Capability, EnvPolicy, HeldTarget, HostOp};
 pub use writer_connection::writer_connection;
 
-// Visible to the rest of custom_apps_functions so the preflight judges live
-// manifests with the host's own write rule, not a copy of it.
-pub(in crate::custom_apps_functions) use destinations::{
+// The host's own write rule, which the preflight judges live manifests with
+// too (`oxy_custom_apps_runtime::destinations`).
+use oxy_custom_apps_runtime::destinations::{
     WriteSurface, destination_kind, destination_write_policy,
 };
 

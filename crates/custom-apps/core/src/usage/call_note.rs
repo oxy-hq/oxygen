@@ -1,6 +1,6 @@
 //! What the host learned about one `ctx.*` call while running it — the
 //! namespace, verb and table a database op resolved — handed back to the
-//! broker for the call's trace record (`oxy_custom_apps::call_trace`).
+//! broker for the call's trace record (`oxy_custom_apps_runtime::call_trace`).
 //!
 //! One writer, two sinks: `data_audit::record_db_span` and
 //! `record_db_namespace` put the same identifier-gated values on the host-op

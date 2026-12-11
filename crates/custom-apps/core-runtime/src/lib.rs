@@ -41,8 +41,18 @@
 //!   surface answers (F2); and [`function_host_factory`], the port a host is
 //!   built through, which the surface and the decision code ask and the
 //!   host answers (F3).
+//! - [`call_trace`]: the per-invocation call-trace collector and the
+//!   `InvocationMeters` it rides, which the isolate fills and the surface
+//!   reads back once a run settles (F3b); and [`isolate_engine`], the port a
+//!   run reaches the V8 runtime through, which the surface asks and the
+//!   runtime answers (F3b).
+//! - [`destinations`]: where a `ctx.warehouse` / `ctx.tx` write would land and
+//!   whether the function may write there, which the host enforces and
+//!   `oxy migrate`'s preflight checks live manifests with (F3b).
 
 pub mod app_calls;
+pub mod call_trace;
+pub mod destinations;
 pub mod env_policy;
 pub mod failure_signal;
 pub mod function_ctx;
@@ -53,6 +63,7 @@ pub mod function_manifest;
 pub mod function_runs;
 pub mod function_trigger;
 pub mod host_error;
+pub mod isolate_engine;
 pub mod isolate_heap;
 pub mod log_line;
 pub mod oltp_state;

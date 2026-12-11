@@ -226,17 +226,17 @@ export const REFUSALS = {
     refusal: "database '{database}' is not configured for this project"
   },
   managedOltpWrite: {
-    source: "host/destinations.rs",
+    source: "core-runtime/destinations.rs",
     refusal:
       "database '{database}' is the org's OLTP store, which this surface reaches as the read-only analyst — write this app's own records with ctx.oltp"
   },
   customerWarehouseWrite: {
-    source: "host/destinations.rs",
+    source: "core-runtime/destinations.rs",
     refusal:
       'database \'{database}\' is a customer warehouse, and customer warehouses are read-only to apps. Facts this app records belong in Airhouse (ctx.airhouse); records it edits belong in ctx.oltp. If this write has to stay, say why on the function in oxy-app.json: "customerWarehouseWrites": { "{database}": "<reason>" }'
   },
   customerWarehouseTransaction: {
-    source: "host/destinations.rs",
+    source: "core-runtime/destinations.rs",
     refusal:
       ". A ctx.tx transaction counts as a write even when it only reads — read with ctx.warehouse.query instead"
   },

@@ -1,6 +1,6 @@
 //! The isolate thread's side of a run: build (or receive) an isolate, bind
 //! the invocation to it, evaluate the tenant module and call its export.
-//! Engine-neutral: every engine call goes through [`IsolateEngine`].
+//! Engine-neutral: every engine call goes through [`JsEngine`].
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,11 +8,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::{mpsc, oneshot};
 
 use super::BOOTSTRAP_JS;
-use super::engine::{ActiveEngine, IsolateConfig, IsolateEngine};
+use super::engine::{ActiveEngine, IsolateConfig, JsEngine};
 use super::host_call::HostCall;
 use super::ops::{FunctionLogs, OpContext};
 use super::warm_pool::Job;
-use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::call_trace::InvocationMeters;
 use oxy_custom_apps_runtime::function_ctx::FnRequest;
 use oxy_custom_apps_runtime::function_ctx::FnResponse;
 use oxy_custom_apps_runtime::function_ctx::InvocationCtx;
@@ -109,7 +109,7 @@ pub(super) struct IsolateRun {
 /// terminated isolate surfaces as a generic "execution terminated" JS error,
 /// byte-identical to the one a cancel or a timeout produces — the flag the
 /// near-limit callback sets is the only thing that knows which it was.
-async fn execute_isolate<E: IsolateEngine>(
+async fn execute_isolate<E: JsEngine>(
     run: IsolateRun,
     handle_tx: oneshot::Sender<E::Terminate>,
 ) -> Result<FnResponse, RuntimeError> {
@@ -123,7 +123,7 @@ async fn execute_isolate<E: IsolateEngine>(
 
 /// [`execute_isolate`] from the point an isolate exists — whether it was
 /// created just now or built ahead of demand by the warm pool.
-pub(super) async fn execute_on_engine<E: IsolateEngine>(
+pub(super) async fn execute_on_engine<E: JsEngine>(
     mut engine: E,
     run: IsolateRun,
     handle_tx: oneshot::Sender<E::Terminate>,
@@ -147,7 +147,7 @@ const FUNCTION_MODULE: &str = "oxy:function";
 
 /// Loads + evaluates the module, calls the default export, and returns the
 /// parsed `FnResponse`.
-async fn execute_isolate_inner<E: IsolateEngine>(
+async fn execute_isolate_inner<E: JsEngine>(
     engine: &mut E,
     run: IsolateRun,
 ) -> Result<FnResponse, RuntimeError> {

@@ -6,13 +6,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::{mpsc, oneshot};
 
-use super::engine::{ActiveEngine, IsolateEngine, TerminateHandle};
+use super::engine::{ActiveEngine, JsEngine, TerminateHandle};
 use super::host_call::HostCall;
 use super::host_call_task;
 use super::isolate_limits::TIMEOUT_GRACE;
 use super::isolate_thread::IsolateRun;
 use super::warm_pool::{self, Job};
-use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::call_trace::InvocationMeters;
 use oxy_custom_apps_runtime::function_ctx::FnRequest;
 use oxy_custom_apps_runtime::function_ctx::FnResponse;
 use oxy_custom_apps_runtime::function_ctx::InvocationCtx;
@@ -95,7 +95,7 @@ pub(super) async fn run_in(
 
     let (call_tx, mut call_rx) = mpsc::unbounded_channel::<HostCall>();
     let (done_tx, done_rx) = oneshot::channel::<Result<FnResponse, RuntimeError>>();
-    let (handle_tx, handle_rx) = oneshot::channel::<<ActiveEngine as IsolateEngine>::Terminate>();
+    let (handle_tx, handle_rx) = oneshot::channel::<<ActiveEngine as JsEngine>::Terminate>();
     let cancelled = Arc::new(AtomicBool::new(false));
 
     // Sentry hubs are per thread: the job carries this invocation's hub onto
@@ -211,7 +211,7 @@ pub(super) async fn run_in(
 /// back. Isolates are single-use (`warm_pool`), so a late terminate can only
 /// ever reach the isolate this run started.
 struct TerminateOnDrop {
-    handle: Option<<ActiveEngine as IsolateEngine>::Terminate>,
+    handle: Option<<ActiveEngine as JsEngine>::Terminate>,
     cancelled: Arc<AtomicBool>,
     finished: bool,
 }

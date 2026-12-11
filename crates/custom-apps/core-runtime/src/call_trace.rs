@@ -1,5 +1,9 @@
-//! The call trace of one Oxy Function invocation: every `ctx.*` host call it
-//! made, as a timed record, for the console's waterfall.
+//! The collector of one Oxy Function invocation's call trace: every `ctx.*`
+//! host call it made, as a timed record, for the console's waterfall. The
+//! records it produces are kernel data
+//! (`oxy_custom_apps_contracts::call_trace`); this collector and the
+//! [`InvocationMeters`] it rides moved here from `oxy-custom-apps` with
+//! custom-apps functions split F3b, so the isolate engine port can name them.
 //!
 //! **What a record holds is a subset of what that op's platform span (F2,
 //! `custom_apps_functions::runtime::host_call_span`) already records, never
@@ -30,35 +34,17 @@
 //! empty. This explicit collector rides `InvocationMeters`, which every run
 //! already carries across the isolate boundary.
 //!
-//! Storage and retention are in [`crate::call_trace_store`].
+//! Storage and retention are in `oxy_custom_apps::call_trace_store`.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
-use serde::{Deserialize, Serialize};
-
+use oxy_custom_apps_contracts::call_trace::{CallRecord, CallSnapshot, CallStatus};
 use oxy_shared::sql_literal::identifier_like;
 
 /// Calls kept per invocation. The rest are counted, not kept.
 pub const MAX_TRACED_CALLS: u32 = 200;
-
-/// The version of the stored `{"v":…,"calls":[…]}` document.
-pub const TRACE_VERSION: u64 = 1;
-
-/// How one call ended.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum CallStatus {
-    #[default]
-    Ok,
-    /// Failed: the app's error, the platform's, or an upstream 5xx.
-    Error,
-    /// Held by a non-production environment's policy (it did not run).
-    Held,
-    /// Refused by the environment's policy.
-    Refused,
-}
 
 /// One call's facts, from the broker: its registry op and the span's own
 /// identifiers. Gated by [`CallTrace::record`].
@@ -76,33 +62,6 @@ pub struct CallFacts {
     pub http_status: Option<u16>,
 }
 
-/// One kept call, as stored and served.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CallRecord {
-    /// Arrival order at the broker, from 0.
-    pub seq: u32,
-    pub op: String,
-    pub family: String,
-    /// Milliseconds from the invocation's zero (`InvocationMeters::start`).
-    pub start_ms: u32,
-    pub duration_ms: u32,
-    pub status: CallStatus,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error_type: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub verb: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub count: Option<u32>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rows: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub rows_truncated: Option<bool>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub http_status: Option<u16>,
-}
-
 /// A call the broker has begun: taken before dispatch, handed to
 /// [`CallTrace::record`] when it returns.
 #[derive(Clone, Copy, Debug)]
@@ -117,35 +76,6 @@ impl CallStart {
     pub fn seq(&self) -> u32 {
         self.seq
     }
-}
-
-/// The trace once the invocation has settled.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CallSnapshot {
-    /// Sorted by `(start_ms, seq)`.
-    pub calls: Vec<CallRecord>,
-    pub total_calls: u32,
-    pub dropped: u32,
-    pub unfinished: u32,
-}
-
-impl CallSnapshot {
-    /// The stored document.
-    pub fn document(&self) -> serde_json::Value {
-        serde_json::json!({ "v": TRACE_VERSION, "calls": self.calls })
-    }
-}
-
-/// The calls of a stored document. A version this binary does not know, or a
-/// malformed document, reads as no calls rather than failing the read.
-pub fn calls_of(document: &serde_json::Value) -> Vec<CallRecord> {
-    if document.get("v").and_then(|v| v.as_u64()) != Some(TRACE_VERSION) {
-        return Vec::new();
-    }
-    document
-        .get("calls")
-        .and_then(|c| serde_json::from_value(c.clone()).ok())
-        .unwrap_or_default()
 }
 
 /// The per-invocation collector. Shared by every host-call task of one run.
@@ -235,7 +165,7 @@ impl CallTrace {
 //
 // These live here rather than in `custom_apps_functions::runtime` because that
 // module holds the deno_core runtime and this type is plain atomics with no
-// deno_core in it, which the emit path below reads.
+// deno_core in it, which the isolate engine port names.
 
 /// Per-invocation counters the caller reads once the run is over.
 ///
@@ -262,7 +192,7 @@ pub struct InvocationMeters {
     /// produce the same `duration_ms`.
     pub init_ms: Arc<AtomicU32>,
     /// Every `ctx.*` call as a timed record, on the same zero as `init_ms`:
-    /// the console's waterfall (`crate::call_trace`).
+    /// the console's waterfall ([`CallTrace`]).
     pub calls: Arc<CallTrace>,
     /// The zero point `init_ms` is measured from. Carried here rather than
     /// passed alongside so the isolate thread needs one argument, not two.

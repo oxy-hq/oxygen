@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use oxy_custom_apps::call_trace::{CallSnapshot, CallStatus};
+use oxy_custom_apps_contracts::call_trace::{CallSnapshot, CallStatus};
 
 use super::*;
 
@@ -62,7 +62,8 @@ async fn concurrent_calls_overlap_and_a_sequential_one_follows_them() {
         assert!(call.duration_ms >= 50, "{call:?}");
         assert_eq!(call.rows, Some(1));
     }
-    let end = |call: &oxy_custom_apps::call_trace::CallRecord| call.start_ms + call.duration_ms;
+    let end =
+        |call: &oxy_custom_apps_contracts::call_trace::CallRecord| call.start_ms + call.duration_ms;
     assert!(b.start_ms < end(a), "a and b overlap: {a:?} {b:?}");
     assert!(c.start_ms >= end(a).max(end(b)) - 1, "c follows: {c:?}");
     assert_eq!(
