@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use crate::worker::ExecutingTask;
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::human_input::{HumanInputHandle, SuspendedRunData};
 use async_trait::async_trait;
 use futures::future::BoxFuture;

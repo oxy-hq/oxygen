@@ -132,8 +132,9 @@ const _: () = assert!(STEP_ASIDE_DELAY_SECS as i64 >= heartbeat::STALE_AFTER_SEC
 /// arrives (`crud::defer_task`), so a shorter ceiling on one reason would
 /// dead-letter a streak another reason had been extending.
 const STEP_ASIDE_MAX_WAIT_SECS: u64 = 24 * 60 * 60;
-const _: () =
-    assert!(STEP_ASIDE_MAX_WAIT_SECS > crate::coordinator::DEFAULT_SUSPEND_TIMEOUT.as_secs());
+const _: () = assert!(
+    STEP_ASIDE_MAX_WAIT_SECS > agentic_core::airconductor::DEFAULT_SUSPEND_TIMEOUT.as_secs()
+);
 
 /// Hand the task back unrun and record nothing: the run is not this attempt's
 /// to settle, or not yet. `Deferred` is the one outcome that writes nothing

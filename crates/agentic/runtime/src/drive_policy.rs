@@ -11,7 +11,7 @@
 //! selection with [`partition_drivable`], so no two of them can filter on
 //! different rules.
 
-use crate::crud::StuckRun;
+use agentic_core::airconductor::StuckRun;
 
 /// How long a run may sit unclaimed before it is anyone's to drive.
 ///
@@ -188,7 +188,7 @@ mod tests {
     use super::{
         DrivePolicy, STRANDED_GRACE_SECS, may_drive, partition_drivable, report_fallback_takes,
     };
-    use crate::crud::StuckRun;
+    use agentic_core::airconductor::StuckRun;
 
     const FRESH: u64 = 0;
     const AGED: u64 = STRANDED_GRACE_SECS;

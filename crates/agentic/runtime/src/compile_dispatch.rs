@@ -17,7 +17,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 
-use crate::worker::ExecutingTask;
+use agentic_core::airconductor::ExecutingTask;
 
 /// Re-exported so an implementation names the task it is handed through this
 /// crate, as the test harness below `agentic-core` does.

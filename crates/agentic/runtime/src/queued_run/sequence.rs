@@ -32,7 +32,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use crate::entity::run;
-use crate::worker::ExecutingTask;
+use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
 use sea_orm::DatabaseConnection;
 use serde_json::Value as JsonValue;
