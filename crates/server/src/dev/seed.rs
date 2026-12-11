@@ -79,11 +79,11 @@ pub(crate) async fn handle_seed_command(
 
 /// The fixture the integration tests are built on, in `oxy-api-custom-apps`,
 /// `oxy-api-workspace-config` and here: the demo seed with the example apps
-/// (`oxy_api_custom_apps::seed::example_apps`). They were that crate's own
+/// (`oxy_custom_apps_seed::example_apps`). They were that crate's own
 /// `seed::{seed_demo, clear_demo}` until decompose SD, when the seed they wrap
 /// moved above it. It stays in this crate when the seed moves on down
-/// (G-root-a): the example apps are a surface's, which the seed's crate may
-/// not name.
+/// (G-root-a): the example apps are `oxy-custom-apps-seed`'s (an adapter, as
+/// `oxy-commands` is), which the seed's crate may not name.
 pub mod fixture {
     use oxy_shared::errors::OxyError;
 
@@ -91,7 +91,7 @@ pub mod fixture {
 
     /// Drop the demo workspace row and every seeded example app (`oxy dev seed --clear`).
     pub async fn clear_demo() -> Result<(), OxyError> {
-        super::clear_demo(Some(oxy_api_custom_apps::seed::example_apps::<
+        super::clear_demo(Some(oxy_custom_apps_seed::example_apps::<
             crate::custom_apps_seams::SeamPublisher,
         >()))
         .await
@@ -108,7 +108,7 @@ pub mod fixture {
                 fixtures: false,
                 airhouse: false,
             },
-            Some(oxy_api_custom_apps::seed::example_apps::<
+            Some(oxy_custom_apps_seed::example_apps::<
                 crate::custom_apps_seams::SeamPublisher,
             >()),
         )

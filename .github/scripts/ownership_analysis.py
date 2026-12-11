@@ -59,6 +59,9 @@ AREAS = [
     # The publish saga, cut out of crates/api-custom-apps/ in custom-apps split
     # C10b: the same area it counted toward there.
     ("crates/api-custom-apps-publish",                    "Custom Apps — serve"),
+    # The demo seed, cut out of crates/api-custom-apps/ in custom-apps split
+    # C11c: the same area it counted toward there.
+    ("crates/custom-apps-seed",                           "Custom Apps — serve"),
     # Pre-lift path of what moved into crates/api-custom-apps/.
     ("crates/app/src/server/api/custom_apps_serve",       "Custom Apps — serve"),
     ("crates/app/src/server/api/custom_apps_functions",   "Custom Apps — functions"),

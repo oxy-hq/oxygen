@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 use super::calendar::{Calendar, LIVE, Stretch};
 use super::history::splitmix64;
-use crate::custom_apps_tracking::build_event_model;
+use oxy_custom_apps::tracking::build_event_model;
 
 /// The screens the page has.
 pub const SCREENS: [&str; 2] = ["/", "/store"];

@@ -38,9 +38,9 @@ use sea_orm::{
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-use crate::custom_apps_asset_manifest as asset_manifest;
-use crate::custom_apps_build_store as store;
 use crate::seed::SeedMoves;
+use oxy_custom_apps::asset_manifest;
+use oxy_custom_apps::build_store as store;
 
 type Conn = sea_orm::DatabaseConnection;
 

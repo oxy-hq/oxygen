@@ -62,8 +62,8 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use crate::custom_apps_cache;
 use crate::seed::SeedMoves;
+use oxy_custom_apps::cache as custom_apps_cache;
 
 pub use bundle::{RELEASES, Release, releases as bundle_releases};
 pub use calendar::{Calendar, LIVE, Stretch};

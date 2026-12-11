@@ -163,7 +163,7 @@ async fn example_bundle_manifest_matches_the_shipping_schema() {
     let raw = manifest_of(&files).expect("oxy-app.json parses as JSON");
     // The real type, so a schema change breaks the example loudly here
     // instead of quietly emptying its launcher card.
-    let manifest: crate::custom_apps_manifest::OxyAppManifest =
+    let manifest: oxy_custom_apps::manifest::OxyAppManifest =
         serde_json::from_value(raw).expect("oxy-app.json matches OxyAppManifest");
     assert_eq!(
         manifest.schema_version, 2,
@@ -195,7 +195,7 @@ async fn example_bundle_index_html_has_the_injection_point() {
 async fn example_bundle_icon_and_art_resolve_to_real_files() {
     let files = example_bundle().await;
     let raw = manifest_of(&files).expect("manifest");
-    let manifest: crate::custom_apps_manifest::OxyAppManifest =
+    let manifest: oxy_custom_apps::manifest::OxyAppManifest =
         serde_json::from_value(raw).expect("manifest");
 
     for (field, path) in [("icon", manifest.icon), ("art", manifest.art)] {
@@ -203,7 +203,7 @@ async fn example_bundle_icon_and_art_resolve_to_real_files() {
         // The launcher's own predicate: a path it rejects is dropped from
         // the card silently.
         assert!(
-            crate::workspace_custom_apps::safe_relative_art_path(&path),
+            oxy_custom_apps::manifest::safe_relative_art_path(&path),
             "manifest {field} {path:?} would be rejected by the launcher"
         );
         assert!(

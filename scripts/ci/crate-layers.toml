@@ -242,6 +242,11 @@ t2 = [
   # all wired by oxy-server; it reaches notifications through their
   # AppNotifications driver port (oxy-notifications-contracts).
   "oxy-api-custom-apps-functions",
+  # oxy-custom-apps-seed (custom-apps split C11c): the demo seed's custom-app
+  # half, cut out of oxy-api-custom-apps. No routes: oxy-server hands its
+  # example-apps seam to the seed command and implements its `SeedPublisher` and
+  # `SeedMoves` ports over the publish saga, so it names no other adapter.
+  "oxy-custom-apps-seed",
   "oxy-api-data-plane", "oxy-api-decision",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
@@ -309,7 +314,7 @@ analytics     = ["agentic-analytics", "oxy-api-eval"]
 automation    = ["agentic-automation", "oxy-api-automations"]
 billing       = ["oxy-usage-report", "oxy-api-billing"]
 cameras       = ["oxy-cameras", "oxy-api-cameras"]
-custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-environments", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data", "oxy-api-custom-apps-serve", "oxy-api-custom-apps-functions"]
+custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-environments", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data", "oxy-api-custom-apps-serve", "oxy-api-custom-apps-functions", "oxy-custom-apps-seed"]
 data-plane    = ["oxy-api-data-plane"]
 decision      = ["oxy-decision", "oxy-api-decision"]
 documents     = ["oxy-api-documents"]

@@ -392,6 +392,10 @@ jobs:
               # The function runtime's vocabulary, cut out of it in custom-apps
               # split C3.
               - "crates/custom-apps-runtime/**"
+              # The demo seed's custom-app half (the example apps and the demo
+              # fixture the canary's console reads), cut out of
+              # `crates/api-custom-apps/` in custom-apps split C11c.
+              - "crates/custom-apps-seed/**"
               - "crates/server/src/router/**"
               - "crates/app-core/**"
               # `ctx.notify`'s write path and home widgets, out of app-core in

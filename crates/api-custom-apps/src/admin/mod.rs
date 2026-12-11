@@ -20,10 +20,8 @@ pub mod custom_apps_scaffold;
 /// sweep that queues it.
 pub mod custom_apps_usage_backfill;
 pub mod custom_apps_usage_purge;
-pub mod seed;
-pub mod seed_apps;
-pub mod seed_fixture;
-pub mod seed_storage;
+// The demo seed (`seed`, `seed_apps`, `seed_fixture`, `seed_storage`) is
+// `oxy-custom-apps-seed`'s since custom-apps split C11c.
 
 // The launcher reads and the console's custom-domain routes (domain CA8,
 // 2026-12-06), from `serve`: the workspace launcher, the home widgets, the

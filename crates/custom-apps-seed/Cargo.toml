@@ -1,0 +1,44 @@
+[package]
+name = "oxy-custom-apps-seed"
+version.workspace = true
+authors.workspace = true
+description = "Custom Apps demo seed: the example apps, their storage figures and the demo fixture, handed to `oxy dev seed` through the example-apps seam — no routes, named only by oxy-server (custom-apps split C11c)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Cut out of oxy-api-custom-apps (custom-apps split C11c, 2026-12-11). Not a
+# surface: it mounts no route. oxy-server hands its `example_apps` seam to the
+# seed command (`SurfaceSeams::example_apps`) and implements its two ports
+# (`SeedPublisher`, `SeedMoves`) over the publish saga, so it names no other
+# custom-apps adapter.
+[dependencies]
+oxy-custom-apps = { workspace = true }          # the build store, caches, storage, manifest, the `Publisher`
+oxy-custom-apps-runtime = { workspace = true }  # the `FunctionRuns` port and job triggers, the seeded failure signal
+oxy-surface-core = { workspace = true }         # the example-apps seam, `DemoSeedFacts`, the request actor
+oxy-authn = { workspace = true }                # the fixture's actor, from its user row
+oxy-authz = { workspace = true }
+oxy-host-dispatch = { workspace = true }        # a reserved org label is refused a subdomain
+oxy-shared = { workspace = true }
+# `admin`: `LOCAL_ORG_ID`, the demo org the example apps deploy into.
+airhouse = { workspace = true, features = ["admin"] }
+entity = { workspace = true }
+
+async-trait = { workspace = true }
+chrono = { workspace = true }
+flate2 = { workspace = true }
+hex = { workspace = true }
+sea-orm = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tar = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../workspace-hack" }
+
+[dev-dependencies]
+regex = { workspace = true }  # the example bundle's injected project id
+
+[lints]
+workspace = true

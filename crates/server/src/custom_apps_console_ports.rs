@@ -5,11 +5,12 @@
 //!   its one implementation is the publish group's `Lifecycle`, built here and
 //!   handed to the partner console (an `Extension`) and the staff console (the
 //!   surface's state).
-//! - **The dev seed's port** (`oxy_api_custom_apps::seed::SeedMoves`): each
+//! - **The dev seed's port** (`oxy_custom_apps_seed::SeedMoves`): each
 //!   method forwards to the publish group's `custom_apps_seed_moves`, whose
 //!   bodies are the seed's own, moved. It sits at the composition root because
-//!   the port is the admin group's and the bodies are the saga's: an adapter in
-//!   either would make one name the other.
+//!   the port is the seed's (`oxy-custom-apps-seed`, custom-apps split C11c)
+//!   and the bodies are the saga's: an adapter in either would make one name
+//!   the other.
 //!
 //! And the publish piece's routes (custom-apps split C10b): its console and
 //! publish routes for `oxy_api_custom_apps::routes`, and its public route and
@@ -32,13 +33,13 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use oxy_api_custom_apps::admin::apps::data::{AppDataStores, HomeReadError};
-use oxy_api_custom_apps::seed::{FixtureRelease, SeedMoves};
 use oxy_api_custom_apps_functions::custom_apps_functions::oltp_connection::{
     self, AdmittedHomeError,
 };
 use oxy_api_custom_apps_publish::custom_apps_seed_moves as seed_moves;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, OltpHome};
+use oxy_custom_apps_seed::{FixtureRelease, SeedMoves};
 use oxy_oltp::resolver::WriterConnection;
 use oxy_shared::errors::OxyError;
 use oxy_surface_core::audit::RequestActor;

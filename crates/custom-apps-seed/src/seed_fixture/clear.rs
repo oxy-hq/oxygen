@@ -19,7 +19,10 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
 
 use super::FixtureError;
-use crate::{custom_apps_build_store, custom_apps_cache, custom_apps_storage};
+use oxy_custom_apps::{
+    build_store as custom_apps_build_store, cache as custom_apps_cache,
+    storage as custom_apps_storage,
+};
 
 /// Remove `app` (already proven to be the fixture's). Answers whether a row
 /// was deleted.

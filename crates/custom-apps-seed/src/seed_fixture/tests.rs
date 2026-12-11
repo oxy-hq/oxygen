@@ -11,10 +11,10 @@ use super::bundle::{RELEASES, releases};
 use super::calendar::{Calendar, LIVE};
 use super::history::{Seeded, invocations};
 use super::vitals::{MIN_SESSIONS, SCREENS, VITALS_KEYS, page_loads, sessions_in};
-use crate::custom_apps_build_store::is_valid_build_id;
+use oxy_custom_apps::build_store::is_valid_build_id;
 use oxy_custom_apps::bundle_validation::validate_bundle;
 
-const RUNTIME_JS: &str = include_str!("../../../../api-custom-apps-serve/src/client/runtime.js");
+const RUNTIME_JS: &str = include_str!("../../../api-custom-apps-serve/src/client/runtime.js");
 
 fn t() -> chrono::DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 10, 21, 9, 30, 0).unwrap()

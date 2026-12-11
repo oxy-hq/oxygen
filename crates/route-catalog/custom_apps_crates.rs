@@ -93,6 +93,12 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "custom-apps-runtime",
         surface: false,
     },
+    // The demo seed's custom-app half, cut out of `api-custom-apps` in
+    // custom-apps split C11c. It mounts no route.
+    CustomAppsCrate {
+        dir: "custom-apps-seed",
+        surface: false,
+    },
 ];
 
 /// The marker a neutral `src` path starts with.

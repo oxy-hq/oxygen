@@ -62,11 +62,6 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // slot so naming the type later does not read as a new disk access. The
     // working-copy needles still apply to the file.
     ("api-airway/src/source_upload.rs", "ConfigManager"),
-    // The demo seed (`oxy dev seed`, and the integration fixture) deploys the example
-    // apps from a workspace path it is handed. It is a CLI step, mounted on no
-    // route at all, so no pod placement applies.
-    ("@ca/admin/seed_apps.rs", "workspace_path"),
-    ("@ca/admin/seed.rs", "workspace_path"),
     // The compile console's "By workspace" rows (`GET /admin/compiles/
     // workspaces`, out of `oxy-app` in the admin split's PR 6, nested FleetOk
     // as an `AdminNest`) REPORT each workspace's configured path: the field is

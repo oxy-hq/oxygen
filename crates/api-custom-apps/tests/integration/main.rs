@@ -412,7 +412,7 @@ pub(crate) fn oltp() -> &'static dyn oxy_custom_apps::publisher::OltpInstalls {
 /// The demo seed's moves through the publish saga that `oxy-server`'s seam
 /// builds (`SeedMoves`, custom-apps split C10a), for the demo-fixture tests
 /// that seed directly.
-pub(crate) fn seed_moves() -> std::sync::Arc<dyn oxy_api_custom_apps::seed::SeedMoves> {
+pub(crate) fn seed_moves() -> std::sync::Arc<dyn oxy_server::custom_apps_seed_door::SeedMoves> {
     oxy_server::custom_apps_seed_moves()
 }
 

@@ -13,12 +13,13 @@ use std::collections::HashMap;
 use airhouse::LOCAL_ORG_ID;
 use chrono::{Duration, Utc};
 use entity::{app_builds, app_environment_events, app_environments, app_functions, apps};
-// The demo seed with the example apps, `oxy-server`'s since decompose SD.
-use oxy_api_custom_apps::seed_fixture::{
+// The demo fixture, `oxy-custom-apps-seed`'s since custom-apps split C11c,
+// reached through oxy-server's door.
+use oxy_server::custom_apps_functions_door::custom_apps_functions::QueuedFunctionRuns;
+use oxy_server::custom_apps_seed_door::seed_fixture::{
     self, Calendar, LIVE, Outcome, QUEUED_RUNS, RELEASES, bundle_releases, fixture_app_id,
     seeded_invocations,
 };
-use oxy_server::custom_apps_functions_door::custom_apps_functions::QueuedFunctionRuns;
 use oxy_server::dev::seed::fixture as seed;
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend,

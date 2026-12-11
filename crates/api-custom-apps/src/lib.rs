@@ -1,5 +1,5 @@
-//! Custom Apps HTTP surface: the staff console, the launcher's reads, logs and
-//! the demo seed — what is left of the custom-app vertical's one surface crate
+//! Custom Apps HTTP surface: the staff console, the launcher's reads and logs
+//! — what is left of the custom-app vertical's one surface crate
 //! after its pieces were cut out as siblings `oxy-server` mounts. `sourcemap`
 //! links into this crate and the one binary that composes it, not into
 //! `oxy-app` and every one of its test binaries; V8 went with the functions
@@ -39,9 +39,9 @@
 //! traits, the admin and seam types), `oxy-workspace-runtime`, `oxy-compile-runtime`
 //! and `oxy-previews` (the semantic boundary, the metric-tree executor, the
 //! queued-run machinery, the preview queue). It takes nothing from `oxy-app`
-//! (decompose SD, 2026-11-24): the demo seed hands what it knows into
-//! [`seed::example_apps`]'s callbacks (`DemoSeedFacts`) instead of being
-//! reached, and the seed and the test router helpers are `oxy-server`'s, a
+//! (decompose SD, 2026-11-24). The demo seed is `oxy-custom-apps-seed`'s since
+//! custom-apps split C11c (its `example_apps` seam, handed `DemoSeedFacts`, is
+//! wired by `oxy-server`), and the test router helpers are `oxy-server`'s, a
 //! dev-dependency. The sandbox serve-tree fence (`serve_tree_refuses`) is
 //! `oxy_custom_apps::sandbox_reach`.
 //!
@@ -59,7 +59,7 @@
 //!   inline (a session cookie, a bearer token, or an HMAC), and does so before it
 //!   looks the app up, so an anonymous caller cannot tell whether an app exists;
 //! - [`admin_sections`] on `SurfaceSeams::admin`, inside `/api/admin`;
-//! - the task executors, background jobs and the demo seed's half, which
+//! - the task executors and background jobs, which
 //!   `oxy-server`'s `custom_apps_seams` builds from the items below (the
 //!   function runtime and the `oxy migrate` report are
 //!   `oxy-api-custom-apps-functions`', custom-apps split C8).
@@ -80,8 +80,8 @@ pub use usage::{availability, open_builds};
 pub use admin::{
     appearance, catalog_installs, custom_app_template, custom_apps_activity, custom_apps_debug,
     custom_apps_gates, custom_apps_scaffold, custom_apps_shell_context, custom_apps_usage_backfill,
-    custom_apps_usage_purge, custom_domains_admin, home_widgets, logs, me_apps, seed, seed_apps,
-    seed_fixture, seed_storage, sourcemap, workspace_custom_apps,
+    custom_apps_usage_purge, custom_domains_admin, home_widgets, logs, me_apps, sourcemap,
+    workspace_custom_apps,
 };
 // The agent ask, its run stream, the automation run, the bundle's thread
 // history and the data plane's query twins are `oxy-api-custom-apps-agent`'s

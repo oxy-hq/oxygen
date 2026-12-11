@@ -34,6 +34,7 @@ members = [
   "crates/custom-apps-contracts",
   "crates/custom-apps-data",
   "crates/custom-apps-runtime",
+  "crates/custom-apps-seed",
   "crates/api-airway",
   "crates/api-experiment",
   "crates/api-decision",

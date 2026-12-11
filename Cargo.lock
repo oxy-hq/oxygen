@@ -9525,6 +9525,34 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-custom-apps-seed"
+version = "0.5.164"
+dependencies = [
+ "airhouse",
+ "async-trait",
+ "chrono",
+ "entity",
+ "flate2",
+ "hex",
+ "oxy-authn",
+ "oxy-authz",
+ "oxy-custom-apps",
+ "oxy-custom-apps-runtime",
+ "oxy-host-dispatch",
+ "oxy-shared",
+ "oxy-surface-core",
+ "regex",
+ "sea-orm",
+ "serde_json",
+ "sha2 0.11.2",
+ "tar",
+ "tokio",
+ "tracing",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-decision"
 version = "0.5.164"
 dependencies = [
@@ -10049,6 +10077,7 @@ dependencies = [
  "oxy-custom-apps-contracts",
  "oxy-custom-apps-data",
  "oxy-custom-apps-runtime",
+ "oxy-custom-apps-seed",
  "oxy-decision",
  "oxy-decision-wire",
  "oxy-experiment",

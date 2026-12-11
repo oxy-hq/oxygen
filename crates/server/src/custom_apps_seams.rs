@@ -272,13 +272,13 @@ pub fn custom_apps_build_check_routers() -> (axum::Router, axum::Router) {
     )
 }
 
-/// The demo seed's publisher door (`oxy_api_custom_apps::seed::SeedPublisher`):
+/// The demo seed's publisher door (`oxy_custom_apps_seed::SeedPublisher`):
 /// [`custom_apps_publisher`], named by type because the seed seam's callbacks
 /// are `fn` pointers. `oxy dev seed` and its integration-test fixture
 /// (`dev::seed::fixture`) both pass it.
 pub(crate) struct SeamPublisher;
 
-impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
+impl oxy_custom_apps_seed::SeedPublisher for SeamPublisher {
     fn publisher() -> oxy_custom_apps::publisher::Publisher {
         custom_apps_publisher()
     }
@@ -287,7 +287,7 @@ impl oxy_api_custom_apps::seed::SeedPublisher for SeamPublisher {
         custom_apps_function_runs()
     }
 
-    fn moves() -> Arc<dyn oxy_api_custom_apps::seed::SeedMoves> {
+    fn moves() -> Arc<dyn oxy_custom_apps_seed::SeedMoves> {
         crate::custom_apps_console_ports::custom_apps_seed_moves()
     }
 }

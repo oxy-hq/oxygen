@@ -36,7 +36,7 @@ use entity::{app_storage_usage, app_storage_usage_samples};
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
 
-use crate::custom_apps_storage::usage::PrefixUsage;
+use oxy_custom_apps::storage::usage::PrefixUsage;
 
 const MIB: i64 = 1024 * 1024;
 const GIB: i64 = 1024 * MIB;
@@ -389,7 +389,7 @@ async fn seed_one(
 /// runs on a laptop, and the rollup's headline numbers come from the seeded rows
 /// rather than from what is actually on disk.
 async fn seed_objects(app_id: Uuid, profile: Profile) -> Result<(), OxyError> {
-    use crate::custom_apps_storage as storage;
+    use oxy_custom_apps::storage;
 
     for (path, size) in profile.sample_objects() {
         let body = vec![b'x'; size];
@@ -575,7 +575,7 @@ mod tests {
         let total: i64 = (0..MAX_SEEDED_APPS)
             .map(|i| Profile::for_index(i).bytes_at(0))
             .sum();
-        let soft = crate::custom_apps_storage::quota::DEFAULT_SOFT_LIMIT_BYTES;
+        let soft = oxy_custom_apps::storage::quota::DEFAULT_SOFT_LIMIT_BYTES;
         assert!(
             total < soft,
             "seeded fleet is {} GiB against a {} GiB soft limit — lower HISTORY_DAYS \

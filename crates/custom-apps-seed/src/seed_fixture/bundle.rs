@@ -26,7 +26,7 @@ macro_rules! bundle_file {
         (
             $path,
             include_str!(concat!(
-                "../../../../../customer-apps/examples/pulse-demo/",
+                "../../../../customer-apps/examples/pulse-demo/",
                 $dir,
                 "/",
                 $path

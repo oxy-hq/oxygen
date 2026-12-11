@@ -3547,37 +3547,37 @@ metric = "abc"
 value = 73.00684899377592
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/seed_apps.rs"
+path = "crates/custom-apps-seed/src/seed_apps.rs"
 qualified = "ensure_app"
 metric = "abc"
 value = 43.3358973600409
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/seed_fixture/history.rs"
+path = "crates/custom-apps-seed/src/seed_fixture/history.rs"
 qualified = "route"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/seed_fixture/history.rs"
+path = "crates/custom-apps-seed/src/seed_fixture/history.rs"
 qualified = "system"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/seed_fixture/releases.rs"
+path = "crates/custom-apps-seed/src/seed_fixture/releases.rs"
 qualified = "run"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/seed_fixture/vitals.rs"
+path = "crates/custom-apps-seed/src/seed_fixture/vitals.rs"
 qualified = "event"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/seed_storage.rs"
+path = "crates/custom-apps-seed/src/seed_storage.rs"
 qualified = "seed_one"
 metric = "nargs"
 value = 6.0

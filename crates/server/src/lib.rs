@@ -117,6 +117,14 @@ pub mod custom_apps_functions_door {
         public_route_roles, public_routes, staging_held, webhooks, write_record_audit,
     };
 }
+/// The demo seed's custom-app half (`oxy-custom-apps-seed`, custom-apps split
+/// C11c): the demo fixture and the seed's ports, as `oxy-api-custom-apps`'
+/// integration tests reach them: a sibling's tests take `oxy-server` as a
+/// dev-dependency, never the seed itself. A T3 re-export, which the re-export
+/// rule allows.
+pub mod custom_apps_seed_door {
+    pub use oxy_custom_apps_seed::{SeedMoves, seed_fixture};
+}
 mod threads_seams;
 pub use custom_apps_environment_seams::{
     custom_apps_env_branch_homes, custom_apps_environment_routes, custom_apps_environments_state,
@@ -681,7 +689,7 @@ pub fn surface_seams() -> SurfaceSeams {
             crate::runtime_host::decision_ports(),
         )),
         post_migrate: Some(custom_apps_seams::post_migrate()),
-        example_apps: Some(oxy_api_custom_apps::seed::example_apps::<
+        example_apps: Some(oxy_custom_apps_seed::example_apps::<
             custom_apps_seams::SeamPublisher,
         >()),
         notifications: Some(oxy_api_notifications::seam()),

@@ -171,7 +171,7 @@ const DELEGATED: &[(&str, &str, &str)] = &[(
 /// down into `oxy-commands`' `dev/seed/` in domain G-root-a (2026-12-01).
 const SEED_PREFIXES: &[&str] = &[
     "commands/src/dev/seed/",
-    "api-custom-apps/src/admin/seed_apps.rs",
+    "custom-apps-seed/src/seed_apps.rs",
 ];
 
 /// `crates/…`-relative, forward-slashed — the shape [`SEED_PREFIXES`] is written in.

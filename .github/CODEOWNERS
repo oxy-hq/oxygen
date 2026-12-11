@@ -49,6 +49,9 @@ crates/api-custom-apps-serve/                      @luong-komorebi @NTtanh
 # The functions surface, cut out of it in custom-apps split C8; the host's own
 # directory keeps its owners below.
 crates/api-custom-apps-functions/                  @luong-komorebi @NTtanh
+# The demo seed's custom-app half, cut out of it in custom-apps split C11c;
+# owners unchanged.
+crates/custom-apps-seed/                           @luong-komorebi @NTtanh
 # (`crates/app/src/server/api/custom_apps_*` is gone: its last file,
 # custom_apps_gates.rs, went down to crates/workspace-runtime/ on 2026-11-22,
 # which has the same owners.)

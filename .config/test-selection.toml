@@ -59,13 +59,14 @@ globs = ["crates/server/src/**"]
 mark-changed = ["oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-functions", "oxy-route-catalog", "oxy-guards", "oxy-workspace-runtime", "oxy-api-previews", "oxy-api-tenancy"]
 post-rule = "skip-rules"
 
-# oxy-api-custom-apps' demo seed tests include_str! the serve surface's client
-# runtime (`admin/seed_fixture/tests.rs`), which custom-apps split C7 moved into
-# oxy-api-custom-apps-serve; it does not depend on that crate. The next rule's
-# readers are listed too, since this one stops the rules after it.
+# The demo seed's tests include_str! the serve surface's client runtime
+# (`seed_fixture/tests.rs`, `oxy-custom-apps-seed`'s since custom-apps split
+# C11c; the runtime moved into oxy-api-custom-apps-serve in C7); the seed does
+# not depend on that crate. The next rule's readers are listed too, since this
+# one stops the rules after it.
 [[determinator.path-rule]]
 globs = ["crates/api-custom-apps-serve/src/client/**"]
-mark-changed = ["oxy-api-custom-apps", "oxy-route-catalog", "oxy-api-previews"]
+mark-changed = ["oxy-custom-apps-seed", "oxy-route-catalog", "oxy-api-previews"]
 post-rule = "skip-rules"
 
 # oxy-route-catalog's build script reads every api-* crate's routes (it depends
