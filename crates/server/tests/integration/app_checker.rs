@@ -214,7 +214,9 @@ async fn the_checker_reads_its_apps_data_through_the_read_gate_only() {
 /// `401` on every screen of every app with the SDK's shell.
 #[tokio::test]
 async fn the_checker_reads_the_shells_bootstrap_with_no_viewer_in_it() {
-    use oxy_api_custom_apps::custom_apps_shell_context::{ShellContextQuery, get_shell_context};
+    use oxy_server::custom_apps_launcher_door::custom_apps_shell_context::{
+        ShellContextQuery, get_shell_context,
+    };
     let t = seeded_tenant().await;
     let (app_id, _, _) = two_environments(&t).await;
     with_checker(&t).await;

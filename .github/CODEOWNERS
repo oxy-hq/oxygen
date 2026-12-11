@@ -52,6 +52,9 @@ crates/api-custom-apps-functions/                  @luong-komorebi @NTtanh
 # The demo seed's custom-app half, cut out of it in custom-apps split C11c;
 # owners unchanged.
 crates/custom-apps-seed/                           @luong-komorebi @NTtanh
+# The launcher, cut out of it in custom-apps split C11a; owners unchanged (its
+# shell context keeps its override below).
+crates/api-custom-apps-launcher/                   @luong-komorebi @NTtanh
 # (`crates/app/src/server/api/custom_apps_*` is gone: its last file,
 # custom_apps_gates.rs, went down to crates/workspace-runtime/ on 2026-11-22,
 # which has the same owners.)
@@ -525,9 +528,10 @@ crates/git/                                        @NTtanh @nresh
 internal-docs/ide-git.md                           @NTtanh @nresh
 
 # Client shell (deploy/stale-chunk recovery, shell context, .agents config)
-# shell_context moved into oxy-api-custom-apps 2026-10-21 (#3717); this override
-# sits below the crates/api-custom-apps/ rule, so it wins.
-crates/api-custom-apps/src/admin/custom_apps_shell_context.rs  @NTtanh @luong-komorebi
+# shell_context moved into oxy-api-custom-apps 2026-10-21 (#3717), and on into
+# oxy-api-custom-apps-launcher in custom-apps split C11a; this override sits
+# below the crates/api-custom-apps-launcher/ rule, so it wins.
+crates/api-custom-apps-launcher/src/custom_apps_shell_context.rs  @NTtanh @luong-komorebi
 web-app/.agents/                                   @NTtanh @luong-komorebi
 
 # Native mobile apps (new 2026-10) — iOS + Android on the Oxygen design system:

@@ -396,6 +396,10 @@ jobs:
               # fixture the canary's console reads), cut out of
               # `crates/api-custom-apps/` in custom-apps split C11c.
               - "crates/custom-apps-seed/**"
+              # The launcher (the workspace app list, the shell context, the
+              # home widgets and the event ingest), cut out of
+              # `crates/api-custom-apps/` in custom-apps split C11a.
+              - "crates/api-custom-apps-launcher/**"
               - "crates/server/src/router/**"
               - "crates/app-core/**"
               # `ctx.notify`'s write path and home widgets, out of app-core in

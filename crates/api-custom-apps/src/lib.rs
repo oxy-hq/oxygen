@@ -1,4 +1,4 @@
-//! Custom Apps HTTP surface: the staff console, the launcher's reads and logs
+//! Custom Apps HTTP surface: the staff console and logs
 //! — what is left of the custom-app vertical's one surface crate
 //! after its pieces were cut out as siblings `oxy-server` mounts. `sourcemap`
 //! links into this crate and the one binary that composes it, not into
@@ -28,12 +28,15 @@
 //! - [`admin`]: the staff console, `/api/customer-apps`, behind
 //!   [`admin::apps::guarded`], and the CI publish tokens,
 //!   `/api/admin/app-publish-tokens`, on the admin seam ([`admin_sections`]).
-//! - [`custom_apps_activity`] (the bundle SDK's event ingest; the Activity
-//!   tab's reads are the console's, `admin::apps::activity`),
-//!   [`custom_apps_shell_context`],
-//!   [`availability`] (the reading the list rows carry),
-//!   [`custom_apps_debug`], [`workspace_custom_apps`], [`me_apps`]: the reads
-//!   a bundle and the launcher make.
+//! - [`availability`]: the reading the list rows carry. The Activity tab's
+//!   reads are `admin::apps::activity`.
+//! - The launcher's reads (the person's apps and appearance, the home widgets,
+//!   the workspace app list, the shell context, the debug snapshot, the
+//!   bundle SDK's event ingest and the data-plane gates they share) are
+//!   `oxy-api-custom-apps-launcher`'s since custom-apps split C11a, a sibling
+//!   `oxy-server` mounts beside this crate's trees. It reads the console's app
+//!   verdicts through `oxy_custom_apps::verdicts::AppVerdicts`, whose adapter
+//!   `oxy-server` builds over [`admin::apps::verdict::verdicts_for`].
 //!
 //! What this crate takes from lower crates is in `oxy-custom-apps` (the serve
 //! resolver, the gate, the build store and its byte cache, the manifest, storage,
@@ -47,15 +50,13 @@
 //! dev-dependency. The sandbox serve-tree fence (`serve_tree_refuses`) is
 //! `oxy_custom_apps::sandbox_reach`.
 //!
-//! Mounted by the `oxy-server` composition root through these seams. The four
-//! trees ([`routes`], [`workspace_routes`], [`public_routes`] and
-//! [`admin_sections`]) are concrete over [`CustomAppsState`] (domain S1), which
-//! `oxy-server`'s state seams build from `AppState` and apply here:
+//! Mounted by the `oxy-server` composition root through these seams. The three
+//! trees ([`routes`], [`public_routes`] and [`admin_sections`]) are concrete
+//! over [`CustomAppsState`] (domain S1), which `oxy-server`'s state seams build
+//! from `AppState` and apply here:
 //!
 //! - [`routes`] on `SurfaceSeams::api` (authenticated, cloud only), with
 //!   [`route_roles`];
-//! - [`workspace_routes`] on `SurfaceSeams::workspace`, with
-//!   [`workspace_route_roles`];
 //! - [`public_routes`] on `SurfaceSeams::public`, merged beside oxy-app's
 //!   `build_public_routes` with **no** auth layer. Each handler authenticates
 //!   inline (a session cookie, a bearer token, or an HMAC), and does so before it
@@ -80,10 +81,8 @@ pub use usage::{availability, open_builds};
 
 // Every grouped module at the root, where its paths have always been.
 pub use admin::{
-    appearance, catalog_installs, custom_app_template, custom_apps_activity, custom_apps_debug,
-    custom_apps_gates, custom_apps_scaffold, custom_apps_shell_context, custom_apps_usage_backfill,
-    custom_apps_usage_purge, custom_domains_admin, home_widgets, logs, me_apps, sourcemap,
-    workspace_custom_apps,
+    catalog_installs, custom_app_template, custom_apps_scaffold, custom_apps_usage_backfill,
+    custom_apps_usage_purge, custom_domains_admin, logs, sourcemap,
 };
 // The agent ask, its run stream, the automation run, the bundle's thread
 // history and the data plane's query twins are `oxy-api-custom-apps-agent`'s
@@ -221,7 +220,7 @@ pub mod custom_apps_staging_pin {
 }
 
 use axum::Router;
-use axum::routing::{delete, get, post, put};
+use axum::routing::get;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 const FLEET: RouteRole = RouteRole::FleetOk;
@@ -234,8 +233,10 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
     }
 }
 
-/// The authenticated routes: the staff console at `/customer-apps`, the caller's
-/// own app list and the launcher.
+/// The authenticated routes: the staff console at `/customer-apps` and the
+/// caller's own app list. The launcher's (`/me/*`, `/home/*`, the org home) are
+/// `oxy-api-custom-apps-launcher`'s since custom-apps split C11a, merged beside
+/// this tree by `oxy-server` (`custom_apps_api_routes`).
 ///
 /// Merged into the protected tree before the auth stack is applied
 /// (`SurfaceSeams::api`, cloud mode only — local mode never mounts the global
@@ -270,28 +271,7 @@ pub fn routes(
 ) -> Router {
     let platform = &state.platform.clone();
     Router::new()
-        .merge(org_home_routes(platform))
         .route("/apps/mine", get(admin::apps::handlers::list_my_apps))
-        // The mobile home screen.
-        .route("/me/apps", get(me_apps::list_openable_apps))
-        // The person's light/dark mode, which Oxygen and every app follow
-        // (`appearance`). Postgres only.
-        .route(
-            "/me/appearance",
-            get(appearance::routes::get_mine).put(appearance::routes::put_mine),
-        )
-        // Each app's live cards on the Oxygen home (`home_widgets`).
-        .route("/home/widgets", get(home_widgets::list))
-        // A person's own choices about the home: widgets hidden, Today shown.
-        .route(
-            "/home/preferences",
-            get(home_widgets::preferences::get_preferences)
-                .put(home_widgets::preferences::put_preferences),
-        )
-        .route(
-            "/home/widgets/{app_id}/{widget}/actions/{action}",
-            post(home_widgets::press),
-        )
         .nest(
             "/customer-apps",
             admin::apps::guarded(
@@ -365,18 +345,6 @@ pub fn routes(
         .with_state(state)
 }
 
-/// The org's home layout (`home_widgets::layout_routes`): behind
-/// `org_middleware` alone, so it is layered on its own router, not on the
-/// flat routes beside it in [`routes`].
-fn org_home_routes(platform: &oxy_access::PlatformDatabase) -> Router<CustomAppsState> {
-    Router::new()
-        .nest("/orgs/{org_id}/home", home_widgets::layout_routes::router())
-        .layer(axum::middleware::from_fn_with_state(
-            platform.clone(),
-            oxy_access::org_context::org_middleware,
-        ))
-}
-
 /// The promote checks' routes (`oxy-api-custom-apps-build-checks`, a sibling
 /// this crate does not name), built by `oxy-server` and handed to [`routes`],
 /// which mounts them in the `/customer-apps` nest where they have always
@@ -448,32 +416,9 @@ fn activity_routes() -> Router<CustomAppsState> {
 pub fn route_roles() -> &'static [RouteRoleDecl] {
     const ROLES: &[RouteRoleDecl] = &[
         fleet("/apps/mine"),
-        fleet("/me/apps"),
-        fleet("/me/appearance"),
-        fleet("/home/widgets"),
-        fleet("/home/preferences"),
-        fleet("/home/widgets/{app_id}/{widget}/actions/{action}"),
-        fleet("/orgs/{org_id}/home"),
-        fleet("/orgs/{org_id}/home/layout"),
         fleet("/customer-apps/{*rest}"),
         fleet("/customer-apps"),
     ];
-    ROLES
-}
-
-/// The workspace-scoped routes: the workspace's own app list. Its app and
-/// shared secrets are `oxy-api-custom-apps-environments`' since custom-apps
-/// split C6 (`workspace_routes` there), mounted by `oxy-server` beside this.
-/// `state` is applied inside (domain S1).
-pub fn workspace_routes(state: CustomAppsState) -> Router {
-    Router::new()
-        .route("/custom-apps", get(workspace_custom_apps::list_custom_apps))
-        .with_state(state)
-}
-
-/// What [`workspace_routes`] declares, relative to the `/{workspace_id}` nest.
-pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
-    const ROLES: &[RouteRoleDecl] = &[fleet("/custom-apps")];
     ROLES
 }
 
@@ -533,45 +478,19 @@ pub fn public_routes(state: CustomAppsState) -> Router {
             "/org-for-project/{project_id}",
             get(admin::apps::handlers::get_org_for_project),
         )
-        // Diagnostic snapshot for admins — what the server sees about this app +
-        // its manifest. Same cookie-auth + org-membership gate; human inspection
-        // only, shape not guaranteed stable.
-        .route(
-            "/customer-apps/{org_slug}/{app_slug}/debug",
-            get(custom_apps_debug::get_debug),
-        )
+        // The admins' diagnostic snapshot (`/customer-apps/{org}/{app}/debug`)
+        // is `oxy-api-custom-apps-launcher`'s since custom-apps split C11a,
+        // merged beside this tree on the same public seam by `oxy-server`.
         // The data plane's query routes, the metric tree's twins, the one-shot
         // ask, its run stream and the automation run are
         // `oxy-api-custom-apps-agent`'s since domain CA3 (2026-12-02), merged
         // beside this tree on the same public seam by `oxy-server`.
-        // Shell bootstrap for `@oxy-hq/sdk/shell` chrome inside bundles:
-        // workspace/org identity + published-apps list + host-aware product links.
-        // Pure Postgres reads behind the data-plane gate chain.
-        .route(
-            "/projects/{project_id}/shell-context",
-            get(custom_apps_shell_context::get_shell_context),
-        )
-        // The person's light/dark mode for the shell: re-read when a tab is
-        // shown again, written by the shell's switch (`appearance`). The same
-        // gate chain, then one Postgres row; never cached.
-        .route(
-            "/projects/{project_id}/shell-context/mode",
-            get(appearance::routes::get_for_app).put(appearance::routes::put_for_app),
-        )
-        // Bundle chat history for the SDK Ask dock (`/threads`) is
-        // `oxy-api-custom-apps-agent`'s too.
-        // Bundle-SDK custom event ingest — `useTrackEvent("name", {...})`. Shares
-        // the data-plane gate chain with `/query`. See `custom_apps_activity::post_event`.
-        .route(
-            "/customer-apps/{project_id}/events",
-            post(custom_apps_activity::post_event),
-        )
-        // `GET` on the same path (an event's chain, `?root=`) and the staff
-        // event routes `oxyc events` calls are `oxy-api-custom-apps-data`'s
-        // since custom-apps split C5 (`public_routes` there), merged beside
-        // this tree on the public seam by `oxy-server`. The path parameter is
-        // the same, `{project_id}`, so axum merges the two methods into one
-        // route; its role is declared here, once.
+        // The shell bootstrap, its light/dark mode and the bundle SDK's event
+        // ingest (`/projects/{project_id}/shell-context{,/mode}`,
+        // `POST /customer-apps/{project_id}/events`) are
+        // `oxy-api-custom-apps-launcher`'s since custom-apps split C11a, and
+        // bundle chat history (`/threads`) is `oxy-api-custom-apps-agent`'s;
+        // both merged beside this tree on the public seam by `oxy-server`.
         .with_state(state)
 }
 
@@ -610,10 +529,6 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
         fleet("/customer-apps/{org_slug}/{app_slug}/invocations"),
         fleet("/apps/{org_slug}/{app_slug}/build-config"),
         fleet("/org-for-project/{project_id}"),
-        fleet("/customer-apps/{org_slug}/{app_slug}/debug"),
-        fleet("/projects/{project_id}/shell-context"),
-        fleet("/projects/{project_id}/shell-context/mode"),
-        fleet("/customer-apps/{project_id}/events"),
     ];
     ROLES
 }
@@ -622,12 +537,6 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
 // its first `#[cfg(test)]`, and the route builders above must be in what it reads.
 #[cfg(test)]
 pub(crate) use oxy_surface_core::agent_fixture as custom_apps_agent_fixture;
-
-/// The auth port every `oxy-authn` entry point in this crate is handed: this
-/// process's platform database and master key (`oxy_platform::ProcessPlatformDb`).
-pub(crate) fn auth_platform() -> oxy_authn::ports::AuthPlatform {
-    oxy_authn::ports::AuthPlatform::new(oxy_platform::ProcessPlatformDb)
-}
 
 /// What the custom-app gate and resolver authenticate through (domain CA5):
 /// the server's enforcer (`oxy_access::enforcer()`, the `ServerAuthz`

@@ -398,7 +398,9 @@ async fn inserted_views_are_ordered_by_their_stamped_time() {
 /// workspace it shares. Without a name, only a workspace's one app is named.
 #[tokio::test]
 async fn an_event_names_only_an_app_its_sender_can_open() {
-    use oxy_api_custom_apps::custom_apps_activity::{EventAppRefusal, resolve_event_app};
+    use oxy_server::custom_apps_launcher_door::custom_apps_activity::{
+        EventAppRefusal, resolve_event_app,
+    };
 
     let conn = test_db().await;
     let org = seed_org(&conn).await;

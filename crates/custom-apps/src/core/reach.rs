@@ -7,7 +7,7 @@
 //! (`reach_of`) — is `oxy_surface_core::operating_graph::reach`. Until depth D5 one
 //! function here (`reach_for_viewer`) ran both; it named app-core, which this
 //! crate no longer depends on. Each surface now composes the two
-//! (`oxy_api_custom_apps::custom_apps_gates::reach_of_viewer`,
+//! (`oxy_server::custom_apps_launcher_door::gates::reach_of_viewer`,
 //! `oxy_server::surface_contexts::world_model::reach_of_viewer`), reading them together
 //! in one `tokio::join!` as before, and the operating-graph tests pin that the
 //! two compositions agree.

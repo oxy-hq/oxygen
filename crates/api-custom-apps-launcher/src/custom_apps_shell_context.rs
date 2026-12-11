@@ -58,9 +58,10 @@ use sea_orm::EntityTrait;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::custom_apps_gates::{CustomAppContext, check_custom_app_read_gates};
+use crate::gates::check_custom_app_read_gates;
 use crate::workspace_custom_apps::published_app_summaries;
 use oxy_custom_apps::cache::{cached_org, set_cached_org};
+use oxy_custom_apps::gate::CustomAppContext;
 use oxy_feature_flags::{APP_SHELL_ASK, FeatureFlags, FlagScope};
 use oxy_host_dispatch::custom_apps_host_dispatch::{admin_base_url, parse_subdomain};
 use oxy_shared::domain::tenancy::TenancyMembership;
@@ -267,7 +268,7 @@ async fn viewer_part(
     if ctx.as_checker {
         return (None, None);
     }
-    let reach = crate::custom_apps_gates::viewer_reach(ctx, tenancy, project_id, app).await;
+    let reach = crate::gates::viewer_reach(ctx, tenancy, project_id, app).await;
     let user = ShellUser {
         name: ctx.user.name.clone(),
         // The address itself, or empty: `useIdentity()` reads an empty

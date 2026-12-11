@@ -293,9 +293,7 @@ impl oxy_custom_apps_seed::SeedPublisher for SeamPublisher {
 }
 
 /// `oxy-api-custom-apps`' state (domain S1): the platform database port its
-/// guards read, the tenancy membership port the shell context asks, and the
-/// Layer-1 preagg cache a home widget's function compiles through, copied out
-/// of `AppState`'s own fields, the publish saga's [`custom_apps_publisher`],
+/// guards read, copied out of `AppState`, the publish saga's [`custom_apps_publisher`],
 /// and the function runtime's run trigger (`QueuedFunctionRuns`), which a
 /// webhook delivery and the console's Run now queue through, and the console
 /// port (`app_lifecycle`), and the console's port onto the OLTP change stream
@@ -303,11 +301,6 @@ impl oxy_custom_apps_seed::SeedPublisher for SeamPublisher {
 pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsState {
     oxy_api_custom_apps::CustomAppsState {
         platform: state.platform_db.clone(),
-        tenancy: state.tenancy.clone(),
-        preagg: PreaggCacheCtx {
-            cache: state.preagg_cache.clone(),
-            renewal_threshold_secs: state.preagg_renewal_threshold_secs,
-        },
         publisher: custom_apps_publisher(),
         usage_sink: custom_apps_usage_sink(),
         function_runs: custom_apps_function_runs(),
@@ -321,6 +314,25 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
         ),
         app_data: crate::custom_apps_console_ports::app_data_stores(),
         task_queue: crate::runtime_host::task_queue(),
+    }
+}
+
+/// `oxy-api-custom-apps-launcher`'s state (domain S1, custom-apps split C11a):
+/// the platform database port its org home's guards read, the tenancy
+/// membership port the shell context asks and the Layer-1 preagg cache a home
+/// widget's function compiles through, copied out of `AppState`'s own fields;
+/// the usage sink the bundle SDK's events go to; and the console's verdicts
+/// (`ConsoleAppVerdicts`), which the workspace app list asks. Public so the
+/// surface's tests build the state the mount builds.
+pub fn custom_apps_launcher_state(state: &AppState) -> oxy_api_custom_apps_launcher::LauncherState {
+    oxy_api_custom_apps_launcher::LauncherState {
+        platform: state.platform_db.clone(),
+        tenancy: state.tenancy.clone(),
+        preagg: PreaggCacheCtx {
+            cache: state.preagg_cache.clone(),
+            renewal_threshold_secs: state.preagg_renewal_threshold_secs,
+        },
+        usage_sink: custom_apps_usage_sink(),
         verdicts: crate::custom_apps_console_ports::app_verdicts(),
     }
 }
@@ -441,6 +453,10 @@ impl oxy_custom_apps::publisher::CompiledWorkspaceConfig for CompiledWorkspaceCo
 /// it through this, so a later cut of the surface edits no harness.
 pub fn custom_apps_api_routes(state: &AppState) -> Router {
     let environments = custom_apps_environment_routes(state);
+    // The launcher's own (`/me/*`, `/home/*`, the org home), out of the
+    // console in custom-apps split C11a: merged beside it, under the same
+    // layer, as they were inside it.
+    let launcher = oxy_api_custom_apps_launcher::routes(custom_apps_launcher_state(state));
     let state = custom_apps_state(state);
     let publish =
         crate::custom_apps_console_ports::custom_apps_publish_routes(state.publisher.clone());
@@ -451,6 +467,7 @@ pub fn custom_apps_api_routes(state: &AppState) -> Router {
         publish,
         crate::custom_apps_console_ports::custom_apps_console_routes(),
     )
+    .merge(launcher)
     .layer(axum::Extension(semantic_pinner()))
     .with_state(())
 }
@@ -458,7 +475,7 @@ pub fn custom_apps_api_routes(state: &AppState) -> Router {
 /// The workspace's own app list and its app and shared secrets, inside
 /// `/{workspace_id}`. Public for the same reason as [`custom_apps_api_routes`].
 pub fn custom_apps_workspace_routes(state: &AppState) -> Router {
-    oxy_api_custom_apps::workspace_routes(custom_apps_state(state))
+    oxy_api_custom_apps_launcher::workspace_routes(custom_apps_launcher_state(state))
         .merge(oxy_api_custom_apps_environments::workspace_routes(
             custom_apps_environments_state(state),
         ))
@@ -480,6 +497,14 @@ pub fn custom_apps_workspace_routes(state: &AppState) -> Router {
 pub fn custom_apps_public_routes(state: &AppState) -> Router {
     oxy_api_custom_apps::public_routes(custom_apps_state(state))
         .with_state(())
+        // The shell context, its mode, the debug snapshot and the bundle
+        // SDK's event ingest (`oxy-api-custom-apps-launcher`, custom-apps split
+        // C11a); its `POST /customer-apps/{project_id}/events` and data's
+        // `GET` on the same path merge into one route here.
+        .merge(
+            oxy_api_custom_apps_launcher::public_routes(custom_apps_launcher_state(state))
+                .with_state(()),
+        )
         .merge(oxy_api_custom_apps_data::public_routes(
             crate::runtime_host::task_queue(),
         ))
@@ -511,14 +536,16 @@ pub fn custom_apps_function_runs() -> Arc<dyn oxy_custom_apps_runtime::function_
 /// `surface_seams` chains and the harnesses read (custom-apps split C11 prep).
 pub fn custom_apps_route_roles()
 -> impl Iterator<Item = &'static oxy_shared::fleet_role::RouteRoleDecl> {
-    oxy_api_custom_apps::route_roles().iter()
+    oxy_api_custom_apps::route_roles()
+        .iter()
+        .chain(oxy_api_custom_apps_launcher::route_roles())
 }
 
 /// What the custom-app workspace tree ([`custom_apps_workspace_routes`])
 /// declares: each piece's routes, in the order the tree merges them.
 pub fn custom_apps_workspace_route_roles()
 -> impl Iterator<Item = &'static oxy_shared::fleet_role::RouteRoleDecl> {
-    oxy_api_custom_apps::workspace_route_roles()
+    oxy_api_custom_apps_launcher::workspace_route_roles()
         .iter()
         .chain(oxy_api_custom_apps_environments::workspace_route_roles())
 }
@@ -530,6 +557,7 @@ pub fn custom_apps_public_route_roles()
 -> impl Iterator<Item = &'static oxy_shared::fleet_role::RouteRoleDecl> {
     oxy_api_custom_apps::public_route_roles()
         .iter()
+        .chain(oxy_api_custom_apps_launcher::public_route_roles())
         .chain(oxy_api_custom_apps_data::public_route_roles())
         .chain(crate::custom_apps_console_ports::custom_apps_publish_public_route_roles())
         .chain(oxy_api_custom_apps_serve::public_route_roles())

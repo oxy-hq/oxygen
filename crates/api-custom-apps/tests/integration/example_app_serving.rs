@@ -26,9 +26,9 @@ const RESTRICTED_APP_SLUG: &str = "oxy-starter-private";
 use entity::prelude::{Apps, OrgMembers, Organizations};
 use entity::{apps, org_members, org_members::OrgRole, organizations};
 // The demo seed with the example apps, `oxy-server`'s since decompose SD.
-use oxy_api_custom_apps::workspace_custom_apps;
 use oxy_authn::user::UserService;
 use oxy_authz::Identity;
+use oxy_server::custom_apps_launcher_door::workspace_custom_apps;
 use oxy_server::custom_apps_serve_door::serve as custom_apps_serve;
 use oxy_server::dev::seed::fixture as seed;
 use sea_orm::{
@@ -47,7 +47,7 @@ fn router() -> Router {
     Router::new()
         .route(
             "/{workspace_id}/custom-apps",
-            get(workspace_custom_apps::list_custom_apps).with_state(crate::custom_apps_state()),
+            get(workspace_custom_apps::list_custom_apps).with_state(crate::launcher_state()),
         )
         .route(
             "/customer-apps/{*path}",

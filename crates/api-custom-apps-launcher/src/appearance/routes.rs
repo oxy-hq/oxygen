@@ -13,7 +13,7 @@ use tracing::instrument;
 use uuid::Uuid;
 
 use super::{ColorMode, answer, has_mode, parse_body, store};
-use crate::custom_apps_gates::check_custom_app_gates;
+use crate::gates::check_custom_app_gates;
 
 /// Oxygen web's path, as the environment guard is asked about it.
 pub const MINE_PATH: &str = "/api/me/appearance";

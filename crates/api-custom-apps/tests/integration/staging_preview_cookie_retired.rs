@@ -23,7 +23,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode, header};
 use axum::routing::get;
-use oxy_api_custom_apps::custom_apps_debug;
+use oxy_server::custom_apps_launcher_door::custom_apps_debug;
 use oxy_server::router::api_router;
 use tower::ServiceExt;
 

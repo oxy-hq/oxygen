@@ -145,7 +145,7 @@ pub async fn viewer_reach(
 /// The viewer's standing (`oxy_custom_apps::reach::viewer_standing`) and
 /// positions (`held_by`), read together, then the rule (`reach_of`). It only
 /// composes the two: a failed positions read is nowhere, as it always was. The
-/// operating-graph tests pin it against `oxy_api_custom_apps::custom_apps_gates::reach_of_viewer`
+/// operating-graph tests pin it against `oxy_server::custom_apps_launcher_door::gates::reach_of_viewer`
 /// and `oxy_server::surface_contexts::world_model::reach_of_viewer`.
 pub async fn reach_of_viewer(
     reads: oxy_custom_apps::reach::StandingReads<'_>,

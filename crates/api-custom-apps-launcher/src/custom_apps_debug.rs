@@ -5,7 +5,7 @@
 //! loading. Org-membership gated; response shape is for human inspection and
 //! not guaranteed stable.
 //!
-//! Auth lives in `custom_apps_auth` and manifest resolution in
+//! Auth lives in `oxy_custom_apps::authenticate` and manifest resolution in
 //! `custom_apps_manifest`; this module is a thin handler that assembles the
 //! snapshot from those reusable helpers.
 
@@ -18,7 +18,7 @@ use serde_json::Value as JsonValue;
 use tracing::instrument;
 use uuid::Uuid;
 
-use crate::custom_apps_auth::{AuthOutcome, authenticate_and_authorize};
+use oxy_custom_apps::authenticate::{AuthOutcome, authenticate_and_authorize};
 use oxy_custom_apps::manifest::{pick_channel_for, resolve_manifest};
 use oxy_custom_apps::sync::Channel;
 
@@ -77,6 +77,7 @@ pub async fn get_debug(
         &org_slug,
         &app_slug,
         oxy_authn::token::SandboxAgent::Refuse,
+        crate::gate_auth(),
     )
     .await
     {

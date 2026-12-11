@@ -360,14 +360,24 @@ const SEEDS: &[Seed] = &[
     // moved out of `build_global_routes` and merged at the same `/api` root
     // through `SurfaceSeams::api`.
     seed("org", "/api", "oxy_api_notifications", "routes"),
-    // `oxy-api-custom-apps` fills three seams. `SurfaceSeams::public`: the health,
+    // `oxy-api-custom-apps` fills two seams here. `SurfaceSeams::public`: the health,
     // logs and client-error reads, the OIDC exchange, the app webhooks and the
     // bundle SDK's reads authenticate inline (or by an HMAC), so they sit beside
-    // the public tree. `SurfaceSeams::api`: the staff console at `/customer-apps`,
-    // `/apps/mine` and `/me/apps`. `SurfaceSeams::workspace`: the workspace's own
-    // `/custom-apps`. (Its `/customer-apps/{*path}` route rides
+    // the public tree. `SurfaceSeams::api`: the staff console at `/customer-apps`
+    // and `/apps/mine`. (Its `/customer-apps/{*path}` route rides
     // the outer mount `serve` builds, beside `/api`, and is not a catalog route.)
     seed("public", "/api", "oxy_api_custom_apps", "public_routes"),
+    // The launcher (custom-apps split C11a): its shell context, mode, debug
+    // snapshot and event ingest merged on the same public seam, its `/me/*`,
+    // `/home/*` and org home beside the console on the api seam, and the
+    // workspace's own `/custom-apps` on the workspace seam.
+    seed(
+        "public",
+        "/api",
+        "oxy_api_custom_apps_launcher",
+        "public_routes",
+    ),
+    seed("org", "/api", "oxy_api_custom_apps_launcher", "routes"),
     // The data plane, the metric tree's twins, the one-shot ask, its run
     // stream, the automation run and the bundle's thread history: the agent
     // piece, out of `oxy_api_custom_apps::public_routes` in domain CA3
@@ -454,7 +464,7 @@ const SEEDS: &[Seed] = &[
     ),
     // The environments (custom-apps split C6): their console routes handed
     // into the same `/customer-apps` nest, their app and shared secrets on the
-    // workspace seam beside `oxy_api_custom_apps::workspace_routes`.
+    // workspace seam beside `oxy_api_custom_apps_launcher::workspace_routes`.
     seed(
         "org",
         "/api/customer-apps",
@@ -464,7 +474,7 @@ const SEEDS: &[Seed] = &[
     seed(
         "workspace",
         "/api/{workspace_id}",
-        "oxy_api_custom_apps",
+        "oxy_api_custom_apps_launcher",
         "workspace_routes",
     ),
     seed(

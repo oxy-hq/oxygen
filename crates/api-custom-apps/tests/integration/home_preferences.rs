@@ -4,10 +4,12 @@
 use super::custom_app_visibility::{seed_member, seed_org, seed_user};
 use crate::common::test_db;
 use entity::org_members::OrgRole;
-use oxy_api_custom_apps::home_widgets::preferences::Preferences;
-use oxy_api_custom_apps::home_widgets::preferences::org_section_kinds;
-use oxy_api_custom_apps::home_widgets::{layout_store, preferences_store, viewer};
 use oxy_notifications_contracts::widgets::layout::Viewer;
+use oxy_server::custom_apps_launcher_door::home_widgets::preferences::Preferences;
+use oxy_server::custom_apps_launcher_door::home_widgets::preferences::org_section_kinds;
+use oxy_server::custom_apps_launcher_door::home_widgets::{
+    layout_store, preferences_store, viewer,
+};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use uuid::Uuid;
 

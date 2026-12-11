@@ -54,6 +54,16 @@ pub use custom_apps_console_ports::{
     custom_apps_console_routes, custom_apps_publish_public_route_roles,
     custom_apps_publish_public_routes, custom_apps_publish_routes, custom_apps_seed_moves,
 };
+/// The launcher (`oxy-api-custom-apps-launcher`, custom-apps split C11a), for
+/// the remnant's integration tests, which reach it here rather than naming a
+/// sibling surface. A T4 re-export, which the re-export rule allows.
+pub mod custom_apps_launcher_door {
+    pub use oxy_api_custom_apps_launcher::{
+        LauncherState, appearance, custom_apps_activity, custom_apps_debug,
+        custom_apps_shell_context, gates, home_widgets, me_apps, public_route_roles, public_routes,
+        route_roles, routes, workspace_custom_apps, workspace_route_roles, workspace_routes,
+    };
+}
 /// App events and the OLTP change stream (`oxy-api-custom-apps-data`,
 /// custom-apps split C5), as the integration tests of the custom-apps surfaces
 /// reach them: a sibling's tests take `oxy-server` as a dev-dependency, never
@@ -142,9 +152,9 @@ pub use custom_apps_seams::{
 pub use custom_apps_seams::{
     custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
     custom_apps_domain_routes, custom_apps_function_invoker, custom_apps_function_relay,
-    custom_apps_function_runs, custom_apps_host_ports, custom_apps_public_routes,
-    custom_apps_publisher, custom_apps_serve_public_state, custom_apps_state,
-    custom_apps_usage_counter, custom_apps_usage_sink,
+    custom_apps_function_runs, custom_apps_host_ports, custom_apps_launcher_state,
+    custom_apps_public_routes, custom_apps_publisher, custom_apps_serve_public_state,
+    custom_apps_state, custom_apps_usage_counter, custom_apps_usage_sink,
 };
 /// The cameras sink's adapter onto the world-model live feed.
 mod camera_live_feed;

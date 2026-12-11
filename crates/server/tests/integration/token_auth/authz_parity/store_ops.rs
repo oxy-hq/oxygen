@@ -70,7 +70,7 @@ pub(super) async fn cells(world: &World, snap: &mut Snapshot) {
                 &format!("appRole {}", shape.key),
                 role,
             );
-            let reach = oxy_api_custom_apps::custom_apps_gates::reach_of_viewer(
+            let reach = oxy_server::custom_apps_launcher_door::gates::reach_of_viewer(
                 reads,
                 ORG,
                 caller,

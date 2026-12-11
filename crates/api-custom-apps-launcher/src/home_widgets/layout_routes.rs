@@ -26,10 +26,10 @@ use uuid::Uuid;
 use super::describe::{OrgRef, describe};
 use super::layout_store::{self, WriteError};
 use super::load::{self, AppWidgets};
-use crate::CustomAppsState;
+use crate::LauncherState;
 
 /// Mounted under `/orgs/{org_id}/home`, behind `org_middleware`.
-pub fn router() -> Router<CustomAppsState> {
+pub fn router() -> Router<LauncherState> {
     Router::new()
         .route("/", get(get_home))
         .route("/layout", put(put_layout).delete(reset_layout))

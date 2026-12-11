@@ -13,7 +13,7 @@
 
 use axum::http::{HeaderMap, StatusCode};
 use entity::{org_members, organizations, workspaces};
-use oxy_api_custom_apps::custom_apps_gates::check_custom_app_gates;
+use oxy_server::custom_apps_launcher_door::gates::check_custom_app_gates;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 

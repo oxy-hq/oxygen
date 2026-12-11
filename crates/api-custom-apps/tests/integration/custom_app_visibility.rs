@@ -15,7 +15,7 @@ use entity::{
     app_members, app_team_grants, apps, org_members, org_members::OrgRole, org_team_members,
     org_teams, organizations, users, workspaces,
 };
-use oxy_api_custom_apps::workspace_custom_apps::published_app_summaries;
+use oxy_server::custom_apps_launcher_door::workspace_custom_apps::published_app_summaries;
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
 

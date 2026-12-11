@@ -11,12 +11,9 @@ use oxy_custom_apps::custom_domains::DomainRoutes;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps::usage_probe::UsageCounter;
-use oxy_custom_apps::verdicts::AppVerdicts;
 use oxy_custom_apps_data::ports::OltpChangeStatus;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
-use oxy_shared::domain::tenancy::TenancyMembership;
 use oxy_surface_core::app_lifecycle::AppLifecycle;
-use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 use crate::admin::apps::data::AppDataStores;
 use crate::task_queue::TaskQueueHandle;
@@ -24,16 +21,9 @@ use crate::task_queue::TaskQueueHandle;
 /// What the custom-app routes take from router state.
 #[derive(Clone)]
 pub struct CustomAppsState {
-    /// The platform database port the role guards (`OrgAdmin`,
-    /// `WorkspaceAdmin`) and the console's guard stack read
-    /// (`AppState::platform_db`).
+    /// The platform database port the role guards and the console's guard
+    /// stack read (`AppState::platform_db`).
     pub platform: PlatformDatabase,
-    /// The kernel's org-membership port the shell context asks
-    /// (`AppState::tenancy`).
-    pub tenancy: Arc<dyn TenancyMembership>,
-    /// The Layer-1 pre-aggregation cache and its renewal threshold, which a
-    /// home widget's function compiles `ctx.semantic` through.
-    pub preagg: PreaggCacheCtx,
     /// What a publish, a promote and a rollback run their steps through
     /// (domain CA3): required, so a tree without it does not compile.
     pub publisher: Publisher,
@@ -74,29 +64,11 @@ pub struct CustomAppsState {
     /// delete's transaction (ac1f-5): required, and set by `oxy-server` to
     /// its one adapter (`runtime_host::task_queue`).
     pub task_queue: TaskQueueHandle,
-    /// What the launcher's app cards ask for their `verdict`
-    /// (`?verdict=true`, custom-apps split C11 prep): required, and set by
-    /// `oxy-server` to the one adapter, `ConsoleAppVerdicts`, over the
-    /// console's own evaluator (`admin::apps::verdict::verdicts_for`), whose
-    /// cache and evaluation cap are process-wide and so have one owner.
-    pub verdicts: Arc<dyn AppVerdicts>,
 }
 
 impl FromRef<CustomAppsState> for PlatformDatabase {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.platform.clone()
-    }
-}
-
-impl FromRef<CustomAppsState> for Arc<dyn TenancyMembership> {
-    fn from_ref(state: &CustomAppsState) -> Self {
-        state.tenancy.clone()
-    }
-}
-
-impl FromRef<CustomAppsState> for PreaggCacheCtx {
-    fn from_ref(state: &CustomAppsState) -> Self {
-        state.preagg.clone()
     }
 }
 
@@ -151,11 +123,5 @@ impl FromRef<CustomAppsState> for Arc<dyn AppDataStores> {
 impl FromRef<CustomAppsState> for TaskQueueHandle {
     fn from_ref(state: &CustomAppsState) -> Self {
         state.task_queue.clone()
-    }
-}
-
-impl FromRef<CustomAppsState> for Arc<dyn AppVerdicts> {
-    fn from_ref(state: &CustomAppsState) -> Self {
-        state.verdicts.clone()
     }
 }

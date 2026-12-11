@@ -46,6 +46,7 @@ AREAS = [
     # must win over the crate-wide "serve" prefix below; old paths keep the history.
     ("crates/api-custom-apps-functions/src/custom_apps_functions",  "Custom Apps — functions"),
     ("crates/api-custom-apps/src/admin/custom_app_template",      "Custom Apps — template"),
+    ("crates/api-custom-apps-launcher/src/custom_apps_shell_context.rs", "Client shell context"),
     ("crates/api-custom-apps/src/admin/custom_apps_shell_context.rs", "Client shell context"),
     ("crates/api-custom-apps/src/serve/custom_apps_shell_context.rs", "Client shell context"),
     # The same three before the CA0 module grouping (2026-12-01); kept for history.
@@ -62,6 +63,9 @@ AREAS = [
     # The demo seed, cut out of crates/api-custom-apps/ in custom-apps split
     # C11c: the same area it counted toward there.
     ("crates/custom-apps-seed",                           "Custom Apps — serve"),
+    # The launcher, cut out of crates/api-custom-apps/ in custom-apps split
+    # C11a: the same area it counted toward there.
+    ("crates/api-custom-apps-launcher",                   "Custom Apps — serve"),
     # Pre-lift path of what moved into crates/api-custom-apps/.
     ("crates/app/src/server/api/custom_apps_serve",       "Custom Apps — serve"),
     ("crates/app/src/server/api/custom_apps_functions",   "Custom Apps — functions"),

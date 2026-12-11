@@ -36,7 +36,7 @@ use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::custom_apps_gates::check_custom_app_gates;
+use crate::gates::check_custom_app_gates;
 use oxy_custom_apps::tracking::{self as custom_apps_tracking, EventError};
 
 // ── Rate limit (per user+app) ───────────────────────────────────────────

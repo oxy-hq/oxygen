@@ -33,20 +33,25 @@ async fn the_host_resolved_health_read_is_mounted_and_refuses_an_admin_host() {
 }
 
 /// `debug` used to stay in `oxy-app`'s public tree. It moved into this crate
-/// with the rest of the custom-app surface, and `oxy-app` no longer mounts it,
-/// so this is now its only mount. With no database the handler answers (a 500
-/// here), which a missing route never does.
+/// with the rest of the custom-app surface, and on into the launcher
+/// (`oxy-api-custom-apps-launcher`, custom-apps split C11a), whose public tree
+/// is now its only mount. With no database the handler answers (a 500 here),
+/// which a missing route never does.
 #[tokio::test]
-async fn debug_is_mounted_here() {
+async fn debug_is_mounted_by_the_launcher() {
+    let launcher = oxy_server::custom_apps_launcher_door::public_routes(
+        oxy_server::custom_apps_launcher_state(&oxy_server::router::bare_app_state()),
+    );
     for path in ["/customer-apps/acme/dash/debug"] {
-        let response = app()
+        let response = launcher
+            .clone()
             .oneshot(Request::builder().uri(path).body(Body::empty()).unwrap())
             .await
             .unwrap();
         assert_ne!(
             response.status(),
             StatusCode::NOT_FOUND,
-            "{path} is a route of this crate, not a fallback 404"
+            "{path} is a route of the launcher, not a fallback 404"
         );
     }
 }

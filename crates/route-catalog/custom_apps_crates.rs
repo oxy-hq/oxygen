@@ -71,6 +71,13 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "api-custom-apps-functions",
         surface: true,
     },
+    // The launcher (the person's apps and appearance, the home widgets, the
+    // workspace app list, the shell context, the debug snapshot and the event
+    // ingest), cut out of `api-custom-apps` in custom-apps split C11a.
+    CustomAppsCrate {
+        dir: "api-custom-apps-launcher",
+        surface: true,
+    },
     CustomAppsCrate {
         dir: "custom-apps",
         surface: false,

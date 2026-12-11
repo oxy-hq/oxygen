@@ -9,7 +9,9 @@
 //! (`CustomAppContextExt`, `enter_semantic_boundary`, over `RuntimePorts`)
 //! since domain CA3; the `AppState` copies that stayed here, dead in `src`,
 //! were deleted in domain S1-6c. Up from `oxy-workspace-runtime`'s
-//! `custom_apps_gates` in depth stage C (A2, 2026-11-27).
+//! `custom_apps_gates` in depth stage C (A2, 2026-11-27); `gates` since
+//! custom-apps split C11a moved it from the console into the launcher, beside
+//! the agent piece's twin of the old name.
 //!
 //! Auth still runs BEFORE body parse: every handler takes its body as raw
 //! bytes and parses it only after the gate passes, so an unauthenticated 422
@@ -21,7 +23,7 @@ use oxy_custom_apps::gate::GateError;
 use oxy_surface_core::operating_graph::reach::Reach;
 use uuid::Uuid;
 
-pub use oxy_custom_apps::gate::{CustomAppContext, frontline_worker_with_app_grant};
+use oxy_custom_apps::gate::CustomAppContext;
 
 /// The response for a refusal or failure the decision half reports.
 fn gate_error_response(e: &GateError) -> Response {
@@ -110,5 +112,5 @@ pub async fn reach_of_viewer(
 }
 
 #[cfg(test)]
-#[path = "custom_apps_gates_tests.rs"]
+#[path = "gates_tests.rs"]
 mod tests;

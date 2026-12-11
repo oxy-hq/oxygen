@@ -5,7 +5,7 @@
 //! Moved here from `oxy-app`'s `tests/routing/sentry_hub_scan.rs` in decompose
 //! R-a (2026-11-24), into `oxy-workspace-runtime`'s integration group, and on
 //! with the gate into this crate in depth stage C (A2, 2026-11-27). These two
-//! tests drive `oxy_api_custom_apps::custom_apps_gates::check_custom_app_gates`,
+//! tests drive `oxy_server::custom_apps_launcher_door::gates::check_custom_app_gates`,
 //! the real gate (`enter_semantic_boundary` until its `AppState` copy here
 //! was deleted, domain S1-6c; the gate runs first in it, and it is the gate
 //! that tags), so they need this crate's graph; the URL-rule tests, the
@@ -43,7 +43,7 @@ fn data_plane_surface_tag(host: &str) -> Option<String> {
                 |axum::extract::Path(project_id): axum::extract::Path<uuid::Uuid>,
                  headers: axum::http::HeaderMap| async move {
                     use axum::response::IntoResponse as _;
-                    match oxy_api_custom_apps::custom_apps_gates::check_custom_app_gates(
+                    match oxy_server::custom_apps_launcher_door::gates::check_custom_app_gates(
                         &headers, project_id,
                     )
                     .await

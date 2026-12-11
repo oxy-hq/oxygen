@@ -95,6 +95,12 @@ oxy-api-custom-apps-serve = { path = "../api-custom-apps-serve" }
 # the serve route's `FunctionInvoker`, the queued function job, the decision
 # host, `oxy migrate`'s preflight and the console's ports' adapters.
 oxy-api-custom-apps-functions = { path = "../api-custom-apps-functions" }
+# The launcher (the person's apps and appearance, the home widgets, the
+# workspace app list, the shell context, the debug snapshot and the bundle
+# SDK's event ingest), cut out of oxy-api-custom-apps in custom-apps split
+# C11a: mounted beside the console on the api, workspace and public seams; its
+# `AppVerdicts` port implemented here over the console's evaluator.
+oxy-api-custom-apps-launcher = { path = "../api-custom-apps-launcher" }
 # The demo seed's custom-app half, cut out of oxy-api-custom-apps in custom-apps
 # split C11c: its example-apps seam handed to the seed (`surface_seams`), its
 # `SeedPublisher` and `SeedMoves` ports implemented here over the publish saga.

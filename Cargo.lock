@@ -7944,6 +7944,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-api-custom-apps-launcher"
+version = "0.5.164"
+dependencies = [
+ "axum",
+ "entity",
+ "futures",
+ "hex",
+ "oxy-access",
+ "oxy-authn",
+ "oxy-authz",
+ "oxy-custom-apps",
+ "oxy-feature-flags",
+ "oxy-host-dispatch",
+ "oxy-notifications-contracts",
+ "oxy-platform",
+ "oxy-shared",
+ "oxy-surface-core",
+ "oxy-telemetry",
+ "sea-orm",
+ "serde",
+ "serde_json",
+ "sha2 0.11.2",
+ "tokio",
+ "tracing",
+ "urlencoding",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-api-custom-apps-publish"
 version = "0.5.164"
 dependencies = [
@@ -10042,6 +10072,7 @@ dependencies = [
  "oxy-api-custom-apps-data",
  "oxy-api-custom-apps-environments",
  "oxy-api-custom-apps-functions",
+ "oxy-api-custom-apps-launcher",
  "oxy-api-custom-apps-publish",
  "oxy-api-custom-apps-serve",
  "oxy-api-data-plane",

@@ -7,11 +7,11 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
-use oxy_api_custom_apps::appearance::{ColorMode, store};
-use oxy_api_custom_apps::public_routes;
 use oxy_host_dispatch::custom_app_env_request::{
     NoWorkspaceActions, WorkspaceActions, environment_guard_middleware,
 };
+use oxy_server::custom_apps_launcher_door::appearance::{ColorMode, store};
+use oxy_server::custom_apps_launcher_door::public_routes;
 use sea_orm::{ConnectionTrait, DbBackend, Statement};
 use serde_json::Value;
 use tower::ServiceExt;
@@ -82,7 +82,7 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
     // A server with a sign-in configured, as every cloud one is; without one the
     // caller is the zero-config guest.
     oxy_authn::built_in::set_auth_configured(true);
-    let app = public_routes(crate::custom_apps_state());
+    let app = public_routes(crate::launcher_state());
     let path = format!("/projects/{}/shell-context/mode", Uuid::new_v4());
     for (method, body) in [
         ("GET", ""),
@@ -113,7 +113,7 @@ async fn the_bundle_routes_refuse_an_anonymous_caller_before_anything_else() {
 /// (`wrap_outer_service`): the guard decides before any handler runs.
 fn guarded_api() -> Router {
     Router::new()
-        .nest("/api", public_routes(crate::custom_apps_state()))
+        .nest("/api", public_routes(crate::launcher_state()))
         .layer(axum::middleware::from_fn_with_state(
             Arc::new(NoWorkspaceActions) as Arc<dyn WorkspaceActions>,
             environment_guard_middleware,
