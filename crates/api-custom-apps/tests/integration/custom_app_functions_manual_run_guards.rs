@@ -94,9 +94,9 @@ fn the_production_registry_registers_the_app_function_executor_and_the_driver_us
          notice: it registers its own executor."
     );
     assert!(
-        registration.contains("executor:crate::custom_apps_seams::query_executor(drivers)"),
-        "`driver_tasks::register` no longer builds the function job's executor over \
-         `custom_apps_seams::query_executor` and the driver ports"
+        registration.contains("hosts:crate::custom_apps_seams::custom_apps_function_hosts(crate::custom_apps_seams::query_executor(drivers),deps.preagg.clone())"),
+        "`driver_tasks::register` no longer builds the function job's host factory over \
+         `custom_apps_seams::query_executor`, the driver ports and the node's preagg cache"
     );
     let server = code("crates/server/src/custom_apps_seams.rs");
     assert!(
@@ -255,20 +255,25 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&server, "outer").contains(
-            ".with_state(custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts{preagg:preagg_ctx,compile:crate::runtime_host::compile_host(),revisions:oxy_compile_runtime::compiled_revisions(),relay:custom_apps_function_relay(),invoker:custom_apps_function_invoker(query_executor(drivers)),usage_counter:custom_apps_usage_counter(),}))"
+            ".with_state(custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts{compile:crate::runtime_host::compile_host(),revisions:oxy_compile_runtime::compiled_revisions(),relay:custom_apps_function_relay(),invoker:custom_apps_function_invoker(custom_apps_function_hosts(query_executor(drivers),preagg_ctx)),usage_counter:custom_apps_usage_counter(),}))"
         ),
         "`custom_apps_seams::outer` no longer hands `serve_dispatch` its required state: the \
          API router's Layer-1 preagg cache (`preagg_ctx`), the binary's compile host \
          (`compile_host()`), the compiled-revision resolver (`compiled_revisions()`), the \
-         relay to the Factory (`custom_apps_function_relay()`), the function host over the \
-         `DataPlaneQueryExecutor` (`custom_apps_function_invoker(query_executor(drivers))`) and \
+         relay to the Factory (`custom_apps_function_relay()`), the function host built through \
+         the host factory over the `DataPlaneQueryExecutor` and the same preagg cache \
+         (`custom_apps_function_invoker(custom_apps_function_hosts(query_executor(drivers), preagg_ctx))`) and \
          the API-token usage counter (`custom_apps_usage_counter()`)"
     );
     assert!(
         fn_body(&server, "custom_apps_function_invoker")
-            .contains("HostFunctionInvoker::new(query_exec,custom_apps_host_ports()"),
+            .contains("HostFunctionInvoker::new(hosts)")
+            && fn_body(&server, "custom_apps_function_hosts").contains(
+                "ProjectFunctionHostFactory::port(query_exec,custom_apps_host_ports(),preagg)"
+            ),
         "`custom_apps_seams::custom_apps_function_invoker` no longer builds the function host \
-         over the executor it is handed and the binary's host ports (`custom_apps_host_ports()`)"
+         through the host factory over the executor it is handed and the binary's host ports \
+         (`custom_apps_host_ports()`)"
     );
     assert!(
         fn_body(&server, "custom_apps_host_ports").contains("usage_sink:custom_apps_usage_sink(),"),
@@ -302,7 +307,7 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     let entry = code("crates/server/src/router/entry.rs");
     assert!(
         fn_body(&entry, "api_router_with_state")
-            .contains("crate::custom_apps_seams::function_runtime(&agentic.drivers)"),
+            .contains("crate::custom_apps_seams::function_runtime(&agentic.drivers,PreaggCacheCtx{cache:app_state.preagg_cache.clone(),renewal_threshold_secs:app_state.preagg_renewal_threshold_secs,})"),
         "`api_router_with_state` no longer builds the function runtime over its driver ports"
     );
     assert!(
@@ -330,7 +335,9 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     );
     assert!(
         fn_body(&tests, "function_invoker")
-            .contains("HostFunctionInvoker::new(query_exec,host_ports()"),
+            .contains("HostFunctionInvoker::new(function_hosts(query_exec))")
+            && fn_body(&tests, "function_hosts")
+                .contains("oxy_server::custom_apps_function_hosts(query_exec,"),
         "the tests' `function_invoker()` no longer builds production's function host \
          (`oxy_server::function_invoker::HostFunctionInvoker`)"
     );

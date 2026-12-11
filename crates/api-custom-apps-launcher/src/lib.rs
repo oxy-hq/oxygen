@@ -105,7 +105,7 @@ fn org_home_routes(platform: &oxy_access::PlatformDatabase) -> Router<LauncherSt
 }
 
 /// What [`routes`] declares about pod placement: all FleetOk (Postgres reads,
-/// a home widget's function over the preagg cache — no working copy).
+/// a home widget's function through the function runtime — no working copy).
 /// Relative to the tree the seam merges into; the router adds the `/api` prefix.
 pub fn route_roles() -> &'static [RouteRoleDecl] {
     const ROLES: &[RouteRoleDecl] = &[

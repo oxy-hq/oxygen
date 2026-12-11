@@ -27,7 +27,7 @@
 //!
 //! It runs the SYSTEM path: no invoking user, so no workspace role, so an
 //! `airhouse_managed` credential is minted **Reader** (see
-//! `custom_apps_functions::should_resolve_role`). A webhook function therefore
+//! `custom_apps_functions::host::factory::should_resolve_role`). A webhook function therefore
 //! cannot write airhouse — but it CAN write `ctx.storage`, which is app-scoped
 //! and consults no role. Land the payload there and let an Automation, which
 //! does resolve a role, do the warehouse write.

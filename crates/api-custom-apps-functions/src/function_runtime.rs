@@ -4,17 +4,16 @@
 
 use std::sync::Arc;
 
-use oxy_surface_core::function_seam::FunctionQueryExecutor;
+use oxy_custom_apps_runtime::function_host_factory::FunctionHostFactory;
 
 /// Opens decision modules for `oxy-app`'s decision runs
-/// (`SurfaceSeams::decision_host`), their loaders reading through `executor`
-/// as a function's host does.
+/// (`SurfaceSeams::decision_host`), their loaders reading through the host
+/// `factory` builds, as a function's does.
 pub fn decision_host(
-    executor: Arc<dyn FunctionQueryExecutor>,
-    ports: crate::custom_apps_functions::host::HostPorts,
+    factory: Arc<dyn FunctionHostFactory>,
 ) -> Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost> {
     Arc::new(crate::custom_apps_functions::decision::DecisionHost::new(
-        executor, ports,
+        factory,
     ))
 }
 

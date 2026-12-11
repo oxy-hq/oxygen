@@ -222,13 +222,16 @@ fn serve_with_rollups() -> Router {
         )
         .with_state(custom_apps_serve::ServeState::new(
             custom_apps_serve::ServeParts {
-                preagg,
                 compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
                     std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                 ),
                 revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: crate::function_relay(),
-                invoker: crate::function_invoker(crate::query_executor()),
+                // The function host is built with the cache, as `outer` builds
+                // it.
+                invoker: oxy_server::custom_apps_function_invoker(
+                    oxy_server::custom_apps_function_hosts(crate::query_executor(), preagg),
+                ),
                 usage_counter: oxy_server::custom_apps_usage_counter(),
             },
         ))

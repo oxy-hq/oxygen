@@ -17,7 +17,7 @@ edition.workspace = true
 # (`oxy_custom_apps::verdicts`) whose adapter oxy-server wires.
 [dependencies]
 oxy-custom-apps = { workspace = true }       # the gate, manifest, env resolve, caches, tracking, verdicts port
-oxy-surface-core = { workspace = true }      # the preagg cache, the function seam, the rate limiter
+oxy-surface-core = { workspace = true }      # the function seam, the rate limiter
 oxy-notifications-contracts = { workspace = true }  # the home widgets' function answers
 oxy-host-dispatch = { workspace = true }     # environment URLs, the admin base URL, the gate's hosts
 oxy-feature-flags = { workspace = true }

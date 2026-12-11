@@ -30,7 +30,6 @@ pub(crate) mod call_run;
 /// Whose call this is — the scope every per-call key (result cache,
 /// idempotency record, rate-limit bucket) is built from, environment included.
 mod call_scope;
-mod capabilities;
 /// A queued run in a named app environment: how one is triggered, and the
 /// admission [`queued_admission`] decides for it.
 pub(crate) mod check_run;
@@ -109,6 +108,8 @@ mod rate_limit;
 /// The read plane: which host ops only read, a cached result's key, the cache.
 pub mod read_plane;
 mod result_cache;
+/// What a run is handed to build its host through.
+pub mod run_hosts;
 /// How one run ended (`RunOutcome`), settled from the isolate's result.
 mod run_outcome;
 /// The one place a run's `EnvPolicy` is assembled, for a route call and a
@@ -153,6 +154,8 @@ use uuid::Uuid;
 use manifest_entry::FunctionManifestEntry;
 use oxy_custom_apps::authenticate::AuthOutcome;
 use oxy_custom_apps_runtime::function_ctx::RunOutcome;
+use oxy_custom_apps_runtime::function_host_factory::Person;
+use run_hosts::Hosts;
 
 /// The durable-queue `TaskPolicy` of a background function job, from its raw
 /// manifest JSON: `oxy_custom_apps_runtime::function_manifest::
@@ -185,31 +188,6 @@ use oxy_custom_apps_runtime::function_trigger::WebhookContract;
 /// capped at 300 regardless of mode.
 const ROUTE_DEFAULT_TIMEOUT_SECS: u64 = 10;
 const TIMEOUT_CEILING_SECS: u64 = 300;
-
-/// Platform ceiling for a per-function `ctx.fetch` response cap. Ops-tunable
-/// so a tenant with unusually large source documents can be accommodated
-/// without a release — mirroring `OXY_CUSTOMER_APPS_STORAGE_MAX_UPLOAD_BYTES`,
-/// which the storage path has had all along. The two limits are the same class
-/// and it was an accident that only one of them was configurable.
-fn fetch_ceiling_bytes() -> u64 {
-    const DEFAULT_CEILING: u64 = 100 * 1024 * 1024;
-    std::env::var("OXY_CUSTOMER_APPS_FETCH_MAX_BYTES")
-        .ok()
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .filter(|n| *n > 0)
-        .unwrap_or(DEFAULT_CEILING)
-}
-
-/// `None` → the host's built-in default (10 MiB). A declared value is clamped to
-/// [`fetch_ceiling_bytes`], so a manifest cannot talk its way past the platform.
-fn resolve_fetch_max_bytes(entry: &FunctionManifestEntry) -> Option<u64> {
-    entry
-        .fetch
-        .as_ref()
-        .and_then(|f| f.max_response_bytes)
-        .filter(|n| *n > 0)
-        .map(|n| n.min(fetch_ceiling_bytes()))
-}
 
 fn resolve_timeout(entry: &FunctionManifestEntry) -> Duration {
     let secs = entry
@@ -620,14 +598,10 @@ pub struct RouteInvocation<'a> {
     pub headers: &'a HeaderMap,
     pub body: &'a axum::body::Bytes,
     pub function_name: &'a str,
-    /// The query executor and the Layer-1 preagg cache (default: no rollup
-    /// short-circuit, so `ctx.semantic` compiles to warehouse SQL), as the
-    /// serve route was handed them.
-    pub query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-    pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
-    /// The ports the host reaches: the usage sink, app events, the sandbox
-    /// branch homes and notifications ([`host::HostPorts`]).
-    pub ports: host::HostPorts,
+    /// Builds the run's host (`FunctionHostFactory`), over the query
+    /// executor, the host ports and the Layer-1 preagg cache the serve route
+    /// was handed.
+    pub hosts: Hosts,
 }
 
 /// Admit, run and answer a route call the serve route has authenticated and
@@ -653,9 +627,7 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
         headers,
         body,
         function_name,
-        query_exec,
-        preagg,
-        ports,
+        hosts,
     } = invocation;
     let app = &outcome.app;
     let request = RouteRequest {
@@ -681,7 +653,7 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
         let call = admit_route_call(&db, &outcome, &admitted, &request).await?;
         let admission = admitted.admission.clone();
         let prepared = pipeline::prepare(
-            (&db, &ports.env_homes),
+            (&db, &hosts.env_homes),
             app,
             admission,
             admitted.build(),
@@ -704,9 +676,7 @@ async fn run_admitted(invocation: RouteInvocation<'_>) -> Result<Response, Respo
             admitted: &admitted,
             call: &call,
             invocation_id,
-            query_exec,
-            ports,
-            preagg,
+            hosts,
             query: query.as_mut().map(read_plane::route::QueryRun::run_input),
         };
         Ok(run_route(run, prepared, query).await)
@@ -908,9 +878,7 @@ struct RouteRun<'a> {
     admitted: &'a pipeline::Admitted,
     call: &'a RouteCall<'a>,
     invocation_id: Uuid,
-    query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-    ports: host::HostPorts,
-    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+    hosts: Hosts,
     /// Set for a query-mode call: what its lookup resolved.
     query: Option<read_plane::route::RunInput>,
 }
@@ -967,10 +935,11 @@ async fn isolate_route(
     let app = &outcome.app;
     let args = RunArgs {
         db: run.db,
-        query_exec: run.query_exec,
-        ports: run.ports,
+        hosts: run.hosts,
         app,
-        caps: prepared.capabilities(manifest, app),
+        build: prepared.build,
+        function_manifest: run.admitted.manifest_json.clone(),
+        install_store: prepared.install_store,
         artifact_js: prepared.artifact_js,
         body: request.body.to_vec(),
         method: request.method.as_str().to_string(),
@@ -992,13 +961,11 @@ async fn isolate_route(
         // span is the same one the caller got back in the response.
         request_id: request_id_from_headers(request.headers),
         timeout: resolve_timeout(manifest),
-        write_destinations: manifest.write_destinations(),
         logs: clock.logs.clone(),
         meters: clock.meters.clone(),
         // Fired by `client_gone` when the caller hangs up; a dashboard cancel
         // arrives instead as the `cancel_requested_at` DB flag.
         cancel,
-        preagg: run.preagg,
         policy: prepared.policy,
         event: None,
         delivery: None,
@@ -1096,7 +1063,7 @@ pub(crate) struct EventRun {
     /// under the credential they sent it with and allowed to open this app
     /// (`app_function_executor::sender`): the run is theirs, as a call from
     /// them is. `None` runs it as the system.
-    pub person: Option<host::apps_op::Person>,
+    pub person: Option<Person>,
 }
 
 /// How a queued run that started ended, as its invocation row records it.
@@ -1154,15 +1121,10 @@ pub(crate) async fn run_scheduled_function(
     input: Vec<u8>,
     cancel: tokio_util::sync::CancellationToken,
     events: Option<RunEventSink>,
-    // The query executor and the host's ports, from the node draining the
-    // queue.
-    (query_exec, ports): (
-        std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-        host::HostPorts,
-    ),
-    // Layer-1 preagg cache from the node draining the queue, so a scheduled
-    // `ctx.semantic` resolves rollups like its HTTP-invoked twin.
-    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+    // Builds the run's host, from the node draining the queue (its Layer-1
+    // preagg cache included, so a scheduled `ctx.semantic` resolves rollups
+    // like its HTTP-invoked twin).
+    hosts: Hosts,
 ) -> Result<QueuedReport, String> {
     let app = entity::apps::Entity::find_by_id(app_id)
         .one(db)
@@ -1183,7 +1145,7 @@ pub(crate) async fn run_scheduled_function(
     .map_err(|e| e.into_message(function_name))?;
     let admission = admitted.admission.clone();
     let prepared = pipeline::prepare(
-        (db, &ports.env_homes),
+        (db, &hosts.env_homes),
         &app,
         admission,
         admitted.build(),
@@ -1230,9 +1192,7 @@ pub(crate) async fn run_scheduled_function(
         owner_id,
         invocation_id,
         cancel,
-        query_exec,
-        ports,
-        preagg,
+        hosts,
         event_run,
         call: None,
     };
@@ -1298,9 +1258,7 @@ struct QueuedRun<'a> {
     owner_id: Uuid,
     invocation_id: Uuid,
     cancel: tokio_util::sync::CancellationToken,
-    query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-    ports: host::HostPorts,
-    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+    hosts: Hosts,
     event_run: Option<EventRun>,
     /// Set for another app's `ctx.apps.call` (`call_run`).
     call: Option<call_run::CallRun>,
@@ -1308,7 +1266,7 @@ struct QueuedRun<'a> {
 
 impl QueuedRun<'_> {
     /// The person the run is for: a call's, or a delivered send's sender.
-    fn person(&self) -> Option<&host::apps_op::Person> {
+    fn person(&self) -> Option<&Person> {
         self.call
             .as_ref()
             .and_then(|c| c.person.as_ref())
@@ -1408,7 +1366,7 @@ fn system_run_args<'a>(
         Some(p) => (
             p.user_id,
             p.email,
-            p.caller,
+            oxy_access::Caller::from(p.caller),
             p.name,
             p.picture,
             oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User,
@@ -1424,10 +1382,11 @@ fn system_run_args<'a>(
     };
     RunArgs {
         db: run.db,
-        query_exec: run.query_exec,
-        ports: run.ports,
+        hosts: run.hosts,
         app,
-        caps: prepared.capabilities(manifest, app),
+        build: prepared.build,
+        function_manifest: run.admitted.manifest_json.clone(),
+        install_store: prepared.install_store,
         artifact_js: prepared.artifact_js,
         body: input,
         // No real request behind a schedule; mirrors `FnRequest::from_body`.
@@ -1457,11 +1416,9 @@ fn system_run_args<'a>(
         // run. See the field docs on `RunArgs` for why this stays `None`.
         request_id: None,
         timeout,
-        write_destinations: manifest.write_destinations(),
         logs: clock.logs.clone(),
         meters: clock.meters.clone(),
         cancel: run.cancel,
-        preagg: run.preagg,
         policy: prepared.policy,
         called_by: caller,
         chain,
@@ -1537,83 +1494,17 @@ async fn emit_run_events(
 /// producer reads the same buffer, so the type is the core's (custom-apps split B5).
 use oxy_custom_apps_runtime::log_line::LogLine;
 
-/// Whether to look up the invoking user's workspace role before building the
-/// project context.
-///
-/// Only `airhouse_managed` consults that role, and only to decide whether the
-/// credential the broker mints may write. So this answers one question: could
-/// this invocation possibly need write authority?
-///
-/// Three ways the answer is no, and each saves two sequential DB round-trips on
-/// the pre-isolate path a caller is waiting on:
-///
-/// * **A system run.** Schedule, Airway step and manual job runs carry the ORG
-///   OWNER's user id because the invocation row needs a non-null FK, not
-///   because an owner asked for anything. Resolving a role from it would hand
-///   every cron tick an Admin credential.
-/// * **A workspace with no org.** There is no membership to resolve.
-/// * **A function that declared no write destinations.** §11.3 already denies
-///   `ctx.warehouse.{exec,insert,upsert}` and `ctx.tx` for it, checked before
-///   any connector is built — so a role would buy nothing. It also keeps the
-///   least-privilege Reader credential as a second, independent layer over the
-///   read surfaces for read-only apps: `ctx.warehouse.query` is deliberately
-///   NOT behind the write allowlist, so for those apps this is the layer.
-fn should_resolve_role(
-    identity_kind: oxy_custom_apps_runtime::function_ctx::CtxIdentityKind,
-    has_org: bool,
-    no_write_destinations: bool,
-) -> bool {
-    identity_kind == oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User
-        && has_org
-        && !no_write_destinations
-}
-
-#[cfg(test)]
-mod role_resolution_tests {
-    // Fully qualified, not `use super::…`: the custom-apps boundary test
-    // resolves a `use` against the FILE's module path and does not model nested
-    // `mod` blocks, so `super::` from here reads as `crate::server::api::…` —
-    // one level above this surface — and reports a violation that is not one.
-    use crate::custom_apps_functions::should_resolve_role;
-    use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
-
-    #[test]
-    fn a_user_invoking_a_write_capable_function_resolves_a_role() {
-        assert!(should_resolve_role(CtxIdentityKind::User, true, false));
-    }
-
-    #[test]
-    fn a_system_run_never_does() {
-        // The policy this pins: a schedule / Airway step / manual job carries
-        // the org owner's id for FK reasons only, so resolving from it would
-        // give every timer an Admin airhouse credential. This is the part of
-        // the change a future refactor is most likely to "simplify" away.
-        assert!(!should_resolve_role(CtxIdentityKind::System, true, false));
-    }
-
-    #[test]
-    fn a_read_only_function_does_not_pay_for_a_role_it_cannot_use() {
-        // No write destinations means §11.3 denies every write surface anyway.
-        assert!(!should_resolve_role(CtxIdentityKind::User, true, true));
-    }
-
-    #[test]
-    fn a_workspace_with_no_org_has_no_membership_to_resolve() {
-        assert!(!should_resolve_role(CtxIdentityKind::User, false, false));
-    }
-}
-
 struct RunArgs<'a> {
     db: &'a sea_orm::DatabaseConnection,
-    /// Runs `ctx.query`/`ctx.queryStream`; injected at the composition root so
-    /// the runtime depends on the trait, not on `data_plane::query`.
-    query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-    /// The ports the host reaches: the usage sink `ctx.platform.facts` reads
-    /// page views through (CA8), app events, the sandbox branch homes a
-    /// `ctx.call` the run makes reads, notifications and the registered
-    /// sandbox companies a provider-sandbox `ctx.fetch` may reach.
-    ports: host::HostPorts,
+    /// Builds the run's host (`FunctionHostFactory`), and the sandbox branch
+    /// homes a `ctx.apps.call` the run makes reads.
+    hosts: Hosts,
     app: &'a entity::apps::Model,
+    /// What the host reads the run's capabilities from: the build, the
+    /// function's manifest entry as its row holds it, and an install's store.
+    build: entity::app_builds::Model,
+    function_manifest: Option<serde_json::Value>,
+    install_store: Option<String>,
     artifact_js: String,
     body: Vec<u8>,
     /// HTTP method of the triggering request, and the headers the function is
@@ -1660,11 +1551,6 @@ struct RunArgs<'a> {
     /// `runtime::InvocationMeters`.
     meters: oxy_custom_apps::call_trace::InvocationMeters,
     timeout: Duration,
-    /// §11.3 allowlist — databases `ctx.warehouse.*` may write to (empty = none).
-    write_destinations: Vec<String>,
-    /// Fail-closed capability gates (`ctx.secrets.set`, `ctx.email.send`,
-    /// `ctx.storage` read/write) plus the app's storage retention policy.
-    caps: host::FunctionCapabilities,
     /// Shared log buffer: the isolate appends `console.*`/`ctx.log`; the handler
     /// drains it after the run and sends it back as `log` frames (batched with
     /// the response, not live-tailed).
@@ -1674,9 +1560,6 @@ struct RunArgs<'a> {
     /// run task's token so a fleet/operator cancel stops the isolate; the route
     /// path passes a never-fired token (its cancellation is the DB flag alone).
     cancel: tokio_util::sync::CancellationToken,
-    /// Layer-1 preagg cache + renewal threshold for `ctx.semantic`. Default on
-    /// the scheduled path (see `run_scheduled_function`).
-    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// What each host op may do in the environment this run was admitted to
     /// (`environment_gate::Admission`). Handed to the host at construction.
     policy: oxy_custom_apps_runtime::env_policy::EnvPolicy,
@@ -1699,13 +1582,6 @@ struct RunArgs<'a> {
     /// `ctx.env` and the identity facts, when a query-mode lookup resolved
     /// them already; `None` resolves them in the run (H4).
     facts: Option<read_plane::viewer_facts::ViewerFacts>,
-}
-
-impl RunArgs<'_> {
-    /// The platform database and the ports, as the host takes them.
-    fn store(&self) -> (sea_orm::DatabaseConnection, host::HostPorts) {
-        (self.db.clone(), self.ports.clone())
-    }
 }
 
 /// The span the isolate thread runs under — see the call site in
@@ -1827,92 +1703,6 @@ async fn run_with_runtime(args: RunArgs<'_>) -> RunOutcome {
     outcome
 }
 
-/// Resolve the project context (connectors) from the app's workspace, with
-/// the invoking user's workspace role when the run may need write authority.
-/// Three sequential reads (the role needs the workspace's org, the context
-/// needs the role), run beside the identity facts rather than ahead of them.
-///
-/// The role is resolved so an app function can WRITE to an airhouse-managed
-/// database when the person invoking it may. Without one every function got a
-/// Reader credential and the first real write failed with "Permission denied:
-/// Reader role cannot execute Update statements". Reads were unaffected, which
-/// is why it went unnoticed for so long: `ctx.warehouse.query` is a Reader
-/// operation, so the entire read path worked and only writes were denied.
-///
-/// ONLY on the user path (`should_resolve_role`). A system run (schedule /
-/// Airway step / manual job) carries the ORG OWNER's user id because the
-/// invocation row needs a non-null FK — not because an owner asked for
-/// anything — and resolving a role from it would mint an Admin credential for
-/// everything that fires on a timer. That is a larger grant than this is for,
-/// so those runs keep the Reader default and cannot write airhouse.
-///
-/// A SYNTHESIZED Owner is dropped. The middleware keeps that third value
-/// precisely so guards that must never accept an Oxy operator acting as the
-/// tenant can tell one from a real member — and minting a credential that
-/// WRITES the customer's warehouse is such a guard. An assume-role session is
-/// explicit, time-boxed and reason-logged, so honouring it here would be
-/// defensible; it is refused because it was never considered when this was
-/// written, and the rest fails closed: staff reading a tenant's airhouse still
-/// works, and staff needing to write it should hold real membership rather
-/// than acquire write authority as a side effect of invoking an app function.
-async fn resolve_project_context(
-    args: &RunArgs<'_>,
-) -> Result<std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionProjectContext>, RunOutcome>
-{
-    use entity::prelude::Workspaces;
-
-    let failed = run_outcome::backend_error;
-    let workspace = match Workspaces::find_by_id(args.app.project_id)
-        .one(args.db)
-        .await
-    {
-        Ok(Some(ws)) => ws,
-        Ok(None) => return Err(failed("workspace not found".into())),
-        Err(e) => return Err(failed(format!("workspace lookup failed: {e}"))),
-    };
-    let workspace_role = if should_resolve_role(
-        args.identity_kind,
-        workspace.org_id.is_some(),
-        args.write_destinations.is_empty(),
-    ) {
-        let org_id = workspace.org_id.expect("checked by should_resolve_role");
-        // Resolved by the workspace runtime's middleware rule, through the
-        // executor the composition root installed (domain S3-7).
-        args.query_exec
-            .resolve_caller_role(
-                args.db,
-                workspace.id,
-                org_id,
-                // A caller with no email carries `""`, and that fails CLOSED. The
-                // only thing the callee does with it is `assume::may_act_as`, which
-                // checks it against the staff allow-list and the partner grants — an
-                // empty string matches neither, so an emailless caller gets real
-                // membership or nothing, never synthesized authority.
-                &args.caller,
-            )
-            .await
-            // A synthesized Owner is dropped (see above).
-            .filter(|(_, is_global_override)| !is_global_override)
-            .map(|(role, _)| role)
-    } else {
-        None
-    };
-
-    // The row read at the top of this function stands in for the revision
-    // lookup. Built by the executor (the data plane's composition root), so the
-    // host depends on `FunctionProjectContext`, not on `agentic_wiring`: the
-    // concrete `OxyProjectContext` is named nowhere in this module.
-    args.query_exec
-        .build_project_context(
-            &workspace,
-            args.user_id,
-            args.app.project_id,
-            workspace_role,
-        )
-        .await
-        .map_err(|()| failed("could not build workspace context".into()))
-}
-
 /// Build the project context + host, spawn the cancel watchdog, and drive
 /// the isolate. Kept off the main handler body to hold it under the
 /// function-size budget.
@@ -1933,8 +1723,8 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     // add its whole size to the invocation future every frame above reserves
     // — the overflow `invoke_admitted` boxes against.
     let human = args.identity_kind == oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User;
-    let person = human.then(|| host::apps_op::Person {
-        caller: args.caller.clone(),
+    let person = human.then(|| Person {
+        caller: args.caller.clone().into(),
         user_id: args.user_id,
         email: args.user_email.clone(),
         name: args.user_name.clone(),
@@ -1944,35 +1734,45 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     // Where this run sits in a chain of calls and events, and what it may
     // spend: its timeout from now, and a token that ends every call it made
     // when the run ends (`host::apps_op`). Its calls run here (`call_run`).
-    let place = args.chain.as_ref().map(call_run::ChainStart::place);
-    let chain_scope = host::apps_op::ChainScope::for_run(
-        args.event.as_ref(),
-        place.as_ref(),
-        args.timeout,
-        &args.cancel,
-    )
-    .with_calls(std::sync::Arc::new(call_run::RunAppCalls {
+    let chain_cancel = args.cancel.child_token();
+    let chain = oxy_custom_apps_runtime::function_host_factory::HostChain {
+        place: args.chain.as_ref().map(call_run::ChainStart::place),
+        deadline: Instant::now() + args.timeout,
+        cancel: chain_cancel.clone(),
+        calls: std::sync::Arc::new(call_run::RunAppCalls {
+            db: args.db.clone(),
+            environment: args.policy.environment().clone(),
+            org_id: args.org_id,
+            person: person.clone(),
+            chain: args
+                .chain
+                .as_ref()
+                .map_or_else(call_limits::ChainBudget::new, |c| c.budget.clone()),
+            callee: args.chain.is_some(),
+            hosts: args.hosts.clone(),
+        }),
+    };
+    let spec = oxy_custom_apps_runtime::function_host_factory::HostSpec {
         db: args.db.clone(),
-        environment: args.policy.environment().clone(),
-        org_id: args.org_id,
-        person: person.clone(),
-        chain: args
-            .chain
-            .as_ref()
-            .map_or_else(call_limits::ChainBudget::new, |c| c.budget.clone()),
-        callee: args.chain.is_some(),
-        ports: (args.query_exec.clone(), args.ports.clone()),
-        preagg: args.preagg.clone(),
-    }));
-    let (project, facts) = match args.facts.take() {
-        Some(facts) => (Box::pin(resolve_project_context(&args)).await, facts),
+        app: args.app.clone(),
+        build: args.build.clone(),
+        function_manifest: args.function_manifest.take(),
+        install_store: args.install_store.take(),
+        identity_kind: args.identity_kind,
+        caller: args.caller.clone().into(),
+        user_id: args.user_id,
+    };
+    // The factory's `begin` is boxed by its trait.
+    let begin = args.hosts.factory.begin(spec);
+    let (draft, facts) = match args.facts.take() {
+        Some(facts) => (begin.await, facts),
         None => tokio::join!(
-            Box::pin(resolve_project_context(&args)),
+            begin,
             read_plane::viewer_facts::resolve(read_plane::viewer_facts::Asking::of_run(&args)),
         ),
     };
-    let proj_ctx = match project {
-        Ok(ctx) => ctx,
+    let draft = match draft {
+        Ok(draft) => draft,
         Err(outcome) => return outcome,
     };
     let read_plane::viewer_facts::ViewerFacts {
@@ -1991,50 +1791,32 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         })
         .collect();
 
-    // The values of the keys `ctx.env` read through a fallback: a provider
-    // sandbox `ctx.fetch` carrying one is held (`host::provider_fetch`).
-    let fallback_values = env.fallback_values();
-    let host = host::into_arc(
-        host::ProjectFunctionHost::new(
-            // The project context behind its trait (`resolve_project_context`).
-            proj_ctx,
-            args.query_exec.clone(),
-            args.store(),
-            args.write_destinations.clone(),
-            args.app.project_id,
-            args.app.id,
-            args.org_id,
-            args.user_id,
-            args.app.name.clone(),
-            args.caps.clone(),
-            args.preagg.clone(),
-            // The same reach `ctx.user` carries, so `ctx.semantic.query({ scope:
-            // "reach" })` pins to what the function itself was told.
-            reach.clone(),
-            oxy_custom_apps_runtime::function_ctx::InvocationIdentity {
-                invocation_id: args.invocation_id,
-                function_name: args.function_name.to_string(),
-                mode: args.mode.to_string(),
-                request_id: args.request_id,
-                app_slug: args.app.slug.clone(),
-                user_id: human.then_some(args.user_id),
-                user_email: if human { args.user_email.clone() } else { None },
-                credential_token_id: args.credential_token_id,
-            },
-            // The keys `ctx.env` took from production through the shared
-            // fallback travel with the policy: `ctx.secrets.set` refuses them.
-            // So are the keys it read from a workspace secret shared with
-            // the app, in every environment.
-            args.policy
-                .clone()
-                .with_read_through_fallback(env.read_through_fallback)
-                .with_shared_secrets(env.shared_secrets),
-        )
-        .with_fallback_secrets(fallback_values)
-        .with_event_cause(args.event.clone())
-        .with_chain_scope(chain_scope.clone())
-        .with_person(person),
-    );
+    let reach = ctx_shapes::ctx_reach(reach);
+    let opened = draft.finish(oxy_custom_apps_runtime::function_host_factory::HostRun {
+        // The same reach `ctx.user` carries, so `ctx.semantic.query({ scope:
+        // "reach" })` pins to what the function itself was told.
+        reach: reach.clone(),
+        identity: oxy_custom_apps_runtime::function_ctx::InvocationIdentity {
+            invocation_id: args.invocation_id,
+            function_name: args.function_name.to_string(),
+            mode: args.mode.to_string(),
+            request_id: args.request_id,
+            app_slug: args.app.slug.clone(),
+            user_id: human.then_some(args.user_id),
+            user_email: if human { args.user_email.clone() } else { None },
+            credential_token_id: args.credential_token_id,
+        },
+        policy: args.policy.clone(),
+        // The values of the keys `ctx.env` read through a fallback: a provider
+        // sandbox `ctx.fetch` carrying one is held (`host::provider_fetch`).
+        fallback_secrets: env.fallback_values(),
+        read_through_fallback: env.read_through_fallback.into_iter().collect(),
+        shared_secrets: env.shared_secrets.into_iter().collect(),
+        event: args.event.clone(),
+        chain,
+        person,
+    });
+    let host = opened.host;
 
     let ctx = oxy_custom_apps_runtime::function_ctx::InvocationCtx {
         // `ctx.channel`: the environment this run was admitted to.
@@ -2051,10 +1833,10 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
             org_role,
             teams,
             kind: args.identity_kind,
-            reach: ctx_shapes::ctx_reach(reach),
+            reach,
         },
         env: env.values,
-        airhouse_schema: args.caps.airhouse.schema(),
+        airhouse_schema: opened.airhouse_schema,
         event: args.event,
         delivery: args.delivery.map(ctx_shapes::ctx_delivery),
         caller: args.called_by,
@@ -2125,7 +1907,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     )
     .await;
     watchdog.abort();
-    chain_scope.end();
+    chain_cancel.cancel();
     host_for_audit.end_of_invocation().await;
     run_outcome::settle(result, host_for_audit.as_ref(), org_id)
 }
@@ -2253,10 +2035,6 @@ fn sanitize_request_headers(
 #[cfg(test)]
 #[path = "mod_tests/event_keys_tests.rs"]
 mod event_keys_tests;
-
-#[cfg(test)]
-#[path = "mod_tests/fetch_cap_tests.rs"]
-mod fetch_cap_tests;
 
 #[cfg(test)]
 #[path = "mod_tests/request_header_tests.rs"]

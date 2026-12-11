@@ -4,28 +4,23 @@
 //! entry (`custom_apps_functions::invoke_admitted`) the host's; this adapter is
 //! the one place that names both, so neither names the other.
 
-use std::sync::Arc;
-
 use async_trait::async_trait;
 use axum::response::Response;
-use oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts;
+use oxy_api_custom_apps_functions::custom_apps_functions::run_hosts::Hosts;
 use oxy_api_custom_apps_functions::custom_apps_functions::{RouteInvocation, invoke_admitted};
 use oxy_api_custom_apps_serve::function_request::{FunctionCall, FunctionInvoker};
-use oxy_surface_core::function_seam::FunctionQueryExecutor;
 
-/// Runs a placed call on the function host, over the data plane a function's
-/// `ctx.query` reads through and the ports every host carries (the usage
-/// sink, app events, the sandbox branch homes, notifications and the
-/// registered sandbox companies).
+/// Runs a placed call on the function host, building its host through the
+/// host factory (over the data plane a function's `ctx.query` reads through,
+/// the ports every host carries and the Layer-1 preagg cache).
 pub struct HostFunctionInvoker {
-    query_exec: Arc<dyn FunctionQueryExecutor>,
-    ports: HostPorts,
+    hosts: Hosts,
 }
 
 impl HostFunctionInvoker {
-    /// `ports` is `custom_apps_host_ports()`.
-    pub fn new(query_exec: Arc<dyn FunctionQueryExecutor>, ports: HostPorts) -> Self {
-        Self { query_exec, ports }
+    /// `hosts` is `custom_apps_function_hosts(..)`.
+    pub fn new(hosts: Hosts) -> Self {
+        Self { hosts }
     }
 }
 
@@ -41,7 +36,6 @@ impl FunctionInvoker for HostFunctionInvoker {
             headers,
             body,
             function_name,
-            preagg,
         } = call;
         invoke_admitted(RouteInvocation {
             db,
@@ -52,9 +46,7 @@ impl FunctionInvoker for HostFunctionInvoker {
             headers,
             body,
             function_name,
-            query_exec: self.query_exec.clone(),
-            preagg,
-            ports: self.ports.clone(),
+            hosts: self.hosts.clone(),
         })
         .await
     }

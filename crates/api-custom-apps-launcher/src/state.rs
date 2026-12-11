@@ -10,7 +10,6 @@ use oxy_access::PlatformDatabase;
 use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps::verdicts::AppVerdicts;
 use oxy_shared::domain::tenancy::TenancyMembership;
-use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 /// What the launcher's routes take from router state.
 #[derive(Clone)]
@@ -21,9 +20,6 @@ pub struct LauncherState {
     /// The kernel's org-membership port the shell context asks
     /// (`AppState::tenancy`).
     pub tenancy: Arc<dyn TenancyMembership>,
-    /// The Layer-1 pre-aggregation cache and its renewal threshold, which a
-    /// home widget's function compiles `ctx.semantic` through.
-    pub preagg: PreaggCacheCtx,
     /// Where the bundle SDK's events go (the workspace's Airhouse, domain
     /// CA8): required, and set by `oxy-server` to the one implementation,
     /// `AirhouseUsageSink`.
@@ -45,12 +41,6 @@ impl FromRef<LauncherState> for PlatformDatabase {
 impl FromRef<LauncherState> for Arc<dyn TenancyMembership> {
     fn from_ref(state: &LauncherState) -> Self {
         state.tenancy.clone()
-    }
-}
-
-impl FromRef<LauncherState> for PreaggCacheCtx {
-    fn from_ref(state: &LauncherState) -> Self {
-        state.preagg.clone()
     }
 }
 

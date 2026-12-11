@@ -22,8 +22,6 @@ use std::sync::Arc;
 use axum::http::{HeaderMap, Method, Uri};
 use axum::response::Response;
 
-use crate::preagg_cache_ctx::PreaggCacheCtx;
-
 /// One `<method> /customer-apps/<org>/<app>/fn/<name>` request, as the serve
 /// route hands it to the function runtime once it has split the path.
 pub struct FunctionRequest<'a> {
@@ -36,7 +34,6 @@ pub struct FunctionRequest<'a> {
     pub uri: Uri,
     pub headers: HeaderMap,
     pub body: axum::body::Bytes,
-    pub preagg: PreaggCacheCtx,
 }
 
 /// The function runtime's answer to a [`FunctionRequest`].

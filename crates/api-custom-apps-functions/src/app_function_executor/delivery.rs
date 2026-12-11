@@ -27,8 +27,8 @@ use agentic_core::delegation::TaskOutcome;
 use oxy_custom_apps::calls::SendTarget;
 
 use super::sender::NotRun;
-use crate::custom_apps_functions::host::apps_op::Person;
 use oxy_custom_apps_data::events::provenance::Invoker;
+use oxy_custom_apps_runtime::function_host_factory::Person;
 
 use oxy_custom_apps_data::events::OxyEvent;
 use sea_orm::DbErr;
@@ -124,7 +124,6 @@ impl Delivery<'_> {
     async fn start(&self) -> Result<(OxyEvent, DeliveryInfo, Option<Invoker>), TaskOutcome> {
         match self
             .job
-            .ports
             .app_events
             .begin_delivery(&self.job.db, self.id)
             .await

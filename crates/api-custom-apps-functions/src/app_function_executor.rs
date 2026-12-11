@@ -129,18 +129,13 @@ fn read_task(spec: &TaskSpec) -> Result<JobRequest, String> {
 
 pub struct AppFunctionTaskExecutor {
     pub db: DatabaseConnection,
-    /// The node's Layer-1 preagg cache, injected by `build_custom_task_registry`
-    /// so a scheduled function's `ctx.semantic` resolves rollups the same way an
-    /// HTTP-invoked one does. Default (no cache) compiles to warehouse SQL.
-    pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
-    /// The worker's own composition root hands the runtime the shared data-plane
-    /// query executor as a trait object (`DataPlaneQueryExecutor`, built by
-    /// `oxy-server`), so the function module never imports `data_plane::query`.
-    pub executor: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-    /// The ports a run's host reaches (the usage sink, app events, which an
-    /// event delivery's start reaches too, the sandbox branch homes and
-    /// notifications), each `oxy-server`'s one adapter.
-    pub ports: crate::custom_apps_functions::host::HostPorts,
+    /// What a run's host is built through (`FunctionHostFactory`, over the
+    /// shared data-plane query executor, the host ports and the node's Layer-1
+    /// preagg cache, so a scheduled function's `ctx.semantic` resolves rollups
+    /// the same way an HTTP-invoked one does), and the sandbox branch homes.
+    pub hosts: crate::custom_apps_functions::run_hosts::Hosts,
+    /// App events, which an event delivery's start reaches.
+    pub app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
 }
 
 #[async_trait]
@@ -196,9 +191,8 @@ impl AppFunctionTaskExecutor {
         } = request;
         JobArgs {
             db: self.db.clone(),
-            preagg: self.preagg.clone(),
-            executor: self.executor.clone(),
-            ports: self.ports.clone(),
+            hosts: self.hosts.clone(),
+            app_events: self.app_events.clone(),
             app_id,
             environment,
             credential_token_id,
@@ -248,9 +242,8 @@ fn job_span(request: &JobRequest) -> tracing::Span {
 /// Everything one job carries onto its spawned task.
 struct JobArgs {
     db: DatabaseConnection,
-    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
-    executor: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-    ports: crate::custom_apps_functions::host::HostPorts,
+    hosts: crate::custom_apps_functions::run_hosts::Hosts,
+    app_events: std::sync::Arc<dyn oxy_custom_apps_data::ports::AppEventsHost>,
     app_id: uuid::Uuid,
     environment: AppEnvironment,
     credential_token_id: Option<uuid::Uuid>,
@@ -349,8 +342,7 @@ async fn run_function(
         // Stream the run's log lines onto the run's event log so a
         // scheduled/manual function's output is persisted + observable.
         Some(job.event_tx.clone()),
-        (job.executor.clone(), job.ports.clone()),
-        job.preagg.clone(),
+        job.hosts.clone(),
     )
     .await?;
     Ok(FunctionRun {

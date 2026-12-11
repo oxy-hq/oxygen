@@ -117,15 +117,15 @@ pub(super) fn register(
         APP_FUNCTION_KIND,
         Arc::new(AppFunctionTaskExecutor {
             db: deps.db.clone(),
-            preagg: deps.preagg.clone(),
-            // The shared data-plane query executor, as a trait object, so the
-            // function module never imports `data_plane::query`.
-            executor: crate::custom_apps_seams::query_executor(drivers),
-            // The usage sink `ctx.platform.facts` reads page views through
-            // (CA8), app events as a run's host and an event delivery's start
-            // reach them (C5-prep), the sandbox branch homes (C6-prep) and
-            // notifications (notifications contracts PR3).
-            ports: crate::custom_apps_seams::custom_apps_host_ports(),
+            // The host factory over the shared data-plane query executor, as a
+            // trait object, so the function module never imports
+            // `data_plane::query`, the host ports and the node's preagg cache.
+            hosts: crate::custom_apps_seams::custom_apps_function_hosts(
+                crate::custom_apps_seams::query_executor(drivers),
+                deps.preagg.clone(),
+            ),
+            // App events, as an event delivery's start reaches them (C5-prep).
+            app_events: crate::custom_apps_seams::custom_apps_app_events_host(),
         }),
     );
     // A workspace preview's Airway sample, queued by the run queue's step.

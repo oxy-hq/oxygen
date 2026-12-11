@@ -64,7 +64,6 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 
 use oxy_custom_apps::env_resolve::{EnvironmentBuilds, resolve_environment};
 use oxy_surface_core::function_seam::FunctionRequest;
-use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 mod credential_refusal;
 mod headers;
@@ -148,19 +147,17 @@ pub fn serve_dispatch_roles() -> &'static [RouteRoleDecl] {
 /// What the `/customer-apps/{*path}` route needs from the composition root, as router state, not
 /// request extensions: a missing wire is a compile error at the mount, not a 500 on a call.
 ///
-/// Every field is required. `preagg` is the Layer-1 preagg cache the API router owns; a
-/// composition that runs no rebuild worker (tests, any node without one) passes
-/// `PreaggCacheCtx::default()`, whose empty fields are the deliberate "no cache" case, and
-/// `ctx.semantic` then compiles straight to warehouse SQL. `compile` is what an invocation with
+/// Every field is required. `compile` is what an invocation with
 /// nothing promoted asks its lazy compile through (domain wave S6). `relay` replays an invocation
 /// this pod cannot run to the Factory (S2-j). `invoker` runs a call placed here: the function host,
-/// behind [`function_request::FunctionInvoker`], which `oxy-server` builds over the shared data
-/// plane (`DataPlaneQueryExecutor`) and the usage sink (custom-apps split B5). `usage_counter`
+/// behind [`function_request::FunctionInvoker`], which `oxy-server` builds over the function host
+/// factory: the shared data plane (`DataPlaneQueryExecutor`), the host ports and the Layer-1
+/// preagg cache a function's `ctx.semantic` reads through (custom-apps split B5, functions
+/// split F3). `usage_counter`
 /// counts a function call against the API token it used (`oxy-server`'s `AuthnUsageCounter`,
 /// custom-apps split C7-prep).
 #[derive(Clone)]
 pub struct ServeState {
-    pub(crate) preagg: PreaggCacheCtx,
     pub(crate) compile: oxy_compile::CompileHost,
     /// The compiled-revision resolver an invocation asks whether this pod can
     /// serve its workspace through (`servability`, domain S2-f).
@@ -179,7 +176,6 @@ pub struct ServeState {
 /// are [`ServeState`]'s, documented there). A struct rather than five
 /// arguments, so a mount names each part.
 pub struct ServeParts {
-    pub preagg: PreaggCacheCtx,
     pub compile: oxy_compile::CompileHost,
     pub revisions: std::sync::Arc<dyn oxy_compile::CompiledRevisions>,
     pub relay: std::sync::Arc<dyn function_relay::FunctionRelay>,
@@ -190,7 +186,6 @@ pub struct ServeParts {
 impl ServeState {
     pub fn new(parts: ServeParts) -> Self {
         let ServeParts {
-            preagg,
             compile,
             revisions,
             relay,
@@ -198,7 +193,6 @@ impl ServeState {
             usage_counter,
         } = parts;
         Self {
-            preagg,
             compile,
             revisions,
             relay,
@@ -294,7 +288,6 @@ pub async fn serve_dispatch(
             uri,
             headers,
             body: body_bytes,
-            preagg: state.preagg.clone(),
         };
         return function_request::handle_function_request(request, state).await;
     }

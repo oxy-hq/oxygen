@@ -23,7 +23,6 @@ use entity::users::{self, UserStatus};
 use oxy_custom_apps::gate::GateError;
 use oxy_server::custom_apps_operate_door::logs as custom_apps_logs;
 use oxy_server::custom_apps_serve_door::serve as custom_apps_serve;
-use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use sea_orm::sea_query::Expr;
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use serde_json::json;
@@ -43,7 +42,6 @@ fn function_surface() -> Router {
         )
         .with_state(custom_apps_serve::ServeState::new(
             custom_apps_serve::ServeParts {
-                preagg: PreaggCacheCtx::default(),
                 compile: oxy_server::runtime_host::compile_host(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: crate::function_relay(),

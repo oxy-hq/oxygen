@@ -38,13 +38,16 @@
 //!   ABI, what the V8 runtime, the function host and the functions surface all
 //!   name and none of them owns (custom-apps functions split F1); and
 //!   [`app_calls`], `ctx.apps.call`'s port, which the host asks and the
-//!   surface answers (F2).
+//!   surface answers (F2); and [`function_host_factory`], the port a host is
+//!   built through, which the surface and the decision code ask and the
+//!   host answers (F3).
 
 pub mod app_calls;
 pub mod env_policy;
 pub mod failure_signal;
 pub mod function_ctx;
 pub mod function_host;
+pub mod function_host_factory;
 pub mod function_limits;
 pub mod function_manifest;
 pub mod function_runs;

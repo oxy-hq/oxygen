@@ -21,7 +21,6 @@ use uuid::Uuid;
 use oxy_surface_core::function_answer::{Call, call};
 pub(crate) use oxy_surface_core::function_answer::{Outcome, read_stream};
 use oxy_surface_core::function_seam::FunctionRuntime;
-use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 /// One function action, resolved.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,10 +78,9 @@ impl FunctionCall {
 pub async fn invoke(
     function: &FunctionCall,
     caller: &HeaderMap,
-    preagg: PreaggCacheCtx,
     runtime: &dyn FunctionRuntime,
 ) -> Outcome {
-    call(&function.as_call(), caller, preagg, runtime).await
+    call(&function.as_call(), caller, runtime).await
 }
 
 #[cfg(test)]

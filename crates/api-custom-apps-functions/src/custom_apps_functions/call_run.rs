@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use entity::apps;
 use oxy_custom_apps::calls::{CallErrorKind, callee_budget};
 use oxy_custom_apps_runtime::app_calls::{AppCall, AppCallReport, AppCalls, ChainPlace};
+use oxy_custom_apps_runtime::function_host_factory::Person;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -25,6 +26,7 @@ use uuid::Uuid;
 use super::call_limits::{self, ChainBudget, ChainRefusal, NestedRefusal};
 use super::pipeline::{self, PrepareError};
 use super::queued_admission::{QueuedRefusal, QueuedTrigger};
+use super::run_hosts::Hosts;
 use super::{QueuedBy, QueuedReport, QueuedRun};
 
 /// Where a call puts the callee in its chain: the callee's position (its
@@ -57,7 +59,7 @@ pub(crate) struct CallRun {
     pub parent: Uuid,
     /// The person the chain runs for, when one is: the callee runs as them.
     /// `None` runs it as the system.
-    pub person: Option<super::host::apps_op::Person>,
+    pub person: Option<Person>,
     /// The chain's shared budget, which the callee's own calls draw on too.
     pub chain_budget: Arc<ChainBudget>,
     /// The synchronous chain down to and including the caller.
@@ -151,12 +153,8 @@ pub(crate) async fn run_call(
     mut call: CallRun,
     input: Vec<u8>,
     cancel: tokio_util::sync::CancellationToken,
-    // The query executor and the host's ports, all the caller's.
-    (query_exec, ports): (
-        std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-        super::host::HostPorts,
-    ),
-    preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+    // What the callee's host is built through: the caller's.
+    hosts: Hosts,
 ) -> Result<QueuedReport, CallFailure> {
     let door = pipeline::Door::Queued {
         trigger: QueuedTrigger::Call,
@@ -173,7 +171,7 @@ pub(crate) async fn run_call(
     })?;
     let admission = admitted.admission.clone();
     let prepared = pipeline::prepare(
-        (db, &ports.env_homes),
+        (db, &hosts.env_homes),
         app,
         admission,
         admitted.build(),
@@ -210,9 +208,7 @@ pub(crate) async fn run_call(
         owner_id,
         invocation_id,
         cancel,
-        query_exec,
-        ports,
-        preagg,
+        hosts,
         event_run: None,
         call: Some(call),
     };
@@ -228,17 +224,13 @@ pub(crate) struct RunAppCalls {
     pub org_id: Uuid,
     /// The person the run is for: a call runs as them, once they may open the
     /// target app. `None` runs it as the system.
-    pub person: Option<super::host::apps_op::Person>,
+    pub person: Option<Person>,
     /// The chain of calls this run is in: shared with its callees.
     pub chain: Arc<ChainBudget>,
     /// Whether this run is itself a callee (it holds a nested permit).
     pub callee: bool,
-    /// The query executor and the ports the callee runs with: the caller's.
-    pub ports: (
-        Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
-        super::host::HostPorts,
-    ),
-    pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
+    /// What the callee's host is built through: the caller's.
+    pub hosts: Hosts,
 }
 
 #[async_trait::async_trait]
@@ -268,8 +260,7 @@ impl AppCalls for RunAppCalls {
             run,
             input,
             call.cancel,
-            self.ports.clone(),
-            self.preagg.clone(),
+            self.hosts.clone(),
         )
         .await
         .map_err(|f| f.kind.message(f.message))?;
@@ -293,7 +284,7 @@ impl AppCalls for RunAppCalls {
         let environment = &self.environment;
         if super::app_call_access::may_call_as(
             &self.db,
-            &person.caller,
+            &oxy_access::Caller::from(person.caller.clone()),
             app,
             environment,
             "custom_app_call",

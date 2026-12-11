@@ -25,7 +25,7 @@ use oxy_access::PlatformDatabase;
 use oxy_compile::CompileHost;
 use oxy_observability::ObservabilityHandle;
 use oxy_surface_core::seams::{AdminNest, AdminSection};
-use oxy_surface_core::sub_states::{SemanticCaches, ServeProfile};
+use oxy_surface_core::sub_states::ServeProfile;
 
 use crate::router::AppState;
 
@@ -359,9 +359,8 @@ fn tenancy_onboarding_workspace_routes(state: &AppState) -> axum::Router {
     oxy_api_tenancy::onboarding::workspace_routes(onboarding_state(state)).with_state(())
 }
 
-fn notifications_routes(state: &AppState) -> axum::Router {
+fn notifications_routes(_state: &AppState) -> axum::Router {
     oxy_api_notifications::routes(oxy_api_notifications::NotificationsState {
-        caches: SemanticCaches::from_ref(state),
         run_queue: crate::runtime_host::run_queue(),
         live_builds: crate::custom_apps_contract_ports::live_builds(),
     })

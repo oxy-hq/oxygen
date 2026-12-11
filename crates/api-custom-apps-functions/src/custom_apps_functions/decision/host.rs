@@ -1,7 +1,7 @@
 //! [`DecisionHost`]: the app-core [`DecisionModuleHost`] where V8 lives. It
 //! reads a decision module from its decision build, hashes it, and opens it on
 //! a [`DecisionIsolate`] for the life of a run, with the read-only `ctx` its
-//! loaders read through as the workspace (`workspace_host`).
+//! loaders read through as the workspace (`FunctionHostFactory::decision_loader`).
 
 use oxy_surface_core::decision_seam::{
     DECISION_MODULE_PATH, DecisionCallError, DecisionHostError, DecisionModuleHost,
@@ -10,10 +10,10 @@ use oxy_surface_core::decision_seam::{
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
-use super::{DecisionIsolate, IsolateOpts, ReadCtx, workspace_host};
+use super::{DecisionIsolate, IsolateOpts, ReadCtx};
 use oxy_custom_apps::artifact_cache;
 use oxy_custom_apps_runtime::function_host::FunctionHost;
-use oxy_surface_core::function_seam::FunctionQueryExecutor;
+use oxy_custom_apps_runtime::function_host_factory::{DecisionLoaderSpec, FunctionHostFactory};
 
 /// Builds the host a module's loaders read through.
 #[async_trait::async_trait]
@@ -24,11 +24,9 @@ pub(super) trait LoaderHosts: Send + Sync {
     ) -> Result<Arc<dyn FunctionHost>, DecisionHostError>;
 }
 
-/// The real one: the workspace's semantic model and warehouse, read-only.
-struct WorkspaceLoaderHosts(
-    Arc<dyn FunctionQueryExecutor>,
-    crate::custom_apps_functions::host::HostPorts,
-);
+/// The real one: the workspace's semantic model and warehouse, read-only, as
+/// the host factory builds it.
+struct WorkspaceLoaderHosts(Arc<dyn FunctionHostFactory>);
 
 #[async_trait::async_trait]
 impl LoaderHosts for WorkspaceLoaderHosts {
@@ -36,7 +34,16 @@ impl LoaderHosts for WorkspaceLoaderHosts {
         &self,
         req: &OpenDecisionModule,
     ) -> Result<Arc<dyn FunctionHost>, DecisionHostError> {
-        workspace_host::loader_host((&self.0, &self.1), req).await
+        let spec = DecisionLoaderSpec {
+            org_id: req.org_id,
+            project_id: req.project_id,
+            namespace: req.store_id,
+            decision: req.decision.clone(),
+        };
+        self.0
+            .decision_loader(spec)
+            .await
+            .map_err(DecisionHostError::Spawn)
     }
 }
 
@@ -47,15 +54,11 @@ pub struct DecisionHost {
 }
 
 impl DecisionHost {
-    /// `executor` is the data-plane query executor a function's host uses,
-    /// `ports` the ports every function host carries
-    /// ([`HostPorts`](crate::custom_apps_functions::host::HostPorts)).
-    pub fn new(
-        executor: Arc<dyn FunctionQueryExecutor>,
-        ports: crate::custom_apps_functions::host::HostPorts,
-    ) -> Self {
+    /// `factory` builds the host a module's loaders read through, as it
+    /// builds a function's.
+    pub fn new(factory: Arc<dyn FunctionHostFactory>) -> Self {
         Self {
-            loaders: Arc::new(WorkspaceLoaderHosts(executor, ports)),
+            loaders: Arc::new(WorkspaceLoaderHosts(factory)),
         }
     }
 

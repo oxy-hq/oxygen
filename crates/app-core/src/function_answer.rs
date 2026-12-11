@@ -15,7 +15,6 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use serde_json::Value;
 
 use crate::function_seam::{FunctionRequest, FunctionRuntime};
-use crate::preagg_cache_ctx::PreaggCacheCtx;
 
 /// The most of a function's answer read back. Its result is JSON for a
 /// client, not a download.
@@ -84,12 +83,7 @@ impl Call<'_> {
 }
 
 /// Run `call` through the function route as the caller.
-pub async fn call(
-    call: &Call<'_>,
-    caller: &HeaderMap,
-    preagg: PreaggCacheCtx,
-    runtime: &dyn FunctionRuntime,
-) -> Outcome {
+pub async fn call(call: &Call<'_>, caller: &HeaderMap, runtime: &dyn FunctionRuntime) -> Outcome {
     let headers = call.headers(caller);
     let Ok(uri) = call.uri().parse() else {
         return Outcome::Failed("the function's address is not a valid path".into());
@@ -103,7 +97,6 @@ pub async fn call(
             uri,
             headers,
             body: call.body.clone(),
-            preagg,
         })
         .await;
     let status = response.status();

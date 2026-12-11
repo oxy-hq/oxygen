@@ -162,11 +162,11 @@ pub use custom_apps_seams::{
 };
 pub use custom_apps_seams::{
     custom_apps_app_events_host, custom_apps_build_check_routers, custom_apps_build_check_routes,
-    custom_apps_domain_routes, custom_apps_function_invoker, custom_apps_function_relay,
-    custom_apps_function_runs, custom_apps_host_ports, custom_apps_launcher_state,
-    custom_apps_operate_state, custom_apps_public_routes, custom_apps_publisher,
-    custom_apps_serve_public_state, custom_apps_state, custom_apps_usage_counter,
-    custom_apps_usage_sink,
+    custom_apps_domain_routes, custom_apps_function_hosts, custom_apps_function_invoker,
+    custom_apps_function_relay, custom_apps_function_runs, custom_apps_host_ports,
+    custom_apps_launcher_state, custom_apps_operate_state, custom_apps_public_routes,
+    custom_apps_publisher, custom_apps_serve_public_state, custom_apps_state,
+    custom_apps_usage_counter, custom_apps_usage_sink,
 };
 /// The cameras sink's adapter onto the world-model live feed.
 mod camera_live_feed;

@@ -18,8 +18,9 @@
 //! - `session`: the isolate thread; `glue`: its `deno_core` calls;
 //!   `buffer_budget`: the array-buffer allocator capped at the heap budget.
 //! - [`DecisionHost`]: the app-core seam's host, opening a module from its
-//!   decision build; `workspace_host` builds the host its loaders' read-only
-//!   `ctx` reads through, as the workspace.
+//!   decision build; the host factory (`FunctionHostFactory::decision_loader`)
+//!   builds the host its loaders' read-only `ctx` reads through, as the
+//!   workspace.
 
 mod buffer_budget;
 #[cfg(test)]
@@ -40,7 +41,6 @@ mod span_tests;
 #[cfg(test)]
 mod tests;
 pub mod transport;
-mod workspace_host;
 
 pub use host::DecisionHost;
 pub use isolate::{DecisionIsolate, DecisionTerminate, IsolateOpts, LOADER_EXPORTS, ReadCtx};

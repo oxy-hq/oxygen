@@ -124,7 +124,6 @@ fn state_built_api_surfaces() -> Router {
     })
     .merge(oxy_api_notifications::routes(
         oxy_api_notifications::NotificationsState {
-            caches: oxy_surface_core::sub_states::SemanticCaches::from_ref(&state),
             run_queue: oxy_server::runtime_host::run_queue(),
             live_builds: std::sync::Arc::new(oxy_custom_apps::env_resolve::PointerLiveBuilds),
         },

@@ -337,7 +337,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CUSTOMER_APPS_FETCH_MAX_BYTES",
-        "@ca/custom_apps_functions/mod.rs",
+        "@ca/custom_apps_functions/host/factory/capabilities.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

@@ -33,10 +33,11 @@ use oxy_oltp::events::PUBLISH_WITH_INVOKER_SQL;
 use serde_json::{Value, json};
 
 use super::ProjectFunctionHost;
-use super::apps_op::{Person, Target};
+use super::apps_op::Target;
 use super::events_op::{Checked, delay_seconds, holds_nul};
 use oxy_custom_apps_data::events::provenance::Invoker;
 use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_custom_apps_runtime::function_host_factory::Person;
 
 const KEY_INVALID: &str = "AppCallRefused: `key` must be 1–200 characters without U+0000";
 
@@ -192,7 +193,7 @@ mod tests {
     fn person(credential: Option<CredentialContext>) -> Person {
         let user = user().with_credential(credential);
         Person {
-            caller: oxy_access::Caller::from_user(&user),
+            caller: oxy_access::Caller::from_user(&user).into(),
             user_id: user.id,
             email: user.email,
             name: Some(user.name),

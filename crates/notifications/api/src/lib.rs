@@ -134,7 +134,6 @@ use axum::routing::{get, patch, post};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use oxy_slack_contracts::dm::SlackDirectMessages;
 use oxy_surface_core::seams::{NotificationsSeam, TaskSeam};
-use oxy_surface_core::sub_states::SemanticCaches;
 use sea_orm::DatabaseConnection;
 
 /// The notification routes, relative to the `/api` root — moved out of
@@ -156,14 +155,11 @@ pub fn routes(state: NotificationsState) -> Router {
     surface_routes().with_state(state)
 }
 
-/// The router state of [`routes`]: the node's semantic caches, whose Layer-1
-/// pre-aggregation cache a notification's function action runs `ctx.semantic`
-/// through, the run queue a test notice's delivery is queued through, and the
-/// custom-apps `LiveBuilds` port, which build's catalogue describes an app's
-/// notifications.
+/// The router state of [`routes`]: the run queue a test notice's delivery is
+/// queued through, and the custom-apps `LiveBuilds` port, which build's
+/// catalogue describes an app's notifications.
 #[derive(Clone)]
 pub struct NotificationsState {
-    pub caches: SemanticCaches,
     pub run_queue: std::sync::Arc<oxy_notifications::ports::DeliveryQueue>,
     pub live_builds: catalog::live::LiveBuildsPort,
 }
@@ -171,12 +167,6 @@ pub struct NotificationsState {
 impl axum::extract::FromRef<NotificationsState> for catalog::live::LiveBuildsPort {
     fn from_ref(state: &NotificationsState) -> Self {
         state.live_builds.clone()
-    }
-}
-
-impl axum::extract::FromRef<NotificationsState> for SemanticCaches {
-    fn from_ref(state: &NotificationsState) -> Self {
-        state.caches.clone()
     }
 }
 

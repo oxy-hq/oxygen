@@ -317,9 +317,8 @@ pub(crate) fn spawn_driver(
         APP_FUNCTION_KIND,
         Arc::new(AppFunctionTaskExecutor {
             db: db.clone(),
-            preagg: Default::default(),
-            executor: crate::query_executor(),
-            ports: crate::host_ports(),
+            hosts: crate::function_hosts(crate::query_executor()),
+            app_events: oxy_server::custom_apps_app_events_host(),
         }),
     );
     let registry = Arc::new(registry);

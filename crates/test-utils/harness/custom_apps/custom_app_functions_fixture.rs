@@ -505,13 +505,11 @@ pub(crate) fn tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
         .expect("finish gzip")
 }
 
-/// The serve route's required state as the tests mount it: no preagg cache
-/// (no rebuild worker runs here), production's relay to the Factory, and
-/// production's function host over the data-plane executor below and
-/// production's usage sink.
+/// The serve route's required state as the tests mount it: production's relay
+/// to the Factory, and production's function host over the data-plane
+/// executor below with no preagg cache (no rebuild worker runs here).
 pub(crate) fn serve_state() -> custom_apps_serve::ServeState {
     custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts {
-        preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx::default(),
         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
             oxy_airconductor::task_queue::DurableTaskQueue,
         )),
@@ -523,14 +521,26 @@ pub(crate) fn serve_state() -> custom_apps_serve::ServeState {
 }
 
 /// Production's function host (custom-apps split B5: `oxy-server`'s
-/// `HostFunctionInvoker`), over `query_exec` and production's usage sink.
+/// `HostFunctionInvoker`), building each run's host over `query_exec`.
 pub(crate) fn function_invoker(
     query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
 ) -> std::sync::Arc<dyn custom_apps_serve::function_request::FunctionInvoker> {
     std::sync::Arc::new(oxy_server::function_invoker::HostFunctionInvoker::new(
-        query_exec,
-        host_ports(),
+        function_hosts(query_exec),
     ))
+}
+
+/// What a run builds its host through, as production builds it
+/// (`oxy-server`'s `custom_apps_function_hosts`): the host factory over
+/// `query_exec` and production's host ports, with no preagg cache (no rebuild
+/// worker runs here), and the sandbox branch homes.
+pub(crate) fn function_hosts(
+    query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
+) -> oxy_server::custom_apps_functions_door::custom_apps_functions::run_hosts::Hosts {
+    oxy_server::custom_apps_function_hosts(
+        query_exec,
+        oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx::default(),
+    )
 }
 
 /// The ports every function host carries, as production builds them

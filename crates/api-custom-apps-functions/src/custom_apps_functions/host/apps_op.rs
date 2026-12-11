@@ -49,10 +49,11 @@ use tokio_util::sync::CancellationToken;
 
 use super::ProjectFunctionHost;
 use entity::apps;
-use oxy_custom_apps_runtime::app_calls::{AppCall, AppCallReport, AppCalls, ChainPlace};
+use oxy_custom_apps_runtime::app_calls::{AppCall, AppCallReport, AppCalls};
 use oxy_custom_apps_runtime::env_policy::HostOp;
 use oxy_custom_apps_runtime::function_ctx::CtxCaller;
 use oxy_custom_apps_runtime::function_ctx::EventCause;
+use oxy_custom_apps_runtime::function_host_factory::HostChain;
 use oxy_custom_apps_runtime::host_error::HostError;
 use uuid::Uuid;
 
@@ -74,26 +75,6 @@ pub(super) fn undeclared(app: &str, function: &str) -> String {
     )
 }
 
-/// The person a run is for: what a call from it carries into the callee,
-/// which runs as them (their credential's ceiling included) and is asked
-/// whether they may open the target app (`Action::AppCall`).
-#[derive(Clone, Debug)]
-pub struct Person {
-    pub caller: oxy_access::Caller,
-    pub user_id: Uuid,
-    pub email: Option<String>,
-    pub name: Option<String>,
-    pub picture: Option<String>,
-    /// Stood up at a send's delivery from the login session the send was made
-    /// on (`app_function_executor::sender`). That session's end is not known
-    /// (only that it was no later than 30 days from the send), so this person's
-    /// own sends carry no invoker and run as the system
-    /// (`host::apps_send::send_invoker`): a chain of sends never carries a
-    /// login session past the hop it was checked at. A token is re-admitted at
-    /// every hop and needs no such stop.
-    pub relayed_session: bool,
-}
-
 /// A run's [`AppCalls`], in a [`ChainScope`] that is `Debug`.
 #[derive(Clone)]
 struct CallsPort(Arc<dyn AppCalls>);
@@ -105,7 +86,7 @@ impl std::fmt::Debug for CallsPort {
 }
 
 /// How an invocation sits in a chain of calls and events, and what it may
-/// spend. Built once per run ([`ChainScope::for_run`]); the default is a run
+/// spend. Built once per run ([`ChainScope::of`]); the default is a run
 /// outside any chain with no budget (a test double).
 #[derive(Clone, Debug)]
 pub struct ChainScope {
@@ -139,34 +120,27 @@ impl Default for ChainScope {
 }
 
 impl ChainScope {
-    /// The scope of a run that has `timeout` from now and ends when `cancel`
-    /// does.
-    pub fn for_run(
-        event: Option<&EventCause>,
-        chain: Option<&ChainPlace>,
-        timeout: Duration,
-        cancel: &CancellationToken,
-    ) -> Self {
+    /// The scope of a run, from where the surface put it in its chain
+    /// ([`HostChain`]) and the event whose delivery started it. The surface
+    /// keeps the run's token and cancels it when the run ends.
+    pub fn of(chain: HostChain, event: Option<&EventCause>) -> Self {
+        let HostChain {
+            place,
+            deadline,
+            cancel,
+            calls,
+        } = chain;
         Self {
-            position: event.map(|e| e.depth).or(chain.map(|c| c.position)),
-            root: chain.map(|c| c.root),
-            actor: chain.and_then(|c| c.actor.clone()),
-            deadline: Some(Instant::now() + timeout),
-            cancel: cancel.child_token(),
-            calls: None,
-            path: chain.map_or_else(Vec::new, |c| c.path.clone()),
+            position: event
+                .map(|e| e.depth)
+                .or(place.as_ref().map(|c| c.position)),
+            root: place.as_ref().map(|c| c.root),
+            actor: place.as_ref().and_then(|c| c.actor.clone()),
+            deadline: Some(deadline),
+            cancel,
+            calls: Some(CallsPort(calls)),
+            path: place.map_or_else(Vec::new, |c| c.path),
         }
-    }
-
-    /// The scope whose calls `calls` runs.
-    pub fn with_calls(mut self, calls: Arc<dyn AppCalls>) -> Self {
-        self.calls = Some(CallsPort(calls));
-        self
-    }
-
-    /// The run is over: stop whatever it still has waiting.
-    pub fn end(&self) {
-        self.cancel.cancel();
     }
 }
 

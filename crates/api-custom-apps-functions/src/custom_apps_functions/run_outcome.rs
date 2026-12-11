@@ -8,22 +8,6 @@ use oxy_custom_apps_runtime::function_ctx::{RunOutcome, RuntimeError};
 use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::host_error::HostErrorKind;
 
-/// A run that failed on the platform's side before the isolate answered.
-pub(super) fn backend_error(message: String) -> RunOutcome {
-    (
-        "error",
-        Some(message),
-        String::new(),
-        // No response, so no status — matching the error arms below. The
-        // error framing carries this outcome, so the value is never read.
-        0u16,
-        // No isolate, so no host call to have failed.
-        None,
-        Some(HostErrorKind::Backend),
-        None,
-    )
-}
-
 /// The outcome of the isolate's `result`, after `host` has seen the end of
 /// the invocation. A `readOnly` function's read set is finished here: it
 /// notes the clock and random use the isolate reported, and is `non_success`

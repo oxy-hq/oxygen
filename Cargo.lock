@@ -9641,6 +9641,7 @@ dependencies = [
  "chrono",
  "entity",
  "hex",
+ "oxy-authz",
  "oxy-platform",
  "oxy-shared",
  "oxy-sql-rules",

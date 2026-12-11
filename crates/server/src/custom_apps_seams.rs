@@ -44,6 +44,8 @@ use oxy_api_custom_apps_serve as custom_apps_serve;
 pub use crate::custom_apps_domain_routes::custom_apps_domain_routes;
 pub use crate::custom_apps_domain_routes::custom_apps_serve_public_state;
 pub use crate::custom_apps_usage_counter::custom_apps_usage_counter;
+use oxy_api_custom_apps_functions::custom_apps_functions::host::factory::ProjectFunctionHostFactory;
+use oxy_api_custom_apps_functions::custom_apps_functions::run_hosts::Hosts;
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
 use oxy_custom_apps::{tracking as custom_apps_tracking, usage_queue as custom_apps_usage_queue};
 use oxy_surface_core::function_seam::{FunctionQueryExecutor, FunctionRuntime};
@@ -335,20 +337,15 @@ pub fn custom_apps_operate_state(state: &AppState) -> oxy_api_custom_apps_operat
 }
 
 /// `oxy-api-custom-apps-launcher`'s state (domain S1, custom-apps split C11a):
-/// the platform database port its org home's guards read, the tenancy
-/// membership port the shell context asks and the Layer-1 preagg cache a home
-/// widget's function compiles through, copied out of `AppState`'s own fields;
-/// the usage sink the bundle SDK's events go to; and the console's verdicts
+/// the platform database port its org home's guards read and the tenancy
+/// membership port the shell context asks, copied out of `AppState`'s own
+/// fields; the usage sink the bundle SDK's events go to; and the console's verdicts
 /// (`ConsoleAppVerdicts`), which the workspace app list asks. Public so the
 /// surface's tests build the state the mount builds.
 pub fn custom_apps_launcher_state(state: &AppState) -> oxy_api_custom_apps_launcher::LauncherState {
     oxy_api_custom_apps_launcher::LauncherState {
         platform: state.platform_db.clone(),
         tenancy: state.tenancy.clone(),
-        preagg: PreaggCacheCtx {
-            cache: state.preagg_cache.clone(),
-            renewal_threshold_secs: state.preagg_renewal_threshold_secs,
-        },
         usage_sink: custom_apps_usage_sink(),
         verdicts: crate::custom_apps_console_ports::app_verdicts(),
     }
@@ -597,26 +594,44 @@ pub fn custom_apps_admin_sections(state: &AppState) -> Vec<oxy_surface_core::sea
 /// behalf (a notification's function action). Built by the router assembly
 /// over the process's driver ports (`router::entry`, depth agentic-4 B4b),
 /// and layered onto the API tree as an `Extension` there.
-pub(crate) fn function_runtime(drivers: &AgenticDrivers) -> Arc<dyn FunctionRuntime> {
+///
+/// `preagg` is the Layer-1 preagg cache the API router owns (`AppState`'s): a
+/// function's host is built with it.
+pub(crate) fn function_runtime(
+    drivers: &AgenticDrivers,
+    preagg: PreaggCacheCtx,
+) -> Arc<dyn FunctionRuntime> {
     Arc::new(oxy_api_custom_apps_serve::function_request::Runtime::new(
         crate::runtime_host::compile_host(),
         oxy_compile_runtime::compiled_revisions(),
         custom_apps_function_relay(),
-        custom_apps_function_invoker(query_executor(drivers)),
+        custom_apps_function_invoker(custom_apps_function_hosts(query_executor(drivers), preagg)),
         custom_apps_usage_counter(),
     ))
 }
 
 /// What runs a function call the serve route placed on this pod: the host
 /// (`oxy_api_custom_apps_serve::function_request::FunctionInvoker`,
-/// custom-apps split B5), over `query_exec` and this binary's usage sink.
+/// custom-apps split B5), building each run's host through `hosts`.
 pub fn custom_apps_function_invoker(
-    query_exec: Arc<dyn FunctionQueryExecutor>,
+    hosts: Hosts,
 ) -> Arc<dyn oxy_api_custom_apps_serve::function_request::FunctionInvoker> {
-    Arc::new(crate::function_invoker::HostFunctionInvoker::new(
-        query_exec,
-        custom_apps_host_ports(),
-    ))
+    Arc::new(crate::function_invoker::HostFunctionInvoker::new(hosts))
+}
+
+/// What a function run builds its host through: the one
+/// `FunctionHostFactory` (`ProjectFunctionHostFactory`), over `query_exec`,
+/// this binary's host ports and `preagg`, the Layer-1 preagg cache a run's
+/// `ctx.semantic` resolves rollups through; and the sandbox branch homes a
+/// run's policy is decided against (custom-apps functions split F3).
+pub fn custom_apps_function_hosts(
+    query_exec: Arc<dyn FunctionQueryExecutor>,
+    preagg: PreaggCacheCtx,
+) -> Hosts {
+    Hosts {
+        factory: ProjectFunctionHostFactory::port(query_exec, custom_apps_host_ports(), preagg),
+        env_homes: custom_apps_env_branch_homes(),
+    }
 }
 
 /// The ports every function host carries, each this binary's one adapter:
@@ -658,9 +673,10 @@ pub(crate) fn query_executor(drivers: &AgenticDrivers) -> Arc<dyn FunctionQueryE
 pub(crate) fn decision_host(
     drivers: &AgenticDrivers,
 ) -> Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost> {
+    // A decision module's loaders read with no rollup cache
+    // (`FunctionHostFactory::decision_loader`), whatever the factory holds.
     oxy_api_custom_apps_functions::function_runtime::decision_host(
-        query_executor(drivers),
-        custom_apps_host_ports(),
+        custom_apps_function_hosts(query_executor(drivers), PreaggCacheCtx::default()).factory,
     )
 }
 
@@ -845,10 +861,10 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx, drivers: &AgenticDrivers) -> Rou
                     )),
             ),
         )
-        // The Layer-1 preagg cache the API router owns, the compile host an
-        // invocation on a workspace with nothing promoted asks for its lazy
-        // compile through, the revision resolver, the relay to the Factory and
-        // the function host (over the shared data plane and the usage sink), as
+        // The compile host an invocation on a workspace with nothing promoted
+        // asks for its lazy compile through, the revision resolver, the relay
+        // to the Factory and the function host (over the shared data plane and
+        // the Layer-1 preagg cache the API router owns), as
         // required router state: a mount without any of them does not compile.
         // `custom_apps_functions` runs `ctx.query` through the trait without
         // importing `data_plane::query`, and a function's `ctx.semantic`
@@ -856,11 +872,13 @@ pub(crate) fn outer(preagg_ctx: PreaggCacheCtx, drivers: &AgenticDrivers) -> Rou
         // `/api/projects/{id}/semantic-query`.
         .with_state(custom_apps_serve::ServeState::new(
             custom_apps_serve::ServeParts {
-                preagg: preagg_ctx,
                 compile: crate::runtime_host::compile_host(),
                 revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: custom_apps_function_relay(),
-                invoker: custom_apps_function_invoker(query_executor(drivers)),
+                invoker: custom_apps_function_invoker(custom_apps_function_hosts(
+                    query_executor(drivers),
+                    preagg_ctx,
+                )),
                 usage_counter: custom_apps_usage_counter(),
             },
         ))

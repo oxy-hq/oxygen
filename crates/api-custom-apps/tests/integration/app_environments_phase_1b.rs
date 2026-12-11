@@ -472,9 +472,8 @@ async fn a_queued_task_for_staging_is_refused_not_run() {
     let (app_id, ..) = two_environments(&t).await;
     let executor = AppFunctionTaskExecutor {
         db: t.db.clone(),
-        preagg: Default::default(),
-        executor: crate::query_executor(),
-        ports: crate::host_ports(),
+        hosts: crate::function_hosts(crate::query_executor()),
+        app_events: oxy_server::custom_apps_app_events_host(),
     };
     let assignment = TaskAssignment {
         task_id: "t1".into(),

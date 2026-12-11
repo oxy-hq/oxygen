@@ -26,6 +26,7 @@ use oxy_custom_apps_runtime::function_ctx::FUNCTION_MAX_ROWS;
 use oxy_custom_apps_runtime::function_ctx::FUNCTION_STREAM_MAX_ROWS;
 use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
 use oxy_custom_apps_runtime::function_host::{FunctionHost, RunGrants};
+use oxy_custom_apps_runtime::function_host_factory::Person;
 use oxy_custom_apps_runtime::host_error::{CapabilityArea, HostError};
 use oxy_custom_apps_runtime::sql_shape::db_query_summary;
 use oxy_surface_core::function_seam::{FunctionProjectContext, FunctionQueryExecutor};
@@ -45,6 +46,7 @@ mod env_guard;
 mod env_homes;
 mod events_op;
 mod events_regrant;
+pub mod factory;
 mod fallback_secrets;
 mod held_log;
 mod math_host;
@@ -242,7 +244,7 @@ pub struct ProjectFunctionHost {
     /// The person behind this run, when one is: what a call from it carries
     /// into the callee and is authorized as (`apps_op`). `None` for a
     /// background run, whose calls run as the system.
-    person: Option<apps_op::Person>,
+    person: Option<Person>,
     /// Whether this invocation has queued the table tracker after a write
     /// (`table_ops`): once is enough.
     table_nudged: std::sync::atomic::AtomicBool,
@@ -607,7 +609,7 @@ impl ProjectFunctionHost {
     }
 
     /// This host for a run a person started: its calls run as them.
-    pub fn with_person(mut self, person: Option<apps_op::Person>) -> Self {
+    pub fn with_person(mut self, person: Option<Person>) -> Self {
         self.person = person;
         self
     }

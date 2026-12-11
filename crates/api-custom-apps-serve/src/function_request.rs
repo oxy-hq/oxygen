@@ -25,7 +25,6 @@ use oxy_host_dispatch::custom_app_env_request::{
 use oxy_platform::db::establish_connection;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_surface_core::function_seam::{FunctionRequest, FunctionResponse, FunctionRuntime};
-use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use sea_orm::DatabaseConnection;
 use tracing::error;
 
@@ -55,8 +54,6 @@ pub struct FunctionCall<'a> {
     pub headers: &'a HeaderMap,
     pub body: &'a Bytes,
     pub function_name: &'a str,
-    /// The Layer-1 preagg cache a function's `ctx.semantic` reads through.
-    pub preagg: PreaggCacheCtx,
 }
 
 /// Runs a route call the serve route has authenticated and placed on this pod.
@@ -112,7 +109,6 @@ async fn invoke_function(
         uri,
         headers,
         body,
-        preagg,
     } = request;
     let environment = route_preflight(&method, &headers)?;
     let outcome = match authenticate_and_authorize(
@@ -149,7 +145,6 @@ async fn invoke_function(
         headers: &headers,
         body: &body,
         function_name,
-        preagg,
     };
     state.invoker.invoke(call).await
 }
@@ -258,7 +253,6 @@ impl Runtime {
 impl FunctionRuntime for Runtime {
     fn handle<'a>(&'a self, request: FunctionRequest<'a>) -> FunctionResponse<'a> {
         let state = ServeState::new(ServeParts {
-            preagg: request.preagg.clone(),
             compile: self.compile.clone(),
             revisions: self.revisions.clone(),
             relay: self.relay.clone(),

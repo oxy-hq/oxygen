@@ -171,8 +171,6 @@ async fn call_unfenced(agent: &Agent, environment: Option<&str>) -> StatusCode {
         uri: uri.parse().expect("a uri"),
         headers,
         body: axum::body::Bytes::from_static(b"{}"),
-        // The serve state's own: no preagg cache in a test process.
-        preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx::default(),
     };
     handle_function_request(request, state).await.status()
 }

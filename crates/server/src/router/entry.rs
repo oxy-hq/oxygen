@@ -313,7 +313,13 @@ pub async fn api_router_with_state(
     // them (depth agentic-4 B4b; a `SurfaceSeams` field before).
     let app_routes = layer_seam_extensions(
         public_router.merge(protected_routes).merge(camera_routes),
-        crate::custom_apps_seams::function_runtime(&agentic.drivers),
+        crate::custom_apps_seams::function_runtime(
+            &agentic.drivers,
+            PreaggCacheCtx {
+                cache: app_state.preagg_cache.clone(),
+                renewal_threshold_secs: app_state.preagg_renewal_threshold_secs,
+            },
+        ),
     );
 
     // External API surface (`/external/api`): curated routes, API-key-only

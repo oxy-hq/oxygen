@@ -35,7 +35,6 @@ use super::catalog::model::valid_segment;
 use super::catalog::platform::oxygen;
 use super::inbox_view::Links;
 use oxy_surface_core::function_seam::FunctionRuntime;
-use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 
 /// What tapping an action does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -112,10 +111,6 @@ pub async fn run(
     let answer = match plan {
         Plan::Open { url } => json!({ "ok": true, "result": null, "url": url }),
         Plan::Function(call) => {
-            let preagg = PreaggCacheCtx {
-                cache: state.caches.preagg_cache.clone(),
-                renewal_threshold_secs: state.caches.preagg_renewal_threshold_secs,
-            };
             // No runtime on this server (a composition that mounted none): the
             // function did not run, which is what a failed action says.
             let Some(Extension(runtime)) = runtime else {
@@ -123,7 +118,7 @@ pub async fn run(
                     "the function runtime is not available on this server".into(),
                 ));
             };
-            match invoke(&call, &headers, preagg, runtime.as_ref()).await {
+            match invoke(&call, &headers, runtime.as_ref()).await {
                 Outcome::Done(result) => json!({ "ok": true, "result": result, "url": null }),
                 other => return failed(other),
             }

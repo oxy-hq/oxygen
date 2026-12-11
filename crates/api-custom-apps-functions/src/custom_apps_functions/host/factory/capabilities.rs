@@ -1,13 +1,40 @@
 //! What a function may do: the fail-closed capability gates its manifest
 //! entry and its build grant, the same for a route call and a queued run.
-//! Split out of `custom_apps_functions/mod.rs` so that file stops growing.
+//! Read by the host factory from what the surface hands it
+//! (custom-apps functions split F3).
 
-use super::manifest_entry::{FunctionManifestEntry, ManifestEntryExt};
-use super::{host, pipeline, resolve_fetch_max_bytes};
+use crate::custom_apps_functions::host;
+pub(super) use crate::custom_apps_functions::manifest_entry::FunctionManifestEntry;
+use crate::custom_apps_functions::manifest_entry::ManifestEntryExt;
+
+/// Platform ceiling for a per-function `ctx.fetch` response cap. Ops-tunable
+/// so a tenant with unusually large source documents can be accommodated
+/// without a release — mirroring `OXY_CUSTOMER_APPS_STORAGE_MAX_UPLOAD_BYTES`,
+/// which the storage path has had all along. The two limits are the same class
+/// and it was an accident that only one of them was configurable.
+fn fetch_ceiling_bytes() -> u64 {
+    const DEFAULT_CEILING: u64 = 100 * 1024 * 1024;
+    std::env::var("OXY_CUSTOMER_APPS_FETCH_MAX_BYTES")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|n| *n > 0)
+        .unwrap_or(DEFAULT_CEILING)
+}
+
+/// `None` → the host's built-in default (10 MiB). A declared value is clamped to
+/// [`fetch_ceiling_bytes`], so a manifest cannot talk its way past the platform.
+fn resolve_fetch_max_bytes(entry: &FunctionManifestEntry) -> Option<u64> {
+    entry
+        .fetch
+        .as_ref()
+        .and_then(|f| f.max_response_bytes)
+        .filter(|n| *n > 0)
+        .map(|n| n.min(fetch_ceiling_bytes()))
+}
 
 /// The fail-closed capability gates `entry` grants, the same for a route call
 /// and a queued run.
-fn manifest_capabilities(
+pub(super) fn manifest_capabilities(
     entry: &FunctionManifestEntry,
     app: &entity::apps::Model,
     build: &entity::app_builds::Model,
@@ -19,17 +46,6 @@ fn manifest_capabilities(
         return withheld_from_an_install(declared, oltp);
     }
     declared
-}
-
-impl pipeline::PreparedRun {
-    /// [`manifest_capabilities`] for the run this prepared.
-    pub(super) fn capabilities(
-        &self,
-        entry: &FunctionManifestEntry,
-        app: &entity::apps::Model,
-    ) -> host::FunctionCapabilities {
-        manifest_capabilities(entry, app, &self.build, self.install_store.as_deref())
-    }
 }
 
 /// An install's `ctx.oltp`: the store named after its catalog app, never one
@@ -158,3 +174,7 @@ fn event_catalog_for(
     oxy_custom_apps_data::events::catalog::EventCatalog::from_manifest(build.manifest_json.as_ref())
         .unwrap_or_default()
 }
+
+#[cfg(test)]
+#[path = "fetch_cap_tests.rs"]
+mod fetch_cap_tests;

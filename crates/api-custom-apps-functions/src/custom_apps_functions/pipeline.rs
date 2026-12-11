@@ -86,6 +86,9 @@ pub(super) struct Admitted {
     /// artifacts: the catalog app, for an install.
     pub(super) builds_owner: Uuid,
     pub(super) manifest: FunctionManifestEntry,
+    /// The function's manifest entry as its row holds it, which the host
+    /// factory reads the run's capabilities from.
+    pub(super) manifest_json: Option<serde_json::Value>,
 }
 
 /// The build a run executes, and the app whose id keys its functions and
@@ -335,6 +338,7 @@ pub(super) async fn admit(
         build_id,
         builds_owner,
         manifest,
+        manifest_json: func_row.manifest_json,
     })
 }
 

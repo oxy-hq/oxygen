@@ -162,9 +162,8 @@ pub(crate) async fn run_task(
 pub(crate) async fn run_spec(db: &DatabaseConnection, spec: TaskSpec) -> TaskOutcome {
     let executor = AppFunctionTaskExecutor {
         db: db.clone(),
-        preagg: Default::default(),
-        executor: crate::query_executor(),
-        ports: crate::host_ports(),
+        hosts: crate::function_hosts(crate::query_executor()),
+        app_events: oxy_server::custom_apps_app_events_host(),
     };
     let id = Uuid::new_v4().to_string();
     let assignment = TaskAssignment {

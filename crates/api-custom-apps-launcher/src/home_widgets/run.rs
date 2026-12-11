@@ -16,7 +16,6 @@ use oxy_notifications_contracts::widgets::model::{ActionDef, Size, WidgetDef};
 use oxy_notifications_contracts::widgets::view::{self, View};
 use oxy_surface_core::function_answer::{Call, Outcome, call};
 use oxy_surface_core::function_seam::FunctionRuntime;
-use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 use sha2::{Digest, Sha256};
@@ -52,7 +51,6 @@ pub struct WidgetCard {
 /// What the caller's request carries into each call.
 pub struct Caller<'a> {
     pub headers: &'a HeaderMap,
-    pub preagg: PreaggCacheCtx,
     pub runtime: &'a dyn FunctionRuntime,
 }
 
@@ -78,12 +76,7 @@ pub async fn read(
     };
     let answered = tokio::time::timeout(
         VIEW_TIMEOUT,
-        call(
-            &function,
-            caller.headers,
-            caller.preagg.clone(),
-            caller.runtime,
-        ),
+        call(&function, caller.headers, caller.runtime),
     )
     .await;
     let (view, error) = match answered {
@@ -186,13 +179,7 @@ pub async fn press(app: &WidgetApp, press: &Press<'_>, caller: &Caller<'_>) -> P
         body: press.body(),
         idempotency_key: Some(press.idempotency_key()),
     };
-    let outcome = call(
-        &function,
-        caller.headers,
-        caller.preagg.clone(),
-        caller.runtime,
-    )
-    .await;
+    let outcome = call(&function, caller.headers, caller.runtime).await;
     pressed(outcome, press.widget, &app.url)
 }
 

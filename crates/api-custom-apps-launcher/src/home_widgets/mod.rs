@@ -23,7 +23,7 @@ pub mod viewer;
 
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
@@ -37,7 +37,6 @@ use oxy_notifications_contracts::widgets::view::{MAX_INPUT_BYTES, MAX_KEY_CHARS}
 use oxy_platform::db::establish_connection;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_surface_core::function_seam::FunctionRuntime;
-use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tracing::instrument;
@@ -111,7 +110,6 @@ impl ListResponse {
 /// `GET /api/home/widgets?org=<slug>`
 #[instrument(skip_all, fields(org = %q.org))]
 pub async fn list(
-    State(preagg): State<PreaggCacheCtx>,
     runtime: Option<Extension<Arc<dyn FunctionRuntime>>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Query(q): Query<ListQuery>,
@@ -145,7 +143,6 @@ pub async fn list(
     let drawn = without(drawn, |p| home.prefs.hidden.contains(&p.key(&entries)));
     let caller = Caller {
         headers: &headers,
-        preagg,
         runtime: runtime.as_ref(),
     };
     // Built up front, not mapped inside the stream: a closure over borrowed
@@ -265,7 +262,6 @@ pub struct PressBody {
 /// `POST /api/home/widgets/{app_id}/{widget}/actions/{action}`
 #[instrument(skip_all, fields(app = %app_id, widget = %widget, action = %action))]
 pub async fn press(
-    State(preagg): State<PreaggCacheCtx>,
     runtime: Option<Extension<Arc<dyn FunctionRuntime>>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path((app_id, widget, action)): Path<(Uuid, String, String)>,
@@ -305,7 +301,6 @@ pub async fn press(
     };
     let caller = Caller {
         headers: &headers,
-        preagg,
         runtime: runtime.as_ref(),
     };
     let press = Press {

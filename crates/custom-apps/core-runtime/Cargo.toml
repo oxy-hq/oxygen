@@ -17,6 +17,8 @@ agentic-core = { workspace = true }
 entity = { workspace = true }
 # The kernel SQL rules the environment policy's SQL fences apply.
 oxy-sql-rules = { workspace = true }
+# `Caller`, the person a function run is for (`function_host_factory::Person`).
+oxy-authz = { workspace = true }
 oxy-shared = { workspace = true }
 
 async-trait = { workspace = true }
