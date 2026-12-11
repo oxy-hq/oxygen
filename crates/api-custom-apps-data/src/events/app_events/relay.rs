@@ -147,7 +147,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use oxy_custom_apps::platform_access::PlatformActionSpecs;
+use oxy_access::platform_access::PlatformActionSpecs;
 use oxy_custom_apps::sandbox_activity::is_past_idle_expiry;
 use oxy_custom_apps_data::event_store::is_relayed;
 use oxy_custom_apps_data::event_store::subscriptions::{Listener, listeners};

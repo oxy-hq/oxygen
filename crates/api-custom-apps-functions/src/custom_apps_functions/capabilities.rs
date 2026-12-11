@@ -94,7 +94,7 @@ fn declared_capabilities(
         source_upload_pipelines: entry
             .oxygen
             .as_ref()
-            .map(oxy_custom_apps::platform_access::PlatformActionSpecs::pipelines)
+            .map(oxy_access::platform_access::PlatformActionSpecs::pipelines)
             .unwrap_or_default(),
         storage_read: entry.storage_read(),
         storage_write: entry.storage_write(),

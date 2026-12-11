@@ -116,7 +116,10 @@ fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> Router {
         )
         .merge(oxy_api_github::routes(platform.clone()))
         .merge(oxy_api_frontline::routes(platform.clone(), app_caches()))
-        .merge(oxy_api_identity::routes(platform.clone()))
+        .merge(oxy_api_identity::routes(
+            platform.clone(),
+            std::sync::Arc::new(oxy_custom_apps::env_resolve::PointerLiveBuilds),
+        ))
         .merge(oxy_api_operating_graph::routes(platform.clone()))
         .merge(oxy_api_threads::routes())
         .merge(oxy_api_workspaces::routes(platform.clone()))
@@ -137,6 +140,7 @@ fn state_built_api_surfaces() -> Router {
         oxy_api_notifications::NotificationsState {
             caches: oxy_surface_core::sub_states::SemanticCaches::from_ref(&state),
             run_queue: oxy_server::runtime_host::run_queue(),
+            live_builds: std::sync::Arc::new(oxy_custom_apps::env_resolve::PointerLiveBuilds),
         },
     ))
 }

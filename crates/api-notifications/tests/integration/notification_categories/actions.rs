@@ -2,8 +2,8 @@
 //! as the caller, or a refusal — read against the catalogue the notification
 //! is read against today.
 
+use crate::with_live::actions::{Plan, Refused, plan};
 use oxy_api_notifications::action_call::FunctionCall;
-use oxy_api_notifications::actions::{Plan, Refused, plan};
 use oxy_api_notifications::inbox_view::Links;
 use serde_json::json;
 

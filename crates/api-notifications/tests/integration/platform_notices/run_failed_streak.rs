@@ -3,9 +3,9 @@
 //! them a day later with how long it has been failing. A success ends the
 //! streak; a cancel neither ends nor starts one; each source has its own.
 
+use crate::with_live::inbox_view;
 use chrono::{DateTime, Duration, SubsecRound, Utc};
 use entity::workspaces::WorkspaceStatus;
-use oxy_api_notifications::inbox_view;
 use oxy_api_notifications::platform::run_failed::notify_run_failed;
 use oxy_notifications::platform::kinds::RUN_FAILED;
 use sea_orm::{ConnectionTrait, DatabaseConnection, Statement};

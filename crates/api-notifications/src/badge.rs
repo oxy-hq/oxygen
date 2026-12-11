@@ -12,7 +12,7 @@
 //! kinds-per-app to learn two numbers.
 
 use axum::Json;
-use axum::extract::Query;
+use axum::extract::{Query, State};
 use axum::http::StatusCode;
 use entity::notifications;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
@@ -23,6 +23,7 @@ use serde::Serialize;
 use tracing::instrument;
 use uuid::Uuid;
 
+use super::catalog::live::LiveBuildsPort;
 use super::filter::FilterParams;
 use super::stream::operations_kinds;
 
@@ -53,6 +54,7 @@ pub struct AppUnread {
 /// `GET /api/notifications/unread` — Oxy's database only.
 #[instrument(skip_all)]
 pub async fn unread(
+    State(live): State<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Query(q): Query<FilterParams>,
 ) -> Result<Json<UnreadResponse>, StatusCode> {
@@ -62,7 +64,7 @@ pub async fn unread(
     // The filter reads catalogues (Oxy's database) for a category, never an
     // org's store.
     let groups = q
-        .resolve(&db)
+        .resolve(&db, &live)
         .await?
         .apply(notifications::Entity::find(), &user)
         .filter(notifications::Column::ReadAt.is_null())

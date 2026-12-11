@@ -1,7 +1,7 @@
 //! `GET /api/notifications/catalog`: which sources a person sees, the tree
 //! under each, and the mutes and unread counts at every node.
 
-use oxy_api_notifications::catalog::handler::catalog_for;
+use crate::with_live::handler::catalog_for;
 use oxy_api_notifications::delivery::Channel;
 use oxy_api_notifications::scope_mutes;
 use oxy_api_notifications::settings::model::Node;
@@ -47,7 +47,14 @@ async fn notification_categories_the_catalogue_lists_each_source_as_a_tree() {
         )
         .await
         .expect("kind mute");
-        let mute = scope_mutes::set(db, me, Some(w.app.id), "operations", Channel::Slack, true);
+        let mute = scope_mutes::set(
+            crate::with_live::reads(db),
+            me,
+            Some(w.app.id),
+            "operations",
+            Channel::Slack,
+            true,
+        );
         mute.await.expect("category mute");
 
         let catalog = catalog_for(db, me).await.expect("catalogue");

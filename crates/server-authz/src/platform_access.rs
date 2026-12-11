@@ -15,6 +15,12 @@
 //! approval exists. This module is the one reader of those blocks: the runtime
 //! reads a function's own entry with it, and the approval page reads every
 //! function of the live build with it, so the two cannot disagree.
+//!
+//! Here, in `oxy-access`, beside the closed vocabulary it is keyed by
+//! (`oxy_authz::Action`'s app actions): the custom-apps surfaces and
+//! identity's approval page both read it, and neither needs the custom-apps
+//! core for it (custom-apps contracts PR 3; it was `oxy-custom-apps`'
+//! `platform_access` until then).
 
 use std::collections::{BTreeMap, BTreeSet};
 

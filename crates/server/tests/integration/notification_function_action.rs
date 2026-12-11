@@ -230,37 +230,40 @@ async fn tap(user: &AuthenticatedUser, id: Uuid, credential: &str) -> (StatusCod
         "authorization",
         HeaderValue::from_str(credential).expect("header"),
     );
-    let response: Response = actions::run(
-        State(
-            <oxy_surface_core::sub_states::SemanticCaches as axum::extract::FromRef<_>>::from_ref(
-                &state(),
-            ),
-        ),
-        // The runtime the composition root hands `oxy-app`: the real one, over the
-        // same data-plane executor production uses.
-        Some(axum::Extension(std::sync::Arc::new(
-            oxy_server::custom_apps_serve_door::serve::function_request::Runtime::new(
-                oxy_server::runtime_host::compile_host(),
-                oxy_compile_runtime::compiled_revisions(),
-                crate::function_relay(),
-                crate::function_invoker(std::sync::Arc::new(
-                    oxy_server::surface_contexts::custom_apps::DataPlaneQueryExecutor::new(
-                        oxy_server::runtime_host::runtime_host(),
-                        // Detached driver ports: nothing here seeds an Airway run.
-                        oxy_server::agentic_surface::detached_drivers().airway,
-                    ),
-                )),
-                oxy_server::custom_apps_usage_counter(),
-            ),
+    let response: Response =
+        actions::run(
+            State(oxy_api_notifications::NotificationsState {
+                caches: <oxy_surface_core::sub_states::SemanticCaches as axum::extract::FromRef<
+                    _,
+                >>::from_ref(&state()),
+                run_queue: oxy_server::runtime_host::run_queue(),
+                live_builds: std::sync::Arc::new(oxy_custom_apps::env_resolve::PointerLiveBuilds),
+            }),
+            // The runtime the composition root hands `oxy-app`: the real one, over the
+            // same data-plane executor production uses.
+            Some(axum::Extension(std::sync::Arc::new(
+                oxy_server::custom_apps_serve_door::serve::function_request::Runtime::new(
+                    oxy_server::runtime_host::compile_host(),
+                    oxy_compile_runtime::compiled_revisions(),
+                    crate::function_relay(),
+                    crate::function_invoker(std::sync::Arc::new(
+                        oxy_server::surface_contexts::custom_apps::DataPlaneQueryExecutor::new(
+                            oxy_server::runtime_host::runtime_host(),
+                            // Detached driver ports: nothing here seeds an Airway run.
+                            oxy_server::agentic_surface::detached_drivers().airway,
+                        ),
+                    )),
+                    oxy_server::custom_apps_usage_counter(),
+                ),
+            )
+                as std::sync::Arc<
+                    dyn oxy_surface_core::function_seam::FunctionRuntime,
+                >)),
+            AuthenticatedUserExtractor(user.clone()),
+            Path((id, "ack".to_string())),
+            headers,
         )
-            as std::sync::Arc<
-                dyn oxy_surface_core::function_seam::FunctionRuntime,
-            >)),
-        AuthenticatedUserExtractor(user.clone()),
-        Path((id, "ack".to_string())),
-        headers,
-    )
-    .await;
+        .await;
     let status = response.status();
     let bytes = axum::body::to_bytes(response.into_body(), usize::MAX)
         .await

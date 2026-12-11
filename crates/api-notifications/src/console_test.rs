@@ -24,20 +24,21 @@
 //! index decides, so replicas need no lock.
 //!
 //! The routes are this surface's but sit in the staff console: [`console_routes`]
-//! is built by `oxy-server` and handed to `oxy_api_custom_apps::routes`, which
+//! is built by `oxy-server`, which hands it the custom-apps `LiveBuilds` port
+//! (which build is live), and handed to `oxy_api_custom_apps::routes`, which
 //! merges it inside the console's guard stack (`/customer-apps`), where these
 //! routes always were, so the guards and their order are unchanged. They were
 //! `oxy-api-custom-apps`' `admin::apps::test_notification` until the
 //! notifications contracts (PR4); here they read the catalogue and write the
 //! inbox with this crate's own adapters, so no port carries either.
 
-use axum::Json;
 use axum::Router;
 use axum::body::Bytes;
 use axum::extract::Path;
 use axum::http::{HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use axum::{Extension, Json};
 use chrono::{DateTime, Utc};
 use entity::{apps, notification_sends};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
@@ -55,12 +56,13 @@ use oxy_notifications::send::{AppRef, Outgoing, SendError, key_hash, send};
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 
 use crate::catalog;
+use crate::catalog::live::{CatalogReads, LiveBuildsPort};
 use crate::inbox_store::OltpInbox;
 
 /// The console routes, relative to `/customer-apps`: handed to
 /// `oxy_api_custom_apps::routes` by `oxy-server` and merged inside the
 /// console's guard stack. They take no router state.
-pub fn console_routes<S>() -> Router<S>
+pub fn console_routes<S>(live: LiveBuildsPort) -> Router<S>
 where
     S: Clone + Send + Sync + 'static,
 {
@@ -70,6 +72,8 @@ where
         // reads and a queued delivery — FleetOk, like the rest of the console.
         .route("/{id}/notification-kinds", get(list_kinds))
         .route("/{id}/notification-test", post(send_test_notification))
+        // Which build is live, for both: the handlers read it as an `Extension`.
+        .layer(axum::Extension(live))
 }
 
 /// One kind of an app's live catalogue: what the console shows and what its
@@ -96,9 +100,10 @@ impl KindSummary {
 /// order. An app with no live build has none.
 pub async fn live_kinds(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     app: &apps::Model,
 ) -> Result<Vec<KindSummary>, DbErr> {
-    let catalogue = catalog::live::load(db, app).await?;
+    let catalogue = catalog::live::load(db, live, app).await?;
     Ok(summaries(&catalogue))
 }
 
@@ -173,13 +178,14 @@ pub enum TestOutcome {
 /// app's live kinds ([`live_kinds`]) and writing its inbox row through the
 /// inbox port's one adapter, [`OltpInbox`] (`ctx.notify`'s writer too).
 pub async fn send_test(
-    db: &DatabaseConnection,
+    reads: CatalogReads<'_>,
     user_id: Uuid,
     app: &apps::Model,
     kind: &str,
     now: DateTime<Utc>,
 ) -> Result<TestOutcome, SendError> {
-    let kinds = live_kinds(db, app).await?;
+    let db = reads.db;
+    let kinds = live_kinds(db, reads.live, app).await?;
     let Some(info) = kinds.into_iter().find(|k| k.kind == kind) else {
         return Ok(TestOutcome::UnknownKind);
     };
@@ -302,6 +308,7 @@ pub fn parse(raw: &[u8]) -> Result<String, &'static str> {
 /// `GET /api/customer-apps/{id}/notification-kinds`
 #[instrument(skip_all, fields(app = %id, user = %user.id))]
 pub async fn list_kinds(
+    Extension(live): Extension<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path(id): Path<Uuid>,
 ) -> Response {
@@ -313,7 +320,7 @@ pub async fn list_kinds(
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(e) => return internal(e.into()),
     };
-    let kinds = match live_kinds(&db, &app).await {
+    let kinds = match live_kinds(&db, &live, &app).await {
         Ok(kinds) => kinds,
         Err(e) => return internal(e.into()),
     };
@@ -328,6 +335,7 @@ pub async fn list_kinds(
 #[instrument(skip_all, fields(app = %id, user = %user.id))]
 pub async fn send_test_notification(
     _: RefuseSandboxAgent,
+    Extension(live): Extension<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path(id): Path<Uuid>,
     raw: Bytes,
@@ -344,7 +352,11 @@ pub async fn send_test_notification(
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(e) => return internal(e.into()),
     };
-    let sent = send_test(&db, user.id, &app, &kind, Utc::now());
+    let reads = CatalogReads {
+        db: &db,
+        live: &live,
+    };
+    let sent = send_test(reads, user.id, &app, &kind, Utc::now());
     match sent.await {
         Ok(TestOutcome::Sent { id }) => Json(json!({ "id": id, "kind": kind })).into_response(),
         Ok(TestOutcome::UnknownKind) => refuse(StatusCode::BAD_REQUEST, "unknown_kind"),

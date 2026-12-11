@@ -20,6 +20,7 @@ use uuid::Uuid;
 use super::model::Node;
 use super::patch::{PatchError, present};
 use super::store;
+use crate::catalog::live::LiveBuildsPort;
 use crate::catalog::model::{Level, is_within, valid_path};
 use crate::catalog::platform::oxygen;
 use crate::catalog::source::{KindInfo, SourceCatalogue};
@@ -130,6 +131,7 @@ struct Source {
 /// its own nodes.
 pub(super) async fn prepare(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &AuthenticatedUser,
     patches: &[NodePatch],
 ) -> Result<Vec<Change>, PatchError> {
@@ -144,7 +146,7 @@ pub(super) async fn prepare(
         let source = match sources.entry(change.app) {
             Entry::Occupied(known) => known.into_mut(),
             Entry::Vacant(slot) => slot.insert(
-                load(db, user, change.app)
+                load(db, live, user, change.app)
                     .await?
                     .ok_or(PatchError::BadRequest("unknown_node"))?,
             ),
@@ -178,6 +180,7 @@ pub(super) async fn write(
 /// that does not exist — the same answer for each.
 async fn load(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &AuthenticatedUser,
     app: Option<Uuid>,
 ) -> Result<Option<Source>, DbErr> {
@@ -195,7 +198,7 @@ async fn load(
             if !crate::preferences::may_be_told_by(db, user.id, &app).await? {
                 return Ok(None);
             }
-            crate::catalog::live::load(db, &app).await?
+            crate::catalog::live::load(db, live, &app).await?
         }
     };
     let mut known = crate::scope_mutes::received_kinds(db, user.id, app).await?;

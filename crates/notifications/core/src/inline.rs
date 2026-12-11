@@ -21,7 +21,10 @@ use async_trait::async_trait;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-/// Delivers one send now and describes what happened, for the caller's log.
+/// The transport: delivers one send now and describes what happened, for the
+/// caller's log. A value, not a bare function, so it carries the ports delivery
+/// goes through (the Slack DM port, and the custom-apps `LiveBuilds` port,
+/// which says which build's catalogue describes an app's send).
 #[async_trait]
 pub trait InlineDeliver: Send + Sync {
     async fn deliver(&self, db: &DatabaseConnection, send_id: Uuid) -> String;

@@ -24,18 +24,18 @@ use entity::{apps, notifications, organizations};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::AuthenticatedUser;
 use oxy_platform::db::establish_connection;
-use sea_orm::{DatabaseConnection, EntityTrait};
+use sea_orm::EntityTrait;
 use serde_json::{Value, json};
 use tracing::instrument;
 use uuid::Uuid;
 
 use super::action_call::{FunctionCall, Outcome, invoke};
+use super::catalog::live::CatalogReads;
 use super::catalog::model::valid_segment;
 use super::catalog::platform::oxygen;
 use super::inbox_view::Links;
 use oxy_surface_core::function_seam::FunctionRuntime;
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
-use oxy_surface_core::sub_states::SemanticCaches;
 
 /// What tapping an action does.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -84,7 +84,7 @@ impl IntoResponse for Refused {
 /// `POST /api/notifications/{id}/actions/{action_id}`
 #[instrument(skip_all, fields(id = %id, action = %action_id))]
 pub async fn run(
-    State(caches): State<SemanticCaches>,
+    State(state): State<crate::NotificationsState>,
     runtime: Option<Extension<std::sync::Arc<dyn FunctionRuntime>>>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path((id, action_id)): Path<(Uuid, String)>,
@@ -101,7 +101,11 @@ pub async fn run(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let links = Links::for_request(&headers);
-    let (row, plan) = match plan(&db, &user, id, &action_id, &links).await {
+    let reads = CatalogReads {
+        db: &db,
+        live: &state.live_builds,
+    };
+    let (row, plan) = match plan(reads, &user, id, &action_id, &links).await {
         Ok(planned) => planned,
         Err(refused) => return refused.into_response(),
     };
@@ -109,8 +113,8 @@ pub async fn run(
         Plan::Open { url } => json!({ "ok": true, "result": null, "url": url }),
         Plan::Function(call) => {
             let preagg = PreaggCacheCtx {
-                cache: caches.preagg_cache.clone(),
-                renewal_threshold_secs: caches.preagg_renewal_threshold_secs,
+                cache: state.caches.preagg_cache.clone(),
+                renewal_threshold_secs: state.caches.preagg_renewal_threshold_secs,
             };
             // No runtime on this server (a composition that mounted none): the
             // function did not run, which is what a failed action says.
@@ -177,7 +181,7 @@ fn failed(outcome: Outcome) -> Response {
 /// Resolve what tapping `action_id` on notification `id` does, for `user`.
 /// The notification row comes back with it, to be marked read.
 pub async fn plan(
-    db: &DatabaseConnection,
+    CatalogReads { db, live }: CatalogReads<'_>,
     user: &AuthenticatedUser,
     id: Uuid,
     action_id: &str,
@@ -192,7 +196,7 @@ pub async fn plan(
     if !valid_segment(action_id) {
         return Err(Refused::NotFound);
     }
-    let mut items = super::inbox_view::items(db, vec![row.clone()])
+    let mut items = super::inbox_view::items(db, live, vec![row.clone()])
         .await
         .map_err(|_| Refused::Internal)?;
     links.apply(&mut items);
@@ -216,7 +220,7 @@ pub async fn plan(
         .await
         .map_err(|_| Refused::Internal)?
         .ok_or_else(not_declared)?;
-    let catalogue = super::catalog::live::load(db, &app)
+    let catalogue = super::catalog::live::load(db, live, &app)
         .await
         .map_err(|_| Refused::Internal)?;
     let action = catalogue

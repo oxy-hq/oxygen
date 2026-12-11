@@ -7,10 +7,10 @@
 //! Bodies are read as bytes so a malformed one answers the contract's
 //! `{ "error" }`, and an id that is not a UUID names nothing: 404.
 
-use axum::Json;
 use axum::body::Bytes;
 use axum::extract::{Path, Query};
 use axum::http::StatusCode;
+use axum::{Extension, Json};
 use oxy_authn::ExtendTo;
 use oxy_authn::extractor::SessionOnly;
 use oxy_authn::token::account_access::{
@@ -28,7 +28,7 @@ use super::dto::{
 };
 use super::inventory::InventoryQuery;
 use super::oidc_issuers::{self, CreateIssuerBody};
-use super::oxygen_access::{AppAccessDto, AppAccessList, ApproveBody};
+use super::oxygen_access::{AppAccessDto, AppAccessList, ApproveBody, Reads};
 use super::token_policy::{self, TokenPolicyDto};
 use super::{
     ManageApiAccess, ManagesServiceAccounts, ManagesTokenPolicy, RevokesTokenGrants,
@@ -429,19 +429,29 @@ pub async fn put_token_policy(
 /// List the org's custom apps that ask for platform actions, and their approval
 pub async fn list_oxygen_access(
     OrgAdminFor(ctx, _): ViewsTokenInventory,
+    Extension(live): crate::LiveBuildsExt,
 ) -> Result<Json<AppAccessList>, TokenError> {
     let db = establish_connection().await?;
-    Ok(Json(oxygen_access::list(&db, ctx.org.id).await?))
+    let reads = Reads {
+        db: &db,
+        live: &live,
+    };
+    Ok(Json(oxygen_access::list(reads, ctx.org.id).await?))
 }
 
 /// One custom app's platform access in the org, for the approval page
 pub async fn get_oxygen_access(
     OrgAdminFor(ctx, _): ViewsTokenInventory,
+    Extension(live): crate::LiveBuildsExt,
     Path((_org_id, app_id)): Path<(Uuid, String)>,
 ) -> Result<Json<AppAccessDto>, TokenError> {
     let app_id = token_id(&app_id)?;
     let db = establish_connection().await?;
-    Ok(Json(oxygen_access::get(&db, ctx.org.id, app_id).await?))
+    let reads = Reads {
+        db: &db,
+        live: &live,
+    };
+    Ok(Json(oxygen_access::get(reads, ctx.org.id, app_id).await?))
 }
 
 /// Approve platform actions a custom app's live build asks for
@@ -449,7 +459,8 @@ pub async fn approve_oxygen_access(
     OrgAdminFor(ctx, _): ManagesServiceAccounts,
     _: Session,
     actor: RequestActor,
-    Path((_org_id, app_id)): Path<(Uuid, String)>,
+    // Which build is live, with the app it is asked for.
+    (Extension(live), Path((_org_id, app_id))): (crate::LiveBuildsExt, Path<(Uuid, String)>),
     body: Bytes,
 ) -> Result<Json<AppAccessDto>, TokenError> {
     let app_id = token_id(&app_id)?;
@@ -459,8 +470,12 @@ pub async fn approve_oxygen_access(
         parse(&body)?
     };
     let db = establish_connection().await?;
+    let reads = Reads {
+        db: &db,
+        live: &live,
+    };
     Ok(Json(
-        oxygen_access::approve(&db, &actor, ctx.org.id, app_id, body).await?,
+        oxygen_access::approve(reads, &actor, ctx.org.id, app_id, body).await?,
     ))
 }
 
@@ -469,11 +484,16 @@ pub async fn revoke_oxygen_access(
     OrgAdminFor(ctx, _): ManagesServiceAccounts,
     _: Session,
     actor: RequestActor,
+    Extension(live): crate::LiveBuildsExt,
     Path((_org_id, app_id)): Path<(Uuid, String)>,
 ) -> Result<Json<AppAccessDto>, TokenError> {
     let app_id = token_id(&app_id)?;
     let db = establish_connection().await?;
+    let reads = Reads {
+        db: &db,
+        live: &live,
+    };
     Ok(Json(
-        oxygen_access::revoke(&db, &actor, ctx.org.id, app_id).await?,
+        oxygen_access::revoke(reads, &actor, ctx.org.id, app_id).await?,
     ))
 }

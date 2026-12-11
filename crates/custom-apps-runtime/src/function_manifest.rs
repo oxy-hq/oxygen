@@ -6,7 +6,7 @@
 //! Down from `oxy-api-custom-apps` (`custom_apps_functions::manifest_entry`)
 //! in custom-apps split C6-prep, so the function runtime, the environment
 //! schedules and the app events read one parse. The `oxygen` block's type is
-//! `oxy-custom-apps`' (`platform_access::PlatformActionSpecs`), which this
+//! `oxy-access`' (`platform_access::PlatformActionSpecs`), which this
 //! crate may not name, so it is the [`FunctionManifestEntry`] type parameter:
 //! every reader names that type, and the same struct accepts and rejects the
 //! same manifests. [`function_task_policy`] and [`function_webhook_contract`]
@@ -141,7 +141,7 @@ pub struct FunctionManifestEntry<Oxygen> {
     /// it calls under `ctx.oxygen` (`"frontline": { "devices": "manage" }`,
     /// `"sourceUploads": { "pipelines": [...] }`). Asks, never grants: an org admin approves it
     /// (`oxy_authn::token::app_access`), and the host refuses the op until
-    /// then. Read by `oxy_custom_apps::platform_access`, the one reader the
+    /// then. Read by `oxy_access::platform_access`, the one reader the
     /// approval page also uses.
     #[serde(default)]
     pub oxygen: Option<Oxygen>,

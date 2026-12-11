@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use entity::app_platform_grants;
+use oxy_access::platform_access::{Asked, declared, describe};
 use oxy_authz::Action;
-use oxy_custom_apps::platform_access::{Asked, declared, describe};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;

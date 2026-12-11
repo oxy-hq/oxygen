@@ -14,6 +14,7 @@
 //! request time (`crate::stream::operations_kinds`), so adding a kind to the
 //! platform table puts it in the right stream with no edit here.
 
+use crate::catalog::live::LiveBuildsPort;
 use axum::http::StatusCode;
 use entity::{apps, notifications};
 use sea_orm::{ColumnTrait, Condition, DatabaseConnection, EntityTrait, QueryFilter};
@@ -77,7 +78,11 @@ impl FilterParams {
     /// `400` for a malformed parameter or a `category` without a `source`.
     /// A well-formed path the source does not have matches nothing, the way
     /// any filter does.
-    pub async fn resolve(&self, db: &DatabaseConnection) -> Result<Filter, StatusCode> {
+    pub async fn resolve(
+        &self,
+        db: &DatabaseConnection,
+        live: &LiveBuildsPort,
+    ) -> Result<Filter, StatusCode> {
         let source = match self.source.as_deref() {
             None => None,
             Some("oxygen") => Some(SourceSel::Oxygen),
@@ -100,7 +105,7 @@ impl FilterParams {
                 if !(path == GENERAL || valid_path(path)) {
                     return Err(StatusCode::BAD_REQUEST);
                 }
-                let catalogue = catalogue_of(db, source)
+                let catalogue = catalogue_of(db, live, source)
                     .await
                     .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
                 Some(catalogue.kinds_in_scope(path))
@@ -127,12 +132,13 @@ impl FilterParams {
 
 async fn catalogue_of(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     source: SourceSel,
 ) -> Result<SourceCatalogue, sea_orm::DbErr> {
     match source {
         SourceSel::Oxygen => Ok(oxygen()),
         SourceSel::App(id) => match apps::Entity::find_by_id(id).one(db).await? {
-            Some(app) => super::catalog::live::load(db, &app).await,
+            Some(app) => super::catalog::live::load(db, live, &app).await,
             // No such app: nothing of it is in anybody's inbox either.
             None => Ok(super::catalog::live::from_manifest(None)),
         },

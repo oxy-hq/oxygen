@@ -7,7 +7,7 @@
 //! for.
 
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use entity::notifications;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use tracing::instrument;
 use uuid::Uuid;
 
+use super::catalog::live::LiveBuildsPort;
 use super::filter::FilterParams;
 use super::inbox_view::{InboxItem, Links};
 
@@ -78,6 +79,7 @@ pub struct InboxResponse {
 /// `GET /api/notifications`
 #[instrument(skip_all)]
 pub async fn list(
+    State(live): State<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Query(q): Query<InboxQuery>,
     headers: HeaderMap,
@@ -85,7 +87,7 @@ pub async fn list(
     let db = establish_connection()
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    page(&db, &user, &q, &Links::for_request(&headers))
+    page(&db, &live, &user, &q, &Links::for_request(&headers))
         .await
         .map(Json)
 }
@@ -94,6 +96,7 @@ pub async fn list(
 /// service extension that fetches what a content-free push was about.
 #[instrument(skip_all, fields(id = %id))]
 pub async fn one(
+    State(live): State<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Path(id): Path<Uuid>,
     headers: HeaderMap,
@@ -101,7 +104,7 @@ pub async fn one(
     let db = establish_connection()
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    item(&db, &user, id, &Links::for_request(&headers))
+    item(&db, &live, &user, id, &Links::for_request(&headers))
         .await
         .map(Json)
 }
@@ -110,11 +113,12 @@ pub async fn one(
 /// `before` cursor never skips or repeats an item.
 pub async fn page(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &AuthenticatedUser,
     q: &InboxQuery,
     links: &Links,
 ) -> Result<InboxResponse, StatusCode> {
-    let filter = q.filter().resolve(db).await?;
+    let filter = q.filter().resolve(db, live).await?;
     let unread = filter
         .apply(notifications::Entity::find(), user)
         .filter(notifications::Column::ReadAt.is_null())
@@ -147,7 +151,7 @@ pub async fn page(
     };
     // What each one says is in its org's own store; the count above never
     // reads it.
-    let mut items = super::inbox_view::items(db, rows)
+    let mut items = super::inbox_view::items(db, live, rows)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     links.apply(&mut items);
@@ -185,12 +189,13 @@ async fn older_than(
 /// an org the request's token does not reach, which the list leaves out too.
 pub async fn item(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &AuthenticatedUser,
     id: Uuid,
     links: &Links,
 ) -> Result<InboxItem, StatusCode> {
     let row = mine(db, user, id).await?;
-    let mut items = super::inbox_view::items(db, vec![row])
+    let mut items = super::inbox_view::items(db, live, vec![row])
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     links.apply(&mut items);

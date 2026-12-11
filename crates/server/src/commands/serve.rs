@@ -84,6 +84,7 @@ impl BootHost for ServeComposition {
             Some(hooks) if !(hooks.install)(
                 crate::runtime_host::run_queue(),
                 crate::slack_ports::slack_direct_messages(),
+                crate::custom_apps_contract_ports::live_builds(),
             )
         ))
     }

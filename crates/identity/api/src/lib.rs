@@ -85,10 +85,12 @@ use oxy_access::PlatformDatabase;
 use oxy_access::org_context::org_middleware;
 use oxy_authz::Action;
 use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
+use oxy_custom_apps_contracts::live_builds::LiveBuilds;
 use oxy_observability::ObservabilityHandle;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use oxy_surface_core::seams::{AdminSection, GlobalTickSeam, TickPass};
 use oxy_surface_core::sub_states::ServeProfile;
+use sea_orm::{DatabaseConnection, DbErr};
 
 use org_api_access::handlers as org_handlers;
 use user_tokens::{
@@ -103,13 +105,23 @@ use user_tokens::{
 /// port the org guards (`OrgAdminFor`, `OrgAdmin`) read their facts through, is
 /// the one piece of router state the handlers take. It is applied here, so the
 /// router never names `AppState`; `org_middleware` is mounted with the same
-/// port.
-pub fn routes(platform: PlatformDatabase) -> Router {
+/// port. `live` is the custom-apps `LiveBuilds` port the org's Apps tab
+/// (`oxygen-access`) reads which build is live through.
+pub fn routes(platform: PlatformDatabase, live: LiveBuildsPort) -> Router {
     token_routes()
         .merge(session_routes())
-        .merge(org_routes(&platform))
+        .merge(org_routes(&platform, live))
         .with_state(platform)
 }
+
+/// The custom-apps `LiveBuilds` port (which build production runs, per app)
+/// over Oxy's database: what the org's Apps tab reads an app's live manifest
+/// by. `oxy-server`'s one implementation, handed to [`routes`].
+pub type LiveBuildsPort = Arc<dyn LiveBuilds<DatabaseConnection, Error = DbErr>>;
+
+/// The [`LiveBuildsPort`] as a handler takes it ([`routes`] layers it on the
+/// org's API-access routes).
+pub(crate) type LiveBuildsExt = axum::Extension<LiveBuildsPort>;
 
 /// The session's own two routes, from `build_global_routes`: logging out, and
 /// the mobile app's sign-in approval (the same session-only approval `oxyc
@@ -186,9 +198,12 @@ fn token_routes() -> Router<PlatformDatabase> {
 ///
 /// Behind `org_middleware`, which inserts the `OrgContext` `OrgAdminFor` reads,
 /// as these routes were inside oxy-app's `build_org_routes`.
-fn org_routes(platform: &PlatformDatabase) -> Router<PlatformDatabase> {
+fn org_routes(platform: &PlatformDatabase, live: LiveBuildsPort) -> Router<PlatformDatabase> {
     Router::new()
-        .nest("/orgs/{org_id}", org_api_access_routes())
+        .nest(
+            "/orgs/{org_id}",
+            org_api_access_routes().layer(axum::Extension(live)),
+        )
         .layer(from_fn_with_state(platform.clone(), org_middleware))
 }
 

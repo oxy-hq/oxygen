@@ -16,7 +16,9 @@ edition.workspace = true
 # renderer and the mailer are oxy-surface-core's.
 oxy-surface-core = { workspace = true }        # AppState, the notification write path, emails
 oxy-notifications = { workspace = true }  # the notifications domain this surface serves (domain S2)
-oxy-custom-apps = { workspace = true }     # an app's environments and live build
+# Which build production runs, per app: the custom-apps `LiveBuilds` port,
+# which oxy-server hands in (custom-apps contracts PR 3).
+oxy-custom-apps-contracts = { workspace = true }
 oxy-oltp = { workspace = true }            # the org's inbox store
 oxy-host-dispatch = { workspace = true }  # the notifications `AppHosts` port's adapter (domain S2)
 # The Slack domain's DM port (Slack contracts PR1): who a recipient is in Slack,
@@ -80,6 +82,9 @@ oxy-airlayer-compat = { workspace = true }
 oxy-cameras = { workspace = true }
 tempfile = { workspace = true }
 oxy-test-utils = { workspace = true }      # the harness takes its Postgres from here
+# The integration fixture moves an app's pointers (`environments::record_move`),
+# and the tests hand the live-builds port's implementation in.
+oxy-custom-apps = { workspace = true }
 
 [lints]
 workspace = true

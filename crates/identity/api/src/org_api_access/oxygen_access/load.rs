@@ -7,10 +7,10 @@ use std::collections::HashMap;
 use entity::prelude::{AppBuilds, Users};
 use entity::{api_tokens, app_builds, app_platform_grants, apps, service_accounts, users};
 use oxy_authn::token::app_access as store;
-use oxy_custom_apps::env_resolve::{load_environment_builds, load_environment_builds_batch};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
+use super::Reads;
 use super::dto::{AppAccessDto, LiveBuildDto, actions_of, rfc3339};
 use crate::user_tokens::error::TokenError;
 
@@ -59,22 +59,18 @@ impl Loaded {
 }
 
 /// Read everything [`Loaded::dto`] needs for `apps`.
-pub(super) async fn load(
-    db: &DatabaseConnection,
-    apps: &[apps::Model],
-) -> Result<Loaded, TokenError> {
+pub(super) async fn load(reads: Reads<'_>, apps: &[apps::Model]) -> Result<Loaded, TokenError> {
+    let db = reads.db;
     let ids: Vec<Uuid> = apps.iter().map(|a| a.id).collect();
-    let pointers = load_environment_builds_batch(db, apps).await?;
-    // Build → app. `production_runs` reads only a cached mark, and only for an
-    // app whose production has no build of its own.
-    let mut app_of: HashMap<Uuid, Uuid> = HashMap::new();
-    for app in apps {
-        if let Some(pointers) = pointers.get(&app.id)
-            && let Some(build) = pointers.production_runs(db).await?
-        {
-            app_of.insert(build, app.id);
-        }
-    }
+    // Build → app: the build production runs for each, asked of the
+    // custom-apps domain once for all of them.
+    let app_of: HashMap<Uuid, Uuid> = reads
+        .live
+        .live_builds(db, &ids)
+        .await?
+        .into_iter()
+        .filter_map(|(app, build)| build.map(|build| (build, app)))
+        .collect();
     let builds: HashMap<Uuid, app_builds::Model> = if app_of.is_empty() {
         HashMap::new()
     } else {
@@ -111,17 +107,17 @@ pub(super) async fn load(
 /// The live build of `app` and its manifest, if it has one: what an approval
 /// is checked against.
 pub(super) async fn live_build(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     app: &apps::Model,
 ) -> Result<Option<app_builds::Model>, TokenError> {
-    let Some(build_id) = load_environment_builds(db, app)
-        .await?
-        .production_runs(db)
-        .await?
-    else {
+    let live = reads
+        .live
+        .live_builds(reads.db, std::slice::from_ref(&app.id))
+        .await?;
+    let Some(build_id) = live.get(&app.id).copied().flatten() else {
         return Ok(None);
     };
-    Ok(AppBuilds::find_by_id(build_id).one(db).await?)
+    Ok(AppBuilds::find_by_id(build_id).one(reads.db).await?)
 }
 
 /// A person's display name: their name, else their address.

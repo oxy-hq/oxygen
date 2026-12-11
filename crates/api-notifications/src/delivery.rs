@@ -32,6 +32,7 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
+use super::catalog::live::LiveBuildsPort;
 use super::catalog::source::KindInfo;
 use super::channels::{ChannelOutcome, Channels};
 use super::settings::decide::{Device, KindFacts, Settings, decide};
@@ -101,12 +102,18 @@ impl DeliveryReport {
 pub struct InlineDelivery {
     /// The Slack domain's DM port, as the delivery executor has it.
     pub slack: Arc<dyn SlackDirectMessages<DatabaseConnection>>,
+    /// The custom-apps `LiveBuilds` port: which build's catalogue describes an
+    /// app's send.
+    pub live: LiveBuildsPort,
 }
 
 #[async_trait]
 impl oxy_notifications::inline::InlineDeliver for InlineDelivery {
     async fn deliver(&self, db: &DatabaseConnection, send_id: Uuid) -> String {
-        format!("{:?}", deliver_send(db, send_id, self.slack.as_ref()).await)
+        format!(
+            "{:?}",
+            deliver_send(db, &self.live, send_id, self.slack.as_ref()).await
+        )
     }
 }
 
@@ -114,13 +121,15 @@ impl oxy_notifications::inline::InlineDeliver for InlineDelivery {
 /// workspace, so no run, and a push quiet hours held waits in the inbox with
 /// no summary queued (as [`super::settings::summary::schedule_for`] decides for
 /// a send with no run). Never fails: what went wrong is in the report. `slack`
-/// is the Slack domain's DM port.
+/// is the Slack domain's DM port; `live` says which build's catalogue describes
+/// an app's send.
 pub async fn deliver_send(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     send_id: Uuid,
     slack: &dyn SlackDirectMessages<DatabaseConnection>,
 ) -> DeliveryReport {
-    run(db, send_id, slack).await.0
+    run(db, live, send_id, slack).await.0
 }
 
 /// [`deliver_send`] for the delivery task: and then, for the people whose push
@@ -128,10 +137,11 @@ pub async fn deliver_send(
 /// ends. A report with `failed > 0` fails the task so the queue retries.
 pub async fn deliver_queued(
     on: OnQueue<'_>,
+    live: &LiveBuildsPort,
     send_id: Uuid,
     slack: &dyn SlackDirectMessages<DatabaseConnection>,
 ) -> DeliveryReport {
-    let (report, holds) = run(on.db, send_id, slack).await;
+    let (report, holds) = run(on.db, live, send_id, slack).await;
     if let Some(Holds {
         send,
         global,
@@ -156,10 +166,11 @@ struct Holds {
 /// [`deliver`] with what went wrong turned into the report.
 async fn run(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     send_id: Uuid,
     slack: &dyn SlackDirectMessages<DatabaseConnection>,
 ) -> (DeliveryReport, Option<Holds>) {
-    match deliver(db, send_id, slack).await {
+    match deliver(db, live, send_id, slack).await {
         Ok(delivered) => delivered,
         Err(e) => {
             tracing::warn!(%send_id, error = %e, "notification delivery could not run");
@@ -175,6 +186,7 @@ async fn run(
 
 async fn deliver(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     send_id: Uuid,
     slack: &dyn SlackDirectMessages<DatabaseConnection>,
 ) -> Result<(DeliveryReport, Option<Holds>), String> {
@@ -195,7 +207,7 @@ async fn deliver(
     let users: Vec<Uuid> = signals.iter().map(|s| s.user_id).collect();
     // Where the kind sits today: its category decides which category and
     // source settings reach it, and the push envelope carries it.
-    let info = super::catalog::live::describe_send(db, &send)
+    let info = super::catalog::live::describe_send(db, live, &send)
         .await
         .map_err(|e| format!("load the catalogue: {e}"))?;
     let people = People::load(db, &send, &info, &users)

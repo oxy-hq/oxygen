@@ -363,8 +363,6 @@ crates = [
 allowed = [
   "oxy-api-custom-apps-agent -> oxy-metric-monitoring",  # fix: metric tree is a separate product: stays until a third consumer justifies extraction
   "oxy-api-custom-apps-agent -> oxy-previews",  # fix: previews orchestration: ACL port or move
-  "oxy-api-identity -> oxy-custom-apps",  # fix: env_resolve behind the LiveBuilds port (the invalidation port is in), then platform_access and the legacy-admins warning to oxy-access
-  "oxy-api-notifications -> oxy-custom-apps",  # fix: env_resolve to oxy-host-dispatch; agent_built goes with the custom-apps split
   "oxy-api-previews -> agentic-airway",  # fix: extend the AirwayRuns driver port with mirrored types (check_change, plan_sample, compare_sample, live_columns)
 ]
 

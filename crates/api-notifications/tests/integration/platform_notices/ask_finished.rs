@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use crate::with_live::inbox_view;
 use agentic_pipeline::platform::PlatformContext;
 use agentic_runtime::lifecycle::notice_request::{
     NoticeRequestObserver, notice_requested, request_notice, set_notice_request_observer,
@@ -20,7 +21,6 @@ use axum::http::{Request, StatusCode};
 use axum::{Extension, Router};
 use entity::threads;
 use entity::workspaces::WorkspaceStatus;
-use oxy_api_notifications::inbox_view;
 use oxy_api_notifications::platform::ask_finished::{COULD_NOT, READY, notify_ask_finished};
 use oxy_api_notifications::platform::run_failed::announce_failure;
 use oxy_authz::AuthenticatedUser;

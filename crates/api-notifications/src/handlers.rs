@@ -1,5 +1,5 @@
 use axum::Json;
-use axum::extract::{Path, Query};
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use chrono::Utc;
 use entity::notifications;
@@ -10,6 +10,7 @@ use serde::Serialize;
 use tracing::instrument;
 use uuid::Uuid;
 
+use super::catalog::live::LiveBuildsPort;
 use super::filter::FilterParams;
 
 /// Whether `user` may see `row`: their own, in an org the request's token
@@ -63,13 +64,14 @@ pub async fn set_read(
 /// silently clear everything instead; a malformed query is a 400.
 #[instrument(skip_all)]
 pub async fn mark_all_read(
+    State(live): State<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Query(q): Query<FilterParams>,
 ) -> Result<StatusCode, StatusCode> {
     let db = establish_connection()
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    read_all(&db, &user, &q)
+    read_all(&db, &live, &user, &q)
         .await
         .map(|_| StatusCode::NO_CONTENT)
 }
@@ -80,11 +82,12 @@ pub async fn mark_all_read(
 /// count.
 pub async fn read_all(
     db: &sea_orm::DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &oxy_authz::AuthenticatedUser,
     filter: &FilterParams,
 ) -> Result<u64, StatusCode> {
     let update = filter
-        .resolve(db)
+        .resolve(db, live)
         .await?
         .apply(notifications::Entity::update_many(), user)
         .col_expr(

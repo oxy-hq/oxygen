@@ -26,8 +26,8 @@ use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
+use oxy_access::platform_access::PlatformActionSpecs;
 use oxy_custom_apps::env_resolve::resolve_function_environment;
-use oxy_custom_apps::platform_access::PlatformActionSpecs;
 use oxy_custom_apps_runtime::function_manifest::function_task_policy;
 use oxy_custom_apps_runtime::function_trigger::declared_schedule;
 

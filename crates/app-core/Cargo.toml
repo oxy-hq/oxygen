@@ -18,6 +18,9 @@ oxy-decision-wire = { workspace = true }   # the backtest window `ctx.math` take
 agentic-core = { workspace = true }
 oxy-notifications-contracts = { workspace = true }  # `TaskDeps::platform_notices`, the PlatformNotices port
 oxy-slack-contracts = { workspace = true }  # `TaskDeps::slack_messages` / `slack_channels`, the Slack driver ports
+# `TaskDeps::live_builds` and `NotificationsSeam::install`: the custom-apps
+# `LiveBuilds` port (which build production runs, per app).
+oxy-custom-apps-contracts = { workspace = true }
 # The config model and the workspace ports (depth G4c: no `oxy`).
 oxy-config = { workspace = true }
 oxy-shared = { workspace = true }

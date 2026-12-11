@@ -10,11 +10,10 @@ use std::collections::BTreeSet;
 
 use axum::http::StatusCode;
 use entity::{apps, notifications};
-use sea_orm::{
-    ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QuerySelect,
-};
+use sea_orm::{ColumnTrait, ConnectionTrait, DbErr, EntityTrait, QueryFilter, QuerySelect};
 use uuid::Uuid;
 
+use super::catalog::live::CatalogReads;
 use super::catalog::model::{is_within, valid_path};
 use super::catalog::platform::oxygen;
 use super::catalog::source::SourceCatalogue;
@@ -62,7 +61,7 @@ pub fn check(
 /// `PUT /api/notifications/preferences` with `scope`: mute or unmute one
 /// channel of a whole source or a category subtree. `app_id: None` is Oxygen.
 pub async fn set(
-    db: &DatabaseConnection,
+    reads: CatalogReads<'_>,
     user: &oxy_authz::AuthenticatedUser,
     app_id: Option<Uuid>,
     scope: &str,
@@ -70,6 +69,7 @@ pub async fn set(
     muted: bool,
 ) -> Result<StatusCode, StatusCode> {
     let internal = |_| StatusCode::INTERNAL_SERVER_ERROR;
+    let db = reads.db;
     let catalogue = match app_id {
         None => oxygen(),
         Some(app_id) => {
@@ -86,7 +86,7 @@ pub async fn set(
             {
                 return Err(StatusCode::NOT_FOUND);
             }
-            super::catalog::live::load(db, &app)
+            super::catalog::live::load(db, reads.live, &app)
                 .await
                 .map_err(internal)?
         }

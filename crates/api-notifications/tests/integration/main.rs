@@ -31,6 +31,7 @@ mod notification_devices;
 mod notifications_send;
 mod platform_notices;
 mod test_notices;
+mod with_live;
 
 /// The Slack domain's DM port for an org that has not connected Slack: every
 /// Slack delivery is `not_configured`, as it is for such an org in production.

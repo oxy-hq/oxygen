@@ -274,7 +274,10 @@ fn concrete_api_surfaces(platform: &oxy_access::PlatformDatabase) -> axum::Route
             platform.clone(),
             custom_apps_contract_ports::app_cache_invalidation(),
         ))
-        .merge(oxy_api_identity::routes(platform.clone()))
+        .merge(oxy_api_identity::routes(
+            platform.clone(),
+            custom_apps_contract_ports::live_builds(),
+        ))
         .merge(oxy_api_operating_graph::routes(platform.clone()))
         .merge(oxy_api_slack::routes(platform.clone()))
         .merge(oxy_api_threads::routes())

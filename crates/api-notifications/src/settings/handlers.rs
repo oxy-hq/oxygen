@@ -7,6 +7,7 @@
 
 use axum::Json;
 use axum::body::Bytes;
+use axum::extract::State;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
@@ -16,6 +17,7 @@ use tracing::instrument;
 
 use super::document::{NotificationSettings, document_for};
 use super::patch::{PatchError, apply};
+use crate::catalog::live::LiveBuildsPort;
 
 /// The document with its `ETag`, at `status`.
 fn with_etag(status: StatusCode, doc: NotificationSettings) -> Response {
@@ -34,12 +36,13 @@ fn with_etag(status: StatusCode, doc: NotificationSettings) -> Response {
 /// `GET /api/notifications/settings`
 #[instrument(skip_all, fields(user = %user.id))]
 pub async fn get_settings(
+    State(live): State<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
 ) -> Response {
     let Ok(db) = establish_connection().await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    match document_for(&db, &user).await {
+    match document_for(&db, &live, &user).await {
         Ok(doc) => with_etag(StatusCode::OK, doc),
         Err(e) => {
             tracing::warn!(error = %e, "notification settings could not be read");
@@ -51,6 +54,7 @@ pub async fn get_settings(
 /// `PATCH /api/notifications/settings`
 #[instrument(skip_all, fields(user = %user.id))]
 pub async fn patch_settings(
+    State(live): State<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     headers: HeaderMap,
     body: Bytes,
@@ -59,7 +63,7 @@ pub async fn patch_settings(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let if_match = headers.get(header::IF_MATCH).and_then(|v| v.to_str().ok());
-    match apply(&db, &user, if_match, &body).await {
+    match apply(&db, &live, &user, if_match, &body).await {
         Ok(doc) => with_etag(StatusCode::OK, doc),
         Err(PatchError::Stale(doc)) => with_etag(StatusCode::PRECONDITION_FAILED, *doc),
         Err(PatchError::BadRequest(code)) => {

@@ -5,10 +5,10 @@
 //! (`inbox_view`), which is this surface's. Who the anomaly delivery tells, and
 //! that it tells them once, stays there with the delivery.
 
+use crate::with_live::inbox_view;
 use chrono::{Duration, Utc};
 use entity::metric_anomalies;
 use entity::workspaces::WorkspaceStatus;
-use oxy_api_notifications::inbox_view;
 use oxy_notifications::platform::kinds::ANOMALY;
 use oxy_notifications::platform::{PlatformNotice, notify};
 use sea_orm::ActiveValue::Set;

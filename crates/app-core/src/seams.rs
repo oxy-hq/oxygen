@@ -189,7 +189,21 @@ pub struct TaskDeps<'a> {
     /// posts to the org's channel through; oxy-server's one implementation.
     pub slack_channels:
         &'a Arc<dyn oxy_slack_contracts::channels::SlackChannels<DatabaseConnection>>,
+    /// The custom-apps domain's `LiveBuilds` driver port: which build
+    /// production runs, per app, which notification delivery reads an app's
+    /// catalogue by; oxy-server's one implementation.
+    pub live_builds: &'a LiveBuildsPort,
 }
+
+/// The custom-apps `LiveBuilds` port over Oxy's database, answering with the
+/// database's own error: what [`TaskDeps::live_builds`] and
+/// [`NotificationsSeam::install`] hand on.
+pub type LiveBuildsPort = Arc<
+    dyn oxy_custom_apps_contracts::live_builds::LiveBuilds<
+            DatabaseConnection,
+            Error = sea_orm::DbErr,
+        >,
+>;
 
 /// One `TaskSpec::Custom` kind an extracted surface runs, with the executor
 /// that runs it. The kind string is the persisted task-queue contract: it
@@ -438,12 +452,14 @@ pub struct NotificationsSeam {
     /// `oxy.ask_finished`, `oxy.ask_waiting`), and the push transports. Answers
     /// whether any push transport is configured, for the boot log. The queue
     /// the observers' notices are delivered through is the kernel `RunQueue`
-    /// (domain R2), and the inline transport DMs through the Slack domain's
-    /// `SlackDirectMessages` port (Slack contracts PR1); both required:
-    /// oxy-server passes its one adapter and its one implementation.
+    /// (domain R2); the inline transport DMs through the Slack domain's
+    /// `SlackDirectMessages` port (Slack contracts PR1) and reads an app's
+    /// catalogue by the custom-apps `LiveBuilds` port. All required: oxy-server
+    /// passes its one adapter and its one implementation of each.
     pub install: fn(
         Arc<dyn RunQueue<DatabaseTransaction>>,
         Arc<dyn oxy_slack_contracts::dm::SlackDirectMessages<DatabaseConnection>>,
+        LiveBuildsPort,
     ) -> bool,
     /// After migrations: the settings reconcile (mutes written while a release
     /// was rolled back, into the settings table). Best-effort, never a reason

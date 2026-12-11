@@ -381,6 +381,7 @@ fn notifications_routes(state: &AppState) -> axum::Router {
     oxy_api_notifications::routes(oxy_api_notifications::NotificationsState {
         caches: SemanticCaches::from_ref(state),
         run_queue: crate::runtime_host::run_queue(),
+        live_builds: crate::custom_apps_contract_ports::live_builds(),
     })
     .with_state(())
 }

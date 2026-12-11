@@ -24,6 +24,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use axum::Json;
+use axum::extract::State;
 use axum::http::StatusCode;
 use entity::{apps, notifications, organizations};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
@@ -35,6 +36,7 @@ use serde::Serialize;
 use tracing::instrument;
 use uuid::Uuid;
 
+use super::live::LiveBuildsPort;
 use super::platform::oxygen;
 use super::source::SourceCatalogue;
 use super::tree::{self, CategoryNode, Facts};
@@ -79,12 +81,13 @@ pub struct CatalogResponse {
 /// `GET /api/notifications/catalog`
 #[instrument(skip_all)]
 pub async fn catalog(
+    State(live): State<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
 ) -> Result<Json<CatalogResponse>, StatusCode> {
     let db = establish_connection()
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    catalog_for(&db, &user).await.map(Json).map_err(|e| {
+    catalog_for(&db, &live, &user).await.map(Json).map_err(|e| {
         tracing::warn!(error = %e, "notification catalogue failed");
         StatusCode::INTERNAL_SERVER_ERROR
     })
@@ -111,9 +114,10 @@ pub struct Listed {
 /// driven against a test database.
 pub async fn catalog_for(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &AuthenticatedUser,
 ) -> Result<CatalogResponse, DbErr> {
-    let listed = listed_sources(db, user).await?;
+    let listed = listed_sources(db, live, user).await?;
     let operator = listed.first().map(|l| l.standing.operator);
     let sources: Vec<SourceNode> = listed
         .into_iter()
@@ -139,6 +143,7 @@ pub async fn catalog_for(
 /// Every source `user` is listed, in order: Oxygen first, then apps by name.
 pub async fn listed_sources(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &AuthenticatedUser,
 ) -> Result<Vec<Listed>, DbErr> {
     let blocked: HashSet<Uuid> = user.blocked_orgs().iter().copied().collect();
@@ -156,7 +161,7 @@ pub async fn listed_sources(
             standing,
         });
     }
-    for (app, org_slug, catalogue) in apps_for(db, user, &blocked, &had).await? {
+    for (app, org_slug, catalogue) in apps_for(db, live, user, &blocked, &had).await? {
         let facts = had.facts(Some(app.id));
         sources.push(Listed {
             standing,
@@ -252,6 +257,7 @@ fn add_settings(kinds: &mut HashMap<Option<Uuid>, Facts>, set: UserNodes) {
 /// app: this is re-read on every visit to the page and to Settings.
 async fn apps_for(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &AuthenticatedUser,
     blocked: &HashSet<Uuid>,
     had: &Had,
@@ -266,7 +272,7 @@ async fn apps_for(
     // Only an app that can still tell this person something is listed.
     let told = super::audience::told_by_many(db, user.id, &reach, &rows).await?;
     let rows: Vec<apps::Model> = rows.into_iter().filter(|a| told.contains(&a.id)).collect();
-    let mut catalogues = super::live::load_many(db, &rows).await?;
+    let mut catalogues = super::live::load_many(db, live, &rows).await?;
     // Received from or set: listed. Otherwise only for a catalogue to show.
     let kept: Vec<(apps::Model, SourceCatalogue)> = rows
         .into_iter()

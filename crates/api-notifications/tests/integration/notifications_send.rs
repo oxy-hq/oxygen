@@ -10,14 +10,14 @@
 //! Run with:
 //! `cargo nextest run -p oxy-api-notifications --test integration -E 'test(notifications_send)'`
 
+use crate::with_live::delivery::{Channel, deliver_send};
+use crate::with_live::inbox_view;
+use crate::with_live::send::send;
 use entity::{
     apps, notification_deliveries, notifications, org_members, org_team_members, org_teams, users,
     workspaces,
 };
-use oxy_api_notifications::delivery::{Channel, deliver_send};
-use oxy_api_notifications::inbox_view;
 use oxy_api_notifications::preferences::may_be_told_by;
-use oxy_api_notifications::send::send;
 use oxy_api_notifications::settings::model::Node;
 use oxy_api_notifications::settings::store;
 use oxy_notifications::input::Target;

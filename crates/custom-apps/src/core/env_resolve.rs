@@ -184,6 +184,49 @@ pub async fn load_environment_builds_batch<C: ConnectionTrait>(
         .collect())
 }
 
+/// [`LiveBuilds`](oxy_custom_apps_contracts::live_builds::LiveBuilds) over the
+/// pointer rows: the build production runs for each app, by
+/// [`EnvironmentBuilds::production_runs`], for another domain that reads what
+/// an app's live build declares (notifications' catalogue, identity's
+/// platform-access approvals). One read of every app's environments, then the
+/// fallback marks of every app with no production build, primed in one read
+/// (`crate::agent_built::prime_marks`), so `production_runs` answers each from
+/// the cache.
+pub struct PointerLiveBuilds;
+
+#[async_trait::async_trait]
+impl oxy_custom_apps_contracts::live_builds::LiveBuilds<sea_orm::DatabaseConnection>
+    for PointerLiveBuilds
+{
+    type Error = DbErr;
+
+    async fn live_builds(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        app_ids: &[Uuid],
+    ) -> Result<std::collections::HashMap<Uuid, Option<Uuid>>, DbErr> {
+        let environments: std::collections::HashMap<Uuid, EnvironmentBuilds> =
+            custom_apps_environments::fixed_pointers_batch(db, app_ids)
+                .await?
+                .into_iter()
+                .map(|(id, pointers)| (id, pointers.into()))
+                .collect();
+        let none = EnvironmentBuilds::default();
+        let fallbacks = app_ids
+            .iter()
+            .map(|id| environments.get(id).unwrap_or(&none))
+            .filter(|builds| builds.production.is_none())
+            .filter_map(|builds| builds.staging);
+        crate::agent_built::prime_marks(db, fallbacks).await?;
+        let mut live = std::collections::HashMap::with_capacity(app_ids.len());
+        for id in app_ids {
+            let builds = environments.get(id).unwrap_or(&none);
+            live.insert(*id, builds.production_runs(db).await?);
+        }
+        Ok(live)
+    }
+}
+
 impl From<FixedPointers> for EnvironmentBuilds {
     fn from(pointers: FixedPointers) -> Self {
         Self {

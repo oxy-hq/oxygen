@@ -5,6 +5,7 @@
 //! Run with:
 //! `cargo nextest run -p oxy-api-notifications --test integration -E 'test(test_notices)'`
 
+use crate::with_live::inbox_view;
 use chrono::{Duration, Utc};
 use entity::org_members::OrgRole;
 use entity::workspaces::WorkspaceStatus;
@@ -13,7 +14,6 @@ use entity::{
     organizations, users, workspaces,
 };
 use oxy_api_notifications::delivery::Channel;
-use oxy_api_notifications::inbox_view;
 use oxy_api_notifications::platform::preferences;
 use oxy_api_notifications::platform::self_test::{TestSent, send_test};
 use oxy_api_notifications::settings::model::Node;
@@ -296,6 +296,7 @@ async fn test_notices_ignore_mutes_and_deliver_without_a_workspace() {
     oxy_notifications::inline::install(std::sync::Arc::new(
         oxy_api_notifications::delivery::InlineDelivery {
             slack: std::sync::Arc::new(crate::NoSlack),
+            live: crate::with_live::live().clone(),
         },
     ));
     let (db, _url) = fresh_db(Schema::All).await;

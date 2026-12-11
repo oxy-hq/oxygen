@@ -35,3 +35,17 @@ pub(crate) fn app_cache_invalidation()
 pub fn project_secret_hooks() -> oxy_api_workspace_config::SecretHooks {
     std::sync::Arc::new(oxy_custom_apps::secret_audit::CustomAppProjectSecretHooks)
 }
+
+/// [`LiveBuilds`](oxy_custom_apps_contracts::live_builds::LiveBuilds): which
+/// build production runs, per app, over the pointer rows, for notifications
+/// (an app's live catalogue: its routes, the staff console's "Test
+/// notifications", the delivery task and the inline transport) and identity's
+/// platform-access approvals. Custom-apps contracts PR 3.
+pub fn live_builds() -> std::sync::Arc<
+    dyn oxy_custom_apps_contracts::live_builds::LiveBuilds<
+            sea_orm::DatabaseConnection,
+            Error = sea_orm::DbErr,
+        >,
+> {
+    std::sync::Arc::new(oxy_custom_apps::env_resolve::PointerLiveBuilds)
+}

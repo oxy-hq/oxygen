@@ -7,10 +7,10 @@
 //! Run with:
 //! `cargo nextest run -p oxy-api-notifications --test integration -E 'test(platform_notices)'`
 
+use crate::with_live::delivery::{Channel, deliver_send};
+use crate::with_live::inbox_view;
 use entity::notification_sends;
 use entity::workspaces::WorkspaceStatus;
-use oxy_api_notifications::delivery::{Channel, deliver_send};
-use oxy_api_notifications::inbox_view;
 use oxy_api_notifications::platform::preferences;
 use oxy_api_notifications::platform::run_failed::notify_run_failed;
 use oxy_notifications::platform::kinds::{RUN_FAILED, WORKSPACE_READY};

@@ -4,6 +4,9 @@
 //!
 //! - [`caches`]: the custom-app serve caches on this replica, which a
 //!   mutation in another domain clears once it commits.
+//! - [`live_builds`]: which build production runs, per app, which another
+//!   domain asks before it reads what an app's live build declares
+//!   (`LiveBuilds`).
 //! - [`project_secrets`]: what a workspace's project-secrets routes owe custom
 //!   apps when they write a secret (`ProjectSecretHooks`): the audit of a
 //!   production app secret, and its grants revoked on delete.
@@ -22,6 +25,7 @@
 //! ("Kernel purity").
 
 pub mod caches;
+pub mod live_builds;
 pub mod project_secrets;
 pub mod storage_metering;
 pub mod usage_report;

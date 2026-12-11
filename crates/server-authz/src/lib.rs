@@ -34,6 +34,7 @@ pub mod oxy_owner_guard;
 pub mod oxy_owner_or_app_admin_guard;
 pub mod partner_authz;
 mod partner_reach;
+pub mod platform_access;
 pub mod platform_cap_guard;
 mod platform_db;
 mod preview_guard;

@@ -10,9 +10,9 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
+use oxy_access::platform_access::function_specs;
 use oxy_config::airway_spec::{AirwayPipelineSpec, DestinationRef, DestinationSpec};
 use oxy_custom_apps::manifest::oltp_changes_from_manifest;
-use oxy_custom_apps::platform_access::function_specs;
 use oxy_custom_apps_data::events::table::function_table_watches;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;

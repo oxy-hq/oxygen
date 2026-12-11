@@ -158,11 +158,20 @@ pub fn routes(state: NotificationsState) -> Router {
 
 /// The router state of [`routes`]: the node's semantic caches, whose Layer-1
 /// pre-aggregation cache a notification's function action runs `ctx.semantic`
-/// through, and the run queue a test notice's delivery is queued through.
+/// through, the run queue a test notice's delivery is queued through, and the
+/// custom-apps `LiveBuilds` port, which build's catalogue describes an app's
+/// notifications.
 #[derive(Clone)]
 pub struct NotificationsState {
     pub caches: SemanticCaches,
     pub run_queue: std::sync::Arc<oxy_notifications::ports::DeliveryQueue>,
+    pub live_builds: catalog::live::LiveBuildsPort,
+}
+
+impl axum::extract::FromRef<NotificationsState> for catalog::live::LiveBuildsPort {
+    fn from_ref(state: &NotificationsState) -> Self {
+        state.live_builds.clone()
+    }
 }
 
 impl axum::extract::FromRef<NotificationsState> for SemanticCaches {
@@ -289,6 +298,7 @@ pub fn tasks() -> Vec<TaskSeam> {
                     db: deps.db.clone(),
                     queue: deps.task_queue.clone(),
                     slack: deps.slack_messages.clone(),
+                    live: deps.live_builds.clone(),
                 })
             },
         },
@@ -322,13 +332,15 @@ pub fn seam() -> NotificationsSeam {
 ///
 /// `queue` is the kernel `RunQueue` the observers' notices are delivered
 /// through, and `slack` the Slack domain's DM port the inline transport
-/// delivers through: oxy-server's one adapter and implementation, handed in
+/// delivers through, `live` the custom-apps `LiveBuilds` port it reads an app's
+/// catalogue by: oxy-server's one adapter and implementations, handed in
 /// through the seam.
 fn install_process_hooks(
     queue: Arc<oxy_notifications::ports::DeliveryQueue>,
     slack: Arc<dyn SlackDirectMessages<DatabaseConnection>>,
+    live: catalog::live::LiveBuildsPort,
 ) -> bool {
-    oxy_notifications::inline::install(Arc::new(delivery::InlineDelivery { slack }));
+    oxy_notifications::inline::install(Arc::new(delivery::InlineDelivery { slack, live }));
     // The run notices themselves are not installed here: they are
     // `run_observers`, which the host hands every `RuntimeState` it builds.
     // What stays process-wide is the request route's observer, for a run that

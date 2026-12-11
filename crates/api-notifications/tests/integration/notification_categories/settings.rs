@@ -4,15 +4,15 @@
 //! reading and writing the same table, and the migration's backfill of the
 //! three old mute tables.
 
+use crate::with_live::document::{NotificationSettings, document_for};
+use crate::with_live::handler::catalog_for;
+use crate::with_live::patch::{PatchError, apply};
+use crate::with_live::scope_mutes;
 use entity::{notification_mutes, notification_platform_mutes, notification_scope_mutes};
 use migration::NOTIFICATION_SETTINGS_BACKFILL_SQL;
-use oxy_api_notifications::catalog::handler::catalog_for;
 use oxy_api_notifications::delivery::Channel;
 use oxy_api_notifications::preferences::preferences_for;
-use oxy_api_notifications::scope_mutes;
-use oxy_api_notifications::settings::document::{NotificationSettings, document_for};
 use oxy_api_notifications::settings::model::Node;
-use oxy_api_notifications::settings::patch::{PatchError, apply};
 use oxy_api_notifications::settings::reconcile::{Reconciled, reconcile};
 use oxy_api_notifications::settings::store;
 use oxy_authz::AuthenticatedUser;
@@ -192,7 +192,7 @@ async fn notification_categories_settings_nearest_explicit_wins_and_old_routes_a
         assert_eq!(overdue.unwrap()["muted"], json!(["email"]));
 
         // The old route writes the same table and bumps the version.
-        let old = scope_mutes::set(db, me, Some(w.app.id), "operations", Channel::Slack, true);
+        let old = scope_mutes::set!(db, me, Some(w.app.id), "operations", Channel::Slack, true);
         old.await.expect("old route");
         let doc = document_for(db, me).await.unwrap();
         assert_eq!(doc.version, "2");

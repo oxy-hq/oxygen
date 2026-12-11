@@ -2,11 +2,11 @@
 //! everything, and a kind the catalogue makes critical ignores both — decided
 //! by delivery against the app's live build.
 
+use crate::with_live::delivery::{Channel, deliver_send};
+use crate::with_live::send::send;
 use axum::http::StatusCode;
 use entity::{notification_deliveries, notifications};
-use oxy_api_notifications::delivery::{Channel, deliver_send};
 use oxy_api_notifications::scope_mutes;
-use oxy_api_notifications::send::send;
 use oxy_api_notifications::settings::model::Node;
 use oxy_api_notifications::settings::store;
 use oxy_notifications::send::{AppRef, Outgoing};
@@ -86,7 +86,17 @@ async fn notification_categories_ancestor_mutes_reach_down_and_critical_ignores_
         let db = &fx.db;
         let set = |user, scope: &'static str| {
             let app = Some(w.app.id);
-            async move { scope_mutes::set(db, user, app, scope, Channel::Push, true).await }
+            async move {
+                scope_mutes::set(
+                    crate::with_live::reads(db),
+                    user,
+                    app,
+                    scope,
+                    Channel::Push,
+                    true,
+                )
+                .await
+            }
         };
         // The member mutes the `operations` category; the other member the
         // whole app.
@@ -117,7 +127,7 @@ async fn notification_categories_ancestor_mutes_reach_down_and_critical_ignores_
 
         // Unmuting the category lets `operations` through again.
         let unmute = scope_mutes::set(
-            db,
+            crate::with_live::reads(db),
             &w.member,
             Some(w.app.id),
             "operations",
@@ -137,7 +147,14 @@ async fn notification_categories_a_scope_mute_is_checked_against_the_live_catalo
         let w = seed(&fx.db, fx.org_id).await;
         let db = &fx.db;
         let mute = |user, app, scope: &'static str| {
-            scope_mutes::set(db, user, app, scope, Channel::Push, true)
+            scope_mutes::set(
+                crate::with_live::reads(db),
+                user,
+                app,
+                scope,
+                Channel::Push,
+                true,
+            )
         };
         assert_eq!(
             mute(&w.member, Some(w.app.id), "finance").await,

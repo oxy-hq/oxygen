@@ -14,7 +14,8 @@
 //!   access (session-only).
 //!
 //! **What is asked for is read from the live build's manifest**, the build
-//! production's functions run (`EnvironmentBuilds::production_runs`), never from
+//! production's functions run (the custom-apps `LiveBuilds` port, which
+//! `oxy-server` hands in: [`Reads::live`]), never from
 //! a request body or a bundle someone hands in. An approval can only name an
 //! action that build declares, and approves it on what the build lists (an
 //! upload's pipelines, by name). A later build asking for more shows the new
@@ -41,9 +42,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use entity::apps;
 use entity::prelude::Apps;
+use oxy_access::platform_access::{Asked, declared};
 use oxy_authn::token::app_access::{self as store, Approved, ApprovedAction};
 use oxy_authz::Action;
-use oxy_custom_apps::platform_access::{Asked, declared};
 use oxy_surface_core::audit::{self, AuditEntry, RequestActor, TxnAuditSink};
 use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, TransactionTrait,
@@ -55,22 +56,29 @@ use super::audit as account_audit;
 use crate::user_tokens::audit::{self as token_audit, Event};
 use crate::user_tokens::error::TokenError;
 
+/// Oxy's database and the custom-apps `LiveBuilds` port: what every read of
+/// an app's access takes, as one argument.
+#[derive(Clone, Copy)]
+pub(crate) struct Reads<'a> {
+    pub(crate) db: &'a DatabaseConnection,
+    /// Which build production runs, per app: the build whose manifest says
+    /// what the app asks for.
+    pub(crate) live: &'a crate::LiveBuildsPort,
+}
+
 /// One app's access, read as the list reads it.
-async fn dto(db: &DatabaseConnection, app: &apps::Model) -> Result<AppAccessDto, TokenError> {
-    Ok(load::load(db, std::slice::from_ref(app)).await?.dto(app))
+async fn dto(reads: Reads<'_>, app: &apps::Model) -> Result<AppAccessDto, TokenError> {
+    Ok(load::load(reads, std::slice::from_ref(app)).await?.dto(app))
 }
 
 /// Every app of the org that asks for an action or holds an approval.
-pub(super) async fn list(
-    db: &DatabaseConnection,
-    org_id: Uuid,
-) -> Result<AppAccessList, TokenError> {
+pub(super) async fn list(reads: Reads<'_>, org_id: Uuid) -> Result<AppAccessList, TokenError> {
     let rows = Apps::find()
         .filter(apps::Column::OrgId.eq(org_id))
         .order_by_asc(apps::Column::Name)
-        .all(db)
+        .all(reads.db)
         .await?;
-    let loaded = load::load(db, &rows).await?;
+    let loaded = load::load(reads, &rows).await?;
     let apps = rows
         .iter()
         .map(|app| loaded.dto(app))
@@ -81,12 +89,12 @@ pub(super) async fn list(
 
 /// One app's access in this org, or 404 for an app of another org.
 pub(super) async fn get(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     org_id: Uuid,
     app_id: Uuid,
 ) -> Result<AppAccessDto, TokenError> {
-    let app = app_in_org(db, org_id, app_id).await?;
-    dto(db, &app).await
+    let app = app_in_org(reads.db, org_id, app_id).await?;
+    dto(reads, &app).await
 }
 
 async fn app_in_org(
@@ -140,14 +148,15 @@ pub(super) fn requested(
 /// Approve actions the live build asks for. One transaction: the account, the
 /// row, the approvals and their audit rows commit together.
 pub(super) async fn approve(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     actor: &RequestActor,
     org_id: Uuid,
     app_id: Uuid,
     body: ApproveBody,
 ) -> Result<AppAccessDto, TokenError> {
+    let db = reads.db;
     let app = app_in_org(db, org_id, app_id).await?;
-    let build = load::live_build(db, &app).await?;
+    let build = load::live_build(reads, &app).await?;
     let asked = declared(build.as_ref().and_then(|b| b.manifest_json.as_ref()));
     if asked.is_empty() {
         return Err(TokenError::Invalid(
@@ -164,7 +173,7 @@ pub(super) async fn approve(
     let approved = store::approve(&txn, &app, &wanted, actor.id).await?;
     record_approval(&txn, actor, &app, &approved, had_token).await?;
     txn.commit().await?;
-    dto(db, &app).await
+    dto(reads, &app).await
 }
 
 /// The approval's audit rows, in its transaction: `service_account.created`
@@ -236,11 +245,12 @@ fn approval_detail(app: &apps::Model, account: &str, added: &[ApprovedAction]) -
 
 /// End the app's access. 404 for an app with nothing live to end.
 pub(super) async fn revoke(
-    db: &DatabaseConnection,
+    reads: Reads<'_>,
     actor: &RequestActor,
     org_id: Uuid,
     app_id: Uuid,
 ) -> Result<AppAccessDto, TokenError> {
+    let db = reads.db;
     let app = app_in_org(db, org_id, app_id).await?;
     let txn = db.begin().await?;
     let Some(revoked) = store::revoke(&txn, app.id, actor.id).await? else {
@@ -260,5 +270,5 @@ pub(super) async fn revoke(
     .record(&TxnAuditSink::request(&txn, actor))
     .await?;
     txn.commit().await?;
-    dto(db, &app).await
+    dto(reads, &app).await
 }

@@ -16,6 +16,7 @@
 use std::collections::{BTreeMap, HashSet};
 
 use axum::Json;
+use axum::extract::State;
 use axum::http::StatusCode;
 use entity::{apps, device_tokens, notification_sends, notifications, users};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
@@ -27,6 +28,7 @@ use serde::{Deserialize, Serialize};
 use tracing::instrument;
 use uuid::Uuid;
 
+use super::catalog::live::{CatalogReads, LiveBuildsPort};
 use super::delivery::Channel;
 use super::inbox_view::InboxApp;
 use super::settings::model::Node;
@@ -115,6 +117,7 @@ pub async fn preferences_for(
 /// with `scope` instead of `kind`, for a whole source or a category subtree.
 #[instrument(skip_all, fields(channel = %body.channel))]
 pub async fn set_preference(
+    State(live): State<LiveBuildsPort>,
     AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
     Json(body): Json<SetPreference>,
 ) -> Result<StatusCode, StatusCode> {
@@ -125,7 +128,11 @@ pub async fn set_preference(
     let kind = match (body.kind.as_deref(), body.scope.as_deref()) {
         (Some(kind), None) => kind,
         (None, Some(scope)) => {
-            return super::scope_mutes::set(&db, &user, body.app_id, scope, channel, body.muted)
+            let reads = CatalogReads {
+                db: &db,
+                live: &live,
+            };
+            return super::scope_mutes::set(reads, &user, body.app_id, scope, channel, body.muted)
                 .await;
         }
         _ => return Err(StatusCode::BAD_REQUEST),

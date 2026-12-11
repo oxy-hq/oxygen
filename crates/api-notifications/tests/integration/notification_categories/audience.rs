@@ -8,10 +8,10 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use crate::with_live::handler::catalog_for;
 use chrono::Utc;
 use entity::{app_members, apps, org_frontline_members};
 use oxy_api_notifications::catalog::audience::told_by_many;
-use oxy_api_notifications::catalog::handler::catalog_for;
 use oxy_api_notifications::preferences::may_be_told_by;
 use oxy_authz::AuthenticatedUser;
 use oxy_notifications::audience::PersonReach;

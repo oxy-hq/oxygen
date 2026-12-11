@@ -173,7 +173,7 @@ pub(crate) fn function_task_policy(
     manifest: &serde_json::Value,
 ) -> Option<agentic_core::delegation::TaskPolicy> {
     oxy_custom_apps_runtime::function_manifest::function_task_policy::<
-        oxy_custom_apps::platform_access::PlatformActionSpecs,
+        oxy_access::platform_access::PlatformActionSpecs,
     >(manifest)
 }
 
@@ -183,7 +183,7 @@ pub(crate) fn function_task_policy(
 /// endpoint", a 404.
 pub(crate) fn function_webhook_contract(manifest: &serde_json::Value) -> Option<WebhookContract> {
     oxy_custom_apps_runtime::function_manifest::function_webhook_contract::<
-        oxy_custom_apps::platform_access::PlatformActionSpecs,
+        oxy_access::platform_access::PlatformActionSpecs,
     >(manifest)
 }
 

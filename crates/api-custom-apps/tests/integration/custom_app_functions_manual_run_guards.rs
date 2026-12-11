@@ -203,7 +203,7 @@ fn the_admin_app_mount_wears_the_one_stack_the_manual_run_tests_call() {
     let console = between(&ports, "pubfncustom_apps_console_routes<S>()", "}");
     assert!(
         console.ends_with(
-            "{oxy_api_custom_apps_serve::console_routes().merge(oxy_api_notifications::console_test::console_routes())"
+            "{oxy_api_custom_apps_serve::console_routes().merge(oxy_api_notifications::console_test::console_routes(crate::custom_apps_contract_ports::live_builds()))"
         ),
         "`custom_apps_console_ports::custom_apps_console_routes` no longer hands the console \
          exactly the serve surface's console routes merged with the notifications surface's \

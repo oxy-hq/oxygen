@@ -30,6 +30,7 @@ use super::model::GlobalSettings;
 use super::patch_nodes::{self, NodePatch};
 use super::quiet::{QuietHours, days_mask, parse_time, parse_tz};
 use super::store;
+use crate::catalog::live::LiveBuildsPort;
 use crate::catalog::model::Level;
 
 /// Most nodes one patch may change. A settings page changes one or a few;
@@ -103,6 +104,7 @@ pub fn matches(if_match: &str, version: i64) -> bool {
 /// Apply `body` for `user` and answer with the new document.
 pub async fn apply(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &AuthenticatedUser,
     if_match: Option<&str>,
     body: &[u8],
@@ -110,12 +112,14 @@ pub async fn apply(
     let patch = parse(body)?;
     // Everything that reads beyond the person's own nodes happens before the
     // lock: the transaction below holds one connection, briefly.
-    let changes = patch_nodes::prepare(db, user, &patch.nodes).await?;
+    let changes = patch_nodes::prepare(db, live, user, &patch.nodes).await?;
     let txn = db.begin().await?;
     let version = store::lock(&txn, user.id).await?;
     if if_match.is_some_and(|tag| !matches(tag, version)) {
         txn.rollback().await?;
-        return Err(PatchError::Stale(Box::new(document_for(db, user).await?)));
+        return Err(PatchError::Stale(Box::new(
+            document_for(db, live, user).await?,
+        )));
     }
     if let Some(global) = patch.global {
         apply_global(&txn, user, global).await?;
@@ -123,7 +127,7 @@ pub async fn apply(
     patch_nodes::write(&txn, user.id, &changes).await?;
     store::bump(&txn, user.id).await?;
     txn.commit().await?;
-    Ok(document_for(db, user).await?)
+    Ok(document_for(db, live, user).await?)
 }
 
 /// The body, parsed and bounded: at most [`MAX_NODES`] nodes.

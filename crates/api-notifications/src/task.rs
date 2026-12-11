@@ -19,6 +19,7 @@ use uuid::Uuid;
 
 use oxy_notifications::task::{DeliverPayload, NOTIFICATION_DELIVER_KIND};
 
+use crate::catalog::live::LiveBuildsPort;
 use crate::task_queue::OnQueue;
 
 pub struct NotificationDeliverExecutor {
@@ -28,6 +29,9 @@ pub struct NotificationDeliverExecutor {
     pub queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
     /// The Slack domain's DM port (`TaskDeps::slack_messages`).
     pub slack: Arc<dyn SlackDirectMessages<DatabaseConnection>>,
+    /// Which build's catalogue describes an app's send: the custom-apps
+    /// `LiveBuilds` port (`TaskDeps::live_builds`).
+    pub live: LiveBuildsPort,
 }
 
 #[async_trait]
@@ -50,6 +54,7 @@ impl TaskExecutor for NotificationDeliverExecutor {
         let db = self.db.clone();
         let queue = self.queue.clone();
         let slack = self.slack.clone();
+        let live = self.live.clone();
         tokio::spawn(async move {
             let _ = event_tx
                 .send((
@@ -64,6 +69,7 @@ impl TaskExecutor for NotificationDeliverExecutor {
                             db: &db,
                             queue: &*queue,
                         },
+                        &live,
                         payload.send_id,
                         slack.as_ref(),
                     )
@@ -84,12 +90,14 @@ impl TaskExecutor for NotificationDeliverExecutor {
 /// included, or the run would sit `running` with nothing left to end it.
 async fn outcome_of(
     on: OnQueue<'_>,
+    live: &LiveBuildsPort,
     send_id: Uuid,
     slack: &dyn SlackDirectMessages<DatabaseConnection>,
 ) -> TaskOutcome {
-    let result = std::panic::AssertUnwindSafe(super::delivery::deliver_queued(on, send_id, slack))
-        .catch_unwind()
-        .await;
+    let result =
+        std::panic::AssertUnwindSafe(super::delivery::deliver_queued(on, live, send_id, slack))
+            .catch_unwind()
+            .await;
     match result {
         Ok(report) if report.failed == 0 => TaskOutcome::Done {
             answer: report.summary(),

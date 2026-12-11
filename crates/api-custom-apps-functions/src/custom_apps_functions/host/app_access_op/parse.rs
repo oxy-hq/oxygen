@@ -3,7 +3,7 @@
 //! a caller error (`AppActionInvalid`) and never pages.
 
 use base64::Engine as _;
-use oxy_custom_apps::platform_access::valid_pipeline_name;
+use oxy_access::platform_access::valid_pipeline_name;
 use oxy_surface_core::app_platform_seam::{FrontlineDevicesOp, SourceReport};
 use serde_json::Value;
 use uuid::Uuid;

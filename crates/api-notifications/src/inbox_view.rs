@@ -13,6 +13,7 @@
 //! A platform notice (no app, an `oxy.*` kind) has no content row: its words
 //! are rendered from Oxy's own records ([`super::platform::render`]).
 
+use crate::catalog::live::LiveBuildsPort;
 use std::collections::{HashMap, HashSet};
 
 use entity::{apps, notifications, organizations};
@@ -77,11 +78,12 @@ pub struct InboxItem {
 /// Turn a page of signals into inbox items, in the page's order.
 pub async fn items(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     page: Vec<notifications::Model>,
 ) -> Result<Vec<InboxItem>, DbErr> {
     let content = content_for(db, &page).await;
     let org_slugs = org_slugs(db, &page).await?;
-    let (apps, catalogues) = apps_for(db, &page).await?;
+    let (apps, catalogues) = apps_for(db, live, &page).await?;
     let notices = platform_words(db, &page).await?;
     let platform = oxygen();
     let empty = super::catalog::live::from_manifest(None);
@@ -297,6 +299,7 @@ async fn org_slugs(
 /// The apps on the page, and each one's live catalogue.
 async fn apps_for(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     page: &[notifications::Model],
 ) -> Result<(HashMap<Uuid, InboxApp>, HashMap<Uuid, SourceCatalogue>), DbErr> {
     let ids: HashSet<Uuid> = page.iter().filter_map(|n| n.app_id).collect();
@@ -307,7 +310,7 @@ async fn apps_for(
         .filter(apps::Column::Id.is_in(ids))
         .all(db)
         .await?;
-    let catalogues = super::catalog::live::load_many(db, &rows).await?;
+    let catalogues = super::catalog::live::load_many(db, live, &rows).await?;
     let apps = rows
         .into_iter()
         .map(|a| {

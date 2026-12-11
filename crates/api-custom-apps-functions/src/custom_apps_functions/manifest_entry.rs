@@ -1,12 +1,12 @@
 //! What a function's entry in `oxy-app.json` declares, as the host reads it:
 //! `oxy_custom_apps_runtime::function_manifest::FunctionManifestEntry` (down in
 //! the runtime since custom-apps split C6-prep), with its `oxygen` block read
-//! as `oxy_custom_apps::platform_access::PlatformActionSpecs`. The two readers
+//! as `oxy_access::platform_access::PlatformActionSpecs`. The two readers
 //! that need `oxy-custom-apps` stay here, as [`ManifestEntryExt`].
 
 use std::time::Duration;
 
-use oxy_custom_apps::platform_access::PlatformActionSpecs;
+use oxy_access::platform_access::PlatformActionSpecs;
 
 /// The entry every reader in this group parses: the runtime's struct with the
 /// `oxygen` block typed, so it accepts and rejects what it always did.
@@ -27,7 +27,7 @@ impl ManifestEntryExt for FunctionManifestEntry {
     fn platform_actions(&self) -> Vec<oxy_authz::Action> {
         self.oxygen
             .as_ref()
-            .map(oxy_custom_apps::platform_access::PlatformActionSpecs::actions)
+            .map(oxy_access::platform_access::PlatformActionSpecs::actions)
             .unwrap_or_default()
     }
 

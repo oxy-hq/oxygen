@@ -20,6 +20,7 @@ use super::decide::{KindFacts, Reason, Settings, decide};
 use super::model::{GlobalSettings, GlobalView, Node, NodeSettingsView, OsPermission};
 use super::store;
 use crate::catalog::handler::{Listed, SourceApp, listed_sources};
+use crate::catalog::live::LiveBuildsPort;
 use crate::catalog::model::Level;
 use crate::catalog::source::{KindInfo, SourceCatalogue};
 use crate::catalog::tree::{Facts, children, shape};
@@ -94,11 +95,12 @@ pub struct SettingsReach {
 /// The whole document for `user`, at `now`.
 pub async fn document_for(
     db: &DatabaseConnection,
+    live: &LiveBuildsPort,
     user: &AuthenticatedUser,
 ) -> Result<NotificationSettings, DbErr> {
     let (global, version) = store::person(db, user.id).await?;
     let now = Utc::now();
-    let sources = listed_sources(db, user)
+    let sources = listed_sources(db, live, user)
         .await?
         .into_iter()
         .map(|listed| source(listed, &global, now))
