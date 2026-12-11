@@ -144,7 +144,8 @@ pub(crate) fn app_data_stores() -> Arc<dyn AppDataStores> {
 /// always was: the serve surface's live tail and outbox (custom-apps split C7)
 /// and the notifications surface's "Test notifications" (notifications
 /// contracts PR4), which reads which build is live through the custom-apps
-/// `LiveBuilds` port. Neither takes router state.
+/// `LiveBuilds` port and queues its delivery on [`crate::runtime_host::run_queue`].
+/// Neither takes router state.
 pub fn custom_apps_console_routes<S>() -> axum::Router<S>
 where
     S: Clone + Send + Sync + 'static,
@@ -152,6 +153,7 @@ where
     oxy_api_custom_apps_serve::console_routes().merge(
         oxy_api_notifications::console_test::console_routes(
             crate::custom_apps_contract_ports::live_builds(),
+            crate::runtime_host::run_queue(),
         ),
     )
 }

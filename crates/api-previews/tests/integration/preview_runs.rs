@@ -330,8 +330,8 @@ async fn the_one_running_index_rejects_a_race() {
     exec(&fx.db, insert, row("queued")).await;
     exec(&fx.db, insert, row("queued")).await;
     let (x, y) = tokio::join!(
-        advance(&fx.db, &agentic_runtime::run_queue::DurableRunQueue, fx.ws),
-        advance(&fx.db, &agentic_runtime::run_queue::DurableRunQueue, fx.ws)
+        advance(&fx.db, &*crate::durable_run_queue::RUN_QUEUE, fx.ws),
+        advance(&fx.db, &*crate::durable_run_queue::RUN_QUEUE, fx.ws)
     );
     let started = [x.unwrap(), y.unwrap()].into_iter().flatten().count();
     assert_eq!(started, 1, "exactly one advance wins");
@@ -428,7 +428,7 @@ async fn only_registered_roots_get_the_preview_platform() {
 
     let check = oxy_previews::queue::analyze::ensure_enqueued(
         &fx.db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         fx.ws,
         BRANCH,
         fx.staging,

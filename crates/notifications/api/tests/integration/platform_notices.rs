@@ -42,7 +42,7 @@ async fn platform_notices_workspace_ready_tells_who_is_waiting() {
     let org = seed_org(&db).await;
     let cloning = seed_workspace(&db, org.id, "Later", WorkspaceStatus::Cloning, None).await;
     assert!(
-        notify_workspace_ready(&db, &agentic_runtime::run_queue::DurableRunQueue, cloning)
+        notify_workspace_ready(&db, &*crate::durable_run_queue::RUN_QUEUE, cloning)
             .await
             .unwrap()
             .is_none()
@@ -56,7 +56,7 @@ async fn platform_notices_workspace_ready_tells_who_is_waiting() {
         Some(org.admin),
     )
     .await;
-    notify_workspace_ready(&db, &agentic_runtime::run_queue::DurableRunQueue, first)
+    notify_workspace_ready(&db, &*crate::durable_run_queue::RUN_QUEUE, first)
         .await
         .unwrap()
         .expect("sent");
@@ -67,7 +67,7 @@ async fn platform_notices_workspace_ready_tells_who_is_waiting() {
     );
 
     let second = seed_workspace(&db, org.id, "Ops", WorkspaceStatus::Ready, Some(org.member)).await;
-    notify_workspace_ready(&db, &agentic_runtime::run_queue::DurableRunQueue, second)
+    notify_workspace_ready(&db, &*crate::durable_run_queue::RUN_QUEUE, second)
         .await
         .unwrap()
         .expect("sent");
@@ -86,7 +86,7 @@ async fn platform_notices_workspace_ready_tells_who_is_waiting() {
         Some(stranger),
     )
     .await;
-    notify_workspace_ready(&db, &agentic_runtime::run_queue::DurableRunQueue, third)
+    notify_workspace_ready(&db, &*crate::durable_run_queue::RUN_QUEUE, third)
         .await
         .unwrap()
         .expect("sent");
@@ -130,7 +130,7 @@ async fn platform_notices_mutes_apply_per_kind_and_channel() {
         .expect("mute");
 
     let ws = seed_workspace(&db, org.id, "Ops", WorkspaceStatus::Ready, Some(org.member)).await;
-    let sent = notify_workspace_ready(&db, &agentic_runtime::run_queue::DurableRunQueue, ws)
+    let sent = notify_workspace_ready(&db, &*crate::durable_run_queue::RUN_QUEUE, ws)
         .await
         .unwrap()
         .unwrap();
@@ -205,7 +205,7 @@ async fn platform_notices_run_failed_tells_the_starter_or_the_admins() {
         false,
     )
     .await;
-    let sent = notify_run_failed(&db, &agentic_runtime::run_queue::DurableRunQueue, &manual)
+    let sent = notify_run_failed(&db, &*crate::durable_run_queue::RUN_QUEUE, &manual)
         .await
         .unwrap()
         .expect("sent");
@@ -233,7 +233,7 @@ async fn platform_notices_run_failed_tells_the_starter_or_the_admins() {
         items[0].href
     );
     assert_eq!(
-        notify_run_failed(&db, &agentic_runtime::run_queue::DurableRunQueue, &manual)
+        notify_run_failed(&db, &*crate::durable_run_queue::RUN_QUEUE, &manual)
             .await
             .unwrap()
             .unwrap()
@@ -251,14 +251,10 @@ async fn platform_notices_run_failed_tells_the_starter_or_the_admins() {
         false,
     )
     .await;
-    notify_run_failed(
-        &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
-        &scheduled,
-    )
-    .await
-    .unwrap()
-    .expect("sent");
+    notify_run_failed(&db, &*crate::durable_run_queue::RUN_QUEUE, &scheduled)
+        .await
+        .unwrap()
+        .expect("sent");
     assert_eq!(
         people(&told(&db, RUN_FAILED, &scheduled).await),
         sorted(vec![org.owner, org.second_owner, org.admin]),
@@ -275,14 +271,10 @@ async fn platform_notices_run_failed_tells_the_starter_or_the_admins() {
     )
     .await;
     assert!(
-        notify_run_failed(
-            &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
-            &cancelled
-        )
-        .await
-        .unwrap()
-        .is_none()
+        notify_run_failed(&db, &*crate::durable_run_queue::RUN_QUEUE, &cancelled)
+            .await
+            .unwrap()
+            .is_none()
     );
     assert!(told(&db, RUN_FAILED, &cancelled).await.is_empty());
 }

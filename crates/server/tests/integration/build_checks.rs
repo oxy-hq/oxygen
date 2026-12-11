@@ -217,7 +217,7 @@ pub(crate) fn checks_state()
 pub(crate) fn producer() -> oxy_api_custom_apps_build_checks::task::Producer<'static> {
     oxy_api_custom_apps_build_checks::task::Producer {
         flags: oxy_feature_flags::port(),
-        queue: &agentic_runtime::run_queue::DurableRunQueue,
+        queue: &*crate::durable_run_queue::RUN_QUEUE,
     }
 }
 

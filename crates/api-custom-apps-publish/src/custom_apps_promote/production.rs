@@ -196,7 +196,7 @@ pub async fn move_production_audited(
             .await;
         // Production serves the build now: where the app's org holds promotes
         // on its checks, production is checked too (never awaited).
-        let after = check_production(db, &app, &build, previous).await;
+        let after = check_production((db, publisher), &app, &build, previous).await;
         return Ok(Moved {
             app,
             applied,
@@ -227,12 +227,12 @@ async fn unlocked_checks(
 /// (`oxy_custom_apps::build_checks::queue::after_production_move`), boxed as
 /// that function hands it back so the mover's frame holds a pointer.
 fn check_production<'a>(
-    db: &'a DatabaseConnection,
+    (db, publisher): (&'a DatabaseConnection, &'a Publisher),
     app: &'a entity::apps::Model,
     build: &'a entity::app_builds::Model,
     previous: Option<Uuid>,
 ) -> futures::future::BoxFuture<'a, Vec<String>> {
-    let by = crate::build_checks_producer();
+    let by = crate::build_checks_producer(publisher);
     build_checks::after_production_move(db, by, app, build, previous)
 }
 

@@ -73,7 +73,7 @@ async fn seed(
 
 /// How many people `run`'s failure told now.
 async fn tells(db: &DatabaseConnection, run: &str) -> usize {
-    notify_run_failed(db, &agentic_runtime::run_queue::DurableRunQueue, run)
+    notify_run_failed(db, &*crate::durable_run_queue::RUN_QUEUE, run)
         .await
         .expect("notify")
         .map(|s| s.recipients)

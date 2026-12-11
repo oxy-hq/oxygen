@@ -226,7 +226,7 @@ mod tests {
                 )),
                 crate::workspace_ports::local_duckdb(),
             ),
-            run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+            run_queue: crate::durable_run_queue::run_queue_arc(),
         }
     }
 
@@ -371,6 +371,10 @@ mod tests {
         assert_eq!(status, StatusCode::NOT_FOUND);
     }
 }
+
+#[cfg(test)]
+#[path = "../../test-utils/harness/durable_run_queue.rs"]
+mod durable_run_queue;
 
 #[cfg(test)]
 #[path = "../../server/src/workspace_ports.rs"]

@@ -14,6 +14,8 @@
 
 #[path = "../../../test-utils/harness/mod.rs"]
 mod common;
+#[path = "../../../test-utils/harness/durable_run_queue.rs"]
+mod durable_run_queue;
 
 mod anomaly_bulk_status;
 mod anomaly_notify;

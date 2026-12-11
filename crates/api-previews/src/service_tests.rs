@@ -51,7 +51,7 @@ async fn a_revision_ready_when_staged_queues_one_check() {
     // A create, then a refresh at the same commit.
     queue_check(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         ws,
         "feat/x",
         &ready,
@@ -59,7 +59,7 @@ async fn a_revision_ready_when_staged_queues_one_check() {
     .await;
     queue_check(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         ws,
         "feat/x",
         &ready,
@@ -83,7 +83,7 @@ async fn a_revision_that_became_ready_after_staging_is_queued() {
 
     queue_check(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         ws,
         "feat/x",
         &compiling,
@@ -105,7 +105,7 @@ async fn a_revision_still_compiling_queues_nothing() {
 
     queue_check(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         ws,
         "feat/x",
         &staged(ws, "pending", None),

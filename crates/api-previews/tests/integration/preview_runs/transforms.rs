@@ -99,7 +99,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
     // The check lists the transform and queues its build.
     let check = oxy_previews::queue::analyze::ensure_enqueued(
         &fx.db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         fx.ws,
         BRANCH,
         fx.staging,
@@ -110,7 +110,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
     let analyze = PreviewAnalyzeExecutor {
         db: fx.db.clone(),
         airhouse: ports(),
-        run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        run_queue: crate::durable_run_queue::run_queue_arc(),
         airway: crate::airway_port(&fx.db),
     };
     run_custom(&fx.db, &analyze, PREVIEW_ANALYZE_KIND, &check).await;
@@ -138,7 +138,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
     assert_eq!(drive_with(&fx, &build, resolver).await, "done");
     let queued = oxy_previews::queue::compare::enqueue_compares(
         &fx.db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
     )
     .await
     .unwrap();
@@ -146,7 +146,7 @@ async fn a_changed_transform_is_built_in_the_preview_and_compared_with_live() {
     assert!(
         oxy_previews::queue::compare::enqueue_compares(
             &fx.db,
-            &agentic_runtime::run_queue::DurableRunQueue
+            &*crate::durable_run_queue::RUN_QUEUE
         )
         .await
         .unwrap()

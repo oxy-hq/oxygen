@@ -11,11 +11,12 @@
 
 use std::sync::Arc;
 
+use agentic_core::run_queue::RunQueue;
 use async_trait::async_trait;
 use entity::{app_builds, apps};
 use oxy_shared::custom_app_environment::AppEnvironment;
 use oxy_shared::read_plane::{Invalidation, RelationInvalidator};
-use sea_orm::{DatabaseConnection, DbErr};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr};
 use uuid::Uuid;
 
 use crate::app_migrations::oltp_install::{InstallError, InstallSummary};
@@ -317,6 +318,9 @@ pub struct Publisher {
     /// The read plane's one invalidator, which a migration or a pointer move
     /// announces through ([`Self::announce_project_wide`]).
     pub relation_invalidator: Arc<dyn RelationInvalidator>,
+    /// The durable run queue a move queues the build's checks through
+    /// (`crate::build_checks::task::Producer`).
+    pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
 }
 
 impl Publisher {

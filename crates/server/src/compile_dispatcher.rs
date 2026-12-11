@@ -28,7 +28,12 @@ use oxy_compile_runtime::worker as compile_worker;
 /// The compile worker's [`PreviewChangeCheck`]: after a `Ready` staging
 /// compile, queue the revision's Airway change check in the previews' rows
 /// when staff preview the branch at that commit.
-pub struct OxyPreviewChangeCheck;
+pub struct OxyPreviewChangeCheck {
+    /// The runtime's `RunQueue` adapter (domain R7), over the dispatcher's
+    /// task queue. Built here, not taken from `runtime_host`:
+    /// `oxy-api-previews`' tests include this file.
+    pub runs: agentic_runtime::run_queue::DurableRunQueue,
+}
 
 #[async_trait]
 impl PreviewChangeCheck for OxyPreviewChangeCheck {
@@ -40,11 +45,9 @@ impl PreviewChangeCheck for OxyPreviewChangeCheck {
         git_sha: Option<&str>,
         revision_id: Uuid,
     ) {
-        // The runtime's `RunQueue` adapter (domain R7). Named directly, not
-        // through `runtime_host`: `oxy-api-previews`' tests include this file.
         oxy_previews::queue::analyze::enqueue_after_staging_compile(
             db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &self.runs,
             oxy_previews::queue::analyze::StagingCompile {
                 workspace_id,
                 branch,
@@ -127,7 +130,9 @@ impl OxyCompileDispatcher {
         compile_worker::CompileWorker::new(
             self.db.clone(),
             self.queue.clone(),
-            Arc::new(OxyPreviewChangeCheck),
+            Arc::new(OxyPreviewChangeCheck {
+                runs: agentic_runtime::run_queue::DurableRunQueue::new(self.queue.clone()),
+            }),
             Arc::new(OxyCompiledConfigReader),
             crate::workspace_ports::feature_flags(),
         )

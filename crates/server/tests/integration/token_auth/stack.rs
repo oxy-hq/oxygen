@@ -205,7 +205,7 @@ pub(crate) fn flat_api() -> Router {
             // (the state seam `oxy-server` builds from `AppState`).
             .chain(oxy_api_previews::admin_nests(
                 oxy_server::runtime_host::compile_host(),
-                std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+                crate::durable_run_queue::run_queue_arc(),
             ))
             .collect(),
     )

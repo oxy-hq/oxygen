@@ -104,7 +104,7 @@ async fn platform_notices_a_failed_production_check_is_worded_from_its_row() {
     };
     let sent = notify(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &notice,
         &[org.admin, org.owner],
     )
@@ -141,7 +141,7 @@ async fn platform_notices_a_failed_production_check_is_worded_from_its_row() {
     // The same check again tells nobody twice.
     let again = notify(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &notice,
         &[org.admin, org.owner],
     )
@@ -191,7 +191,7 @@ async fn platform_notices_a_failed_production_check_with_no_baseline_calls_nothi
     };
     let sent = notify(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &notice,
         &[org.admin],
     )

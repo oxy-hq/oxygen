@@ -19,6 +19,8 @@
 
 #[path = "../../../test-utils/harness/mod.rs"]
 mod common;
+#[path = "../../../test-utils/harness/durable_run_queue.rs"]
+mod durable_run_queue;
 
 // Shared with `oxy-app`'s tests, which use more of each than
 // `previews_from_git` does.
@@ -84,7 +86,7 @@ mod preview_api_state;
 /// `runtime_host::preview_runs` builds them for the driver's sweep (domain R7).
 pub(crate) fn preview_runs_ports() -> oxy_previews::queue::PreviewRuns {
     oxy_previews::queue::PreviewRuns {
-        queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        queue: crate::durable_run_queue::run_queue_arc(),
         control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl::new(
             agentic_runtime::crud::RetirePorts::new(
                 std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),

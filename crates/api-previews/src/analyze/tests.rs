@@ -214,21 +214,21 @@ async fn ensure_enqueued_is_idempotent_per_revision() {
     let (a, b, c) = tokio::join!(
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             rev
         ),
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             rev
         ),
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             rev
@@ -239,7 +239,7 @@ async fn ensure_enqueued_is_idempotent_per_revision() {
     assert_eq!(
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             rev
@@ -302,7 +302,7 @@ async fn ensure_enqueued_is_idempotent_per_revision() {
     assert!(
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             next

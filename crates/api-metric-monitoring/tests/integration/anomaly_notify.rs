@@ -83,7 +83,7 @@ fn platform_notices()
         inbox: std::sync::Arc::new(AppSendOnly),
         hosts: std::sync::Arc::new(AppSendOnly),
         roles: std::sync::Arc::new(AppSendOnly),
-        queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        queue: crate::durable_run_queue::run_queue_arc(),
     }))
 }
 

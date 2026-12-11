@@ -133,7 +133,7 @@ impl Fx {
     }
 
     pub async fn sweep_at(&self, now: chrono::DateTime<chrono::Utc>) -> Vec<DropClaim> {
-        sweep_expired(&self.db, &agentic_runtime::run_queue::DurableRunQueue, now)
+        sweep_expired(&self.db, &*crate::durable_run_queue::RUN_QUEUE, now)
             .await
             .expect("sweep")
     }

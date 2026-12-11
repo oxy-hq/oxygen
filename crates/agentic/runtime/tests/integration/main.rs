@@ -36,6 +36,7 @@ mod run_event_times_test;
 mod run_feed_test;
 mod run_ledger_test;
 mod run_metadata_merge_test;
+mod run_queue_port_test;
 mod run_store_queue_state_test;
 mod stale_run_cleanup_test;
 mod stop_and_heartbeat_test;

@@ -35,7 +35,7 @@ impl ApiState {
                 std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
             ),
             platform: crate::workspace_ports::platform_db(),
-            run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+            run_queue: crate::durable_run_queue::run_queue_arc(),
             airway: FIXTURE_DB.get().map_or_else(
                 || agentic_pipeline::drivers::PipelineDrivers::detached().airway,
                 crate::airway_port,

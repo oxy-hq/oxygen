@@ -491,7 +491,7 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
         warnings.extend(
             oxy_custom_apps::build_checks::queue::after_staging_move(
                 ctx.db,
-                crate::build_checks_producer(),
+                crate::build_checks_producer(ctx.steps),
                 built,
             )
             .await,
@@ -501,7 +501,7 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
     // queues nothing): its check of production is queued here, like every
     // other production move's.
     if input.promote {
-        warnings.extend(production_check(ctx.db, app_id, build_pk).await);
+        warnings.extend(production_check((ctx.db, ctx.steps), app_id, build_pk).await);
     }
     warnings
 }
@@ -509,7 +509,11 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
 /// Queue production's own check of the build a promoting publish made live
 /// (`oxy_custom_apps::build_checks::queue::after_production_move`). A publish's
 /// build is new, so production served another build, or none, before it.
-async fn production_check(db: &DatabaseConnection, app_id: Uuid, build_pk: Uuid) -> Vec<String> {
+async fn production_check(
+    (db, steps): (&DatabaseConnection, &PublishSteps),
+    app_id: Uuid,
+    build_pk: Uuid,
+) -> Vec<String> {
     let rows = async {
         let app = entity::apps::Entity::find_by_id(app_id).one(db).await?;
         let build = entity::app_builds::Entity::find_by_id(build_pk)
@@ -521,7 +525,7 @@ async fn production_check(db: &DatabaseConnection, app_id: Uuid, build_pk: Uuid)
         Ok(Some((app, build))) => {
             oxy_custom_apps::build_checks::queue::after_production_move(
                 db,
-                crate::build_checks_producer(),
+                crate::build_checks_producer(steps),
                 &app,
                 &build,
                 None,

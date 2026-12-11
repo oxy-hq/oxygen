@@ -134,7 +134,7 @@ async fn test_notices_reach_only_the_caller_once_per_ten_seconds() {
     let id = sent_id(
         send_test(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             caller.id,
             org,
             None,
@@ -157,7 +157,7 @@ async fn test_notices_reach_only_the_caller_once_per_ten_seconds() {
 
     match send_test(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         caller.id,
         org,
         None,
@@ -173,7 +173,7 @@ async fn test_notices_reach_only_the_caller_once_per_ten_seconds() {
     sent_id(
         send_test(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             colleague.id,
             org,
             None,
@@ -192,7 +192,7 @@ async fn test_notices_reach_only_the_caller_once_per_ten_seconds() {
     sent_id(
         send_test(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             caller.id,
             org,
             None,
@@ -215,14 +215,14 @@ async fn test_notices_sent_at_once_send_one() {
     let (a, b) = tokio::join!(
         send_test(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             caller.id,
             org,
             None
         ),
         send_test(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             caller.id,
             org,
             None
@@ -251,7 +251,7 @@ async fn test_notices_render_in_the_inbox_without_an_app() {
     let plain = sent_id(
         send_test(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             caller.id,
             org,
             None,
@@ -316,7 +316,7 @@ async fn test_notices_ignore_mutes_and_deliver_without_a_workspace() {
     let id = sent_id(
         send_test(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             caller.id,
             org,
             None,

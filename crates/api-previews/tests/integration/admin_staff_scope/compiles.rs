@@ -37,7 +37,7 @@ fn host() -> State<oxy_api_previews::admin::compiles::CompileConsole> {
         host: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
             agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
         )),
-        run_queue: std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        run_queue: crate::durable_run_queue::run_queue_arc(),
     })
 }
 
@@ -538,7 +538,7 @@ async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
             host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
                 agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
             )),
-            run_queue: &agentic_runtime::run_queue::DurableRunQueue,
+            run_queue: &*crate::durable_run_queue::RUN_QUEUE,
         },
         ws,
         None,
@@ -575,7 +575,7 @@ async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
             host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
                 agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
             )),
-            run_queue: &agentic_runtime::run_queue::DurableRunQueue,
+            run_queue: &*crate::durable_run_queue::RUN_QUEUE,
         },
         w.ws_a,
         None,
@@ -601,7 +601,7 @@ async fn a_process_that_owns_the_working_copy_still_compiles_it() {
             host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
                 agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
             )),
-            run_queue: &agentic_runtime::run_queue::DurableRunQueue,
+            run_queue: &*crate::durable_run_queue::RUN_QUEUE,
         },
         ws,
         None,

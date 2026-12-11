@@ -27,11 +27,15 @@ pub fn compile_dispatcher()
 /// runtime. The one place this binary names it, passed down as a required
 /// value: a scan's Insights delivery, scheduled ([`monitoring`]) or manual (the
 /// metric-monitoring surface's state), the notifications hooks' run notices
-/// (`NotificationsSeam::install`) and the task executors (`TaskDeps::run_queue`)
-/// queue through it.
+/// (`NotificationsSeam::install`), the console's test notification, the
+/// publish saga's build checks (`Publisher::run_queue`) and the task executors
+/// (`TaskDeps::run_queue`) queue through it. Its root tasks go on
+/// [`task_queue`].
 pub fn run_queue()
 -> std::sync::Arc<dyn agentic_core::run_queue::RunQueue<sea_orm::DatabaseTransaction>> {
-    std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue)
+    std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue::new(
+        task_queue(),
+    ))
 }
 
 /// The kernel `TaskQueue` port over the durable task queue (ac1f-5): what a

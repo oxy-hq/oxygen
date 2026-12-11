@@ -64,7 +64,7 @@ async fn push_reason(db: &DatabaseConnection, send_id: Uuid, user: Uuid) -> Stri
 async fn sent(db: &DatabaseConnection, org: Uuid, w: &World, kind: &str) -> Uuid {
     let sent = send(
         db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &crate::NoSlack,
         outgoing(org, w, kind),
     )

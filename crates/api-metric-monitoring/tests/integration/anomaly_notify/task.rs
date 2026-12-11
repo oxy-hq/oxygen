@@ -11,7 +11,6 @@ use std::sync::{Arc, Mutex};
 use super::{CHANNEL, HEADING, Row, central_db, claims, due, seed};
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
-use agentic_runtime::run_queue::DurableRunQueue;
 use chrono::Utc;
 use entity::workspaces::WorkspaceStatus;
 use entity::{organizations, workspaces};
@@ -207,20 +206,31 @@ async fn a_scan_queues_a_delivery_only_when_there_is_something_to_say() {
     let block = notify_block();
 
     assert_eq!(
-        enqueue_if_due(&db, &DurableRunQueue, workspace, Some(&block)).await,
+        enqueue_if_due(
+            &db,
+            &*crate::durable_run_queue::RUN_QUEUE,
+            workspace,
+            Some(&block)
+        )
+        .await,
         None
     );
     seed(&db, Row::due(workspace, Uuid::new_v4())).await;
     assert_eq!(
-        enqueue_if_due(&db, &DurableRunQueue, workspace, None).await,
+        enqueue_if_due(&db, &*crate::durable_run_queue::RUN_QUEUE, workspace, None).await,
         None,
         "no `notify:` block"
     );
     assert!(queued(&db).await.is_empty());
 
-    let run_id = enqueue_if_due(&db, &DurableRunQueue, workspace, Some(&block))
-        .await
-        .expect("a due event and a block queue a task");
+    let run_id = enqueue_if_due(
+        &db,
+        &*crate::durable_run_queue::RUN_QUEUE,
+        workspace,
+        Some(&block),
+    )
+    .await
+    .expect("a due event and a block queue a task");
 
     let tasks = queued(&db).await;
     assert_eq!(tasks.len(), 1, "{tasks:?}");

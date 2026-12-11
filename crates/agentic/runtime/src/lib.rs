@@ -91,8 +91,8 @@ pub mod run_control;
 pub mod run_ledger;
 /// Who started a run, on its metadata (domain R5, from `agentic-ports`).
 pub mod run_metadata;
-/// [`run_queue::DurableRunQueue`], the kernel `RunQueue` port over the run and
-/// task-queue tables (domain R2).
+/// [`run_queue::DurableRunQueue`], the kernel `RunQueue` port over the run
+/// table and the kernel `TaskQueue` port (domain R2).
 pub mod run_queue;
 /// [`run_retire::retire_run`]: a run's live queue rows cancelled and its tree
 /// failed on one transaction, through the queue's and the ledger's ports.

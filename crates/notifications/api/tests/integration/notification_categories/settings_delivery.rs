@@ -84,7 +84,7 @@ async fn reasons(
 ) -> Vec<(Uuid, String, String, Option<String>)> {
     let sent = send(
         db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &crate::NoSlack,
         out,
     )

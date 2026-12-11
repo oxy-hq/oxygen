@@ -264,7 +264,7 @@ async fn notifications_send_keeps_content_in_the_orgs_store() {
         let w = seed_world(&fx.db, fx.org_id).await;
         let sent = send(
             &fx.db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             &crate::NoSlack,
             outgoing(fx.org_id, &w, vec![w.member, w.teammate]),
         )
@@ -341,7 +341,7 @@ async fn notifications_send_dedupes_a_repeated_key() {
         out.idempotency_key = Some("overdue:42".into());
         let first = send(
             &fx.db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             &crate::NoSlack,
             out.clone(),
         )
@@ -349,7 +349,7 @@ async fn notifications_send_dedupes_a_repeated_key() {
         .expect("first");
         let again = send(
             &fx.db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             &crate::NoSlack,
             out.clone(),
         )
@@ -363,7 +363,7 @@ async fn notifications_send_dedupes_a_repeated_key() {
         out.environment = "staging".into();
         let staging = send(
             &fx.db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             &crate::NoSlack,
             out,
         )
@@ -400,7 +400,7 @@ async fn notifications_send_delivers_each_channel_once_and_honours_mutes() {
 
         let sent = send(
             &fx.db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             &crate::NoSlack,
             outgoing(fx.org_id, &w, vec![w.member, w.teammate]),
         )
@@ -438,7 +438,7 @@ async fn notifications_send_delivers_each_channel_once_and_honours_mutes() {
         critical.critical = true;
         let sent = send(
             &fx.db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             &crate::NoSlack,
             critical,
         )
@@ -464,7 +464,7 @@ async fn notifications_send_refuses_an_org_with_no_store() {
         let w = seed_world(&fx.db, org).await;
         let err = send(
             &fx.db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             &crate::NoSlack,
             outgoing(org, &w, vec![w.member]),
         )

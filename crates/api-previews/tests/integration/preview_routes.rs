@@ -43,7 +43,7 @@ async fn listed_checks(fx: &Fx) -> Value {
 async fn run_the_check(db: &DatabaseConnection, run_id: &str) {
     let exec = PreviewAnalyzeExecutor::airhouse(
         db.clone(),
-        std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+        crate::durable_run_queue::run_queue_arc(),
         crate::contexts(),
         crate::airway_port(db),
     );
@@ -91,7 +91,7 @@ async fn checks_returns_the_latest_outcome() {
 
     let run_id = oxy_previews::queue::analyze::ensure_enqueued(
         &fx.db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         fx.ws,
         BRANCH,
         fx.staging,
@@ -206,7 +206,7 @@ async fn a_failed_check_reads_as_failed_with_its_error() {
     let fx = setup().await;
     let run_id = oxy_previews::queue::analyze::ensure_enqueued(
         &fx.db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         fx.ws,
         BRANCH,
         fx.staging,

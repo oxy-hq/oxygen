@@ -66,7 +66,7 @@ pub(super) async fn start(fx: &Fx) -> Worker {
         PREVIEW_ANALYZE_KIND,
         Arc::new(PreviewAnalyzeExecutor::airhouse(
             db.clone(),
-            std::sync::Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+            crate::durable_run_queue::run_queue_arc(),
             crate::contexts(),
             crate::airway_port(&db),
         )),

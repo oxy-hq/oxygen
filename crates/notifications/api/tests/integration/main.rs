@@ -23,6 +23,8 @@
 
 #[path = "../../../../test-utils/harness/mod.rs"]
 mod common;
+#[path = "../../../../test-utils/harness/durable_run_queue.rs"]
+mod durable_run_queue;
 #[path = "../../../../test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;
 

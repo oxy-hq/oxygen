@@ -59,7 +59,7 @@ async fn platform_notices_anomaly_reads_as_the_measure_and_opens_the_anomalies_v
     };
     notify(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &notice,
         &[org.admin],
     )

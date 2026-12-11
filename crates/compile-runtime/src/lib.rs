@@ -76,6 +76,10 @@ pub mod task;
 pub mod task_queue;
 pub mod worker;
 
+#[cfg(test)]
+#[path = "../../test-utils/harness/durable_run_queue.rs"]
+mod durable_run_queue;
+
 /// The shared in-source DB harness (`oxy_test_utils::db`), so `worker`'s tests
 /// migrate and lock the shared test database exactly the way `oxy-app`'s own do.
 #[cfg(test)]

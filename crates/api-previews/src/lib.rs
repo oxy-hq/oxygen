@@ -243,6 +243,10 @@ pub fn background() -> Vec<BackgroundSeam> {
     }]
 }
 
+#[cfg(test)]
+#[path = "../../test-utils/harness/durable_run_queue.rs"]
+mod durable_run_queue;
+
 /// The shared DB harness (`oxy_test_utils::db`) with the runtime migrator.
 #[cfg(test)]
 mod test_support {
@@ -344,7 +348,7 @@ mod tests {
                 std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
             ),
             platform: crate::workspace_ports::platform_db(),
-            run_queue: Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+            run_queue: crate::durable_run_queue::run_queue_arc(),
             airway: agentic_pipeline::drivers::PipelineDrivers::detached().airway,
         });
         for (uri, want) in [

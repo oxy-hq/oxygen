@@ -20,6 +20,8 @@
 
 #[path = "../../../test-utils/harness/mod.rs"]
 mod common;
+#[path = "../../../test-utils/harness/durable_run_queue.rs"]
+mod durable_run_queue;
 #[path = "../../../notifications/api/tests/integration/notification_categories/fixture.rs"]
 mod notification_fixture;
 #[path = "../../../test-utils/harness/oltp_fx.rs"]

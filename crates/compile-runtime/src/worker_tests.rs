@@ -27,7 +27,7 @@ impl crate::ports::PreviewChangeCheck for PreviewsChangeCheck {
     ) {
         oxy_previews::queue::analyze::enqueue_after_staging_compile(
             db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             oxy_previews::queue::analyze::StagingCompile {
                 workspace_id,
                 branch,

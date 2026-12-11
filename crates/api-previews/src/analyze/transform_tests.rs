@@ -222,7 +222,7 @@ async fn a_check_queues_each_auto_build_once() {
     let staging = seed_revision(&db, ws, "staging").await;
     let check = ensure_enqueued(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         ws,
         "feat/x",
         staging,
@@ -269,7 +269,7 @@ async fn a_check_queues_each_auto_build_once() {
     let mut off = transforms();
     queue_builds(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &scopes,
         &row,
         &mut off,
@@ -291,7 +291,7 @@ async fn a_check_queues_each_auto_build_once() {
     let mut skipped = transforms();
     queue_builds(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &old,
         &row,
         &mut skipped,
@@ -306,7 +306,7 @@ async fn a_check_queues_each_auto_build_once() {
     let (mut first, mut again) = (transforms(), transforms());
     queue_builds(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &scopes,
         &row,
         &mut first,
@@ -315,7 +315,7 @@ async fn a_check_queues_each_auto_build_once() {
     .unwrap();
     queue_builds(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         &scopes,
         &row,
         &mut again,

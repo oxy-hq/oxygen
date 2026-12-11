@@ -216,7 +216,7 @@ pub(super) async fn submitted_for_test(db: &DatabaseConnection) -> Uuid {
         automation: serde_json::json!({ "name": "weekly", "tasks": [] }),
         params: None,
     };
-    submit(db, &agentic_runtime::run_queue::DurableRunQueue, &task)
+    submit(db, &*crate::durable_run_queue::RUN_QUEUE, &task)
         .await
         .expect("queue the run");
     task.run_id

@@ -80,7 +80,7 @@ async fn a_failed_check_is_requeued_in_place_by_the_next_caller() {
     let rev = seed_revision(&db, ws, "staging").await;
     let run_id = ensure_enqueued(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         ws,
         "feat/x",
         rev,
@@ -94,14 +94,14 @@ async fn a_failed_check_is_requeued_in_place_by_the_next_caller() {
     let (a, b) = tokio::join!(
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             rev
         ),
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             rev
@@ -125,7 +125,7 @@ async fn a_failed_check_is_requeued_in_place_by_the_next_caller() {
     assert_eq!(
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             rev
@@ -147,7 +147,7 @@ async fn a_done_check_or_one_a_worker_holds_is_never_requeued() {
     let done_rev = seed_revision(&db, ws, "staging").await;
     let done = ensure_enqueued(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         ws,
         "feat/x",
         done_rev,
@@ -161,7 +161,7 @@ async fn a_done_check_or_one_a_worker_holds_is_never_requeued() {
     assert_eq!(
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             done_rev
@@ -176,7 +176,7 @@ async fn a_done_check_or_one_a_worker_holds_is_never_requeued() {
     let held_rev = seed_revision(&db, ws, "staging").await;
     let held = ensure_enqueued(
         &db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         ws,
         "feat/x",
         held_rev,
@@ -196,7 +196,7 @@ async fn a_done_check_or_one_a_worker_holds_is_never_requeued() {
     assert_eq!(
         ensure_enqueued(
             &db,
-            &agentic_runtime::run_queue::DurableRunQueue,
+            &*crate::durable_run_queue::RUN_QUEUE,
             ws,
             "feat/x",
             held_rev

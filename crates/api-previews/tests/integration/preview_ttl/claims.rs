@@ -108,7 +108,7 @@ async fn a_run_started_between_the_find_and_the_claim_keeps_the_key() {
         .await;
     let claim = maintenance::claim_key(
         &fx.db,
-        &agentic_runtime::run_queue::DurableRunQueue,
+        &*crate::durable_run_queue::RUN_QUEUE,
         fx.ws,
         fx.key(),
         now,

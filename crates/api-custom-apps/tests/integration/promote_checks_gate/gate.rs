@@ -137,7 +137,7 @@ async fn a_promote_waits_for_the_required_checks_of_the_newest_attempt() {
         .expect("the build");
     let by = oxy_custom_apps::build_checks::task::Producer {
         flags: oxy_feature_flags::port(),
-        queue: &agentic_runtime::run_queue::DurableRunQueue,
+        queue: &*crate::durable_run_queue::RUN_QUEUE,
     };
     let again = queue::rerun(&agent.t.db, by, &app, &build)
         .await
