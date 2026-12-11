@@ -10,6 +10,16 @@
 #   mold 2.42.0         <- .github/actions/setup-mold/action.yaml (optional, best effort)
 #   nextest 0.9.148     <- .github/workflows/ci.yaml env NEXTEST_VERSION (the just test recipes need it)
 #   postgres:18-alpine  <- crates/commands/src/docker.rs
+#
+# The Node step checks what it left behind, and a failure fails this script, so it is never recorded as
+# done. Twice on 2026-12-11 the region's apt mirror (ap-southeast-1.ec2.archive.ubuntu.com) answered 503
+# while NodeSource's setup script was installing its prerequisites. That script exits 0 when its own
+# apt-get fails ("Error: Failed to install packages (Exit Code: 0)"), so the distro's Node 22 was installed
+# instead, pnpm did not run, and this script still exited 0: the box was recorded as set up, a re-run
+# skipped, and up.sh failed later at the app build. Recovering by hand took two runs: the first moved to
+# Node 26 and died installing corepack over the dangling /usr/bin/pnpm and /usr/bin/pnpx of the old one.
+#
+# Tests: scripts/crabbox/setup-box.test.sh. CRABBOX_SETUP_SHIM_DIR and CRABBOX_SETUP_STATE exist for it.
 set -euo pipefail
 
 RUST_VERSION=1.100.0
@@ -18,21 +28,42 @@ PNPM_VERSION=11.22.0
 MOLD_VERSION=2.42.0
 NEXTEST_VERSION=0.9.148
 MOLD_SHA256_AARCH64=3c9a0a3624aac8a2007569ae50c33b3129a0f0ae8bcc974aeee2f8939d295190
+# Where `corepack enable` and `npm install -g` put their links.
+SHIM_DIR=${CRABBOX_SETUP_SHIM_DIR:-/usr/bin}
+# The .pid, .status and .log of the background copy (prepare-workdir.sh writes them).
+SETUP_STATE=${CRABBOX_SETUP_STATE:-/tmp/crabbox-setup}
+
+node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null; }
+
+# Succeeds when node is the wanted major and pnpm runs; else prints why on one line and fails.
+node_problem() {
+  local major
+  major=$(node_major) || major=""
+  if [ "$major" != "$NODE_MAJOR" ]; then
+    echo "node is ${major:+v}${major:-missing}, wanted major $NODE_MAJOR"
+    return 1
+  fi
+  pnpm --version >/dev/null 2>&1 || { echo "pnpm --version fails (node $(node -v))"; return 1; }
+}
 
 # up.sh starts a copy of this script in the background before the tree is synced (prepare-workdir.sh).
-# When that copy is running or has succeeded, wait for it instead of doing the work twice.
-if [ -z "${CRABBOX_SETUP_IN_BACKGROUND:-}" ] && [ -f /tmp/crabbox-setup.pid ]; then
+# When that copy is running or has succeeded, wait for it instead of doing the work twice. Its "ok" is
+# believed only while node and pnpm still answer.
+if [ -z "${CRABBOX_SETUP_IN_BACKGROUND:-}" ] && [ -f "$SETUP_STATE.pid" ]; then
   waited=0
-  while [ ! -f /tmp/crabbox-setup.status ] && kill -0 "$(cat /tmp/crabbox-setup.pid)" 2>/dev/null; do
+  while [ ! -f "$SETUP_STATE.status" ] && kill -0 "$(cat "$SETUP_STATE.pid")" 2>/dev/null; do
     sleep 1
     waited=$((waited + 1))
   done
-  if [ "$(cat /tmp/crabbox-setup.status 2>/dev/null)" = ok ]; then
-    echo "setup-box ran in the background (waited ${waited}s for it): $(tail -n 1 /tmp/crabbox-setup.log)"
+  if [ "$(cat "$SETUP_STATE.status" 2>/dev/null)" != ok ]; then
+    echo "the background setup-box failed; running it again here. The end of its log:"
+    tail -n 20 "$SETUP_STATE.log" || true
+  elif problem=$(node_problem); then
+    echo "setup-box ran in the background (waited ${waited}s for it): $(tail -n 1 "$SETUP_STATE.log")"
     exit 0
+  else
+    echo "the background setup-box reported ok, but $problem; running it again here"
   fi
-  echo "the background setup-box failed; running it again here. The end of its log:"
-  tail -n 20 /tmp/crabbox-setup.log || true
 fi
 
 [ "$(uname -m)" = aarch64 ] || { echo "expected aarch64, got $(uname -m)" >&2; exit 1; }
@@ -56,13 +87,17 @@ apt_fetch() {
   sudo timeout 180 apt-get "${APT_OPTS[@]}" update -qq &&
     sudo timeout 300 apt-get "${APT_OPTS[@]}" install -y -qq --no-install-recommends --download-only "$@"
 }
+# <region>.ec2.archive.ubuntu.com -> archive.ubuntu.com, and the same for ports.ubuntu.com.
+use_main_archive() {
+  local f
+  for f in /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list; do
+    [ ! -f "$f" ] || sudo sed -i -E 's#://[a-z0-9-]+\.ec2\.(archive|ports)\.ubuntu\.com#://\1.ubuntu.com#g' "$f"
+  done
+}
 apt_install_or_fail() {
   if ! apt_fetch "$@"; then
     echo "WARN: apt download failed or took over 5 minutes; retrying against the main Ubuntu archive"
-    # <region>.ec2.archive.ubuntu.com -> archive.ubuntu.com, and the same for ports.ubuntu.com.
-    for f in /etc/apt/sources.list.d/ubuntu.sources /etc/apt/sources.list; do
-      [ ! -f "$f" ] || sudo sed -i -E 's#://[a-z0-9-]+\.ec2\.(archive|ports)\.ubuntu\.com#://\1.ubuntu.com#g' "$f"
-    done
+    use_main_archive
     apt_fetch "$@" || { echo "ERROR: downloading $* failed against both mirrors" >&2; exit 1; }
   fi
   sudo apt-get "${APT_OPTS[@]}" install -y -qq --no-install-recommends "$@"
@@ -106,15 +141,50 @@ if ! cargo nextest --version 2>/dev/null | grep -q "nextest $NEXTEST_VERSION"; t
   curl -fsSL --retry 2 "https://get.nexte.st/$NEXTEST_VERSION/linux-arm" | tar -xzf - -C "$HOME/.cargo/bin"
 fi
 
+# Each step ends in `|| return 1`: set -e does not apply inside a function that is part of an || list.
+install_node_once() {
+  curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | sudo -E bash - || return 1
+  # Its exit status says nothing (header), so ask apt what it would install: never the distro's Node.
+  case $(apt-cache policy nodejs | awk '/Candidate:/ { print $2 }') in
+    "$NODE_MAJOR".*) ;;
+    *) echo "apt has no Node $NODE_MAJOR to install: the NodeSource setup did not finish"; return 1 ;;
+  esac
+  (apt_install_or_fail nodejs) # a subshell, so that its exit ends only this attempt
+}
+# A mirror's 503 passes: three attempts, 15 s and 30 s apart, the later ones against the main archive.
+install_node() {
+  local attempt
+  for attempt in 1 2 3; do
+    ! install_node_once || return 0
+    [ "$attempt" != 3 ] || break
+    echo "WARN: installing Node $NODE_MAJOR failed (attempt $attempt of 3); again in $((attempt * 15))s"
+    sleep $((attempt * 15))
+    use_main_archive
+  done
+  echo "ERROR: Node step: could not install Node $NODE_MAJOR from NodeSource in 3 attempts" >&2
+  return 1
+}
+# `corepack enable` links these to the corepack of the node it runs under. Replacing that node leaves them
+# pointing nowhere, and `npm install -g corepack` then refuses to write over them (EEXIST).
+remove_dangling_shims() {
+  local name
+  for name in pnpm pnpx yarn yarnpkg corepack; do
+    if [ -L "$SHIM_DIR/$name" ] && [ ! -e "$SHIM_DIR/$name" ]; then sudo rm -f "$SHIM_DIR/$name"; fi
+  done
+}
+
 echo "==> node $NODE_MAJOR (NodeSource) + pnpm $PNPM_VERSION (corepack)"
-if ! command -v node >/dev/null || [ "$(node -p 'process.versions.node.split(".")[0]')" != "$NODE_MAJOR" ]; then
-  curl -fsSL "https://deb.nodesource.com/setup_${NODE_MAJOR}.x" | sudo -E bash -
-  apt_install_or_fail nodejs
+if [ "$(node_major)" != "$NODE_MAJOR" ]; then
+  install_node || exit 1
+  hash -r
 fi
+# After the install, which is what leaves them dangling, and before corepack goes in.
+remove_dangling_shims
 # Node 25+ ships no corepack (Dockerfile.fleet comment), so install it from npm.
 command -v corepack >/dev/null || sudo npm install -g corepack@latest
 sudo corepack enable
 corepack prepare "pnpm@$PNPM_VERSION" --activate
+problem=$(node_problem) || { echo "ERROR: Node step: $problem" >&2; exit 1; }
 
 echo "==> just (the repo's command runner)"
 if ! command -v just >/dev/null; then

@@ -122,6 +122,7 @@ show what is running on each box right now.
 | `The limit is 4 per person` | You already run four boxes; the message lists them. Use one, or `down.sh <slug>` first |
 | `not signed in to the Crabbox coordinator` | `scripts/crabbox/coordinator-login.sh` |
 | `Network is unreachable` mid-command | The laptop slept. `down.sh <slug>`, then `up.sh` again |
+| `ERROR: Node step: ...` in the setup output | Node or pnpm did not install, usually an apt mirror outage. Run `up.sh <slug>` again; it reruns the setup on the same box |
 | The box seems stale | `down.sh <slug>`, then `up.sh` again. Never `crabbox run --full-resync` |
 | `NOTE: this laptop reaches crabbox-<slug> through a Tailscale relay` | Syncs will be slow (about 1 MiB/s). Try another network, or turn on UPnP or NAT-PMP on your router |
 | `waiting for the stopped box crabbox-<slug> to leave the private network` | Headscale keeps a stopped box's name for about 6 minutes. Wait, or use another slug (`CRABBOX_STALE_NAME_WAIT=<seconds>` sets the limit) |
