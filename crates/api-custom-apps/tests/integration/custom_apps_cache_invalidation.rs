@@ -186,12 +186,15 @@ fn relative_to_src(path: &Path) -> String {
         .replace('\\', "/")
 }
 
-/// `CARGO_MANIFEST_DIR` is `crates/api-custom-apps`; its parent is the `crates/` root.
+/// The workspace's `crates/`, found by walking up from `CARGO_MANIFEST_DIR` to the
+/// root. Not the crate's parent: once the crate sits in a context folder
+/// (`crates/custom-apps/api`) that is the folder, and the scan would cover it alone.
 fn crates_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent()
-        .expect("crates/api-custom-apps has a parent")
-        .to_path_buf()
+        .ancestors()
+        .find(|d| d.join("Cargo.lock").is_file() && d.join("crates").is_dir())
+        .expect("the workspace root is above this crate")
+        .join("crates")
 }
 
 /// Production sources only — see [`SEED_PREFIXES`].
@@ -244,6 +247,12 @@ fn row_writers_acknowledge_the_resolution_cache() {
         "expected to scan every crate's sources, found only {} files — the walk is \
          broken, and a boundary test that silently scans nothing is worse than no test",
         files.len()
+    );
+    // The custom-apps crates alone clear that floor, so check the walk left them.
+    assert!(
+        files.iter().any(|f| f.starts_with(src.join("server/src"))),
+        "the scan reached no crate outside custom-apps: it is rooted at {}",
+        src.display()
     );
     // It anchored on reaching past oxy-app's `app/` until decompose DEL deleted that
     // crate (2026-11-25); now on two crates the walk must reach separately.

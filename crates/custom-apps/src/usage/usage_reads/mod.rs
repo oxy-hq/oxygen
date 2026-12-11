@@ -419,13 +419,23 @@ mod tests {
     /// anywhere else outside a `tests/` directory.
     #[test]
     fn no_reader_outside_usage_reads_queries_the_postgres_usage_tables() {
+        // The workspace's `crates/`, found by walking up to the root, not this crate's
+        // parent: once the crate sits in a context folder (`crates/custom-apps/core`)
+        // its parent is that folder, and the scan would cover it alone.
         let crates = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .unwrap()
-            .to_path_buf();
+            .ancestors()
+            .find(|d| d.join("Cargo.lock").is_file() && d.join("crates").is_dir())
+            .expect("the workspace root is above this crate")
+            .join("crates");
         let mut files = Vec::new();
         rust_files(&crates, &mut files);
-        assert!(files.len() > 100, "the scan found the workspace's crates");
+        assert!(
+            files
+                .iter()
+                .any(|f| f.starts_with(crates.join("server/src"))),
+            "the scan reached no crate outside custom-apps: it is rooted at {}",
+            crates.display()
+        );
         let mut found = Vec::new();
         for file in files {
             let relative = file

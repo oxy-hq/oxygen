@@ -287,3 +287,167 @@ fn neutral_paths_are_crate_agnostic_and_keep_crate_roots() {
         "../api-custom-apps-extra/src/x.rs"
     );
 }
+
+/// The phase-D folder move turns every `dir` into `custom-apps/<role>`. A
+/// two-segment `dir` must neutralize as a run of whole segments, or every `@ca/`
+/// pin stops matching its file at once and the guards keyed on them fail open.
+/// (The folder is called `ctx` here: the move rewrites custom-apps path literals,
+/// and these cases must mean the same after it.)
+#[test]
+fn neutral_paths_match_a_crate_dir_nested_in_a_context_folder() {
+    let folder = ["ctx/api", "ctx/core", "ctx/api-serve"];
+    let neutral = |p: &str| list::neutral_path_in(p, folder.iter().copied());
+    assert_eq!(neutral("crates/ctx/api/src/admin/x.rs"), "@ca/admin/x.rs");
+    assert_eq!(neutral("../ctx/core/src/core/gate.rs"), "@ca/core/gate.rs");
+    assert_eq!(neutral("ctx/api-serve/src/a/b.rs"), "@ca/a/b.rs");
+    assert_eq!(
+        neutral("../ctx/api/tests/integration/x.rs"),
+        "@ca-tests/integration/x.rs"
+    );
+    assert_eq!(neutral("../ctx/api/src/lib.rs"), "../ctx/api/src/lib.rs");
+    // Only the whole run matches: another context's `api`, the folder alone, or a
+    // longer sibling name is not a listed crate.
+    assert_eq!(neutral("../other/api/src/x.rs"), "../other/api/src/x.rs");
+    assert_eq!(neutral("crates/api/src/x.rs"), "crates/api/src/x.rs");
+    assert_eq!(neutral("crates/ctx/src/x.rs"), "crates/ctx/src/x.rs");
+    assert_eq!(
+        neutral("crates/ctx/api-extra/src/x.rs"),
+        "crates/ctx/api-extra/src/x.rs"
+    );
+    // A flat dir and a nested one can sit in one list during a move.
+    let mixed = ["api-ctx", "ctx/core"];
+    assert_eq!(
+        list::neutral_path_in("../api-ctx/src/x.rs", mixed.iter().copied()),
+        "@ca/x.rs"
+    );
+    assert_eq!(
+        list::neutral_path_in("../ctx/core/src/y.rs", mixed.iter().copied()),
+        "@ca/y.rs"
+    );
+}
+
+/// `*` in `scripts/ci/mutants-scope.txt` is Python `fnmatch` (`mutants-diff.py`'s
+/// `in_scope`): it crosses `/`, and an entry ending in `*` is matched against the
+/// part of the path before `/src/`.
+fn in_mutants_scope(path: &str, scope: &str) -> bool {
+    scope
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(|l| l.trim_end_matches('/'))
+        .any(|entry| {
+            if entry.ends_with('*') {
+                let crate_dir = path.split_once("/src/").map_or(path, |(d, _)| d);
+                glob_regex(entry, true).is_match(crate_dir)
+            } else {
+                path.starts_with(&format!("{entry}/"))
+            }
+        })
+}
+
+/// A glob as a regex. GitHub's `paths` filter (`cross_slash == false`): `**` crosses
+/// `/`, `*` does not. `fnmatch` (`true`): every `*` crosses `/`.
+fn glob_regex(glob: &str, cross_slash: bool) -> regex::Regex {
+    let mut re = String::from("^");
+    let mut chars = glob.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '*' if chars.peek() == Some(&'*') => {
+                chars.next();
+                re.push_str(".*");
+            }
+            '*' if cross_slash => re.push_str(".*"),
+            '*' => re.push_str("[^/]*"),
+            '?' => re.push('.'),
+            c => re.push_str(&regex::escape(&c.to_string())),
+        }
+    }
+    re.push('$');
+    regex::Regex::new(&re).expect("a glob makes a valid regex")
+}
+
+/// The `paths:` of `mutants.yaml`'s `pull_request` trigger, the list a PR's
+/// changed files must hit for the mutation report to run at all.
+fn mutants_trigger_paths(workflow: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut in_paths = false;
+    for line in workflow.lines() {
+        let t = line.trim();
+        if t == "paths:" {
+            in_paths = true;
+        } else if in_paths && let Some(item) = t.strip_prefix("- ") {
+            out.push(item.trim_matches('"').to_string());
+        } else if in_paths && !t.is_empty() && !t.starts_with('#') {
+            break;
+        }
+    }
+    out
+}
+
+/// Every custom-apps crate is in the mutation report's scope, in both files that
+/// say so (`scripts/ci/mutants-scope.txt`, which `mutants-diff.py` reads, and the
+/// `paths:` of `.github/workflows/mutants.yaml`, which starts the job). The two glob
+/// differently, so a pattern that covers a crate in one can miss it in the other.
+///
+/// The phase-D folder move rewrites the `custom-apps*` entries to `custom-apps/core*`
+/// mechanically, which would drop `custom-apps/contracts` out of scope with nothing
+/// failing: the folder layout is checked here too, so the move has to keep a
+/// folder-wide pattern.
+#[test]
+fn every_custom_apps_crate_is_in_the_mutation_report() {
+    let repo = crate::guards_root().join("../..");
+    let read = |rel: &str| {
+        std::fs::read_to_string(repo.join(rel)).unwrap_or_else(|e| panic!("read {rel}: {e}"))
+    };
+    let scope = read("scripts/ci/mutants-scope.txt");
+    let triggers = mutants_trigger_paths(&read(".github/workflows/mutants.yaml"));
+    assert!(
+        triggers.iter().any(|p| p.starts_with("crates/airhouse/")),
+        "read no `paths:` out of mutants.yaml ({triggers:?}): the check below would pass \
+         by checking nothing"
+    );
+    let triggers: Vec<regex::Regex> = triggers.iter().map(|p| glob_regex(p, false)).collect();
+
+    // Today's directories, and the folder the phase-D move gives them.
+    let folder = ["contracts", "core", "core-data", "api", "api-serve"]
+        .map(|role| format!("custom-apps/{role}"));
+    let dirs = crate_dirs().into_iter().map(String::from).chain(folder);
+    let mut missing = Vec::new();
+    for dir in dirs {
+        let file = format!("crates/{dir}/src/x.rs");
+        if !in_mutants_scope(&file, &scope) {
+            missing.push(format!("{file}: not in scripts/ci/mutants-scope.txt"));
+        }
+        if !triggers.iter().any(|t| t.is_match(&file)) {
+            missing.push(format!("{file}: matches no `paths:` glob in mutants.yaml"));
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "custom-apps crates outside the mutation report:\n{}",
+        missing.join("\n")
+    );
+}
+
+#[test]
+fn the_mutants_globs_match_as_their_readers_do() {
+    // Not custom-apps names: the folder move rewrites `crates/<custom-apps dir>`
+    // literals, and these cases must mean the same after it.
+    assert!(in_mutants_scope(
+        "crates/ctx/contracts/src/a.rs",
+        "crates/ctx*"
+    ));
+    assert!(!in_mutants_scope(
+        "crates/ctx/contracts/src/a.rs",
+        "crates/ctx/core*"
+    ));
+    assert!(in_mutants_scope(
+        "crates/oltp/src/a.rs",
+        "# c\ncrates/oltp\n"
+    ));
+    assert!(!in_mutants_scope("crates/oltp2/src/a.rs", "crates/oltp"));
+    let flat = glob_regex("crates/ctx*/src/**", false);
+    assert!(flat.is_match("crates/ctx-data/src/a/b.rs"));
+    assert!(!flat.is_match("crates/ctx/core/src/a.rs"));
+    assert!(glob_regex("crates/ctx/*/src/**", false).is_match("crates/ctx/core/src/a.rs"));
+}

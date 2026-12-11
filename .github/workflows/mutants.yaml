@@ -19,6 +19,9 @@ on:
       - "crates/workspace-runtime/src/**"
       - "crates/custom-apps*/src/**"
       - "crates/api-custom-apps*/src/**"
+      # The custom-apps folder after the phase-D move. `*` does not cross `/`
+      # here (it does in the scope file); oxy-guards' custom_apps checks both.
+      - "crates/custom-apps/*/src/**"
       - "scripts/ci/mutants-diff.py"
       - "scripts/ci/mutants-scope.txt"
       - ".github/workflows/mutants.yaml"

@@ -11,8 +11,9 @@
 // file re-runs this crate's tests, which the test selection runs on its own
 // changes.
 //
-// Entries are directory names under `crates/` (the folder move of phase D
-// changes them here, once), in the order the route catalog lists them.
+// Entries are directory paths under `crates/` (the folder move of phase D
+// changes them here, once, to `custom-apps/<role>`; a multi-segment `dir` is
+// matched as a run of whole segments), in the order the route catalog lists them.
 
 /// One custom-apps crate.
 pub struct CustomAppsCrate {
@@ -118,24 +119,38 @@ pub const NEUTRAL_TESTS: &str = "@ca-tests/";
 /// that compares labels must see that (`oxy-guards`' `custom_apps::neutral_unique`,
 /// or a count of the files a pin matched).
 pub fn neutral_custom_apps_path(path: &str) -> String {
+    neutral_path_in(path, CUSTOM_APPS_CRATES.iter().map(|c| c.dir))
+}
+
+/// [`neutral_custom_apps_path`] over any list of crate directories. A directory may
+/// have several segments (`custom-apps/api`, once the phase-D folder move folds the
+/// crates into one folder): it matches only as that whole run of path segments,
+/// followed by `src` or `tests`. Matching one segment against a two-segment `dir`
+/// would neutralize nothing, and every `@ca/` pin would stop matching its file.
+pub fn neutral_path_in<'a>(path: &str, dirs: impl Iterator<Item = &'a str> + Clone) -> String {
     if path.starts_with(NEUTRAL) || path.starts_with(NEUTRAL_TESTS) {
         return path.to_string();
     }
     let parts: Vec<&str> = path.split('/').collect();
-    for i in 0..parts.len().saturating_sub(2) {
-        if !CUSTOM_APPS_CRATES.iter().any(|c| c.dir == parts[i]) {
-            continue;
+    for i in 0..parts.len() {
+        for dir in dirs.clone() {
+            let segs: Vec<&str> = dir.split('/').collect();
+            let end = i + segs.len();
+            // The crate directory, then `src`/`tests`, then at least one more segment.
+            if end + 1 >= parts.len() || parts[i..end] != segs[..] {
+                continue;
+            }
+            let marker = match parts[end] {
+                "src" => NEUTRAL,
+                "tests" => NEUTRAL_TESTS,
+                _ => continue,
+            };
+            let rest = parts[end + 1..].join("/");
+            if rest == "lib.rs" {
+                return path.to_string();
+            }
+            return format!("{marker}{rest}");
         }
-        let marker = match parts[i + 1] {
-            "src" => NEUTRAL,
-            "tests" => NEUTRAL_TESTS,
-            _ => continue,
-        };
-        let rest = parts[i + 2..].join("/");
-        if rest == "lib.rs" {
-            return path.to_string();
-        }
-        return format!("{marker}{rest}");
     }
     path.to_string()
 }
