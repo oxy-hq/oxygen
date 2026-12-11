@@ -15,7 +15,7 @@ const PKG = resolve(HERE, "../..");
 const REPO = resolve(PKG, "../..");
 /** The Radish gate's module (design §5), written as an app's would be, importing the
  * published path `@oxy-hq/sdk/decision`, resolved here to this package's source. */
-const RADISH = join(REPO, "crates/decision/tests/integration/radish/radish.decision.ts");
+const RADISH = join(REPO, "crates/decision/core/tests/integration/radish/radish.decision.ts");
 /** Runs as the server serializes them (`a run as the server serializes it…`). */
 const CONTRACT = join(HERE, "contract");
 

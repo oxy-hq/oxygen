@@ -39,7 +39,7 @@ use super::super::store::NewCandidate;
 #[cfg(test)]
 pub(crate) fn assert_contract(name: &str, view: &RunView) {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../sdk/typescript/src/decision/contract")
+        .join("../../../sdk/typescript/src/decision/contract")
         .join(format!("run.{name}.json"));
     let value = serde_json::to_value(view).expect("a run view serializes");
     if std::env::var_os("OXY_BLESS").is_some() {

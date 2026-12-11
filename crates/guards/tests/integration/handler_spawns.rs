@@ -518,16 +518,16 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-decision ----
     (
-        "api-decision/src/decision/executor.rs",
+        "decision/api/src/decision/executor.rs",
         "a queue executor's own task: `DecisionRunExecutor::execute`",
     ),
     (
-        "api-decision/src/decision/hooks.rs",
+        "decision/api/src/decision/hooks.rs",
         "the run's deadline watchdog, spawned by the queue executor's own task and \
          aborted when that run ends",
     ),
     (
-        "api-decision/src/decision/retention.rs",
+        "decision/api/src/decision/retention.rs",
         "`spawn` is a fleet job (started on every worker, run by the one that claims \
          the interval in `fleet_job_claims`): the hourly decision retention pass; it is \
          not on a request path",

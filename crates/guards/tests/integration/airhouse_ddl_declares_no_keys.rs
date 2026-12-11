@@ -33,7 +33,7 @@ const AIRHOUSE_DDL: &[&str] = &[
     // `ctx.airhouse` file import: the target table from the file's columns.
     "airhouse/src/import.rs",
     // Decision runs' per-quantile detail.
-    "api-decision/src/decision/detail_airhouse.rs",
+    "decision/api/src/decision/detail_airhouse.rs",
     // The app event log's Airhouse mirror.
     "api-custom-apps-data/src/events/app_events/mirror.rs",
     // The OLTP-change relay's change and baseline tables.

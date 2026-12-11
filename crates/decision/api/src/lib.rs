@@ -352,19 +352,19 @@ impl DecisionRuns for Runs {
 }
 
 #[cfg(test)]
-#[path = "../../server/src/decision_ports.rs"]
+#[path = "../../../server/src/decision_ports.rs"]
 #[allow(dead_code)]
 mod decision_ports;
 #[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[cfg(test)]
 #[path = "../tests/integration/no_runtime.rs"]
 mod no_runtime;
 #[cfg(test)]
-#[path = "../../server/src/workspace_ports.rs"]
+#[path = "../../../server/src/workspace_ports.rs"]
 #[allow(dead_code)]
 mod workspace_ports;

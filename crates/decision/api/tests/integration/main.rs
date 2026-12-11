@@ -11,18 +11,18 @@
 
 #![recursion_limit = "256"]
 
-#[path = "../../../test-utils/harness/mod.rs"]
+#[path = "../../../../test-utils/harness/mod.rs"]
 mod common;
-#[path = "../../../server/src/decision_ports.rs"]
+#[path = "../../../../server/src/decision_ports.rs"]
 // The production decision ports (`oxy-server`'s adapters).
 #[allow(dead_code)]
 mod decision_ports;
-#[path = "../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 mod no_runtime;
-#[path = "../../../server/src/workspace_ports.rs"]
+#[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;

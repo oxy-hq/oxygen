@@ -22,9 +22,9 @@ oxy-platform = { workspace = true }         # the database client
 # resolution and the boundary's error.
 oxy-compile = { workspace = true }
 oxy-config = { workspace = true }
-oxy-decision = { path = "../decision" }     # the spec, the search, the scorer
+oxy-decision = { path = "../core" }     # the spec, the search, the scorer
 oxy-decision-wire = { workspace = true }    # the columnar batch codec, the backtest window
-oxy-simulation = { path = "../simulation" } # the scenario loop a candidate is scored over
+oxy-simulation = { path = "../../simulation" } # the scenario loop a candidate is scored over
 oxy-airlayer-compat = { workspace = true }  # the semantic engine the inputs are read through
 oxy-forecast = { workspace = true }         # the forecast fit
 oxy-authn = { workspace = true }
@@ -55,7 +55,7 @@ tokio-postgres = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
 uuid = { workspace = true, features = ["v5"] }
-workspace-hack = { version = "0.1", path = "../workspace-hack" }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 # The production decision ports (`oxy-server`'s `decision_ports.rs`, included by `#[path]`)

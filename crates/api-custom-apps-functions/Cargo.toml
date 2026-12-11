@@ -90,7 +90,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 # `decision::seed`'s unit tests check the isolate's stream against the engine's.
-oxy-decision = { path = "../decision" }
+oxy-decision = { path = "../decision/core" }
 # `usage_fixtures`: an in-memory stand-in for a workspace's Airhouse.
 oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
 oxy-surface-core = { workspace = true, features = ["test-fixtures"] }

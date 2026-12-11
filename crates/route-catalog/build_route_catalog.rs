@@ -690,7 +690,7 @@ fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<
 /// `crates/api-documents/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
 /// `crates/tenancy/api-operating-graph/src`,
 /// `crates/api-custom-apps{,-agent,-build-checks,-publish}/src`, `crates/api-airway/src`,
-/// `crates/api-experiment/src`, `crates/api-decision/src`, `crates/notifications/api/src`,
+/// `crates/api-experiment/src`, `crates/decision/api/src`, `crates/notifications/api/src`,
 /// `crates/api-workspace-health/src`, `crates/slack/api/src`,
 /// `crates/api-world-model/src`, `crates/api-previews/src`,
 /// `crates/api-metric-monitoring/src`, `crates/api-observability/src`,
@@ -733,7 +733,7 @@ const DOC_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
 const DOC_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/api-airway/src",
     "crates/api-experiment/src",
-    "crates/api-decision/src",
+    "crates/decision/api/src",
     "crates/notifications/api/src",
     "crates/api-workspace-health/src",
     "crates/slack/api/src",
@@ -790,7 +790,7 @@ const SOURCE_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
 const SOURCE_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/api-airway/src",
     "crates/api-experiment/src",
-    "crates/api-decision/src",
+    "crates/decision/api/src",
     "crates/notifications/api/src",
     "crates/api-workspace-health/src",
     "crates/slack/api/src",

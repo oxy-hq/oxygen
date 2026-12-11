@@ -57,7 +57,7 @@ fn builds_an_engine(text: &str) -> bool {
 ///      the workspace's layer and must never be cached as one.
 const ALLOWED: &[(&str, &str)] = &[
     (
-        "crates/api-decision/src/decision/measures.rs",
+        "crates/decision/api/src/decision/measures.rs",
         "A decision run's `measure:` metrics: the model is compiled once per run for \
          DuckDB, not the workspace's dialects, and only ever runs against the run's \
          in-memory simulated rows (`with_relations`).",

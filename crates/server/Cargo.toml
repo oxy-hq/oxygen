@@ -188,7 +188,7 @@ agentic-analytics = { workspace = true }
 oxy-semantic = { workspace = true }
 oxy-api-airway = { path = "../api-airway" }
 oxy-api-experiment = { path = "../api-experiment" }
-oxy-api-decision = { path = "../api-decision" }
+oxy-api-decision = { path = "../decision/api" }
 oxy-api-notifications = { path = "../notifications/api" }
 oxy-api-slack = { path = "../slack/api", default-features = false }
 oxy-api-world-model = { path = "../api-world-model" }
@@ -316,7 +316,7 @@ tempfile = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 oxy-test-utils = { workspace = true }      # the harness takes its Postgres from here
 # `decision_radish_isolate`: the Radish world's spec types and the task contract.
-oxy-decision = { path = "../decision" }
+oxy-decision = { path = "../decision/core" }
 # `console_test_notification` and `notification_function_action`: the
 # notification tests that span the custom-app and notifications surfaces (a
 # surface may not depend on another, not even for tests), with the org-store

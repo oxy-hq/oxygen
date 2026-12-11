@@ -1,6 +1,6 @@
 //! The phase-2 gate in V8 (design §5): Radish kitchen staffing, compiled as its decision
 //! file and control schema, runs end to end through the real executor with its JS module
-//! (`crates/decision/tests/integration/radish/radish.decision.js`) on a [`DecisionIsolate`].
+//! (`crates/decision/core/tests/integration/radish/radish.decision.js`) on a [`DecisionIsolate`].
 //! Its `sampler` export is the stub data source.
 //!
 //! Here, in the composition root, because it needs two surfaces at once: the isolate is
@@ -12,7 +12,7 @@
 
 // Only `world` and `APP` are used here; the rest serves oxy-api-decision's lifecycle tests.
 #[allow(dead_code)]
-#[path = "../../../api-decision/tests/integration/decision_lifecycle/seed.rs"]
+#[path = "../../../decision/api/tests/integration/decision_lifecycle/seed.rs"]
 mod seed;
 
 use std::sync::Arc;
@@ -42,11 +42,11 @@ use uuid::Uuid;
 use crate::common::{Schema, test_db_with};
 
 const RADISH_JS: &str =
-    include_str!("../../../decision/tests/integration/radish/radish.decision.js");
+    include_str!("../../../decision/core/tests/integration/radish/radish.decision.js");
 const RADISH_YML: &str =
-    include_str!("../../../decision/tests/integration/radish/radish.decision.yml");
+    include_str!("../../../decision/core/tests/integration/radish/radish.decision.yml");
 const CONTROL_YML: &str =
-    include_str!("../../../decision/tests/integration/radish/radish.control.yml");
+    include_str!("../../../decision/core/tests/integration/radish/radish.control.yml");
 const DECISION: &str = "radish_staffing";
 
 /// Opens a radish module (`radish.decision.js`, or a variant of it) on a fresh isolate, as
