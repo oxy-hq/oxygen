@@ -96,6 +96,7 @@
 pub mod airhouse_overlay;
 #[cfg(test)]
 mod airhouse_overlay_tests;
+pub mod catalog_install;
 mod decide;
 #[cfg(test)]
 mod destination_override_tests;

@@ -11,9 +11,9 @@ use oxy_surface_core::decision_seam::{DecisionCallError, DecisionHostError};
 
 use super::session::{self, Command, SessionStart, Startup};
 use crate::custom_apps_functions::runtime::{
-    FunctionHost, HostCallSender, MIN_SESSION_HEAP_MB, TIMEOUT_GRACE, serve_host_calls,
-    session_heap_limit_bytes,
+    HostCallSender, MIN_SESSION_HEAP_MB, TIMEOUT_GRACE, serve_host_calls, session_heap_limit_bytes,
 };
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 
 /// How long a module's top-level statements may run while the isolate opens.
 /// A bundle that defines exports finishes in milliseconds; one that does not

@@ -1,6 +1,9 @@
 //! The values that cross into and out of a function run: the `ctx` the
-//! isolate is handed, the request and response, the row caps and the
-//! error the route handler maps onto an SSE `error` frame.
+//! isolate is handed, the request and response, the row caps, the error
+//! the route handler maps onto an SSE `error` frame, and how a run ended
+//! ([`RunOutcome`]). Part of the function ABI beside `function_host`
+//! (custom-apps functions split F1): the runtime, the host and the surface
+//! all name these, and none of them owns them.
 
 use std::collections::BTreeMap;
 
@@ -39,7 +42,7 @@ pub struct InvocationCtx {
     /// is (`{ attempt, maxAttempts, listener }`). Absent, so `undefined` in
     /// the isolate, for every other trigger.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub delivery: Option<oxy_custom_apps_data::event_store::deliveries::DeliveryInfo>,
+    pub delivery: Option<CtxDelivery>,
     /// `ctx.caller`: the app, function and invocation whose `ctx.apps.call` or
     /// `ctx.apps.send` started this invocation. `None` (`null` in the isolate)
     /// for every other trigger. The host's alone; attribution, never authority.
@@ -207,7 +210,35 @@ pub struct CtxUser {
     /// through `@oxy-hq/sdk/ops`. A system invocation reaches everywhere; a
     /// lookup failure reaches nowhere, so a blip cannot widen anything.
     /// `internal-docs/operating-graph.md` §3.3.
-    pub reach: oxy_surface_core::operating_graph::reach::Reach,
+    pub reach: CtxReach,
+}
+
+/// `ctx.user.reach`: where the caller may act, as the operating graph decided
+/// it (`oxy_surface_core::operating_graph::reach::Reach`, whose fields and
+/// serialized shape these are, in its order). The ABI's own copy, because the
+/// runtime cannot name the surface core; the surface converts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CtxReach {
+    pub everywhere: bool,
+    /// Why everywhere, when it is; `None` when scoped or nowhere.
+    pub via: Option<&'static str>,
+    /// Where the caller is assigned, in id order.
+    pub locations: Vec<uuid::Uuid>,
+}
+
+/// `ctx.delivery`: which attempt of an event's delivery an invocation is.
+/// The fields and serialized shape of
+/// `oxy_custom_apps_data::event_store::deliveries::DeliveryInfo`, which the
+/// runtime cannot name; the surface converts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CtxDelivery {
+    /// 1 for the first attempt.
+    pub attempt: i32,
+    /// The attempts the queue makes in all: one plus the task's retries.
+    pub max_attempts: i32,
+    /// `<app slug>/<function>`.
+    pub listener: String,
 }
 
 /// Result of running a function to completion.
@@ -260,7 +291,7 @@ pub enum RuntimeError {
     ///
     /// The platform declining to start the work, not the function failing. The
     /// caller maps it to the `shed` invocation status, which
-    /// [`oxy_custom_apps_runtime::failure_signal::Failure::of`] treats like a cancellation: no
+    /// [`crate::failure_signal::Failure::of`] treats like a cancellation: no
     /// page, no `error.type`, and no dent in the app's availability. The count
     /// lives in `oxy_custom_app_admission_shed_total`.
     ///
@@ -311,4 +342,59 @@ impl FnRequest {
             body,
         }
     }
+}
+
+/// Outcome of a run:
+/// `(status_str, error, body, http_status, host_call, error_kind, read_set)`.
+///
+/// SEVEN elements; `run_outcome::backend_error` builds this tuple too, so
+/// widening it means widening there.
+///
+/// The fourth element is the status the FUNCTION returned, which used to be
+/// dropped here — `run_with_runtime` matched on `Ok(resp)` and kept only
+/// `resp.body`, and the SSE framing hardcoded 200. So every rejection a
+/// function expressed arrived as a success and clients had to infer it from the
+/// body's shape.
+///
+/// The fifth is the first `ctx.*` call that failed in a way that pages. A
+/// handler that catches that failure and answers 2xx looks like a success in
+/// every other element, so without it such an invocation never paged.
+///
+/// The sixth is the typed kind of the text in the second, when the failure has
+/// one: what stores `error_kind` on the row and what
+/// [`crate::failure_signal::Failure::of`] reads before it reads the text. `None`
+/// for every status that is not an `error`, whose kind needs no text.
+///
+/// The seventh is what a `readOnly` function read (`host::read_record`):
+/// `Some` exactly when the function declares `readOnly`, `None` for every
+/// other run and for one that never reached the isolate. `pipeline::record`
+/// keeps it on `Recorded::read_set`.
+pub type RunOutcome = (
+    &'static str,
+    Option<String>,
+    String,
+    u16,
+    Option<crate::failure_signal::HostCallFailure>,
+    Option<crate::host_error::HostErrorKind>,
+    Option<oxy_shared::read_plane::ReadSet>,
+);
+
+/// Who is running, as far as a write needs to be attributed. Built once per
+/// invocation from the run arguments; the host owns it for the isolate's life.
+#[derive(Debug, Clone)]
+pub struct InvocationIdentity {
+    pub invocation_id: uuid::Uuid,
+    pub function_name: String,
+    /// `route` / `schedule` / `airway` / `manual`.
+    pub mode: String,
+    pub request_id: Option<uuid::Uuid>,
+    pub app_slug: String,
+    /// The verified user when a human called the route; `None` on a schedule,
+    /// an Airway step or a manual run, which execute as the platform.
+    pub user_id: Option<uuid::Uuid>,
+    pub user_email: Option<String>,
+    /// The sandbox agent token behind the run: the one the request used, or
+    /// the one that queued it. Stamped on the run's `app.staging.held` row as
+    /// `metadata.token_id`. `None` for every other caller.
+    pub credential_token_id: Option<uuid::Uuid>,
 }

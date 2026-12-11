@@ -37,10 +37,10 @@ use std::time::Duration;
 use tokio::sync::oneshot;
 
 use super::engine::{ActiveEngine, IsolateConfig, IsolateEngine};
-use super::{
-    BOOTSTRAP_JS, FnResponse, IsolateRun, RuntimeError, execute_on_engine, heap_limit_bytes,
-    spawn_cold,
-};
+use super::{BOOTSTRAP_JS, IsolateRun, execute_on_engine, spawn_cold};
+use oxy_custom_apps_runtime::function_ctx::FnResponse;
+use oxy_custom_apps_runtime::function_ctx::RuntimeError;
+use oxy_custom_apps_runtime::isolate_heap::heap_limit_bytes;
 
 /// How many never-used isolates each process keeps ready. `0` turns the pool
 /// off: every invocation builds its own thread and isolate.

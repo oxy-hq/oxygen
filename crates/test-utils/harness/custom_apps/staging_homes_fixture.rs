@@ -14,11 +14,11 @@ use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_config_loader::adapters::workspace::manager::WorkspaceManager;
 use oxy_config_loader::config::WorkingCopy;
 use oxy_custom_apps_runtime::env_policy::EnvPolicy;
-use oxy_server::custom_apps_functions_door::custom_apps_functions::InvocationIdentity;
+use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_server::custom_apps_functions_door::custom_apps_functions::host::{
     FunctionCapabilities, ProjectFunctionHost, WriterCapability, into_arc,
 };
-use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::FunctionHost;
 use oxy_server::surface_contexts::custom_apps::OxyFunctionContext;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_surface_core::function_seam::{FunctionProjectContext, FunctionQueryExecutor};

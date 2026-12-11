@@ -258,7 +258,8 @@ impl<'a> Asking<'a> {
             policy: &args.policy,
             user_id: args.user_id,
             org_id: args.org_id,
-            human: args.identity_kind == super::super::runtime::CtxIdentityKind::User,
+            human: args.identity_kind
+                == oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User,
         }
     }
 }

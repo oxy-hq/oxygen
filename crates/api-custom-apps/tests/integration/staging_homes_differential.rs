@@ -23,7 +23,7 @@ use crate::staging_homes_fixture::{
     Workspace, exec, host, host_on, postgres_entry_as_own_role, production, staging, workspace,
 };
 use crate::warehouse_writes_on_engines::postgres_entry;
-use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::FunctionHost;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 
 /// Insert, exec and upsert, each keyed from `base`.
 async fn warehouse_writes(host: &dyn FunctionHost, database: &str, base: i64) {

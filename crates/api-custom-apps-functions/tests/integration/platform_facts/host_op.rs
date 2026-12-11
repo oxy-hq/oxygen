@@ -6,16 +6,16 @@
 use std::sync::Arc;
 
 use entity::organizations;
-use oxy_api_custom_apps_functions::custom_apps_functions::InvocationIdentity;
 use oxy_api_custom_apps_functions::custom_apps_functions::host::platform_facts::{
     UNAVAILABLE, admit, cached_reply, load_reply,
 };
 use oxy_api_custom_apps_functions::custom_apps_functions::host::{
     FunctionCapabilities, ProjectFunctionHost, into_arc,
 };
-use oxy_api_custom_apps_functions::custom_apps_functions::runtime::FunctionHost;
 use oxy_custom_apps::platform_facts::build_platform_facts;
 use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_surface_core::function_seam::{FunctionProjectContext, FunctionQueryExecutor};
 use oxy_surface_core::internal_orgs::INTERNAL_ORGS_ENV;
 use oxy_surface_core::operating_graph::reach::Reach;
@@ -161,7 +161,7 @@ async fn in_staging_the_host_refuses_by_its_gates_and_serves_the_staff_org() {
     // it, so it is asked the way the broker asks it.
     let undeclared = staging_host(&w.db, ws.ctx(), w.staff_org, false)
         .capabilities()
-        .refuse(HostOp::PlatformFacts)
+        .refuse_op(HostOp::PlatformFacts)
         .unwrap_err();
     assert!(
         undeclared.starts_with("PlatformCapabilityMissing: "),

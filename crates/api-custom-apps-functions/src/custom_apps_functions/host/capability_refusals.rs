@@ -1,6 +1,10 @@
 //! The capability gates' plain answers, out of `host.rs`: the manifest flags a gate reads
 //! (`FunctionCapabilities::flag`) and the refusals that are one fixed message (`missing`).
 
+use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_custom_apps_runtime::function_host::RunGrants;
+use oxy_custom_apps_runtime::host_error::HostError;
+
 use super::{
     Capability, CapabilityArea, FunctionCapabilities, app_access_op, apps_op, math_op, notify_op,
     platform_facts,
@@ -59,5 +63,20 @@ impl FunctionCapabilities {
             Capability::SourceUploads => self.source_uploads,
             _ => return None,
         })
+    }
+}
+
+/// What the broker asks of a run's grants (`FunctionHost::capabilities`).
+impl RunGrants for FunctionCapabilities {
+    fn is_read_only(&self) -> bool {
+        self.read_only
+    }
+
+    /// A capability the manifest lacks ([`FunctionCapabilities::refuse`])
+    /// first, then the power a catalog install cannot have that no manifest
+    /// key names.
+    fn refuse_op(&self, op: HostOp) -> Result<(), HostError> {
+        self.refuse(op)?;
+        oxy_custom_apps_runtime::env_policy::catalog_install::refuse_op(self.catalog_install, op)
     }
 }

@@ -15,6 +15,8 @@
 
 use oxy_shared::read_plane::Invalidation;
 
+pub mod class;
+pub mod recorder;
 pub mod wire;
 
 /// What the org's `fn_read_plane` flag says to do with a `reactive`

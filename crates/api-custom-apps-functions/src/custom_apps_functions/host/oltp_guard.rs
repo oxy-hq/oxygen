@@ -320,7 +320,7 @@ impl ProjectFunctionHost {
     /// function that declares `readOnly`, else a decision model's.
     fn read_only_label(&self) -> &'static str {
         if self.caps.read_only {
-            super::read_record::READ_ONLY_FUNCTION
+            oxy_custom_apps_runtime::read_plane::recorder::READ_ONLY_FUNCTION
         } else {
             DECISION_READ_ONLY
         }

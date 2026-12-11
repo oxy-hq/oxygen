@@ -10,13 +10,13 @@
 //!   `ctx.airhouse.query`) goes through `read_tables`. Each table it names
 //!   becomes a [`RelationKey`] of its plane and home. An `Unsure` answer is
 //!   never read as "no tables": it makes the run uncacheable. So do a random
-//!   call, a system catalog, more than [`MAX_RELATIONS`] relations, and,
+//!   call, a system catalog, more than `MAX_RELATIONS` relations, and,
 //!   where there is a catalog (rules 8 and 9, `relation_catalog`), any
 //!   statement that is not provably plain: a relation the map does not call a
 //!   base table or does not describe, a call to a function the database
 //!   defines, any read of a database that runs code of its own no call names
 //!   (`RelationCatalog::implicit_code`), and any read with no map of its site.
-//! - Every other op has a [`ReadClass`], which the broker notes as it admits
+//! - Every other op has a `ReadClass`, which the broker notes as it admits
 //!   the op (`runtime::read_only`).
 //! - The isolate's own clock and random use (`bootstrap.js`) is noted when the
 //!   run returns (`run_outcome`).
@@ -26,42 +26,33 @@
 //! hidden reads are bounded by the function's `maxAgeSeconds` (rule 10).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 
 use agentic_connector::sql_dialect::parse_dialect;
 use oxy_shared::read_plane::{Plane, ReadSet, RelationKey, Uncacheable};
 use oxy_sql_rules::read_tables::{ReadTables, TableName, read_tables};
 use oxy_sql_rules::sql_kind::ParseDialect;
 
-use super::super::read_plane::ReadClass;
-use super::super::runtime::{ReadFlags, ReadPlaneHost};
 use super::airhouse_overlay::OverlayMode;
 use super::destinations::DestinationKind;
 use super::read_invalidate::Committed;
 use super::relation_catalog::{self, RelationCatalog};
 use super::{DatabaseConnector, ProjectFunctionHost, destination_kind};
 use oxy_custom_apps_runtime::env_policy::OltpHome;
+use oxy_custom_apps_runtime::function_host::ReadPlaneHost;
+use oxy_custom_apps_runtime::read_plane::recorder::{CLOCK_TTL_SECS, ReadRecorder, cap};
 
 /// The home of every lake relation: the workspace's Airhouse, whichever
 /// surface reached it.
 pub const LAKE_HOME: &str = "lake";
 
-/// The longest a result that read the clock is kept (decision E2).
-pub const CLOCK_TTL_SECS: u32 = 60;
-
 /// The longest a result a rollup answered is kept: a rollup is refreshed on
 /// its own schedule, never by a write.
 pub const ROLLUP_TTL_SECS: u32 = 60;
 
-/// The most relations one result may depend on.
-pub const MAX_RELATIONS: usize = 128;
-
 /// The most OLTP schemas one statement may name before its catalog is not
 /// read: each is one catalog query on a miss.
 const MAX_OLTP_SCHEMAS: usize = 8;
-
-/// How a refusal by the read-only gate starts (`runtime::read_only`).
-pub const READ_ONLY_FUNCTION: &str = "ReadOnlyFunction";
 
 /// One read statement's tables, whether it reads the clock, and the
 /// functions it calls and custom operators it uses, as `read_tables` listed
@@ -201,93 +192,6 @@ pub fn rollup_read(site: ReadSite<'_>, dialect: ParseDialect, warehouse_sql: &st
     };
     cap(&mut set, ROLLUP_TTL_SECS);
     set
-}
-
-/// The read set one run builds. Shared by every host call of the run, which
-/// arrive concurrently; each holds the lock for one assignment and never
-/// across an await. When several reasons apply, the first in
-/// [`Uncacheable`]'s order is kept, so the reason does not depend on which
-/// call finished first.
-#[derive(Debug, Default)]
-pub struct ReadRecorder {
-    set: Mutex<ReadSet>,
-}
-
-impl ReadRecorder {
-    fn with<R>(&self, f: impl FnOnce(&mut ReadSet) -> R) -> R {
-        let mut set = self.set.lock().unwrap_or_else(PoisonError::into_inner);
-        f(&mut *set)
-    }
-
-    /// The result may not be cached, for `reason`.
-    pub fn mark(&self, reason: Uncacheable) {
-        self.with(|set| mark(set, reason));
-    }
-
-    /// The result may be kept for at most `secs`.
-    pub fn cap(&self, secs: u32) {
-        self.with(|set| cap(set, secs));
-    }
-
-    /// An op of class `class` ran: a bounded read caps the age, an
-    /// uncacheable one marks the result. A tracked read is recorded by its
-    /// hook; a side effect never reaches here (the broker refused it).
-    pub fn note_class(&self, class: ReadClass) {
-        match class {
-            ReadClass::Bounded(secs) => self.cap(secs),
-            ReadClass::Uncacheable(reason) => self.mark(reason),
-            ReadClass::Read | ReadClass::SideEffect => {}
-        }
-    }
-
-    /// What the isolate's own code read (rule 7): the clock caps the age at
-    /// [`CLOCK_TTL_SECS`], a random number makes the result uncacheable.
-    pub fn note_isolate(&self, flags: ReadFlags) {
-        if flags.clock {
-            self.cap(CLOCK_TTL_SECS);
-        }
-        if flags.random {
-            self.mark(Uncacheable::Random);
-        }
-    }
-
-    /// Add one statement's read set. Past [`MAX_RELATIONS`] relations the
-    /// result is `too_many_deps` and no more are kept.
-    pub fn merge(&self, read: ReadSet) {
-        self.with(|set| {
-            if let Some(secs) = read.ttl_cap_secs {
-                cap(set, secs);
-            }
-            if let Some(reason) = read.uncacheable {
-                mark(set, reason);
-            }
-            for key in read.relations {
-                if set.relations.len() >= MAX_RELATIONS && !set.relations.contains(&key) {
-                    mark(set, Uncacheable::TooManyDeps);
-                    break;
-                }
-                set.relations.insert(key);
-            }
-        });
-    }
-
-    /// The finished read set. A run that did not end in a 2xx success is
-    /// `non_success`.
-    pub fn finish(&self, succeeded: bool) -> ReadSet {
-        let mut set = self.with(|set| set.clone());
-        if !succeeded {
-            mark(&mut set, Uncacheable::NonSuccess);
-        }
-        set
-    }
-}
-
-fn mark(set: &mut ReadSet, reason: Uncacheable) {
-    set.uncacheable = Some(set.uncacheable.map_or(reason, |r| r.min(reason)));
-}
-
-fn cap(set: &mut ReadSet, secs: u32) {
-    set.ttl_cap_secs = Some(set.ttl_cap_secs.map_or(secs, |c| c.min(secs)));
 }
 
 /// A host's read-plane state: the recorder, which only a `readOnly` function
@@ -511,6 +415,7 @@ impl ProjectFunctionHost {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oxy_custom_apps_runtime::read_plane::recorder::MAX_RELATIONS;
 
     #[test]
     fn unsure_reasons_map_to_their_codes_and_anything_else_is_sql_unsure() {

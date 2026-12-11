@@ -35,6 +35,7 @@ use super::isolate_limits::TIMEOUT_GRACE;
 use super::tests::{MockHost, test_ctx};
 use super::warm_pool::WarmPool;
 use super::*;
+use oxy_custom_apps_runtime::isolate_heap::HEAP_LIMIT_MB_ENV;
 
 /// The loop, with memory bounded so the heap never nears its ceiling.
 const BOUNDED: &str = r#"export default async () => {

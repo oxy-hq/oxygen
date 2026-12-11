@@ -11,8 +11,8 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 use super::{DecisionIsolate, IsolateOpts, ReadCtx, workspace_host};
-use crate::custom_apps_functions::runtime::FunctionHost;
 use oxy_custom_apps::artifact_cache;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_surface_core::function_seam::FunctionQueryExecutor;
 
 /// Builds the host a module's loaders read through.

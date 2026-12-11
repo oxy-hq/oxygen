@@ -40,25 +40,7 @@ use oxy_custom_apps::write_record::WriteRecord;
 use oxy_custom_apps_runtime::sql_shape::QuerySummary;
 use oxy_shared::sql_literal::identifier_like;
 
-/// Who is running, as far as a write needs to be attributed. Built once per
-/// invocation from the run arguments; the host owns it for the isolate's life.
-#[derive(Debug, Clone)]
-pub struct InvocationIdentity {
-    pub invocation_id: Uuid,
-    pub function_name: String,
-    /// `route` / `schedule` / `airway` / `manual`.
-    pub mode: String,
-    pub request_id: Option<Uuid>,
-    pub app_slug: String,
-    /// The verified user when a human called the route; `None` on a schedule,
-    /// an Airway step or a manual run, which execute as the platform.
-    pub user_id: Option<Uuid>,
-    pub user_email: Option<String>,
-    /// The sandbox agent token behind the run: the one the request used, or
-    /// the one that queued it. Stamped on the run's `app.staging.held` row as
-    /// `metadata.token_id`. `None` for every other caller.
-    pub credential_token_id: Option<Uuid>,
-}
+use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
 
 /// Postgres truncates `application_name` past `NAMEDATALEN - 1` bytes, with a
 /// notice nobody reads. Everything the tag carries has to fit.

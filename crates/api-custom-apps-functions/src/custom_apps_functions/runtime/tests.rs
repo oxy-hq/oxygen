@@ -20,7 +20,11 @@ mod stores;
 
 use super::ops::reply_json;
 use super::*;
+use oxy_custom_apps_runtime::function_ctx::{
+    CtxCaller, CtxIdentityKind, CtxTeam, CtxUser, FnRequest, InvocationCtx, ReadFlags,
+};
 use oxy_custom_apps_runtime::host_error::HostError;
+use oxy_custom_apps_runtime::isolate_heap::{HEAP_LIMIT_MB_ENV, heap_limit_bytes};
 
 // What `runtime.rs` had in scope before it was split, and the topic modules
 // still reach through `use super::*`. Kept as one block so the split moved
@@ -77,7 +81,7 @@ pub(super) struct MockHost {
     /// dispatch, in order.
     held: std::sync::Mutex<Vec<(HostOp, String)>>,
     /// The read recorder a `readOnly` function's host has.
-    recorder: Option<super::super::host::read_record::ReadRecorder>,
+    recorder: Option<oxy_custom_apps_runtime::read_plane::recorder::ReadRecorder>,
 }
 
 impl MockHost {
@@ -132,14 +136,16 @@ impl MockHost {
     }
 }
 
-impl super::ReadPlaneHost for MockHost {
-    fn read_recorder(&self) -> Option<&super::super::host::read_record::ReadRecorder> {
+impl oxy_custom_apps_runtime::function_host::ReadPlaneHost for MockHost {
+    fn read_recorder(
+        &self,
+    ) -> Option<&oxy_custom_apps_runtime::read_plane::recorder::ReadRecorder> {
         self.recorder.as_ref()
     }
 }
 
 #[async_trait::async_trait]
-impl super::MathHost for MockHost {
+impl oxy_custom_apps_runtime::function_host::MathHost for MockHost {
     /// Echo what crossed the boundary, so a test sees the payload the
     /// binding built.
     async fn math(
@@ -153,7 +159,7 @@ impl super::MathHost for MockHost {
 
 #[async_trait::async_trait]
 impl FunctionHost for MockHost {
-    fn capabilities(&self) -> &FunctionCapabilities {
+    fn capabilities(&self) -> &dyn oxy_custom_apps_runtime::function_host::RunGrants {
         static EVERYTHING: std::sync::LazyLock<FunctionCapabilities> =
             std::sync::LazyLock::new(FunctionCapabilities::granting_everything);
         self.caps.as_ref().unwrap_or(&EVERYTHING)
@@ -382,7 +388,11 @@ pub(super) fn test_ctx() -> InvocationCtx {
             org_role: None,
             teams: Vec::new(),
             kind: CtxIdentityKind::User,
-            reach: oxy_surface_core::operating_graph::reach::Reach::nowhere(),
+            reach: oxy_custom_apps_runtime::function_ctx::CtxReach {
+                everywhere: false,
+                via: None,
+                locations: Vec::new(),
+            },
         },
         env: Default::default(),
         airhouse_schema: None,

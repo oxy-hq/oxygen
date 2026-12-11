@@ -3,12 +3,14 @@
 
 use oxy_shared::read_plane::Uncacheable;
 
-use super::super::super::host::read_record::{READ_ONLY_FUNCTION, ReadRecorder};
-use super::super::super::read_plane::{ReadClass, read_class};
-use super::super::ReadPlaneHost;
 use super::super::host_call::dispatch_host_call;
 use super::super::test_calls::sample;
 use super::*;
+use oxy_custom_apps_runtime::function_host::ReadPlaneHost;
+use oxy_custom_apps_runtime::read_plane::class::ReadClass;
+use oxy_custom_apps_runtime::read_plane::class::read_class;
+use oxy_custom_apps_runtime::read_plane::recorder::READ_ONLY_FUNCTION;
+use oxy_custom_apps_runtime::read_plane::recorder::ReadRecorder;
 
 /// A host for a function that declares `readOnly`, granted everything else,
 /// so only the read-only gate can refuse.

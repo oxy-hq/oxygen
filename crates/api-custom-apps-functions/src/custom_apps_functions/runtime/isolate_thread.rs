@@ -7,13 +7,17 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::{mpsc, oneshot};
 
+use super::BOOTSTRAP_JS;
 use super::engine::{ActiveEngine, IsolateConfig, IsolateEngine};
 use super::host_call::HostCall;
-use super::isolate_limits::heap_limit_bytes;
 use super::ops::{FunctionLogs, OpContext};
 use super::warm_pool::Job;
-use super::{BOOTSTRAP_JS, FnRequest, FnResponse, InvocationCtx, RuntimeError};
 use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::function_ctx::FnRequest;
+use oxy_custom_apps_runtime::function_ctx::FnResponse;
+use oxy_custom_apps_runtime::function_ctx::InvocationCtx;
+use oxy_custom_apps_runtime::function_ctx::RuntimeError;
+use oxy_custom_apps_runtime::isolate_heap::heap_limit_bytes;
 use oxy_custom_apps_runtime::log_line::LogLine;
 
 /// Build the isolate thread on the request path — the thread, its Tokio

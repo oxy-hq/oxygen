@@ -12,12 +12,14 @@
 //! guard (a single read, on a read-only session, in a `READ ONLY`
 //! transaction) stays on underneath for one that does (`host/oltp_guard`).
 
-use super::super::host::read_record::READ_ONLY_FUNCTION;
-use super::super::read_plane::{ReadClass, fetch_read_class, read_class};
-use super::FunctionHost;
 use super::host_call::HostCall;
 use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::host_error::HostError;
+use oxy_custom_apps_runtime::read_plane::class::ReadClass;
+use oxy_custom_apps_runtime::read_plane::class::fetch_read_class;
+use oxy_custom_apps_runtime::read_plane::class::read_class;
+use oxy_custom_apps_runtime::read_plane::recorder::READ_ONLY_FUNCTION;
 
 /// `Err` when a `readOnly` function's `call` (op `op`) would write or send.
 pub(super) fn refuse_side_effect(
@@ -25,7 +27,7 @@ pub(super) fn refuse_side_effect(
     op: HostOp,
     host: &dyn FunctionHost,
 ) -> Result<(), HostError> {
-    if !host.capabilities().read_only {
+    if !host.capabilities().is_read_only() {
         return Ok(());
     }
     match class_of(call, op) {

@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 
 use super::*;
-use oxy_custom_apps_runtime::env_policy::{Capability, HoldBy, Verb};
+use crate::env_policy::{Capability, HoldBy, Verb};
 
 /// `read_class` is usable in a constant, as its signature promises.
 const _: ReadClass = read_class(HostOp::Query);

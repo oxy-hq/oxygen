@@ -2,7 +2,7 @@
 //! read-only host a decision model's loaders get.
 
 use super::{HostError, HostOp, ProjectFunctionHost, math_op};
-use crate::custom_apps_functions::runtime::MathHost;
+use oxy_custom_apps_runtime::function_host::MathHost;
 
 impl ProjectFunctionHost {
     /// This host, sending only reads to the app's OLTP store in every

@@ -47,10 +47,11 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use super::super::call_run::{self, CallRun, ChainStart};
-use super::super::runtime::{CtxCaller, EventCause};
 use super::ProjectFunctionHost;
 use entity::apps;
 use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_custom_apps_runtime::function_ctx::CtxCaller;
+use oxy_custom_apps_runtime::function_ctx::EventCause;
 use oxy_custom_apps_runtime::host_error::HostError;
 use uuid::Uuid;
 

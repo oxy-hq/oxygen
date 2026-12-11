@@ -22,7 +22,7 @@ use uuid::Uuid;
 
 use super::pipeline::{self, PrepareError};
 use super::queued_admission::{QueuedRefusal, QueuedTrigger};
-use super::{QueuedBy, QueuedReport, QueuedRun, runtime};
+use super::{QueuedBy, QueuedReport, QueuedRun};
 
 /// Where a call puts the callee in its chain: the callee's position (its
 /// caller's next depth), the chain's root and the person behind it.
@@ -41,7 +41,7 @@ pub(crate) struct ChainStart {
 #[derive(Debug, Clone)]
 pub(crate) struct CallRun {
     /// What the callee's `ctx.caller` reports.
-    pub caller: runtime::CtxCaller,
+    pub caller: oxy_custom_apps_runtime::function_ctx::CtxCaller,
     /// The callee's depth: its caller's next depth.
     pub position: i32,
     /// The first event or invocation of the chain.

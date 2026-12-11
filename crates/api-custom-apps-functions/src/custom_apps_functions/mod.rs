@@ -32,6 +32,8 @@ mod capabilities;
 /// A queued run in a named app environment: how one is triggered, and the
 /// admission [`queued_admission`] decides for it.
 pub(crate) mod check_run;
+/// `ctx.user.reach` and `ctx.delivery` in the function ABI's shapes.
+mod ctx_shapes;
 /// The promote checks' check-run port adapter, and the function-runs port's,
 /// which `oxy-server` wires.
 pub use check_run::{QueuedFunctionRuns, StagingCheckRuns};
@@ -123,9 +125,6 @@ mod tx;
 mod upsert_support;
 
 pub(crate) use check_run::QueuedBy;
-/// Named so `ProjectFunctionHost::new` can be called from outside the crate —
-/// the engine-backed tests in `tests/custom_apps/` build a real host.
-pub use data_audit::InvocationIdentity;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -149,7 +148,7 @@ use uuid::Uuid;
 
 use manifest_entry::FunctionManifestEntry;
 use oxy_custom_apps::authenticate::AuthOutcome;
-use run_outcome::RunOutcome;
+use oxy_custom_apps_runtime::function_ctx::RunOutcome;
 
 /// The durable-queue `TaskPolicy` of a background function job, from its raw
 /// manifest JSON: `oxy_custom_apps_runtime::function_manifest::
@@ -977,7 +976,7 @@ async fn isolate_route(
         caller: oxy_access::Caller::from(outcome.caller.clone()),
         user_name: Some(outcome.user_name.clone()),
         user_picture: outcome.user_picture.clone(),
-        identity_kind: runtime::CtxIdentityKind::User,
+        identity_kind: oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User,
         org_id: app.org_id,
         invocation_id: run.invocation_id,
         function_name: request.function_name,
@@ -1085,10 +1084,10 @@ pub(crate) type RunEventSink = tokio::sync::mpsc::Sender<(String, serde_json::Va
 /// from it chains from (`InvocationCtx::event`) and the attempt `ctx.delivery`
 /// reports.
 pub(crate) struct EventRun {
-    pub cause: runtime::EventCause,
+    pub cause: oxy_custom_apps_runtime::function_ctx::EventCause,
     pub delivery: oxy_custom_apps_data::event_store::deliveries::DeliveryInfo,
     /// Set for the delivery of a `ctx.apps.send`: who sent it (`ctx.caller`).
-    pub caller: Option<runtime::CtxCaller>,
+    pub caller: Option<oxy_custom_apps_runtime::function_ctx::CtxCaller>,
     /// Set for a send delivered as the person who sent it, stood up again
     /// under the credential they sent it with and allowed to open this app
     /// (`app_function_executor::sender`): the run is theirs, as a call from
@@ -1408,7 +1407,7 @@ fn system_run_args<'a>(
             p.caller,
             p.name,
             p.picture,
-            runtime::CtxIdentityKind::User,
+            oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User,
         ),
         None => (
             run.owner_id,
@@ -1416,7 +1415,7 @@ fn system_run_args<'a>(
             oxy_access::Caller::without_credential(run.owner_id, &system_email),
             None,
             None,
-            runtime::CtxIdentityKind::System,
+            oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::System,
         ),
     };
     RunArgs {
@@ -1556,11 +1555,13 @@ use oxy_custom_apps_runtime::log_line::LogLine;
 ///   read surfaces for read-only apps: `ctx.warehouse.query` is deliberately
 ///   NOT behind the write allowlist, so for those apps this is the layer.
 fn should_resolve_role(
-    identity_kind: runtime::CtxIdentityKind,
+    identity_kind: oxy_custom_apps_runtime::function_ctx::CtxIdentityKind,
     has_org: bool,
     no_write_destinations: bool,
 ) -> bool {
-    identity_kind == runtime::CtxIdentityKind::User && has_org && !no_write_destinations
+    identity_kind == oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User
+        && has_org
+        && !no_write_destinations
 }
 
 #[cfg(test)]
@@ -1569,8 +1570,8 @@ mod role_resolution_tests {
     // resolves a `use` against the FILE's module path and does not model nested
     // `mod` blocks, so `super::` from here reads as `crate::server::api::…` —
     // one level above this surface — and reports a violation that is not one.
-    use crate::custom_apps_functions::runtime::CtxIdentityKind;
     use crate::custom_apps_functions::should_resolve_role;
+    use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
 
     #[test]
     fn a_user_invoking_a_write_capable_function_resolves_a_role() {
@@ -1633,7 +1634,7 @@ struct RunArgs<'a> {
     user_picture: Option<String>,
     /// Whether a human or the platform triggered this run; surfaced as
     /// `ctx.user.kind` and the gate on every human-only identity field.
-    identity_kind: runtime::CtxIdentityKind,
+    identity_kind: oxy_custom_apps_runtime::function_ctx::CtxIdentityKind,
     org_id: Uuid,
     invocation_id: Uuid,
     /// Identity of the run, for the invocation span only — the isolate learns
@@ -1678,11 +1679,11 @@ struct RunArgs<'a> {
     /// The event whose delivery started this run, which a publish from it
     /// chains from. `None` for a route call, a schedule, an Airway step and a
     /// manual run.
-    event: Option<runtime::EventCause>,
+    event: Option<oxy_custom_apps_runtime::function_ctx::EventCause>,
     /// `ctx.delivery`, set with `event`.
     delivery: Option<oxy_custom_apps_data::event_store::deliveries::DeliveryInfo>,
     /// `ctx.caller`: set when another app's call or send started this run.
-    called_by: Option<runtime::CtxCaller>,
+    called_by: Option<oxy_custom_apps_runtime::function_ctx::CtxCaller>,
     /// Where a call put this run in its chain (`call_run`); an event run's
     /// position is its event's.
     chain: Option<call_run::ChainStart>,
@@ -1927,7 +1928,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     // project-context build, the largest future on the path. Inline it would
     // add its whole size to the invocation future every frame above reserves
     // — the overflow `invoke_admitted` boxes against.
-    let human = args.identity_kind == runtime::CtxIdentityKind::User;
+    let human = args.identity_kind == oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User;
     // Where this run sits in a chain of calls and events, and what it may
     // spend: its timeout from now, and a token that ends every call it made
     // when the run ends (`host::apps_op`).
@@ -1966,7 +1967,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     } = facts;
     let teams = teams
         .into_iter()
-        .map(|team| runtime::CtxTeam {
+        .map(|team| oxy_custom_apps_runtime::function_ctx::CtxTeam {
             id: team.id.to_string(),
             name: team.name,
         })
@@ -1992,7 +1993,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
             // The same reach `ctx.user` carries, so `ctx.semantic.query({ scope:
             // "reach" })` pins to what the function itself was told.
             reach.clone(),
-            data_audit::InvocationIdentity {
+            oxy_custom_apps_runtime::function_ctx::InvocationIdentity {
                 invocation_id: args.invocation_id,
                 function_name: args.function_name.to_string(),
                 mode: args.mode.to_string(),
@@ -2017,12 +2018,12 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         .with_person(person),
     );
 
-    let ctx = runtime::InvocationCtx {
+    let ctx = oxy_custom_apps_runtime::function_ctx::InvocationCtx {
         // `ctx.channel`: the environment this run was admitted to.
         channel: args.policy.environment().name(),
         // `ctx.app.buildId`: the build `prepare` resolved for this run.
         build_id: args.build_id,
-        user: runtime::CtxUser {
+        user: oxy_custom_apps_runtime::function_ctx::CtxUser {
             id: args.user_id.to_string(),
             email: args.user_email,
             org_id: args.org_id.to_string(),
@@ -2032,12 +2033,12 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
             org_role,
             teams,
             kind: args.identity_kind,
-            reach,
+            reach: ctx_shapes::ctx_reach(reach),
         },
         env: env.values,
         airhouse_schema: args.caps.airhouse.schema(),
         event: args.event,
-        delivery: args.delivery,
+        delivery: args.delivery.map(ctx_shapes::ctx_delivery),
         caller: args.called_by,
         nested: args.nested,
     };
@@ -2070,7 +2071,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         args.artifact_js,
         org_id,
         ctx,
-        runtime::FnRequest {
+        oxy_custom_apps_runtime::function_ctx::FnRequest {
             method: args.method,
             headers: args.headers,
             body: args.body,

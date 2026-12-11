@@ -237,7 +237,7 @@ async fn run_listener(
         .as_ref()
         .zip(envelope.invocation)
         .map(
-            |(target, invocation_id)| crate::custom_apps_functions::runtime::CtxCaller {
+            |(target, invocation_id)| oxy_custom_apps_runtime::function_ctx::CtxCaller {
                 app: envelope.source.trim_start_matches("/apps/").to_string(),
                 function: target.caller_function.clone(),
                 invocation_id,
@@ -245,7 +245,7 @@ async fn run_listener(
             },
         );
     let event = crate::custom_apps_functions::EventRun {
-        cause: crate::custom_apps_functions::runtime::EventCause {
+        cause: oxy_custom_apps_runtime::function_ctx::EventCause {
             id: envelope.id,
             event_type: envelope.event_type.clone(),
             root_id: envelope.rootid,

@@ -37,8 +37,7 @@
 //!
 //! ## Layout
 //!
-//! This module is the engine-neutral runtime: the types ([`types`]), the
-//! host trait ([`function_host`]), the bootstrap script, admission and the
+//! This module is the engine-neutral runtime: the bootstrap script, admission and the
 //! broker loop ([`broker`]), the isolate thread ([`isolate_thread`]) and
 //! its limits ([`isolate_limits`]). The JS engine sits
 //! behind [`engine::IsolateEngine`] (`deno_core` is its only implementation,
@@ -55,7 +54,6 @@ mod call_label;
 mod call_label_tests;
 mod decision_bridge;
 mod engine;
-mod function_host;
 mod host_call;
 mod host_call_span;
 mod host_call_task;
@@ -71,7 +69,6 @@ mod terminate_gap_tests;
 mod test_calls;
 #[cfg(test)]
 mod tests;
-mod types;
 mod warm_pool;
 #[cfg(test)]
 mod warm_pool_tests;
@@ -88,13 +85,10 @@ use oxy_custom_apps::call_trace::InvocationMeters;
 use oxy_custom_apps_runtime::log_line::LogLine;
 
 use broker::run_in;
-pub use function_host::{FunctionHost, MathHost, ReadPlaneHost};
-pub use isolate_limits::{HEAP_LIMIT_MB_ENV, abandoned_isolates, heap_limit_bytes};
+pub use isolate_limits::abandoned_isolates;
 use isolate_thread::{IsolateRun, execute_on_engine, spawn_cold};
-pub use types::{
-    CtxCaller, CtxIdentityKind, CtxTeam, CtxUser, EventCause, FUNCTION_MAX_ROWS,
-    FUNCTION_STREAM_MAX_ROWS, FnRequest, FnResponse, InvocationCtx, ReadFlags, RuntimeError,
-};
+use oxy_custom_apps_runtime::function_ctx::{FnRequest, FnResponse, InvocationCtx, RuntimeError};
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 
 /// Bootstrap script: polyfills the minimal `Response` the function author's
 /// code expects, and assembles `globalThis.__buildCtx` from the host ops.

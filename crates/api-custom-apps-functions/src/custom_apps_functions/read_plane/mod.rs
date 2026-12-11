@@ -2,7 +2,8 @@
 //! caller until a relation it read is written
 //! (`internal-docs/custom-app-function-read-plane.md`).
 //!
-//! - [`read_class`]: what each host op is to a read-only function.
+//! - `oxy_custom_apps_runtime::read_plane::class::read_class`: what each host
+//!   op is to a read-only function.
 //! - [`FnCacheKey`] and [`FnCacheEntry`]: a stored result and its key.
 //! - [`begin`], [`put`], [`apply`], [`reset`]: this process's cache (`local`,
 //!   over `cache` and `flight`), which answers only while the fan-out's
@@ -22,7 +23,6 @@
 //! Nothing here runs an isolate.
 
 mod cache;
-mod class;
 pub mod etag;
 mod flight;
 mod key;
@@ -37,7 +37,6 @@ use oxy_custom_apps_runtime::read_plane::ReadPlaneCache;
 use oxy_shared::read_plane::Invalidation;
 
 pub use cache::MAX_BODY_BYTES;
-pub use class::{ORG_READ_TTL_SECS, ReadClass, fetch_read_class, read_class};
 pub use key::{FnCacheEntry, FnCacheKey, body_digest};
 pub use local::{
     Flight, LeadGuard, apply, begin, build_settled, hit, lead, peek, put, put_etag, reset,

@@ -17,12 +17,15 @@ use oxy_http::public_only::{PublicOnlyDnsResolver, is_safe_outbound};
 
 use oxy_custom_apps::storage::RetentionPolicy;
 
-use super::data_audit::{self, InvocationIdentity};
-use super::runtime::{FUNCTION_MAX_ROWS, FUNCTION_STREAM_MAX_ROWS, FunctionHost};
+use super::data_audit;
 use super::upsert_support;
 use agentic_connector::SqlTransaction;
 use agentic_connector::{SqlDialect, StringLiteral};
 use oxy_custom_apps::write_record::WriteRecord;
+use oxy_custom_apps_runtime::function_ctx::FUNCTION_MAX_ROWS;
+use oxy_custom_apps_runtime::function_ctx::FUNCTION_STREAM_MAX_ROWS;
+use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
+use oxy_custom_apps_runtime::function_host::{FunctionHost, RunGrants};
 use oxy_custom_apps_runtime::host_error::{CapabilityArea, HostError};
 use oxy_custom_apps_runtime::sql_shape::db_query_summary;
 use oxy_surface_core::function_seam::{FunctionProjectContext, FunctionQueryExecutor};
@@ -237,7 +240,7 @@ pub struct ProjectFunctionHost {
     read_plane: read_record::ReadPlane,
     /// The event whose delivery started this invocation, which a publish
     /// from it chains from (`events_op`). `None` for every other trigger.
-    event_cause: Option<super::runtime::EventCause>,
+    event_cause: Option<oxy_custom_apps_runtime::function_ctx::EventCause>,
     /// How this invocation sits in a chain of calls, and what it may spend:
     /// set for every invocation that can call (`apps_op`).
     chain_scope: apps_op::ChainScope,
@@ -601,7 +604,10 @@ impl ProjectFunctionHost {
 
     /// This host for an invocation an event's delivery started: a publish
     /// from it chains from `cause` (its causation, root, depth and actor).
-    pub fn with_event_cause(mut self, cause: Option<super::runtime::EventCause>) -> Self {
+    pub fn with_event_cause(
+        mut self,
+        cause: Option<oxy_custom_apps_runtime::function_ctx::EventCause>,
+    ) -> Self {
         self.event_cause = cause;
         self
     }
@@ -954,7 +960,7 @@ impl FunctionHost for ProjectFunctionHost {
         self.policy_decides()
     }
 
-    fn capabilities(&self) -> &FunctionCapabilities {
+    fn capabilities(&self) -> &dyn RunGrants {
         &self.caps
     }
 

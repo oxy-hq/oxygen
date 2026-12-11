@@ -14,13 +14,18 @@ use std::sync::{Arc, Mutex};
 
 use agentic_connector::DatabaseConnector;
 use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HostOp};
-use oxy_server::custom_apps_functions_door::custom_apps_functions::InvocationIdentity;
+use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
+use oxy_custom_apps_runtime::read_plane::class::fetch_read_class;
+use oxy_custom_apps_runtime::read_plane::class::read_class;
+use oxy_custom_apps_runtime::read_plane::recorder::CLOCK_TTL_SECS;
+use oxy_custom_apps_runtime::read_plane::recorder::MAX_RELATIONS;
+use oxy_custom_apps_runtime::read_plane::recorder::ReadRecorder;
 use oxy_server::custom_apps_functions_door::custom_apps_functions::host::read_invalidate::{
     FUNCTION_SOURCE, WriteSite, project_wide, written_by,
 };
 use oxy_server::custom_apps_functions_door::custom_apps_functions::host::read_record::{
-    CLOCK_TTL_SECS, CatalogFor, LAKE_HOME, MAX_RELATIONS, ROLLUP_TTL_SECS, ReadRecorder, ReadSite,
-    rollup_read, sql_read, vet,
+    CatalogFor, LAKE_HOME, ROLLUP_TTL_SECS, ReadSite, rollup_read, sql_read, vet,
 };
 use oxy_server::custom_apps_functions_door::custom_apps_functions::host::relation_catalog::{
     OLTP_CATALOG_SQL, RelationCatalog, RelationFacts, app_lake_scope,
@@ -28,10 +33,6 @@ use oxy_server::custom_apps_functions_door::custom_apps_functions::host::relatio
 use oxy_server::custom_apps_functions_door::custom_apps_functions::host::{
     FunctionCapabilities, ProjectFunctionHost, into_arc,
 };
-use oxy_server::custom_apps_functions_door::custom_apps_functions::read_plane::{
-    fetch_read_class, read_class,
-};
-use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::FunctionHost;
 use oxy_shared::read_plane::{
     INVALIDATION_VERSION, Invalidation, Plane, ReadSet, RelationInvalidator, RelationKey, Scope,
     Uncacheable,

@@ -67,8 +67,8 @@
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
-use super::RuntimeError;
 use super::ops::OpContext;
+use oxy_custom_apps_runtime::function_ctx::RuntimeError;
 
 pub(super) mod deno;
 

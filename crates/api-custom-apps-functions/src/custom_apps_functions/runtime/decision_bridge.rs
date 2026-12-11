@@ -12,9 +12,9 @@ use std::sync::Arc;
 use sentry::SentryFutureExt;
 use tokio::sync::mpsc;
 
-use super::FunctionHost;
 use super::host_call::HostCall;
 use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 
 /// The isolate's end of a broker channel.
 #[derive(Clone)]

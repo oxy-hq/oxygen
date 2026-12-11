@@ -7,7 +7,7 @@
 
 use oxy_shared::read_plane::Uncacheable;
 
-use oxy_custom_apps_runtime::env_policy::HostOp;
+use crate::env_policy::HostOp;
 
 /// What a host op is to a read-only function and its cached result.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

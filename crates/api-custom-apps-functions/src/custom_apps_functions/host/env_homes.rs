@@ -36,7 +36,9 @@ const NO_INVOKER_FIX: &str = "mail outside production goes only to the invoking 
 /// falling back to the owner would mail a real person nobody asked to test
 /// with. Only `ctx.user`'s verified email counts (`user_email` is set for a
 /// human route caller alone).
-fn invoker_email(identity: &super::super::data_audit::InvocationIdentity) -> Option<String> {
+fn invoker_email(
+    identity: &oxy_custom_apps_runtime::function_ctx::InvocationIdentity,
+) -> Option<String> {
     identity.user_id?;
     identity
         .user_email
@@ -201,8 +203,8 @@ impl ProjectFunctionHost {
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::data_audit::InvocationIdentity;
     use super::invoker_email;
+    use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
     use uuid::Uuid;
 
     fn identity(user_id: Option<Uuid>, email: Option<&str>) -> InvocationIdentity {

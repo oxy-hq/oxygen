@@ -1,47 +1,12 @@
-//! How one run ended, as every door records it (`RunOutcome`), and the
-//! settling of the isolate's result into it, out of `run_with_runtime_inner`.
+//! How one run ended, as every door records it (the ABI's `RunOutcome`), and
+//! the settling of the isolate's result into it, out of `run_with_runtime_inner`.
 
-use oxy_shared::read_plane::ReadSet;
 use uuid::Uuid;
 
-use super::runtime::{FnResponse, FunctionHost, RuntimeError};
-use oxy_custom_apps_runtime::failure_signal;
+use oxy_custom_apps_runtime::function_ctx::FnResponse;
+use oxy_custom_apps_runtime::function_ctx::{RunOutcome, RuntimeError};
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::host_error::HostErrorKind;
-
-/// Outcome of a run:
-/// `(status_str, error, body, http_status, host_call, error_kind, read_set)`.
-///
-/// SEVEN elements; [`backend_error`] builds this tuple too, so widening it
-/// means widening there.
-///
-/// The fourth element is the status the FUNCTION returned, which used to be
-/// dropped here — `run_with_runtime` matched on `Ok(resp)` and kept only
-/// `resp.body`, and the SSE framing hardcoded 200. So every rejection a
-/// function expressed arrived as a success and clients had to infer it from the
-/// body's shape.
-///
-/// The fifth is the first `ctx.*` call that failed in a way that pages. A
-/// handler that catches that failure and answers 2xx looks like a success in
-/// every other element, so without it such an invocation never paged.
-///
-/// The sixth is the typed kind of the text in the second, when the failure has
-/// one: what stores `error_kind` on the row and what
-/// [`failure_signal::Failure::of`] reads before it reads the text. `None` for
-/// every status that is not an `error`, whose kind needs no text.
-///
-/// The seventh is what a `readOnly` function read (`host::read_record`):
-/// `Some` exactly when the function declares `readOnly`, `None` for every
-/// other run and for one that never reached the isolate. `pipeline::record`
-/// keeps it on `Recorded::read_set`.
-pub(super) type RunOutcome = (
-    &'static str,
-    Option<String>,
-    String,
-    u16,
-    Option<failure_signal::HostCallFailure>,
-    Option<HostErrorKind>,
-    Option<ReadSet>,
-);
 
 /// A run that failed on the platform's side before the isolate answered.
 pub(super) fn backend_error(message: String) -> RunOutcome {

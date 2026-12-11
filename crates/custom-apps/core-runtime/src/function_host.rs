@@ -1,10 +1,12 @@
 //! The host-side data plane a function's `ctx.*` calls reach — the broker
-//! calls these; the isolate never does.
+//! calls these; the isolate never does. The function ABI: the V8 runtime
+//! calls a host through these traits and names no host, and a host
+//! implements them without naming the runtime (custom-apps functions split
+//! F1).
 
-use super::super::host::FunctionCapabilities;
-use super::super::host::read_record::ReadRecorder;
-use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HeldTarget, HostOp};
-use oxy_custom_apps_runtime::host_error::HostError;
+use crate::env_policy::{EnvPolicy, HeldTarget, HostOp};
+use crate::host_error::HostError;
+use crate::read_plane::recorder::ReadRecorder;
 
 /// Host-side data plane the isolate calls back into. Implemented in
 /// `mod.rs` against the resolved project context (connectors) + an HTTP
@@ -38,6 +40,18 @@ pub trait ReadPlaneHost: Send + Sync {
     }
 }
 
+/// What a run's manifest grants, as the broker asks it: the host's
+/// `FunctionCapabilities`, behind the ABI so the runtime names no host type.
+pub trait RunGrants: Send + Sync {
+    /// Whether the function declares `"readOnly": true`: the broker then
+    /// refuses every side effect (`runtime::read_only`).
+    fn is_read_only(&self) -> bool;
+    /// `Err` with the host's own words when the run was not granted `op`: a
+    /// capability its manifest lacks, or a power a catalog install cannot
+    /// have that no manifest key names.
+    fn refuse_op(&self, op: HostOp) -> Result<(), HostError>;
+}
+
 #[async_trait::async_trait]
 pub trait FunctionHost: MathHost + ReadPlaneHost + Send + Sync {
     /// `ctx.query(sql)` — read-only SQL, function-scoped row cap. Returns
@@ -48,17 +62,12 @@ pub trait FunctionHost: MathHost + ReadPlaneHost + Send + Sync {
     /// per invocation rather than once per host call.
     async fn end_of_invocation(&self) {}
 
-    /// What this function's manifest grants. The broker reads it before every
-    /// op (`host_call::dispatch_host_call`): an op whose registry row names a
-    /// capability the manifest lacks is refused with the host's own words
-    /// (`FunctionCapabilities::refuse`) and never dispatched, so a method
-    /// below runs only for an op its manifest allows. Fail-closed by default:
-    /// a host that does not say grants nothing.
-    fn capabilities(&self) -> &FunctionCapabilities {
-        static NOTHING: std::sync::LazyLock<FunctionCapabilities> =
-            std::sync::LazyLock::new(FunctionCapabilities::default);
-        &NOTHING
-    }
+    /// What this run was granted ([`RunGrants`]). The broker reads it before
+    /// every op (`host_call::dispatch_host_call`): an op whose registry row
+    /// names a capability the manifest lacks is refused with the host's own
+    /// words and never dispatched, so a method below runs only for an op its
+    /// manifest allows. Required: a host states what it grants.
+    fn capabilities(&self) -> &dyn RunGrants;
     /// What each op may do in the environment this run was admitted to. The
     /// broker decides every op that holds by not running (`HoldBy::Broker`)
     /// before it is dispatched; an op that holds by a mechanism of its own
@@ -109,9 +118,7 @@ pub trait FunctionHost: MathHost + ReadPlaneHost + Send + Sync {
     fn note_host_call_success(&self, _op: &'static str, _target: Option<&str>) {}
     /// The failure noted for this invocation — the first not recovered from —
     /// read once the isolate has finished.
-    fn host_call_failure(
-        &self,
-    ) -> Option<oxy_custom_apps_runtime::failure_signal::HostCallFailure> {
+    fn host_call_failure(&self) -> Option<crate::failure_signal::HostCallFailure> {
         None
     }
     /// `ctx.queryStream(sql)` — read-only SQL with a higher row cap
@@ -174,7 +181,7 @@ pub trait FunctionHost: MathHost + ReadPlaneHost + Send + Sync {
     /// fail-closed default as `org_people`.
     async fn app_action(
         &self,
-        _op: oxy_custom_apps_runtime::env_policy::HostOp,
+        _op: crate::env_policy::HostOp,
         _payload: serde_json::Value,
     ) -> Result<serde_json::Value, HostError> {
         Err(HostError::backend(

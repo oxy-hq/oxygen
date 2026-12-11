@@ -25,7 +25,8 @@
 //!
 //! A function that declares any of them is refused before it runs, naming the
 //! first, rather than run with the power quietly missing. `ctx.airway.run` has
-//! no manifest key, so the broker refuses it when called ([`refuse_op`]), for
+//! no manifest key, so the broker refuses it when called
+//! (`oxy_custom_apps_runtime::env_policy::catalog_install::refuse_op`), for
 //! a run marked as an install's (`FunctionCapabilities::catalog_install`): an
 //! Airway run is production ELT in the installing org that nobody there
 //! approved. What is left (reads through `ctx.query`, `ctx.warehouse.query`
@@ -69,24 +70,6 @@ pub(super) fn refused_message(function_name: &str, power: &str) -> String {
         "function '{function_name}' declares `{power}`, which an installed catalog app \
          cannot use yet: an install has no such data home or approved power of its own"
     )
-}
-
-/// The broker's refusal of an op a catalog install's run cannot make and no
-/// manifest key names: `ctx.airway.run`, which would start production ELT in
-/// the installing org that no admin there approved. An environment refusal,
-/// classified and never paged, before the host or the queue sees the call.
-pub(in crate::custom_apps_functions) fn refuse_op(
-    catalog_install: bool,
-    op: oxy_custom_apps_runtime::env_policy::HostOp,
-) -> Result<(), oxy_custom_apps_runtime::host_error::HostError> {
-    use oxy_custom_apps_runtime::env_policy::HostOp;
-    if !catalog_install || op != HostOp::AirwayRun {
-        return Ok(());
-    }
-    Err(oxy_custom_apps_runtime::host_error::HostError::refused(
-        "EnvironmentRefused: ctx.airway.run is not available to an installed catalog app: \
-         it would start an Airway run in the installing org, which no admin there has approved",
-    ))
 }
 
 #[cfg(test)]

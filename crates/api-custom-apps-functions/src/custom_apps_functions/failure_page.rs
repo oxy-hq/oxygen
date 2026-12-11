@@ -349,7 +349,7 @@ fn where_to_look(failure: &Failure) -> String {
 /// finalizes an invocation is the one that ran it. Empty when no limit is set,
 /// which produces no `exceeded_memory`.
 fn heap_limit() -> String {
-    if let Some(bytes) = super::runtime::heap_limit_bytes() {
+    if let Some(bytes) = oxy_custom_apps_runtime::isolate_heap::heap_limit_bytes() {
         return format!(" ({} MiB)", bytes / (1024 * 1024));
     }
     String::new()

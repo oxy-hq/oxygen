@@ -15,13 +15,13 @@ use tracing::Instrument;
 
 use oxy_shared::read_plane::Uncacheable;
 
-use super::FunctionHost;
 use super::call_label::CallLabel;
 use super::host_call::{
     HostCall, dispatch_host_call, host_call_span, host_call_target, outcome_facets,
     record_host_call_outcome,
 };
 use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::host_error::HostError;
 
 /// Count `call`, begin its trace record, and service it on a spawned task

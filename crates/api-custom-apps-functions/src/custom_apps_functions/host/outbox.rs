@@ -14,10 +14,10 @@ use oxy_surface_core::emails::app_emailer::{AppEmailer, EmailSendInput, Rendered
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use super::super::data_audit::InvocationIdentity;
 use super::ProjectFunctionHost;
 use oxy_custom_apps::outbox::{self as outbox, Message};
 use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
 
 impl ProjectFunctionHost {
     /// Keep a `ctx.email.send` in the outbox. The payload is validated and

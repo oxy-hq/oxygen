@@ -1,9 +1,10 @@
 //! The bootstrap snapshot: an isolate that starts from it must be
 //! indistinguishable from one that ran the bootstrap script itself.
 
+use super::BOOTSTRAP_JS;
 use super::engine::deno::DenoEngine;
 use super::engine::{ActiveEngine, IsolateConfig, IsolateEngine};
-use super::{BOOTSTRAP_JS, heap_limit_bytes};
+use oxy_custom_apps_runtime::isolate_heap::heap_limit_bytes;
 
 fn config() -> IsolateConfig {
     IsolateConfig {

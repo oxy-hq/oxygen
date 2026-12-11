@@ -33,13 +33,20 @@
 //!   payload (kind and fingerprint) that pages, down from the function host
 //!   with custom-apps split C8-prep, so the demo seed's invocation history
 //!   fingerprints by the runner's own rule without naming the host.
+//! - [`function_host`], [`function_ctx`], [`isolate_heap`], and the read
+//!   plane's [`read_plane::class`] and [`read_plane::recorder`]: the function
+//!   ABI, what the V8 runtime, the function host and the functions surface all
+//!   name and none of them owns (custom-apps functions split F1).
 
 pub mod env_policy;
 pub mod failure_signal;
+pub mod function_ctx;
+pub mod function_host;
 pub mod function_manifest;
 pub mod function_runs;
 pub mod function_trigger;
 pub mod host_error;
+pub mod isolate_heap;
 pub mod log_line;
 pub mod oltp_state;
 pub mod read_plane;

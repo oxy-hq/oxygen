@@ -21,11 +21,11 @@ use oxy_config::workspace_origin::OnMissing;
 use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_custom_apps_runtime::env_policy::EnvPolicy;
 use oxy_custom_apps_runtime::env_policy::airhouse_overlay::overlay_key;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_server::custom_apps_environments_door::custom_apps_migrations::AirhouseDrop;
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::airhouse_overlay::{
     airhouse_diff_over, reset_airhouse_overlay, reset_airhouse_overlay_over,
 };
-use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::FunctionHost;
 use oxy_shared::custom_apps_planes::{AirhouseMode, PlaneSpec};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use oxy_surface_core::function_seam::FunctionProjectContext;

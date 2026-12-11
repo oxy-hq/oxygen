@@ -4,7 +4,7 @@ use serde_json::json;
 use uuid::Uuid;
 
 use super::{email_message, notify_message};
-use crate::custom_apps_functions::data_audit::InvocationIdentity;
+use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
 
 fn identity() -> InvocationIdentity {
     InvocationIdentity {

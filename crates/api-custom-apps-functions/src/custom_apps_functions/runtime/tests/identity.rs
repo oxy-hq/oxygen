@@ -16,7 +16,11 @@ fn full_identity() -> CtxUser {
             name: "Finance".into(),
         }],
         kind: CtxIdentityKind::User,
-        reach: oxy_surface_core::operating_graph::reach::Reach::everywhere("app-admin", Vec::new()),
+        reach: oxy_custom_apps_runtime::function_ctx::CtxReach {
+            everywhere: true,
+            via: Some("app-admin"),
+            locations: Vec::new(),
+        },
     }
 }
 
@@ -56,7 +60,11 @@ fn a_frontline_user_serializes_email_as_null_not_absent_and_not_empty() {
         org_role: None,
         teams: Vec::new(),
         kind: CtxIdentityKind::User,
-        reach: oxy_surface_core::operating_graph::reach::Reach::nowhere(),
+        reach: oxy_custom_apps_runtime::function_ctx::CtxReach {
+            everywhere: false,
+            via: None,
+            locations: Vec::new(),
+        },
     })
     .unwrap();
     assert_eq!(

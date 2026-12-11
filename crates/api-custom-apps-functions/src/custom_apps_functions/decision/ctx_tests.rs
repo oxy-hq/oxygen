@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::tests::{batch, column, open_with};
 use super::{IsolateOpts, ReadCtx};
 use crate::custom_apps_functions::host::FunctionCapabilities;
-use crate::custom_apps_functions::runtime::FunctionHost;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::host_error::HostError;
 
 /// Answers every read with what it was asked; records every call it gets.
@@ -32,15 +32,15 @@ impl ReadsHost {
     }
 }
 
-impl crate::custom_apps_functions::runtime::MathHost for ReadsHost {}
-impl crate::custom_apps_functions::runtime::ReadPlaneHost for ReadsHost {}
+impl oxy_custom_apps_runtime::function_host::MathHost for ReadsHost {}
+impl oxy_custom_apps_runtime::function_host::ReadPlaneHost for ReadsHost {}
 
 #[async_trait::async_trait]
 impl FunctionHost for ReadsHost {
-    fn capabilities(&self) -> &FunctionCapabilities {
+    fn capabilities(&self) -> &dyn oxy_custom_apps_runtime::function_host::RunGrants {
         static EVERYTHING: std::sync::LazyLock<FunctionCapabilities> =
             std::sync::LazyLock::new(FunctionCapabilities::granting_everything);
-        &EVERYTHING
+        &*EVERYTHING
     }
     async fn query(&self, sql: String) -> Result<Value, HostError> {
         self.saw(format!("query {sql}"), json!({ "rows": [{ "n": 1 }] }))

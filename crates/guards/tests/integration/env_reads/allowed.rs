@@ -562,7 +562,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_FUNCTION_HEAP_LIMIT_MB",
-        "@ca/custom_apps_functions/runtime/isolate_limits.rs",
+        "@ca/isolate_heap.rs",
         "custom-apps domain setting; migrate into oxy-custom-apps' own config",
     ),
     (

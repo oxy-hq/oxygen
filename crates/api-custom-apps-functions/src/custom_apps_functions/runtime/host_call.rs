@@ -9,10 +9,10 @@
 //! no row is refused as unknown and never reaches the host, so a host method
 //! only ever sees an op the registry knows.
 
-use super::FunctionHost;
 use super::ops::HostReply;
 use oxy_custom_apps::call_trace::CallStatus;
 use oxy_custom_apps_runtime::env_policy::{Decision, Family, HeldTarget, HoldBy, HostOp, Verb};
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::host_error::{HostError, PolicyErrors};
 
 /// A request the isolate sends to the broker loop.
@@ -389,13 +389,11 @@ async fn warehouse(
     }
 }
 
-/// What the run was not granted for `op`: a capability its manifest lacks
-/// (`FunctionCapabilities::refuse`), or a power a catalog install cannot have
-/// that no manifest key names (`pipeline::install_gate::refuse_op`).
+/// What the run was not granted for `op`: a capability its manifest lacks,
+/// or a power a catalog install cannot have that no manifest key names, in
+/// the host's own words (`RunGrants::refuse_op`).
 fn refuse_ungranted(host: &dyn FunctionHost, op: HostOp) -> Result<(), HostError> {
-    let capabilities = host.capabilities();
-    capabilities.refuse(op)?;
-    super::super::pipeline::install_gate::refuse_op(capabilities.catalog_install, op)
+    host.capabilities().refuse_op(op)
 }
 
 /// The sub-op a family's host method takes, as the registry spells it —

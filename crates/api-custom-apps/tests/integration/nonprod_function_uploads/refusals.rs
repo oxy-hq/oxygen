@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::FunctionHost;
+use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_shared::custom_apps_planes::storage::Silo;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use uuid::Uuid;

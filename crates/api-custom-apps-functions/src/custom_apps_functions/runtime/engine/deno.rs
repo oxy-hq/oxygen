@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use deno_core::{JsRuntime, ModuleId, RuntimeOptions, v8};
 
 use super::{IsolateConfig, IsolateEngine, TerminateHandle};
-use crate::custom_apps_functions::runtime::RuntimeError;
 use crate::custom_apps_functions::runtime::ops::{OpContext, RequestBody};
+use oxy_custom_apps_runtime::function_ctx::RuntimeError;
 
 mod decision_ops;
 mod ops;

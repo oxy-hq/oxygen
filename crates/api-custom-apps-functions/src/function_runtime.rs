@@ -34,12 +34,12 @@ pub fn decision_host(
 /// its field list NEVER RUNS. Prod happened to be covered only because it runs at
 /// `info`.
 pub fn resolve_limits_at_boot() {
-    use crate::custom_apps_functions::{limits, runtime};
+    use crate::custom_apps_functions::limits;
     let max_concurrency = limits::max_concurrency();
     let max_org_concurrency = limits::max_org_concurrency();
     let max_queued = limits::max_queued();
     let queue_budget_secs = limits::queue_budget().as_secs();
-    let heap_limit_bytes = runtime::heap_limit_bytes();
+    let heap_limit_bytes = oxy_custom_apps_runtime::isolate_heap::heap_limit_bytes();
     tracing::info!(
         target: "oxy.custom_app.admission",
         max_concurrency,
