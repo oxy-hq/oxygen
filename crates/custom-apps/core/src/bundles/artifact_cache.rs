@@ -26,12 +26,12 @@ use std::future::Future;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use axum::body::Bytes;
+use bytes::Bytes;
 use lru::LruCache;
 use tokio::sync::OnceCell;
 use uuid::Uuid;
 
-use oxy_custom_apps::build_store::{self, BuildStoreError};
+use crate::build_store::{self, BuildStoreError};
 
 /// Bytes the process-wide cache may hold. 64 MiB is a few hundred bundled
 /// modules — more builds than one replica serves live.
@@ -45,7 +45,7 @@ type Fetched<E> = Result<Option<Bytes>, E>;
 /// One in-flight fetch, awaited by every caller that missed while it ran.
 type Flight<E> = Arc<OnceCell<Fetched<E>>>;
 
-pub(super) struct ArtifactCache<E> {
+struct ArtifactCache<E> {
     state: Mutex<State<E>>,
     budget_bytes: usize,
 }
@@ -57,7 +57,7 @@ struct State<E> {
 }
 
 impl<E: Clone> ArtifactCache<E> {
-    pub(super) fn new(budget_bytes: usize, max_entries: usize) -> Self {
+    fn new(budget_bytes: usize, max_entries: usize) -> Self {
         Self {
             state: Mutex::new(State {
                 entries: LruCache::new(NonZeroUsize::new(max_entries).expect("max_entries > 0")),
@@ -69,7 +69,7 @@ impl<E: Clone> ArtifactCache<E> {
     }
 
     /// The artifact under `key`: from the cache, or from one shared `fetch`.
-    pub(super) async fn get_or_fetch<F, Fut>(&self, key: Key, fetch: F) -> Fetched<E>
+    async fn get_or_fetch<F, Fut>(&self, key: Key, fetch: F) -> Fetched<E>
     where
         F: FnOnce() -> Fut,
         Fut: Future<Output = Fetched<E>>,
@@ -152,7 +152,7 @@ fn global() -> &'static ArtifactCache<BuildStoreError> {
 /// The build-store object `artifact_rel` of build `build_id` of `app_id`,
 /// through the process-wide cache. Same contract as
 /// [`build_store::get_object`]: `Ok(None)` when absent.
-pub(super) async fn get(
+pub async fn get(
     app_id: Uuid,
     build_id: &str,
     artifact_rel: &str,

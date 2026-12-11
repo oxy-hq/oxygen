@@ -196,7 +196,7 @@ impl HostCall {
     /// identifiers only — a pipeline, a database, a secret's name when it is
     /// one. Never a value.
     fn held_subject(&self) -> (&str, &str) {
-        use super::super::host_call_attrs::identifier_like;
+        use oxy_shared::sql_literal::identifier_like;
         match self {
             HostCall::AirwayRun { pipeline_ref, .. } => (pipeline_ref, ""),
             HostCall::WarehouseWrite { payload, .. } => (
@@ -268,7 +268,8 @@ pub(super) enum HostCallKind {
 /// names its transaction, not a place. The host normalizes what it keeps of
 /// this (`HostCallFailure::noted`).
 pub(super) fn host_call_target(call: &HostCall) -> Option<String> {
-    use super::super::host_call_attrs::{fetch_target, identifier_like};
+    use oxy_custom_apps_runtime::url_shape::fetch_target;
+    use oxy_shared::sql_literal::identifier_like;
     match call {
         HostCall::Fetch { url, .. } => Some(fetch_target(url).host).filter(|host| !host.is_empty()),
         HostCall::WarehouseWrite { payload, .. } => {

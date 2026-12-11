@@ -6,7 +6,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::{mpsc, oneshot};
 
-use super::super::LogLine;
 use super::engine::{ActiveEngine, IsolateEngine, TerminateHandle};
 use super::host_call::HostCall;
 use super::isolate_limits::TIMEOUT_GRACE;
@@ -14,6 +13,7 @@ use super::isolate_thread::IsolateRun;
 use super::warm_pool::{self, Job};
 use super::{FnRequest, FnResponse, FunctionHost, InvocationCtx, RuntimeError, host_call_task};
 use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::log_line::LogLine;
 
 /// [`run`] on an explicit warm pool, so a test can pick the pool's size.
 #[allow(clippy::too_many_arguments)]

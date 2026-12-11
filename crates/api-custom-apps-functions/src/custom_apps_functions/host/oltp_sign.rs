@@ -22,7 +22,8 @@ mod nudge;
 
 use uuid::Uuid;
 
-use super::*;
+use super::{ProjectFunctionHost, with_db_timeout};
+use agentic_connector::SqlTransaction;
 use oxy_custom_apps_data::oltp_changes::provenance::{self, ChangeSigner, SIGN_SQL, TXID_SQL};
 use oxy_custom_apps_runtime::env_policy::EnvPolicy;
 

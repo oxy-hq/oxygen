@@ -82,10 +82,10 @@ pub(crate) use decision_bridge::{HostCallSender, serve_host_calls};
 pub(crate) use engine::{DecisionCtx, oxy_decision_ext, terminate_near_heap_limit};
 pub(crate) use isolate_limits::{MIN_SESSION_HEAP_MB, TIMEOUT_GRACE, session_heap_limit_bytes};
 
-use super::LogLine;
 #[cfg(test)]
 use host_call::{dispatch_host_call, host_call_span, host_call_target};
 use oxy_custom_apps::call_trace::InvocationMeters;
+use oxy_custom_apps_runtime::log_line::LogLine;
 
 use broker::run_in;
 pub use function_host::{FunctionHost, MathHost, ReadPlaneHost};

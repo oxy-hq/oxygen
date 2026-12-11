@@ -8,26 +8,24 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use agentic_connector::{DatabaseConnector, PostgresConnector};
+use agentic_connector::DatabaseConnector;
 use agentic_runtime::airway_request::StartAirwayRequest;
-use oxy_airlayer_compat::query::compile::{CompiledQuery, resolve_and_compile};
-use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use oxy_http::public_only::{PublicOnlyDnsResolver, is_safe_outbound};
-use oxy_platform::secrets::secret_manager::SecretManagerService;
 
 use oxy_custom_apps::storage::RetentionPolicy;
 
-use super::data_audit::{self, InvocationIdentity, WriteRecord};
-use super::host_call_attrs::db_query_summary;
+use super::data_audit::{self, InvocationIdentity};
 use super::runtime::{FUNCTION_MAX_ROWS, FUNCTION_STREAM_MAX_ROWS, FunctionHost};
-use super::seam::{FunctionProjectContext, FunctionQueryExecutor};
 use super::upsert_support;
 use agentic_connector::SqlTransaction;
 use agentic_connector::{SqlDialect, StringLiteral};
+use oxy_custom_apps::write_record::WriteRecord;
 use oxy_custom_apps_runtime::host_error::{CapabilityArea, HostError};
+use oxy_custom_apps_runtime::sql_shape::db_query_summary;
+use oxy_surface_core::function_seam::{FunctionProjectContext, FunctionQueryExecutor};
 
 mod airhouse_ops;
 mod airhouse_overlay;
@@ -67,10 +65,12 @@ mod table_ops;
 mod tx_ops;
 mod uploads;
 mod warehouse_home;
+/// The connection a function's `ctx.oltp` opens, for the home its admission decided.
+mod writer_connection;
 
 pub use super::host_ports::{HostPorts, SandboxCompanies};
-pub use super::oltp_connection::writer_connection;
 use oxy_custom_apps_runtime::env_policy::{Capability, EnvPolicy, HeldTarget, HostOp};
+pub use writer_connection::writer_connection;
 
 // Visible to the rest of custom_apps_functions so the preflight judges live
 // manifests with the host's own write rule, not a copy of it.
@@ -740,7 +740,7 @@ impl ProjectFunctionHost {
     async fn note_tx_write(
         &self,
         id: u64,
-        summary: super::host_call_attrs::QuerySummary,
+        summary: oxy_custom_apps_runtime::sql_shape::QuerySummary,
         rows: Option<u64>,
     ) {
         if !data_audit::is_write_verb(&summary.verb) {
@@ -853,7 +853,7 @@ impl ProjectFunctionHost {
         database: &str,
         sql: &str,
         plane: &'static str,
-        summary: super::host_call_attrs::QuerySummary,
+        summary: oxy_custom_apps_runtime::sql_shape::QuerySummary,
         payload_table: Option<&str>,
     ) {
         self.note_committed_sql(&self.database_write_site(database), sql)
@@ -1286,7 +1286,7 @@ impl FunctionHost for ProjectFunctionHost {
         }
         let (_, traceparent) = Self::trace_context();
         let tag = data_audit::tag(&self.identity, traceparent.as_deref());
-        let plane = data_audit::plane_for_dialect(connector.dialect());
+        let plane = oxy_custom_apps::write_record::plane_for_dialect(connector.dialect());
         let label = format!("warehouse {op}");
         with_db_timeout(&label, async {
             // The SQL goes as the app wrote it; the connector decides where the
@@ -1371,7 +1371,7 @@ impl FunctionHost for ProjectFunctionHost {
         // gate. Scoped to the app's own `apps/<app_id>/` namespace, so it can
         // never touch another app's or the project's secrets. The key's name
         // is logged when it is an identifier; never its value.
-        let name = if super::host_call_attrs::identifier_like(&key) {
+        let name = if oxy_shared::sql_literal::identifier_like(&key) {
             key.as_str()
         } else {
             ""

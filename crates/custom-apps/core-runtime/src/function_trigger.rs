@@ -178,6 +178,15 @@ pub struct WebhookContract {
     pub signature_prefix: Option<String>,
 }
 
+/// The FaaS semconv trigger for an invocation `mode`.
+pub fn faas_trigger(mode: &str) -> &'static str {
+    match mode {
+        "route" => "http",
+        "schedule" => "timer",
+        _ => "other",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,5 +216,13 @@ mod tests {
                 "{label:?}"
             );
         }
+    }
+
+    #[test]
+    fn faas_trigger_follows_the_invocation_mode() {
+        assert_eq!(faas_trigger("route"), "http");
+        assert_eq!(faas_trigger("schedule"), "timer");
+        assert_eq!(faas_trigger("manual"), "other");
+        assert_eq!(faas_trigger("airway"), "other");
     }
 }

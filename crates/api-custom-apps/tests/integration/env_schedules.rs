@@ -20,6 +20,7 @@ use crate::publishing::publish_to;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
 use agentic_pipeline::WorkflowWorkspaceContext;
+use agentic_runtime::app_function_task::APP_FUNCTION_KIND;
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
@@ -30,9 +31,7 @@ use oxy_server::custom_apps_environments_door::custom_apps_env_schedules::handle
     self as switch, EnvironmentSchedules, SwitchRequest,
 };
 use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::TeardownReason;
-use oxy_server::custom_apps_functions_door::app_function_executor::{
-    APP_FUNCTION_KIND, AppFunctionTaskExecutor,
-};
+use oxy_server::custom_apps_functions_door::app_function_executor::AppFunctionTaskExecutor;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::PublishTarget;
 use oxy_surface_core::agent_refusal::RefuseSandboxAgent;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};

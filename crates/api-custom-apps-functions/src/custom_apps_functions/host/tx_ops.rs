@@ -22,10 +22,13 @@
 //! is sent only when it is a single read, a publish is held, and `commit`
 //! rolls back.
 
-use super::super::host_call_attrs::QuerySummary;
-use super::*;
+use super::super::data_audit;
+use super::destinations::WriteSurface;
+use super::{ProjectFunctionHost, TxAudit, enforce_result_byte_cap, with_db_timeout};
+use agentic_connector::{SqlDialect, SqlTransaction};
 use oxy_custom_apps_runtime::env_policy::destination_sql::DestinationFence;
 use oxy_custom_apps_runtime::env_policy::{HostOp, Target};
+use oxy_custom_apps_runtime::sql_shape::{QuerySummary, db_query_summary};
 
 impl ProjectFunctionHost {
     /// Dispatch one `ctx.tx` verb — see `FunctionHost::tx`.
@@ -88,7 +91,7 @@ impl ProjectFunctionHost {
         let fence = mapped.map(|m| m.fence(connector.dialect()));
         self.register_tx(
             tx,
-            data_audit::plane_for_dialect(connector.dialect()),
+            oxy_custom_apps::write_record::plane_for_dialect(connector.dialect()),
             database,
             fence.as_ref().map(|_| Target::MappedDestination),
             fence,

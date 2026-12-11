@@ -2,8 +2,8 @@
 //! entry and its build grant, the same for a route call and a queued run.
 //! Split out of `custom_apps_functions/mod.rs` so that file stops growing.
 
-use super::manifest_entry::ManifestEntryExt;
-use super::*;
+use super::manifest_entry::{FunctionManifestEntry, ManifestEntryExt};
+use super::{host, pipeline, resolve_fetch_max_bytes};
 
 /// The fail-closed capability gates `entry` grants, the same for a route call
 /// and a queued run.

@@ -12,6 +12,7 @@
 
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
+use agentic_runtime::app_function_task::APP_FUNCTION_KIND;
 use axum::Extension;
 use axum::body::Bytes;
 use axum::extract::{Path, Query};
@@ -20,9 +21,7 @@ use axum::response::IntoResponse;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_authz::AuthenticatedUser;
-use oxy_server::custom_apps_functions_door::app_function_executor::{
-    APP_FUNCTION_KIND, AppFunctionTaskExecutor,
-};
+use oxy_server::custom_apps_functions_door::app_function_executor::AppFunctionTaskExecutor;
 use oxy_server::custom_apps_operate_door::environment_scope::EnvironmentQuery;
 use oxy_server::custom_apps_operate_door::run_as_schedule::RunJobQuery;
 use oxy_server::custom_apps_operate_door::{functions as admin_functions, run as handlers};

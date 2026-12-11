@@ -7,9 +7,10 @@
 //! resource the op works on. In production every helper answers the
 //! production resource, so a production host behaves exactly as before.
 
+use super::ProjectFunctionHost;
 use super::env_guard::HeldTarget;
-use super::*;
 use oxy_custom_apps_runtime::env_policy::{self, Decision, HostOp, Target};
+use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_shared::custom_apps_planes::storage::Silo;
 use oxy_surface_core::emails::app_emailer::{AppEmailer, EmailSendInput};
 

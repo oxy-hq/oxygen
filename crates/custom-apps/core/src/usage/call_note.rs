@@ -12,11 +12,11 @@
 
 use std::cell::RefCell;
 
-use super::host_call_attrs::identifier_like;
+use oxy_shared::sql_literal::identifier_like;
 
 /// The identifiers a database op recorded on its span.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(crate) struct CallNote {
+pub struct CallNote {
     pub namespace: Option<String>,
     pub verb: Option<String>,
     pub table: Option<String>,
@@ -27,7 +27,7 @@ pub(crate) struct CallNote {
 
 impl CallNote {
     /// `namespace.table`, either alone, or `None`.
-    pub(crate) fn target(&self) -> Option<String> {
+    pub fn target(&self) -> Option<String> {
         match (&self.namespace, &self.table) {
             (Some(ns), Some(table)) => Some(format!("{ns}.{table}")),
             (Some(one), None) | (None, Some(one)) => Some(one.clone()),
@@ -42,7 +42,7 @@ tokio::task_local! {
 
 /// Run `future` with an empty note in scope, and hand back the note with its
 /// output.
-pub(crate) async fn scoped<F: std::future::Future>(future: F) -> (F::Output, CallNote) {
+pub async fn scoped<F: std::future::Future>(future: F) -> (F::Output, CallNote) {
     CALL_NOTE
         .scope(RefCell::new(CallNote::default()), async move {
             let output = future.await;
@@ -57,12 +57,12 @@ fn kept(value: Option<&str>) -> Option<String> {
 }
 
 /// Note that the host held this call rather than performing it.
-pub(crate) fn note_held() {
+pub fn note_held() {
     let _ = CALL_NOTE.try_with(|note| note.borrow_mut().held = true);
 }
 
 /// Note what a statement touched. Gated as the span is.
-pub(crate) fn note_db(namespace: Option<&str>, verb: &str, table: Option<&str>) {
+pub fn note_db(namespace: Option<&str>, verb: &str, table: Option<&str>) {
     let _ = CALL_NOTE.try_with(|note| {
         let mut note = note.borrow_mut();
         if let Some(ns) = kept(namespace) {

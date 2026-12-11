@@ -9,16 +9,17 @@
 //!   identifier; warehouse: the database and table the payload names;
 //! - oltp, airhouse, tx, and warehouse statements: the namespace, verb and
 //!   table the host resolves while running the op, from the call note
-//!   (`custom_apps_functions::call_note`).
+//!   (`oxy_custom_apps::call_note`).
 //!
 //! Every string then passes the trace's own `identifier_like` gate
 //! (`CallTrace::record`), the one gate on what is kept; this module only
 //! decides which positions are read.
 
-use super::super::call_note::CallNote;
-use super::super::host_call_attrs::{db_query_summary, fetch_target};
 use super::host_call::{Facets, HostCall};
+use oxy_custom_apps::call_note::CallNote;
 use oxy_custom_apps::call_trace::{CallFacts, CallStatus};
+use oxy_custom_apps_runtime::sql_shape::db_query_summary;
+use oxy_custom_apps_runtime::url_shape::fetch_target;
 
 /// A call's identifiers, before it runs.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

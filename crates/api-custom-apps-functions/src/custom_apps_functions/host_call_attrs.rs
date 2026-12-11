@@ -17,103 +17,7 @@
 /// switches this target off; the OTLP trace layer keeps it.
 pub(super) const HOST_CALL_TARGET: &str = "oxy::host_call";
 
-pub(super) use oxy_shared::sql_literal::identifier_like;
-
-/// The first verb and the first table of a SQL text, for `db.operation.name`
-/// and `db.collection.name`. Best-effort on a whitespace scan — a CTE reads
-/// as `WITH` with no table, which is honest.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct QuerySummary {
-    pub verb: String,
-    pub table: String,
-}
-
-/// `sql` past any leading whitespace, `-- …` line comments and `/* … */` block
-/// comments, so the verb is the statement's first keyword rather than `--`. An
-/// unterminated block comment leaves nothing.
-fn skip_leading_comments(sql: &str) -> &str {
-    let mut rest = sql.trim_start();
-    loop {
-        if let Some(after) = rest.strip_prefix("--") {
-            rest = after.split_once('\n').map_or("", |(_, next)| next);
-        } else if let Some(after) = rest.strip_prefix("/*") {
-            rest = after.split_once("*/").map_or("", |(_, next)| next);
-        } else {
-            return rest;
-        }
-        rest = rest.trim_start();
-    }
-}
-
-/// Replace every single-quoted string literal (`''` escapes included) with a
-/// space, so a keyword inside a literal — `select 'x from secret' …` — is
-/// never mistaken for the real one. Unterminated literals swallow the rest.
-pub(super) fn strip_string_literals(sql: &str) -> String {
-    let mut out = String::with_capacity(sql.len());
-    let mut chars = sql.chars().peekable();
-    while let Some(c) = chars.next() {
-        if c != '\'' {
-            out.push(c);
-            continue;
-        }
-        out.push(' ');
-        loop {
-            match chars.next() {
-                None => return out,
-                Some('\'') if chars.peek() == Some(&'\'') => {
-                    chars.next();
-                }
-                Some('\'') => break,
-                Some(_) => {}
-            }
-        }
-    }
-    out
-}
-
-pub(super) fn db_query_summary(sql: &str) -> QuerySummary {
-    let sql = strip_string_literals(skip_leading_comments(sql));
-    let tokens: Vec<&str> = sql
-        .split(|c: char| c.is_whitespace() || c == '(' || c == ')' || c == ';' || c == ',')
-        .filter(|t| !t.is_empty())
-        .collect();
-    let verb = tokens
-        .first()
-        .map(|t| t.to_ascii_uppercase())
-        .unwrap_or_default();
-    let after = |keyword: &str| -> Option<String> {
-        tokens
-            .iter()
-            .position(|t| t.eq_ignore_ascii_case(keyword))
-            .and_then(|i| tokens.get(i + 1))
-            .map(|t| t.trim_matches(|c| c == '`' || c == '"').to_string())
-    };
-    let table = match verb.as_str() {
-        "SELECT" | "DELETE" => after("FROM"),
-        "INSERT" | "REPLACE" => after("INTO"),
-        "UPDATE" => tokens.get(1).map(|t| t.to_string()),
-        "CREATE" | "DROP" | "ALTER" | "TRUNCATE" => after("TABLE"),
-        _ => None,
-    }
-    .unwrap_or_default();
-    let keep = |s: String| {
-        if identifier_like(&s) {
-            s
-        } else {
-            String::new()
-        }
-    };
-    QuerySummary {
-        verb: keep(verb),
-        table: keep(table),
-    }
-}
-
-/// Where a `ctx.fetch` goes — never the path or query. The parser lives in
-/// `url_shape`, because the failure fingerprint reads a URL's host by the
-/// same rule. Handed on from here so a span's attributes still come
-/// from one place.
-pub(super) use oxy_custom_apps_runtime::url_shape::fetch_target;
+use oxy_shared::sql_literal::identifier_like;
 
 /// `classify_host_error_for` on a production host, where no label is the
 /// environment policy's.
@@ -552,19 +456,6 @@ pub(super) fn counts_toward_paging(kind: &str) -> bool {
     )
 }
 
-/// Every fixed name a host op pages under: the `name` column of the host-op
-/// registry (`env_policy::HostOp`), in registry order, and so the one list
-/// `runtime::host_call_span` names an op from — a family's sub-op resolved
-/// by `HostOp::of`, one off the list paged as `<family>.other`
-/// (`Family::other_name`), never as the string the isolate sent. A new op
-/// cannot be named without a row.
-///
-/// This is the list `tests/custom_apps/canary_coverage.rs` reads: every name
-/// on it is exercised by a step of the platform canary
-/// (`customer-apps/examples/platform-canary`) or exempted there with a reason.
-/// A name added here without either fails that test.
-pub const HOST_OPS: &[&str] = oxy_custom_apps_runtime::env_policy::HostOp::NAMES;
-
 /// Row count and truncation flag from a `ctx.query` reply, when the reply
 /// has the `{ rows: [...], truncated: bool }` shape.
 pub(super) fn rows_and_truncated(value: &serde_json::Value) -> (Option<u64>, Option<bool>) {
@@ -579,15 +470,6 @@ pub(super) fn rows_and_truncated(value: &serde_json::Value) -> (Option<u64>, Opt
 /// The upstream status from a `ctx.fetch` reply.
 pub(super) fn fetch_status(value: &serde_json::Value) -> Option<u64> {
     value.get("status").and_then(|s| s.as_u64())
-}
-
-/// The FaaS semconv trigger for an invocation `mode`.
-pub(super) fn faas_trigger(mode: &str) -> &'static str {
-    match mode {
-        "route" => "http",
-        "schedule" => "timer",
-        _ => "other",
-    }
 }
 
 #[cfg(test)]

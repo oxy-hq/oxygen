@@ -43,5 +43,6 @@ pub mod host_error;
 pub mod log_line;
 pub mod oltp_state;
 pub mod read_plane;
+pub mod sql_shape;
 pub mod tail;
 pub mod url_shape;

@@ -30,8 +30,8 @@ macro_rules! host_ops {
         holds: $holds:expr $(,)?
     }, )*) => {
         /// Every operation a function can ask the host for, one variant per
-        /// entry of `host_call_attrs::HOST_OPS` (a unit test pins the two
-        /// together, in order), sub-ops included.
+        /// entry of [`HostOp::NAMES`] (a unit test pins the two together, in
+        /// order), sub-ops included.
         #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
         pub enum HostOp {
             $( $(#[$doc])* $variant, )*

@@ -26,8 +26,10 @@ use sea_orm::DatabaseConnection;
 use sentry::SentryFutureExt;
 use uuid::Uuid;
 
-use super::super::data_audit::{InvocationIdentity, WriteBuffer, WriteRecord};
-use crate::staging_held::{self, HeldActor, HeldRow};
+use super::super::data_audit::{InvocationIdentity, WriteBuffer};
+use crate::staging_held;
+use oxy_custom_apps::staging_held::{HeldActor, HeldRow};
+use oxy_custom_apps::write_record::WriteRecord;
 
 /// Everything a held row is written from, cloneable onto a task.
 #[derive(Clone)]

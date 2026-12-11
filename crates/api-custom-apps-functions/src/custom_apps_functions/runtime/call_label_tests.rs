@@ -3,11 +3,11 @@
 
 use std::time::Instant;
 
-use super::super::call_note::CallNote;
 use super::super::host::FunctionCapabilities;
 use super::call_label::CallLabel;
 use super::host_call::{Facets, HostCall, HostCallKind, host_call_span, outcome_facets};
 use super::test_calls::{SENTINEL, loaded};
+use oxy_custom_apps::call_note::CallNote;
 use oxy_custom_apps::call_trace::{CallRecord, CallStatus, CallTrace};
 use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HostOp};
 use oxy_custom_apps_runtime::host_error::{HostError, PolicyErrors};

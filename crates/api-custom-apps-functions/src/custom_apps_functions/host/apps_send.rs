@@ -32,10 +32,11 @@ use oxy_custom_apps_data::events::{MAX_KEY_LEN, MAX_PAYLOAD_BYTES, jsonb_text_le
 use oxy_oltp::events::PUBLISH_WITH_INVOKER_SQL;
 use serde_json::{Value, json};
 
+use super::ProjectFunctionHost;
 use super::apps_op::{Person, Target};
 use super::events_op::{Checked, delay_seconds, holds_nul};
-use super::*;
 use oxy_custom_apps_data::events::provenance::Invoker;
+use oxy_custom_apps_runtime::env_policy::HostOp;
 
 const KEY_INVALID: &str = "AppCallRefused: `key` must be 1–200 characters without U+0000";
 
@@ -153,6 +154,7 @@ mod tests {
     use oxy_authn::token::StoredKind;
     use oxy_authz::AuthenticatedUser;
     use oxy_authz::CredentialContext;
+    use uuid::Uuid;
 
     const TOKEN: Uuid = Uuid::from_u128(0x70);
 

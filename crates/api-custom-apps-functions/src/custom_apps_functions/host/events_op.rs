@@ -71,9 +71,15 @@ use oxy_oltp::resolver::WriterConnection;
 use oxy_shared::oltp_writer::OutboxTarget;
 use serde_json::{Value, json};
 
+use super::super::data_audit;
 use super::events_regrant::{MAY_PUBLISH_SQL, SEE_NEW_GRANTS, store_lost_the_definer_or_grant};
-use super::*;
+use super::{
+    ProjectFunctionHost, WriterCapability, gate_bypassed, slug_cannot_back_a_schema,
+    with_db_timeout,
+};
 use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_custom_apps_runtime::sql_shape::db_query_summary;
+use uuid::Uuid;
 
 /// What a publish is refused with while the org's `app_events` flag is off.
 const NOT_ENABLED: &str = "EventsNotEnabled: app events are not enabled for this org";

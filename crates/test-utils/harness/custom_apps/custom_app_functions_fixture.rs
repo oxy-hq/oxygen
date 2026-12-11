@@ -40,10 +40,10 @@ use axum::routing::any;
 use chrono::Utc;
 use entity::prelude::{AppFunctionInvocations, Organizations};
 use entity::{app_function_invocations, org_members, org_members::OrgRole, organizations};
-use oxy_server::custom_apps_functions_door::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{
     OrgRef, PublishInput, PublishResult,
 };
+use oxy_surface_core::function_seam::FunctionQueryExecutor;
 // The demo seed with the example apps, `oxy-server`'s since decompose SD.
 // The serve surface, through `oxy-server`'s door (custom-apps split C7-prep).
 use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};

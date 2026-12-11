@@ -23,7 +23,9 @@ use agentic_core::result::CellValue;
 use airhouse::preview_sql::{CopyPlan, Prelude, ShadowState, cow_max_rows, registry};
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement, TransactionTrait};
 
-use super::*;
+use super::{ProjectFunctionHost, with_db_timeout};
+use agentic_connector::DatabaseConnector;
+use uuid::Uuid;
 
 /// The advisory-lock text for one table's first copy. Hashed by Postgres
 /// (`hashtextextended`), so it need not fit a bigint here; it names the

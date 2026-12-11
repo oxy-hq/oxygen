@@ -14,11 +14,9 @@ use oxy_api_custom_apps_functions::custom_apps_functions::host::{
     FunctionCapabilities, ProjectFunctionHost, into_arc,
 };
 use oxy_api_custom_apps_functions::custom_apps_functions::runtime::FunctionHost;
-use oxy_api_custom_apps_functions::custom_apps_functions::seam::{
-    FunctionProjectContext, FunctionQueryExecutor,
-};
 use oxy_custom_apps::platform_facts::build_platform_facts;
 use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_surface_core::function_seam::{FunctionProjectContext, FunctionQueryExecutor};
 use oxy_surface_core::internal_orgs::INTERNAL_ORGS_ENV;
 use oxy_surface_core::operating_graph::reach::Reach;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};

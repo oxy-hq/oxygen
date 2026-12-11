@@ -2,9 +2,8 @@
 //! path and query are where credentials and customer data travel.
 //!
 //! Two readers, one rule. `runtime`'s fetch spans record where a `ctx.fetch`
-//! went (through `host_call_attrs`, which hands out this same function), and
-//! the failure fingerprint keeps a bare URL's host so two endpoints in one
-//! function stay two patterns (`failure_signal::url_host`). They must not
+//! went, and the failure fingerprint keeps a bare URL's host so two endpoints
+//! in one function stay two patterns (`failure_signal::url_host`). They must not
 //! disagree about what a host is, so there is one parser.
 //!
 //! Kept apart from `host_call_attrs`, which exists for the V8 runtime's spans:

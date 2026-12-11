@@ -1,7 +1,7 @@
 //! Coverage: every host op an Oxy Function can make has a platform-canary step, or a
 //! reasoned exemption.
 //!
-//! `HOST_OPS` (`custom_apps_functions::host_call_attrs`) is the closed list of names a host
+//! `HOST_OPS` (`oxy_custom_apps_runtime::env_policy::HostOp::NAMES`) is the closed list of names a host
 //! op pages under. The platform canary (`customer-apps/examples/platform-canary`) makes the
 //! host calls live apps make, every five minutes on staging and prod, and its
 //! `functions/steps.ts` declares per step which ops it makes (`STEP_OPS`); the canary's
@@ -16,10 +16,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use oxy_api_custom_apps_functions::custom_apps_functions::HOST_OPS;
+use oxy_custom_apps_runtime::env_policy::HostOp;
 
 use crate::common::read_repo_file;
 use crate::common::source_scan::{Lang, string_literals, strip_comments};
+
+/// Every fixed name a host op pages under: the `name` column of the host-op
+/// registry, in registry order. A new op cannot be named without a row.
+const HOST_OPS: &[&str] = HostOp::NAMES;
 
 const STEPS_TS: &str = "customer-apps/examples/platform-canary/functions/steps.ts";
 
@@ -161,7 +165,7 @@ fn every_op_a_canary_step_declares_is_a_host_op() {
     assert!(
         bogus.is_empty(),
         "STEP_OPS in {STEPS_TS} declares {} op(s) the host does not have:\n{}\nThe names \
-         are HOST_OPS in custom_apps_functions/host_call_attrs.rs.",
+         are HostOp::NAMES in oxy-custom-apps-runtime env_policy.rs.",
         bogus.len(),
         bogus.join("\n")
     );

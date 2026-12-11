@@ -9560,6 +9560,7 @@ dependencies = [
  "hex",
  "http 1.5.0",
  "include_dir",
+ "lru 0.19.2",
  "migration",
  "oxy-access",
  "oxy-airconductor",

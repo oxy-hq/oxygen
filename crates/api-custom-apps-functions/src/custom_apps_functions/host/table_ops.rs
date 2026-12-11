@@ -20,8 +20,8 @@ use oxy_custom_apps_data::events::table::{TableRef, is_table_event_type};
 use sea_orm::EntityTrait;
 use serde_json::{Value, json};
 
+use super::ProjectFunctionHost;
 use super::table_loop_guard as loop_guard;
-use super::*;
 use oxy_custom_apps_data::ports::TablePage;
 
 /// The most rows of each side one call returns.

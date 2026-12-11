@@ -9,7 +9,10 @@
 use oxy_airlayer_compat::query::compile::PreaggContext;
 use oxy_airlayer_compat::{LoadLayer, layer_source::LayerSource};
 
-use super::*;
+use super::super::runtime::FUNCTION_MAX_ROWS;
+use super::{ProjectFunctionHost, enforce_result_byte_cap, query_with_truncation, read_rollup};
+use oxy_airlayer_compat::query::compile::{CompiledQuery, resolve_and_compile};
+use oxy_airlayer_compat::query::config::SemanticQueryConfig;
 
 impl ProjectFunctionHost {
     pub(super) async fn semantic_query_unpinned(

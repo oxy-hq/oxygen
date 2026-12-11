@@ -31,8 +31,9 @@
 
 use std::sync::atomic::Ordering;
 
+use super::ProjectFunctionHost;
 use super::provider_fetch::{self, FetchGate};
-use super::*;
+use oxy_custom_apps::write_record::WriteRecord;
 use oxy_custom_apps_runtime::env_policy::{self, Decision, HostOp, Target};
 use oxy_custom_apps_runtime::host_error::PolicyErrors;
 
@@ -160,7 +161,7 @@ impl ProjectFunctionHost {
     ) {
         // A host-held op answers as if it ran (a 409 fetch, a held email), so
         // the call's trace record learns it was held from here.
-        super::super::call_note::note_held();
+        oxy_custom_apps::call_note::note_held();
         tracing::info!(
             op = op.name(),
             environment = %self.policy.environment(),

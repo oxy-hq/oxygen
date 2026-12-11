@@ -16,11 +16,12 @@ use oxy_surface_core::operating_graph::reach::{Caller, reach_of};
 use sea_orm::EntityTrait;
 use uuid::Uuid;
 
+use super::super::InvocationIdentity;
 use super::super::host::{FunctionCapabilities, ProjectFunctionHost, into_arc};
 use super::super::runtime::FunctionHost;
-use super::super::seam::FunctionQueryExecutor;
-use super::super::{InvocationIdentity, org_owner};
+use oxy_custom_apps::org_owner::org_owner;
 use oxy_custom_apps_runtime::env_policy::EnvPolicy;
+use oxy_surface_core::function_seam::FunctionQueryExecutor;
 
 /// The `mode` a loader's reads are traced and audited under.
 const MODE: &str = "decision";

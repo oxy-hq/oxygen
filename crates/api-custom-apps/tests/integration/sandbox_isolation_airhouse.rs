@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use agentic_connector::{DatabaseConnector, DuckDbConnector};
 use oxy_custom_apps_runtime::env_policy::EnvPolicy;
-use oxy_server::custom_apps_functions_door::custom_apps_functions::seam::FunctionProjectContext;
+use oxy_surface_core::function_seam::FunctionProjectContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use serde_json::json;
 

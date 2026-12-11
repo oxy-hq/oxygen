@@ -39,9 +39,9 @@ use oxy_server::custom_apps_functions_door::custom_apps_functions::host::{
 use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::{
     EventCause, FunctionHost,
 };
-use oxy_server::custom_apps_functions_door::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{OrgRef, PublishInput};
 use oxy_shared::oltp_writer::OutboxTarget;
+use oxy_surface_core::function_seam::FunctionQueryExecutor;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait,
     QueryFilter, Statement,

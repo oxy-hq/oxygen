@@ -55,6 +55,8 @@ futures = { workspace = true }
 include_dir = { workspace = true }
 # A migration file's checksum, as hex (`app_migrations::plan`).
 hex = { workspace = true }
+# The byte-bounded LRU of function artifacts (`artifact_cache`).
+lru = { workspace = true }
 # Header and status types only (the serve resolver takes the request's headers
 # and answers with a status); no framework.
 http = { workspace = true }

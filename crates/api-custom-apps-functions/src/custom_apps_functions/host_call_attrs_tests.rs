@@ -2,73 +2,9 @@ use std::collections::BTreeSet;
 
 use super::*;
 
-#[test]
-fn query_summary_is_verb_and_table_never_the_text() {
-    let s = db_query_summary("select a, b from orders where id = 'secret-42'");
-    assert_eq!(s.verb, "SELECT");
-    assert_eq!(s.table, "orders");
-    assert_eq!(
-        db_query_summary("INSERT INTO `ledger` (x) VALUES (1)").table,
-        "ledger"
-    );
-    assert_eq!(
-        db_query_summary("update Accounts set x = 1").table,
-        "Accounts"
-    );
-    assert_eq!(db_query_summary("delete from t;").table, "t");
-    let cte = db_query_summary("with x as (select 1) select * from x");
-    assert_eq!(cte.verb, "WITH");
-    assert_eq!(cte.table, "");
-    assert_eq!(db_query_summary("").verb, "");
-}
-
-#[test]
-fn a_leading_comment_is_not_the_verb() {
-    // The verb decides whether a write is audited (`is_write_verb`), so a
-    // comment-prefixed INSERT read as verb `--` was a write with no row.
-    let line = db_query_summary("-- receiving report\nINSERT INTO receipts (a) VALUES (1)");
-    assert_eq!(
-        (line.verb.as_str(), line.table.as_str()),
-        ("INSERT", "receipts")
-    );
-    let block = db_query_summary("  /* nightly */ /* two */\n update ledger set x = 1");
-    assert_eq!(
-        (block.verb.as_str(), block.table.as_str()),
-        ("UPDATE", "ledger")
-    );
-    assert_eq!(db_query_summary("-- only a comment").verb, "");
-    assert_eq!(db_query_summary("/* unterminated insert into t").verb, "");
-}
-
-#[test]
-fn a_literal_after_from_is_dropped_not_recorded() {
-    // The first FROM is inside a string literal in the select list: with
-    // literals stripped first, the real FROM is the one that is read.
-    let s = db_query_summary("select 'x from secret-42' , a from t");
-    assert_eq!(s.verb, "SELECT");
-    assert_eq!(s.table, "t");
-    // Whitespace before the closing quote would have made `secret42` an
-    // identifier-shaped token; stripping the literal removes the chance.
-    assert_eq!(
-        db_query_summary("select 'x from secret42 ' , a from t").table,
-        "t"
-    );
-    assert_eq!(
-        db_query_summary("select 'it''s from here' from t2").table,
-        "t2"
-    );
-    assert_eq!(db_query_summary("select 'unterminated from x").table, "");
-    assert_eq!(strip_string_literals("a 'b''c' d"), "a   d");
-    let long = format!("select * from {}", "t".repeat(65));
-    assert_eq!(db_query_summary(&long).table, "", "bounded at 64");
-    assert_eq!(
-        db_query_summary("'x' from t").verb,
-        "FROM",
-        "the literal contributes nothing; the next token is the verb"
-    );
-    assert!(identifier_like("orders_v2.$tmp-1"));
-    assert!(!identifier_like("secret-42'"));
-}
+/// The host-op registry's names (`HostOp::NAMES`), the list the canary-coverage and
+/// CLI drift tests read.
+const HOST_OPS: &[&str] = oxy_custom_apps_runtime::env_policy::HostOp::NAMES;
 
 #[test]
 fn host_errors_classify_coarsely() {
@@ -292,14 +228,6 @@ fn reply_shapes_are_read_defensively() {
         Some(502)
     );
     assert_eq!(fetch_status(&serde_json::json!({})), None);
-}
-
-#[test]
-fn faas_trigger_follows_the_invocation_mode() {
-    assert_eq!(faas_trigger("route"), "http");
-    assert_eq!(faas_trigger("schedule"), "timer");
-    assert_eq!(faas_trigger("manual"), "other");
-    assert_eq!(faas_trigger("airway"), "other");
 }
 
 /// `warehouse.upsert` and `ctx.tx` on a ClickHouse destination are refused

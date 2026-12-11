@@ -223,9 +223,7 @@ async fn world(asks: Value) -> World {
 
 fn host(
     w: &World,
-    project: Arc<
-        dyn oxy_api_custom_apps_functions::custom_apps_functions::seam::FunctionProjectContext,
-    >,
+    project: Arc<dyn oxy_surface_core::function_seam::FunctionProjectContext>,
     mode: &str,
     person: Option<Uuid>,
     policy: oxy_custom_apps_runtime::env_policy::EnvPolicy,

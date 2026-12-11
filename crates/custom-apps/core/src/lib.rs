@@ -89,15 +89,15 @@ pub mod planes;
 pub mod usage;
 
 pub use self::bundles::{
-    asset_manifest, build_provenance, build_store, bundle_validation, function_read_plane,
-    function_schema, precompress, publish_attempts, updates,
+    artifact_cache, asset_manifest, build_provenance, build_store, bundle_validation,
+    function_read_plane, function_schema, precompress, publish_attempts, updates,
 };
 pub use self::core::{
     agent, agent_built, app_check, app_migrations, app_names, app_templates, auth, authenticate,
     automation_run, build_checks, build_state, cache, calls, catalog, custom_domains,
     decision_uses, declared_migrations, env_resolve, environments, gate, gate_user, manifest,
-    non_production, nonproduction_destinations, promotion, publish_authz, publisher, reach,
-    read_only_sql, resolve, sandbox_activity, sandbox_instance, sandbox_own, sandbox_reach,
+    non_production, nonproduction_destinations, org_owner, promotion, publish_authz, publisher,
+    reach, read_only_sql, resolve, sandbox_activity, sandbox_instance, sandbox_own, sandbox_reach,
     sandbox_retention, sandbox_token_audit, secret_audit, secret_declared, secret_grants,
     secret_required, shared_env, source, staging_build, staging_held, staging_pin, sync,
     thread_source, usage_probe, verdicts, workspace_actions, write_record,
@@ -106,8 +106,8 @@ pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{
-    call_trace, call_trace_store, platform_facts, tracking, usage_airhouse, usage_backfill,
-    usage_queue, usage_reads, usage_rows, usage_writes,
+    call_note, call_trace, call_trace_store, platform_facts, tracking, usage_airhouse,
+    usage_backfill, usage_queue, usage_reads, usage_rows, usage_writes,
 };
 
 /// The shared in-source DB harness (`oxy_test_utils::db`), so these tests migrate

@@ -26,9 +26,9 @@ use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::airhouse_o
     airhouse_diff_over, reset_airhouse_overlay, reset_airhouse_overlay_over,
 };
 use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::FunctionHost;
-use oxy_server::custom_apps_functions_door::custom_apps_functions::seam::FunctionProjectContext;
 use oxy_shared::custom_apps_planes::{AirhouseMode, PlaneSpec};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
+use oxy_surface_core::function_seam::FunctionProjectContext;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::json;

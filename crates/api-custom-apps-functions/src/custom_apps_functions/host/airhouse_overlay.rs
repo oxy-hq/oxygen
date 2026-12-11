@@ -23,13 +23,19 @@ use airhouse::sql_rules::Access;
 use chrono::{DateTime, Utc};
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
+use super::super::data_audit;
+use super::super::runtime::FUNCTION_MAX_ROWS;
 use super::airhouse_ops::{checked_statement, required_str};
-use super::*;
+use super::{ProjectFunctionHost, enforce_result_byte_cap, query_with_truncation, with_db_timeout};
+use agentic_connector::DatabaseConnector;
 use oxy_custom_apps::planes::airhouse::snapshot_window;
 use oxy_custom_apps_runtime::env_policy::airhouse_overlay::{overlay_key, reset_fix};
 use oxy_custom_apps_runtime::env_policy::homes::AirhouseWrite;
-use oxy_custom_apps_runtime::env_policy::{self, Decision, HostOp, Target};
+use oxy_custom_apps_runtime::env_policy::{self, Decision, HeldTarget, HostOp, Target};
+use oxy_custom_apps_runtime::sql_shape::db_query_summary;
 use oxy_shared::custom_apps_planes::airhouse::pin_refusal;
+use std::sync::Arc;
+use uuid::Uuid;
 
 /// The key under which the reader connection is cached beside the writers'
 /// (`airhouse_conn` is keyed by schema, which never holds a colon).

@@ -18,8 +18,10 @@
 //! database, or a write qualified by any database but the mapped one's, is
 //! held unsent.
 
+use super::ProjectFunctionHost;
+use super::destinations::WriteSurface;
 use super::env_guard::HeldTarget;
-use super::*;
+use agentic_connector::SqlDialect;
 use oxy_custom_apps::nonproduction_destinations::{
     Unresolved, chain_refusal, configured_names, identity,
 };

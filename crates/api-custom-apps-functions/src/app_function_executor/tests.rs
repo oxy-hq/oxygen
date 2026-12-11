@@ -1,6 +1,6 @@
 use super::{APP_FUNCTION_KIND, AppEnvironment, invocation_mode, read_task};
-use crate::custom_apps_functions::FunctionJobTrigger;
 use agentic_core::delegation::TaskSpec;
+use oxy_custom_apps_runtime::function_trigger::FunctionJobTrigger;
 use serde_json::json;
 
 fn spec(payload: serde_json::Value) -> TaskSpec {

@@ -2,6 +2,7 @@
 //! with the host.
 
 use super::*;
+use agentic_connector::PostgresConnector;
 use serde_json::json;
 
 // ── ctx.fetch request bodies ──────────────────────────────────────────

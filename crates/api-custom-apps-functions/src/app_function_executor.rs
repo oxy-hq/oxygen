@@ -23,8 +23,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
-/// The `kind` discriminator for a scheduled custom-app function Custom task.
-pub use agentic_runtime::app_function_task::APP_FUNCTION_KIND;
+use agentic_runtime::app_function_task::APP_FUNCTION_KIND;
 
 mod delivery;
 mod sender;

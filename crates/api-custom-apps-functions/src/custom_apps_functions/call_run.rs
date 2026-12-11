@@ -138,7 +138,7 @@ pub(crate) async fn run_call(
     cancel: tokio_util::sync::CancellationToken,
     // The query executor and the host's ports, all the caller's.
     (query_exec, ports): (
-        std::sync::Arc<dyn super::seam::FunctionQueryExecutor>,
+        std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
         super::host::HostPorts,
     ),
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
@@ -166,7 +166,7 @@ pub(crate) async fn run_call(
     )
     .await
     .map_err(|e| failure_of(e, app, function))?;
-    let owner_id = super::org_owner(db, app.org_id)
+    let owner_id = oxy_custom_apps::org_owner::org_owner(db, app.org_id)
         .await
         .map_err(|e| CallFailure::of(CallErrorKind::Failed, e))?;
     let queued = QueuedBy {

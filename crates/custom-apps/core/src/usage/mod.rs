@@ -5,6 +5,8 @@
 //! Grouped here as a pure move (CA0): `lib.rs` re-exports every module at the
 //! crate root, so `oxy_custom_apps::<module>` paths are unchanged.
 
+/// What the host learned about one `ctx.*` call, for its trace record.
+pub mod call_note;
 pub mod call_trace;
 pub mod call_trace_store;
 pub mod platform_facts;

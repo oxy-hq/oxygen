@@ -6,9 +6,10 @@
 use oxy_custom_apps_data::events::{event_id, qualified_type};
 use serde_json::{Value, json};
 
+use super::ProjectFunctionHost;
 use super::events_op::Checked;
-use super::*;
 use oxy_custom_apps_data::events::provenance::{self, Invoker, Provenance};
+use uuid::Uuid;
 
 impl ProjectFunctionHost {
     /// The event's id and `PUBLISH_SQL`'s thirteen parameters, in its order:

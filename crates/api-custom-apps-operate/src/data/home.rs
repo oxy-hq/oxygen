@@ -2,7 +2,7 @@
 //! function run's `ctx.oltp` home is, and connected through the same resolver
 //! the host uses, both through [`AppDataStores`], the port the function host's
 //! side implements in `oxy-server` (`OltpAppDataStores`, over
-//! `oltp_connection::{admitted_home, writer_connection}`; custom-apps split
+//! `oltp_connection::admitted_home` and `host::writer_connection`; custom-apps split
 //! C8-prep). So the browser reads what the app's own code in that environment
 //! would read, and nothing else:
 //!

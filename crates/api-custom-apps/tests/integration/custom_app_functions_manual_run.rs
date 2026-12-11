@@ -68,6 +68,7 @@ use agentic_core::task_executor::CustomTaskRegistry;
 use agentic_core::task_router::noop_router;
 use agentic_pipeline::platform::PlatformContext;
 use agentic_pipeline::recovery::recover_pending_global_runs;
+use agentic_runtime::app_function_task::APP_FUNCTION_KIND;
 use agentic_runtime::state::RuntimeState;
 use axum::Router;
 use axum::body::Body;
@@ -80,9 +81,7 @@ use oxy_authn::user::LOCAL_GUEST_EMAIL;
 use oxy_authz::AuthenticatedUser;
 use oxy_config::workspace_origin::OnMissing;
 use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
-use oxy_server::custom_apps_functions_door::app_function_executor::{
-    APP_FUNCTION_KIND, AppFunctionTaskExecutor,
-};
+use oxy_server::custom_apps_functions_door::app_function_executor::AppFunctionTaskExecutor;
 use oxy_server::custom_apps_operate_door::{
     functions as admin_functions, held_writes, invocation_calls, invocations as admin_invocations,
     run as handlers,

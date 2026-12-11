@@ -33,10 +33,11 @@ use super::check_run::QueuedError;
 use super::environment_gate::{self, Admission, EnvironmentRefused, GateError};
 use super::queued_admission::{self, QueuedRefused, QueuedTrigger};
 use super::{
-    FunctionManifestEntry, LogLine, RunOutcome, artifact_cache, check_run, failure_page,
-    function_cache, json_error, no_build_response, run_policy,
+    FunctionManifestEntry, RunOutcome, check_run, failure_page, function_cache, json_error,
+    no_build_response, run_policy,
 };
 use crate::custom_apps_telemetry::{self, FunctionEvent};
+use oxy_custom_apps::artifact_cache;
 use oxy_custom_apps::cache::{cached_build, set_cached_build};
 use oxy_custom_apps::call_trace::InvocationMeters;
 use oxy_custom_apps::env_resolve::{
@@ -44,6 +45,7 @@ use oxy_custom_apps::env_resolve::{
 };
 use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, EnvPolicy};
 use oxy_custom_apps_runtime::failure_signal;
+use oxy_custom_apps_runtime::log_line::LogLine;
 
 /// What a catalog install's function may not declare yet: a data home, or a
 /// power an admin approves per install.

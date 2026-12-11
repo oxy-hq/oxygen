@@ -1,4 +1,5 @@
-use super::{WebhookContract, function_webhook_contract};
+use super::function_webhook_contract;
+use oxy_custom_apps_runtime::function_trigger::WebhookContract;
 
 fn manifest(webhook: serde_json::Value) -> serde_json::Value {
     serde_json::json!({ "route": true, "webhook": webhook })

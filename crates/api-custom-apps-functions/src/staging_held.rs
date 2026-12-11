@@ -24,7 +24,7 @@ use oxy_custom_apps::write_record::ACTION_STAGING_HELD;
 // The row's shape is `oxy-custom-apps`', below this crate and the agent
 // piece (`oxy-api-custom-apps-agent`, domain CA3), which record through
 // [`held_log`].
-pub use oxy_custom_apps::staging_held::{HeldActor, HeldLog, HeldRow};
+use oxy_custom_apps::staging_held::{HeldActor, HeldLog, HeldRow};
 
 /// The [`HeldLog`] port over [`record_held`]: what `oxy-server` hands the
 /// agent piece, so a held ask or automation run is written by the same writer

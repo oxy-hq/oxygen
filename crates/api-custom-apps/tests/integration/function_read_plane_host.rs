@@ -32,12 +32,12 @@ use oxy_server::custom_apps_functions_door::custom_apps_functions::read_plane::{
     fetch_read_class, read_class,
 };
 use oxy_server::custom_apps_functions_door::custom_apps_functions::runtime::FunctionHost;
-use oxy_server::custom_apps_functions_door::custom_apps_functions::seam::FunctionQueryExecutor;
 use oxy_shared::read_plane::{
     INVALIDATION_VERSION, Invalidation, Plane, ReadSet, RelationInvalidator, RelationKey, Scope,
     Uncacheable,
 };
 use oxy_sql_rules::sql_kind::ParseDialect;
+use oxy_surface_core::function_seam::FunctionQueryExecutor;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use serde_json::json;
 use uuid::Uuid;

@@ -35,9 +35,10 @@ use oxy_surface_core::audit::AuditEntry;
 use serde_json::json;
 use uuid::Uuid;
 
-use super::host_call_attrs::{QuerySummary, identifier_like};
-pub(crate) use super::write_record::{SENT_NOTE, SentCall, WriteRecord, plane_for_dialect};
 pub(crate) use crate::write_record_audit::{actor_entry, with_first_target};
+use oxy_custom_apps::write_record::WriteRecord;
+use oxy_custom_apps_runtime::sql_shape::QuerySummary;
+use oxy_shared::sql_literal::identifier_like;
 
 /// Who is running, as far as a write needs to be attributed. Built once per
 /// invocation from the run arguments; the host owns it for the isolate's life.
@@ -148,7 +149,7 @@ pub(super) fn record_db_span(summary: &QuerySummary, namespace: Option<&str>, ta
         span.record("db.collection.name", table);
     }
     // The same values, for the call's trace record: one writer, two sinks.
-    super::call_note::note_db(namespace, &summary.verb, Some(table));
+    oxy_custom_apps::call_note::note_db(namespace, &summary.verb, Some(table));
 }
 
 /// The most distinct sent provider-sandbox calls one invocation records. A
@@ -262,7 +263,7 @@ pub(super) fn record_db_namespace(namespace: &str) {
     if identifier_like(namespace) {
         tracing::Span::current().record("db.namespace", namespace);
     }
-    super::call_note::note_db(Some(namespace), "", None);
+    oxy_custom_apps::call_note::note_db(Some(namespace), "", None);
 }
 
 /// A verb that changes data or schema. Reads never become an audit row.
@@ -337,6 +338,7 @@ pub(super) fn action_for(plane: &str) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use oxy_custom_apps::write_record::{SENT_NOTE, SentCall, plane_for_dialect};
     use oxy_surface_core::audit::ActorType;
 
     fn identity(human: bool) -> InvocationIdentity {

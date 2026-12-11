@@ -14,9 +14,19 @@
 
 use airhouse::sql_rules::{self, Access};
 
+use super::super::data_audit;
+use super::super::runtime::FUNCTION_MAX_ROWS;
 use super::env_guard::HeldTarget;
-use super::*;
+use super::{
+    ProjectFunctionHost, WriterCapability, columns_and_values, enforce_result_byte_cap,
+    query_with_truncation, quote_ident, with_db_timeout,
+};
+use agentic_connector::DatabaseConnector;
+use oxy_custom_apps::write_record::WriteRecord;
+use oxy_custom_apps_runtime::env_policy::HostOp;
 use oxy_custom_apps_runtime::env_policy::homes::{self, AirhouseWrite, Routed};
+use oxy_custom_apps_runtime::sql_shape::db_query_summary;
+use std::sync::Arc;
 
 /// What a function without the `airhouse` capability sees
 /// (`FunctionCapabilities::refuse`).

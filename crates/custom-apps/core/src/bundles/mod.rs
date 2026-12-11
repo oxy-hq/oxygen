@@ -14,6 +14,8 @@
 //! code came from (`build_provenance`); and the record of every publish
 //! attempt (`publish_attempts`).
 
+/// The in-process cache of function artifacts (`functions/<name>.js`).
+pub mod artifact_cache;
 pub mod asset_manifest;
 pub mod build_provenance;
 pub mod build_store;

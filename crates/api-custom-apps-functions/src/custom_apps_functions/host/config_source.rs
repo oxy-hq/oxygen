@@ -15,7 +15,7 @@
 //! A scheduled, manual or webhook run on a diskless worker has no such gate,
 //! so the host says what it knows.
 
-use super::*;
+use super::ProjectFunctionHost;
 
 impl ProjectFunctionHost {
     /// `Some(why)` when the workspace's databases are unknown on this node

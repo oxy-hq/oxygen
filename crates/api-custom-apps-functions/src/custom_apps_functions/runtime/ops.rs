@@ -14,9 +14,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use tokio::sync::{mpsc, oneshot};
 
-use super::super::LogLine;
 use super::host_call::HostCall;
 use oxy_custom_apps_runtime::host_error::HostError;
+use oxy_custom_apps_runtime::log_line::LogLine;
 
 /// An op that failed. Surfaces in JS as a plain `Error` whose message is this
 /// text — the engine binding must not add to it (`JsErrorBox::generic` today).

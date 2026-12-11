@@ -21,7 +21,7 @@
 //! browser's (`oxy_api_custom_apps_operate::data::AppDataStores`, custom-apps
 //! split C11b), whose
 //! one implementation, [`OltpAppDataStores`], forwards to the host's
-//! `oltp_connection::{admitted_home, writer_connection}`, so the browser
+//! `oltp_connection::admitted_home` and `host::writer_connection`, so the browser
 //! decides and connects an environment's store as a function run does.
 //!
 //! And the launcher's port onto the console's app verdicts (custom-apps split
@@ -40,6 +40,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use oxy_api_custom_apps_functions::custom_apps_functions::host;
 use oxy_api_custom_apps_functions::custom_apps_functions::oltp_connection::{
     self, AdmittedHomeError,
 };
@@ -220,6 +221,6 @@ impl AppDataStores for OltpAppDataStores {
         writer: &str,
         home: &OltpHome,
     ) -> Result<WriterConnection, String> {
-        oltp_connection::writer_connection(db, org_id, writer, home).await
+        host::writer_connection(db, org_id, writer, home).await
     }
 }

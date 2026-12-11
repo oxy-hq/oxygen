@@ -16,8 +16,8 @@
 use std::collections::BTreeSet;
 use std::sync::{Mutex, PoisonError};
 
+use super::ProjectFunctionHost;
 use super::provider_fetch::CallFacts;
-use super::*;
 use oxy_custom_apps::storage::UploadUrl;
 use oxy_custom_apps_runtime::env_policy::{Decision, FetchCall, HostOp, MintedUpload, Target};
 use oxy_shared::custom_apps_planes::storage::Silo;
@@ -102,6 +102,7 @@ impl ProjectFunctionHost {
 
 #[cfg(test)]
 mod tests {
+    use super::super::fetch_client;
     use super::*;
 
     fn upload(n: usize) -> MintedUpload {

@@ -18,18 +18,12 @@
 
 /// A sandbox agent token at the function gate: its entrance, and its id.
 mod agent_gate;
-/// Function artifacts by `(app, build, path)`: a build is immutable, so an
-/// entry never goes stale and one S3 GET serves every later invocation.
-mod artifact_cache;
 /// Drift guard: `oxyc`'s copy of the capability gates
 /// (`sdk/cli/src/publish/capabilities.ts`) names exactly the fields of
 /// `FunctionCapabilities`. Text scans of `host.rs` and the TypeScript.
 /// `x-oxy-live-build` on every `/fn` answer, and `409 ClientBuildStale` for a
 /// stale page's call to a function the live build lacks.
 mod build_handshake;
-/// What the host learned about one `ctx.*` call (namespace, verb, table),
-/// handed back to the broker for the call's trace record.
-mod call_note;
 pub(crate) mod call_run;
 /// Whose call this is — the scope every per-call key (result cache,
 /// idempotency record, rate-limit bucket) is built from, environment included.
@@ -48,6 +42,9 @@ mod client_gone;
 /// The audit record for every data-plane write a function makes (session
 /// tag, statement trailer, `audit_events` row).
 pub(crate) mod data_audit;
+/// The decision isolate: one warm V8 isolate per decision run, calling the
+/// decision module's batched named exports.
+pub mod decision;
 /// `ctx.env` per (project, app, environment, shared keys), validated by one
 /// stamp read over the app's secret rows in place of listing and fetching
 /// each secret on every run. The secrets write path invalidates it.
@@ -118,28 +115,17 @@ pub mod runtime;
 /// no database.
 #[cfg(test)]
 mod sdk_testing_drift;
-/// The always-compiled dependency-inversion seam (see `seam.rs`).
-pub use oxy_surface_core::function_seam as seam;
-/// The decision isolate: one warm V8 isolate per decision run, calling the
-/// decision module's batched named exports.
-pub mod decision;
 /// Whether an invocation reads a branch, so may not start production work.
 mod staged_invocation;
 /// Per-invocation registry of open `ctx.tx()` transactions.
 mod tx;
 /// Which warehouses `ctx.warehouse.upsert` can reach, refused by name.
 mod upsert_support;
-/// The shape of an audited write (`WriteRecord`, its actor and target) —
-/// shared with the staging held-call log.
-pub use oxy_custom_apps::write_record;
 
 pub(crate) use check_run::QueuedBy;
 /// Named so `ProjectFunctionHost::new` can be called from outside the crate —
 /// the engine-backed tests in `tests/custom_apps/` build a real host.
 pub use data_audit::InvocationIdentity;
-/// Every name a host op pages under. Read by `tests/custom_apps/canary_coverage.rs`,
-/// which checks the platform canary exercises each one or exempts it with a reason.
-pub use host_call_attrs::HOST_OPS;
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -189,9 +175,7 @@ pub(crate) fn function_webhook_contract(manifest: &serde_json::Value) -> Option<
 
 /// The resolved contract [`function_webhook_contract`] answers:
 /// `oxy-custom-apps`' vocabulary since custom-apps split B4.
-pub(crate) use oxy_custom_apps_runtime::function_trigger::WebhookContract;
-
-pub(crate) use oxy_custom_apps_runtime::function_trigger::FunctionJobTrigger;
+use oxy_custom_apps_runtime::function_trigger::WebhookContract;
 
 /// Per-mode default `timeoutSeconds` (design doc §11.11). Route invocations
 /// default to 10s; the manifest's `timeoutSeconds`, if set, is a ceiling
@@ -636,7 +620,7 @@ pub struct RouteInvocation<'a> {
     /// The query executor and the Layer-1 preagg cache (default: no rollup
     /// short-circuit, so `ctx.semantic` compiles to warehouse SQL), as the
     /// serve route was handed them.
-    pub query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+    pub query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
     pub preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// The ports the host reaches: the usage sink, app events, the sandbox
     /// branch homes and notifications ([`host::HostPorts`]).
@@ -921,7 +905,7 @@ struct RouteRun<'a> {
     admitted: &'a pipeline::Admitted,
     call: &'a RouteCall<'a>,
     invocation_id: Uuid,
-    query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+    query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
     ports: host::HostPorts,
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     /// Set for a query-mode call: what its lookup resolved.
@@ -1170,7 +1154,7 @@ pub(crate) async fn run_scheduled_function(
     // The query executor and the host's ports, from the node draining the
     // queue.
     (query_exec, ports): (
-        std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+        std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
         host::HostPorts,
     ),
     // Layer-1 preagg cache from the node draining the queue, so a scheduled
@@ -1204,7 +1188,7 @@ pub(crate) async fn run_scheduled_function(
     )
     .await
     .map_err(|e| e.into_message(function_name))?;
-    let owner_id = org_owner(db, app.org_id).await?;
+    let owner_id = oxy_custom_apps::org_owner::org_owner(db, app.org_id).await?;
     let parent = event_run
         .as_ref()
         .and_then(|e| e.caller.as_ref())
@@ -1250,21 +1234,6 @@ pub(crate) async fn run_scheduled_function(
         call: None,
     };
     Ok(run_queued(run, prepared, input, events).await)
-}
-
-/// Identity/actor of a queued run: the org owner (apps have no owner; a
-/// scheduled run has no invoking user). Threads into build_project_context
-/// (Airhouse role), `ctx.user.id`, and the `set_app_secret` created_by
-/// (non-null FK).
-async fn org_owner(db: &sea_orm::DatabaseConnection, org_id: Uuid) -> Result<Uuid, String> {
-    entity::org_members::Entity::find()
-        .filter(entity::org_members::Column::OrgId.eq(org_id))
-        .filter(entity::org_members::Column::Role.eq(entity::org_members::OrgRole::Owner))
-        .one(db)
-        .await
-        .map_err(|e| format!("org owner lookup failed: {e}"))?
-        .map(|owner| owner.user_id)
-        .ok_or_else(|| format!("no owner for org {org_id}"))
 }
 
 /// Who and what a queued run's row names beyond the app and function: the
@@ -1326,7 +1295,7 @@ struct QueuedRun<'a> {
     owner_id: Uuid,
     invocation_id: Uuid,
     cancel: tokio_util::sync::CancellationToken,
-    query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+    query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
     ports: host::HostPorts,
     preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx,
     event_run: Option<EventRun>,
@@ -1563,7 +1532,7 @@ async fn emit_run_events(
 
 /// A captured `ctx.log` / `console.*` line from a function run: the live tail's
 /// producer reads the same buffer, so the type is the core's (custom-apps split B5).
-pub(crate) use oxy_custom_apps_runtime::log_line::LogLine;
+use oxy_custom_apps_runtime::log_line::LogLine;
 
 /// Whether to look up the invoking user's workspace role before building the
 /// project context.
@@ -1633,7 +1602,7 @@ struct RunArgs<'a> {
     db: &'a sea_orm::DatabaseConnection,
     /// Runs `ctx.query`/`ctx.queryStream`; injected at the composition root so
     /// the runtime depends on the trait, not on `data_plane::query`.
-    query_exec: std::sync::Arc<dyn seam::FunctionQueryExecutor>,
+    query_exec: std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionQueryExecutor>,
     /// The ports the host reaches: the usage sink `ctx.platform.facts` reads
     /// page views through (CA8), app events, the sandbox branch homes a
     /// `ctx.call` the run makes reads, notifications and the registered
@@ -1816,7 +1785,7 @@ fn isolate_span(
         faas.name = %format!("{}/{}", args.app.slug, args.function_name),
         faas.invocation_id = %args.invocation_id,
         faas.version = %args.build_id,
-        faas.trigger = host_call_attrs::faas_trigger(args.mode),
+        faas.trigger = oxy_custom_apps_runtime::function_trigger::faas_trigger(args.mode),
     )
 )]
 async fn run_with_runtime(args: RunArgs<'_>) -> RunOutcome {
@@ -1883,7 +1852,8 @@ async fn run_with_runtime(args: RunArgs<'_>) -> RunOutcome {
 /// than acquire write authority as a side effect of invoking an app function.
 async fn resolve_project_context(
     args: &RunArgs<'_>,
-) -> Result<std::sync::Arc<dyn seam::FunctionProjectContext>, RunOutcome> {
+) -> Result<std::sync::Arc<dyn oxy_surface_core::function_seam::FunctionProjectContext>, RunOutcome>
+{
     use entity::prelude::Workspaces;
 
     let failed = run_outcome::backend_error;

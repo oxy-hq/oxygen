@@ -46,7 +46,7 @@ pub(super) fn spawn_host_call(
         async move {
             let host_note = host.clone();
             let ((reply, result), note) =
-                super::super::call_note::scoped(dispatch_host_call(call, host)).await;
+                oxy_custom_apps::call_note::scoped(dispatch_host_call(call, host)).await;
             let labels = host_note.decides_by_environment();
             let facets = outcome_facets(kind, &result, labels);
             record_host_call_outcome(&facets);

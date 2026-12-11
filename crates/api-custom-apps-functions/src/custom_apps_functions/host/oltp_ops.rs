@@ -36,10 +36,14 @@
 //! closed when the invocation ends (`agentic_connector::postgres_tx::sessions`).
 //! A publish and `ctx.oltp.tx` still connect for each transaction.
 
-use super::super::host_call_attrs::QuerySummary;
-use super::*;
+use super::super::data_audit;
+use super::{ProjectFunctionHost, enforce_result_byte_cap, with_db_timeout, writer_connection};
 use agentic_connector::postgres_tx::SessionTarget;
+use agentic_connector::{DatabaseConnector, PostgresConnector, SqlTransaction};
+use oxy_custom_apps::write_record::WriteRecord;
 use oxy_custom_apps_runtime::env_policy::HostOp;
+use oxy_custom_apps_runtime::sql_shape::{QuerySummary, db_query_summary};
+use std::sync::Arc;
 
 /// What one statement returned, and the rows it reported.
 type StatementOutcome = Result<(serde_json::Value, u64), String>;
