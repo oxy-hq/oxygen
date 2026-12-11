@@ -1,8 +1,9 @@
 //! `POST /previews/runs`: record a run staff started — a procedure dry run or
 //! an Airway sample — and start it if the workspace's queue is free.
 
-use agentic_airway::preview::RequestedWindow;
 use agentic_core::run_queue::RunQueue;
+use agentic_runtime::airway::preview::RequestedWindow;
+use agentic_runtime::drivers::AirwayRuns;
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
 };
@@ -47,7 +48,7 @@ pub struct Submitted {
 /// Record the run and start it if the workspace's queue is free.
 pub async fn submit(
     db: &DatabaseConnection,
-    run_queue: &dyn RunQueue<DatabaseTransaction>,
+    ports: &crate::state::PreviewPorts,
     workspace_id: Uuid,
     requested_by: Uuid,
     req: SubmitRun,
@@ -64,7 +65,8 @@ pub async fn submit(
         .map_err(|e| RunRequestError::BadRequest(e.to_string()))?;
     let revision_id = ready_revision(db, workspace_id, branch).await?;
     check_ref(&req.target_ref)?;
-    let options = run_options(db, workspace_id, revision_id, &req).await?;
+    let airway = ports.airway.as_ref();
+    let options = run_options(db, airway, workspace_id, revision_id, &req).await?;
     let run_id = Uuid::new_v4().to_string();
     db.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
@@ -87,7 +89,7 @@ pub async fn submit(
     .await?;
     tracing::info!(target: "preview", %workspace_id, branch, %run_id, kind = %req.kind,
         target_ref = %req.target_ref, "preview run queued");
-    advance(db, run_queue, workspace_id).await?;
+    advance(db, ports.run_queue.as_ref(), workspace_id).await?;
     Ok(Submitted {
         state: current_state(db, &run_id).await?,
         run_id,
@@ -98,21 +100,19 @@ pub async fn submit(
 /// (`previews::sample::validate`), or a procedure's variables.
 async fn run_options(
     db: &DatabaseConnection,
+    airway: &dyn AirwayRuns,
     workspace_id: Uuid,
     revision_id: Uuid,
     req: &SubmitRun,
 ) -> Result<Value, RunRequestError> {
     let target = &req.target_ref;
     if req.kind == sample::RUN_KIND {
-        let options = sample::validate(
-            db,
-            workspace_id,
-            revision_id,
-            target,
-            req.window,
-            &req.resources,
-        )
-        .await?;
+        let requested = sample::Requested {
+            target_ref: target,
+            window: req.window,
+            resources: &req.resources,
+        };
+        let options = sample::validate(db, airway, workspace_id, revision_id, &requested).await?;
         return Ok(options.to_json());
     }
     require_automation(db, revision_id, target).await?;

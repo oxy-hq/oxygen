@@ -46,7 +46,7 @@ pub(crate) use agentic_runtime::preview_sample::PREVIEW_AIRWAY_SAMPLE as PREVIEW
 pub use executor::PreviewAirwaySampleExecutor;
 pub(crate) use oxy_previews::queue::sample_seed::RUN_KIND;
 pub use record::{Recorded, SampleReport, record_sample};
-pub use validate::{Asked, SampleOptions, check, validate};
+pub use validate::{Requested, SampleOptions, validate};
 pub use view::view;
 
 /// Wall-clock cap, in seconds, on a sample of a source with no date window.

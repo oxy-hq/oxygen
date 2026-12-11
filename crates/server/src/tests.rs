@@ -62,7 +62,7 @@ fn the_seams_compose_without_conflict() {
             api: api_seam_routes(&crate::workspace_ports::platform_db()).merge(built.api),
             workspace: workspace_seam_routes(&crate::workspace_ports::platform_db())
                 .merge(built.workspace),
-            previews: axum::Router::new(),
+            previews: built.previews,
             public: public_seam_routes().merge(built.public),
             external: external_seam_routes(),
             admin: Vec::new(),

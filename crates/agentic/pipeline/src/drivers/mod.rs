@@ -13,6 +13,7 @@
 
 mod airway;
 mod airway_change;
+mod airway_plan;
 mod analytics;
 mod automation;
 mod coordinator;

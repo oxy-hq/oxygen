@@ -34,6 +34,8 @@ pub struct DriverSeams {
     /// Merged with `SurfaceSeams::workspace`, inside `/{workspace_id}`, before
     /// the workspace middleware (depth agentic-4 B4).
     pub workspace: &'static [DriverRoutes],
+    /// Merged with `SurfaceSeams::previews`, beside the workspace tree.
+    pub previews: &'static [DriverRoutes],
     /// Merged with `SurfaceSeams::public`, beside the public tree.
     pub public: &'static [DriverRoutes],
 }
@@ -51,7 +53,16 @@ pub const DRIVER_SEAMS: DriverSeams = DriverSeams {
     // Airway's lease reads and releases (`AirwayRuns`), and a schedule's
     // run-now and backfill (`ScheduleFire`) (depth agentic-4 B4). Their roles
     // stay in `SurfaceSeams::workspace`.
-    workspace: &[airway_routes, automations_workspace_routes],
+    // ...and the previews' staging compile routes, over the same state as
+    // their `/previews` routes, which plan an Airway sample at submit
+    // (`AirwayRuns::plan_sample`, PV-C; state seams before). Their roles stay
+    // in `SurfaceSeams::{workspace, previews}`.
+    workspace: &[
+        airway_routes,
+        automations_workspace_routes,
+        previews_workspace_routes,
+    ],
+    previews: &[previews_routes],
 };
 
 /// `oxy-api-documents`' router, over its own state (domain S1): the pieces
@@ -141,10 +152,32 @@ fn automations_workspace_routes(drivers: &AgenticDrivers, state: &AppState) -> a
     oxy_api_automations::workspace_routes(drivers, state.platform_db.clone()).with_state(())
 }
 
-/// [`DRIVER_SEAMS`]' routers, built.
+/// `oxy-api-previews`' state: the compile ports, the platform database port
+/// its role guards read through, the runtime's `RunQueue` adapter its
+/// preview-run writes go through (domain R7), and the airway driver port a
+/// sample is planned through.
+fn previews_state(drivers: &AgenticDrivers, state: &AppState) -> oxy_api_previews::PreviewsState {
+    oxy_api_previews::PreviewsState {
+        compile_host: oxy_compile::CompileHost::from_ref(state),
+        platform: oxy_access::PlatformDatabase::from_ref(state),
+        run_queue: crate::runtime_host::run_queue(),
+        airway: drivers.airway.clone(),
+    }
+}
+
+fn previews_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router {
+    oxy_api_previews::routes(previews_state(drivers, state)).with_state(())
+}
+
+fn previews_workspace_routes(drivers: &AgenticDrivers, state: &AppState) -> axum::Router {
+    oxy_api_previews::workspace_routes(previews_state(drivers, state)).with_state(())
+}
+
+/// [`DRIVER_SEAMS`]' routers, built; also the seams' own routers they join.
 pub struct DriverRouters {
     pub api: axum::Router,
     pub workspace: axum::Router,
+    pub previews: axum::Router,
     pub public: axum::Router,
 }
 
@@ -159,6 +192,7 @@ impl DriverSeams {
         DriverRouters {
             api: merged(self.api),
             workspace: merged(self.workspace),
+            previews: merged(self.previews),
             public: merged(self.public),
         }
     }

@@ -345,6 +345,7 @@ mod tests {
             ),
             platform: crate::workspace_ports::platform_db(),
             run_queue: Arc::new(agentic_runtime::run_queue::DurableRunQueue),
+            airway: agentic_pipeline::drivers::PipelineDrivers::detached().airway,
         });
         for (uri, want) in [
             ("/compile/staging", StatusCode::METHOD_NOT_ALLOWED),

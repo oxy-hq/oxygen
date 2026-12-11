@@ -5,7 +5,7 @@ use std::sync::Arc;
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
-use agentic_runtime::airway::preview::{PreviewSampleRequest, SampleWindow};
+use agentic_runtime::airway::preview::PreviewSampleRequest;
 use agentic_runtime::drivers::AirwayRuns;
 use agentic_runtime::platform::PlatformContext;
 use async_trait::async_trait;
@@ -66,10 +66,7 @@ impl TaskExecutor for PreviewAirwaySampleExecutor {
             .map_err(|e| e.to_string())?;
         let sample = PreviewSampleRequest {
             preview_key: row.preview_key.clone(),
-            window: options.window.map(|w| SampleWindow {
-                from: w.from,
-                to: w.to,
-            }),
+            window: options.window,
             resources: options.resources.clone(),
             sandbox: platform.sample_sandbox(),
         };

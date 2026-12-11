@@ -253,7 +253,7 @@ pub async fn start_run(
 ) -> Result<(StatusCode, Json<Submitted>), PreviewApiError> {
     runs_gate()?;
     let db = db().await?;
-    let submitted = runs::submit(&db, ports.run_queue.as_ref(), ws.id, user.id, body).await?;
+    let submitted = runs::submit(&db, &ports, ws.id, user.id, body).await?;
     Ok((StatusCode::ACCEPTED, Json(submitted)))
 }
 

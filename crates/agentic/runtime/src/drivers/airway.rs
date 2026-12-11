@@ -12,7 +12,9 @@ use uuid::Uuid;
 
 use crate::airway::backfill::{BackfillRangeInfo, ChunkGranularity, CoverageReport};
 use crate::airway::change_check::{ChangeCheck, ChangeCheckRequest, LiveColumnReads};
-use crate::airway::preview::PreviewSampleRequest;
+use crate::airway::preview::{
+    PlanSampleError, PlanSampleRequest, PlannedSample, PreviewSampleRequest,
+};
 use crate::airway::reset::{ClearedCursors, CursorScope, ResetCursorsError, ResetSchemaError};
 use crate::airway::{AirwayLease, AirwayRunError, AirwayRunSummary};
 use crate::platform::PlatformContext;
@@ -121,6 +123,13 @@ pub trait AirwayRuns: Send + Sync {
         request: ChangeCheckRequest,
         live: &dyn LiveColumnReads,
     ) -> Result<Vec<ChangeCheck>, DbErr>;
+
+    /// `preview::plan::plan_sample`: what a preview's sample of a branch's
+    /// pipeline runs, or why the rules refuse it, at submit.
+    async fn plan_sample(
+        &self,
+        request: PlanSampleRequest,
+    ) -> Result<PlannedSample, PlanSampleError>;
 
     /// `backfill::create_backfill_range`: the new range's id.
     async fn create_backfill_range(&self, range: CreateBackfillRange) -> Result<Uuid, DbErr>;

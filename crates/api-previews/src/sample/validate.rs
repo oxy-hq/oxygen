@@ -1,16 +1,15 @@
-//! Submit-time validation of a sample (P4 step 2): the host half of
-//! `agentic_airway::preview::SamplePolicy`. The branch's pipeline is read from
-//! the staging revision, its resources counted with a connector built offline
-//! (placeholder credentials, as the change check does — nothing is called),
-//! and the answer stored with the run as [`SampleOptions`].
+//! Submit-time validation of a sample (P4 step 2): the branch's pipeline is
+//! read from the staging revision, the workspace's facts gathered (a
+//! registered sandbox, a managed Airhouse destination), and the rules applied
+//! by Airway (`AirwayRuns::plan_sample`: the resources counted offline, nothing
+//! called). The answer is stored with the run as [`SampleOptions`].
 
-use agentic_airway::preview::{
-    RequestedWindow, SampleAsk, SamplePolicy, SampleRefusal, SampleWindow, metadata_in_main,
-    rotates_on_use,
+use agentic_core::preview_sample::rotates_on_use;
+use agentic_runtime::airway::preview::{
+    PlanSampleError, PlanSampleRequest, PlannedSample, RequestedWindow, SampleWindow,
 };
-use agentic_airway::schema_compat::Schema;
-use agentic_airway::{AirwayPipelineSpec, DestinationSpec};
-use chrono::{DateTime, Utc};
+use agentic_runtime::drivers::AirwayRuns;
+use oxy_config::airway_spec::AirwayPipelineSpec;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -44,112 +43,69 @@ impl SampleOptions {
     }
 }
 
-/// Validate a sample of `target_ref` in the staging revision (module doc).
+/// What a sample request asks for: which pipeline, which window, which
+/// resources.
+pub struct Requested<'a> {
+    pub target_ref: &'a str,
+    pub window: Option<RequestedWindow>,
+    pub resources: &'a [String],
+}
+
+/// Validate a sample in the staging revision `revision_id` (module doc).
 pub async fn validate(
     db: &DatabaseConnection,
+    airway: &dyn AirwayRuns,
     workspace_id: Uuid,
     revision_id: Uuid,
-    target_ref: &str,
-    window: Option<RequestedWindow>,
-    resources: &[String],
+    requested: &Requested<'_>,
 ) -> Result<SampleOptions, RunRequestError> {
-    let spec = staged_pipeline(db, revision_id, target_ref).await?;
+    let target_ref = requested.target_ref;
+    let (definition, spec) = staged_pipeline(db, revision_id, target_ref).await?;
     let has_sandbox =
         rotates_on_use(&spec.source.kind) && has_sandbox(db, workspace_id, &spec.name).await?;
     let managed = match spec.destination.database_ref() {
         Some(database) => is_managed_airhouse(db, revision_id, database).await?,
         None => true,
     };
-    let stored = super::record::stored_schema(db, workspace_id, &spec.name)
+    let planned = airway
+        .plan_sample(PlanSampleRequest {
+            workspace_id,
+            definition,
+            window: requested.window,
+            resources: requested.resources.to_vec(),
+            has_sandbox,
+            managed,
+        })
         .await
-        .map_err(RunRequestError::Internal)?;
-    let asked = Asked {
-        window,
-        resources,
-        has_sandbox,
-    };
-    let options =
-        check(&spec, &asked, stored.as_ref(), Utc::now()).map_err(RunRequestError::Sample)?;
-    if !managed {
-        let database = spec.destination.database_ref().unwrap_or_default();
-        return Err(RunRequestError::Sample(SampleRefusal::NotManagedAirhouse {
-            database: database.to_string(),
-        }));
-    }
-    Ok(options)
+        .map_err(|e| match e {
+            PlanSampleError::BadRequest(m) => {
+                RunRequestError::BadRequest(format!("{target_ref}: {m}"))
+            }
+            PlanSampleError::Refused(refusal) => RunRequestError::Sample(refusal),
+            PlanSampleError::Internal(m) => RunRequestError::Internal(m),
+        })?;
+    Ok(SampleOptions::from(planned))
 }
 
-/// What a sample request asks for.
-pub struct Asked<'a> {
-    pub window: Option<RequestedWindow>,
-    pub resources: &'a [String],
-    /// A sandbox company is registered for the pipeline.
-    pub has_sandbox: bool,
-}
-
-/// The pure rules, over a parsed spec and production's stored schema (`None`
-/// when it never loaded): `SamplePolicy` with the resources the source
-/// advertises; then no table whose load writes airway's metadata into `main`
-/// (`metadata_in_main`, `422 sample_unsupported`); and no inline destination
-/// but the test `memory` one.
-pub fn check(
-    spec: &AirwayPipelineSpec,
-    asked: &Asked<'_>,
-    stored: Option<&Schema>,
-    now: DateTime<Utc>,
-) -> Result<SampleOptions, SampleRefusal> {
-    let infos = agentic_airway::schema_compat::change::offline_connector(spec)
-        .ok()
-        .map(|c| c.resources());
-    let advertised = if spec.resources.is_empty() {
-        infos
-            .as_ref()
-            .map(|i| i.iter().map(|r| r.name.clone()).collect())
-    } else {
-        Some(spec.resources.clone())
-    };
-    let plan = SamplePolicy::check(&SampleAsk {
-        pipeline: &spec.name,
-        kind: &spec.source.kind,
-        window: asked.window,
-        resources: asked.resources,
-        advertised: advertised.as_deref(),
-        has_sandbox: asked.has_sandbox,
-        now,
-    })?;
-    let sampled = if plan.resources.is_empty() {
-        &spec.resources
-    } else {
-        &plan.resources
-    };
-    let tables = metadata_in_main(infos.as_deref().unwrap_or_default(), stored, sampled);
-    if !tables.is_empty() {
-        return Err(SampleRefusal::Unsupported { tables });
-    }
-    let dataset_name = match &spec.destination {
-        DestinationSpec::Reference(reference) => Some(reference.dataset_name.clone()),
-        DestinationSpec::Inline(inline) if inline.kind == "memory" => None,
-        DestinationSpec::Inline(inline) => {
-            return Err(SampleRefusal::InlineDestination {
-                kind: inline.kind.clone(),
-            });
+impl From<PlannedSample> for SampleOptions {
+    fn from(planned: PlannedSample) -> Self {
+        Self {
+            pipeline_name: planned.pipeline_name,
+            dataset_name: planned.dataset_name,
+            window: planned.window,
+            resources: planned.resources,
+            wall_clock_capped: planned.wall_clock_capped,
         }
-    };
-    Ok(SampleOptions {
-        pipeline_name: spec.name.clone(),
-        dataset_name,
-        window: plan.window,
-        resources: plan.resources,
-        wall_clock_capped: plan.wall_clock_capped,
-    })
+    }
 }
 
-/// The branch's pipeline at `target_ref`, parsed.
+/// The branch's pipeline at `target_ref`: its compiled definition, and that
+/// definition parsed.
 async fn staged_pipeline(
     db: &DatabaseConnection,
     revision_id: Uuid,
     target_ref: &str,
-) -> Result<AirwayPipelineSpec, RunRequestError> {
+) -> Result<(Value, AirwayPipelineSpec), RunRequestError> {
     let row = db
         .query_one_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
@@ -159,11 +115,11 @@ async fn staged_pipeline(
         .await?
         .ok_or_else(|| RunRequestError::RefNotInRevision(target_ref.to_string()))?;
     let definition: Value = row.try_get("", "definition")?;
-    let spec: AirwayPipelineSpec = serde_json::from_value(definition)
+    let spec: AirwayPipelineSpec = serde_json::from_value(definition.clone())
         .map_err(|e| RunRequestError::BadRequest(format!("{target_ref}: {e}")))?;
     spec.validate()
         .map_err(|e| RunRequestError::BadRequest(format!("{target_ref}: {e}")))?;
-    Ok(spec)
+    Ok((definition, spec))
 }
 
 async fn has_sandbox(

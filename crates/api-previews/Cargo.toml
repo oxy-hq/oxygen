@@ -33,6 +33,9 @@ airhouse = { workspace = true, features = ["admin", "preview-registry"] }
 agentic-airway = { workspace = true }
 agentic-connector = { workspace = true, features = ["preview-airhouse"] } # the preview connector, its ports and values (domain S3-7)
 agentic-core = { workspace = true }
+# The Airway spec a sample's submit reads its pipeline's name, kind and
+# destination from (`sample::validate`; kernel since the vocabulary batch).
+oxy-config = { workspace = true }
 # The airway driver port the Airway sample starts on and the platform and
 # resolver traits (depth agentic-4 B4; no agentic-pipeline).
 agentic-runtime = { workspace = true }
@@ -84,7 +87,6 @@ oxy-config-loader = { workspace = true }
 # The workspace-manager and workspace-role extractors the e2e stand-in handlers take
 # (oxy's twin was deleted in domain S7-5).
 oxy-workspace-request = { workspace = true }
-oxy-config = { workspace = true }
 # The tests `#[path]`-include oxy-server's real workspace ports
 # (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
 # `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on

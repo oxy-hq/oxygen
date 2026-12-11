@@ -236,6 +236,7 @@ pub(crate) async fn setup() -> Fx {
 
 pub(crate) async fn common_db() -> DatabaseConnection {
     let db = crate::common::test_db_with(crate::common::Schema::All).await;
+    crate::preview_api_state::use_database(&db);
     // SAFETY: nextest runs each test in its own process.
     unsafe {
         std::env::set_var("OXY_OWNER", STAFF);

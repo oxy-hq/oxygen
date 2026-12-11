@@ -57,7 +57,7 @@ pub use submit::{SubmitRun, Submitted, submit};
 use axum::http::StatusCode;
 use sea_orm::DbErr;
 
-use agentic_airway::preview::SampleRefusal;
+use agentic_runtime::airway::preview::SampleRefusal;
 
 /// Why a runs request was refused, in the contract's codes.
 #[derive(Debug, thiserror::Error)]
@@ -74,7 +74,7 @@ pub enum RunRequestError {
     BadRequest(String),
     #[error("there is no preview run {0}")]
     RunNotFound(String),
-    /// An Airway sample the rules refuse (`agentic_airway::preview`).
+    /// An Airway sample the rules refuse (`AirwayRuns::plan_sample`).
     #[error("{0}")]
     Sample(SampleRefusal),
     #[error("{0}")]

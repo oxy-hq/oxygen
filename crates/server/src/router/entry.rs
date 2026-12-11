@@ -196,11 +196,15 @@ pub async fn api_router_with_state(
     let DriverRouters {
         api: extra_api_routes,
         workspace: extra_workspace_routes,
+        previews: preview_routes,
         public: extra_public_routes,
     } = with_driver_routes(
-        extra_api_routes,
-        extra_workspace_routes,
-        extra_public_routes,
+        DriverRouters {
+            api: extra_api_routes,
+            workspace: extra_workspace_routes,
+            previews: preview_routes,
+            public: extra_public_routes,
+        },
         &agentic,
         &app_state,
     );
@@ -415,11 +419,15 @@ pub async fn internal_api_router(
     let DriverRouters {
         api: extra_api_routes,
         workspace: extra_workspace_routes,
+        previews: preview_routes,
         public: extra_public_routes,
     } = with_driver_routes(
-        extra_api_routes,
-        extra_workspace_routes,
-        extra_public_routes,
+        DriverRouters {
+            api: extra_api_routes,
+            workspace: extra_workspace_routes,
+            previews: preview_routes,
+            public: extra_public_routes,
+        },
         &agentic,
         &app_state,
     );
@@ -514,24 +522,23 @@ fn layer1_preagg_cache(
     )
 }
 
-/// `api`, `workspace` and `public` with the driver seams' routers merged in
+/// `api`, `workspace`, `previews` and `public` with the driver seams' routers merged in
 /// (`crate::driver_seams`), built over `agentic`'s drivers: the routes of the
 /// surfaces whose handlers need them, on the seam they always arrived on. The
 /// workspace seam's are merged here, before the tree is nested and the
 /// workspace middleware applied, as the seam's own routes are. `app_state` is
 /// what a concrete-state surface's state is built from (domain S1).
 fn with_driver_routes(
-    api: Router,
-    workspace: Router,
-    public: Router,
+    seams: DriverRouters,
     agentic: &AgenticSurface,
     app_state: &AppState,
 ) -> DriverRouters {
     let built = crate::driver_seams::DRIVER_SEAMS.build(&agentic.drivers, app_state);
     DriverRouters {
-        api: api.merge(built.api),
-        workspace: workspace.merge(built.workspace),
-        public: public.merge(built.public),
+        api: seams.api.merge(built.api),
+        workspace: seams.workspace.merge(built.workspace),
+        previews: seams.previews.merge(built.previews),
+        public: seams.public.merge(built.public),
     }
 }
 
