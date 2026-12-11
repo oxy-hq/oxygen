@@ -20,7 +20,7 @@ use tokio::sync::{Mutex, Notify, OwnedSemaphorePermit, Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 
 use crate::crud;
-use crate::orchestrator::router::{NoopTaskRouter, TaskRouter};
+use crate::router::{NoopTaskRouter, TaskRouter};
 
 mod adopt;
 mod beat;
@@ -35,7 +35,7 @@ use claims::{ClaimTokens, Heartbeats, fence};
 /// Default interval for polling the queue when no notification arrives.
 ///
 /// 10s is the backstop, *not* the dispatch latency target. With a real
-/// [`crate::orchestrator::router::PostgresTaskRouter`] wired in, NOTIFY-driven wakes
+/// [`crate::router::PostgresTaskRouter`] wired in, NOTIFY-driven wakes
 /// land within milliseconds; this fallback only fires when a wake was
 /// missed (listener disconnected, in-process Notify permit consumed
 /// before a waiter parked, etc). Tightening it back to 1s would burn
@@ -321,7 +321,7 @@ impl DurableTransport {
     /// Uses [`NoopTaskRouter`] — workers wake only on in-process
     /// `assign()` or the 10s backstop poll. For production deployments
     /// with multi-instance scaling, use [`Self::with_router`] and pass
-    /// a [`crate::orchestrator::router::PostgresTaskRouter`] so cross-instance
+    /// a [`crate::router::PostgresTaskRouter`] so cross-instance
     /// enqueues wake workers within milliseconds.
     pub fn new(db: DatabaseConnection, dead_letter: &crud::DeadLetterPorts) -> Arc<Self> {
         Self::with_config(db, DEFAULT_POLL_INTERVAL, dead_letter)
@@ -366,7 +366,7 @@ impl DurableTransport {
     /// wake notifications.
     ///
     /// Production callers: pass a process-shared
-    /// [`crate::orchestrator::router::PostgresTaskRouter`] so every automation run on
+    /// [`crate::router::PostgresTaskRouter`] so every automation run on
     /// this instance benefits from the same LISTEN connection rather
     /// than opening one per run. The router is cheap to clone (it's
     /// just an `Arc` to the shared listener state).
@@ -641,7 +641,7 @@ impl DurableTransport {
 
     /// Prune old terminal rows from `agentic_task_queue`. Mirrors
     /// [`Self::run_reaper`] for the admin manual-trigger path; the periodic
-    /// version lives in `orchestrator::background`. Returns rows deleted.
+    /// version lives in `background`. Returns rows deleted.
     pub async fn run_retention(
         &self,
         completed_ttl: Option<std::time::Duration>,
@@ -662,7 +662,7 @@ impl DurableTransport {
     }
 
     // `spawn_reaper` removed: live reaping is now the responsibility of
-    // [`crate::orchestrator::background::start`], which runs a single process-level
+    // [`crate::background::start`], which runs a single process-level
     // task per app instance. The old per-transport spawn was dead code
     // (no production caller) — see commit history for the audit trail.
 }
@@ -746,7 +746,7 @@ enum Forward {
     /// The outcome as the task reported it.
     AsReported,
     /// The row was dead-lettered under this execution; report it from the row.
-    FromDeadRow(Box<crate::orchestrator::entity::task_queue::Model>),
+    FromDeadRow(Box<crate::entity::task_queue::Model>),
 }
 
 /// Attempts at a terminal queue write before giving up. Bounded and small: a

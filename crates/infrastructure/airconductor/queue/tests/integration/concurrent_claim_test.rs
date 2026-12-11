@@ -14,18 +14,19 @@
 //! (`internal-docs/2026-10-13-orchestrator-hardening-plan.md`).
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(concurrent_claim_test)'
+//!   cargo nextest run -p oxy-airconductor --test integration -E 'test(concurrent_claim_test)'
 
 use std::collections::HashMap;
 use std::sync::Arc;
 
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud;
-use agentic_runtime::crud::queue::TaskScope;
+use agentic_runtime::crud as run_crud;
+use oxy_airconductor::crud;
+use oxy_airconductor::crud::queue::TaskScope;
 use sea_orm::DatabaseConnection;
 use tokio::sync::Barrier;
 
-use crate::integration_tests::test_db;
+use crate::eviction_safety_test::test_db;
 
 const CLAIMERS: usize = 16;
 
@@ -33,7 +34,7 @@ const CLAIMERS: usize = 16;
 /// row). Returns the root id and every queued task id.
 async fn seed_tree(db: &DatabaseConnection, children: usize) -> (String, Vec<String>) {
     let root = format!("cc-{}", uuid::Uuid::new_v4());
-    crud::insert_run(db, &root, "Q", None, "analytics", None, uuid::Uuid::nil())
+    run_crud::insert_run(db, &root, "Q", None, "analytics", None, uuid::Uuid::nil())
         .await
         .unwrap();
     let spec = TaskSpec::Agent {

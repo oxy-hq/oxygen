@@ -12,8 +12,8 @@ use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::eviction_safety_test::test_db;
 use super::thread_live_run_test::new_thread;
+use crate::queue_support::test_db;
 
 /// One run on `thread`, its events written in the order given (not `seq`
 /// order, so the read has to sort them), then moved to `status`.

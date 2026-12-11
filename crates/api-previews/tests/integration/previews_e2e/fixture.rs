@@ -182,7 +182,7 @@ async fn compile_main(db: &DatabaseConnection, ws: Uuid) -> Uuid {
     .expect("a compile task stores");
     let task = OxyCompileDispatcher::new(
         Arc::new(db.clone()),
-        Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
     )
     .dispatch(&agentic_runtime::compile_dispatch::TaskAssignment {
         task_id: "test-task".into(),

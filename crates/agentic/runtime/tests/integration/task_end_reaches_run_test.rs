@@ -16,16 +16,17 @@ use agentic_core::transport::{
     CoordinatorTransport, TransportError, WorkerMessage, WorkerTransport,
 };
 use agentic_runtime::crud;
-use agentic_runtime::crud::queue::TaskScope;
-use agentic_runtime::orchestrator::transport::DurableTransport;
 use agentic_runtime::state::RuntimeState;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::crud::queue::TaskScope;
+use oxy_airconductor::transport::DurableTransport;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use tokio::sync::{Notify, mpsc};
 use tokio_util::sync::CancellationToken;
 
-use super::eviction_safety_test::{seed_task, test_db};
+use crate::queue_support::{seed_task, test_db};
 
 /// Generous: the machine running these is heavily loaded.
 const SETTLE: Duration = Duration::from_secs(30);
@@ -171,17 +172,20 @@ async fn a_deferral_dead_letter_reaches_the_coordinator_and_fails_the_run() {
 async fn a_reaper_dead_letter_fails_a_run_nobody_drives() {
     let db = test_db().await.expect("test db");
     let (run_id, task_id) = seed_task(&db, "analytics", TaskScope::Global).await;
-    crud::claim_task_under_root(&db, "gone-worker", &task_id)
+    queue_crud::claim_task_under_root(&db, "gone-worker", &task_id)
         .await
         .unwrap()
         .expect("claim");
     exhaust_and_stall(&db, &task_id).await;
 
-    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
+    queue_crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
 
-    let row = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let row = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(
         row.queue_status, "dead",
         "precondition: the reaper dead-lettered it"
@@ -222,7 +226,7 @@ async fn a_reaper_dead_letter_under_a_live_driver_is_reported_by_that_driver() {
         .expect("assignment");
     exhaust_and_stall(&db, &task_id).await;
 
-    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
+    queue_crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
 
@@ -343,7 +347,10 @@ async fn a_panic_while_starting_fails_the_run_with_its_message() {
         msg.contains("connector handshake blew up"),
         "the run carries the panic message: {msg}"
     );
-    let row = crud::get_queue_entry(&db, &run_id).await.unwrap().unwrap();
+    let row = queue_crud::get_queue_entry(&db, &run_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(row.queue_status, "failed");
     let tickers = spy.tickers();
     assert_eq!(tickers.len(), 1, "one ticker for the one claim");
@@ -418,11 +425,14 @@ async fn the_claim_is_heartbeating_while_execute_is_still_starting() {
     )
     .await;
     tokio::time::sleep(Duration::from_secs(3)).await;
-    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
+    queue_crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .unwrap();
 
-    let row = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let row = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     release.notify_one();
     assert_eq!(
         row.queue_status, "claimed",
@@ -430,12 +440,15 @@ async fn the_claim_is_heartbeating_while_execute_is_still_starting() {
     );
     assert_eq!(
         row.worker_id.as_deref(),
-        Some(agentic_runtime::transport::process_worker_id())
+        Some(oxy_airconductor::transport::process_worker_id())
     );
 
     let done = tokio::time::timeout(SETTLE, async {
         loop {
-            let s = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+            let s = queue_crud::get_queue_entry(&db, &task_id)
+                .await
+                .unwrap()
+                .unwrap();
             if s.queue_status == "completed" {
                 break;
             }

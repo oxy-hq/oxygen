@@ -81,6 +81,7 @@ oxy-test-utils = { workspace = true }      # the in-source DB harness; the harne
 agentic-pipeline = { workspace = true }
 oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
 oxy-authn = { workspace = true }  # tests only, since Q1 P5
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
 
 [lints]
 workspace = true

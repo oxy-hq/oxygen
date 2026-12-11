@@ -69,6 +69,7 @@ airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", 
 oxy-oltp = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }
+oxy-airconductor = { workspace = true }  # the function-run queue console: the queue entry (AC1)
 oxy-tenancy = { workspace = true }
 migration = { workspace = true }
 async-trait = { workspace = true }

@@ -331,8 +331,8 @@ mod workspace_ports;
 /// The durable task queue, the kernel `TaskQueue` port's one adapter: what the
 /// tests hand the functions that enqueue, as `oxy-server` hands its
 /// `runtime_host::task_queue()` (ac1f-5).
-pub(crate) const QUEUE: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue =
-    &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+pub(crate) const QUEUE: &oxy_airconductor::task_queue::DurableTaskQueue =
+    &oxy_airconductor::task_queue::DurableTaskQueue;
 
 /// `db` and [`QUEUE`], as a sandbox's create, delete and sweep take them.
 pub(crate) fn env_on(

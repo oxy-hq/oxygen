@@ -24,6 +24,7 @@ use agentic_runtime::migration::RuntimeMigrator;
 use airway::Schema;
 use airway::state::{PipelineState, ResourceState, StateStore};
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::json;
 
@@ -179,7 +180,7 @@ async fn seed_crashed_backfill(db: &Arc<DatabaseConnection>) -> String {
     store.save(&state, &Schema::new("p"), 0).await.unwrap();
 
     // A backfill chunk's task is scope_owned; the crash left it failed.
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         conn,
         &run_id,
         &run_id,

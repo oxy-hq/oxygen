@@ -13,7 +13,8 @@ use agentic_core::transport::{CoordinatorTransport, WorkerMessage, WorkerTranspo
 use agentic_runtime::crud;
 use agentic_runtime::event_registry::EventRegistry;
 use agentic_runtime::migration::RuntimeMigrator;
-use agentic_runtime::transport::DurableTransport;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::transport::DurableTransport;
 use sea_orm::{Database, DatabaseConnection};
 use serde_json::json;
 
@@ -593,9 +594,9 @@ mod coordinator_tests {
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::state::RuntimeState;
-    use agentic_runtime::transport::LocalTransport;
     use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
     use async_trait::async_trait;
+    use oxy_airconductor::transport::LocalTransport;
     use serde_json::json;
     use std::sync::Arc;
     use std::time::Duration;
@@ -1935,7 +1936,7 @@ mod task_tree_tests {
 
         // Reconstruct coordinator from DB.
         use agentic_runtime::state::RuntimeState;
-        use agentic_runtime::transport::LocalTransport;
+        use oxy_airconductor::transport::LocalTransport;
         use std::sync::Arc;
 
         let state = Arc::new(RuntimeState::telling_nobody());
@@ -1985,9 +1986,9 @@ mod task_tree_tests {
         use agentic_core::human_input::SuspendedRunData;
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
         use agentic_runtime::state::RuntimeState;
-        use agentic_runtime::transport::LocalTransport;
         use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
         use async_trait::async_trait;
+        use oxy_airconductor::transport::LocalTransport;
         use std::sync::Arc;
         use std::time::Duration;
         use tokio::sync::mpsc;
@@ -2121,9 +2122,9 @@ mod fanout_tests {
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::state::RuntimeState;
-    use agentic_runtime::transport::LocalTransport;
     use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
     use async_trait::async_trait;
+    use oxy_airconductor::transport::LocalTransport;
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::mpsc;
@@ -2536,7 +2537,7 @@ mod crash_recovery_tests {
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::CoordinatorTransport;
     use agentic_runtime::state::RuntimeState;
-    use agentic_runtime::transport::LocalTransport;
+    use oxy_airconductor::transport::LocalTransport;
     use std::sync::Arc;
 
     fn make_suspend_data() -> SuspendedRunData {
@@ -2585,12 +2586,12 @@ mod crash_recovery_tests {
         .await
         .unwrap();
 
-        crud::insert_task_outcome(&db, &child_id, &parent_id, "done", Some("42"))
+        queue_crud::insert_task_outcome(&db, &child_id, &parent_id, "done", Some("42"))
             .await
             .unwrap();
 
         // Read it back.
-        let outcomes = crud::get_outcomes_for_parent(&db, &parent_id)
+        let outcomes = queue_crud::get_outcomes_for_parent(&db, &parent_id)
             .await
             .unwrap();
         assert_eq!(outcomes.len(), 1);
@@ -2633,14 +2634,14 @@ mod crash_recovery_tests {
         .unwrap();
 
         // Insert twice — should not error.
-        crud::insert_task_outcome(&db, &child_id, &parent_id, "done", Some("first"))
+        queue_crud::insert_task_outcome(&db, &child_id, &parent_id, "done", Some("first"))
             .await
             .unwrap();
-        crud::insert_task_outcome(&db, &child_id, &parent_id, "done", Some("updated"))
+        queue_crud::insert_task_outcome(&db, &child_id, &parent_id, "done", Some("updated"))
             .await
             .unwrap();
 
-        let outcomes = crud::get_outcomes_for_parent(&db, &parent_id)
+        let outcomes = queue_crud::get_outcomes_for_parent(&db, &parent_id)
             .await
             .unwrap();
         assert_eq!(outcomes.len(), 1);
@@ -2712,7 +2713,7 @@ mod crash_recovery_tests {
             .unwrap();
 
         // The task outcome WAS written (this is what makes recovery possible).
-        crud::insert_task_outcome(&db, &child_id, &parent_id, "done", Some("child answer"))
+        queue_crud::insert_task_outcome(&db, &child_id, &parent_id, "done", Some("child answer"))
             .await
             .unwrap();
 
@@ -2871,7 +2872,7 @@ mod crash_recovery_tests {
         crud::update_task_status(&db, &child1_id, "done", None)
             .await
             .unwrap();
-        crud::insert_task_outcome(&db, &child1_id, &parent_id, "done", Some("result 1"))
+        queue_crud::insert_task_outcome(&db, &child1_id, &parent_id, "done", Some("result 1"))
             .await
             .unwrap();
 
@@ -2881,7 +2882,7 @@ mod crash_recovery_tests {
         crud::update_task_status(&db, &child2_id, "done", None)
             .await
             .unwrap();
-        crud::insert_task_outcome(&db, &child2_id, &parent_id, "done", Some("result 2"))
+        queue_crud::insert_task_outcome(&db, &child2_id, &parent_id, "done", Some("result 2"))
             .await
             .unwrap();
 
@@ -2966,7 +2967,7 @@ mod crash_recovery_tests {
         }
 
         // Both outcomes written.
-        crud::insert_task_outcome(
+        queue_crud::insert_task_outcome(
             &db,
             &child1_id,
             &parent_id,
@@ -2975,7 +2976,7 @@ mod crash_recovery_tests {
         )
         .await
         .unwrap();
-        crud::insert_task_outcome(
+        queue_crud::insert_task_outcome(
             &db,
             &child2_id,
             &parent_id,
@@ -3068,9 +3069,15 @@ mod crash_recovery_tests {
             .await
             .unwrap();
 
-        crud::insert_task_outcome(&db, &child_id, &parent_id, "failed", Some("child exploded"))
-            .await
-            .unwrap();
+        queue_crud::insert_task_outcome(
+            &db,
+            &child_id,
+            &parent_id,
+            "failed",
+            Some("child exploded"),
+        )
+        .await
+        .unwrap();
 
         let state = Arc::new(RuntimeState::telling_nobody());
         let transport = LocalTransport::with_defaults();
@@ -3114,9 +3121,9 @@ mod crash_recovery_tests {
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
         use agentic_runtime::state::RuntimeState;
-        use agentic_runtime::transport::LocalTransport;
         use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
         use async_trait::async_trait;
+        use oxy_airconductor::transport::LocalTransport;
         use std::sync::Arc;
         use std::time::Duration;
         use tokio::sync::mpsc;
@@ -3219,7 +3226,9 @@ mod crash_recovery_tests {
         );
 
         // Verify task_outcome was written for the child.
-        let outcomes = crud::get_outcomes_for_parent(&db, &run_id).await.unwrap();
+        let outcomes = queue_crud::get_outcomes_for_parent(&db, &run_id)
+            .await
+            .unwrap();
         assert_eq!(
             outcomes.len(),
             1,
@@ -3252,9 +3261,9 @@ mod crash_recovery_tests {
         use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskSpec};
         use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
         use agentic_runtime::state::RuntimeState;
-        use agentic_runtime::transport::LocalTransport;
         use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
         use async_trait::async_trait;
+        use oxy_airconductor::transport::LocalTransport;
         use std::sync::Arc;
         use std::time::Duration;
         use tokio::sync::mpsc;
@@ -3387,9 +3396,9 @@ mod answer_channel_tests {
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use agentic_runtime::state::RuntimeState;
-    use agentic_runtime::transport::LocalTransport;
     use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
     use async_trait::async_trait;
+    use oxy_airconductor::transport::LocalTransport;
     use std::sync::Arc;
     use std::time::Duration;
     use tokio::sync::mpsc;
@@ -3762,7 +3771,7 @@ mod recovery_attempt_tests {
     use super::*;
     use agentic_core::transport::CoordinatorTransport;
     use agentic_runtime::state::RuntimeState;
-    use agentic_runtime::transport::LocalTransport;
+    use oxy_airconductor::transport::LocalTransport;
     use std::sync::Arc;
 
     /// Simulates an automation run that crashes mid-execution, recovers, then
@@ -4276,14 +4285,14 @@ async fn enqueue_test_task(db: &DatabaseConnection) -> (String, String) {
         extra: None,
     };
 
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         &task_id,
         &run_id,
         None,
         &spec,
         None,
-        crud::TaskScope::Global,
+        queue_crud::TaskScope::Global,
     )
     .await
     .expect("enqueue_task failed");
@@ -4299,24 +4308,27 @@ async fn test_enqueue_and_claim_task() {
     let (task_id, _run_id) = enqueue_test_task(&db).await;
 
     // Verify it was enqueued.
-    let entry = crud::get_queue_entry(&db, &task_id)
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
         .await
         .expect("get_queue_entry failed")
         .expect("queue entry not found");
     assert_eq!(entry.queue_status, "queued");
 
-    let claimed = crud::claim_task_under_root(&db, "worker-1", &task_id)
+    let claimed = queue_crud::claim_task_under_root(&db, "worker-1", &task_id)
         .await
         .expect("claim_task_under_root failed")
         .expect("no task to claim");
     assert_eq!(claimed.task_id, task_id);
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "claimed");
     assert_eq!(entry.worker_id.as_deref(), Some("worker-1"));
     assert_eq!(entry.claim_count, 1);
 
-    let nothing = crud::claim_task_under_root(&db, "worker-2", &task_id)
+    let nothing = queue_crud::claim_task_under_root(&db, "worker-2", &task_id)
         .await
         .expect("claim_task_under_root failed");
     assert!(nothing.is_none());
@@ -4329,18 +4341,18 @@ async fn test_complete_and_fail_task() {
     };
 
     let (task_id_1, _) = enqueue_test_task(&db).await;
-    crud::claim_task_under_root(&db, "w1", &task_id_1)
+    queue_crud::claim_task_under_root(&db, "w1", &task_id_1)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(
-        crud::complete_queue_task(&db, &task_id_1, "w1", None)
+        queue_crud::complete_queue_task(&db, &task_id_1, "w1", None)
             .await
             .expect("complete_queue_task failed"),
-        crud::TerminalWrite::Stamped,
+        queue_crud::TerminalWrite::Stamped,
         "the claim holder's completion must land"
     );
-    let entry = crud::get_queue_entry(&db, &task_id_1)
+    let entry = queue_crud::get_queue_entry(&db, &task_id_1)
         .await
         .unwrap()
         .unwrap();
@@ -4348,18 +4360,18 @@ async fn test_complete_and_fail_task() {
 
     // Test fail.
     let (task_id_2, _) = enqueue_test_task(&db).await;
-    crud::claim_task_under_root(&db, "w1", &task_id_2)
+    queue_crud::claim_task_under_root(&db, "w1", &task_id_2)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(
-        crud::fail_queue_task(&db, &task_id_2, "w1", None)
+        queue_crud::fail_queue_task(&db, &task_id_2, "w1", None)
             .await
             .expect("fail_queue_task failed"),
-        crud::TerminalWrite::Stamped,
+        queue_crud::TerminalWrite::Stamped,
         "the claim holder's failure must land"
     );
-    let entry = crud::get_queue_entry(&db, &task_id_2)
+    let entry = queue_crud::get_queue_entry(&db, &task_id_2)
         .await
         .unwrap()
         .unwrap();
@@ -4373,15 +4385,18 @@ async fn test_cancel_queued_task() {
     };
     let (task_id, _) = enqueue_test_task(&db).await;
 
-    crud::cancel_queued_task(&db, &task_id)
+    queue_crud::cancel_queued_task(&db, &task_id)
         .await
         .expect("cancel_queued_task failed");
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "cancelled");
 
     // Cancelled tasks should not be claimable.
-    let nothing = crud::claim_task_under_root(&db, "w1", &task_id)
+    let nothing = queue_crud::claim_task_under_root(&db, "w1", &task_id)
         .await
         .unwrap();
     assert!(nothing.is_none());
@@ -4394,20 +4409,20 @@ async fn test_heartbeat_and_reap() {
     };
     let (task_id, _) = enqueue_test_task(&db).await;
 
-    crud::claim_task_under_root(&db, "w1", &task_id)
+    queue_crud::claim_task_under_root(&db, "w1", &task_id)
         .await
         .unwrap()
         .unwrap();
 
     // Heartbeat should update last_heartbeat. Keyed on the claiming worker —
     // a heartbeat may only stamp a row its own worker still holds.
-    let stamped = crud::update_queue_heartbeat(&db, &task_id, "w1", None)
+    let stamped = queue_crud::update_queue_heartbeat(&db, &task_id, "w1", None)
         .await
         .expect("update_queue_heartbeat failed");
     assert!(stamped, "the claim holder's heartbeat must stamp the row");
 
     // A heartbeat from anyone else must not touch it.
-    let stolen = crud::update_queue_heartbeat(&db, &task_id, "someone-else", None)
+    let stolen = queue_crud::update_queue_heartbeat(&db, &task_id, "someone-else", None)
         .await
         .expect("update_queue_heartbeat failed");
     assert!(
@@ -4416,9 +4431,9 @@ async fn test_heartbeat_and_reap() {
     );
 
     // Backdate last_heartbeat to simulate stale worker.
-    use agentic_runtime::entity::task_queue;
+    use oxy_airconductor::entity::task_queue;
     use sea_orm::{EntityTrait, Set};
-    let mut active: task_queue::ActiveModel = crud::get_queue_entry(&db, &task_id)
+    let mut active: task_queue::ActiveModel = queue_crud::get_queue_entry(&db, &task_id)
         .await
         .unwrap()
         .unwrap()
@@ -4429,17 +4444,20 @@ async fn test_heartbeat_and_reap() {
     task_queue::Entity::update(active).exec(&db).await.unwrap();
 
     // Reap stale tasks → should re-queue.
-    let reaped = crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
+    let reaped = queue_crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .expect("reap failed");
     assert_eq!(reaped.requeued, 1);
     assert_eq!(reaped.dead_lettered, 0);
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "queued");
     assert!(entry.worker_id.is_none());
 
-    let claimed = crud::claim_task_under_root(&db, "w2", &task_id)
+    let claimed = queue_crud::claim_task_under_root(&db, "w2", &task_id)
         .await
         .unwrap()
         .unwrap();
@@ -4455,15 +4473,15 @@ async fn test_dead_letter_after_max_claims() {
 
     // Claim and reap repeatedly until max_claims (default 3).
     for i in 0..3 {
-        crud::claim_task_under_root(&db, &format!("w{i}"), &task_id)
+        queue_crud::claim_task_under_root(&db, &format!("w{i}"), &task_id)
             .await
             .unwrap()
             .unwrap();
 
         // Backdate heartbeat to simulate stale.
-        use agentic_runtime::entity::task_queue;
+        use oxy_airconductor::entity::task_queue;
         use sea_orm::{EntityTrait, Set};
-        let mut active: task_queue::ActiveModel = crud::get_queue_entry(&db, &task_id)
+        let mut active: task_queue::ActiveModel = queue_crud::get_queue_entry(&db, &task_id)
             .await
             .unwrap()
             .unwrap()
@@ -4473,17 +4491,20 @@ async fn test_dead_letter_after_max_claims() {
         ));
         task_queue::Entity::update(active).exec(&db).await.unwrap();
 
-        crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
+        queue_crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
             .await
             .unwrap();
     }
 
     // After 3 claims + reaps, should be dead.
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "dead");
 
     // Dead tasks should not be claimable.
-    let nothing = crud::claim_task_under_root(&db, "w-final", &task_id)
+    let nothing = queue_crud::claim_task_under_root(&db, "w-final", &task_id)
         .await
         .unwrap();
     assert!(nothing.is_none());
@@ -4544,7 +4565,10 @@ async fn test_durable_transport_assign_and_recv() {
         .await
         .unwrap();
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "queued");
 
     let received = tokio::time::timeout(
@@ -4559,7 +4583,10 @@ async fn test_durable_transport_assign_and_recv() {
     assert_eq!(received.run_id, run_id);
 
     // After claim, queue status should be "claimed".
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "claimed");
 }
 
@@ -4580,7 +4607,10 @@ async fn test_durable_transport_cancel() {
         .await
         .unwrap();
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "cancelled");
 }
 
@@ -4628,7 +4658,10 @@ async fn test_durable_transport_worker_outcome_updates_queue() {
     .expect("no message");
     assert!(matches!(msg, WorkerMessage::Outcome { .. }));
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "completed");
 }
 
@@ -4674,7 +4707,10 @@ async fn test_durable_transport_events_pass_through() {
     .unwrap();
     assert!(matches!(msg, WorkerMessage::Event { .. }));
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "claimed");
 }
 
@@ -4700,7 +4736,10 @@ async fn test_durable_transport_heartbeat() {
     .unwrap()
     .unwrap();
 
-    let entry_before = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry_before = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     let hb_before = entry_before.last_heartbeat.unwrap();
 
     // Wait a moment then heartbeat via the WorkerTransport trait method.
@@ -4709,7 +4748,10 @@ async fn test_durable_transport_heartbeat() {
         .await
         .unwrap();
 
-    let entry_after = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry_after = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     let hb_after = entry_after.last_heartbeat.unwrap();
     assert!(hb_after > hb_before);
 }
@@ -4734,11 +4776,14 @@ async fn test_durable_transport_reaper_requeues_stale() {
     .unwrap()
     .unwrap();
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "claimed");
 
     // Backdate the heartbeat to simulate a stale worker.
-    use agentic_runtime::entity::task_queue;
+    use oxy_airconductor::entity::task_queue;
     use sea_orm::{EntityTrait, Set};
     let mut active: task_queue::ActiveModel = entry.into();
     active.last_heartbeat = Set(Some(
@@ -4750,7 +4795,10 @@ async fn test_durable_transport_reaper_requeues_stale() {
     assert_eq!(reaped.requeued, 1);
     assert_eq!(reaped.dead_lettered, 0);
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "queued");
 }
 
@@ -4764,13 +4812,16 @@ async fn test_requeue_task_upserts_existing_entry() {
     let (task_id, _run_id) = enqueue_test_task(&db).await;
 
     // Claim the task (simulates worker picking it up).
-    let claimed = crud::claim_task_under_root(&db, "worker-1", &task_id)
+    let claimed = queue_crud::claim_task_under_root(&db, "worker-1", &task_id)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(claimed.task_id, task_id);
 
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "claimed");
     assert_eq!(entry.claim_count, 1);
 
@@ -4781,12 +4832,15 @@ async fn test_requeue_task_upserts_existing_entry() {
         question: "rebuild semantic model".into(),
         extra: None,
     };
-    crud::requeue_task(&db, &task_id, &new_spec)
+    queue_crud::requeue_task(&db, &task_id, &new_spec)
         .await
         .expect("requeue_task should not fail with PK violation");
 
     // Verify the entry is back to queued with reset counters.
-    let entry = crud::get_queue_entry(&db, &task_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &task_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "queued");
     assert_eq!(entry.claim_count, 0);
     assert!(entry.worker_id.is_none());
@@ -4800,7 +4854,7 @@ async fn test_requeue_task_upserts_existing_entry() {
     }
 
     // The re-queued task should be claimable.
-    let reclaimed = crud::claim_task_under_root(&db, "worker-2", &task_id)
+    let reclaimed = queue_crud::claim_task_under_root(&db, "worker-2", &task_id)
         .await
         .unwrap()
         .unwrap();
@@ -4939,7 +4993,7 @@ async fn test_rung2_scoped_claim_and_single_driver() {
     .expect("insert run_scoped");
 
     // An interactive run's root task (a per-request coordinator owns it).
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         &db,
         &run_scoped,
         &run_scoped,
@@ -4949,14 +5003,14 @@ async fn test_rung2_scoped_claim_and_single_driver() {
             pending_child_answer: None,
         },
         None,
-        crud::TaskScope::Scoped,
+        queue_crud::TaskScope::Scoped,
     )
     .await
     .expect("enqueue scoped");
 
     // (1) The scoped path claims the interactive task → the
     // per-request coordinator is not starved.
-    let scoped = crud::claim_task_under_root(&db, "scoped-coordinator", &run_scoped)
+    let scoped = queue_crud::claim_task_under_root(&db, "scoped-coordinator", &run_scoped)
         .await
         .expect("claim_task_under_root")
         .expect("scoped worker must still claim its own task");
@@ -5008,7 +5062,7 @@ async fn test_rung4_kill_and_recover() {
         .await
         .expect("insert_run");
     // A scheduler-seeded / orphan Global root task.
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         &db,
         &run_id,
         &run_id,
@@ -5018,14 +5072,14 @@ async fn test_rung4_kill_and_recover() {
             pending_child_answer: None,
         },
         None,
-        crud::TaskScope::Global,
+        queue_crud::TaskScope::Global,
     )
     .await
     .expect("enqueue");
 
     // A driver claims it and takes the lease — then is hard-killed
     // (no further heartbeats).
-    let claimed = crud::claim_task_under_root(&db, "dead-worker", &run_id)
+    let claimed = queue_crud::claim_task_under_root(&db, "dead-worker", &run_id)
         .await
         .unwrap()
         .expect("the driver claims the Global task");
@@ -5059,10 +5113,10 @@ async fn test_rung4_kill_and_recover() {
     .unwrap();
 
     // Reaper re-queues the dead worker's task.
-    crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
+    queue_crud::reap_stale_tasks(&db, &crate::dead_letter_ports())
         .await
         .expect("reap");
-    let entry = crud::get_queue_entry(&db, &run_id)
+    let entry = queue_crud::get_queue_entry(&db, &run_id)
         .await
         .unwrap()
         .expect("queue row still present");
@@ -5076,7 +5130,7 @@ async fn test_rung4_kill_and_recover() {
     // Rung-4 invariant: a reaper-requeued Global task (queued,
     // scope_owned=false) IS now stranded — the periodic loop will pick it
     // up. (Pre-fix this was excluded forever → nothing drove it.)
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         stuck.iter().any(|r| r.run_id == run_id),
         "a reaper-requeued Global run must be selectable by the periodic loop"
@@ -5102,7 +5156,7 @@ async fn test_rung4_kill_and_recover() {
     // its original spec intact.
     let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
     assert_eq!(run.task_status.as_deref(), Some("running"));
-    let reclaimed = crud::claim_task_under_root(&db, "recovery-coordinator", &run_id)
+    let reclaimed = queue_crud::claim_task_under_root(&db, "recovery-coordinator", &run_id)
         .await
         .unwrap()
         .expect("scoped reconstruction reclaims the requeued task");

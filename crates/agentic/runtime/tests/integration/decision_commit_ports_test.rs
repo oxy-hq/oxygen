@@ -20,9 +20,10 @@ use agentic_core::delegation::TaskSpec;
 use agentic_core::run_ledger::{LedgerEvents, LedgerTerminal, RunLedgerTx};
 use agentic_core::task_queue::{QueueStatus, TaskStore};
 use agentic_runtime::crud;
-use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use agentic_runtime::run_ledger::DurableRunLedger;
 use futures::StreamExt;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::task_queue::DurableTaskQueue;
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr,
     FromQueryResult, Statement, TransactionTrait,
@@ -30,7 +31,7 @@ use sea_orm::{
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use super::router_test::test_db;
+use crate::queue_support::test_db_with_url as test_db;
 
 // ── The oracle: the decision commit's statements before AC1d ────────────────
 
@@ -113,7 +114,7 @@ async fn queued_run(db: &DatabaseConnection) -> String {
         question: "q".into(),
         extra: None,
     };
-    crud::enqueue_task(db, &id, &id, None, &spec, None, TaskScope::Global)
+    queue_crud::enqueue_task(db, &id, &id, None, &spec, None, TaskScope::Global)
         .await
         .unwrap();
     crud::insert_event(db, &id, 0, "step_started", &json!({ "n": 0 }), 0)
@@ -141,7 +142,10 @@ async fn left(db: &DatabaseConnection, run_id: &str) -> Left {
         .into_iter()
         .map(|e| (e.seq, e.event_type, e.payload, e.attempt))
         .collect();
-    let queue = crud::get_queue_entry(db, run_id).await.unwrap().unwrap();
+    let queue = queue_crud::get_queue_entry(db, run_id)
+        .await
+        .unwrap()
+        .unwrap();
     Left {
         task_status: run.task_status,
         answer: run.answer,

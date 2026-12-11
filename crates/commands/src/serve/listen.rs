@@ -235,7 +235,7 @@ pub(super) async fn serve_application(
             // gates catch immediately and in-flight polls race the shutdown
             // signal. The shutdown hook also calls this (idempotent); doing it
             // here is what makes the gates prompt. Mirrors `oxy worker`.
-            agentic_runtime::transport::begin_shutdown();
+            oxy_airconductor::transport::begin_shutdown();
             token.cancel();
             // `axum_server`'s `handle.shutdown()` is immediate (it stops
             // accepting and drops in-flight connections at once), so the TLS
@@ -266,7 +266,7 @@ pub(super) async fn serve_application(
             create_shutdown_signal().await;
             // Set the shutdown flag at signal time (see the TLS branch note):
             // gates catch immediately, in-flight polls race the signal.
-            agentic_runtime::transport::begin_shutdown();
+            oxy_airconductor::transport::begin_shutdown();
             shutdown_token.cancel();
         };
 

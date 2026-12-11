@@ -4,7 +4,7 @@
 //! say whose task it was: every run's scoped poller in every process went back
 //! to the queue on every enqueue fleet-wide. It now sends `task:<task_id>` and
 //! `PostgresTaskRouter` wakes only the pollers whose root covers that task
-//! (`orchestrator::router::wake`). When and where it fires is unchanged.
+//! (`oxy_airconductor::router::wake`). When and where it fires is unchanged.
 //!
 //! An id longer than [`MAX_TASK_ID_IN_PAYLOAD`] bytes falls back to the empty
 //! payload — Postgres refuses a payload of 8000 bytes or more, and an empty

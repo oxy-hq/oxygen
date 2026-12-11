@@ -185,7 +185,7 @@ async fn a_cancel_leaves_a_queued_or_claimed_run_to_its_driver() {
     };
     for claim in [false, true] {
         let run_id = running_ask(&t).await;
-        agentic_runtime::crud::enqueue_task(
+        oxy_airconductor::crud::enqueue_task(
             &t.db,
             &run_id,
             &run_id,
@@ -197,7 +197,7 @@ async fn a_cancel_leaves_a_queued_or_claimed_run_to_its_driver() {
         .await
         .expect("enqueue");
         if claim {
-            agentic_runtime::crud::claim_task_under_root(&t.db, "a-worker", &run_id)
+            oxy_airconductor::crud::claim_task_under_root(&t.db, "a-worker", &run_id)
                 .await
                 .expect("claim")
                 .expect("claimable");

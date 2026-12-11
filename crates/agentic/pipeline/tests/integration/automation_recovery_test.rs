@@ -22,9 +22,10 @@ use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::transport::DurableTransport;
 use agentic_runtime::worker::Worker;
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::transport::DurableTransport;
 use sea_orm::{Database, DatabaseConnection};
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -555,7 +556,7 @@ async fn seed_crashed_automation(db: &DatabaseConnection) -> (String, String) {
         .expect("set child running");
 
     // Child's task_outcome row — completed before crash, parent not yet resumed.
-    crud::insert_task_outcome(db, &child_id, &parent_id, "done", None)
+    queue_crud::insert_task_outcome(db, &child_id, &parent_id, "done", None)
         .await
         .expect("insert child outcome");
 
@@ -1001,7 +1002,7 @@ async fn seed_agent_delegates_to_automation(db: &DatabaseConnection) -> (String,
         .await
         .expect("set step done");
 
-    crud::insert_task_outcome(db, &step_id, &wf_id, "done", None)
+    queue_crud::insert_task_outcome(db, &step_id, &wf_id, "done", None)
         .await
         .expect("insert step outcome");
 

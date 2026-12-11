@@ -17,9 +17,10 @@
 //!
 //! - [`lifecycle`] — run row + event log + suspensions + SSE plumbing.
 //!   The "what a run *is*" layer. Zero orchestrator dependencies.
-//! - [`orchestrator`] — durable task queue + coordinator + worker pool
-//!   + transports. The "how a run *executes*" layer. Depends on
-//!   `lifecycle` for storage primitives.
+//! - [`orchestrator`] — coordinator + worker pool. The "how a run
+//!   *executes*" layer. The durable task queue, the transports and the
+//!   LISTEN router it drives are `oxy-airconductor`'s (AC1), reached
+//!   through the agentic-core ports.
 //!
 //! Cross-cutting:
 //! - [`migration`] — single SeaORM migrator covering both layers'
@@ -130,22 +131,22 @@ pub use agentic_core::{app_function_task, automation_runs, schedule_fire, thinki
 // paths so the layering shows up in `use` statements.
 
 pub use lifecycle::{event_registry, handle, state};
-pub use orchestrator::{background, coordinator, router, transport, worker};
+pub use orchestrator::{coordinator, worker};
 
 /// The hub-carrying `spawn` / `spawn_blocking` the agentic crates use in
 /// place of tokio's, re-exported for `agentic-http`: it may name this crate
 /// but not `agentic-core`, and its handlers spawn too.
 pub use agentic_core::hub_task;
 
-/// Union of lifecycle + orchestrator entities under the legacy
-/// `agentic_runtime::entity::*` path.
+/// The lifecycle entities under the legacy `agentic_runtime::entity::*` path.
+/// The queue's (`task_queue`, `task_outcome`) are `oxy_airconductor::entity`'s.
 pub mod entity {
     pub use crate::lifecycle::entity::{run, run_event, run_suspension, schedule};
-    pub use crate::orchestrator::entity::{task_outcome, task_queue};
 }
 
-/// Union of lifecycle + orchestrator CRUD modules under the legacy
-/// `agentic_runtime::crud::*` path. Submodule paths and re-exported
+/// The lifecycle CRUD modules under the legacy `agentic_runtime::crud::*`
+/// path. The queue's crud (enqueue, claim, outcomes, recovery, dead letters)
+/// is `oxy_airconductor::crud`'s since the Airconductor lift (AC1). Submodule paths and re-exported
 /// free functions both stay reachable so callers don't have to choose
 /// between `agentic_runtime::crud::insert_event` and
 /// `agentic_runtime::crud::events::insert_event`.
@@ -182,21 +183,5 @@ pub mod crud {
         mark_recovery_failed, owning_run_id, suspend_with_data_txn,
         update_task_status_merging_metadata,
     };
-    pub use crate::orchestrator::crud::adopt_queued_task;
-    pub use crate::orchestrator::crud::{
-        DeadLetterPorts, DeadLetterRun, deferral_dead_letter_message, fail_dead_lettered_run,
-        reaper_dead_letter_message,
-    };
-    pub use crate::orchestrator::crud::{
-        DeadTask, DeferOutcome, HeartbeatOutcome, ReapOutcome, StuckRun, TASKS_DEAD_LETTERED,
-        TASKS_REQUEUED, TaskScope, TerminalWrite, cancel_queued_task, cancel_queued_task_owned,
-        cancel_queued_tasks_for_run, claim_task_under_root, complete_queue_task, defer_task,
-        drain_claims_for_worker, enqueue_task, fail_orphaned_claim, fail_queue_task,
-        find_pending_global_runs, find_stuck_runs, get_outcomes_for_parent, get_queue_entry,
-        heartbeat_queue_task, insert_task_outcome, mark_released_roots_global, mark_task_global,
-        purge_old_terminal_tasks, reap_stale_tasks, release_claim, release_claims_for_worker,
-        requeue_task, reset_task_to_queued, set_terminal_status_owned, update_queue_heartbeat,
-    };
-    pub use crate::orchestrator::crud::{outcomes, queue, recovery};
     pub use crate::run_retire::{RetirePorts, retire_run};
 }

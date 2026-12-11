@@ -65,6 +65,8 @@ crates/
     core/ runtime/ pipeline/ analytics/ automation/ airway/
     connector/ http/ llm/ semantic/ ports/   # see crates/agentic/CLAUDE.md for layering
   infrastructure/semantic/  # (oxy-airlayer-compat) airlayer compatibility shim
+  infrastructure/airconductor/queue/  # (oxy-airconductor) the durable task queue, out of
+                            #   agentic-runtime's orchestrator (AC1); T1, below the runtime
   integration/{looker,unifi,omni}
 web-app/                    # Frontend (see web-app/CLAUDE.md)
 sdk/cli/                    # (@oxy-hq/cli) the `oxyc` CLI — the gh-api-style client for

@@ -22,6 +22,7 @@ use agentic_pipeline::platform::{IdentityResolver, PlatformContext, RunPlatformR
 use agentic_runtime::crud;
 use agentic_runtime::requester::Requester;
 use agentic_runtime::state::RuntimeState;
+use oxy_airconductor::crud as queue_crud;
 use oxy_api_custom_apps_agent::agent_ask::caller::CallerRunResolver;
 use serde_json::{Value, json};
 
@@ -167,7 +168,10 @@ async fn a_workflow_started_for_a_requester_is_driven_from_the_queue() {
         Requester::recorded(run.metadata.as_ref()).unwrap(),
         Some(who)
     );
-    let entry = crud::get_queue_entry(db, &run_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(db, &run_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "queued");
     assert!(!entry.scope_owned, "Global: any driver may take it");
     assert!(!state.notifiers.contains_key(&run_id));

@@ -32,6 +32,7 @@ use agentic_pipeline::recovery::recover_pending_global_runs;
 use agentic_pipeline::run_execution::{begin_execution, get_run_execution};
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
+use oxy_airconductor::crud as queue_crud;
 use oxy_api_custom_apps_agent::agent_ask::caller::{CallerRunResolver, RUN_CALLER_KEY, RunCaller};
 use oxy_api_custom_apps_agent::agent_ask::executor::{
     AgentAskExecutor, INTERRUPTED_MESSAGE, prepare,
@@ -83,7 +84,7 @@ async fn queued_ask(f: &Fixture, caller: Option<&RunCaller>) -> String {
     if let Some(caller) = caller {
         set_metadata(db, &run_id, json!({ RUN_CALLER_KEY: caller.to_metadata() })).await;
     }
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         &run_id,
         &run_id,

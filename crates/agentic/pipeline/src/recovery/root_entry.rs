@@ -13,8 +13,8 @@
 
 use agentic_core::delegation::TaskSpec;
 use agentic_core::human_input::SuspendedRunData;
-use agentic_runtime::entity::task_queue;
-use agentic_runtime::transport::DurableTransport;
+use oxy_airconductor::entity::task_queue;
+use oxy_airconductor::transport::DurableTransport;
 use sea_orm::DatabaseConnection;
 
 /// How the root's own queue entry relates to the suspension the root is at.
@@ -93,7 +93,7 @@ pub(super) async fn reconcile(
     if suspension.is_none() {
         return Ok(RootEntry::Unchanged);
     }
-    let entry = agentic_runtime::crud::get_queue_entry(db, root_id)
+    let entry = oxy_airconductor::crud::get_queue_entry(db, root_id)
         .await
         .map_err(|e| format!("failed to read the root's queue entry: {e}"))?;
     let verdict = classify(suspension.as_ref(), entry.as_ref());
@@ -134,7 +134,7 @@ pub(super) async fn continues(db: &DatabaseConnection, root_id: &str) -> Result<
     if suspension.is_none() {
         return Ok(false);
     }
-    let entry = agentic_runtime::crud::get_queue_entry(db, root_id)
+    let entry = oxy_airconductor::crud::get_queue_entry(db, root_id)
         .await
         .map_err(|e| format!("failed to read the root's queue entry: {e}"))?;
     if classify(suspension.as_ref(), entry.as_ref()) != RootEntry::Continues {

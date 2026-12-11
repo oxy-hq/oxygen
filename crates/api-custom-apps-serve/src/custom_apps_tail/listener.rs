@@ -18,7 +18,7 @@
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use agentic_runtime::router::{ListenerConfigFactory, TlsVerification};
+use oxy_airconductor::router::{ListenerConfigFactory, TlsVerification};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 use tracing::{debug, warn};
@@ -144,7 +144,7 @@ async fn listen(
     link: &watch::Sender<Link>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let (client, mut connection) =
-        agentic_runtime::router::connect_listener(factory, verification).await?;
+        oxy_airconductor::router::connect_listener(factory, verification).await?;
     // Notifications surface through the connection future's `poll_message`,
     // so the connection is driven here rather than spawned and forgotten.
     let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<String>();

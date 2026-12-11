@@ -355,7 +355,7 @@ async fn the_seam_pinner_checks_pins_and_clears() {
     let revision = fx.ready_revision(HEAD, "staging").await;
 
     let pinner = EnvPinner {
-        queue: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        queue: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
     };
     let refused = pinner
         .check_branch(fx.ws, "nope")

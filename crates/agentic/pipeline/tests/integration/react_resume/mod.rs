@@ -49,7 +49,7 @@ pub(super) async fn queue_answer(
 ) -> Result<QueuedAnswer, sea_orm::DbErr> {
     agentic_pipeline::queued_answer::queue_answer(
         db,
-        &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        &oxy_airconductor::task_queue::DurableTaskQueue,
         run_id,
         answer,
     )

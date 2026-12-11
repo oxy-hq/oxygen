@@ -26,6 +26,7 @@ use agentic_pipeline::recovery::DrivePolicy;
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -106,7 +107,7 @@ pub(crate) async fn seed(db: &DatabaseConnection, ws: Uuid) -> String {
 /// The run's entry as a reaped or released claim leaves it: `queued` again,
 /// carrying `spec`.
 pub(crate) async fn requeue_with(db: &DatabaseConnection, run_id: &str, spec: &TaskSpec) {
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         run_id,
         run_id,
@@ -224,7 +225,7 @@ pub(crate) async fn assert_still_parked(
     );
     let run = crud::get_run(db, run_id).await.unwrap().expect("run");
     assert_eq!(run.task_status.as_deref(), Some(status));
-    let entry = crud::get_queue_entry(db, run_id)
+    let entry = queue_crud::get_queue_entry(db, run_id)
         .await
         .unwrap()
         .expect("queue entry");
@@ -234,7 +235,7 @@ pub(crate) async fn assert_still_parked(
     );
     assert_eq!(
         entry.worker_id.as_deref(),
-        Some(agentic_runtime::transport::process_worker_id()),
+        Some(oxy_airconductor::transport::process_worker_id()),
         "held by the process that recovered it"
     );
     assert_eq!(

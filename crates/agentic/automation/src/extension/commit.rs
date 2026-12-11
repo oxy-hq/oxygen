@@ -130,7 +130,7 @@ pub struct DecisionCommit {
 pub enum DecisionClaim {
     /// This worker holds the decision task's claim; terminal queue writes are
     /// scoped to it. The id is the process worker identity
-    /// (`agentic_runtime::transport::process_worker_id`) — the same value the
+    /// (`oxy_airconductor::transport::process_worker_id`) — the same value the
     /// claiming UPDATE wrote into `worker_id`.
     ///
     /// `claim_epoch` is the claim's identity (`TaskAssignment::claim_epoch`).

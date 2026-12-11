@@ -162,7 +162,7 @@ mod tests {
     fn test_state() -> OnboardingState {
         OnboardingState {
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+                std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
             ),
             platform: crate::workspace_ports::platform_db(),
             notices: std::sync::Arc::new(oxy_notifications_contracts::platform::NoPlatformNotices),

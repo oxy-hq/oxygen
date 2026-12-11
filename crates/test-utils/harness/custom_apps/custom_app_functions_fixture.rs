@@ -513,7 +513,7 @@ pub(crate) fn serve_state() -> custom_apps_serve::ServeState {
     custom_apps_serve::ServeState::new(custom_apps_serve::ServeParts {
         preagg: oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx::default(),
         compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            oxy_airconductor::task_queue::DurableTaskQueue,
         )),
         revisions: oxy_compile_runtime::compiled_revisions(),
         relay: function_relay(),
@@ -582,9 +582,7 @@ pub(crate) fn query_executor()
             oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                     compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                        std::sync::Arc::new(
-                            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                        ),
+                        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                     ),
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),

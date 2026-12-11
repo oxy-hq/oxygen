@@ -28,7 +28,7 @@ use std::collections::BTreeSet;
 
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 
-use super::eviction_safety_test::test_db;
+use crate::queue_support::test_db;
 
 /// `(table, column)` for every run-record column the orchestrator's SQL names.
 const ORCHESTRATOR_READS: &[(&str, &str)] = &[

@@ -90,6 +90,7 @@ oxy-test-utils = { workspace = true }
 # seed a run, and `DurableRunStore`, the `RunStore` adapter the reconcile reads
 # through. No normal dependency: the crate names only the port.
 agentic-runtime = { workspace = true }
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
 # `usage_fixtures`' stand-in for Airhouse, for this crate's own tests.
 duckdb = { workspace = true }
 # Tests only: `sandbox_activity` holds its activity filter to the partial

@@ -345,7 +345,7 @@ mod tests {
         use tower::ServiceExt;
         let router = workspace_routes(PreviewsState {
             compile_host: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+                std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
             ),
             platform: crate::workspace_ports::platform_db(),
             run_queue: crate::durable_run_queue::run_queue_arc(),

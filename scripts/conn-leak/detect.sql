@@ -42,7 +42,7 @@
 \echo '================================================================'
 \echo ''
 
--- Mirrors crates/agentic/runtime/src/orchestrator/crud/recovery.rs
+-- Mirrors crates/infrastructure/airconductor/queue/src/crud/recovery.rs
 -- `find_pending_global_runs`, verbatim, with DRIVER_LEASE_TTL_SECS = 90
 -- (crates/agentic/runtime/src/lifecycle/crud/mod.rs:48).
 CREATE TEMP VIEW _pending AS

@@ -124,7 +124,7 @@ async fn graph(root: &std::path::Path) -> Result<serde_json::Value, (StatusCode,
             std::sync::Arc::new(manager),
             crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-                    agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                    oxy_airconductor::task_queue::DurableTaskQueue,
                 )),
                 crate::workspace_ports::local_duckdb(),
             ),

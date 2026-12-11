@@ -20,9 +20,9 @@ use serde_json::{Value, json};
 
 use super::MAX_BURST;
 use crate::orchestrator::coordinator::{Coordinator, CoordinatorPorts, TaskNode, TaskStatus};
-use crate::orchestrator::task_queue::DurableTaskQueue;
-use crate::orchestrator::transport::LocalTransport;
 use crate::run_ledger::DurableRunLedger;
+use oxy_airconductor::task_queue::DurableTaskQueue;
+use oxy_airconductor::transport::LocalTransport;
 
 const ROOT: &str = "run-root";
 

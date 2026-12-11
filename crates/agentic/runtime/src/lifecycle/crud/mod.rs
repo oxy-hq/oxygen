@@ -2,9 +2,9 @@
 //! the read-side queries that join them.
 //!
 //! The shared `now()` / `user_facing_status` / `transition_run`
-//! helpers live here because they operate on the run row. Orchestrator
-//! CRUD reaches into them via `crate::orchestrator::crud::super::…`
-//! (re-exported at `crate::crud::*` for the back-compat surface).
+//! helpers live here because they operate on the run row (re-exported at
+//! `crate::crud::*` for the back-compat surface). The queue's crud is
+//! `oxy_airconductor::crud`, which keeps its own clock.
 
 use sea_orm::{ActiveValue::*, DatabaseConnection, DbErr, EntityTrait};
 use serde_json::Value;

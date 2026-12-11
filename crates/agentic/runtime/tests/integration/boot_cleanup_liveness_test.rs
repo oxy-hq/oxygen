@@ -12,6 +12,7 @@
 
 use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement, TransactionTrait};
 
 use crate::stuck_run_sweeper_test::{seed_run, test_db};
@@ -127,7 +128,7 @@ async fn a_run_whose_child_task_a_worker_holds_is_not_stamped() {
     let run_id = seed_run(&db, "workflow").await;
     add_event(&db, &run_id).await;
     let child = format!("{run_id}.1");
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         &db,
         &child,
         &run_id,
@@ -137,11 +138,11 @@ async fn a_run_whose_child_task_a_worker_holds_is_not_stamped() {
             payload: serde_json::json!({}),
         },
         None,
-        crud::TaskScope::Global,
+        queue_crud::TaskScope::Global,
     )
     .await
     .unwrap();
-    crud::claim_task_under_root(&db, "worker-on-another-pod", &run_id)
+    queue_crud::claim_task_under_root(&db, "worker-on-another-pod", &run_id)
         .await
         .unwrap()
         .expect("the child is claimable");

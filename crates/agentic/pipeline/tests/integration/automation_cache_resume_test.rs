@@ -341,5 +341,5 @@ async fn step_change_invalidates_self_and_downstream() {
 static PORTS: std::sync::LazyLock<agentic_automation::extension::DecisionPorts> =
     std::sync::LazyLock::new(|| agentic_automation::extension::DecisionPorts {
         ledger: std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
-        store: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        store: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
     });

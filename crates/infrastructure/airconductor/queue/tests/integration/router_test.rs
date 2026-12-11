@@ -1,19 +1,20 @@
 //! Integration tests for `PostgresTaskRouter` against a real Postgres.
 //!
 //! Mirrors the testcontainers setup in `integration_tests.rs` so the
-//! suite runs out of the box with `cargo nextest run -p agentic-runtime
+//! suite runs out of the box with `cargo nextest run -p oxy-airconductor
 //! --test integration -E 'test(router_test)'`.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use agentic_runtime::crud;
+use agentic_runtime::crud as run_crud;
 use agentic_runtime::migration::RuntimeMigrator;
-use agentic_runtime::router::{PostgresTaskRouter, PostgresTaskRouterOptions, TaskRouter};
+use oxy_airconductor::crud;
+use oxy_airconductor::router::{PostgresTaskRouter, PostgresTaskRouterOptions, TaskRouter};
 use sea_orm::{Database, DatabaseConnection};
 
 /// Spin up (or reuse) a Postgres testcontainer and return `(url, db)`.
-pub(super) async fn test_db() -> Option<(String, DatabaseConnection)> {
+pub(crate) async fn test_db() -> Option<(String, DatabaseConnection)> {
     let url = oxy_test_utils::containers::shared_db_url::<RuntimeMigrator>().await;
 
     let mut db = None;
@@ -205,7 +206,7 @@ async fn listener_recovers_from_terminated_backend() {
     // Now do an enqueue. If reconnection worked, the parked waiter
     // wakes within ~500ms; if not, we'd hit the 5s timeout.
     let run_id = format!("router-reconnect-{}", uuid::Uuid::new_v4());
-    crud::insert_run(&db, &run_id, "test", None, "test", None, uuid::Uuid::nil())
+    run_crud::insert_run(&db, &run_id, "test", None, "test", None, uuid::Uuid::nil())
         .await
         .expect("insert run");
 
@@ -329,7 +330,7 @@ async fn health_probe_fans_out_to_every_listener() {
 /// `&mut` would break the second fire).
 #[tokio::test]
 async fn background_task_fires_probes_on_interval() {
-    use agentic_runtime::background;
+    use oxy_airconductor::background;
 
     let Some((url, db)) = test_db().await else {
         return;
@@ -396,7 +397,7 @@ async fn listener_keepalive_runs_silently_when_healthy() {
     // If keepalive had killed or detached the connection, the wake
     // would only happen via the 5s backstop.
     let run_id = format!("router-keepalive-{}", uuid::Uuid::new_v4());
-    crud::insert_run(&db, &run_id, "test", None, "test", None, uuid::Uuid::nil())
+    run_crud::insert_run(&db, &run_id, "test", None, "test", None, uuid::Uuid::nil())
         .await
         .expect("insert run");
 
@@ -465,7 +466,7 @@ async fn enqueue_task_wakes_via_trigger() {
 
     // Insert a parent run row first (FK target for the task queue).
     let run_id = format!("router-trigger-{}", uuid::Uuid::new_v4());
-    crud::insert_run(&db, &run_id, "test", None, "test", None, uuid::Uuid::nil())
+    run_crud::insert_run(&db, &run_id, "test", None, "test", None, uuid::Uuid::nil())
         .await
         .expect("insert run");
 

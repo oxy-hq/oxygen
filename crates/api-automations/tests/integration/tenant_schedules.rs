@@ -88,9 +88,7 @@ async fn platform() -> (Arc<dyn PlatformContext>, tempfile::TempDir) {
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                     compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                        std::sync::Arc::new(
-                            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                        ),
+                        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                     ),
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),

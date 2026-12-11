@@ -142,7 +142,7 @@ impl Fx {
         let workspace = self.workspace().await;
         let on = oxy_compile_runtime::task_queue::OnQueue {
             db: &self.db,
-            queue: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            queue: &oxy_airconductor::task_queue::DurableTaskQueue,
         };
         compile_request::compile(on, &workspace, target, RevisionKind::Staging).await
     }

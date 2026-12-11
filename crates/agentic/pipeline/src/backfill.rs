@@ -25,6 +25,7 @@ use entity::backfill_ranges::{
     ActiveModel as RangeActive, Column as RangeCol, Entity as BackfillRange,
 };
 use futures::stream::StreamExt;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter, QueryOrder,
@@ -325,7 +326,7 @@ async fn run_airway_window(
                 if !lease_ok {
                     return Ok::<Reuse, AirwayRunError>(Reuse::Reaped);
                 }
-                if crud::reset_task_to_queued(db, rid).await? == 0 {
+                if queue_crud::reset_task_to_queued(db, rid).await? == 0 {
                     // 0 rows is TWO states: the row is gone (reaped), or it is
                     // queued/claimed and a worker is still driving this run.
                     // This function's own doc says both out loud; treating them

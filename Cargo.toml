@@ -91,6 +91,7 @@ members = [
   "crates/world-model",
   "crates/config",
   "crates/infrastructure/semantic",
+  "crates/infrastructure/airconductor/queue",
   "crates/agentic/analytics",
   "crates/agentic/airway",
   "crates/agentic/core",
@@ -146,6 +147,7 @@ migration = { path = "crates/migration" }
 omni = { path = "crates/integration/omni" }
 oxy-config-loader = { path = "crates/core" }
 oxy-airlayer-compat = { path = "crates/infrastructure/semantic" }
+oxy-airconductor = { path = "crates/infrastructure/airconductor/queue" }
 oxy-authn = { path = "crates/auth" }
 oxy-surface-core = { path = "crates/app-core" }
 oxy-decision-wire = { path = "crates/decision/wire" }

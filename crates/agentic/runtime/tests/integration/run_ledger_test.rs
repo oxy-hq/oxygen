@@ -20,7 +20,7 @@ use agentic_runtime::run_ledger::DurableRunLedger;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 
-use super::eviction_safety_test::test_db;
+use crate::queue_support::test_db;
 
 /// The columns a write can change, without its id or its clocks.
 #[derive(Debug, PartialEq)]
@@ -193,7 +193,7 @@ async fn notified_until(
 /// does, changes nothing and wakes nobody: every row is already there.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_batch_writes_the_rows_one_at_a_time_would_and_wakes_the_run_once() {
-    let Some((url, db)) = super::router_test::test_db().await else {
+    let Some((url, db)) = crate::queue_support::test_db_with_url().await else {
         eprintln!("skipping: no DB available");
         return;
     };

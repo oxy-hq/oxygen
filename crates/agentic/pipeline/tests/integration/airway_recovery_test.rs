@@ -15,6 +15,7 @@ use std::sync::Arc;
 use agentic_airway::extension::pipeline_lease;
 use agentic_pipeline::airway_run::{StartAirwayRequest, start_airway_run};
 use agentic_runtime::crud;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 
@@ -231,7 +232,7 @@ async fn a_run_with_live_work_is_not_finished_on_stale_evidence() {
 
     assert!(!finished, "must refuse while a task is still queued");
     assert_eq!(status(&s).await.task_status.as_deref(), Some("running"));
-    let entry = crud::get_queue_entry(&s.db, &s.run_id)
+    let entry = queue_crud::get_queue_entry(&s.db, &s.run_id)
         .await
         .expect("queue entry")
         .expect("queue row");
@@ -251,7 +252,7 @@ async fn a_run_with_live_work_is_not_finished_on_stale_evidence() {
         Some("done"),
         "recovery finished a run with live work on stale evidence"
     );
-    let entry = crud::get_queue_entry(&s.db, &s.run_id)
+    let entry = queue_crud::get_queue_entry(&s.db, &s.run_id)
         .await
         .expect("queue entry")
         .expect("queue row");

@@ -89,7 +89,7 @@ pub fn spawn_shutdown_hook(agentic_state: Arc<AgenticState>) {
         // they would re-claim what we just released and die holding it. This
         // is the only ordering guarantee here, and it is one we establish
         // ourselves rather than inherit from `shutdown_all`.
-        agentic_runtime::transport::begin_shutdown();
+        oxy_airconductor::transport::begin_shutdown();
 
         let count = runtime.shutdown_all(&db).await;
         if count > 0 {
@@ -133,7 +133,8 @@ pub fn spawn_shutdown_hook(agentic_state: Arc<AgenticState>) {
         // the id is lazily minted, so asking for it here in a process that
         // never built a `DurableTransport` would forge a fresh id and issue a
         // guaranteed-zero-row UPDATE. `None` means we never claimed anything.
-        let Some(worker_id) = agentic_runtime::transport::process_worker_id_if_initialized() else {
+        let Some(worker_id) = oxy_airconductor::transport::process_worker_id_if_initialized()
+        else {
             return;
         };
 
@@ -144,7 +145,7 @@ pub fn spawn_shutdown_hook(agentic_state: Arc<AgenticState>) {
         // global claim path instead of waiting for a process restart — see
         // `mark_released_roots_global`'s doc comment for why this is gated to
         // `workflow`/`airway` and roots only.
-        match agentic_runtime::crud::mark_released_roots_global(&db, worker_id).await {
+        match oxy_airconductor::crud::mark_released_roots_global(&db, worker_id).await {
             Ok(0) => {}
             Ok(marked) => tracing::info!(
                 target: "recovery",
@@ -166,7 +167,7 @@ pub fn spawn_shutdown_hook(agentic_state: Arc<AgenticState>) {
         // does one DB write per active run in between. The drain is bounded (3
         // passes, stopping on the first empty one) so it stays inside
         // `SHUTDOWN_HOOK_TIMEOUT`, which still wraps this whole task.
-        match agentic_runtime::crud::drain_claims_for_worker(&db, worker_id).await {
+        match oxy_airconductor::crud::drain_claims_for_worker(&db, worker_id).await {
             Ok(0) => {}
             Ok(released) => tracing::info!(
                 target: "recovery",
@@ -512,7 +513,7 @@ pub fn spawn_recovery(
         // the durable task queue, which this composition names.
         let task_queue: std::sync::Arc<
             dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>,
-        > = std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue);
+        > = std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue);
         loop {
             tokio::select! {
                 _ = shutdown.cancelled() => {
@@ -806,7 +807,7 @@ async fn tick_cloud(
     policy: DrivePolicy,
 ) -> usize {
     use std::collections::HashSet;
-    let pending = match agentic_runtime::crud::find_pending_global_runs(db, None).await {
+    let pending = match oxy_airconductor::crud::find_pending_global_runs(db, None).await {
         Ok(p) => p,
         Err(e) => {
             tracing::warn!(target: "recovery", error = %e, "latency worker: cloud probe failed");
@@ -1042,7 +1043,7 @@ async fn retire_orphaned_runs(
     observers: &agentic_runtime::state::RunObservers,
 ) {
     let ports = agentic_runtime::crud::RetirePorts::new(
-        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
         std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
         observers.clone(),
     );

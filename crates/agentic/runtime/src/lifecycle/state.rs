@@ -148,8 +148,8 @@ impl RuntimeState {
     /// marks as "shutdown" which the recovery pipeline treats as resumable.
     ///
     /// This is the lifecycle half of process shutdown only. Releasing this
-    /// process's durable-queue claims (`orchestrator::crud::queue::
-    /// release_claims_for_worker`) is a separate, orchestrator-layer concern
+    /// process's durable-queue claims (`oxy_airconductor::crud::queue::
+    /// release_claims_for_worker`) is a separate, queue-layer concern
     /// and is the caller's responsibility to invoke after this returns — see
     /// `spawn_shutdown_hook` in `oxy-server`'s `drivers::recovery` and the
     /// `oxy worker` shutdown sequence in `oxy-server`'s `commands::worker`, both of

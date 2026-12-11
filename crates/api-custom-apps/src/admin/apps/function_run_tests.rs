@@ -163,7 +163,7 @@ fn a_dead_queue_entry_projects_the_claims_and_the_timestamps() {
     let heartbeat = at("2026-11-23T10:03:11Z");
     let reaped = at("2026-11-23T10:04:30Z");
 
-    let entry = agentic_runtime::orchestrator::entity::task_queue::Model {
+    let entry = oxy_airconductor::entity::task_queue::Model {
         task_id: "task-1".to_string(),
         run_id: "run-1".to_string(),
         parent_task_id: None,

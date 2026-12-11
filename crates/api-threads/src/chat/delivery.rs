@@ -141,15 +141,15 @@ pub async fn announce(db: &DatabaseConnection, channel_id: Uuid) {
 /// session for its whole lifetime, so a pooled connection would either be
 /// pinned forever or lose the subscription the moment it was recycled.
 ///
-/// The factory and TLS posture come from `agentic_runtime::router`, which owns
+/// The factory and TLS posture come from `oxy_airconductor::router`, which owns
 /// both — the factory is what makes RDS IAM auth work (the token is only
 /// checked at connect time, so every reconnect needs a fresh one), and the
 /// verification mode is why `require` means encrypt-without-validating here
 /// (our RDS and CloudNativePG CAs are not in the Mozilla bundle). Choosing
 /// either independently would work on a laptop and fail in production.
 pub fn start_listener(
-    factory: agentic_runtime::router::ListenerConfigFactory,
-    verification: agentic_runtime::router::TlsVerification,
+    factory: oxy_airconductor::router::ListenerConfigFactory,
+    verification: oxy_airconductor::router::TlsVerification,
     cancel: tokio_util::sync::CancellationToken,
 ) {
     // Once per process, whatever the caller does. It was started from
@@ -187,12 +187,12 @@ pub fn start_listener(
 }
 
 async fn run_listener(
-    factory: &agentic_runtime::router::ListenerConfigFactory,
-    verification: agentic_runtime::router::TlsVerification,
+    factory: &oxy_airconductor::router::ListenerConfigFactory,
+    verification: oxy_airconductor::router::TlsVerification,
     cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let (client, mut connection) =
-        agentic_runtime::router::connect_listener(factory, verification).await?;
+        oxy_airconductor::router::connect_listener(factory, verification).await?;
 
     // `tokio_postgres` surfaces notifications through the connection future's
     // poll_message, so the connection has to be driven here rather than

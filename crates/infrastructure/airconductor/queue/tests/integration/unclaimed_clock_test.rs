@@ -9,13 +9,15 @@
 //! the fallback never fires).
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(unclaimed_clock_test)'
+//!   cargo nextest run -p oxy-airconductor --test integration -E 'test(unclaimed_clock_test)'
 
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud;
+use agentic_runtime::crud as run_crud;
+use oxy_airconductor::crud;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 
-use crate::stuck_run_sweeper_test::{age_run, seed_run, test_db};
+use crate::eviction_safety_test::test_db;
+use crate::support::{age_run, seed_run};
 
 /// `agentic_pipeline::recovery::STRANDED_GRACE_SECS`, spelled out: this crate
 /// sits below the pipeline and cannot name it. Also the grace every
@@ -132,7 +134,7 @@ async fn the_periodic_tick_reads_the_same_clock_as_the_latency_worker() {
     let Some(db) = test_db().await else {
         return;
     };
-    let ttl = crud::DRIVER_LEASE_TTL_SECS;
+    let ttl = run_crud::DRIVER_LEASE_TTL_SECS;
     let run_id = seed_global(&db, "airway").await;
     age_run(&db, &run_id, 3600).await;
     age_queue_rows(&db, &run_id, 3600).await;
@@ -352,7 +354,7 @@ async fn a_dead_drivers_lease_counts_from_when_it_lapsed() {
     let Some(db) = test_db().await else {
         return;
     };
-    let ttl = crud::DRIVER_LEASE_TTL_SECS;
+    let ttl = run_crud::DRIVER_LEASE_TTL_SECS;
     let run_id = seed_global(&db, CUSTOM_KIND).await;
     age_run(&db, &run_id, 3600).await;
     age_queue_rows(&db, &run_id, 3600).await;

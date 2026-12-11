@@ -216,7 +216,7 @@ pub fn spawn_automation_run_drive(
     // policy returns Chain → coordinator enqueues the next
     // `AutomationDecision`. `register_root` (vs. `submit_root`) does
     // not re-enqueue; the queue entry already exists from
-    // `start_automation_run`'s `crud::enqueue_task` call.
+    // `start_automation_run`'s `oxy_airconductor::crud::enqueue_task` call.
     coordinator.register_root(run_id.clone(), 0);
 
     // Request-initiated: its rows cannot leave this process, so it must

@@ -47,14 +47,12 @@ pub(crate) fn harness_run_resolver(
             oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                     compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                        std::sync::Arc::new(
-                            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                        ),
+                        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                     ),
                     dispatcher: std::sync::Arc::new(
                         crate::compile_dispatcher::OxyCompileDispatcherFactory {
                             queue: std::sync::Arc::new(
-                                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                                oxy_airconductor::task_queue::DurableTaskQueue,
                             ),
                         },
                     ),
@@ -71,7 +69,7 @@ pub(crate) fn harness_run_resolver(
             ),
         ),
         agentic_runtime::state::RunObservers::none(),
-        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
     )
 }
 
@@ -89,7 +87,7 @@ pub(crate) fn preview_runs_ports() -> oxy_previews::queue::PreviewRuns {
         queue: crate::durable_run_queue::run_queue_arc(),
         control: std::sync::Arc::new(agentic_runtime::run_control::DurableRunControl::new(
             agentic_runtime::crud::RetirePorts::new(
-                std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+                std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                 std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
                 agentic_runtime::state::RunObservers::none(),
             ),
@@ -134,7 +132,7 @@ pub(crate) fn preview_resolver(
         oxy_api_previews::airhouse_ports::WorkspaceAirhouse::shared(contexts()),
         preview_contexts::PreviewContextsAdapter::port(host),
         agentic_runtime::state::RunObservers::none(),
-        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
     )
 }
 
@@ -165,12 +163,10 @@ fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
     oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
             compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                oxy_airconductor::task_queue::DurableTaskQueue,
             )),
             dispatcher: std::sync::Arc::new(compile_dispatcher::OxyCompileDispatcherFactory {
-                queue: std::sync::Arc::new(
-                    agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                ),
+                queue: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
             }),
             monitoring: no_monitoring::adapters(),
             revisions: oxy_compile_runtime::compiled_revisions(),

@@ -351,6 +351,7 @@ _LAYERS = {
     "workspace_runtime": frozenset({"oxy-workspace-runtime"}),
     "config_adapter": frozenset({"oxy-config-loader"}),
     "domain_cores": frozenset({"oxy-tenancy", "oxy-surface-core", "agentic-analytics"}),
+    "airconductor": frozenset({"oxy-airconductor", "oxy-airconductor-worker"}),
 }
 
 
@@ -365,7 +366,7 @@ def _edge(source: str, target: str) -> dict[str, frozenset[str]]:
 def _self_test_rules() -> int:
     """Each rule fires on a forbidden edge, and on no legal one.
 
-    A flat table of 22 cases. ABC counts each case's assignments and
+    A flat table of 29 cases. ABC counts each case's assignments and
     conditions, so the score tracks how many rules are covered, which is the
     opposite of a warning. Splitting it further to get under the limit would
     move the number without making anything clearer — the exact gaming the
@@ -401,6 +402,11 @@ def _self_test_rules() -> int:
          _edge("agentic-connector", "agentic-runtime"), "infra-never-upward")
     case("runtime importing a domain",
          _edge("agentic-runtime", "agentic-analytics"), "runtime-above-core-only")
+    case("airconductor importing the runtime",
+         _edge("oxy-airconductor", "agentic-runtime"), "airconductor-below-runtime")
+    case("airconductor's queue importing its worker",
+         _edge("oxy-airconductor", "oxy-airconductor-worker"), "airconductor-below-runtime")
+    case("airconductor importing core", _edge("oxy-airconductor", "agentic-core"), None)
     case("airlayer outside its owner", _edge("oxy-config-loader", "airlayer"),
          "airlayer-has-one-owner")
     # No name rule covers `oxy` any more (depth G6): the tiers

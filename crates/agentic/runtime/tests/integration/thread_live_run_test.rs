@@ -10,7 +10,7 @@ use agentic_runtime::crud;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
-use super::eviction_safety_test::test_db;
+use crate::queue_support::test_db;
 
 /// A new thread row: a run's `thread_id` must name one.
 pub(super) async fn new_thread(db: &DatabaseConnection) -> Uuid {

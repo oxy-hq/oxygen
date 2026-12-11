@@ -8,7 +8,7 @@ use sea_orm::{
 };
 
 use super::now;
-use crate::orchestrator::entity::task_queue;
+use crate::entity::task_queue;
 
 pub use agentic_core::airconductor::TaskScope;
 
@@ -219,7 +219,7 @@ pub async fn get_queue_entry<C: ConnectionTrait>(
 ///
 /// The `worker_id = $2 AND queue_status = 'claimed'` predicate is
 /// load-bearing, not defensive. The heartbeat ticker is cancelled only when
-/// `handle_task` returns (see `orchestrator/worker.rs`), so a tick can land
+/// `handle_task` returns (see agentic-runtime's `orchestrator/worker.rs`), so a tick can land
 /// *after* graceful shutdown has already handed this process's claims back to
 /// the queue via [`release_claims_for_worker`]. An unconditional UPDATE by
 /// primary key would then either:
@@ -668,7 +668,7 @@ pub async fn cancel_queued_tasks_for_run<C: ConnectionTrait>(
 /// **Ownership-scoped, despite the caller not supplying a `worker_id`.** The
 /// outcome reached this coordinator over `DurableTransport`'s in-memory
 /// channel, so the worker that produced it is in *this* process, and
-/// [`crate::orchestrator::transport::process_worker_id`] names its claim
+/// [`crate::transport::process_worker_id`] names its claim
 /// exactly. Without the fence the write
 /// would also match a row a peer had since re-claimed (or one sitting
 /// legitimately `queued`), silently killing live work — the same unfenced-write
@@ -684,7 +684,7 @@ pub async fn cancel_queued_tasks_for_run<C: ConnectionTrait>(
 /// it — [`update_queue_heartbeat`] requires `queue_status = 'claimed'`, so the
 /// next tick returns `Ok(false)` and the loop breaks itself.
 pub async fn fail_orphaned_claim<C: ConnectionTrait>(db: &C, task_id: &str) -> Result<u64, DbErr> {
-    let worker_id = crate::orchestrator::transport::process_worker_id();
+    let worker_id = crate::transport::process_worker_id();
     let res = db
         .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
@@ -769,7 +769,7 @@ impl ReapOutcome {
 ///
 /// Incremented inside [`reap_stale_tasks`] itself, not by any one caller.
 /// This function is the single choke point every reap path funnels
-/// through: the periodic `orchestrator::background::run_reaper_cycle` loop,
+/// through: the periodic `background::run_reaper_cycle` loop,
 /// and — via `DurableTransport::run_reaper` — the `oxy worker` startup
 /// pre-pass, the admin `/run-reaper` handler, and pipeline recovery.
 /// Counting one call further up the stack (as a previous version of this

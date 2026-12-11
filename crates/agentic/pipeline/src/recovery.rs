@@ -15,8 +15,8 @@ use agentic_core::hub_task::spawn_with_hub;
 use agentic_core::task_queue::{QueueStatus, TaskQueue};
 use agentic_runtime::coordinator::Coordinator;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::transport::DurableTransport;
 use agentic_runtime::worker::Worker;
+use oxy_airconductor::transport::DurableTransport;
 use sea_orm::DatabaseConnection;
 
 use crate::drive_policy::report_fallback_takes;
@@ -228,7 +228,7 @@ pub async fn recover_active_runs(
 /// Fails open: if the pending set cannot be read, every root is kept, which is
 /// this pass's behaviour without a policy.
 ///
-/// [`find_pending_global_runs`]: agentic_runtime::crud::find_pending_global_runs
+/// [`find_pending_global_runs`]: oxy_airconductor::crud::find_pending_global_runs
 async fn leave_queued_work_for_the_fleet(
     db: &DatabaseConnection,
     mut roots: Vec<agentic_runtime::entity::run::Model>,
@@ -238,7 +238,7 @@ async fn leave_queued_work_for_the_fleet(
     if roots.is_empty() || policy == DrivePolicy::ALL {
         return roots;
     }
-    let pending = match agentic_runtime::crud::find_pending_global_runs(db, workspace_id).await {
+    let pending = match oxy_airconductor::crud::find_pending_global_runs(db, workspace_id).await {
         Ok(p) => p,
         Err(e) => {
             tracing::warn!(
@@ -316,7 +316,7 @@ async fn leave_queued_work_for_the_fleet(
 /// dead `oxy serve` replica was direct-driving are selected here too, from
 /// any process, once their driver lease lapses — the replacement for the
 /// `ide`'s one-shot startup pass, which no longer runs in a fleet without an
-/// `ide` pod. See `agentic_runtime::crud::find_stuck_runs`.
+/// `ide` pod. See `oxy_airconductor::crud::find_stuck_runs`.
 #[allow(clippy::too_many_arguments)]
 pub async fn recover_stranded_runs(
     db: DatabaseConnection,
@@ -336,8 +336,12 @@ pub async fn recover_stranded_runs(
         tracing::info!(target: "recovery", count = reaped, "global loop: reaped stale queue entries");
     }
 
-    let stuck = match agentic_runtime::crud::find_stuck_runs(&db, STRANDED_GRACE_SECS, workspace_id)
-        .await
+    let stuck = match oxy_airconductor::crud::find_stuck_runs(
+        &db,
+        STRANDED_GRACE_SECS,
+        workspace_id,
+    )
+    .await
     {
         Ok(s) => s,
         Err(e) => {
@@ -452,13 +456,13 @@ pub async fn recover_pending_global_runs(
     custom_executors: Arc<agentic_core::task_executor::CustomTaskRegistry>,
     policy: DrivePolicy,
 ) -> usize {
-    let pending = match agentic_runtime::crud::find_pending_global_runs(&db, workspace_id).await {
+    let pending = match oxy_airconductor::crud::find_pending_global_runs(&db, workspace_id).await {
         Ok(p) => p,
         Err(e) => {
             // A DB failure while shutting down is expected (the co-located DB
             // goes down with the process on Ctrl-C in local/dev), not an error
             // — keep it loud only in steady state.
-            if agentic_runtime::transport::is_shutting_down() {
+            if oxy_airconductor::transport::is_shutting_down() {
                 tracing::debug!(target: "recovery", error = %e, "latency loop: find_pending_global_runs failed during shutdown");
             } else {
                 tracing::error!(target: "recovery", error = %e, "latency loop: find_pending_global_runs failed");
@@ -1380,7 +1384,7 @@ async fn fail_stale_child(db: &DatabaseConnection, task_run: &agentic_runtime::e
     .ok();
 
     if let Some(ref parent_id) = task_run.parent_run_id {
-        agentic_runtime::crud::insert_task_outcome(
+        oxy_airconductor::crud::insert_task_outcome(
             db,
             &task_run.id,
             parent_id,
@@ -1423,7 +1427,7 @@ async fn reenqueue_child(
     // Use requeue_task (upsert) instead of enqueue_task (insert) — the queue
     // row already exists from the original execution and would cause a PK
     // violation on insert.
-    agentic_runtime::crud::requeue_task(db, &task_run.id, &spec)
+    oxy_airconductor::crud::requeue_task(db, &task_run.id, &spec)
         .await
         .map_err(|e| format!("failed to requeue child {}: {e}", task_run.id))?;
 

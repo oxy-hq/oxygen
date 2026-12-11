@@ -48,7 +48,7 @@ async fn task(
         owner_user_id: None,
         from_git: false,
     };
-    agentic_runtime::crud::queue::enqueue_task(db, &id, &id, None, &spec, None, TaskScope::Global)
+    oxy_airconductor::crud::queue::enqueue_task(db, &id, &id, None, &spec, None, TaskScope::Global)
         .await
         .expect("enqueue task");
     db.execute_raw(Statement::from_sql_and_values(

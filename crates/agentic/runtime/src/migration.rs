@@ -1049,7 +1049,7 @@ impl MigrationTrait for RationalizeStatusModel {
 //     commits.
 //   - No extra round-trip per enqueue.
 //
-// Pairs with `agentic_runtime::router::PostgresTaskRouter`, which is
+// Pairs with `oxy_airconductor::router::PostgresTaskRouter`, which is
 // what actually `LISTEN`s on `oxy_task_enqueued`.
 
 struct AddTaskQueueNotifyTrigger;

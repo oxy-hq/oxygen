@@ -260,7 +260,7 @@ async fn a_single_process_executes_the_run_it_queued() {
             // `failed` run with a "server restarted" note is a boot cleanup,
             // a claimed or terminal queue row is another driver.
             let run = agentic_runtime::crud::get_run(&db, &task_id).await;
-            let entry = agentic_runtime::crud::get_queue_entry(&db, &task_id).await;
+            let entry = oxy_airconductor::crud::get_queue_entry(&db, &task_id).await;
             panic!(
                 "the run was never executed: with no worker fleet nothing else will \
                  (run: {:?}, queue entry: {:?})",
@@ -292,7 +292,7 @@ async fn submit_run(db: &sea_orm::DatabaseConnection, workspace_id: uuid::Uuid) 
         kind: PROCEDURE_RUN_KIND.to_string(),
         payload: serde_json::json!({}),
     };
-    agentic_runtime::crud::enqueue_task(
+    oxy_airconductor::crud::enqueue_task(
         &txn,
         &task_id,
         &task_id,

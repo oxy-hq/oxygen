@@ -43,7 +43,7 @@ async fn a_queued_run_is_finished_by_a_driver_that_never_saw_the_request() {
         poll(&submitter, f.workspace_id, &run_id).await,
         json!({ "status": "running" })
     );
-    let queued = agentic_runtime::crud::get_queue_entry(&f.t.db, &run_id)
+    let queued = oxy_airconductor::crud::get_queue_entry(&f.t.db, &run_id)
         .await
         .expect("queue lookup")
         .expect("the start enqueues a task");

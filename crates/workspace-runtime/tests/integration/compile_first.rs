@@ -66,15 +66,11 @@ impl Fx {
         let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                 compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                    std::sync::Arc::new(
-                        agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                    ),
+                    std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                 ),
                 dispatcher: std::sync::Arc::new(
                     crate::compile_dispatcher::OxyCompileDispatcherFactory {
-                        queue: std::sync::Arc::new(
-                            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                        ),
+                        queue: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                     },
                 ),
                 monitoring: crate::no_monitoring::adapters(),
@@ -240,7 +236,7 @@ async fn an_empty_workspace_is_compiled_from_its_branch_by_a_context_with_no_fil
     agentic_runtime::crud::insert_run(&fx.db, &other, "Q", None, "airway", None, fx.ws)
         .await
         .unwrap();
-    agentic_runtime::crud::enqueue_task(
+    oxy_airconductor::crud::enqueue_task(
         &fx.db,
         &other,
         &other,

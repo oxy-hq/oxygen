@@ -45,7 +45,7 @@ pub fn run_queue()
 /// as a pure move.
 pub fn task_queue()
 -> std::sync::Arc<dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>> {
-    std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue)
+    std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue)
 }
 
 /// The same adapter as [`task_queue`] on a bare connection: what a surface
@@ -53,7 +53,7 @@ pub fn task_queue()
 /// checks' `functions` settle, through `agentic_runtime::run_store`).
 pub fn task_reads()
 -> std::sync::Arc<dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseConnection>> {
-    std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue)
+    std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue)
 }
 
 /// The run observers (domain AC0b): what every `RuntimeState` this binary
@@ -69,7 +69,7 @@ pub fn run_observers() -> agentic_runtime::state::RunObservers {
 
 /// What the queue's dead letters and the reaper end a run through: the run
 /// ledger in Postgres, and [`run_observers`] (domain AC1e-0c).
-pub fn dead_letter_ports() -> agentic_runtime::crud::DeadLetterPorts {
+pub fn dead_letter_ports() -> oxy_airconductor::crud::DeadLetterPorts {
     agentic_pipeline::drivers::dead_letter_ports(&run_observers())
 }
 

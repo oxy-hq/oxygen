@@ -64,7 +64,7 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
             crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
             oxy_server::surface_contexts::previews::PreviewContextsAdapter::port(host.clone()),
             agentic_runtime::state::RunObservers::none(),
-            std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
         ),
         oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(host.clone()),
     )
@@ -284,7 +284,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
                 crate::unconfigured_preview_airhouse::UnconfiguredPreviewAirhouse::shared(),
                 oxy_server::surface_contexts::previews::PreviewContextsAdapter::port(HOST.clone()),
                 agentic_runtime::state::RunObservers::none(),
-                std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+                std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
             ),
             oxy_server::surface_contexts::custom_apps_agent::AgentWorkspacesAdapter::port(
                 HOST.clone(),

@@ -25,7 +25,8 @@ oxy-authz = { workspace = true }        # PlatformRole, Scope, may_delegate (the
 oxy-feature-flags = { workspace = true } # the flag runtime the feature-flag routes read and write (registry, store, cache, evaluate)
 oxy-shared = { workspace = true }       # fleet_role: the org flag read's FleetOk row
 serde_with = { workspace = true }       # double_option: a PATCH's absent vs null targeting
-agentic-runtime = { workspace = true }  # RetentionConfig, DurableTransport (reaper, retention)
+agentic-runtime = { workspace = true }  # RunObservers and DurableRunLedger, the dead-letter ports the reaper ends a run through
+oxy-airconductor = { workspace = true }  # the internal-jobs console: RetentionConfig, DurableTransport, DeadLetterPorts (reaper, retention; AC1)
 axum = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 sea-orm = { workspace = true }

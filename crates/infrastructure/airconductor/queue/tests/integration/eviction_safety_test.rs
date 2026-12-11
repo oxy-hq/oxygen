@@ -2,15 +2,16 @@
 //! accounting, and root eligibility for orphaned scoped work.
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(eviction_safety_test)'
+//!   cargo nextest run -p oxy-airconductor --test integration -E 'test(eviction_safety_test)'
 
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud;
-use agentic_runtime::crud::queue::TaskScope;
+use agentic_runtime::crud as run_crud;
 use agentic_runtime::migration::RuntimeMigrator;
+use oxy_airconductor::crud;
+use oxy_airconductor::crud::queue::TaskScope;
 use sea_orm::{ConnectionTrait, Database, DatabaseConnection, Statement};
 
-pub(super) async fn test_db() -> Option<DatabaseConnection> {
+pub(crate) async fn test_db() -> Option<DatabaseConnection> {
     let url = oxy_test_utils::containers::shared_db_url::<RuntimeMigrator>().await;
 
     let mut db = None;
@@ -38,13 +39,13 @@ pub(super) async fn test_db() -> Option<DatabaseConnection> {
 }
 
 /// Seed a run plus one queued task, and return `(run_id, task_id)`.
-pub(super) async fn seed_task(
+pub(crate) async fn seed_task(
     db: &DatabaseConnection,
     source_type: &str,
     scope: TaskScope,
 ) -> (String, String) {
     let run_id = format!("ev-{}", uuid::Uuid::new_v4());
-    crud::insert_run(db, &run_id, "Q", None, source_type, None, uuid::Uuid::nil())
+    run_crud::insert_run(db, &run_id, "Q", None, source_type, None, uuid::Uuid::nil())
         .await
         .unwrap();
     crud::enqueue_task(
@@ -183,7 +184,10 @@ async fn expire_heartbeat(db: &DatabaseConnection, task_id: &str) {
     .unwrap();
 }
 
-async fn row(db: &DatabaseConnection, task_id: &str) -> agentic_runtime::entity::task_queue::Model {
+async fn row(
+    db: &DatabaseConnection,
+    task_id: &str,
+) -> oxy_airconductor::entity::task_queue::Model {
     crud::get_queue_entry(db, task_id).await.unwrap().unwrap()
 }
 
@@ -270,7 +274,7 @@ async fn reap_counters_increment_via_a_call_site_other_than_run_reaper_cycle() {
         return;
     };
 
-    use agentic_runtime::transport::DurableTransport;
+    use oxy_airconductor::transport::DurableTransport;
     use std::sync::atomic::Ordering;
 
     let before_requeued = crud::queue::TASKS_REQUEUED.load(Ordering::Relaxed);
@@ -361,7 +365,7 @@ async fn graceful_release_is_budget_neutral_across_repeated_evictions() {
     };
 
     let (_, task_id) = seed_task(&db, "workflow", TaskScope::Global).await;
-    let worker = agentic_runtime::transport::process_worker_id();
+    let worker = oxy_airconductor::transport::process_worker_id();
 
     // Simulate five rolling-deploy bounces: claim, then release on SIGTERM.
     for i in 0..5 {
@@ -1012,7 +1016,7 @@ async fn mark_released_roots_global_refuses_a_claimed_child() {
     };
 
     let run_id = format!("ev-{}", uuid::Uuid::new_v4());
-    crud::insert_run(&db, &run_id, "Q", None, "workflow", None, uuid::Uuid::nil())
+    run_crud::insert_run(&db, &run_id, "Q", None, "workflow", None, uuid::Uuid::nil())
         .await
         .unwrap();
 
@@ -1410,7 +1414,7 @@ async fn the_wait_streak_is_not_reset_by_later_deferrals() {
 #[tokio::test]
 async fn a_dead_lettered_task_fails_its_run() {
     use agentic_core::transport::{WorkerMessage, WorkerTransport};
-    use agentic_runtime::transport::{DurableTransport, process_worker_id};
+    use oxy_airconductor::transport::{DurableTransport, process_worker_id};
     use sea_orm::EntityTrait;
 
     let Some(db) = test_db().await else {
@@ -1482,7 +1486,7 @@ async fn a_dead_lettered_task_fails_its_run() {
 #[tokio::test]
 async fn a_dead_lettered_child_task_reaches_its_coordinator() {
     use agentic_core::transport::{WorkerMessage, WorkerTransport};
-    use agentic_runtime::transport::{DurableTransport, process_worker_id};
+    use oxy_airconductor::transport::{DurableTransport, process_worker_id};
     use sea_orm::EntityTrait;
 
     let Some(db) = test_db().await else {
@@ -1495,7 +1499,7 @@ async fn a_dead_lettered_child_task_reaches_its_coordinator() {
 
     // A delegated child, shaped exactly as the coordinator spawns one.
     let child_id = format!("{root_id}.1");
-    crud::insert_child_run(&db, &child_id, &root_id, "child", "airway", 0, None)
+    run_crud::insert_child_run(&db, &child_id, &root_id, "child", "airway", 0, None)
         .await
         .expect("seed child run");
     crud::enqueue_task(
@@ -1591,7 +1595,7 @@ async fn a_dead_lettered_child_of_an_unheld_tree_fails_its_root_run() {
     };
     let (root_id, root_task) = seed_task(&db, "automation", TaskScope::Global).await;
     let child_id = format!("{root_id}.1");
-    crud::insert_child_run(&db, &child_id, &root_id, "child", "airway", 0, None)
+    run_crud::insert_child_run(&db, &child_id, &root_id, "child", "airway", 0, None)
         .await
         .expect("seed child run");
     // The root's own entry is finished; the child's is dead.
@@ -1650,14 +1654,14 @@ async fn retiring_a_root_leaves_an_already_finished_child_alone() {
     let (root_id, _root_task) = seed_task(&db, "automation", TaskScope::Global).await;
 
     let done_child = format!("{root_id}.1");
-    crud::insert_child_run(&db, &done_child, &root_id, "child", "airway", 0, None)
+    run_crud::insert_child_run(&db, &done_child, &root_id, "child", "airway", 0, None)
         .await
         .expect("seed child run");
-    crud::transition_run(&db, &done_child, "done", None, None, None)
+    run_crud::transition_run(&db, &done_child, "done", None, None, None)
         .await
         .expect("the child finished before the root was retired");
 
-    crud::retire_run(&db, &root_id, "exhausted", &crate::retire_ports())
+    run_crud::retire_run(&db, &root_id, "exhausted", &crate::retire_ports())
         .await
         .expect("retire the root");
 

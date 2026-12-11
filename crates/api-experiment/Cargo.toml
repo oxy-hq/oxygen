@@ -79,6 +79,7 @@ oxy-compile-runtime = { workspace = true }
 # database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
 agentic-runtime = { workspace = true }       # the harness runs the runtime migrator
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
 migration = { workspace = true }
 airhouse = { workspace = true }
 oxy-cameras = { workspace = true }

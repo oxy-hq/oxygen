@@ -25,6 +25,7 @@ use std::time::Duration;
 use agentic_core::delegation::TaskSpec;
 use agentic_core::human_input::SuspendedRunData;
 use agentic_runtime::crud;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{ConnectionTrait, DatabaseConnection, Statement};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -82,8 +83,8 @@ async fn complete_child_done_txn(
 ) -> Result<(), sea_orm::DbErr> {
     use agentic_core::run_ledger::{LedgerChildEnd, RunLedgerTx};
     use agentic_core::task_queue::{ChildOutcome, OutcomeStatus, TaskStore};
-    use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
     use agentic_runtime::run_ledger::DurableRunLedger;
+    use oxy_airconductor::task_queue::DurableTaskQueue;
     use sea_orm::TransactionTrait;
 
     let as_db = |e: String| sea_orm::DbErr::Custom(e);
@@ -139,7 +140,9 @@ async fn wait_until_claimed_or_retired(db: &DatabaseConnection, run_id: &str) {
         if !payloads(db, run_id, "worker_task_claimed").await.is_empty() {
             break;
         }
-        let entry = crud::get_queue_entry(db, run_id).await.expect("entry");
+        let entry = queue_crud::get_queue_entry(db, run_id)
+            .await
+            .expect("entry");
         let run = crud::get_run(db, run_id).await.unwrap().expect("run");
         let closed = run.task_status.as_deref() == Some("failed");
         let unclaimable = entry.is_none_or(|e| e.queue_status == "cancelled");
@@ -169,7 +172,7 @@ async fn assert_resumed_once_with_the_answer(db: &DatabaseConnection, probe: &Pr
     );
     assert_eq!(resolved[0]["answer"], CHILD_ANSWER);
 
-    let entry = crud::get_queue_entry(db, run_id)
+    let entry = queue_crud::get_queue_entry(db, run_id)
         .await
         .unwrap()
         .expect("the resume is a queue entry");

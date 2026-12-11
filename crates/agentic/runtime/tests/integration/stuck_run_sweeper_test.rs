@@ -11,6 +11,7 @@
 use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{Database, DatabaseConnection};
 
 pub(crate) async fn test_db() -> Option<DatabaseConnection> {
@@ -80,7 +81,7 @@ async fn find_stuck_runs_excludes_run_with_live_queue_entry() {
     age_run(&db, &run_id, 120).await;
 
     // Root task claimed + heart-beating: a live scoped coordinator owns it.
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         &db,
         &run_id,
         &run_id,
@@ -90,16 +91,16 @@ async fn find_stuck_runs_excludes_run_with_live_queue_entry() {
             pending_child_answer: None,
         },
         None,
-        crud::TaskScope::Scoped,
+        queue_crud::TaskScope::Scoped,
     )
     .await
     .unwrap();
-    crud::claim_task_under_root(&db, "live-coordinator", &run_id)
+    queue_crud::claim_task_under_root(&db, "live-coordinator", &run_id)
         .await
         .unwrap()
         .expect("scoped claim should succeed");
 
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         !stuck.iter().any(|r| r.run_id == run_id),
         "a run with a live (claimed) queue entry must NOT be selected by \
@@ -109,7 +110,7 @@ async fn find_stuck_runs_excludes_run_with_live_queue_entry() {
     // Sanity: with no live queue entry it IS stranded.
     let other = seed_run(&db, "workflow").await;
     age_run(&db, &other, 120).await;
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(stuck.iter().any(|r| r.run_id == other));
 }
 
@@ -123,7 +124,7 @@ async fn find_stuck_runs_includes_airway() {
     let run_id = seed_run(&db, "airway").await;
     age_run(&db, &run_id, 120).await;
 
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         stuck.iter().any(|r| r.run_id == run_id),
         "stranded airway run must be selected"
@@ -147,7 +148,7 @@ async fn find_stuck_runs_respects_driver_lease() {
             .await
             .unwrap()
     );
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         !stuck.iter().any(|r| r.run_id == run_id),
         "a run with a fresh driver lease must be excluded"
@@ -164,7 +165,7 @@ async fn find_stuck_runs_respects_driver_lease() {
     ))
     .await
     .unwrap();
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         stuck.iter().any(|r| r.run_id == run_id),
         "a run with a stale driver lease must be selectable again"
@@ -201,7 +202,9 @@ async fn find_stuck_runs_scopes_to_workspace_id() {
     age_run(&db, &run_a, 120).await;
     age_run(&db, &run_b, 120).await;
 
-    let only_a = crud::find_stuck_runs(&db, 30, Some(ws_a)).await.unwrap();
+    let only_a = queue_crud::find_stuck_runs(&db, 30, Some(ws_a))
+        .await
+        .unwrap();
     assert!(
         only_a.iter().any(|r| r.run_id == run_a),
         "workspace A filter must include run_a"
@@ -215,12 +218,14 @@ async fn find_stuck_runs_scopes_to_workspace_id() {
     let row_a = only_a.iter().find(|r| r.run_id == run_a).unwrap();
     assert_eq!(row_a.workspace_id, ws_a);
 
-    let only_b = crud::find_stuck_runs(&db, 30, Some(ws_b)).await.unwrap();
+    let only_b = queue_crud::find_stuck_runs(&db, 30, Some(ws_b))
+        .await
+        .unwrap();
     assert!(only_b.iter().any(|r| r.run_id == run_b));
     assert!(!only_b.iter().any(|r| r.run_id == run_a));
 
     // `None` returns both — the cloud latency worker's discovery probe.
-    let all = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let all = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(all.iter().any(|r| r.run_id == run_a));
     assert!(all.iter().any(|r| r.run_id == run_b));
 }
@@ -247,7 +252,7 @@ async fn cleanup_stale_runs_preserves_pending_global_seed() {
         .unwrap();
     // Simulate the scheduler / run-now seed: queue entry queued,
     // scope_owned=false, no events on the run yet.
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         &db,
         &run_id,
         &run_id,
@@ -261,13 +266,13 @@ async fn cleanup_stale_runs_preserves_pending_global_seed() {
             initial_render_context: None,
         },
         None,
-        crud::TaskScope::Global,
+        queue_crud::TaskScope::Global,
     )
     .await
     .unwrap();
 
     // Pre-condition: queue row is `queued`, scope_owned=false.
-    let q = crud::get_queue_entry(&db, &run_id)
+    let q = queue_crud::get_queue_entry(&db, &run_id)
         .await
         .unwrap()
         .expect("queue entry must exist");
@@ -296,7 +301,7 @@ async fn cleanup_stale_runs_preserves_pending_global_seed() {
 
     // The latency worker's predicate must surface this row so the worker
     // can drive it on its next tick.
-    let pending = crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
+    let pending = queue_crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
         .await
         .unwrap();
     assert!(
@@ -362,14 +367,14 @@ async fn seed_pending_global(db: &DatabaseConnection, source_type: &str) -> Stri
         },
         other => panic!("unsupported source_type {other:?}"),
     };
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         &run_id,
         &run_id,
         None,
         &spec,
         None,
-        crud::TaskScope::Global,
+        queue_crud::TaskScope::Global,
     )
     .await
     .unwrap();
@@ -390,7 +395,7 @@ async fn find_pending_global_runs_picks_up_all_source_types() {
     let airway = seed_pending_global(&db, "airway").await;
     let analytics = seed_pending_global(&db, "analytics").await;
 
-    let pending = crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
+    let pending = queue_crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
         .await
         .unwrap();
 
@@ -458,19 +463,19 @@ async fn find_pending_global_runs_excludes_scope_owned_for_all_source_types() {
                 extra: None,
             },
         };
-        crud::enqueue_task(
+        queue_crud::enqueue_task(
             &db,
             &run_id,
             &run_id,
             None,
             &spec,
             None,
-            crud::TaskScope::Scoped,
+            queue_crud::TaskScope::Scoped,
         )
         .await
         .unwrap();
 
-        let pending = crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
+        let pending = queue_crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
             .await
             .unwrap();
         assert!(
@@ -629,7 +634,7 @@ async fn a_live_direct_driven_run_is_excluded_by_the_queue_gated_selections_only
     // proves the QUEUE predicate did the work rather than the grace check.
     age_run(&db, &run_id, 120).await;
 
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         &db,
         &run_id,
         &run_id,
@@ -653,7 +658,7 @@ async fn a_live_direct_driven_run_is_excluded_by_the_queue_gated_selections_only
         // `airway_run` function) and `pipeline/src/retry.rs` both submit
         // `TaskScope::Global`. The invariant that actually holds is that scope
         // decides who drives, and the two never overlap.
-        crud::TaskScope::Scoped,
+        queue_crud::TaskScope::Scoped,
     )
     .await
     .unwrap();
@@ -661,19 +666,19 @@ async fn a_live_direct_driven_run_is_excluded_by_the_queue_gated_selections_only
     // `spawn_airway_run_drive`'s run-scoped `DurableTransport` does. Without
     // the claim the row stays `queued` and this quietly turns into a
     // duplicate of the test below.
-    crud::claim_task_under_root(&db, "the-app-node", &run_id)
+    queue_crud::claim_task_under_root(&db, "the-app-node", &run_id)
         .await
         .unwrap()
         .expect("the scoped claim must succeed");
 
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         !stuck.iter().any(|r| r.run_id == run_id),
         "the periodic tick must not select a run whose root queue row is \
          claimed — that is the anti-poaching predicate the worker relies on"
     );
 
-    let pending = crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
+    let pending = queue_crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
         .await
         .unwrap();
     assert!(
@@ -712,7 +717,7 @@ async fn a_just_submitted_scoped_run_is_excluded_by_the_queue_gated_selections_o
     let run_id = seed_run(&db, "airway").await;
     age_run(&db, &run_id, 120).await;
 
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         &db,
         &run_id,
         &run_id,
@@ -727,20 +732,20 @@ async fn a_just_submitted_scoped_run_is_excluded_by_the_queue_gated_selections_o
             environment: None,
         },
         None,
-        crud::TaskScope::Scoped,
+        queue_crud::TaskScope::Scoped,
     )
     .await
     .unwrap();
     // Deliberately NOT claimed: the coordinator is about to claim it.
 
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         !stuck.iter().any(|r| r.run_id == run_id),
         "a `queued scope_owned = true` root belongs to a coordinator that is \
          about to claim it; selecting it would race the submit"
     );
 
-    let pending = crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
+    let pending = queue_crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
         .await
         .unwrap();
     assert!(
@@ -784,7 +789,7 @@ async fn the_per_workspace_reselect_returns_compiles_next_to_other_work() {
 
     // Nil workspace: what `seed_pending_global` inserts, and what the latency
     // worker passes for the local/serve case.
-    let pending = crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
+    let pending = queue_crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
         .await
         .expect("re-select must succeed");
 
@@ -843,7 +848,7 @@ async fn a_globally_submitted_airway_run_is_selected_by_the_latency_worker() {
     };
     let run_id = seed_run(&db, "airway").await;
 
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         &db,
         &run_id,
         &run_id,
@@ -861,12 +866,12 @@ async fn a_globally_submitted_airway_run_is_selected_by_the_latency_worker() {
         // The Phase 2 shape. Deliberately NOT aged: a fresh submit is exactly
         // the case, and it must be picked up without waiting out any grace
         // window.
-        crud::TaskScope::Global,
+        queue_crud::TaskScope::Global,
     )
     .await
     .unwrap();
 
-    let pending = crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
+    let pending = queue_crud::find_pending_global_runs(&db, Some(uuid::Uuid::nil()))
         .await
         .unwrap();
     let row = pending
@@ -884,7 +889,7 @@ async fn a_globally_submitted_airway_run_is_selected_by_the_latency_worker() {
 
     // Within the grace window the periodic stranded tick leaves it alone, so
     // the latency worker gets first refusal and placement is decided there.
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         !stuck.iter().any(|r| r.run_id == run_id),
         "a freshly-submitted Global run is inside STRANDED_GRACE_SECS, so the \
@@ -919,7 +924,7 @@ async fn an_unclaimed_global_airway_run_falls_back_to_the_periodic_tick() {
         return;
     };
     let run_id = seed_run(&db, "airway").await;
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         &db,
         &run_id,
         &run_id,
@@ -934,14 +939,14 @@ async fn an_unclaimed_global_airway_run_falls_back_to_the_periodic_tick() {
             environment: None,
         },
         None,
-        crud::TaskScope::Global,
+        queue_crud::TaskScope::Global,
     )
     .await
     .unwrap();
     // Nobody claimed it, and it is now older than the grace window.
     age_run(&db, &run_id, 120).await;
 
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         stuck.iter().any(|r| r.run_id == run_id),
         "an aged, unclaimed Global airway run must remain drivable by the \
@@ -951,11 +956,11 @@ async fn an_unclaimed_global_airway_run_falls_back_to_the_periodic_tick() {
 
     // A claim closes it again: once a worker owns the row, the periodic tick
     // must stay out of the way.
-    crud::claim_task_under_root(&db, "a-worker", &run_id)
+    queue_crud::claim_task_under_root(&db, "a-worker", &run_id)
         .await
         .unwrap()
         .expect("claim must succeed");
-    let stuck = crud::find_stuck_runs(&db, 30, None).await.unwrap();
+    let stuck = queue_crud::find_stuck_runs(&db, 30, None).await.unwrap();
     assert!(
         !stuck.iter().any(|r| r.run_id == run_id),
         "a claimed row must exclude the run again — this is the predicate that \

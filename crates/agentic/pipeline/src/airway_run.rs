@@ -372,7 +372,7 @@ pub async fn release_airway_lease_scoped(
 /// `oxyc airway release-lease <pipeline> --workspace <id>`, or waiting out
 /// the TTL — not this handler.
 pub async fn release_airway_lease_if_unclaimed(db: &DatabaseConnection, run_id: &str) {
-    match agentic_runtime::crud::get_queue_entry(db, run_id).await {
+    match oxy_airconductor::crud::get_queue_entry(db, run_id).await {
         Ok(Some(entry)) if entry.claimed_at.is_some() => {
             tracing::debug!(
                 %run_id,

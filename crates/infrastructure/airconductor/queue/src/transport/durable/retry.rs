@@ -20,7 +20,7 @@ use agentic_core::transport::WorkerMessage;
 
 use super::DurableTransport;
 use super::claims::fence;
-use crate::orchestrator::crud;
+use crate::crud;
 
 impl DurableTransport {
     /// Retry this transport's root task, when it fails, as its queue row's

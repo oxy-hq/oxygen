@@ -318,6 +318,6 @@ async fn notification_categories_quiet_hours_hold_pushes_and_summarize_them_once
 fn on_queue(db: &DatabaseConnection) -> oxy_api_notifications::task_queue::OnQueue<'_> {
     oxy_api_notifications::task_queue::OnQueue {
         db,
-        queue: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        queue: &oxy_airconductor::task_queue::DurableTaskQueue,
     }
 }

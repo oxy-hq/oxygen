@@ -458,6 +458,9 @@ evals/                                             @hotay @luong-komorebi
 
 # Agentic runtime + FSM framework
 crates/agentic/runtime/                            @hotay @luong-komorebi
+# Airconductor, the task queue and (next) the worker, out of agentic-runtime's
+# orchestrator (AC1).
+crates/infrastructure/airconductor/                @hotay @luong-komorebi
 crates/agentic/core/                               @hotay @luong-komorebi
 crates/agentic/pipeline/                           @hotay @luong-komorebi
 crates/agentic/http/                               @hotay @luong-komorebi

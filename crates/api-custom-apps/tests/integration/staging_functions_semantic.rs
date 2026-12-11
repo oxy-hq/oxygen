@@ -224,9 +224,7 @@ fn serve_with_rollups() -> Router {
             custom_apps_serve::ServeParts {
                 preagg,
                 compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                    std::sync::Arc::new(
-                        agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                    ),
+                    std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                 ),
                 revisions: oxy_compile_runtime::compiled_revisions(),
                 relay: crate::function_relay(),

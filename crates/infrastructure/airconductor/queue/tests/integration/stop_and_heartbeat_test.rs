@@ -5,16 +5,16 @@
 //! from this process's later re-claim of the same row.
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(stop_and_heartbeat_test)'
+//!   cargo nextest run -p oxy-airconductor --test integration -E 'test(stop_and_heartbeat_test)'
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use agentic_core::delegation::{ClaimEpoch, NO_CLAIM, TaskOutcome};
 use agentic_core::transport::{CoordinatorTransport, WorkerMessage, WorkerTransport};
-use agentic_runtime::crud;
-use agentic_runtime::crud::queue::TaskScope;
-use agentic_runtime::orchestrator::transport::DurableTransport;
+use oxy_airconductor::crud;
+use oxy_airconductor::crud::queue::TaskScope;
+use oxy_airconductor::transport::DurableTransport;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 
 use super::eviction_safety_test::{seed_task, test_db};
@@ -389,7 +389,7 @@ async fn claim_epoch_survives_a_release_that_refunds_claim_count() {
         crud::release_claim(
             &db,
             &task_id,
-            agentic_runtime::transport::process_worker_id(),
+            oxy_airconductor::transport::process_worker_id(),
             Some(c1)
         )
         .await

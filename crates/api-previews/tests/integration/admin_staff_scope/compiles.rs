@@ -35,7 +35,7 @@ fn compiles_uri() -> OriginalUri {
 fn host() -> State<oxy_api_previews::admin::compiles::CompileConsole> {
     State(oxy_api_previews::admin::compiles::CompileConsole {
         host: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            oxy_airconductor::task_queue::DurableTaskQueue,
         )),
         run_queue: crate::durable_run_queue::run_queue_arc(),
     })
@@ -536,7 +536,7 @@ async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
         CompileVia {
             db: &w.db,
             host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                oxy_airconductor::task_queue::DurableTaskQueue,
             )),
             run_queue: &*crate::durable_run_queue::RUN_QUEUE,
         },
@@ -573,7 +573,7 @@ async fn a_compile_nothing_here_can_claim_is_refused_not_queued() {
         CompileVia {
             db: &w.db,
             host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                oxy_airconductor::task_queue::DurableTaskQueue,
             )),
             run_queue: &*crate::durable_run_queue::RUN_QUEUE,
         },
@@ -599,7 +599,7 @@ async fn a_process_that_owns_the_working_copy_still_compiles_it() {
         CompileVia {
             db: &w.db,
             host: &oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                oxy_airconductor::task_queue::DurableTaskQueue,
             )),
             run_queue: &*crate::durable_run_queue::RUN_QUEUE,
         },

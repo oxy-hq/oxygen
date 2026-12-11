@@ -96,7 +96,7 @@ pub fn stamp_requester(metadata: &mut Value, requester: Option<crate::platform::
 #[derive(Debug, Clone)]
 pub struct AutomationSeed<'a> {
     pub run_id: &'a str,
-    pub scope: crud::TaskScope,
+    pub scope: agentic_core::airconductor::TaskScope,
     pub workspace_id: Uuid,
     pub requester: Option<crate::platform::Requester>,
 }

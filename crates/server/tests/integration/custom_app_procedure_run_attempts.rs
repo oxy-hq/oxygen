@@ -51,7 +51,7 @@ pub(crate) async fn mark_begun_by_a_live_attempt(db: &DatabaseConnection, run_id
 pub(crate) async fn wait_until_handed_back(db: &DatabaseConnection, run_id: &str) -> String {
     let deadline = Instant::now() + RUN_DEADLINE;
     while Instant::now() < deadline {
-        let entry = agentic_runtime::crud::get_queue_entry(db, run_id)
+        let entry = oxy_airconductor::crud::get_queue_entry(db, run_id)
             .await
             .expect("queue lookup")
             .expect("the run's task");
@@ -107,7 +107,7 @@ pub(crate) async fn kill_the_driver(
 
     // The reaper hands the stale claim back.
     let reaped =
-        agentic_runtime::crud::reap_stale_tasks(
+        oxy_airconductor::crud::reap_stale_tasks(
             &f.t.db,
             &agentic_pipeline::drivers::dead_letter_ports(
                 &agentic_runtime::state::RunObservers::none(),

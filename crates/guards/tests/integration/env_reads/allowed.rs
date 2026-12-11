@@ -977,17 +977,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_TASK_QUEUE_DEAD_RETENTION_DAYS",
-        "crates/agentic/runtime/src/orchestrator/background.rs",
+        "crates/infrastructure/airconductor/queue/src/background.rs",
         "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_TASK_QUEUE_RETENTION_DAYS",
-        "crates/agentic/runtime/src/orchestrator/background.rs",
+        "crates/infrastructure/airconductor/queue/src/background.rs",
         "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
         "OXY_TASK_QUEUE_RETENTION_INTERVAL_SECS",
-        "crates/agentic/runtime/src/orchestrator/background.rs",
+        "crates/infrastructure/airconductor/queue/src/background.rs",
         "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (

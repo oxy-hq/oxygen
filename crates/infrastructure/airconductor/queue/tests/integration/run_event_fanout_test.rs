@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agentic_runtime::lifecycle::remote_wake::{RemoteWakeSubscription, RemoteWakes};
-use agentic_runtime::router::RunEventFanout;
+use oxy_airconductor::router::RunEventFanout;
 
 async fn rang(sub: &RemoteWakeSubscription) -> bool {
     tokio::time::timeout(Duration::from_millis(50), sub.notified())

@@ -1266,7 +1266,7 @@ async fn a_queued_relay_runs_once_per_org_and_environment() {
 
         let executor = RelayExecutor {
             db: r.t.db.clone(),
-            queue: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            queue: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
         };
         let mut running = executor
             .execute(TaskAssignment {
@@ -1391,7 +1391,7 @@ async fn without_a_staging_branch_a_branch_pass_drains_quietly() {
 
         let executor = RelayExecutor {
             db: r.t.db.clone(),
-            queue: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            queue: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
         };
         let payload = RelayPayload {
             org_id: r.org(),

@@ -28,8 +28,8 @@ use sea_orm::{
 };
 
 /// The durable queue, as the composition hands it to the seeds.
-const QUEUE: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue =
-    &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+const QUEUE: &oxy_airconductor::task_queue::DurableTaskQueue =
+    &oxy_airconductor::task_queue::DurableTaskQueue;
 
 /// [`agentic_pipeline::scheduler::enqueue_health_eval`] through [`QUEUE`].
 pub(crate) async fn enqueue_health_eval(
@@ -835,7 +835,7 @@ async fn fired_preagg_run_is_picked_up_by_latency_worker() {
     let fired = tick_preagg_schedules(&db).await;
     assert!(fired >= 1, "at least this workspace's row fired");
 
-    let pending = agentic_runtime::crud::find_pending_global_runs(&db, Some(ws))
+    let pending = oxy_airconductor::crud::find_pending_global_runs(&db, Some(ws))
         .await
         .unwrap();
     assert_eq!(
@@ -1239,7 +1239,7 @@ async fn fired_health_run_is_picked_up_by_latency_worker() {
     // The seeded Global run must be returned by the latency worker's selection
     // (scoped to this workspace), with a non-`scope_owned` queued root task —
     // exactly what `find_pending_global_runs` keys off `task_id = run_id`.
-    let pending = agentic_runtime::crud::find_pending_global_runs(&db, Some(ws))
+    let pending = oxy_airconductor::crud::find_pending_global_runs(&db, Some(ws))
         .await
         .unwrap();
     assert_eq!(

@@ -6,13 +6,14 @@
 //! leaves that child live instead of failing the parent's rebuild. Pinned here
 //! after #4967's review found it had no test (domain AC1e-0c-1).
 //!
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(outcome_status_skip_test)'
+//!   cargo nextest run -p oxy-airconductor --test integration -E 'test(outcome_status_skip_test)'
 
 use std::sync::{Arc, Mutex};
 
 use agentic_core::task_queue::{OutcomeStatus, TaskStore};
-use agentic_runtime::crud;
-use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+use agentic_runtime::crud as run_crud;
+use oxy_airconductor::crud;
+use oxy_airconductor::task_queue::DurableTaskQueue;
 use sea_orm::DatabaseConnection;
 use tracing::field::{Field, Visit};
 use tracing::{Event, Level, Subscriber};
@@ -53,7 +54,7 @@ impl<S: Subscriber> Layer<S> for Capture {
 
 async fn child(db: &DatabaseConnection, parent: &str, n: u32) -> String {
     let id = format!("{parent}.{n}");
-    crud::insert_child_run(db, &id, parent, "c", "analytics", 0, None)
+    run_crud::insert_child_run(db, &id, parent, "c", "analytics", 0, None)
         .await
         .expect("insert child run");
     id
@@ -75,7 +76,7 @@ async fn an_unknown_outcome_status_is_skipped_with_a_warning() {
         return;
     };
     let parent = uuid::Uuid::new_v4().to_string();
-    crud::insert_run(
+    run_crud::insert_run(
         &db,
         &parent,
         "q",

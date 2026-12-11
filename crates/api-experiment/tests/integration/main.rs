@@ -49,7 +49,7 @@ mod workspace_ports;
 /// task queue (ac1f-5).
 pub(crate) fn queue()
 -> &'static dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction> {
-    &agentic_runtime::orchestrator::task_queue::DurableTaskQueue
+    &oxy_airconductor::task_queue::DurableTaskQueue
 }
 
 /// The experiment jobs' ports as `oxy-server` wires them (domain S3-3): its
@@ -58,7 +58,7 @@ fn experiment_ports() -> oxy_api_experiment::ports::ExperimentPorts {
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
             compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                oxy_airconductor::task_queue::DurableTaskQueue,
             )),
             dispatcher: crate::no_compiles::factory(),
             monitoring: crate::no_monitoring::adapters(),

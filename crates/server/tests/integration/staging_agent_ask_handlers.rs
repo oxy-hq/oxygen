@@ -257,7 +257,7 @@ fn a_production_ask_is_queued_for_a_driver_not_driven_here() {
             metadata[RUN_CALLER_KEY]["user_id"].is_string(),
             "who asked, for the driver to run it as: {metadata}"
         );
-        let entry = agentic_runtime::crud::get_queue_entry(&t.db, &run_id)
+        let entry = oxy_airconductor::crud::get_queue_entry(&t.db, &run_id)
             .await
             .unwrap()
             .expect("a queue entry");

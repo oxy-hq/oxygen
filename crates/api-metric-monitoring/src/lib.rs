@@ -222,7 +222,7 @@ mod tests {
         MetricMonitoringState {
             executors: crate::workspace_metric_executors::WorkspaceMetricExecutorsAdapter::port(
                 oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-                    agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                    oxy_airconductor::task_queue::DurableTaskQueue,
                 )),
                 crate::workspace_ports::local_duckdb(),
             ),

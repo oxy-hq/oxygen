@@ -266,7 +266,7 @@ impl WorkerHost for WorkerComposition {
         Ok(Box::new(WorkerRuntime::start(shutdown, worker_id).await?))
     }
 
-    fn dead_letter_ports(&self) -> fn() -> agentic_runtime::crud::DeadLetterPorts {
+    fn dead_letter_ports(&self) -> fn() -> oxy_airconductor::crud::DeadLetterPorts {
         crate::runtime_host::dead_letter_ports
     }
 

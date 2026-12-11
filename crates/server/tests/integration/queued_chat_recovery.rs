@@ -19,6 +19,7 @@ use agentic_pipeline::queued_run::{CHAT_RUN_KIND, INTERRUPTED_MESSAGE};
 use agentic_runtime::crud;
 use agentic_runtime::requester::Requester;
 use agentic_runtime::state::RuntimeState;
+use oxy_airconductor::crud as queue_crud;
 use oxy_api_custom_apps_agent::agent_ask::caller::CallerRunResolver;
 use serde_json::json;
 
@@ -149,7 +150,10 @@ async fn a_queued_chat_start_is_driven_by_whichever_driver_claims_it() {
         Requester::recorded(run.metadata.as_ref()).unwrap(),
         Some(who)
     );
-    let entry = crud::get_queue_entry(db, &run_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(db, &run_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "queued");
     assert_eq!(entry.spec["kind"], json!(CHAT_RUN_KIND));
 

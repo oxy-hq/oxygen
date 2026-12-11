@@ -128,7 +128,7 @@ pub(crate) fn scheduled_jobs() -> Vec<ScheduledJobDto> {
             name: "task_queue_retention",
             // Reflect the live (env-tunable) sweep cadence so the operator sees
             // the real interval, not a hardcoded guess.
-            interval_secs: agentic_runtime::background::RetentionConfig::from_env()
+            interval_secs: oxy_airconductor::background::RetentionConfig::from_env()
                 .interval
                 .as_secs(),
             description: "Prunes old terminal task-queue rows (completed/cancelled after OXY_TASK_QUEUE_RETENTION_DAYS, failed/dead after OXY_TASK_QUEUE_DEAD_RETENTION_DAYS) so internal-job history doesn't clutter the DB.",
@@ -151,11 +151,11 @@ pub async fn run_reaper(
 ) -> Result<Json<RunReaperResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_fleet(&scope)?;
-    let dead_letter = agentic_runtime::crud::DeadLetterPorts::new(
+    let dead_letter = oxy_airconductor::crud::DeadLetterPorts::new(
         std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
         observers,
     );
-    let transport = agentic_runtime::transport::DurableTransport::new(db, &dead_letter);
+    let transport = oxy_airconductor::transport::DurableTransport::new(db, &dead_letter);
     let rows_affected = transport.run_reaper().await.total();
     Ok(Json(RunReaperResponse { rows_affected }))
 }
@@ -173,13 +173,13 @@ pub struct RunRetentionResponse {
 pub async fn run_retention(scope: AdminScope) -> Result<Json<RunRetentionResponse>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_fleet(&scope)?;
-    let cfg = agentic_runtime::background::RetentionConfig::from_env();
+    let cfg = oxy_airconductor::background::RetentionConfig::from_env();
     // Retention deletes terminal queue rows; it ends no run, so nobody is told.
-    let dead_letter = agentic_runtime::crud::DeadLetterPorts::new(
+    let dead_letter = oxy_airconductor::crud::DeadLetterPorts::new(
         std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
         agentic_runtime::state::RunObservers::none(),
     );
-    let transport = agentic_runtime::transport::DurableTransport::new(db, &dead_letter);
+    let transport = oxy_airconductor::transport::DurableTransport::new(db, &dead_letter);
     let rows_deleted = transport
         .run_retention(cfg.completed_ttl, cfg.dead_ttl)
         .await;

@@ -243,6 +243,7 @@ oxy-access = { workspace = true }
 # `oxy-custom-apps` and `oxy-tenancy`, moved to `oxy-api-custom-apps`' group
 # beside the gate it tests: D6, 2026-11-27.)
 oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
 
 [lints]
 workspace = true

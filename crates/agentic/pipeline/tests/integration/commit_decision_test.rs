@@ -17,6 +17,7 @@ use agentic_automation::extension::{
 };
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{Database, DatabaseConnection};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -123,7 +124,7 @@ async fn seed_run(db: &DatabaseConnection) -> (String, AutomationRunState) {
 /// Enqueue a decision task row so tests can observe it being marked terminal.
 async fn seed_queue_row(db: &DatabaseConnection, task_id: &str, run_id: &str) {
     use agentic_core::delegation::TaskSpec;
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         task_id,
         run_id,
@@ -157,7 +158,7 @@ async fn run_task_status(db: &DatabaseConnection, run_id: &str) -> Option<String
 }
 
 async fn queue_status(db: &DatabaseConnection, task_id: &str) -> Option<String> {
-    crud::get_queue_entry(db, task_id)
+    queue_crud::get_queue_entry(db, task_id)
         .await
         .unwrap()
         .map(|m| m.queue_status)
@@ -655,7 +656,7 @@ async fn claim_as(db: &DatabaseConnection, task_id: &str, worker_id: &str) {
 }
 
 async fn queue_owner(db: &DatabaseConnection, task_id: &str) -> Option<String> {
-    crud::get_queue_entry(db, task_id)
+    queue_crud::get_queue_entry(db, task_id)
         .await
         .unwrap()
         .and_then(|m| m.worker_id)
@@ -752,7 +753,7 @@ async fn commit_from_a_stale_claim_of_the_same_worker_rolls_back() {
     let decision_task_id = run_id.clone();
     seed_queue_row(&db, &decision_task_id, &run_id).await;
     claim_as(&db, &decision_task_id, "holder").await;
-    let stale = crud::get_queue_entry(&db, &decision_task_id)
+    let stale = queue_crud::get_queue_entry(&db, &decision_task_id)
         .await
         .unwrap()
         .unwrap()
@@ -854,5 +855,5 @@ async fn commit_lands_for_the_worker_that_holds_the_claim() {
 static PORTS: std::sync::LazyLock<agentic_automation::extension::DecisionPorts> =
     std::sync::LazyLock::new(|| agentic_automation::extension::DecisionPorts {
         ledger: std::sync::Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
-        store: std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        store: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
     });

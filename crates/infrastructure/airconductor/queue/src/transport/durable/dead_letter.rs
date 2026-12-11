@@ -14,7 +14,7 @@ use agentic_core::transport::WorkerMessage;
 
 use super::DurableTransport;
 use crate::crud;
-use crate::orchestrator::entity::task_queue;
+use crate::entity::task_queue;
 
 impl DurableTransport {
     /// A deferral reached its ceiling and [`crud::defer_task`] moved the row

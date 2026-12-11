@@ -2,7 +2,7 @@
 
 use super::DurableTransport;
 use super::claims::fence;
-use crate::orchestrator::crud;
+use crate::crud;
 
 impl DurableTransport {
     /// End this process's claim on `task_id`, which is suspended for human

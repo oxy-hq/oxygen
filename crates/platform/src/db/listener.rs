@@ -49,7 +49,7 @@ use super::iam::generate_auth_token;
 
 /// Mints a fresh `tokio_postgres::Config` per (re)connect. Spelled out rather
 /// than imported so this crate stays agentic-free; it is the same type as
-/// `agentic_runtime::router::ListenerConfigFactory`.
+/// `oxy_airconductor::router::ListenerConfigFactory`.
 pub type ListenerConnectFactory = Arc<
     dyn Fn() -> Pin<Box<dyn Future<Output = Result<tokio_postgres::Config, String>> + Send>>
         + Send

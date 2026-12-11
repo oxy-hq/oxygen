@@ -15,8 +15,9 @@ use agentic_core::delegation::TaskSpec;
 use agentic_core::run_store::RunStore;
 use agentic_core::task_queue::QueueStatus;
 use agentic_runtime::crud;
-use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use agentic_runtime::run_store::DurableRunStore;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::task_queue::DurableTaskQueue;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 
 use super::integration_tests::test_db;
@@ -35,7 +36,7 @@ async fn queued_root(db: &DatabaseConnection) -> String {
         question: "q".into(),
         extra: None,
     };
-    crud::enqueue_task(db, &id, &id, None, &spec, None, TaskScope::Global)
+    queue_crud::enqueue_task(db, &id, &id, None, &spec, None, TaskScope::Global)
         .await
         .expect("enqueue");
     id
@@ -61,7 +62,7 @@ async fn every_queue_status_reads_as_the_direct_read() {
     let id = queued_root(&db).await;
     for status in QueueStatus::ALL {
         set_status(&db, &id, status.as_str()).await;
-        let direct = crud::get_queue_entry(&db, &id)
+        let direct = queue_crud::get_queue_entry(&db, &id)
             .await
             .unwrap()
             .expect("queue row")

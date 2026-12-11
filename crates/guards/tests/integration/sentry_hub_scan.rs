@@ -395,8 +395,9 @@ fn a_stream_carries_the_tag_only_when_it_is_bound() {
 /// Work that deliberately runs with no custom-app hub, and why. One entry
 /// per site, for the two source walks below.
 struct Unhubbed {
-    /// Relative to `crates/app` in the data-plane walk, to `crates/agentic`
-    /// in the agentic one.
+    /// Relative to `crates/app` in the data-plane walk, to `crates/` in the
+    /// agentic one (which walks `crates/agentic` and
+    /// `crates/infrastructure/airconductor`).
     file: &'static str,
     site: &'static str,
     why: &'static str,
@@ -1389,25 +1390,25 @@ impl AgenticSpawns {
 fn every_agentic_spawn_carries_a_hub() {
     const UNHUBBED_AGENTIC: &[Unhubbed] = &[
         Unhubbed {
-            file: "runtime/src/orchestrator/background.rs",
+            file: "infrastructure/airconductor/queue/src/background.rs",
             site: "start_with_options",
             why: "the reaper + health-probe loop `background::start` spawns once at boot: \
                   there is no request hub to inherit, and what it can capture is Oxy's \
                   own queue upkeep failing — a platform bug, which is what Sentry is for.",
         },
         Unhubbed {
-            file: "runtime/src/orchestrator/router/postgres.rs",
+            file: "infrastructure/airconductor/queue/src/router/postgres.rs",
             site: "start_with_options",
             why: "the LISTEN/NOTIFY listener loop the task router starts at boot.",
         },
         Unhubbed {
-            file: "runtime/src/orchestrator/router/postgres.rs",
+            file: "infrastructure/airconductor/queue/src/router/postgres.rs",
             site: "listen_once",
             why: "that listener's connection driver: it lives as long as the listen \
                   does and serves no request.",
         },
         Unhubbed {
-            file: "connector/src/postgres.rs",
+            file: "agentic/connector/src/postgres.rs",
             site: "ensure_client_connected",
             why: "the connection driver of the connector's memoized `Client`: it lives as \
                   long as that client does and serves no single request, so carrying the \
@@ -1416,7 +1417,7 @@ fn every_agentic_spawn_carries_a_hub() {
                   transaction-scoped and stays wrapped.)",
         },
         Unhubbed {
-            file: "connector/src/airhouse/mod.rs",
+            file: "agentic/connector/src/airhouse/mod.rs",
             site: "airhouse connection driver error",
             why: "the pgwire connection driver of an `AirhouseConnector`, spawned in \
                   `AirhouseConnector::new`. It lives as long as the connection, not a \
@@ -1433,21 +1434,25 @@ fn every_agentic_spawn_carries_a_hub() {
         },
     ];
 
-    let agentic_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../agentic");
+    // Two roots: the agentic crates, and Airconductor's (the queue left
+    // `agentic-runtime/src/orchestrator/` in AC1, and its spawns stay
+    // under this rule). Paths are relative to `crates/`.
+    let crates_root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut files = Vec::new();
-    rust_files(&agentic_root, &mut files);
+    rust_files(&crates_root.join("agentic"), &mut files);
+    rust_files(&crates_root.join("infrastructure/airconductor"), &mut files);
     files.sort();
 
     let mut walked = 0usize;
     let mut carried = 0usize;
     for path in files {
         let relative = path
-            .strip_prefix(&agentic_root)
+            .strip_prefix(&crates_root)
             .unwrap_or(&path)
             .to_string_lossy()
             .replace('\\', "/");
         // The wrappers themselves, and the tests that spawn bare on purpose.
-        if is_agentic_test_file(&relative) || relative == "core/src/hub_task.rs" {
+        if is_agentic_test_file(&relative) || relative == "agentic/core/src/hub_task.rs" {
             continue;
         }
         let Ok(raw) = fs::read_to_string(&path) else {
@@ -1469,7 +1474,7 @@ fn every_agentic_spawn_carries_a_hub() {
 
         assert!(
             exempt.len() <= spawns.detected,
-            "crates/agentic/{relative}: {} documented exemption(s) ({exempt_sites}) but only \
+            "crates/{relative}: {} documented exemption(s) ({exempt_sites}) but only \
              {} bare spawn site(s) — an exempted spawn was removed or wrapped. Delete its \
              `UNHUBBED_AGENTIC` entry: left behind, it would cover the next bare spawn \
              added to this file.",
@@ -1478,7 +1483,7 @@ fn every_agentic_spawn_carries_a_hub() {
         );
         assert!(
             spawns.all_carried(exempt.len()),
-            "crates/agentic/{relative}: {} bare spawn/blocking/thread site(s), but only {} \
+            "crates/{relative}: {} bare spawn/blocking/thread site(s), but only {} \
              `bind_current_hub` binding(s) and {} documented exemption(s) ({exempt_sites}) \
              to account for them.\n\n\
              Work spawned here drops the hub of the task that spawned it — for a \
@@ -1499,7 +1504,7 @@ fn every_agentic_spawn_carries_a_hub() {
             for entry in exempt {
                 assert!(
                     text.contains(entry.site),
-                    "crates/agentic/{relative}: exemption for `{}` no longer matches \
+                    "crates/{relative}: exemption for `{}` no longer matches \
                      anything in the file — it was documented as: {}",
                     entry.site,
                     entry.why,

@@ -5,25 +5,25 @@
 //! we don't accumulate background slots over time:
 //!
 //! 1. **Reaper.** Periodically calls
-//!    [`crate::orchestrator::crud::reap_stale_tasks`] to free tasks
+//!    [`crate::crud::reap_stale_tasks`] to free tasks
 //!    claimed by workers that died without cleanup (OOM, panic,
 //!    network partition, hung kernel). Without this, a single dead
 //!    worker permanently strands every task it held until the next
 //!    server restart triggers
-//!    [`crate::orchestrator::transport::DurableTransport::run_reaper`]
+//!    [`crate::transport::DurableTransport::run_reaper`]
 //!    as a one-shot pre-pass — which is what the system *used* to
 //!    rely on exclusively, and which silently lost work between
 //!    restarts.
 //!
 //! 2. **Matcher health probe.** Periodically fires a self-NOTIFY on
-//!    [`crate::orchestrator::router::HEALTH_PROBE_CHANNEL`] so every listener (on
+//!    [`crate::router::HEALTH_PROBE_CHANNEL`] so every listener (on
 //!    this instance and any peer) can observe that the LISTEN/NOTIFY
 //!    pipeline is end-to-end functional. Catches the failure mode
 //!    where the connection looks healthy (keepalive succeeds) but
 //!    server-side notification delivery has stalled. The router
 //!    records `last_probe_received_at` on every receipt and bumps the
-//!    process-wide [`crate::orchestrator::router::PROBES_RECEIVED`] /
-//!    [`crate::orchestrator::router::LAST_PROBE_RECEIVED_MILLIS`],
+//!    process-wide [`crate::router::PROBES_RECEIVED`] /
+//!    [`crate::router::LAST_PROBE_RECEIVED_MILLIS`],
 //!    which the worker's `/metrics` endpoint exports as
 //!    `oxy_router_last_probe_received_timestamp_seconds`. Alerting is a
 //!    staleness expression on that gauge in VictoriaMetrics. It used to
@@ -46,7 +46,7 @@ use sea_orm::DatabaseConnection;
 use tokio_util::sync::CancellationToken;
 
 use crate::crud;
-use crate::orchestrator::router::TaskRouter;
+use crate::router::TaskRouter;
 
 /// How often the reaper scans `agentic_task_queue` for stale claims.
 ///
@@ -274,7 +274,7 @@ async fn run_reaper_cycle(db: &DatabaseConnection, dead_letter: &crud::DeadLette
     match crud::reap_stale_tasks(db, dead_letter).await {
         Ok(outcome) => {
             // `TASKS_REQUEUED` / `TASKS_DEAD_LETTERED` are incremented inside
-            // `reap_stale_tasks` itself (see `orchestrator::crud::queue`), not
+            // `reap_stale_tasks` itself (see `crud::queue`), not
             // here — this is only one of four call sites that reach it.
             // Logging stays gated on `total() > 0` so the 30s loop doesn't
             // flood with "reaper cycle: 0 0" on the happy path.

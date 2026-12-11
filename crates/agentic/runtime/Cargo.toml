@@ -26,19 +26,6 @@ tracing = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
-# tokio-postgres is used by `router::postgres` for its dedicated
-# `LISTEN oxy_task_enqueued` connection. SeaORM doesn't expose the
-# notification stream — we need the raw `tokio_postgres::Client` to
-# call `notifications()` on the connection. Production code path only;
-# tests that use `NoopTaskRouter` don't depend on this client at all.
-tokio-postgres = { workspace = true }
-# rustls-backed TLS connector for the LISTEN connection. RDS requires TLS;
-# the same provider sqlx uses elsewhere keeps the trust-store story
-# uniform. `webpki-roots` supplies Mozilla CA bundle so we don't depend
-# on the OS trust store.
-tokio-postgres-rustls = { workspace = true }
-rustls = { workspace = true }
-webpki-roots = { workspace = true }
 futures = { workspace = true }
 dashmap = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
@@ -51,6 +38,13 @@ agentic-analytics = { path = "../analytics" }
 # `migrate_shared_test_db` — central-then-runtime migration ordering shared
 # with agentic-pipeline / agentic-airway fixtures. See oxy-test-utils::migration.
 oxy-test-utils = { workspace = true }
+# The queue (T1 beside this crate, AC1): the tests that stay here seed and
+# drive queue rows through it, and the worker's in-src tests use its
+# `LocalTransport`. A dev-dependency only: the runtime reaches the queue
+# through the agentic-core ports (rule `airconductor-below-runtime`).
+oxy-airconductor = { workspace = true }
+# A raw LISTEN connection for the notify-payload tests.
+tokio-postgres = { workspace = true }
 
 [lints]
 workspace = true

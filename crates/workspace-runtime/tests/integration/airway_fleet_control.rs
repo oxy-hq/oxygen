@@ -286,7 +286,7 @@ async fn a_start_on_a_diskless_replica_enqueues_a_run_for_the_worker_fleet() {
         .expect("run_id")
         .to_string();
 
-    let task = agentic_runtime::crud::get_queue_entry(&db, &run_id)
+    let task = oxy_airconductor::crud::get_queue_entry(&db, &run_id)
         .await
         .expect("queue lookup")
         .expect("the submit must leave a queued task behind");
@@ -331,7 +331,7 @@ async fn a_single_window_backfill_on_a_diskless_replica_enqueues_too() {
         .expect("run_id")
         .to_string();
 
-    let task = agentic_runtime::crud::get_queue_entry(&db, &run_id)
+    let task = oxy_airconductor::crud::get_queue_entry(&db, &run_id)
         .await
         .expect("queue lookup")
         .expect("queued task");

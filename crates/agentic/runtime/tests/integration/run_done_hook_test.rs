@@ -22,15 +22,15 @@ use agentic_runtime::lifecycle::notice_request::{
 use agentic_runtime::lifecycle::run_observers::{
     RunDoneObserver, RunFailureObserver, RunObservers, RunSuspendedObserver,
 };
-use agentic_runtime::orchestrator::transport::DurableTransport;
 use agentic_runtime::state::RuntimeState;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
+use oxy_airconductor::transport::DurableTransport;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::eviction_safety_test::test_db;
+use crate::queue_support::test_db;
 
 /// Generous: the machine running these is heavily loaded.
 const SETTLE: Duration = Duration::from_secs(30);

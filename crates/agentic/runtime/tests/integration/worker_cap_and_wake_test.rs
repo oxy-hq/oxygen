@@ -18,15 +18,16 @@ use agentic_core::delegation::{SuspendReason, TaskAssignment, TaskOutcome, TaskS
 use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::WorkerTransport;
 use agentic_runtime::crud;
-use agentic_runtime::orchestrator::transport::DurableTransport;
-use agentic_runtime::router::{PostgresTaskRouter, TaskRouter, noop_router};
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::router::{PostgresTaskRouter, TaskRouter, noop_router};
+use oxy_airconductor::transport::DurableTransport;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use tokio::sync::{Semaphore, mpsc};
 use tokio_util::sync::CancellationToken;
 
-use super::eviction_safety_test::test_db;
+use crate::queue_support::test_db;
 
 /// Generous: the machine running these is heavily loaded.
 const SETTLE: Duration = Duration::from_secs(30);
@@ -40,14 +41,14 @@ fn agent_spec() -> TaskSpec {
 }
 
 async fn enqueue(db: &DatabaseConnection, run_id: &str, task_id: &str) {
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         task_id,
         run_id,
         None,
         &agent_spec(),
         None,
-        crud::TaskScope::Scoped,
+        queue_crud::TaskScope::Scoped,
     )
     .await
     .unwrap();
@@ -343,7 +344,9 @@ where
 /// every attempt, because every attempt enqueues under A.
 #[tokio::test]
 async fn an_enqueue_for_another_root_does_not_wake_a_scoped_poller() {
-    let (url, db) = super::router_test::test_db().await.expect("test db");
+    let (url, db) = crate::queue_support::test_db_with_url()
+        .await
+        .expect("test db");
     let (router, cancel) = started_router(&url, &db).await;
     let b = seed_run(&db, "wake-b", 0).await;
     let mut waits = Vec::new();
@@ -363,7 +366,9 @@ async fn an_enqueue_for_another_root_does_not_wake_a_scoped_poller() {
 /// An enqueue of a child under root B wakes B's scoped poller.
 #[tokio::test]
 async fn an_enqueue_under_its_root_wakes_a_scoped_poller() {
-    let (url, db) = super::router_test::test_db().await.expect("test db");
+    let (url, db) = crate::queue_support::test_db_with_url()
+        .await
+        .expect("test db");
     let (router, cancel) = started_router(&url, &db).await;
     let b = seed_run(&db, "wake-own", 0).await;
     let child = format!("{b}.1");
@@ -379,7 +384,9 @@ async fn an_enqueue_under_its_root_wakes_a_scoped_poller() {
 /// trigger sends, or anything unparseable — wakes every scoped poller.
 #[tokio::test]
 async fn an_unattributable_notify_wakes_a_scoped_poller() {
-    let (url, db) = super::router_test::test_db().await.expect("test db");
+    let (url, db) = crate::queue_support::test_db_with_url()
+        .await
+        .expect("test db");
     let (router, cancel) = started_router(&url, &db).await;
     let b = format!("wake-legacy-{}", uuid::Uuid::new_v4());
     for payload in ["", "io_bound", "task:"] {
@@ -404,7 +411,9 @@ async fn an_unattributable_notify_wakes_a_scoped_poller() {
 /// An unscoped poller wakes for an enqueue under any root.
 #[tokio::test]
 async fn an_unscoped_poller_wakes_on_any_enqueue() {
-    let (url, db) = super::router_test::test_db().await.expect("test db");
+    let (url, db) = crate::queue_support::test_db_with_url()
+        .await
+        .expect("test db");
     let (router, cancel) = started_router(&url, &db).await;
     let a = seed_run(&db, "wake-any", 0).await;
     let waited = wake_time(&router, None, || enqueue(&db, &a, &a)).await;

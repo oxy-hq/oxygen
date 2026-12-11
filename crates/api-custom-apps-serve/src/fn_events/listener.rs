@@ -17,7 +17,7 @@
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
-use agentic_runtime::router::{ListenerConfigFactory, TlsVerification};
+use oxy_airconductor::router::{ListenerConfigFactory, TlsVerification};
 use oxy_shared::read_plane::{INVALIDATION_VERSION, Invalidation, NOTIFY_CHANNEL, Scope};
 use serde::Deserialize;
 use tokio::sync::watch;
@@ -265,7 +265,7 @@ async fn attach(
     BoxError,
 > {
     let (client, mut connection) =
-        agentic_runtime::router::connect_listener(factory, verification).await?;
+        oxy_airconductor::router::connect_listener(factory, verification).await?;
     // Notifications surface through the connection future's `poll_message`,
     // so the connection is driven here rather than spawned and forgotten.
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<String>();

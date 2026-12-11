@@ -17,9 +17,10 @@ use std::time::Duration;
 
 use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud;
-use agentic_runtime::crud::queue::TaskScope;
 use agentic_runtime::migration::RuntimeMigrator;
 use futures::StreamExt;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::crud::queue::TaskScope;
 use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};
 use sea_orm_migration::MigratorTrait;
 use tokio::sync::mpsc;
@@ -84,7 +85,7 @@ async fn root_of(db: &DatabaseConnection, task_id: &str) -> String {
 }
 
 async fn enqueue(db: &DatabaseConnection, task: &str, run: &str, parent: Option<&str>) {
-    crud::enqueue_task(db, task, run, parent, &spec(), None, TaskScope::Scoped)
+    queue_crud::enqueue_task(db, task, run, parent, &spec(), None, TaskScope::Scoped)
         .await
         .unwrap();
 }
@@ -252,6 +253,6 @@ async fn the_trigger_sets_it_on_every_insert_path(
         root,
         "the upsert's conflict path keeps it"
     );
-    crud::requeue_task(db, &c5, &spec()).await.unwrap();
+    queue_crud::requeue_task(db, &c5, &spec()).await.unwrap();
     assert_eq!(root_of(db, &c5).await, root, "requeue_task's raw INSERT");
 }

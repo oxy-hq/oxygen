@@ -12,10 +12,11 @@ use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_runtime::crud;
 use agentic_runtime::queue_reads::{self, ChildOutcomeStatus};
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
-use super::eviction_safety_test::test_db;
+use crate::queue_support::test_db;
 
 fn spec() -> TaskSpec {
     TaskSpec::Agent {
@@ -31,7 +32,7 @@ async fn queued_root(db: &DatabaseConnection, workspace: Uuid) -> String {
     crud::insert_run(db, &id, "q", None, "analytics", None, workspace)
         .await
         .expect("insert run");
-    crud::enqueue_task(db, &id, &id, None, &spec(), None, TaskScope::Global)
+    queue_crud::enqueue_task(db, &id, &id, None, &spec(), None, TaskScope::Global)
         .await
         .expect("enqueue");
     id
@@ -71,18 +72,18 @@ async fn outcome_statuses_match_the_crud_outcomes() {
     for (i, status) in ["done", "failed", "cancelled"].iter().enumerate() {
         let child = format!("{parent}-c{i}");
         run_row(&db, &child).await;
-        crud::insert_task_outcome(&db, &child, &parent, status, Some("a"))
+        queue_crud::insert_task_outcome(&db, &child, &parent, status, Some("a"))
             .await
             .expect("outcome");
     }
     let other_child = format!("{other}-c0");
     run_row(&db, &other_child).await;
-    crud::insert_task_outcome(&db, &other_child, &other, "done", None)
+    queue_crud::insert_task_outcome(&db, &other_child, &other, "done", None)
         .await
         .expect("outcome");
 
     for pid in [&parent, &other, &empty] {
-        let mut oracle: Vec<ChildOutcomeStatus> = crud::get_outcomes_for_parent(&db, pid)
+        let mut oracle: Vec<ChildOutcomeStatus> = queue_crud::get_outcomes_for_parent(&db, pid)
             .await
             .expect("crud outcomes")
             .into_iter()
@@ -132,7 +133,7 @@ async fn queue_status_matches_the_crud_queue_entry() {
     ids.push(format!("qr-missing-{}", Uuid::new_v4()));
 
     for id in &ids {
-        let oracle = crud::get_queue_entry(&db, id)
+        let oracle = queue_crud::get_queue_entry(&db, id)
             .await
             .expect("crud entry")
             .map(|m| m.queue_status);
@@ -176,7 +177,7 @@ async fn queue_stats_match_the_crud_queue_entries() {
     let mut entries = Vec::new();
     for id in &ids {
         entries.push(
-            crud::get_queue_entry(&db, id)
+            queue_crud::get_queue_entry(&db, id)
                 .await
                 .expect("crud entry")
                 .expect("row"),

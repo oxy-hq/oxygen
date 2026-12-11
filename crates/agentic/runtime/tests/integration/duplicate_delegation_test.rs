@@ -32,9 +32,10 @@ use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
 use agentic_runtime::state::RuntimeState;
-use agentic_runtime::transport::LocalTransport;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::transport::LocalTransport;
 use sea_orm::{Database, DatabaseConnection};
 use serde_json::json;
 use std::sync::Arc;
@@ -228,7 +229,7 @@ async fn spawning_a_heartbeat_retires_the_previous_one_for_that_task() {
         return;
     };
     let transport =
-        agentic_runtime::transport::DurableTransport::new(db, &crate::dead_letter_ports());
+        oxy_airconductor::transport::DurableTransport::new(db, &crate::dead_letter_ports());
     let interval = agentic_runtime::orchestrator::worker::HEARTBEAT_INTERVAL;
 
     let first = WorkerTransport::spawn_heartbeat(transport.as_ref(), "hb-task", 1, interval);
@@ -274,12 +275,12 @@ async fn fail_orphaned_claim_only_touches_this_process_claim() {
     let Some(db) = test_db().await else {
         return;
     };
-    let me = agentic_runtime::transport::process_worker_id();
+    let me = oxy_airconductor::transport::process_worker_id();
 
     // (a) A claim this process holds — terminated.
     let mine = seed_queued_task(&db).await;
     force_claim(&db, &mine, me).await;
-    let hit = crud::fail_orphaned_claim(&db, &mine).await.unwrap();
+    let hit = queue_crud::fail_orphaned_claim(&db, &mine).await.unwrap();
     assert_eq!(hit, 1, "our own abandoned claim must be failed");
     assert_eq!(queue_status_of(&db, &mine).await.as_deref(), Some("failed"));
 
@@ -288,7 +289,7 @@ async fn fail_orphaned_claim_only_touches_this_process_claim() {
     // elsewhere must not cancel the peer's live work.
     let peers = seed_queued_task(&db).await;
     force_claim(&db, &peers, "some-peer-worker").await;
-    let hit = crud::fail_orphaned_claim(&db, &peers).await.unwrap();
+    let hit = queue_crud::fail_orphaned_claim(&db, &peers).await.unwrap();
     assert_eq!(hit, 0, "a peer's claim must not be terminated");
     assert_eq!(
         queue_status_of(&db, &peers).await.as_deref(),
@@ -298,7 +299,9 @@ async fn fail_orphaned_claim_only_touches_this_process_claim() {
 
     // (c) A row still queued — untouched; whoever claims it next owns it.
     let pending = seed_queued_task(&db).await;
-    let hit = crud::fail_orphaned_claim(&db, &pending).await.unwrap();
+    let hit = queue_crud::fail_orphaned_claim(&db, &pending)
+        .await
+        .unwrap();
     assert_eq!(hit, 0, "a queued row is nobody's abandoned claim");
     assert_eq!(
         queue_status_of(&db, &pending).await.as_deref(),
@@ -327,7 +330,7 @@ async fn seed_queued_task(db: &DatabaseConnection) -> String {
     crud::insert_run(db, &run_id, "Q", None, "workflow", None, uuid::Uuid::nil())
         .await
         .unwrap();
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         &run_id,
         &run_id,
@@ -338,7 +341,7 @@ async fn seed_queued_task(db: &DatabaseConnection) -> String {
             extra: None,
         },
         None,
-        agentic_runtime::crud::queue::TaskScope::Scoped,
+        oxy_airconductor::crud::queue::TaskScope::Scoped,
     )
     .await
     .unwrap();
@@ -375,7 +378,7 @@ async fn force_claim(db: &DatabaseConnection, task_id: &str, worker: &str) {
 }
 
 async fn queue_status_of(db: &DatabaseConnection, task_id: &str) -> Option<String> {
-    crud::get_queue_entry(db, task_id)
+    queue_crud::get_queue_entry(db, task_id)
         .await
         .unwrap()
         .map(|q| q.queue_status)

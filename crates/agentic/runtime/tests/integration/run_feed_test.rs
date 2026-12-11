@@ -27,6 +27,7 @@
 //!   cargo nextest run -p agentic-runtime --test integration -E 'test(run_feed_test)'
 
 use agentic_runtime::crud;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use uuid::Uuid;
@@ -276,14 +277,14 @@ async fn task_in(db: &DatabaseConnection, run_id: &str, status: &str) {
         kind: "app_function".into(),
         payload: json!({}),
     };
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         &task_id,
         run_id,
         None,
         &spec,
         None,
-        crud::TaskScope::Scoped,
+        queue_crud::TaskScope::Scoped,
     )
     .await
     .expect("enqueue_task");

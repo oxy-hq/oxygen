@@ -220,13 +220,11 @@ fn airhouse_resolver(
     let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
         oxy_workspace_runtime::runtime_host::RuntimeHostParts {
             compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                oxy_airconductor::task_queue::DurableTaskQueue,
             )),
             dispatcher: std::sync::Arc::new(
                 crate::compile_dispatcher::OxyCompileDispatcherFactory {
-                    queue: std::sync::Arc::new(
-                        agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                    ),
+                    queue: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                 },
             ),
             monitoring: crate::no_monitoring::adapters(),
@@ -245,6 +243,6 @@ fn airhouse_resolver(
         airhouse,
         crate::preview_contexts::PreviewContextsAdapter::port(host),
         agentic_runtime::state::RunObservers::none(),
-        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
     ))
 }

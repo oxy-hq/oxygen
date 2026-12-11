@@ -27,6 +27,7 @@ use agentic_pipeline::scheduler::{ScheduleInput, create_schedule, run_schedule_n
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::DatabaseConnection;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -274,7 +275,7 @@ async fn a_stop_during_the_backoff_ends_the_run_without_another_attempt() {
     // The first attempt fails and its retry is parked behind the backoff.
     let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
     loop {
-        let entry = crud::get_queue_entry(&db, &run_id).await.unwrap();
+        let entry = queue_crud::get_queue_entry(&db, &run_id).await.unwrap();
         let waiting = entry.as_ref().is_some_and(|e| {
             e.queue_status == "queued"
                 && e.available_at > crud::now() + chrono::Duration::seconds(30)
@@ -309,7 +310,7 @@ async fn a_stop_during_the_backoff_ends_the_run_without_another_attempt() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
     assert_eq!(function.starts(&run_id), 1, "the waiting attempt never ran");
-    let entry = crud::get_queue_entry(&db, &run_id)
+    let entry = queue_crud::get_queue_entry(&db, &run_id)
         .await
         .unwrap()
         .expect("entry");

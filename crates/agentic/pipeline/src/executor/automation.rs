@@ -339,7 +339,7 @@ impl PipelineTaskExecutor {
         // an uninitialized cell is a *fact* that this process never built a
         // `DurableTransport` and so holds no claims at all, and minting an id
         // here would fabricate an owner that matches nothing.
-        let claim = match agentic_runtime::transport::process_worker_id_if_initialized() {
+        let claim = match oxy_airconductor::transport::process_worker_id_if_initialized() {
             Some(worker_id) => agentic_automation::extension::DecisionClaim::HeldBy {
                 worker_id: worker_id.to_string(),
                 claim_epoch,

@@ -35,9 +35,7 @@ pub(crate) static HOST: std::sync::LazyLock<oxy_workspace_runtime::runtime_host:
         oxy_workspace_runtime::runtime_host::RuntimeHost::new(
             oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                 compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                    std::sync::Arc::new(
-                        agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                    ),
+                    std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                 ),
                 dispatcher: crate::no_compiles::factory(),
                 monitoring: crate::no_monitoring::adapters(),
@@ -163,7 +161,7 @@ pub(crate) async fn create_sandbox(t: &Tenant, app_id: Uuid, handle: &str, plane
     use oxy_server::custom_apps_environments_door::custom_apps_sandboxes::ops;
     let on = ops::OnQueue {
         db: &t.db,
-        queue: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        queue: &oxy_airconductor::task_queue::DurableTaskQueue,
     };
     ops::create(on, &app, &environment, &t.guest())
         .await

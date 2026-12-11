@@ -25,6 +25,7 @@ use agentic_runtime::migration::RuntimeMigrator;
 use async_trait::async_trait;
 use entity::airway_source_config;
 use entity::workspaces::{self, WorkspaceStatus};
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{ActiveModelTrait, Database, DatabaseConnection, Set};
 use uuid::Uuid;
 
@@ -235,7 +236,7 @@ resources:
     );
 
     // ── queued TaskSpec::Airway ──────────────────────────────────────────
-    let entry = crud::get_queue_entry(&db, &run_id)
+    let entry = queue_crud::get_queue_entry(&db, &run_id)
         .await
         .expect("query queue")
         .expect("queue row exists");
@@ -366,7 +367,7 @@ resources:
 
     // `variables` still ride the queue spec, so the worker re-renders rather
     // than inheriting a pre-rendered document.
-    let entry = crud::get_queue_entry(&db, &run_id)
+    let entry = queue_crud::get_queue_entry(&db, &run_id)
         .await
         .expect("query queue")
         .expect("queue row exists");
@@ -869,7 +870,7 @@ resources:
     .await
     .expect("start_airway_run");
 
-    let entry = crud::get_queue_entry(&db, &run_id)
+    let entry = queue_crud::get_queue_entry(&db, &run_id)
         .await
         .expect("query queue")
         .expect("queue row exists");

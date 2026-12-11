@@ -81,6 +81,7 @@ migration = { workspace = true }
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 agentic-runtime = { workspace = true }
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
 agentic-pipeline = { workspace = true }
 oxy-cameras = { workspace = true }
 tempfile = { workspace = true }

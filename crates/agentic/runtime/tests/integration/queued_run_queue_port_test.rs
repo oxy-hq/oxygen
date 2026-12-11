@@ -14,9 +14,10 @@ use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_core::task_queue::QueueStatus;
 use agentic_runtime::crud;
-use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use agentic_runtime::queued_answer::close_if_undriven;
 use agentic_runtime::queued_run::{held_by_the_queue, started_on_the_queue};
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::task_queue::DurableTaskQueue;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 
 use super::integration_tests::test_db;
@@ -31,7 +32,7 @@ async fn queued_root(db: &DatabaseConnection, scope: TaskScope) -> String {
         question: "q".into(),
         extra: None,
     };
-    crud::enqueue_task(db, &id, &id, None, &spec, None, scope)
+    queue_crud::enqueue_task(db, &id, &id, None, &spec, None, scope)
         .await
         .expect("enqueue");
     id
@@ -49,7 +50,7 @@ async fn set_status(db: &DatabaseConnection, task_id: &str, status: &str) {
 
 /// What the two reads answered from the raw row, before the port.
 async fn direct(db: &DatabaseConnection, run_id: &str) -> (bool, bool) {
-    let entry = crud::get_queue_entry(db, run_id).await.unwrap();
+    let entry = queue_crud::get_queue_entry(db, run_id).await.unwrap();
     let started = entry.as_ref().is_some_and(|e| !e.scope_owned);
     let held = entry
         .as_ref()

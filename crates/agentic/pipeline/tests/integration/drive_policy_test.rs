@@ -25,6 +25,7 @@ use agentic_pipeline::recovery::{
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
@@ -44,7 +45,7 @@ async fn seed_global(db: &DatabaseConnection, ws: Uuid, source_type: &str) -> St
     crud::insert_run(db, &run_id, "Q", None, source_type, None, ws)
         .await
         .expect("insert run");
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         &run_id,
         &run_id,
@@ -260,7 +261,7 @@ async fn the_probe_and_the_gate_drive_the_same_runs() {
 
     // The probe: one unfiltered selection, split by the policy. Other tests
     // share this database, so keep only this test's workspaces.
-    let pending: Vec<_> = crud::find_pending_global_runs(&db, None)
+    let pending: Vec<_> = queue_crud::find_pending_global_runs(&db, None)
         .await
         .unwrap()
         .into_iter()
@@ -336,7 +337,7 @@ async fn seed_pipeline_whose_worker_died(db: &DatabaseConnection, ws: Uuid) -> S
         &run_id,
     )
     .await;
-    crud::claim_task_under_root(db, "oom-killed-worker", &run_id)
+    queue_crud::claim_task_under_root(db, "oom-killed-worker", &run_id)
         .await
         .unwrap()
         .expect("claim must succeed");
@@ -395,7 +396,7 @@ async fn a_deferring_node_leaves_a_reaped_pipeline_for_the_fleet_first() {
         row.attempt, 0,
         "the deferring node drove the pipeline in the same tick its reaper freed it"
     );
-    let queued = crud::get_queue_entry(&db, &pipeline)
+    let queued = queue_crud::get_queue_entry(&db, &pipeline)
         .await
         .unwrap()
         .expect("queue row");
@@ -529,7 +530,7 @@ async fn a_deferring_nodes_startup_pass_leaves_queued_work_for_the_fleet() {
         driven.contains(&unqueued),
         "the startup pass declined a root no other loop is guaranteed to see"
     );
-    let queued = crud::get_queue_entry(&db, &reaped)
+    let queued = queue_crud::get_queue_entry(&db, &reaped)
         .await
         .unwrap()
         .expect("queue row");

@@ -107,7 +107,7 @@ fn working_copy() -> tempfile::TempDir {
 async fn compile_staging(db: &DatabaseConnection, ws: Uuid, root: &std::path::Path) {
     let worker = CompileWorker::new(
         Arc::new(db.clone()),
-        Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
         Arc::new(PreviewsChangeCheck),
         Arc::new(NoCompiledConfig),
         oxy_feature_flags::port(),

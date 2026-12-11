@@ -119,7 +119,7 @@ pub async fn platform_now(db: &impl ConnectionTrait) -> Result<DateTime<Utc>, Db
 /// - a worker heartbeats its claimed task every 15 s
 ///   (`crates/agentic/runtime/src/orchestrator/worker.rs:66`); a task is
 ///   enqueued with a 60 s visibility timeout and `max_claims = 3`
-///   (`crates/agentic/runtime/src/orchestrator/crud/queue.rs:117,120`);
+///   (`crates/infrastructure/airconductor/queue/src/crud/queue.rs:117,120`);
 /// - the reaper, every 30 s (`orchestrator/background.rs:60`, its loop
 ///   spawned at `:192`, calling `reap_stale_tasks` at `:267`), puts a
 ///   claimed task whose heartbeat is older than that back to `queued`

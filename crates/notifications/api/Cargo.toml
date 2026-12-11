@@ -85,6 +85,7 @@ oxy-test-utils = { workspace = true }      # the harness takes its Postgres from
 # The integration fixture moves an app's pointers (`environments::record_move`),
 # and the tests hand the live-builds port's implementation in.
 oxy-custom-apps = { workspace = true }
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
 
 [lints]
 workspace = true

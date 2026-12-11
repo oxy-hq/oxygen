@@ -27,8 +27,8 @@ use super::{
     DurableTransport, is_pool_acquire_failure, is_shutting_down, pool_starvation_backoff,
     shutdown_signal,
 };
-use crate::orchestrator::crud;
-use crate::orchestrator::entity::task_queue;
+use crate::crud;
+use crate::entity::task_queue;
 
 /// What one pass of the loop decided.
 enum Step {

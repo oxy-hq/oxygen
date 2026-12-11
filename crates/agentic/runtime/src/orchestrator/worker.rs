@@ -506,10 +506,10 @@ impl Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::orchestrator::transport::LocalTransport;
     use agentic_core::delegation::TaskSpec;
     use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
     use async_trait::async_trait;
+    use oxy_airconductor::transport::LocalTransport;
     use serde_json::json;
 
     /// Helper: coordinator-side trait reference.
@@ -1201,11 +1201,11 @@ mod tests {
 #[cfg(test)]
 mod heartbeat_lifetime_tests {
     use super::*;
-    use crate::orchestrator::transport::LocalTransport;
     use agentic_core::delegation::{ClaimEpoch, SuspendReason, TaskSpec};
     use agentic_core::human_input::SuspendedRunData;
     use agentic_core::transport::{CoordinatorTransport, TransportError, WorkerTransport};
     use async_trait::async_trait;
+    use oxy_airconductor::transport::LocalTransport;
     use std::collections::HashMap;
     use std::sync::Mutex;
     use std::time::Duration;

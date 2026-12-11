@@ -51,7 +51,7 @@ use crate::common::{Schema, test_db_with};
 pub(crate) fn on_queue(db: &DatabaseConnection) -> OnQueue<'_> {
     OnQueue {
         db,
-        queue: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        queue: &oxy_airconductor::task_queue::DurableTaskQueue,
     }
 }
 
@@ -126,7 +126,7 @@ impl Fx {
         .expect("a compile task stores");
         let task = OxyCompileDispatcher::new(
             Arc::new(self.db.clone()),
-            Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
         )
         .dispatch(&agentic_runtime::compile_dispatch::TaskAssignment {
             task_id: "test-task".into(),
@@ -291,7 +291,7 @@ async fn a_working_copy_compile_is_still_refused_on_a_worker() {
         owner_user_id: None,
         from_git: false,
     };
-    agentic_runtime::crud::enqueue_task(
+    oxy_airconductor::crud::enqueue_task(
         &fx.db,
         &working_copy,
         &working_copy,

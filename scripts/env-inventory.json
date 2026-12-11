@@ -194,7 +194,7 @@
   "OXY_STDERR_CAPTURE": {"kind": "deployment", "default": "on", "gates": "`off`/`false`/`0` stops rewriting stray stderr lines into JSON in the JSON log format."},
   "OXY_TASK_QUEUE_DEAD_RETENTION_DAYS": {"kind": "deployment", "default": "30", "gates": "How long dead tasks stay in `agentic_task_queue`."},
   "OXY_TASK_QUEUE_RETENTION_DAYS": {"kind": "deployment", "default": "7", "gates": "How long completed tasks stay in `agentic_task_queue`."},
-  "OXY_TASK_QUEUE_RETENTION_INTERVAL_SECS": {"kind": "deployment", "default": "see `orchestrator::background`", "gates": "How often the task-queue retention sweep runs."},
+  "OXY_TASK_QUEUE_RETENTION_INTERVAL_SECS": {"kind": "deployment", "default": "see `oxy_airconductor::background`", "gates": "How often the task-queue retention sweep runs."},
   "OXY_TOAST_BASE_URL": {"kind": "deployment", "default": "https://ws-api.toasttab.com", "gates": "The Toast API the reconcile source calls when the workspace's `reconcile.yml` names no base URL."},
   "OXY_UPDATE_GOLDEN": {"kind": "developer", "default": "unset", "gates": "`1` rewrites the env-policy golden files instead of comparing against them."},
   "OXY_VAPID_PRIVATE_KEY": {"kind": "deployment", "default": "unset (web push skipped)", "gates": "Web Push: the VAPID private key (PKCS#8 PEM). All three VAPID vars or none."},

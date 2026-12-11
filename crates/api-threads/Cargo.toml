@@ -35,6 +35,7 @@ oxy-exec-types = { workspace = true }
 oxy-platform = { workspace = true }
 # Deleting a thread refuses while a run is live on it (`thread_has_live_run`).
 agentic-runtime = { workspace = true }
+oxy-airconductor = { workspace = true }  # the LISTEN helper (`router::connect_listener`; AC1)
 # The queue executors (`chat_run`, `memory_merge`, up from
 # oxy-workspace-runtime in depth E6 4/5): the queued-run sequence
 # (`queued_run::attempt`) and the analytics driver port they start and merge

@@ -304,6 +304,7 @@ AREAS = [
     ("crates/app/src/server/api/schedules.rs",            "Schedules & automation runs"),
     ("crates/app/src/server/api/automation.rs",           "Schedules & automation runs"),
     ("crates/agentic/runtime",                            "Agentic runtime / task queue"),
+    ("crates/infrastructure/airconductor",                "Agentic runtime / task queue"),
     ("crates/agentic/core",                               "Agentic FSM core"),
     ("crates/agentic/pipeline",                           "Agentic pipeline facade"),
     ("crates/agentic/http",                               "Agentic transport"),

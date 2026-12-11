@@ -88,5 +88,5 @@ pub(crate) static DECISION_PORTS: std::sync::LazyLock<
     agentic_automation::extension::DecisionPorts,
 > = std::sync::LazyLock::new(|| agentic_automation::extension::DecisionPorts {
     ledger: Arc::new(agentic_runtime::run_ledger::DurableRunLedger),
-    store: Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+    store: Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
 });

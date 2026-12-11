@@ -2,9 +2,9 @@
 //! rollback where the app asks for one.
 
 use agentic_core::delegation::{TaskOutcome, TaskSpec};
-use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use entity::org_members::{self, OrgRole};
 use entity::{notifications, users};
+use oxy_airconductor::task_queue::DurableTaskQueue;
 use oxy_api_custom_apps_build_checks::PRODUCTION_FAILED_KIND;
 use oxy_api_custom_apps_build_checks::production::failed::{ProductionFailedTask, enqueue};
 use oxy_api_custom_apps_build_checks::production::followup::run_guarded;

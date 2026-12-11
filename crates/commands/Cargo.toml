@@ -26,6 +26,7 @@ dev-tools = ["dep:clap"]
 [dependencies]
 # `drivers`: the global driver's loops, the startup pass and the shutdown hooks.
 agentic-runtime = { workspace = true }
+oxy-airconductor = { workspace = true }  # the queue, its transports and sweeps (the composition; AC1)
 # The task vocabulary the drivers name (`TaskRouter`, the `*_SOURCE_TYPE` constants).
 agentic-core = { workspace = true }
 # The workspace surface a scheduled automation reads (`WorkspaceContext`), one

@@ -33,7 +33,7 @@ oxy-platform = { workspace = true }             # ProcessPlatformDb, the master 
 oxy-observability = { workspace = true }        # the serving SLI and the client-error sink
 oxy-telemetry = { workspace = true }            # metrics, the request span, the custom-app Sentry marker
 oxy-shared = { workspace = true }               # RouteRoleDecl, the read-plane vocabulary
-agentic-runtime = { workspace = true }          # the task router's LISTEN connection settings (tail, read plane)
+oxy-airconductor = { workspace = true }  # the LISTEN helper (`router::connect_listener`; AC1)
 entity = { workspace = true }
 
 async-trait = { workspace = true }

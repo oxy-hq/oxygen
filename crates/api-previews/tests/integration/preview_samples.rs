@@ -210,7 +210,7 @@ async fn a_sample_is_refused_or_queued_by_the_submit_rules() {
         metadata["trigger"], "preview",
         "workspace health never counts it"
     );
-    let queued = agentic_runtime::crud::get_queue_entry(&fx.db, &run_id)
+    let queued = oxy_airconductor::crud::get_queue_entry(&fx.db, &run_id)
         .await
         .unwrap()
         .expect("queued");
@@ -251,14 +251,12 @@ async fn no_scoped_writer_refuses_the_sample_and_writes_nothing() {
             oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                     compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                        std::sync::Arc::new(
-                            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                        ),
+                        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                     ),
                     dispatcher: std::sync::Arc::new(
                         crate::compile_dispatcher::OxyCompileDispatcherFactory {
                             queue: std::sync::Arc::new(
-                                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                                oxy_airconductor::task_queue::DurableTaskQueue,
                             ),
                         },
                     ),

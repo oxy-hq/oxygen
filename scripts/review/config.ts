@@ -368,7 +368,12 @@ export const LENSES: readonly Lens[] = [
     prompt: "lens-compile-boundary.md",
     paths: ["crates/oxy-compile/**"],
     patch: /ConfigManager::resolve_|\bread_to_string\(|\bworkspace_path\(\)|\.ya?ml"/,
-    patchPaths: [...SERVER, "crates/agentic/**", "crates/commands/src/workspace_creator.rs"]
+    patchPaths: [
+      ...SERVER,
+      "crates/agentic/**",
+      "crates/infrastructure/airconductor/**",
+      "crates/commands/src/workspace_creator.rs"
+    ]
   },
   {
     id: "task-spec",
@@ -408,7 +413,7 @@ export const LENSES: readonly Lens[] = [
   {
     id: "architecture",
     prompt: "lens-architecture.md",
-    paths: ["**/Cargo.toml", "crates/agentic/**"]
+    paths: ["**/Cargo.toml", "crates/agentic/**", "crates/infrastructure/airconductor/**"]
   }
 ];
 

@@ -9,7 +9,7 @@ use sea_orm::sea_query::OnConflict;
 use sea_orm::{ActiveValue::*, ColumnTrait, DbErr, EntityTrait, QueryFilter};
 
 use super::now;
-use crate::orchestrator::entity::task_outcome;
+use crate::entity::task_outcome;
 
 /// Atomically record a child task's outcome. This is the **single source of
 /// truth** for whether a child has completed and what it returned. Written

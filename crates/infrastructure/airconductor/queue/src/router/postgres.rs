@@ -644,7 +644,7 @@ async fn run_listener(
                 // process (Ctrl-C in local/dev), so a lost listener is
                 // expected, not a signal — downgrade to debug so a clean
                 // shutdown stays quiet.
-                if crate::orchestrator::transport::is_shutting_down() {
+                if crate::transport::is_shutting_down() {
                     tracing::debug!(
                         target: "router.reconnect",
                         reason = %exit,

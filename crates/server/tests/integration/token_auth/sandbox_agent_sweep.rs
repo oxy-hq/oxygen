@@ -65,7 +65,7 @@ async fn a_token_ended_event_shows_each_org_only_its_own_sandboxes() {
     let due = DateTime::<Utc>::from(revoked_at) + token_ended::grace() + Duration::seconds(1);
     let on = oxy_api_custom_apps_environments::custom_apps_sandboxes::ops::OnQueue {
         db: &fx.db,
-        queue: &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        queue: &oxy_airconductor::task_queue::DurableTaskQueue,
     };
     let queued = sweep((on, crate::token_audit()), due).await.expect("sweep");
     let left = entity::app_environments::Entity::find()

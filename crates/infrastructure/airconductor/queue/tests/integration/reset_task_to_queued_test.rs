@@ -4,11 +4,12 @@
 //! was reaped, so the caller falls back to a fresh clone-reseed.
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(reset_task_to_queued_test)'
+//!   cargo nextest run -p oxy-airconductor --test integration -E 'test(reset_task_to_queued_test)'
 
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud;
+use agentic_runtime::crud as run_crud;
 use agentic_runtime::migration::RuntimeMigrator;
+use oxy_airconductor::crud;
 use sea_orm::{ConnectionTrait, Database, DatabaseBackend, DatabaseConnection, Statement};
 
 /// Guards migrations so they run exactly once across the binary's parallel
@@ -53,7 +54,7 @@ async fn queue_col(db: &DatabaseConnection, task_id: &str, col: &str) -> Option<
 
 async fn seed_airway_task(db: &DatabaseConnection) -> String {
     let run_id = format!("aw-reset-{}", uuid::Uuid::new_v4());
-    crud::insert_run(db, &run_id, "Q", None, "airway", None, uuid::Uuid::nil())
+    run_crud::insert_run(db, &run_id, "Q", None, "airway", None, uuid::Uuid::nil())
         .await
         .unwrap();
     // An airway root enqueues with task_id == run_id. The spec is irrelevant to
@@ -175,17 +176,19 @@ async fn reset_run_for_retry_clears_terminal_error() {
         return;
     };
     let run_id = format!("aw-rrfr-{}", uuid::Uuid::new_v4());
-    crud::insert_run(&db, &run_id, "Q", None, "airway", None, uuid::Uuid::nil())
+    run_crud::insert_run(&db, &run_id, "Q", None, "airway", None, uuid::Uuid::nil())
         .await
         .unwrap();
     // Fail it: sets task_status=failed + error_message.
-    crud::update_run_failed(&db, &run_id, "boom").await.unwrap();
-    let failed = crud::get_run(&db, &run_id).await.unwrap().unwrap();
+    run_crud::update_run_failed(&db, &run_id, "boom")
+        .await
+        .unwrap();
+    let failed = run_crud::get_run(&db, &run_id).await.unwrap().unwrap();
     assert_eq!(failed.task_status.as_deref(), Some("failed"));
     assert_eq!(failed.error_message.as_deref(), Some("boom"));
 
-    crud::reset_run_for_retry(&db, &run_id).await.unwrap();
-    let reset = crud::get_run(&db, &run_id).await.unwrap().unwrap();
+    run_crud::reset_run_for_retry(&db, &run_id).await.unwrap();
+    let reset = run_crud::get_run(&db, &run_id).await.unwrap().unwrap();
     assert_eq!(
         reset.task_status.as_deref(),
         Some("running"),
@@ -215,29 +218,39 @@ async fn reset_run_for_retry_zeroes_the_recovery_budget() {
         return;
     };
     let run_id = format!("aw-budget-{}", uuid::Uuid::new_v4());
-    crud::insert_run(&db, &run_id, "Q", None, "airway", None, uuid::Uuid::nil())
+    run_crud::insert_run(&db, &run_id, "Q", None, "airway", None, uuid::Uuid::nil())
         .await
         .unwrap();
 
     // Spend the whole budget the way recovery does.
     for expected in 1..=4 {
-        let attempt = crud::increment_attempt(&db, &run_id).await.unwrap();
+        let attempt = run_crud::increment_attempt(&db, &run_id).await.unwrap();
         assert_eq!(
             attempt, expected,
             "increment_attempt must return the NEW value"
         );
     }
     assert_eq!(
-        crud::get_run(&db, &run_id).await.unwrap().unwrap().attempt,
+        run_crud::get_run(&db, &run_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .attempt,
         4,
         "budget should be exhausted before the retry"
     );
 
-    crud::update_run_failed(&db, &run_id, "boom").await.unwrap();
-    crud::reset_run_for_retry(&db, &run_id).await.unwrap();
+    run_crud::update_run_failed(&db, &run_id, "boom")
+        .await
+        .unwrap();
+    run_crud::reset_run_for_retry(&db, &run_id).await.unwrap();
 
     assert_eq!(
-        crud::get_run(&db, &run_id).await.unwrap().unwrap().attempt,
+        run_crud::get_run(&db, &run_id)
+            .await
+            .unwrap()
+            .unwrap()
+            .attempt,
         0,
         "a user retry must hand the run a FULL recovery budget back; leaving \
          `attempt` at 4 makes the next recovery exceed it and dead-letter a run \

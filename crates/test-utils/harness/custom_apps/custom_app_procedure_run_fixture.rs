@@ -239,9 +239,7 @@ pub(crate) async fn driver_platform() -> (Arc<OxyProjectContext>, tempfile::Temp
             &oxy_workspace_runtime::runtime_host::RuntimeHost::new(
                 oxy_workspace_runtime::runtime_host::RuntimeHostParts {
                     compile: oxy_compile_runtime::reconcile::enqueue::compile_host(
-                        std::sync::Arc::new(
-                            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-                        ),
+                        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
                     ),
                     dispatcher: crate::no_compiles::factory(),
                     monitoring: crate::no_monitoring::adapters(),
@@ -261,7 +259,7 @@ pub(crate) async fn driver_platform() -> (Arc<OxyProjectContext>, tempfile::Temp
 }
 
 pub(crate) async fn queue_status(db: &DatabaseConnection, run_id: &str) -> Option<String> {
-    agentic_runtime::crud::get_queue_entry(db, run_id)
+    oxy_airconductor::crud::get_queue_entry(db, run_id)
         .await
         .expect("queue lookup")
         .map(|entry| entry.queue_status)

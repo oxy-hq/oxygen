@@ -4,7 +4,7 @@ use agentic_core::airconductor::HEARTBEAT_INTERVAL;
 use agentic_core::transport::{TransportError, WorkerTransport};
 
 use super::DurableTransport;
-use crate::orchestrator::crud;
+use crate::crud;
 
 impl DurableTransport {
     /// Hold the `queued` task `task_id` as this process's claim, and start the

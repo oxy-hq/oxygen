@@ -66,7 +66,7 @@ async fn queued_row(db: &DatabaseConnection) -> Uuid {
         kind: PROCEDURE_RUN_KIND.to_string(),
         payload: serde_json::json!({}),
     };
-    agentic_runtime::crud::enqueue_task(
+    oxy_airconductor::crud::enqueue_task(
         db,
         &task_id,
         &task_id,
@@ -253,7 +253,7 @@ async fn poll(db: &DatabaseConnection, run_id: Uuid) -> proc_run::Model {
     reconcile_abandoned(
         db,
         &agentic_runtime::run_store::DurableRunStore::new(std::sync::Arc::new(
-            agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            oxy_airconductor::task_queue::DurableTaskQueue,
         )),
         row(db, run_id).await,
     )
@@ -277,7 +277,7 @@ async fn a_run_failed_under_a_driver_that_holds_it_is_left_running() {
     let id = queued_row(&db).await;
     let task_id = id.to_string();
 
-    let claimed = agentic_runtime::crud::claim_task_under_root(&db, WORKER, &task_id)
+    let claimed = oxy_airconductor::crud::claim_task_under_root(&db, WORKER, &task_id)
         .await
         .expect("claim")
         .expect("the run's entry is claimable");
@@ -294,7 +294,7 @@ async fn a_run_failed_under_a_driver_that_holds_it_is_left_running() {
     assert_eq!(polled.error_code, None);
 
     assert!(
-        agentic_runtime::crud::release_claim(&db, &task_id, WORKER, None)
+        oxy_airconductor::crud::release_claim(&db, &task_id, WORKER, None)
             .await
             .expect("release"),
         "the claim goes back to the queue"
@@ -318,11 +318,11 @@ async fn a_failed_run_nothing_holds_is_closed_as_orphaned() {
     };
     let id = queued_row(&db).await;
     let task_id = id.to_string();
-    agentic_runtime::crud::claim_task_under_root(&db, WORKER, &task_id)
+    oxy_airconductor::crud::claim_task_under_root(&db, WORKER, &task_id)
         .await
         .expect("claim")
         .expect("the run's entry is claimable");
-    agentic_runtime::crud::fail_queue_task(&db, &task_id, WORKER, None)
+    oxy_airconductor::crud::fail_queue_task(&db, &task_id, WORKER, None)
         .await
         .expect("the driver gives the task up");
     fail_as_the_boot_sweep_does(&db, id).await;

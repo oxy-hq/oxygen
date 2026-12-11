@@ -149,7 +149,7 @@ mod tests {
         use tower::ServiceExt;
 
         let router = public_routes(oxy_compile_runtime::reconcile::enqueue::compile_host(
-            std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
         ));
         for (uri, want) in [
             ("/webhooks/github", StatusCode::METHOD_NOT_ALLOWED),

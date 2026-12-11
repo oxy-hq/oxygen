@@ -47,9 +47,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use agentic_core::task_router::TaskRouter;
-use agentic_runtime::crud::DeadLetterPorts;
 use async_trait::async_trait;
 use axum::Router;
+use oxy_airconductor::crud::DeadLetterPorts;
 use oxy_platform::db::{DatabaseAuthMode, IamConfig};
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
@@ -103,7 +103,7 @@ const DEFAULT_RECOVERY_INTERVAL_SECS: u64 = 30;
 // constant back.
 const _: () = assert!(
     Duration::from_secs(DEFAULT_RECOVERY_INTERVAL_SECS).as_nanos()
-        >= agentic_runtime::background::REAPER_INTERVAL.as_nanos(),
+        >= oxy_airconductor::background::REAPER_INTERVAL.as_nanos(),
     "DEFAULT_RECOVERY_INTERVAL_SECS must stay >= REAPER_INTERVAL. Update these \
      four before changing it: the terminationGracePeriodSeconds bullet's \
      `reachable when` table and both `graceful shutdown takes...` \
@@ -427,7 +427,7 @@ pub async fn run_worker(
     // `claimed -> queued`, which fires the queue's NOTIFY trigger and wakes
     // this process's own workers; without this gate they re-claim what we just
     // released and the process exits holding it with the budget charged.
-    agentic_runtime::transport::begin_shutdown();
+    oxy_airconductor::transport::begin_shutdown();
 
     shutdown.cancel();
     recovery_alive.store(false, std::sync::atomic::Ordering::Relaxed);
@@ -566,7 +566,7 @@ async fn release_queue_claims(db: &sea_orm::DatabaseConnection) {
     // one in a process that never built a `DurableTransport` and issue a
     // guaranteed-zero-row UPDATE against a database that may be exactly what
     // is making shutdown slow. `None` means this process never claimed.
-    let Some(worker_id) = agentic_runtime::transport::process_worker_id_if_initialized() else {
+    let Some(worker_id) = oxy_airconductor::transport::process_worker_id_if_initialized() else {
         return;
     };
 
@@ -583,7 +583,7 @@ async fn release_queue_claims(db: &sea_orm::DatabaseConnection) {
         // becomes visible to the global claim path instead of waiting for a
         // process restart — see `mark_released_roots_global`'s doc comment
         // for why this is gated to `workflow`/`airway` and roots only.
-        match agentic_runtime::crud::mark_released_roots_global(db, worker_id).await {
+        match oxy_airconductor::crud::mark_released_roots_global(db, worker_id).await {
             Ok(0) => {}
             Ok(marked) => tracing::info!(
                 target: "worker.recovery",
@@ -603,7 +603,7 @@ async fn release_queue_claims(db: &sea_orm::DatabaseConnection) {
         // Drained rather than released once: a claim in flight when the
         // shutdown gate closed can land after the first pass. Bounded at 3
         // passes, stopping on the first empty one.
-        match agentic_runtime::crud::drain_claims_for_worker(db, worker_id).await {
+        match oxy_airconductor::crud::drain_claims_for_worker(db, worker_id).await {
             Ok(0) => {}
             Ok(released) => tracing::info!(
                 target: "worker.recovery",
@@ -717,12 +717,12 @@ async fn tick_once(
     dead_letter_ports: fn() -> DeadLetterPorts,
     interval: Duration,
 ) {
-    if interval >= agentic_runtime::background::REAPER_INTERVAL {
+    if interval >= oxy_airconductor::background::REAPER_INTERVAL {
         // Background reaper already runs at >= the same cadence; calling
         // it again here just duplicates writes against agentic_task_queue.
         return;
     }
-    let transport = agentic_runtime::transport::DurableTransport::with_router(
+    let transport = oxy_airconductor::transport::DurableTransport::with_router(
         db.clone(),
         router.clone(),
         None,

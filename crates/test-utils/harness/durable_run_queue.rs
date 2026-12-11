@@ -15,9 +15,7 @@ use agentic_runtime::run_queue::DurableRunQueue;
 /// A static, not a function, so a call site reads `&*RUN_QUEUE` where it read
 /// the unit struct's path.
 pub(crate) static RUN_QUEUE: LazyLock<DurableRunQueue> = LazyLock::new(|| {
-    DurableRunQueue::new(Arc::new(
-        agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
-    ))
+    DurableRunQueue::new(Arc::new(oxy_airconductor::task_queue::DurableTaskQueue))
 });
 
 /// [`RUN_QUEUE`] as the shared handle a state or a port bundle holds.

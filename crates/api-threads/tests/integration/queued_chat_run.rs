@@ -31,6 +31,7 @@ use agentic_pipeline::platform::{PlatformContext, Requester};
 use agentic_pipeline::queued_run::INTERRUPTED_MESSAGE;
 use agentic_pipeline::run_execution::begin_execution;
 use agentic_runtime::crud;
+use oxy_airconductor::crud as queue_crud;
 use oxy_api_threads::chat_run::prepare;
 use oxy_authz::WorkspaceRole;
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
@@ -591,7 +592,10 @@ async fn only_a_workflow_started_for_a_requester_off_any_branch_is_queued() {
     let run_id = body["run_id"].as_str().expect("run_id");
     let run = crud::get_run(&f.db, run_id).await.unwrap().unwrap();
     assert_eq!(Requester::recorded(run.metadata.as_ref()).unwrap(), None);
-    let entry = crud::get_queue_entry(&f.db, run_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&f.db, run_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(entry.scope_owned, "driven by the request's own coordinator");
 }
 
@@ -613,7 +617,10 @@ async fn with_queued_starts_off_a_members_workflow_keeps_its_own_coordinator() {
     let run_id = body["run_id"].as_str().expect("run_id");
     let run = crud::get_run(&f.db, run_id).await.unwrap().unwrap();
     assert_eq!(Requester::recorded(run.metadata.as_ref()).unwrap(), None);
-    let entry = crud::get_queue_entry(&f.db, run_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&f.db, run_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(entry.scope_owned, "driven by the request's own coordinator");
     assert!(
         state.cancel_txs.contains_key(run_id),
@@ -655,12 +662,15 @@ async fn a_cancel_closes_a_never_claimed_workflow_and_leaves_a_claimed_one_to_it
     let run = crud::get_run(db, &run_id).await.unwrap().unwrap();
     assert_eq!(run.task_status.as_deref(), Some("cancelled"));
     assert!(run.cancel_requested_at.is_some());
-    let entry = crud::get_queue_entry(db, &run_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(db, &run_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "cancelled");
     assert!(
         !agentic_pipeline::queued_run::held_by_the_queue(
             db,
-            &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            &oxy_airconductor::task_queue::DurableTaskQueue,
             &run_id
         )
         .await
@@ -669,7 +679,7 @@ async fn a_cancel_closes_a_never_claimed_workflow_and_leaves_a_claimed_one_to_it
 
     // Claimed by a driver: left to it.
     let claimed = start().await;
-    crud::claim_task_under_root(db, "some-driver", &claimed)
+    queue_crud::claim_task_under_root(db, "some-driver", &claimed)
         .await
         .unwrap()
         .expect("claimed");
@@ -693,7 +703,7 @@ async fn a_cancel_closes_a_never_claimed_workflow_and_leaves_a_claimed_one_to_it
     assert!(
         agentic_pipeline::queued_run::held_by_the_queue(
             db,
-            &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+            &oxy_airconductor::task_queue::DurableTaskQueue,
             &claimed
         )
         .await
@@ -713,7 +723,7 @@ async fn a_cancel_closes_a_never_claimed_workflow_and_leaves_a_claimed_one_to_it
     )
     .await
     .unwrap();
-    crud::enqueue_task(
+    queue_crud::enqueue_task(
         db,
         &scoped,
         &scoped,

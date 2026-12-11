@@ -178,7 +178,7 @@ async fn app_function_job_seed_commits_run_and_queue_together() {
     let app = Uuid::new_v4().to_string();
     let refuse = RefuseEnqueue::arm(&db, ws).await;
     let job = smoke_job(&app, ws);
-    let queue = &agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+    let queue = &oxy_airconductor::task_queue::DurableTaskQueue;
     let refused = enqueue_app_function_job_in(&db, queue, job, None).await;
     let left = runs_in(&db, ws).await;
     refuse.disarm(&db).await;

@@ -69,7 +69,7 @@ pub struct FunctionRunDetail {
 /// run row itself says nothing.
 ///
 /// A task whose claims are all abandoned is dead-lettered once it has spent
-/// `max_claims` ([`agentic_runtime::crud::reap_stale_tasks`]), and
+/// `max_claims` ([`oxy_airconductor::crud::reap_stale_tasks`]), and
 /// [`effective_run_status`] reports that as `failed`. The function never
 /// failed — nothing executed it to a verdict — so `error` is `None` and
 /// `error_kind` is too (there is no invocation to carry one). Without these
@@ -100,7 +100,7 @@ pub struct FunctionRunQueueEntry {
 }
 
 impl FunctionRunQueueEntry {
-    fn of(entry: &agentic_runtime::orchestrator::entity::task_queue::Model) -> Self {
+    fn of(entry: &oxy_airconductor::entity::task_queue::Model) -> Self {
         Self {
             status: entry.queue_status.clone(),
             claim_count: entry.claim_count,
@@ -266,7 +266,7 @@ pub(crate) async fn detail(
     // Report queued-vs-running honestly: a background job is only executing once
     // a worker has claimed its queue task. Otherwise a run sitting in the queue
     // (e.g. no global worker draining it) reads as a perpetual "running" spinner.
-    let queue_entry = agentic_runtime::crud::get_queue_entry(db, run_id)
+    let queue_entry = oxy_airconductor::crud::get_queue_entry(db, run_id)
         .await
         .ok()
         .flatten();

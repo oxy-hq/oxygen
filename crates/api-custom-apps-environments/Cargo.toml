@@ -53,6 +53,7 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 # The in-source tests' agent fixture (`oxy_surface_core::agent_fixture`).
 oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
 tokio = { workspace = true, features = ["test-util"] }
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
 
 [lints]
 workspace = true

@@ -25,6 +25,7 @@ use agentic_pipeline::recovery::DrivePolicy;
 use agentic_runtime::crud;
 use agentic_runtime::state::RuntimeState;
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -42,7 +43,7 @@ async fn queue_answer(
 ) -> Result<QueuedAnswer, sea_orm::DbErr> {
     agentic_pipeline::queued_answer::queue_answer(
         db,
-        &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        &oxy_airconductor::task_queue::DurableTaskQueue,
         run_id,
         answer,
     )
@@ -58,7 +59,7 @@ async fn close_if_undriven(
 ) -> Result<bool, sea_orm::DbErr> {
     agentic_pipeline::queued_answer::close_if_undriven(
         db,
-        &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        &oxy_airconductor::task_queue::DurableTaskQueue,
         run_id,
         message,
     )
@@ -73,7 +74,7 @@ async fn close_if_never_claimed(
 ) -> Result<bool, sea_orm::DbErr> {
     agentic_pipeline::queued_run::close_if_never_claimed(
         db,
-        &agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+        &oxy_airconductor::task_queue::DurableTaskQueue,
         run_id,
     )
     .await
@@ -169,16 +170,16 @@ async fn until(
     what: &str,
     check: impl Fn(
         &agentic_runtime::entity::run::Model,
-        Option<&agentic_runtime::entity::task_queue::Model>,
+        Option<&oxy_airconductor::entity::task_queue::Model>,
     ) -> bool,
 ) -> (
     agentic_runtime::entity::run::Model,
-    Option<agentic_runtime::entity::task_queue::Model>,
+    Option<oxy_airconductor::entity::task_queue::Model>,
 ) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(60);
     loop {
         let run = crud::get_run(db, run_id).await.unwrap().expect("run");
-        let entry = crud::get_queue_entry(db, run_id).await.unwrap();
+        let entry = queue_crud::get_queue_entry(db, run_id).await.unwrap();
         if check(&run, entry.as_ref()) {
             return (run, entry);
         }
@@ -225,7 +226,7 @@ async fn the_seed_writes_the_run_its_extension_and_its_entry() {
             .is_some(),
         "the extension row is where a driver takes the execution stamp"
     );
-    let entry = crud::get_queue_entry(&db, &run.run_id)
+    let entry = queue_crud::get_queue_entry(&db, &run.run_id)
         .await
         .unwrap()
         .expect("entry");
@@ -271,7 +272,7 @@ async fn a_root_that_asks_its_user_a_question_holds_nothing_while_it_waits() {
     assert_eq!(entry.queue_status, "completed");
     // Nothing selects it again: a second pass finds no pending Global run.
     assert!(
-        crud::find_pending_global_runs(&db, Some(ws))
+        queue_crud::find_pending_global_runs(&db, Some(ws))
             .await
             .unwrap()
             .is_empty()
@@ -327,7 +328,10 @@ async fn an_answer_to_a_parked_run_queues_its_continuation_once() {
 
     let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
     assert_eq!(run.task_status.as_deref(), Some("running"));
-    let entry = crud::get_queue_entry(&db, &run_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &run_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "queued");
     assert!(!entry.scope_owned);
     assert_eq!(
@@ -495,10 +499,13 @@ async fn an_answer_over_a_scoped_row_queues_a_continuation_any_driver_selects() 
         QueuedAnswer::Queued
     );
 
-    let entry = crud::get_queue_entry(&db, &run_id).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &run_id)
+        .await
+        .unwrap()
+        .unwrap();
     assert!(!entry.scope_owned);
     assert_eq!(
-        crud::find_pending_global_runs(&db, Some(ws))
+        queue_crud::find_pending_global_runs(&db, Some(ws))
             .await
             .unwrap()
             .iter()
@@ -610,7 +617,10 @@ async fn a_cancel_closes_a_run_only_while_it_was_never_claimed() {
     assert_eq!(run.task_status.as_deref(), Some("cancelled"));
     assert_eq!(run.error_message.as_deref(), Some("cancelled by user"));
     assert!(run.driver_id.is_none());
-    let entry = crud::get_queue_entry(&db, &open).await.unwrap().unwrap();
+    let entry = queue_crud::get_queue_entry(&db, &open)
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(entry.queue_status, "cancelled");
     assert!(
         !close_if_never_claimed(&db, &open).await.unwrap(),

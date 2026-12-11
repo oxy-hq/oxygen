@@ -14,8 +14,9 @@ use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
 use agentic_core::run_queue::{NewRootRun, RequeuedRoot, RunQueue};
 use agentic_runtime::crud;
-use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
 use agentic_runtime::run_queue::DurableRunQueue;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::task_queue::DurableTaskQueue;
 use sea_orm::{DbErr, TransactionTrait};
 
 use super::integration_tests::test_db;
@@ -52,7 +53,7 @@ async fn submit_root_writes_the_run_and_its_global_root_task() {
     txn.commit().await.unwrap();
 
     assert!(crud::get_run(&db, &id).await.unwrap().is_some());
-    let entry = crud::get_queue_entry(&db, &id)
+    let entry = queue_crud::get_queue_entry(&db, &id)
         .await
         .unwrap()
         .expect("root");
@@ -64,7 +65,7 @@ async fn submit_root_writes_the_run_and_its_global_root_task() {
     let txn = db.begin().await.unwrap();
     assert_eq!(runs().cancel_queued(&txn, &id).await.unwrap(), 1);
     txn.commit().await.unwrap();
-    let entry = crud::get_queue_entry(&db, &id)
+    let entry = queue_crud::get_queue_entry(&db, &id)
         .await
         .unwrap()
         .expect("root");
@@ -82,7 +83,7 @@ async fn a_failed_enqueue_answers_the_direct_calls_db_err() {
     let id = uuid::Uuid::new_v4().to_string();
 
     let txn = db.begin().await.unwrap();
-    let direct = crud::enqueue_task(&txn, &id, &id, None, &spec(), None, TaskScope::Global)
+    let direct = queue_crud::enqueue_task(&txn, &id, &id, None, &spec(), None, TaskScope::Global)
         .await
         .expect_err("no run row");
     txn.rollback().await.unwrap();

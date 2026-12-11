@@ -91,7 +91,7 @@ async fn workspace_tree() -> Router {
     std::mem::forget(root);
     let routes = oxy_api_experiment::workspace_routes(
         crate::workspace_ports::platform_db(),
-        std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+        std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
     )
     .with_state(());
     Router::new()

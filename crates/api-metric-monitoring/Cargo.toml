@@ -86,6 +86,7 @@ tempfile = { workspace = true }
 tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
 tower = { workspace = true, features = ["util"] }
 oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
 
 [lints]
 workspace = true

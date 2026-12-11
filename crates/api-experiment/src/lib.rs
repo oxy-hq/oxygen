@@ -224,7 +224,7 @@ mod tests {
     fn the_workspace_routes_compose() {
         let _: Router<()> = workspace_routes(
             crate::workspace_ports::platform_db(),
-            std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+            std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
         );
     }
 
@@ -246,7 +246,7 @@ mod tests {
             "/{workspace_id}",
             workspace_routes(
                 crate::workspace_ports::platform_db(),
-                std::sync::Arc::new(agentic_runtime::orchestrator::task_queue::DurableTaskQueue),
+                std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
             ),
         );
         let ws = uuid::Uuid::nil();

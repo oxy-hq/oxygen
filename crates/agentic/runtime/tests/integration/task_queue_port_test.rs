@@ -15,10 +15,11 @@ use agentic_core::task_queue::{
     ChildOutcome, NewTask, OutcomeStatus, OwnedTerminal, QueueStatus, TaskQueue, TaskStore,
 };
 use agentic_runtime::crud;
-use agentic_runtime::orchestrator::task_queue::DurableTaskQueue;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::task_queue::DurableTaskQueue;
 use sea_orm::{DatabaseConnection, TransactionTrait};
 
-use super::eviction_safety_test::test_db;
+use crate::queue_support::test_db;
 
 fn spec() -> TaskSpec {
     TaskSpec::Agent {
@@ -38,7 +39,7 @@ async fn run(db: &DatabaseConnection) -> String {
 
 /// The columns an enqueue writes, without the ids and clocks.
 async fn queued(db: &DatabaseConnection, task_id: &str) -> (String, serde_json::Value, bool) {
-    let row = crud::get_queue_entry(db, task_id)
+    let row = queue_crud::get_queue_entry(db, task_id)
         .await
         .unwrap()
         .expect("queue row");
@@ -68,7 +69,7 @@ async fn an_enqueue_writes_the_same_row_either_way_and_reads_back_through_the_po
         let direct = run(&db).await;
         let port = run(&db).await;
         let in_tx = run(&db).await;
-        crud::enqueue_task(&db, &direct, &direct, None, &spec, None, scope)
+        queue_crud::enqueue_task(&db, &direct, &direct, None, &spec, None, scope)
             .await
             .unwrap();
         DurableTaskQueue
@@ -80,7 +81,10 @@ async fn an_enqueue_writes_the_same_row_either_way_and_reads_back_through_the_po
             .await
             .unwrap();
         assert!(
-            crud::get_queue_entry(&db, &in_tx).await.unwrap().is_none(),
+            queue_crud::get_queue_entry(&db, &in_tx)
+                .await
+                .unwrap()
+                .is_none(),
             "nothing is visible before the transaction commits"
         );
         tx.commit().await.unwrap();
@@ -124,7 +128,7 @@ async fn queued_with_policy(
     bool,
     Option<sea_orm::prelude::DateTimeWithTimeZone>,
 ) {
-    let row = crud::get_queue_entry(db, task_id)
+    let row = queue_crud::get_queue_entry(db, task_id)
         .await
         .unwrap()
         .expect("queue row");
@@ -178,10 +182,12 @@ async fn an_app_function_task_queues_the_same_row_now_and_delayed() {
         let direct = run(&db).await;
         let scope = TaskScope::Global;
         match delayed {
-            None => crud::enqueue_task(&db, &direct, &direct, None, &spec, Some(&policy), scope)
-                .await
-                .unwrap(),
-            Some(at) => crud::queue::enqueue_task_at(
+            None => {
+                queue_crud::enqueue_task(&db, &direct, &direct, None, &spec, Some(&policy), scope)
+                    .await
+                    .unwrap()
+            }
+            Some(at) => queue_crud::queue::enqueue_task_at(
                 &db,
                 &direct,
                 &direct,
@@ -207,7 +213,10 @@ async fn an_app_function_task_queues_the_same_row_now_and_delayed() {
         }
         .expect("queue through the port");
         assert!(
-            crud::get_queue_entry(&db, &port).await.unwrap().is_none(),
+            queue_crud::get_queue_entry(&db, &port)
+                .await
+                .unwrap()
+                .is_none(),
             "nothing is visible before the transaction commits"
         );
         tx.commit().await.unwrap();
@@ -231,13 +240,13 @@ async fn a_cancel_and_an_unowned_terminal_write_answer_the_same_either_way() {
     let direct = run(&db).await;
     let port = run(&db).await;
     for id in [&direct, &port] {
-        crud::enqueue_task(&db, id, id, None, &spec, None, TaskScope::Global)
+        queue_crud::enqueue_task(&db, id, id, None, &spec, None, TaskScope::Global)
             .await
             .unwrap();
     }
 
     let direct_write =
-        crud::set_terminal_status_owned(&db, &direct, "not-the-owner", None, "completed")
+        queue_crud::set_terminal_status_owned(&db, &direct, "not-the-owner", None, "completed")
             .await
             .unwrap();
     let port_write = DurableTaskQueue
@@ -254,7 +263,7 @@ async fn a_cancel_and_an_unowned_terminal_write_answer_the_same_either_way() {
         .unwrap();
     assert_eq!(port_write, direct_write);
 
-    let direct_cancelled = crud::cancel_queued_tasks_for_run(&db, &direct)
+    let direct_cancelled = queue_crud::cancel_queued_tasks_for_run(&db, &direct)
         .await
         .unwrap();
     let port_cancelled = DurableTaskQueue.cancel_for_run(&db, &port).await.unwrap();
@@ -286,7 +295,7 @@ async fn an_outcome_records_the_same_row_either_way_and_reads_back() {
             .unwrap();
     }
 
-    crud::insert_task_outcome(&db, &direct_child, &direct, "timed_out", Some("late"))
+    queue_crud::insert_task_outcome(&db, &direct_child, &direct, "timed_out", Some("late"))
         .await
         .unwrap();
     let outcome = ChildOutcome {
@@ -299,9 +308,13 @@ async fn an_outcome_records_the_same_row_either_way_and_reads_back() {
     DurableTaskQueue.record_outcome(&db, outcome).await.unwrap();
     DurableTaskQueue.record_outcome(&db, outcome).await.unwrap();
 
-    let direct_rows = crud::get_outcomes_for_parent(&db, &direct).await.unwrap();
-    let port_rows = crud::get_outcomes_for_parent(&db, &port).await.unwrap();
-    let shape = |rows: &[agentic_runtime::entity::task_outcome::Model]| {
+    let direct_rows = queue_crud::get_outcomes_for_parent(&db, &direct)
+        .await
+        .unwrap();
+    let port_rows = queue_crud::get_outcomes_for_parent(&db, &port)
+        .await
+        .unwrap();
+    let shape = |rows: &[oxy_airconductor::entity::task_outcome::Model]| {
         rows.iter()
             .map(|r| (r.status.clone(), r.answer.clone()))
             .collect::<Vec<_>>()
@@ -329,7 +342,7 @@ async fn child_end(
     Vec<(String, Option<String>)>,
 ) {
     let run = crud::get_run(db, child).await.unwrap().expect("child run");
-    let outcomes = crud::get_outcomes_for_parent(db, parent)
+    let outcomes = queue_crud::get_outcomes_for_parent(db, parent)
         .await
         .unwrap()
         .into_iter()
@@ -368,9 +381,15 @@ async fn a_child_ends_with_the_same_rows_through_the_ports() {
         crud::complete_child_run(&tx, &direct_child, status, answer, error)
             .await
             .unwrap();
-        crud::insert_task_outcome(&tx, &direct_child, &direct_parent, status, answer.or(error))
-            .await
-            .unwrap();
+        queue_crud::insert_task_outcome(
+            &tx,
+            &direct_child,
+            &direct_parent,
+            status,
+            answer.or(error),
+        )
+        .await
+        .unwrap();
         tx.commit().await.unwrap();
 
         match answer {
@@ -430,7 +449,7 @@ async fn an_unknown_child_status_writes_nothing() {
     let run = crud::get_run(&db, &child).await.unwrap().unwrap();
     assert_eq!(run.task_status.as_deref(), Some("running"));
     assert!(
-        crud::get_outcomes_for_parent(&db, &parent)
+        queue_crud::get_outcomes_for_parent(&db, &parent)
             .await
             .unwrap()
             .is_empty()
@@ -450,13 +469,13 @@ async fn a_retire_leaves_the_same_rows_through_the_ports() {
     let (direct, direct_child) = parent_and_child(&db).await;
     let (port, port_child) = parent_and_child(&db).await;
     for root in [&direct, &port] {
-        crud::enqueue_task(&db, root, root, None, &spec, None, TaskScope::Global)
+        queue_crud::enqueue_task(&db, root, root, None, &spec, None, TaskScope::Global)
             .await
             .unwrap();
     }
 
     let tx = db.begin().await.unwrap();
-    crud::cancel_queued_tasks_for_run(&tx, &direct)
+    queue_crud::cancel_queued_tasks_for_run(&tx, &direct)
         .await
         .unwrap();
     crud::fail_tree(&tx, &direct, "recovery failed: gone")

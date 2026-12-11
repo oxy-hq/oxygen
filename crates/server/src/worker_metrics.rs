@@ -16,10 +16,10 @@
 //! | `oxy_worker_info` | gauge=1 | `worker_id`, `version` | identity |
 //! | `oxy_compile_stuck_compiling` | gauge | (none) | `revisions` compile-health query |
 //! | `oxy_compile_promotion_lag` | gauge | (none) | `revisions` ⋈ `workspaces` |
-//! | `oxy_tasks_requeued_total` | counter | (none) | `agentic_runtime::crud::TASKS_REQUEUED` |
-//! | `oxy_tasks_dead_lettered_total` | counter | (none) | `agentic_runtime::crud::TASKS_DEAD_LETTERED` |
-//! | `oxy_router_probes_received_total` | counter | (none) | `agentic_runtime::router::PROBES_RECEIVED` |
-//! | `oxy_router_last_probe_received_timestamp_seconds` | gauge | (none) | `agentic_runtime::router::LAST_PROBE_RECEIVED_MILLIS` |
+//! | `oxy_tasks_requeued_total` | counter | (none) | `oxy_airconductor::crud::TASKS_REQUEUED` |
+//! | `oxy_tasks_dead_lettered_total` | counter | (none) | `oxy_airconductor::crud::TASKS_DEAD_LETTERED` |
+//! | `oxy_router_probes_received_total` | counter | (none) | `oxy_airconductor::router::PROBES_RECEIVED` |
+//! | `oxy_router_last_probe_received_timestamp_seconds` | gauge | (none) | `oxy_airconductor::router::LAST_PROBE_RECEIVED_MILLIS` |
 //! | `oxy_abandoned_isolates_total` | counter | (none) | `custom_apps_functions::runtime::abandoned_isolates` |
 //! | `oxy_periodic_ticks_total` | counter | (none) | `drivers::periodic::metrics` — this process's periodic cloud ticks |
 //! | `oxy_periodic_workspaces_claimed_total` | counter | (none) | same — workspaces this process claimed |
@@ -119,10 +119,10 @@
 
 use std::sync::Arc;
 
-use agentic_runtime::entity::task_queue;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use oxy_airconductor::entity::task_queue;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
     ColumnTrait, DatabaseBackend, DatabaseConnection, EntityTrait, FromQueryResult, QueryFilter,
@@ -241,8 +241,8 @@ pub async fn metrics(State(state): State<MetricsState>) -> Response {
     crate::drivers::periodic::metrics::push_prometheus(&mut body);
     push_router_probe(
         &mut body,
-        agentic_runtime::router::PROBES_RECEIVED.load(std::sync::atomic::Ordering::Relaxed),
-        agentic_runtime::router::LAST_PROBE_RECEIVED_MILLIS
+        oxy_airconductor::router::PROBES_RECEIVED.load(std::sync::atomic::Ordering::Relaxed),
+        oxy_airconductor::router::LAST_PROBE_RECEIVED_MILLIS
             .load(std::sync::atomic::Ordering::Relaxed),
     );
 
@@ -380,8 +380,8 @@ fn push_compile_health(body: &mut String, compile: &CompileHealthRow) {
 /// Reap-event counters.
 ///
 /// Monotonic, process-local counters incremented inside
-/// `agentic-runtime::orchestrator::crud::queue::reap_stale_tasks` itself
-/// (re-exported as `agentic_runtime::crud::TASKS_REQUEUED` /
+/// `oxy_airconductor::crud::queue::reap_stale_tasks` itself
+/// (re-exported as `oxy_airconductor::crud::TASKS_REQUEUED` /
 /// `TASKS_DEAD_LETTERED`), not by the caller — that function is the
 /// single choke point every reap path funnels through (the periodic
 /// `background::run_reaper_cycle` loop, this worker's startup pre-pass,
@@ -417,7 +417,7 @@ fn push_reap_counters(body: &mut String) {
     );
     body.push_str(&format!(
         "oxy_tasks_requeued_total {}\n",
-        agentic_runtime::crud::TASKS_REQUEUED.load(std::sync::atomic::Ordering::Relaxed)
+        oxy_airconductor::crud::TASKS_REQUEUED.load(std::sync::atomic::Ordering::Relaxed)
     ));
     body.push_str(
         "# HELP oxy_tasks_dead_lettered_total Claims moved to dead by the reaper.\n\
@@ -425,7 +425,7 @@ fn push_reap_counters(body: &mut String) {
     );
     body.push_str(&format!(
         "oxy_tasks_dead_lettered_total {}\n",
-        agentic_runtime::crud::TASKS_DEAD_LETTERED.load(std::sync::atomic::Ordering::Relaxed)
+        oxy_airconductor::crud::TASKS_DEAD_LETTERED.load(std::sync::atomic::Ordering::Relaxed)
     ));
 }
 
@@ -514,7 +514,7 @@ fn push_abandoned_isolates(body: &mut String) {
 /// with `sum` across replicas, like the other process-local counters.
 ///
 /// This replaced a per-receipt `info` log line. See
-/// `agentic_runtime::router::PROBES_RECEIVED` for that history — the
+/// `oxy_airconductor::router::PROBES_RECEIVED` for that history — the
 /// short version is that the line cost 67% of prod's entire oxy log
 /// volume and landed in a store that carries no alerts.
 ///

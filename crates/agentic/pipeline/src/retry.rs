@@ -182,7 +182,7 @@ async fn retry_airway(
     // lease on the way out, re-opening the overlap one step later. A bail that
     // must not release cannot be an `Err` here.
     let guarded = async {
-        let reset = agentic_runtime::crud::reset_task_to_queued(db, &run_id).await?;
+        let reset = oxy_airconductor::crud::reset_task_to_queued(db, &run_id).await?;
         if reset == 0 {
             // 0 rows means `queue_status NOT IN ('queued','claimed')` matched
             // nothing — which is TWO states, not one: the row is gone (reaped),
@@ -223,7 +223,7 @@ async fn retry_airway(
         // `scope_owned = false`, so a reset-in-place retry would never be
         // re-driven. Make it global so the coordinator re-drives it. No-op for a
         // normal (already-global) run.
-        agentic_runtime::crud::mark_task_global(db, &run_id).await?;
+        oxy_airconductor::crud::mark_task_global(db, &run_id).await?;
         // Best-effort — the retry succeeding matters more than the counter.
         if let Err(e) =
             agentic_airway::extension::run_extension::increment_retry_count(db, &run_id).await

@@ -233,6 +233,7 @@ agentic-connector = { workspace = true, features = ["duckdb", "write-hold", "jso
 # The long-lived commands (`src/commands`): `serve`'s listener, SPA embed and
 # Swagger UI; `worker`'s runtime; `start`'s Airhouse and Docker bring-up.
 agentic-runtime = { workspace = true }
+oxy-airconductor = { workspace = true }  # the queue, its router and transports (the composition; AC1)
 agentic-http = { workspace = true }
 agentic-pipeline = { workspace = true }
 # `AgenticDrivers`, which this root builds and hands to the surfaces (depth

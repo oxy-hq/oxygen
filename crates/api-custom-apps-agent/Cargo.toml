@@ -68,6 +68,7 @@ tower-http = { workspace = true, features = ["compression-br", "compression-gzip
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
+oxy-airconductor = { workspace = true }  # the queue adapter the tests' `DurableRunQueue` enqueues through (AC1)
 # `hash::canonical_hash`: the queue-hop test compares an automation's stored hash.
 agentic-automation = { workspace = true }
 # Detached driver ports for the executor tests (`PipelineDrivers::detached`).

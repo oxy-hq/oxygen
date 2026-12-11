@@ -42,7 +42,7 @@ async fn eval_as(db: &DatabaseConnection, actor: &AuthenticatedUser, workspace: 
     reply(
         trigger_workspace_health_eval(
             axum::extract::State(std::sync::Arc::new(
-                agentic_runtime::orchestrator::task_queue::DurableTaskQueue,
+                oxy_airconductor::task_queue::DurableTaskQueue,
             )),
             scope_of(db, actor).await,
             Path(workspace),

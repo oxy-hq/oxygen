@@ -21,6 +21,7 @@ agentic-core = { workspace = true }
 oxy-http = { workspace = true }
 agentic-llm = { workspace = true }
 agentic-runtime = { workspace = true }
+oxy-airconductor = { workspace = true }  # the queue, its transports and sweeps (the composition; AC1)
 # The platform handle (`ProjectContext`, `PlatformContext`), re-exported at
 # `platform::*` (depth agentic-4, A1).
 # `MetricWorkspace`, the metric piece the `ProjectContext` blanket impl

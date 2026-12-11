@@ -8,14 +8,15 @@
 //! queue predicate — and never from "the process that died was me".
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(orphaned_chat_selection_test)'
+//!   cargo nextest run -p oxy-airconductor --test integration -E 'test(orphaned_chat_selection_test)'
 
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud;
+use agentic_runtime::crud as run_crud;
+use oxy_airconductor::crud;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
-use crate::stuck_run_sweeper_test::test_db;
+use crate::eviction_safety_test::test_db;
 
 const GRACE: u64 = 30;
 
@@ -23,7 +24,7 @@ const GRACE: u64 = 30;
 /// minutes ago (past the grace), with no driver lease.
 async fn seed_root(db: &DatabaseConnection, ws: Uuid, source_type: &str, status: &str) -> String {
     let run_id = format!("orphan-{source_type}-{}", Uuid::new_v4());
-    crud::insert_run(db, &run_id, "Q", None, source_type, None, ws)
+    run_crud::insert_run(db, &run_id, "Q", None, source_type, None, ws)
         .await
         .unwrap();
     db.execute_raw(Statement::from_sql_and_values(
@@ -61,7 +62,7 @@ async fn lapse_lease(db: &DatabaseConnection, run_id: &str) {
 /// does not model anything the orchestrator can produce.
 async fn seed_scoped_child(db: &DatabaseConnection, root: &str) -> String {
     let child = format!("{root}.1");
-    crud::insert_child_run(db, &child, root, "Q", "analytics", 0, None)
+    run_crud::insert_child_run(db, &child, root, "Q", "analytics", 0, None)
         .await
         .unwrap();
     crud::enqueue_task(
@@ -148,7 +149,7 @@ async fn a_live_peers_chat_root_is_not_selected() {
     for status in ["running", "delegating", "needs_resume", "shutdown"] {
         let live = seed_root(&db, ws, "analytics", status).await;
         assert!(
-            crud::try_acquire_driver(&db, &live, "direct-live-replica")
+            run_crud::try_acquire_driver(&db, &live, "direct-live-replica")
                 .await
                 .unwrap()
         );
@@ -243,7 +244,7 @@ async fn builder_roots_and_child_runs_are_not_selected() {
 
     let root = seed_root(&db, ws, "analytics", "delegating").await;
     let child_run = format!("{root}.1");
-    crud::insert_run_with_parent(&db, &child_run, &root, "Q", "analytics", None, 0, ws)
+    run_crud::insert_run_with_parent(&db, &child_run, &root, "Q", "analytics", None, 0, ws)
         .await
         .unwrap();
     db.execute_raw(Statement::from_sql_and_values(

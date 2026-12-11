@@ -18,15 +18,16 @@
 //! (`internal-docs/2026-10-13-orchestrator-hardening-plan.md`).
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(tree_scope_test)'
+//!   cargo nextest run -p oxy-airconductor --test integration -E 'test(tree_scope_test)'
 
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud;
-use agentic_runtime::crud::queue::TaskScope;
+use agentic_runtime::crud as run_crud;
+use oxy_airconductor::crud;
+use oxy_airconductor::crud::queue::TaskScope;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
-use crate::integration_tests::test_db;
+use crate::eviction_safety_test::test_db;
 
 fn spec() -> TaskSpec {
     TaskSpec::Agent {
@@ -39,10 +40,10 @@ fn spec() -> TaskSpec {
 /// A root run in `workspace` with a queued root row and queued `.1` and
 /// `.1.1` descendants (Global, so the recovery selections can see it).
 async fn seed_tree(db: &DatabaseConnection, root: &str, workspace: Uuid) {
-    crud::insert_run(db, root, "Q", None, "workflow", None, workspace)
+    run_crud::insert_run(db, root, "Q", None, "workflow", None, workspace)
         .await
         .unwrap();
-    crud::update_task_status(db, root, "running", None)
+    run_crud::update_task_status(db, root, "running", None)
         .await
         .unwrap();
     let (child, grandchild) = (format!("{root}.1"), format!("{root}.1.1"));
@@ -155,7 +156,7 @@ async fn a_neighbours_live_rows_do_not_hold_a_run_open() {
     for (a, b) in pairs("lost") {
         seed_pair(&db, &a, &b, Uuid::new_v4()).await;
         end_own_rows(&db, &a).await;
-        let finished = crud::complete_run_with_lost_outcome(&db, &a, None)
+        let finished = run_crud::complete_run_with_lost_outcome(&db, &a, None)
             .await
             .unwrap();
         assert!(finished, "{b}'s live rows held {a} open");

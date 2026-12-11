@@ -582,10 +582,10 @@ async fn new_agentic_state(
     // background jobs in `api_router` (`chat_delivery_listener`, which
     // `SurfaceSeams::require_custom_apps` refuses to boot without).
     let (router_handle, router_cancel) =
-        agentic_runtime::router::PostgresTaskRouter::start_with_options(
+        oxy_airconductor::router::PostgresTaskRouter::start_with_options(
             db.clone(),
             factory,
-            agentic_runtime::router::PostgresTaskRouterOptions {
+            oxy_airconductor::router::PostgresTaskRouterOptions {
                 tls_verification,
                 ..Default::default()
             },
@@ -605,7 +605,7 @@ async fn new_agentic_state(
     });
     tracing::info!(
         target: "agentic",
-        keepalive_secs = agentic_runtime::router::DEFAULT_LISTENER_KEEPALIVE_INTERVAL.as_secs(),
+        keepalive_secs = oxy_airconductor::router::DEFAULT_LISTENER_KEEPALIVE_INTERVAL.as_secs(),
         "task router: PostgresTaskRouter (LISTEN/NOTIFY)"
     );
 
@@ -627,7 +627,7 @@ async fn new_agentic_state(
     // router to avoid exactly this kind of duplication, and these loops
     // are not. That looks unintended rather than decided; collapsing
     // them wants its own change (and a test), not a rider on a doc pass.
-    let bg_cancel = agentic_runtime::background::start(
+    let bg_cancel = oxy_airconductor::background::start(
         db.clone(),
         router.clone(),
         crate::runtime_host::dead_letter_ports(),

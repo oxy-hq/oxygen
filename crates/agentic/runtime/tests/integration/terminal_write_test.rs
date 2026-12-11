@@ -27,9 +27,10 @@ use agentic_core::human_input::SuspendedRunData;
 use agentic_core::transport::{CoordinatorTransport, WorkerTransport};
 use agentic_runtime::crud;
 use agentic_runtime::state::{RunStatus, RuntimeState};
-use agentic_runtime::transport::LocalTransport;
 use agentic_runtime::worker::{ExecutingTask, TaskExecutor, Worker};
 use async_trait::async_trait;
+use oxy_airconductor::crud as queue_crud;
+use oxy_airconductor::transport::LocalTransport;
 use sea_orm::{ConnectionTrait, DatabaseConnection};
 use serde_json::json;
 use tokio::sync::mpsc;
@@ -283,7 +284,9 @@ async fn a_child_cancel_whose_write_fails_twice_still_records_its_outcome() {
     let fired = failure.fired(&db).await;
     failure.disarm(&db).await;
     assert_eq!(status_of(&db, &child).await.as_deref(), Some("cancelled"));
-    let outcomes = crud::get_outcomes_for_parent(&db, &run_id).await.unwrap();
+    let outcomes = queue_crud::get_outcomes_for_parent(&db, &run_id)
+        .await
+        .unwrap();
     assert_eq!(
         outcomes
             .iter()

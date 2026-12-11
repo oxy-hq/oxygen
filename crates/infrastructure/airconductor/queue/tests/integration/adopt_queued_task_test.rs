@@ -7,15 +7,16 @@
 //! handed it.
 //!
 //! Run:
-//!   cargo nextest run -p agentic-runtime --test integration -E 'test(adopt_queued_task_test)'
+//!   cargo nextest run -p oxy-airconductor --test integration -E 'test(adopt_queued_task_test)'
 
 use agentic_core::delegation::TaskSpec;
-use agentic_runtime::crud;
-use agentic_runtime::transport::{DurableTransport, process_worker_id};
+use agentic_runtime::crud as run_crud;
+use oxy_airconductor::crud;
+use oxy_airconductor::transport::{DurableTransport, process_worker_id};
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use uuid::Uuid;
 
-use crate::integration_tests::test_db;
+use crate::eviction_safety_test::test_db;
 
 fn spec() -> TaskSpec {
     TaskSpec::Agent {
@@ -29,7 +30,7 @@ fn spec() -> TaskSpec {
 /// already charged.
 async fn requeued_root(db: &DatabaseConnection) -> String {
     let run_id = Uuid::new_v4().to_string();
-    crud::insert_run(db, &run_id, "q", None, "analytics", None, Uuid::new_v4())
+    run_crud::insert_run(db, &run_id, "q", None, "analytics", None, Uuid::new_v4())
         .await
         .expect("insert run");
     crud::enqueue_task(
@@ -60,7 +61,7 @@ async fn set(db: &DatabaseConnection, task_id: &str, assignment: &str) {
 async fn entry(
     db: &DatabaseConnection,
     task_id: &str,
-) -> agentic_runtime::entity::task_queue::Model {
+) -> oxy_airconductor::entity::task_queue::Model {
     crud::get_queue_entry(db, task_id)
         .await
         .unwrap()

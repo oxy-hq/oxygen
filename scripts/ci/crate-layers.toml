@@ -144,6 +144,10 @@ t1 = [
   # axum extractors over what the workspace middleware leaves on a request. It
   # names the kernel only.
   "oxy-workspace-request",
+  # Airconductor's queue (AC1): the task-queue tables, claims, the LISTEN
+  # router, the transports and the sweeps, out of agentic-runtime's
+  # orchestrator. It names agentic-core only (rule airconductor-below-runtime).
+  "oxy-airconductor",
   # Domain cores, one per domain. A domain depends on neither another domain
   # nor infrastructure (both same-tier): it calls another domain through that
   # domain's driver port (T0) or a queued task (no event bus), and owns its
@@ -526,6 +530,12 @@ agentic_core = ["agentic-core"]
 # Execution infrastructure: run rows, events, suspensions, the task queue.
 agentic_runtime = ["agentic-runtime"]
 
+# Airconductor (AC1): the task queue, out of agentic-runtime's orchestrator
+# into crates/infrastructure/airconductor. Not an agentic crate ([depth]
+# agentic), and not under the agentic rules above it: it sits beside the
+# runtime at T1 and below it in meaning (rule airconductor-below-runtime).
+airconductor = ["oxy-airconductor"]
+
 # Infrastructure the domains sit on. Both are T1, beside the domains, so the
 # tiers refuse a domain -> infra edge too; the agentic rules stay as the named
 # reasons. (agentic-semantic sat here until V3-b folded it into
@@ -581,6 +591,7 @@ infrastructure = [
   "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi", "oxy-workspace-request",
+  "oxy-airconductor",
 ]
 
 [[rules]]
@@ -600,6 +611,12 @@ name = "runtime-above-core-only"
 from = "agentic_runtime"
 forbid = ["agentic_domain", "agentic_infra", "agentic_facade", "agentic_transport"]
 why = "Runtime may depend on core and nothing else inside agentic."
+
+[[rules]]
+name = "airconductor-below-runtime"
+from = "airconductor"
+forbid = ["agentic_runtime", "airconductor"]
+why = "Airconductor sits below agentic-runtime and beside its own crates: it names agentic-core only, and the runtime and the queue meet through the agentic-core ports (TaskQueue, TaskStore, RunLedger), never a normal dependency (crate-tiers.md, the Airconductor lift)."
 
 [[rules]]
 name = "infra-never-upward"
