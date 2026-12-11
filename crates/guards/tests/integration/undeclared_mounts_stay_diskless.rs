@@ -276,7 +276,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // Notifications, moved out of `build_global_routes` where all 13 routes
         // were `route_fleet`. Declared FleetOk by hand in its `route_roles()`
         // now, so this scan is what stops a handler taking a working copy.
-        "../api-notifications/src",
+        "../notifications/api/src",
         // Workspace previews' upper half, moved out of `oxy-app` on 2026-11-14,
         // where its ten routes were `route_fleet` (a `FleetState` handler type
         // refused a working-copy extractor). Declared FleetOk by hand now in

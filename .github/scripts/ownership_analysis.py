@@ -357,6 +357,8 @@ AREAS = [
     ("crates/api-threads/src/chat",                       "Chat channels"),
     # Pre-extraction path (2026-11-16) — without it the extraction reads as authorship.
     ("crates/app/src/server/api/chat",                    "Chat channels"),
+    ("crates/notifications/api",                          "Notifications & push"),
+    # Its path until phase D's folder move (2026-12), for the history.
     ("crates/api-notifications",                          "Notifications & push"),
     # Pre-extraction path (#4038) — without it the extraction reads as authorship.
     ("crates/app/src/server/api/notifications",           "Notifications & push"),

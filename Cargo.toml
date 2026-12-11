@@ -38,7 +38,7 @@ members = [
   "crates/api-airway",
   "crates/api-experiment",
   "crates/api-decision",
-  "crates/api-notifications",
+  "crates/notifications/api",
   "crates/slack/api",
   "crates/api-world-model",
   "crates/api-metric-monitoring",

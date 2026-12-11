@@ -52,7 +52,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APNS_TOPIC",
-        "crates/api-notifications/src/simulator_push.rs",
+        "crates/notifications/api/src/simulator_push.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -547,7 +547,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_FCM_SERVICE_ACCOUNT_JSON",
-        "crates/api-notifications/src/fcm.rs",
+        "crates/notifications/api/src/fcm.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -1002,17 +1002,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_VAPID_PRIVATE_KEY",
-        "crates/api-notifications/src/web_push.rs",
+        "crates/notifications/api/src/web_push.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_VAPID_PUBLIC_KEY",
-        "crates/api-notifications/src/web_push.rs",
+        "crates/notifications/api/src/web_push.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_VAPID_SUBJECT",
-        "crates/api-notifications/src/web_push.rs",
+        "crates/notifications/api/src/web_push.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (

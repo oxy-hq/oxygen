@@ -20,7 +20,7 @@
 
 #[path = "../../../test-utils/harness/mod.rs"]
 mod common;
-#[path = "../../../api-notifications/tests/integration/notification_categories/fixture.rs"]
+#[path = "../../../notifications/api/tests/integration/notification_categories/fixture.rs"]
 mod notification_fixture;
 #[path = "../../../test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;

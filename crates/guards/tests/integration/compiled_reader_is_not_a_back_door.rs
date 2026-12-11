@@ -279,11 +279,11 @@ fn source_files() -> Vec<(String, String)> {
         "../api-airway/src/",
         &mut out,
     );
-    let notifications = crate::guards_root().join("../api-notifications/src");
+    let notifications = crate::guards_root().join("../notifications/api/src");
     walk(
         &notifications,
         &notifications,
-        "../api-notifications/src/",
+        "../notifications/api/src/",
         &mut out,
     );
     let slack = crate::guards_root().join("../slack/api/src");

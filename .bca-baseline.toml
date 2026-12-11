@@ -4765,127 +4765,127 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-notifications/src/actions.rs"
+path = "crates/notifications/api/src/actions.rs"
 qualified = "plan"
 metric = "abc"
 value = 42.16633728461603
 
 [[entry]]
-path = "crates/api-notifications/src/catalog/audience.rs"
+path = "crates/notifications/api/src/catalog/audience.rs"
 qualified = "candidates"
 metric = "abc"
 value = 44.46346815083142
 
 [[entry]]
-path = "crates/api-notifications/src/delivery.rs"
+path = "crates/notifications/api/src/delivery.rs"
 qualified = "deliver"
 metric = "abc"
 value = 41.2189276910499
 
 [[entry]]
-path = "crates/api-notifications/src/preferences.rs"
+path = "crates/notifications/api/src/preferences.rs"
 qualified = "app_preferences"
 metric = "abc"
 value = 49.53786430600334
 
 [[entry]]
-path = "crates/api-notifications/src/preferences.rs"
+path = "crates/notifications/api/src/preferences.rs"
 qualified = "set_kind"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-notifications/src/scope_mutes.rs"
+path = "crates/notifications/api/src/scope_mutes.rs"
 qualified = "set"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-notifications/src/settings/decide.rs"
+path = "crates/notifications/api/src/settings/decide.rs"
 qualified = "decide"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-notifications/src/settings/reconcile.rs"
+path = "crates/notifications/api/src/settings/reconcile.rs"
 qualified = "reconcile"
 metric = "abc"
 value = 41.60528812542944
 
 [[entry]]
-path = "crates/api-notifications/src/settings/store.rs"
+path = "crates/notifications/api/src/settings/store.rs"
 qualified = "mirror_mute"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-notifications/src/settings/store.rs"
+path = "crates/notifications/api/src/settings/store.rs"
 qualified = "put_node"
 metric = "abc"
 value = 44.11349000022555
 
 [[entry]]
-path = "crates/api-notifications/src/settings/store.rs"
+path = "crates/notifications/api/src/settings/store.rs"
 qualified = "set_channel"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/notification_categories/settings.rs"
+path = "crates/notifications/api/tests/integration/notification_categories/settings.rs"
 qualified = "notification_categories_settings_nearest_explicit_wins_and_old_routes_agree::<anon@L89>"
 metric = "abc"
 value = 47.43416490252569
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/notification_categories/settings.rs"
+path = "crates/notifications/api/tests/integration/notification_categories/settings.rs"
 qualified = "notification_categories_settings_reconcile_brings_back_a_rollbacks_mutes::<anon@L369>"
 metric = "abc"
 value = 49.47726750741192
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/notification_categories/settings.rs"
+path = "crates/notifications/api/tests/integration/notification_categories/settings.rs"
 qualified = "notification_categories_settings_reconcile_waits_for_a_write_in_flight::<anon@L513>"
 metric = "abc"
 value = 40.8166632639171
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/notification_categories/settings_delivery.rs"
+path = "crates/notifications/api/tests/integration/notification_categories/settings_delivery.rs"
 qualified = "notification_categories_quiet_hours_hold_pushes_and_summarize_them_once::<anon@L229>"
 metric = "abc"
 value = 42.5440947723653
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/notification_devices.rs"
+path = "crates/notifications/api/tests/integration/notification_devices.rs"
 qualified = "register"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/notifications_send.rs"
+path = "crates/notifications/api/tests/integration/notifications_send.rs"
 qualified = "seed_world"
 metric = "abc"
 value = 61.40032573203501
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/platform_notices.rs"
+path = "crates/notifications/api/tests/integration/platform_notices.rs"
 qualified = "seed_run"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/platform_notices/anomaly.rs"
+path = "crates/notifications/api/tests/integration/platform_notices/anomaly.rs"
 qualified = "platform_notices_anomaly_reads_as_the_measure_and_opens_the_anomalies_view"
 metric = "abc"
 value = 51.78802950489621
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/platform_notices/ask_finished.rs"
+path = "crates/notifications/api/tests/integration/platform_notices/ask_finished.rs"
 qualified = "seed_run"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-notifications/tests/integration/platform_notices/ask_waiting.rs"
+path = "crates/notifications/api/tests/integration/platform_notices/ask_waiting.rs"
 qualified = "platform_notices_ask_waiting_tells_the_asker_of_each_question_then_the_answer"
 metric = "abc"
 value = 40.496913462633174

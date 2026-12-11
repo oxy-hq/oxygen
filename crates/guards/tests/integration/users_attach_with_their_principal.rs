@@ -68,7 +68,7 @@ const ALLOWED: &[Allowed] = &[
     // Router fixtures that layer a test user, beside the principal.
     fixture("@ca-tests/integration/custom_app_functions_manual_run.rs"),
     fixture("../api-github/tests/integration/installation_fixture.rs"),
-    fixture("../api-notifications/tests/integration/platform_notices/ask_finished.rs"),
+    fixture("../notifications/api/tests/integration/platform_notices/ask_finished.rs"),
     fixture("../api-previews/tests/integration/preview_routes/fixture.rs"),
     fixture("../api-previews/tests/integration/previews_e2e/fixture.rs"),
     fixture("../api-previews/tests/integration/previews_from_git/fixture.rs"),

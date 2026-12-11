@@ -212,13 +212,15 @@ crates/server/tests/integration/build_checks.rs  @luong-komorebi @NTtanh
 crates/server/tests/integration/build_checks/  @luong-komorebi @NTtanh
 crates/server/tests/integration/promote_checks_production.rs  @luong-komorebi @NTtanh
 crates/server/tests/integration/promote_checks_production/  @luong-komorebi @NTtanh
-crates/api-notifications/                          @luong-komorebi @NTtanh
 # The notifications domain (`oxy-notifications`): ctx.notify's write path, the
 # kind catalogue, platform notices, an app's audience and its home widgets, out
 # of crates/app-core/ in domain S2 (owners unchanged for the code that moved).
 # `core/` is the domain core; `contracts/` (oxy-notifications-contracts) its
 # kernel vocabulary, out of the core in notifications contracts PR1.
 crates/notifications/                              @luong-komorebi @haitrr
+# The notifications HTTP surface (`oxy-api-notifications`), in the folder since
+# phase D; below the folder line, because the last match wins.
+crates/notifications/api/                          @luong-komorebi @NTtanh
 # The Slack bot and Slack delivery (the universal bot #2134, notifications that
 # reach the right person #3614), out of oxy-app since 2026-11-12 (was
 # `crates/app/src/integrations/slack/`; Tay's #4085/#4089 are the extraction).

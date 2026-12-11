@@ -94,7 +94,7 @@ fn server_files() -> Vec<(String, String)> {
     // Likewise `src/server/api/source_upload.rs`.
     walk(&manifest.join("../api-airway/src"), &manifest, &mut out);
     walk(
-        &manifest.join("../api-notifications/src"),
+        &manifest.join("../notifications/api/src"),
         &manifest,
         &mut out,
     );

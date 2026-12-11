@@ -463,7 +463,7 @@ fn typed_labels_in_host_sources() -> BTreeSet<String> {
         // the `planes` group (CA0).
         "../custom-apps/src/planes/storage",
         // The notifications surface moved out of `oxy-app`.
-        "../api-notifications/src",
+        "../notifications/api/src",
         // The notification input and recipient errors moved to the prelude,
         // then to `oxy-notifications` (domain S2), whose core is in `core/` and
         // whose input parse is in `contracts/` since notifications contracts PR1.

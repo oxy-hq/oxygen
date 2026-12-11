@@ -276,12 +276,12 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-notifications ----
     (
-        "api-notifications/src/settings/summary_task.rs",
+        "notifications/api/src/settings/summary_task.rs",
         "a queue executor's own task: `QuietSummaryExecutor::execute` runs the summary \
          under a spawn and reports through the task's channels",
     ),
     (
-        "api-notifications/src/task.rs",
+        "notifications/api/src/task.rs",
         "a queue executor's own task: `NotificationDeliverExecutor::execute` delivers \
          under a spawn and reports through the task's channels",
     ),
@@ -870,8 +870,8 @@ mod scanner_tests {
         }
         // A handler that is *about* testing is production code and stays scanned.
         for production in [
-            "api-notifications/src/console_test.rs",
-            "api-notifications/src/platform/self_test.rs",
+            "notifications/api/src/console_test.rs",
+            "notifications/api/src/platform/self_test.rs",
             "app/src/server/api/test_run.rs",
             "app/src/server/api/contests.rs",
         ] {
