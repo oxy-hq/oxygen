@@ -37,7 +37,7 @@ pub fn workspace_routes(db: DatabaseConnection) -> axum::Router {
     routes::workspace_routes(
         db,
         RecordingAlerts::shared(),
-        oxy_api_cameras::org_secrets::shared(),
+        oxy_platform::secrets::PlatformOrgSecretStore::shared(),
         oxy_api_cameras::airhouse::shared(),
     )
 }

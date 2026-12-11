@@ -7,8 +7,8 @@
 //! To run locally: `OXY_DATABASE_URL=postgres://... cargo nextest run -p oxy-api-slack --test integration -E 'test(slack_user_links)'`
 
 use entity::{org_members, organizations, users};
-use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_slack::installations::{InstallationsService, UpsertInstallation};
 use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};
 use sea_orm::{ActiveModelTrait, ActiveValue};
@@ -82,7 +82,7 @@ async fn seed_installation() -> (Uuid, Uuid, Uuid) {
     let db = establish_connection().await.expect("db connect");
     let installation = InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         UpsertInstallation {
             org_id,
             team_id: team_id.clone(),

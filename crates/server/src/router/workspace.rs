@@ -38,7 +38,7 @@ pub(super) fn build_workspace_routes(app_state: AppState, agentic: AgenticSurfac
             oxy_api_cameras::routes::workspace_routes(
                 agentic_state.db.clone(),
                 oxy_api_cameras::camera_alerts::sender(),
-                oxy_api_cameras::org_secrets::shared(),
+                oxy_platform::secrets::PlatformOrgSecretStore::shared(),
                 oxy_api_cameras::airhouse::shared(),
             )
             .with_state(()),

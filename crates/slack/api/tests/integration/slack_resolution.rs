@@ -23,8 +23,8 @@ use entity::{
     slack_user_preferences, users, workspace_members, workspaces,
 };
 use oxy_api_slack::resolution::workspace_agent::Resolution;
-use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use sea_orm::{ActiveModelTrait, ActiveValue};
 use uuid::Uuid;
 
@@ -99,7 +99,7 @@ async fn seed_installation(org_id: Uuid, user_id: Uuid) -> slack_installations::
     let db = establish_connection().await.expect("db connect");
     InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         UpsertInstallation {
             org_id,
             team_id: team_id.clone(),

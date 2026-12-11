@@ -1,18 +1,19 @@
-//! The driven port the camera domain keeps and reads org secrets through:
-//! the workspace's UniFi API key, and the Slack bot token an operator alert
-//! is posted with.
+//! The org-secrets port: an org's encrypted secrets, as a domain keeps and
+//! reads them (the Slack bot token, the cameras' UniFi API key).
 //!
-//! A port, not a call to `oxy_platform::secrets::OrgSecretsService`, because
-//! this crate is a domain and the platform's secret store is infrastructure
-//! beside it (domain phase, wave D). The adapter is a newtype over that
-//! service, `oxy_api_cameras::org_secrets::PlatformOrgSecrets`, handed in as a
-//! required argument, so no secret can be stored or read without one.
+//! A driven port several domains share with one shape, so it lives in the
+//! kernel and the infrastructure implements it directly
+//! (`oxy_platform::secrets::PlatformOrgSecretStore`, over the `org_secrets`
+//! table). A domain never names `oxy-platform`: it is handed an
+//! [`OrgSecretStore`] as a required argument, so no secret can be stored or
+//! read without one, and its tests can hand it a fake.
 
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use oxy_shared::errors::OxyError;
 use uuid::Uuid;
+
+use crate::errors::OxyError;
 
 /// An org's encrypted secrets: by name to write, by id to read and delete.
 #[async_trait]
@@ -29,5 +30,6 @@ pub trait OrgSecretStore: Send + Sync {
     async fn delete(&self, id: Uuid) -> Result<(), OxyError>;
 }
 
-/// The store as the alerter and the routes hold it.
+/// The store as a long-lived holder (a router extension, a background task)
+/// keeps it.
 pub type SharedOrgSecretStore = Arc<dyn OrgSecretStore>;

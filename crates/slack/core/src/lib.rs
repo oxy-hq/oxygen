@@ -9,9 +9,10 @@
 //!   notification can DM someone who has never talked to the bot.
 //! - `directory`: the port `by_email` asks Slack through; the caller hands in
 //!   the adapter.
-//! - `secrets`: the port the bot token is kept and read through (the org's
-//!   secrets); the caller hands in the adapter. The database is handed in too:
-//!   every read and write here takes the caller's `DatabaseConnection`.
+//! - The bot token is kept and read through the kernel's
+//!   `oxy_shared::org_secrets::OrgSecretStore` port (the org's secrets); the
+//!   caller hands in the implementation. The database is handed in too: every
+//!   read and write here takes the caller's `DatabaseConnection`.
 //! - `delivery`: the one implementation of the driver ports in
 //!   `oxy-slack-contracts`, a DM to a person and a post to a channel, over the
 //!   ports above and `poster`.
@@ -29,5 +30,4 @@ pub mod delivery;
 pub mod directory;
 pub mod installations;
 pub mod poster;
-pub mod secrets;
 pub mod user_links;

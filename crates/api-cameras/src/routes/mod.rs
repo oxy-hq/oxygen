@@ -89,14 +89,15 @@ pub fn router(db: DatabaseConnection, airhouse: SharedCameraAirhouse) -> Router 
 ///
 /// `alerts` is the `AlertSender` adapter `POST /fleet/test-alert`
 /// sends through (see `service::alerts`); `secrets` is the
-/// `ports::org_secrets` adapter the UniFi API key and the Slack bot token
-/// are kept and read through (`crate::org_secrets::shared`); `airhouse` is the
+/// kernel `OrgSecretStore` the UniFi API key and the Slack bot token are
+/// kept and read through (`oxy_platform::secrets::PlatformOrgSecretStore`);
+/// `airhouse` is the
 /// `ports::airhouse` adapter every Airhouse read and write goes through
 /// (`crate::airhouse::shared`).
 pub fn workspace_routes(
     db: DatabaseConnection,
     alerts: std::sync::Arc<dyn oxy_cameras::service::alerts::AlertSender>,
-    secrets: oxy_cameras::ports::org_secrets::SharedOrgSecretStore,
+    secrets: oxy_shared::org_secrets::SharedOrgSecretStore,
     airhouse: SharedCameraAirhouse,
 ) -> Router {
     operator::routes()

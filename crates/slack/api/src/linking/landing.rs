@@ -1,5 +1,4 @@
 use crate::oauth::state::{OauthStateService, StateKind};
-use crate::services::org_secrets::PlatformOrgSecrets;
 use axum::Json;
 use axum::extract::Query;
 use axum::http::StatusCode;
@@ -7,6 +6,7 @@ use axum::response::{Html, IntoResponse, Redirect, Response};
 use entity::org_members;
 use oxy_authn::extractor::{AuthenticatedUserExtractor, OptionalAuthenticatedUser};
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_slack::installations::InstallationsService;
 use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
@@ -182,7 +182,7 @@ pub async fn confirm(
     // in-thread message, which is safe because a DM is already private.
     if let (Some(channel), Some(thread_ts)) = (origin_channel, origin_thread) {
         let bot_token_result = oxy_slack::installations::InstallationsService::decrypt_bot_token(
-            &PlatformOrgSecrets,
+            &PlatformOrgSecretStore,
             &inst,
         )
         .await;

@@ -1,11 +1,11 @@
 use crate::oauth::state::{OauthStateService, StateKind};
-use crate::services::org_secrets::PlatformOrgSecrets;
 use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
 use entity::org_members;
 use entity::org_members::OrgRole;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_slack::config::SlackConfig;
 use oxy_slack::installations::{InstallationsService, UpsertInstallation};
 use oxy_slack_client::SlackClient;
@@ -82,7 +82,7 @@ pub async fn callback(Query(q): Query<CallbackQuery>) -> Response {
 
     if let Err(e) = InstallationsService::upsert(
         &conn,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         UpsertInstallation {
             org_id,
             team_id: access.team.id.clone(),

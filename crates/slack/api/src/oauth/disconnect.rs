@@ -1,7 +1,7 @@
-use crate::services::org_secrets::PlatformOrgSecrets;
 use axum::http::StatusCode;
 use oxy_access::role_guards::OrgAdmin;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_slack::installations::InstallationsService;
 use oxy_slack_client::SlackClient;
 
@@ -20,12 +20,12 @@ pub async fn disconnect(OrgAdmin(ctx): OrgAdmin) -> Result<StatusCode, (StatusCo
         Some(i) => i,
         None => return Ok(StatusCode::NO_CONTENT),
     };
-    let bot_token = InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, &inst)
+    let bot_token = InstallationsService::decrypt_bot_token(&PlatformOrgSecretStore, &inst)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     // Best-effort revoke — if Slack returns an error we still mark locally revoked.
     let _ = SlackClient::new().auth_revoke(&bot_token).await;
-    InstallationsService::revoke(&db, &PlatformOrgSecrets, inst.id)
+    InstallationsService::revoke(&db, &PlatformOrgSecretStore, inst.id)
         .await
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     Ok(StatusCode::NO_CONTENT)

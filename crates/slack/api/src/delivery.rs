@@ -6,7 +6,7 @@
 //! delivery's channel post. It reaches Slack through the core's driven ports,
 //! and these are their adapters over `oxy-slack-client`: `users.lookupByEmail`
 //! ([`ClientDirectory`]) and `chat.postMessage` ([`ClientPoster`]), plus the
-//! org secrets this crate already keeps the bot token in. `oxy-server` builds
+//! platform's org-secret store the bot token is kept in. `oxy-server` builds
 //! the delivery with [`slack_delivery`] and hands it to each caller.
 //!
 //! The adapters only translate Slack's answers: who may be linked is decided
@@ -15,14 +15,13 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_shared::errors::OxyError;
 use oxy_slack::delivery::SlackDelivery;
 use oxy_slack::directory::{DirectoryMatch, DirectoryMember, SlackDirectory};
 use oxy_slack::poster::{PostFailure, SlackPoster};
 use oxy_slack_client::{EmailLookup, SendError, SlackClient, SlackPost};
 use oxy_slack_contracts::channels::ChannelRefusal;
-
-use crate::services::org_secrets::PlatformOrgSecrets;
 
 /// The delivery over this crate's adapters, on the process-wide Slack client.
 pub fn slack_delivery() -> SlackDelivery {
@@ -32,7 +31,7 @@ pub fn slack_delivery() -> SlackDelivery {
 /// [`slack_delivery`] on `client`: a mock server's, in tests.
 pub fn slack_delivery_on(client: SlackClient) -> SlackDelivery {
     SlackDelivery {
-        secrets: Arc::new(PlatformOrgSecrets),
+        secrets: Arc::new(PlatformOrgSecretStore),
         directory: Arc::new(ClientDirectory(client.clone())),
         poster: Arc::new(ClientPoster(client)),
     }

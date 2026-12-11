@@ -24,9 +24,6 @@ oxy-slack-client = { workspace = true }
 # `airhouse`: the `ports::airhouse` adapter, over the tenant client.
 airhouse = { workspace = true, features = ["tenant"] }
 tokio-postgres = { workspace = true }
-# `org_secrets`: the `ports::org_secrets` adapter, over the platform's
-# `OrgSecretsService`.
-oxy-platform = { workspace = true }
 oxy-shared = { workspace = true }
 
 async-trait = { workspace = true }
@@ -44,6 +41,9 @@ workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
 oxy-test-utils = { workspace = true }
+# The org secret store the routes and the alerter are handed in the tests
+# (`oxy_platform::secrets::PlatformOrgSecretStore`).
+oxy-platform = { workspace = true }
 # Smoke tests (moved here with the routes they drive):
 #   - tests/integration/smoke_e2e.rs (Tier A, hermetic): testcontainers Postgres +
 #     tower::oneshot. Airhouse intentionally disabled — the 503 is the

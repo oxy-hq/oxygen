@@ -32,13 +32,13 @@ use crate::routes::dto::{
 use crate::routes::errors::map as map_err;
 use oxy_authn::extractor::OptionalUserExtractor;
 use oxy_cameras::ports::airhouse::SharedCameraAirhouse;
-use oxy_cameras::ports::org_secrets::SharedOrgSecretStore;
 use oxy_cameras::ports::unifi::UnifiConnector;
 use oxy_cameras::service::unifi_credentials as creds;
 use oxy_cameras::service::{
     self, audit, budget, camera_health, clips, compliance, config, cost, fleet, listing, logs,
     onboarding, packs, preview, provisioning, updates, webrtc,
 };
+use oxy_shared::org_secrets::SharedOrgSecretStore;
 
 use crate::unifi::UnifiApi;
 

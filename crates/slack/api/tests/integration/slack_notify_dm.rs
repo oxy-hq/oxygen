@@ -13,8 +13,8 @@
 
 use entity::{org_members, organizations, slack_user_links, users};
 use oxy_api_slack::delivery::slack_delivery_on;
-use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_slack::installations::{InstallationsService, UpsertInstallation};
 use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};
 use oxy_slack_client::SlackClient;
@@ -105,7 +105,7 @@ async fn seed_org(scopes: &str) -> Org {
     let team_id = format!("T{}", &Uuid::new_v4().simple().to_string()[..8]);
     let installation = InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         UpsertInstallation {
             org_id: id,
             team_id: team_id.clone(),

@@ -1,6 +1,6 @@
-use crate::services::org_secrets::PlatformOrgSecrets;
 use entity::slack_installations::Model as InstallationRow;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_shared::errors::OxyError;
 use oxy_slack::installations::InstallationsService;
 
@@ -13,5 +13,5 @@ pub async fn revoke(installation: InstallationRow) -> Result<(), OxyError> {
         return Ok(());
     }
     let db = establish_connection().await?;
-    InstallationsService::revoke(&db, &PlatformOrgSecrets, installation.id).await
+    InstallationsService::revoke(&db, &PlatformOrgSecretStore, installation.id).await
 }

@@ -30,8 +30,9 @@
 //! surface crate, and `oxy-server` hands it to [`spawn`] and to
 //! `oxy_api_cameras::routes::workspace_routes` as a required argument.
 //! The bot token is read through the same kind of port,
-//! [`OrgSecretStore`] (adapter: `oxy_api_cameras::org_secrets`), handed in
-//! beside the sender.
+//! the kernel's [`OrgSecretStore`] (implemented by
+//! `oxy_platform::secrets::PlatformOrgSecretStore`), handed in beside the
+//! sender.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -48,8 +49,8 @@ use uuid::Uuid;
 
 use crate::entities::sites;
 use crate::ports::airhouse::{CameraAirhouse, SharedCameraAirhouse};
-use crate::ports::org_secrets::{OrgSecretStore, SharedOrgSecretStore};
 use crate::service::{ServiceError, ServiceResult, camera_health};
+use oxy_shared::org_secrets::{OrgSecretStore, SharedOrgSecretStore};
 
 /// Delivers an operator alert to a Slack channel as the org's bot.
 #[async_trait]

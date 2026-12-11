@@ -10,8 +10,8 @@
 use entity::prelude::{SlackInstallations, SlackUserLinks};
 use entity::{org_members, organizations, users};
 use oxy_api_slack::events::uninstall::revoke;
-use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_slack::installations::{InstallationsService, UpsertInstallation};
 use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
@@ -95,7 +95,7 @@ async fn uninstall_revokes_installation() {
     let db = establish_connection().await.expect("db connect");
     let installation = InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         UpsertInstallation {
             org_id,
             team_id: team_id.clone(),
@@ -145,7 +145,7 @@ async fn uninstall_cascades_user_link_deletion() {
     let db = establish_connection().await.expect("db connect");
     let installation = InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         UpsertInstallation {
             org_id,
             team_id: team_id.clone(),
@@ -215,7 +215,7 @@ async fn uninstall_is_idempotent() {
     let db = establish_connection().await.expect("db connect");
     let installation = InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         UpsertInstallation {
             org_id,
             team_id: team_id.clone(),
@@ -263,7 +263,7 @@ async fn find_active_returns_none_after_revoke() {
     let db = establish_connection().await.expect("db connect");
     let installation = InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         UpsertInstallation {
             org_id,
             team_id: team_id.clone(),

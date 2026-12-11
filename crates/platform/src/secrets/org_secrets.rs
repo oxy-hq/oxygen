@@ -4,9 +4,13 @@
 //! server's master key from `OXY_ENCRYPTION_KEY`. Each row carries a
 //! `key_version` byte; version 1 uses the current master key.
 
+use std::sync::Arc;
+
+use async_trait::async_trait;
 use entity::org_secrets;
 use entity::prelude::OrgSecrets;
 use oxy_shared::errors::OxyError;
+use oxy_shared::org_secrets::{OrgSecretStore, SharedOrgSecretStore};
 use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -83,6 +87,34 @@ impl OrgSecretsService {
             .await
             .map_err(|e| OxyError::DBError(e.to_string()))?;
         Ok(())
+    }
+}
+
+/// The one implementation of the kernel's
+/// [`oxy_shared::org_secrets::OrgSecretStore`] port: the org's secrets in this
+/// store, through [`OrgSecretsService`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct PlatformOrgSecretStore;
+
+impl PlatformOrgSecretStore {
+    /// The store as a long-lived holder keeps it.
+    pub fn shared() -> SharedOrgSecretStore {
+        Arc::new(Self)
+    }
+}
+
+#[async_trait]
+impl OrgSecretStore for PlatformOrgSecretStore {
+    async fn upsert(&self, org_id: Uuid, name: &str, plaintext: &str) -> Result<Uuid, OxyError> {
+        OrgSecretsService::upsert(org_id, name, plaintext).await
+    }
+
+    async fn get_by_id(&self, id: Uuid) -> Result<String, OxyError> {
+        OrgSecretsService::get_by_id(id).await
+    }
+
+    async fn delete(&self, id: Uuid) -> Result<(), OxyError> {
+        OrgSecretsService::delete(id).await
     }
 }
 

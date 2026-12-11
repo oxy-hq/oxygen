@@ -13,7 +13,7 @@ exclude.workspace = true
 # (oxy-api-notifications) and the anomaly notifier reach them through the
 # driver ports in oxy-slack-contracts, implemented in `delivery`.
 # No oxy-platform: the database is handed in, and the org secrets are the
-# `secrets::OrgSecretStore` port (domain phase, wave D).
+# kernel `oxy_shared::org_secrets::OrgSecretStore` port.
 oxy-shared = { workspace = true }
 # The driver ports `delivery::SlackDelivery` implements (Slack contracts PR1).
 oxy-slack-contracts = { workspace = true }

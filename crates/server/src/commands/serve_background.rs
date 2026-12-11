@@ -265,7 +265,7 @@ impl ServeBoot {
         oxy_cameras::service::alerts::spawn(
             db.clone(),
             oxy_api_cameras::camera_alerts::sender(),
-            oxy_api_cameras::org_secrets::shared(),
+            oxy_platform::secrets::PlatformOrgSecretStore::shared(),
             oxy_api_cameras::airhouse::shared(),
             shutdown.clone(),
         );

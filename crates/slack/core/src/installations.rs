@@ -8,7 +8,7 @@ use sea_orm::{
 };
 use uuid::Uuid;
 
-use crate::secrets::OrgSecretStore;
+use oxy_shared::org_secrets::OrgSecretStore;
 
 pub struct InstallationsService;
 

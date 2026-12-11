@@ -35,8 +35,9 @@ Camera fleet domain crate. Owns:
 - **Infrastructure crates go through a port** (`src/ports/`), never a
   dependency: UniFi is `ports::unifi` (adapter `oxy_api_cameras::unifi`),
   the Airhouse tenant `ports::airhouse` (adapter `oxy_api_cameras::airhouse`),
-  the org's secret store (UniFi API key, Slack bot token)
-  `ports::org_secrets` (adapter `oxy_api_cameras::org_secrets`).
+  and the org's secret store (UniFi API key, Slack bot token) is the
+  kernel's shared port `oxy_shared::org_secrets::OrgSecretStore`
+  (implemented by `oxy_platform::secrets::PlatformOrgSecretStore`).
   Services take the port as a required argument; the routes get it from a
   layer, the loops from `spawn`. The crate names no infrastructure crate: a
   domain core and infrastructure are both T1, so the tier check refuses it.

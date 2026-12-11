@@ -23,4 +23,4 @@ pub use encryption::{
     get_encryption_key, install_master_key, installed_master_key, master_key_text_for_signing,
     parse_encryption_key,
 };
-pub use org_secrets::OrgSecretsService;
+pub use org_secrets::{OrgSecretsService, PlatformOrgSecretStore};

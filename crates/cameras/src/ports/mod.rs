@@ -4,5 +4,4 @@
 //! required arguments (domain phase, wave D).
 
 pub mod airhouse;
-pub mod org_secrets;
 pub mod unifi;

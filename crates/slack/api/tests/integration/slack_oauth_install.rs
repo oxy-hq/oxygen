@@ -7,8 +7,8 @@
 //! To run locally: `OXY_DATABASE_URL=postgres://... cargo nextest run -p oxy-api-slack --test integration -E 'test(slack_oauth_install)'`
 
 use entity::{org_members, organizations, users};
-use oxy_api_slack::services::org_secrets::PlatformOrgSecrets;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_slack::installations::{InstallationsService, UpsertInstallation};
 use sea_orm::{ActiveModelTrait, ActiveValue, EntityTrait};
 use uuid::Uuid;
@@ -107,7 +107,7 @@ async fn install_happy_path() {
     let db = establish_connection().await.expect("db connect");
     let row = InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         make_upsert(org_id, user_id, &team_id),
     )
     .await
@@ -140,7 +140,7 @@ async fn install_cross_org_conflict() {
     let db = establish_connection().await.expect("db connect");
     InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         make_upsert(org_a, user_a, &team_id),
     )
     .await
@@ -149,7 +149,7 @@ async fn install_cross_org_conflict() {
     // Try installing same team_id into org B — should fail with cross-org message.
     let err = InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         make_upsert(org_b, user_b, &team_id),
     )
     .await
@@ -176,7 +176,7 @@ async fn reinstall_same_org_updates() {
     let db = establish_connection().await.expect("db connect");
     let row1 = InstallationsService::upsert(
         &db,
-        &PlatformOrgSecrets,
+        &PlatformOrgSecretStore,
         make_upsert(org_id, user_id, &team_id),
     )
     .await
@@ -185,7 +185,7 @@ async fn reinstall_same_org_updates() {
     // Re-install with different token.
     let mut reinstall = make_upsert(org_id, user_id, &team_id);
     reinstall.bot_token = "xoxb-updated-token".to_string();
-    let row2 = InstallationsService::upsert(&db, &PlatformOrgSecrets, reinstall)
+    let row2 = InstallationsService::upsert(&db, &PlatformOrgSecretStore, reinstall)
         .await
         .expect("re-upsert should succeed");
 
@@ -209,7 +209,7 @@ async fn reinstall_same_org_updates() {
         "exactly one active installation after reinstall"
     );
 
-    let decrypted = InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, &row2)
+    let decrypted = InstallationsService::decrypt_bot_token(&PlatformOrgSecretStore, &row2)
         .await
         .expect("decrypt");
     assert_eq!(decrypted, "xoxb-updated-token");

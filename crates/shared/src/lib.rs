@@ -39,6 +39,7 @@ pub mod log_noise;
 pub mod metric_usage;
 pub mod oltp_branch_limits;
 pub mod oltp_writer;
+pub mod org_secrets;
 pub mod origin;
 pub mod pin_scope;
 pub mod read_plane;

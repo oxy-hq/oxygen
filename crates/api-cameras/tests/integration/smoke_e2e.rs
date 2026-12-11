@@ -196,7 +196,7 @@ fn router_with_alerts(db: DatabaseConnection, alerts: Arc<RecordingAlerts>) -> a
             routes::workspace_routes(
                 db,
                 alerts,
-                oxy_api_cameras::org_secrets::shared(),
+                oxy_platform::secrets::PlatformOrgSecretStore::shared(),
                 oxy_api_cameras::airhouse::shared(),
             ),
         )

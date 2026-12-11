@@ -1,9 +1,9 @@
-use crate::services::org_secrets::PlatformOrgSecrets;
 use entity::filters::UserQueryFilterExt;
 use entity::org_members;
 use entity::prelude::Users;
 use entity::slack_installations::Model as InstallationRow;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_shared::errors::OxyError;
 use oxy_slack::installations::InstallationsService;
 use oxy_slack::user_links::{CreateLink, LinkMethod, UserLinksService};
@@ -68,7 +68,7 @@ pub async fn try_auto_match(
     }
 
     let bot_token =
-        InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, installation).await?;
+        InstallationsService::decrypt_bot_token(&PlatformOrgSecretStore, installation).await?;
     let info = SlackClient::new()
         .users_info(&bot_token, slack_user_id)
         .await?;

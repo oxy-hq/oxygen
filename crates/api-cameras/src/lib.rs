@@ -10,9 +10,6 @@
 //!   up from `oxy-server`, where it sat until this crate existed.
 //! - [`airhouse`]: the `ports::airhouse` adapter (the `airhouse::tenant`
 //!   sessions), handed to the routes and the camera loops by `oxy-server`.
-//! - [`org_secrets`]: the `ports::org_secrets` adapter (the platform's
-//!   `OrgSecretsService`), handed to the routes and the alerter by
-//!   `oxy-server`.
 //! - [`unifi`]: the `ports::unifi` adapter (the `oxy-unifi` client), which
 //!   the operator routes build per request from the workspace's API key.
 //!
@@ -28,6 +25,5 @@
 
 pub mod airhouse;
 pub mod camera_alerts;
-pub mod org_secrets;
 pub mod routes;
 pub mod unifi;

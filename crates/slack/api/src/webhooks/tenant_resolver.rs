@@ -1,6 +1,6 @@
-use crate::services::org_secrets::PlatformOrgSecrets;
 use entity::slack_installations::Model as InstallationRow;
 use oxy_platform::db::establish_connection;
+use oxy_platform::secrets::PlatformOrgSecretStore;
 use oxy_shared::errors::OxyError;
 use oxy_slack::installations::InstallationsService;
 
@@ -16,7 +16,7 @@ pub async fn resolve(team_id: &str) -> Result<Option<ResolvedTenant>, OxyError> 
     let Some(inst) = InstallationsService::find_active_by_team(&db, team_id).await? else {
         return Ok(None);
     };
-    let bot_token = InstallationsService::decrypt_bot_token(&PlatformOrgSecrets, &inst).await?;
+    let bot_token = InstallationsService::decrypt_bot_token(&PlatformOrgSecretStore, &inst).await?;
     Ok(Some(ResolvedTenant {
         installation: inst,
         bot_token,

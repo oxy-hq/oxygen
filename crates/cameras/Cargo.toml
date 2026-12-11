@@ -16,7 +16,8 @@ oxy-shared = { workspace = true }
 # not the `oxy-unifi` client: a domain names no infrastructure crate.
 # AES-256-GCM sealing of the at-rest device_secret goes through the kernel
 # port `entity::platform_db::PlatformDb` (`src/secrets.rs`), and the org's
-# secrets through `ports::org_secrets`, so this domain names no oxy-platform:
+# secrets through the kernel port `oxy_shared::org_secrets::OrgSecretStore`,
+# so this domain names no oxy-platform:
 # rotation and key management keep their one code path there.
 
 # Presigned S3 URLs for compliance clip archival (Tier B #6).
