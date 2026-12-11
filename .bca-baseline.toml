@@ -5059,151 +5059,151 @@ metric = "abc"
 value = 46.66904755831214
 
 [[entry]]
-path = "crates/api-slack/src/events/agentic_bridge.rs"
+path = "crates/slack/api/src/events/agentic_bridge.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 701.0
 
 [[entry]]
-path = "crates/api-slack/src/events/agentic_bridge.rs"
+path = "crates/slack/api/src/events/agentic_bridge.rs"
 qualified = "chart_config_to_echarts"
 metric = "abc"
 value = 47.686476070265456
 
 [[entry]]
-path = "crates/api-slack/src/events/app_home.rs"
+path = "crates/slack/api/src/events/app_home.rs"
 qualified = "handle"
 metric = "abc"
 value = 40.07492981902776
 
 [[entry]]
-path = "crates/api-slack/src/events/app_mention.rs"
+path = "crates/slack/api/src/events/app_mention.rs"
 qualified = "handle"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/api-slack/src/events/artifact_filter.rs"
+path = "crates/slack/api/src/events/artifact_filter.rs"
 qualified = "ArtifactFilter::drain"
 metric = "cognitive"
 value = 20.0
 
 [[entry]]
-path = "crates/api-slack/src/events/execution.rs"
+path = "crates/slack/api/src/events/execution.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 715.0
 
 [[entry]]
-path = "crates/api-slack/src/events/execution.rs"
+path = "crates/slack/api/src/events/execution.rs"
 qualified = "build_message_blocks"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/api-slack/src/events/execution.rs"
+path = "crates/slack/api/src/events/execution.rs"
 qualified = "build_message_blocks"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-slack/src/events/execution.rs"
+path = "crates/slack/api/src/events/execution.rs"
 qualified = "build_message_blocks"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-slack/src/events/execution.rs"
+path = "crates/slack/api/src/events/execution.rs"
 qualified = "post_overflow_followups"
 metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/api-slack/src/events/execution.rs"
+path = "crates/slack/api/src/events/execution.rs"
 qualified = "run_agentic_for_slack"
 metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/api-slack/src/events/execution.rs"
+path = "crates/slack/api/src/events/execution.rs"
 qualified = "upload_charts_sequentially"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-slack/src/events/message.rs"
+path = "crates/slack/api/src/events/message.rs"
 qualified = "handle_dm"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/api-slack/src/linking/landing.rs"
+path = "crates/slack/api/src/linking/landing.rs"
 qualified = "confirm"
 metric = "abc"
 value = 56.480084985771754
 
 [[entry]]
-path = "crates/api-slack/src/oauth/callback.rs"
+path = "crates/slack/api/src/oauth/callback.rs"
 qualified = "callback"
 metric = "abc"
 value = 46.9148164229596
 
 [[entry]]
-path = "crates/api-slack/src/oauth/callback.rs"
+path = "crates/slack/api/src/oauth/callback.rs"
 qualified = "callback"
 metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/api-slack/src/oauth/state.rs"
+path = "crates/slack/api/src/oauth/state.rs"
 qualified = "OauthStateService::consume"
 metric = "abc"
 value = 49.658836071740545
 
 [[entry]]
-path = "crates/api-slack/src/render.rs"
+path = "crates/slack/api/src/render.rs"
 qualified = "SlackRenderer<'a>::new"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-slack/src/resolution/entrypoint.rs"
+path = "crates/slack/api/src/resolution/entrypoint.rs"
 qualified = "run_or_prompt"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/api-slack/src/resolution/workspace_agent.rs"
+path = "crates/slack/api/src/resolution/workspace_agent.rs"
 qualified = "resolve"
 metric = "abc"
 value = 41.42463035441596
 
 [[entry]]
-path = "crates/api-slack/src/socket_mode/client.rs"
+path = "crates/slack/api/src/socket_mode/client.rs"
 qualified = "run_once"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-slack/src/webhooks/events.rs"
+path = "crates/slack/api/src/webhooks/events.rs"
 qualified = "dispatch_user_event"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-slack/src/webhooks/handlers/submit_workspace_picker.rs"
+path = "crates/slack/api/src/webhooks/handlers/submit_workspace_picker.rs"
 qualified = "handle"
 metric = "abc"
 value = 44.56455991031439
 
 [[entry]]
-path = "crates/api-slack/src/webhooks/handlers/view_sql_artifacts.rs"
+path = "crates/slack/api/src/webhooks/handlers/view_sql_artifacts.rs"
 qualified = "run_uploads"
 metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "crates/api-slack/tests/integration/slack_cross_org_collision.rs"
+path = "crates/slack/api/tests/integration/slack_cross_org_collision.rs"
 qualified = "workspace_membership_is_org_scoped"
 metric = "abc"
 value = 41.60528812542944
@@ -8803,13 +8803,13 @@ metric = "cyclomatic"
 value = 20.0
 
 [[entry]]
-path = "crates/slack/src/by_email.rs"
+path = "crates/slack/core/src/by_email.rs"
 qualified = "link_by_email"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/slack/src/installations.rs"
+path = "crates/slack/core/src/installations.rs"
 qualified = "InstallationsService::upsert"
 metric = "abc"
 value = 58.54912467321779

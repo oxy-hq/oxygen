@@ -39,7 +39,7 @@ members = [
   "crates/api-experiment",
   "crates/api-decision",
   "crates/api-notifications",
-  "crates/api-slack",
+  "crates/slack/api",
   "crates/api-world-model",
   "crates/api-metric-monitoring",
   "crates/api-observability",
@@ -84,8 +84,8 @@ members = [
   "crates/shared",
   "crates/sql-rules",
   "crates/simulation",
-  "crates/slack",
-  "crates/slack-contracts",
+  "crates/slack/core",
+  "crates/slack/contracts",
   "crates/test-utils",
   "crates/world-model",
   "crates/config",
@@ -176,8 +176,8 @@ oxy-git = { path = "crates/git" }
 oxy-config = { path = "crates/config" }
 oxy-looker = { path = "crates/integration/looker" }
 oxy-slack-client = { path = "crates/integration/slack-client" }
-oxy-slack = { path = "crates/slack" }
-oxy-slack-contracts = { path = "crates/slack-contracts" }
+oxy-slack = { path = "crates/slack/core" }
+oxy-slack-contracts = { path = "crates/slack/contracts" }
 oxy-metric-monitoring = { path = "crates/metric-monitoring" }
 oxy-forecast = { path = "crates/forecast" }
 oxy-migration-tolerance = { path = "crates/migration-tolerance" }

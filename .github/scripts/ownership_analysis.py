@@ -364,7 +364,8 @@ AREAS = [
     ("web-app/src/pages/Notifications",                   "Notifications & push"),
     ("web-app/src/components/Notifications",              "Notifications & push"),
     # The Slack bot + delivery, split into crates/slack and crates/api-slack
-    # 2026-11-12; the pre-extraction path keeps the history attributed.
+    # 2026-11-12, one folder (crates/slack/{contracts,core,api}) since phase D;
+    # the older paths keep the history attributed.
     ("crates/slack",                                      "Slack bot & delivery"),
     ("crates/api-slack",                                  "Slack bot & delivery"),
     ("crates/app/src/integrations/slack",                 "Slack bot & delivery"),

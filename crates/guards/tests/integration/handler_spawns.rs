@@ -84,40 +84,40 @@ const ALLOWED: &[(&str, &str)] = &[
          agent's events and is awaited before the target returns",
     ),
     (
-        "api-slack/src/events/agentic_bridge.rs",
+        "slack/api/src/events/agentic_bridge.rs",
         "only pumps this run's own event channel: translates the agent's events \
          into renderer items and is awaited before the run returns",
     ),
     (
-        "api-slack/src/events/execution.rs",
+        "slack/api/src/events/execution.rs",
         "drives one Slack agent run beside the renderer that drains its channel, \
          awaited in the same function. The run reads its agent by ref from the \
          compiled revision, so it is pod-agnostic; the backlog is the caller's \
          detach (below), not this",
     ),
     (
-        "api-slack/src/webhooks/events.rs",
+        "slack/api/src/webhooks/events.rs",
         "backlog: answers Slack's 3-second ack and runs the event (an agent run) \
          after the response. A pod that dies mid-run loses that reply; a \
          TaskSpec would make it durable. `seen_events` dedups Slack's retries",
     ),
     (
-        "api-slack/src/webhooks/handlers/pick_workspace.rs",
+        "slack/api/src/webhooks/handlers/pick_workspace.rs",
         "backlog: the workspace-picker button acks, then runs the held question \
          after the response. Same shape and fix as `webhooks/events.rs`",
     ),
     (
-        "api-slack/src/webhooks/handlers/submit_workspace_picker.rs",
+        "slack/api/src/webhooks/handlers/submit_workspace_picker.rs",
         "backlog: the picker modal's submit acks, then dispatches the held \
          question after the response. Same shape and fix as `webhooks/events.rs`",
     ),
     (
-        "api-slack/src/webhooks/handlers/view_sql_artifacts.rs",
+        "slack/api/src/webhooks/handlers/view_sql_artifacts.rs",
         "backlog: the View-SQL button acks, then uploads the run's SQL files to \
          the thread. Best effort, re-clickable; a TaskSpec would make it durable",
     ),
     (
-        "api-slack/src/boot.rs",
+        "slack/api/src/boot.rs",
         "backlog: not a request path. `oxy serve` calls it once at boot (it moved \
          here from `oxy-app`'s `cli/commands/serve.rs`). The \
          Socket Mode loop is per-process like the socket it holds; the hourly \
@@ -125,7 +125,7 @@ const ALLOWED: &[(&str, &str)] = &[
          replica, harmlessly (idempotent deletes). A global tick would run it once",
     ),
     (
-        "api-slack/src/socket_mode/client.rs",
+        "slack/api/src/socket_mode/client.rs",
         "backlog: socket mode (local development) acks each envelope on the \
          socket, then dispatches it. Per-process by nature, like the socket; \
          the dispatched run is the same backlog as `webhooks/events.rs`",
@@ -792,7 +792,7 @@ fn handlers_do_not_spawn_outside_the_allowlist() {
     assert!(
         files
             .iter()
-            .any(|f| rel_of(f).starts_with("api-slack/src/")),
+            .any(|f| rel_of(f).starts_with("slack/api/src/")),
         "walk did not cover the Slack request path"
     );
     for dir in crate::custom_apps::surface_dirs() {

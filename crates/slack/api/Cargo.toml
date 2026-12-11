@@ -54,7 +54,7 @@ tokio-tungstenite = { workspace = true }  # Socket Mode
 tracing = { workspace = true }
 urlencoding = { workspace = true }
 uuid = { workspace = true }
-workspace-hack = { version = "0.1", path = "../workspace-hack" }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 # Tests only, since domain S7-3b(vi): the crate's own code holds the

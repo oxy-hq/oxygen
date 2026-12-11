@@ -137,17 +137,17 @@ const ALLOWED: &[(&str, &str)] = &[
          2026-11-15, was `src/server/api/webhooks/toast.rs`).",
     ),
     (
-        "../api-slack/src/workspace.rs",
+        "../slack/api/src/workspace.rs",
         "Same, off the HTTP path entirely. Since domain S2-f2b it asks the \
          port its caller hands it instead of naming `compiled_reader`.",
     ),
     (
-        "../api-slack/src/events/execution.rs",
+        "../slack/api/src/events/execution.rs",
         "Declares the port on `SlackRunHost`, the host every Slack read and run \
          carries to `workspace.rs` (domain S2-f2b). It resolves nothing.",
     ),
     (
-        "../api-slack/src/webhooks/state.rs",
+        "../slack/api/src/webhooks/state.rs",
         "Declares the port on the webhooks' router state, which `oxy-server` \
          wires and `run_host` copies onto `SlackRunHost` (domain S2-f2b). It \
          resolves nothing.",
@@ -286,8 +286,8 @@ fn source_files() -> Vec<(String, String)> {
         "../api-notifications/src/",
         &mut out,
     );
-    let slack = crate::guards_root().join("../api-slack/src");
-    walk(&slack, &slack, "../api-slack/src/", &mut out);
+    let slack = crate::guards_root().join("../slack/api/src");
+    walk(&slack, &slack, "../slack/api/src/", &mut out);
     let operating_graph = crate::guards_root().join("../tenancy/api-operating-graph/src");
     walk(
         &operating_graph,

@@ -52,7 +52,7 @@ const ALLOWED: &[(&str, &str)] = &[
          `workspaces.path` column as a label and never calls the resolver",
     ),
     (
-        "../api-slack/src/workspace.rs",
+        "../slack/api/src/workspace.rs",
         "the one place a Slack message opens a workspace: boundary first, the \
          path only for the ide fallback. Resolution and execution both go through \
          it so the agent that is chosen and the run that executes it agree on a \
@@ -79,7 +79,7 @@ const ALLOWED: &[(&str, &str)] = &[
          refuses before calling it",
     ),
     (
-        "../api-slack/src/chart_render.rs",
+        "../slack/api/src/chart_render.rs",
         "renders a chart into the local state dir, found through the opener's \
          `open_working_copy_by_id` since domain S7-3b(vi)",
     ),
@@ -152,7 +152,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
     let mut walk = vec![
         manifest.join("../api-documents/src"),
         manifest.join("../api-airway/src"),
-        manifest.join("../api-slack/src"),
+        manifest.join("../slack/api/src"),
         manifest.join("../tenancy/api-operating-graph/src"),
         manifest.join("../api-world-model/src"),
         manifest.join("../world-model/src"),

@@ -246,7 +246,7 @@ fn colliding_labels_keep_their_crate() {
         "../api-custom-apps/src/usage/mod.rs",
         "../custom-apps/src/usage/mod.rs",
         "../api-custom-apps/src/admin/x.rs",
-        "../api-slack/src/y.rs",
+        "../slack/api/src/y.rs",
     ]
     .map(String::from)
     .to_vec();
@@ -256,7 +256,7 @@ fn colliding_labels_keep_their_crate() {
             "../api-custom-apps/src/usage/mod.rs",
             "../custom-apps/src/usage/mod.rs",
             "@ca/admin/x.rs",
-            "../api-slack/src/y.rs"
+            "../slack/api/src/y.rs"
         ]
     );
 }
@@ -280,7 +280,7 @@ fn neutral_paths_are_crate_agnostic_and_keep_crate_roots() {
         "../api-custom-apps/src/lib.rs"
     );
     // Not a custom-apps crate.
-    assert_eq!(neutral("../api-slack/src/x.rs"), "../api-slack/src/x.rs");
+    assert_eq!(neutral("../slack/api/src/x.rs"), "../slack/api/src/x.rs");
     // `custom-apps` is a whole directory name, not a substring match.
     assert_eq!(
         neutral("../api-custom-apps-extra/src/x.rs"),
