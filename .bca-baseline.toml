@@ -2977,7 +2977,7 @@ metric = "cyclomatic"
 value = 40.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/call_run.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/call_run.rs"
 qualified = "run_call"
 metric = "nargs"
 value = 9.0
@@ -3007,13 +3007,13 @@ metric = "cognitive"
 value = 31.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/failure_page.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/failure_page.rs"
 qualified = "all_quiet_copy"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/failure_page.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/failure_page.rs"
 qualified = "observe"
 metric = "nargs"
 value = 6.0
@@ -3151,49 +3151,49 @@ metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/mod.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/mod.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 2345.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/mod.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/mod.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 3589.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/mod.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/mod.rs"
 qualified = "insert_queued_invocation"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/mod.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/mod.rs"
 qualified = "insert_running_invocation"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/mod.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/mod.rs"
 qualified = "isolate_span"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/mod.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/mod.rs"
 qualified = "run_scheduled_function"
 metric = "nargs"
 value = 11.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/mod.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/mod.rs"
 qualified = "run_with_runtime_inner"
 metric = "abc"
 value = 89.85543945694106
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_functions/preflight.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_functions/preflight.rs"
 qualified = "evaluate"
 metric = "cognitive"
 value = 17.0
@@ -3607,7 +3607,7 @@ metric = "cognitive"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/webhooks/app_function.rs"
+path = "crates/custom-apps/api-functions/src/webhooks/app_function.rs"
 qualified = "verify_signature"
 metric = "nargs"
 value = 6.0
@@ -3703,7 +3703,7 @@ metric = "abc"
 value = 40.11234224026316
 
 [[entry]]
-path = "crates/api-custom-apps-functions/tests/integration/app_preflight.rs"
+path = "crates/custom-apps/api-functions/tests/integration/app_preflight.rs"
 qualified = "seed"
 metric = "abc"
 value = 47.265209192385896
@@ -3817,19 +3817,19 @@ metric = "abc"
 value = 67.12674578735364
 
 [[entry]]
-path = "crates/api-custom-apps-functions/tests/integration/oxygen_access.rs"
+path = "crates/custom-apps/api-functions/tests/integration/oxygen_access.rs"
 qualified = "kiosks_refuse_until_approved_then_run_as_the_app_and_stop_at_a_revoke"
 metric = "abc"
 value = 45.09988913511872
 
 [[entry]]
-path = "crates/api-custom-apps-functions/tests/integration/oxygen_access.rs"
+path = "crates/custom-apps/api-functions/tests/integration/oxygen_access.rs"
 qualified = "world"
 metric = "abc"
 value = 69.26037828369117
 
 [[entry]]
-path = "crates/api-custom-apps-functions/tests/integration/platform_facts/world.rs"
+path = "crates/custom-apps/api-functions/tests/integration/platform_facts/world.rs"
 qualified = "World::seed_acme"
 metric = "abc"
 value = 63.387695966961914
@@ -6889,7 +6889,7 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps-functions/src/custom_apps_telemetry.rs"
+path = "crates/custom-apps/api-functions/src/custom_apps_telemetry.rs"
 qualified = "record_function_logs"
 metric = "nargs"
 value = 9.0

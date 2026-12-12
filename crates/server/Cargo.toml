@@ -94,7 +94,7 @@ oxy-api-custom-apps-serve = { path = "../custom-apps/api-serve" }
 # its webhooks on the public seam (`custom_apps_public_routes`), the host behind
 # the serve route's `FunctionInvoker`, the queued function job, `oxy migrate`'s
 # preflight and the console's ports' adapters.
-oxy-api-custom-apps-functions = { path = "../api-custom-apps-functions" }
+oxy-api-custom-apps-functions = { path = "../custom-apps/api-functions" }
 # The function host (the ctx.* bindings and `ProjectFunctionHostFactory`), cut
 # out of the functions surface in custom-apps functions split F5: built here
 # and handed to the surface as its `FunctionHostFactory`, to the agent piece as

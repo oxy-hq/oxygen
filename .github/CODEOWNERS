@@ -48,7 +48,7 @@ crates/custom-apps/api-publish/                    @luong-komorebi @NTtanh
 crates/custom-apps/api-serve/                      @luong-komorebi @NTtanh
 # The functions surface, cut out of it in custom-apps split C8; the host's own
 # directory keeps its owners below.
-crates/api-custom-apps-functions/                  @luong-komorebi @NTtanh
+crates/custom-apps/api-functions/                  @luong-komorebi @NTtanh
 # The demo seed's custom-app half, cut out of it in custom-apps split C11c;
 # owners unchanged.
 crates/custom-apps/seed/                           @luong-komorebi @NTtanh
@@ -76,7 +76,7 @@ crates/custom-apps/core-data/                      @luong-komorebi @NTtanh
 # repo-wide sweep (#2822) from Mars.
 # Functions and the template moved into oxy-api-custom-apps 2026-10-21 (#3717);
 # the old oxy-app paths no longer exist.
-crates/api-custom-apps-functions/src/custom_apps_functions/  @luong-komorebi @hotay
+crates/custom-apps/api-functions/src/custom_apps_functions/  @luong-komorebi @hotay
 # The function host (the ctx.* bindings, ProjectFunctionHostFactory), cut out of
 # that directory in custom-apps functions split F5; same owners.
 crates/custom-apps/host/                           @luong-komorebi @hotay

@@ -44,6 +44,8 @@ EMAIL2PERSON = {e: p for p, v in PEOPLE.items() for e in v["emails"]}
 AREAS = [
     # Moved into oxy-api-custom-apps 2026-10-21 (#3717). Nested paths first — they
     # must win over the crate-wide "serve" prefix below; old paths keep the history.
+    # In the crates/custom-apps folder since phase D (D-CA2b); the flat path keeps the history.
+    ("crates/custom-apps/api-functions/src/custom_apps_functions",  "Custom Apps — functions"),
     ("crates/api-custom-apps-functions/src/custom_apps_functions",  "Custom Apps — functions"),
     # The function host, cut out of it in custom-apps functions split F5.
     ("crates/custom-apps/host",                                    "Custom Apps — functions"),

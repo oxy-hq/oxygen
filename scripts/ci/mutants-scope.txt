@@ -12,9 +12,7 @@ crates/oltp
 crates/sql-rules
 crates/agentic/connector
 crates/workspace-runtime
-# The custom-apps crates, flat today and one folder after the phase-D move
-# (crates/custom-apps/<role>). `*` is fnmatch here and crosses `/`, so the first
-# line covers that whole folder, contracts included; keep it as written when the
-# move rewrites the second away. `oxy-guards`' custom_apps checks both layouts.
+# The custom-apps crates, all in one folder since the phase-D move
+# (crates/custom-apps/<role>). `*` is fnmatch here and crosses `/`, so this line
+# covers that whole folder, contracts included. `oxy-guards`' custom_apps checks it.
 crates/custom-apps*
-crates/api-custom-apps*

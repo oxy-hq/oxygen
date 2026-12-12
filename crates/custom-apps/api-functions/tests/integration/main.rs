@@ -20,20 +20,20 @@
 //! | `oxygen_access` | `ctx.oxygen.*` through the real host: refused until approved, then run as the app's service account |
 //! | `sandbox_companies` | the registered QuickBooks sandbox companies a provider-sandbox `ctx.fetch` may reach, through the host port production wires: the workspace's own preview sources' realm ids, nobody else's |
 
-#[path = "../../../test-utils/harness/mod.rs"]
+#[path = "../../../../test-utils/harness/mod.rs"]
 mod common;
 
 /// The seeding and pointer helpers the app-environment tests share, under the
 /// name `oxy-api-custom-apps`' group gives them.
-#[path = "../../../test-utils/harness/custom_apps/app_environments_fixture.rs"]
+#[path = "../../../../test-utils/harness/custom_apps/app_environments_fixture.rs"]
 mod app_environments;
-#[path = "../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
-#[path = "../../../test-utils/harness/custom_apps/staging_homes_fixture.rs"]
+#[path = "../../../../test-utils/harness/custom_apps/staging_homes_fixture.rs"]
 mod staging_homes_fixture;
-#[path = "../../../server/src/workspace_ports.rs"]
+#[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;

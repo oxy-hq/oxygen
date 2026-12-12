@@ -381,7 +381,7 @@ jobs:
               - "crates/custom-apps/api-serve/**"
               # The functions surface (the host, its V8 runtime, the queued
               # function job, the webhooks), cut out of it in custom-apps split C8.
-              - "crates/api-custom-apps-functions/**"
+              - "crates/custom-apps/api-functions/**"
               # The function host (the ctx.* bindings), cut out of it in
               # custom-apps functions split F5.
               - "crates/custom-apps/host/**"

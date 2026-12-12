@@ -17,10 +17,8 @@ on:
       - "crates/sql-rules/src/**"
       - "crates/agentic/connector/src/**"
       - "crates/workspace-runtime/src/**"
-      - "crates/custom-apps*/src/**"
-      - "crates/api-custom-apps*/src/**"
-      # The custom-apps folder after the phase-D move. `*` does not cross `/`
-      # here (it does in the scope file); oxy-guards' custom_apps checks both.
+      # The custom-apps folder (phase D). `*` does not cross `/` here (it does
+      # in the scope file); oxy-guards' custom_apps checks both.
       - "crates/custom-apps/*/src/**"
       - "scripts/ci/mutants-diff.py"
       - "scripts/ci/mutants-scope.txt"
