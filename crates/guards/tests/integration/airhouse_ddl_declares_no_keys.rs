@@ -35,10 +35,10 @@ const AIRHOUSE_DDL: &[&str] = &[
     // Decision runs' per-quantile detail.
     "decision/api/src/decision/detail_airhouse.rs",
     // The app event log's Airhouse mirror.
-    "api-custom-apps-data/src/events/app_events/mirror.rs",
+    "custom-apps/api-data/src/events/app_events/mirror.rs",
     // The OLTP-change relay's change and baseline tables.
-    "api-custom-apps-data/src/oltp/oltp_changes/relay/render.rs",
-    "api-custom-apps-data/src/oltp/oltp_changes/relay/render/baselines.rs",
+    "custom-apps/api-data/src/oltp/oltp_changes/relay/render.rs",
+    "custom-apps/api-data/src/oltp/oltp_changes/relay/render/baselines.rs",
     // Camera events and their rollups.
     "cameras/src/airhouse/schema.rs",
     // Custom-app usage events.

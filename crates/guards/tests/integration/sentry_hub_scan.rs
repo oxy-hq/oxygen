@@ -563,8 +563,8 @@ fn is_function_runtime(relative: &str) -> bool {
 }
 
 /// Every source file under `src/server`, under `oxy-api-custom-apps`
-/// (`../api-custom-apps/src`, where the function runtime, the job executor
-/// and publish now live), under its agent piece (`../api-custom-apps-agent/src`,
+/// (`../custom-apps/api/src`, where the function runtime, the job executor
+/// and publish now live), under its agent piece (`../custom-apps/api-agent/src`,
 /// the data plane, the ask and the automation run) and under `oxy-api-world-model`'s customer-app
 /// twins (`../api-world-model/src/customer_app`) but this one, as `(path relative to the crate,
 /// raw source)`, sorted — the one traversal both the walk's

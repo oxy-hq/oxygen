@@ -569,7 +569,7 @@ fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<
 /// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/api-billing/src`, `crates/api-github/src`, `crates/tenancy/api/src`,
 /// `crates/api-documents/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
 /// `crates/tenancy/api-operating-graph/src`,
-/// `crates/api-custom-apps{,-agent,-build-checks,-publish}/src`, `crates/api-airway/src`,
+/// `crates/custom-apps/api{,-agent,-build-checks,-publish}/src`, `crates/api-airway/src`,
 /// `crates/api-experiment/src`, `crates/decision/api/src`, `crates/notifications/api/src`,
 /// `crates/api-workspace-health/src`, `crates/slack/api/src`,
 /// `crates/api-world-model/src`, `crates/api-previews/src`,

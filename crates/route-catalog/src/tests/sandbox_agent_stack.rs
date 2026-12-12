@@ -335,7 +335,7 @@ fn the_publish_route_is_mounted_outside_the_console_layers() {
         .find(".merge(publish.after_guard)")
         .expect("the publish route is handed into the nest");
     assert!(publish > close, "P1 moved under the console layers");
-    let piece = source("api-custom-apps-publish/src/lib.rs");
+    let piece = source("custom-apps/api-publish/src/lib.rs");
     let after_guard = &piece[piece
         .find("pub fn after_guard_routes(")
         .expect("the piece builds the publish route")..];

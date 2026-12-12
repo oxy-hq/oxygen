@@ -388,7 +388,7 @@ async fn a_run_its_driver_abandoned_is_closed_by_the_poll() {
 /// domain CA3), each declared FleetOk (its `route_roles`).
 #[test]
 fn production_mounts_the_three_routes_here() {
-    let lib = read_repo_file("crates/api-custom-apps-agent/src/lib.rs");
+    let lib = read_repo_file("crates/custom-apps/api-agent/src/lib.rs");
     let compact: String = lib.split_whitespace().collect();
     for (path, method, handler) in [
         (START_ROUTE, "post", "start_automation_run_with(held)"),

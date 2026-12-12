@@ -1,7 +1,7 @@
 //! The custom-apps crates, for every guard that is keyed on one of their paths.
 //!
 //! The custom-apps split cuts `oxy-api-custom-apps` and `oxy-custom-apps` into
-//! many crates. A guard that pins `crates/api-custom-apps/src/…` silently stops
+//! many crates. A guard that pins `crates/custom-apps/api/src/…` silently stops
 //! matching when the file moves, and a guard that stops matching fails OPEN.
 //! So no guard names a custom-apps crate directory any more:
 //!
@@ -243,9 +243,9 @@ fn the_list_names_every_custom_apps_crate() {
 #[test]
 fn colliding_labels_keep_their_crate() {
     let labels: Vec<String> = [
-        "../api-custom-apps/src/usage/mod.rs",
+        "../custom-apps/api/src/usage/mod.rs",
         "../custom-apps/core/src/usage/mod.rs",
-        "../api-custom-apps/src/admin/x.rs",
+        "../custom-apps/api/src/admin/x.rs",
         "../slack/api/src/y.rs",
     ]
     .map(String::from)
@@ -253,7 +253,7 @@ fn colliding_labels_keep_their_crate() {
     assert_eq!(
         neutral_unique(&labels),
         [
-            "../api-custom-apps/src/usage/mod.rs",
+            "../custom-apps/api/src/usage/mod.rs",
             "../custom-apps/core/src/usage/mod.rs",
             "@ca/admin/x.rs",
             "../slack/api/src/y.rs"
@@ -264,23 +264,23 @@ fn colliding_labels_keep_their_crate() {
 #[test]
 fn neutral_paths_are_crate_agnostic_and_keep_crate_roots() {
     assert_eq!(
-        neutral("crates/api-custom-apps/src/admin/x.rs"),
+        neutral("crates/custom-apps/api/src/admin/x.rs"),
         "@ca/admin/x.rs"
     );
-    assert_eq!(neutral("../api-custom-apps-agent/src/a/b.rs"), "@ca/a/b.rs");
+    assert_eq!(neutral("../custom-apps/api-agent/src/a/b.rs"), "@ca/a/b.rs");
     assert_eq!(
         neutral("custom-apps/core/src/core/gate.rs"),
         "@ca/core/gate.rs"
     );
     assert_eq!(neutral("@ca/core/gate.rs"), "@ca/core/gate.rs");
     assert_eq!(
-        neutral("../api-custom-apps/tests/integration/x.rs"),
+        neutral("../custom-apps/api/tests/integration/x.rs"),
         "@ca-tests/integration/x.rs"
     );
     // A crate root is the same path in every crate: it stays qualified.
     assert_eq!(
-        neutral("../api-custom-apps/src/lib.rs"),
-        "../api-custom-apps/src/lib.rs"
+        neutral("../custom-apps/api/src/lib.rs"),
+        "../custom-apps/api/src/lib.rs"
     );
     // Not a custom-apps crate.
     assert_eq!(neutral("../slack/api/src/x.rs"), "../slack/api/src/x.rs");

@@ -60,36 +60,36 @@ oxy-api-documents = { path = "../api-documents" }
 oxy-api-frontline = { path = "../identity/api-frontline" }
 oxy-api-identity = { path = "../identity/api" }
 oxy-api-operating-graph = { path = "../tenancy/api-operating-graph" }
-oxy-api-custom-apps = { path = "../api-custom-apps" }
+oxy-api-custom-apps = { path = "../custom-apps/api" }
 # The custom-app data plane and agent surface, cut out of oxy-api-custom-apps
 # in domain CA3: mounted on the public seam (`driver_seams`), its executors
 # registered in `drivers::driver_tasks`.
-oxy-api-custom-apps-agent = { path = "../api-custom-apps-agent" }
+oxy-api-custom-apps-agent = { path = "../custom-apps/api-agent" }
 # The promote checks, cut out of oxy-api-custom-apps in domain CA3: its routes
 # handed into that crate's tree (`custom_apps_seams::build_check_routes`), its
 # executors registered beside the other custom-app tasks.
-oxy-api-custom-apps-build-checks = { path = "../api-custom-apps-build-checks" }
+oxy-api-custom-apps-build-checks = { path = "../custom-apps/api-build-checks" }
 # The environments (sandboxes, secrets, migrations, non-production, schedules,
 # the staging held list), cut out of oxy-api-custom-apps in custom-apps split
 # C6: its console routes handed into that crate's tree
 # (`custom_apps_seams::custom_apps_environment_routes`), its workspace routes on
 # the workspace seam, its executors registered beside the other custom-app tasks.
-oxy-api-custom-apps-environments = { path = "../api-custom-apps-environments" }
+oxy-api-custom-apps-environments = { path = "../custom-apps/api-environments" }
 # App events and the OLTP change stream, cut out of oxy-api-custom-apps in
 # custom-apps split C5: its public routes merge into the custom-app public
 # tree, and its relays, tracker and sweeps are this binary's task and fleet
 # seams (`custom_apps_seams`).
-oxy-api-custom-apps-data = { path = "../api-custom-apps-data" }
+oxy-api-custom-apps-data = { path = "../custom-apps/api-data" }
 # The publish saga, cut out of oxy-api-custom-apps in custom-apps split C10b:
 # its console and publish routes handed into that crate's tree
 # (`custom_apps_seams::custom_apps_publish_routes`), its OIDC exchange on the
 # public seam, its `Lifecycle` and seed moves behind the console ports.
-oxy-api-custom-apps-publish = { path = "../api-custom-apps-publish" }
+oxy-api-custom-apps-publish = { path = "../custom-apps/api-publish" }
 # The serve surface, cut out of oxy-api-custom-apps in custom-apps split C7: the
 # outer `/customer-apps/{*path}` route (`custom_apps_seams::outer`), its public
 # tree beside oxy-api-custom-apps' (`custom_apps_public_routes`), its console
 # routes handed into that crate's nest, its listeners and the bundle cache.
-oxy-api-custom-apps-serve = { path = "../api-custom-apps-serve" }
+oxy-api-custom-apps-serve = { path = "../custom-apps/api-serve" }
 # The functions surface, cut out of oxy-api-custom-apps in custom-apps split C8:
 # its webhooks on the public seam (`custom_apps_public_routes`), the host behind
 # the serve route's `FunctionInvoker`, the queued function job, `oxy migrate`'s
@@ -109,17 +109,17 @@ oxy-custom-apps-isolate = { workspace = true }
 # SDK's event ingest), cut out of oxy-api-custom-apps in custom-apps split
 # C11a: mounted beside the console on the api, workspace and public seams; its
 # `AppVerdicts` port implemented here over the console's evaluator.
-oxy-api-custom-apps-launcher = { path = "../api-custom-apps-launcher" }
+oxy-api-custom-apps-launcher = { path = "../custom-apps/api-launcher" }
 # The demo seed's custom-app half, cut out of oxy-api-custom-apps in custom-apps
 # split C11c: its example-apps seam handed to the seed (`surface_seams`), its
 # `SeedPublisher` and `SeedMoves` ports implemented here over the publish saga.
-oxy-custom-apps-seed = { path = "../custom-apps-seed" }
+oxy-custom-apps-seed = { path = "../custom-apps/seed" }
 # The function, invocation, release and issue read-backs, Run now, the app-data
 # browser, the data flow, the OLTP change stream and the operator logs, cut out
 # of oxy-api-custom-apps in custom-apps split C11b: its console routes handed
 # into the console's guard stack (`custom_apps_console_routes`), its log reads
 # on the public seam, its state built here (`custom_apps_operate_state`).
-oxy-api-custom-apps-operate = { path = "../api-custom-apps-operate" }
+oxy-api-custom-apps-operate = { path = "../custom-apps/api-operate" }
 oxy-custom-apps = { workspace = true }
 oxy-custom-apps-data = { workspace = true }  # the event subscriptions' rows the publish saga's `EventReconcile` adapter writes (`custom_apps_publisher_adapters`, custom-apps split B7b)
 # The `FunctionRuns` port the custom-apps seams wire (custom-apps split C3).

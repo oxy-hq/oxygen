@@ -139,7 +139,7 @@ pub(crate) fn publisher() -> oxy_custom_apps::publisher::Publisher {
     oxy_server::custom_apps_publisher()
 }
 /// The publish entry points over the seam's publisher (domain CA3).
-#[path = "../../../api-custom-apps/tests/integration/publishing.rs"]
+#[path = "../../../custom-apps/api/tests/integration/publishing.rs"]
 #[allow(dead_code)]
 mod publishing;
 /// `oxy-server`'s workspace ports (depth G5b), under the name the fixtures use.

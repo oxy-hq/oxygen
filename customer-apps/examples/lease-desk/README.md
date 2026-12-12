@@ -104,11 +104,11 @@ QUALIFY row_number() OVER (PARTITION BY lease_ref ORDER BY _generation DESC, _se
 
 ## Tested end to end
 
-`crates/api-custom-apps/tests/integration/oltp_changes_relay/lease_desk.rs`
+`crates/custom-apps/api/tests/integration/oltp_changes_relay/lease_desk.rs`
 publishes this directory's manifest, migration and function. It then calls the
 function through the serve route and runs the relay. It checks the history,
 the current state, the excluded column, and the app beside a second app in the
 same org.
 
-`crates/api-custom-apps-operate/src/data_flow/tests/lease_desk_example.rs`
+`crates/custom-apps/api-operate/src/data_flow/tests/lease_desk_example.rs`
 draws this directory's manifest on the data flow map.

@@ -1,6 +1,6 @@
 /**
  * A build's checks (`GET /customer-apps/{id}/builds/{build}/checks`,
- * `crates/api-custom-apps/src/build_checks/custom_apps_build_checks/`): what ran on a build once
+ * `crates/custom-apps/api/src/build_checks/custom_apps_build_checks/`): what ran on a build once
  * staging served it, and what each check found. With the org's `promote_checks_gate`
  * flag off the checks only report and a staging attempt has the first four kinds; with
  * it on a staging attempt adds `smoke`, `changes` and the model's `design_audit`, and a

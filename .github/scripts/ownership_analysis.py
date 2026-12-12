@@ -49,6 +49,10 @@ AREAS = [
     ("crates/custom-apps/host",                                    "Custom Apps — functions"),
     # The V8 isolates, cut out of it in custom-apps functions split F4.
     ("crates/custom-apps/isolate",                        "Custom Apps — functions"),
+    # The surfaces in the crates/custom-apps folder since phase D (D-CA2); the
+    # flat crates/api-custom-apps* paths below keep their history.
+    ("crates/custom-apps/api/src/admin/custom_app_template",      "Custom Apps — template"),
+    ("crates/custom-apps/api-launcher/src/custom_apps_shell_context.rs", "Client shell context"),
     ("crates/api-custom-apps/src/admin/custom_app_template",      "Custom Apps — template"),
     ("crates/api-custom-apps-launcher/src/custom_apps_shell_context.rs", "Client shell context"),
     ("crates/api-custom-apps/src/admin/custom_apps_shell_context.rs", "Client shell context"),
@@ -73,6 +77,12 @@ AREAS = [
     # The operate surface, cut out of crates/api-custom-apps/ in custom-apps
     # split C11b: the same area it counted toward there.
     ("crates/api-custom-apps-operate",                    "Custom Apps — serve"),
+    # The same five in the crates/custom-apps folder since phase D (D-CA2).
+    ("crates/custom-apps/api",                            "Custom Apps — serve"),
+    ("crates/custom-apps/api-publish",                    "Custom Apps — serve"),
+    ("crates/custom-apps/seed",                           "Custom Apps — serve"),
+    ("crates/custom-apps/api-launcher",                   "Custom Apps — serve"),
+    ("crates/custom-apps/api-operate",                    "Custom Apps — serve"),
     # Pre-lift path of what moved into crates/api-custom-apps/.
     ("crates/app/src/server/api/custom_apps_serve",       "Custom Apps — serve"),
     ("crates/app/src/server/api/custom_apps_functions",   "Custom Apps — functions"),

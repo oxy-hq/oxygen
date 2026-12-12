@@ -402,7 +402,7 @@ fn only_production_sources_are_scanned() {
     ));
     assert!(!is_production_source("agentic/llm/src/engine/tests_ids.rs"));
     assert!(!is_production_source(
-        "api-custom-apps/tests/integration/main.rs"
+        "custom-apps/api/tests/integration/main.rs"
     ));
     assert!(!is_production_source("server/build.rs"));
 }

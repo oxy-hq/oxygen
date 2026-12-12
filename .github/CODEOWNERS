@@ -30,35 +30,35 @@
 # Custom Apps Platform (code-first React bundles shipped via `oxyc publish`)
 # The serving half of the surface (the /customer-apps route, health, logs, the
 # browser beacon), lifted out of the custom_apps_* modules below.
-crates/api-custom-apps/                            @luong-komorebi @NTtanh
+crates/custom-apps/api/                            @luong-komorebi @NTtanh
 # The data plane, the agent ask and the automation run, cut out of it in domain
 # CA3 (2026-12-02); owners unchanged.
-crates/api-custom-apps-agent/                      @luong-komorebi @NTtanh
+crates/custom-apps/api-agent/                      @luong-komorebi @NTtanh
 # The promote checks, cut out of it in domain CA3 too (the second cut); owners
 # unchanged.
-crates/api-custom-apps-build-checks/               @luong-komorebi @NTtanh
+crates/custom-apps/api-build-checks/               @luong-komorebi @NTtanh
 # The environments, cut out of oxy-api-custom-apps in custom-apps split C6;
 # owners unchanged.
-crates/api-custom-apps-environments/               @luong-komorebi @NTtanh
+crates/custom-apps/api-environments/               @luong-komorebi @NTtanh
 # App events and the OLTP change stream, cut out of it in custom-apps split C5;
 # owners unchanged.
-crates/api-custom-apps-data/                       @luong-komorebi @NTtanh
+crates/custom-apps/api-data/                       @luong-komorebi @NTtanh
 # The publish saga, cut out of it in custom-apps split C10b; owners unchanged.
-crates/api-custom-apps-publish/                    @luong-komorebi @NTtanh
-crates/api-custom-apps-serve/                      @luong-komorebi @NTtanh
+crates/custom-apps/api-publish/                    @luong-komorebi @NTtanh
+crates/custom-apps/api-serve/                      @luong-komorebi @NTtanh
 # The functions surface, cut out of it in custom-apps split C8; the host's own
 # directory keeps its owners below.
 crates/api-custom-apps-functions/                  @luong-komorebi @NTtanh
 # The demo seed's custom-app half, cut out of it in custom-apps split C11c;
 # owners unchanged.
-crates/custom-apps-seed/                           @luong-komorebi @NTtanh
+crates/custom-apps/seed/                           @luong-komorebi @NTtanh
 # The launcher, cut out of it in custom-apps split C11a; owners unchanged (its
 # shell context keeps its override below).
-crates/api-custom-apps-launcher/                   @luong-komorebi @NTtanh
+crates/custom-apps/api-launcher/                   @luong-komorebi @NTtanh
 # The read-backs, Run now, the app-data browser, the data flow, the OLTP change
 # stream and the operator logs, cut out of it in custom-apps split C11b; owners
 # unchanged.
-crates/api-custom-apps-operate/                    @luong-komorebi @NTtanh
+crates/custom-apps/api-operate/                    @luong-komorebi @NTtanh
 # (`crates/app/src/server/api/custom_apps_*` is gone: its last file,
 # custom_apps_gates.rs, went down to crates/workspace-runtime/ on 2026-11-22,
 # which has the same owners.)
@@ -89,13 +89,13 @@ crates/custom-apps/isolate/                        @luong-komorebi @hotay
 crates/custom-apps/core-runtime/                   @luong-komorebi @hotay
 crates/custom-apps/core-runtime/src/function_runs.rs @luong-komorebi @NTtanh
 crates/custom-apps/core-runtime/src/function_trigger.rs @luong-komorebi @NTtanh
-crates/api-custom-apps/src/admin/custom_app_template/      @luong-komorebi @NTtanh
+crates/custom-apps/api/src/admin/custom_app_template/      @luong-komorebi @NTtanh
 sdk/create-oxy-app/                                @luong-komorebi @NTtanh
 internal-docs/customer-apps*.md                    @luong-komorebi @NTtanh
 # `custom-app*` and `customer-apps*` are both in use as doc prefixes; the
 # vibe-coding doc that used to sit here went away with v0 sources (#3244).
 internal-docs/custom-app*.md                       @luong-komorebi @NTtanh
-crates/api-custom-apps-serve/.claude/skills/oxy-customer-apps-perf/ @luong-komorebi @NTtanh
+crates/custom-apps/api-serve/.claude/skills/oxy-customer-apps-perf/ @luong-komorebi @NTtanh
 
 # Admin & staff surfaces (workspace-health carve-out is re-owned by Hai below)
 crates/server/src/admin/                           @luong-komorebi @haitrr
@@ -547,8 +547,8 @@ internal-docs/ide-git.md                           @NTtanh @nresh
 # Client shell (deploy/stale-chunk recovery, shell context, .agents config)
 # shell_context moved into oxy-api-custom-apps 2026-10-21 (#3717), and on into
 # oxy-api-custom-apps-launcher in custom-apps split C11a; this override sits
-# below the crates/api-custom-apps-launcher/ rule, so it wins.
-crates/api-custom-apps-launcher/src/custom_apps_shell_context.rs  @NTtanh @luong-komorebi
+# below the crates/custom-apps/api-launcher/ rule, so it wins.
+crates/custom-apps/api-launcher/src/custom_apps_shell_context.rs  @NTtanh @luong-komorebi
 web-app/.agents/                                   @NTtanh @luong-komorebi
 
 # Native mobile apps (new 2026-10) — iOS + Android on the Oxygen design system:

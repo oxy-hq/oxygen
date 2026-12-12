@@ -2,7 +2,7 @@
 
 /**
  * Execution tests for the boot kick (`boot.js`, injected ahead of `runtime.js`
- * by `crates/api-custom-apps-serve/src/client.rs`): it replays the queries the
+ * by `crates/custom-apps/api-serve/src/client.rs`): it replays the queries the
  * SDK recorded on a previous load as ONE request and exposes the answers as
  * `window.__OXY_BOOT__`. Same approach as `customAppClientScripts.test.ts`:
  * the script is read off disk and evaluated against jsdom.
@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const SCRIPT = readFileSync(
-  join(__dirname, "../../../crates/api-custom-apps-serve/src/client/boot.js"),
+  join(__dirname, "../../../crates/custom-apps/api-serve/src/client/boot.js"),
   "utf8"
 );
 const PROJECT = "11111111-1111-1111-1111-111111111111";

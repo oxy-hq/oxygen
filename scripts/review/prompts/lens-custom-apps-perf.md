@@ -1,6 +1,6 @@
 Focus: custom-app serving and data-plane performance
 
-Read first: `crates/api-custom-apps-serve/.claude/skills/oxy-customer-apps-perf/SKILL.md` and `internal-docs/customer-apps-performance.md`.
+Read first: `crates/custom-apps/api-serve/.claude/skills/oxy-customer-apps-perf/SKILL.md` and `internal-docs/customer-apps-performance.md`.
 
 Check:
 - A `/customer-apps/**` serving route without the right `Cache-Control`, or with

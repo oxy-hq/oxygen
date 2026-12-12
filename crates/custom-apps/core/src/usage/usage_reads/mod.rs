@@ -353,7 +353,7 @@ mod tests {
     const READERS: [&str; 3] = [
         "custom-apps/core/src/usage/usage_reads/",
         "custom-apps/core/src/usage/usage_backfill/",
-        "custom-apps-seed/src/seed_fixture/",
+        "custom-apps/seed/src/seed_fixture/",
     ];
 
     /// A read of a Postgres usage table in `line`: SQL naming one after `FROM`

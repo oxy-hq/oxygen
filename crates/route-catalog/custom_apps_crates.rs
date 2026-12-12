@@ -29,40 +29,40 @@ pub struct CustomAppsCrate {
 
 pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
     CustomAppsCrate {
-        dir: "api-custom-apps",
+        dir: "custom-apps/api",
         surface: true,
     },
     // The custom-app data plane and agent surface, cut out of the crate above in
     // domain CA3 (2026-12-02).
     CustomAppsCrate {
-        dir: "api-custom-apps-agent",
+        dir: "custom-apps/api-agent",
         surface: true,
     },
     CustomAppsCrate {
-        dir: "api-custom-apps-build-checks",
+        dir: "custom-apps/api-build-checks",
         surface: true,
     },
     // The environments (sandboxes, secrets, migrations, non-production,
     // schedules, the staging held list), cut out in custom-apps split C6.
     CustomAppsCrate {
-        dir: "api-custom-apps-environments",
+        dir: "custom-apps/api-environments",
         surface: true,
     },
     // App events and the OLTP change stream, cut out of the first crate in
     // custom-apps split C5.
     CustomAppsCrate {
-        dir: "api-custom-apps-data",
+        dir: "custom-apps/api-data",
         surface: true,
     },
     // The publish saga, cut out of `api-custom-apps` in custom-apps split C10b.
     CustomAppsCrate {
-        dir: "api-custom-apps-publish",
+        dir: "custom-apps/api-publish",
         surface: true,
     },
     // The serve surface (`/customer-apps/{*path}`, health, the custom-domain
     // handoff, the live tail), cut out of `api-custom-apps` in custom-apps split C7.
     CustomAppsCrate {
-        dir: "api-custom-apps-serve",
+        dir: "custom-apps/api-serve",
         surface: true,
     },
     // The functions surface (the host, its V8 runtime, the job executor, the
@@ -75,14 +75,14 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
     // workspace app list, the shell context, the debug snapshot and the event
     // ingest), cut out of `api-custom-apps` in custom-apps split C11a.
     CustomAppsCrate {
-        dir: "api-custom-apps-launcher",
+        dir: "custom-apps/api-launcher",
         surface: true,
     },
     // The read-backs, Run now, the app-data browser, the data flow, the OLTP
     // change stream and the operator logs, cut out of `api-custom-apps` in
     // custom-apps split C11b.
     CustomAppsCrate {
-        dir: "api-custom-apps-operate",
+        dir: "custom-apps/api-operate",
         surface: true,
     },
     CustomAppsCrate {
@@ -125,7 +125,7 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
     // The demo seed's custom-app half, cut out of `api-custom-apps` in
     // custom-apps split C11c. It mounts no route.
     CustomAppsCrate {
-        dir: "custom-apps-seed",
+        dir: "custom-apps/seed",
         surface: false,
     },
 ];
@@ -139,8 +139,8 @@ pub const NEUTRAL_TESTS: &str = "@ca-tests/";
 /// `path` with the custom-apps crate it sits in made neutral, so a guard's pin names
 /// a file by its path inside a crate, whichever custom-apps crate holds it: the first
 /// `<custom-apps crate dir>/src/` segment pair and everything before it become
-/// [`NEUTRAL`] (`../api-custom-apps/src/admin/x.rs`, `crates/custom-apps/core/src/admin/x.rs`
-/// and `api-custom-apps/src/admin/x.rs` are all `@ca/admin/x.rs`), and `…/tests/`
+/// [`NEUTRAL`] (`../custom-apps/api/src/admin/x.rs`, `crates/custom-apps/core/src/admin/x.rs`
+/// and `custom-apps/api/src/admin/x.rs` are all `@ca/admin/x.rs`), and `…/tests/`
 /// becomes [`NEUTRAL_TESTS`]. A path in no custom-apps crate, a crate root (`lib.rs`,
 /// the same name in every crate) and an already-neutral path come back unchanged.
 /// Two files in two crates can share a neutral path (`usage/mod.rs` today): a guard

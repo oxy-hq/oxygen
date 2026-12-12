@@ -1,0 +1,62 @@
+[package]
+name = "oxy-api-custom-apps-build-checks"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "Custom Apps promote checks: every build that reaches staging is checked (the dispatch, the runner's routes, the console's reads, the production follow-up and the advisory notes) — a sibling of oxy-api-custom-apps mounted by oxy-server (domain CA3)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Cut out of oxy-api-custom-apps (domain CA3, 2026-12-02). A surface: it names
+# the custom-app cores (oxy-custom-apps) and the tier-2 crates its routes and
+# executors compose, never oxy-api-custom-apps itself (a sibling). What it
+# needs from there arrives through three required ports in oxy-custom-apps
+# that oxy-server wires: the check-run starter
+# (`function_runs::CheckRuns`), the production diff
+# (`promotion::ProductionDiffs`) and the unattended rollback
+# (`promotion::UnattendedRollback`). What the publish and promote saga needs
+# from here (queueing a build's checks) sank into oxy-custom-apps.
+[dependencies]
+oxy-custom-apps = { workspace = true }       # the checks' vocabulary, settings and producer; the build store; the three ports
+oxy-custom-apps-runtime = { workspace = true }  # `CheckRuns` and the queued run's platform reading (`function_runs`, custom-apps split C3)
+oxy-surface-core = { workspace = true }          # the sandbox-agent refusal, the audit row, the checker's config
+oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
+oxy-authn = { workspace = true }              # the request's user, the publish token marker, the checker's token
+oxy-authz = { workspace = true }  # AuthenticatedUser, CredentialContext (Q1 P5)
+oxy-access = { workspace = true }      # Caller, as the runner's admission asks oxy-authz
+oxy-notifications-contracts = { workspace = true }  # the PlatformNotices port the failed production check's notice goes through
+oxy-feature-flags = { workspace = true }     # the promote checks gate, per org
+oxy-platform = { workspace = true }
+oxy-shared = { workspace = true }
+oxy-http = { workspace = true }              # the GitHub dispatch's client
+oxy-telemetry = { workspace = true }         # the custom-app Sentry hub
+entity = { workspace = true }
+agentic-core = { workspace = true }
+agentic-runtime = { workspace = true }
+agentic-llm = { workspace = true }           # the one-shot completer the notes' model is asked through
+axum = { workspace = true }
+chrono = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+async-trait = { workspace = true }
+futures = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+url = { workspace = true }
+sentry = { workspace = true }
+thiserror = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+wiremock = { workspace = true }
+
+[lints]
+workspace = true

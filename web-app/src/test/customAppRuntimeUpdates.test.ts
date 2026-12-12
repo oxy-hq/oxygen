@@ -19,7 +19,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const RUNTIME = readFileSync(
-  join(__dirname, "../../../crates/api-custom-apps-serve/src/client/runtime.js"),
+  join(__dirname, "../../../crates/custom-apps/api-serve/src/client/runtime.js"),
   "utf8"
 );
 

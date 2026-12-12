@@ -2,7 +2,7 @@
  * `GET /api/customer-apps/data-flow` — one org's declared data flow: ingestion
  * sources, Airway pipelines, stores (Airhouse and OLTP schemas, named databases)
  * and the custom apps that write, ship and watch them. Mirrors
- * `crates/api-custom-apps/src/admin/apps/data_flow.rs`.
+ * `crates/custom-apps/api/src/admin/apps/data_flow.rs`.
  */
 
 export type DataFlowNodeType =

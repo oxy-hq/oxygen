@@ -1,0 +1,65 @@
+[package]
+name = "oxy-api-custom-apps-data"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "Custom Apps data surface: app events (the relay, table watches, deliveries, retention, the staff event routes) and the OLTP change stream (install, relay, resync, status) — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C5)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Cut out of oxy-api-custom-apps (custom-apps split C5). A surface: it names
+# the custom-app cores (oxy-custom-apps, oxy-custom-apps-data,
+# oxy-custom-apps-runtime) and the infrastructure its relays use, never
+# oxy-api-custom-apps itself (a sibling). What the functions group asks of it
+# arrives through `oxy_custom_apps_data::ports::AppEventsHost`, and what the
+# staff console asks through `OltpChangeStatus`, both wired by oxy-server.
+[dependencies]
+oxy-custom-apps = { workspace = true }          # the build store, env resolution, the gate and the app's calls
+oxy-custom-apps-data = { workspace = true }     # app events' and the change stream's vocabulary and stores, the two ports
+oxy-custom-apps-runtime = { workspace = true }  # `function_task_policy` and the environment policy
+oxy-surface-core = { workspace = true }         # the environment kinds, the audit actor
+oxy-feature-flags = { workspace = true }        # the org's `app_events` and `oltp_changes` flags
+oxy-host-dispatch = { workspace = true }        # the fleet claim the sweeps run under, the gate's hosts
+oxy-access = { workspace = true }               # Caller, the facts the event routes' door loads
+oxy-authz = { workspace = true }
+oxy-authn = { workspace = true }                # the event routes' inline authentication
+oxy-platform = { workspace = true }             # ProcessPlatformDb, the master key, the platform connection
+oxy-telemetry = { workspace = true }            # the sweeps' health gauges, the custom-app Sentry mark
+oxy-oltp = { workspace = true }
+oxy-shared = { workspace = true }
+entity = { workspace = true }
+agentic-core = { workspace = true }
+agentic-runtime = { workspace = true }          # the task queue the relays and the tracker enqueue on
+# `tenant`: the platform's own Airhouse clients (event log copy, table
+# tracker, change relay).
+airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry", "tenant"] }
+sqlparser = { workspace = true, features = ["visitor"] }
+
+async-trait = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true }
+futures = { workspace = true }
+lru = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+# `raw_value`: the change stream relay keeps each row-image value as its JSON
+# lexeme, so a wide `numeric` keeps every digit (`oltp_changes::relay::render`).
+serde_json = { workspace = true, features = ["raw_value"] }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-postgres = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+# The relay render tests run the rendered SQL on an in-memory DuckDB.
+duckdb = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

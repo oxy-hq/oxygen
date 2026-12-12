@@ -23,7 +23,7 @@
 # THE FIXTURE, AND WHY IT IS THE RIGHT ONE. `local/pulse-demo` ("Pulse (demo
 # fixture)") is built by `oxy dev seed --fixtures`, which `just up` passes and
 # which this flow's CI bucket passes too. Its contract is spelled out in
-# `crates/api-custom-apps/src/admin/seed_fixture/mod.rs` and the numbers below come
+# `crates/custom-apps/api/src/admin/seed_fixture/mod.rs` and the numbers below come
 # from reading it, not from a run:
 #
 #   - FIVE releases, labelled `r1`..`r5` (`bundle::RELEASES`, `Release::label`).

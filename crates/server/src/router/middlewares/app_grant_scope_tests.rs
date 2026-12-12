@@ -77,7 +77,7 @@ fn only_four_entry_points_admit_a_sandbox_agent_token() {
             "@ca/logs.rs",
             // The serve route itself: the serve surface's crate root since
             // custom-apps split C7 (a crate root keeps its crate).
-            "api-custom-apps-serve/src/lib.rs",
+            "custom-apps/api-serve/src/lib.rs",
             "server/src/router/protected.rs",
         ],
         "a new entry point admits a sandbox agent token: put it behind the route allow-list \

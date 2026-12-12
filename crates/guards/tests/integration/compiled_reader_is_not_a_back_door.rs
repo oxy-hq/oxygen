@@ -100,7 +100,7 @@ const ALLOWED: &[(&str, &str)] = &[
          before) carries the port. It carries the port and resolves nothing.",
     ),
     (
-        "../api-custom-apps-serve/src/lib.rs",
+        "../custom-apps/api-serve/src/lib.rs",
         "`ServeState` carries the `oxy_compile::CompiledRevisions` port the \
          function placement asks through (`servability`, domain S2-f). It \
          carries the port and resolves nothing.",

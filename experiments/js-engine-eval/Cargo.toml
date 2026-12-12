@@ -12,7 +12,7 @@ description = "Head-to-head measurement of deno_core (V8) against rquickjs (Quic
 [workspace]
 
 [dependencies]
-# Pinned to what crates/api-custom-apps already uses, so the V8 column measures
+# Pinned to what crates/custom-apps/api already uses, so the V8 column measures
 # the engine actually shipped rather than a different version of it.
 deno_core = "0.413"
 # QuickJS. `parallel` makes the interrupt handler `Send` (needed to stop a

@@ -362,23 +362,23 @@ jobs:
               # The custom-app routes and the staff read-back routes
               # (`admin/apps`), out of `crates/app/src/server/api` (dead
               # globs until decompose DEL repointed them).
-              - "crates/api-custom-apps/**"
+              - "crates/custom-apps/api/**"
               # The data plane and the agent ask, cut out of it in domain CA3.
-              - "crates/api-custom-apps-agent/**"
+              - "crates/custom-apps/api-agent/**"
               # The promote checks, cut out of it in CA3's second cut.
-              - "crates/api-custom-apps-build-checks/**"
+              - "crates/custom-apps/api-build-checks/**"
               # The environments (sandboxes, secrets, migrations), cut out of it in
               # custom-apps split C6.
-              - "crates/api-custom-apps-environments/**"
+              - "crates/custom-apps/api-environments/**"
               # App events and the OLTP change stream, cut out of it in
               # custom-apps split C5.
-              - "crates/api-custom-apps-data/**"
+              - "crates/custom-apps/api-data/**"
               # The publish saga, cut out of it in custom-apps split C10b.
-              - "crates/api-custom-apps-publish/**"
+              - "crates/custom-apps/api-publish/**"
               # The serve surface (the bundle route, the injected client, the
               # function dispatch, health, the tail), cut out of it in
               # custom-apps split C7.
-              - "crates/api-custom-apps-serve/**"
+              - "crates/custom-apps/api-serve/**"
               # The functions surface (the host, its V8 runtime, the queued
               # function job, the webhooks), cut out of it in custom-apps split C8.
               - "crates/api-custom-apps-functions/**"
@@ -401,15 +401,15 @@ jobs:
               # The demo seed's custom-app half (the example apps and the demo
               # fixture the canary's console reads), cut out of
               # `crates/api-custom-apps/` in custom-apps split C11c.
-              - "crates/custom-apps-seed/**"
+              - "crates/custom-apps/seed/**"
               # The launcher (the workspace app list, the shell context, the
               # home widgets and the event ingest), cut out of
               # `crates/api-custom-apps/` in custom-apps split C11a.
-              - "crates/api-custom-apps-launcher/**"
+              - "crates/custom-apps/api-launcher/**"
               # The staff read-backs, Run now, the app-data browser and the
               # operator logs the canary's console reads, cut out of
               # `crates/api-custom-apps/` in custom-apps split C11b.
-              - "crates/api-custom-apps-operate/**"
+              - "crates/custom-apps/api-operate/**"
               - "crates/server/src/router/**"
               - "crates/app-core/**"
               # `ctx.notify`'s write path and home widgets, out of app-core in

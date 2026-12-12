@@ -65,7 +65,7 @@ post-rule = "skip-rules"
 # not depend on that crate. The next rule's readers are listed too, since this
 # one stops the rules after it.
 [[determinator.path-rule]]
-globs = ["crates/api-custom-apps-serve/src/client/**"]
+globs = ["crates/custom-apps/api-serve/src/client/**"]
 mark-changed = ["oxy-custom-apps-seed", "oxy-route-catalog", "oxy-api-previews"]
 post-rule = "skip-rules"
 

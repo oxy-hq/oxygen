@@ -1,7 +1,7 @@
 // `@oxy-hq/sdk/email` is the one SDK entry that runs inside the Oxy Functions
 // isolate, which is V8 with almost nothing on `globalThis`: no timers, no
 // `queueMicrotask`, no `TextEncoder`, `Buffer` or `process` (bootstrap.js in
-// crates/api-custom-apps adds `Response`, `btoa`/`atob` and `console`, and
+// crates/custom-apps/api adds `Response`, `btoa`/`atob` and `console`, and
 // that is all). preact and preact-render-to-string are bundled into the
 // function, so a major bump of either is exactly the change that could start
 // reaching for one of those — and nothing else in CI would notice, because the

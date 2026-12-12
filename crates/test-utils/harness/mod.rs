@@ -82,17 +82,28 @@ const TEST_DB_PREFIXES: &[&str] = &[
     // `workspace-runtime`'s `oltp_provisioner.rs`.
 ];
 
+/// The repository root. The harness is `#[path]`-included by crates at different
+/// depths (`crates/<name>` and `crates/<context>/<role>`), so the includer's
+/// `CARGO_MANIFEST_DIR` is walked up to the workspace root (the directory holding
+/// `Cargo.lock`) rather than joined with a fixed `../..`.
+pub fn repo_root() -> PathBuf {
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
+    manifest
+        .ancestors()
+        .find(|dir| dir.join("Cargo.lock").is_file())
+        .unwrap_or_else(|| panic!("no Cargo.lock above {}", manifest.display()))
+        .to_path_buf()
+}
+
 /// The demo project the seed points workspaces at.
 pub fn examples_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples")
+    repo_root().join("examples")
 }
 
 /// `rel`, relative to the repository root, as a string — for the source-scanning and
 /// fixture-reading tests, which otherwise each spell `CARGO_MANIFEST_DIR/../..` themselves.
 pub fn read_repo_file(rel: &str) -> String {
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(rel);
+    let path = repo_root().join(rel);
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {rel}: {e}"))
 }
 

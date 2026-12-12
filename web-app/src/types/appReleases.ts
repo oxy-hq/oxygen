@@ -1,6 +1,6 @@
 /**
  * The release timeline (`GET /customer-apps/{id}/releases`,
- * `crates/api-custom-apps/src/admin/apps/releases/dto.rs`): production cut into
+ * `crates/custom-apps/api/src/admin/apps/releases/dto.rs`): production cut into
  * releases, one per build it served, each beside the release before it, and the
  * three environments' pointer moves.
  */

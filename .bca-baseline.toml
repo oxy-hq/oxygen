@@ -2557,115 +2557,115 @@ metric = "abc"
 value = 41.048751503547585
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/app_publish_tokens.rs"
+path = "crates/custom-apps/api/src/admin/app_publish_tokens.rs"
 qualified = "create_token"
 metric = "abc"
 value = 45.70557952810576
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/app_publish_tokens.rs"
+path = "crates/custom-apps/api/src/admin/app_publish_tokens.rs"
 qualified = "revoke_token"
 metric = "abc"
 value = 43.520110293977886
 
 [[entry]]
-path = "crates/api-custom-apps-operate/src/environment_scope.rs"
+path = "crates/custom-apps/api-operate/src/environment_scope.rs"
 qualified = "run_in_environment"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/list_availability_tests.rs"
+path = "crates/custom-apps/api/src/admin/apps/list_availability_tests.rs"
 qualified = "FakeStore::get_execution_list"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/list_availability_tests.rs"
+path = "crates/custom-apps/api/src/admin/apps/list_availability_tests.rs"
 qualified = "FakeStore::list_traces"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/mod.rs"
+path = "crates/custom-apps/api/src/admin/apps/mod.rs"
 qualified = "core_routes"
 metric = "abc"
 value = 55.0
 
 [[entry]]
-path = "crates/api-custom-apps-operate/src/recent_traces.rs"
+path = "crates/custom-apps/api-operate/src/recent_traces.rs"
 qualified = "read"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-operate/src/releases/rule.rs"
+path = "crates/custom-apps/api-operate/src/releases/rule.rs"
 qualified = "vital"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-operate/src/releases/rule.rs"
+path = "crates/custom-apps/api-operate/src/releases/rule.rs"
 qualified = "vitals_rule"
 metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/storage.rs"
+path = "crates/custom-apps/api/src/admin/apps/storage.rs"
 qualified = "fleet"
 metric = "abc"
 value = 61.424750711744856
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/apps/test_notification.rs"
+path = "crates/custom-apps/api/src/admin/apps/test_notification.rs"
 qualified = "send_test"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/admin/oxy_access.rs"
+path = "crates/custom-apps/api/src/admin/oxy_access.rs"
 qualified = "list_grants"
 metric = "abc"
 value = 51.02940328869229
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/agent_ask/mod.rs"
+path = "crates/custom-apps/api-agent/src/agent_ask/mod.rs"
 qualified = "start_ask"
 metric = "abc"
 value = 74.94664769020693
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/agent_ask/mod.rs"
+path = "crates/custom-apps/api-agent/src/agent_ask/mod.rs"
 qualified = "start_ask"
 metric = "cognitive"
 value = 20.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/agent_ask/mod.rs"
+path = "crates/custom-apps/api-agent/src/agent_ask/mod.rs"
 qualified = "start_ask"
 metric = "cyclomatic"
 value = 31.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/agent_ask/start.rs"
+path = "crates/custom-apps/api-agent/src/agent_ask/start.rs"
 qualified = "drive_here"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/agent_ask/start.rs"
+path = "crates/custom-apps/api-agent/src/agent_ask/start.rs"
 qualified = "queue_ask"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/agent_run_stream.rs"
+path = "crates/custom-apps/api-agent/src/agent_run_stream.rs"
 qualified = "run_events"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/api/dead.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/api/dead.rs"
 qualified = "dead"
 metric = "abc"
 value = 41.82104733265297
@@ -2683,61 +2683,61 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/gate.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/gate.rs"
 qualified = "check"
 metric = "cognitive"
 value = 26.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/relay.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 701.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/relay.rs"
 qualified = "deliver"
 metric = "abc"
 value = 46.70117771534247
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/relay.rs"
 qualified = "relay_rows"
 metric = "abc"
 value = 52.09606511052442
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/relay.rs"
 qualified = "store"
 metric = "abc"
 value = 44.19275958796871
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/relay.rs"
 qualified = "store_and_fan_out"
 metric = "abc"
 value = 70.07139216541941
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/relay.rs"
 qualified = "store_and_fan_out"
 metric = "cognitive"
 value = 34.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/relay.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/relay.rs"
 qualified = "store_and_fan_out"
 metric = "cyclomatic"
 value = 20.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/retention.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/retention.rs"
 qualified = "delete_org_events"
 metric = "abc"
 value = 54.16641025580336
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/retention.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/retention.rs"
 qualified = "delete_schemas"
 metric = "abc"
 value = 43.520110293977886
@@ -2803,151 +2803,151 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/migrations.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/migrations.rs"
 qualified = "breaks"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/migrations.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/migrations.rs"
 qualified = "check"
 metric = "cognitive"
 value = 20.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/mod.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/mod.rs"
 qualified = "page"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/publish.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/publish.rs"
 qualified = "publish_change"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/reader.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/reader.rs"
 qualified = "AirhouseTableReader::change_page"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/resync.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/resync.rs"
 qualified = "resync"
 metric = "abc"
 value = 45.661800227323496
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/resync.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/resync.rs"
 qualified = "resync"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/track.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/track.rs"
 qualified = "publish_range"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/track.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/track.rs"
 qualified = "track_cursor"
 metric = "abc"
 value = 67.38694235532579
 
 [[entry]]
-path = "crates/api-custom-apps-data/src/events/app_events/table_watch/track.rs"
+path = "crates/custom-apps/api-data/src/events/app_events/table_watch/track.rs"
 qualified = "track_cursor"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
+path = "crates/custom-apps/api-agent/src/automation_run/mod.rs"
 qualified = "cancel_automation_run"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
+path = "crates/custom-apps/api-agent/src/automation_run/mod.rs"
 qualified = "poll_automation_run"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
+path = "crates/custom-apps/api-agent/src/automation_run/mod.rs"
 qualified = "start_automation_run"
 metric = "cyclomatic"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/automation_run/mod.rs"
+path = "crates/custom-apps/api-agent/src/automation_run/mod.rs"
 qualified = "sweep_terminal_runs"
 metric = "abc"
 value = 50.49752469181039
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client.rs"
+path = "crates/custom-apps/api-serve/src/client.rs"
 qualified = "strip_comments"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client/runtime.js"
+path = "crates/custom-apps/api-serve/src/client/runtime.js"
 qualified = "<anon@L53>"
 metric = "abc"
 value = 101.07423014794622
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client/runtime.js"
+path = "crates/custom-apps/api-serve/src/client/runtime.js"
 qualified = "<anon@L53>"
 metric = "cognitive"
 value = 39.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client/runtime.js"
+path = "crates/custom-apps/api-serve/src/client/runtime.js"
 qualified = "<anon@L53>"
 metric = "cyclomatic"
 value = 34.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client/runtime.js"
+path = "crates/custom-apps/api-serve/src/client/runtime.js"
 qualified = "<anon@L53>::flush"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client/runtime.js"
+path = "crates/custom-apps/api-serve/src/client/runtime.js"
 qualified = "<anon@L53>::reloadTo"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client/runtime.js"
+path = "crates/custom-apps/api-serve/src/client/runtime.js"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 708.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client/runtime.js"
+path = "crates/custom-apps/api-serve/src/client/runtime.js"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1207.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client/sw.js"
+path = "crates/custom-apps/api-serve/src/client/sw.js"
 qualified = "<anon@L302>"
 metric = "cognitive"
 value = 25.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/client/sw.js"
+path = "crates/custom-apps/api-serve/src/client/sw.js"
 qualified = "<anon@L302>"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-custom-apps-launcher/src/custom_apps_activity.rs"
+path = "crates/custom-apps/api-launcher/src/custom_apps_activity.rs"
 qualified = "post_event"
 metric = "cyclomatic"
 value = 18.0
@@ -3247,37 +3247,37 @@ metric = "cognitive"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_migrations/airhouse.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_migrations/airhouse.rs"
 qualified = "apply_airhouse_on_promote"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_migrations/airhouse.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_migrations/airhouse.rs"
 qualified = "apply_airhouse_over"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_migrations/airhouse.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_migrations/airhouse.rs"
 qualified = "apply_airhouse_over_until"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_migrations/apply.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_migrations/apply.rs"
 qualified = "apply_on_promote"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_migrations/branch.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_migrations/branch.rs"
 qualified = "apply_on_branch"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_migrations/branch.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_migrations/branch.rs"
 qualified = "apply_to_staging_branch"
 metric = "nargs"
 value = 6.0
@@ -3301,175 +3301,175 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_promote/act.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_promote/act.rs"
 qualified = "record_move"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_promote/audit.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_promote/audit.rs"
 qualified = "promoted_entry"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_promote/error.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_promote/error.rs"
 qualified = "PromoteError::code"
 metric = "cyclomatic"
 value = 21.0
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_publish.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1681.0
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_publish.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2389.0
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_publish.rs"
 qualified = "PublishError::status"
 metric = "cyclomatic"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_publish.rs"
 qualified = "record_build"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_publish.rs"
 qualified = "unpack_tar_gz_bounded"
 metric = "abc"
 value = 44.48595283907045
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_publish.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_publish.rs"
 qualified = "upsert_app"
 metric = "abc"
 value = 53.68426212587819
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_publish_form.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_publish_form.rs"
 qualified = "RawFields::take_text"
 metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/api-custom-apps-publish/src/custom_apps_publish_oidc.rs"
+path = "crates/custom-apps/api-publish/src/custom_apps_publish_oidc.rs"
 qualified = "oidc_exchange_handler"
 metric = "abc"
 value = 41.24318125460256
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/airhouse_overlay.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/airhouse_overlay.rs"
 qualified = "diff_with"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/airhouse_overlay.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/airhouse_overlay.rs"
 qualified = "reset_airhouse_overlay_over"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/airhouse_overlay.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/airhouse_overlay.rs"
 qualified = "reset_with"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/delete.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/delete.rs"
 qualified = "delete_if"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/delete.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/delete.rs"
 qualified = "mark_and_queue"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/handlers.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/handlers.rs"
 qualified = "requested_branch"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/maintenance.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/maintenance.rs"
 qualified = "forked_sandboxes"
 metric = "abc"
 value = 56.97367813297646
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/mod.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/mod.rs"
 qualified = "SandboxError::code"
 metric = "cyclomatic"
 value = 22.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/ops.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/ops.rs"
 qualified = "insert_within_limit"
 metric = "abc"
 value = 49.678969393496885
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/planes.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/planes.rs"
 qualified = "replace"
 metric = "abc"
 value = 56.50663677834667
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/planes.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/planes.rs"
 qualified = "replace"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/planes.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/planes.rs"
 qualified = "validate_choice"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/planes_pin.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/planes_pin.rs"
 qualified = "requested"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-environments/src/custom_apps_sandboxes/reset_oltp.rs"
+path = "crates/custom-apps/api-environments/src/custom_apps_sandboxes/reset_oltp.rs"
 qualified = "reset_oltp"
 metric = "abc"
 value = 47.3392015141785
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/custom_apps_tail/handler.rs"
+path = "crates/custom-apps/api-serve/src/custom_apps_tail/handler.rs"
 qualified = "open"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/custom_apps_threads.rs"
+path = "crates/custom-apps/api-agent/src/custom_apps_threads.rs"
 qualified = "get_thread_transcript"
 metric = "abc"
 value = 57.245087125446844
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/custom_apps_threads.rs"
+path = "crates/custom-apps/api-agent/src/custom_apps_threads.rs"
 qualified = "get_thread_transcript"
 metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/custom_apps_threads.rs"
+path = "crates/custom-apps/api-agent/src/custom_apps_threads.rs"
 qualified = "get_thread_transcript"
 metric = "cyclomatic"
 value = 23.0
@@ -3493,115 +3493,115 @@ metric = "cyclomatic"
 value = 32.0
 
 [[entry]]
-path = "crates/api-custom-apps-agent/src/data_plane/semantic_query.rs"
+path = "crates/custom-apps/api-agent/src/data_plane/semantic_query.rs"
 qualified = "run_semantic_query"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-launcher/src/home_widgets/mod.rs"
+path = "crates/custom-apps/api-launcher/src/home_widgets/mod.rs"
 qualified = "press"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/html_cache.rs"
+path = "crates/custom-apps/api-serve/src/html_cache.rs"
 qualified = "k"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/src/lib.rs"
+path = "crates/custom-apps/api/src/lib.rs"
 qualified = "routes"
 metric = "abc"
 value = 73.00684899377592
 
 [[entry]]
-path = "crates/custom-apps-seed/src/seed_apps.rs"
+path = "crates/custom-apps/seed/src/seed_apps.rs"
 qualified = "ensure_app"
 metric = "abc"
 value = 43.3358973600409
 
 [[entry]]
-path = "crates/custom-apps-seed/src/seed_fixture/history.rs"
+path = "crates/custom-apps/seed/src/seed_fixture/history.rs"
 qualified = "route"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/custom-apps-seed/src/seed_fixture/history.rs"
+path = "crates/custom-apps/seed/src/seed_fixture/history.rs"
 qualified = "system"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/custom-apps-seed/src/seed_fixture/releases.rs"
+path = "crates/custom-apps/seed/src/seed_fixture/releases.rs"
 qualified = "run"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps-seed/src/seed_fixture/vitals.rs"
+path = "crates/custom-apps/seed/src/seed_fixture/vitals.rs"
 qualified = "event"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/custom-apps-seed/src/seed_storage.rs"
+path = "crates/custom-apps/seed/src/seed_storage.rs"
 qualified = "seed_one"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/headers.rs"
+path = "crates/custom-apps/api-serve/src/headers.rs"
 qualified = "guess_content_type"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/lib.rs"
+path = "crates/custom-apps/api-serve/src/lib.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 874.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/lib.rs"
+path = "crates/custom-apps/api-serve/src/lib.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1413.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/sources.rs"
+path = "crates/custom-apps/api-serve/src/sources.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 777.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/sources.rs"
+path = "crates/custom-apps/api-serve/src/sources.rs"
 qualified = "finish_html"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/sources.rs"
+path = "crates/custom-apps/api-serve/src/sources.rs"
 qualified = "html_response"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/sources.rs"
+path = "crates/custom-apps/api-serve/src/sources.rs"
 qualified = "serve_from_s3_build"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps-operate/src/sourcemap.rs"
+path = "crates/custom-apps/api-operate/src/sourcemap.rs"
 qualified = "resolve_stack"
 metric = "abc"
 value = 40.64480286580315
 
 [[entry]]
-path = "crates/api-custom-apps-operate/src/sourcemap.rs"
+path = "crates/custom-apps/api-operate/src/sourcemap.rs"
 qualified = "resolve_stack"
 metric = "cognitive"
 value = 22.0
@@ -3613,91 +3613,91 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_calls.rs"
+path = "crates/custom-apps/api/tests/integration/app_calls.rs"
 qualified = "forge"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_calls/send_identity.rs"
+path = "crates/custom-apps/api/tests/integration/app_calls/send_identity.rs"
 qualified = "a_send_from_an_events_delivery_runs_as_the_system_whatever_its_actor::<anon@L262>"
 metric = "abc"
 value = 46.57252408878007
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_calls/send_identity.rs"
+path = "crates/custom-apps/api/tests/integration/app_calls/send_identity.rs"
 qualified = "a_staff_sender_is_refused_once_their_standing_has_ended::<anon@L533>"
 metric = "abc"
 value = 48.08326112068523
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_calls/send_identity.rs"
+path = "crates/custom-apps/api/tests/integration/app_calls/send_identity.rs"
 qualified = "forge_send"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_calls/send_identity.rs"
+path = "crates/custom-apps/api/tests/integration/app_calls/send_identity.rs"
 qualified = "personal_token"
 metric = "abc"
 value = 52.191953402799555
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_api/contract.rs"
+path = "crates/custom-apps/api/tests/integration/app_events_api/contract.rs"
 qualified = "every_reply_carries_the_keys_the_cli_reads"
 metric = "abc"
 value = 53.85164807134504
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_delivery.rs"
+path = "crates/custom-apps/api/tests/integration/app_events_delivery.rs"
 qualified = "publish_app"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_gate.rs"
+path = "crates/custom-apps/api/tests/integration/app_events_gate.rs"
 qualified = "ship"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_relay.rs"
+path = "crates/custom-apps/api/tests/integration/app_events_relay.rs"
 qualified = "publish_app"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_retention.rs"
+path = "crates/custom-apps/api/tests/integration/app_events_retention.rs"
 qualified = "publish_app"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_retention.rs"
+path = "crates/custom-apps/api/tests/integration/app_events_retention.rs"
 qualified = "teardown_deletes_the_environments_events_and_deliveries"
 metric = "abc"
 value = 48.85693400122443
 
 [[entry]]
-path = "crates/api-custom-apps-publish/tests/integration/app_events_schemas.rs"
+path = "crates/custom-apps/api-publish/tests/integration/app_events_schemas.rs"
 qualified = "seed_app"
 metric = "abc"
 value = 40.11234224026316
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_subscriptions.rs"
+path = "crates/custom-apps/api/tests/integration/app_events_subscriptions.rs"
 qualified = "listeners_filters_by_org_environment_and_type"
 metric = "abc"
 value = 48.05205510693585
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_table_watch.rs"
+path = "crates/custom-apps/api/tests/integration/app_events_table_watch.rs"
 qualified = "Fake::change_page"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_events_tables.rs"
+path = "crates/custom-apps/api/tests/integration/app_events_tables.rs"
 qualified = "seed_app"
 metric = "abc"
 value = 40.11234224026316
@@ -3709,19 +3709,19 @@ metric = "abc"
 value = 47.265209192385896
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/app_role_memo.rs"
+path = "crates/custom-apps/api/tests/integration/app_role_memo.rs"
 qualified = "fixture"
 metric = "abc"
 value = 41.30375285612676
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_activity_roles.rs"
+path = "crates/custom-apps/api/tests/integration/custom_app_activity_roles.rs"
 qualified = "a_flushed_batch_lands_in_postgres_and_in_the_workspace_airhouse"
 metric = "abc"
 value = 49.56813492557492
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_activity_roles.rs"
+path = "crates/custom-apps/api/tests/integration/custom_app_activity_roles.rs"
 qualified = "insert_view"
 metric = "nargs"
 value = 7.0
@@ -3733,7 +3733,7 @@ metric = "abc"
 value = 48.7134478352744
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_deletion.rs"
+path = "crates/custom-apps/api/tests/integration/custom_app_deletion.rs"
 qualified = "world"
 metric = "abc"
 value = 41.97618372363071
@@ -3745,73 +3745,73 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_functions_manual_run/environment_refusals.rs"
+path = "crates/custom-apps/api/tests/integration/custom_app_functions_manual_run/environment_refusals.rs"
 qualified = "a_run_outside_production_is_refused_unless_it_is_a_check_someone_with_reach_asked_for"
 metric = "abc"
 value = 48.104053883222775
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_functions_manual_run/partner_audit.rs"
+path = "crates/custom-apps/api/tests/integration/custom_app_functions_manual_run/partner_audit.rs"
 qualified = "audit_row"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_functions_manual_run/sandbox_build_reach.rs"
+path = "crates/custom-apps/api/tests/integration/custom_app_functions_manual_run/sandbox_build_reach.rs"
 qualified = "naming_a_build_only_a_sandbox_serves_needs_reach_and_productions_build_does_not"
 metric = "abc"
 value = 50.59644256269407
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_staging_pin.rs"
+path = "crates/custom-apps/api/tests/integration/custom_app_staging_pin.rs"
 qualified = "seed_world"
 metric = "abc"
 value = 54.74486277268398
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_app_usage_airhouse_reads.rs"
+path = "crates/custom-apps/api/tests/integration/custom_app_usage_airhouse_reads.rs"
 qualified = "world"
 metric = "abc"
 value = 60.207972893961475
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/custom_apps_publish_machine.rs"
+path = "crates/custom-apps/api/tests/integration/custom_apps_publish_machine.rs"
 qualified = "seed_tenant"
 metric = "abc"
 value = 46.17358552246078
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/demo_fixture.rs"
+path = "crates/custom-apps/api/tests/integration/demo_fixture.rs"
 qualified = "demo_fixture_publishes_five_builds_and_leaves_the_bad_release_live"
 metric = "abc"
 value = 40.8166632639171
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/example_app_serving.rs"
+path = "crates/custom-apps/api/tests/integration/example_app_serving.rs"
 qualified = "a_seeded_org_home_lists_its_published_app"
 metric = "abc"
 value = 40.0374824383352
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/example_app_serving.rs"
+path = "crates/custom-apps/api/tests/integration/example_app_serving.rs"
 qualified = "the_restricted_seeded_app_is_hidden_from_an_ungranted_member"
 metric = "abc"
 value = 76.58981655546643
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/function_failure_alerts.rs"
+path = "crates/custom-apps/api/tests/integration/function_failure_alerts.rs"
 qualified = "a_chronic_5xx_from_before_fingerprints_is_held_too"
 metric = "abc"
 value = 44.181444068749045
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/function_failure_alerts.rs"
+path = "crates/custom-apps/api/tests/integration/function_failure_alerts.rs"
 qualified = "seed"
 metric = "abc"
 value = 84.1486779456457
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/function_failure_alerts/feed.rs"
+path = "crates/custom-apps/api/tests/integration/function_failure_alerts/feed.rs"
 qualified = "app_in_new_org"
 metric = "abc"
 value = 67.12674578735364
@@ -3835,91 +3835,91 @@ metric = "abc"
 value = 63.387695966961914
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/release_timeline.rs"
+path = "crates/custom-apps/api/tests/integration/release_timeline.rs"
 qualified = "calls"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/release_timeline.rs"
+path = "crates/custom-apps/api/tests/integration/release_timeline.rs"
 qualified = "moved"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/release_timeline/seeded.rs"
+path = "crates/custom-apps/api/tests/integration/release_timeline/seeded.rs"
 qualified = "releases_are_stretches_judged_against_the_build_before"
 metric = "abc"
 value = 80.0812087820857
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_agent_token/page.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_agent_token/page.rs"
 qualified = "page"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_agent_token/staging_promote.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_agent_token/staging_promote.rs"
 qualified = "the_drafts_guards_are_asked_again_under_the_apps_row_lock"
 metric = "abc"
 value = 47.80167361086848
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_isolation.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_isolation.rs"
 qualified = "a_sandbox_reads_its_own_secrets_then_stagings_and_never_another_sandboxs"
 metric = "abc"
 value = 40.24922359499622
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_isolation.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_isolation.rs"
 qualified = "publish_into_sandbox"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_isolation.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_isolation.rs"
 qualified = "sandbox_serving"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_publish_migrations.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_publish_migrations.rs"
 qualified = "a_sandbox_publish_queues_its_own_airhouse_migrations_and_applies_no_oltp"
 metric = "abc"
 value = 54.644304369257
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_publish_refusals.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_publish_refusals.rs"
 qualified = "a_sandbox_publish_is_refused_with_its_status_and_leaves_nothing_behind"
 metric = "abc"
 value = 49.68903299521938
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_routes_limit.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_routes_limit.rs"
 qualified = "concurrent_creates_cannot_pass_the_limit"
 metric = "abc"
 value = 53.79591062525106
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_schema_collision.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_schema_collision.rs"
 qualified = "a_legacy_double_hyphen_slugs_schema_is_never_a_sandboxs_sibling"
 metric = "abc"
 value = 87.80091115700337
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/sandbox_teardown.rs"
+path = "crates/custom-apps/api/tests/integration/sandbox_teardown.rs"
 qualified = "dropping_a_sandbox_sibling_removes_that_schema_and_ledger_alone"
 metric = "abc"
 value = 41.6293165929973
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/secrets_promote_and_copy.rs"
+path = "crates/custom-apps/api/tests/integration/secrets_promote_and_copy.rs"
 qualified = "staff_copy_a_value_downhill_without_it_reaching_the_browser"
 metric = "abc"
 value = 50.99019513592785
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/staging_function_homes.rs"
+path = "crates/custom-apps/api/tests/integration/staging_function_homes.rs"
 qualified = "publish_env_build"
 metric = "nargs"
 value = 6.0
@@ -3931,19 +3931,19 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/staging_publish_never_blocks.rs"
+path = "crates/custom-apps/api/tests/integration/staging_publish_never_blocks.rs"
 qualified = "publish_with"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/staging_secrets_admin.rs"
+path = "crates/custom-apps/api/tests/integration/staging_secrets_admin.rs"
 qualified = "staff_set_a_sandbox_secret_and_its_view_shows_what_staging_lends"
 metric = "abc"
 value = 84.52810183601665
 
 [[entry]]
-path = "crates/api-custom-apps/tests/integration/staging_secrets_admin.rs"
+path = "crates/custom-apps/api/tests/integration/staging_secrets_admin.rs"
 qualified = "staff_set_a_staging_secret_that_a_tenant_admin_cannot"
 metric = "abc"
 value = 70.61161377563892
@@ -6805,7 +6805,7 @@ metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/bundle_cache.rs"
+path = "crates/custom-apps/api-serve/src/bundle_cache.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 675.0
@@ -6883,7 +6883,7 @@ metric = "loc.ploc"
 value = 709.0
 
 [[entry]]
-path = "crates/api-custom-apps-serve/src/serve_telemetry.rs"
+path = "crates/custom-apps/api-serve/src/serve_telemetry.rs"
 qualified = "record_client_errors"
 metric = "nargs"
 value = 7.0

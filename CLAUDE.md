@@ -311,16 +311,16 @@ skill** rather than reasoning it out again — its `SKILL.md` carries the full c
 | `oxy-customer-apps-perf` ¹ | add/move a `/customer-apps/**` route or custom-app data endpoint; any per-request read on that hot path | serving routes need Cache-Control + SSE-safe compression; result caches keyed `project_id`-first, read after auth gates, honor `?refresh` |
 | `oxy-run-and-verify` | verify a change in the running app, seed data, sign in as a persona, screenshot a feature or reproduce a UI bug; sign a browser in to dev / staging / prod | never `--local`; `just up`, not hand-started servers (the one exception is a remote Crabbox box, where `crabbox-remote-build` starts the app with `scripts/crabbox/run-app.sh`); sign in by persona (`/dev-login?as=`), never by editing env; on a deployment, `oxyc login-link`, never the provider's page |
 | `oxy-data-placement` | a new table or migration, a webhook/ingest that stores org data, a custom-app data surface, a failing `data_placement` test | org data never in Oxy's Postgres; the shape picks the store (facts → Airhouse, records → org OLTP, files → storage); customer warehouses read-only; OLTP store provisioning stays manual (an app environment's branch of it is lifecycle-managed) |
-| `oxy-custom-app-testing` ³ | any change to a custom app (`customer-apps/`, an app repo), or to a `ctx.*` host op in `crates/api-custom-apps/` | every feature touched gets a verdict (runs / held / captured / refused / not testable here) proved in a sandbox of its own; each check seen to fail; the table goes in the report |
+| `oxy-custom-app-testing` ³ | any change to a custom app (`customer-apps/`, an app repo), or to a `ctx.*` host op in `crates/custom-apps/host/` | every feature touched gets a verdict (runs / held / captured / refused / not testable here) proved in a sandbox of its own; each check seen to fail; the table goes in the report |
 | `oxy-roadmap` | a PR that adds or changes product behaviour, a failing `roadmap` status, editing `internal-docs/platform-roadmap.md`, picking a line id, `Roadmap:` trailer | the trailer is the link, so the doc never cites a PR; a PR edits a line only to start, land, add or reword it; the summary is regenerated, never hand-edited; ids are pinned, never renamed |
 
 PRs that violate the right-hand column should be challenged through the matching skill.
 
-¹ **Scoped to `crates/api-custom-apps-serve/`** (`crates/api-custom-apps-serve/.claude/skills/`,
-symlinked into `crates/api-custom-apps-agent/`): Claude Code loads a nested skill the first time
+¹ **Scoped to `crates/custom-apps/api-serve/`** (`crates/custom-apps/api-serve/.claude/skills/`,
+symlinked into `crates/custom-apps/api-agent/`): Claude Code loads a nested skill the first time
 it reads or edits a file under that directory, not at startup, so read a
-`crates/api-custom-apps-serve` file (the `/customer-apps` serving routes live there) before
-reaching for it; it is invoked as `/crates/api-custom-apps-serve:<name>`. It was
+`crates/custom-apps/api-serve` file (the `/customer-apps` serving routes live there) before
+reaching for it; it is invoked as `/crates/custom-apps/api-serve:<name>`. It was
 `crates/api-custom-apps`' until custom-apps split C7 cut the serve surface out, and `crates/app`'s
 until decompose DEL deleted that crate (2026-11-25).
 Area-only skills live next to their area this way (`web-app/.claude/skills/` too) so they cost
