@@ -58,7 +58,7 @@ const MARKERS: &[&str] = &[
 
 /// `oxy-telemetry` calls its own constructor as `crate::sink_filter(`; that
 /// spelling counts only there, where `crate` is that crate.
-const TELEMETRY_SRC: &str = "telemetry/src/";
+const TELEMETRY_SRC: &str = "infrastructure/telemetry/src/";
 const TELEMETRY_MARKER: &str = "crate::sink_filter(";
 
 /// `(file under crates/, enclosing fn, why every sink it builds keeps the report out)`.
@@ -71,13 +71,13 @@ const ALLOWED: &[(&str, &str, &str)] = &[
          the Sentry layer is the one sink that must see the report",
     ),
     (
-        "telemetry/src/json_format.rs",
+        "infrastructure/telemetry/src/json_format.rs",
         "layer",
         "returns the JSON layer unfiltered; its caller filters it, and `json_format::layer(` is itself \
          a needle, so a new caller is a new site",
     ),
     (
-        "telemetry/src/otel.rs",
+        "infrastructure/telemetry/src/otel.rs",
         "trace_layer",
         "filtered by `crate::sink_filter(&config.filter)` two lines below, \
          `.and`-ed with the failures-only filter",
@@ -374,7 +374,7 @@ fn the_sink_scan_catches_a_new_unfiltered_sink() {
 
     // `crate::sink_filter` is the constructor only inside oxy-telemetry.
     let elsewhere = "fn boot() {\n    let l = OpenTelemetryTracingBridge::new(&p).with_filter(crate::sink_filter(&d));\n}\n";
-    assert!(unfiltered("telemetry/src/otel.rs", elsewhere).is_empty());
+    assert!(unfiltered("infrastructure/telemetry/src/otel.rs", elsewhere).is_empty());
     assert_eq!(unfiltered("newcrate/src/otel.rs", elsewhere).len(), 1);
 
     // An ALLOWED function is exempt in its own file only.
@@ -390,7 +390,7 @@ fn the_sink_scan_catches_a_new_unfiltered_sink() {
     // `filter_fn(` is not a declaration; the enclosing fn stays `trace_layer`.
     let otel = "fn trace_layer() {\n    let layer = tracing_opentelemetry::layer();\n    \
                 let f = filter_fn(|m| m.is_span());\n}\n";
-    assert!(unfiltered("telemetry/src/otel.rs", otel).is_empty());
+    assert!(unfiltered("infrastructure/telemetry/src/otel.rs", otel).is_empty());
 }
 
 #[test]
@@ -398,7 +398,7 @@ fn only_production_sources_are_scanned() {
     assert!(is_production_source("server/src/logging.rs"));
     assert!(is_production_source("agentic/llm/src/engine/trace.rs"));
     assert!(!is_production_source(
-        "telemetry/src/sentry_config_oxy_error_tests.rs"
+        "infrastructure/telemetry/src/sentry_config_oxy_error_tests.rs"
     ));
     assert!(!is_production_source("agentic/llm/src/engine/tests_ids.rs"));
     assert!(!is_production_source(

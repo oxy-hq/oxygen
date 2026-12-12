@@ -42,6 +42,16 @@ EMAIL2PERSON = {e: p for p, v in PEOPLE.items() for e in v["emails"]}
 # Several prefixes MAY share one friendly name (an area whose files don't sit
 # under a single directory): touches aggregate and the report prints one row.
 AREAS = [
+    # Phase D wave 4b (infrastructure crates into crates/infrastructure/): the same
+    # areas at their new paths, ahead of the flat paths below for the same reason.
+    ("crates/infrastructure/oltp",                         "OLTP (per-org Postgres)"),
+    ("crates/infrastructure/oxy-compile",                  "Compile boundary"),
+    ("crates/infrastructure/app-core",                     "App-layer core seam"),
+    ("crates/infrastructure/telemetry",                    "Platform telemetry"),
+    ("crates/infrastructure/feature-flags",                "Feature flags"),
+    ("crates/infrastructure/airhouse",                     "Airhouse (warehouse+connector)"),
+    ("crates/infrastructure/platform",                     "Platform services"),
+    ("crates/infrastructure/git",                          "Git client / IDE git"),
     # Phase D wave 4a (crates/kernel/): the same areas at their new paths, ahead
     # of the later waves' blocks and the flat paths below for the same reason.
     ("crates/kernel/authz",                                      "Authorization model"),

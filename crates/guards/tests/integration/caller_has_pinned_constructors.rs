@@ -68,13 +68,13 @@ const DOORS: &[Door] = &[
         needle: "CallerParts",
         what: "names the parts a caller is built from",
         allowed: &[
-            // `RequestActor` reads as its user to authorization: its
-            // `Principal::caller_parts` is the projection of that user (S5).
-            "../app-core/src/audit/actor.rs",
             // The projection's oracle test: the split projection against its
             // previous body, which read the service registry and so stays in
             // `oxy-authn` (domain CA5).
             "../identity/authn/src/caller_tests.rs",
+            // `RequestActor` reads as its user to authorization: its
+            // `Principal::caller_parts` is the projection of that user (S5).
+            "../infrastructure/app-core/src/audit/actor.rs",
             // The enforcement port's root, which re-exports them (it was the
             // crate `contracts-authz` until V3-f folded it into `oxy-authz`).
             "../kernel/authz/src/port.rs",

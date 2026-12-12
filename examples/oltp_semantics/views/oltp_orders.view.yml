@@ -2,7 +2,7 @@
 
 # Live application state, written by the `bookings` custom app right now.
 # Its schema is `app_bookings` because the app owns that schema and nothing
-# else — see crates/oltp/src/schema.rs.
+# else — see crates/infrastructure/oltp/src/schema.rs.
 name: oltp_orders
 description: >-
   Live restaurant orders written by the bookings custom app. Transactional, not

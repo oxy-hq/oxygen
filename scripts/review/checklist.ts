@@ -43,7 +43,12 @@ export const CHECKLIST: readonly ChecklistItem[] = [
   {
     id: "ducklake-ddl",
     patch: /\bCREATE\s+(UNIQUE\s+)?INDEX\b|\bPRIMARY\s+KEY\b|\bUNIQUE\b/i,
-    patchPaths: ["crates/airhouse/**", "**/airhouse/**", "**/*airhouse*", "**/*ducklake*"],
+    patchPaths: [
+      "crates/infrastructure/airhouse/**",
+      "**/airhouse/**",
+      "**/*airhouse*",
+      "**/*ducklake*"
+    ],
     check:
       "Is this DDL bound for Airhouse (DuckLake)? DuckLake has no indexes or constraints: one `CREATE INDEX`, `PRIMARY KEY` or `UNIQUE` makes the writer go inert. Postgres, Oxy's own or an org's OLTP store, is fine.",
     source:

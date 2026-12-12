@@ -1,6 +1,6 @@
 //! Is this `DbErr` worth retrying?
 //!
-//! **Ported, deliberately, from `crates/platform/src/db/client.rs`'s private
+//! **Ported, deliberately, from `crates/infrastructure/platform/src/db/client.rs`'s private
 //! `is_transient_sea_orm_error` / `is_transient_sqlx_error`.** That is the
 //! workspace's one existing transient-vs-permanent convention and this is a
 //! byte-for-byte copy of its logic, so the two stay diffable. It is copied

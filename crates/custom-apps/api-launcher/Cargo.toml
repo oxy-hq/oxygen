@@ -3,7 +3,7 @@ name = "oxy-api-custom-apps-launcher"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "Custom Apps launcher surface: the person's apps and appearance, the home widgets, the workspace app list, the shell context, the debug snapshot, the data-plane gates and the bundle SDK's event ingest — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C11a)"
 documentation.workspace = true

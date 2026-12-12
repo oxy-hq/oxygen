@@ -384,7 +384,7 @@ fn typed_labels_in_host_sources() -> BTreeSet<String> {
         // The emailer moved down to `oxy-surface-core`; the host and its ops are
         // `oxy-custom-apps-host`'s (this crate is `crates/custom-apps/isolate`
         // since custom-apps functions split F4, the host its sibling since F5).
-        "../../app-core/src/emails",
+        "../../infrastructure/app-core/src/emails",
         "../host/src/host.rs",
         "../host/src/host",
         // App-call errors: their labels are written with the kinds.

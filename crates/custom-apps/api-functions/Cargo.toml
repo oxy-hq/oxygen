@@ -3,7 +3,7 @@ name = "oxy-api-custom-apps-functions"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "Custom Apps functions surface: the invocation pipeline, the queued function job, the read plane's result cache, the failure pages and the provider webhooks — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C8). The V8 isolates are oxy-custom-apps-isolate's (split F4) and the function host oxy-custom-apps-host's (split F5): this crate reaches both through ports oxy-server wires"
 documentation.workspace = true

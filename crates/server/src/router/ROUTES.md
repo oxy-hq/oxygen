@@ -90,7 +90,7 @@ The tree below is a hand-written orientation map — read it to learn the *shape
 of the surface and where a new route belongs. It is **not** the authoritative
 list: for that, run `oxyc routes` (or `oxyc routes --json`), which
 prints every endpoint the binary mounts from a catalog
-`crates/route-catalog/build_route_catalog.rs` extracts from these very files at
+`crates/infrastructure/route-catalog/build_route_catalog.rs` extracts from these very files at
 build time. `oxy-route-catalog` holds the table, its types and search, and the
 completeness tests beside them.
 

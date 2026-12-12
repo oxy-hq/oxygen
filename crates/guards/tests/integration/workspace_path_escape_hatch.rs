@@ -182,7 +182,11 @@ fn server_files() -> Vec<(String, String)> {
     walk(&manifest.join("../previews/core/src"), &manifest, &mut out);
     // The feature-flag runtime's domain half (2026-11-20), out of
     // `src/server/feature_flags`; every process here loads and reads it.
-    walk(&manifest.join("../feature-flags/src"), &manifest, &mut out);
+    walk(
+        &manifest.join("../infrastructure/feature-flags/src"),
+        &manifest,
+        &mut out,
+    );
     // Insights delivery's enqueue (2026-11-21), out of
     // `src/server/anomaly_notify`; both monitor scans call it in this binary.
     // (Its executor went to `../metric-monitoring/api/src`, walked above.)

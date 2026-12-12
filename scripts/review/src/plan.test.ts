@@ -69,7 +69,7 @@ test("a lens fires on an added pattern only inside its patchPaths", () => {
 test("lenses are capped in priority order and the rest are named", () => {
   const files = [
     diffOf("crates/kernel/authz/src/lib.rs", ["x"]),
-    diffOf("crates/migration/src/m1.rs", ["ALTER TABLE t DROP COLUMN c"]),
+    diffOf("crates/infrastructure/migration/src/m1.rs", ["ALTER TABLE t DROP COLUMN c"]),
     diffOf(".github/workflows/a.yaml", ["x"]),
     diffOf("crates/x/Cargo.toml", ["x"])
   ];

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 /// `oxy-guards` read too).
 #[allow(dead_code)]
 mod custom_apps_crates {
-    include!("../../../../route-catalog/custom_apps_crates.rs");
+    include!("../../../../infrastructure/route-catalog/custom_apps_crates.rs");
 }
 
 fn rust_sources(dir: &Path, found: &mut Vec<PathBuf>) {

@@ -3,7 +3,7 @@ name = "oxy-api-custom-apps-data"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "Custom Apps data surface: app events (the relay, table watches, deliveries, retention, the staff event routes) and the OLTP change stream (install, relay, resync, status) — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C5)"
 documentation.workspace = true

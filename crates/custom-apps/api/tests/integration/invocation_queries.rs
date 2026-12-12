@@ -8,7 +8,7 @@
 //!
 //! The statements are counted from `sqlx::query` tracing events, which sqlx
 //! emits when the process's tracing subscriber accepts `DEBUG`
-//! (`sqlx_logging_enabled` in `crates/platform/src/db/client.rs` reads the
+//! (`sqlx_logging_enabled` in `crates/infrastructure/platform/src/db/client.rs` reads the
 //! level when the pool is created). The subscriber is installed before the
 //! first connection is made, so it must be the first thing a test here does;
 //! nextest runs each test in its own process, which makes that hold.

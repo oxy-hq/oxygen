@@ -21,17 +21,17 @@ members = [
   "crates/custom-apps/api-functions",
   "crates/custom-apps/api-launcher",
   "crates/custom-apps/api-operate",
-  "crates/route-catalog",
+  "crates/infrastructure/route-catalog",
   "crates/tenancy/core",
   "crates/identity/core",
   "crates/billing/core",
   "crates/semantic-model/core",
   "crates/workspace-runtime",
-  "crates/workspace-request",
-  "crates/exec-types",
+  "crates/infrastructure/workspace-request",
+  "crates/infrastructure/exec-types",
   "crates/compile-runtime",
   "crates/previews/core",
-  "crates/feature-flags",
+  "crates/infrastructure/feature-flags",
   "crates/custom-apps/core",
   "crates/custom-apps/contracts",
   "crates/custom-apps/core-data",
@@ -57,10 +57,10 @@ members = [
   "crates/agentic/analytics-api",
   "crates/data-plane/api",
   "crates/kernel/cli-shim",
-  "crates/app-core",
+  "crates/infrastructure/app-core",
   "crates/notifications/core",
   "crates/notifications/contracts",
-  "crates/host-dispatch",
+  "crates/infrastructure/host-dispatch",
   "crates/identity/authn",
   "crates/kernel/authz",
   "crates/access/core",
@@ -71,19 +71,19 @@ members = [
   "crates/decision/wire",
   "crates/kernel/entity",
   "crates/experiment/core",
-  "crates/git",
+  "crates/infrastructure/git",
   "crates/integration/looker",
   "crates/integration/slack-client",
   "crates/metric-monitoring/core",
   "crates/kernel/forecast",
   "crates/integration/unifi",
-  "crates/migration",
+  "crates/infrastructure/migration",
   "crates/kernel/migration-tolerance",
-  "crates/oxy-compile",
+  "crates/infrastructure/oxy-compile",
   "crates/integration/omni",
   "crates/infrastructure/observability",
-  "crates/telemetry",
-  "crates/oltp",
+  "crates/infrastructure/telemetry",
+  "crates/infrastructure/oltp",
   "crates/kernel/semantic",
   "crates/kernel/shared",
   "crates/kernel/sql-rules",
@@ -105,8 +105,8 @@ members = [
   "crates/agentic/pipeline",
   "crates/agentic/runtime",
   "crates/agentic/automation",
-  "crates/airhouse",
-  "crates/platform",
+  "crates/infrastructure/airhouse",
+  "crates/infrastructure/platform",
   "crates/workspace-health/core",
   "crates/workspace-hack",
   "crates/kernel/duckdb-limits",
@@ -145,30 +145,30 @@ agentic-llm = { path = "crates/agentic/llm" }
 agentic-pipeline = { path = "crates/agentic/pipeline" }
 agentic-runtime = { path = "crates/agentic/runtime" }
 agentic-automation = { path = "crates/agentic/automation" }
-airhouse = { path = "crates/airhouse" }
+airhouse = { path = "crates/infrastructure/airhouse" }
 entity = { path = "crates/kernel/entity" }
-migration = { path = "crates/migration" }
+migration = { path = "crates/infrastructure/migration" }
 omni = { path = "crates/integration/omni" }
 oxy-config-loader = { path = "crates/core" }
 oxy-airlayer-compat = { path = "crates/infrastructure/semantic" }
 oxy-airconductor = { path = "crates/infrastructure/airconductor/queue" }
 oxy-airconductor-worker = { path = "crates/infrastructure/airconductor/worker" }
 oxy-authn = { path = "crates/identity/authn" }
-oxy-surface-core = { path = "crates/app-core" }
+oxy-surface-core = { path = "crates/infrastructure/app-core" }
 oxy-decision-wire = { path = "crates/decision/wire" }
 oxy-notifications = { path = "crates/notifications/core" }
 oxy-notifications-contracts = { path = "crates/notifications/contracts" }
-oxy-host-dispatch = { path = "crates/host-dispatch" }
+oxy-host-dispatch = { path = "crates/infrastructure/host-dispatch" }
 oxy-tenancy = { path = "crates/tenancy/core" }
 oxy-identity = { path = "crates/identity/core" }
 oxy-usage-report = { path = "crates/billing/core" }
 oxy-preagg = { path = "crates/semantic-model/core" }
 oxy-workspace-runtime = { path = "crates/workspace-runtime" }
-oxy-workspace-request = { path = "crates/workspace-request" }
-oxy-exec-types = { path = "crates/exec-types" }
+oxy-workspace-request = { path = "crates/infrastructure/workspace-request" }
+oxy-exec-types = { path = "crates/infrastructure/exec-types" }
 oxy-compile-runtime = { path = "crates/compile-runtime" }
 oxy-previews = { path = "crates/previews/core" }
-oxy-feature-flags = { path = "crates/feature-flags" }
+oxy-feature-flags = { path = "crates/infrastructure/feature-flags" }
 oxy-custom-apps = { path = "crates/custom-apps/core" }
 oxy-custom-apps-contracts = { path = "crates/custom-apps/contracts" }
 oxy-custom-apps-data = { path = "crates/custom-apps/core-data" }
@@ -180,9 +180,9 @@ oxy-access = { path = "crates/access/core" }
 oxy-cameras = { path = "crates/cameras/core" }
 oxy-duckdb-limits = { path = "crates/kernel/duckdb-limits" }
 oxy-http = { path = "crates/kernel/http" }
-oxy-compile = { path = "crates/oxy-compile" }
+oxy-compile = { path = "crates/infrastructure/oxy-compile" }
 oxy-experiment = { path = "crates/experiment/core" }
-oxy-git = { path = "crates/git" }
+oxy-git = { path = "crates/infrastructure/git" }
 oxy-config = { path = "crates/kernel/config" }
 oxy-looker = { path = "crates/integration/looker" }
 oxy-slack-client = { path = "crates/integration/slack-client" }
@@ -192,9 +192,9 @@ oxy-metric-monitoring = { path = "crates/metric-monitoring/core" }
 oxy-forecast = { path = "crates/kernel/forecast" }
 oxy-migration-tolerance = { path = "crates/kernel/migration-tolerance" }
 oxy-observability = { path = "crates/infrastructure/observability" }
-oxy-telemetry = { path = "crates/telemetry" }
-oxy-oltp = { path = "crates/oltp" }
-oxy-platform = { path = "crates/platform" }
+oxy-telemetry = { path = "crates/infrastructure/telemetry" }
+oxy-oltp = { path = "crates/infrastructure/oltp" }
+oxy-platform = { path = "crates/infrastructure/platform" }
 oxy-semantic = { path = "crates/kernel/semantic" }
 oxy-shared = { path = "crates/kernel/shared" }
 oxy-sql-rules = { path = "crates/kernel/sql-rules" }
@@ -994,7 +994,7 @@ deno_core = "0.413"
 deno_error = "0.7"
 rkyv = "0.8.18"
 # Model types only: `oxy-exec-types` converts its output into `rmcp::model::ContentBlock`
-# (`crates/exec-types/src/exec_types/output_container.rs`). No MCP transport is served
+# (`crates/infrastructure/exec-types/src/exec_types/output_container.rs`). No MCP transport is served
 # from this workspace (`oxyc mcp` replaced `oxy mcp sse`), so it takes only the
 # `server` feature.
 rmcp = "3.11.0"
@@ -1085,7 +1085,7 @@ tower-serve-static = "0.1.2"
 tracing-appender = "0.2.5"
 tracing-log = "0.2.0"
 tracing-subscriber = "0.3.23"
-# Platform telemetry (crates/telemetry): OTLP export to the cluster OTel
+# Platform telemetry (crates/infrastructure/telemetry): OTLP export to the cluster OTel
 # collector → ClickStack / HyperDX. The four opentelemetry-* crates move in
 # lockstep (0.33) and tracing-opentelemetry is one minor ahead of them (0.34
 # pairs with 0.33) — bump all five together. `http-proto` +
@@ -1097,7 +1097,7 @@ opentelemetry = "0.33"
 # `experimental_metrics_custom_reader` unlocks `ManualReader`, the `MetricReader`
 # trait and `Pipeline` — nothing else; it pulls no extra dependency and compiles
 # one more module. It is what lets `/metrics` be a *pull* endpoint sharing one
-# instrument set with the OTLP push reader (crates/telemetry/src/metrics).
+# instrument set with the OTLP push reader (crates/infrastructure/telemetry/src/metrics).
 # The alternative that avoids the flag — a custom `PushMetricExporter` behind a
 # `PeriodicReader`, flushed on scrape — costs a background thread, a snapshot
 # mutex and a scrape that is one flush race away from stale. "Experimental" here

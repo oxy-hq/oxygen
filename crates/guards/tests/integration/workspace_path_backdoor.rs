@@ -218,7 +218,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         manifest.join("../previews/core/src"),
         // The feature-flag runtime's domain half, `oxy-feature-flags` since
         // 2026-11-20 (out of `src/server/feature_flags`).
-        manifest.join("../feature-flags/src"),
+        manifest.join("../infrastructure/feature-flags/src"),
         // Insights delivery, out of `src/server/anomaly_notify` on 2026-11-21:
         // the enqueue into `oxy-metric-monitoring`, the executor and its
         // destinations into `oxy-api-metric-monitoring`.

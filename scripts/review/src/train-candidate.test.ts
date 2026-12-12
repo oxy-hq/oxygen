@@ -150,7 +150,7 @@ test("main moving under the candidate: no shared crate lands on it, a shared one
   const apart = plan({
     riders: [rider(1)],
     candidate: c,
-    mainDelta: behind(["crates/git/src/a.rs", "web-app/a.tsx"]),
+    mainDelta: behind(["crates/infrastructure/git/src/a.rs", "web-app/a.tsx"]),
     checkRuns: green()
   });
   assert.equal(apart.action, "land");

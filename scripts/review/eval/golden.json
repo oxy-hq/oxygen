@@ -39,7 +39,7 @@
       "source": "The previous reviewer called it a nit; fixed in #3541.",
       "expect": [
         {
-          "file": "crates/platform/src/filters.rs",
+          "file": "crates/infrastructure/platform/src/filters.rs",
           "line": 22,
           "tolerance": 10,
           "severity": "should_fix",

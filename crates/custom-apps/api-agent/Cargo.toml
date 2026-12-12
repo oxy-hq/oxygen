@@ -3,7 +3,7 @@ name = "oxy-api-custom-apps-agent"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "Custom Apps data plane and agent surface: a bundle's /query and /semantic-query, the metric tree's twins, the one-shot agent ask, its run stream, the automation run and the bundle's thread history — a sibling of oxy-api-custom-apps mounted by oxy-server (domain CA3)"
 documentation.workspace = true

@@ -110,7 +110,7 @@ web-app/src/pages/admin/AdminAirhouse/             @luong-komorebi @hotay
 # #4037/#4047, the local airhouse in `oxy start` #3929); Tay's last feature here
 # is July's (#2688). Tay backs up — he built the warehouse + connector, and the
 # connector (crates/agentic/connector/) stays his.
-crates/airhouse/                                   @luong-komorebi @hotay
+crates/infrastructure/airhouse/                    @luong-komorebi @hotay
 # The SQL rules contract, down from crates/airhouse (sql_rules, sql_parse,
 # preview_sql) in domain A1: the same owners as the code it came from.
 crates/kernel/sql-rules/                                  @luong-komorebi @hotay
@@ -126,7 +126,7 @@ internal-docs/airhouse-integration.md              @luong-komorebi @hotay
 # connection underneath is his agentic/connector Postgres path.
 # (the admin/ line is an override carved out of admin/ above; the console's
 # routes and handlers are under crates/data-plane/api/, above)
-crates/oltp/                                       @luong-komorebi @hotay
+crates/infrastructure/oltp/                        @luong-komorebi @hotay
 web-app/src/pages/admin/AdminOltp/                 @luong-komorebi @hotay
 scripts/oltp/                                      @luong-komorebi @hotay
 internal-docs/per-org-oltp-postgres.md             @luong-komorebi @hotay
@@ -181,7 +181,7 @@ crates/billing/core/                               @hotay @luong-komorebi
 # crates/app/src/server/feature_flags/. Luong wrote it. Its routes.rs followed
 # on 2026-11-21 to crates/api-admin/src/feature_flags.rs, which the staff
 # console crate's line above already gives the same owners.
-crates/feature-flags/                              @luong-komorebi @hotay
+crates/infrastructure/feature-flags/               @luong-komorebi @hotay
 web-app/src/components/settings/SettingsDialog/sections/account/PersonalTokens/  @luong-komorebi @hotay
 web-app/src/components/settings/SettingsDialog/sections/organization/ApiAccess/  @luong-komorebi @hotay
 
@@ -191,7 +191,7 @@ web-app/src/components/settings/SettingsDialog/sections/organization/ApiAccess/ 
 # seam. Mars backs up: org membership/invites and cross-pod live delivery
 # (#2823) are the adjacent surfaces.
 crates/identity/api-frontline/                              @luong-komorebi @NTtanh
-crates/route-catalog/                              @luong-komorebi @NTtanh
+crates/infrastructure/route-catalog/               @luong-komorebi @NTtanh
 # Since 2026-11-14 the assignment graph's routes (locations, positions,
 # assignments, work items) are their own crate, `oxy-api-operating-graph`.
 crates/tenancy/api-operating-graph/                        @luong-komorebi @NTtanh
@@ -248,15 +248,15 @@ web-app/src/components/settings/SettingsDialog/sections/organization/Crew/  @luo
 internal-docs/frontline-identity.md                @luong-komorebi @NTtanh
 
 # Fleet, routing, compile boundary, project/workspace domain
-crates/oxy-compile/                                @luong-komorebi @NTtanh
+crates/infrastructure/oxy-compile/                 @luong-komorebi @NTtanh
 # The compile boundary's runtime leaves (`oxy-compile-runtime`), 2026-11-21:
 # out of crates/app/src/server/compile_{git,oltp,config_gate,maintenance},
 # compile_request (as `request`), compile_reconcile (as `reconcile`) and
 # compile_worker (as `worker`) on 2026-11-22.
 crates/compile-runtime/                            @luong-komorebi @NTtanh
-crates/app-core/                                   @luong-komorebi @haitrr
+crates/infrastructure/app-core/                    @luong-komorebi @haitrr
 # The host dispatch (`oxy-host-dispatch`), out of crates/app-core/ in depth D5.
-crates/host-dispatch/                              @luong-komorebi @haitrr
+crates/infrastructure/host-dispatch/               @luong-komorebi @haitrr
 # The workspace runtime (`oxy-workspace-runtime`), 2026-11-21: what builds and
 # runs an `OxyProjectContext`, going down out of crates/app/src/agentic_wiring/.
 # Started with the leaves (the Airhouse pool, `ctx.airhouse`, the typed-stream
@@ -278,7 +278,7 @@ crates/host-dispatch/                              @luong-komorebi @haitrr
 crates/workspace-runtime/                          @luong-komorebi @NTtanh
 # The shared request extractors over what the workspace middleware leaves on a
 # request, out of workspace-runtime's `request` in domain S3 (decision B).
-crates/workspace-request/                          @luong-komorebi @NTtanh
+crates/infrastructure/workspace-request/           @luong-komorebi @NTtanh
 crates/tenancy/core/                                    @luong-komorebi @NTtanh
 crates/identity/core/                                 @luong-komorebi @hotay
 internal-docs/multi-instance-fleet.md              @luong-komorebi @NTtanh
@@ -298,14 +298,14 @@ internal-docs/observability-analytics.md           @luong-komorebi @hotay
 # Platform telemetry (new 2026-09, #3115) — the OTLP/HyperDX side, NOT the
 # product traces store above. Separate clusters, separate trace-id spaces; the
 # two get confused often enough that they are listed together deliberately.
-crates/telemetry/                                  @luong-komorebi @hotay
+crates/infrastructure/telemetry/                   @luong-komorebi @hotay
 internal-docs/platform-telemetry.md                @luong-komorebi @hotay
 
 # Platform services — the db pool and its probe, poller lifecycle, and the
 # instrument set behind platform metrics. Moved from Tay 2026-09-28 on the
 # server-authz precedent above: his three commits here are May airhouse work
 # passing through, and every commit since 2026-07 is Luong's.
-crates/platform/                                   @luong-komorebi @hotay
+crates/infrastructure/platform/                    @luong-komorebi @hotay
 internal-docs/platform-metrics.md                  @luong-komorebi @hotay
 
 # Partner distribution platform
@@ -541,7 +541,7 @@ crates/workspace-config/api/src/secrets.rs         @NTtanh @luong-komorebi
 crates/documents/api/                              @NTtanh @luong-komorebi
 
 # IDE git flow + git client crate
-crates/git/                                        @NTtanh @nresh
+crates/infrastructure/git/                         @NTtanh @nresh
 internal-docs/ide-git.md                           @NTtanh @nresh
 
 # Client shell (deploy/stale-chunk recovery, shell context, .agents config)
@@ -594,7 +594,7 @@ sdk/typescript/src/theme/                          @NTtanh @luong-komorebi
 
 # Deliberately UNOWNED — shared, no single reviewer (gating them would stall
 # everyone; the highest-volume committer only appears to "lead" them):
-#   crates/core, crates/kernel/config (but its llm/ above), crates/kernel/shared, crates/kernel/entity, crates/migration,
+#   crates/core, crates/kernel/config (but its llm/ above), crates/kernel/shared, crates/kernel/entity, crates/infrastructure/migration,
 #   crates/test-utils/harness (the shared DB test harness, oxy-app's unowned
 #   tests/common until decompose HAR),
 #   crates/guards (the workspace-wide guard tests, oxy-app's unowned
@@ -624,10 +624,10 @@ crates/server/src/role_middleware.rs               @luong-komorebi @NTtanh
 crates/server/src/role_middleware_tests.rs         @luong-komorebi @NTtanh
 # The route roles, `RoleRouter` and the role middleware went down here on
 # 2026-11-22 (decompose G3); the oxy-server files above keep the test installer.
-crates/app-core/src/pods/                          @luong-komorebi @NTtanh
+crates/infrastructure/app-core/src/pods/           @luong-komorebi @NTtanh
 # The router's seams went down here on 2026-11-23 (decompose R0); the router
 # below re-exports them.
-crates/app-core/src/seams.rs                       @luong-komorebi @NTtanh
+crates/infrastructure/app-core/src/seams.rs        @luong-komorebi @NTtanh
 # The router assembly, its middlewares and the local `/setup` handlers, up from
 # crates/app/src/server/{router,api/middlewares,api/local_setup.rs} into the
 # binary on 2026-11-23 (decompose LIFT), with the routing tests that build it.

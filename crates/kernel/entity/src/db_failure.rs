@@ -36,7 +36,7 @@ impl DbFailure {
     ///
     /// Matches on variants rather than on message text: the wording belongs to
     /// sea-orm, sqlx and the OS, all three of which are free to change it, and
-    /// one of them is localised. `crates/platform/src/db/client.rs` keeps its
+    /// one of them is localised. `crates/infrastructure/platform/src/db/client.rs` keeps its
     /// own string fallback for the startup-retry decision, which is a different
     /// question — "try again in a moment?" rather than "whose problem is this?"
     /// — and can afford to be generous where this cannot.

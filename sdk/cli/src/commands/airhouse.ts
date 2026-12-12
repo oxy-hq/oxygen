@@ -69,7 +69,7 @@ export interface RotatedSa {
   rotated_at: string;
 }
 
-/** The tenant name the server derives — `tenant_name_for_workspace` in `crates/airhouse`. */
+/** The tenant name the server derives — `tenant_name_for_workspace` in `crates/infrastructure/airhouse`. */
 export const tenantNameFor = (workspaceId: string) => `oxy-ws-${workspaceId}`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

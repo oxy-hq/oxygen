@@ -62,7 +62,7 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
 
 /// Route discovery for the `oxyc` CLI: `GET /api/_catalog`.
 ///
-/// ITS OWN BUILDER, and that is not stylistic. `crates/route-catalog/build_route_catalog.rs`
+/// ITS OWN BUILDER, and that is not stylistic. `crates/infrastructure/route-catalog/build_route_catalog.rs`
 /// walks a fixed list of SEED functions to generate the route table, and this
 /// is one of them. A route written inline anywhere else is invisible to the
 /// very catalog it serves unless that builder is seeded, so `/api/_catalog`

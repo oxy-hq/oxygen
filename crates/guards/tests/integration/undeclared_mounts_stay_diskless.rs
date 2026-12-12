@@ -195,7 +195,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // is the same hole.
         "../cameras/api/src",
         "../cameras/core/src",
-        "../airhouse/src",
+        "../infrastructure/airhouse/src",
         // The `/airhouse/me/*` and `/oltp/me/*` routers themselves, merged
         // undeclared at the root of both trees; they left `../airhouse/src/api`
         // and `../oltp/src/api` for their own crate in crate-depth B2, and the

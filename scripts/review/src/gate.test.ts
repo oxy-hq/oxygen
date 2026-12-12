@@ -123,7 +123,7 @@ test("review-gate: the passing set is the policy, and the states that bypass the
 const OWNERS = `
 # comment
 /crates/kernel/authz/   @alice @bob
-/crates/migration/ @carol
+/crates/infrastructure/migration/ @carol
 /.github/  @alice   # trailing comment
 /crates/billing/ @oxy-hq/billing-team
 `;
@@ -169,7 +169,7 @@ test("high-risk approval needs a non-author owner of each risky area", () => {
     "a later comment keeps the approval"
   );
   const both = risk(
-    ["crates/kernel/authz/src/a.rs", "crates/migration/src/m.rs"],
+    ["crates/kernel/authz/src/a.rs", "crates/infrastructure/migration/src/m.rs"],
     [review("bob", "APPROVED")]
   );
   assert.equal(both.state, "failure");
@@ -199,7 +199,7 @@ test("the failing status carries each reason when it fits, and drops them when n
   );
   const all = risk([
     "crates/kernel/authz/src/a.rs",
-    "crates/migration/src/m.rs",
+    "crates/infrastructure/migration/src/m.rs",
     "crates/billing/src/b.rs",
     ".github/workflows/x.yaml",
     "scripts/review/gate.ts"
@@ -213,7 +213,7 @@ test("a touched high-risk area carries its reason and the files that put it ther
   const touched = touchedAreas(
     [
       "web-app/src/x.ts",
-      "crates/migration/src/m.rs",
+      "crates/infrastructure/migration/src/m.rs",
       "crates/kernel/authz/src/a.rs",
       "crates/kernel/authz/src/a.rs"
     ],
@@ -223,7 +223,7 @@ test("a touched high-risk area carries its reason and the files that put it ther
     touched.map((a) => [a.id, a.files]),
     [
       ["authz", ["crates/kernel/authz/src/a.rs"]],
-      ["migrations", ["crates/migration/src/m.rs"]]
+      ["migrations", ["crates/infrastructure/migration/src/m.rs"]]
     ],
     "config order, each file once"
   );
@@ -234,7 +234,7 @@ test("a touched high-risk area carries its reason and the files that put it ther
 test("the gate's report says, per area, why, which files and who approved or can", () => {
   const rules = parseCodeowners(OWNERS);
   const risk = evaluateRisk({
-    files: ["crates/kernel/authz/src/a.rs", "crates/migration/src/m.rs"],
+    files: ["crates/kernel/authz/src/a.rs", "crates/infrastructure/migration/src/m.rs"],
     reviews: [{ user: { login: "bob" }, state: "APPROVED" }],
     author: "alice",
     rules,
@@ -255,7 +255,7 @@ test("the gate's report says, per area, why, which files and who approved or can
       "### high-risk-approval",
       "",
       `- **authz** (${authz}): approved by bob · \`crates/kernel/authz/src/a.rs\``,
-      `- **migrations** (${migrations}): needs carol · \`crates/migration/src/m.rs\``,
+      `- **migrations** (${migrations}): needs carol · \`crates/infrastructure/migration/src/m.rs\``,
       ""
     ].join("\n")
   );

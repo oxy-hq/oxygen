@@ -12,8 +12,8 @@ on:
     # Keep in step with scripts/ci/mutants-scope.txt. A path here that the
     # scope file lacks starts the job for nothing; the reverse never runs it.
     paths:
-      - "crates/airhouse/src/**"
-      - "crates/oltp/src/**"
+      - "crates/infrastructure/airhouse/src/**"
+      - "crates/infrastructure/oltp/src/**"
       - "crates/kernel/sql-rules/src/**"
       - "crates/agentic/connector/src/**"
       - "crates/workspace-runtime/src/**"

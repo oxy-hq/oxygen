@@ -127,7 +127,7 @@ def mapping_problems(
 
 
 # The custom-apps domain's crates must keep this in their lib name: the Sentry
-# filter (crates/telemetry/src/sentry_filter.rs) drops events from any module path
+# filter (crates/infrastructure/telemetry/src/sentry_filter.rs) drops events from any module path
 # containing it, so customer data stays out of Sentry. A member without it fails
 # open: its events reach Sentry.
 SENTRY_MARKER_DOMAIN = "custom-apps"

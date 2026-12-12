@@ -5,7 +5,7 @@
 //!
 //! Oxy is the control plane and each org is its own data plane
 //! (`internal-docs/data-placement.md`). Nothing about adding a table enforces
-//! that. A migration in `crates/migration` is the shortest path for any feature,
+//! that. A migration in `crates/infrastructure/migration` is the shortest path for any feature,
 //! which is how `world_model_events` came to hold every org's POS orders, and
 //! chat, work items, notifications and documents came to live beside the user
 //! table. So the objection has to be mechanical: every base table the migrators

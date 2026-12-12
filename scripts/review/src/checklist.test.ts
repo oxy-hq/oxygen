@@ -42,7 +42,11 @@ const INCIDENTS: [string, string, string][] = [
     "crates/app/src/server/api/custom_apps_functions/data_audit.rs",
     "let sql = sqlcommenter::append(stmt, &tags);"
   ],
-  ["ducklake-ddl", "crates/airhouse/src/ddl.rs", '"CREATE TABLE t (id INT PRIMARY KEY)"'],
+  [
+    "ducklake-ddl",
+    "crates/infrastructure/airhouse/src/ddl.rs",
+    '"CREATE TABLE t (id INT PRIMARY KEY)"'
+  ],
   ["stamp-before-fatal-work", "crates/app/src/server/health/smoke.rs", "row.last_smoke_at = now;"],
   ["duckdb-open", "crates/core/src/db.rs", "let conn = duckdb::Connection::open(path)?;"],
   [

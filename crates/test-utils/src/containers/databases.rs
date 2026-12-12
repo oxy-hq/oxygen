@@ -203,7 +203,7 @@ fn migration_fingerprint<Runtime: MigratorTrait>() -> u64 {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let mut files = Vec::new();
     for source in [
-        "migration/src",
+        "infrastructure/migration/src",
         "agentic/runtime/src/migration.rs",
         "agentic/runtime/src/migration",
     ] {

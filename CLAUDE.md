@@ -32,10 +32,6 @@ crates/
                             #   each (github, tenancy, documents, frontline, custom-apps,
                             #   experiment, decision); no surface depends on another. Placement rules S1–S7 and the
                             #   per-crate review: internal-docs/domain-boundaries.md
-  route-catalog/             # (oxy-route-catalog) generated GET /api/_catalog table; its build script
-                            #   reads the surfaces without depending on them. oxy-server hands it in
-  app-core/                 # (oxy-surface-core) What every surface needs, nothing a context owns:
-                            #   request state, authz plumbing, audit, seams. Scoped (S9)
   tenancy/                  # (oxy-tenancy) Tenancy domain logic shared across contexts: org teams +
                             #   app-access grants. Below oxy-server and the api-* surfaces; no routes
   core/                     # (oxy-config-loader) Config adapter: implements the oxy-config ports (the loader)
@@ -48,7 +44,7 @@ crates/
   kernel/authz/             # (oxy-authz) Authorization — what you may do. THE authority model
   access/{core,api}/        # (oxy-access, oxy-api-admin) authz enforcement (fact loading, guards)
                             #   and the staff console surface
-  kernel/entity/  migration/  # Sea-ORM entities / migrations
+  kernel/entity/            # Sea-ORM entities (migrations: infrastructure/migration/)
   kernel/semantic/          # (oxy-semantic) Authoring schema of view/topic files (JSON Schema types for
                             #   `oxyc validate`); parses nothing — the one parser is oxy-airlayer-compat's
   semantic-model/{core,api}/  # (oxy-preagg, oxy-api-semantic) pre-aggregation runtime + the semantic,
@@ -57,14 +53,8 @@ crates/
   kernel/{http,sql-rules,duckdb-limits,migration-tolerance,cli-shim,forecast,simulation}/
                             # the other T0 leaves: vocabulary and small helpers (some do I/O;
                             #   the kernel allowlist in scripts/ci/crate-layers.toml names what each may use)
-  oxy-compile/              # (oxy-compile) Compile boundary: workspace FS → Postgres rows
-  git/                      # (oxy-git) Git client / worktree ops
-  platform/                 # (oxy-platform) Platform services
   metric-monitoring/{core,api}/  # (oxy-metric-monitoring, oxy-api-metric-monitoring) Anomaly
                             #   monitors / metric tree
-  telemetry/                # (oxy-telemetry) Platform telemetry: OTLP traces+logs → cluster OTel
-                            #   collector (ClickStack/HyperDX), stderr JSON format, HTTP request spans
-  airhouse/                 # (airhouse) Warehouse + connector
   cameras/{core,api}/       # (oxy-cameras, oxy-api-cameras) Camera fleet domain
   experiment/ previews/ workspace-health/ world-model/   # each {core,api}: (oxy-<d>, oxy-api-<d>)
   billing/{core,api}/       # (oxy-usage-report, oxy-api-billing) usage report + billing
@@ -82,6 +72,20 @@ crates/
                             #   agentic-runtime's orchestrator (AC1); T1, below the runtime
   infrastructure/airconductor/worker/  # (oxy-airconductor-worker) the coordinator and worker
                             #   pool, the rest of that orchestrator (AC1); T1, beside the queue
+  infrastructure/            # T1 plumbing (phase D W4b), each in its own dir:
+    route-catalog/          # (oxy-route-catalog) generated GET /api/_catalog table; its build script
+                            #   reads the surfaces without depending on them. oxy-server hands it in
+    app-core/               # (oxy-surface-core) What every surface needs, nothing a context owns:
+                            #   request state, authz plumbing, audit, seams. Scoped (S9)
+    oxy-compile/            # (oxy-compile) Compile boundary: workspace FS → Postgres rows
+    migration/              # (migration) Sea-ORM migrations, the central migrator
+    git/                    # (oxy-git) Git client / worktree ops
+    platform/               # (oxy-platform) Platform services
+    telemetry/              # (oxy-telemetry) Platform telemetry: OTLP traces+logs → cluster OTel
+                            #   collector (ClickStack/HyperDX), stderr JSON format, HTTP request spans
+    airhouse/               # (airhouse) Warehouse + connector
+    oltp/                   # (oxy-oltp) per-org transactional Postgres (ctx.oltp)
+    exec-types/ host-dispatch/ workspace-request/ feature-flags/   # (oxy-<dir>)
   custom-apps/host/         # (oxy-custom-apps-host) the function host (ctx.* bindings); T2, implements FunctionHostFactory
   custom-apps/isolate/      # (oxy-custom-apps-isolate) the V8 isolates Oxy Functions run in; T2, implements IsolateEngine
   integration/{looker,unifi,omni}
@@ -96,7 +100,7 @@ sdk/cli/skills/             # THE Oxy platform skills — published to oxy-hq/sk
 ```
 
 Many crates carry their own `CLAUDE.md` — all `agentic-*`, `authz`, `cameras/core`,
-`integration/unifi`, `app-core`, plus the largest (`core`). Read the local one first.
+`integration/unifi`, `infrastructure/app-core`, plus the largest (`core`). Read the local one first.
 
 ## Build & Test
 

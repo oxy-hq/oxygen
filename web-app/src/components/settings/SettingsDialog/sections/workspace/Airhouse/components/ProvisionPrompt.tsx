@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/shadcn
 import { Input } from "@/components/ui/shadcn/input";
 import { Label } from "@/components/ui/shadcn/label";
 
-// Mirrors the backend `validate_tenant_name` (crates/airhouse/src/provisioner.rs):
+// Mirrors the backend `validate_tenant_name` (crates/infrastructure/airhouse/src/provisioner.rs):
 // starts with [a-z], body [a-z0-9_-]*, 1-63 chars total. The previous form
 // rejected trailing `-`/`_` even though the backend accepts them, so users
 // hit a frontend-only validation message that didn't match what the API

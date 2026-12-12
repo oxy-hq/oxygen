@@ -11,7 +11,7 @@
 //!
 //! # Why central must run first
 //!
-//! Production always runs the central migrator (`crates/migration`) before
+//! Production always runs the central migrator (`crates/infrastructure/migration`) before
 //! the agentic-runtime migrator (see `crates/server/src/cli/commands/migrate.rs`, `airway.rs`,
 //! `admin.rs`), so `agentic_runtime::migration` is written defensively to
 //! tolerate running *second*. The clearest evidence is in
@@ -126,7 +126,7 @@
 //! migrates the same database under a *different* key, and its `kind(lib)`
 //! tests are not in the `serial-db` group, so a whole-workspace run against a
 //! fresh database can still overlap the two families. That is the one race the
-//! surviving `.if_not_exists()` guards in `crates/migration` still earn their
+//! surviving `.if_not_exists()` guards in `crates/infrastructure/migration` still earn their
 //! keep on; closing it means giving both bootstraps one key.
 
 use sea_orm::{

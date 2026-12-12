@@ -3,7 +3,7 @@ name = "oxy-api-airway"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "Airway's HTTP surface: the boundary-backed pipeline listing, the sp_api marketplace list, and source-report uploads into the S3 landing zone file-based sources read. A sibling crate mounted by oxy-server"
 documentation.workspace = true

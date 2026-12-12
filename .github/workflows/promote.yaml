@@ -472,7 +472,7 @@ jobs:
           #
           # A migration is a REGISTRATION — a `Box::new(..)` line added to a
           # migrator's `migrations()` — not a file and not a name: a file count
-          # under crates/migration saw one chain of eight and counted wiring
+          # under crates/infrastructure/migration saw one chain of eight and counted wiring
           # edits as migrations; grepping names would flag a migration held back
           # (its struct stays, its registration goes) and miss one re-landed
           # (only the registration line comes back). Same method as the

@@ -411,7 +411,7 @@ jobs:
               # `crates/api-custom-apps/` in custom-apps split C11b.
               - "crates/custom-apps/api-operate/**"
               - "crates/server/src/router/**"
-              - "crates/app-core/**"
+              - "crates/infrastructure/app-core/**"
               # `ctx.notify`'s write path and home widgets, out of app-core in
               # domain S2; `core/` and, since notifications contracts PR1, its
               # vocabulary in `contracts/`. Not `api/` (oxy-api-notifications,
@@ -420,8 +420,8 @@ jobs:
               - "crates/notifications/contracts/**"
               - "crates/identity/authn/**"
               - "crates/agentic/connector/**"
-              - "crates/airhouse/**"
-              - "crates/oltp/**"
+              - "crates/infrastructure/airhouse/**"
+              - "crates/infrastructure/oltp/**"
               - "sdk/**"
               - "customer-apps/examples/platform-canary/**"
               - "fixtures/data-shapes/**"

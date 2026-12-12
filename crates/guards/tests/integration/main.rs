@@ -60,8 +60,8 @@ mod workspace_path_needs_is_dir;
 fn guards_root() -> PathBuf {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     assert!(
-        root.join("../server/src").is_dir() && root.join("../app-core/src").is_dir(),
-        "{} is no longer beside crates/server and crates/app-core: the scanners \
+        root.join("../server/src").is_dir() && root.join("../infrastructure/app-core/src").is_dir(),
+        "{} is no longer beside crates/server and crates/infrastructure/app-core: the scanners \
          rooted on it would pass by walking nothing. Repoint them.",
         root.display()
     );

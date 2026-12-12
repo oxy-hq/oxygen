@@ -79,12 +79,12 @@ const ALLOWED: &[Allowed] = &[
     // `RefuseSandboxAgent`'s tests: app-core reads the user and the marker
     // itself and never reaches an `oxy-access` read.
     Allowed {
-        file: "../app-core/src/agent_refusal.rs",
+        file: "../infrastructure/app-core/src/agent_refusal.rs",
         layers_principal: false,
     },
     // `RequestActor::from_parts`' tests: the actor is app-core's own read.
     Allowed {
-        file: "../app-core/src/audit/actor_tests.rs",
+        file: "../infrastructure/app-core/src/audit/actor_tests.rs",
         layers_principal: false,
     },
     // `attach_user` itself: the user, the marker and the principal together.

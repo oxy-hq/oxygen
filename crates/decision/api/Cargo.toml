@@ -3,7 +3,7 @@ name = "oxy-api-decision"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) but does NOT rebuild
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) but does NOT rebuild
 # oxy-app — the catalog sits above it for exactly that reason.
 description = "Decision Engine HTTP surface — starting, reading and cancelling decision runs, the decision_run task executor, and the `ctx.math` door an app's function reaches through — a sibling crate mounted by oxy-server"
 documentation.workspace = true

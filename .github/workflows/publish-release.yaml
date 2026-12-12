@@ -112,7 +112,9 @@ jobs:
           MIGRATIONS="unknown"
           if [[ -n "$INTERNAL" ]]; then
             AHEAD=$(git rev-list --count "${INTERNAL}..HEAD" 2>/dev/null || echo unknown)
-            COUNT=$(git diff --name-only "${INTERNAL}" HEAD -- crates/migration 2>/dev/null | wc -l | tr -d ' ' || echo unknown)
+            # Both paths and rename detection, so the phase D move (crates/migration ->
+            # crates/infrastructure/migration) is not counted: a pure rename is R100.
+            COUNT=$(git diff -M --name-status "${INTERNAL}" HEAD -- crates/migration crates/infrastructure/migration 2>/dev/null | awk '$1 != "R100"' | wc -l | tr -d ' ' || echo unknown)
             MIGRATIONS="$COUNT"
           fi
           echo "ahead=${AHEAD}" >> "$GITHUB_OUTPUT"

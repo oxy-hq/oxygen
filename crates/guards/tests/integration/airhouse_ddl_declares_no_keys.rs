@@ -31,7 +31,7 @@ use super::source::{production_code, relative, string_literals, strip_comments, 
 /// Production files whose DDL goes to Airhouse. Checked by (1).
 const AIRHOUSE_DDL: &[&str] = &[
     // `ctx.airhouse` file import: the target table from the file's columns.
-    "airhouse/src/import.rs",
+    "infrastructure/airhouse/src/import.rs",
     // Decision runs' per-quantile detail.
     "decision/api/src/decision/detail_airhouse.rs",
     // The app event log's Airhouse mirror.
@@ -49,10 +49,13 @@ const AIRHOUSE_DDL: &[&str] = &[
 /// though they mention Airhouse. Each says which.
 const NOT_AIRHOUSE: &[(&str, &str)] = &[
     (
-        "airhouse/src/migration/",
+        "infrastructure/airhouse/src/migration/",
         "Oxy's Postgres: the tenant registry the airhouse crate keeps there",
     ),
-    ("migration/src/", "Oxy's central Postgres migrations"),
+    (
+        "infrastructure/migration/src/",
+        "Oxy's central Postgres migrations",
+    ),
     (
         "kernel/sql-rules/src/",
         "the rule engine: holds the statements it refuses, on purpose",

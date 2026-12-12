@@ -57,7 +57,7 @@ fn no_source_references_a_dropped_partner_table() {
         if rel.starts_with("server/src/") {
             reached_server = true;
         }
-        if rel.starts_with("app-core/src/") {
+        if rel.starts_with("infrastructure/app-core/src/") {
             reached_app_core = true;
         }
         if ALLOWED.contains(&rel.as_str()) {
@@ -84,7 +84,7 @@ fn no_source_references_a_dropped_partner_table() {
     );
     assert!(
         reached_server && reached_app_core,
-        "walk did not cover both crates/server/src and crates/app-core/src — a sibling \
+        "walk did not cover both crates/server/src and crates/infrastructure/app-core/src — a sibling \
          crate would escape this test"
     );
 

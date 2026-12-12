@@ -79,7 +79,7 @@ export const ROADMAP: RoadmapConfig = {
   exemptPaths: [
     "crates/workspace-hack/**",
     "crates/test-utils/**",
-    "crates/telemetry/**",
+    "crates/infrastructure/telemetry/**",
     "**/tests/**",
     "**/test/**",
     "**/fixtures/**",
@@ -289,7 +289,7 @@ export const HIGH_RISK: readonly RiskArea[] = [
   {
     id: "migrations",
     reason: "changes prod data a revert won't undo",
-    paths: ["crates/migration/**"]
+    paths: ["crates/infrastructure/migration/**"]
   },
   {
     id: "billing",
@@ -357,27 +357,31 @@ export const LENSES: readonly Lens[] = [
   {
     id: "data-placement",
     prompt: "lens-data-placement.md",
-    paths: ["crates/migration/**", "crates/kernel/entity/**"],
+    paths: ["crates/infrastructure/migration/**", "crates/kernel/entity/**"],
     patch: /\b(Table::create|create_table|CREATE TABLE|ctx\.oltp|ctx\.airhouse|ctx\.storage)\b/i
   },
   {
     id: "migrations",
     prompt: "lens-migrations.md",
-    paths: ["crates/migration/**", "**/migrations/**", "**/*.sql"],
+    paths: ["crates/infrastructure/migration/**", "**/migrations/**", "**/*.sql"],
     patch:
       /\b(ALTER TABLE|DROP (TABLE|COLUMN)|RENAME (COLUMN|TO)|CREATE (UNIQUE )?INDEX|drop_column|rename_column)\b/i
   },
   {
     id: "routes",
     prompt: "lens-routes.md",
-    paths: ["crates/server/src/router/**", "crates/app-core/src/pods/**", "**/role_manifest*"],
+    paths: [
+      "crates/server/src/router/**",
+      "crates/infrastructure/app-core/src/pods/**",
+      "**/role_manifest*"
+    ],
     patch: /\.(route|nest)\(|\bworkspace_path\(|\bresolve_state_dir\(|\bGitClient\b/,
     patchPaths: SERVER
   },
   {
     id: "compile-boundary",
     prompt: "lens-compile-boundary.md",
-    paths: ["crates/oxy-compile/**"],
+    paths: ["crates/infrastructure/oxy-compile/**"],
     patch: /ConfigManager::resolve_|\bread_to_string\(|\bworkspace_path\(\)|\.ya?ml"/,
     patchPaths: [
       ...SERVER,

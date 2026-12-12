@@ -157,7 +157,7 @@ jobs:
 
             If you do, also write `.sentry-triage/fix.md`: what you changed, why it
             is safe, and how a reviewer can verify it. Do NOT commit, and do NOT
-            edit `.github/`, `.claude/`, `crates/migration/`, or any lockfile — the
+            edit `.github/`, `.claude/`, `crates/infrastructure/migration/`, or any lockfile — the
             next step reverts those and your work there is simply lost.
 
             Nothing is compiled in this job, so a fix you propose is unbuilt. Say
@@ -180,7 +180,7 @@ jobs:
           # a single pathspec that matches nothing aborts the whole command and
           # restores NONE of the others — which, behind a `|| true`, is a guard
           # that quietly stops guarding. Per-path, a missing one costs only itself.
-          for path in .github .claude crates/migration Cargo.lock pnpm-lock.yaml; do
+          for path in .github .claude crates/infrastructure/migration Cargo.lock pnpm-lock.yaml; do
             git checkout -- "$path" 2>/dev/null || true
           done
           git clean -fdq .github .claude 2>/dev/null || true

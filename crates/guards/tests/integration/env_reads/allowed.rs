@@ -12,7 +12,7 @@
 pub const ALLOWED: &[(&str, &str, &str)] = &[
     (
         "OXY_AIRHOUSE_OBS_INSECURE",
-        "crates/airhouse/src/tenant/client.rs",
+        "crates/infrastructure/airhouse/src/tenant/client.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
@@ -67,17 +67,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APP_EMAIL_FROM",
-        "crates/app-core/src/emails/app_emailer.rs",
+        "crates/infrastructure/app-core/src/emails/app_emailer.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_APP_EMAIL_LOCAL_TEST",
-        "crates/app-core/src/emails/app_emailer.rs",
+        "crates/infrastructure/app-core/src/emails/app_emailer.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_APP_EMAIL_REGION",
-        "crates/app-core/src/emails/app_emailer.rs",
+        "crates/infrastructure/app-core/src/emails/app_emailer.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -97,42 +97,42 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APP_SANDBOX_OLTP_SEED_MAX_ROWS",
-        "crates/oltp/src/sandbox_schema/seed.rs",
+        "crates/infrastructure/oltp/src/sandbox_schema/seed.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
         "OXY_APP_SANDBOX_OLTP_SEED_MAX_TABLE_BYTES",
-        "crates/oltp/src/sandbox_schema/seed.rs",
+        "crates/infrastructure/oltp/src/sandbox_schema/seed.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
         "OXY_APP_SANDBOX_OLTP_SEED_MAX_TOTAL_BYTES",
-        "crates/oltp/src/sandbox_schema/seed.rs",
+        "crates/infrastructure/oltp/src/sandbox_schema/seed.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
         "OXY_AUDIT_ANCHOR_INTERVAL_SECS",
-        "crates/app-core/src/audit/anchor.rs",
+        "crates/infrastructure/app-core/src/audit/anchor.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_AUDIT_ANCHOR_KEY_PREFIX",
-        "crates/app-core/src/audit/anchor.rs",
+        "crates/infrastructure/app-core/src/audit/anchor.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_AUDIT_ANCHOR_RETENTION_DAYS",
-        "crates/app-core/src/audit/anchor.rs",
+        "crates/infrastructure/app-core/src/audit/anchor.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_AUDIT_ANCHOR_S3_BUCKET",
-        "crates/app-core/src/audit/anchor.rs",
+        "crates/infrastructure/app-core/src/audit/anchor.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_AUTH_ALLOW_LOCALHOST_RETURN",
-        "crates/app-core/src/session/ops.rs",
+        "crates/infrastructure/app-core/src/session/ops.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -147,27 +147,27 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CAMERAS_AIRHOUSE_CONNECT_TIMEOUT_SECS",
-        "crates/airhouse/src/tenant/mod.rs",
+        "crates/infrastructure/airhouse/src/tenant/mod.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_AIRHOUSE_INGEST_TTL_SECS",
-        "crates/airhouse/src/tenant/mod.rs",
+        "crates/infrastructure/airhouse/src/tenant/mod.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_AIRHOUSE_INSERT_CHUNK_ROWS",
-        "crates/airhouse/src/tenant/mod.rs",
+        "crates/infrastructure/airhouse/src/tenant/mod.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_AIRHOUSE_MAX_RECONNECT_ATTEMPTS",
-        "crates/airhouse/src/tenant/mod.rs",
+        "crates/infrastructure/airhouse/src/tenant/mod.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_AIRHOUSE_READ_TTL_SECS",
-        "crates/airhouse/src/tenant/mod.rs",
+        "crates/infrastructure/airhouse/src/tenant/mod.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
@@ -302,7 +302,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_COMPILE_BLOB_S3_BUCKET",
-        "crates/oxy-compile/src/blob_store.rs",
+        "crates/infrastructure/oxy-compile/src/blob_store.rs",
         "read at the call site; migrate when the module is next changed",
     ),
     (
@@ -312,17 +312,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_COMPILE_REFUSE_FILE_CREDENTIALS",
-        "crates/feature-flags/src/rollout.rs",
+        "crates/infrastructure/feature-flags/src/rollout.rs",
         "deprecated env override for one release; delete with the flag's env override (feature-flags.md, section Rollout gates and their sunset)",
     ),
     (
         "OXY_COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS",
-        "crates/feature-flags/src/rollout.rs",
+        "crates/infrastructure/feature-flags/src/rollout.rs",
         "deprecated env override for one release; delete with the flag's env override (feature-flags.md, section Rollout gates and their sunset)",
     ),
     (
         "OXY_COMPILE_REFUSE_RETIRED_AUTOMATION_STEPS",
-        "crates/oxy-compile/src/automation_check.rs",
+        "crates/infrastructure/oxy-compile/src/automation_check.rs",
         "fallback for a compile with no ConfigGate (oxy-compile cannot read flags); delete with the env override",
     ),
     (
@@ -412,7 +412,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DATABASE_AUTH_MODE",
-        "crates/platform/src/db/auth_mode.rs",
+        "crates/infrastructure/platform/src/db/auth_mode.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
@@ -422,17 +422,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DATABASE_HOST",
-        "crates/platform/src/db/auth_mode.rs",
+        "crates/infrastructure/platform/src/db/auth_mode.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_MAX_CONNECTIONS",
-        "crates/platform/src/db/client.rs",
+        "crates/infrastructure/platform/src/db/client.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_MIN_CONNECTIONS",
-        "crates/platform/src/db/client.rs",
+        "crates/infrastructure/platform/src/db/client.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
@@ -442,27 +442,27 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DATABASE_NAME",
-        "crates/platform/src/db/auth_mode.rs",
+        "crates/infrastructure/platform/src/db/auth_mode.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_PORT",
-        "crates/platform/src/db/auth_mode.rs",
+        "crates/infrastructure/platform/src/db/auth_mode.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_REGION",
-        "crates/platform/src/db/auth_mode.rs",
+        "crates/infrastructure/platform/src/db/auth_mode.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_REGION",
-        "crates/platform/src/secrets/master_key/aws.rs",
+        "crates/infrastructure/platform/src/secrets/master_key/aws.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_SSL_MODE",
-        "crates/platform/src/db/auth_mode.rs",
+        "crates/infrastructure/platform/src/db/auth_mode.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
@@ -487,22 +487,22 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DATABASE_URL",
-        "crates/migration/src/main.rs",
+        "crates/infrastructure/migration/src/main.rs",
         "read at the call site; migrate when the module is next changed",
     ),
     (
         "OXY_DATABASE_URL",
-        "crates/oltp/src/provider/local.rs",
+        "crates/infrastructure/oltp/src/provider/local.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
         "OXY_DATABASE_URL",
-        "crates/platform/src/db/client.rs",
+        "crates/infrastructure/platform/src/db/client.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_DATABASE_URL",
-        "crates/platform/src/db/listener.rs",
+        "crates/infrastructure/platform/src/db/listener.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
@@ -512,7 +512,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DATABASE_USER",
-        "crates/platform/src/db/auth_mode.rs",
+        "crates/infrastructure/platform/src/db/auth_mode.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
@@ -542,7 +542,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_ENCRYPTION_KEY",
-        "crates/platform/src/secrets/encryption.rs",
+        "crates/infrastructure/platform/src/secrets/encryption.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
@@ -552,7 +552,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_FEATURE_FLAG_REFRESH_MS",
-        "crates/feature-flags/src/cache.rs",
+        "crates/infrastructure/feature-flags/src/cache.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -657,7 +657,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_IMAGE_TAG",
-        "crates/telemetry/src/image_tag.rs",
+        "crates/infrastructure/telemetry/src/image_tag.rs",
         "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
@@ -747,7 +747,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OLTP_ADMIN_URL",
-        "crates/oltp/src/config.rs",
+        "crates/infrastructure/oltp/src/config.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
@@ -757,17 +757,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OLTP_NEON_API_KEY",
-        "crates/oltp/src/config.rs",
+        "crates/infrastructure/oltp/src/config.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
         "OXY_OLTP_NEON_ORG_ID",
-        "crates/oltp/src/config.rs",
+        "crates/infrastructure/oltp/src/config.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
         "OXY_OLTP_PG_VERSION",
-        "crates/oltp/src/config.rs",
+        "crates/infrastructure/oltp/src/config.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
@@ -777,12 +777,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OLTP_PROVIDER",
-        "crates/oltp/src/config.rs",
+        "crates/infrastructure/oltp/src/config.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
         "OXY_OLTP_REGION",
-        "crates/oltp/src/config.rs",
+        "crates/infrastructure/oltp/src/config.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
@@ -802,7 +802,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OTEL_FILTER",
-        "crates/telemetry/src/otel.rs",
+        "crates/infrastructure/telemetry/src/otel.rs",
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
@@ -812,7 +812,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_PREVIEW_COW_MAX_ROWS",
-        "crates/airhouse/src/preview_sql/mod.rs",
+        "crates/infrastructure/airhouse/src/preview_sql/mod.rs",
         "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (
@@ -872,12 +872,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_ROLE",
-        "crates/platform/src/db/client.rs",
+        "crates/infrastructure/platform/src/db/client.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
         "OXY_ROLE",
-        "crates/platform/src/secrets/encryption.rs",
+        "crates/infrastructure/platform/src/secrets/encryption.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
@@ -902,12 +902,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_SESSION_COOKIE_DOMAIN",
-        "crates/app-core/src/session/ops.rs",
+        "crates/infrastructure/app-core/src/session/ops.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_SESSION_COOKIE_FORCE_SECURE",
-        "crates/app-core/src/session/ops.rs",
+        "crates/infrastructure/app-core/src/session/ops.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -962,7 +962,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_STATE_DIR",
-        "crates/platform/src/secrets/encryption.rs",
+        "crates/infrastructure/platform/src/secrets/encryption.rs",
         "platform infrastructure (Postgres, secrets) below oxy-surface-core; migrate when oxy-platform grows a config",
     ),
     (
@@ -972,7 +972,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_STDERR_CAPTURE",
-        "crates/telemetry/src/stderr_capture.rs",
+        "crates/infrastructure/telemetry/src/stderr_capture.rs",
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
@@ -1043,7 +1043,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
 /// migrated.
 pub const ALLOWED_PENDING_PREFIXES: &[(&str, &str)] = &[
     (
-        "crates/app-core/src/rate_limit.rs",
+        "crates/infrastructure/app-core/src/rate_limit.rs",
         "#3989: the rate limiter; migrate with it",
     ),
     (

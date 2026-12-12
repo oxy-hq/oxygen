@@ -3,7 +3,7 @@
 //!
 //! Before this guard, 183 variables were read at 214 sites across the crates,
 //! each with its default encoded where it happened to be read. The config
-//! module (`crates/app-core/src/config/`) is the one place a deployment
+//! module (`crates/infrastructure/app-core/src/config/`) is the one place a deployment
 //! variable is parsed, defaulted and validated; `internal-docs/configuration.md`
 //! is the inventory, generated from the same scan by
 //! `scripts/env-inventory.py` and never hand-edited.

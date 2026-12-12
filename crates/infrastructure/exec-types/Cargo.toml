@@ -1,0 +1,47 @@
+[package]
+name = "oxy-exec-types"
+version.workspace = true
+authors.workspace = true
+description = "The run-output vocabulary the eval, Slack and thread surfaces share: run events, outputs, tables, charts, chat content blocks, and the writer and renderer that stream them"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Infrastructure (T1, scripts/ci/crate-layers.toml). Down from `oxy` in domain
+# S7 (user decision G, 2026-12-02): `oxy`, the config adapter, is leaving for
+# T3, and this vocabulary names only the kernel, so the surfaces take it from
+# here instead. Nothing in `oxy` names it.
+[dependencies]
+# The chart display, test and task model types it carries (`oxy_config::model`,
+# `test_config`, `constants`, `tool_params`), and the shared error.
+oxy-config = { workspace = true }
+oxy-shared = { workspace = true }
+
+anyhow = { workspace = true }
+arrow = { workspace = true, features = ["json", "ipc"] } # arrow version has to comply with duckdb version
+async-trait = { workspace = true }
+chrono = { workspace = true }
+indexmap = { workspace = true }
+itertools = { workspace = true }
+minijinja = { workspace = true, features = ["loader"] }
+once_cell = { workspace = true }
+parquet = { workspace = true } # needs to be the same with arrow version
+# Model types only (`rmcp::model::ContentBlock`, `exec_types::output_container`).
+rmcp = { workspace = true, features = ["server"] }
+schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_arrow = { workspace = true, features = ["arrow-58"] }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+slugify = { workspace = true }
+tabled = { workspace = true }
+terminal_size = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true, features = ["uuid", "chrono"] }
+uuid = { workspace = true, features = ["v4", "serde"] }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

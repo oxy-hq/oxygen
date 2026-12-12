@@ -44,7 +44,7 @@ retries = 0
 #   migrator still creates. `typed_column_guard` sat red on `main` while 21
 #   entities landed without the attribute. It walks every crate, so `entity` is
 #   also an `always-test` package in .config/test-selection.toml; without that,
-#   a PR adding an entity to `crates/oltp` would not select it.
+#   a PR adding an entity to `crates/infrastructure/oltp` would not select it.
 # - `migration`: each test pins DDL that deployed databases depend on. They
 #   render a migration's statement to a string and assert on it: `settings.id`
 #   is `serial`, not an identity column; the agentic tables match their twins

@@ -1,5 +1,5 @@
 //! Keeps domain-boundaries.md F2 from regrowing: an entity module in this crate
-//! must describe a table the central migrator (`crates/migration`) creates and
+//! must describe a table the central migrator (`crates/infrastructure/migration`) creates and
 //! has not since dropped.
 //!
 //! ## Why a test
@@ -16,7 +16,7 @@
 //!
 //! For every `pub mod <name>;` in `lib.rs` with a `table_name = "<table>"`:
 //!
-//! 1. **Named.** Some file in `crates/migration/src/` names the table — as the
+//! 1. **Named.** Some file in `crates/infrastructure/migration/src/` names the table — as the
 //!    literal `"<table>"` (raw SQL, `Alias::new`), or as the `DeriveIden` enum
 //!    that renders to it (`enum Tasks { Table, .. }` → `tasks`). An entity for a
 //!    table no central migration has heard of is an orphan from day one.
@@ -193,12 +193,12 @@ fn table_name(body: &str) -> Option<String> {
     Some(after[..end].to_string())
 }
 
-/// `crates/migration/src/m*.rs`, sorted: the name carries the date, so lexical
+/// `crates/infrastructure/migration/src/m*.rs`, sorted: the name carries the date, so lexical
 /// order is chronological order.
 fn migrations(root: &Path) -> Vec<(String, String)> {
-    let dir = root.join("crates/migration/src");
+    let dir = root.join("crates/infrastructure/migration/src");
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .expect("read crates/migration/src")
+        .expect("read crates/infrastructure/migration/src")
         .flatten()
         .map(|e| e.path())
         .filter(|p| {
@@ -276,7 +276,7 @@ fn every_entity_describes_a_table_the_central_migrator_still_creates() {
     for fault in &found {
         match fault {
             Fault::Unnamed { module, table } => report.push_str(&format!(
-                "\n  crates/kernel/entity/src/{module}.rs: no migration in crates/migration/src names \
+                "\n  crates/kernel/entity/src/{module}.rs: no migration in crates/infrastructure/migration/src names \
                  table `{table}` (as \"{table}\" or `enum {}`). Either the entity is for a table \
                  another migrator owns, which belongs in that crate, or it is an orphan — delete it.",
                 pascal(table)

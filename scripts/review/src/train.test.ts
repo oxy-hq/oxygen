@@ -65,7 +65,11 @@ test("files map to crate units the way we do it by hand", () => {
 });
 
 test("stale with no shared crate merges without a refresh", () => {
-  const s = staleness(pr(), behind(["crates/git/src/a.rs", "web-app/src/a.tsx"]), cfg);
+  const s = staleness(
+    pr(),
+    behind(["crates/infrastructure/git/src/a.rs", "web-app/src/a.tsx"]),
+    cfg
+  );
   assert.equal(s.refresh, false);
   assert.match(s.why, /3 commits behind main, no shared crate/);
 });
@@ -85,7 +89,9 @@ test("sibling agentic crates do not overlap; the same one does", () => {
 test("a rename's old path counts on both sides", () => {
   const delta: MainDelta = {
     behindBy: 1,
-    files: [{ filename: "crates/git/src/a.rs", previous_filename: "crates/core/src/a.rs" }],
+    files: [
+      { filename: "crates/infrastructure/git/src/a.rs", previous_filename: "crates/core/src/a.rs" }
+    ],
     complete: true
   };
   assert.equal(staleness(pr(), delta, cfg).refresh, true);
@@ -356,7 +362,10 @@ test("green, stale, overlapping refreshes instead of merging", () => {
 });
 
 test("green, stale, no overlap merges directly", () => {
-  assert.equal(decide(input({ delta: behind(["crates/git/src/x.rs"]) }), cfg).action, "merge");
+  assert.equal(
+    decide(input({ delta: behind(["crates/infrastructure/git/src/x.rs"]) }), cfg).action,
+    "merge"
+  );
 });
 
 test("a pending head that needs a refresh is refreshed now, not after its stale run", () => {

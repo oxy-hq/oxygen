@@ -5,7 +5,7 @@
 //! matching when the file moves, and a guard that stops matching fails OPEN.
 //! So no guard names a custom-apps crate directory any more:
 //!
-//! - **The list** is `crates/route-catalog/custom_apps_crates.rs`, the one list
+//! - **The list** is `crates/infrastructure/route-catalog/custom_apps_crates.rs`, the one list
 //!   (the route catalog's build script reads it too). A crate cut edits it once.
 //! - **A pin** is the file's path inside a crate's `src`, crate-neutral:
 //!   [`neutral`] turns `…/<custom-apps crate>/src/<rel>` into `@ca/<rel>`, and a
@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 #[allow(dead_code)]
 mod list {
-    include!("../../../route-catalog/custom_apps_crates.rs");
+    include!("../../../infrastructure/route-catalog/custom_apps_crates.rs");
 }
 
 pub use list::NEUTRAL;
@@ -77,7 +77,7 @@ pub fn src_dirs() -> Vec<PathBuf> {
             let src = crates.join(dir).join("src");
             assert!(
                 src.is_dir(),
-                "{} is listed in crates/route-catalog/custom_apps_crates.rs but is not a \
+                "{} is listed in crates/infrastructure/route-catalog/custom_apps_crates.rs but is not a \
                  directory: a walk over it would pass by finding nothing",
                 src.display()
             );
@@ -221,7 +221,7 @@ fn the_list_names_every_custom_apps_crate() {
     listed_surfaces.sort_unstable();
     assert_eq!(
         surfaces, listed_surfaces,
-        "`surface` in crates/route-catalog/custom_apps_crates.rs must be true for exactly the \
+        "`surface` in crates/infrastructure/route-catalog/custom_apps_crates.rs must be true for exactly the \
          `oxy-api-*` crates (left: those on disk, right: those flagged)"
     );
     let found: Vec<String> = found.into_iter().map(|(dir, _)| dir).collect();
@@ -234,7 +234,7 @@ fn the_list_names_every_custom_apps_crate() {
     );
     assert_eq!(
         found, listed,
-        "crates/route-catalog/custom_apps_crates.rs and the packages named `*custom-apps*` \
+        "crates/infrastructure/route-catalog/custom_apps_crates.rs and the packages named `*custom-apps*` \
          under crates/ differ (left: on disk, right: listed). Add the new crate to the list \
          (and set `surface` for an `oxy-api-*`), or remove the deleted one"
     );
@@ -405,7 +405,9 @@ fn every_custom_apps_crate_is_in_the_mutation_report() {
     let scope = read("scripts/ci/mutants-scope.txt");
     let triggers = mutants_trigger_paths(&read(".github/workflows/mutants.yaml"));
     assert!(
-        triggers.iter().any(|p| p.starts_with("crates/airhouse/")),
+        triggers
+            .iter()
+            .any(|p| p.starts_with("crates/infrastructure/airhouse/")),
         "read no `paths:` out of mutants.yaml ({triggers:?}): the check below would pass \
          by checking nothing"
     );
@@ -445,10 +447,13 @@ fn the_mutants_globs_match_as_their_readers_do() {
         "crates/ctx/core*"
     ));
     assert!(in_mutants_scope(
-        "crates/oltp/src/a.rs",
-        "# c\ncrates/oltp\n"
+        "crates/infrastructure/oltp/src/a.rs",
+        "# c\ncrates/infrastructure/oltp\n"
     ));
-    assert!(!in_mutants_scope("crates/oltp2/src/a.rs", "crates/oltp"));
+    assert!(!in_mutants_scope(
+        "crates/infrastructure/oltp2/src/a.rs",
+        "crates/infrastructure/oltp"
+    ));
     let flat = glob_regex("crates/ctx*/src/**", false);
     assert!(flat.is_match("crates/ctx-data/src/a/b.rs"));
     assert!(!flat.is_match("crates/ctx/core/src/a.rs"));

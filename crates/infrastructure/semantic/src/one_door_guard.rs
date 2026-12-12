@@ -70,7 +70,7 @@ const ALLOWED: &[(&str, &str)] = &[
          and defers the engine build itself to this crate's `build_engine`.",
     ),
     (
-        "crates/workspace-request/src/semantic_caches.rs",
+        "crates/infrastructure/workspace-request/src/semantic_caches.rs",
         "`SemanticEngineCacheCtx::get_or_build` — the request-scoped handle \
          that supplies the key and the builder (out of workspace-runtime's \
          `request::workspace_context` in domain S3, decision B).",

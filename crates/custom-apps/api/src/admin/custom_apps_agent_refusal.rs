@@ -11,7 +11,7 @@
 /// under /api)`: the staff console's writes to state a sandbox is not.
 ///
 /// Two tests read this table. The route-catalog walk
-/// (`route-catalog/src/tests/sandbox_agent_refusal.rs`) fails when the
+/// (`infrastructure/route-catalog/src/tests/sandbox_agent_refusal.rs`) fails when the
 /// console gains a write that is neither here nor in [`ENVIRONMENT_DECIDED`],
 /// and `tests/custom_apps/sandbox_agent_token/second_refusal_writes.rs` sends
 /// the token to every row with no allow-list in front.

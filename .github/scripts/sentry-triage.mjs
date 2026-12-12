@@ -155,7 +155,7 @@ function normalizeTitle(title) {
 //
 //   * Customer SQL. `data.rs` logs the failing statement, so a connector blip
 //     puts a customer's predicates and schema names (`netsuite.…`, a literal
-//     SKU) in the brief. The codebase already holds this line — crates/telemetry/src/sentry_config.rs
+//     SKU) in the brief. The codebase already holds this line — crates/infrastructure/telemetry/src/sentry_config.rs
 //     pins `traces_sample_rate(0.0)` specifically so span fields like `oxy.sql`
 //     "must not leave the process" — and an issue tracker is further out than a
 //     transaction, not nearer. Which statement it was never helps here anyway:
@@ -233,7 +233,7 @@ async function fetchDetail(token, issue, environment) {
 
   // Present when something actually threw — browser errors out of oxy-web, and
   // Rust panics. Keep only in-app frames; the tokio/axum scaffolding around
-  // them is noise that crates/telemetry/src/sentry_config.rs already marks as out-of-app.
+  // them is noise that crates/infrastructure/telemetry/src/sentry_config.rs already marks as out-of-app.
   const exception = (event.entries || []).find((e) => e.type === "exception");
   const frames = (exception?.data?.values || [])
     .flatMap((v) => v.stacktrace?.frames || [])

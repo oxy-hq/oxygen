@@ -45,7 +45,7 @@ echo "Creating database..."
 psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d postgres -c "CREATE DATABASE \"$DB_NAME\";"
 
 echo "Running migrations..."
-cd crates/migration
+cd crates/infrastructure/migration
 cargo run -- up
 cd ../..
 

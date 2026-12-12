@@ -1,7 +1,7 @@
 //! SeaORM migrations for the camera fleet domain.
 //!
 //! Uses a **separate tracking table** (`seaql_migrations_cameras`) so this
-//! migrator is fully independent of the central `crates/migration` migrator,
+//! migrator is fully independent of the central `crates/infrastructure/migration` migrator,
 //! matching the agentic pattern documented in `internal-docs/domain-boundaries.md`.
 //!
 //! Tables owned by this migrator (Postgres only — see

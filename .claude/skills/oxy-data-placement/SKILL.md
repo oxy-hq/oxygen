@@ -1,6 +1,6 @@
 ---
 name: oxy-data-placement
-description: Use when deciding where data lives — adding a table or migration in crates/migration, storing anything an org's systems or people produce (webhook payloads, events, POS orders, app state, documents, uploads), adding a custom-app data surface, or fixing a failing data_placement test. Triggers include "new table", "add a migration", "store these events", "persist this", "where should this data go", "webhook writes", "ctx.oltp or airhouse", "control plane", "data plane".
+description: Use when deciding where data lives — adding a table or migration in crates/infrastructure/migration, storing anything an org's systems or people produce (webhook payloads, events, POS orders, app state, documents, uploads), adding a custom-app data surface, or fixing a failing data_placement test. Triggers include "new table", "add a migration", "store these events", "persist this", "where should this data go", "webhook writes", "ctx.oltp or airhouse", "control plane", "data plane".
 ---
 
 # Data placement: the shape of the data picks the store
@@ -39,7 +39,7 @@ with Airway if it must join facts.
 
 ## Non-negotiables
 
-- **A new table in `crates/migration` must be placed** in
+- **A new table in `crates/infrastructure/migration` must be placed** in
   `crates/workspace-runtime/tests/integration/data_placement.rs`. `Control("why")` only when the
   rule above says so. `Backlog { holds, belongs }` is a reviewable admission
   that org data is landing in Oxy's database — challenge it, don't rubber-stamp it.

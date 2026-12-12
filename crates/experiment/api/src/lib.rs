@@ -59,7 +59,7 @@ use oxy_shared::fleet_role::RouteRoleDecl;
 use oxy_surface_core::seams::{GlobalTickSeam, TickPass};
 
 // The handler modules under the names the route table names them by: the
-// route-catalog walker (`crates/route-catalog/build_route_catalog.rs`) resolves
+// route-catalog walker (`crates/infrastructure/route-catalog/build_route_catalog.rs`) resolves
 // `module::handler` through a file's imports, as it did for `oxy-app`'s router.
 use api::{experiment as experiment_api, simulation as simulation_api};
 

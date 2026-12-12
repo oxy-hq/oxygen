@@ -3,7 +3,7 @@ name = "oxy-api-admin"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "The staff console's own surface: the cross-context staff machinery no tenant context owns, starting with the durable task fleet's operator console (/api/admin/internal-jobs) — a sibling crate mounted by oxy-server"
 documentation.workspace = true

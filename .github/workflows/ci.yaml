@@ -2191,7 +2191,7 @@ jobs:
       # cannot share the control-plane service. It also defaults to
       # `postgresql://postgres:postgres@localhost:15433/postgres` when
       # `OXY_OLTP_ADMIN_URL` is unset, and nothing set it here: every test in
-      # `crates/oltp/tests/integration/` skipped, silently, and reported as a
+      # `crates/infrastructure/oltp/tests/integration/` skipped, silently, and reported as a
       # pass. The confinement checks — the ones standing between a
       # provider-granted `neon_superuser` and a handed-out credential — were
       # among them.

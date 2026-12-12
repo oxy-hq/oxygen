@@ -258,7 +258,7 @@ async fn register_box(
 
 /// Make sure Airhouse env vars aren't leaking from the host into the
 /// test — we depend on `AirhouseConfig::from_env()` returning Disabled.
-/// Var names match `crates/airhouse/src/config.rs`.
+/// Var names match `crates/infrastructure/airhouse/src/config.rs`.
 fn assert_airhouse_disabled_in_env() {
     for var in [
         "AIRHOUSE_BASE_URL",

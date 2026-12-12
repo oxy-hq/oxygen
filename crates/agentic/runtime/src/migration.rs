@@ -1,7 +1,7 @@
 //! SeaORM migrations for the orchestrator runtime.
 //!
 //! Uses a **separate tracking table** (`seaql_migrations_orchestrator`) so this
-//! migrator is fully independent of the central `crates/migration` migrator.
+//! migrator is fully independent of the central `crates/infrastructure/migration` migrator.
 
 use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 use sea_orm_migration::prelude::*;
@@ -179,7 +179,7 @@ impl MigrationName for CreateAgenticTables {
 
 /// The `agentic_runs` create-table statement.
 ///
-/// **Twin: `agentic_runs_table()` in `crates/migration`.** Both crates create
+/// **Twin: `agentic_runs_table()` in `crates/infrastructure/migration`.** Both crates create
 /// this table with `if_not_exists`, so a column added here and not there (or
 /// vice versa) does not fail — whichever migrator runs first wins and the other
 /// no-ops, and the divergence shows up as a missing column at runtime. Edit
@@ -224,7 +224,7 @@ fn agentic_runs_table() -> TableCreateStatement {
 
 /// The `agentic_run_suspensions` create-table statement.
 ///
-/// **Twin: `agentic_run_suspensions_table()` in `crates/migration`** — same
+/// **Twin: `agentic_run_suspensions_table()` in `crates/infrastructure/migration`** — same
 /// `if_not_exists` hazard and same deliberate identifier difference as
 /// `agentic_runs_table()` above. Edit both.
 fn agentic_run_suspensions_table() -> TableCreateStatement {
@@ -268,7 +268,7 @@ fn agentic_run_suspensions_table() -> TableCreateStatement {
 
 /// The unique index on `agentic_run_events (run_id, seq)`.
 ///
-/// **Twin: `agentic_run_events_index()` in `crates/migration`**, and a sharper
+/// **Twin: `agentic_run_events_index()` in `crates/infrastructure/migration`**, and a sharper
 /// hazard than the tables: the index *name* is identical on both sides, so
 /// `if_not_exists` no-ops by name. Change the columns or drop `.unique()` on
 /// one side and the other silently does nothing — no error, just an index that
@@ -286,7 +286,7 @@ fn agentic_run_events_index() -> IndexCreateStatement {
 
 /// The `agentic_run_events` create-table statement.
 ///
-/// **Twin: `agentic_run_events_table()` in `crates/migration`** — same
+/// **Twin: `agentic_run_events_table()` in `crates/infrastructure/migration`** — same
 /// `if_not_exists` hazard and same deliberate identifier difference as
 /// `agentic_runs_table()` above. Edit both.
 ///
@@ -299,7 +299,7 @@ fn agentic_run_events_table() -> TableCreateStatement {
         .if_not_exists()
         .col(
             // Spelled `bigserial` explicitly — see the twin migration in
-            // `crates/migration`. `.auto_increment()` renders identity columns
+            // `crates/infrastructure/migration`. `.auto_increment()` renders identity columns
             // on SeaORM 2.0 without the non-default `postgres-use-serial-pk`
             // feature, and this table already exists as `bigserial` in every
             // deployed database.
@@ -1973,7 +1973,7 @@ mod tests {
 
     /// `agentic_run_events.id` must render `bigserial`, not an identity column.
     ///
-    /// This migrator is a separate crate from `crates/migration` with its own
+    /// This migrator is a separate crate from `crates/infrastructure/migration` with its own
     /// tracking table, so the twin assertion over there does not cover it. The
     /// protection used to be the workspace-wide `postgres-use-serial-pk`
     /// feature, which covered every call site at once; now that the type is
@@ -1983,7 +1983,7 @@ mod tests {
         let ddl = agentic_run_events_table().to_string(PostgresQueryBuilder);
 
         // Full-statement equality, not `contains`. This statement and the one in
-        // `crates/migration` are near-copies, and both are `IF NOT EXISTS`: add a
+        // `crates/infrastructure/migration` are near-copies, and both are `IF NOT EXISTS`: add a
         // column to one and not the other and whichever migrator runs first wins
         // while the second silently no-ops, so the divergence surfaces as a
         // missing column at runtime rather than as a failed migration. Pinning
@@ -1991,7 +1991,7 @@ mod tests {
         //
         // The two are NOT identical and must not be asserted equal — this
         // migrator pins the plural `agentic_run_events` / `agentic_runs`, while
-        // `crates/migration` derives the singular forms from its Iden enum
+        // `crates/infrastructure/migration` derives the singular forms from its Iden enum
         // names. That difference is transient, not a second set of tables:
         // central's `m20260317_000002` renames the singular trio to plural right
         // after creating it, so by the time this migrator runs the plural tables
@@ -2002,7 +2002,7 @@ mod tests {
             r#"CREATE TABLE IF NOT EXISTS "agentic_run_events" ( "id" bigserial NOT NULL PRIMARY KEY, "run_id" varchar NOT NULL, "seq" bigint NOT NULL, "event_type" varchar NOT NULL, "payload" jsonb NOT NULL, "created_at" timestamp with time zone NOT NULL, FOREIGN KEY ("run_id") REFERENCES "agentic_runs" ("id") ON DELETE CASCADE )"#,
             "agentic_run_events DDL changed. Causes, in rough order of likelihood: \
              a column edit here (update this literal AND check whether \
-             crates/migration's twin needs the same edit); or a sea-query \
+             crates/infrastructure/migration's twin needs the same edit); or a sea-query \
              rendering change upstream (whitespace/quoting), in which case only \
              this literal needs refreshing."
         );
@@ -2016,7 +2016,7 @@ mod tests {
     /// `bigserial` replaced — must still render an identity column here.
     ///
     /// This crate needs its own copy rather than relying on the twin in
-    /// `crates/migration`: cargo feature unification is per dependency graph, so
+    /// `crates/infrastructure/migration`: cargo feature unification is per dependency graph, so
     /// `postgres-use-serial-pk` could be re-enabled for *this* crate (by a
     /// transitive dependency) while the other crate's control still passes. In
     /// that world the assertion above keeps passing on `bigserial` while proving
@@ -2042,7 +2042,7 @@ mod tests {
              `bigserial` above has stopped being load-bearing. Rendered: {legacy}"
         );
     }
-    /// The other two tables this migrator shares with `crates/migration`.
+    /// The other two tables this migrator shares with `crates/infrastructure/migration`.
     ///
     /// Same hazard as `agentic_run_events`: both crates create them with
     /// `IF NOT EXISTS`, so a column added on one side only does not fail — the
@@ -2057,7 +2057,7 @@ mod tests {
             agentic_runs_table().to_string(PostgresQueryBuilder),
             r#"CREATE TABLE IF NOT EXISTS "agentic_runs" ( "id" varchar NOT NULL PRIMARY KEY, "agent_id" varchar NOT NULL, "question" text NOT NULL, "status" varchar NOT NULL DEFAULT 'running', "answer" text NULL, "error_message" text NULL, "created_at" timestamp with time zone NOT NULL, "updated_at" timestamp with time zone NOT NULL )"#,
             "agentic_runs DDL changed. Causes: a column edit here (update this \
-             literal AND check crates/migration's twin); or an upstream \
+             literal AND check crates/infrastructure/migration's twin); or an upstream \
              sea-query rendering change, in which case only this literal needs \
              refreshing."
         );
@@ -2066,7 +2066,7 @@ mod tests {
             agentic_run_suspensions_table().to_string(PostgresQueryBuilder),
             r#"CREATE TABLE IF NOT EXISTS "agentic_run_suspensions" ( "run_id" varchar NOT NULL PRIMARY KEY, "prompt" text NOT NULL, "suggestions" jsonb NOT NULL, "resume_data" jsonb NOT NULL, "created_at" timestamp with time zone NOT NULL, FOREIGN KEY ("run_id") REFERENCES "agentic_runs" ("id") ON DELETE CASCADE )"#,
             "agentic_run_suspensions DDL changed. Causes: a column edit here \
-             (update this literal AND check crates/migration's twin); or an \
+             (update this literal AND check crates/infrastructure/migration's twin); or an \
              upstream sea-query rendering change."
         );
     }
@@ -2118,7 +2118,7 @@ mod tests {
             agentic_run_events_index().to_string(PostgresQueryBuilder),
             r#"CREATE UNIQUE INDEX IF NOT EXISTS "idx_agentic_run_events_run_id_seq" ON "agentic_run_events" ("run_id", "seq")"#,
             "the shared index changed. Causes: an edit here (update this literal \
-             AND check crates/migration's twin, which creates the same index name); or an \
+             AND check crates/infrastructure/migration's twin, which creates the same index name); or an \
              upstream sea-query rendering change."
         );
     }

@@ -3,7 +3,7 @@ name = "oxy-api-world-model"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "The world-model app's HTTP surface (live event feed, foot traffic, competitors, the LLM proxy) and the IDE's World Model Graph and peer cohorts — a sibling crate mounted by oxy-server"
 documentation.workspace = true

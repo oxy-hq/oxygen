@@ -3,7 +3,7 @@ name = "oxy-api-custom-apps-serve"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "Custom Apps serve surface: the /customer-apps/{*path} bundle route and the function request it dispatches, the injected client and its beacon, the bundle and HTML caches, health, the custom-domain sign-in handoff, the live tail and its outbox, and the read plane's event stream — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C7)"
 documentation.workspace = true

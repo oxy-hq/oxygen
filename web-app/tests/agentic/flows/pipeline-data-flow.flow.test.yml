@@ -32,7 +32,7 @@
 # DEEP LINK, NOT A PICKER. `/admin/data-flow` with no `?org=` renders the
 # "Choose an organization" empty state by design, so the org has to be named.
 # The `local` org's id is a CONSTANT, not a generated row id:
-# `airhouse::LOCAL_ORG_ID = Uuid::nil()` (crates/airhouse/src/config.rs), which
+# `airhouse::LOCAL_ORG_ID = Uuid::nil()` (crates/infrastructure/airhouse/src/config.rs), which
 # `ensure_local_org` uses verbatim when it creates the row. Hence the nil UUID
 # below. That is cheaper and far more deterministic than driving the
 # `admin-data-flow-org-picker` combobox, and it is the same reason the

@@ -15,7 +15,7 @@ oxy_org_<org-uuid>
 ```
 
 Every boundary above is a Postgres privilege, not an application check. The
-proof lives in `crates/oltp/tests/integration/grants.rs`, which asserts each
+proof lives in `crates/infrastructure/oltp/tests/integration/grants.rs`, which asserts each
 denial against a real Postgres.
 
 - **Operations** — provider landmines, what each failure message means,

@@ -58,4 +58,4 @@ async fn an_allowed_run_keeps_its_body() {
 
 // `every_mutating_route_is_classified_and_every_entry_is_real` checks these
 // lists against the generated route table, so it lives beside that table in
-// `oxy-route-catalog` (`crates/route-catalog/src/tests/previews_read_only.rs`).
+// `oxy-route-catalog` (`crates/infrastructure/route-catalog/src/tests/previews_read_only.rs`).

@@ -132,7 +132,7 @@ const ALLOWED: &[(&str, &str)] = &[
          matches that set, not the OrgAdmin ring — nothing here says who may do what",
     ),
     (
-        "app-core/src/member_authz.rs",
+        "infrastructure/app-core/src/member_authz.rs",
         "the escalation guardrail, and it reads the *target's* role, not the principal's: \
          `matches!(target_role, Owner | Admin) && actor_role != Owner` says 'making someone an \
          officer requires an Owner'. That is a role-transition invariant, not the OrgAdmin ring \

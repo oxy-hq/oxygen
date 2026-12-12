@@ -32,7 +32,7 @@ root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 # Never seed a worktree under .worktrees/. That directory belongs to the
 # product, not to a developer: `git_switch_branch` in an HTTP handler calls
 # get_or_create_worktree(), which shells out to `git worktree add`
-# (crates/git/src/cli/worktree.rs, WORKTREES_DIR). Seeding there would put a
+# (crates/infrastructure/git/src/cli/worktree.rs, WORKTREES_DIR). Seeding there would put a
 # ~9s, 1.3G copy inside a request — every IDE branch switch hanging, and
 # ~1.3G left behind per branch — to warm a tree nobody runs cargo in. Set
 # OXY_SEED_TARGET=1 if you really are building in one.

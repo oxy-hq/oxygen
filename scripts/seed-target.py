@@ -389,7 +389,7 @@ def candidate_dirs(dst_abs):
 
     Two conventions are in play. These checkouts sit side by side under
     ~/workspace, but `oxy`'s own tooling puts them in <repo>/.worktrees/<branch>
-    (crates/git/src/cli/worktree.rs), where the only siblings are other
+    (crates/infrastructure/git/src/cli/worktree.rs), where the only siblings are other
     worktrees and the warm main checkout is the *grandparent*. Scanning both
     levels covers each without the caller having to care.
 

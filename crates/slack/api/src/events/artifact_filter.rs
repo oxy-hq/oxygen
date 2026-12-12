@@ -5,7 +5,7 @@
 //! don't have direct linking to individual tool-call results anyway.
 //!
 //! The agent emits artifact blocks inline as colon-fenced directives whose
-//! length varies (3 or more colons — see `crates/exec-types/src/types.rs`). The
+//! length varies (3 or more colons — see `crates/infrastructure/exec-types/src/types.rs`). The
 //! Oxy web app renders them with a rich artifact component; Slack has no
 //! equivalent, so we swap the raw directive for a compact attribution line
 //! pointing back at the full thread in Oxy. Persistence of the structured
@@ -317,7 +317,7 @@ fn trailing_colon_boundary(pending: &str, at_end: bool) -> usize {
 /// streaming, or malformed directive).
 ///
 /// Key order is assumed stable (`id`, `kind`, `title`, `is_verified`) — this
-/// matches `Block::artifacts_opener` in `crates/exec-types/src/types.rs`. If that
+/// matches `Block::artifacts_opener` in `crates/infrastructure/exec-types/src/types.rs`. If that
 /// format changes in a way that breaks parsing, we fall back to dropping the
 /// artifact silently (no placeholder), which is still preferable to
 /// surfacing a half-parsed directive.

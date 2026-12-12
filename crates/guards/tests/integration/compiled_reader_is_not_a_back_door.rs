@@ -260,8 +260,13 @@ fn source_files() -> Vec<(String, String)> {
     let documents = crate::guards_root().join("../documents/api/src");
     let mut out = Vec::new();
     walk(&documents, &documents, "../documents/api/src/", &mut out);
-    let app_core = crate::guards_root().join("../app-core/src");
-    walk(&app_core, &app_core, "../app-core/src/", &mut out);
+    let app_core = crate::guards_root().join("../infrastructure/app-core/src");
+    walk(
+        &app_core,
+        &app_core,
+        "../infrastructure/app-core/src/",
+        &mut out,
+    );
     // The notifications domain, out of app-core in domain S2: still scanned. It
     // sits in a domain folder (`notifications/{contracts,core,api}`; `api` is
     // walked below); the flat `notifications/src` this walked had scanned
@@ -277,7 +282,7 @@ fn source_files() -> Vec<(String, String)> {
     }
     assert!(
         out.len() > custom_apps_from,
-        "the custom-apps crates (crates/route-catalog/custom_apps_crates.rs) hold no source"
+        "the custom-apps crates (crates/infrastructure/route-catalog/custom_apps_crates.rs) hold no source"
     );
     // A custom-apps file is labelled `@ca/<path in its crate's src>`, as the
     // `ALLOWED` pins are written, so a move between those crates keeps matching.
@@ -445,7 +450,7 @@ fn source_files() -> Vec<(String, String)> {
     walk_src("previews/core", &mut out);
     // `oxy-feature-flags` (2026-11-20): the feature-flag runtime's domain
     // half, out of `src/server/feature_flags`, walked above before the move.
-    walk_src("feature-flags", &mut out);
+    walk_src("infrastructure/feature-flags", &mut out);
     // `oxy-metric-monitoring` (2026-11-21): insights delivery's enqueue, out
     // of `src/server/anomaly_notify`, walked above before the move. (Its
     // executor went to `../metric-monitoring/api/src`, walked above too.)
@@ -619,7 +624,7 @@ fn the_resolver_shares_the_one_validity_cache() {
         "`compiled_reader` must not keep its own validity cache: the one instance \
          lives in `oxy_compile::servability`"
     );
-    let home = crate::guards_root().join("../oxy-compile/src/servability.rs");
+    let home = crate::guards_root().join("../infrastructure/oxy-compile/src/servability.rs");
     let home =
         std::fs::read_to_string(&home).unwrap_or_else(|e| panic!("read {}: {e}", home.display()));
     assert_eq!(
@@ -641,7 +646,7 @@ fn the_resolver_shares_the_one_validity_cache() {
     // in domain S2-f3, out of `../app-core/src/pods/servability.rs`, whose
     // allowlist entry went with it. Its one revision read is the placement
     // question through the port; a second would be a read past `ConfigManager`.
-    let pods = crate::guards_root().join("../oxy-compile/src/pod_servability.rs");
+    let pods = crate::guards_root().join("../infrastructure/oxy-compile/src/pod_servability.rs");
     let pods =
         std::fs::read_to_string(&pods).unwrap_or_else(|e| panic!("read {}: {e}", pods.display()));
     assert_eq!(

@@ -48,7 +48,7 @@ oxy-server  ── may import →  oxy (T2)  ── imports →  oxy-compile, ox
 
 - `oxy_config_loader::config::ConfigManager` — resolve project files/paths, read `default_model`, mode detection.
 - `oxy_platform::secrets::secret_manager` (not in `oxy` since domain S7-6) — project-scoped secret lookups (must filter by project — tenant isolation invariant).
-- The run-output vocabulary (`exec_types`, `exec_runtime`, `types`, `render_stream` / `ClientRenderer`) is `oxy_exec_types`'s (`crates/exec-types`, T1) since domain S7; `oxy` does not name it. Its dead core-observability events (`oxy::observability`) were deleted then.
+- The run-output vocabulary (`exec_types`, `exec_runtime`, `types`, `render_stream` / `ClientRenderer`) is `oxy_exec_types`'s (`crates/infrastructure/exec-types`, T1) since domain S7; `oxy` does not name it. Its dead core-observability events (`oxy::observability`) were deleted then.
 
 ## Conventions
 

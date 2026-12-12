@@ -115,7 +115,7 @@ fn the_checks_task_is_a_platform_daemon_the_fleet_is_handed() {
             "const SYSTEM_SOURCE_TYPES: readonly string[] = [",
         ),
         (
-            "../app-core/src/seams.rs",
+            "../infrastructure/app-core/src/seams.rs",
             "pub const CUSTOM_APP_TASK_KINDS: [&str; ",
         ),
     ] {

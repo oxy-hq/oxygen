@@ -41,7 +41,7 @@ const PENDING: &[&str] = &[
     "crates/agentic/runtime/src/lifecycle/entity/schedule.rs",
     "crates/infrastructure/airconductor/queue/src/entity/task_outcome.rs",
     "crates/infrastructure/airconductor/queue/src/entity/task_queue.rs",
-    "crates/airhouse/src/entity/tenants.rs",
+    "crates/infrastructure/airhouse/src/entity/tenants.rs",
     "crates/cameras/core/src/entities/audit_events.rs",
     "crates/cameras/core/src/entities/cameras.rs",
     "crates/cameras/core/src/entities/compliance_arbitrations.rs",

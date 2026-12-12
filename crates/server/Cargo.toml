@@ -176,7 +176,7 @@ oxy-feature-flags = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-access = { workspace = true }
 async-trait = { workspace = true }
-oxy-route-catalog = { path = "../route-catalog" }
+oxy-route-catalog = { path = "../infrastructure/route-catalog" }
 # The bodies of the long-running work that need no `AppState` (domain
 # G-root-a): the global driver's loops (`drivers::recovery` implements their
 # host), and the demo seed (`dev::seed`, `dev-tools`).

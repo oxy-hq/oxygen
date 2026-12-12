@@ -3,7 +3,7 @@ name = "oxy-api-data-plane"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "The data-plane HTTP surface, mounted by oxy-server: a member's own Airhouse warehouse (`/airhouse/version`, `/airhouse/me/*`), the org's OLTP database (`/oltp/me/*`), and the staff console's sections over both (`/admin/oltp*`, `/admin/airhouse*`). Out of the `airhouse` and `oxy-oltp` crates so that neither depends on oxy-authn (internal-docs/crate-tiers.md)"
 documentation.workspace = true

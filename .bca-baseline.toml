@@ -2299,19 +2299,19 @@ metric = "cyclomatic"
 value = 21.0
 
 [[entry]]
-path = "crates/airhouse/src/admin/client.rs"
+path = "crates/infrastructure/airhouse/src/admin/client.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 725.0
 
 [[entry]]
-path = "crates/airhouse/src/admin/client.rs"
+path = "crates/infrastructure/airhouse/src/admin/client.rs"
 qualified = "AirhouseAdminClient"
 metric = "wmc"
 value = 86.0
 
 [[entry]]
-path = "crates/airhouse/src/admin/client.rs"
+path = "crates/infrastructure/airhouse/src/admin/client.rs"
 qualified = "AirhouseAdminClient::mint_token"
 metric = "nargs"
 value = 6.0
@@ -2383,19 +2383,19 @@ metric = "abc"
 value = 41.10960958218893
 
 [[entry]]
-path = "crates/airhouse/src/import.rs"
+path = "crates/infrastructure/airhouse/src/import.rs"
 qualified = "load_with"
 metric = "abc"
 value = 53.76802023508026
 
 [[entry]]
-path = "crates/airhouse/src/import.rs"
+path = "crates/infrastructure/airhouse/src/import.rs"
 qualified = "load_with"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/airhouse/src/import.rs"
+path = "crates/infrastructure/airhouse/src/import.rs"
 qualified = "read_file"
 metric = "abc"
 value = 52.1344415909483
@@ -2407,7 +2407,7 @@ metric = "abc"
 value = 74.30343195303969
 
 [[entry]]
-path = "crates/airhouse/src/preview_sql/registry.rs"
+path = "crates/infrastructure/airhouse/src/preview_sql/registry.rs"
 qualified = "record_step"
 metric = "nargs"
 value = 7.0
@@ -2425,7 +2425,7 @@ metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/airhouse/src/provisioner.rs"
+path = "crates/infrastructure/airhouse/src/provisioner.rs"
 qualified = "TenantProvisioner::ensure_service_account_for_workspace"
 metric = "abc"
 value = 45.639894828976104
@@ -5743,37 +5743,37 @@ metric = "abc"
 value = 72.2564875980005
 
 [[entry]]
-path = "crates/app-core/src/audit.rs"
+path = "crates/infrastructure/app-core/src/audit.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 726.0
 
 [[entry]]
-path = "crates/app-core/src/audit.rs"
+path = "crates/infrastructure/app-core/src/audit.rs"
 qualified = "insert_event"
 metric = "abc"
 value = 45.05552130427524
 
 [[entry]]
-path = "crates/app-core/src/audit.rs"
+path = "crates/infrastructure/app-core/src/audit.rs"
 qualified = "insert_event"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/app-core/src/audit/anchor.rs"
+path = "crates/infrastructure/app-core/src/audit/anchor.rs"
 qualified = "anchor_once"
 metric = "abc"
 value = 42.96510211788167
 
 [[entry]]
-path = "crates/app-core/src/audit/anchor.rs"
+path = "crates/infrastructure/app-core/src/audit/anchor.rs"
 qualified = "verify_latest"
 metric = "abc"
 value = 41.02438299353203
 
 [[entry]]
-path = "crates/app-core/src/audit/call_sites_guard.rs"
+path = "crates/infrastructure/app-core/src/audit/call_sites_guard.rs"
 qualified = "code_only"
 metric = "cognitive"
 value = 17.0
@@ -5785,31 +5785,31 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/host-dispatch/src/custom_app_env_request.rs"
+path = "crates/infrastructure/host-dispatch/src/custom_app_env_request.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 731.0
 
 [[entry]]
-path = "crates/app-core/src/emails/app_emailer.rs"
+path = "crates/infrastructure/app-core/src/emails/app_emailer.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1045.0
 
 [[entry]]
-path = "crates/app-core/src/emails/app_emailer.rs"
+path = "crates/infrastructure/app-core/src/emails/app_emailer.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1411.0
 
 [[entry]]
-path = "crates/app-core/src/emails/mime.rs"
+path = "crates/infrastructure/app-core/src/emails/mime.rs"
 qualified = "build_mime"
 metric = "abc"
 value = 57.14017850864661
 
 [[entry]]
-path = "crates/app-core/src/emails/mime/tests.rs"
+path = "crates/infrastructure/app-core/src/emails/mime/tests.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 635.0
@@ -5821,7 +5821,7 @@ metric = "abc"
 value = 54.2125446737192
 
 [[entry]]
-path = "crates/app-core/src/operating_graph/readers.rs"
+path = "crates/infrastructure/app-core/src/operating_graph/readers.rs"
 qualified = "rows"
 metric = "abc"
 value = 59.91660871578097
@@ -5833,7 +5833,7 @@ metric = "abc"
 value = 47.10626285325551
 
 [[entry]]
-path = "crates/app-core/src/rate_limit.rs"
+path = "crates/infrastructure/app-core/src/rate_limit.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 766.0
@@ -5995,7 +5995,7 @@ metric = "cognitive"
 value = 23.0
 
 [[entry]]
-path = "crates/airhouse/src/tenant/client.rs"
+path = "crates/infrastructure/airhouse/src/tenant/client.rs"
 qualified = "spawn_driver"
 metric = "cognitive"
 value = 22.0
@@ -6607,91 +6607,91 @@ metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/output_container.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/output_container.rs"
 qualified = "OutputContainer::to_json"
 metric = "abc"
 value = 83.87490685538792
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/table.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/table.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 646.0
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/table.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/table.rs"
 qualified = "Table"
 metric = "nom"
 value = 67.0
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/table.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/table.rs"
 qualified = "Table"
 metric = "wmc"
 value = 121.0
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/table.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_categorical_stats_json"
 metric = "abc"
 value = 41.30375285612676
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/table.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_categorical_stats_json"
 metric = "cognitive"
 value = 34.0
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/table.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_numeric_stats_json"
 metric = "abc"
 value = 65.55913361233506
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/table.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_numeric_stats_json"
 metric = "cognitive"
 value = 36.0
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/table.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/table.rs"
 qualified = "Table::compute_numeric_stats_json"
 metric = "cyclomatic"
 value = 24.0
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/table.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/table.rs"
 qualified = "Table::to_json"
 metric = "abc"
 value = 40.311288741492746
 
 [[entry]]
-path = "crates/exec-types/src/exec_types/utils.rs"
+path = "crates/infrastructure/exec-types/src/exec_types/utils.rs"
 qualified = "record_batches_to_table"
 metric = "abc"
 value = 41.677331968349414
 
 [[entry]]
-path = "crates/git/src/github/client.rs"
+path = "crates/infrastructure/git/src/github/client.rs"
 qualified = "GitHubClient"
 metric = "nom"
 value = 58.0
 
 [[entry]]
-path = "crates/git/src/github/client.rs"
+path = "crates/infrastructure/git/src/github/client.rs"
 qualified = "GitHubClient"
 metric = "wmc"
 value = 84.0
 
 [[entry]]
-path = "crates/git/src/github/client.rs"
+path = "crates/infrastructure/git/src/github/client.rs"
 qualified = "GitHubClient::get_commit_details"
 metric = "abc"
 value = 43.22036556994862
 
 [[entry]]
-path = "crates/exec-types/src/render.rs"
+path = "crates/infrastructure/exec-types/src/render.rs"
 qualified = "dispatches_each_variant_to_its_callback"
 metric = "abc"
 value = 46.04345773288535
@@ -6721,43 +6721,43 @@ metric = "loc.ploc"
 value = 674.0
 
 [[entry]]
-path = "crates/platform/src/secrets/secret_manager.rs"
+path = "crates/infrastructure/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService"
 metric = "nom"
 value = 44.0
 
 [[entry]]
-path = "crates/platform/src/secrets/secret_manager.rs"
+path = "crates/infrastructure/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService"
 metric = "wmc"
 value = 74.0
 
 [[entry]]
-path = "crates/platform/src/secrets/secret_manager.rs"
+path = "crates/infrastructure/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService::create_secret"
 metric = "abc"
 value = 40.45985664828782
 
 [[entry]]
-path = "crates/platform/src/secrets/secret_manager.rs"
+path = "crates/infrastructure/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService::set_app_secret_in"
 metric = "abc"
 value = 60.28266749240614
 
 [[entry]]
-path = "crates/platform/src/secrets/secret_manager.rs"
+path = "crates/infrastructure/platform/src/secrets/secret_manager.rs"
 qualified = "SecretManagerService::set_app_secret_in"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/exec-types/src/types.rs"
+path = "crates/infrastructure/exec-types/src/types.rs"
 qualified = "Block::as_log_items"
 metric = "abc"
 value = 49.49747468305833
 
 [[entry]]
-path = "crates/exec-types/src/types.rs"
+path = "crates/infrastructure/exec-types/src/types.rs"
 qualified = "Block::as_log_items"
 metric = "cyclomatic"
 value = 16.0
@@ -7039,55 +7039,55 @@ metric = "loc.sloc"
 value = 1257.0
 
 [[entry]]
-path = "crates/git/src/cli/branch.rs"
+path = "crates/infrastructure/git/src/cli/branch.rs"
 qualified = "list_branches_with_origin"
 metric = "abc"
 value = 41.916583830269374
 
 [[entry]]
-path = "crates/git/src/cli/branch.rs"
+path = "crates/infrastructure/git/src/cli/branch.rs"
 qualified = "list_branches_with_origin"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/git/src/cli/branch.rs"
+path = "crates/infrastructure/git/src/cli/branch.rs"
 qualified = "setup_three_origin_states"
 metric = "abc"
 value = 48.16637831516918
 
 [[entry]]
-path = "crates/git/src/cli/diff.rs"
+path = "crates/infrastructure/git/src/cli/diff.rs"
 qualified = "numstat_ahead"
 metric = "abc"
 value = 50.724747411889595
 
 [[entry]]
-path = "crates/git/src/cli/mod.rs"
+path = "crates/infrastructure/git/src/cli/mod.rs"
 qualified = "CliGitClient"
 metric = "nom"
 value = 41.0
 
 [[entry]]
-path = "crates/git/src/cli/rebase.rs"
+path = "crates/infrastructure/git/src/cli/rebase.rs"
 qualified = "reset_to_commit"
 metric = "abc"
 value = 56.83308895353129
 
 [[entry]]
-path = "crates/git/src/cli/rebase.rs"
+path = "crates/infrastructure/git/src/cli/rebase.rs"
 qualified = "reset_to_commit"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/git/src/cli/rebase.rs"
+path = "crates/infrastructure/git/src/cli/rebase.rs"
 qualified = "setup_paused_rebase"
 metric = "abc"
 value = 61.40032573203501
 
 [[entry]]
-path = "crates/git/src/cli/staging.rs"
+path = "crates/infrastructure/git/src/cli/staging.rs"
 qualified = "unresolve_conflict_file"
 metric = "abc"
 value = 71.58212067269312
@@ -7495,265 +7495,265 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/migration/src/m20250609_000001_create_api_keys_table.rs"
+path = "crates/infrastructure/migration/src/m20250609_000001_create_api_keys_table.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 58.0
 
 [[entry]]
-path = "crates/migration/src/m20250609_015141_Add_artifacts.rs"
+path = "crates/infrastructure/migration/src/m20250609_015141_Add_artifacts.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 45.0
 
 [[entry]]
-path = "crates/migration/src/m20250626_000001_create_secrets_table.rs"
+path = "crates/infrastructure/migration/src/m20250626_000001_create_secrets_table.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 58.0
 
 [[entry]]
-path = "crates/migration/src/m20250727_150336_add_run_model.rs"
+path = "crates/infrastructure/migration/src/m20250727_150336_add_run_model.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 129.0
 
 [[entry]]
-path = "crates/migration/src/m20250924_015621_create_project_repos_and_update_projects.rs"
+path = "crates/infrastructure/migration/src/m20250924_015621_create_project_repos_and_update_projects.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 55.0
 
 [[entry]]
-path = "crates/migration/src/m20251114_000004_create_slack_conversation_contexts_table.rs"
+path = "crates/infrastructure/migration/src/m20251114_000004_create_slack_conversation_contexts_table.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 50.0
 
 [[entry]]
-path = "crates/migration/src/m20251204_000001_create_a2a_tasks_table.rs"
+path = "crates/infrastructure/migration/src/m20251204_000001_create_a2a_tasks_table.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 66.0
 
 [[entry]]
-path = "crates/migration/src/m20251204_000002_create_a2a_messages_table.rs"
+path = "crates/infrastructure/migration/src/m20251204_000002_create_a2a_messages_table.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 58.0
 
 [[entry]]
-path = "crates/migration/src/m20251204_000003_create_a2a_task_status_table.rs"
+path = "crates/infrastructure/migration/src/m20251204_000003_create_a2a_task_status_table.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 54.0
 
 [[entry]]
-path = "crates/migration/src/m20251204_000004_create_a2a_artifacts_table.rs"
+path = "crates/infrastructure/migration/src/m20251204_000004_create_a2a_artifacts_table.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 53.0
 
 [[entry]]
-path = "crates/migration/src/m20260304_000001_create_testing_tables.rs"
+path = "crates/infrastructure/migration/src/m20260304_000001_create_testing_tables.rs"
 qualified = "Migration::down"
 metric = "abc"
 value = 61.0
 
 [[entry]]
-path = "crates/migration/src/m20260304_000001_create_testing_tables.rs"
+path = "crates/infrastructure/migration/src/m20260304_000001_create_testing_tables.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 276.0
 
 [[entry]]
-path = "crates/migration/src/m20260328_000001_drop_workspace_tables.rs"
+path = "crates/infrastructure/migration/src/m20260328_000001_drop_workspace_tables.rs"
 qualified = "Migration::down"
 metric = "abc"
 value = 47.0
 
 [[entry]]
-path = "crates/migration/src/m20260408_000002_create_org_members.rs"
+path = "crates/infrastructure/migration/src/m20260408_000002_create_org_members.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 50.0
 
 [[entry]]
-path = "crates/migration/src/m20260408_000003_create_org_invitations.rs"
+path = "crates/infrastructure/migration/src/m20260408_000003_create_org_invitations.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 50.0
 
 [[entry]]
-path = "crates/migration/src/m20260408_000004_create_workspace_members.rs"
+path = "crates/infrastructure/migration/src/m20260408_000004_create_workspace_members.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 50.0
 
 [[entry]]
-path = "crates/migration/src/m20260408_000005_add_org_id_to_tables.rs"
+path = "crates/infrastructure/migration/src/m20260408_000005_add_org_id_to_tables.rs"
 qualified = "Migration::down"
 metric = "abc"
 value = 51.0
 
 [[entry]]
-path = "crates/migration/src/m20260408_000005_add_org_id_to_tables.rs"
+path = "crates/infrastructure/migration/src/m20260408_000005_add_org_id_to_tables.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 55.0
 
 [[entry]]
-path = "crates/migration/src/m20260416_000003_drop_branches_and_workspace_repos.rs"
+path = "crates/infrastructure/migration/src/m20260416_000003_drop_branches_and_workspace_repos.rs"
 qualified = "Migration::down"
 metric = "abc"
 value = 53.0
 
 [[entry]]
-path = "crates/migration/src/m20260424_000001_create_org_billing.rs"
+path = "crates/infrastructure/migration/src/m20260424_000001_create_org_billing.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 62.0
 
 [[entry]]
-path = "crates/migration/src/m20260525_000001_create_metric_anomalies.rs"
+path = "crates/infrastructure/migration/src/m20260525_000001_create_metric_anomalies.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 83.0
 
 [[entry]]
-path = "crates/migration/src/m20260528_000001_create_customer_apps_schema.rs"
+path = "crates/infrastructure/migration/src/m20260528_000001_create_customer_apps_schema.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 262.0
 
 [[entry]]
-path = "crates/migration/src/m20260528_000003_create_app_builds.rs"
+path = "crates/infrastructure/migration/src/m20260528_000003_create_app_builds.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 77.02596964660685
 
 [[entry]]
-path = "crates/migration/src/m20260606_000001_create_custom_app_tracking.rs"
+path = "crates/infrastructure/migration/src/m20260606_000001_create_custom_app_tracking.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 150.0
 
 [[entry]]
-path = "crates/migration/src/m20260606_000002_create_compile_boundary.rs"
+path = "crates/infrastructure/migration/src/m20260606_000002_create_compile_boundary.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 665.0
 
 [[entry]]
-path = "crates/migration/src/m20260606_000002_create_compile_boundary.rs"
+path = "crates/infrastructure/migration/src/m20260606_000002_create_compile_boundary.rs"
 qualified = "Migration::down"
 metric = "abc"
 value = 40.01249804748511
 
 [[entry]]
-path = "crates/migration/src/m20260606_000002_create_compile_boundary.rs"
+path = "crates/infrastructure/migration/src/m20260606_000002_create_compile_boundary.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 470.00106382858326
 
 [[entry]]
-path = "crates/migration/src/m20260612_000001_create_app_functions.rs"
+path = "crates/infrastructure/migration/src/m20260612_000001_create_app_functions.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 147.0
 
 [[entry]]
-path = "crates/migration/src/m20260622_000001_create_org_subdomains.rs"
+path = "crates/infrastructure/migration/src/m20260622_000001_create_org_subdomains.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 66.0
 
 [[entry]]
-path = "crates/migration/src/m20260630_000001_create_backfill_checkpoints.rs"
+path = "crates/infrastructure/migration/src/m20260630_000001_create_backfill_checkpoints.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 68.0
 
 [[entry]]
-path = "crates/migration/src/m20260702_000001_create_backfill_ranges.rs"
+path = "crates/infrastructure/migration/src/m20260702_000001_create_backfill_ranges.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 114.00877159236477
 
 [[entry]]
-path = "crates/migration/src/m20260713_000001_partner_platform.rs"
+path = "crates/infrastructure/migration/src/m20260713_000001_partner_platform.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 334.0
 
 [[entry]]
-path = "crates/migration/src/m20260715_000001_app_publishing_auth.rs"
+path = "crates/infrastructure/migration/src/m20260715_000001_app_publishing_auth.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 112.0
 
 [[entry]]
-path = "crates/migration/src/m20260729_000001_metric_monitor_coverage.rs"
+path = "crates/infrastructure/migration/src/m20260729_000001_metric_monitor_coverage.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 54.0
 
 [[entry]]
-path = "crates/migration/src/m20260806_000002_create_app_storage_usage.rs"
+path = "crates/infrastructure/migration/src/m20260806_000002_create_app_storage_usage.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 99.0
 
 [[entry]]
-path = "crates/migration/src/m20260812_000002_create_simulation_runs.rs"
+path = "crates/infrastructure/migration/src/m20260812_000002_create_simulation_runs.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 174.0
 
 [[entry]]
-path = "crates/migration/src/m20260831_000001_world_model_events.rs"
+path = "crates/infrastructure/migration/src/m20260831_000001_world_model_events.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 44.0
 
 [[entry]]
-path = "crates/migration/src/m20260908_000002_drop_checkpoints.rs"
+path = "crates/infrastructure/migration/src/m20260908_000002_drop_checkpoints.rs"
 qualified = "Migration::down"
 metric = "abc"
 value = 62.0
 
 [[entry]]
-path = "crates/migration/src/m20260909_000001_drop_runs.rs"
+path = "crates/infrastructure/migration/src/m20260909_000001_drop_runs.rs"
 qualified = "Migration::down"
 metric = "abc"
 value = 122.0
 
 [[entry]]
-path = "crates/migration/src/m20261005_000003_create_experiment_runs.rs"
+path = "crates/infrastructure/migration/src/m20261005_000003_create_experiment_runs.rs"
 qualified = "create_flips"
 metric = "abc"
 value = 64.0
 
 [[entry]]
-path = "crates/migration/src/m20261005_000003_create_experiment_runs.rs"
+path = "crates/infrastructure/migration/src/m20261005_000003_create_experiment_runs.rs"
 qualified = "create_runs"
 metric = "abc"
 value = 74.00675644831355
 
 [[entry]]
-path = "crates/migration/src/m20261012_000001_create_experiment_results.rs"
+path = "crates/infrastructure/migration/src/m20261012_000001_create_experiment_results.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 56.0
 
 [[entry]]
-path = "crates/migration/src/m20261019_000001_create_experiment_interims.rs"
+path = "crates/infrastructure/migration/src/m20261019_000001_create_experiment_interims.rs"
 qualified = "Migration::up"
 metric = "abc"
 value = 52.0
 
 [[entry]]
-path = "crates/migration/src/m20261108_000300_drop_dead_legacy_tables.rs"
+path = "crates/infrastructure/migration/src/m20261108_000300_drop_dead_legacy_tables.rs"
 qualified = "Migration::down"
 metric = "abc"
 value = 51.0
@@ -7891,13 +7891,13 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/oltp/examples/apply_schema.rs"
+path = "crates/infrastructure/oltp/examples/apply_schema.rs"
 qualified = "main"
 metric = "abc"
 value = 55.35341001239219
 
 [[entry]]
-path = "crates/oltp/examples/seed_org.rs"
+path = "crates/infrastructure/oltp/examples/seed_org.rs"
 qualified = "main"
 metric = "abc"
 value = 59.447455790807396
@@ -7909,217 +7909,217 @@ metric = "abc"
 value = 49.20365840057018
 
 [[entry]]
-path = "crates/oltp/src/local_seed.rs"
+path = "crates/infrastructure/oltp/src/local_seed.rs"
 qualified = "seed_local_demo"
 metric = "abc"
 value = 61.02458520956943
 
 [[entry]]
-path = "crates/oltp/src/migrator.rs"
+path = "crates/infrastructure/oltp/src/migrator.rs"
 qualified = "apply_into"
 metric = "abc"
 value = 49.969990994595946
 
 [[entry]]
-path = "crates/oltp/src/migrator.rs"
+path = "crates/infrastructure/oltp/src/migrator.rs"
 qualified = "apply_to_org"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/oltp/src/migrator.rs"
+path = "crates/infrastructure/oltp/src/migrator.rs"
 qualified = "mentions_concurrently"
 metric = "cognitive"
 value = 32.0
 
 [[entry]]
-path = "crates/oltp/src/migrator.rs"
+path = "crates/infrastructure/oltp/src/migrator.rs"
 qualified = "mentions_concurrently"
 metric = "cyclomatic"
 value = 21.0
 
 [[entry]]
-path = "crates/oltp/src/provider/neon.rs"
+path = "crates/infrastructure/oltp/src/provider/neon.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 937.0
 
 [[entry]]
-path = "crates/oltp/src/provider/neon.rs"
+path = "crates/infrastructure/oltp/src/provider/neon.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1207.0
 
 [[entry]]
-path = "crates/oltp/src/provider/neon.rs"
+path = "crates/infrastructure/oltp/src/provider/neon.rs"
 qualified = "NeonProvider"
 metric = "nom"
 value = 39.0
 
 [[entry]]
-path = "crates/oltp/src/provider/neon.rs"
+path = "crates/infrastructure/oltp/src/provider/neon.rs"
 qualified = "NeonProvider::create_project"
 metric = "abc"
 value = 42.731721238442994
 
 [[entry]]
-path = "crates/oltp/src/provider/neon.rs"
+path = "crates/infrastructure/oltp/src/provider/neon.rs"
 qualified = "NeonProvider::get_project"
 metric = "abc"
 value = 51.67204273105525
 
 [[entry]]
-path = "crates/oltp/src/provider/neon/branches/tests.rs"
+path = "crates/infrastructure/oltp/src/provider/neon/branches/tests.rs"
 qualified = "route"
 metric = "cyclomatic"
 value = 25.0
 
 [[entry]]
-path = "crates/oltp/src/provisioner.rs"
+path = "crates/infrastructure/oltp/src/provisioner.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 711.0
 
 [[entry]]
-path = "crates/oltp/src/provisioner/branch_roles.rs"
+path = "crates/infrastructure/oltp/src/provisioner/branch_roles.rs"
 qualified = "OltpProvisioner::drop_writer_on_site"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/oltp/src/provisioner/credentials.rs"
+path = "crates/infrastructure/oltp/src/provisioner/credentials.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 733.0
 
 [[entry]]
-path = "crates/oltp/src/provisioner/credentials.rs"
+path = "crates/infrastructure/oltp/src/provisioner/credentials.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1284.0
 
 [[entry]]
-path = "crates/oltp/src/provisioner/credentials.rs"
+path = "crates/infrastructure/oltp/src/provisioner/credentials.rs"
 qualified = "OltpProvisioner"
 metric = "wmc"
 value = 78.0
 
 [[entry]]
-path = "crates/oltp/src/provisioner/credentials.rs"
+path = "crates/infrastructure/oltp/src/provisioner/credentials.rs"
 qualified = "OltpProvisioner::revoke_analyst_access"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/oltp/src/resolver/env_branch.rs"
+path = "crates/infrastructure/oltp/src/resolver/env_branch.rs"
 qualified = "resolve_env_branch_writer_for_org"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/oltp/src/resolver/env_branch.rs"
+path = "crates/infrastructure/oltp/src/resolver/env_branch.rs"
 qualified = "role_password"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/oltp/tests/integration/neon_live.rs"
+path = "crates/infrastructure/oltp/tests/integration/neon_live.rs"
 qualified = "a_writer_reads_and_writes_its_own_schema_over_verified_tls"
 metric = "abc"
 value = 62.056425936400814
 
 [[entry]]
-path = "crates/oltp/tests/integration/neon_live.rs"
+path = "crates/infrastructure/oltp/tests/integration/neon_live.rs"
 qualified = "the_analyst_reads_its_granted_schema_over_tls_and_nothing_else"
 metric = "abc"
 value = 52.583267300539625
 
 [[entry]]
-path = "crates/oxy-compile/src/automation_check.rs"
+path = "crates/infrastructure/oxy-compile/src/automation_check.rs"
 qualified = "visit_tasks"
 metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/oxy-compile/src/compile.rs"
+path = "crates/infrastructure/oxy-compile/src/compile.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1608.0
 
 [[entry]]
-path = "crates/oxy-compile/src/compile.rs"
+path = "crates/infrastructure/oxy-compile/src/compile.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2174.0
 
 [[entry]]
-path = "crates/oxy-compile/src/compile.rs"
+path = "crates/infrastructure/oxy-compile/src/compile.rs"
 qualified = "compile_files"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/oxy-compile/src/compile.rs"
+path = "crates/infrastructure/oxy-compile/src/compile.rs"
 qualified = "compile_workspace"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/oxy-compile/src/compile.rs"
+path = "crates/infrastructure/oxy-compile/src/compile.rs"
 qualified = "drive_compile"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/oxy-compile/src/compile.rs"
+path = "crates/infrastructure/oxy-compile/src/compile.rs"
 qualified = "lookup_idempotent_revision"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/oxy-compile/src/writer.rs"
+path = "crates/infrastructure/oxy-compile/src/writer.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 819.0
 
 [[entry]]
-path = "crates/oxy-compile/src/writer.rs"
+path = "crates/infrastructure/oxy-compile/src/writer.rs"
 qualified = "finalise_revision"
 metric = "abc"
 value = 48.76474136094644
 
 [[entry]]
-path = "crates/oxy-compile/src/writer.rs"
+path = "crates/infrastructure/oxy-compile/src/writer.rs"
 qualified = "finalise_revision"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/oxy-compile/src/writer.rs"
+path = "crates/infrastructure/oxy-compile/src/writer.rs"
 qualified = "finalise_revision"
 metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/oxy-compile/src/writer.rs"
+path = "crates/infrastructure/oxy-compile/src/writer.rs"
 qualified = "insert_compiling_revision"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/oxy-compile/src/writer.rs"
+path = "crates/infrastructure/oxy-compile/src/writer.rs"
 qualified = "write_compiled_rows"
 metric = "abc"
 value = 206.97825972792407
 
 [[entry]]
-path = "crates/oxy-compile/src/writer.rs"
+path = "crates/infrastructure/oxy-compile/src/writer.rs"
 qualified = "write_compiled_rows"
 metric = "cyclomatic"
 value = 32.0
 
 [[entry]]
-path = "crates/platform/src/db/iam.rs"
+path = "crates/infrastructure/platform/src/db/iam.rs"
 qualified = "generate_auth_token"
 metric = "abc"
 value = 50.44799302251776
@@ -8203,97 +8203,97 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1717.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2380.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "Walker"
 metric = "wmc"
 value = 80.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "Walker::descend"
 metric = "abc"
 value = 49.040799340956916
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "Walker::descend"
 metric = "cognitive"
 value = 36.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "Walker::descend"
 metric = "cyclomatic"
 value = 23.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "Walker::handler_doc"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "Walker::handler_doc"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "call_paths"
 metric = "cognitive"
 value = 26.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "call_paths"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "collect_dir"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "collect_file"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "fn_name_at"
 metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "harvest_fn_docs"
 metric = "cognitive"
 value = 26.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "strip_comments"
 metric = "cognitive"
 value = 29.0
 
 [[entry]]
-path = "crates/route-catalog/build_route_catalog.rs"
+path = "crates/infrastructure/route-catalog/build_route_catalog.rs"
 qualified = "strip_comments"
 metric = "cyclomatic"
 value = 18.0
@@ -8785,55 +8785,55 @@ metric = "abc"
 value = 58.54912467321779
 
 [[entry]]
-path = "crates/telemetry/src/http_trace.rs"
+path = "crates/infrastructure/telemetry/src/http_trace.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 688.0
 
 [[entry]]
-path = "crates/telemetry/src/json_format.rs"
+path = "crates/infrastructure/telemetry/src/json_format.rs"
 qualified = "OxyJson::format_event"
 metric = "abc"
 value = 52.392747589718944
 
 [[entry]]
-path = "crates/telemetry/src/metrics/instruments.rs"
+path = "crates/infrastructure/telemetry/src/metrics/instruments.rs"
 qualified = "Instruments::new"
 metric = "abc"
 value = 87.0
 
 [[entry]]
-path = "crates/telemetry/src/metrics/record.rs"
+path = "crates/infrastructure/telemetry/src/metrics/record.rs"
 qualified = "custom_app_function"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/telemetry/src/otel.rs"
+path = "crates/infrastructure/telemetry/src/otel.rs"
 qualified = "layers"
 metric = "abc"
 value = 40.099875311526844
 
 [[entry]]
-path = "crates/telemetry/src/sentry_filter.rs"
+path = "crates/infrastructure/telemetry/src/sentry_filter.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1113.0
 
 [[entry]]
-path = "crates/telemetry/src/sentry_filter.rs"
+path = "crates/infrastructure/telemetry/src/sentry_filter.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1949.0
 
 [[entry]]
-path = "crates/telemetry/src/stderr_capture.rs"
+path = "crates/infrastructure/telemetry/src/stderr_capture.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 900.0
 
 [[entry]]
-path = "crates/telemetry/src/stderr_capture.rs"
+path = "crates/infrastructure/telemetry/src/stderr_capture.rs"
 qualified = "install"
 metric = "abc"
 value = 47.10626285325551

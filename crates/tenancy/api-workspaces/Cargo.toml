@@ -3,7 +3,7 @@ name = "oxy-api-workspaces"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "The workspaces surface: an org's workspace list, rename and delete, a workspace's metadata, members and role overrides, the Oxy-staff lockdown and the app integrations listing — a sibling crate mounted by oxy-server"
 documentation.workspace = true

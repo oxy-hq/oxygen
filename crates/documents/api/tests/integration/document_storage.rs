@@ -60,7 +60,7 @@ macro_rules! require_store {
             // automated run — five presigned round trips in 0.59s is the tell.
             //
             // An explicit flag, not an inferred `CI`, and named after the one
-            // `crates/oltp` already uses for the identical problem
+            // `crates/infrastructure/oltp` already uses for the identical problem
             // (`OXY_OLTP_REQUIRE_DB`). CI sets it beside the `minio` service
             // that makes these runnable; a laptop does not, and gets the skip.
             if std::env::var("OXY_REQUIRE_OBJECT_STORE").is_ok() {

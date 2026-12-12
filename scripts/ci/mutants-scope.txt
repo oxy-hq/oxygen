@@ -7,8 +7,8 @@
 #
 # One directory per line, relative to the repository root. A line ending in `*`
 # matches every directory with that prefix.
-crates/airhouse
-crates/oltp
+crates/infrastructure/airhouse
+crates/infrastructure/oltp
 crates/kernel/sql-rules
 crates/agentic/connector
 crates/workspace-runtime

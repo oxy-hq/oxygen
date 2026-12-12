@@ -32,7 +32,7 @@ use oxy_oltp::entity::tenants::{self as oltp_tenants};
 /// Control plane + a provisioner wired to the same cluster's tenant plane.
 ///
 /// **Why one cluster here, when the sibling suite insists on its own.**
-/// `crates/oltp/tests/integration/` refuses to run against a cluster holding
+/// `crates/infrastructure/oltp/tests/integration/` refuses to run against a cluster holding
 /// `oxy_org_*` databases, so CI gives it a throwaway on :15433 — and this
 /// fixture must NOT be moved onto it. It provisions through the real
 /// `OltpProvisioner`, so its databases are exactly the `oxy_org_<uuid>` that

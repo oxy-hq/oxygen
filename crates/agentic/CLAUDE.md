@@ -65,7 +65,7 @@ Four independent SeaORM migrators with separate tracking tables:
 
 | Migrator | Tracking table | Location | Owns |
 | ---------- | --------------- | ---------- | ------ |
-| Central | `seaql_migrations` | `crates/migration/` | Platform + conversation tables |
+| Central | `seaql_migrations` | `crates/infrastructure/migration/` | Platform + conversation tables |
 | Runtime | `seaql_migrations_orchestrator` | `agentic-runtime` | `agentic_runs`, `agentic_run_events`, `agentic_run_suspensions` |
 | Workflow | `seaql_migrations_workflow` | `agentic-automation` | `agentic_workflow_state` (incl. prior-cache snapshot columns) |
 | Analytics | `seaql_migrations_analytics` | `agentic-analytics` | `analytics_run_extensions` |

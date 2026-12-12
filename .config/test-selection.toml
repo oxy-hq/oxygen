@@ -18,7 +18,7 @@
 # audit call-site and one-door scans — so no dependency edge says when they are
 # affected. Tested whenever anything is.
 always-test = [
-  "entity",                  # typed_column_guard walks crates/; schema_guard reads crates/migration
+  "entity",                  # typed_column_guard walks crates/; schema_guard reads crates/infrastructure/migration
   "oxy-workspace-runtime",   # data_placement and migration_rollback_safety walk every migrator; rollout_gates reads crates/server/src
   "oxy-guards",              # authz_boundaries, no_dropped_partner_tables, shared_db_registry, …: it depends on nothing it scans
   "oxy-surface-core",            # audit::call_sites_guard walks crates/
@@ -142,7 +142,7 @@ post-rule = "skip-rules"
 # oxy-authn's token store tests include_str! the api_tokens migration; oxy-authn
 # does not depend on `migration`.
 [[determinator.path-rule]]
-globs = ["crates/migration/src/**"]
+globs = ["crates/infrastructure/migration/src/**"]
 mark-changed = ["oxy-authn"]
 post-rule = "skip-rules"
 

@@ -52,7 +52,7 @@ Superseded, do not build: the `WorkspaceFs` crate reorg, the serve-binary split,
 - Sourcegraph gitserver — license flipped proprietary; dead upstream.
 - Gitaly + Praefect — assumes GitLab Rails as auth source; nobody runs it standalone.
 - Mononoke (Meta) — GPL-2.0, no outside production deployments, exotic build.
-- libgit2 / git2-rs — not adopted. (No `gix` is in the tree either; git access is the `git` CLI in `crates/git` plus the GitHub REST API, and `crates/git` goes away with the IDE.)
+- libgit2 / git2-rs — not adopted. (No `gix` is in the tree either; git access is the `git` CLI in `crates/infrastructure/git` plus the GitHub REST API, and `crates/infrastructure/git` goes away with the IDE.)
 - Apalis / Hatchet / Temporal / River / pgmq — Oxy has its own orchestrator; no parallel queue framework.
 - S3 snapshot as workspace truth — violates code-first; sync nightmare with git.
 - EFS/NFS shared filesystem — git over network FS is fragile.

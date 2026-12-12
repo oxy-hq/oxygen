@@ -522,7 +522,7 @@ async fn drain_background(recovery_handle: JoinHandle<()>, health_handle: Option
 /// which would skip the release entirely, the opposite of what it is for.
 /// The shared pool IS bounded:
 /// `establish_connection` sets `.connect_timeout(CONNECT_TIMEOUT)` (10s) and
-/// `.acquire_timeout(ACQUIRE_TIMEOUT)` (30s) — `platform/src/db/client.rs`.
+/// `.acquire_timeout(ACQUIRE_TIMEOUT)` (30s) — `infrastructure/platform/src/db/client.rs`.
 /// So without this constant the wait would be 30s per acquire, not unbounded.
 /// 30s is still too long, which is why the bound stays: it is triple the 10s
 /// this constant promises the termination grace period, and the mark + drain

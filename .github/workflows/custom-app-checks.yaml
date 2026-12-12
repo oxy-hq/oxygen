@@ -539,7 +539,7 @@ jobs:
 
       # The release id the RUNNING BINARY reports — `build_info.sentry_release`
       # on `/api/version`, verbatim; for a binary from before that field,
-      # `oxy@<version>+<sha>` as crates/telemetry/src/sentry_config.rs `release_id`
+      # `oxy@<version>+<sha>` as crates/infrastructure/telemetry/src/sentry_config.rs `release_id`
       # composes it. Read off the environment rather than built from the
       # dispatch input, because the input
       # is only ever half of it: `expect_version` has no sha and `expect_sha` has

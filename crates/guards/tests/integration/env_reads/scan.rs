@@ -11,7 +11,7 @@
 //!    `env::var(GATE)`), and a constant declared in any file that reads the
 //!    environment at all — a gate read through a closure is still that file's.
 //!
-//! 4. In the central config module (`crates/app-core/src/config/`) every
+//! 4. In the central config module (`crates/infrastructure/app-core/src/config/`) every
 //!    `"OXY_X"` literal: that module exists to read them, through a lookup.
 //!
 //! Test code is left out: `*_tests.rs` / `*_test.rs` / `tests.rs` files and
@@ -31,7 +31,7 @@ const VAR: &str = r"OXY_[A-Z0-9_]+";
 /// variables are named by the kernel's `oxy_shared::hosts::HostsConfig::parse`
 /// (read through the reader `oxy_host_dispatch::hosts::from_env` passes).
 pub const CENTRAL: &[&str] = &[
-    "crates/app-core/src/config/",
+    "crates/infrastructure/app-core/src/config/",
     "crates/kernel/shared/src/hosts/config.rs",
 ];
 

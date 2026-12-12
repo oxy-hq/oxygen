@@ -3,7 +3,7 @@ name = "oxy-api-custom-apps-build-checks"
 version.workspace = true
 authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
-# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# tree; see crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
 description = "Custom Apps promote checks: every build that reaches staging is checked (the dispatch, the runner's routes, the console's reads, the production follow-up and the advisory notes) — a sibling of oxy-api-custom-apps mounted by oxy-server (domain CA3)"
 documentation.workspace = true

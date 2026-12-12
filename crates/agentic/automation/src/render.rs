@@ -245,7 +245,7 @@ pub(crate) fn validate_workspace_relative_ref(relative: &str) -> Result<(), Stri
 /// forward slashes, no `./` prefix, no redundant `.` components.
 ///
 /// The normalisation is not cosmetic. `verified_queries.file_path` holds the
-/// walker's rel-path (`crates/oxy-compile/src/walker.rs` — "workspace-relative
+/// walker's rel-path (`crates/infrastructure/oxy-compile/src/walker.rs` — "workspace-relative
 /// path (forward slashes)"), which is never `./`-prefixed. A ref spelled
 /// `./sql/rollup.sql` is perfectly legal input — `sql_file` has always accepted
 /// it, and a Jinja-rendered path can easily produce it — but as a lookup key it

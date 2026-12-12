@@ -667,7 +667,7 @@ fn the_notes_task_is_a_platform_daemon_the_fleet_is_handed() {
             "const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[",
         ),
         (
-            "../app-core/src/seams.rs",
+            "../infrastructure/app-core/src/seams.rs",
             "pub const CUSTOM_APP_TASK_KINDS: [&str; ",
         ),
     ] {

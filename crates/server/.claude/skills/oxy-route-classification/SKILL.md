@@ -27,7 +27,7 @@ Oxy runs as a split fleet (see `internal-docs/multi-instance-fleet.md`):
 
 **A route states its role where it is mounted.** `RoleRouter` (`crates/server/src/router/role_router.rs`) has no plain `.route()`: every mount goes through `route_ide` or `route_fleet`, and the declaration it records is what `role_manifest::classify` reads at runtime. `enforce_role` then reverse-proxies an `IdeOnly` request that lands on a serve replica.
 
-The two doors take differently-typed handlers, and that is the real guard. `WorkspaceManagerWorkingCopy` (`crates/workspace-request/src/workspace_manager.rs`, `oxy_workspace_request::workspace_manager`, over the `oxy-config` ports since domain S7-3a; oxy's concrete twin was deleted in S7-5) resolves only from `IdeState`, so a handler that asks for a working copy produces a `MethodRouter<IdeState>` and **will not compile** through `route_fleet`:
+The two doors take differently-typed handlers, and that is the real guard. `WorkspaceManagerWorkingCopy` (`crates/infrastructure/workspace-request/src/workspace_manager.rs`, `oxy_workspace_request::workspace_manager`, over the `oxy-config` ports since domain S7-3a; oxy's concrete twin was deleted in S7-5) resolves only from `IdeState`, so a handler that asks for a working copy produces a `MethodRouter<IdeState>` and **will not compile** through `route_fleet`:
 
 ```
 error[E0308]: expected `MethodRouter<FleetState>`, found `MethodRouter<IdeState>`
@@ -99,4 +99,4 @@ A static list can only cover the routes someone remembered. Both of these are ze
 - `internal-docs/multi-instance-fleet.md` — the fleet guide (model, the stateful-vs-HA matrix, self-routing, `super_read_only`, code map).
 - `oxy-compile-boundary` skill — when the right fix is "compile it to Postgres" instead of "pin it to the ide".
 - `internal-docs/factory-retirement.md` — the plan to take the `IdeOnly` count to zero, with the full inventory of what is pinned and why.
-- `role_manifest.rs` (`crates/app-core/src/pods/role_manifest.rs`) — the declarations, `classify` and the specificity rank. The segment-by-segment matching semantics are `pattern_matches` in the kernel (`crates/kernel/shared/src/fleet_role.rs`), re-exported at the `role_manifest` path. The tests for both live in `crates/server/src/role_manifest_tests.rs`.
+- `role_manifest.rs` (`crates/infrastructure/app-core/src/pods/role_manifest.rs`) — the declarations, `classify` and the specificity rank. The segment-by-segment matching semantics are `pattern_matches` in the kernel (`crates/kernel/shared/src/fleet_role.rs`), re-exported at the `role_manifest` path. The tests for both live in `crates/server/src/role_manifest_tests.rs`.

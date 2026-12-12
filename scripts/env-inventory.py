@@ -20,7 +20,7 @@ What counts as a read site, in non-test code under `crates/**/src/**/*.rs`:
    reads the environment at all: a gate read through a closure
    (`read(|name| std::env::var(name))`) is still a read of that file.
 
-4. In the central config module (`crates/app-core/src/config/`) every `"OXY_X"`
+4. In the central config module (`crates/infrastructure/app-core/src/config/`) every `"OXY_X"`
    literal: that module exists to read them, through a lookup it is handed.
 
 Test code is left out: files named `*_tests.rs` / `*_test.rs` / `tests.rs` and every
@@ -52,7 +52,7 @@ SKIP_NAME = re.compile(r"(_tests?\.rs|^tests\.rs)$")
 # The central config module, and the hosts half, whose variables the kernel's
 # `HostsConfig::parse` names (host-dispatch's `from_env` passes the reader). A
 # tuple, so `str.startswith` takes it whole.
-CENTRAL = ("crates/app-core/src/config/", "crates/kernel/shared/src/hosts/config.rs")
+CENTRAL = ("crates/infrastructure/app-core/src/config/", "crates/kernel/shared/src/hosts/config.rs")
 SKIP_CRATES = {"workspace-hack"}
 
 VAR = r"OXY_[A-Z0-9_]+"
@@ -279,7 +279,7 @@ HEADER = """\
 
 One table, three kinds of variable, and the rule that keeps the table from growing
 back into the code: **a new `OXY_*` read goes through `oxy_surface_core::config`**
-(`crates/app-core/src/config/`), the one struct parsed at boot, with its default and
+(`crates/infrastructure/app-core/src/config/`), the one struct parsed at boot, with its default and
 its validation in one place. A read anywhere else fails the guard unless it is in the
 backlog (`env_reads/allowed.rs`), which shrinks and never grows.
 

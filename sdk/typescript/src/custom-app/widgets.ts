@@ -14,7 +14,7 @@
 // `checkWidgets` right after `checkNotifications`.
 //
 // THE SERVER IS THE AUTHORITY. Every rule repeats the publish check in
-// `crates/app-core/src/widgets/`; the one difference is on purpose: the server
+// `crates/infrastructure/app-core/src/widgets/`; the one difference is on purpose: the server
 // stops at the first problem, this lists every one. Each finding also carries
 // the server's check id (`widget_too_many`, …) in `check`.
 //
@@ -227,7 +227,7 @@ export interface WidgetActionResult {
   message?: string;
 }
 
-// ── Limits (the server's, in `crates/app-core/src/widgets/`) ────────────────
+// ── Limits (the server's, in `crates/infrastructure/app-core/src/widgets/`) ────────────────
 
 /** Widgets in one app, at most. */
 export const MAX_WIDGETS = 6;
