@@ -34,7 +34,7 @@ workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 # The DB-backed integration tests reuse the shared harness (`#[path]`-included
-# from crates/test-utils/harness), which clones a per-run template database and
+# from crates/tooling/test-utils/harness), which clones a per-run template database and
 # needs every migrator `Schema::All` can apply.
 migration = { workspace = true }
 airhouse = { workspace = true }

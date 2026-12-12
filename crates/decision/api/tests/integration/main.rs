@@ -11,15 +11,15 @@
 
 #![recursion_limit = "256"]
 
-#[path = "../../../../test-utils/harness/mod.rs"]
+#[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
 #[path = "../../../../server/src/decision_ports.rs"]
 // The production decision ports (`oxy-server`'s adapters).
 #[allow(dead_code)]
 mod decision_ports;
-#[path = "../../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_compiles.rs"]
 mod no_compiles;
-#[path = "../../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 mod no_runtime;
 #[path = "../../../../server/src/workspace_ports.rs"]

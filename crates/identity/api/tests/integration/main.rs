@@ -10,7 +10,7 @@
 //! `serial-db`, and `oxy-app`'s `authz::shared_db_registry` fails the build if
 //! that pin drifts.
 
-#[path = "../../../../test-utils/harness/mod.rs"]
+#[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
 
 /// The custom-app caches port the user directory's handlers take, as

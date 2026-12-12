@@ -77,7 +77,7 @@ oxy-platform = { workspace = true }
 # `migration` is for the integration group's per-test harness below.
 migration = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
-# database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
+# database harness (`crates/tooling/test-utils/harness/mod.rs`, included by `#[path]`),
 # as `oxy-api-automations`' does, so it needs that harness's dependencies too:
 # `credentials` for `airhouse::migration`, which `oxy` used to switch on for it.
 airhouse = { workspace = true, features = ["credentials"] }

@@ -166,10 +166,10 @@ extern crate self as oxy_api_workspace_health;
 // The real context adapter (domain S3-3), as `oxy-server` wires it.
 mod health_workspaces;
 #[cfg(test)]
-#[path = "../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../tooling/test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[cfg(test)]
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[cfg(test)]
 #[path = "../../../server/src/workspace_ports.rs"]

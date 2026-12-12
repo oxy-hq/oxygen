@@ -19,7 +19,7 @@
 //! landed.
 //!
 //! Reading is NOT here. Per-revision queries live in
-//! `crates/core/src/config/compiled.rs`, and choosing *which* revision
+//! `crates/composition/config-loader/src/config/compiled.rs`, and choosing *which* revision
 //! a request reads lives in `oxy-app` (it needs the process role and a
 //! `git` call for the default branch). What this crate owns on the
 //! read side is the meaning of a row — see

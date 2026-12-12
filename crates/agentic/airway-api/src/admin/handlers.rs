@@ -395,7 +395,7 @@ pub(crate) async fn delete_override(
 /// Kept as a wrapper (rather than `AdminScope::require_workspace`) for the error
 /// body: the refusal answers `workspace_not_found` in this surface's shape. Its name
 /// is the one the boundary scan in
-/// `crates/guards/tests/integration/app_scope_boundary.rs` looks for at the call site.
+/// `crates/tooling/guards/tests/integration/app_scope_boundary.rs` looks for at the call site.
 async fn deny_out_of_scope_for_workspace(
     db: &DatabaseConnection,
     scope: &AdminScope,

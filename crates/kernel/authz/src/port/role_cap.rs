@@ -8,7 +8,7 @@
 //!
 //! **Not a decision.** A cap transforms a role a membership row already gave
 //! into the role the credential carries; nothing here says who may do what.
-//! `crates/guards/tests/integration/authz_boundaries.rs` lists this file as a
+//! `crates/tooling/guards/tests/integration/authz_boundaries.rs` lists this file as a
 //! deliberate non-merge for that reason: `cap_org_role`'s Admin-ceiling arm
 //! names the set of officer roles that an Admin ceiling caps to Admin, which is
 //! the shape that test bans as the hand-rolled OrgAdmin ring.

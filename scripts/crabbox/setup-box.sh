@@ -9,7 +9,7 @@
 #   python 3.14 pinned in .python-version, but scripts only need python3 (CI uses the OS one)
 #   mold 2.42.0         <- .github/actions/setup-mold/action.yaml (optional, best effort)
 #   nextest 0.9.148     <- .github/workflows/ci.yaml env NEXTEST_VERSION (the just test recipes need it)
-#   postgres:18-alpine  <- crates/commands/src/docker.rs
+#   postgres:18-alpine  <- crates/composition/commands/src/docker.rs
 #
 # The Node step checks what it left behind, and a failure fails this script, so it is never recorded as
 # done. Twice on 2026-12-11 the region's apt mirror (ap-southeast-1.ec2.archive.ubuntu.com) answered 503

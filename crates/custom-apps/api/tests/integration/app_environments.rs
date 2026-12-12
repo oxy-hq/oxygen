@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 /// The seeding and pointer helpers, shared with the publish piece's group
 /// (custom-apps split C10b).
-#[path = "../../../../test-utils/harness/custom_apps/app_environments_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/app_environments_fixture.rs"]
 mod fixture;
 pub(crate) use fixture::{point, seed_app, seed_build, seed_user, serving, set_pointer};
 

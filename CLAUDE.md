@@ -25,16 +25,18 @@ crates/
                             #   assembly) that mounts the API surfaces, the CLI commands, the
                             #   background drivers, and the hosts of serve/start/worker.
                             #   Default member.
-  commands/                 # (oxy-commands) the serve/worker bodies, recovery drivers + local/dev seeding,
+  composition/commands/     # (oxy-commands) the serve/worker bodies, recovery drivers + local/dev seeding,
                             #   moved out of oxy-server behind host ports it implements; only oxy-server
                             #   depends on it (T2)
+  composition/{compile-runtime,workspace-runtime}/  # (oxy-compile-runtime, oxy-workspace-runtime)
+                            #   the compile worker and the workspace runtime oxy-server composes
   api-<context>/            # (oxy-api-*) HTTP surface crates oxy-server mounts — one bounded context
                             #   each (github, tenancy, documents, frontline, custom-apps,
                             #   experiment, decision); no surface depends on another. Placement rules S1–S7 and the
                             #   per-crate review: internal-docs/domain-boundaries.md
   tenancy/                  # (oxy-tenancy) Tenancy domain logic shared across contexts: org teams +
                             #   app-access grants. Below oxy-server and the api-* surfaces; no routes
-  core/                     # (oxy-config-loader) Config adapter: implements the oxy-config ports (the loader)
+  composition/config-loader/  # (oxy-config-loader) Config adapter: implements the oxy-config ports (the loader)
                             #   and publishes the workspace to requests. T2, named by oxy-server
                             #   only; internal, not published
   kernel/config/            # (oxy-config) The config language: config.yml model, parsing,
@@ -59,8 +61,8 @@ crates/
   experiment/ previews/ workspace-health/ world-model/   # each {core,api}: (oxy-<d>, oxy-api-<d>)
   billing/{core,api}/       # (oxy-usage-report, oxy-api-billing) usage report + billing
   data-plane/ documents/ github/ observability/ threads/ workspace-config/   # each api/: (oxy-api-<d>)
-  test-utils/               # (oxy-test-utils) Fixtures & mocks
-  guards/                   # (oxy-guards) Workspace-wide source/manifest guard tests; test-only
+  tooling/test-utils/       # (oxy-test-utils) Fixtures & mocks
+  tooling/guards/           # (oxy-guards) Workspace-wide source/manifest guard tests; test-only
   agentic/
     core/ runtime/ pipeline/ analytics/ automation/ airway/
     connector/ http/ llm/ semantic/ ports/   # see crates/agentic/CLAUDE.md for layering
@@ -100,7 +102,7 @@ sdk/cli/skills/             # THE Oxy platform skills — published to oxy-hq/sk
 ```
 
 Many crates carry their own `CLAUDE.md` — all `agentic-*`, `authz`, `cameras/core`,
-`integration/unifi`, `infrastructure/app-core`, plus the largest (`core`). Read the local one first.
+`integration/unifi`, `infrastructure/app-core`, plus the largest (`composition/config-loader`). Read the local one first.
 
 ## Build & Test
 
@@ -140,7 +142,7 @@ tests share one binary per crate. So scope down, always:
 
 Integration tests live in **grouped** binaries, and this is workspace-wide: **every crate
 with integration tests runs a single `tests/integration/` group**. The workspace-wide source
-and manifest guards are the test-only `oxy-guards` crate's (`crates/guards`). Add a new case as a `mod`
+and manifest guards are the test-only `oxy-guards` crate's (`crates/tooling/guards`). Add a new case as a `mod`
 inside the matching group — **a new top-level `tests/*.rs` adds a whole new link to every
 full run.** A module is not a target, so run one with
 `--test <group> -E 'test(<module>)'`.
@@ -277,7 +279,7 @@ and CI fails if it grows. Where the code is right and the rule is not, say so at
 - **Org data never goes in Oxy's Postgres, and its shape picks the store.** Facts and history →
   the workspace's Airhouse (`ctx.airhouse`); records an app edits → org OLTP (`ctx.oltp`); files →
   `ctx.storage`; customer warehouses are read-only. Every table a migrator creates must be placed in
-  `crates/workspace-runtime/tests/integration/data_placement.rs`, which fails the build otherwise. Invoke the
+  `crates/composition/workspace-runtime/tests/integration/data_placement.rs`, which fails the build otherwise. Invoke the
   `oxy-data-placement` skill; rule and backlog: `internal-docs/data-placement.md`.
 
 ## Authorization
@@ -289,7 +291,7 @@ Every authorization decision goes through **`oxy-authz`** (`crates/kernel/authz`
 
 - **Never decide access by hand.** No `matches!(role, Owner | Admin)` in a handler, no
   reading `OXY_OWNER` / the `app_admins` table. Take a `role_guards::*` extractor (there
-  are 9), or call `oxy_access::enforce_guard(..)`. `crates/guards/tests/integration/authz_boundaries.rs`
+  are 9), or call `oxy_access::enforce_guard(..)`. `crates/tooling/guards/tests/integration/authz_boundaries.rs`
   **fails the build** otherwise — its allowlist is a backlog, not an exemption list.
 - **Platform standing** (`is_owner` / `is_app_admin`) is read **only** by
   `oxy_access::globals`: one door for a decision, one for a flag to display.

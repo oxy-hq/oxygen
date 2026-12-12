@@ -256,7 +256,7 @@ mod tests {
             .expect("the workspace root is above this crate")
             .join("crates");
         let mut roots = vec![
-            crates.join("workspace-runtime/src"),
+            crates.join("composition/workspace-runtime/src"),
             crates.join("server/src"),
         ];
         let mut dirs = Vec::new();

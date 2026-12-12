@@ -43,7 +43,7 @@ workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 # per test database, as oxy-server does at boot.
 oxy-platform = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
-# database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
+# database harness (`crates/tooling/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
 agentic-pipeline = { workspace = true }      # the harness runs the domains' migrators
 migration = { workspace = true }

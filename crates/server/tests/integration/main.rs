@@ -18,13 +18,13 @@
 //! template database and the stray-database sweep), so `.config/nextest.toml`
 //! puts this binary in `db-per-test`.
 
-#[path = "../../../test-utils/harness/mod.rs"]
+#[path = "../../../tooling/test-utils/harness/mod.rs"]
 mod common;
-#[path = "../../../test-utils/harness/durable_run_queue.rs"]
+#[path = "../../../tooling/test-utils/harness/durable_run_queue.rs"]
 mod durable_run_queue;
 #[path = "../../../notifications/api/tests/integration/notification_categories/fixture.rs"]
 mod notification_fixture;
-#[path = "../../../test-utils/harness/oltp_fx.rs"]
+#[path = "../../../tooling/test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;
 #[path = "../../../tenancy/api-operating-graph/tests/integration/operating_graph_fixture.rs"]
 mod operating_graph_fixture;
@@ -152,17 +152,17 @@ mod requester_contexts {
     pub(crate) use oxy_server::surface_contexts::threads::*;
 }
 #[cfg(feature = "dev-tools")]
-#[path = "../../../test-utils/harness/custom_apps/custom_app_functions_fixture.rs"]
+#[path = "../../../tooling/test-utils/harness/custom_apps/custom_app_functions_fixture.rs"]
 #[allow(dead_code)]
 mod custom_app_functions_fixture;
-#[path = "../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../tooling/test-utils/harness/no_compiles.rs"]
 #[allow(dead_code)]
 mod no_compiles;
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../tooling/test-utils/harness/no_monitoring.rs"]
 #[allow(dead_code)]
 mod no_monitoring;
 #[cfg(feature = "dev-tools")]
-#[path = "../../../test-utils/harness/unconfigured_preview_airhouse.rs"]
+#[path = "../../../tooling/test-utils/harness/unconfigured_preview_airhouse.rs"]
 #[allow(dead_code)]
 mod unconfigured_preview_airhouse;
 // The fixture's serve router mounts `crate::serve_state()`, as in its own group.
@@ -176,7 +176,7 @@ pub(crate) use custom_app_functions_fixture::{
 #[allow(dead_code)]
 mod custom_app_agent_ask_caller_fixture;
 #[cfg(feature = "dev-tools")]
-#[path = "../../../test-utils/harness/custom_apps/custom_app_procedure_run_fixture.rs"]
+#[path = "../../../tooling/test-utils/harness/custom_apps/custom_app_procedure_run_fixture.rs"]
 #[allow(dead_code)]
 mod custom_app_procedure_run_fixture;
 // Its halves that name the agent piece's handlers and executor (domain CA3).
@@ -184,17 +184,17 @@ mod custom_app_procedure_run_fixture;
 #[allow(dead_code)]
 mod custom_app_procedure_run_replica;
 #[cfg(feature = "dev-tools")]
-#[path = "../../../test-utils/harness/custom_apps/staging_agent_ask_fixture.rs"]
+#[path = "../../../tooling/test-utils/harness/custom_apps/staging_agent_ask_fixture.rs"]
 #[allow(dead_code)]
 mod staging_agent_ask_fixture;
 // The promote checks' cases' fixtures (domain CA3), and the names they and
 // `sandbox_agent_token`'s fixture reach them by in their own group.
 #[cfg(feature = "dev-tools")]
-#[path = "../../../test-utils/harness/custom_apps/promote_checks_fixture.rs"]
+#[path = "../../../tooling/test-utils/harness/custom_apps/promote_checks_fixture.rs"]
 #[allow(dead_code)]
 mod promote_checks_fixture;
 #[cfg(feature = "dev-tools")]
-#[path = "../../../test-utils/harness/custom_apps/sandbox_agent_token_fixture.rs"]
+#[path = "../../../tooling/test-utils/harness/custom_apps/sandbox_agent_token_fixture.rs"]
 #[allow(dead_code)]
 mod sandbox_agent_token_fixture;
 #[cfg(feature = "dev-tools")]

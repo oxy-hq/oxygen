@@ -46,7 +46,7 @@ expensive to retrofit under load.
   `try_send` onto the bounded queue in `custom_apps_usage_queue`; a full queue drops and
   counts, never blocks. Do not add a `tokio::spawn` or a DB read to the page-load tail.
 
-## Data plane — `custom-apps/api-agent/src/data_plane/{query,semantic_query}.rs`, `workspace-runtime/src/result_cache.rs`
+## Data plane — `custom-apps/api-agent/src/data_plane/{query,semantic_query}.rs`, `composition/workspace-runtime/src/result_cache.rs`
 
 - **Short-TTL result cache, keyed by `project_id` FIRST.** The cache key is
   `(project_id, namespace, database, sql)`. `project_id` is the multi-tenant

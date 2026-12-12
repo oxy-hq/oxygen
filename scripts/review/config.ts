@@ -78,7 +78,7 @@ export const ROADMAP: RoadmapConfig = {
   productPaths: ["crates/**", "web-app/src/**", "sdk/**"],
   exemptPaths: [
     "crates/workspace-hack/**",
-    "crates/test-utils/**",
+    "crates/tooling/test-utils/**",
     "crates/infrastructure/telemetry/**",
     "**/tests/**",
     "**/test/**",
@@ -387,7 +387,7 @@ export const LENSES: readonly Lens[] = [
       ...SERVER,
       "crates/agentic/**",
       "crates/infrastructure/airconductor/**",
-      "crates/commands/src/workspace_creator.rs"
+      "crates/composition/commands/src/workspace_creator.rs"
     ]
   },
   {

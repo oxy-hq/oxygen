@@ -106,9 +106,9 @@ post-rule = "skip-rules"
 # The shared DB test harness is a plain directory no crate compiles: every
 # integration group below `#[path]`-includes it (decompose HAR moved it here
 # from oxy-app's `tests/common`), so the graph sees none of them. Keep this list
-# in step with the includers (`grep -rl test-utils/harness crates/*/tests`).
+# in step with the includers (`grep -rl tooling/test-utils/harness crates/*/tests`).
 [[determinator.path-rule]]
-globs = ["crates/test-utils/harness/**"]
+globs = ["crates/tooling/test-utils/harness/**"]
 mark-changed = [
   "oxy-server",
   "oxy-api-admin",
@@ -166,7 +166,7 @@ mark-changed = ["oxy-server"]
 post-rule = "skip-rules"
 
 # The demo workspace is compiled into oxy-commands through a symlink the graph
-# cannot see: crates/commands/demo_project (the workspace creator's
+# cannot see: crates/composition/commands/demo_project (the workspace creator's
 # include_dir!, from oxy-project until domain S7-1). Without this rule a demo
 # edit selected the whole workspace (PR #3824); with it, oxy-commands and its
 # dependents (oxy-server among them).

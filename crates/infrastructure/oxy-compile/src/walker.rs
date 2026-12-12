@@ -385,7 +385,7 @@ impl Walk<'_> {
         }
         // Don't include test files that mirror an extension —
         // `foo.agent.test.yml` is NOT a real `.agentic.yml`.
-        // Same idea as `crates/core/src/config/storage.rs:421`.
+        // Same idea as `crates/composition/config-loader/src/config/storage.rs:421`.
         //
         // Matched against the FILE NAME only, deliberately: a real
         // `orders.view.yml` under `semantics/v1.test.cases/` is a view. The
@@ -456,7 +456,7 @@ fn dropped(rel_path: &str, reason: &str) {
 /// Checked against every path component, at any depth — a `sub/target/` or
 /// `sub/build/` is a build directory wherever it sits, not just at the
 /// workspace root. This is the single definition of "a path the workspace
-/// does not enumerate": `crates/core/src/config/storage.rs` (the working-copy
+/// does not enumerate": `crates/composition/config-loader/src/config/storage.rs` (the working-copy
 /// arm) calls this same function rather than keeping its own skip list, so a
 /// world (or any other kind) does not exist on one arm and not the other
 /// depending on which instance answered. Matches the any-depth skip
@@ -525,7 +525,7 @@ mod tests {
         write(root, "modeling/proj/models/foo.sql", "SELECT 1");
         // noise nested below the root — must be skipped at any depth, not
         // just as a root prefix (the mismatch this skip predicate exists to
-        // avoid: `crates/core/src/config/storage.rs` calls the same function).
+        // avoid: `crates/composition/config-loader/src/config/storage.rs` calls the same function).
         write(root, "build/nested.simulation.yml", "name: nested");
         write(root, "sub/target/deep.simulation.yml", "name: deep");
         // The any-depth rule reaches EVERY kind, not just Simulation, and that

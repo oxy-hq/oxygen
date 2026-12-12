@@ -136,7 +136,7 @@ oxy-config-loader = { workspace = true }
 # takes. Tests only since domain wave S6: `src/` asks through the host's ports
 # (`oxy_compile::CompileHost`), which oxy-server wires.
 oxy-compile-runtime = { workspace = true }
-# The shared test harness (`#[path]`-included from crates/test-utils/harness) runs
+# The shared test harness (`#[path]`-included from crates/tooling/test-utils/harness) runs
 # the cameras migrator on each fresh database.
 oxy-cameras = { workspace = true }
 # The tests' driver ports over the pipeline (`PipelineDrivers`), as `oxy-server`
@@ -163,7 +163,7 @@ tower = { workspace = true, features = ["util"] }
 # except where listed.
 oxy-server = { path = "../../server", default-features = false, features = ["dev-tools"] }
 # The integration tests reuse the shared harness (`#[path]`-included from
-# crates/test-utils/harness), which clones a per-run template database and needs
+# crates/tooling/test-utils/harness), which clones a per-run template database and needs
 # every migrator `Schema::All` can apply.
 oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
 tokio = { workspace = true, features = ["test-util"] }

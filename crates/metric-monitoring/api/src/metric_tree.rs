@@ -676,16 +676,16 @@ mod tests {
     /// workspace (oxy-hq/oxygen#878). `load_layer_sync` is gone, but
     /// `config_manager.semantics_scan_path()` is still one autocomplete away,
     /// and it compiles fine — it just fails in cloud. So guard the shape, in
-    /// the spirit of `crates/guards/tests/integration/authz_boundaries.rs`.
+    /// the spirit of `crates/tooling/guards/tests/integration/authz_boundaries.rs`.
     #[test]
     fn handlers_never_scan_the_working_copy() {
         // The scan resolution these handlers call (`resolve_scan`) lives in the
         // shared core in `oxy-workspace-runtime` (`oxy-app`'s until
         // 2026-11-22), so the guard reads it too.
-        let core = include_str!("../../../workspace-runtime/src/metric_tree_exec.rs");
+        let core = include_str!("../../../composition/workspace-runtime/src/metric_tree_exec.rs");
         assert!(
             !core.contains("semantics_scan_path"),
-            "workspace-runtime/src/metric_tree_exec.rs must resolve the scan root via \
+            "composition/workspace-runtime/src/metric_tree_exec.rs must resolve the scan root via \
              resolve_query_scan_source (compile boundary first)"
         );
         // Since domain S3-2 the handlers reach it through the metric-executor

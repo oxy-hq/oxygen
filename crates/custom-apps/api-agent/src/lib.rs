@@ -540,7 +540,7 @@ mod compression_tests {
 }
 
 #[cfg(test)]
-#[path = "../../../test-utils/harness/durable_run_queue.rs"]
+#[path = "../../../tooling/test-utils/harness/durable_run_queue.rs"]
 mod durable_run_queue;
 
 /// The shared in-source DB harness (`oxy_test_utils::db`), for the automation run's

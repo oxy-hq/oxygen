@@ -7,15 +7,15 @@
 //! `oxy-api-custom-apps`' group, which reaches this crate through `oxy-server`'s
 //! door (`oxy_server::custom_apps_publish_door`), never a dependency.
 
-#[path = "../../../../test-utils/harness/mod.rs"]
+#[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
 
 /// The seeding and pointer helpers the app-environment tests share, under the
 /// name `oxy-api-custom-apps`' group gives them.
-#[path = "../../../../test-utils/harness/custom_apps/app_environments_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/app_environments_fixture.rs"]
 mod app_environments;
 /// The publish entry points over the seam's publisher.
-#[path = "../../../../test-utils/harness/custom_apps/publishing_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/publishing_fixture.rs"]
 mod publishing;
 
 mod app_events_schemas;

@@ -1,6 +1,6 @@
 //! Guard: a `reqwest::Client` is constructed in one place, `oxy_http`.
 //!
-//! Same shape as `crates/guards/tests/integration/authz_boundaries.rs`: a workspace-wide
+//! Same shape as `crates/tooling/guards/tests/integration/authz_boundaries.rs`: a workspace-wide
 //! walk, a list of banned shapes, and an `ALLOWED` backlog whose every entry
 //! must still be needed. The walk reads the tree from the workspace root (found
 //! by walking up to `Cargo.lock`), skips test code — `tests/` directories, `*_tests.rs` /

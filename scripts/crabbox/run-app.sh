@@ -7,7 +7,7 @@ OXY=$PWD/target/debug/oxy
 [ -x "$OXY" ] || { echo "missing $OXY; run build-app.sh first" >&2; exit 1; }
 phase() { echo "==> $1 (elapsed ${SECONDS}s)"; }
 
-# --- Postgres 18 on 127.0.0.1:15432 (same container as crates/commands/src/docker.rs) ---
+# --- Postgres 18 on 127.0.0.1:15432 (same container as crates/composition/commands/src/docker.rs) ---
 # `sudo docker`: the docker group is not active in the current SSH session.
 phase "postgres"
 if ! sudo docker ps --format '{{.Names}}' | grep -qx oxy-postgres; then

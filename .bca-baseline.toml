@@ -2401,7 +2401,7 @@ metric = "abc"
 value = 52.1344415909483
 
 [[entry]]
-path = "crates/commands/src/local_seed.rs"
+path = "crates/composition/commands/src/local_seed.rs"
 qualified = "ensure_local_org_seeded"
 metric = "abc"
 value = 74.30343195303969
@@ -3739,7 +3739,7 @@ metric = "abc"
 value = 41.97618372363071
 
 [[entry]]
-path = "crates/test-utils/harness/custom_apps/custom_app_functions_fixture.rs"
+path = "crates/tooling/test-utils/harness/custom_apps/custom_app_functions_fixture.rs"
 qualified = "publish_build"
 metric = "nargs"
 value = 6.0
@@ -3925,7 +3925,7 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/test-utils/harness/custom_apps/staging_homes_fixture.rs"
+path = "crates/tooling/test-utils/harness/custom_apps/staging_homes_fixture.rs"
 qualified = "host_in"
 metric = "nargs"
 value = 6.0
@@ -5779,7 +5779,7 @@ metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/compile-runtime/src/compiled_reader.rs"
+path = "crates/composition/compile-runtime/src/compiled_reader.rs"
 qualified = "open_compiled_revision"
 metric = "cyclomatic"
 value = 17.0
@@ -6403,109 +6403,109 @@ metric = "abc"
 value = 40.69397989875161
 
 [[entry]]
-path = "crates/compile-runtime/src/git/mod.rs"
+path = "crates/composition/compile-runtime/src/git/mod.rs"
 qualified = "CompileGitError::code"
 metric = "cyclomatic"
 value = 21.0
 
 [[entry]]
-path = "crates/compile-runtime/src/git/task.rs"
+path = "crates/composition/compile-runtime/src/git/task.rs"
 qualified = "enqueue"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/compile-runtime/src/oltp.rs"
+path = "crates/composition/compile-runtime/src/oltp.rs"
 qualified = "settle_deferred_promotion"
 metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/compile-runtime/src/reconcile/check.rs"
+path = "crates/composition/compile-runtime/src/reconcile/check.rs"
 qualified = "check"
 metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/compile-runtime/src/reconcile/enqueue.rs"
+path = "crates/composition/compile-runtime/src/reconcile/enqueue.rs"
 qualified = "enqueue_compile_deduped_as"
 metric = "abc"
 value = 79.328431221095
 
 [[entry]]
-path = "crates/compile-runtime/src/reconcile/enqueue.rs"
+path = "crates/composition/compile-runtime/src/reconcile/enqueue.rs"
 qualified = "enqueue_compile_deduped_as"
 metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/compile-runtime/src/reconcile/enqueue.rs"
+path = "crates/composition/compile-runtime/src/reconcile/enqueue.rs"
 qualified = "enqueue_compile_deduped_as"
 metric = "cyclomatic"
 value = 26.0
 
 [[entry]]
-path = "crates/compile-runtime/src/reconcile/enqueue.rs"
+path = "crates/composition/compile-runtime/src/reconcile/enqueue.rs"
 qualified = "enqueue_compile_deduped_as"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/compile-runtime/src/reconcile/env_pins.rs"
+path = "crates/composition/compile-runtime/src/reconcile/env_pins.rs"
 qualified = "write_pin"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/compile-runtime/src/request/enqueue_task.rs"
+path = "crates/composition/compile-runtime/src/request/enqueue_task.rs"
 qualified = "enqueue_compile_task"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/compile-runtime/src/worker.rs"
+path = "crates/composition/compile-runtime/src/worker.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 773.0
 
 [[entry]]
-path = "crates/compile-runtime/src/worker.rs"
+path = "crates/composition/compile-runtime/src/worker.rs"
 qualified = "drive"
 metric = "abc"
 value = 62.75348595894893
 
 [[entry]]
-path = "crates/compile-runtime/src/worker.rs"
+path = "crates/composition/compile-runtime/src/worker.rs"
 qualified = "drive"
 metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "crates/compile-runtime/src/worker.rs"
+path = "crates/composition/compile-runtime/src/worker.rs"
 qualified = "drive"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/core/src/config/manager.rs"
+path = "crates/composition/config-loader/src/config/manager.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1199.0
 
 [[entry]]
-path = "crates/core/src/config/manager.rs"
+path = "crates/composition/config-loader/src/config/manager.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1773.0
 
 [[entry]]
-path = "crates/core/src/config/manager.rs"
+path = "crates/composition/config-loader/src/config/manager.rs"
 qualified = "ConfigManager<S>"
 metric = "nom"
 value = 43.0
 
 [[entry]]
-path = "crates/core/src/config/manager.rs"
+path = "crates/composition/config-loader/src/config/manager.rs"
 qualified = "ConfigManager<S>"
 metric = "wmc"
 value = 126.0
@@ -6547,19 +6547,19 @@ metric = "cyclomatic"
 value = 22.0
 
 [[entry]]
-path = "crates/core/src/config/scan.rs"
+path = "crates/composition/config-loader/src/config/scan.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1155.0
 
 [[entry]]
-path = "crates/core/src/config/scan.rs"
+path = "crates/composition/config-loader/src/config/scan.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1748.0
 
 [[entry]]
-path = "crates/core/src/config/scan.rs"
+path = "crates/composition/config-loader/src/config/scan.rs"
 qualified = "materialise_agent_context"
 metric = "abc"
 value = 49.52776998815917
@@ -6583,25 +6583,25 @@ metric = "cognitive"
 value = 39.0
 
 [[entry]]
-path = "crates/core/src/config/storage.rs"
+path = "crates/composition/config-loader/src/config/storage.rs"
 qualified = "FsStorage"
 metric = "nom"
 value = 37.0
 
 [[entry]]
-path = "crates/core/src/config/storage.rs"
+path = "crates/composition/config-loader/src/config/storage.rs"
 qualified = "FsStorage"
 metric = "wmc"
 value = 71.0
 
 [[entry]]
-path = "crates/commands/src/docker.rs"
+path = "crates/composition/commands/src/docker.rs"
 qualified = "wait_for_postgres_ready"
 metric = "cognitive"
 value = 29.0
 
 [[entry]]
-path = "crates/commands/src/docker/ownership.rs"
+path = "crates/composition/commands/src/docker/ownership.rs"
 qualified = "code"
 metric = "cognitive"
 value = 16.0
@@ -6847,7 +6847,7 @@ metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/result_cache.rs"
+path = "crates/composition/workspace-runtime/src/result_cache.rs"
 qualified = "put_with_ttl"
 metric = "nargs"
 value = 6.0
@@ -7093,61 +7093,61 @@ metric = "abc"
 value = 71.58212067269312
 
 [[entry]]
-path = "crates/guards/tests/integration/app_scope_boundary.rs"
+path = "crates/tooling/guards/tests/integration/app_scope_boundary.rs"
 qualified = "every_org_scoped_route_resolves_to_a_fenced_handler"
 metric = "abc"
 value = 67.48333127521195
 
 [[entry]]
-path = "crates/guards/tests/integration/app_scope_boundary.rs"
+path = "crates/tooling/guards/tests/integration/app_scope_boundary.rs"
 qualified = "every_org_scoped_route_resolves_to_a_fenced_handler"
 metric = "cognitive"
 value = 35.0
 
 [[entry]]
-path = "crates/guards/tests/integration/app_scope_boundary.rs"
+path = "crates/tooling/guards/tests/integration/app_scope_boundary.rs"
 qualified = "every_org_scoped_route_resolves_to_a_fenced_handler"
 metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/guards/tests/integration/compiled_reader_is_not_a_back_door.rs"
+path = "crates/tooling/guards/tests/integration/compiled_reader_is_not_a_back_door.rs"
 qualified = "source_files"
 metric = "abc"
 value = 102.45974819410792
 
 [[entry]]
-path = "crates/guards/tests/integration/env_reads/scan.rs"
+path = "crates/tooling/guards/tests/integration/env_reads/scan.rs"
 qualified = "lex"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/guards/tests/integration/sentry_hub_scan.rs"
+path = "crates/tooling/guards/tests/integration/sentry_hub_scan.rs"
 qualified = "fn_items"
 metric = "cognitive"
 value = 20.0
 
 [[entry]]
-path = "crates/guards/tests/integration/sentry_hub_scan.rs"
+path = "crates/tooling/guards/tests/integration/sentry_hub_scan.rs"
 qualified = "server_sources"
 metric = "abc"
 value = 46.04345773288535
 
 [[entry]]
-path = "crates/guards/tests/integration/undeclared_mounts_stay_diskless.rs"
+path = "crates/tooling/guards/tests/integration/undeclared_mounts_stay_diskless.rs"
 qualified = "the_crates_mounted_without_a_declaration_never_touch_the_working_copy"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/guards/tests/integration/workspace_path_backdoor.rs"
+path = "crates/tooling/guards/tests/integration/workspace_path_backdoor.rs"
 qualified = "nothing_new_resolves_a_workspace_path_by_hand"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/guards/tests/integration/workspace_path_escape_hatch.rs"
+path = "crates/tooling/guards/tests/integration/workspace_path_escape_hatch.rs"
 qualified = "server_files"
 metric = "abc"
 value = 54.08326913195984
@@ -8161,7 +8161,7 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/compile-runtime/src/preagg_promote.rs"
+path = "crates/composition/compile-runtime/src/preagg_promote.rs"
 qualified = "nudge_after_promote"
 metric = "cyclomatic"
 value = 18.0
@@ -8347,31 +8347,31 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/commands/src/serve/listen.rs"
+path = "crates/composition/commands/src/serve/listen.rs"
 qualified = "serve_application"
 metric = "abc"
 value = 67.56478372643548
 
 [[entry]]
-path = "crates/commands/src/serve/listen.rs"
+path = "crates/composition/commands/src/serve/listen.rs"
 qualified = "serve_application"
 metric = "cognitive"
 value = 31.0
 
 [[entry]]
-path = "crates/commands/src/serve/listen.rs"
+path = "crates/composition/commands/src/serve/listen.rs"
 qualified = "serve_application"
 metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/commands/src/serve.rs"
+path = "crates/composition/commands/src/serve.rs"
 qualified = "start_server_and_web_app"
 metric = "abc"
 value = 95.60334722173695
 
 [[entry]]
-path = "crates/commands/src/serve.rs"
+path = "crates/composition/commands/src/serve.rs"
 qualified = "start_server_and_web_app"
 metric = "cognitive"
 value = 24.0
@@ -8383,43 +8383,43 @@ metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/commands/src/worker.rs"
+path = "crates/composition/commands/src/worker.rs"
 qualified = "run_worker"
 metric = "abc"
 value = 93.1074647920348
 
 [[entry]]
-path = "crates/commands/src/dev/seed/seed.rs"
+path = "crates/composition/commands/src/dev/seed/seed.rs"
 qualified = "bind_org_admin_emails"
 metric = "abc"
 value = 40.13726448077895
 
 [[entry]]
-path = "crates/commands/src/dev/seed/seed.rs"
+path = "crates/composition/commands/src/dev/seed/seed.rs"
 qualified = "ensure_demo_workspace"
 metric = "abc"
 value = 43.3358973600409
 
 [[entry]]
-path = "crates/commands/src/dev/seed/seed_partners.rs"
+path = "crates/composition/commands/src/dev/seed/seed_partners.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 794.0
 
 [[entry]]
-path = "crates/commands/src/dev/seed/seed_partners.rs"
+path = "crates/composition/commands/src/dev/seed/seed_partners.rs"
 qualified = "ensure_workspace"
 metric = "abc"
 value = 50.457903246171455
 
 [[entry]]
-path = "crates/commands/src/dev/seed/seed_platform_grants.rs"
+path = "crates/composition/commands/src/dev/seed/seed_platform_grants.rs"
 qualified = "upsert_grant"
 metric = "abc"
 value = 45.05552130427524
 
 [[entry]]
-path = "crates/commands/src/dev/seed/seed_threads/mod.rs"
+path = "crates/composition/commands/src/dev/seed/seed_threads/mod.rs"
 qualified = "ensure_thread"
 metric = "abc"
 value = 77.34339015067803
@@ -8431,13 +8431,13 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1019.0
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1618.0
@@ -8449,61 +8449,61 @@ metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "recover_all_workspaces"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "recover_local"
 metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "run_recovery"
 metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "spawn_latency_worker"
 metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "spawn_recovery"
 metric = "abc"
 value = 48.2078831727758
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "tick_cloud"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "tick_cloud"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/commands/src/drivers/recovery.rs"
+path = "crates/composition/commands/src/drivers/recovery.rs"
 qualified = "tick_local"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/commands/src/workspace_creator.rs"
+path = "crates/composition/commands/src/workspace_creator.rs"
 qualified = "copy_airhouse_demo_dir"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/commands/src/workspace_creator.rs"
+path = "crates/composition/commands/src/workspace_creator.rs"
 qualified = "copy_embedded_dir_recursive_skip"
 metric = "cognitive"
 value = 17.0
@@ -8851,7 +8851,7 @@ metric = "abc"
 value = 52.478567053607705
 
 [[entry]]
-path = "crates/test-utils/harness/compile_from_git_support.rs"
+path = "crates/tooling/test-utils/harness/compile_from_git_support.rs"
 qualified = "seed_workspace"
 metric = "abc"
 value = 49.09175083453431
@@ -8905,289 +8905,289 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/airhouse_pool.rs"
+path = "crates/composition/workspace-runtime/src/airhouse_pool.rs"
 qualified = "reclaim_unused_permits"
 metric = "cognitive"
 value = 26.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/connector.rs"
+path = "crates/composition/workspace-runtime/src/connector.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 781.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/connector.rs"
+path = "crates/composition/workspace-runtime/src/connector.rs"
 qualified = "try_database_to_connector_config"
 metric = "abc"
 value = 176.71728834497208
 
 [[entry]]
-path = "crates/workspace-runtime/src/connector.rs"
+path = "crates/composition/workspace-runtime/src/connector.rs"
 qualified = "try_database_to_connector_config"
 metric = "cognitive"
 value = 41.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/connector.rs"
+path = "crates/composition/workspace-runtime/src/connector.rs"
 qualified = "try_database_to_connector_config"
 metric = "cyclomatic"
 value = 45.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/connector/unheld_callers_guard.rs"
+path = "crates/composition/workspace-runtime/src/connector/unheld_callers_guard.rs"
 qualified = "only_the_project_context_names_an_unheld_connector_door"
 metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1357.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1857.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "OxyMetricTreeRunner"
 metric = "nom"
 value = 44.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "OxyMetricTreeRunner::run_explain"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "OxyMetricTreeRunner::run_time_series"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "build_drill_query_executor"
 metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "build_drill_query_executor::<anon@L1015>"
 metric = "abc"
 value = 73.13685801290619
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "build_query_executor"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "build_query_executor::<anon@L816>"
 metric = "abc"
 value = 65.89385403814228
 
 [[entry]]
-path = "crates/workspace-runtime/src/metric_tree_runner.rs"
+path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
 qualified = "make_runner"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/preagg_workspace.rs"
+path = "crates/composition/workspace-runtime/src/preagg_workspace.rs"
 qualified = "seed_promoted_workspace"
 metric = "abc"
 value = 68.18357573492314
 
 [[entry]]
-path = "crates/workspace-runtime/src/preview_ctx/airhouse_writes.rs"
+path = "crates/composition/workspace-runtime/src/preview_ctx/airhouse_writes.rs"
 qualified = "PreviewAirhouse::review"
 metric = "abc"
 value = 40.47221268969612
 
 [[entry]]
-path = "crates/workspace-runtime/src/project_ctx.rs"
+path = "crates/composition/workspace-runtime/src/project_ctx.rs"
 qualified = "resolve_model_impl"
 metric = "cognitive"
 value = 22.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/project_ctx.rs"
+path = "crates/composition/workspace-runtime/src/project_ctx.rs"
 qualified = "resolve_model_impl"
 metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
+path = "crates/composition/workspace-runtime/src/request/workspace_context.rs"
 qualified = "resolve_effective_role"
 metric = "abc"
 value = 56.10704055642215
 
 [[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
+path = "crates/composition/workspace-runtime/src/request/workspace_context.rs"
 qualified = "try_attach_workspace_manager"
 metric = "abc"
 value = 64.41273166075166
 
 [[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
+path = "crates/composition/workspace-runtime/src/request/workspace_context.rs"
 qualified = "try_attach_workspace_manager"
 metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
+path = "crates/composition/workspace-runtime/src/request/workspace_context.rs"
 qualified = "workspace_middleware"
 metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/request/workspace_context.rs"
+path = "crates/composition/workspace-runtime/src/request/workspace_context.rs"
 qualified = "workspace_middleware"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/typed_stream.rs"
+path = "crates/composition/workspace-runtime/src/typed_stream.rs"
 qualified = "build_column_array"
 metric = "abc"
 value = 92.33634170791044
 
 [[entry]]
-path = "crates/workspace-runtime/src/typed_stream.rs"
+path = "crates/composition/workspace-runtime/src/typed_stream.rs"
 qualified = "build_column_array"
 metric = "cognitive"
 value = 53.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/typed_stream.rs"
+path = "crates/composition/workspace-runtime/src/typed_stream.rs"
 qualified = "build_column_array"
 metric = "cyclomatic"
 value = 58.0
 
 [[entry]]
-path = "crates/workspace-runtime/src/typed_stream.rs"
+path = "crates/composition/workspace-runtime/src/typed_stream.rs"
 qualified = "typed_stream_to_parquet"
 metric = "abc"
 value = 60.149812967290266
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_broker_preview.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_broker_preview.rs"
 qualified = "mount_mint"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_lifecycle.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_lifecycle.rs"
 qualified = "full_lifecycle_provision_to_deprovision"
 metric = "abc"
 value = 114.58621208504974
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_lifecycle.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_lifecycle.rs"
 qualified = "seed_user_workspace_with_role"
 metric = "abc"
 value = 56.444663166680336
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_provisioner.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_provisioner.rs"
 qualified = "a_deleted_workspaces_tenant_is_removed_from_airhouse"
 metric = "abc"
 value = 48.507731342539614
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_provisioner.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_provisioner.rs"
 qualified = "a_tenant_another_workspace_uses_outlives_the_first_delete"
 metric = "abc"
 value = 42.579337712087536
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_provisioner.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_provisioner.rs"
 qualified = "concurrent_provisions_of_one_workspace_mint_one_service_account"
 metric = "abc"
 value = 60.876925020897694
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_provisioner.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_provisioner.rs"
 qualified = "provision_recreates_when_remote_missing"
 metric = "abc"
 value = 45.5411901469428
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_provisioner.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_provisioner.rs"
 qualified = "provision_revokes_orphan_sa_and_remints"
 metric = "abc"
 value = 48.05205510693585
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_provisioner.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_provisioner.rs"
 qualified = "provision_skips_sa_path_when_local_has_sa_fields"
 metric = "abc"
 value = 40.19950248448356
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airhouse_provisioner.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airhouse_provisioner.rs"
 qualified = "rotate_service_account_swaps_id_and_bearer"
 metric = "abc"
 value = 42.95346318982906
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/airway_compile_boundary.rs"
+path = "crates/composition/workspace-runtime/tests/integration/airway_compile_boundary.rs"
 qualified = "seed_promoted_workspace"
 metric = "abc"
 value = 78.23042886243178
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/authz_loader_differential.rs"
+path = "crates/composition/workspace-runtime/tests/integration/authz_loader_differential.rs"
 qualified = "loader_separates_managed_orgs_from_the_develop_apps_data_plane"
 metric = "abc"
 value = 41.60528812542944
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/compile_push.rs"
+path = "crates/composition/workspace-runtime/tests/integration/compile_push.rs"
 qualified = "a_retried_commit_compile_does_not_take_over_from_one_that_started_after_it_was_asked_for"
 metric = "abc"
 value = 40.792156108742276
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/compiled_reader_semantic.rs"
+path = "crates/composition/workspace-runtime/tests/integration/compiled_reader_semantic.rs"
 qualified = "seed_promoted_workspace"
 metric = "abc"
 value = 85.21150157109074
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/factory_access.rs"
+path = "crates/composition/workspace-runtime/tests/integration/factory_access.rs"
 qualified = "app"
 metric = "abc"
 value = 49.040799340956916
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/migration_rollback_safety.rs"
+path = "crates/composition/workspace-runtime/tests/integration/migration_rollback_safety.rs"
 qualified = "losses"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/oltp_branches.rs"
+path = "crates/composition/workspace-runtime/tests/integration/oltp_branches.rs"
 qualified = "app_with_ledger"
 metric = "abc"
 value = 46.04345773288535
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/oltp_branches_guards.rs"
+path = "crates/composition/workspace-runtime/tests/integration/oltp_branches_guards.rs"
 qualified = "an_env_cut_is_not_current_once_its_row_is_re_cut"
 metric = "abc"
 value = 70.60453243241541
 
 [[entry]]
-path = "crates/workspace-runtime/tests/integration/preagg_promote_nudge.rs"
+path = "crates/composition/workspace-runtime/tests/integration/preagg_promote_nudge.rs"
 qualified = "promote_revision"
 metric = "abc"
 value = 44.181444068749045

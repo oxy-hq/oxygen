@@ -7,7 +7,7 @@
 //! sweep). Like `oxy-api-frontline`'s, they need nextest's process-per-test
 //! mode; `.config/nextest.toml` puts this binary in `db-per-test`.
 
-#[path = "../../../../test-utils/harness/mod.rs"]
+#[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
 
 mod admin_factory_access;
@@ -21,9 +21,9 @@ mod org_default_workspace;
 mod org_invitations;
 mod workspace_repository_columns;
 
-#[path = "../../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_compiles.rs"]
 mod no_compiles;
-#[path = "../../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

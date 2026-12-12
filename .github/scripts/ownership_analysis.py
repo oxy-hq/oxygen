@@ -42,6 +42,12 @@ EMAIL2PERSON = {e: p for p, v in PEOPLE.items() for e in v["emails"]}
 # Several prefixes MAY share one friendly name (an area whose files don't sit
 # under a single directory): touches aggregate and the report prints one row.
 AREAS = [
+    # Phase D wave 4c (crates/composition/, crates/tooling/): the same areas at their
+    # new paths, ahead of the other waves' blocks and the flat paths below.
+    ("crates/composition/compile-runtime/src/preagg_promote.rs",      "Pre-aggregation runtime"),
+    ("crates/composition/compile-runtime",                            "Compile boundary"),
+    ("crates/composition/workspace-runtime/src/metric_tree_exec.rs",  "Metric tree & anomaly monitoring"),
+    ("crates/composition/workspace-runtime",                          "Workspace runtime"),
     # Phase D wave 4b (infrastructure crates into crates/infrastructure/): the same
     # areas at their new paths, ahead of the flat paths below for the same reason.
     ("crates/infrastructure/oltp",                         "OLTP (per-org Postgres)"),

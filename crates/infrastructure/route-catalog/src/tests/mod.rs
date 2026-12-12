@@ -229,7 +229,7 @@ const UNSCANNED_ROUTE_FILES: &[&str] = &[
     // A test-only fixture router mirroring the `/customer-apps` serve mount,
     // `#[path]`-included by integration groups (it left `api-custom-apps`'
     // tests dir, which the walk skips, for the shared harness). Not a product mount.
-    "crates/test-utils/harness/custom_apps/custom_app_functions_fixture.rs",
+    "crates/tooling/test-utils/harness/custom_apps/custom_app_functions_fixture.rs",
     // Mounts the SwaggerUI tree at the top level, outside `/api` —
     // deliberately out of scope (see module docs).
     "crates/server/src/commands/serve.rs",
@@ -240,7 +240,7 @@ const UNSCANNED_ROUTE_FILES: &[&str] = &[
     // `oxy-commands`' since domain G-root-a part 2 (audit B7; was
     // `crates/server/src/worker_health.rs`), with the `/metrics` route built
     // by `oxy-server`'s worker host (`WorkerComposition::metrics_router`).
-    "crates/commands/src/worker/health.rs",
+    "crates/composition/commands/src/worker/health.rs",
     "crates/server/src/commands/worker.rs",
     // The `OXY_METRICS_PORT` surface on serve/ide: `/metrics`, on its own
     // listener rather than the product router. Not an API route and

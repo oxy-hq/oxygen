@@ -93,7 +93,7 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
   `request_principal`). **`CredentialContext::with_service_standing` is a door:** its
   standing is the platform standing a configured service is authorized with. It is public
   only because its one caller, `crates/identity/authn/src/token/service.rs`, is another crate; the
-  `caller_has_pinned_constructors` guard (`crates/guards`) pins that file as its only caller.
+  `caller_has_pinned_constructors` guard (`crates/tooling/guards`) pins that file as its only caller.
 - **Request principal** (`src/principal/request_principal.rs`, domain S5) — the `Principal`
   trait (user id, label, `caller_parts`), implemented here for `AuthenticatedUser` (orphan
   rule; `oxy-authn` until Q1 P5) and by `oxy-surface-core` for `RequestActor`, and
@@ -258,8 +258,8 @@ legacy oracle, which is what caught every real bug.
 | --- | --- |
 | `crates/kernel/authz` unit tests (41) | the model's own arithmetic |
 | `oxy_access::differential` | the ring agrees with the shipped guard across the caller-shape space |
-| `crates/workspace-runtime/tests/integration/authz_loader_differential.rs` | the **real loader** against seeded rows (needs `OXY_DATABASE_URL`; skips without) |
-| `crates/guards/tests/integration/authz_boundaries.rs` | nothing outside the allowlist decides access by hand |
+| `crates/composition/workspace-runtime/tests/integration/authz_loader_differential.rs` | the **real loader** against seeded rows (needs `OXY_DATABASE_URL`; skips without) |
+| `crates/tooling/guards/tests/integration/authz_boundaries.rs` | nothing outside the allowlist decides access by hand |
 
 The unit differential hand-builds facts, so it tests an *assumption* about the loader; the
 seeded suite is what tests the loader. Don't drop a fail-safe on the strength of the

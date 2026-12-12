@@ -4,7 +4,7 @@
 //! [`write_grant`] decides and writes. The order here is the control: the caller's own
 //! standing is loaded BEFORE the transaction opens, the incoming `(role, scope)` is
 //! authorized next, and only then does the transaction lock and authorize the row it
-//! would overwrite. `crates/guards/tests/integration/app_scope_boundary.rs` pins each of
+//! would overwrite. `crates/tooling/guards/tests/integration/app_scope_boundary.rs` pins each of
 //! those steps per function, so a step moved out of its function fails there.
 
 use axum::http::StatusCode;

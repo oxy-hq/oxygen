@@ -253,7 +253,7 @@ crates/infrastructure/oxy-compile/                 @luong-komorebi @NTtanh
 # out of crates/app/src/server/compile_{git,oltp,config_gate,maintenance},
 # compile_request (as `request`), compile_reconcile (as `reconcile`) and
 # compile_worker (as `worker`) on 2026-11-22.
-crates/compile-runtime/                            @luong-komorebi @NTtanh
+crates/composition/compile-runtime/                            @luong-komorebi @NTtanh
 crates/infrastructure/app-core/                    @luong-komorebi @haitrr
 # The host dispatch (`oxy-host-dispatch`), out of crates/app-core/ in depth D5.
 crates/infrastructure/host-dispatch/               @luong-komorebi @haitrr
@@ -275,7 +275,7 @@ crates/infrastructure/host-dispatch/               @luong-komorebi @haitrr
 # and workspace_extractor.rs, server/factory_access/ and the preview read-only
 # adapter (server/previews/read_only.rs). preagg_executor.rs went on up into
 # crates/api-semantic/ in depth E2 (2026-11-29), under that crate's owners.
-crates/workspace-runtime/                          @luong-komorebi @NTtanh
+crates/composition/workspace-runtime/                          @luong-komorebi @NTtanh
 # The shared request extractors over what the workspace middleware leaves on a
 # request, out of workspace-runtime's `request` in domain S3 (decision B).
 crates/infrastructure/workspace-request/           @luong-komorebi @NTtanh
@@ -387,7 +387,7 @@ crates/metric-monitoring/core/                          @haitrr @luong-komorebi
 # runner (and went down into the workspace runtime with it on 2026-11-22, W2;
 # this row, after the crate's, keeps its owners).
 crates/metric-monitoring/api/                      @haitrr @NTtanh
-crates/workspace-runtime/src/metric_tree_exec.rs   @haitrr @NTtanh
+crates/composition/workspace-runtime/src/metric_tree_exec.rs   @haitrr @NTtanh
 # metric_tree.rs's domain half, lowered into the domain crate: same owners.
 crates/metric-monitoring/core/src/metric_tree_scenario.rs  @haitrr @NTtanh
 crates/metric-monitoring/api/src/metric_anomalies/  @haitrr @luong-komorebi
@@ -490,7 +490,7 @@ crates/agentic/automation-api/                     @hotay @luong-komorebi
 # oxy-llm itself was folded away in depth G1 (wave G): its config schema is
 # `oxy-config`'s `llm` module, its key validation `oxy-api-tenancy`'s
 # `llm_key_validation.rs`; both stay with this pair. The rest of `crates/kernel/config/`
-# is unowned like `crates/core`, which it came out of.
+# is unowned like `crates/composition/config-loader`, which it came out of.
 crates/agentic/llm/                                @hotay @luong-komorebi
 crates/kernel/config/src/llm/                             @hotay @luong-komorebi
 crates/tenancy/api/src/llm_key_validation.rs       @hotay @luong-komorebi
@@ -594,10 +594,10 @@ sdk/typescript/src/theme/                          @NTtanh @luong-komorebi
 
 # Deliberately UNOWNED — shared, no single reviewer (gating them would stall
 # everyone; the highest-volume committer only appears to "lead" them):
-#   crates/core, crates/kernel/config (but its llm/ above), crates/kernel/shared, crates/kernel/entity, crates/infrastructure/migration,
-#   crates/test-utils/harness (the shared DB test harness, oxy-app's unowned
+#   crates/composition/config-loader, crates/kernel/config (but its llm/ above), crates/kernel/shared, crates/kernel/entity, crates/infrastructure/migration,
+#   crates/tooling/test-utils/harness (the shared DB test harness, oxy-app's unowned
 #   tests/common until decompose HAR),
-#   crates/guards (the workspace-wide guard tests, oxy-app's unowned
+#   crates/tooling/guards (the workspace-wide guard tests, oxy-app's unowned
 #   tests/{authz,platform,routing} scans until decompose GRD),
 #   web-app/src/{components,hooks,services,types,libs,stores},
 #   web-app/src/pages/{thread,chat}.
@@ -640,7 +640,7 @@ crates/server/src/drivers/                         @luong-komorebi @NTtanh
 # Their loops (recovery, the drive policy, run retention, the preview step) went
 # on down into oxy-commands on 2026-12-01 (domain G-root-a), with the local-mode
 # and demo seeds; the drivers' owners keep them.
-crates/commands/                                   @luong-komorebi @NTtanh
+crates/composition/commands/                                   @luong-komorebi @NTtanh
 # The surfaces' route-role tests, moved up from their crates on 2026-11-23
 # (decompose TR): route classification, so the router's owners; onboarding's
 # keeps the owner its old path had.

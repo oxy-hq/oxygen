@@ -677,7 +677,7 @@ why = "crates/infrastructure/semantic (oxy-airlayer-compat) is the sole member t
 name = "workspace-runtime-names-no-oxy"
 from = "workspace_runtime"
 forbid_crates = ["oxy-config-loader"]
-why = "The workspace runtime reads a workspace through the oxy_config::workspace_source ports and opens one through the host's WorkspaceOpener (depth G5b); oxy, the adapter behind those ports, is a dev-dependency for its tests only (crates/workspace-runtime/CLAUDE.md)."
+why = "The workspace runtime reads a workspace through the oxy_config::workspace_source ports and opens one through the host's WorkspaceOpener (depth G5b); oxy, the adapter behind those ports, is a dev-dependency for its tests only (crates/composition/workspace-runtime/CLAUDE.md)."
 
 [[rules]]
 name = "config-adapter-names-no-domain"

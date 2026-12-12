@@ -9,7 +9,7 @@
 pub use oxy_sql_rules::preview_sql::*;
 
 /// The variable [`cow_max_rows`] reads, spelled here so the env-read guard
-/// (`crates/guards/tests/integration/env_reads`) sees the read in this file;
+/// (`crates/tooling/guards/tests/integration/env_reads`) sees the read in this file;
 /// `preview_cow_var_is_the_contracts` holds it equal to the contract's
 /// [`COW_MAX_ROWS_VAR`].
 const COW_MAX_ROWS_ENV: &str = "OXY_PREVIEW_COW_MAX_ROWS";

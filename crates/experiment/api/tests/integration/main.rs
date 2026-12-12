@@ -24,7 +24,7 @@
 // same limit, for the same reason, as this crate's own lib.
 #![recursion_limit = "256"]
 
-#[path = "../../../../test-utils/harness/mod.rs"]
+#[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
 
 mod experiment_pricing;
@@ -36,9 +36,9 @@ mod simulation_lifecycle;
 mod simulation_router;
 mod simulation_routes;
 
-#[path = "../../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_compiles.rs"]
 mod no_compiles;
-#[path = "../../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

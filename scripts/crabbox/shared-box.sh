@@ -446,7 +446,7 @@ warm_once() {
 #     session directory moves the directory's mtime); for a fresh unit nothing reads it, and its name
 #     (rustc's StableCrateId) cannot be tied to a unit's hash. Each warm at a new main makes new ones
 #     (build/oxy-server had 53 hashes, incremental/ 15 oxy_server-* of about 200 MB each). Names are not
-#     unique per target: the `oxy` lib (crates/core) and the `oxy` bin (crates/server) share one, every
+#     unique per target: the `oxy` lib (crates/composition/config-loader) and the `oxy` bin (crates/server) share one, every
 #     build script is `build_script_build`, every integration test binary `integration`. So per name, as
 #     pack-cache.sh prunes: count the workspace targets with that name (cargo metadata --no-deps; a lib or
 #     bin twice, for its test build), and always keep that many newest directories. Beyond those, one goes

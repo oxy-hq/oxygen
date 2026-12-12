@@ -8,7 +8,7 @@
 //! They need nextest's process-per-test mode; `.config/nextest.toml` puts this
 //! binary in `db-per-test`.
 
-#[path = "../../../../test-utils/harness/mod.rs"]
+#[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
 
 mod admin_staff_scope;

@@ -599,10 +599,10 @@ pub fn background() -> Vec<BackgroundSeam> {
 }
 
 #[cfg(test)]
-#[path = "../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../tooling/test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[cfg(test)]
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[cfg(test)]
 #[path = "../../../server/src/workspace_ports.rs"]

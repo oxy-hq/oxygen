@@ -11,7 +11,7 @@ crates/infrastructure/airhouse
 crates/infrastructure/oltp
 crates/kernel/sql-rules
 crates/agentic/connector
-crates/workspace-runtime
+crates/composition/workspace-runtime
 # The custom-apps crates, all in one folder since the phase-D move
 # (crates/custom-apps/<role>). `*` is fnmatch here and crosses `/`, so this line
 # covers that whole folder, contracts included. `oxy-guards`' custom_apps checks it.

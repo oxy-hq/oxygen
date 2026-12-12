@@ -1,6 +1,6 @@
 //! The `oxy_example` fixture automations parse as the server runs them.
 //!
-//! Ported from `crates/core/tests/integration/semantic_variables.rs` and the
+//! Ported from `crates/composition/config-loader/tests/integration/semantic_variables.rs` and the
 //! parse half of `crates/app/tests/platform/run.rs`'s automation case, which
 //! spawned `oxy run` and asserted stderr held no parse failure ("Failed to
 //! deserialize", "missing field", "invalid type", "Invalid variable"). `oxy run`

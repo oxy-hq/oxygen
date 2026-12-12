@@ -67,7 +67,7 @@ tower = { workspace = true, features = ["util"] }
 # tree via jsonwebtoken's `aws_lc_rs` backend.
 aws-lc-rs = { workspace = true }
 # The DB-backed integration tests reuse the shared harness (`#[path]`-included
-# from crates/test-utils/harness), which clones a per-run template database and
+# from crates/tooling/test-utils/harness), which clones a per-run template database and
 # needs every migrator `Schema::All` can apply — same list as oxy-api-frontline.
 migration = { workspace = true }
 airhouse = { workspace = true }

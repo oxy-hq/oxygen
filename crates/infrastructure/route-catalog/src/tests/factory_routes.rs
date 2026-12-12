@@ -79,7 +79,7 @@ fn every_workspace_route_is_on_one_of_the_two_lists() {
         unlisted.is_empty(),
         "these workspace routes are on neither Factory list — put each on CUSTOMER (a \
          surface a customer reaches calls it) or FACTORY (it authors or operates the \
-         workspace) in `crates/workspace-runtime/src/request/factory_access/routes.rs`:\n  {}",
+         workspace) in `crates/composition/workspace-runtime/src/request/factory_access/routes.rs`:\n  {}",
         unlisted.join("\n  ")
     );
     assert!(

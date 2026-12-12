@@ -23,7 +23,7 @@
 /// state is tracked across lines, since `serve.rs` has messages that open on one
 /// line and carry `postgresql://…` on the next. Assumes what holds for the files
 /// scanned here: no block comments and no raw string ending in a backslash. Twin
-/// of `code` in `crates/commands/src/docker/ownership.rs`.
+/// of `code` in `crates/composition/commands/src/docker/ownership.rs`.
 fn code(src: &str) -> String {
     let chars: Vec<char> = src.chars().collect();
     let mut out = String::with_capacity(src.len());
@@ -100,11 +100,11 @@ const SERVE_SOURCES: [(&str, &str); 3] = [
     ("serve.rs", include_str!("serve.rs")),
     (
         "oxy-commands' serve.rs",
-        include_str!("../../../commands/src/serve.rs"),
+        include_str!("../../../composition/commands/src/serve.rs"),
     ),
     (
         "oxy-commands' serve/listen.rs",
-        include_str!("../../../commands/src/serve/listen.rs"),
+        include_str!("../../../composition/commands/src/serve/listen.rs"),
     ),
 ];
 
@@ -126,7 +126,9 @@ fn serve_never_removes_containers_by_name() {
 
 #[test]
 fn shutdown_still_removes_the_containers_this_process_created() {
-    let serve = code(include_str!("../../../commands/src/serve/listen.rs"));
+    let serve = code(include_str!(
+        "../../../composition/commands/src/serve/listen.rs"
+    ));
     assert!(
         fn_body(&serve, "create_shutdown_signal")
             .contains("docker::cleanup_owned_containers().await"),

@@ -4,7 +4,7 @@
 //! file so `oxy-server`'s group, which includes fixtures that publish, can
 //! include it too.
 
-#[path = "../../../../test-utils/harness/custom_apps/publishing_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/publishing_fixture.rs"]
 mod fixture;
 #[allow(unused_imports)]
 pub(crate) use fixture::{publish, publish_to};

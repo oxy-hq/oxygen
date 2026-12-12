@@ -356,10 +356,10 @@ impl DecisionRuns for Runs {
 #[allow(dead_code)]
 mod decision_ports;
 #[cfg(test)]
-#[path = "../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../tooling/test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[cfg(test)]
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[cfg(test)]
 #[path = "../tests/integration/no_runtime.rs"]

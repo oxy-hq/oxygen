@@ -4,7 +4,7 @@
 A test that starts a container and is killed (Ctrl-C, a nextest timeout, a
 crashed slot) never removes it. Left alone, a stopped one is worse than dead
 weight: testcontainers' reuse lookup used to adopt any of them as a Postgres
-(see crates/test-utils/src/containers/mod.rs), so leftovers broke the next run.
+(see crates/tooling/test-utils/src/containers/mod.rs), so leftovers broke the next run.
 
 What this does, in order:
 

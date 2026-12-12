@@ -60,7 +60,7 @@ use oxy_oltp::sql::{PgSqlExecutor, TenantSqlExecutor};
 /// for good. `just oltp-test-db` stands the :15433 cluster up; CI runs the
 /// `oltp-postgres` service on the same port and credentials.
 ///
-/// The platform fixture is the deliberate exception. `crates/workspace-runtime/
+/// The platform fixture is the deliberate exception. `crates/composition/workspace-runtime/
 /// tests/integration/oltp_provisioner.rs` provisions through the real `OltpProvisioner`, so its
 /// databases ARE `oxy_org_*` — it must stay on the control-plane cluster
 /// (`OXY_DATABASE_URL`), because pointing it at :15433 would trip THIS suite's

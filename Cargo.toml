@@ -1,6 +1,6 @@
 [workspace]
 members = [
-  "crates/guards",
+  "crates/tooling/guards",
   "crates/server",
   "crates/access/api",
   "crates/billing/api",
@@ -26,10 +26,10 @@ members = [
   "crates/identity/core",
   "crates/billing/core",
   "crates/semantic-model/core",
-  "crates/workspace-runtime",
+  "crates/composition/workspace-runtime",
   "crates/infrastructure/workspace-request",
   "crates/infrastructure/exec-types",
-  "crates/compile-runtime",
+  "crates/composition/compile-runtime",
   "crates/previews/core",
   "crates/infrastructure/feature-flags",
   "crates/custom-apps/core",
@@ -64,9 +64,9 @@ members = [
   "crates/identity/authn",
   "crates/kernel/authz",
   "crates/access/core",
-  "crates/commands",
+  "crates/composition/commands",
   "crates/cameras/core",
-  "crates/core",
+  "crates/composition/config-loader",
   "crates/decision/core",
   "crates/decision/wire",
   "crates/kernel/entity",
@@ -90,7 +90,7 @@ members = [
   "crates/kernel/simulation",
   "crates/slack/core",
   "crates/slack/contracts",
-  "crates/test-utils",
+  "crates/tooling/test-utils",
   "crates/world-model/core",
   "crates/kernel/config",
   "crates/infrastructure/semantic",
@@ -149,7 +149,7 @@ airhouse = { path = "crates/infrastructure/airhouse" }
 entity = { path = "crates/kernel/entity" }
 migration = { path = "crates/infrastructure/migration" }
 omni = { path = "crates/integration/omni" }
-oxy-config-loader = { path = "crates/core" }
+oxy-config-loader = { path = "crates/composition/config-loader" }
 oxy-airlayer-compat = { path = "crates/infrastructure/semantic" }
 oxy-airconductor = { path = "crates/infrastructure/airconductor/queue" }
 oxy-airconductor-worker = { path = "crates/infrastructure/airconductor/worker" }
@@ -163,10 +163,10 @@ oxy-tenancy = { path = "crates/tenancy/core" }
 oxy-identity = { path = "crates/identity/core" }
 oxy-usage-report = { path = "crates/billing/core" }
 oxy-preagg = { path = "crates/semantic-model/core" }
-oxy-workspace-runtime = { path = "crates/workspace-runtime" }
+oxy-workspace-runtime = { path = "crates/composition/workspace-runtime" }
 oxy-workspace-request = { path = "crates/infrastructure/workspace-request" }
 oxy-exec-types = { path = "crates/infrastructure/exec-types" }
-oxy-compile-runtime = { path = "crates/compile-runtime" }
+oxy-compile-runtime = { path = "crates/composition/compile-runtime" }
 oxy-previews = { path = "crates/previews/core" }
 oxy-feature-flags = { path = "crates/infrastructure/feature-flags" }
 oxy-custom-apps = { path = "crates/custom-apps/core" }
@@ -199,7 +199,7 @@ oxy-semantic = { path = "crates/kernel/semantic" }
 oxy-shared = { path = "crates/kernel/shared" }
 oxy-sql-rules = { path = "crates/kernel/sql-rules" }
 oxy-workspace-health = { path = "crates/workspace-health/core" }
-oxy-test-utils = { path = "crates/test-utils" }
+oxy-test-utils = { path = "crates/tooling/test-utils" }
 oxy-unifi = { path = "crates/integration/unifi" }
 oxy-world-model = { path = "crates/world-model/core" }
 

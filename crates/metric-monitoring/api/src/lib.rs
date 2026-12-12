@@ -373,7 +373,7 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "../../../test-utils/harness/durable_run_queue.rs"]
+#[path = "../../../tooling/test-utils/harness/durable_run_queue.rs"]
 mod durable_run_queue;
 
 #[cfg(test)]

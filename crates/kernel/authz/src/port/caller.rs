@@ -26,7 +26,7 @@
 //! projection lives in another crate: a caller built from invented parts holds
 //! whatever standing the parts claim, as a [`Caller::without_credential`] built
 //! for someone else always could. Never build one to stand in for a requester.
-//! `crates/guards/tests/integration/caller_has_pinned_constructors.rs` pins
+//! `crates/tooling/guards/tests/integration/caller_has_pinned_constructors.rs` pins
 //! the files that call it.
 
 use super::org_context::OrgMembership;

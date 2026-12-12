@@ -182,7 +182,7 @@ oxy-route-catalog = { path = "../infrastructure/route-catalog" }
 # host), and the demo seed (`dev::seed`, `dev-tools`).
 # default-features off so this crate's `dev-tools` is the one switch for the
 # seed (the release build leaves it off).
-oxy-commands = { path = "../commands", default-features = false }
+oxy-commands = { path = "../composition/commands", default-features = false }
 # The one-shot commands (`src/cli`, up from oxy-app in decompose CLI,
 # 2026-11-25), in every build: `oxy compile` (`oxy-compile`), `oxy migrate`
 # (every migrator: `migration`; the advisory lock's own connection and its
@@ -319,7 +319,7 @@ sentry = { workspace = true, features = ["test"] }
 # The API-token suite (`tests/integration/token_auth`) drives the served flat
 # tree, this crate's routes and the surfaces' together, which only this crate can
 # compose. It reuses the shared harness (`#[path]`-included from
-# crates/test-utils/harness), which clones a per-run template database and needs
+# crates/tooling/test-utils/harness), which clones a per-run template database and needs
 # every migrator `Schema::All` can apply — the same list as oxy-api-tenancy.
 # (`token_auth` and `operating_graph_surfaces` name `oxy_authz`'s
 # `EffectiveWorkspaceRole` and `Caller` at their owner, the key a test inserts;

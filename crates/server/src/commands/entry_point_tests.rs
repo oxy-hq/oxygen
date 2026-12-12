@@ -21,8 +21,8 @@
 /// The bodies of `oxy serve` and `oxy worker`, `oxy-commands`' since domain
 /// G-root-a part 2 (audit B7). Each reaches `finalize` through its host's
 /// `finalize_observability`, which [`HOST_FINALIZES`] pins to the real call.
-const SERVE_BODY: &str = include_str!("../../../commands/src/serve.rs");
-const WORKER_BODY: &str = include_str!("../../../commands/src/worker.rs");
+const SERVE_BODY: &str = include_str!("../../../composition/commands/src/serve.rs");
+const WORKER_BODY: &str = include_str!("../../../composition/commands/src/worker.rs");
 
 /// The server commands, and where each one's boot reaches `finalize`.
 ///

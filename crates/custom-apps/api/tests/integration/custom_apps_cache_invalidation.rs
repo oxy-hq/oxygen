@@ -170,7 +170,7 @@ const DELEGATED: &[(&str, &str, &str)] = &[(
 /// `oxy-server`'s `dev/seed/` directory in decompose SD (2026-11-24), and on
 /// down into `oxy-commands`' `dev/seed/` in domain G-root-a (2026-12-01).
 const SEED_PREFIXES: &[&str] = &[
-    "commands/src/dev/seed/",
+    "composition/commands/src/dev/seed/",
     "custom-apps/seed/src/seed_apps.rs",
 ];
 

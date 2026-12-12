@@ -210,7 +210,7 @@ die()  { printf '\033[31mfatal:\033[0m %s\n' "$1" >&2; exit 2; }
 #
 # `does not have` is not an arbitrary substring: it is the exact, tested
 # phrase `ResolveWorkspaceFile`'s no-disk arm returns
-# (crates/core/src/config/manager.rs:157-158, asserted verbatim by
+# (crates/composition/config-loader/src/config/manager.rs:157-158, asserted verbatim by
 # `a_read_only_manager_without_the_files_says_so` in the same file) — the
 # single choke point every one of these routes' disk resolution goes
 # through. But NOT every route puts that message in the HTTP body: reading

@@ -69,7 +69,7 @@ oxy-observability = { workspace = true }  # the metric-usage port the test hosts
 oxy-feature-flags = { workspace = true }  # the flags port the test hosts carry (`workspace_ports`)
 agentic-connector = { workspace = true }    # the real workspace ports the test hosts carry
 # The integration group (`tests/integration/`) reuses the shared per-test
-# database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
+# database harness (`crates/tooling/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
 agentic-runtime = { workspace = true }
 oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)

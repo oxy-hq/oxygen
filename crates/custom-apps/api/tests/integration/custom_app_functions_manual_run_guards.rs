@@ -30,7 +30,7 @@
 //! Matching is on source with whole-line comments dropped, all whitespace
 //! removed and trailing commas before `)` folded away: reformatting passes, and a
 //! comment naming a symbol cannot satisfy an assertion (the failure
-//! `crates/guards/tests/integration/app_scope_boundary.rs` documents).
+//! `crates/tooling/guards/tests/integration/app_scope_boundary.rs` documents).
 
 use crate::common::read_repo_file;
 use crate::custom_app_functions_manual_run::{
@@ -316,7 +316,8 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
          belong to `custom_apps_seams::outer`, which the assertion above pins"
     );
 
-    let copy = code("crates/test-utils/harness/custom_apps/custom_app_functions_fixture.rs");
+    let copy =
+        code("crates/tooling/test-utils/harness/custom_apps/custom_app_functions_fixture.rs");
     assert!(
         fn_body(&copy, "serve_router").contains(
             ".route(\"/customer-apps/{*path}\",any(custom_apps_serve::serve_dispatch)).with_state(crate::serve_state())"
@@ -327,7 +328,8 @@ fn the_serve_mount_the_functions_fixture_copies_still_matches_production() {
     // `serve_state()` itself is in the functions fixture since depth E6 (5/5),
     // which `main.rs` re-exports at `crate::serve_state` (so does `oxy-server`'s
     // group, which includes the fixture too).
-    let tests = code("crates/test-utils/harness/custom_apps/custom_app_functions_fixture.rs");
+    let tests =
+        code("crates/tooling/test-utils/harness/custom_apps/custom_app_functions_fixture.rs");
     assert!(
         fn_body(&tests, "serve_state").contains("invoker:function_invoker(query_executor()),"),
         "the tests' `serve_state()` no longer carries the `DataPlaneQueryExecutor` production \

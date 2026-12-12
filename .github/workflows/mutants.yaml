@@ -16,7 +16,7 @@ on:
       - "crates/infrastructure/oltp/src/**"
       - "crates/kernel/sql-rules/src/**"
       - "crates/agentic/connector/src/**"
-      - "crates/workspace-runtime/src/**"
+      - "crates/composition/workspace-runtime/src/**"
       # The custom-apps folder (phase D). `*` does not cross `/` here (it does
       # in the scope file); oxy-guards' custom_apps checks both.
       - "crates/custom-apps/*/src/**"

@@ -8,7 +8,7 @@
 //! authorization guards read through (domain wave D).
 //!
 //! Test crates `#[path]`-include this file (as they include
-//! `test-utils/harness/no_compiles.rs`), so the hosts and states a test builds
+//! `tooling/test-utils/harness/no_compiles.rs`), so the hosts and states a test builds
 //! carry the same real ports production does: the opener builds the same
 //! `WorkspaceManager` the middleware always built, and the pool is `oxy`'s one
 //! process-wide pool, never a second one.

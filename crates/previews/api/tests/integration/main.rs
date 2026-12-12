@@ -17,17 +17,17 @@
 //! `oxy-app`'s `platform` group by path, for the compile console's cases
 //! (admin split, PR 6).
 
-#[path = "../../../../test-utils/harness/mod.rs"]
+#[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
-#[path = "../../../../test-utils/harness/durable_run_queue.rs"]
+#[path = "../../../../tooling/test-utils/harness/durable_run_queue.rs"]
 mod durable_run_queue;
 
 // Shared with `oxy-app`'s tests, which use more of each than
 // `previews_from_git` does.
-#[path = "../../../../test-utils/harness/compile_from_git_support.rs"]
+#[path = "../../../../tooling/test-utils/harness/compile_from_git_support.rs"]
 #[allow(dead_code)]
 mod compile_from_git_support;
-#[path = "../../../../test-utils/harness/compile_request_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/compile_request_fixture.rs"]
 #[allow(dead_code)]
 mod compile_request_fixture;
 
@@ -109,7 +109,7 @@ mod workspace_previews_serving;
 #[path = "../../../../server/src/compile_dispatcher.rs"]
 mod compile_dispatcher;
 
-#[path = "../../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

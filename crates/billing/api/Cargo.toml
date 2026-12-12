@@ -57,7 +57,7 @@ tower = { workspace = true, features = ["util"] }
 tokio = { workspace = true, features = ["test-util"] }
 # The usage report's database cases (moved from oxy-app's `platform` group
 # with the surface, admin split PR 8b) reuse the shared per-test harness
-# (`#[path]`-included from crates/test-utils/harness), which clones a per-run
+# (`#[path]`-included from crates/tooling/test-utils/harness), which clones a per-run
 # template database and needs every migrator `Schema::All` can apply — the
 # same list as oxy-api-admin.
 migration = { workspace = true }

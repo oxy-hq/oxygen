@@ -169,7 +169,7 @@ What follows from it:
 
 A fully isolated stack (its own Postgres and Airhouse) needs `oxy start` to take a container
 name prefix and ports, which it does not yet: its container names and ports are fixed in
-`crates/commands/src/docker*.rs`, and the seed's Airhouse tenants and OLTP org databases
+`crates/composition/commands/src/docker*.rs`, and the seed's Airhouse tenants and OLTP org databases
 are named from fixed seeded ids, so two control planes cannot share one cluster.
 
 ### By hand

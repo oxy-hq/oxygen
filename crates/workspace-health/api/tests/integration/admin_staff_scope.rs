@@ -15,7 +15,7 @@ use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use serde_json::json;
 use uuid::Uuid;
 
-#[path = "../../../../test-utils/harness/admin_staff_scope_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/admin_staff_scope_fixture.rs"]
 #[allow(dead_code)]
 mod fixture;
 use fixture::{Reply, reply, scope_of, world};

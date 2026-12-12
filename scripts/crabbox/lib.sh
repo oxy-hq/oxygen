@@ -227,11 +227,11 @@ CRABBOX_SUBNETS=${CRABBOX_SUBNETS:-subnet-05e80759530c4e4ba subnet-02cdf4b6cb081
 #                                          m7gd.2xl  m8gd.2xl  m9gd.2xl  c9gd.4xl
 #   vCPU / GiB                             8 / 32    8 / 32    8 / 32    16 / 32
 #   first build after restore (71 crates)  192 s     161 s     90 s      95 s
-#   edit in crates/core (14 crates)        12.3 s    9.1 s     6.1 s     5.2 s
+#   edit in crates/composition/config-loader (14 crates)        12.3 s    9.1 s     6.1 s     5.2 s
 #   cargo check -p oxy-server from nothing 245 s     189 s     119 s     118 s
 # One build gains nothing from 16 vCPUs; they pay only when several builds run at once, which is why
 # `large` exists (the box rjust shares between worktrees: 3 build slots, shared-box.sh "BUILD SLOTS").
-# small (m9gd.xlarge, 4 vCPU, 16 GiB), measured 2026-12-04 with the app and Postgres running: edit in crates/core
+# small (m9gd.xlarge, 4 vCPU, 16 GiB), measured 2026-12-04 with the app and Postgres running: edit in crates/composition/config-loader
 # 8.5 s, in crates/kernel/shared 18.5 s, cargo test -p oxy-authn 5.7 s, a dev-profile oxy-server build from nothing
 # 9 min 21 s; peak memory 6.3 GiB of 15.6 (sampled every second), no swap, nothing killed. Not measured: release
 # builds, several builds at once (CI found 16 GiB too little for its Rust jobs).

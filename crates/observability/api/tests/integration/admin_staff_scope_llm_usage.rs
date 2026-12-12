@@ -10,7 +10,7 @@ use sea_orm::DatabaseConnection;
 use serde_json::json;
 use uuid::Uuid;
 
-#[path = "../../../../test-utils/harness/admin_staff_scope_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/admin_staff_scope_fixture.rs"]
 #[allow(dead_code)]
 pub(crate) mod fixture;
 use fixture::{reply, scope_of, world};

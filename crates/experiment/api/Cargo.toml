@@ -76,7 +76,7 @@ agentic-pipeline = { workspace = true }
 # The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
 oxy-compile-runtime = { workspace = true }
 # The integration group (`tests/integration/`) reuses the shared per-test
-# database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
+# database harness (`crates/tooling/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
 agentic-runtime = { workspace = true }       # the harness runs the runtime migrator
 oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)

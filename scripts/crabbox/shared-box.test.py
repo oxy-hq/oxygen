@@ -182,7 +182,7 @@ def stub_bin(tmp, stubs):
 class Sweep(unittest.TestCase):
     """shared-box.sh "the sweep": what a warm build did not use goes; everything it used stays."""
     STAMP, OLD, NEW = 1_000_000, 900_000, 1_100_000
-    # Two targets share the name oxy, a lib (crates/core) and a bin (crates/server); each counts twice for its
+    # Two targets share the name oxy, a lib (crates/composition/config-loader) and a bin (crates/server); each counts twice for its
     # test build, so oxy has 4 live directories and oxy_server 2.
     META = {"packages": [
         {"targets": [{"name": "oxy-server", "kind": ["lib"]}, {"name": "oxy", "kind": ["bin"]},

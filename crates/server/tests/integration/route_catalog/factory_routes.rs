@@ -129,7 +129,7 @@ fn every_customer_route_is_served_by_a_serve_pod() {
         "these routes are on CUSTOMER but only the Factory pod serves them, so a \
          customer's page needs the Factory. Make the handler read the compiled \
          revision and declare it FleetOk, or, if it authors the workspace, move it \
-         to FACTORY in `crates/workspace-runtime/src/request/factory_access/routes.rs`:\n  {}",
+         to FACTORY in `crates/composition/workspace-runtime/src/request/factory_access/routes.rs`:\n  {}",
         on_the_factory.join("\n  ")
     );
 }

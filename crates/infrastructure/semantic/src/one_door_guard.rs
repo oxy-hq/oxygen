@@ -7,7 +7,7 @@
 //! biggest layers. Nothing in the type system stops the next handler doing it
 //! again. This does.
 //!
-//! Same shape as `crates/guards/tests/integration/compiled_reader_is_not_a_back_door.rs`: a
+//! Same shape as `crates/tooling/guards/tests/integration/compiled_reader_is_not_a_back_door.rs`: a
 //! source scan with an allowlist where each entry carries its reason, and where
 //! a STALE entry fails too — otherwise the list only grows and stops meaning
 //! anything.
@@ -85,14 +85,14 @@ const ALLOWED: &[(&str, &str)] = &[
          every rollup in the workspace.",
     ),
     (
-        "crates/workspace-runtime/src/metric_tree_runner.rs",
+        "crates/composition/workspace-runtime/src/metric_tree_runner.rs",
         "The opportunity drill installs synthetic `__drill__` measures into a \
          `SharedLayer` mid-run and the executor must see them, so this engine \
          is rebuilt per query on purpose. A frozen snapshot would reject a \
          measure it never saw.",
     ),
     (
-        "crates/workspace-runtime/src/metric_tree_exec.rs",
+        "crates/composition/workspace-runtime/src/metric_tree_exec.rs",
         "`build_engine`, the metric tree's per-request engine. Its callers \
          (`oxy-api-metric-monitoring`'s handlers) build from a layer the \
          request owns: `post_opportunity` runs `augment_layer_for_opportunity` \
@@ -154,7 +154,7 @@ const ALLOWED: &[(&str, &str)] = &[
          from live connectors rather than config.",
     ),
     (
-        "crates/compile-runtime/src/semantic_check.rs",
+        "crates/composition/compile-runtime/src/semantic_check.rs",
         "The compile-time semantic gate builds a revision that is not promoted \
          yet, once per compile and off the request path. Caching it under the \
          revision would pin an engine for a revision the gate may refuse.",

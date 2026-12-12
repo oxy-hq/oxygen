@@ -414,7 +414,7 @@ def _self_test_affected() -> int:
     root = repo_root(Path.cwd())
     cases = [
         ("crates/server is oxy-server", cargo_package(root, "crates/server/src/main.rs") == "oxy-server"),
-        ("crates/core is oxy-config-loader", cargo_package(root, "crates/core/src/lib.rs") == "oxy-config-loader"),
+        ("crates/composition/config-loader is oxy-config-loader", cargo_package(root, "crates/composition/config-loader/src/lib.rs") == "oxy-config-loader"),
         ("a nested module resolves to its crate", cargo_package(root, "crates/kernel/authz/src/lib.rs") == "oxy-authz"),
         ("a non-crate path has no package", cargo_package(root, "internal-docs/README.md") is None),
         (
@@ -423,7 +423,7 @@ def _self_test_affected() -> int:
         ),
         (
             "two crates earn two runs, never --workspace",
-            affected(root, ["crates/kernel/authz/src/lib.rs", "crates/core/src/lib.rs"])
+            affected(root, ["crates/kernel/authz/src/lib.rs", "crates/composition/config-loader/src/lib.rs"])
             == ["cargo-package oxy-authz", "cargo-package oxy-config-loader"],
         ),
         (
@@ -441,7 +441,7 @@ def _self_test_affected() -> int:
             "every package name is a bare identifier the caller can validate",
             all(
                 line.removeprefix("cargo-package ").replace("-", "").replace("_", "").isalnum()
-                for line in affected(root, ["crates/kernel/authz/src/lib.rs", "crates/core/src/lib.rs"])
+                for line in affected(root, ["crates/kernel/authz/src/lib.rs", "crates/composition/config-loader/src/lib.rs"])
             ),
         ),
         ("a docs-only diff earns nothing", affected(root, ["internal-docs/x.md"]) == []),

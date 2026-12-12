@@ -12,7 +12,7 @@ use oxy_authz::AuthenticatedUser;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
-#[path = "../../../../test-utils/harness/admin_staff_scope_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/admin_staff_scope_fixture.rs"]
 #[allow(dead_code)]
 pub(crate) mod fixture;
 use fixture::{Reply, as_actor, reply, scope_of, world};

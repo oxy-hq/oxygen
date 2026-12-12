@@ -4,7 +4,7 @@
 #
 # 1. Pins the build path. Crabbox puts the tree at /work/crabbox/<lease>/oxygen-internal, so the path
 #    differs on every box, and rustc's incremental caches are tied to the absolute path they were built
-#    at: measured 2026-11-29, a one-line edit in crates/core rebuilt its 35 dependent crates in 21 s at
+#    at: measured 2026-11-29, a one-line edit in crates/composition/config-loader rebuilt its 35 dependent crates in 21 s at
 #    the path the artifacts were built at and in 202 s at another path. So the build always happens at
 #    /work/oxygen-internal and the lease directory becomes a symlink to it. Cargo and rustc resolve the
 #    working directory with getcwd(), which returns the fixed path; Crabbox keeps syncing to the lease

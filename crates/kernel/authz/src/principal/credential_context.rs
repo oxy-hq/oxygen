@@ -69,7 +69,7 @@ pub struct CredentialContext {
     /// outside this module. Everything else builds one from
     /// [`CredentialFields`], which has no standing to give; only
     /// [`Self::with_service_standing`] attaches one, and a guard pins its one
-    /// caller (`crates/guards`, `caller_has_pinned_constructors`). Read it with
+    /// caller (`crates/tooling/guards`, `caller_has_pinned_constructors`). Read it with
     /// [`Self::service_standing`].
     service_standing: Option<PlatformStanding>,
 }
@@ -174,7 +174,7 @@ impl CredentialContext {
     /// service-token path (`oxy_authn::token::service`), is another crate; it
     /// was crate-visible while this type lived there (Q1 P4a), and the move to
     /// the kernel (Q1 P5) traded that compile-time seal for a guard:
-    /// `caller_has_pinned_constructors` in `crates/guards` pins the set of files
+    /// `caller_has_pinned_constructors` in `crates/tooling/guards` pins the set of files
     /// that call it to that one.
     pub fn with_service_standing(mut self, standing: PlatformStanding) -> Self {
         self.service_standing = Some(standing);

@@ -135,11 +135,11 @@
 //! the fully-serialized `serial-db` group — they contend for one Postgres server,
 //! not for a schema.
 
-#[path = "../../../../test-utils/harness/mod.rs"]
+#[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
-#[path = "../../../../test-utils/harness/durable_run_queue.rs"]
+#[path = "../../../../tooling/test-utils/harness/durable_run_queue.rs"]
 mod durable_run_queue;
-#[path = "../../../../test-utils/harness/oltp_fx.rs"]
+#[path = "../../../../tooling/test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;
 
 mod admin_app_workspace_in_org;
@@ -174,7 +174,7 @@ mod custom_app_functions_clickhouse;
 mod custom_app_functions_client_gone;
 mod custom_app_functions_diskless;
 mod custom_app_functions_e2e;
-#[path = "../../../../test-utils/harness/custom_apps/custom_app_functions_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/custom_app_functions_fixture.rs"]
 // `usage_sink` is `oxy-server`'s group's since the functions-only modules
 // that used it here left with the functions surface (custom-apps split C8).
 #[allow(dead_code)]
@@ -193,7 +193,7 @@ mod custom_app_platform_runtime;
 // Shared with `oxy-server`'s group, where the cases that drive the agent
 // piece's handlers went in domain CA3 (`oxy-api-custom-apps-agent`: a surface
 // may not depend on another, not even for tests).
-#[path = "../../../../test-utils/harness/custom_apps/custom_app_procedure_run_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/custom_app_procedure_run_fixture.rs"]
 #[allow(dead_code)]
 mod custom_app_procedure_run_fixture;
 mod custom_app_staging_held;
@@ -221,7 +221,7 @@ mod invocation_queries;
 mod me_apps;
 mod nonprod_function_uploads;
 mod oltp_changes_e2e;
-#[path = "../../../../test-utils/harness/custom_apps/oltp_changes_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/oltp_changes_fixture.rs"]
 mod oltp_changes_fixture;
 mod oltp_changes_install;
 mod oltp_changes_interval;
@@ -235,7 +235,7 @@ mod preview_read_only_session;
 // they drive `oxy-api-custom-apps-build-checks`, which this crate may not
 // name. What they share with the cases here is this fixture, which both
 // groups include.
-#[path = "../../../../test-utils/harness/custom_apps/promote_checks_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/promote_checks_fixture.rs"]
 #[allow(dead_code)]
 mod promote_checks_fixture;
 mod promote_checks_gate;
@@ -289,7 +289,7 @@ mod shape_zoo;
 mod shape_zoo_coverage;
 // Shared with `oxy-server`'s `custom_app_ask_recovery` (depth E6, 5/5) and,
 // since domain CA3, the agent piece's staging cases there.
-#[path = "../../../../test-utils/harness/custom_apps/staging_agent_ask_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/staging_agent_ask_fixture.rs"]
 #[allow(dead_code)]
 mod staging_agent_ask_fixture;
 mod staging_airhouse_migrations;
@@ -305,7 +305,7 @@ mod staging_functions_oltp;
 mod staging_functions_oltp_branch;
 mod staging_functions_semantic;
 mod staging_homes_differential;
-#[path = "../../../../test-utils/harness/custom_apps/staging_homes_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/custom_apps/staging_homes_fixture.rs"]
 mod staging_homes_fixture;
 mod staging_migration_tasks;
 mod staging_preview_cookie_retired;
@@ -319,9 +319,9 @@ mod warehouse_writes_on_engines;
 // The publish entry points over the seam's publisher (domain CA3).
 mod publishing;
 
-#[path = "../../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_compiles.rs"]
 mod no_compiles;
-#[path = "../../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

@@ -5,7 +5,7 @@
 //! so that `oxy-workspace-runtime`'s pool can take the ceiling as a required
 //! value without naming `oxy-surface-core`. The PARSE stays in
 //! `oxy_surface_core::config::airhouse_pool`: every `OXY_*` read is that central
-//! module's (`crates/guards/tests/integration/env_reads/`).
+//! module's (`crates/tooling/guards/tests/integration/env_reads/`).
 
 /// The pool's process-wide connection ceiling.
 ///

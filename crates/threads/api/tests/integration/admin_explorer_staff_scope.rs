@@ -12,7 +12,7 @@ use oxy_api_threads::admin::explorer::{SearchQuery, search_runs, search_threads}
 use sea_orm::{ActiveModelTrait, ActiveValue, DatabaseConnection};
 use uuid::Uuid;
 
-#[path = "../../../../test-utils/harness/admin_staff_scope_fixture.rs"]
+#[path = "../../../../tooling/test-utils/harness/admin_staff_scope_fixture.rs"]
 #[allow(dead_code)]
 pub(crate) mod fixture;
 use fixture::{World, reply, scope_of, world};

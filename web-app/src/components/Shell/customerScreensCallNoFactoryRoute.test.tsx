@@ -28,7 +28,7 @@ import { WorkspaceShell } from "./WorkspaceShell";
  * this test — which is the stronger version of what this file is protecting.
  *
  * The prefixes are the route table's Factory list
- * (`crates/workspace-runtime/src/request/factory_access/routes.rs`) at its coarsest: a route the customer list
+ * (`crates/composition/workspace-runtime/src/request/factory_access/routes.rs`) at its coarsest: a route the customer list
  * names exactly (`GET /databases`, `GET /status`, …) is not among them.
  */
 const FACTORY_PREFIXES = [

@@ -253,7 +253,7 @@ fn every_recovery_entry_point_is_handed_the_caller_resolver() {
     );
     // The loops themselves (`oxy-commands`) reach the entry points only through
     // the host above: a direct call there would skip the resolver.
-    let loops: String = read_repo_file("crates/commands/src/drivers/recovery.rs")
+    let loops: String = read_repo_file("crates/composition/commands/src/drivers/recovery.rs")
         .lines()
         .filter(|line| !line.trim_start().starts_with("//"))
         .collect::<Vec<_>>()

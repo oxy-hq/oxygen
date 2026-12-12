@@ -91,7 +91,7 @@ oxy-compile-runtime = { workspace = true }
 # default-features off so the test build takes `dev-tools` only as listed.
 oxy-server = { path = "../../server", default-features = false, features = ["dev-tools"] }
 # The integration group (`tests/integration/`) reuses the shared per-test
-# database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
+# database harness (`crates/tooling/test-utils/harness/mod.rs`, included by `#[path]`),
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
 migration = { workspace = true }
 airhouse = { workspace = true }

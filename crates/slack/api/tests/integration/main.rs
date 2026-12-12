@@ -25,9 +25,9 @@ mod slack_uninstall;
 mod slack_user_links;
 mod slack_webhook_events;
 
-#[path = "../../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_compiles.rs"]
 mod no_compiles;
-#[path = "../../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 /// `oxy-server`'s adapter for this crate's context port (domain S3-3): the
 /// run host here is built over the real port.

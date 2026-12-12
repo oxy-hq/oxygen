@@ -21,11 +21,11 @@
 // default 128 — the same limit, for the same reason, as `oxy-app`'s own lib.
 #![recursion_limit = "256"]
 
-#[path = "../../../../test-utils/harness/mod.rs"]
+#[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
-#[path = "../../../../test-utils/harness/durable_run_queue.rs"]
+#[path = "../../../../tooling/test-utils/harness/durable_run_queue.rs"]
 mod durable_run_queue;
-#[path = "../../../../test-utils/harness/oltp_fx.rs"]
+#[path = "../../../../tooling/test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;
 
 mod notification_categories;

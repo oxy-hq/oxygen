@@ -77,7 +77,7 @@ state goes through three traits declared in [`platform`]:
 | `platform::PlatformContext` | `agentic_runtime::platform::PlatformContext`, re-exported: `ProjectContext` plus the three workspace pieces (`ConnectorProvider`, `SemanticWorkspace`, `WorkspaceHost`). Automation's `WorkspaceContext` is **not** a supertrait since depth agentic-4 A1, so `dyn PlatformContext` does not upcast to it: pass `workspace_of(&platform)` (an `Arc<dyn WorkspaceContext>`) or `&PlatformAsWorkspace(&*platform)` (a `&dyn WorkspaceContext`). `PlatformAsWorkspace` forwards every piece method (`as_workspace_tests`). |
 
 Adapters live in the host. For Oxy they live in
-[`oxy-workspace-runtime`](../../workspace-runtime/) — `OxyProjectContext`
+[`oxy-workspace-runtime`](../../composition/workspace-runtime/) — `OxyProjectContext`
 implements `PlatformContext`, `OxyThreadOwnerLookup` implements
 `ThreadOwnerLookup`.
 Platform-refactor work happens there, not here.

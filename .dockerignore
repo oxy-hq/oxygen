@@ -63,8 +63,8 @@ sdk/
 
 
 # tests
-crates/guards/tests/
-crates/core/tests/
+crates/tooling/guards/tests/
+crates/composition/config-loader/tests/
 crates/kernel/semantic/tests/
 
 # markdowns
