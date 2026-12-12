@@ -89,7 +89,7 @@ const ALLOWED: &[Allowed] = &[
     },
     // `attach_user` itself: the user, the marker and the principal together.
     Allowed {
-        file: "../auth/src/caller_parts.rs",
+        file: "../identity/authn/src/caller_parts.rs",
         layers_principal: false,
     },
     // `seen.insert(u)`: a set of recipient user ids, not a request.

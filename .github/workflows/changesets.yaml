@@ -418,7 +418,7 @@ jobs:
               # in the folder since phase D), which this filter never watched.
               - "crates/notifications/core/**"
               - "crates/notifications/contracts/**"
-              - "crates/auth/**"
+              - "crates/identity/authn/**"
               - "crates/agentic/connector/**"
               - "crates/airhouse/**"
               - "crates/oltp/**"

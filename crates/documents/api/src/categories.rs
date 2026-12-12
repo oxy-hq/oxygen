@@ -46,7 +46,7 @@ use oxy_access::role_guards::OrgAdmin;
 /// raised, answered properly. `document_categories` has one meaningful unique
 /// index — `(org_id, name)` — so "any unique violation" is exactly the
 /// predicate, with nothing to disambiguate and nothing about locale to assume.
-/// Same call this repo already makes at `crates/auth/src/user.rs` and, by
+/// Same call this repo already makes at `crates/identity/authn/src/user.rs` and, by
 /// SQLSTATE, at `crates/tenancy/api/src/org_teams/handlers.rs`.
 pub fn is_duplicate_name(e: &DbErr) -> bool {
     matches!(e.sql_err(), Some(SqlErr::UniqueConstraintViolation(_)))

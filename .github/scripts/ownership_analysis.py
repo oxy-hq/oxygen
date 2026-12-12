@@ -42,6 +42,12 @@ EMAIL2PERSON = {e: p for p, v in PEOPLE.items() for e in v["emails"]}
 # Several prefixes MAY share one friendly name (an area whose files don't sit
 # under a single directory): touches aggregate and the report prints one row.
 AREAS = [
+    # Phase D wave 2 (identity/authn, access/{core,api}): the same areas at their
+    # new paths, listed with wave 1 ahead of the flat paths below for the same reason.
+    ("crates/identity/authn",                                       "Authentication"),
+    ("crates/access/api/src/feature_flags.rs",             "Feature flags"),
+    ("crates/access/api",                                  "Admin (backend)"),
+    ("crates/access/core",                               "Server-authz plumbing"),
     # Phase D wave 1 (domain folders): the same areas at their new paths. Listed
     # first so a new nested path wins over an old flat parent below; the flat
     # paths keep their history.

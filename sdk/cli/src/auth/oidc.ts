@@ -59,7 +59,7 @@ import type { Grant } from "./token-api.js";
  *
  * The host is the URL's own (`URL.host`): lowercased, with `:<port>` only when
  * the port is not the scheme's default. That is exactly what the server
- * derives from its public URL (`deployment_audience`, `crates/auth`), and the
+ * derives from its public URL (`deployment_audience`, `crates/identity/authn`), and the
  * cases in `oidc.test.ts` are repeated there so the two cannot drift.
  *
  * Never plain `oxy`: that is what a deployment with no public URL takes, and

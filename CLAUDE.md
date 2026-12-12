@@ -44,8 +44,10 @@ crates/
   config/                   # (oxy-config) The config language: config.yml model, parsing,
                             #   validation, LLM config schema, and the workspace ports
                             #   (workspace_source, which oxy implements). T0, names no internal crate
-  auth/                     # (oxy-authn) Authentication — who you are
+  identity/authn/           # (oxy-authn) Authentication — who you are
   authz/                    # (oxy-authz) Authorization — what you may do. THE authority model
+  access/{core,api}/        # (oxy-access, oxy-api-admin) authz enforcement (fact loading, guards)
+                            #   and the staff console surface
   entity/  migration/       # Sea-ORM entities / migrations
   semantic/                 # (oxy-semantic) Authoring schema of view/topic files (JSON Schema types for
                             #   `oxyc validate`); parses nothing — the one parser is oxy-airlayer-compat's

@@ -231,7 +231,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         // The feature-flag routes, `oxy-api-admin`'s since 2026-11-21 (out of
         // `src/server/feature_flags/routes.rs`), with the rest of the staff
         // console crate: Postgres and the task queue only.
-        manifest.join("../api-admin/src"),
+        manifest.join("../access/api/src"),
     ];
     while let Some(dir) = walk.pop() {
         let Ok(entries) = std::fs::read_dir(&dir) else {

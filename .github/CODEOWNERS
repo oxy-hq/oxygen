@@ -136,8 +136,8 @@ internal-docs/adr-neon-as-oltp-provider.md         @luong-komorebi @hotay
 # server-authz flipped to Luong 2026-09: Tay extracted the crate (#2772) but
 # every ring in it since is Luong's (#2873, #2836, #3050, #3102, #3108).
 crates/authz/                                      @luong-komorebi @hotay
-crates/auth/                                       @luong-komorebi @hotay
-crates/server-authz/                               @luong-komorebi @hotay
+crates/identity/authn/                                       @luong-komorebi @hotay
+crates/access/core/                               @luong-komorebi @hotay
 # The login page carries both halves of sign-in and was uncovered until now:
 # magic link / SSO is Luong's, the crew PIN and the store's kiosk roster are
 # Mars's (#3243, #3248, #3267) — hence the backup.
@@ -148,7 +148,7 @@ web-app/src/pages/login/                           @luong-komorebi @NTtanh
 web-app/src/pages/auth/                            @luong-komorebi @NTtanh
 # API & agent tokens (new 2026-10, #3408 → #3511, #3543, #3545) — personal
 # tokens, org service accounts, GitHub OIDC trusted access, and the sandbox
-# agent token. The token core sits in crates/auth/ above; these are the API and
+# agent token. The token core sits in crates/identity/authn/ above; these are the API and
 # settings surfaces over it, uncovered until 2026-10-12. All Luong so far.
 # Since 2026-11-13 the whole surface (personal tokens, legacy keys, org API
 # access, oxyc login, the OIDC exchange) is its own crate, `oxy-api-identity`.
@@ -165,7 +165,7 @@ crates/previews/core/                                   @luong-komorebi @hotay
 # crates/app/src/server/api/admin/, which keeps only the console shell
 # (mod.rs); assume-role's authority went down to crates/app-core/src/assume.rs
 # on 2026-11-22, and on to crates/server-authz/src/assume.rs in depth D5.
-crates/api-admin/                                  @hotay @luong-komorebi
+crates/access/api/                                  @hotay @luong-komorebi
 # The usage report's surface crate (`oxy-api-billing`), 2026-11-20 (admin split
 # PR 8b): its routes, delivery and weekly job out of
 # crates/app/src/server/api/admin/usage_report/. Named for billing, which it

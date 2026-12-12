@@ -21,7 +21,7 @@
 # (crates/app/src/server/api/user.rs:174-203), mounted on the PUBLIC router,
 # re-authenticates from raw headers via `BuiltInAuthenticator` itself; it does
 # NOT read the `Extension<User>` that `internal_auth_middleware`
-# (crates/auth/src/middleware.rs:229-253) injects for every other route on
+# (crates/identity/authn/src/middleware.rs:229-253) injects for every other route on
 # the auth-disabled internal port. A cookie-less Playwright session hitting
 # the internal port therefore gets `null` from `/api/user` even though every
 # OTHER internal-port request resolves as `internal@localhost` — so

@@ -513,7 +513,7 @@ fn every_org_scoped_route_resolves_to_a_fenced_handler() {
         // The platform audit log (admin split, 2026-11-20): parsed out of
         // `staff_surface` until it moved, now required here. Its chain and
         // anchor verifiers are `/audit/{verify,anchor}/{org_id}`.
-        "crates/api-admin/src/audit.rs",
+        "crates/access/api/src/audit.rs",
     ];
     for file in extracted_sections {
         assert!(
@@ -808,7 +808,7 @@ fn scoped_admin_writes_fence_before_touching_the_database() {
 /// every caller hands that 500 on with `?` rather than absorbing it.
 #[test]
 fn the_admin_scope_fence_refuses_rather_than_allowing() {
-    let src = read("crates/server-authz/src/staff/scope.rs");
+    let src = read("crates/access/core/src/staff/scope.rs");
 
     let body_of = |name: &str| -> &str {
         src.split(&format!("async fn {name}("))
@@ -898,7 +898,7 @@ fn the_admin_scope_fence_refuses_rather_than_allowing() {
 /// one uuid at a time — the guard would fence the data and leak the index.
 #[test]
 fn out_of_scope_reads_are_not_found_rather_than_forbidden() {
-    let guard = read("crates/server-authz/src/app_scope_guard.rs");
+    let guard = read("crates/access/core/src/app_scope_guard.rs");
     assert!(
         guard.contains("StatusCode::NOT_FOUND"),
         "`app_scope_guard` no longer answers out-of-scope requests with 404"
@@ -928,7 +928,7 @@ fn out_of_scope_reads_are_not_found_rather_than_forbidden() {
 /// exact count too: adding one fails loudly and points at the list to update.
 #[test]
 fn every_failure_arm_in_the_scope_guard_refuses() {
-    let guard = read("crates/server-authz/src/app_scope_guard.rs");
+    let guard = read("crates/access/core/src/app_scope_guard.rs");
 
     let refusals = guard.matches("StatusCode::INTERNAL_SERVER_ERROR").count();
     assert!(
@@ -980,7 +980,7 @@ fn count_pass_throughs(src: &str) -> usize {
 /// reverts shows up as a missing 500, and a NEW unfenced exit shows up in the count.
 #[test]
 fn the_capability_guard_refuses_on_unreadable_standing() {
-    let guard = read("crates/server-authz/src/platform_cap_guard.rs");
+    let guard = read("crates/access/core/src/platform_cap_guard.rs");
 
     assert!(
         guard.contains("StatusCode::INTERNAL_SERVER_ERROR"),
@@ -1021,7 +1021,7 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
     // capability is read off the one `AdminSection` literal that mounts it. Per
     // literal, not file-wide: the crate hands over several sections, and a
     // file-wide needle would be satisfied by any other one behind the same gate.
-    let sections_src = read("crates/api-admin/src/lib.rs");
+    let sections_src = read("crates/access/api/src/lib.rs");
     let mounts: Vec<&str> = sections_src
         .split("AdminSection {")
         .skip(1)
@@ -1052,7 +1052,7 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
         "`admin::router` mounts the grant table again, beside its oxy-api-admin section"
     );
 
-    let src = read("crates/api-admin/src/app_admins.rs");
+    let src = read("crates/access/api/src/app_admins.rs");
     let body_of = |name: &str| -> &str {
         src.split(&format!("pub async fn {name}("))
             .nth(1)
@@ -1070,7 +1070,7 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
     // handler parses, `write_grant` authorizes the incoming pair, and
     // `lock_and_authorize_existing` authorizes the row being overwritten. Each is read
     // as its own function.
-    let write = read("crates/api-admin/src/app_admin_write.rs");
+    let write = read("crates/access/api/src/app_admin_write.rs");
     let write_fn = |name: &str| -> String {
         write
             .split(&format!("fn {name}("))
@@ -1114,7 +1114,7 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
     // `delegatable` is a spelling; this is the assertion that it still routes to the
     // model rather than having grown a local opinion about who out-ranks whom. It lives
     // beside the stored grant shape in `oxy-access` since the admin split's PR 3.
-    let grant = read("crates/server-authz/src/staff/stored_grant.rs");
+    let grant = read("crates/access/core/src/staff/stored_grant.rs");
     assert!(
         grant
             .split("fn delegatable(")
@@ -1177,11 +1177,11 @@ fn the_grant_table_is_capability_gated_and_every_handler_is_row_fenced() {
 /// owner", which is precisely the wrong half.
 #[test]
 fn an_unexpandable_stored_role_denies_everyone_but_the_owner() {
-    let src = read("crates/api-admin/src/app_admins.rs");
+    let src = read("crates/access/api/src/app_admins.rs");
     // `delegatable` sits beside the stored grant shape in `oxy-access` since the
     // admin split's PR 3; its callers, the grant-table handlers, are `oxy-api-admin`'s
     // `app_admins.rs` since 2026-11-20.
-    let grant = read("crates/server-authz/src/staff/stored_grant.rs");
+    let grant = read("crates/access/core/src/staff/stored_grant.rs");
     let body = grant
         .split("fn delegatable(")
         .nth(1)
@@ -1206,7 +1206,7 @@ fn an_unexpandable_stored_role_denies_everyone_but_the_owner() {
     // disagree with the writes about whether a row was writable.
     //
     // The create path's decision sits in `app_admin_write.rs`.
-    let write = read("crates/api-admin/src/app_admin_write.rs");
+    let write = read("crates/access/api/src/app_admin_write.rs");
     for (caller, src, sig) in [
         (
             "lock_and_authorize_existing",
@@ -1240,7 +1240,7 @@ fn an_unexpandable_stored_role_denies_everyone_but_the_owner() {
 /// the entire check for a revoke, so reading one the delete does not hold is not a check.
 #[test]
 fn both_grant_writes_lock_their_target_and_hold_one_connection() {
-    let src = read("crates/api-admin/src/app_admins.rs");
+    let src = read("crates/access/api/src/app_admins.rs");
     let body_of = |name: &str| -> &str {
         src.split(&format!("pub async fn {name}("))
             .nth(1)
@@ -1252,7 +1252,7 @@ fn both_grant_writes_lock_their_target_and_hold_one_connection() {
 
     // The create path: `write_grant` opens the transaction and only then calls the
     // function that takes the row lock, so both are read as functions of the module.
-    let write = read("crates/api-admin/src/app_admin_write.rs");
+    let write = read("crates/access/api/src/app_admin_write.rs");
     let write_fn = |sig: &str| -> String {
         write
             .split(sig)
@@ -1321,7 +1321,7 @@ fn both_grant_writes_lock_their_target_and_hold_one_connection() {
 /// the one the change's own end-to-end verification performed.
 #[test]
 fn the_grant_audit_records_scope_on_both_sides() {
-    let src = read("crates/api-admin/src/app_admins.rs");
+    let src = read("crates/access/api/src/app_admins.rs");
     let body_of = |name: &str| -> &str {
         src.split(&format!("pub async fn {name}("))
             .nth(1)
@@ -1333,7 +1333,7 @@ fn the_grant_audit_records_scope_on_both_sides() {
 
     // The create path's audit entry is `record_change` in `app_admin_write.rs`: its
     // `before` and `after` payloads are built in that function and handed to `.change(`.
-    let write = read("crates/api-admin/src/app_admin_write.rs");
+    let write = read("crates/access/api/src/app_admin_write.rs");
     let create = write
         .split("async fn record_change(")
         .nth(1)
@@ -1374,7 +1374,7 @@ fn the_grant_audit_records_scope_on_both_sides() {
 /// the frontend reads `err.response.data.message` and rendered the axios default.
 #[test]
 fn a_delegation_denial_carries_its_reason_to_the_client() {
-    let src = read("crates/server-authz/src/staff/delegation.rs");
+    let src = read("crates/access/core/src/staff/delegation.rs");
     assert!(
         src.contains("impl axum::response::IntoResponse for Refusal"),
         "`Refusal` no longer renders itself, so the denial cannot reach the client"
@@ -1469,7 +1469,7 @@ fn scoped_admin_reads_on_the_airway_console_filter_by_scope() {
 /// (`split_by_scope`) left it on 2026-12-04: it takes the door's scope. The list only shrinks: a file not
 /// on it fails, and a file on it that no longer calls one fails until its line goes.
 const SELF_READING_SCOPE_BACKLOG: &[&str] = &[
-    "crates/api-admin/src/assume.rs",
+    "crates/access/api/src/assume.rs",
     "crates/identity/api/src/admin/user_scope.rs",
     "crates/identity/api/src/user_tokens/sandbox_staff.rs",
 ];
@@ -1523,7 +1523,7 @@ fn admin_handlers_take_their_scope_from_the_gate() {
                 .to_string_lossy()
                 .replace('\\', "/");
             // The gate's own home, and in-crate unit tests that exercise the old readers.
-            if rel.starts_with("crates/server-authz/") || rel.ends_with("_tests.rs") {
+            if rel.starts_with("crates/access/core/") || rel.ends_with("_tests.rs") {
                 return None;
             }
             let src = read(&rel);

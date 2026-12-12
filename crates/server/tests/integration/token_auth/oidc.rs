@@ -24,8 +24,10 @@ use super::service_accounts::in_session;
 use super::stack::flat_api;
 use super::{Fixture, call};
 
-const TEST_RSA_PEM: &str = include_str!("../../../../auth/src/github_oidc/testdata/test_rsa.pem");
-const TEST_JWKS: &str = include_str!("../../../../auth/src/github_oidc/testdata/test_jwks.json");
+const TEST_RSA_PEM: &str =
+    include_str!("../../../../identity/authn/src/github_oidc/testdata/test_rsa.pem");
+const TEST_JWKS: &str =
+    include_str!("../../../../identity/authn/src/github_oidc/testdata/test_jwks.json");
 const KID: &str = "oxy-test-key";
 const ISSUER: &str = "https://token.actions.githubusercontent.com";
 

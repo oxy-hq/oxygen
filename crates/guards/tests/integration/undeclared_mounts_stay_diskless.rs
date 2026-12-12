@@ -296,7 +296,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // the protected tree's root through `SurfaceSeams::api`, as
         // `oxy-app`'s `merge_undeclared` had it: the session and audit tables
         // only, so the FleetOk default holds while this scan stays clean.
-        "../api-admin/src",
+        "../access/api/src",
         // The weekly custom-app usage report (`/admin/usage-report*`), out of
         // `oxy-app`'s `api/admin/` in the admin split's PR 8b, two
         // `AdminSection`s placed by the console's FleetOk wildcard: the report,

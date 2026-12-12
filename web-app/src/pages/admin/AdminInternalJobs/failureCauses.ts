@@ -15,7 +15,7 @@ import { groupTone } from "./failureGroups";
 /**
  * The server's signature, in TypeScript: what changes between occurrences of one fault is
  * masked, so they group. It must mask exactly as `SIGNATURE_MASKS` in
- * `crates/api-admin/src/internal_jobs_failure_groups.rs` does, or no job would match its
+ * `crates/access/api/src/internal_jobs_failure_groups.rs` does, or no job would match its
  * cause; both are checked against `failureSignatures.fixtures.json`, the one list of cases.
  *
  * In order, each pass seeing the previous one's output:

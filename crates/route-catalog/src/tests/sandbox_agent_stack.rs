@@ -314,7 +314,7 @@ fn the_console_mounts_the_layers_the_table_was_written_from() {
             allowed.shape
         );
     }
-    let door = source("server-authz/src/oxy_owner_or_app_admin_guard.rs");
+    let door = source("access/core/src/oxy_owner_or_app_admin_guard.rs");
     assert!(
         door.contains("crate::Action::PlatformOps"),
         "the outer door no longer decides PlatformOps"

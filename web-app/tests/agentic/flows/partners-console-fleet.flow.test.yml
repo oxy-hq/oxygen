@@ -15,7 +15,7 @@
 # (crates/api-tenancy/src/partner_console/app_mgmt.rs:122-149) requires a REAL
 # `org_members` Owner/Admin row for the caller in the partner org — which an
 # assume-role session deliberately never synthesizes
-# (crates/server-authz/src/partner_authz.rs's "never injected as a synthetic
+# (crates/access/core/src/partner_authz.rs's "never injected as a synthetic
 # membership" design note). But an assume-role session is THE documented way
 # staff reaches this console at all (PartnerPane.tsx: "that is Oxy staff
 # acting as the partner, which is precisely how they reach this console"),
@@ -34,7 +34,7 @@
 # `/partners` is capability-gated, NOT an org membership
 # (product-context.md, "Partner"). Its people are real `org_members` of the
 # partner org who additionally hold a `partner_role_bindings` row
-# (crates/server-authz/src/partner_authz.rs). `oxy seed` creates that
+# (crates/access/core/src/partner_authz.rs). `oxy seed` creates that
 # membership for generated `*.test` emails (e.g. `maya.nguyen@acme.test`),
 # none of which are in this fleet's `OXY_DEV_LOGIN_EMAILS` allowlist
 # (`e2e@oxy.tech,flow@oxy.local` — docker-compose.fleet.yml), so this flow

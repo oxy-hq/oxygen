@@ -1936,7 +1936,7 @@ const PASSTHROUGH_HEADERS: &[&str] = &[
 ///
 /// `cookie` and `authorization` are the load-bearing ones: the session cookie
 /// (`oxy_session`) and the bearer header carry **the same JWT**
-/// (`crates/auth/src/built_in.rs`), so handing either to a function would let
+/// (`crates/identity/authn/src/built_in.rs`), so handing either to a function would let
 /// any custom app lift a viewer's session and act as them across the whole
 /// platform — an escalation from "app author" to "any viewer".
 ///

@@ -49,7 +49,7 @@ const DOORS: &[Door] = &[
         allowed: &[
             // `oxy_access::Caller::of`: the request's caller, from
             // `oxy_authz::caller_parts`.
-            "../server-authz/src/caller.rs",
+            "../access/core/src/caller.rs",
             // `request_caller`, the workspace middleware's caller: the same
             // projection of the request's user and credential, carrying the
             // host's enforcer (`AppState.authz`), so workspace-runtime
@@ -71,10 +71,6 @@ const DOORS: &[Door] = &[
             // `RequestActor` reads as its user to authorization: its
             // `Principal::caller_parts` is the projection of that user (S5).
             "../app-core/src/audit/actor.rs",
-            // The projection's oracle test: the split projection against its
-            // previous body, which read the service registry and so stays in
-            // `oxy-authn` (domain CA5).
-            "../auth/src/caller_tests.rs",
             // The enforcement port's root, which re-exports them (it was the
             // crate `contracts-authz` until V3-f folded it into `oxy-authz`).
             "../authz/src/port.rs",
@@ -93,6 +89,10 @@ const DOORS: &[Door] = &[
             // and `RequestPrincipal`, which holds the projection
             // authentication attached (domain S5).
             "../authz/src/principal/request_principal.rs",
+            // The projection's oracle test: the split projection against its
+            // previous body, which read the service registry and so stays in
+            // `oxy-authn` (domain CA5).
+            "../identity/authn/src/caller_tests.rs",
             // The custom-app gate's user: the port's projection with the row
             // read after the user cache (domain CA5).
             "@ca/core/gate_user.rs",
@@ -102,11 +102,11 @@ const DOORS: &[Door] = &[
         needle: "RequestPrincipal::new(",
         what: "builds the request principal authorization reads",
         allowed: &[
-            // `oxy_authn::request_principal`, which `attach_user` calls at every
-            // point a request's user is attached (domain S5).
-            "../auth/src/caller_parts.rs",
             // Its definition's own tests.
             "../authz/src/principal/request_principal.rs",
+            // `oxy_authn::request_principal`, which `attach_user` calls at every
+            // point a request's user is attached (domain S5).
+            "../identity/authn/src/caller_parts.rs",
             // The custom-app gate's user, which holds the principal of the
             // credential the gate authenticated and the user row it read
             // (domain CA5).
@@ -121,7 +121,7 @@ const DOORS: &[Door] = &[
             // copied once when the `oxysvc_` request authenticated. The one
             // caller: the setter is public in `oxy-authz` only because this
             // file is another crate (Q1 P5).
-            "../auth/src/token/service.rs",
+            "../identity/authn/src/token/service.rs",
         ],
     },
     Door {
@@ -129,10 +129,10 @@ const DOORS: &[Door] = &[
         what: "reaches a caller's per-request platform grant memo",
         allowed: &[
             // A wrapped port caller keeps the memo a guard filled.
-            "../server-authz/src/enforcement.rs",
+            "../access/core/src/enforcement.rs",
             // The one reader and writer: the uncached platform-standing read.
-            "../server-authz/src/globals.rs",
-            "../server-authz/src/globals_sandbox_tests.rs",
+            "../access/core/src/globals.rs",
+            "../access/core/src/globals_sandbox_tests.rs",
         ],
     },
     Door {

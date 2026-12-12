@@ -8,7 +8,7 @@ import type { FrontlineStaff } from "@/types/frontline";
 
 /**
  * The longest PIN there is: the server's `PinPolicy` takes 4–8 digits
- * (`crates/auth/src/frontline.rs`), so a ninth tap has nothing to add.
+ * (`crates/identity/authn/src/frontline.rs`), so a ninth tap has nothing to add.
  */
 const MAX_PIN_DIGITS = 8;
 /** Dots drawn before anything is typed — the shortest PIN there is. */

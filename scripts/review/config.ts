@@ -282,8 +282,8 @@ export const HIGH_RISK: readonly RiskArea[] = [
       // The model, and since V3-f (contracts-authz folded in) the enforcement
       // port: the `Caller` every enforcement read takes is `crates/authz/src/port/`.
       "crates/authz/**",
-      "crates/auth/**",
-      "crates/server-authz/**"
+      "crates/identity/authn/**",
+      "crates/access/core/**"
     ]
   },
   {
@@ -332,14 +332,19 @@ export const LENSES: readonly Lens[] = [
   {
     id: "authz",
     prompt: "lens-authz.md",
-    paths: ["crates/authz/**", "crates/auth/**", "crates/server-authz/**", "**/role_guards*"],
+    paths: [
+      "crates/authz/**",
+      "crates/identity/authn/**",
+      "crates/access/core/**",
+      "**/role_guards*"
+    ],
     patch:
       /\b(enforce_guard|role_guards|is_owner|is_app_admin|app_admins|OXY_OWNER|existing_allow)\b|Ring::|matches!\([^)]*\b(Owner|Admin)\b/
   },
   {
     id: "security",
     prompt: "lens-security.md",
-    paths: ["crates/auth/**", "**/oauth/**", "**/secrets/**"],
+    paths: ["crates/identity/authn/**", "**/oauth/**", "**/secrets/**"],
     patch:
       /\b(unsafe|Command::new|dangerouslySetInnerHTML|innerHTML|eval\(|from_raw_parts|set_cookie|jwt|hmac|signature|presign|csrf|redirect_uri|api_key|password)\b|format!\(\s*"\s*(SELECT|INSERT|UPDATE|DELETE)/i
   },

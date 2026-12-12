@@ -2,7 +2,7 @@
 members = [
   "crates/guards",
   "crates/server",
-  "crates/api-admin",
+  "crates/access/api",
   "crates/billing/api",
   "crates/github/api",
   "crates/tenancy/api",
@@ -61,9 +61,9 @@ members = [
   "crates/notifications/core",
   "crates/notifications/contracts",
   "crates/host-dispatch",
-  "crates/auth",
+  "crates/identity/authn",
   "crates/authz",
-  "crates/server-authz",
+  "crates/access/core",
   "crates/commands",
   "crates/cameras/core",
   "crates/core",
@@ -153,7 +153,7 @@ oxy-config-loader = { path = "crates/core" }
 oxy-airlayer-compat = { path = "crates/infrastructure/semantic" }
 oxy-airconductor = { path = "crates/infrastructure/airconductor/queue" }
 oxy-airconductor-worker = { path = "crates/infrastructure/airconductor/worker" }
-oxy-authn = { path = "crates/auth" }
+oxy-authn = { path = "crates/identity/authn" }
 oxy-surface-core = { path = "crates/app-core" }
 oxy-decision-wire = { path = "crates/decision/wire" }
 oxy-notifications = { path = "crates/notifications/core" }
@@ -176,7 +176,7 @@ oxy-custom-apps-runtime = { path = "crates/custom-apps/core-runtime" }
 oxy-custom-apps-host = { path = "crates/custom-apps/host" }
 oxy-custom-apps-isolate = { path = "crates/custom-apps/isolate" }
 oxy-authz = { path = "crates/authz" }
-oxy-access = { path = "crates/server-authz" }
+oxy-access = { path = "crates/access/core" }
 oxy-cameras = { path = "crates/cameras/core" }
 oxy-duckdb-limits = { path = "crates/duckdb-limits" }
 oxy-http = { path = "crates/http" }

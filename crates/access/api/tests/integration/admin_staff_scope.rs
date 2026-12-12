@@ -13,7 +13,7 @@
 //! `oxy-api-previews` include it. Each case owns its database
 //! ([`crate::common::test_db_with`]).
 
-#[path = "../../../test-utils/harness/admin_staff_scope_fixture.rs"]
+#[path = "../../../../test-utils/harness/admin_staff_scope_fixture.rs"]
 #[allow(dead_code)]
 mod fixture;
 

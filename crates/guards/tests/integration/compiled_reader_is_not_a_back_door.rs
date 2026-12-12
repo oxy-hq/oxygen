@@ -464,7 +464,7 @@ fn source_files() -> Vec<(String, String)> {
     // `oxy-api-admin` (2026-11-21): the feature-flag routes, out of
     // `src/server/feature_flags/routes.rs`, walked above before the move,
     // with the rest of the staff console crate.
-    walk_src("api-admin", &mut out);
+    walk_src("access/api", &mut out);
     let api_health = crate::guards_root().join("../workspace-health/api/src");
     walk(
         &api_health,

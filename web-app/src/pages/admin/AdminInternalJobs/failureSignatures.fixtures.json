@@ -1,5 +1,5 @@
 {
-  "$comment": "One list of failure messages, read by both maskError (failureCauses.test.ts) and SIGNATURE_MASKS run on Postgres (crates/api-admin/tests/integration/failure_signatures.rs). Cases with the same fault must share a signature, and distinct faults must not. Add a case here, never to one side.",
+  "$comment": "One list of failure messages, read by both maskError (failureCauses.test.ts) and SIGNATURE_MASKS run on Postgres (crates/access/api/tests/integration/failure_signatures.rs). Cases with the same fault must share a signature, and distinct faults must not. Add a case here, never to one side.",
   "cases": [
     {
       "fault": "expired-credential",

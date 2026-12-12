@@ -566,7 +566,7 @@ fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<
 /// handler often lives nowhere near the file that mounts it (the Slack
 /// webhooks, the worktree registry).
 ///
-/// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/billing/api/src`, `crates/github/api/src`, `crates/tenancy/api/src`,
+/// REBUILD COST, deliberate. Both lists watch `crates/access/api/src`, `crates/billing/api/src`, `crates/github/api/src`, `crates/tenancy/api/src`,
 /// `crates/documents/api/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
 /// `crates/tenancy/api-operating-graph/src`,
 /// `crates/custom-apps/api{,-agent,-build-checks,-publish}/src`, `crates/api-airway/src`,
@@ -600,7 +600,7 @@ const DOC_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
     "crates/cameras/api/src",
     "crates/data-plane/api/src",
     "crates/oltp/src",
-    "crates/api-admin/src",
+    "crates/access/api/src",
     "crates/billing/api/src",
     "crates/github/api/src",
     "crates/tenancy/api/src",
@@ -657,7 +657,7 @@ const SOURCE_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
     "crates/agentic/http/src",
     "crates/cameras/api/src/routes",
     "crates/data-plane/api/src",
-    "crates/api-admin/src",
+    "crates/access/api/src",
     "crates/billing/api/src",
     "crates/github/api/src",
     "crates/tenancy/api/src",

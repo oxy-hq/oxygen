@@ -262,10 +262,10 @@ const UNSCANNED_ROUTE_FILES: &[&str] = &[
     "crates/host-dispatch/src/custom_apps_host_dispatch_tests.rs",
     // Unit-test router exercising the fail-closed guard against a platform
     // database whose every connect fails; not a served route.
-    "crates/server-authz/src/no_database_tests.rs",
+    "crates/access/core/src/no_database_tests.rs",
     // Fixture routers for the staff gate's path-id fence and platform-wide
     // section tests (`AdminScope`, #5026); not a served route.
-    "crates/server-authz/src/staff/admin_scope_tests.rs",
+    "crates/access/core/src/staff/admin_scope_tests.rs",
     // Fixture routers for the custom-app seams' outer-mount tests (split out of
     // `custom_apps_seams.rs` to keep it under the file-size limit, where they
     // sat under `#[cfg(test)]` and the walk skipped them); not a served route.

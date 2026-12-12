@@ -807,7 +807,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OWNER",
-        "crates/server-authz/src/oxy_owner_guard.rs",
+        "crates/access/core/src/oxy_owner_guard.rs",
         "read at the call site; migrate when the module is next changed",
     ),
     (

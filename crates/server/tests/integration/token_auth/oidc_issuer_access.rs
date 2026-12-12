@@ -36,8 +36,10 @@ use super::stack::{flat_api, join_org};
 use super::trusted_access::token_row;
 use super::{Fixture, audit_rows, call, seed_org, seed_workspace_in};
 
-const TEST_RSA_PEM: &str = include_str!("../../../../auth/src/github_oidc/testdata/test_rsa.pem");
-const TEST_JWKS: &str = include_str!("../../../../auth/src/github_oidc/testdata/test_jwks.json");
+const TEST_RSA_PEM: &str =
+    include_str!("../../../../identity/authn/src/github_oidc/testdata/test_rsa.pem");
+const TEST_JWKS: &str =
+    include_str!("../../../../identity/authn/src/github_oidc/testdata/test_jwks.json");
 const KID: &str = "oxy-test-key";
 
 /// The stand-in AWS account's outbound identity federation issuer.

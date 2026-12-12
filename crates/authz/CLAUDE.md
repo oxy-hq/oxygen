@@ -92,7 +92,7 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
   a token row into a credential, and attaching both to a request (`attach_user`,
   `request_principal`). **`CredentialContext::with_service_standing` is a door:** its
   standing is the platform standing a configured service is authorized with. It is public
-  only because its one caller, `crates/auth/src/token/service.rs`, is another crate; the
+  only because its one caller, `crates/identity/authn/src/token/service.rs`, is another crate; the
   `caller_has_pinned_constructors` guard (`crates/guards`) pins that file as its only caller.
 - **Request principal** (`src/principal/request_principal.rs`, domain S5) — the `Principal`
   trait (user id, label, `caller_parts`), implemented here for `AuthenticatedUser` (orphan

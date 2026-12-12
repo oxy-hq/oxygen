@@ -52,7 +52,7 @@ oxy-config = { workspace = true }
 agentic-core = { workspace = true }
 # (`oxy-app`, the library this binary drove, was deleted in decompose DEL,
 # 2026-11-25: every piece of it lives in this crate or a crate below it.)
-oxy-api-admin = { path = "../api-admin" }
+oxy-api-admin = { path = "../access/api" }
 oxy-api-billing = { path = "../billing/api" }
 oxy-api-github = { path = "../github/api" }
 oxy-api-tenancy = { path = "../tenancy/api" }

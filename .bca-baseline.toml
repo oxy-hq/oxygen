@@ -2449,19 +2449,19 @@ metric = "cyclomatic"
 value = 21.0
 
 [[entry]]
-path = "crates/api-admin/src/app_admins.rs"
+path = "crates/access/api/src/app_admins.rs"
 qualified = "delete_app_admin"
 metric = "abc"
 value = 49.457052075512955
 
 [[entry]]
-path = "crates/api-admin/src/assume.rs"
+path = "crates/access/api/src/assume.rs"
 qualified = "end"
 metric = "abc"
 value = 41.98809355043403
 
 [[entry]]
-path = "crates/api-admin/src/assume.rs"
+path = "crates/access/api/src/assume.rs"
 qualified = "start"
 metric = "abc"
 value = 82.78888814327681
@@ -5869,49 +5869,49 @@ metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/auth/src/frontline.rs"
+path = "crates/identity/authn/src/frontline.rs"
 qualified = "enroll_worker"
 metric = "abc"
 value = 56.16048432839589
 
 [[entry]]
-path = "crates/auth/src/frontline.rs"
+path = "crates/identity/authn/src/frontline.rs"
 qualified = "enroll_worker"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/auth/src/frontline.rs"
+path = "crates/identity/authn/src/frontline.rs"
 qualified = "verify_pin_admitting"
 metric = "abc"
 value = 46.57252408878007
 
 [[entry]]
-path = "crates/auth/src/frontline.rs"
+path = "crates/identity/authn/src/frontline.rs"
 qualified = "verify_pin_admitting"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/auth/src/token/app_access.rs"
+path = "crates/identity/authn/src/token/app_access.rs"
 qualified = "approve"
 metric = "abc"
 value = 48.91829923454004
 
 [[entry]]
-path = "crates/auth/src/token/ci.rs"
+path = "crates/identity/authn/src/token/ci.rs"
 qualified = "mint"
 metric = "abc"
 value = 40.311288741492746
 
 [[entry]]
-path = "crates/auth/src/token/org_grants.rs"
+path = "crates/identity/authn/src/token/org_grants.rs"
 qualified = "revoke_org_reach"
 metric = "abc"
 value = 52.182372502598994
 
 [[entry]]
-path = "crates/auth/src/user.rs"
+path = "crates/identity/authn/src/user.rs"
 qualified = "UserService::get_or_create_user"
 metric = "abc"
 value = 44.45222154178574
@@ -8311,19 +8311,19 @@ metric = "wmc"
 value = 62.0
 
 [[entry]]
-path = "crates/server-authz/src/differential.rs"
+path = "crates/access/core/src/differential.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 970.0
 
 [[entry]]
-path = "crates/server-authz/src/differential.rs"
+path = "crates/access/core/src/differential.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1312.0
 
 [[entry]]
-path = "crates/server-authz/src/lib.rs"
+path = "crates/access/core/src/lib.rs"
 qualified = "enforce_for"
 metric = "nargs"
 value = 6.0

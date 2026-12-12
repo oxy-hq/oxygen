@@ -90,26 +90,26 @@ const ALLOWED: &[(&str, &str)] = &[
     // shipped checks the model is differenced against, and are load-bearing until each ring
     // is enforced on its own. In `oxy-app` only the re-export shim remains (no banned shape).
     (
-        "server-authz/src/",
+        "access/core/src/",
         "the model, the loader, the nine role guards, and their differential tests",
     ),
     // ---- Legacy terms: the `existing_allow` half of the conjunction. ----
     // These are the shipped checks the model is differenced against. They are load-bearing
     // until a ring is enforced on its own, and they are what should disappear first.
     (
-        "server-authz/src/oxy_owner_guard.rs",
+        "access/core/src/oxy_owner_guard.rs",
         "defines `is_oxy_owner` (the OXY_OWNER env read `globals` wraps)",
     ),
     (
-        "server-authz/src/oxy_app_admin_guard.rs",
+        "access/core/src/oxy_app_admin_guard.rs",
         "legacy term + the `is_oxy_app_admin` wrapper",
     ),
     (
-        "server-authz/src/oxy_owner_or_app_admin_guard.rs",
+        "access/core/src/oxy_owner_or_app_admin_guard.rs",
         "legacy term — the `is_staff` shape",
     ),
     (
-        "server-authz/src/platform_cap_guard.rs",
+        "access/core/src/platform_cap_guard.rs",
         "legacy term — the SAME `is_staff` oracle as the door guard above, passed as \
          `existing_allow` so the per-capability gate can only SUBTRACT from the reach \
          the console already had. Without it this layer would be a bare `allows`, and a \
@@ -122,7 +122,7 @@ const ALLOWED: &[(&str, &str)] = &[
     // ---- Deliberate non-merges. Different question, not a duplicated answer. ----
     (
         // Moved, not added (C3a, 2026-11-28): `cap_org_role` was in
-        // `server-authz/src/caller.rs`, under the `server-authz/src/` entry above, and
+        // `access/core/src/caller.rs`, under the `access/core/src/` entry above, and
         // moved to the port crate so `oxy-custom-apps` and `oxy-workspace-runtime` can cap
         // a role without `oxy-access`. Its body is unchanged, and so it was again
         // when V3-f (2026-12-04) folded that crate into `oxy-authz` as `port`.
@@ -286,7 +286,7 @@ fn authorization_does_not_scatter_outside_the_allowlist() {
     // exists to prevent. It anchored on oxy-app's `app/src/` until decompose DEL deleted
     // that crate (2026-11-25); now on the binary and the app-side authz crate, two crates
     // the walk must reach separately.
-    for anchor in ["server/src/", "server-authz/src/"] {
+    for anchor in ["server/src/", "access/core/src/"] {
         assert!(
             files.iter().any(|f| rel_of(f).starts_with(anchor)),
             "walk did not cover crates/{anchor} — a sibling crate would escape the boundary test"

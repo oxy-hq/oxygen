@@ -34,7 +34,7 @@ export interface MintedApiToken {
   };
 }
 
-/** The server's cap on a token name (`crates/auth/src/token/access.rs` `NAME_MAX_CHARS`). */
+/** The server's cap on a token name (`crates/identity/authn/src/token/access.rs` `NAME_MAX_CHARS`). */
 const TOKEN_NAME_MAX = 100;
 
 /**

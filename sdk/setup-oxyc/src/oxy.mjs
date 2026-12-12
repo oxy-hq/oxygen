@@ -35,7 +35,7 @@ import { mask } from "./io.mjs";
  *
  * `URL.host`: lowercased, with `:<port>` only when it is not the scheme's
  * default — exactly what the server derives from its public URL
- * (`deployment_audience`, `crates/auth`) and what `oxyc` derives
+ * (`deployment_audience`, `crates/identity/authn`) and what `oxyc` derives
  * (`oidcAudience`, `sdk/cli/src/auth/oidc.ts`). The cases in the tests are
  * repeated in all three so they cannot drift.
  *
