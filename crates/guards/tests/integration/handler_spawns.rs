@@ -40,7 +40,7 @@
 //! until decompose DEL deleted oxy-app), every `crates/api-*/src/**`
 //! (`crates/app/src/integrations/**` too, until its last request path, the OAuth
 //! connects, left for `oxy-api-workspace-config` on 2026-11-21), and the request-path
-//! cores in `crates/world-model/src/{graph,cohort}/**` that the World Model handlers
+//! cores in `crates/world-model/core/src/{graph,cohort}/**` that the World Model handlers
 //! call into, and `crates/custom-apps/core-runtime/src/tail/**`, the live tail's producing
 //! half the `/fn` route and the tail stream run (lowered out of
 //! `oxy-api-custom-apps`' `serve::custom_apps_tail` by custom-apps split B5): the handler layer, the surface crates `oxy-server` mounts, and the
@@ -134,14 +134,14 @@ const ALLOWED: &[(&str, &str)] = &[
     (
         // `oxy-api-threads` since 2026-11-16 (was `app/src/server/api/chat/`),
         // started through the `chat_delivery_listener` background seam.
-        "api-threads/src/chat/delivery.rs",
+        "threads/api/src/chat/delivery.rs",
         "process-wide chat LISTEN/NOTIFY listener, started once per process behind a \
          OnceLock, plus the tokio_postgres connection driver its notifications arrive \
          through. Per-process by nature (it feeds this pod's in-memory subscribers), \
          not a request's work and not queueable",
     ),
     (
-        "api-metric-monitoring/src/metric_anomalies/scan.rs",
+        "metric-monitoring/api/src/metric_anomalies/scan.rs",
         "backlog: a manually fired monitor scan runs in the request's process, writes \
          its run row's final status itself and answers over a oneshot the handler \
          waits ~55 s on. The run row exists already; the scan should be the \
@@ -150,7 +150,7 @@ const ALLOWED: &[(&str, &str)] = &[
     (
         // Out of `oxy-app`'s `server/anomaly_notify/` (not scanned there) on
         // 2026-11-21.
-        "api-metric-monitoring/src/anomaly_notify/executor.rs",
+        "metric-monitoring/api/src/anomaly_notify/executor.rs",
         "a queue executor's own task: `AnomalyNotifyExecutor::execute` runs the \
          insights delivery under a spawn and reports through the task's channels",
     ),
@@ -190,7 +190,7 @@ const ALLOWED: &[(&str, &str)] = &[
          spawn only keeps the start's timing constant",
     ),
     (
-        "api-world-model/src/graph/handlers.rs",
+        "world-model/api/src/graph/handlers.rs",
         "only pumps this request's own SSE stream: filter counts and instance detail \
          each run their warehouse queries concurrently inside one spawned task and send \
          every result over the response's channel; nothing is persisted and the task \
@@ -198,7 +198,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- oxy-world-model: request-path cores lowered from the handlers ----
     (
-        "world-model/src/graph/breakdown.rs",
+        "world-model/core/src/graph/breakdown.rs",
         "only pumps this request's own SSE stream: the measure breakdown runs its \
          view-group queries concurrently inside one spawned task and sends each \
          node's value over the response's channel; nothing is persisted and the task ends with the \
@@ -206,7 +206,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-world-model ----
     (
-        "api-world-model/src/video.rs",
+        "world-model/api/src/video.rs",
         "backlog: the UniFi camera watcher (`spawn_camera_watcher`), a polling loop \
          meant to start once per process with the API key. Nothing calls it today \
          (it moved here from `oxy-app`'s `api/video.rs` on 2026-11-15 uncalled); \
@@ -214,7 +214,7 @@ const ALLOWED: &[(&str, &str)] = &[
          scheduled TaskSpec on the singleton role is the fix, or deleting it",
     ),
     (
-        "api-world-model/src/events.rs",
+        "world-model/api/src/events.rs",
         "process-lifetime loops started once per process by the surface's background \
          seam behind OnceLocks, not a request's work: the tailer fanning new \
          `world_model_events` rows onto this pod's in-memory buses (per pod by \
@@ -232,7 +232,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-workspace-config (2026-11-15, out of oxy-app's `server/api`) ----
     (
-        "api-workspace-config/src/database.rs",
+        "workspace-config/api/src/database.rs",
         "only pumps this request's own SSE stream: the onboarding schema inspection \
          (`POST /databases/inspect`) sends each database's progress and a final \
          result over the response's channel and persists nothing; a dropped stream \
@@ -242,34 +242,34 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-previews (2026-11-14, out of oxy-app's `server::previews`) ----
     (
-        "api-previews/src/analyze.rs",
+        "previews/api/src/analyze.rs",
         "a queue executor's own task: `PreviewAnalyzeExecutor::execute` runs the \
          change check under a spawn and reports through the task's channels",
     ),
     (
-        "api-previews/src/analyze/live.rs",
+        "previews/api/src/analyze/live.rs",
         "drives a tokio-postgres connection for the change check's own read of the \
          live tables; it ends when the client drops, inside the executor's task",
     ),
     (
-        "api-previews/src/compare/executor.rs",
+        "previews/api/src/compare/executor.rs",
         "a queue executor's own task: `PreviewCompareExecutor::execute` runs the \
          compare under a spawn and reports through the task's channels",
     ),
     (
-        "api-previews/src/ddl_airhouse.rs",
+        "previews/api/src/ddl_airhouse.rs",
         "drives the tokio-postgres connection of the preview schema DDL's system \
          Writer; it ends when the client drops, which is when the DDL call (the \
          schema registry's create, or the drop executor's task) returns. Moved here \
          from `oxy-previews`, which this scan did not read, in domain D",
     ),
     (
-        "api-previews/src/drop/mod.rs",
+        "previews/api/src/drop/mod.rs",
         "a queue executor's own task: `PreviewSchemaDropExecutor::execute` runs the \
          drop under a spawn and reports through the task's channels",
     ),
     (
-        "api-previews/src/maintenance.rs",
+        "previews/api/src/maintenance.rs",
         "the TTL sweep's process-lifetime loop, started once by the surface's \
          background seam (`preview_maintenance`), not a request's work. Row writes \
          and queue inserts only, idempotent across replicas",
@@ -293,7 +293,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-workspace-health ----
     (
-        "api-workspace-health/src/executor.rs",
+        "workspace-health/api/src/executor.rs",
         "a queue executor's own task: `HealthEvalTaskExecutor::execute` runs the \
          health eval under a spawn and reports through the task's channels",
     ),
@@ -497,23 +497,23 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-experiment ----
     (
-        "api-experiment/src/experiment/check/executor.rs",
+        "experiment/api/src/experiment/check/executor.rs",
         "a queue executor's own task: `ExperimentCheckExecutor::execute`",
     ),
     (
-        "api-experiment/src/experiment/estimate/mod.rs",
+        "experiment/api/src/experiment/estimate/mod.rs",
         "a queue executor's own task: `ExperimentEstimateExecutor::execute`",
     ),
     (
-        "api-experiment/src/experiment/executor.rs",
+        "experiment/api/src/experiment/executor.rs",
         "a queue executor's own task: `ExperimentPriceExecutor::execute`",
     ),
     (
-        "api-experiment/src/experiment/interim/mod.rs",
+        "experiment/api/src/experiment/interim/mod.rs",
         "a queue executor's own task: `ExperimentInterimExecutor::execute`",
     ),
     (
-        "api-experiment/src/simulation/mod.rs",
+        "experiment/api/src/simulation/mod.rs",
         "a queue executor's own task: `SimulationTaskExecutor::execute`",
     ),
     // ---- api-decision ----
@@ -561,8 +561,8 @@ fn scan_roots() -> Vec<PathBuf> {
         // handlers into `oxy-world-model`: still request paths, so still this
         // rule's. The rest of that crate (the live-feed outbox writer) is
         // process plumbing, not a handler, and stays outside.
-        crates.join("world-model/src/graph"),
-        crates.join("world-model/src/cohort"),
+        crates.join("world-model/core/src/graph"),
+        crates.join("world-model/core/src/cohort"),
         // The live tail's producing half, lowered out of the custom-apps
         // surface's `serve::custom_apps_tail` into `oxy-custom-apps` (custom-apps
         // split B5), then cut with it into `oxy-custom-apps-runtime` (C3): the

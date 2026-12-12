@@ -4,7 +4,7 @@ Focus is on:
   - The disabled-by-default path (no PPE_YOLO_MODEL → returns None,
     never imports torch/ultralytics).
   - The envelope shape exactly matches the contract documented on the
-    Rust side at ``crates/cameras/src/service/compliance.rs``
+    Rust side at ``crates/cameras/core/src/service/compliance.rs``
     ``CompliancePayload::detections_json``. The reviewer UI depends
     on bbox coords being normalized [0,1] with top-left origin; if
     that ever drifts the overlay silently mis-positions.

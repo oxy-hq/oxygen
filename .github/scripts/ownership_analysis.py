@@ -42,6 +42,30 @@ EMAIL2PERSON = {e: p for p, v in PEOPLE.items() for e in v["emails"]}
 # Several prefixes MAY share one friendly name (an area whose files don't sit
 # under a single directory): touches aggregate and the report prints one row.
 AREAS = [
+    # Phase D wave 1 (domain folders): the same areas at their new paths. Listed
+    # first so a new nested path wins over an old flat parent below; the flat
+    # paths keep their history.
+    ("crates/workspace-health/core",                           "Workspace health & reconcile"),
+    ("crates/workspace-health/api",                       "Workspace health & reconcile"),
+    ("crates/infrastructure/observability",                              "Observability (traces)"),
+    ("crates/observability/api",                          "Observability (traces)"),
+    ("crates/world-model/core",                                "World Model (backend)"),
+    ("crates/world-model/api/src/video.rs",               "Cameras / edge / video"),
+    ("crates/world-model/api",                            "World Model (backend)"),
+    ("crates/previews/api",                               "Workspace previews"),
+    ("crates/previews/core",                                   "Workspace previews"),
+    ("crates/billing/core",                               "Admin (backend)"),
+    ("crates/billing/api/src/billing",                    "Billing (backend)"),
+    ("crates/billing/api",                                "Admin (backend)"),
+    ("crates/metric-monitoring/core",                          "Metric tree & anomaly monitoring"),
+    ("crates/metric-monitoring/api",                      "Metric tree & anomaly monitoring"),
+    ("crates/experiment/core",                                 "Experiments"),
+    ("crates/cameras/api",                                "Cameras / edge / video"),
+    ("crates/cameras/core",                                    "Cameras / edge / video"),
+    ("crates/workspace-config/api/src/secrets.rs",        "Secrets"),
+    ("crates/documents/api",                              "Document model (KB & compliance)"),
+    ("crates/threads/api/src/chat",                       "Chat channels"),
+    ("crates/github/api",                                 "GitHub integration (backend)"),
     # Moved into oxy-api-custom-apps 2026-10-21 (#3717). Nested paths first — they
     # must win over the crate-wide "serve" prefix below; old paths keep the history.
     # In the crates/custom-apps folder since phase D (D-CA2b); the flat path keeps the history.

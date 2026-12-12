@@ -23,7 +23,7 @@ const show = (guardrails: GuardrailStatus[]) =>
 
 describe("GuardrailList", () => {
   it("prints a breach's sentence once, though the server rolls it up as the criterion's detail too", () => {
-    // `roll_up` (crates/api-experiment/src/experiment/check/guardrails.rs) sets a breached
+    // `roll_up` (crates/experiment/api/src/experiment/check/guardrails.rs) sets a breached
     // criterion's detail to its breached unit's detail.
     show([{ ...breached, detail: "refunds 3.1x its own band" }]);
 

@@ -26,7 +26,7 @@ use std::path::PathBuf;
 
 /// Every file under a surface crate's `src` (`crates/api-*`, extracted from
 /// oxy-app's `src/server/api` and mounted under the same `/api` nest) — that builds a paginated response. The document library's handlers,
-/// where this bug first shipped, now live in `crates/api-documents`.
+/// where this bug first shipped, now live in `crates/documents/api`.
 fn adopters() -> Vec<(PathBuf, String)> {
     // oxy-app's `src/server/api` was walked first until decompose DEL deleted
     // the crate (2026-11-25); no handler was left in it.

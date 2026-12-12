@@ -1,7 +1,7 @@
 """Device-side IoT identity management.
 
 Mirrors the backend identity model in
-`crates/cameras/src/service/fleet.rs`. The device:
+`crates/cameras/core/src/service/fleet.rs`. The device:
 
   1. Generates a UUID v7 + 32-byte secret at first boot.
   2. Persists them to disk (0600 perms) — TPM-NV is the future

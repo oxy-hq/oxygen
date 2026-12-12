@@ -51,7 +51,7 @@ const ALLOWED: &[(&str, &str)] = &[
         // Domain S7-3b(v), F8 iii: the sync-cache reader, out of `oxy_config_loader::semantic`
         // (where `ConfigManager::database_semantic_path()` made the same escape
         // unscanned).
-        "../api-workspace-config/src/semantic_cache.rs",
+        "../workspace-config/api/src/semantic_cache.rs",
         "the `.databases/` sync cache `oxyc sync` writes into the working copy, \
          which no compiled artifact carries. Reached only through \
          `DiskProbe::working_copy()`, so only on a process that owns its files; \
@@ -89,8 +89,8 @@ fn server_files() -> Vec<(String, String)> {
     // pods) until its last code, the OAuth connects, left for
     // `oxy-api-workspace-config` on 2026-11-21; that crate is walked below.
     // Extracted from `src/server/api/documents`; still a request path of this
-    // server, so still in scope. Labelled `../api-documents/src/…`.
-    walk(&manifest.join("../api-documents/src"), &manifest, &mut out);
+    // server, so still in scope. Labelled `../documents/api/src/…`.
+    walk(&manifest.join("../documents/api/src"), &manifest, &mut out);
     // Likewise `src/server/api/source_upload.rs`.
     walk(&manifest.join("../api-airway/src"), &manifest, &mut out);
     walk(
@@ -100,20 +100,20 @@ fn server_files() -> Vec<(String, String)> {
     );
     // The metric tree and the anomaly inbox (2026-11-15), served by this binary.
     walk(
-        &manifest.join("../api-metric-monitoring/src"),
+        &manifest.join("../metric-monitoring/api/src"),
         &manifest,
         &mut out,
     );
     // The observability console (2026-11-15), served by this binary.
     walk(
-        &manifest.join("../api-observability/src"),
+        &manifest.join("../observability/api/src"),
         &manifest,
         &mut out,
     );
     // The world-model app, served by this binary: the camera list and the
     // weather (2026-11-15, was `src/server/api/video.rs`) and what came before.
     walk(
-        &manifest.join("../api-world-model/src"),
+        &manifest.join("../world-model/api/src"),
         &manifest,
         &mut out,
     );
@@ -126,28 +126,28 @@ fn server_files() -> Vec<(String, String)> {
     // The workspace's databases and secrets (2026-11-15), and the OAuth
     // connects (2026-11-21, out of `src/integrations`), served by this binary.
     walk(
-        &manifest.join("../api-workspace-config/src"),
+        &manifest.join("../workspace-config/api/src"),
         &manifest,
         &mut out,
     );
     // Moved out of `src/server/api/admin/workspace_health` and
     // `src/server/health_eval_executor.rs`.
     walk(
-        &manifest.join("../workspace-health/src"),
+        &manifest.join("../workspace-health/core/src"),
         &manifest,
         &mut out,
     );
     walk(
-        &manifest.join("../api-workspace-health/src"),
+        &manifest.join("../workspace-health/api/src"),
         &manifest,
         &mut out,
     );
     // The usage report's domain half (2026-11-20), out of
     // `src/server/api/admin/usage_report`.
-    walk(&manifest.join("../usage-report/src"), &manifest, &mut out);
+    walk(&manifest.join("../billing/core/src"), &manifest, &mut out);
     // Its surface (admin split PR 8b): the routes, served by this binary, and
     // the weekly job, which runs in it through the global driver's loop.
-    walk(&manifest.join("../api-billing/src"), &manifest, &mut out);
+    walk(&manifest.join("../billing/api/src"), &manifest, &mut out);
     // The pre-aggregation runtime's domain half (2026-11-20), out of
     // `src/server/preagg_{freshness,generation,rebuild,retract,promote}`; the
     // cycle and the compile worker run it in this binary.
@@ -171,15 +171,15 @@ fn server_files() -> Vec<(String, String)> {
     // Workspace previews' rows (2026-11-22), out of `src/server/previews` and
     // the custom-app preview settle; the middleware, the compile worker and
     // the global driver's sweep run them in this binary.
-    walk(&manifest.join("../previews/src"), &manifest, &mut out);
+    walk(&manifest.join("../previews/core/src"), &manifest, &mut out);
     // The feature-flag runtime's domain half (2026-11-20), out of
     // `src/server/feature_flags`; every process here loads and reads it.
     walk(&manifest.join("../feature-flags/src"), &manifest, &mut out);
     // Insights delivery's enqueue (2026-11-21), out of
     // `src/server/anomaly_notify`; both monitor scans call it in this binary.
-    // (Its executor went to `../api-metric-monitoring/src`, walked above.)
+    // (Its executor went to `../metric-monitoring/api/src`, walked above.)
     walk(
-        &manifest.join("../metric-monitoring/src"),
+        &manifest.join("../metric-monitoring/core/src"),
         &manifest,
         &mut out,
     );
@@ -196,7 +196,7 @@ fn server_files() -> Vec<(String, String)> {
     }
     // The conversation surface (2026-11-16), served by this binary from
     // `oxy-api-threads`.
-    walk(&manifest.join("../api-threads/src"), &manifest, &mut out);
+    walk(&manifest.join("../threads/api/src"), &manifest, &mut out);
     // The workspaces surface (2026-11-16), served by this binary from
     // `oxy-api-workspaces`.
     walk(

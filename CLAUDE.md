@@ -53,18 +53,22 @@ crates/
   oxy-compile/              # (oxy-compile) Compile boundary: workspace FS → Postgres rows
   git/                      # (oxy-git) Git client / worktree ops
   platform/                 # (oxy-platform) Platform services
-  metric-monitoring/        # (oxy-metric-monitoring) Anomaly monitors / metric tree
-  observability/            # (oxy-observability) Customer-facing observability backend
+  metric-monitoring/{core,api}/  # (oxy-metric-monitoring, oxy-api-metric-monitoring) Anomaly
+                            #   monitors / metric tree
   telemetry/                # (oxy-telemetry) Platform telemetry: OTLP traces+logs → cluster OTel
                             #   collector (ClickStack/HyperDX), stderr JSON format, HTTP request spans
   airhouse/                 # (airhouse) Warehouse + connector
-  cameras/                  # (oxy-cameras) Camera fleet domain
+  cameras/{core,api}/       # (oxy-cameras, oxy-api-cameras) Camera fleet domain
+  experiment/ previews/ workspace-health/ world-model/   # each {core,api}: (oxy-<d>, oxy-api-<d>)
+  billing/{core,api}/       # (oxy-usage-report, oxy-api-billing) usage report + billing
+  data-plane/ documents/ github/ observability/ threads/ workspace-config/   # each api/: (oxy-api-<d>)
   test-utils/               # (oxy-test-utils) Fixtures & mocks
   guards/                   # (oxy-guards) Workspace-wide source/manifest guard tests; test-only
   agentic/
     core/ runtime/ pipeline/ analytics/ automation/ airway/
     connector/ http/ llm/ semantic/ ports/   # see crates/agentic/CLAUDE.md for layering
   infrastructure/semantic/  # (oxy-airlayer-compat) airlayer compatibility shim
+  infrastructure/observability/  # (oxy-observability) Customer-facing observability (trace store) backend
   infrastructure/airconductor/queue/  # (oxy-airconductor) the durable task queue, out of
                             #   agentic-runtime's orchestrator (AC1); T1, below the runtime
   infrastructure/airconductor/worker/  # (oxy-airconductor-worker) the coordinator and worker
@@ -82,7 +86,7 @@ sdk/cli/skills/             # THE Oxy platform skills — published to oxy-hq/sk
                             #   behaviour it describes. internal-docs/platform-skills.md
 ```
 
-Many crates carry their own `CLAUDE.md` — all `agentic/*`, `authz`, `cameras`,
+Many crates carry their own `CLAUDE.md` — all `agentic/*`, `authz`, `cameras/core`,
 `integration/unifi`, `app-core`, plus the largest (`core`). Read the local one first.
 
 ## Build & Test

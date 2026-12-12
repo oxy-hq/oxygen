@@ -89,7 +89,7 @@ async def run_server(
     """Spin up the aiohttp server alongside the worker's main asyncio
     loop. The Oxy backend proxies `GET /preview/...` from here over
     Tailscale (or whatever reaches the edge box) — see the snapshot
-    proxy in `crates/cameras/src/service/preview.rs`.
+    proxy in `crates/cameras/core/src/service/preview.rs`.
     """
     app = build_app(readers)
     runner = web.AppRunner(app)

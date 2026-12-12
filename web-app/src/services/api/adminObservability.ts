@@ -3,7 +3,7 @@ import { apiClient } from "./axios";
 /**
  * Admin → Observability: what an org costs us, and how its custom apps perform.
  *
- * Served by `crates/api-observability/src/admin`. Design, including why there
+ * Served by `crates/observability/api/src/admin`. Design, including why there
  * are no per-org infrastructure dollars:
  * `internal-docs/2026-11-16-admin-observability-design.md`.
  *

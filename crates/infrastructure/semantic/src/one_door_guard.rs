@@ -109,14 +109,14 @@ const ALLOWED: &[(&str, &str)] = &[
          `SemanticEngineCacheCtx`, so there is no cache to go through.",
     ),
     (
-        "crates/world-model/src/graph/breakdown.rs",
+        "crates/world-model/core/src/graph/breakdown.rs",
         "`measure_breakdown_core`'s fallback for the customer-app caller, which \
          enters through `enter_semantic_boundary` — headers-driven, with no \
          `AppState` to carry a cache. The workspace caller passes its cached \
          engine.",
     ),
     (
-        "crates/api-world-model/src/customer_app/cohort.rs",
+        "crates/world-model/api/src/customer_app/cohort.rs",
         "`post_cohort` runs `augment_layer_for_cohort` first, which installs a \
          synthetic `__cohort_total__` count-distinct measure the truncation \
          guard reads — so the layer is unique to the request, exactly like \
@@ -125,7 +125,7 @@ const ALLOWED: &[(&str, &str)] = &[
          extension exists to supply a cache in the first place.",
     ),
     (
-        "crates/api-world-model/src/cohort/mod.rs",
+        "crates/world-model/api/src/cohort/mod.rs",
         "The IDE twin of `customer_app/cohort.rs` above (`oxy-api-world-model`'s): \
          `prepare_ide_cohort` runs \
          `augment_layer_for_cohort` first, installing the synthetic \
@@ -133,7 +133,7 @@ const ALLOWED: &[(&str, &str)] = &[
          and the engine built from it are unique to the request.",
     ),
     (
-        "crates/api-experiment/src/simulation/probe.rs",
+        "crates/experiment/api/src/simulation/probe.rs",
         "Run-scoped: `FitProbe` parses its layer out of the materialised world \
          directory a run generates, not the workspace's. The cache is keyed by \
          workspace id, so an entry for it would hand the next run — or a real \

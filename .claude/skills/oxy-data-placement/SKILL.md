@@ -27,7 +27,7 @@ Both yes → split the row: the part Oxy routes on stays, the content moves.
 
 | Shape | Store | Custom-app surface | Platform (Rust) path |
 | --- | --- | --- | --- |
-| **Facts** — happened, won't change: an order, a completed checklist, a reading | Workspace **Airhouse** (DuckLake) | `ctx.airhouse.append / query / exec` into `app_<writer>`; tables via `airhouseMigrations` | Airway pipeline for external sources; a system-purpose Airhouse client for ingest (`crates/cameras/src/airhouse/mod.rs`) |
+| **Facts** — happened, won't change: an order, a completed checklist, a reading | Workspace **Airhouse** (DuckLake) | `ctx.airhouse.append / query / exec` into `app_<writer>`; tables via `airhouseMigrations` | Airway pipeline for external sources; a system-purpose Airhouse client for ingest (`crates/cameras/core/src/airhouse/mod.rs`) |
 | **Records** an app edits — current state with constraints | Org **OLTP** Postgres | `ctx.oltp.query / exec / tx`; tables via `migrations` | `oxy_oltp` writers: `app:<slug>` → `app_<slug>`, `pipeline:<src>` → `raw_<src>` |
 | **Files** — bytes | App storage (S3) | `ctx.storage` | object store, key in a record or fact |
 | **Customer warehouse** — theirs | Theirs | `ctx.warehouse.query`; writes refused unless `customerWarehouseWrites` names the database with a reason | read only |

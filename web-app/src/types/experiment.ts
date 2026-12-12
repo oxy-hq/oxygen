@@ -120,7 +120,7 @@ type ProposalSummary = Pick<
 type LeverRef = { via: string };
 
 /**
- * The compiled `ExperimentConfig` (crates/experiment/src/config.rs) as JSON, defaults filled in.
+ * The compiled `ExperimentConfig` (crates/experiment/core/src/config.rs) as JSON, defaults filled in.
  * Unknown extra keys are allowed: the Definition view renders whatever arrives.
  */
 /** Keeps the rows of a measure's view whose dimension is (or is not) one of the values. */

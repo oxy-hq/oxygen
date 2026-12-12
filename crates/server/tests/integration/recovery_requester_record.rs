@@ -26,7 +26,7 @@ use oxy_airconductor::crud as queue_crud;
 use oxy_api_custom_apps_agent::agent_ask::caller::CallerRunResolver;
 use serde_json::{Value, json};
 
-#[path = "../../../api-threads/tests/integration/queued_chat_run/fakes.rs"]
+#[path = "../../../threads/api/tests/integration/queued_chat_run/fakes.rs"]
 #[allow(dead_code)]
 mod fakes;
 // The queued chat fixture, as `queued_chat_recovery` includes it: a file may be

@@ -3,12 +3,12 @@ members = [
   "crates/guards",
   "crates/server",
   "crates/api-admin",
-  "crates/api-billing",
-  "crates/api-github",
+  "crates/billing/api",
+  "crates/github/api",
   "crates/tenancy/api",
-  "crates/api-documents",
+  "crates/documents/api",
   "crates/identity/api-frontline",
-  "crates/api-cameras",
+  "crates/cameras/api",
   "crates/identity/api",
   "crates/tenancy/api-operating-graph",
   "crates/custom-apps/api",
@@ -24,13 +24,13 @@ members = [
   "crates/route-catalog",
   "crates/tenancy/core",
   "crates/identity/core",
-  "crates/usage-report",
+  "crates/billing/core",
   "crates/preagg",
   "crates/workspace-runtime",
   "crates/workspace-request",
   "crates/exec-types",
   "crates/compile-runtime",
-  "crates/previews",
+  "crates/previews/core",
   "crates/feature-flags",
   "crates/custom-apps/core",
   "crates/custom-apps/contracts",
@@ -40,22 +40,22 @@ members = [
   "crates/custom-apps/isolate",
   "crates/custom-apps/seed",
   "crates/api-airway",
-  "crates/api-experiment",
+  "crates/experiment/api",
   "crates/decision/api",
   "crates/notifications/api",
   "crates/slack/api",
-  "crates/api-world-model",
-  "crates/api-metric-monitoring",
-  "crates/api-observability",
+  "crates/world-model/api",
+  "crates/metric-monitoring/api",
+  "crates/observability/api",
   "crates/api-automations",
-  "crates/api-workspace-config",
-  "crates/api-previews",
-  "crates/api-workspace-health",
-  "crates/api-threads",
+  "crates/workspace-config/api",
+  "crates/previews/api",
+  "crates/workspace-health/api",
+  "crates/threads/api",
   "crates/tenancy/api-workspaces",
   "crates/api-semantic",
   "crates/api-eval",
-  "crates/api-data-plane",
+  "crates/data-plane/api",
   "crates/cli-shim",
   "crates/app-core",
   "crates/notifications/core",
@@ -65,23 +65,23 @@ members = [
   "crates/authz",
   "crates/server-authz",
   "crates/commands",
-  "crates/cameras",
+  "crates/cameras/core",
   "crates/core",
   "crates/decision/core",
   "crates/decision/wire",
   "crates/entity",
-  "crates/experiment",
+  "crates/experiment/core",
   "crates/git",
   "crates/integration/looker",
   "crates/integration/slack-client",
-  "crates/metric-monitoring",
+  "crates/metric-monitoring/core",
   "crates/forecast",
   "crates/integration/unifi",
   "crates/migration",
   "crates/migration-tolerance",
   "crates/oxy-compile",
   "crates/integration/omni",
-  "crates/observability",
+  "crates/infrastructure/observability",
   "crates/telemetry",
   "crates/oltp",
   "crates/semantic",
@@ -91,7 +91,7 @@ members = [
   "crates/slack/core",
   "crates/slack/contracts",
   "crates/test-utils",
-  "crates/world-model",
+  "crates/world-model/core",
   "crates/config",
   "crates/infrastructure/semantic",
   "crates/infrastructure/airconductor/queue",
@@ -107,7 +107,7 @@ members = [
   "crates/agentic/automation",
   "crates/airhouse",
   "crates/platform",
-  "crates/workspace-health",
+  "crates/workspace-health/core",
   "crates/workspace-hack",
   "crates/duckdb-limits",
   "crates/http",
@@ -161,13 +161,13 @@ oxy-notifications-contracts = { path = "crates/notifications/contracts" }
 oxy-host-dispatch = { path = "crates/host-dispatch" }
 oxy-tenancy = { path = "crates/tenancy/core" }
 oxy-identity = { path = "crates/identity/core" }
-oxy-usage-report = { path = "crates/usage-report" }
+oxy-usage-report = { path = "crates/billing/core" }
 oxy-preagg = { path = "crates/preagg" }
 oxy-workspace-runtime = { path = "crates/workspace-runtime" }
 oxy-workspace-request = { path = "crates/workspace-request" }
 oxy-exec-types = { path = "crates/exec-types" }
 oxy-compile-runtime = { path = "crates/compile-runtime" }
-oxy-previews = { path = "crates/previews" }
+oxy-previews = { path = "crates/previews/core" }
 oxy-feature-flags = { path = "crates/feature-flags" }
 oxy-custom-apps = { path = "crates/custom-apps/core" }
 oxy-custom-apps-contracts = { path = "crates/custom-apps/contracts" }
@@ -177,31 +177,31 @@ oxy-custom-apps-host = { path = "crates/custom-apps/host" }
 oxy-custom-apps-isolate = { path = "crates/custom-apps/isolate" }
 oxy-authz = { path = "crates/authz" }
 oxy-access = { path = "crates/server-authz" }
-oxy-cameras = { path = "crates/cameras" }
+oxy-cameras = { path = "crates/cameras/core" }
 oxy-duckdb-limits = { path = "crates/duckdb-limits" }
 oxy-http = { path = "crates/http" }
 oxy-compile = { path = "crates/oxy-compile" }
-oxy-experiment = { path = "crates/experiment" }
+oxy-experiment = { path = "crates/experiment/core" }
 oxy-git = { path = "crates/git" }
 oxy-config = { path = "crates/config" }
 oxy-looker = { path = "crates/integration/looker" }
 oxy-slack-client = { path = "crates/integration/slack-client" }
 oxy-slack = { path = "crates/slack/core" }
 oxy-slack-contracts = { path = "crates/slack/contracts" }
-oxy-metric-monitoring = { path = "crates/metric-monitoring" }
+oxy-metric-monitoring = { path = "crates/metric-monitoring/core" }
 oxy-forecast = { path = "crates/forecast" }
 oxy-migration-tolerance = { path = "crates/migration-tolerance" }
-oxy-observability = { path = "crates/observability" }
+oxy-observability = { path = "crates/infrastructure/observability" }
 oxy-telemetry = { path = "crates/telemetry" }
 oxy-oltp = { path = "crates/oltp" }
 oxy-platform = { path = "crates/platform" }
 oxy-semantic = { path = "crates/semantic" }
 oxy-shared = { path = "crates/shared" }
 oxy-sql-rules = { path = "crates/sql-rules" }
-oxy-workspace-health = { path = "crates/workspace-health" }
+oxy-workspace-health = { path = "crates/workspace-health/core" }
 oxy-test-utils = { path = "crates/test-utils" }
 oxy-unifi = { path = "crates/integration/unifi" }
-oxy-world-model = { path = "crates/world-model" }
+oxy-world-model = { path = "crates/world-model/core" }
 
 # External dependencies
 # `parquet` compiles DuckDB's Parquet reader in. Without it `read_parquet`
@@ -315,7 +315,7 @@ aho-corasick = "1.1"
 #
 # The gate is opt-in via `augment_layer_for_opportunity`, which MUST be called
 # after building the metric tree and before building the engine — see
-# crates/api-metric-monitoring/src/metric_tree.rs, where the ordering is
+# crates/metric-monitoring/api/src/metric_tree.rs, where the ordering is
 # load-bearing and commented.
 # Without it, sizing silently reverts to reporting gaps it cannot demonstrate.
 #
@@ -727,7 +727,7 @@ aho-corasick = "1.1"
 #     (OPPORTUNITY_MIN_SUPPORT is defined in crates/infrastructure/semantic/
 #     src/metric_tree_runner.rs, beside DEFAULT_BENCHMARK_STATISTIC, and
 #     re-exported by metric-monitoring's metric_tree_scenario; the handlers that pass it are
-#     crates/api-metric-monitoring/src/metric_tree.rs) — P75 as the closest match,
+#     crates/metric-monitoring/api/src/metric_tree.rs) — P75 as the closest match,
 #     and 1 because the pre-bump code had no support floor at all and
 #     upstream's new default of 2 would introduce refusals nobody asked for.
 #     Small-cardinality dimensions that used to benchmark against their best

@@ -1,6 +1,6 @@
 import { apiClient } from "./axios";
 
-// ── Response types (mirror crates/api-cameras/src/routes/dto.rs) ────────────────
+// ── Response types (mirror crates/cameras/api/src/routes/dto.rs) ────────────────
 
 export type Site = {
   id: string;
@@ -190,7 +190,7 @@ export type CameraSummary = Camera & {
 
 /**
  * One row of the Compliance tab. Mirrors `ComplianceReportDto` in
- * crates/api-cameras/src/routes/dto.rs. Timestamps arrive as ISO-8601
+ * crates/cameras/api/src/routes/dto.rs. Timestamps arrive as ISO-8601
  * strings (chrono::DateTime<Utc>); the UI parses them on demand.
  */
 export type ComplianceReport = {
@@ -219,7 +219,7 @@ export type ComplianceReport = {
    * authoritative; this drives the optional bbox overlay on the
    * Playback page. `null` = edge worker pre-dates Option C; the
    * envelope's inner `detections` array being empty means "YOLO ran,
-   * saw nothing." See `crates/cameras/src/service/compliance.rs`
+   * saw nothing." See `crates/cameras/core/src/service/compliance.rs`
    * `CompliancePayload::detections_json` for the contract.
    */
   detections_json: PpeDetectionsEnvelope | null;
@@ -290,7 +290,7 @@ export type ComplianceListParams = {
 
 /**
  * One row of the site-rollup endpoint: per-camera incident counts.
- * Mirrors `CameraComplianceSummaryDto` in crates/api-cameras/src/routes/dto.rs.
+ * Mirrors `CameraComplianceSummaryDto` in crates/cameras/api/src/routes/dto.rs.
  *
  * Cameras with zero reports still appear (with `total_reports: 0` /
  * `violations: 0` / `last_received_at: null`) so the UI can show
@@ -299,7 +299,7 @@ export type ComplianceListParams = {
  */
 /**
  * Per-session WebRTC configuration. Mirrors `WebrtcSessionDto` in
- * crates/api-cameras/src/routes/dto.rs. The browser uses `whep_url` to
+ * crates/cameras/api/src/routes/dto.rs. The browser uses `whep_url` to
  * POST its SDP offer and `ice_servers` on the `RTCPeerConnection`
  * constructor for NAT traversal / TURN-over-TLS via Tailscale
  * Funnel.
@@ -1151,7 +1151,7 @@ export const CameraService = {
   }
 };
 
-// ── Camera health (mirror crates/cameras/src/service/camera_health.rs) ──────
+// ── Camera health (mirror crates/cameras/core/src/service/camera_health.rs) ──────
 
 type CameraHealthStatus = "ok" | "degraded" | "stale" | "unknown";
 
@@ -1204,7 +1204,7 @@ export function formatCostUsd(micros: number | null | undefined): string {
   return `$${(micros / 1_000_000).toFixed(2)}`;
 }
 
-// ── Device logs (mirror crates/cameras/src/service/logs.rs) ─────────────────
+// ── Device logs (mirror crates/cameras/core/src/service/logs.rs) ─────────────────
 
 export type LogSeverity = "debug" | "info" | "warn" | "warning" | "error";
 
@@ -1238,7 +1238,7 @@ function cleanLogParams(f: LogFilter): Record<string, string | number> {
   return out;
 }
 
-// ── Audit log (mirror crates/cameras/src/service/audit.rs) ──────────────────
+// ── Audit log (mirror crates/cameras/core/src/service/audit.rs) ──────────────────
 
 export type AuditEventRow = {
   id: string;
@@ -1270,9 +1270,9 @@ function cleanAuditParams(f: AuditFilter): Record<string, string | number> {
   return out;
 }
 
-// ── VLM budget (mirror crates/cameras/src/service/budget.rs) ────────────────
+// ── VLM budget (mirror crates/cameras/core/src/service/budget.rs) ────────────────
 
-// ── Fleet (mirror crates/cameras/src/service/fleet.rs) ──────────────────────
+// ── Fleet (mirror crates/cameras/core/src/service/fleet.rs) ──────────────────────
 
 type FleetClaimStatus = "pending_claim" | "claimed" | "revoked";
 
@@ -1347,7 +1347,7 @@ export type BudgetStatus = {
   percent_projected: number | null;
 };
 
-// ── Domain pack types (mirror crates/api-cameras/src/routes/dto.rs) ─────────────
+// ── Domain pack types (mirror crates/cameras/api/src/routes/dto.rs) ─────────────
 
 /**
  * One role within a domain pack. `prompt` is a Jinja2 template

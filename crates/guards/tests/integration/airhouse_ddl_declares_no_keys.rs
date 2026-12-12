@@ -40,7 +40,7 @@ const AIRHOUSE_DDL: &[&str] = &[
     "custom-apps/api-data/src/oltp/oltp_changes/relay/render.rs",
     "custom-apps/api-data/src/oltp/oltp_changes/relay/render/baselines.rs",
     // Camera events and their rollups.
-    "cameras/src/airhouse/schema.rs",
+    "cameras/core/src/airhouse/schema.rs",
     // Custom-app usage events.
     "custom-apps/core/src/usage/usage_airhouse.rs",
 ];
@@ -58,7 +58,7 @@ const NOT_AIRHOUSE: &[(&str, &str)] = &[
         "the rule engine: holds the statements it refuses, on purpose",
     ),
     (
-        "api-previews/src/analyze/transform_fixtures.rs",
+        "previews/api/src/analyze/transform_fixtures.rs",
         "synthetic procedure SQL for the transform-detection tests",
     ),
     (

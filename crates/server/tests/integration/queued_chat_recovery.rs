@@ -23,10 +23,10 @@ use oxy_airconductor::crud as queue_crud;
 use oxy_api_custom_apps_agent::agent_ask::caller::CallerRunResolver;
 use serde_json::json;
 
-#[path = "../../../api-threads/tests/integration/queued_chat_run/chat_fixture.rs"]
+#[path = "../../../threads/api/tests/integration/queued_chat_run/chat_fixture.rs"]
 #[allow(dead_code)]
 mod chat_fixture;
-#[path = "../../../api-threads/tests/integration/queued_chat_run/fixture.rs"]
+#[path = "../../../threads/api/tests/integration/queued_chat_run/fixture.rs"]
 #[allow(dead_code)]
 pub(crate) mod fixture;
 use chat_fixture::executor;

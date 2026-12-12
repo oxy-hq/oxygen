@@ -1,0 +1,43 @@
+[package]
+name = "oxy-metric-monitoring"
+description = "Time-series anomaly detection over the semantic-model metric tree"
+version.workspace = true
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+authors.workspace = true
+
+[dependencies]
+agentic-core = { workspace = true }      # `TaskSpec` and the `RunQueue` port: the delivery task (`notify::enqueue`)
+async-trait = { workspace = true }
+augurs-core = { workspace = true }
+augurs-ets = { workspace = true, features = ["mstl"] }
+augurs-mstl = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+chrono-tz = { workspace = true }
+entity = { workspace = true }
+oxy-forecast = { workspace = true }   # the projection fit and the trust gates
+oxy-airlayer-compat = { workspace = true }   # the `MetricTreeRunner` and `AnomalyStore` ports, and airlayer
+oxy-shared = { workspace = true }   # `duration_opt`, the freshness format
+rayon = { workspace = true }   # the projection fits, one per measure, across cores
+sea-orm = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+thiserror = { workspace = true }
+# `time`: the projection's `BASELINE_TIMEOUT` (`metric_tree_projection_run`).
+tokio = { workspace = true, features = ["sync", "rt", "macros", "time"] }
+tracing = { workspace = true }
+uuid = { workspace = true, features = ["v5"] }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+# `metric_tree_fit_panel_tests` (from oxy-app's `tests/platform`, decompose
+# T-small): runs the panel query on `example_new`'s CSVs through DuckDB, and
+# serializes its `set_current_dir`s.
+duckdb = { workspace = true }
+serial_test = { workspace = true }
+tempfile = { workspace = true }
+
+[lints]
+workspace = true

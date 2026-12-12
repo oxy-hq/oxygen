@@ -668,7 +668,7 @@ class CameraReader:
             # backend treats `None` as "edge worker doesn't do PPE
             # yet" and an empty inner detections array as "ran, saw
             # nothing." Contract documented on the Rust side at
-            # crates/cameras/src/service/compliance.rs::CompliancePayload.
+            # crates/cameras/core/src/service/compliance.rs::CompliancePayload.
             "detections_json": detections_envelope,
         }
 

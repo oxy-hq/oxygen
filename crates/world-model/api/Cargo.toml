@@ -1,0 +1,103 @@
+[package]
+name = "oxy-api-world-model"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "The world-model app's HTTP surface (live event feed, foot traffic, competitors, the LLM proxy) and the IDE's World Model Graph and peer cohorts — a sibling crate mounted by oxy-server"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# The shared request extractors (domain S3, decision B), and the ports this
+# surface reaches the workspace runtime through (domain S3-3): the workspace
+# SQL port, the metric-executor port, the custom-app HTTP helpers and the
+# `{ message }` refusal envelope.
+oxy-workspace-request = { workspace = true }
+# No dependency on oxy-app (dropped in decompose R1): everything this surface
+# took through oxy-app's surface module comes from the crates below that hold it.
+oxy-surface-core = { workspace = true }     # the sub-states (`WorldModelState`'s pieces), the background seam, PreaggCacheCtx, servability, the write hold
+oxy-authz = { workspace = true } # WorkspaceRole, Caller
+oxy-world-model = { workspace = true }  # the live feed's write half; the graph + cohort cores
+oxy-airlayer-compat = { workspace = true }
+oxy-authn = { workspace = true }
+# No `oxy` (domain S7-3b(iii)): the extractors and the reads are
+# oxy-workspace-request's and oxy-config's ports; `oxy` is a dev-dependency.
+oxy-platform = { workspace = true }
+oxy-git = { workspace = true }
+# The workspace ports the world-model cores take (depth G4c).
+oxy-config = { workspace = true }
+oxy-http = { workspace = true }
+oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl
+entity = { workspace = true }
+agentic-core = { workspace = true }
+agentic-connector = { workspace = true }  # `WorkspaceWarehouse` holds the platform's connector
+async-trait = { workspace = true }
+sentry = { workspace = true }            # the cohort twin carries the request's hub onto the blocking pool
+agentic-llm = { workspace = true }
+agentic-runtime = { workspace = true }    # PlatformContext, the LLM proxy's handle
+async-stream = { workspace = true }
+axum = { workspace = true }
+# The Toast webhook's signature check (`toast_webhook`, out of oxy-app 2026-11-15).
+base64 = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+dashmap = { workspace = true }
+futures = { workspace = true }
+reqwest = { workspace = true, features = ["json"] }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+oxy-compile = { workspace = true }       # the CompiledRevisions port the Toast webhook reads through (domain S2-f); also world_model_diskless's compile (tests)
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+# The custom-app gate and the viewer's reach, which the shipped crate reaches
+# only through its `CustomAppBoundaries` port: the tests `#[path]`-include
+# oxy-server's adapter (`surface_contexts/world_model.rs`), which runs them.
+oxy-custom-apps = { workspace = true }
+oxy-access = { workspace = true }        # the gate's enforcer, the viewer's Caller
+oxy-host-dispatch = { workspace = true } # the gate's hosts and its refusal envelope
+oxy-telemetry = { workspace = true }     # the gate's Sentry mark (`GateAuth::mark_surface`)
+# The runtime host the tests build `oxy-server`'s adapters over (`ports`'
+# implementations, `#[path]`-included); since domain S3-3 the shipped crate
+# reaches the runtime only through its ports and never names it.
+oxy-workspace-runtime = { workspace = true }
+oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
+# `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
+# names the tenancy membership adapter (domain K6).
+oxy-tenancy = { workspace = true }
+oxy-config-loader = { workspace = true }               # the tests build a real workspace manager
+# The tests `#[path]`-include oxy-server's real workspace ports
+# (`server/src/workspace_ports.rs`, depth G5b), whose DuckDB pool hands out a
+# `DuckDbConnector`: the `duckdb` feature, declared here rather than relied on
+# from elsewhere in the graph.
+agentic-connector = { workspace = true, features = ["duckdb"] }
+# The shared test harness (`oxy-test-utils/harness`, `#[path]`-included) runs
+# the domain migrators through `agentic_pipeline` (depth agentic-4 A3: dev-only
+# since).
+agentic-pipeline = { workspace = true }
+# The integration group (`tests/integration/`) reuses the shared per-test
+# database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
+# so it needs that harness's dependencies too. Dev-only: nothing here ships.
+migration = { workspace = true }
+oxy-cameras = { workspace = true }  # the harness runs the cameras migrator; the shipped crate names no cameras crate
+airhouse = { workspace = true }
+oxy-oltp = { workspace = true }
+url = { workspace = true }
+tempfile = { workspace = true }
+oxy-compile-runtime = { workspace = true }  # diskless_fixture's runtime config gate
+oxy-test-utils = { workspace = true }    # the harness takes its Postgres from here
+tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
+tower = { workspace = true, features = ["util"] }  # the public twins' mount test drives the router
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
+
+[lints]
+workspace = true

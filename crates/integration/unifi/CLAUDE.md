@@ -34,8 +34,8 @@ its own HTTP client for the camera list, not through this crate.
 ## What's NOT in here
 
 - Anything that touches our own database. The onboarding *service*
-  lives in `crates/cameras/src/service/onboarding.rs` and reads the
-  port; `crates/api-cameras/src/unifi.rs` maps this client onto it.
+  lives in `crates/cameras/core/src/service/onboarding.rs` and reads the
+  port; `crates/cameras/api/src/unifi.rs` maps this client onto it.
 - Mappings from UniFi shapes to our `sites` / `cameras` schema. That
   translation belongs in the cameras crate.
 

@@ -2317,7 +2317,7 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-data-plane/src/admin/airhouse/inner.rs"
+path = "crates/data-plane/api/src/admin/airhouse/inner.rs"
 qualified = "list_fleet"
 metric = "abc"
 value = 79.01898506055365
@@ -2533,25 +2533,25 @@ metric = "abc"
 value = 79.83107164506812
 
 [[entry]]
-path = "crates/api-billing/tests/integration/usage_report.rs"
+path = "crates/billing/api/tests/integration/usage_report.rs"
 qualified = "one_report_is_written_per_week_and_each_reader_is_mailed_their_slice_once"
 metric = "abc"
 value = 58.52349955359813
 
 [[entry]]
-path = "crates/api-billing/tests/integration/usage_report.rs"
+path = "crates/billing/api/tests/integration/usage_report.rs"
 qualified = "the_week_is_counted_in_production_only_with_each_org_s_people_counted_once"
 metric = "abc"
 value = 55.731499172371095
 
 [[entry]]
-path = "crates/api-billing/tests/integration/usage_report/airhouse.rs"
+path = "crates/billing/api/tests/integration/usage_report/airhouse.rs"
 qualified = "usage_report_is_identical_in_postgres_and_airhouse"
 metric = "abc"
 value = 48.84669896727925
 
 [[entry]]
-path = "crates/api-billing/tests/integration/usage_report/world.rs"
+path = "crates/billing/api/tests/integration/usage_report/world.rs"
 qualified = "World::app_in"
 metric = "abc"
 value = 41.048751503547585
@@ -3949,115 +3949,115 @@ metric = "abc"
 value = 70.61161377563892
 
 [[entry]]
-path = "crates/api-documents/src/ask.rs"
+path = "crates/documents/api/src/ask.rs"
 qualified = "retrieve_and_answer"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-documents/src/ask_agent.rs"
+path = "crates/documents/api/src/ask_agent.rs"
 qualified = "DocumentAgent::query"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-documents/src/ask_sessions.rs"
+path = "crates/documents/api/src/ask_sessions.rs"
 qualified = "record"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-documents/src/handlers.rs"
+path = "crates/documents/api/src/handlers.rs"
 qualified = "list"
 metric = "abc"
 value = 47.54997371187496
 
 [[entry]]
-path = "crates/api-documents/src/hydrate.rs"
+path = "crates/documents/api/src/hydrate.rs"
 qualified = "names_for"
 metric = "abc"
 value = 69.06518659932803
 
 [[entry]]
-path = "crates/api-documents/src/manage.rs"
+path = "crates/documents/api/src/manage.rs"
 qualified = "create_document"
 metric = "abc"
 value = 42.40283009422838
 
 [[entry]]
-path = "crates/api-documents/src/manage.rs"
+path = "crates/documents/api/src/manage.rs"
 qualified = "gate_refs"
 metric = "abc"
 value = 51.234753829797995
 
 [[entry]]
-path = "crates/api-documents/src/manage.rs"
+path = "crates/documents/api/src/manage.rs"
 qualified = "update_document"
 metric = "abc"
 value = 50.48762224545735
 
 [[entry]]
-path = "crates/api-documents/src/manage.rs"
+path = "crates/documents/api/src/manage.rs"
 qualified = "update_folder"
 metric = "abc"
 value = 46.05431575867782
 
 [[entry]]
-path = "crates/api-documents/src/search.rs"
+path = "crates/documents/api/src/search.rs"
 qualified = "PostgresSearch::query"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-documents/src/versions.rs"
+path = "crates/documents/api/src/versions.rs"
 qualified = "create"
 metric = "abc"
 value = 75.59761901012492
 
 [[entry]]
-path = "crates/api-documents/src/visibility.rs"
+path = "crates/documents/api/src/visibility.rs"
 qualified = "resolve_standing"
 metric = "abc"
 value = 54.70831746635972
 
 [[entry]]
-path = "crates/api-documents/src/visibility.rs"
+path = "crates/documents/api/src/visibility.rs"
 qualified = "resolve_standing"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-documents/tests/integration/document_ask.rs"
+path = "crates/documents/api/tests/integration/document_ask.rs"
 qualified = "Recorder::query"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-documents/tests/integration/documents.rs"
+path = "crates/documents/api/tests/integration/documents.rs"
 qualified = "an_operator_in_a_live_assume_session_can_read_what_they_may_write"
 metric = "abc"
 value = 82.49242389456137
 
 [[entry]]
-path = "crates/api-documents/tests/integration/documents.rs"
+path = "crates/documents/api/tests/integration/documents.rs"
 qualified = "doc"
 metric = "abc"
 value = 52.354560450833695
 
 [[entry]]
-path = "crates/api-documents/tests/integration/documents.rs"
+path = "crates/documents/api/tests/integration/documents.rs"
 qualified = "doc"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-documents/tests/integration/documents.rs"
+path = "crates/documents/api/tests/integration/documents.rs"
 qualified = "folder_counts_skip_the_trash"
 metric = "abc"
 value = 44.384682042344295
 
 [[entry]]
-path = "crates/api-documents/tests/integration/documents.rs"
+path = "crates/documents/api/tests/integration/documents.rs"
 qualified = "trashing_a_folder_keeps_its_documents_and_keeps_their_filing"
 metric = "abc"
 value = 43.69210454990696
@@ -4111,301 +4111,301 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-experiment/src/api/experiment/designs.rs"
+path = "crates/experiment/api/src/api/experiment/designs.rs"
 qualified = "put_design"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/api/simulation/runs/race.rs"
+path = "crates/experiment/api/src/api/simulation/runs/race.rs"
 qualified = "load_curves"
 metric = "abc"
 value = 49.37610758251404
 
 [[entry]]
-path = "crates/api-experiment/src/api/simulation/runs/race.rs"
+path = "crates/experiment/api/src/api/simulation/runs/race.rs"
 qualified = "spec_fingerprint::canonical"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/adopt.rs"
+path = "crates/experiment/api/src/experiment/adopt.rs"
 qualified = "with_output_keys"
 metric = "abc"
 value = 40.422765862815474
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/check/members.rs"
+path = "crates/experiment/api/src/experiment/check/members.rs"
 qualified = "read_members"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/check/mod.rs"
+path = "crates/experiment/api/src/experiment/check/mod.rs"
 qualified = "run_check"
 metric = "abc"
 value = 40.049968789001575
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/check/periods.rs"
+path = "crates/experiment/api/src/experiment/check/periods.rs"
 qualified = "read_periods"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/check/pin.rs"
+path = "crates/experiment/api/src/experiment/check/pin.rs"
 qualified = "control_pool"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/check/pin.rs"
+path = "crates/experiment/api/src/experiment/check/pin.rs"
 qualified = "fleet"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/check/pin.rs"
+path = "crates/experiment/api/src/experiment/check/pin.rs"
 qualified = "groups"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/check/pin.rs"
+path = "crates/experiment/api/src/experiment/check/pin.rs"
 qualified = "pin_all"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/design_store.rs"
+path = "crates/experiment/api/src/experiment/design_store.rs"
 qualified = "insert_experiment"
 metric = "abc"
 value = 40.2119385257662
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/enqueue.rs"
+path = "crates/experiment/api/src/experiment/enqueue.rs"
 qualified = "start_price"
 metric = "abc"
 value = 42.49705872175156
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/estimate/carryover.rs"
+path = "crates/experiment/api/src/experiment/estimate/carryover.rs"
 qualified = "carryover_effect"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/estimate/engines.rs"
+path = "crates/experiment/api/src/experiment/estimate/engines.rs"
 qualified = "load"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/estimate/engines.rs"
+path = "crates/experiment/api/src/experiment/estimate/engines.rs"
 qualified = "load_carryover"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/estimate/engines.rs"
+path = "crates/experiment/api/src/experiment/estimate/engines.rs"
 qualified = "load_panels"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/estimate/engines.rs"
+path = "crates/experiment/api/src/experiment/estimate/engines.rs"
 qualified = "load_panels_for"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/estimate/engines.rs"
+path = "crates/experiment/api/src/experiment/estimate/engines.rs"
 qualified = "panel_request"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/estimate/mod.rs"
+path = "crates/experiment/api/src/experiment/estimate/mod.rs"
 qualified = "carryover_part"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/estimate/mod.rs"
+path = "crates/experiment/api/src/experiment/estimate/mod.rs"
 qualified = "engine_stage"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/estimate/store.rs"
+path = "crates/experiment/api/src/experiment/estimate/store.rs"
 qualified = "load_inputs_for"
 metric = "abc"
 value = 42.906875905849866
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/list.rs"
+path = "crates/experiment/api/src/experiment/list.rs"
 qualified = "shown"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/price_waves.rs"
+path = "crates/experiment/api/src/experiment/price_waves.rs"
 qualified = "price_waves"
 metric = "abc"
 value = 48.176757881783615
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/price_waves.rs"
+path = "crates/experiment/api/src/experiment/price_waves.rs"
 qualified = "price_waves"
 metric = "cyclomatic"
 value = 19.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/reads_tests.rs"
+path = "crates/experiment/api/src/experiment/reads_tests.rs"
 qualified = "warehouse::<anon@L143>"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/record.rs"
+path = "crates/experiment/api/src/experiment/record.rs"
 qualified = "compliance_outcomes"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/register.rs"
+path = "crates/experiment/api/src/experiment/register.rs"
 qualified = "insert_run"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/retrospective.rs"
+path = "crates/experiment/api/src/experiment/retrospective.rs"
 qualified = "insert"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/status.rs"
+path = "crates/experiment/api/src/experiment/status.rs"
 qualified = "registered"
 metric = "abc"
 value = 52.99056519796708
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/status_flips.rs"
+path = "crates/experiment/api/src/experiment/status_flips.rs"
 qualified = "compliance"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/store_flips.rs"
+path = "crates/experiment/api/src/experiment/store_flips.rs"
 qualified = "settle_flip_recorded"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/experiment/tick.rs"
+path = "crates/experiment/api/src/experiment/tick.rs"
 qualified = "advance"
 metric = "abc"
 value = 50.96076922496363
 
 [[entry]]
-path = "crates/api-experiment/src/simulation/mod.rs"
+path = "crates/experiment/api/src/simulation/mod.rs"
 qualified = "run_blocking"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/src/simulation/probe.rs"
+path = "crates/experiment/api/src/simulation/probe.rs"
 qualified = "cell_to_json"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_results/estimate_abort.rs"
+path = "crates/experiment/api/tests/integration/experiment_results/estimate_abort.rs"
 qualified = "flip"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_results/estimate_carryover.rs"
+path = "crates/experiment/api/tests/integration/experiment_results/estimate_carryover.rs"
 qualified = "the_days_after_the_off_are_reported_as_carryover_beside_the_registered_effect"
 metric = "abc"
 value = 58.05170109479997
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_results/estimate_designs.rs"
+path = "crates/experiment/api/tests/integration/experiment_results/estimate_designs.rs"
 qualified = "GroupedPanels::load"
 metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_results/estimate_switchback.rs"
+path = "crates/experiment/api/tests/integration/experiment_results/estimate_switchback.rs"
 qualified = "SwitchbackPanels::load"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_results/estimate_tick.rs"
+path = "crates/experiment/api/tests/integration/experiment_results/estimate_tick.rs"
 qualified = "a_closed_run_is_estimated_from_its_queued_task_and_the_next_tick_reports_it"
 metric = "abc"
 value = 40.570925550201586
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_results/fixtures.rs"
+path = "crates/experiment/api/tests/integration/experiment_results/fixtures.rs"
 qualified = "insert_result_row_with"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_results/fixtures.rs"
+path = "crates/experiment/api/tests/integration/experiment_results/fixtures.rs"
 qualified = "seed_workspace"
 metric = "abc"
 value = 55.14526271584895
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_results/harness.rs"
+path = "crates/experiment/api/tests/integration/experiment_results/harness.rs"
 qualified = "synthetic"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_runner/fixture.rs"
+path = "crates/experiment/api/tests/integration/experiment_runner/fixture.rs"
 qualified = "Fx"
 metric = "nom"
 value = 37.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/experiment_runner/resolution.rs"
+path = "crates/experiment/api/tests/integration/experiment_runner/resolution.rs"
 qualified = "a_notice_half_written_still_reaches_the_recipients_left_out"
 metric = "abc"
 value = 59.53990258641679
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/fixture_layer.rs"
+path = "crates/experiment/api/tests/integration/fixture_layer.rs"
 qualified = "json_of"
 metric = "cyclomatic"
 value = 27.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/simulation_routes.rs"
+path = "crates/experiment/api/tests/integration/simulation_routes.rs"
 qualified = "seed_race_run"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/simulation_routes.rs"
+path = "crates/experiment/api/tests/integration/simulation_routes.rs"
 qualified = "seed_run"
 metric = "abc"
 value = 56.92099788303083
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/simulation_routes.rs"
+path = "crates/experiment/api/tests/integration/simulation_routes.rs"
 qualified = "seed_run"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-experiment/tests/integration/simulation_routes.rs"
+path = "crates/experiment/api/tests/integration/simulation_routes.rs"
 qualified = "seed_workspace"
 metric = "abc"
 value = 65.27633568147036
@@ -4489,19 +4489,19 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-github/src/callback.rs"
+path = "crates/github/api/src/callback.rs"
 qualified = "handle_oauth"
 metric = "abc"
 value = 45.65084884205331
 
 [[entry]]
-path = "crates/api-github/src/namespaces.rs"
+path = "crates/github/api/src/namespaces.rs"
 qualified = "create_pat_namespace"
 metric = "abc"
 value = 50.6458290484024
 
 [[entry]]
-path = "crates/api-github/tests/integration/webhook_push.rs"
+path = "crates/github/api/tests/integration/webhook_push.rs"
 qualified = "seed_matching_workspace"
 metric = "abc"
 value = 48.093658625644196
@@ -4657,79 +4657,79 @@ metric = "abc"
 value = 40.13726448077895
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/anomaly_notify/executor.rs"
+path = "crates/metric-monitoring/api/src/anomaly_notify/executor.rs"
 qualified = "deliver"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/cap.rs"
+path = "crates/metric-monitoring/api/src/metric_anomalies/cap.rs"
 qualified = "cap_buckets_per_event"
 metric = "abc"
 value = 47.16990566028302
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/explain.rs"
+path = "crates/metric-monitoring/api/src/metric_anomalies/explain.rs"
 qualified = "explain_anomaly"
 metric = "abc"
 value = 52.896124621752776
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/explain.rs"
+path = "crates/metric-monitoring/api/src/metric_anomalies/explain.rs"
 qualified = "explain_anomaly"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/preview.rs"
+path = "crates/metric-monitoring/api/src/metric_anomalies/preview.rs"
 qualified = "preview_monitor"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/scan.rs"
+path = "crates/metric-monitoring/api/src/metric_anomalies/scan.rs"
 qualified = "run_scan"
 metric = "abc"
 value = 75.7099729229908
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/scan.rs"
+path = "crates/metric-monitoring/api/src/metric_anomalies/scan.rs"
 qualified = "run_scan"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/status.rs"
+path = "crates/metric-monitoring/api/src/metric_anomalies/status.rs"
 qualified = "apply_status_bulk"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/status.rs"
+path = "crates/metric-monitoring/api/src/metric_anomalies/status.rs"
 qualified = "apply_status_bulk_capped"
 metric = "abc"
 value = 61.587336360651285
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_anomalies/status.rs"
+path = "crates/metric-monitoring/api/src/metric_anomalies/status.rs"
 qualified = "apply_status_bulk_capped"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_tree.rs"
+path = "crates/metric-monitoring/api/src/metric_tree.rs"
 qualified = "post_distribution"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_tree.rs"
+path = "crates/metric-monitoring/api/src/metric_tree.rs"
 qualified = "post_explain"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-metric-monitoring/src/metric_tree.rs"
+path = "crates/metric-monitoring/api/src/metric_tree.rs"
 qualified = "run_baseline_query"
 metric = "nargs"
 value = 7.0
@@ -4861,13 +4861,13 @@ metric = "abc"
 value = 40.496913462633174
 
 [[entry]]
-path = "crates/api-observability/src/admin/fleet.rs"
+path = "crates/observability/api/src/admin/fleet.rs"
 qualified = "fleet"
 metric = "abc"
 value = 47.18050444834179
 
 [[entry]]
-path = "crates/api-observability/src/admin/storage_rollup.rs"
+path = "crates/observability/api/src/admin/storage_rollup.rs"
 qualified = "fleet_storage"
 metric = "abc"
 value = 48.72371086031933
@@ -4939,55 +4939,55 @@ metric = "abc"
 value = 53.23532661682466
 
 [[entry]]
-path = "crates/api-previews/src/admin/compiles/source.rs"
+path = "crates/previews/api/src/admin/compiles/source.rs"
 qualified = "enqueue"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-previews/src/admin/compiles/source.rs"
+path = "crates/previews/api/src/admin/compiles/source.rs"
 qualified = "enqueue_main"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-previews/src/analyze/report.rs"
+path = "crates/previews/api/src/analyze/report.rs"
 qualified = "describe"
 metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/api-previews/src/analyze/transform_tests.rs"
+path = "crates/previews/api/src/analyze/transform_tests.rs"
 qualified = "a_check_queues_each_auto_build_once"
 metric = "abc"
 value = 41.44876355212541
 
 [[entry]]
-path = "crates/api-previews/src/compare.rs"
+path = "crates/previews/api/src/compare.rs"
 qualified = "compare"
 metric = "abc"
 value = 46.14108798023731
 
 [[entry]]
-path = "crates/api-previews/src/runs/report.rs"
+path = "crates/previews/api/src/runs/report.rs"
 qualified = "Row::read"
 metric = "abc"
 value = 41.0
 
 [[entry]]
-path = "crates/api-previews/src/sample/validate.rs"
+path = "crates/previews/api/src/sample/validate.rs"
 qualified = "validate"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-previews/tests/integration/preview_runs/transforms.rs"
+path = "crates/previews/api/tests/integration/preview_runs/transforms.rs"
 qualified = "a_changed_transform_is_built_in_the_preview_and_compared_with_live"
 metric = "abc"
 value = 45.17742799230607
 
 [[entry]]
-path = "crates/api-previews/tests/integration/preview_sources.rs"
+path = "crates/previews/api/tests/integration/preview_sources.rs"
 qualified = "seed_app"
 metric = "abc"
 value = 47.042533945356304
@@ -5179,7 +5179,7 @@ metric = "abc"
 value = 41.60528812542944
 
 [[entry]]
-path = "crates/api-data-plane/src/admin/oltp.rs"
+path = "crates/data-plane/api/src/admin/oltp.rs"
 qualified = "audit_oltp"
 metric = "nargs"
 value = 6.0
@@ -5425,43 +5425,43 @@ metric = "abc"
 value = 50.52722038663912
 
 [[entry]]
-path = "crates/api-threads/src/chat/handlers.rs"
+path = "crates/threads/api/src/chat/handlers.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 647.0
 
 [[entry]]
-path = "crates/api-threads/src/chat/handlers.rs"
+path = "crates/threads/api/src/chat/handlers.rs"
 qualified = "list_channels"
 metric = "abc"
 value = 54.378304497290095
 
 [[entry]]
-path = "crates/api-threads/src/chat/handlers.rs"
+path = "crates/threads/api/src/chat/handlers.rs"
 qualified = "list_messages"
 metric = "abc"
 value = 59.983331017875294
 
 [[entry]]
-path = "crates/api-threads/src/chat/handlers.rs"
+path = "crates/threads/api/src/chat/handlers.rs"
 qualified = "new_channel"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-threads/src/thread.rs"
+path = "crates/threads/api/src/thread.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 706.0
 
 [[entry]]
-path = "crates/api-threads/src/thread.rs"
+path = "crates/threads/api/src/thread.rs"
 qualified = "get_threads"
 metric = "abc"
 value = 50.85272854036448
 
 [[entry]]
-path = "crates/api-threads/tests/integration/chat_org_standing.rs"
+path = "crates/threads/api/tests/integration/chat_org_standing.rs"
 qualified = "seed"
 metric = "abc"
 value = 53.08483775994799
@@ -5479,97 +5479,97 @@ metric = "abc"
 value = 73.76313442364011
 
 [[entry]]
-path = "crates/api-threads/tests/integration/queued_chat_run/fixture.rs"
+path = "crates/threads/api/tests/integration/queued_chat_run/fixture.rs"
 qualified = "fixture"
 metric = "abc"
 value = 43.289721643826724
 
 [[entry]]
-path = "crates/api-workspace-config/src/integrations/quickbooks/oauth/authorize.rs"
+path = "crates/workspace-config/api/src/integrations/quickbooks/oauth/authorize.rs"
 qualified = "authorize_by_slug"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-workspace-config/src/integrations/quickbooks/oauth/callback.rs"
+path = "crates/workspace-config/api/src/integrations/quickbooks/oauth/callback.rs"
 qualified = "callback_for"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/api-workspace-config/src/integrations/quickbooks/oauth/state.rs"
+path = "crates/workspace-config/api/src/integrations/quickbooks/oauth/state.rs"
 qualified = "QuickbooksOauthStateService::consume"
 metric = "abc"
 value = 47.686476070265456
 
 [[entry]]
-path = "crates/api-workspace-config/tests/integration/tenant_secrets.rs"
+path = "crates/workspace-config/api/tests/integration/tenant_secrets.rs"
 qualified = "tenant_project_secret_routes_never_reach_a_staging_row"
 metric = "abc"
 value = 41.7612260356422
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1294.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1517.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "FakeWarehouse::run_explain"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "FakeWarehouse::run_time_series"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "LiveReconcileRunner"
 metric = "nom"
 value = 34.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "LiveReconcileRunner"
 metric = "wmc"
 value = 71.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "LiveReconcileRunner::eval_grouped_operand"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "LiveReconcileRunner::eval_operand"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "LiveReconcileRunner::grouped_verdict"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "LiveReconcileRunner::ungrouped_verdict"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-workspace-health/src/reconcile_runner.rs"
+path = "crates/workspace-health/api/src/reconcile_runner.rs"
 qualified = "LiveReconcileRunner::verdict_for_check"
 metric = "nargs"
 value = 6.0
@@ -5605,139 +5605,139 @@ metric = "abc"
 value = 53.9351462406472
 
 [[entry]]
-path = "crates/api-world-model/src/customer_app/cohort.rs"
+path = "crates/world-model/api/src/customer_app/cohort.rs"
 qualified = "post_cohort"
 metric = "abc"
 value = 68.67313885355759
 
 [[entry]]
-path = "crates/api-world-model/src/customer_app/cohort.rs"
+path = "crates/world-model/api/src/customer_app/cohort.rs"
 qualified = "post_cohort"
 metric = "cognitive"
 value = 18.0
 
 [[entry]]
-path = "crates/api-world-model/src/customer_app/cohort.rs"
+path = "crates/world-model/api/src/customer_app/cohort.rs"
 qualified = "post_cohort"
 metric = "cyclomatic"
 value = 27.0
 
 [[entry]]
-path = "crates/api-world-model/src/foot_traffic.rs"
+path = "crates/world-model/api/src/foot_traffic.rs"
 qualified = "fetch_radar"
 metric = "abc"
 value = 48.36320915737499
 
 [[entry]]
-path = "crates/api-world-model/src/foot_traffic_seed.rs"
+path = "crates/world-model/api/src/foot_traffic_seed.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1717.0
 
 [[entry]]
-path = "crates/api-world-model/src/foot_traffic_seed.rs"
+path = "crates/world-model/api/src/foot_traffic_seed.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1726.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1735.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2111.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "get_world_model_filter_instances"
 metric = "abc"
 value = 63.52952069707436
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "get_world_model_filter_instances"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "get_world_model_instance_detail"
 metric = "abc"
 value = 153.4959282847594
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "get_world_model_instance_detail"
 metric = "cognitive"
 value = 25.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "get_world_model_instance_detail"
 metric = "cyclomatic"
 value = 31.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "get_world_model_instance_detail"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "get_world_model_instances"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "get_world_model_measure_breakdown"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "post_world_model_filter_counts"
 metric = "abc"
 value = 43.393547907494266
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "post_world_model_filter_counts"
 metric = "cyclomatic"
 value = 43.0
 
 [[entry]]
-path = "crates/api-world-model/src/graph/handlers.rs"
+path = "crates/world-model/api/src/graph/handlers.rs"
 qualified = "post_world_model_filter_counts"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/api-world-model/src/llm_proxy.rs"
+path = "crates/world-model/api/src/llm_proxy.rs"
 qualified = "proxy_llm_messages"
 metric = "abc"
 value = 42.20189569201838
 
 [[entry]]
-path = "crates/api-world-model/src/video.rs"
+path = "crates/world-model/api/src/video.rs"
 qualified = "fetch_one"
 metric = "abc"
 value = 43.76071297408213
 
 [[entry]]
-path = "crates/api-world-model/src/video.rs"
+path = "crates/world-model/api/src/video.rs"
 qualified = "spawn_camera_watcher"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/api-world-model/tests/integration/toast_webhook_compile_boundary.rs"
+path = "crates/world-model/api/tests/integration/toast_webhook_compile_boundary.rs"
 qualified = "seed_workspace"
 metric = "abc"
 value = 72.2564875980005
@@ -6001,403 +6001,403 @@ metric = "cognitive"
 value = 22.0
 
 [[entry]]
-path = "crates/cameras/src/auth/jwt.rs"
+path = "crates/cameras/core/src/auth/jwt.rs"
 qualified = "verify"
 metric = "abc"
 value = 49.63869458396343
 
 [[entry]]
-path = "crates/cameras/src/auth/middleware.rs"
+path = "crates/cameras/core/src/auth/middleware.rs"
 qualified = "require_device_token"
 metric = "abc"
 value = 51.90375708944392
 
 [[entry]]
-path = "crates/cameras/src/migration.rs"
+path = "crates/cameras/core/src/migration.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1508.0
 
 [[entry]]
-path = "crates/cameras/src/migration.rs"
+path = "crates/cameras/core/src/migration.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1982.0
 
 [[entry]]
-path = "crates/cameras/src/migration.rs"
+path = "crates/cameras/core/src/migration.rs"
 qualified = "AddDeviceRegistry::up"
 metric = "abc"
 value = 94.0
 
 [[entry]]
-path = "crates/cameras/src/migration.rs"
+path = "crates/cameras/core/src/migration.rs"
 qualified = "AddDomainPacks::up"
 metric = "abc"
 value = 62.0
 
 [[entry]]
-path = "crates/cameras/src/migration.rs"
+path = "crates/cameras/core/src/migration.rs"
 qualified = "CreateAuditEvents::up"
 metric = "abc"
 value = 41.0
 
 [[entry]]
-path = "crates/cameras/src/migration.rs"
+path = "crates/cameras/core/src/migration.rs"
 qualified = "CreateCameraFleetTables::up"
 metric = "abc"
 value = 258.0
 
 [[entry]]
-path = "crates/cameras/src/migration.rs"
+path = "crates/cameras/core/src/migration.rs"
 qualified = "CreateComplianceArbitrations::up"
 metric = "abc"
 value = 50.0
 
 [[entry]]
-path = "crates/cameras/src/migration.rs"
+path = "crates/cameras/core/src/migration.rs"
 qualified = "CreateRolloutPlans::up"
 metric = "abc"
 value = 71.0
 
 [[entry]]
-path = "crates/api-cameras/src/routes/errors.rs"
+path = "crates/cameras/api/src/routes/errors.rs"
 qualified = "map"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/api-cameras/src/routes/operator.rs"
+path = "crates/cameras/api/src/routes/operator.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1621.0
 
 [[entry]]
-path = "crates/api-cameras/src/routes/operator.rs"
+path = "crates/cameras/api/src/routes/operator.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2269.0
 
 [[entry]]
-path = "crates/api-cameras/src/routes/operator.rs"
+path = "crates/cameras/api/src/routes/operator.rs"
 qualified = "routes"
 metric = "abc"
 value = 123.0
 
 [[entry]]
-path = "crates/cameras/src/service/alerts.rs"
+path = "crates/cameras/core/src/service/alerts.rs"
 qualified = "alerter_tick"
 metric = "cognitive"
 value = 34.0
 
 [[entry]]
-path = "crates/cameras/src/service/alerts.rs"
+path = "crates/cameras/core/src/service/alerts.rs"
 qualified = "alerter_tick"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/cameras/src/service/alerts.rs"
+path = "crates/cameras/core/src/service/alerts.rs"
 qualified = "recent_alerts"
 metric = "abc"
 value = 61.40032573203501
 
 [[entry]]
-path = "crates/cameras/src/service/arbitrations.rs"
+path = "crates/cameras/core/src/service/arbitrations.rs"
 qualified = "upsert"
 metric = "abc"
 value = 42.391036788453285
 
 [[entry]]
-path = "crates/cameras/src/service/arbitrations.rs"
+path = "crates/cameras/core/src/service/arbitrations.rs"
 qualified = "upsert"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/cameras/src/service/audit.rs"
+path = "crates/cameras/core/src/service/audit.rs"
 qualified = "record"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/cameras/src/service/camera_health.rs"
+path = "crates/cameras/core/src/service/camera_health.rs"
 qualified = "fetch_recent_rows"
 metric = "abc"
 value = 42.20189569201838
 
 [[entry]]
-path = "crates/cameras/src/service/compliance.rs"
+path = "crates/cameras/core/src/service/compliance.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 689.0
 
 [[entry]]
-path = "crates/cameras/src/service/compliance.rs"
+path = "crates/cameras/core/src/service/compliance.rs"
 qualified = "row_to_report"
 metric = "abc"
 value = 41.6293165929973
 
 [[entry]]
-path = "crates/cameras/src/service/compliance.rs"
+path = "crates/cameras/core/src/service/compliance.rs"
 qualified = "summary_for_fleet"
 metric = "abc"
 value = 51.419840528729765
 
 [[entry]]
-path = "crates/cameras/src/service/compliance.rs"
+path = "crates/cameras/core/src/service/compliance.rs"
 qualified = "summary_for_site"
 metric = "abc"
 value = 61.30252849597641
 
 [[entry]]
-path = "crates/cameras/src/service/config.rs"
+path = "crates/cameras/core/src/service/config.rs"
 qualified = "fetch_cameras_for_edge"
 metric = "abc"
 value = 52.09606511052442
 
 [[entry]]
-path = "crates/cameras/src/service/dashboard.rs"
+path = "crates/cameras/core/src/service/dashboard.rs"
 qualified = "rollup"
 metric = "abc"
 value = 85.96510920134982
 
 [[entry]]
-path = "crates/cameras/src/service/dashboard.rs"
+path = "crates/cameras/core/src/service/dashboard.rs"
 qualified = "rollup"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/cameras/src/service/fleet.rs"
+path = "crates/cameras/core/src/service/fleet.rs"
 qualified = "bind_existing"
 metric = "abc"
 value = 59.48949487094339
 
 [[entry]]
-path = "crates/cameras/src/service/fleet.rs"
+path = "crates/cameras/core/src/service/fleet.rs"
 qualified = "bootstrap_device"
 metric = "abc"
 value = 71.49825172687791
 
 [[entry]]
-path = "crates/cameras/src/service/fleet.rs"
+path = "crates/cameras/core/src/service/fleet.rs"
 qualified = "prepare_device"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/cameras/src/service/fleet.rs"
+path = "crates/cameras/core/src/service/fleet.rs"
 qualified = "remove_member"
 metric = "abc"
 value = 73.68174807915459
 
 [[entry]]
-path = "crates/cameras/src/service/ingest_buffer.rs"
+path = "crates/cameras/core/src/service/ingest_buffer.rs"
 qualified = "push_generic"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/cameras/src/service/ingest_buffer.rs"
+path = "crates/cameras/core/src/service/ingest_buffer.rs"
 qualified = "requeue_or_quarantine"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/cameras/src/service/listing.rs"
+path = "crates/cameras/core/src/service/listing.rs"
 qualified = "list_fleet_members"
 metric = "abc"
 value = 75.61745830163825
 
 [[entry]]
-path = "crates/cameras/src/service/listing.rs"
+path = "crates/cameras/core/src/service/listing.rs"
 qualified = "list_fleet_members"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/cameras/src/service/logs.rs"
+path = "crates/cameras/core/src/service/logs.rs"
 qualified = "list_for_box"
 metric = "abc"
 value = 50.049975024968795
 
 [[entry]]
-path = "crates/cameras/src/service/onboarding.rs"
+path = "crates/cameras/core/src/service/onboarding.rs"
 qualified = "import"
 metric = "abc"
 value = 113.5649593844862
 
 [[entry]]
-path = "crates/cameras/src/service/packs/mod.rs"
+path = "crates/cameras/core/src/service/packs/mod.rs"
 qualified = "create_from_starter"
 metric = "abc"
 value = 43.41658669218482
 
 [[entry]]
-path = "crates/cameras/src/service/packs/updates.rs"
+path = "crates/cameras/core/src/service/packs/updates.rs"
 qualified = "diff_pack"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/cameras/src/service/packs/validate.rs"
+path = "crates/cameras/core/src/service/packs/validate.rs"
 qualified = "check_ppe_yolo"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/cameras/src/service/packs/validate.rs"
+path = "crates/cameras/core/src/service/packs/validate.rs"
 qualified = "check_ppe_yolo"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/cameras/src/service/preview.rs"
+path = "crates/cameras/core/src/service/preview.rs"
 qualified = "hls_fetch"
 metric = "abc"
 value = 53.600373133029585
 
 [[entry]]
-path = "crates/cameras/src/service/preview.rs"
+path = "crates/cameras/core/src/service/preview.rs"
 qualified = "list_recordings"
 metric = "abc"
 value = 53.45091205957107
 
 [[entry]]
-path = "crates/cameras/src/service/preview.rs"
+path = "crates/cameras/core/src/service/preview.rs"
 qualified = "recording_clip"
 metric = "abc"
 value = 66.85805860178712
 
 [[entry]]
-path = "crates/cameras/src/service/preview.rs"
+path = "crates/cameras/core/src/service/preview.rs"
 qualified = "snapshot"
 metric = "abc"
 value = 49.4064773081425
 
 [[entry]]
-path = "crates/cameras/src/service/provisioning.rs"
+path = "crates/cameras/core/src/service/provisioning.rs"
 qualified = "create_camera"
 metric = "abc"
 value = 56.462376853972415
 
 [[entry]]
-path = "crates/cameras/src/service/rollouts.rs"
+path = "crates/cameras/core/src/service/rollouts.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 606.0
 
 [[entry]]
-path = "crates/cameras/src/service/rollouts.rs"
+path = "crates/cameras/core/src/service/rollouts.rs"
 qualified = "create_plan"
 metric = "abc"
 value = 40.39801975344831
 
 [[entry]]
-path = "crates/cameras/src/service/rollouts.rs"
+path = "crates/cameras/core/src/service/rollouts.rs"
 qualified = "plan_convergence"
 metric = "abc"
 value = 45.32107677449864
 
 [[entry]]
-path = "crates/cameras/src/service/sites.rs"
+path = "crates/cameras/core/src/service/sites.rs"
 qualified = "bulk_rewrite_camera_rtsp"
 metric = "abc"
 value = 64.07027391856539
 
 [[entry]]
-path = "crates/cameras/src/service/sites.rs"
+path = "crates/cameras/core/src/service/sites.rs"
 qualified = "resync_public_ip_from_unifi"
 metric = "abc"
 value = 50.08991914547278
 
 [[entry]]
-path = "crates/cameras/src/service/updates.rs"
+path = "crates/cameras/core/src/service/updates.rs"
 qualified = "bulk_set_target"
 metric = "abc"
 value = 58.63446085707619
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "fork_then_activate_round_trip"
 metric = "abc"
 value = 60.63827174318213
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "list_edge_boxes_filters_out_unifi_controllers"
 metric = "abc"
 value = 64.77653896280658
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "patch_consent_flips_the_flag"
 metric = "abc"
 value = 43.174066289845804
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "patch_role_writes_and_validates"
 metric = "abc"
 value = 45.89117562233506
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "prepared_device_can_bootstrap_directly"
 metric = "abc"
 value = 41.10960958218893
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "put_pack_body_validates_and_persists"
 metric = "abc"
 value = 42.44997055358225
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "remove_member_revokes_pending_claim"
 metric = "abc"
 value = 42.20189569201838
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "seed_site"
 metric = "abc"
 value = 48.16637831516918
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "starter_updates_flow_lists_and_applies"
 metric = "abc"
 value = 55.08175741568164
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_e2e.rs"
+path = "crates/cameras/api/tests/integration/smoke_e2e.rs"
 qualified = "update_channel_set_target_then_device_reads_then_reports_back"
 metric = "abc"
 value = 45.16635916254486
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_real_airhouse.rs"
+path = "crates/cameras/api/tests/integration/smoke_real_airhouse.rs"
 qualified = "ddl_gated_on_camera_intent"
 metric = "abc"
 value = 52.076866265166146
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_real_airhouse.rs"
+path = "crates/cameras/api/tests/integration/smoke_real_airhouse.rs"
 qualified = "ingest_one_event_through_real_airhouse"
 metric = "abc"
 value = 69.23871749245504
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_real_airhouse.rs"
+path = "crates/cameras/api/tests/integration/smoke_real_airhouse.rs"
 qualified = "list_camera_tables"
 metric = "abc"
 value = 40.755367744629666
 
 [[entry]]
-path = "crates/api-cameras/tests/integration/smoke_real_airhouse.rs"
+path = "crates/cameras/api/tests/integration/smoke_real_airhouse.rs"
 qualified = "verify_event_landed"
 metric = "abc"
 value = 40.69397989875161
@@ -6703,19 +6703,19 @@ metric = "cyclomatic"
 value = 38.0
 
 [[entry]]
-path = "crates/api-workspace-config/src/inspector.rs"
+path = "crates/workspace-config/api/src/inspector.rs"
 qualified = "build_inspect_queries"
 metric = "abc"
 value = 44.37341546466758
 
 [[entry]]
-path = "crates/api-workspace-config/src/inspector.rs"
+path = "crates/workspace-config/api/src/inspector.rs"
 qualified = "build_schema_summary_queries"
 metric = "abc"
 value = 44.37341546466758
 
 [[entry]]
-path = "crates/api-workspace-config/src/loader.rs"
+path = "crates/workspace-config/api/src/loader.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 674.0
@@ -6829,19 +6829,19 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/observability/src/execution_analytics/storage.rs"
+path = "crates/infrastructure/observability/src/execution_analytics/storage.rs"
 qualified = "ExecutionAnalyticsStorage::get_executions"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/observability/src/execution_analytics/types.rs"
+path = "crates/infrastructure/observability/src/execution_analytics/types.rs"
 qualified = "model_price_per_mtok"
 metric = "cognitive"
 value = 20.0
 
 [[entry]]
-path = "crates/observability/src/execution_analytics/types.rs"
+path = "crates/infrastructure/observability/src/execution_analytics/types.rs"
 qualified = "model_price_per_mtok"
 metric = "cyclomatic"
 value = 19.0
@@ -6997,43 +6997,43 @@ metric = "cognitive"
 value = 17.0
 
 [[entry]]
-path = "crates/experiment/src/patch/diff.rs"
+path = "crates/experiment/core/src/patch/diff.rs"
 qualified = "unified_diff"
 metric = "abc"
 value = 41.42463035441596
 
 [[entry]]
-path = "crates/experiment/src/patch/text.rs"
+path = "crates/experiment/core/src/patch/text.rs"
 qualified = "apply_ops"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/experiment/src/patch/text/locate.rs"
+path = "crates/experiment/core/src/patch/text/locate.rs"
 qualified = "list_items"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/experiment/src/report/build.rs"
+path = "crates/experiment/core/src/report/build.rs"
 qualified = "build_report"
 metric = "abc"
 value = 49.05099387372289
 
 [[entry]]
-path = "crates/experiment/src/report/tests.rs"
+path = "crates/experiment/core/src/report/tests.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 780.0
 
 [[entry]]
-path = "crates/experiment/src/run/tests.rs"
+path = "crates/experiment/core/src/run/tests.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1127.0
 
 [[entry]]
-path = "crates/experiment/src/run/tests.rs"
+path = "crates/experiment/core/src/run/tests.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1257.0
@@ -7297,115 +7297,115 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/detect.rs"
+path = "crates/metric-monitoring/core/src/detect.rs"
 qualified = "detect"
 metric = "abc"
 value = 63.33245613427605
 
 [[entry]]
-path = "crates/metric-monitoring/src/detect.rs"
+path = "crates/metric-monitoring/core/src/detect.rs"
 qualified = "detect"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/detect.rs"
+path = "crates/metric-monitoring/core/src/detect.rs"
 qualified = "detect"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_baseline.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_baseline.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 748.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_baseline.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_baseline.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1289.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_fit_panel_tests.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_fit_panel_tests.rs"
 qualified = "json_of"
 metric = "cyclomatic"
 value = 27.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_groups.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_groups.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1678.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_groups.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_groups.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2321.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_groups.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_groups.rs"
 qualified = "fit_group"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_groups.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_groups.rs"
 qualified = "grouped_fit"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_groups.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_groups.rs"
 qualified = "grouped_fit"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_groups.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_groups.rs"
 qualified = "grouped_values"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_projection.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_projection.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 859.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_projection.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_projection.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1204.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_projection.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_projection.rs"
 qualified = "project_one"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_scenario.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_scenario.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1018.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_scenario.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_scenario.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1506.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_scenario.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_scenario.rs"
 qualified = "baseline_note"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/metric_tree_scenario.rs"
+path = "crates/metric-monitoring/core/src/metric_tree_scenario.rs"
 qualified = "baseline_reads"
 metric = "nargs"
 value = 7.0
@@ -7417,79 +7417,79 @@ metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/persist.rs"
+path = "crates/metric-monitoring/core/src/persist.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 852.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/persist.rs"
+path = "crates/metric-monitoring/core/src/persist.rs"
 qualified = "resolve_event_id"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/persist.rs"
+path = "crates/metric-monitoring/core/src/persist.rs"
 qualified = "upsert_coverage"
 metric = "abc"
 value = 63.45076831686122
 
 [[entry]]
-path = "crates/metric-monitoring/src/persist.rs"
+path = "crates/metric-monitoring/core/src/persist.rs"
 qualified = "upsert_one"
 metric = "abc"
 value = 94.58329662260668
 
 [[entry]]
-path = "crates/metric-monitoring/src/preview/tests.rs"
+path = "crates/metric-monitoring/core/src/preview/tests.rs"
 qualified = "Warehouse::run_explain"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/preview/tests.rs"
+path = "crates/metric-monitoring/core/src/preview/tests.rs"
 qualified = "Warehouse::run_time_series"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/service.rs"
+path = "crates/metric-monitoring/core/src/service.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1051.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/service.rs"
+path = "crates/metric-monitoring/core/src/service.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1459.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/service.rs"
+path = "crates/metric-monitoring/core/src/service.rs"
 qualified = "RecordingRunner::run_explain"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/service.rs"
+path = "crates/metric-monitoring/core/src/service.rs"
 qualified = "RecordingRunner::run_time_series"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/service.rs"
+path = "crates/metric-monitoring/core/src/service.rs"
 qualified = "scan_workspace"
 metric = "cognitive"
 value = 21.0
 
 [[entry]]
-path = "crates/metric-monitoring/src/store.rs"
+path = "crates/metric-monitoring/core/src/store.rs"
 qualified = "OxyAnomalyStore::detect_and_upsert"
 metric = "abc"
 value = 109.02293336725076
 
 [[entry]]
-path = "crates/metric-monitoring/src/tick.rs"
+path = "crates/metric-monitoring/core/src/tick.rs"
 qualified = "tick_workspace"
 metric = "nargs"
 value = 6.0
@@ -7759,133 +7759,133 @@ metric = "abc"
 value = 51.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/custom_apps.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/custom_apps.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 896.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/custom_apps.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/custom_apps.rs"
 qualified = "function_logs_sql"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/custom_apps.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/custom_apps.rs"
 qualified = "get_client_errors"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/custom_apps.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/custom_apps.rs"
 qualified = "get_function_logs"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/execution_analytics.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/execution_analytics.rs"
 qualified = "get_execution_list"
 metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/metrics.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/metrics.rs"
 qualified = "get_metric_detail"
 metric = "abc"
 value = 61.97580172938467
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/metrics.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/metrics.rs"
 qualified = "get_metrics_analytics"
 metric = "abc"
 value = 50.12983143797713
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/metrics.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/metrics.rs"
 qualified = "get_metrics_analytics"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/mod.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/mod.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 655.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/mod.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/mod.rs"
 qualified = "ClickHouseObservabilityStorage::get_execution_list"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/mod.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/mod.rs"
 qualified = "ClickHouseObservabilityStorage::get_function_logs"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/mod.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/mod.rs"
 qualified = "ClickHouseObservabilityStorage::list_traces"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/mod.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/mod.rs"
 qualified = "ClickHouseObservabilityStorage::search_traces"
 metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/org_apps.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/org_apps.rs"
 qualified = "get_org_app_traffic"
 metric = "abc"
 value = 42.579337712087536
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/scope_live_tests.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/scope_live_tests.rs"
 qualified = "live_analytics_and_metrics_are_one_workspaces_own"
 metric = "abc"
 value = 61.163714733492114
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/traces.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/traces.rs"
 qualified = "list_traces"
 metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/observability/src/backends/clickhouse/traces.rs"
+path = "crates/infrastructure/observability/src/backends/clickhouse/traces.rs"
 qualified = "trace_list_where"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/observability/src/layer.rs"
+path = "crates/infrastructure/observability/src/layer.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 731.0
 
 [[entry]]
-path = "crates/observability/src/store.rs"
+path = "crates/infrastructure/observability/src/store.rs"
 qualified = "ObservabilityStore::get_function_logs"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/observability/src/store.rs"
+path = "crates/infrastructure/observability/src/store.rs"
 qualified = "ObservabilityStore::search_traces"
 metric = "nargs"
 value = 9.0
 
 [[entry]]
-path = "crates/observability/src/telemetry.rs"
+path = "crates/infrastructure/observability/src/telemetry.rs"
 qualified = "RecordingStore::get_execution_list"
 metric = "nargs"
 value = 8.0
 
 [[entry]]
-path = "crates/observability/src/telemetry.rs"
+path = "crates/infrastructure/observability/src/telemetry.rs"
 qualified = "RecordingStore::list_traces"
 metric = "nargs"
 value = 6.0
@@ -7903,7 +7903,7 @@ metric = "abc"
 value = 59.447455790807396
 
 [[entry]]
-path = "crates/api-data-plane/src/oltp/erd.rs"
+path = "crates/data-plane/api/src/oltp/erd.rs"
 qualified = "introspect"
 metric = "abc"
 value = 49.20365840057018
@@ -8191,13 +8191,13 @@ metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/previews/src/registry/mod.rs"
+path = "crates/previews/core/src/registry/mod.rs"
 qualified = "arm_row"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/previews/src/registry/mod.rs"
+path = "crates/previews/core/src/registry/mod.rs"
 qualified = "ensure_schema"
 metric = "nargs"
 value = 7.0
@@ -8857,49 +8857,49 @@ metric = "abc"
 value = 49.09175083453431
 
 [[entry]]
-path = "crates/api-billing/src/usage_report/collect.rs"
+path = "crates/billing/api/src/usage_report/collect.rs"
 qualified = "collect"
 metric = "abc"
 value = 42.21374183841087
 
 [[entry]]
-path = "crates/workspace-health/src/history.rs"
+path = "crates/workspace-health/core/src/history.rs"
 qualified = "record"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/workspace-health/src/queries.rs"
+path = "crates/workspace-health/core/src/queries.rs"
 qualified = "gather_signals"
 metric = "abc"
 value = 51.35172830587107
 
 [[entry]]
-path = "crates/workspace-health/src/reconcile/compare.rs"
+path = "crates/workspace-health/core/src/reconcile/compare.rs"
 qualified = "verdict"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/workspace-health/src/reconcile/config.rs"
+path = "crates/workspace-health/core/src/reconcile/config.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 776.0
 
 [[entry]]
-path = "crates/workspace-health/src/reconcile/config.rs"
+path = "crates/workspace-health/core/src/reconcile/config.rs"
 qualified = "ReconcileCheck::group_by_plan"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/workspace-health/src/reconcile/config.rs"
+path = "crates/workspace-health/core/src/reconcile/config.rs"
 qualified = "ReconcileCheck::group_by_plan"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/workspace-health/src/reconcile/toast/analytics.rs"
+path = "crates/workspace-health/core/src/reconcile/toast/analytics.rs"
 qualified = "fetch_report"
 metric = "nargs"
 value = 6.0
@@ -9193,97 +9193,97 @@ metric = "abc"
 value = 44.181444068749045
 
 [[entry]]
-path = "crates/world-model/src/graph/breakdown.rs"
+path = "crates/world-model/core/src/graph/breakdown.rs"
 qualified = "measure_breakdown_core"
 metric = "abc"
 value = 54.433445601027316
 
 [[entry]]
-path = "crates/world-model/src/graph/instances.rs"
+path = "crates/world-model/core/src/graph/instances.rs"
 qualified = "instances_core"
 metric = "abc"
 value = 52.44044240850758
 
 [[entry]]
-path = "crates/world-model/src/graph/instances.rs"
+path = "crates/world-model/core/src/graph/instances.rs"
 qualified = "instances_core"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 1729.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 2152.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "apply_world_model_config"
 metric = "abc"
 value = 50.547007824400445
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "apply_world_model_config"
 metric = "cognitive"
 value = 47.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "apply_world_model_config"
 metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "assemble_hop_filters"
 metric = "cognitive"
 value = 39.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "assemble_hop_filters"
 metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "assemble_hop_filters"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "breakdown_value_plan"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "meta_for"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "resolve_target_filters"
 metric = "abc"
 value = 57.723478758647246
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "resolve_target_filters"
 metric = "cognitive"
 value = 19.0
 
 [[entry]]
-path = "crates/world-model/src/graph/query.rs"
+path = "crates/world-model/core/src/graph/query.rs"
 qualified = "schema_reachable_entities"
 metric = "cognitive"
 value = 16.0

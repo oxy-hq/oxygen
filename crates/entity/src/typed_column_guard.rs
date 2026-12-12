@@ -9,7 +9,7 @@
 //!
 //! The scan is workspace-wide rather than crate-local on purpose. Sea-ORM
 //! entities live in seven other crates, and a `crates/entity`-only check would
-//! report all-clear while someone in `crates/cameras` hits an unresolvable
+//! report all-clear while someone in `crates/cameras/core` hits an unresolvable
 //! `COLUMN` with no way to tell whether that is deliberate.
 //!
 //! The scan reaches past this crate's own dependencies, so the dependency graph
@@ -42,16 +42,16 @@ const PENDING: &[&str] = &[
     "crates/infrastructure/airconductor/queue/src/entity/task_outcome.rs",
     "crates/infrastructure/airconductor/queue/src/entity/task_queue.rs",
     "crates/airhouse/src/entity/tenants.rs",
-    "crates/cameras/src/entities/audit_events.rs",
-    "crates/cameras/src/entities/cameras.rs",
-    "crates/cameras/src/entities/compliance_arbitrations.rs",
-    "crates/cameras/src/entities/device_claims.rs",
-    "crates/cameras/src/entities/device_registry.rs",
-    "crates/cameras/src/entities/domain_packs.rs",
-    "crates/cameras/src/entities/edge_boxes.rs",
-    "crates/cameras/src/entities/rollout_plans.rs",
-    "crates/cameras/src/entities/sites.rs",
-    "crates/cameras/src/entities/unifi_credentials.rs",
+    "crates/cameras/core/src/entities/audit_events.rs",
+    "crates/cameras/core/src/entities/cameras.rs",
+    "crates/cameras/core/src/entities/compliance_arbitrations.rs",
+    "crates/cameras/core/src/entities/device_claims.rs",
+    "crates/cameras/core/src/entities/device_registry.rs",
+    "crates/cameras/core/src/entities/domain_packs.rs",
+    "crates/cameras/core/src/entities/edge_boxes.rs",
+    "crates/cameras/core/src/entities/rollout_plans.rs",
+    "crates/cameras/core/src/entities/sites.rs",
+    "crates/cameras/core/src/entities/unifi_credentials.rs",
 ];
 
 /// Either macro emits `COLUMN`: `#[sea_orm::model]` is the 2.0 dense format and

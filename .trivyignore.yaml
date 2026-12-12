@@ -13,4 +13,4 @@ secrets:
   # payload encoding. Never reaches production binaries.
   - id: jwt-token
     paths:
-      - crates/cameras/src/auth/jwt.rs
+      - crates/cameras/core/src/auth/jwt.rs

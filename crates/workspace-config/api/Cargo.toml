@@ -1,0 +1,110 @@
+[package]
+name = "oxy-api-workspace-config"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "The workspace's own configured resources: its databases (list, schema, introspection) and its project secrets — a sibling crate mounted by oxy-server"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# The shared request extractors (domain S3, decision B), and the workspace
+# SQL port the schema route connects through (domain S3-1).
+oxy-workspace-request = { workspace = true }
+# No oxy-app here: everything comes from the crates below it (R1,
+# 2026-11-23). It stays a dev-dependency for the demo seed below.
+oxy-access = { workspace = true }      # the `WorkspaceAdmin` guard
+oxy-authz = { workspace = true }       # WorkspaceRole, `EffectiveWorkspaceRole` (the test injects it)
+oxy-surface-core = { workspace = true }      # AppState, RequestActor
+oxy-http = { workspace = true }
+oxy-shared = { workspace = true }        # fleet_role::RouteRoleDecl, OxyError
+oxy-config = { workspace = true }        # the config model, and the inspector's quoting rules
+# The connector the workspace SQL port returns, and the rows it answers with
+# (the schema inspector, domain S7 F8).
+agentic-core = { workspace = true }
+oxy-platform = { workspace = true }      # SecretManagerService, the secret stores
+oxy-authn = { workspace = true }          # AuthenticatedUserExtractor
+# `ProjectSecretHooks`, the port an app secret's audit and its grants are
+# behind (custom-apps contracts PR 5). oxy-server hands it in; the core
+# (`oxy-custom-apps`) is a dev-dependency, for the tests' hooks.
+oxy-custom-apps-contracts = { workspace = true }
+oxy-tenancy = { workspace = true }       # the created-by email lookup (`user_labels`)
+oxy-looker = { workspace = true }        # the Looker client the credentials check signs in with
+# The OAuth connects (`integrations`, out of oxy-app 2026-11-21): the state
+# row (`quickbooks_oauth_states`), the vendor's token exchange and the nonce.
+entity = { workspace = true }
+sea-orm = { workspace = true }
+reqwest = { workspace = true }
+urlencoding = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }
+# `sse`: the streaming inspection answer.
+async-stream = { workspace = true }
+axum = { workspace = true }
+futures = { workspace = true }
+# The sync loader (domain S7, F8): the query-builder joins and the DOMO
+# dataset file stems.
+itertools = { workspace = true }
+slugify = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+garde = { workspace = true, features = ["full"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true, features = ["uuid", "chrono", "axum_extras"] }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+oxy-custom-apps = { workspace = true }  # the hooks `tenant_secrets` hands the secrets routes
+# Tests only: `#[path]`-included oxy-server `workspace_ports.rs` names oxy's opener.
+oxy-config-loader = { workspace = true }
+# The sync render test (`tests/integration/sync_render.rs`) renders BigQuery
+# in process, which needs a crypto provider installed.
+rustls = { workspace = true, features = ["aws_lc_rs"] }
+# `crates/server/src/workspace_sql.rs`, `#[path]`-included by the tests: the
+# real workspace SQL port's adapter over the workspace runtime (domain S3-1).
+oxy-workspace-runtime = { workspace = true }
+oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
+# `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
+# names the tenancy membership adapter (domain K6).
+oxy-tenancy = { workspace = true }
+# The tests' hosts and states carry oxy-server's real workspace ports,
+# `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
+# opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
+agentic-connector = { workspace = true, features = ["duckdb"] }
+# `no_monitoring` (test-utils harness): the monitoring-port fake every test
+# AppState and RuntimeHost takes (depth E9d).
+oxy-airlayer-compat = { workspace = true }
+# `no_compiles`'s refusing `CompileDispatcher` (depth E3).
+async-trait = { workspace = true }
+# The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
+oxy-compile-runtime = { workspace = true }
+# The demo seed (`oxy_server::dev::seed`, up from oxy-app in decompose SD) that
+# `tests/integration/tenant_secrets.rs` builds its org from; it is compiled only
+# with oxy-server's `dev-tools`. A dev-dependency cycle Cargo allows.
+# default-features off so the test build takes `dev-tools` only as listed.
+oxy-server = { path = "../../server", default-features = false, features = ["dev-tools"] }
+# The integration group (`tests/integration/`) reuses the shared per-test
+# database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
+# so it needs that harness's dependencies too. Dev-only: nothing here ships.
+migration = { workspace = true }
+airhouse = { workspace = true }
+oxy-oltp = { workspace = true }
+oxy-cameras = { workspace = true }
+agentic-runtime = { workspace = true }
+agentic-pipeline = { workspace = true }
+url = { workspace = true }
+tempfile = { workspace = true }
+oxy-test-utils = { workspace = true }    # the harness takes its Postgres from here
+tokio = { workspace = true, features = ["test-util", "macros", "rt-multi-thread"] }
+tower = { workspace = true, features = ["util"] }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
+
+[lints]
+workspace = true

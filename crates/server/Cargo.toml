@@ -53,10 +53,10 @@ agentic-core = { workspace = true }
 # (`oxy-app`, the library this binary drove, was deleted in decompose DEL,
 # 2026-11-25: every piece of it lives in this crate or a crate below it.)
 oxy-api-admin = { path = "../api-admin" }
-oxy-api-billing = { path = "../api-billing" }
-oxy-api-github = { path = "../api-github" }
+oxy-api-billing = { path = "../billing/api" }
+oxy-api-github = { path = "../github/api" }
 oxy-api-tenancy = { path = "../tenancy/api" }
-oxy-api-documents = { path = "../api-documents" }
+oxy-api-documents = { path = "../documents/api" }
 oxy-api-frontline = { path = "../identity/api-frontline" }
 oxy-api-identity = { path = "../identity/api" }
 oxy-api-operating-graph = { path = "../tenancy/api-operating-graph" }
@@ -147,7 +147,7 @@ oxy-cameras = { workspace = true }
 oxy-world-model = { workspace = true }
 # The camera-fleet surface: its routes (mounted in `router::{entry, workspace}`)
 # and the alert's adapter (`camera_alerts`) the alerter loop takes.
-oxy-api-cameras = { path = "../api-cameras" }
+oxy-api-cameras = { path = "../cameras/api" }
 oxy-compile-runtime = { workspace = true }
 # The background drivers (`src/drivers`, up from `oxy-app` in decompose BL1):
 # the periodic tick's claim and monitor bootstrap read `entity` rows and stamp
@@ -202,21 +202,21 @@ schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 agentic-analytics = { workspace = true }
 oxy-semantic = { workspace = true }
 oxy-api-airway = { path = "../api-airway" }
-oxy-api-experiment = { path = "../api-experiment" }
+oxy-api-experiment = { path = "../experiment/api" }
 oxy-api-decision = { path = "../decision/api" }
 oxy-api-notifications = { path = "../notifications/api" }
 oxy-api-slack = { path = "../slack/api", default-features = false }
-oxy-api-world-model = { path = "../api-world-model" }
-oxy-api-metric-monitoring = { path = "../api-metric-monitoring" }
-oxy-api-observability = { path = "../api-observability" }
+oxy-api-world-model = { path = "../world-model/api" }
+oxy-api-metric-monitoring = { path = "../metric-monitoring/api" }
+oxy-api-observability = { path = "../observability/api" }
 oxy-api-automations = { path = "../api-automations" }
-oxy-api-workspace-config = { path = "../api-workspace-config" }
-oxy-api-previews = { path = "../api-previews" }
-oxy-api-workspace-health = { path = "../api-workspace-health" }
+oxy-api-workspace-config = { path = "../workspace-config/api" }
+oxy-api-previews = { path = "../previews/api" }
+oxy-api-workspace-health = { path = "../workspace-health/api" }
 # The partner console's `HealthRollup` port, implemented over the rollup read
 # (`workspace_health_ports`).
 oxy-workspace-health = { workspace = true }
-oxy-api-threads = { path = "../api-threads" }
+oxy-api-threads = { path = "../threads/api" }
 oxy-api-workspaces = { path = "../tenancy/api-workspaces" }
 oxy-api-semantic = { path = "../api-semantic" }
 # The pre-aggregation cycle's host and `CycleWorkspace`, which the semantic
@@ -230,7 +230,7 @@ oxy-api-eval = { path = "../api-eval" }
 # merged at the root of both the cloud and local trees
 # (`router/{global,protected}.rs`), and the staff console's OLTP and Airhouse
 # sections, chained onto the admin seam in `surface_seams`.
-oxy-api-data-plane = { path = "../api-data-plane" }
+oxy-api-data-plane = { path = "../data-plane/api" }
 oxy-cli-shim = { path = "../cli-shim" }
 oxy-config-loader = { workspace = true }
 oxy-observability = { workspace = true }

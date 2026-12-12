@@ -1,0 +1,92 @@
+[package]
+name = "oxy-api-github"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "GitHub OAuth + git-namespace HTTP surface — a sibling crate mounted by oxy-server"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# No oxy-app dependency, normal or dev (decompose R1 S10), and no oxy-surface-core
+# one since domain S1: both routers are concrete over their own state (the
+# platform database port, the `CompileHost`), applied here, and oxy-server
+# builds them from `AppState` at the mount. The webhook hands a verified push
+# to the `CompileHost`'s `handle_push` (oxy-compile-runtime's `reconcile::push`,
+# wired by oxy-server). Auth is inherited from the seam's apply_middleware,
+# not re-applied here.
+oxy-compile = { workspace = true } # push::PushEvent and the CompileHost the webhook hands a verified push to
+oxy-access = { workspace = true } # enforce_for, OrgContextExtractor
+oxy-authn = { workspace = true }         # AuthenticatedUserExtractor
+oxy-shared = { workspace = true }       # fleet_role::RouteRoleDecl (the webhook's public declaration)
+entity = { workspace = true }
+
+axum = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }       # the webhook's push payload
+uuid = { workspace = true }
+chrono = { workspace = true }
+reqwest = { workspace = true }
+tracing = { workspace = true }
+base64 = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+constant_time_eq = { workspace = true }
+urlencoding = { workspace = true }
+oxy-authz = { workspace = true } # Action, Resource
+oxy-git = { workspace = true } # the GitHub client, app auth and token lookup
+oxy-platform = { workspace = true } # establish_connection
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
+# The tests' role manifest and the stand-in protected tree (`AppState`).
+oxy-surface-core = { workspace = true }
+# The real `CompileHost` (`reconcile::enqueue::compile_host()`) a test's state
+# takes. Tests only since domain wave S6: `src/` asks through the host's ports
+# (`oxy_compile::CompileHost`), which oxy-server wires.
+oxy-compile-runtime = { workspace = true }
+# `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
+# names the tenancy membership adapter (domain K6).
+oxy-tenancy = { workspace = true }
+# The tests' hosts and states carry oxy-server's real workspace ports,
+# `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
+# opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
+agentic-connector = { workspace = true, features = ["duckdb"] }
+oxy-config-loader = { workspace = true }
+# `no_monitoring` (test-utils harness): the monitoring-port fake every test
+# AppState and RuntimeHost takes (depth E9d).
+oxy-airlayer-compat = { workspace = true }
+# `no_compiles`'s refusing `CompileDispatcher` (depth E3).
+async-trait = { workspace = true }
+# The compile dispatcher a test's `bare_app_state` takes (depth E3).
+oxy-workspace-runtime = { workspace = true }
+# The shared harness installs the platform port (`ProcessPlatformDb::install`)
+# per test database, as oxy-server does at boot.
+oxy-platform = { workspace = true }
+tokio = { workspace = true }
+tower = { workspace = true, features = ["util"] }
+url = { workspace = true }
+# GitHub is mocked at the HTTP boundary (`GITHUB_API_URL`), never called.
+wiremock = { workspace = true }
+# The DB-backed integration tests reuse the shared harness (`#[path]`-included
+# from crates/test-utils/harness), which clones a per-run template database and
+# needs every migrator `Schema::All` can apply — same list as oxy-api-frontline.
+migration = { workspace = true }
+airhouse = { workspace = true }
+oxy-oltp = { workspace = true }
+agentic-runtime = { workspace = true }
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
+agentic-pipeline = { workspace = true }
+oxy-cameras = { workspace = true }
+tempfile = { workspace = true }
+oxy-test-utils = { workspace = true }      # the harness takes its Postgres from here
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
+
+[lints]
+workspace = true

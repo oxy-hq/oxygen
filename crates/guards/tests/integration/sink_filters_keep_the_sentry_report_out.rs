@@ -83,25 +83,25 @@ const ALLOWED: &[(&str, &str, &str)] = &[
          `.and`-ed with the failures-only filter",
     ),
     (
-        "observability/src/telemetry.rs",
+        "infrastructure/observability/src/telemetry.rs",
         "console_filter",
         "below `oxy-telemetry`, so it cannot call `sink_filter`; its only caller, `build_env_filter`, \
          appends `SENTRY_REPORT_OFF` to what it returns",
     ),
     (
-        "observability/src/telemetry.rs",
+        "infrastructure/observability/src/telemetry.rs",
         "observability_filter_for",
         "appends `SENTRY_REPORT_OFF` before either return; pinned by \
          `the_sentry_report_never_reaches_the_product_store`",
     ),
     (
-        "observability/src/telemetry.rs",
+        "infrastructure/observability/src/telemetry.rs",
         "init_observability",
         "its fmt layer is `.with_filter(build_env_filter())` and its store layer \
          `.with_filter(build_observability_filter())`, both carrying `SENTRY_REPORT_OFF`",
     ),
     (
-        "observability/src/telemetry.rs",
+        "infrastructure/observability/src/telemetry.rs",
         "init_stdout",
         "`build_env_filter()` is the subscriber-wide filter, so its fmt layer sees nothing it drops",
     ),

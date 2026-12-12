@@ -1,0 +1,84 @@
+[package]
+name = "oxy-api-billing"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "The weekly custom-app usage report's HTTP surface: the console's routes, recipients, delivery and weekly job. Named for billing, which it also held until billing was removed."
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# No oxy-app (decompose R1, 2026-11-23). The seam types (`seams::{AdminSection,
+# GlobalTickSeam, TickPass}`) are oxy-surface-core's, and the capability they name
+# (`Action`) oxy-access's.
+oxy-surface-core = { workspace = true }     # AppState, admin_db, audit, emails::usage_report, the console's base url, seams
+oxy-host-dispatch = { workspace = true }  # the host cluster and the request link bases (domain S2-c: no longer through oxy-surface-core)
+oxy-platform = { workspace = true }  # ProcessPlatformDb, the port admin_db::connect opens (domain S2-d)
+oxy-usage-report = { workspace = true } # the report's domain half: period, store, model, email, view
+# `AppUsageReports`, the port the Postgres-or-Airhouse usage reads
+# `usage_report::collect` runs are behind, and their rows. oxy-server hands it
+# in; the core (`oxy-custom-apps`) is a dev-dependency, for the tests' fakes
+# (custom-apps contracts PR 4).
+oxy-custom-apps-contracts = { workspace = true }
+oxy-authn = { workspace = true }         # the authenticated-user extractor
+oxy-authz = { workspace = true }        # `Cap` (the audience), `Scope` (a reader's reach)
+oxy-access = { workspace = true } # staff::scope (the reader's reach), globals (who holds the audience)
+axum = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+futures = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
+# `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
+# names the tenancy membership adapter (domain K6).
+oxy-tenancy = { workspace = true }
+# The tests' hosts and states carry oxy-server's real workspace ports,
+# `#[path]`-included (`server/src/workspace_ports.rs`, depth G5b): `oxy`'s
+# opener and DuckDB pool behind `agentic_connector::LocalDuckDb`.
+agentic-connector = { workspace = true, features = ["duckdb"] }
+# `no_monitoring` (test-utils harness): the monitoring-port fake every test
+# AppState and RuntimeHost takes (depth E9d).
+oxy-airlayer-compat = { workspace = true }
+# The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
+oxy-compile-runtime = { workspace = true }
+oxy-workspace-runtime = { workspace = true }
+tower = { workspace = true, features = ["util"] }
+tokio = { workspace = true, features = ["test-util"] }
+# The usage report's database cases (moved from oxy-app's `platform` group
+# with the surface, admin split PR 8b) reuse the shared per-test harness
+# (`#[path]`-included from crates/test-utils/harness), which clones a per-run
+# template database and needs every migrator `Schema::All` can apply — the
+# same list as oxy-api-admin.
+migration = { workspace = true }
+airhouse = { workspace = true }
+oxy-oltp = { workspace = true }
+agentic-pipeline = { workspace = true }
+oxy-cameras = { workspace = true }
+oxy-config-loader = { workspace = true }
+tempfile = { workspace = true }
+url = { workspace = true }
+oxy-test-utils = { workspace = true }   # the harness takes its Postgres from here
+agentic-core = { workspace = true }
+agentic-runtime = { workspace = true }  # the harness runs its migrator
+# The cases' own fakes: the mail provider that keeps what it is given, and
+# the in-memory Airhouse, and their seeds' `entity` rows and `oxy-shared`.
+async-trait = { workspace = true }
+entity = { workspace = true }
+oxy-shared = { workspace = true }
+oxy-platform = { workspace = true }     # the harness installs the process's platform database
+oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
+
+[lints]
+workspace = true

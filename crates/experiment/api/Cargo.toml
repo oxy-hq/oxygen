@@ -1,0 +1,110 @@
+[package]
+name = "oxy-api-experiment"
+version.workspace = true
+authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this
+# tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
+# oxy-server, which mounts it.
+description = "Experiments HTTP surface — pre-registered experiments (pricing, registration, the run tick, read-back, the sealed estimate, write-back) and declared-world simulations — a sibling crate mounted by oxy-server"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# The shared request extractors (domain S3, decision B), and the metric-executor
+# port the jobs' warehouse executor comes from (domain S3-2/S3-3).
+oxy-workspace-request = { workspace = true }
+# No oxy-app dependency at all (decompose R1, 2026-11-23, and LIFT for the
+# tests, which take oxy-server instead). oxy-app never depends on this crate.
+oxy-surface-core = { workspace = true }         # AppState (router state), the semantic-engine cache, the seams
+# No `oxy` (domain S7-4b): the local DuckDB pool a simulation dataset is
+# checked out of is agentic-connector's now; `oxy` is a dev-dependency.
+agentic-connector = { workspace = true, features = ["duckdb"] }  # local_duckdb_pool
+oxy-experiment = { workspace = true }       # the file, its refusals and the calendar
+oxy-simulation = { path = "../../simulation" } # the declared-world loop
+oxy-airlayer-compat = { workspace = true }  # airlayer's engine::experiment (the statistics), the metric tree, `MetricTreeRunner`
+# No oxy-metric-monitoring (domain backlog): the check's anomaly scan and
+# pricing's metric-tree fit come through `ports::{AnomalyScans, TreeFits}`, which
+# oxy-server implements; it is a dev-dependency for the unit tests' fit.
+oxy-platform = { workspace = true }         # owner notices
+oxy-authn = { workspace = true }             # AuthenticatedUserExtractor
+oxy-access = { workspace = true }     # the Experiment* role guards
+oxy-shared = { workspace = true }           # OxyError + fleet_role::RouteRoleDecl
+entity = { workspace = true }
+# The panel's workspace role (`oxy_authz::WorkspaceRole`, domain V3-e1).
+oxy-authz = { workspace = true }
+agentic-core = { workspace = true }         # TaskSpec::Custom
+agentic-runtime = { workspace = true }      # TaskExecutor, the queue
+
+async-trait = { workspace = true }
+axum = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+chrono-tz = { workspace = true }
+duckdb = { workspace = true }               # the simulation probe's in-memory fitter
+futures = { workspace = true }
+hex = { workspace = true }
+http = { workspace = true }
+minijinja = { workspace = true, features = ["loader"] } # lever template variables
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+sha2 = { workspace = true }
+tempfile = { workspace = true }             # a simulation run's throwaway world directory
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+oxy-config = { workspace = true } # Config, ArtifactError, Origin
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+# The real metric-tree fit behind the unit tests' `TreeFits` (`experiment::testing`).
+oxy-metric-monitoring = { workspace = true }
+# The runtime host the tests build `oxy-server`'s experiment adapters over
+# (`experiment_ports` in `tests/integration/main.rs`); since domain S3-3 the
+# shipped crate opens its workspaces through its own port and never names it.
+oxy-workspace-runtime = { workspace = true }
+oxy-observability = { workspace = true }  # the real adapter for the `MetricUsage` port a test host or state carries (`workspace_ports::metric_usage`, domain S3 B1)
+# `crates/server/src/workspace_ports.rs`, `#[path]`-included by the tests,
+# names the tenancy membership adapter (domain K6).
+oxy-tenancy = { workspace = true }
+# `experiment_runner::e2e` drives a lever automation through pipeline's
+# executor (depth agentic-4 A3: dev-only since).
+agentic-pipeline = { workspace = true }
+# The `CompileHost` a test's `bare_app_state` takes: the real lazy compile (depth E3).
+oxy-compile-runtime = { workspace = true }
+# The integration group (`tests/integration/`) reuses the shared per-test
+# database harness (`crates/test-utils/harness/mod.rs`, included by `#[path]`),
+# so it needs that harness's dependencies too. Dev-only: nothing here ships.
+agentic-runtime = { workspace = true }       # the harness runs the runtime migrator
+oxy-airconductor = { workspace = true }  # the queue adapter and crud the tests seed through (AC1)
+migration = { workspace = true }
+airhouse = { workspace = true }
+oxy-cameras = { workspace = true }
+oxy-oltp = { workspace = true }
+url = { workspace = true }
+oxy-test-utils = { workspace = true }      # the harness takes its Postgres from here
+# `experiment_pricing` and the fixture helpers `set_current_dir`; the attribute's
+# lock is global to the binary.
+serial_test = { workspace = true }
+# `experiment_runner::e2e` stands up a lever automation against a DuckDB
+# connector to run a whole experiment end to end; the real `oxy-server` does the
+# same through `agentic-pipeline`. Dev-only, so the shipped graph keeps the
+# domain layering (`backend-architecture.md`).
+agentic-automation = { workspace = true }
+# The tests `#[path]`-include oxy-server's real workspace ports (depth G5b),
+# which name oxy's opener.
+oxy-config-loader = { workspace = true }
+tower = { workspace = true, features = ["util"] }
+tokio = { workspace = true, features = ["test-util"] }
+# The tests name oxy-server's experiment adapters (`experiment_seams`,
+# `surface_contexts`); the route-role test moved up to oxy-server (decompose
+# TR). Dev-only, a dev-dependency cycle Cargo allows. default-features off so
+# the test build leaves out `dev-tools`.
+oxy-server = { path = "../../server", default-features = false }
+oxy-feature-flags = { workspace = true }  # the real adapter for the `FeatureFlags` port a test host or state carries (`workspace_ports::feature_flags`)
+
+[lints]
+workspace = true

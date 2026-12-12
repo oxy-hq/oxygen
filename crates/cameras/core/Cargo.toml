@@ -1,0 +1,94 @@
+[package]
+name = "oxy-cameras"
+version.workspace = true
+authors.workspace = true
+description = "Camera fleet domain — sites, edge boxes, cameras + control-plane endpoints"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+exclude.workspace = true
+
+[dependencies]
+# Workspace internals
+oxy-http = { workspace = true }
+oxy-shared = { workspace = true }
+# UniFi is reached through `ports::unifi` (adapter: `oxy_api_cameras::unifi`),
+# not the `oxy-unifi` client: a domain names no infrastructure crate.
+# AES-256-GCM sealing of the at-rest device_secret goes through the kernel
+# port `entity::platform_db::PlatformDb` (`src/secrets.rs`), and the org's
+# secrets through the kernel port `oxy_shared::org_secrets::OrgSecretStore`,
+# so this domain names no oxy-platform:
+# rotation and key management keep their one code path there.
+
+# Presigned S3 URLs for compliance clip archival (Tier B #6).
+# Server holds the only AWS principal; workers never see creds.
+aws-config = { workspace = true, features = ["behavior-version-latest"] }
+aws-sdk-s3 = { workspace = true }
+
+# `SimpleQueryMessage`, the rows a session of the `ports::airhouse` port
+# returns (simple-query: DuckLake speaks no $N placeholders). The connection
+# itself is the adapter's (`oxy_api_cameras::airhouse`, over `airhouse::tenant`):
+# the domain names no infrastructure crate.
+tokio-postgres = { workspace = true }
+async-stream = { workspace = true }
+
+# Async runtime
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+
+# HTTP
+axum = { workspace = true }
+reqwest = { workspace = true, features = ["json", "cookies", "query"] }
+bytes = "1"
+
+# Serialization
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# Template rendering for domain-pack prompts. We validate prompt
+# templates at PUT time by rendering against a dummy context;
+# StrictUndefined catches typos before the worker picks them up.
+minijinja = { workspace = true }
+
+# Persistence
+sea-orm = { workspace = true }
+sea-orm-migration = { workspace = true }
+oxy-migration-tolerance = { workspace = true }
+# Cross-aggregate read of the workspaces row (budget column).
+# Loose-coupled — we only read/write `monthly_vlm_budget_micros`;
+# we do not own the workspaces lifecycle.
+entity = { workspace = true }
+uuid = { workspace = true, features = ["v4", "v5", "v7", "serde"] }
+chrono = { workspace = true, features = ["serde"] }
+
+# Auth / hashing for device tokens
+sha1 = { workspace = true }
+sha2 = { workspace = true }
+hmac = { workspace = true }
+rand = { workspace = true }
+base64 = { workspace = true }
+hex = { workspace = true }
+async-trait = { workspace = true }
+
+# Errors + logging
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+tracing = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+# The router smoke tests (`smoke_e2e`, `smoke_real_airhouse`) moved to
+# oxy-api-cameras with the routes they drive. What is left here is unit tests.
+#
+# serial_test: six modules here call set_var/remove_var in tests. That mutates
+# process-global state and is not thread-safe, while cargo runs tests on
+# parallel threads — so the env tests must serialize against EACH OTHER, which
+# per-module locks cannot do.
+serial_test = { workspace = true }
+# `secrets` tests install the production sealing port
+# (`ProcessPlatformDb::install`) and check parity with `secrets::envelope`.
+oxy-platform = { workspace = true }
+tokio = { workspace = true, features = ["test-util", "macros"] }
+
+[lints]
+workspace = true

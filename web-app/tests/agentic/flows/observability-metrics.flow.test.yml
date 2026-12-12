@@ -7,7 +7,7 @@
 # -----------------------------------------------------------------------
 # Same root cause as the cluster map's (that page and its flow were deleted
 # 2026-11-21, with nothing left to write its data), a different
-# blast radius. `crates/observability/src/backends/clickhouse/metrics.rs`,
+# blast radius. `crates/infrastructure/observability/src/backends/clickhouse/metrics.rs`,
 # inside `get_metric_detail`'s `recent_sql` (L468-482):
 #
 #   let ca = super::iso_utc("created_at");                                // L468

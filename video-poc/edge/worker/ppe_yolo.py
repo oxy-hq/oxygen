@@ -10,7 +10,7 @@ no-op and compliance reports ship without ``detections_json`` — which
 the server-side contract treats as "edge worker doesn't run YOLO yet".
 
 The data contract is enforced in
-``crates/cameras/src/service/compliance.rs::CompliancePayload``; keep
+``crates/cameras/core/src/service/compliance.rs::CompliancePayload``; keep
 the envelope shape this module returns in sync with that docstring.
 
 Why a second YOLO model (vs reusing ``YOLO11n`` from camera.py):

@@ -155,7 +155,7 @@ def main() -> int:
 
     # Pre-resolve site → public_ip so we only join once per site, not
     # per camera. `edge_boxes.unifi_public_ip` is populated by the
-    # UniFi import path (see crates/cameras/src/service/onboarding.rs).
+    # UniFi import path (see crates/cameras/core/src/service/onboarding.rs).
     cur.execute(
         """
         SELECT s.id, s.name, COALESCE(eb.unifi_public_ip, NULL)

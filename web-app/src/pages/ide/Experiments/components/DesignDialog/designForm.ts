@@ -112,7 +112,7 @@ export interface DesignFormValues {
   guardrails: GuardrailRow[];
 }
 
-/** The server's defaults (crates/experiment/src/config.rs): a field left at one is not sent. */
+/** The server's defaults (crates/experiment/core/src/config.rs): a field left at one is not sent. */
 export const DEFAULTS = {
   coverageFloor: 0.9,
   complianceFloor: 0.8,

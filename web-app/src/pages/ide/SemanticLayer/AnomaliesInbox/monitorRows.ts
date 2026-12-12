@@ -1,6 +1,6 @@
 import type { AnomalyFilter, MonitorCoverage, MonitorEntry } from "@/types/metricAnomalies";
 
-/** Mirror of `MonitorFilter::key_for` (crates/metric-monitoring/src/config.rs):
+/** Mirror of `MonitorFilter::key_for` (crates/metric-monitoring/core/src/config.rs):
  *  `member=v1,v2` pairs with values sorted, pairs sorted, joined by `;`. This
  *  is the string the scanner stores as a coverage row's `dimension_key`. */
 export function filterKey(filters: AnomalyFilter[] | null | undefined): string {

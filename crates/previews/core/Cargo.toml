@@ -1,0 +1,45 @@
+[package]
+name = "oxy-previews"
+version.workspace = true
+authors.workspace = true
+description = "Workspace previews' rows: the registry (`workspace_previews`), the preview schemas' registry and DDL, the namespace, the Airway sample sources, the request pin, the read-only table, and the preview run queue with its sweep. Below the workspace runtime, the workspace middleware, the compile worker and the previews surface (oxy-api-previews); no routes (internal-docs/domain-boundaries.md, End state: no oxy-app)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# `TaskSpec` and its retry policy: the change check, a compare and a sample
+# are queued tasks; the `RunQueue` and `RunControl` ports every run write goes
+# through (`queue::PreviewRuns`, domain R7); the terminal task statuses;
+# `preview_names` and `automation_runs` (`SOURCE_TYPE`, the ref rule), which the
+# preview automation run's seed writes with; and `preview_sample`
+# (`SandboxSource`, `PREVIEW_AIRWAY_SAMPLE`). No `agentic-runtime`: the
+# adapters are `oxy-server`'s to hand in.
+agentic-core = { workspace = true }
+# The preview namespace and the refusal: the kernel SQL-rules contract's
+# `preview_sql`. No `airhouse` since domain D: the Airhouse DDL adapter is
+# `oxy-api-previews`' (`ddl_airhouse`), and the shadow map's callers name
+# `airhouse::preview_sql::registry` themselves.
+oxy-sql-rules = { workspace = true }
+entity = { workspace = true }
+
+async-trait = { workspace = true }
+chrono = { workspace = true }
+# The DuckDB double of the schema DDL (`ddl_duckdb`).
+duckdb = { workspace = true }
+http = { workspace = true }
+regex = { workspace = true }
+sea-orm = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+serial_test = { workspace = true }
+
+[lints]
+workspace = true

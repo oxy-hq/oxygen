@@ -49,9 +49,9 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // (#2816), and the FS read is reached only where no revision is promoted.
     // `workspace_path_backdoor` and `compiled_reader_is_not_a_back_door` list
     // the same file for the same reason. The other needles still apply to it.
-    ("api-world-model/src/toast_webhook.rs", "workspace_path"),
+    ("world-model/api/src/toast_webhook.rs", "workspace_path"),
     (
-        "api-world-model/src/toast_webhook.rs",
+        "world-model/api/src/toast_webhook.rs",
         "effective_workspace_path",
     ),
     // `POST /{workspace_id}/source-uploads/reports` reads the pipeline
@@ -68,7 +68,7 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // `workspaces.path` read back from Postgres (`w.path AS workspace_path`)
     // and shown to staff. No file is opened. The other needles still apply.
     (
-        "api-previews/src/admin/compiles/workspaces.rs",
+        "previews/api/src/admin/compiles/workspaces.rs",
         "workspace_path",
     ),
     // `GET /{workspace_id}/simulations` and `POST …/simulations/{name}/runs`
@@ -78,10 +78,10 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // request's revision; both routes are FleetOk by default, as they were under
     // `route_fleet`. The working-copy needles still apply to both files.
     (
-        "api-experiment/src/api/simulation/worlds.rs",
+        "experiment/api/src/api/simulation/worlds.rs",
         "ConfigManager",
     ),
-    ("api-experiment/src/api/simulation/runs.rs", "ConfigManager"),
+    ("experiment/api/src/api/simulation/runs.rs", "ConfigManager"),
     // The custom-app automation run's start (`POST …/procedures/{procedure_id}/runs`)
     // finds the automation through `ConfigManager::list_automations`, which
     // owns the compiled-vs-disk choice and reads the request's revision; the
@@ -96,7 +96,7 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // module docs and the scan list above already name; the
     // `WorkingCopySource` needle (domain S7-3a) is the first to see it by
     // type. The other needles still apply to the file.
-    ("api-documents/src/ports.rs", "WorkingCopySource"),
+    ("documents/api/src/ports.rs", "WorkingCopySource"),
     // `GET …/databases` (api-workspace-config, mounted undeclared, so FleetOk)
     // shows whether each database is synced from the `.databases/` cache in the
     // working copy (domain S7-3b(v), F8 iii: out of `oxy_config_loader::semantic`, where no
@@ -104,11 +104,11 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // `None` unless the process owns its files, so a replica answers "could not
     // look" and never reads a disk. The other needles still apply to the file.
     (
-        "api-workspace-config/src/semantic_cache.rs",
+        "workspace-config/api/src/semantic_cache.rs",
         "WorkingCopySource",
     ),
     (
-        "api-workspace-config/src/semantic_cache.rs",
+        "workspace-config/api/src/semantic_cache.rs",
         "workspace_path",
     ),
     // The eval-run route reads the test files from the compile boundary
@@ -190,15 +190,15 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // the domain they call into (its services, entities and device auth):
         // both stay scanned, since a handler reaching disk through a service
         // is the same hole.
-        "../api-cameras/src",
-        "../cameras/src",
+        "../cameras/api/src",
+        "../cameras/core/src",
         "../airhouse/src",
         // The `/airhouse/me/*` and `/oltp/me/*` routers themselves, merged
         // undeclared at the root of both trees; they left `../airhouse/src/api`
         // and `../oltp/src/api` for their own crate in crate-depth B2, and the
         // staff OLTP and Airhouse sections followed from `../tenancy/api/src/
         // admin`. The client above stays scanned: the handlers call it.
-        "../api-data-plane/src",
+        "../data-plane/api/src",
         // The function host, cut out of the functions surface (custom-apps
         // functions split F5): it mounts no route, but every `ctx.*` op a
         // mounted `/fn` call makes runs in it, so it stays scanned as it was.
@@ -241,7 +241,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // way. Postgres + presigned S3 everywhere; `POST /documents/ask` resolves
         // an agent config out of the working copy (through the project context,
         // not a needle below) and is declared IdeOnly in its `route_roles()`.
-        "../api-documents/src",
+        "../documents/api/src",
         // Extracted from `src/server/api/frontline*.rs`. Its routes ARE declared
         // (`route_roles` / `public_route_roles`), but every declaration is a
         // hand-written FleetOk: leaving `RoleRouter::route_fleet` lost the type
@@ -273,7 +273,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // axum routes merged through the workspace seam they lost that gate, so
         // this scan is what is left. The one IdeOnly route (write-back apply) and
         // the two compile-boundary `ConfigManager` reads are exempted above.
-        "../api-experiment/src",
+        "../experiment/api/src",
         // Decision runs, moved out of oxy-app's public router: every read is a
         // compiled row (`resolve_decision_at`) or the run tables.
         "../decision/api/src",
@@ -287,7 +287,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // `oxy_api_previews::route_roles`, so this scan is what is left: create
         // and refresh compile a branch from the commit GitHub has, and the rest
         // touch only Postgres.
-        "../api-previews/src",
+        "../previews/api/src",
         // The task fleet's operator console (`/admin/internal-jobs`), out of
         // `oxy-app`'s `api/admin/` in the admin split's PR 7, nested FleetOk as
         // an `AdminNest`: the queue, run and workspace tables in Postgres and
@@ -301,7 +301,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // `oxy-app`'s `api/admin/` in the admin split's PR 8b, two
         // `AdminSection`s placed by the console's FleetOk wildcard: the report,
         // preference and delivery rows and the staff grants, never a working copy.
-        "../api-billing/src",
+        "../billing/api/src",
         // The metric tree and the anomaly inbox, moved out of
         // `build_workspace_routes` on 2026-11-15, where all seventeen routes
         // were `route_fleet` (a `FleetState` handler type refused a
@@ -309,14 +309,14 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // `oxy_api_metric_monitoring::workspace_route_roles`, so this scan is
         // what is left: the tree resolves its scan through the compile boundary,
         // the inbox reads Postgres and the compiled `.monitor.yml`.
-        "../api-metric-monitoring/src",
+        "../metric-monitoring/api/src",
         // The observability console (`/traces`, `/metrics`,
         // `/execution-analytics`), moved out of `build_workspace_routes` on
         // 2026-11-15, where each was a FleetOk `nest_all`. Declared FleetOk
         // by hand now in `oxy_api_observability::workspace_route_roles`;
         // the handlers read the ClickHouse product store, never the
         // working copy.
-        "../api-observability/src",
+        "../observability/api/src",
         // The camera list and the weather (`/world-model/cameras`,
         // `/world-model/weather/*`), moved out of both `build_workspace_routes`
         // and `build_external_workspace_routes` on 2026-11-15, where each was
@@ -325,7 +325,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // `oxy_api_world_model::workspace_route_roles`; the handlers call
         // UniFi and OpenWeatherMap with the workspace's keys, read through
         // `WorkspaceManagerReadOnly`'s config.
-        "../api-world-model/src/video.rs",
+        "../world-model/api/src/video.rs",
         // The automation listing and `/agentic-schedules`, moved out of
         // `build_workspace_routes` on 2026-11-15, where all eight routes were
         // `route_fleet` (a `FleetState` handler type refused a working-copy
@@ -345,26 +345,26 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // declared FleetOk by hand in `workspace_route_roles` and
         // `public_route_roles`: a Postgres state row, the vendor's token
         // endpoint and the workspace's secrets, never a working copy.
-        "../api-workspace-config/src",
+        "../workspace-config/api/src",
         // The GitHub App's webhook receiver (`POST /webhooks/github`), moved
         // out of `build_public_routes` on 2026-11-15, where it was
         // `route_fleet` (a `FleetState` handler type refused a working-copy
         // extractor). Declared FleetOk by hand now in
         // `oxy_api_github::public_route_roles`; the handler verifies an HMAC,
         // reads Postgres and queues a compile.
-        "../api-github/src/webhook.rs",
+        "../github/api/src/webhook.rs",
         // The Toast order webhook (`POST /webhooks/toast/orders`), moved out of
         // `build_public_routes` on 2026-11-15, where it was `route_fleet`.
         // Declared FleetOk by hand now in
         // `oxy_api_world_model::public_route_roles`; its two path resolutions
         // are exempted above, so a working-copy extractor or a `GitClient`
         // added there is still caught.
-        "../api-world-model/src/toast_webhook.rs",
+        "../world-model/api/src/toast_webhook.rs",
         // Workspace health's console routes, moved out of `admin/` onto the
         // admin seam. The handlers read and enqueue in Postgres; the live
         // runners that build a workspace context run in the task executor, on
         // a worker, not on a request path.
-        "../api-workspace-health/src/handlers.rs",
+        "../workspace-health/api/src/handlers.rs",
         // The health probes and route discovery, moved UP into `oxy-server`
         // on 2026-11-16, where all five were `route_fleet` (a `FleetState`
         // handler type refused a working-copy extractor). Declared FleetOk by
@@ -376,7 +376,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // a working-copy extractor). Declared FleetOk by hand now in
         // `oxy_api_threads::workspace_route_roles`; Postgres, the read-only
         // workspace manager and the S3-mirrored runtime artifacts.
-        "../api-threads/src",
+        "../threads/api/src",
         // Three of the workspaces surface's files, out of `oxy-app` on
         // 2026-11-16, where every route was `route_fleet`. Declared FleetOk by
         // hand now in `oxy_api_workspaces::workspace_route_roles`; Postgres

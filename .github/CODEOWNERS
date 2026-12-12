@@ -118,14 +118,14 @@ crates/sql-rules/                                  @luong-komorebi @hotay
 # and crates/oltp/src/api, and the staff console's Airhouse and OLTP sections
 # with the handlers they fence, out of crates/tenancy/api/src/admin (crate-depth
 # B2).
-crates/api-data-plane/                             @luong-komorebi @hotay
+crates/data-plane/api/                             @luong-komorebi @hotay
 internal-docs/airhouse-integration.md              @luong-komorebi @hotay
 
 # Per-org OLTP Postgres — Neon-provisioned tenant DBs behind ctx.oltp/ctx.tx,
 # writer isolation, provisioning console (new 2026-08, #2851). Tay backs up: the
 # connection underneath is his agentic/connector Postgres path.
 # (the admin/ line is an override carved out of admin/ above; the console's
-# routes and handlers are under crates/api-data-plane/, above)
+# routes and handlers are under crates/data-plane/api/, above)
 crates/oltp/                                       @luong-komorebi @hotay
 web-app/src/pages/admin/AdminOltp/                 @luong-komorebi @hotay
 scripts/oltp/                                      @luong-komorebi @hotay
@@ -155,10 +155,10 @@ web-app/src/pages/auth/                            @luong-komorebi @NTtanh
 crates/identity/api/                               @luong-komorebi @hotay
 # Workspace previews' surface (routes, change check, compares, samples, drops,
 # the run sweep), out of `oxy-app` since 2026-11-14. Luong and Tay wrote it.
-crates/api-previews/                               @luong-komorebi @hotay
+crates/previews/api/                               @luong-komorebi @hotay
 # Workspace previews' rows (`oxy-previews`: registry, DDL, namespace, sources,
 # pin, run queue and sweep), out of crates/app/src/server/previews 2026-11-22.
-crates/previews/                                   @luong-komorebi @hotay
+crates/previews/core/                                   @luong-komorebi @hotay
 # Staff console crate (`oxy-api-admin`), started 2026-11-19 by the admin split
 # with the task fleet's console (internal jobs); audit, app admins,
 # assume-role and (2026-11-21) the routing manifest followed it out of
@@ -171,11 +171,11 @@ crates/api-admin/                                  @hotay @luong-komorebi
 # crates/app/src/server/api/admin/usage_report/. Named for billing, which it
 # also held (the staff Billing queue, the tenant billing routes, the Stripe
 # webhook) until billing was removed on 2026-11-30.
-crates/api-billing/                                @hotay @luong-komorebi
+crates/billing/api/                                @hotay @luong-komorebi
 # Usage reporting's domain crate (`oxy-usage-report`), 2026-11-20 (admin split
 # PR 8a): the usage report's pure half out of crates/app/src/server/api/admin/,
 # and the usage trio out of crates/app-core/.
-crates/usage-report/                               @hotay @luong-komorebi
+crates/billing/core/                               @hotay @luong-komorebi
 # The feature-flag runtime's domain half (`oxy-feature-flags`), 2026-11-20:
 # registry, targeting, evaluation, store, cache and rollout gates, out of
 # crates/app/src/server/feature_flags/. Luong wrote it. Its routes.rs followed
@@ -196,13 +196,13 @@ crates/route-catalog/                              @luong-komorebi @NTtanh
 # assignments, work items) are their own crate, `oxy-api-operating-graph`.
 crates/tenancy/api-operating-graph/                        @luong-komorebi @NTtanh
 # Org chat moved into `oxy-api-threads` (2026-11-16), owners unchanged.
-crates/api-threads/src/chat/                       @luong-komorebi @NTtanh
+crates/threads/api/src/chat/                       @luong-komorebi @NTtanh
 # The queued chat run's and memory merge's executors, up from
 # crates/workspace-runtime/ in depth E6 4/5 (2026-11-29), owners unchanged.
-crates/api-threads/src/chat_run.rs                 @luong-komorebi @NTtanh
-crates/api-threads/src/memory_merge.rs             @luong-komorebi @NTtanh
-crates/api-threads/tests/integration/queued_chat_run.rs  @luong-komorebi @NTtanh
-crates/api-threads/tests/integration/queued_chat_run/    @luong-komorebi @NTtanh
+crates/threads/api/src/chat_run.rs                 @luong-komorebi @NTtanh
+crates/threads/api/src/memory_merge.rs             @luong-komorebi @NTtanh
+crates/threads/api/tests/integration/queued_chat_run.rs  @luong-komorebi @NTtanh
+crates/threads/api/tests/integration/queued_chat_run/    @luong-komorebi @NTtanh
 # The cases that drive the chat executor and the caller resolver together, up
 # into oxy-server's group in depth E6 5/5 (a surface may not depend on another),
 # owners unchanged.
@@ -289,11 +289,11 @@ crates/server/.claude/skills/oxy-route-classification/        @luong-komorebi @N
 .claude/skills/oxy-compile-boundary/               @luong-komorebi @NTtanh
 
 # Customer-facing observability (traces console)
-crates/observability/                              @luong-komorebi @hotay
+crates/infrastructure/observability/                              @luong-komorebi @hotay
 # The console's HTTP surface moved out of oxy-app on 2026-11-15 (was
 # `server/api/{traces,metrics,execution_analytics}.rs`). The crate takes the
 # traces owners; `metrics.rs` keeps its own below (last match wins).
-crates/api-observability/                          @luong-komorebi @hotay
+crates/observability/api/                          @luong-komorebi @hotay
 internal-docs/observability-analytics.md           @luong-komorebi @hotay
 # Platform telemetry (new 2026-09, #3115) — the OTLP/HyperDX side, NOT the
 # product traces store above. Separate clusters, separate trace-id spaces; the
@@ -314,7 +314,7 @@ web-app/src/pages/partners/                        @luong-komorebi @NTtanh
 internal-docs/partner-platform.md                  @luong-komorebi @NTtanh
 
 # GitHub integration — backend surface (extracted sibling crate)
-crates/api-github/                                 @luong-komorebi @NTtanh
+crates/github/api/                                 @luong-komorebi @NTtanh
 
 # oxyc — the `@oxy-hq/cli` HTTP-API client that replaced `oxy api` (#3016).
 # Tay backs up as of 2026-11-23 (was Mars, a generalist backup): he moved the
@@ -371,33 +371,33 @@ crates/preagg/                                     @haitrr @luong-komorebi
 internal-docs/semantic-validation-standardization.md  @haitrr @luong-komorebi
 
 # World Model graph
-crates/world-model/                                @haitrr @NTtanh
-crates/api-world-model/                            @haitrr @NTtanh
+crates/world-model/core/                                @haitrr @NTtanh
+crates/world-model/api/                            @haitrr @NTtanh
 web-app/src/pages/ide/WorldModel/                  @haitrr @NTtanh
 
 # Metric Tree & Anomaly Monitoring
 # Anomaly monitoring's backup is Luong as of 2026-10-12: insights delivery to
 # Slack (#3504) and monitor preview (#3509) are Luong's. Mars has one sweep there.
 # The metric tree itself keeps Mars as a generalist backup.
-crates/metric-monitoring/                          @haitrr @luong-komorebi
+crates/metric-monitoring/core/                          @haitrr @luong-komorebi
 # The IDE metric tree and the anomaly inbox handlers moved out of oxy-app into
 # their own surface crate on 2026-11-15 (were `server/api/metric_tree*.rs` and
 # `server/api/metric_anomalies/`): the same owners followed them. The
 # executor-facing core both metric-tree surfaces share stayed below, beside the
 # runner (and went down into the workspace runtime with it on 2026-11-22, W2;
 # this row, after the crate's, keeps its owners).
-crates/api-metric-monitoring/                      @haitrr @NTtanh
+crates/metric-monitoring/api/                      @haitrr @NTtanh
 crates/workspace-runtime/src/metric_tree_exec.rs   @haitrr @NTtanh
 # metric_tree.rs's domain half, lowered into the domain crate: same owners.
-crates/metric-monitoring/src/metric_tree_scenario.rs  @haitrr @NTtanh
-crates/api-metric-monitoring/src/metric_anomalies/  @haitrr @luong-komorebi
+crates/metric-monitoring/core/src/metric_tree_scenario.rs  @haitrr @NTtanh
+crates/metric-monitoring/api/src/metric_anomalies/  @haitrr @luong-komorebi
 # Insights delivery's executor and its tests, out of oxy-app's
 # `server/anomaly_notify/` on 2026-11-21 (the enqueue went to
-# crates/metric-monitoring/src/notify/, already theirs): the anomaly owners.
-crates/api-metric-monitoring/src/anomaly_notify/   @haitrr @luong-komorebi
-crates/api-metric-monitoring/tests/integration/anomaly_notify.rs  @haitrr @luong-komorebi
-crates/api-metric-monitoring/tests/integration/anomaly_notify/  @haitrr @luong-komorebi
-crates/api-observability/src/metrics.rs            @haitrr @NTtanh
+# crates/metric-monitoring/core/src/notify/, already theirs): the anomaly owners.
+crates/metric-monitoring/api/src/anomaly_notify/   @haitrr @luong-komorebi
+crates/metric-monitoring/api/tests/integration/anomaly_notify.rs  @haitrr @luong-komorebi
+crates/metric-monitoring/api/tests/integration/anomaly_notify/  @haitrr @luong-komorebi
+crates/observability/api/src/metrics.rs            @haitrr @NTtanh
 web-app/src/pages/ide/MetricTree/                  @haitrr @NTtanh
 web-app/src/pages/ide/SemanticLayer/AnomaliesInbox/  @haitrr @luong-komorebi
 internal-docs/anomaly-monitoring.md                @haitrr @luong-komorebi
@@ -405,14 +405,14 @@ internal-docs/anomaly-monitoring.md                @haitrr @luong-komorebi
 crates/simulation/                                 @haitrr @NTtanh
 
 # Workspace health & reconciliation (override: carved out of admin/ above)
-crates/workspace-health/                           @haitrr @luong-komorebi
-crates/api-workspace-health/                       @haitrr @luong-komorebi
+crates/workspace-health/core/                           @haitrr @luong-komorebi
+crates/workspace-health/api/                       @haitrr @luong-komorebi
 
 # Experiments (new 2026-10, #3662) — pre-registered experiments from design to
 # report. All Hai's. Luong backs up on the semantic-model reasoning above; his one
 # commit here is a dead-code sweep, so this is a generalist backup.
-crates/experiment/                                 @haitrr @luong-komorebi
-crates/api-experiment/                             @haitrr @luong-komorebi
+crates/experiment/core/                                 @haitrr @luong-komorebi
+crates/experiment/api/                             @haitrr @luong-komorebi
 web-app/src/pages/ide/Experiments/                 @haitrr @luong-komorebi
 internal-docs/experiments*.md                      @haitrr @luong-komorebi
 
@@ -426,12 +426,12 @@ crates/decision/                                   @haitrr @hotay
 # ═══════════════════════════════════════════════════════════════════════════
 
 # Cameras / edge / video analytics fleet
-crates/cameras/                                    @hotay @luong-komorebi
-crates/api-cameras/                                @hotay @luong-komorebi
+crates/cameras/core/                                    @hotay @luong-komorebi
+crates/cameras/api/                                @hotay @luong-komorebi
 # The UniFi camera list and the weather moved out of oxy-app on 2026-11-15
 # (was `crates/app/src/server/api/video.rs`); same owners (last match wins).
-crates/api-world-model/src/video.rs                @hotay @luong-komorebi
-crates/api-world-model/src/foot_traffic*.rs       @hotay @luong-komorebi
+crates/world-model/api/src/video.rs                @hotay @luong-komorebi
+crates/world-model/api/src/foot_traffic*.rs       @hotay @luong-komorebi
 internal-docs/video-processing-fleet-architecture.md  @hotay @luong-komorebi
 internal-docs/camera-fleet-local-testing.md        @hotay @luong-komorebi
 internal-docs/smoke-test-camera-fleet.md           @hotay @luong-komorebi
@@ -532,13 +532,13 @@ crates/tenancy/api/src/organizations/              @NTtanh @luong-komorebi
 # Secrets management
 # The workspace's project secrets moved out of oxy-app on 2026-11-15 (was
 # `crates/app/src/server/api/secrets.rs`); same owners.
-crates/api-workspace-config/src/secrets.rs         @NTtanh @luong-komorebi
+crates/workspace-config/api/src/secrets.rs         @NTtanh @luong-komorebi
 
 # Document model (new 2026-09, #3087) — folders, documents, immutable versions,
 # visibility and search; one model for both knowledge base and compliance.
 # Mars authored all of it. Luong backs up: it rests on his storage silo and its
 # write gate is a ring in his authz match.
-crates/api-documents/                              @NTtanh @luong-komorebi
+crates/documents/api/                              @NTtanh @luong-komorebi
 
 # IDE git flow + git client crate
 crates/git/                                        @NTtanh @nresh

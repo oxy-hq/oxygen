@@ -67,15 +67,15 @@ const fn fixture(file: &'static str) -> Allowed {
 const ALLOWED: &[Allowed] = &[
     // Router fixtures that layer a test user, beside the principal.
     fixture("@ca-tests/integration/custom_app_functions_manual_run.rs"),
-    fixture("../api-github/tests/integration/installation_fixture.rs"),
+    fixture("../github/api/tests/integration/installation_fixture.rs"),
     fixture("../notifications/api/tests/integration/platform_notices/ask_finished.rs"),
-    fixture("../api-previews/tests/integration/preview_routes/fixture.rs"),
-    fixture("../api-previews/tests/integration/previews_e2e/fixture.rs"),
-    fixture("../api-previews/tests/integration/previews_from_git/fixture.rs"),
-    fixture("../api-previews/tests/integration/workspace_previews_lifecycle.rs"),
-    fixture("../api-previews/tests/integration/workspace_previews_serving.rs"),
+    fixture("../previews/api/tests/integration/preview_routes/fixture.rs"),
+    fixture("../previews/api/tests/integration/previews_e2e/fixture.rs"),
+    fixture("../previews/api/tests/integration/previews_from_git/fixture.rs"),
+    fixture("../previews/api/tests/integration/workspace_previews_lifecycle.rs"),
+    fixture("../previews/api/tests/integration/workspace_previews_serving.rs"),
     fixture("../tenancy/api/tests/integration/onboarding_write_guards.rs"),
-    fixture("../api-threads/tests/integration/queued_chat_run.rs"),
+    fixture("../threads/api/tests/integration/queued_chat_run.rs"),
     // `RefuseSandboxAgent`'s tests: app-core reads the user and the marker
     // itself and never reaches an `oxy-access` read.
     Allowed {

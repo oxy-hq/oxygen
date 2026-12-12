@@ -1,6 +1,6 @@
 /**
  * The one expression shape `lever.read_back` and trigger guardrails take
- * (crates/experiment/src/expr.rs): `{{view.measure}} <op> <number>`.
+ * (crates/experiment/core/src/expr.rs): `{{view.measure}} <op> <number>`.
  */
 export type Operator = ">" | ">=" | "<" | "<=" | "==" | "!=";
 

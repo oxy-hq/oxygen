@@ -204,7 +204,7 @@ url = { workspace = true }
 # `airhouse_lifecycle` mounts the `/airhouse/me/*` handlers, which are
 # `oxy-api-data-plane`'s (out of airhouse's old `rest` feature). A dev-dependency
 # only, so the T3 -> T3 edge is exempt from the tier check.
-oxy-api-data-plane = { path = "../api-data-plane" }
+oxy-api-data-plane = { path = "../data-plane/api" }
 # The broker and provisioner tests decode the tokens they mint.
 base64 = { workspace = true, features = ["std"] }
 # `airhouse_pool_poison` parses the pgwire DSN it poisons.

@@ -364,25 +364,25 @@ fn layer_sources_match_the_handler_family() {
         // The IDE handlers, lifted into `oxy-api-world-model`.
         (
             "oxy-api-world-model graph/handlers.rs",
-            include_str!("../../../api-world-model/src/graph/handlers.rs"),
+            include_str!("../../../world-model/api/src/graph/handlers.rs"),
         ),
         // The graph cores, lowered into `oxy-world-model`: the IDE
         // handlers above hand them the engine they keyed.
         (
             "oxy-world-model graph/query.rs",
-            include_str!("../../../world-model/src/graph/query.rs"),
+            include_str!("../../../world-model/core/src/graph/query.rs"),
         ),
         (
             "oxy-world-model graph/instances.rs",
-            include_str!("../../../world-model/src/graph/instances.rs"),
+            include_str!("../../../world-model/core/src/graph/instances.rs"),
         ),
         (
             "oxy-world-model graph/breakdown.rs",
-            include_str!("../../../world-model/src/graph/breakdown.rs"),
+            include_str!("../../../world-model/core/src/graph/breakdown.rs"),
         ),
         (
             "oxy-api-world-model graph/source.rs",
-            include_str!("../../../api-world-model/src/graph/source.rs"),
+            include_str!("../../../world-model/api/src/graph/source.rs"),
         ),
     ] {
         let flat = one_line(src);

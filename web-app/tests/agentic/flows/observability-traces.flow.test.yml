@@ -12,7 +12,7 @@
 #      took the backend offline, not merely timed out."
 # Both have already bitten this codebase for real, and both have an
 # in-repo regression guard:
-#   - crates/observability/src/backends/clickhouse/mod.rs:36-48 `iso_utc()`
+#   - crates/infrastructure/observability/src/backends/clickhouse/mod.rs:36-48 `iso_utc()`
 #     is "Kept in one place so every serving query renders timestamps
 #     identically", with an explicit comment citing the historical
 #     "Invalid time value" trace crash and the "spans don't fit the
@@ -21,7 +21,7 @@
 #     Unit-tested at mod.rs:76-100 (`iso_utc_tests`), but that only proves
 #     the SQL fragment is right — it says nothing about whether the
 #     frontend actually receives and parses it correctly end-to-end.
-#   - crates/observability/src/backends/clickhouse/mod.rs:50-56
+#   - crates/infrastructure/observability/src/backends/clickhouse/mod.rs:50-56
 #     `SERVING_QUERY_TIMEOUT = 35s`, wrapping every serving query via
 #     `with_query_timeout()`. Observed live in this session: a `traces
 #     list` query legitimately hit "ClickHouse traces list query exceeded

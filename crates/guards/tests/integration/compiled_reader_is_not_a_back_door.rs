@@ -117,22 +117,22 @@ const ALLOWED: &[(&str, &str)] = &[
          (domain S2-f). It resolves nothing itself.",
     ),
     (
-        "../api-world-model/src/state.rs",
+        "../world-model/api/src/state.rs",
         "`WorldModelState` carries the port the Toast webhook pins its read \
          through (domain S2-f). It resolves nothing.",
     ),
     (
-        "../api-workspace-health/src/executor.rs",
+        "../workspace-health/api/src/executor.rs",
         "`HealthEvalTaskExecutor` carries the port `oxy-server` hands it into \
          the eval's config check (domain S2-f). It resolves nothing.",
     ),
     (
-        "../api-workspace-health/src/lib.rs",
+        "../workspace-health/api/src/lib.rs",
         "`LiveEvalPorts` carries the port to the `CompiledConfigReader` \
          adapter listed below (domain S2-f). It resolves nothing.",
     ),
     (
-        "../api-world-model/src/toast_webhook.rs",
+        "../world-model/api/src/toast_webhook.rs",
         "Same, on the public webhook router (`oxy-api-world-model`'s since \
          2026-11-15, was `src/server/api/webhooks/toast.rs`).",
     ),
@@ -172,13 +172,13 @@ const ALLOWED: &[(&str, &str)] = &[
          `oxy_compile_runtime::ports`, depth stage C, 2026-11-27.)",
     ),
     (
-        "../api-workspace-health/src/compiled_config.rs",
+        "../workspace-health/api/src/compiled_config.rs",
         "Workspace health's `CompiledConfigReader` adapter. The smoke config \
          resolution reads the compiled config BEFORE building a workspace \
          context, deliberately — a promoted revision with no `smoke_test` block \
          is authoritative, and building a context to re-learn that on every \
          eval pass is the cost this avoids. (Was \
-         `../workspace-health/src/smoke/config.rs` until that read went \
+         `../workspace-health/core/src/smoke/config.rs` until that read went \
          through `oxy_workspace_health::ports`, depth D5 prep, 2026-11-28.)",
     ),
     (
@@ -242,20 +242,33 @@ fn source_files() -> Vec<(String, String)> {
             }
         }
     }
-    /// `../<name>/src`, labelled as the calls below label it.
+    /// `../<name>/src`, labelled as the calls below label it. `name` may have
+    /// several segments (`previews/core`, a crate in a domain folder). A root
+    /// that is not there fails: `walk` skips an unreadable directory, so a name
+    /// left behind by a crate move would otherwise scan nothing and pass.
     fn walk_src(name: &str, out: &mut Vec<(String, String)>) {
         let root = crate::guards_root().join(format!("../{name}/src"));
+        assert!(
+            root.is_dir(),
+            "{} is not a directory: a crate moved and this walk was not updated",
+            root.display()
+        );
         walk(&root, &root, &format!("../{name}/src/"), out);
     }
     // oxy-app's own `src` was walked first, labelled `src/…`, until decompose
     // DEL deleted the crate (2026-11-25); every tree below is a sibling crate.
-    let documents = crate::guards_root().join("../api-documents/src");
+    let documents = crate::guards_root().join("../documents/api/src");
     let mut out = Vec::new();
-    walk(&documents, &documents, "../api-documents/src/", &mut out);
+    walk(&documents, &documents, "../documents/api/src/", &mut out);
     let app_core = crate::guards_root().join("../app-core/src");
     walk(&app_core, &app_core, "../app-core/src/", &mut out);
-    // The notifications domain, out of app-core in domain S2: still scanned.
-    walk_src("notifications", &mut out);
+    // The notifications domain, out of app-core in domain S2: still scanned. It
+    // sits in a domain folder (`notifications/{contracts,core,api}`; `api` is
+    // walked below); the flat `notifications/src` this walked had scanned
+    // nothing since that move.
+    for name in ["notifications/contracts", "notifications/core"] {
+        walk_src(name, &mut out);
+    }
     // The custom-app domain, its surface and the pieces cut out of that in
     // domain CA3 (the agent piece, then the promote checks).
     let custom_apps_from = out.len();
@@ -296,24 +309,24 @@ fn source_files() -> Vec<(String, String)> {
         &mut out,
     );
     // `oxy-api-previews` (2026-11-14): the previews' upper half.
-    let previews = crate::guards_root().join("../api-previews/src");
-    walk(&previews, &previews, "../api-previews/src/", &mut out);
+    let previews = crate::guards_root().join("../previews/api/src");
+    walk(&previews, &previews, "../previews/api/src/", &mut out);
     // `oxy-api-metric-monitoring` (2026-11-15): the metric tree and the
     // anomaly inbox, whose scan reads `.monitor.yml` through the compile boundary.
-    let metric_monitoring = crate::guards_root().join("../api-metric-monitoring/src");
+    let metric_monitoring = crate::guards_root().join("../metric-monitoring/api/src");
     walk(
         &metric_monitoring,
         &metric_monitoring,
-        "../api-metric-monitoring/src/",
+        "../metric-monitoring/api/src/",
         &mut out,
     );
     // `oxy-api-observability` (2026-11-15): the observability console, which
     // reads the ClickHouse product store.
-    let observability = crate::guards_root().join("../api-observability/src");
+    let observability = crate::guards_root().join("../observability/api/src");
     walk(
         &observability,
         &observability,
-        "../api-observability/src/",
+        "../observability/api/src/",
         &mut out,
     );
     // `oxy-api-automations` (2026-11-15): the compile-boundary automation
@@ -328,11 +341,11 @@ fn source_files() -> Vec<(String, String)> {
     // `oxy-api-workspace-config` (2026-11-15): the workspace's databases and
     // secrets, and (2026-11-21) the OAuth connects out of `src/integrations`,
     // walked above (under `src`) before the move.
-    let workspace_config = crate::guards_root().join("../api-workspace-config/src");
+    let workspace_config = crate::guards_root().join("../workspace-config/api/src");
     walk(
         &workspace_config,
         &workspace_config,
-        "../api-workspace-config/src/",
+        "../workspace-config/api/src/",
         &mut out,
     );
     // `oxy-api-tenancy`: the org subdomain's status, the logo and the consent
@@ -353,8 +366,8 @@ fn source_files() -> Vec<(String, String)> {
     walk(&commands, &commands, "../commands/src/", &mut out);
     // `oxy-api-threads`: the conversation surface moved there from
     // `src/server/api` on 2026-11-16. The whole crate.
-    let threads = crate::guards_root().join("../api-threads/src");
-    walk(&threads, &threads, "../api-threads/src/", &mut out);
+    let threads = crate::guards_root().join("../threads/api/src");
+    walk(&threads, &threads, "../threads/api/src/", &mut out);
     // `oxy-api-workspaces`: the workspaces surface moved there from
     // `src/server/api` on 2026-11-16. The whole crate.
     let workspaces = crate::guards_root().join("../tenancy/api-workspaces/src");
@@ -368,36 +381,36 @@ fn source_files() -> Vec<(String, String)> {
     // `src/server/api` on 2026-11-16. The whole crate.
     let semantic = crate::guards_root().join("../api-semantic/src");
     walk(&semantic, &semantic, "../api-semantic/src/", &mut out);
-    let world_model = crate::guards_root().join("../api-world-model/src");
+    let world_model = crate::guards_root().join("../world-model/api/src");
     walk(
         &world_model,
         &world_model,
-        "../api-world-model/src/",
+        "../world-model/api/src/",
         &mut out,
     );
-    let world_model_domain = crate::guards_root().join("../world-model/src");
+    let world_model_domain = crate::guards_root().join("../world-model/core/src");
     walk(
         &world_model_domain,
         &world_model_domain,
-        "../world-model/src/",
+        "../world-model/core/src/",
         &mut out,
     );
-    let health = crate::guards_root().join("../workspace-health/src");
-    walk(&health, &health, "../workspace-health/src/", &mut out);
+    let health = crate::guards_root().join("../workspace-health/core/src");
+    walk(&health, &health, "../workspace-health/core/src/", &mut out);
     // `oxy-usage-report` (2026-11-20): the usage report's domain half, out of
     // `src/server/api/admin/usage_report`, and the usage trio out of
     // `../app-core/src`, both walked above before the move.
-    let usage_report = crate::guards_root().join("../usage-report/src");
+    let usage_report = crate::guards_root().join("../billing/core/src");
     walk(
         &usage_report,
         &usage_report,
-        "../usage-report/src/",
+        "../billing/core/src/",
         &mut out,
     );
     // `oxy-api-billing` (admin split PR 8b): the usage report's surface, out
     // of `src/server/api/admin/usage_report`, walked above before the move.
-    let billing = crate::guards_root().join("../api-billing/src");
-    walk(&billing, &billing, "../api-billing/src/", &mut out);
+    let billing = crate::guards_root().join("../billing/api/src");
+    walk(&billing, &billing, "../billing/api/src/", &mut out);
     // `oxy-preagg` (2026-11-20): the pre-aggregation runtime's domain half,
     // out of `src/server/preagg_{freshness,generation,rebuild,retract}`, and
     // the post-promote nudge (`src/server/preagg_promote.rs`) the same day,
@@ -429,18 +442,18 @@ fn source_files() -> Vec<(String, String)> {
     // `oxy-previews` (2026-11-22): workspace previews' rows, out of
     // `src/server/previews` and `src/server/api/projects/automation_run/
     // preview_settle.rs`, walked above before the move.
-    walk_src("previews", &mut out);
+    walk_src("previews/core", &mut out);
     // `oxy-feature-flags` (2026-11-20): the feature-flag runtime's domain
     // half, out of `src/server/feature_flags`, walked above before the move.
     walk_src("feature-flags", &mut out);
     // `oxy-metric-monitoring` (2026-11-21): insights delivery's enqueue, out
     // of `src/server/anomaly_notify`, walked above before the move. (Its
-    // executor went to `../api-metric-monitoring/src`, walked above too.)
-    let monitoring = crate::guards_root().join("../metric-monitoring/src");
+    // executor went to `../metric-monitoring/api/src`, walked above too.)
+    let monitoring = crate::guards_root().join("../metric-monitoring/core/src");
     walk(
         &monitoring,
         &monitoring,
-        "../metric-monitoring/src/",
+        "../metric-monitoring/core/src/",
         &mut out,
     );
     // `oxy-api-eval` (2026-11-20): `oxy test`, its event handler, the
@@ -452,11 +465,11 @@ fn source_files() -> Vec<(String, String)> {
     // `src/server/feature_flags/routes.rs`, walked above before the move,
     // with the rest of the staff console crate.
     walk_src("api-admin", &mut out);
-    let api_health = crate::guards_root().join("../api-workspace-health/src");
+    let api_health = crate::guards_root().join("../workspace-health/api/src");
     walk(
         &api_health,
         &api_health,
-        "../api-workspace-health/src/",
+        "../workspace-health/api/src/",
         &mut out,
     );
     out

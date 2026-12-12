@@ -433,7 +433,7 @@ mod tests {
                 ),
                 (
                     "file",
-                    serde_json::Value::from("crates/api-cameras/src/routes/errors.rs"),
+                    serde_json::Value::from("crates/cameras/api/src/routes/errors.rs"),
                 ),
                 ("line", serde_json::Value::from(50)),
             ]),
@@ -637,7 +637,7 @@ mod tests {
         for (key, value) in [
             (
                 "code.file.path",
-                serde_json::json!("crates/api-world-model/src/customer_app/cohort.rs"),
+                serde_json::json!("crates/world-model/api/src/customer_app/cohort.rs"),
             ),
             ("code.line.number", serde_json::json!(295)),
             (

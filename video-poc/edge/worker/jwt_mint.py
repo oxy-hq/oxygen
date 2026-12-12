@@ -4,7 +4,7 @@ Generates short-lived per-device JWTs the worker sends as
 `Authorization: Bearer <jwt>` on every `/control/*` request.
 
 Wire format mirrors the server-side verifier in
-`crates/cameras/src/auth/jwt.rs`:
+`crates/cameras/core/src/auth/jwt.rs`:
 
     base64url(header) "." base64url(payload) "." base64url(sig)
 

@@ -42,12 +42,12 @@ use std::fs;
 /// The documents surface lives in the `oxy-api-documents` sibling crate, which
 /// this crate does not depend on — so this reads its sources by path, relative
 /// to the test's working directory (`crates/guards`, a sibling of
-/// `crates/api-documents`, as `crates/app` was). A source scan needs no
+/// `crates/documents/api`, as `crates/app` was). A source scan needs no
 /// dependency edge.
-const CRATE_SRC: &str = "../api-documents/src";
+const CRATE_SRC: &str = "../documents/api/src";
 
 /// The file that mounts the documents routes.
-const ROUTER: &str = "../api-documents/src/router.rs";
+const ROUTER: &str = "../documents/api/src/router.rs";
 
 /// The documents crate's handler modules — a mount token is `<module>::<fn>`
 /// with `<module>` one of these.

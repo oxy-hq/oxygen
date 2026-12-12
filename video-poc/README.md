@@ -4,7 +4,7 @@ A one-laptop simulation of the retail-analytics video pipeline. Models a
 single edge box (MediaMTX + Python worker) talking to Oxy as the control
 plane. The old `central/` stack (FastAPI + Postgres) is gone — Oxy itself
 now owns registration, config, events, and compliance reports. The control
-plane lives in [`crates/cameras`](../crates/cameras/) in this repo.
+plane lives in [`crates/cameras/core`](../crates/cameras/core/) in this repo.
 
 Architecture lives at
 [`internal-docs/video-processing-fleet-architecture.md`](../internal-docs/video-processing-fleet-architecture.md).

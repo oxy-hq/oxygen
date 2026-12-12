@@ -172,132 +172,132 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_CAMERAS_BUFFER_MAX_ROWS",
-        "crates/cameras/src/service/ingest_buffer.rs",
+        "crates/cameras/core/src/service/ingest_buffer.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_CLIPS_S3_BUCKET",
-        "crates/cameras/src/service/clips.rs",
+        "crates/cameras/core/src/service/clips.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_CLIPS_S3_KEY_PREFIX",
-        "crates/cameras/src/service/clips.rs",
+        "crates/cameras/core/src/service/clips.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_CLIPS_S3_PRESIGN_TTL_SECONDS",
-        "crates/cameras/src/service/clips.rs",
+        "crates/cameras/core/src/service/clips.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_CLIPS_S3_REGION",
-        "crates/cameras/src/service/clips.rs",
+        "crates/cameras/core/src/service/clips.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_EDGE_HLS_PORT",
-        "crates/cameras/src/service/preview.rs",
+        "crates/cameras/core/src/service/preview.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_EDGE_PLAYBACK_PORT",
-        "crates/cameras/src/service/preview.rs",
+        "crates/cameras/core/src/service/preview.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_EDGE_PREVIEW_PORT",
-        "crates/cameras/src/service/preview.rs",
+        "crates/cameras/core/src/service/preview.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_FLUSH_INTERVAL_MS",
-        "crates/cameras/src/service/ingest_buffer.rs",
+        "crates/cameras/core/src/service/ingest_buffer.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_FLUSH_MAX_ROWS",
-        "crates/cameras/src/service/ingest_buffer.rs",
+        "crates/cameras/core/src/service/ingest_buffer.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_INGEST_BUFFER_DISABLED",
-        "crates/cameras/src/service/ingest_buffer.rs",
+        "crates/cameras/core/src/service/ingest_buffer.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_INGEST_MAX_FLUSH_ATTEMPTS",
-        "crates/cameras/src/service/ingest_buffer.rs",
+        "crates/cameras/core/src/service/ingest_buffer.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_TURN_AUTH_SECRET",
-        "crates/api-cameras/src/routes/mtx_auth.rs",
+        "crates/cameras/api/src/routes/mtx_auth.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERAS_TURN_AUTH_SECRET",
-        "crates/api-cameras/src/routes/operator.rs",
+        "crates/cameras/api/src/routes/operator.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERA_HEALTH_DECODER_ERROR_LIMIT",
-        "crates/cameras/src/service/camera_health.rs",
+        "crates/cameras/core/src/service/camera_health.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERA_HEALTH_FPS_TARGET",
-        "crates/cameras/src/service/camera_health.rs",
+        "crates/cameras/core/src/service/camera_health.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERA_HEALTH_RECONNECT_LIMIT",
-        "crates/cameras/src/service/camera_health.rs",
+        "crates/cameras/core/src/service/camera_health.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERA_HEALTH_STALE_FRAME_SECS",
-        "crates/cameras/src/service/camera_health.rs",
+        "crates/cameras/core/src/service/camera_health.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERA_HEALTH_STALE_REPORT_SECS",
-        "crates/cameras/src/service/camera_health.rs",
+        "crates/cameras/core/src/service/camera_health.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERA_LOG_RETENTION_INFO_DAYS",
-        "crates/cameras/src/service/log_retention.rs",
+        "crates/cameras/core/src/service/log_retention.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERA_LOG_RETENTION_WARN_DAYS",
-        "crates/cameras/src/service/log_retention.rs",
+        "crates/cameras/core/src/service/log_retention.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CAMERA_LOG_SWEEP_INTERVAL_HOURS",
-        "crates/cameras/src/service/log_retention.rs",
+        "crates/cameras/core/src/service/log_retention.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_CLICKHOUSE_DATABASE",
-        "crates/observability/src/backends/clickhouse/mod.rs",
+        "crates/infrastructure/observability/src/backends/clickhouse/mod.rs",
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
         "OXY_CLICKHOUSE_PASSWORD",
-        "crates/observability/src/backends/clickhouse/mod.rs",
+        "crates/infrastructure/observability/src/backends/clickhouse/mod.rs",
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
         "OXY_CLICKHOUSE_URL",
-        "crates/observability/src/backends/clickhouse/mod.rs",
+        "crates/infrastructure/observability/src/backends/clickhouse/mod.rs",
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
         "OXY_CLICKHOUSE_USER",
-        "crates/observability/src/backends/clickhouse/mod.rs",
+        "crates/infrastructure/observability/src/backends/clickhouse/mod.rs",
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
@@ -532,12 +532,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_DOCUMENT_AGENT",
-        "crates/api-documents/src/ask_agent.rs",
+        "crates/documents/api/src/ask_agent.rs",
         "read at the call site; migrate when the module is next changed",
     ),
     (
         "OXY_EDGE_INSTALL_URL",
-        "crates/api-cameras/src/routes/operator.rs",
+        "crates/cameras/api/src/routes/operator.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
@@ -557,7 +557,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_FLEET_CLAIM_SALT",
-        "crates/api-cameras/src/routes/operator.rs",
+        "crates/cameras/api/src/routes/operator.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
@@ -617,27 +617,27 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_HEALTH_FAIL_RATE_DEGRADED",
-        "crates/workspace-health/src/evaluator.rs",
+        "crates/workspace-health/core/src/evaluator.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_HEALTH_FAIL_RATE_UNHEALTHY",
-        "crates/workspace-health/src/evaluator.rs",
+        "crates/workspace-health/core/src/evaluator.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_HEALTH_MIN_RUNS",
-        "crates/workspace-health/src/evaluator.rs",
+        "crates/workspace-health/core/src/evaluator.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_HEALTH_REALERT_HOURS",
-        "crates/workspace-health/src/alert.rs",
+        "crates/workspace-health/core/src/alert.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_HEALTH_WINDOW_HOURS",
-        "crates/workspace-health/src/evaluator.rs",
+        "crates/workspace-health/core/src/evaluator.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -682,7 +682,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_LOG_LEVEL",
-        "crates/observability/src/telemetry.rs",
+        "crates/infrastructure/observability/src/telemetry.rs",
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
@@ -707,12 +707,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_MIN_EDGE_PROTOCOL_VERSION",
-        "crates/cameras/src/service/updates.rs",
+        "crates/cameras/core/src/service/updates.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_OAUTH_REDIRECT_ORIGIN",
-        "crates/api-github/src/state.rs",
+        "crates/github/api/src/state.rs",
         "read at the call site; migrate when the module is next changed",
     ),
     (
@@ -737,7 +737,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OBSERVABILITY_LOG_LEVEL",
-        "crates/observability/src/telemetry.rs",
+        "crates/infrastructure/observability/src/telemetry.rs",
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
@@ -792,12 +792,12 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OPS_SLACK_BOT_TOKEN",
-        "crates/workspace-health/src/eval_pass.rs",
+        "crates/workspace-health/core/src/eval_pass.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_OPS_SLACK_CHANNEL",
-        "crates/workspace-health/src/eval_pass.rs",
+        "crates/workspace-health/core/src/eval_pass.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -817,32 +817,32 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_PREVIEW_DIFF_MAX_ROWS",
-        "crates/api-previews/src/compare/table.rs",
+        "crates/previews/api/src/compare/table.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_PREVIEW_MAINTENANCE_INTERVAL_SECS",
-        "crates/api-previews/src/maintenance.rs",
+        "crates/previews/api/src/maintenance.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_PREVIEW_RUNS",
-        "crates/previews/src/queue/run.rs",
+        "crates/previews/core/src/queue/run.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_PREVIEW_RUN_MAX_MINUTES",
-        "crates/previews/src/queue/ceiling.rs",
+        "crates/previews/core/src/queue/ceiling.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_PREVIEW_SAMPLE_MAX_SECS",
-        "crates/api-previews/src/sample.rs",
+        "crates/previews/api/src/sample.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_PREVIEW_SCHEMA_TTL_HOURS",
-        "crates/previews/src/registry/mod.rs",
+        "crates/previews/core/src/registry/mod.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -852,17 +852,17 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_PUBLIC_URL",
-        "crates/api-cameras/src/routes/operator.rs",
+        "crates/cameras/api/src/routes/operator.rs",
         "cameras domain setting; migrate into a cameras config in that crate",
     ),
     (
         "OXY_RECONCILE_PCT_UNHEALTHY",
-        "crates/api-workspace-health/src/reconcile_runner.rs",
+        "crates/workspace-health/api/src/reconcile_runner.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_RECONCILE_REPORT_TIMEOUT_SECS",
-        "crates/api-workspace-health/src/reconcile_runner.rs",
+        "crates/workspace-health/api/src/reconcile_runner.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -892,7 +892,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_SERVICE_NAME",
-        "crates/observability/src/telemetry.rs",
+        "crates/infrastructure/observability/src/telemetry.rs",
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
@@ -917,22 +917,22 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_SMOKE_AGENT_TIMEOUT_SECS",
-        "crates/workspace-health/src/smoke/config.rs",
+        "crates/workspace-health/core/src/smoke/config.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_SMOKE_CONCURRENCY",
-        "crates/workspace-health/src/smoke/config.rs",
+        "crates/workspace-health/core/src/smoke/config.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_SMOKE_PROBE_TIMEOUT_SECS",
-        "crates/workspace-health/src/smoke/config.rs",
+        "crates/workspace-health/core/src/smoke/config.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
         "OXY_SMOKE_TOTAL_TIMEOUT_SECS",
-        "crates/workspace-health/src/smoke/config.rs",
+        "crates/workspace-health/core/src/smoke/config.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (
@@ -992,7 +992,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_TOAST_BASE_URL",
-        "crates/workspace-health/src/reconcile/toast/mod.rs",
+        "crates/workspace-health/core/src/reconcile/toast/mod.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",
     ),
     (

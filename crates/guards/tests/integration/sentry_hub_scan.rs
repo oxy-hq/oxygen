@@ -566,7 +566,7 @@ fn is_function_runtime(relative: &str) -> bool {
 /// (`../custom-apps/api/src`, where the function runtime, the job executor
 /// and publish now live), under its agent piece (`../custom-apps/api-agent/src`,
 /// the data plane, the ask and the automation run) and under `oxy-api-world-model`'s customer-app
-/// twins (`../api-world-model/src/customer_app`) but this one, as `(path relative to the crate,
+/// twins (`../world-model/api/src/customer_app`) but this one, as `(path relative to the crate,
 /// raw source)`, sorted — the one traversal both the walk's
 /// scope and the entry-point derivation read, so a violation in either
 /// reports in a deterministic order. This module is left out: it defines
@@ -580,28 +580,28 @@ fn server_sources() -> Vec<(String, String)> {
     // The world model's customer-app twins, which enter through
     // `enter_semantic_boundary` from `oxy-api-world-model`.
     rust_files(
-        &crate_root.join("../api-world-model/src/customer_app"),
+        &crate_root.join("../world-model/api/src/customer_app"),
         &mut files,
     );
     // The IDE's metric-tree handlers, `oxy-api-metric-monitoring`'s since
     // 2026-11-15. Not on the data plane; walked so the check that a file
     // which only MENTIONS a gate entry point stays out of scope keeps a
-    // real subject (`../api-metric-monitoring/src/metric_tree.rs`), and so
+    // real subject (`../metric-monitoring/api/src/metric_tree.rs`), and so
     // `gate_entry_points_are_complete` still sees the IDE's same-named
     // handlers.
-    rust_files(&crate_root.join("../api-metric-monitoring/src"), &mut files);
+    rust_files(&crate_root.join("../metric-monitoring/api/src"), &mut files);
     // The observability console, `oxy-api-observability`'s since 2026-11-15
     // (was `src/server/api/{traces,metrics,execution_analytics}.rs`). Not on
     // the data plane (it reads Oxy's own product store); walked so a gate
     // call added there is still seen.
-    rust_files(&crate_root.join("../api-observability/src"), &mut files);
+    rust_files(&crate_root.join("../observability/api/src"), &mut files);
     // The camera list and the weather, `oxy-api-world-model`'s since
     // 2026-11-15 (was `src/server/api/video.rs`, inside the walk above). Not
     // on the data plane (the IDE and standalone apps call UniFi and
     // OpenWeatherMap through it); walked so a gate call added there is
     // still seen. The one file, not the crate: the customer-app twins are
     // walked above, and the rest never were.
-    files.push(crate_root.join("../api-world-model/src/video.rs"));
+    files.push(crate_root.join("../world-model/api/src/video.rs"));
     // The automation listing and the schedules, `oxy-api-automations`'
     // since 2026-11-15 (was `src/server/api/{automation,schedules}.rs`).
     // Not on the data plane; walked so a gate call added there is seen.
@@ -610,18 +610,18 @@ fn server_sources() -> Vec<(String, String)> {
     // since 2026-11-15 (was `src/server/api/{database,secrets}.rs`). Not on
     // the data plane (IDE and settings reads behind the workspace
     // middleware); walked so a gate call added there is seen.
-    rust_files(&crate_root.join("../api-workspace-config/src"), &mut files);
+    rust_files(&crate_root.join("../workspace-config/api/src"), &mut files);
     // The GitHub App's webhook receiver, `oxy-api-github`'s since
     // 2026-11-15 (was `src/server/api/webhooks/github.rs`, inside the walk
     // above). Not on the data plane (an HMAC check and the compile queue);
     // walked so a gate call added there is seen. The one file, not the
     // crate: the rest of it never was.
-    files.push(crate_root.join("../api-github/src/webhook.rs"));
+    files.push(crate_root.join("../github/api/src/webhook.rs"));
     // The Toast order webhook, `oxy-api-world-model`'s since 2026-11-15
     // (was `src/server/api/webhooks/toast.rs`, inside the walk above). Not
     // on the data plane (an HMAC check and a feed append); walked so a gate
     // call added there is seen.
-    files.push(crate_root.join("../api-world-model/src/toast_webhook.rs"));
+    files.push(crate_root.join("../world-model/api/src/toast_webhook.rs"));
     // The org subdomain's status, the logo and the partner-publish consent
     // switch, `oxy-api-tenancy`'s since 2026-11-16 (was
     // `src/server/api/{org_subdomain,workspace_logo,partner_publish_consent}.rs`,
@@ -634,14 +634,14 @@ fn server_sources() -> Vec<(String, String)> {
     // The staging branch compile, `oxy-api-previews`' since 2026-11-16
     // (was `src/server/api/compile_staging.rs`, inside the walk above). Not
     // on the data plane; walked so a gate call added there is seen.
-    files.push(crate_root.join("../api-previews/src/compile_staging.rs"));
+    files.push(crate_root.join("../previews/api/src/compile_staging.rs"));
     // `oxy-server`'s files: see `oxy_server_sources`.
     oxy_server_sources(crate_root, &mut files);
     // The conversation surface, `oxy-api-threads`' since 2026-11-16 (was
     // `src/server/api/{thread,agent,artifacts,chart,result_files}.rs` and
     // `chat/`, inside the walk above). Not on the data plane (the IDE's
     // threads and org chat); walked so a gate call added there is seen.
-    rust_files(&crate_root.join("../api-threads/src"), &mut files);
+    rust_files(&crate_root.join("../threads/api/src"), &mut files);
     // The workspaces surface, `oxy-api-workspaces`' since 2026-11-16 (was
     // `src/server/api/{workspaces/,workspace_members,workspace_oxy_access,
     // apps}.rs`, inside the walk above). Not on the data plane; walked so
@@ -675,7 +675,7 @@ fn server_sources() -> Vec<(String, String)> {
     // inside the walk above). Not on the data plane (the registry's own
     // tables and the preview's Airhouse schemas); walked so a gate call
     // added there is seen.
-    rust_files(&crate_root.join("../previews/src"), &mut files);
+    rust_files(&crate_root.join("../previews/core/src"), &mut files);
     files.sort();
     // A file in a custom-apps crate is labelled `@ca/<path in its src>`, as the pins
     // below are written, so a move between those crates keeps matching.
@@ -965,7 +965,7 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
     };
     const THROUGH_THE_HELPER: [&str; 2] = [
         "@ca/data_plane/metric_tree.rs",
-        "../api-world-model/src/customer_app/cohort.rs",
+        "../world-model/api/src/customer_app/cohort.rs",
     ];
     const THROUGH_THE_GATE: [&str; 2] = [
         "@ca/data_plane/query.rs",
@@ -1006,7 +1006,7 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
     assert!(
         !scope
             .iter()
-            .any(|path| path == "../api-metric-monitoring/src/metric_tree.rs"),
+            .any(|path| path == "../metric-monitoring/api/src/metric_tree.rs"),
         "a file that only mentions a gate entry point is not on the data plane"
     );
 

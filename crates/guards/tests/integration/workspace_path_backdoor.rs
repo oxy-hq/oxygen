@@ -32,7 +32,7 @@ const ALLOWED: &[(&str, &str)] = &[
          somewhere before a manager exists",
     ),
     (
-        "../api-world-model/src/toast_webhook.rs",
+        "../world-model/api/src/toast_webhook.rs",
         "public router: bypasses workspace_context, so it resolves its own path. \
          Reads config from the compile boundary (#2816) and builds a slot-less manager \
          (`oxy-api-world-model`'s since 2026-11-15, was `src/server/api/webhooks/toast.rs`)",
@@ -143,28 +143,28 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
     let mut offenders = Vec::new();
     // `oxy-api-documents` was extracted from `src/server/api/documents` and
     // still serves requests from this binary, so the guard follows it. Paths
-    // there read `../api-documents/src/…`. `oxy-api-airway`, `oxy-api-slack`
+    // there read `../documents/api/src/…`. `oxy-api-airway`, `oxy-api-slack`
     // `oxy-api-operating-graph` and `oxy-api-world-model` likewise, and
     // `oxy-world-model`, where the
     // World Model Graph's cores went down to.
     // oxy-app's own `src` was the first root until decompose DEL deleted the
     // crate (2026-11-25).
     let mut walk = vec![
-        manifest.join("../api-documents/src"),
+        manifest.join("../documents/api/src"),
         manifest.join("../api-airway/src"),
         manifest.join("../slack/api/src"),
         manifest.join("../tenancy/api-operating-graph/src"),
-        manifest.join("../api-world-model/src"),
-        manifest.join("../world-model/src"),
+        manifest.join("../world-model/api/src"),
+        manifest.join("../world-model/core/src"),
         // The previews' upper half, `oxy-api-previews` since 2026-11-14.
-        manifest.join("../api-previews/src"),
+        manifest.join("../previews/api/src"),
         // The automation listing and the schedules, `oxy-api-automations`
         // since 2026-11-15.
         manifest.join("../api-automations/src"),
         // The workspace's databases, secrets and OAuth connects (the last
         // out of `src/integrations`, 2026-11-21), `oxy-api-workspace-config`
         // since 2026-11-15.
-        manifest.join("../api-workspace-config/src"),
+        manifest.join("../workspace-config/api/src"),
         // The health probes and route discovery, `oxy-server`'s `core_routes`
         // since 2026-11-16.
         manifest.join("../server/src/core_routes"),
@@ -190,17 +190,17 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         // out of `src/cli/commands`, walked above until then).
         manifest.join("../server/src/cli"),
         // The conversation surface, `oxy-api-threads` since 2026-11-16.
-        manifest.join("../api-threads/src"),
+        manifest.join("../threads/api/src"),
         // The workspaces surface, `oxy-api-workspaces` since 2026-11-16.
         manifest.join("../tenancy/api-workspaces/src"),
         // The semantic surface, `oxy-api-semantic` since 2026-11-16.
         manifest.join("../api-semantic/src"),
         // The usage report's domain half, `oxy-usage-report` since 2026-11-20
         // (out of `src/server/api/admin/usage_report`).
-        manifest.join("../usage-report/src"),
+        manifest.join("../billing/core/src"),
         // Its surface (the routes, recipients, delivery and the weekly job),
         // `oxy-api-billing` since admin split PR 8b (out of the same directory).
-        manifest.join("../api-billing/src"),
+        manifest.join("../billing/api/src"),
         // The pre-aggregation runtime's domain half, `oxy-preagg` since
         // 2026-11-20 (out of `src/server/preagg_{freshness,generation,
         // rebuild,retract,promote}`).
@@ -215,15 +215,15 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         manifest.join("../compile-runtime/src"),
         // Workspace previews' rows, `oxy-previews` since 2026-11-22 (out of
         // `src/server/previews` and the custom-app preview settle).
-        manifest.join("../previews/src"),
+        manifest.join("../previews/core/src"),
         // The feature-flag runtime's domain half, `oxy-feature-flags` since
         // 2026-11-20 (out of `src/server/feature_flags`).
         manifest.join("../feature-flags/src"),
         // Insights delivery, out of `src/server/anomaly_notify` on 2026-11-21:
         // the enqueue into `oxy-metric-monitoring`, the executor and its
         // destinations into `oxy-api-metric-monitoring`.
-        manifest.join("../metric-monitoring/src"),
-        manifest.join("../api-metric-monitoring/src"),
+        manifest.join("../metric-monitoring/core/src"),
+        manifest.join("../metric-monitoring/api/src"),
         // `oxy test`, its event handler, the reporters and the engine,
         // `oxy-api-eval` since 2026-11-20 (out of `src/cli`, `src/server/service`,
         // `src/integrations`).

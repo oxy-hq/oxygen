@@ -5,7 +5,7 @@ returned for this edge box.
 
 Path name is `cam-{camera_id_hex}` (UUID without hyphens). This name
 is the contract with the Oxy HLS proxy in
-`crates/cameras/src/service/preview.rs` — change here MUST change
+`crates/cameras/core/src/service/preview.rs` — change here MUST change
 there too.
 
 ## Reconciliation

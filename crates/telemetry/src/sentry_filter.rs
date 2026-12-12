@@ -1508,7 +1508,7 @@ mod tests {
             ),
             (
                 "code.file.path",
-                serde_json::json!("crates/api-world-model/src/customer_app/cohort.rs"),
+                serde_json::json!("crates/world-model/api/src/customer_app/cohort.rs"),
             ),
             ("code.line.number", serde_json::json!(295)),
             ("sentry.origin", serde_json::json!("auto.tracing")),

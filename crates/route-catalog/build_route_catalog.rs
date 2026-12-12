@@ -566,17 +566,17 @@ fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<
 /// handler often lives nowhere near the file that mounts it (the Slack
 /// webhooks, the worktree registry).
 ///
-/// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/api-billing/src`, `crates/api-github/src`, `crates/tenancy/api/src`,
-/// `crates/api-documents/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
+/// REBUILD COST, deliberate. Both lists watch `crates/api-admin/src`, `crates/billing/api/src`, `crates/github/api/src`, `crates/tenancy/api/src`,
+/// `crates/documents/api/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
 /// `crates/tenancy/api-operating-graph/src`,
 /// `crates/custom-apps/api{,-agent,-build-checks,-publish}/src`, `crates/api-airway/src`,
-/// `crates/api-experiment/src`, `crates/decision/api/src`, `crates/notifications/api/src`,
-/// `crates/api-workspace-health/src`, `crates/slack/api/src`,
-/// `crates/api-world-model/src`, `crates/api-previews/src`,
-/// `crates/api-metric-monitoring/src`, `crates/api-observability/src`,
-/// `crates/api-automations/src`, `crates/api-workspace-config/src`,
-/// `crates/api-threads/src`, `crates/tenancy/api-workspaces/src`,
-/// `crates/api-semantic/src`, `crates/api-eval/src`, `crates/api-cameras/src` and `crates/api-data-plane/src`, none of
+/// `crates/experiment/api/src`, `crates/decision/api/src`, `crates/notifications/api/src`,
+/// `crates/workspace-health/api/src`, `crates/slack/api/src`,
+/// `crates/world-model/api/src`, `crates/previews/api/src`,
+/// `crates/metric-monitoring/api/src`, `crates/observability/api/src`,
+/// `crates/api-automations/src`, `crates/workspace-config/api/src`,
+/// `crates/threads/api/src`, `crates/tenancy/api-workspaces/src`,
+/// `crates/api-semantic/src`, `crates/api-eval/src`, `crates/cameras/api/src` and `crates/data-plane/api/src`, none of
 /// which `oxy-app` depended on (`oxy-server` mounts them as siblings). Editing
 /// one re-runs this build script, ~2 s in series before `oxy-server`'s lib.
 /// It is the price of listing their routes at all: not watching them means
@@ -597,14 +597,14 @@ const DOC_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
     "crates/agentic/http/src",
     // The camera routes left `oxy-cameras` for this surface crate (domain
     // phase wave D); the domain's own tree holds no handler.
-    "crates/api-cameras/src",
-    "crates/api-data-plane/src",
+    "crates/cameras/api/src",
+    "crates/data-plane/api/src",
     "crates/oltp/src",
     "crates/api-admin/src",
-    "crates/api-billing/src",
-    "crates/api-github/src",
+    "crates/billing/api/src",
+    "crates/github/api/src",
     "crates/tenancy/api/src",
-    "crates/api-documents/src",
+    "crates/documents/api/src",
     "crates/identity/api-frontline/src",
     "crates/identity/api/src",
     "crates/tenancy/api-operating-graph/src",
@@ -612,23 +612,23 @@ const DOC_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
 
 const DOC_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/api-airway/src",
-    "crates/api-experiment/src",
+    "crates/experiment/api/src",
     "crates/decision/api/src",
     "crates/notifications/api/src",
-    "crates/api-workspace-health/src",
+    "crates/workspace-health/api/src",
     "crates/slack/api/src",
-    "crates/api-world-model/src",
-    "crates/api-previews/src",
-    "crates/api-metric-monitoring/src",
-    "crates/api-observability/src",
+    "crates/world-model/api/src",
+    "crates/previews/api/src",
+    "crates/metric-monitoring/api/src",
+    "crates/observability/api/src",
     "crates/api-automations/src",
-    "crates/api-workspace-config/src",
-    "crates/api-threads/src",
+    "crates/workspace-config/api/src",
+    "crates/threads/api/src",
     "crates/tenancy/api-workspaces/src",
     "crates/api-semantic/src",
     "crates/api-eval/src",
     // (The OLTP routes' handlers, `crates/oltp/src/api` until crate-depth B2,
-    // are `crates/api-data-plane/src/oltp` now, watched above.)
+    // are `crates/data-plane/api/src/oltp` now, watched above.)
 ];
 
 /// [`DOC_DIRS`], in order, with the custom-apps surface crates' `src` trees
@@ -655,13 +655,13 @@ const SOURCE_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
     // console's `routing::router()`, moved to `oxy-api-admin` (seeded above),
     // and `admin::router` now merges only the sections surfaces hand in.
     "crates/agentic/http/src",
-    "crates/api-cameras/src/routes",
-    "crates/api-data-plane/src",
+    "crates/cameras/api/src/routes",
+    "crates/data-plane/api/src",
     "crates/api-admin/src",
-    "crates/api-billing/src",
-    "crates/api-github/src",
+    "crates/billing/api/src",
+    "crates/github/api/src",
     "crates/tenancy/api/src",
-    "crates/api-documents/src",
+    "crates/documents/api/src",
     "crates/identity/api-frontline/src",
     "crates/identity/api/src",
     "crates/tenancy/api-operating-graph/src",
@@ -669,18 +669,18 @@ const SOURCE_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
 
 const SOURCE_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/api-airway/src",
-    "crates/api-experiment/src",
+    "crates/experiment/api/src",
     "crates/decision/api/src",
     "crates/notifications/api/src",
-    "crates/api-workspace-health/src",
+    "crates/workspace-health/api/src",
     "crates/slack/api/src",
-    "crates/api-world-model/src",
-    "crates/api-previews/src",
-    "crates/api-metric-monitoring/src",
-    "crates/api-observability/src",
+    "crates/world-model/api/src",
+    "crates/previews/api/src",
+    "crates/metric-monitoring/api/src",
+    "crates/observability/api/src",
     "crates/api-automations/src",
-    "crates/api-workspace-config/src",
-    "crates/api-threads/src",
+    "crates/workspace-config/api/src",
+    "crates/threads/api/src",
     "crates/tenancy/api-workspaces/src",
     "crates/api-semantic/src",
     "crates/api-eval/src",
@@ -690,7 +690,7 @@ const SOURCE_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/server/src/core_routes",
     // `/oltp/me/connection` and `/oltp/me/erd` (`crates/oltp/src/api` until
     // crate-depth B2) are `oxy_api_data_plane::oltp::router`, under
-    // `crates/api-data-plane/src` above; `role_manifest_tests.rs` asserts the
+    // `crates/data-plane/api/src` above; `role_manifest_tests.rs` asserts the
     // merge.
 ];
 

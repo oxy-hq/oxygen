@@ -32,7 +32,7 @@ The factory-enroll endpoint that used to gate device registration
 behind a shared `OXY_FACTORY_ENROLL_SECRET` was removed when the
 "Add device" wizard (`POST /{wid}/fleet/prepared-devices`) started
 writing the device_registry row + pending_claim atomically
-server-side. See `crates/api-cameras/src/routes/fleet.rs` for the
+server-side. See `crates/cameras/api/src/routes/fleet.rs` for the
 removal note. This module's older code path that did the factory
 enroll, persisted a claim_code locally, and printed a URL for a
 human to click is gone with it — the wizard is the single
