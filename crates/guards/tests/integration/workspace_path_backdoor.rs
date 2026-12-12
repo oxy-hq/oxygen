@@ -194,7 +194,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         // The workspaces surface, `oxy-api-workspaces` since 2026-11-16.
         manifest.join("../tenancy/api-workspaces/src"),
         // The semantic surface, `oxy-api-semantic` since 2026-11-16.
-        manifest.join("../api-semantic/src"),
+        manifest.join("../semantic-model/api/src"),
         // The usage report's domain half, `oxy-usage-report` since 2026-11-20
         // (out of `src/server/api/admin/usage_report`).
         manifest.join("../billing/core/src"),
@@ -204,7 +204,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         // The pre-aggregation runtime's domain half, `oxy-preagg` since
         // 2026-11-20 (out of `src/server/preagg_{freshness,generation,
         // rebuild,retract,promote}`).
-        manifest.join("../preagg/src"),
+        manifest.join("../semantic-model/core/src"),
         // The workspace runtime, `oxy-workspace-runtime` since 2026-11-21
         // (its leaves, out of `src/agentic_wiring` and `src/server`).
         manifest.join("../workspace-runtime/src"),

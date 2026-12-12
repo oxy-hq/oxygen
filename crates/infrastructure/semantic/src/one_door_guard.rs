@@ -77,7 +77,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ── 2. Layers the cache must not hold ───────────────────────────────────
     (
-        "crates/preagg/src/rebuild.rs",
+        "crates/semantic-model/core/src/rebuild.rs",
         "Cycle-scoped: a filtered view subset with topics dropped, under a \
          `with_default` dialect map rather than the workspace's. Already built \
          once per cycle, and deliberately so — see `RebuildContext::engine`, \
@@ -209,7 +209,7 @@ fn source_files() -> Vec<(String, String)> {
 }
 
 /// Strip what is not a call: line comments (a doc comment naming the call is
-/// not a call — `crates/preagg/src/cycle.rs` explains the cost in prose and would
+/// not a call — `crates/semantic-model/core/src/cycle.rs` explains the cost in prose and would
 /// otherwise read as an offender) and every `#[cfg(test)]` item.
 ///
 /// Test modules are matched by attribute, not by the name `tests`: the

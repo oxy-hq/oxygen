@@ -25,7 +25,7 @@ members = [
   "crates/tenancy/core",
   "crates/identity/core",
   "crates/billing/core",
-  "crates/preagg",
+  "crates/semantic-model/core",
   "crates/workspace-runtime",
   "crates/workspace-request",
   "crates/exec-types",
@@ -53,7 +53,7 @@ members = [
   "crates/workspace-health/api",
   "crates/threads/api",
   "crates/tenancy/api-workspaces",
-  "crates/api-semantic",
+  "crates/semantic-model/api",
   "crates/api-eval",
   "crates/data-plane/api",
   "crates/cli-shim",
@@ -162,7 +162,7 @@ oxy-host-dispatch = { path = "crates/host-dispatch" }
 oxy-tenancy = { path = "crates/tenancy/core" }
 oxy-identity = { path = "crates/identity/core" }
 oxy-usage-report = { path = "crates/billing/core" }
-oxy-preagg = { path = "crates/preagg" }
+oxy-preagg = { path = "crates/semantic-model/core" }
 oxy-workspace-runtime = { path = "crates/workspace-runtime" }
 oxy-workspace-request = { path = "crates/workspace-request" }
 oxy-exec-types = { path = "crates/exec-types" }
@@ -534,7 +534,7 @@ aho-corasick = "1.1"
 #     member NAMES, granularity and time dimension — not exprs or filters — so
 #     the artifact keeps its name and a rebuild is not implied by the fix.
 #     `PREAGG_BUILDER_GENERATION` (then in crates/app/src/server/preagg_executor.rs,
-#     now crates/preagg/src/generation.rs)
+#     now crates/semantic-model/core/src/generation.rs)
 #     is the invalidation lever, and main already bumped it for this pin; every
 #     workspace rebuilds once on its next cycle.
 #
@@ -592,7 +592,7 @@ aho-corasick = "1.1"
 # stored request stops falling back to the warehouse, and an `InDateRange` filter
 # declines the rollup instead of being erased from the WHERE. Nothing a build
 # WRITES changes, so `PREAGG_BUILDER_GENERATION` in
-# crates/app/src/server/preagg_executor.rs (now crates/preagg/src/generation.rs) needs no bump — it was last moved for
+# crates/app/src/server/preagg_executor.rs (now crates/semantic-model/core/src/generation.rs) needs no bump — it was last moved for
 # #99, and nothing in #100-#102 writes a rollup.
 #
 # This branch pinned `6bc560e4` for the same two commits before merging main:
@@ -613,7 +613,7 @@ aho-corasick = "1.1"
 #     match no prior verdict and cannot be judged fresh. Expect one full rebuild
 #     after deploy, and a cold preagg tier until it finishes.
 #     This is ALSO why `PREAGG_BUILDER_GENERATION` is NOT bumped for this pin —
-#     see its doc in crates/preagg/src/generation.rs, which this bump
+#     see its doc in crates/semantic-model/core/src/generation.rs, which this bump
 #     corrects: the "the artifact keeps its name" premise it rested on no longer
 #     holds. Independently, `generate_build_sql` emits an unchanged CTAS for any
 #     rollup that previously built (`396e84b` only turns silently-dropped
@@ -626,7 +626,7 @@ aho-corasick = "1.1"
 #     against a caller that runs only `plan.statements`, but an existing
 #     deployment's `__manifest` then never acquires `refresh_key_value` /
 #     `refresh_key_checked_at` and every upsert fails. `execute_build_plan` in
-#     crates/preagg/src/warehouse.rs now runs prelude -> migrations
+#     crates/semantic-model/core/src/warehouse.rs now runs prelude -> migrations
 #     (best-effort, they are expected to fail once applied) -> the rest.
 #
 #   * **`None` and an empty `LiveRollups` are opposites.** `None` means "don't
@@ -667,7 +667,7 @@ aho-corasick = "1.1"
 # names a release rather than a main-branch commit. `34802d4` is an ancestor, so
 # this is a clean fast-forward with nothing reverted. Nothing here touches the
 # semantic model, the query planner or pre-aggregation — `PREAGG_BUILDER_GENERATION`
-# in crates/preagg/src/generation.rs stays put, and no rollup hash moves.
+# in crates/semantic-model/core/src/generation.rs stays put, and no rollup hash moves.
 # Two things to know:
 #
 #   * **BigQuery grows service-account auth (#106), and it is additive.**
@@ -712,7 +712,7 @@ aho-corasick = "1.1"
 #     byte-identically. **No rollup hash moves** — airlayer's own
 #     `definition_fingerprint_ignores_measure_direction` and
 #     `..._ignores_default_cohort` tests pin that, so
-#     `PREAGG_BUILDER_GENERATION` in crates/preagg/src/generation.rs
+#     `PREAGG_BUILDER_GENERATION` in crates/semantic-model/core/src/generation.rs
 #     stays at 1 and nothing rebuilds.
 #
 #   * **`opportunity` and `opportunity_drill` changed shape, and this one is

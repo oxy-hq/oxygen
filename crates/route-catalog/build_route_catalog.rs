@@ -576,7 +576,7 @@ fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<
 /// `crates/metric-monitoring/api/src`, `crates/observability/api/src`,
 /// `crates/api-automations/src`, `crates/workspace-config/api/src`,
 /// `crates/threads/api/src`, `crates/tenancy/api-workspaces/src`,
-/// `crates/api-semantic/src`, `crates/api-eval/src`, `crates/cameras/api/src` and `crates/data-plane/api/src`, none of
+/// `crates/semantic-model/api/src`, `crates/api-eval/src`, `crates/cameras/api/src` and `crates/data-plane/api/src`, none of
 /// which `oxy-app` depended on (`oxy-server` mounts them as siblings). Editing
 /// one re-runs this build script, ~2 s in series before `oxy-server`'s lib.
 /// It is the price of listing their routes at all: not watching them means
@@ -625,7 +625,7 @@ const DOC_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/workspace-config/api/src",
     "crates/threads/api/src",
     "crates/tenancy/api-workspaces/src",
-    "crates/api-semantic/src",
+    "crates/semantic-model/api/src",
     "crates/api-eval/src",
     // (The OLTP routes' handlers, `crates/oltp/src/api` until crate-depth B2,
     // are `crates/data-plane/api/src/oltp` now, watched above.)
@@ -682,7 +682,7 @@ const SOURCE_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/workspace-config/api/src",
     "crates/threads/api/src",
     "crates/tenancy/api-workspaces/src",
-    "crates/api-semantic/src",
+    "crates/semantic-model/api/src",
     "crates/api-eval/src",
     // The health probes and route discovery, `oxy-server`'s since
     // 2026-11-16. The one directory, not the binary's `src`: that would

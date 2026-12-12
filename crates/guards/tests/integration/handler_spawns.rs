@@ -299,7 +299,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-semantic ----
     (
-        "api-semantic/src/preagg_executor.rs",
+        "semantic-model/api/src/preagg_executor.rs",
         "a queue executor's own task: `PreaggTaskExecutor::execute` runs the \
          `preagg_cycle` under a spawn and reports through the task's channels \
          (out of oxy-workspace-runtime in depth E2)",

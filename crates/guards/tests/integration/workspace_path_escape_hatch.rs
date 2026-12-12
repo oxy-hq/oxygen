@@ -151,7 +151,11 @@ fn server_files() -> Vec<(String, String)> {
     // The pre-aggregation runtime's domain half (2026-11-20), out of
     // `src/server/preagg_{freshness,generation,rebuild,retract,promote}`; the
     // cycle and the compile worker run it in this binary.
-    walk(&manifest.join("../preagg/src"), &manifest, &mut out);
+    walk(
+        &manifest.join("../semantic-model/core/src"),
+        &manifest,
+        &mut out,
+    );
     // The workspace runtime (2026-11-21): the agentic wiring's leaves, out of
     // `src/agentic_wiring`, and `src/server/{runtime_artifact,api/typed_stream}`;
     // the agent-run host runs them in this binary.
@@ -206,7 +210,11 @@ fn server_files() -> Vec<(String, String)> {
     );
     // The semantic surface (2026-11-16), served by this binary from
     // `oxy-api-semantic`.
-    walk(&manifest.join("../api-semantic/src"), &manifest, &mut out);
+    walk(
+        &manifest.join("../semantic-model/api/src"),
+        &manifest,
+        &mut out,
+    );
     // Three files `oxy-api-tenancy` took from `src/server/api` on 2026-11-16
     // (the org subdomain's status, the logo, the consent switch), by name: the
     // rest of that crate provisions and clones working copies on purpose. And

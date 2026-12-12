@@ -355,11 +355,11 @@ fn layer_sources_match_the_handler_family() {
         // rebuild, lifted into `oxy-api-semantic` (2026-11-16).
         (
             "oxy-api-semantic semantic.rs",
-            include_str!("../../../api-semantic/src/semantic.rs"),
+            include_str!("../../../semantic-model/api/src/semantic.rs"),
         ),
         (
             "oxy-api-semantic preagg.rs",
-            include_str!("../../../api-semantic/src/preagg.rs"),
+            include_str!("../../../semantic-model/api/src/preagg.rs"),
         ),
         // The IDE handlers, lifted into `oxy-api-world-model`.
         (

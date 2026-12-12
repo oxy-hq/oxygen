@@ -4993,37 +4993,37 @@ metric = "abc"
 value = 47.042533945356304
 
 [[entry]]
-path = "crates/api-semantic/src/preagg.rs"
+path = "crates/semantic-model/api/src/preagg.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 796.0
 
 [[entry]]
-path = "crates/api-semantic/src/preagg.rs"
+path = "crates/semantic-model/api/src/preagg.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1204.0
 
 [[entry]]
-path = "crates/api-semantic/src/semantic.rs"
+path = "crates/semantic-model/api/src/semantic.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 632.0
 
 [[entry]]
-path = "crates/api-semantic/src/semantic.rs"
+path = "crates/semantic-model/api/src/semantic.rs"
 qualified = "execute_semantic_query"
 metric = "abc"
 value = 54.56189146281496
 
 [[entry]]
-path = "crates/api-semantic/src/semantic.rs"
+path = "crates/semantic-model/api/src/semantic.rs"
 qualified = "execute_semantic_query"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-semantic/src/semantic.rs"
+path = "crates/semantic-model/api/src/semantic.rs"
 qualified = "get_topic_details"
 metric = "abc"
 value = 46.66904755831214
@@ -8125,37 +8125,37 @@ metric = "abc"
 value = 50.44799302251776
 
 [[entry]]
-path = "crates/preagg/src/cycle.rs"
+path = "crates/semantic-model/core/src/cycle.rs"
 qualified = "run_preagg_task"
 metric = "abc"
 value = 157.4357011608231
 
 [[entry]]
-path = "crates/preagg/src/cycle.rs"
+path = "crates/semantic-model/core/src/cycle.rs"
 qualified = "run_preagg_task"
 metric = "cognitive"
 value = 74.0
 
 [[entry]]
-path = "crates/preagg/src/cycle.rs"
+path = "crates/semantic-model/core/src/cycle.rs"
 qualified = "run_preagg_task"
 metric = "cyclomatic"
 value = 54.0
 
 [[entry]]
-path = "crates/preagg/src/cycle.rs"
+path = "crates/semantic-model/core/src/cycle.rs"
 qualified = "run_preagg_task"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/preagg/src/freshness.rs"
+path = "crates/semantic-model/core/src/freshness.rs"
 qualified = "evaluate_refresh_key"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/preagg/src/generation.rs"
+path = "crates/semantic-model/core/src/generation.rs"
 qualified = "resolve_failed_rollup"
 metric = "nargs"
 value = 7.0
@@ -8167,25 +8167,25 @@ metric = "cyclomatic"
 value = 18.0
 
 [[entry]]
-path = "crates/preagg/src/ledger.rs"
+path = "crates/semantic-model/core/src/ledger.rs"
 qualified = "record_empty"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/preagg/src/rebuild.rs"
+path = "crates/semantic-model/core/src/rebuild.rs"
 qualified = "commit_manifest_and_cache"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/preagg/src/rebuild.rs"
+path = "crates/semantic-model/core/src/rebuild.rs"
 qualified = "plan_rollup_build"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/preagg/src/rebuild.rs"
+path = "crates/semantic-model/core/src/rebuild.rs"
 qualified = "rebuild_rollup"
 metric = "nargs"
 value = 7.0

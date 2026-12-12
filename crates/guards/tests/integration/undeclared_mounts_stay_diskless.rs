@@ -393,7 +393,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // `oxy_api_semantic::workspace_route_roles`; every handler takes
         // `WorkspaceManagerReadOnly`, the scan resolves through the compile
         // boundary first, the revision reads are compiled rows.
-        "../api-semantic/src",
+        "../semantic-model/api/src",
         // The eval runs (`oxyc evals run`), new on 2026-11-21 and declared
         // FleetOk in `oxy_api_eval::workspace_route_roles`: the handlers read the
         // compile boundary and enqueue; the executor runs on a worker over the

@@ -379,8 +379,8 @@ fn source_files() -> Vec<(String, String)> {
     );
     // `oxy-api-semantic`: the semantic surface moved there from
     // `src/server/api` on 2026-11-16. The whole crate.
-    let semantic = crate::guards_root().join("../api-semantic/src");
-    walk(&semantic, &semantic, "../api-semantic/src/", &mut out);
+    let semantic = crate::guards_root().join("../semantic-model/api/src");
+    walk(&semantic, &semantic, "../semantic-model/api/src/", &mut out);
     let world_model = crate::guards_root().join("../world-model/api/src");
     walk(
         &world_model,
@@ -415,8 +415,8 @@ fn source_files() -> Vec<(String, String)> {
     // out of `src/server/preagg_{freshness,generation,rebuild,retract}`, and
     // the post-promote nudge (`src/server/preagg_promote.rs`) the same day,
     // walked above before the moves.
-    let preagg = crate::guards_root().join("../preagg/src");
-    walk(&preagg, &preagg, "../preagg/src/", &mut out);
+    let preagg = crate::guards_root().join("../semantic-model/core/src");
+    walk(&preagg, &preagg, "../semantic-model/core/src/", &mut out);
     // `oxy-workspace-runtime` (2026-11-21): the agentic wiring's leaves, out
     // of `src/agentic_wiring`, and `src/server/{runtime_artifact,
     // api/typed_stream}.rs`, all walked above before the move; then (W1b,

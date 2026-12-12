@@ -654,7 +654,7 @@ fn server_sources() -> Vec<(String, String)> {
     // `src/server/api/{semantic,semantic_scan,data,preagg}.rs`, inside the
     // walk above). Not on the data plane; walked so a gate call added
     // there is seen.
-    rust_files(&crate_root.join("../api-semantic/src"), &mut files);
+    rust_files(&crate_root.join("../semantic-model/api/src"), &mut files);
     // The workspace runtime, `oxy-workspace-runtime`'s since 2026-11-21
     // (was `src/server/{runtime_artifact,api/typed_stream}.rs`, inside the
     // walk above, and the agentic wiring's leaves). Since 2026-11-22 (W6a) it

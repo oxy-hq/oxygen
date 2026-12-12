@@ -42,6 +42,11 @@ EMAIL2PERSON = {e: p for p, v in PEOPLE.items() for e in v["emails"]}
 # Several prefixes MAY share one friendly name (an area whose files don't sit
 # under a single directory): touches aggregate and the report prints one row.
 AREAS = [
+    # Phase D wave 3a (semantic-model/{core,api}): the same areas at their new paths,
+    # ahead of the flat paths below for the same reason.
+    ("crates/semantic-model/api/src/preagg_executor.rs",        "Pre-aggregation runtime"),
+    ("crates/semantic-model/api",                               "Semantic model"),
+    ("crates/semantic-model/core",                                     "Pre-aggregation runtime"),
     # Phase D wave 2 (identity/authn, access/{core,api}): the same areas at their
     # new paths, listed with wave 1 ahead of the flat paths below for the same reason.
     ("crates/identity/authn",                                       "Authentication"),

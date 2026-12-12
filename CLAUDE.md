@@ -51,6 +51,8 @@ crates/
   entity/  migration/       # Sea-ORM entities / migrations
   semantic/                 # (oxy-semantic) Authoring schema of view/topic files (JSON Schema types for
                             #   `oxyc validate`); parses nothing — the one parser is oxy-airlayer-compat's
+  semantic-model/{core,api}/  # (oxy-preagg, oxy-api-semantic) pre-aggregation runtime + the semantic,
+                            #   scan and pre-agg routes
   shared/                   # (oxy-shared) Shared types, errors, infra
   oxy-compile/              # (oxy-compile) Compile boundary: workspace FS → Postgres rows
   git/                      # (oxy-git) Git client / worktree ops
