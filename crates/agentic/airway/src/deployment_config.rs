@@ -379,7 +379,7 @@ pub fn drift(configured: &DeploymentValues, installed: &DeploymentValues) -> Vec
 /// logged. A caller presenting this to an operator must label it as this
 /// process's state; it is not the deployment's, and on a rolling deploy the
 /// replicas need not agree. See
-/// `crates/api-airway/src/admin/deployment.rs`.
+/// `crates/agentic/airway-api/src/admin/deployment.rs`.
 pub fn installed_values() -> Option<DeploymentValues> {
     global::installed().map(DeploymentValues::from_global)
 }

@@ -153,6 +153,18 @@ fn workspace_path_is_filtered_by_is_dir_outside_the_allowlist() {
 
     let mut files = Vec::new();
     rust_sources(&agentic, &mut files);
+    // The agentic domains' HTTP surfaces sit under `crates/agentic/` too since
+    // phase D wave 3b. They are handlers, governed by route classification as
+    // above, so the walk keeps its old scope.
+    let surfaces = crate::agentic_surface_dirs();
+    files.retain(|f| {
+        let rel = f
+            .strip_prefix(crates_root)
+            .unwrap_or(f)
+            .to_string_lossy()
+            .replace('\\', "/");
+        !surfaces.iter().any(|dir| rel.starts_with(dir.as_str()))
+    });
     // A floor, not a target. Its only job is to fail loudly if the walk breaks:
     // a boundary test that silently scans nothing is worse than no test.
     assert!(

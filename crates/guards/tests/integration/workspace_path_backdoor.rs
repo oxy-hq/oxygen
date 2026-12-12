@@ -151,7 +151,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
     // crate (2026-11-25).
     let mut walk = vec![
         manifest.join("../documents/api/src"),
-        manifest.join("../api-airway/src"),
+        manifest.join("../agentic/airway-api/src"),
         manifest.join("../slack/api/src"),
         manifest.join("../tenancy/api-operating-graph/src"),
         manifest.join("../world-model/api/src"),
@@ -160,7 +160,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         manifest.join("../previews/api/src"),
         // The automation listing and the schedules, `oxy-api-automations`
         // since 2026-11-15.
-        manifest.join("../api-automations/src"),
+        manifest.join("../agentic/automation-api/src"),
         // The workspace's databases, secrets and OAuth connects (the last
         // out of `src/integrations`, 2026-11-21), `oxy-api-workspace-config`
         // since 2026-11-15.
@@ -227,7 +227,7 @@ fn nothing_new_resolves_a_workspace_path_by_hand() {
         // `oxy test`, its event handler, the reporters and the engine,
         // `oxy-api-eval` since 2026-11-20 (out of `src/cli`, `src/server/service`,
         // `src/integrations`).
-        manifest.join("../api-eval/src"),
+        manifest.join("../agentic/analytics-api/src"),
         // The feature-flag routes, `oxy-api-admin`'s since 2026-11-21 (out of
         // `src/server/feature_flags/routes.rs`), with the rest of the staff
         // console crate: Postgres and the task queue only.

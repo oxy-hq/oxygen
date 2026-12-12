@@ -75,7 +75,7 @@ fn whole_scores_keep_their_decimal_point() {
 /// not drift apart.
 #[test]
 fn oxyc_pins_the_same_bytes() {
-    let oxyc = include_str!("../../../../sdk/cli/fixtures/evals/results.json");
+    let oxyc = include_str!("../../../../../sdk/cli/fixtures/evals/results.json");
     assert_eq!(
         oxyc, FIXTURE,
         "sdk/cli/fixtures/evals/results.json drifted from this fixture"

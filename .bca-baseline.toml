@@ -2467,67 +2467,67 @@ metric = "abc"
 value = 82.78888814327681
 
 [[entry]]
-path = "crates/api-airway/src/admin/preview_scan_tests.rs"
+path = "crates/agentic/airway-api/src/admin/preview_scan_tests.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 628.0
 
 [[entry]]
-path = "crates/api-airway/src/source_upload.rs"
+path = "crates/agentic/airway-api/src/source_upload.rs"
 qualified = "<file>"
 metric = "loc.ploc"
 value = 953.0
 
 [[entry]]
-path = "crates/api-airway/src/source_upload.rs"
+path = "crates/agentic/airway-api/src/source_upload.rs"
 qualified = "<file>"
 metric = "loc.sloc"
 value = 1574.0
 
 [[entry]]
-path = "crates/api-airway/src/source_upload.rs"
+path = "crates/agentic/airway-api/src/source_upload.rs"
 qualified = "object_key"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/api-airway/src/source_upload.rs"
+path = "crates/agentic/airway-api/src/source_upload.rs"
 qualified = "store"
 metric = "abc"
 value = 54.79963503528103
 
 [[entry]]
-path = "crates/api-airway/src/source_upload.rs"
+path = "crates/agentic/airway-api/src/source_upload.rs"
 qualified = "zone_for_definition"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-airway/src/source_upload.rs"
+path = "crates/agentic/airway-api/src/source_upload.rs"
 qualified = "zone_for_pipeline"
 metric = "nargs"
 value = 6.0
 
 [[entry]]
-path = "crates/api-automations/src/schedules.rs"
+path = "crates/agentic/automation-api/src/schedules.rs"
 qualified = "run_now"
 metric = "abc"
 value = 58.47221562417487
 
 [[entry]]
-path = "crates/api-automations/src/schedules.rs"
+path = "crates/agentic/automation-api/src/schedules.rs"
 qualified = "run_now"
 metric = "cognitive"
 value = 30.0
 
 [[entry]]
-path = "crates/api-automations/src/schedules.rs"
+path = "crates/agentic/automation-api/src/schedules.rs"
 qualified = "run_now"
 metric = "cyclomatic"
 value = 20.0
 
 [[entry]]
-path = "crates/api-automations/tests/integration/tenant_schedules.rs"
+path = "crates/agentic/automation-api/tests/integration/tenant_schedules.rs"
 qualified = "the_tenant_schedules_api_never_sees_an_environments_row"
 metric = "abc"
 value = 79.83107164506812
@@ -4063,49 +4063,49 @@ metric = "abc"
 value = 43.69210454990696
 
 [[entry]]
-path = "crates/api-eval/src/builders/generator.rs"
+path = "crates/agentic/analytics-api/src/builders/generator.rs"
 qualified = "run_generator"
 metric = "cognitive"
 value = 24.0
 
 [[entry]]
-path = "crates/api-eval/src/builders/types.rs"
+path = "crates/agentic/analytics-api/src/builders/types.rs"
 qualified = "MetricKind::verbose_write"
 metric = "cognitive"
 value = 16.0
 
 [[entry]]
-path = "crates/api-eval/src/reporters/pretty.rs"
+path = "crates/agentic/analytics-api/src/reporters/pretty.rs"
 qualified = "PrettyReporter::report"
 metric = "abc"
 value = 60.249481325568276
 
 [[entry]]
-path = "crates/api-eval/src/reporters/pretty.rs"
+path = "crates/agentic/analytics-api/src/reporters/pretty.rs"
 qualified = "PrettyReporter::report"
 metric = "cognitive"
 value = 61.0
 
 [[entry]]
-path = "crates/api-eval/src/reporters/pretty.rs"
+path = "crates/agentic/analytics-api/src/reporters/pretty.rs"
 qualified = "PrettyReporter::report"
 metric = "cyclomatic"
 value = 27.0
 
 [[entry]]
-path = "crates/api-eval/src/reporters/pretty.rs"
+path = "crates/agentic/analytics-api/src/reporters/pretty.rs"
 qualified = "PrettyReporter::write_correctness"
 metric = "abc"
 value = 53.03772242470448
 
 [[entry]]
-path = "crates/api-eval/src/reporters/pretty.rs"
+path = "crates/agentic/analytics-api/src/reporters/pretty.rs"
 qualified = "PrettyReporter::write_correctness"
 metric = "cognitive"
 value = 54.0
 
 [[entry]]
-path = "crates/api-eval/src/reporters/pretty.rs"
+path = "crates/agentic/analytics-api/src/reporters/pretty.rs"
 qualified = "PrettyReporter::write_correctness"
 metric = "cyclomatic"
 value = 17.0

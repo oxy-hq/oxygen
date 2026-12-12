@@ -458,10 +458,10 @@ web-app/src/pages/quickbooks/                      @hotay @nresh
 # than owns), the pipeline listing, the admission-policy staff section that
 # was carved out of admin/ for Tay, and the single-flight lease routes behind
 # `oxyc airway leases | release-lease` (the `oxy airway` command until 2026-11-21).
-crates/api-airway/                          @hotay @luong-komorebi
+crates/agentic/airway-api/                         @hotay @luong-komorebi
 # The eval context: `oxy dev test`, its event handler, reporters and engine, out of
 # crates/app (S10, 2026-11-20). Tay drove the eval harness, Luong backs up.
-crates/api-eval/                                   @hotay @luong-komorebi
+crates/agentic/analytics-api/                      @hotay @luong-komorebi
 # The BIRD benchmark harness (#4204): FSM vs React analytics arms, semantic-only
 # arms and their reports. All Tay's, uncovered until 2026-11-23.
 evals/                                             @hotay @luong-komorebi
@@ -480,7 +480,7 @@ crates/server/.claude/skills/oxy-task-spec-default/           @hotay @luong-komo
 # Schedules and the automation run surface, out of oxy-app since 2026-11-15
 # (was `server/api/{schedules,automation}.rs`). The cron scheduler is Tay's
 # (#2350); Luong backs up — schedules outside production (#3639) are his.
-crates/api-automations/                            @hotay @luong-komorebi
+crates/agentic/automation-api/                     @hotay @luong-komorebi
 
 # LLM stack — moved from Luong 2026-09-28, on the condition the old rule named:
 # Tay consolidated the whole stack onto agentic-llm in two parts (#3190, #3254),

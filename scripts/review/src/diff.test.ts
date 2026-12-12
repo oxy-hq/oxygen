@@ -98,6 +98,8 @@ test("config globs", () => {
   assert.ok(globToRegExp("crates/*/api*/**").test("crates/tenancy/api/src/lib.rs"));
   assert.ok(globToRegExp("crates/*/api*/**").test("crates/tenancy/api-admin/src/lib.rs"));
   assert.ok(!globToRegExp("crates/*/api*/**").test("crates/tenancy/core/src/lib.rs"));
+  assert.ok(globToRegExp("crates/agentic/*-api/**").test("crates/agentic/airway-api/src/lib.rs"));
+  assert.ok(!globToRegExp("crates/agentic/*-api/**").test("crates/agentic/airway/src/lib.rs"));
   assert.ok(matchesAny(".github/workflows/ci.yaml", [".github/**"]));
   assert.ok(!matchesAny("src/github.rs", [".github/**"]));
 });

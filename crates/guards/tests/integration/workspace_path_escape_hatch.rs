@@ -92,7 +92,11 @@ fn server_files() -> Vec<(String, String)> {
     // server, so still in scope. Labelled `../documents/api/src/…`.
     walk(&manifest.join("../documents/api/src"), &manifest, &mut out);
     // Likewise `src/server/api/source_upload.rs`.
-    walk(&manifest.join("../api-airway/src"), &manifest, &mut out);
+    walk(
+        &manifest.join("../agentic/airway-api/src"),
+        &manifest,
+        &mut out,
+    );
     walk(
         &manifest.join("../notifications/api/src"),
         &manifest,
@@ -119,7 +123,7 @@ fn server_files() -> Vec<(String, String)> {
     );
     // The automation listing and the schedules (2026-11-15), served by this binary.
     walk(
-        &manifest.join("../api-automations/src"),
+        &manifest.join("../agentic/automation-api/src"),
         &manifest,
         &mut out,
     );
@@ -189,7 +193,11 @@ fn server_files() -> Vec<(String, String)> {
     );
     // `oxy test`'s event handler, reporters and engine (2026-11-20), out of
     // `src/server/service/eval.rs` and `src/integrations/eval/`.
-    walk(&manifest.join("../api-eval/src"), &manifest, &mut out);
+    walk(
+        &manifest.join("../agentic/analytics-api/src"),
+        &manifest,
+        &mut out,
+    );
     // `oxy-server`, the whole crate: the health probes and route discovery
     // (2026-11-16, its `core_routes`) and the run drivers and the periodic tick
     // (2026-11-23, decompose BL1, its `drivers`, out of `src/server/router`).

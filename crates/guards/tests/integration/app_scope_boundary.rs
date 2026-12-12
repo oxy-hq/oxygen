@@ -698,7 +698,7 @@ fn scoped_admin_writes_fence_before_touching_the_database() {
             // not reach, and its route-chunk parse assumes one indent level. So
             // this list carries the airway section, and the gap is written
             // down rather than left to be rediscovered.
-            "crates/api-airway/src/admin/handlers.rs",
+            "crates/agentic/airway-api/src/admin/handlers.rs",
             &["put_workspace_override", "delete_workspace_override"],
         ),
         (
@@ -1421,8 +1421,14 @@ fn a_delegation_denial_carries_its_reason_to_the_client() {
 #[test]
 fn scoped_admin_reads_on_the_airway_console_filter_by_scope() {
     let sites: &[(&str, &str)] = &[
-        ("crates/api-airway/src/admin/handlers.rs", "get_config"),
-        ("crates/api-airway/src/admin/preview.rs", "preview_policy"),
+        (
+            "crates/agentic/airway-api/src/admin/handlers.rs",
+            "get_config",
+        ),
+        (
+            "crates/agentic/airway-api/src/admin/preview.rs",
+            "preview_policy",
+        ),
     ];
 
     for (file, handler) in sites {

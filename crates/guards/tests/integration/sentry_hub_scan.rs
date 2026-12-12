@@ -605,7 +605,10 @@ fn server_sources() -> Vec<(String, String)> {
     // The automation listing and the schedules, `oxy-api-automations`'
     // since 2026-11-15 (was `src/server/api/{automation,schedules}.rs`).
     // Not on the data plane; walked so a gate call added there is seen.
-    rust_files(&crate_root.join("../api-automations/src"), &mut files);
+    rust_files(
+        &crate_root.join("../agentic/automation-api/src"),
+        &mut files,
+    );
     // The workspace's databases and secrets, `oxy-api-workspace-config`'s
     // since 2026-11-15 (was `src/server/api/{database,secrets}.rs`). Not on
     // the data plane (IDE and settings reads behind the workspace
@@ -1510,6 +1513,16 @@ fn every_agentic_spawn_carries_a_hub() {
     rust_files(&crates_root.join("infrastructure/airconductor"), &mut files);
     files.sort();
 
+    // The agentic domains' HTTP surfaces sit under `crates/agentic/` too since
+    // phase D wave 3b. They are handlers, outside this rule before the move,
+    // and the move keeps them outside it.
+    let surfaces = crate::agentic_surface_dirs();
+    assert_eq!(
+        surfaces.len(),
+        3,
+        "expected the three agentic surfaces under crates/agentic/, found {surfaces:?}"
+    );
+
     let mut walked = 0usize;
     let mut carried = 0usize;
     for path in files {
@@ -1518,6 +1531,12 @@ fn every_agentic_spawn_carries_a_hub() {
             .unwrap_or(&path)
             .to_string_lossy()
             .replace('\\', "/");
+        if surfaces
+            .iter()
+            .any(|dir| relative.starts_with(dir.as_str()))
+        {
+            continue;
+        }
         // The wrappers themselves, and the tests that spawn bare on purpose.
         if is_agentic_test_file(&relative) || relative == "agentic/core/src/hub_task.rs" {
             continue;

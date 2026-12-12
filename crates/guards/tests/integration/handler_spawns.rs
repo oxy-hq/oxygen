@@ -73,13 +73,13 @@ const ALLOWED: &[(&str, &str)] = &[
     // The eval engine, `oxy-api-eval`'s since 2026-11-20 (was
     // `app/src/integrations/eval/builders/`).
     (
-        "api-eval/src/builders/mod.rs",
+        "agentic/analytics-api/src/builders/mod.rs",
         "the CLI eval runner (`oxy test`): runs the eval and drains its event \
          buffer to the terminal handler, both awaited before it returns. No HTTP \
          request and no fleet; the work ends with the command",
     ),
     (
-        "api-eval/src/builders/target_agentic.rs",
+        "agentic/analytics-api/src/builders/target_agentic.rs",
         "only pumps this run's own event channel: tallies token usage off the \
          agent's events and is awaited before the target returns",
     ),
@@ -224,7 +224,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-automations (2026-11-15, out of oxy-app's `server/api`) ----
     (
-        "api-automations/src/schedules.rs",
+        "agentic/automation-api/src/schedules.rs",
         "backlog: a manual `run_now` of a monitor scan drives the run in this \
          process, registered in the handler's RuntimeState for cancel and SSE. The \
          scheduled firing of the same work is already a queued task; the manual fire \
@@ -287,7 +287,7 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-eval ----
     (
-        "api-eval/src/runs/executor.rs",
+        "agentic/analytics-api/src/runs/executor.rs",
         "a queue executor's own task: the `eval_run` kind runs the eval under a spawn \
          that answers cancel and always sends a terminal outcome",
     ),

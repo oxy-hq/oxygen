@@ -95,6 +95,30 @@ fn package_name(manifest: &str) -> Option<String> {
     None
 }
 
+/// The surface crates that live under `crates/agentic/` (phase D wave 3b moved
+/// `oxy-api-airway`, `oxy-api-eval` and `oxy-api-automations` there), as
+/// `agentic/<dir>/` paths relative to `crates/`. The walks over the agentic
+/// crates skip them: they are HTTP surfaces, which those walks never read, and
+/// the move kept every guard's scope as it was.
+fn agentic_surface_dirs() -> Vec<String> {
+    let crates = guards_root()
+        .parent()
+        .expect("crates/guards has a parent")
+        .to_path_buf();
+    surface_crates()
+        .into_iter()
+        .filter_map(|s| {
+            let rel = s
+                .dir
+                .strip_prefix(&crates)
+                .ok()?
+                .to_string_lossy()
+                .replace('\\', "/");
+            rel.starts_with("agentic/").then(|| format!("{rel}/"))
+        })
+        .collect()
+}
+
 fn collect_surfaces(dir: &std::path::Path, out: &mut Vec<Surface>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;

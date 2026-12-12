@@ -71,6 +71,9 @@ agentic = [
   "agentic-llm",
   "agentic-pipeline",
   "agentic-runtime",
+  "oxy-api-airway",
+  "oxy-api-automations",
+  "oxy-api-eval",
 ]
 # Members that are not part of the crate graph proper. workspace-hack is cargo
 # hakari's feature-unification crate: it depends only on third-party crates.
@@ -576,6 +579,13 @@ agentic_facade = ["agentic-pipeline"]
 
 # Transport. Enters agentic only through the driver ports in agentic-runtime.
 agentic_transport = ["agentic-http"]
+
+# The T2 HTTP surfaces of the agentic domains (airway, analytics' evals,
+# automation), placed here only because they live under crates/agentic/ since
+# phase D wave 3b (2026-12-12): every crate there must sit in a layer. Their
+# tier (T2) and `[domains]` mapping are unchanged, and they have no `[[rules]]`
+# of their own yet.
+agentic_surfaces = ["oxy-api-airway", "oxy-api-automations", "oxy-api-eval"]
 
 # The one crate allowed to declare the `airlayer` dependency.
 airlayer_owner = ["oxy-airlayer-compat"]

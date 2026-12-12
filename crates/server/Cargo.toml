@@ -201,7 +201,7 @@ glob = { workspace = true }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 agentic-analytics = { workspace = true }
 oxy-semantic = { workspace = true }
-oxy-api-airway = { path = "../api-airway" }
+oxy-api-airway = { path = "../agentic/airway-api" }
 oxy-api-experiment = { path = "../experiment/api" }
 oxy-api-decision = { path = "../decision/api" }
 oxy-api-notifications = { path = "../notifications/api" }
@@ -209,7 +209,7 @@ oxy-api-slack = { path = "../slack/api", default-features = false }
 oxy-api-world-model = { path = "../world-model/api" }
 oxy-api-metric-monitoring = { path = "../metric-monitoring/api" }
 oxy-api-observability = { path = "../observability/api" }
-oxy-api-automations = { path = "../api-automations" }
+oxy-api-automations = { path = "../agentic/automation-api" }
 oxy-api-workspace-config = { path = "../workspace-config/api" }
 oxy-api-previews = { path = "../previews/api" }
 oxy-api-workspace-health = { path = "../workspace-health/api" }
@@ -225,7 +225,7 @@ oxy-api-semantic = { path = "../semantic-model/api" }
 oxy-preagg = { workspace = true }
 # The eval context: the eval-run routes and `eval_run` task (`oxyc evals run`),
 # in every build, and `oxy dev test`, registered only with `dev-tools` (S10).
-oxy-api-eval = { path = "../api-eval" }
+oxy-api-eval = { path = "../agentic/analytics-api" }
 # The data-plane surface: `/airhouse/version`, `/airhouse/me/*` and `/oltp/me/*`,
 # merged at the root of both the cloud and local trees
 # (`router/{global,protected}.rs`), and the staff console's OLTP and Airhouse

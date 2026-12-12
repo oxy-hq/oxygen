@@ -97,8 +97,9 @@ post-rule = "fallthrough"
 # (since decompose DEL, from oxy-workspace-runtime until depth E4; it depends on
 # none of the others).
 [[determinator.path-rule]]
-# Both layouts: today's `crates/api-<x>/` and the post-flip `crates/<domain>/api[-<x>]/`.
-globs = ["crates/api-*/src/**", "crates/*/api*/src/**"]
+# Every layout: the flat `crates/api-<x>/`, the post-flip `crates/<domain>/api[-<x>]/`,
+# and the agentic surfaces' `crates/agentic/<domain>-api/` (phase D, W3b).
+globs = ["crates/api-*/src/**", "crates/*/api*/src/**", "crates/agentic/*-api/src/**"]
 mark-changed = ["oxy-route-catalog", "oxy-api-previews"]
 post-rule = "skip-rules"
 

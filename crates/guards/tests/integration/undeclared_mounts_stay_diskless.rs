@@ -61,7 +61,7 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // field (`workspace.config_manager`), so nothing matches — this reserves the
     // slot so naming the type later does not read as a new disk access. The
     // working-copy needles still apply to the file.
-    ("api-airway/src/source_upload.rs", "ConfigManager"),
+    ("agentic/airway-api/src/source_upload.rs", "ConfigManager"),
     // The compile console's "By workspace" rows (`GET /admin/compiles/
     // workspaces`, out of `oxy-app` in the admin split's PR 6, nested FleetOk
     // as an `AdminNest`) REPORT each workspace's configured path: the field is
@@ -114,7 +114,10 @@ const DECLARED_ACCESSES: &[(&str, &str)] = &[
     // The eval-run route reads the test files from the compile boundary
     // (`eval_test_definitions`) through `ConfigManager`, which owns the
     // compiled-vs-disk choice.
-    ("api-eval/src/runs/handlers.rs", "ConfigManager"),
+    (
+        "agentic/analytics-api/src/runs/handlers.rs",
+        "ConfigManager",
+    ),
     // Its unit tests build a manager over a temp directory to drive that
     // lookup without a database. Test code, mounted on no route.
     ("@ca/automation_run/tests.rs", "workspace_path"),
@@ -266,7 +269,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // writes to S3 and reads the pipeline definition through
         // `ConfigManager`, which owns the compiled-vs-disk choice — the handler
         // itself never reaches for a working copy.
-        "../api-airway/src",
+        "../agentic/airway-api/src",
         // Experiments and declared worlds, moved out of `build_workspace_routes`
         // where 18 of the 19 routes were `route_fleet`: the `MethodRouter<FleetState>`
         // type refused a working-copy extractor at compile time, and as plain
@@ -332,7 +335,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // extractor). Declared FleetOk by hand now in
         // `oxy_api_automations::workspace_route_roles`; the listing reads the
         // compile boundary through `ConfigManager`, the schedules Postgres.
-        "../api-automations/src",
+        "../agentic/automation-api/src",
         // The workspace's databases and secrets, moved out of
         // `build_workspace_routes` (and `router/secrets.rs`) on 2026-11-15,
         // where all nine routes were `route_fleet`. Declared FleetOk by hand
@@ -399,7 +402,7 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // compile boundary and enqueue; the executor runs on a worker over the
         // promoted revision. Only `runs/`: the crate's `oxy test` command reads
         // a local working copy on purpose and mounts no route.
-        "../api-eval/src/runs",
+        "../agentic/analytics-api/src/runs",
     ]) {
         let sources = rust_sources(Path::new(&crate_dir));
         assert!(

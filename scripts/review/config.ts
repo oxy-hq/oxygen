@@ -322,8 +322,14 @@ export const HIGH_RISK: readonly RiskArea[] = [
 // or this file, which spells out every pattern, must not trigger a lens.
 export const PATCH_EXCLUDE: readonly string[] = ["**/*.md", "**/*.mdx", "scripts/review/**"];
 
-// Surfaces live at `crates/api-<x>/` today and `crates/<domain>/api[-<x>]/` after the folder moves.
-const SERVER = ["crates/server/src/**", "crates/api-*/**", "crates/*/api*/**"];
+// Surfaces live at `crates/api-<x>/`, `crates/<domain>/api[-<x>]/` after the folder moves, and
+// `crates/agentic/<domain>-api/` for the agentic domains (phase D, W3b).
+const SERVER = [
+  "crates/server/src/**",
+  "crates/api-*/**",
+  "crates/*/api*/**",
+  "crates/agentic/*-api/**"
+];
 
 // Focused passes, run when the diff triggers them, highest priority first. `paths`
 // match any changed file; `patch` is tested against added lines, only in files

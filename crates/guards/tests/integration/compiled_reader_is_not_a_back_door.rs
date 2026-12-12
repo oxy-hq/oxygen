@@ -285,11 +285,11 @@ fn source_files() -> Vec<(String, String)> {
     for (label, _) in &mut out[custom_apps_from..] {
         *label = crate::custom_apps::neutral(label);
     }
-    let source_upload = crate::guards_root().join("../api-airway/src");
+    let source_upload = crate::guards_root().join("../agentic/airway-api/src");
     walk(
         &source_upload,
         &source_upload,
-        "../api-airway/src/",
+        "../agentic/airway-api/src/",
         &mut out,
     );
     let notifications = crate::guards_root().join("../notifications/api/src");
@@ -331,11 +331,11 @@ fn source_files() -> Vec<(String, String)> {
     );
     // `oxy-api-automations` (2026-11-15): the compile-boundary automation
     // listing and the schedule CRUD.
-    let automations = crate::guards_root().join("../api-automations/src");
+    let automations = crate::guards_root().join("../agentic/automation-api/src");
     walk(
         &automations,
         &automations,
-        "../api-automations/src/",
+        "../agentic/automation-api/src/",
         &mut out,
     );
     // `oxy-api-workspace-config` (2026-11-15): the workspace's databases and
@@ -460,7 +460,7 @@ fn source_files() -> Vec<(String, String)> {
     // reporters and the engine, out of `src/cli/commands/test.rs`,
     // `src/server/service/eval.rs` and `src/integrations/eval/`, all walked
     // above before the move.
-    walk_src("api-eval", &mut out);
+    walk_src("agentic/analytics-api", &mut out);
     // `oxy-api-admin` (2026-11-21): the feature-flag routes, out of
     // `src/server/feature_flags/routes.rs`, walked above before the move,
     // with the rest of the staff console crate.

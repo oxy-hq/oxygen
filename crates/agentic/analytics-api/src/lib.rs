@@ -138,17 +138,17 @@ pub async fn run(
 #[cfg(test)]
 extern crate self as oxy_api_eval;
 #[cfg(test)]
-#[path = "../../server/src/surface_contexts/eval.rs"]
+#[path = "../../../server/src/surface_contexts/eval.rs"]
 // The real context adapter (domain S3-3), as `oxy-server` wires it.
 mod eval_contexts;
 #[cfg(test)]
-#[path = "../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[cfg(test)]
-#[path = "../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[cfg(test)]
-#[path = "../../server/src/workspace_ports.rs"]
+#[path = "../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;

@@ -7,18 +7,18 @@
 //! cloned from a per-run template. That puts this binary in nextest's
 //! `db-per-test` group (`.config/nextest.toml`).
 
-#[path = "../../../test-utils/harness/mod.rs"]
+#[path = "../../../../test-utils/harness/mod.rs"]
 mod common;
 
 // Rehomed from `oxy-api-custom-apps`' `env_schedules_tenant` with the schedule
 // handlers it drives: a surface may not depend on another, not even for tests.
 mod tenant_schedules;
 
-#[path = "../../../test-utils/harness/no_compiles.rs"]
+#[path = "../../../../test-utils/harness/no_compiles.rs"]
 mod no_compiles;
-#[path = "../../../test-utils/harness/no_monitoring.rs"]
+#[path = "../../../../test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
-#[path = "../../../server/src/workspace_ports.rs"]
+#[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;

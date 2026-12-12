@@ -224,7 +224,7 @@ mod tests {
 }
 
 #[cfg(test)]
-#[path = "../../server/src/workspace_ports.rs"]
+#[path = "../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
 mod workspace_ports;

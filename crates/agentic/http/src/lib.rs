@@ -501,5 +501,5 @@ mod analytics_role_tests;
 // The schedule routes were relocated out of this crate (§12 FU4b): they
 // require the `WorkspaceAdmin` role guard, which lives above agentic-http in
 // the layer stack. They were `oxy-app`'s until 2026-11-15 and are now the
-// `oxy-api-automations` surface's: see `crates/api-automations/src/schedules.rs`
+// `oxy-api-automations` surface's: see `crates/agentic/automation-api/src/schedules.rs`
 // and that crate's `workspace_routes`.

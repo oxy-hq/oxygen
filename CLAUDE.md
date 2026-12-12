@@ -29,7 +29,7 @@ crates/
                             #   moved out of oxy-server behind host ports it implements; only oxy-server
                             #   depends on it (T2)
   api-<context>/            # (oxy-api-*) HTTP surface crates oxy-server mounts — one bounded context
-                            #   each (github, tenancy, documents, frontline, custom-apps, airway,
+                            #   each (github, tenancy, documents, frontline, custom-apps,
                             #   experiment, decision); no surface depends on another. Placement rules S1–S7 and the
                             #   per-crate review: internal-docs/domain-boundaries.md
   route-catalog/             # (oxy-route-catalog) generated GET /api/_catalog table; its build script
@@ -71,6 +71,8 @@ crates/
   agentic/
     core/ runtime/ pipeline/ analytics/ automation/ airway/
     connector/ http/ llm/ semantic/ ports/   # see crates/agentic/CLAUDE.md for layering
+    airway-api/ analytics-api/ automation-api/  # (oxy-api-airway, -eval, -automations) the
+                            #   domains' HTTP surfaces (T2), oxy-server mounts them
   infrastructure/semantic/  # (oxy-airlayer-compat) airlayer compatibility shim
   infrastructure/observability/  # (oxy-observability) Customer-facing observability (trace store) backend
   infrastructure/airconductor/queue/  # (oxy-airconductor) the durable task queue, out of
@@ -90,7 +92,7 @@ sdk/cli/skills/             # THE Oxy platform skills — published to oxy-hq/sk
                             #   behaviour it describes. internal-docs/platform-skills.md
 ```
 
-Many crates carry their own `CLAUDE.md` — all `agentic/*`, `authz`, `cameras/core`,
+Many crates carry their own `CLAUDE.md` — all `agentic-*`, `authz`, `cameras/core`,
 `integration/unifi`, `app-core`, plus the largest (`core`). Read the local one first.
 
 ## Build & Test

@@ -45,7 +45,7 @@ uuid = { workspace = true }
 oxy-authz = { workspace = true } # Action
 oxy-config = { workspace = true } # the pipeline artifacts: ArtifactError, the QuickBooks source
 oxy-platform = { workspace = true } # establish_connection
-workspace-hack = { version = "0.1", path = "../workspace-hack" }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 # The task vocabulary the tests and the #[path]-included harness name

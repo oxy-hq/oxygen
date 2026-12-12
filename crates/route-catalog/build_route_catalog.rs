@@ -569,14 +569,14 @@ fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<
 /// REBUILD COST, deliberate. Both lists watch `crates/access/api/src`, `crates/billing/api/src`, `crates/github/api/src`, `crates/tenancy/api/src`,
 /// `crates/documents/api/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
 /// `crates/tenancy/api-operating-graph/src`,
-/// `crates/custom-apps/api{,-agent,-build-checks,-publish}/src`, `crates/api-airway/src`,
+/// `crates/custom-apps/api{,-agent,-build-checks,-publish}/src`, `crates/agentic/airway-api/src`,
 /// `crates/experiment/api/src`, `crates/decision/api/src`, `crates/notifications/api/src`,
 /// `crates/workspace-health/api/src`, `crates/slack/api/src`,
 /// `crates/world-model/api/src`, `crates/previews/api/src`,
 /// `crates/metric-monitoring/api/src`, `crates/observability/api/src`,
-/// `crates/api-automations/src`, `crates/workspace-config/api/src`,
+/// `crates/agentic/automation-api/src`, `crates/workspace-config/api/src`,
 /// `crates/threads/api/src`, `crates/tenancy/api-workspaces/src`,
-/// `crates/semantic-model/api/src`, `crates/api-eval/src`, `crates/cameras/api/src` and `crates/data-plane/api/src`, none of
+/// `crates/semantic-model/api/src`, `crates/agentic/analytics-api/src`, `crates/cameras/api/src` and `crates/data-plane/api/src`, none of
 /// which `oxy-app` depended on (`oxy-server` mounts them as siblings). Editing
 /// one re-runs this build script, ~2 s in series before `oxy-server`'s lib.
 /// It is the price of listing their routes at all: not watching them means
@@ -611,7 +611,7 @@ const DOC_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
 ];
 
 const DOC_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
-    "crates/api-airway/src",
+    "crates/agentic/airway-api/src",
     "crates/experiment/api/src",
     "crates/decision/api/src",
     "crates/notifications/api/src",
@@ -621,12 +621,12 @@ const DOC_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/previews/api/src",
     "crates/metric-monitoring/api/src",
     "crates/observability/api/src",
-    "crates/api-automations/src",
+    "crates/agentic/automation-api/src",
     "crates/workspace-config/api/src",
     "crates/threads/api/src",
     "crates/tenancy/api-workspaces/src",
     "crates/semantic-model/api/src",
-    "crates/api-eval/src",
+    "crates/agentic/analytics-api/src",
     // (The OLTP routes' handlers, `crates/oltp/src/api` until crate-depth B2,
     // are `crates/data-plane/api/src/oltp` now, watched above.)
 ];
@@ -668,7 +668,7 @@ const SOURCE_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
 ];
 
 const SOURCE_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
-    "crates/api-airway/src",
+    "crates/agentic/airway-api/src",
     "crates/experiment/api/src",
     "crates/decision/api/src",
     "crates/notifications/api/src",
@@ -678,12 +678,12 @@ const SOURCE_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/previews/api/src",
     "crates/metric-monitoring/api/src",
     "crates/observability/api/src",
-    "crates/api-automations/src",
+    "crates/agentic/automation-api/src",
     "crates/workspace-config/api/src",
     "crates/threads/api/src",
     "crates/tenancy/api-workspaces/src",
     "crates/semantic-model/api/src",
-    "crates/api-eval/src",
+    "crates/agentic/analytics-api/src",
     // The health probes and route discovery, `oxy-server`'s since
     // 2026-11-16. The one directory, not the binary's `src`: that would
     // pull `serve`'s Swagger mount and the test routers into the walk.
