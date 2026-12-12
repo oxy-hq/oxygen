@@ -14,7 +14,7 @@
 #   * crates/metric-monitoring/core/src/metric_tree_fit_panel_tests.rs — runs the real scenario fit
 #     against `.db/*.csv` through DuckDB, and pins values (3.886 guests per
 #     server-day, 203.47 revenue) rather than only "the query ran".
-#   * crates/semantic/tests/example_new_metric_tree.rs — asserts the shape of
+#   * crates/kernel/semantic/tests/example_new_metric_tree.rs — asserts the shape of
 #     the tree these views build.
 #
 # So reshaping the views or regenerating the data is a change to those tests

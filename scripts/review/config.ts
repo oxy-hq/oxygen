@@ -280,8 +280,8 @@ export const HIGH_RISK: readonly RiskArea[] = [
     reason: "who may see or do what",
     paths: [
       // The model, and since V3-f (contracts-authz folded in) the enforcement
-      // port: the `Caller` every enforcement read takes is `crates/authz/src/port/`.
-      "crates/authz/**",
+      // port: the `Caller` every enforcement read takes is `crates/kernel/authz/src/port/`.
+      "crates/kernel/authz/**",
       "crates/identity/authn/**",
       "crates/access/core/**"
     ]
@@ -339,7 +339,7 @@ export const LENSES: readonly Lens[] = [
     id: "authz",
     prompt: "lens-authz.md",
     paths: [
-      "crates/authz/**",
+      "crates/kernel/authz/**",
       "crates/identity/authn/**",
       "crates/access/core/**",
       "**/role_guards*"
@@ -357,7 +357,7 @@ export const LENSES: readonly Lens[] = [
   {
     id: "data-placement",
     prompt: "lens-data-placement.md",
-    paths: ["crates/migration/**", "crates/entity/**"],
+    paths: ["crates/migration/**", "crates/kernel/entity/**"],
     patch: /\b(Table::create|create_table|CREATE TABLE|ctx\.oltp|ctx\.airhouse|ctx\.storage)\b/i
   },
   {

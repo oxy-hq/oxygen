@@ -488,7 +488,7 @@ jobs:
               # added or removed by the promotion is still read.
               mapfile -t MIGRATOR_FILES < <(
                 for sha in "$CURRENT_INTERNAL" "$CANDIDATE_INTERNAL"; do
-                  git grep -l 'impl MigratorTrait for' "$sha" -- crates ':!crates/migration-tolerance' \
+                  git grep -l 'impl MigratorTrait for' "$sha" -- crates ':!crates/kernel/migration-tolerance' \
                     | cut -d: -f2-
                 done | sort -u
               )

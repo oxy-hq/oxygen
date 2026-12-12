@@ -584,7 +584,7 @@ fn the_origin_resolver_still_exists() {
 /// process role nor `git`, only a task-local), and must still exist there.
 #[test]
 fn the_revision_pin_scope_still_exists() {
-    let path = crate::guards_root().join("../shared/src/pin_scope.rs");
+    let path = crate::guards_root().join("../kernel/shared/src/pin_scope.rs");
     let body =
         std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()));
     assert!(

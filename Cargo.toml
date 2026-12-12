@@ -56,43 +56,43 @@ members = [
   "crates/semantic-model/api",
   "crates/agentic/analytics-api",
   "crates/data-plane/api",
-  "crates/cli-shim",
+  "crates/kernel/cli-shim",
   "crates/app-core",
   "crates/notifications/core",
   "crates/notifications/contracts",
   "crates/host-dispatch",
   "crates/identity/authn",
-  "crates/authz",
+  "crates/kernel/authz",
   "crates/access/core",
   "crates/commands",
   "crates/cameras/core",
   "crates/core",
   "crates/decision/core",
   "crates/decision/wire",
-  "crates/entity",
+  "crates/kernel/entity",
   "crates/experiment/core",
   "crates/git",
   "crates/integration/looker",
   "crates/integration/slack-client",
   "crates/metric-monitoring/core",
-  "crates/forecast",
+  "crates/kernel/forecast",
   "crates/integration/unifi",
   "crates/migration",
-  "crates/migration-tolerance",
+  "crates/kernel/migration-tolerance",
   "crates/oxy-compile",
   "crates/integration/omni",
   "crates/infrastructure/observability",
   "crates/telemetry",
   "crates/oltp",
-  "crates/semantic",
-  "crates/shared",
-  "crates/sql-rules",
-  "crates/simulation",
+  "crates/kernel/semantic",
+  "crates/kernel/shared",
+  "crates/kernel/sql-rules",
+  "crates/kernel/simulation",
   "crates/slack/core",
   "crates/slack/contracts",
   "crates/test-utils",
   "crates/world-model/core",
-  "crates/config",
+  "crates/kernel/config",
   "crates/infrastructure/semantic",
   "crates/infrastructure/airconductor/queue",
   "crates/infrastructure/airconductor/worker",
@@ -109,8 +109,8 @@ members = [
   "crates/platform",
   "crates/workspace-health/core",
   "crates/workspace-hack",
-  "crates/duckdb-limits",
-  "crates/http",
+  "crates/kernel/duckdb-limits",
+  "crates/kernel/http",
   "web-app",
 ]
 
@@ -146,7 +146,7 @@ agentic-pipeline = { path = "crates/agentic/pipeline" }
 agentic-runtime = { path = "crates/agentic/runtime" }
 agentic-automation = { path = "crates/agentic/automation" }
 airhouse = { path = "crates/airhouse" }
-entity = { path = "crates/entity" }
+entity = { path = "crates/kernel/entity" }
 migration = { path = "crates/migration" }
 omni = { path = "crates/integration/omni" }
 oxy-config-loader = { path = "crates/core" }
@@ -175,29 +175,29 @@ oxy-custom-apps-data = { path = "crates/custom-apps/core-data" }
 oxy-custom-apps-runtime = { path = "crates/custom-apps/core-runtime" }
 oxy-custom-apps-host = { path = "crates/custom-apps/host" }
 oxy-custom-apps-isolate = { path = "crates/custom-apps/isolate" }
-oxy-authz = { path = "crates/authz" }
+oxy-authz = { path = "crates/kernel/authz" }
 oxy-access = { path = "crates/access/core" }
 oxy-cameras = { path = "crates/cameras/core" }
-oxy-duckdb-limits = { path = "crates/duckdb-limits" }
-oxy-http = { path = "crates/http" }
+oxy-duckdb-limits = { path = "crates/kernel/duckdb-limits" }
+oxy-http = { path = "crates/kernel/http" }
 oxy-compile = { path = "crates/oxy-compile" }
 oxy-experiment = { path = "crates/experiment/core" }
 oxy-git = { path = "crates/git" }
-oxy-config = { path = "crates/config" }
+oxy-config = { path = "crates/kernel/config" }
 oxy-looker = { path = "crates/integration/looker" }
 oxy-slack-client = { path = "crates/integration/slack-client" }
 oxy-slack = { path = "crates/slack/core" }
 oxy-slack-contracts = { path = "crates/slack/contracts" }
 oxy-metric-monitoring = { path = "crates/metric-monitoring/core" }
-oxy-forecast = { path = "crates/forecast" }
-oxy-migration-tolerance = { path = "crates/migration-tolerance" }
+oxy-forecast = { path = "crates/kernel/forecast" }
+oxy-migration-tolerance = { path = "crates/kernel/migration-tolerance" }
 oxy-observability = { path = "crates/infrastructure/observability" }
 oxy-telemetry = { path = "crates/telemetry" }
 oxy-oltp = { path = "crates/oltp" }
 oxy-platform = { path = "crates/platform" }
-oxy-semantic = { path = "crates/semantic" }
-oxy-shared = { path = "crates/shared" }
-oxy-sql-rules = { path = "crates/sql-rules" }
+oxy-semantic = { path = "crates/kernel/semantic" }
+oxy-shared = { path = "crates/kernel/shared" }
+oxy-sql-rules = { path = "crates/kernel/sql-rules" }
 oxy-workspace-health = { path = "crates/workspace-health/core" }
 oxy-test-utils = { path = "crates/test-utils" }
 oxy-unifi = { path = "crates/integration/unifi" }

@@ -21,7 +21,7 @@ oxy-surface-core = { workspace = true }         # AppState (router state), the s
 # checked out of is agentic-connector's now; `oxy` is a dev-dependency.
 agentic-connector = { workspace = true, features = ["duckdb"] }  # local_duckdb_pool
 oxy-experiment = { workspace = true }       # the file, its refusals and the calendar
-oxy-simulation = { path = "../../simulation" } # the declared-world loop
+oxy-simulation = { path = "../../kernel/simulation" } # the declared-world loop
 oxy-airlayer-compat = { workspace = true }  # airlayer's engine::experiment (the statistics), the metric tree, `MetricTreeRunner`
 # No oxy-metric-monitoring (domain backlog): the check's anomaly scan and
 # pricing's metric-tree fit come through `ports::{AnomalyScans, TreeFits}`, which

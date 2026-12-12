@@ -211,7 +211,7 @@ test("the summary says in one line why a high-risk area needs a person", () => {
       { marker: SUMMARY_MARKER, stateBlock: "" }
     );
   const highRisk = [
-    { id: "authz", reason: "who may see or do what", files: ["crates/authz/src/a.rs"] },
+    { id: "authz", reason: "who may see or do what", files: ["crates/kernel/authz/src/a.rs"] },
     { id: "ci", reason: "runs with secrets", files: [".github/workflows/x.yaml"] }
   ];
   assert.ok(

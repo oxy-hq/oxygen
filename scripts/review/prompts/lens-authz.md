@@ -1,6 +1,6 @@
 Focus: authorization decisions (who may do what)
 
-Read first: `crates/authz/CLAUDE.md`, the "Authorization" section of the root CLAUDE.md,
+Read first: `crates/kernel/authz/CLAUDE.md`, the "Authorization" section of the root CLAUDE.md,
 and `internal-docs/roles-and-authorization.md`.
 
 Check:

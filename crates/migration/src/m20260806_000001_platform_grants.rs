@@ -15,7 +15,7 @@ use sea_orm_migration::prelude::*;
 ///    meant, so this migration is behaviour-neutral on its own. `PlatformRole::caps()`
 ///    in `oxy-authz` expands the name; the expansion is **not** stored, which is what
 ///    keeps policy in code (an engine reading policy-as-data is an explicit non-goal —
-///    see `crates/authz/src/lib.rs`).
+///    see `crates/kernel/authz/src/lib.rs`).
 /// 2. **`app_admins.scope_all`** — `true` (the default, and what every existing row
 ///    gets) means the grant reaches every org, present and future. `false` means it
 ///    reaches exactly the orgs in the child table.

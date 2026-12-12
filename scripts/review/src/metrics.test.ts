@@ -92,7 +92,7 @@ test("a v2 PR record carries findings, replies, cost and coverage", () => {
     comments,
     reviewComments: [],
     reviews: [{ user: { login: "ana" }, state: "APPROVED" }],
-    files: ["crates/authz/src/lib.rs"],
+    files: ["crates/kernel/authz/src/lib.rs"],
     lastCommitAt: null,
     config
   });

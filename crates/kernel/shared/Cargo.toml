@@ -1,0 +1,68 @@
+[package]
+name = "oxy-shared"
+version.workspace = true
+authors.workspace = true
+description = "Shared infrastructure and types for Oxy"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+# Channels, task-locals and JoinError only: a kernel crate may declare tokio with
+# `sync` and `rt` alone (scripts/ci/crate-layers.toml `[kernel.base_features]`),
+# so this is not `workspace = true`, which would inherit `full`.
+tokio = { version = "1.53", default-features = false, features = ["sync", "rt"] }
+async-trait = { workspace = true }
+
+# Serialization
+serde = { workspace = true }
+serde_json = { workspace = true }
+# `duration_opt`: the `3d` / `30m` freshness format monitors and reconcile share.
+humantime = { workspace = true }
+
+# Error handling
+thiserror = { workspace = true }
+anyhow = { workspace = true }
+
+# Logging
+tracing = { workspace = true }
+
+# Utilities
+chrono = { workspace = true }
+# `fuel`: every server-side Jinja environment is built with `jinja::apply_limits`.
+minijinja = { workspace = true, features = ["fuel"] }
+uuid = { workspace = true }
+indexmap = { workspace = true }
+itertools = { workspace = true }
+once_cell = { workspace = true }
+# `theme`: the `StyledText` CLI output styling (`oxy` already took both).
+colored = { workspace = true }
+terminal-light = { workspace = true }
+home = { workspace = true }
+# `ttl_lru`: the bounded, TTL'd cache (moved down from oxy-surface-core).
+lru = { workspace = true }
+
+# HTTP/API (vocabulary only: StatusCode, HeaderMap, HeaderName). The outbound
+# client moved to the kernel leaf `oxy-http` (crates/kernel/http).
+http = { workspace = true }
+# `hosts`: parses `OXY_API_URL` and a customer's custom-domain hostname. Pure
+# parsing, no I/O (`crate-layers.toml` names it for this crate).
+url = { workspace = true }
+
+
+# Semantic model
+
+# Docker support
+futures = { workspace = true }
+
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+
+[dev-dependencies]
+# `read_plane`'s round-trip and overlap properties.
+proptest = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

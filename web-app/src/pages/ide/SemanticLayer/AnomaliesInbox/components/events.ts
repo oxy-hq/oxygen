@@ -48,7 +48,7 @@ export interface AnomalyEvent {
 
 /** The third copy of one encoding, and the only one outside Rust: the server
  *  ranks pages with `severity_rank_case_sql` and trims events with
- *  `severity_rank`, both in `crates/shared/src/anomaly_severity.rs`. This
+ *  `severity_rank`, both in `crates/kernel/shared/src/anomaly_severity.rs`. This
  *  ranks buckets inside an event the server already served, so it can't ask for
  *  theirs — a change there is a change here. */
 const SEVERITY_RANK: Record<AnomalySeverity, number> = { low: 0, medium: 1, high: 2 };

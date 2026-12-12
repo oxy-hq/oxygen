@@ -1,0 +1,53 @@
+[package]
+name = "oxy-config"
+version.workspace = true
+authors.workspace = true
+description.workspace = true
+documentation.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+# The workspace configuration language: the `config.yml` model, the file types
+# it names, their parsing and validation, and the LLM model config schema.
+# Depth G1 (wave G): out of `oxy_config_loader::config` and `oxy-llm`. A kernel (T0) contract
+# since domain T0: its third-party dependencies are kernel base or its named
+# exceptions (`scripts/ci/crate-layers.toml` `[kernel.exceptions.oxy-config]`).
+
+[dependencies]
+
+anyhow = { workspace = true }
+async-trait = { workspace = true }
+chrono = { workspace = true }
+# `monitor_timezone`: a declared zone must be a known IANA name (domain S3 B2).
+chrono-tz = { workspace = true }
+http = { workspace = true }
+garde = { workspace = true, features = ["full"] }
+humantime = { workspace = true }
+itertools = { workspace = true }
+minijinja = { workspace = true }
+schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
+secrecy = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+url = { workspace = true }
+uuid = { workspace = true }
+# `ToSchema` only. `axum_extras` (axum `IntoParams`) is left off: nothing here
+# derives `IntoParams`, and the kernel exception is for the schemas alone.
+utoipa = { workspace = true, features = ["uuid", "chrono"] }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+# Oracle for the prompt literals that replaced `indoc!` (prompt_literal_tests.rs).
+indoc = { workspace = true }
+# `validate.rs` tests only. The shipped `scan_dir` guards are opaque; `oxy`
+# passes the `TempDir`.
+tempfile = { workspace = true }
+# Oracle for `connection_string::percent_decode`, which replaced it.
+urlencoding = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[lints]
+workspace = true

@@ -32,7 +32,7 @@ const VAR: &str = r"OXY_[A-Z0-9_]+";
 /// (read through the reader `oxy_host_dispatch::hosts::from_env` passes).
 pub const CENTRAL: &[&str] = &[
     "crates/app-core/src/config/",
-    "crates/shared/src/hosts/config.rs",
+    "crates/kernel/shared/src/hosts/config.rs",
 ];
 
 /// Whether `rel` is in the central config module.

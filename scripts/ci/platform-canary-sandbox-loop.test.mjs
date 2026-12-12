@@ -90,7 +90,10 @@ test("the step C's first run fails on is its last, so every other step ran first
 });
 
 test("--preset full still sets oltp=branch and secrets=empty, which step 10 asserts", () => {
-  const spec = readFileSync(join(REPO, "crates/shared/src/custom_apps_planes/spec.rs"), "utf8");
+  const spec = readFileSync(
+    join(REPO, "crates/kernel/shared/src/custom_apps_planes/spec.rs"),
+    "utf8"
+  );
   const m = /PRESET_FULL[^=]*=\s*&\[([\s\S]*?)\];/.exec(spec);
   assert.ok(m, "no PRESET_FULL in custom_apps_planes/spec.rs");
   assert.match(m[1], /Plane::Oltp, "branch"/, "PRESET_FULL no longer sets oltp=branch");

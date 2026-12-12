@@ -1,6 +1,6 @@
 /**
  * The well-known nil-UUID workspace ID. Mirrors
- * `CLI_WORKSPACE_ID` in `crates/shared/src/cli_workspace.rs`, the CLI's
+ * `CLI_WORKSPACE_ID` in `crates/kernel/shared/src/cli_workspace.rs`, the CLI's
  * single-tenant id (added by the backend PR this one is stacked on, which also
  * removed the `--local` serve mode that mounted a workspace under it). The
  * remaining uses here are fallbacks for a missing workspace id.

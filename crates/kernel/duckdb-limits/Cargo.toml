@@ -1,0 +1,20 @@
+[package]
+name = "oxy-duckdb-limits"
+version.workspace = true
+authors.workspace = true
+description = "The one way a server-side in-process DuckDB is opened: a bounded memory_limit, threads and a spill directory, sized from the container."
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# A LEAF crate: `duckdb` + `tracing` only. Every crate that opens an in-process
+# DuckDB (agentic-connector, airhouse, oxy) depends on it, and
+# they span T1 and T2, so it sits in the kernel (T0) with `duckdb` as its one
+# exception (scripts/ci/crate-layers.toml).
+[dependencies]
+duckdb = { workspace = true }
+tracing = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

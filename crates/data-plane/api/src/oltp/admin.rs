@@ -24,7 +24,7 @@
 //! The capability layer still applies at the mount: provisioning creates a
 //! billable project, which is why it sits behind `Cap::OperatePlatform` rather
 //! than the plain staff door. It is the *narrowing* that has to happen in a
-//! handler — see `crates/authz/CLAUDE.md`.
+//! handler — see `crates/kernel/authz/CLAUDE.md`.
 
 use axum::extract::{Json, Path};
 use axum::http::StatusCode;

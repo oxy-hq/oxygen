@@ -71,28 +71,28 @@ const DOORS: &[Door] = &[
             // `RequestActor` reads as its user to authorization: its
             // `Principal::caller_parts` is the projection of that user (S5).
             "../app-core/src/audit/actor.rs",
-            // The enforcement port's root, which re-exports them (it was the
-            // crate `contracts-authz` until V3-f folded it into `oxy-authz`).
-            "../authz/src/port.rs",
-            // The kernel authentication port, which carries a credential's
-            // projection (`oxy_authz::credential_parts`) to a domain that
-            // authenticates itself (domain CA5).
-            "../authz/src/port/authn.rs",
-            // `from_parts` and `without_credential`.
-            "../authz/src/port/caller.rs",
-            // Their definition.
-            "../authz/src/port/caller_parts.rs",
-            // The projection that fills them in, and `AuthenticatedUser`'s
-            // `Principal` impl (`oxy-authn`'s `caller_parts.rs` until Q1 P5).
-            "../authz/src/principal/projection.rs",
-            // The kernel `Principal` trait, whose `caller_parts` returns them,
-            // and `RequestPrincipal`, which holds the projection
-            // authentication attached (domain S5).
-            "../authz/src/principal/request_principal.rs",
             // The projection's oracle test: the split projection against its
             // previous body, which read the service registry and so stays in
             // `oxy-authn` (domain CA5).
             "../identity/authn/src/caller_tests.rs",
+            // The enforcement port's root, which re-exports them (it was the
+            // crate `contracts-authz` until V3-f folded it into `oxy-authz`).
+            "../kernel/authz/src/port.rs",
+            // The kernel authentication port, which carries a credential's
+            // projection (`oxy_authz::credential_parts`) to a domain that
+            // authenticates itself (domain CA5).
+            "../kernel/authz/src/port/authn.rs",
+            // `from_parts` and `without_credential`.
+            "../kernel/authz/src/port/caller.rs",
+            // Their definition.
+            "../kernel/authz/src/port/caller_parts.rs",
+            // The projection that fills them in, and `AuthenticatedUser`'s
+            // `Principal` impl (`oxy-authn`'s `caller_parts.rs` until Q1 P5).
+            "../kernel/authz/src/principal/projection.rs",
+            // The kernel `Principal` trait, whose `caller_parts` returns them,
+            // and `RequestPrincipal`, which holds the projection
+            // authentication attached (domain S5).
+            "../kernel/authz/src/principal/request_principal.rs",
             // The custom-app gate's user: the port's projection with the row
             // read after the user cache (domain CA5).
             "@ca/core/gate_user.rs",
@@ -102,11 +102,11 @@ const DOORS: &[Door] = &[
         needle: "RequestPrincipal::new(",
         what: "builds the request principal authorization reads",
         allowed: &[
-            // Its definition's own tests.
-            "../authz/src/principal/request_principal.rs",
             // `oxy_authn::request_principal`, which `attach_user` calls at every
             // point a request's user is attached (domain S5).
             "../identity/authn/src/caller_parts.rs",
+            // Its definition's own tests.
+            "../kernel/authz/src/principal/request_principal.rs",
             // The custom-app gate's user, which holds the principal of the
             // credential the gate authenticated and the user row it read
             // (domain CA5).
@@ -139,9 +139,9 @@ const DOORS: &[Door] = &[
         needle: "GrantMemo",
         what: "names the grant memo type",
         allowed: &[
-            "../authz/src/port.rs",
-            "../authz/src/port/caller.rs",
-            "../authz/src/port/grant_memo.rs",
+            "../kernel/authz/src/port.rs",
+            "../kernel/authz/src/port/caller.rs",
+            "../kernel/authz/src/port/grant_memo.rs",
         ],
     },
 ];
@@ -256,7 +256,7 @@ fn from_parts_takes_the_projection() {
     let needle = DOORS[0].needle;
     let mut bare = Vec::new();
     for (rel, text) in scanned_files() {
-        if rel == "../authz/src/port.rs" || rel.starts_with("../authz/src/port/") {
+        if rel == "../kernel/authz/src/port.rs" || rel.starts_with("../kernel/authz/src/port/") {
             continue;
         }
         let lines: Vec<&str> = text.lines().collect();

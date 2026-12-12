@@ -122,16 +122,16 @@ test("review-gate: the passing set is the policy, and the states that bypass the
 
 const OWNERS = `
 # comment
-/crates/authz/   @alice @bob
+/crates/kernel/authz/   @alice @bob
 /crates/migration/ @carol
 /.github/  @alice   # trailing comment
 /crates/billing/ @oxy-hq/billing-team
 `;
 
 test("CODEOWNERS: last match wins, comments stripped", () => {
-  const rules = parseCodeowners(`${OWNERS}\n/crates/authz/src/special.rs @dave`);
-  assert.deepEqual(ownersFor("crates/authz/src/lib.rs", rules), ["alice", "bob"]);
-  assert.deepEqual(ownersFor("crates/authz/src/special.rs", rules), ["dave"]);
+  const rules = parseCodeowners(`${OWNERS}\n/crates/kernel/authz/src/special.rs @dave`);
+  assert.deepEqual(ownersFor("crates/kernel/authz/src/lib.rs", rules), ["alice", "bob"]);
+  assert.deepEqual(ownersFor("crates/kernel/authz/src/special.rs", rules), ["dave"]);
   assert.deepEqual(ownersFor(".github/workflows/x.yaml", rules), ["alice"]);
   assert.deepEqual(ownersFor("README.md", rules), []);
 });
@@ -142,27 +142,34 @@ test("high-risk approval needs a non-author owner of each risky area", () => {
   const risk = (files: string[], reviews: PrReview[], author = "alice") =>
     evaluateRisk({ files, reviews, author, rules, highRisk: HIGH_RISK });
   assert.equal(risk(["web-app/src/x.ts"], []).state, "success");
-  assert.equal(risk(["crates/authz/src/lib.rs"], []).state, "failure");
+  assert.equal(risk(["crates/kernel/authz/src/lib.rs"], []).state, "failure");
   assert.equal(
-    risk(["crates/authz/src/lib.rs"], [review("alice", "APPROVED")]).state,
+    risk(["crates/kernel/authz/src/lib.rs"], [review("alice", "APPROVED")]).state,
     "failure",
     "authors cannot approve themselves"
   );
-  assert.equal(risk(["crates/authz/src/lib.rs"], [review("bob", "APPROVED")]).state, "success");
   assert.equal(
-    risk(["crates/authz/src/lib.rs"], [review("bob", "APPROVED"), review("bob", "DISMISSED")])
-      .state,
+    risk(["crates/kernel/authz/src/lib.rs"], [review("bob", "APPROVED")]).state,
+    "success"
+  );
+  assert.equal(
+    risk(
+      ["crates/kernel/authz/src/lib.rs"],
+      [review("bob", "APPROVED"), review("bob", "DISMISSED")]
+    ).state,
     "failure",
     "the latest review counts"
   );
   assert.equal(
-    risk(["crates/authz/src/lib.rs"], [review("bob", "APPROVED"), review("bob", "COMMENTED")])
-      .state,
+    risk(
+      ["crates/kernel/authz/src/lib.rs"],
+      [review("bob", "APPROVED"), review("bob", "COMMENTED")]
+    ).state,
     "success",
     "a later comment keeps the approval"
   );
   const both = risk(
-    ["crates/authz/src/a.rs", "crates/migration/src/m.rs"],
+    ["crates/kernel/authz/src/a.rs", "crates/migration/src/m.rs"],
     [review("bob", "APPROVED")]
   );
   assert.equal(both.state, "failure");
@@ -187,11 +194,11 @@ test("the failing status carries each reason when it fits, and drops them when n
     evaluateRisk({ files, reviews: [], author: "zed", rules, highRisk: HIGH_RISK }).description;
   const authz = must(HIGH_RISK.find((a) => a.id === "authz"));
   assert.equal(
-    risk(["crates/authz/src/a.rs"]),
+    risk(["crates/kernel/authz/src/a.rs"]),
     `Needs an approval: authz, ${authz.reason} (alice or bob)`
   );
   const all = risk([
-    "crates/authz/src/a.rs",
+    "crates/kernel/authz/src/a.rs",
     "crates/migration/src/m.rs",
     "crates/billing/src/b.rs",
     ".github/workflows/x.yaml",
@@ -207,15 +214,15 @@ test("a touched high-risk area carries its reason and the files that put it ther
     [
       "web-app/src/x.ts",
       "crates/migration/src/m.rs",
-      "crates/authz/src/a.rs",
-      "crates/authz/src/a.rs"
+      "crates/kernel/authz/src/a.rs",
+      "crates/kernel/authz/src/a.rs"
     ],
     HIGH_RISK
   );
   assert.deepEqual(
     touched.map((a) => [a.id, a.files]),
     [
-      ["authz", ["crates/authz/src/a.rs"]],
+      ["authz", ["crates/kernel/authz/src/a.rs"]],
       ["migrations", ["crates/migration/src/m.rs"]]
     ],
     "config order, each file once"
@@ -227,7 +234,7 @@ test("a touched high-risk area carries its reason and the files that put it ther
 test("the gate's report says, per area, why, which files and who approved or can", () => {
   const rules = parseCodeowners(OWNERS);
   const risk = evaluateRisk({
-    files: ["crates/authz/src/a.rs", "crates/migration/src/m.rs"],
+    files: ["crates/kernel/authz/src/a.rs", "crates/migration/src/m.rs"],
     reviews: [{ user: { login: "bob" }, state: "APPROVED" }],
     author: "alice",
     rules,
@@ -247,7 +254,7 @@ test("the gate's report says, per area, why, which files and who approved or can
     [
       "### high-risk-approval",
       "",
-      `- **authz** (${authz}): approved by bob · \`crates/authz/src/a.rs\``,
+      `- **authz** (${authz}): approved by bob · \`crates/kernel/authz/src/a.rs\``,
       `- **migrations** (${migrations}): needs carol · \`crates/migration/src/m.rs\``,
       ""
     ].join("\n")
@@ -427,7 +434,7 @@ test("the gate reads a release bump from the API listing, and only a whole one",
 
 test("high-risk-approval is posted as a recommendation, never a failure", () => {
   const input = { reviews: [], author: "zed", rules: parseCodeowners(""), highRisk: HIGH_RISK };
-  const unapproved = evaluateRisk({ ...input, files: ["crates/authz/src/lib.rs"] });
+  const unapproved = evaluateRisk({ ...input, files: ["crates/kernel/authz/src/lib.rs"] });
   assert.equal(unapproved.state, "failure", "the strict rule, which the merge train reads");
   const posted = advisoryRisk(unapproved);
   assert.equal(posted.state, "success");

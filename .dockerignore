@@ -65,7 +65,7 @@ sdk/
 # tests
 crates/guards/tests/
 crates/core/tests/
-crates/semantic/tests/
+crates/kernel/semantic/tests/
 
 # markdowns
 docs/

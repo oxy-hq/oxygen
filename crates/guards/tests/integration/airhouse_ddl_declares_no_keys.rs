@@ -54,7 +54,7 @@ const NOT_AIRHOUSE: &[(&str, &str)] = &[
     ),
     ("migration/src/", "Oxy's central Postgres migrations"),
     (
-        "sql-rules/src/",
+        "kernel/sql-rules/src/",
         "the rule engine: holds the statements it refuses, on purpose",
     ),
     (

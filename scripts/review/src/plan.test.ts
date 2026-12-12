@@ -68,7 +68,7 @@ test("a lens fires on an added pattern only inside its patchPaths", () => {
 
 test("lenses are capped in priority order and the rest are named", () => {
   const files = [
-    diffOf("crates/authz/src/lib.rs", ["x"]),
+    diffOf("crates/kernel/authz/src/lib.rs", ["x"]),
     diffOf("crates/migration/src/m1.rs", ["ALTER TABLE t DROP COLUMN c"]),
     diffOf(".github/workflows/a.yaml", ["x"]),
     diffOf("crates/x/Cargo.toml", ["x"])
@@ -190,7 +190,7 @@ test("fill refuses a missing variable and leaves workflow expressions alone", ()
 });
 
 test("every prompt assembles, and user text is not re-templated", () => {
-  const files = [diffOf("crates/authz/src/lib.rs", ["enforce_guard(x)"])];
+  const files = [diffOf("crates/kernel/authz/src/lib.rs", ["enforce_guard(x)"])];
   const plan = buildPlan({ files, config, exists: () => false });
   const meta = prMeta({
     number: 7,

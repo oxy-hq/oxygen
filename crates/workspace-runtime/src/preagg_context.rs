@@ -437,7 +437,7 @@ mod tests {
 
         #[test]
         fn the_semantic_copy_is_the_original_code() {
-            let original = function_of(include_str!("../../config/src/duckdb_s3.rs"));
+            let original = function_of(include_str!("../../kernel/config/src/duckdb_s3.rs"));
             let copy = function_of(include_str!(
                 "../../infrastructure/semantic/src/query/sql_escape.rs"
             ));

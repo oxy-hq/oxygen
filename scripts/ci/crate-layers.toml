@@ -435,7 +435,7 @@ base = [
 # and nothing else, on top of base (crate_kernel.py, `only`).
 [kernel.only.oxy-authz]
 crates = ["async-trait", "chrono", "http", "serde", "thiserror", "tracing", "uuid"]
-why = "It is the authority model and, since V3-f folded contracts-authz into it as `port`, its enforcement port (user decision, 2026-12-04): the model on uuid + tracing so it builds and tests without a database, and the port's chrono, serde, async-trait, thiserror and http (types only). Never axum, sea-orm or entity (crates/authz/CLAUDE.md)."
+why = "It is the authority model and, since V3-f folded contracts-authz into it as `port`, its enforcement port (user decision, 2026-12-04): the model on uuid + tracing so it builds and tests without a database, and the port's chrono, serde, async-trait, thiserror and http (types only). Never axum, sea-orm or entity (crates/kernel/authz/CLAUDE.md)."
 
 # A base library a kernel crate may declare with these features only (domain
 # K4, F13): tokio's channels, task-locals and JoinError, not its I/O, timers or

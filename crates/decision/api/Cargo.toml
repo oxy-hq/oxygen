@@ -24,7 +24,7 @@ oxy-compile = { workspace = true }
 oxy-config = { workspace = true }
 oxy-decision = { path = "../core" }     # the spec, the search, the scorer
 oxy-decision-wire = { workspace = true }    # the columnar batch codec, the backtest window
-oxy-simulation = { path = "../../simulation" } # the scenario loop a candidate is scored over
+oxy-simulation = { path = "../../kernel/simulation" } # the scenario loop a candidate is scored over
 oxy-airlayer-compat = { workspace = true }  # the semantic engine the inputs are read through
 oxy-forecast = { workspace = true }         # the forecast fit
 oxy-authn = { workspace = true }

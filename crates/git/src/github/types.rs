@@ -17,7 +17,7 @@ pub struct GitHubBranch {
 
 /// GitHub synchronization status of a connected repository.
 ///
-/// Formerly a column type of the single-row `settings` table in `crates/entity`;
+/// Formerly a column type of the single-row `settings` table in `crates/kernel/entity`;
 /// that table was dropped in `m20261108_000300_drop_dead_legacy_tables`, and
 /// this is the plain value type the code kept using.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

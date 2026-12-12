@@ -9,7 +9,7 @@ authors.workspace = true
 
 [dependencies]
 oxy-decision-wire = { path = "../wire" }
-oxy-simulation = { path = "../../simulation" }
+oxy-simulation = { path = "../../kernel/simulation" }
 serde = { workspace = true, features = ["derive"] }
 serde_yaml = { workspace = true }
 thiserror = { workspace = true }

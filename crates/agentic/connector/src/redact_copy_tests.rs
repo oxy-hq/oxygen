@@ -25,7 +25,7 @@ fn code_of(original: &'static str, copy: &'static str) -> (&'static str, &'stati
 #[test]
 fn the_kernel_copy_is_the_original_code() {
     let (original, copy) = code_of(
-        include_str!("../../../config/src/redact.rs"),
+        include_str!("../../../kernel/config/src/redact.rs"),
         include_str!("../../core/src/connector/redact.rs"),
     );
     assert!(

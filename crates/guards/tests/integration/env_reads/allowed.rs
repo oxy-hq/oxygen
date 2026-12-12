@@ -82,7 +82,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_APP_ENV_OLTP_BRANCHES_MAX",
-        "crates/shared/src/oltp_branch_limits.rs",
+        "crates/kernel/shared/src/oltp_branch_limits.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
@@ -752,7 +752,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_OLTP_BRANCH_HISTORY_HOURS",
-        "crates/shared/src/oltp_branch_limits.rs",
+        "crates/kernel/shared/src/oltp_branch_limits.rs",
         "OLTP provider setting (`oltp::config` groups its own)",
     ),
     (
@@ -847,7 +847,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_PREVIEW_SQL_CORPUS",
-        "crates/sql-rules/src/sql_kind_corpus.rs",
+        "crates/kernel/sql-rules/src/sql_kind_corpus.rs",
         "test-only module (`#[cfg(test)] #[path]` in sql_kind.rs): a hand-run corpus",
     ),
     (
@@ -967,7 +967,7 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
     ),
     (
         "OXY_STATE_DIR",
-        "crates/shared/src/state_dir.rs",
+        "crates/kernel/shared/src/state_dir.rs",
         "below oxy-surface-core in the dependency graph; a config of its own crate when next touched",
     ),
     (

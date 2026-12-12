@@ -231,7 +231,7 @@ oxy-api-eval = { path = "../agentic/analytics-api" }
 # (`router/{global,protected}.rs`), and the staff console's OLTP and Airhouse
 # sections, chained onto the admin seam in `surface_seams`.
 oxy-api-data-plane = { path = "../data-plane/api" }
-oxy-cli-shim = { path = "../cli-shim" }
+oxy-cli-shim = { path = "../kernel/cli-shim" }
 oxy-config-loader = { workspace = true }
 oxy-observability = { workspace = true }
 oxy-telemetry = { workspace = true }

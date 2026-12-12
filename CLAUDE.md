@@ -41,19 +41,22 @@ crates/
   core/                     # (oxy-config-loader) Config adapter: implements the oxy-config ports (the loader)
                             #   and publishes the workspace to requests. T2, named by oxy-server
                             #   only; internal, not published
-  config/                   # (oxy-config) The config language: config.yml model, parsing,
+  kernel/config/            # (oxy-config) The config language: config.yml model, parsing,
                             #   validation, LLM config schema, and the workspace ports
                             #   (workspace_source, which oxy implements). T0, names no internal crate
   identity/authn/           # (oxy-authn) Authentication — who you are
-  authz/                    # (oxy-authz) Authorization — what you may do. THE authority model
+  kernel/authz/             # (oxy-authz) Authorization — what you may do. THE authority model
   access/{core,api}/        # (oxy-access, oxy-api-admin) authz enforcement (fact loading, guards)
                             #   and the staff console surface
-  entity/  migration/       # Sea-ORM entities / migrations
-  semantic/                 # (oxy-semantic) Authoring schema of view/topic files (JSON Schema types for
+  kernel/entity/  migration/  # Sea-ORM entities / migrations
+  kernel/semantic/          # (oxy-semantic) Authoring schema of view/topic files (JSON Schema types for
                             #   `oxyc validate`); parses nothing — the one parser is oxy-airlayer-compat's
   semantic-model/{core,api}/  # (oxy-preagg, oxy-api-semantic) pre-aggregation runtime + the semantic,
                             #   scan and pre-agg routes
-  shared/                   # (oxy-shared) Shared types, errors, infra
+  kernel/shared/            # (oxy-shared) Shared types, errors, infra
+  kernel/{http,sql-rules,duckdb-limits,migration-tolerance,cli-shim,forecast,simulation}/
+                            # the other T0 leaves: vocabulary and small helpers (some do I/O;
+                            #   the kernel allowlist in scripts/ci/crate-layers.toml names what each may use)
   oxy-compile/              # (oxy-compile) Compile boundary: workspace FS → Postgres rows
   git/                      # (oxy-git) Git client / worktree ops
   platform/                 # (oxy-platform) Platform services
@@ -275,10 +278,10 @@ and CI fails if it grows. Where the code is right and the rule is not, say so at
 
 ## Authorization
 
-Every authorization decision goes through **`oxy-authz`** (`crates/authz`) — one exhaustive
+Every authorization decision goes through **`oxy-authz`** (`crates/kernel/authz`) — one exhaustive
 `match` in `allows()` that states every authority ring. Note the neighbouring crate
 `oxy-authn` is *authentication*; they are not interchangeable. Full guide:
-`crates/authz/CLAUDE.md`.
+`crates/kernel/authz/CLAUDE.md`.
 
 - **Never decide access by hand.** No `matches!(role, Owner | Admin)` in a handler, no
   reading `OXY_OWNER` / the `app_admins` table. Take a `role_guards::*` extractor (there
@@ -296,7 +299,7 @@ Every authorization decision goes through **`oxy-authz`** (`crates/authz`) — o
   Reuse a ring rather than inventing a synonym.
 
 Two engines were evaluated and rejected (Cedar — adopted then removed; Casbin). The
-reasoning is in `crates/authz/src/lib.rs` and the design doc — read it before proposing a
+reasoning is in `crates/kernel/authz/src/lib.rs` and the design doc — read it before proposing a
 third. Policy-as-data is an explicit non-goal; that's the requirement that pays for an engine.
 
 ## Product Context (Web UI)

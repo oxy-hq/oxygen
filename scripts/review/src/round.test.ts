@@ -16,9 +16,10 @@ import type {
   RunPass
 } from "./types.ts";
 
-const files = parseUnifiedDiff(`diff --git a/crates/authz/src/lib.rs b/crates/authz/src/lib.rs
---- a/crates/authz/src/lib.rs
-+++ b/crates/authz/src/lib.rs
+const files =
+  parseUnifiedDiff(`diff --git a/crates/kernel/authz/src/lib.rs b/crates/kernel/authz/src/lib.rs
+--- a/crates/kernel/authz/src/lib.rs
++++ b/crates/kernel/authz/src/lib.rs
 @@ -1,1 +1,3 @@
  a
 +b
@@ -28,7 +29,7 @@ const files = parseUnifiedDiff(`diff --git a/crates/authz/src/lib.rs b/crates/au
 const finding = (o: RawFinding): RawFinding => ({
   reasoning: "r",
   title: "t",
-  file: "crates/authz/src/lib.rs",
+  file: "crates/kernel/authz/src/lib.rs",
   line: 2,
   category: "authz",
   severity: "should_fix",
@@ -72,7 +73,7 @@ function load(prev: ReviewState, mode = "full"): RoundInput {
     files,
     config,
     exists: () => false,
-    changedSince: mode === "incremental" ? new Set(["crates/authz/src/lib.rs"]) : null
+    changedSince: mode === "incremental" ? new Set(["crates/kernel/authz/src/lib.rs"]) : null
   });
   return {
     meta: prMeta({ title: "t", body: "" }),
@@ -139,7 +140,7 @@ test("an incremental round rechecks open findings and closes the fixed one", asy
     findings: [
       storedFinding({
         title: "t",
-        file: "crates/authz/src/lib.rs",
+        file: "crates/kernel/authz/src/lib.rs",
         line: 2,
         severity: "should_fix",
         category: "authz",
@@ -204,7 +205,7 @@ test("after a force-push the full review still rechecks open findings against th
     findings: [
       storedFinding({
         title: "t",
-        file: "crates/authz/src/lib.rs",
+        file: "crates/kernel/authz/src/lib.rs",
         line: 2,
         severity: "blocking",
         category: "authz",

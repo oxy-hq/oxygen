@@ -701,7 +701,7 @@ DECLINE = [
     "### If the right answer is to change nothing",
     "",
     "Some of this debt is deliberate. One exhaustive `match` that states every",
-    "case is the clearest possible code and scores terribly; `crates/authz`'s",
+    "case is the clearest possible code and scores terribly; `crates/kernel/authz`'s",
     "`allows()` is required by `CLAUDE.md` to be exactly that. Splitting it would",
     "make the authority model harder to read and every number better.",
     "",

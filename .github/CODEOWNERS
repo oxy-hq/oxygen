@@ -113,7 +113,7 @@ web-app/src/pages/admin/AdminAirhouse/             @luong-komorebi @hotay
 crates/airhouse/                                   @luong-komorebi @hotay
 # The SQL rules contract, down from crates/airhouse (sql_rules, sql_parse,
 # preview_sql) in domain A1: the same owners as the code it came from.
-crates/sql-rules/                                  @luong-komorebi @hotay
+crates/kernel/sql-rules/                                  @luong-komorebi @hotay
 # The `/airhouse/me/*` and `/oltp/me/*` routes, out of crates/airhouse/src/api
 # and crates/oltp/src/api, and the staff console's Airhouse and OLTP sections
 # with the handlers they fence, out of crates/tenancy/api/src/admin (crate-depth
@@ -135,7 +135,7 @@ internal-docs/adr-neon-as-oltp-provider.md         @luong-komorebi @hotay
 # Authorization + authentication
 # server-authz flipped to Luong 2026-09: Tay extracted the crate (#2772) but
 # every ring in it since is Luong's (#2873, #2836, #3050, #3102, #3108).
-crates/authz/                                      @luong-komorebi @hotay
+crates/kernel/authz/                                      @luong-komorebi @hotay
 crates/identity/authn/                                       @luong-komorebi @hotay
 crates/access/core/                               @luong-komorebi @hotay
 # The login page carries both halves of sign-in and was uncovered until now:
@@ -336,7 +336,7 @@ internal-docs/deploy-pipeline.md                   @luong-komorebi @nresh
 # Revert-safe migrations — the ledger tolerance a carrier release rides on (new
 # 2026-09, #2786). Mars backs up on the fleet reasoning above: it runs on every
 # instance's boot path.
-crates/migration-tolerance/                        @luong-komorebi @NTtanh
+crates/kernel/migration-tolerance/                        @luong-komorebi @NTtanh
 internal-docs/revert-safe-migrations.md            @luong-komorebi @NTtanh
 
 # Apps-first web shell — the home (pages/launcher) and the top bar, rail and nav
@@ -359,7 +359,7 @@ internal-docs/apps-first-shell.md                  @luong-komorebi @NTtanh
 # infrastructure/semantic is the sole crate allowed to depend on airlayer,
 # so every engine upgrade lands here first.
 crates/infrastructure/semantic/                    @haitrr @luong-komorebi
-crates/semantic/                                   @haitrr @luong-komorebi
+crates/kernel/semantic/                                   @haitrr @luong-komorebi
 # The semantic surface (`oxy-api-semantic`: semantic, scan and pre-agg routes),
 # out of crates/app/src/server/api/{semantic,semantic_scan,preagg}.rs on
 # 2026-11-16 (#4155); uncovered until 2026-11-23. Tay's commits are the extraction.
@@ -402,7 +402,7 @@ web-app/src/pages/ide/MetricTree/                  @haitrr @NTtanh
 web-app/src/pages/ide/SemanticLayer/AnomaliesInbox/  @haitrr @luong-komorebi
 internal-docs/anomaly-monitoring.md                @haitrr @luong-komorebi
 # Metric-tree scenario simulation (#2862) — Hai's, uncovered until 2026-10-05.
-crates/simulation/                                 @haitrr @NTtanh
+crates/kernel/simulation/                                 @haitrr @NTtanh
 
 # Workspace health & reconciliation (override: carved out of admin/ above)
 crates/workspace-health/core/                           @haitrr @luong-komorebi
@@ -489,10 +489,10 @@ crates/agentic/automation-api/                     @hotay @luong-komorebi
 # llm.vendor override) and the GenAI-semconv spans on model calls (#3119) are his.
 # oxy-llm itself was folded away in depth G1 (wave G): its config schema is
 # `oxy-config`'s `llm` module, its key validation `oxy-api-tenancy`'s
-# `llm_key_validation.rs`; both stay with this pair. The rest of `crates/config/`
+# `llm_key_validation.rs`; both stay with this pair. The rest of `crates/kernel/config/`
 # is unowned like `crates/core`, which it came out of.
 crates/agentic/llm/                                @hotay @luong-komorebi
-crates/config/src/llm/                             @hotay @luong-komorebi
+crates/kernel/config/src/llm/                             @hotay @luong-komorebi
 crates/tenancy/api/src/llm_key_validation.rs       @hotay @luong-komorebi
 
 # (crates/platform/ and crates/server-authz/ both moved to Luong's section —
@@ -594,7 +594,7 @@ sdk/typescript/src/theme/                          @NTtanh @luong-komorebi
 
 # Deliberately UNOWNED — shared, no single reviewer (gating them would stall
 # everyone; the highest-volume committer only appears to "lead" them):
-#   crates/core, crates/config (but its llm/ above), crates/shared, crates/entity, crates/migration,
+#   crates/core, crates/kernel/config (but its llm/ above), crates/kernel/shared, crates/kernel/entity, crates/migration,
 #   crates/test-utils/harness (the shared DB test harness, oxy-app's unowned
 #   tests/common until decompose HAR),
 #   crates/guards (the workspace-wide guard tests, oxy-app's unowned

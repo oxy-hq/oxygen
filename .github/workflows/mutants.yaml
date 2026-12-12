@@ -14,7 +14,7 @@ on:
     paths:
       - "crates/airhouse/src/**"
       - "crates/oltp/src/**"
-      - "crates/sql-rules/src/**"
+      - "crates/kernel/sql-rules/src/**"
       - "crates/agentic/connector/src/**"
       - "crates/workspace-runtime/src/**"
       # The custom-apps folder (phase D). `*` does not cross `/` here (it does

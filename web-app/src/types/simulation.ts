@@ -19,7 +19,7 @@ export interface SimulationSummary {
 /**
  * A candidate `.simulation.yml` body, as the create/edit form assembles it and
  * as `POST /simulations/validate` expects it. Mirrors
- * `crates/simulation/src/spec.rs::SimulationSpec` field-for-field — these are
+ * `crates/kernel/simulation/src/spec.rs::SimulationSpec` field-for-field — these are
  * the Rust struct's own field names, not relabeled for the UI, because this
  * object is posted as-is to `SimulationSpec::from_value` on the backend and
  * (once validated) serialized straight into the `.simulation.yml` file.
@@ -81,7 +81,7 @@ interface CalibrateSpecInput {
 interface MechanismSpecInput {
   /** Bare column name — becomes the generated CSV column and the matching
    *  measure. Must match `^[A-Za-z_][A-Za-z0-9_]*$` (mirrors
-   *  `is_bare_identifier` in `crates/simulation/src/spec.rs`: the value is
+   *  `is_bare_identifier` in `crates/kernel/simulation/src/spec.rs`: the value is
    *  interpolated raw into the CSV header and the generated `.view.yml`, so
    *  nothing outside that class survives unescaped). May not be
    *  `entity_id`/`date`/`prime_cost` (reserved by every generated world) or

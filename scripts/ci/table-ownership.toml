@@ -45,7 +45,7 @@ tables = ["agentic_task_queue", "agentic_task_outcomes", "audit_events"]
 
 [readers]
 # A crate that reads everything by design: its reads are exempt, its writes are not.
-# oxy-access loads the authority facts (crates/authz/CLAUDE.md: "the app owns fact-loading").
+# oxy-access loads the authority facts (crates/kernel/authz/CLAUDE.md: "the app owns fact-loading").
 crates = ["oxy-access"]
 
 [exempt]

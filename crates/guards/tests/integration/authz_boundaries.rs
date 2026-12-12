@@ -126,7 +126,7 @@ const ALLOWED: &[(&str, &str)] = &[
         // moved to the port crate so `oxy-custom-apps` and `oxy-workspace-runtime` can cap
         // a role without `oxy-access`. Its body is unchanged, and so it was again
         // when V3-f (2026-12-04) folded that crate into `oxy-authz` as `port`.
-        "authz/src/port/role_cap.rs",
+        "kernel/authz/src/port/role_cap.rs",
         "a token-ceiling transform of a role a membership row already gave, not a decision: \
          `cap_org_role`'s Admin-ceiling arm caps the set {Owner, Admin} to Admin. The needle \
          matches that set, not the OrgAdmin ring — nothing here says who may do what",

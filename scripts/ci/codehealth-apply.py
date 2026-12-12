@@ -218,7 +218,7 @@ def _self_test() -> int:
             path_reason("scripts/ci/evil.ts") is not None,
         ),
         ("a .rs file in an unlisted tree is refused", path_reason("mobile/app/x.rs") is not None),
-        ("ordinary source is allowed", path_reason("crates/authz/src/lib.rs") is None),
+        ("ordinary source is allowed", path_reason("crates/kernel/authz/src/lib.rs") is None),
         ("a tsx file is allowed", path_reason("web-app/src/pages/x.tsx") is None),
         ("an sdk file is allowed", path_reason("sdk/cli/src/main.ts") is None),
         ("a new test file is allowed", path_reason("web-app/src/x.test.ts") is None),

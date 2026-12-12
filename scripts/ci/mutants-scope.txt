@@ -9,7 +9,7 @@
 # matches every directory with that prefix.
 crates/airhouse
 crates/oltp
-crates/sql-rules
+crates/kernel/sql-rules
 crates/agentic/connector
 crates/workspace-runtime
 # The custom-apps crates, all in one folder since the phase-D move

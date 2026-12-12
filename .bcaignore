@@ -15,7 +15,7 @@
 
 # Generated: the shapes are a generator's, and the fix is in the generator.
 ./**/*.generated.*
-./crates/entity/src/generated/**
+./crates/kernel/entity/src/generated/**
 ./web-app/src/types/api.gen.ts
 ./sdk/typescript/src/generated/**
 

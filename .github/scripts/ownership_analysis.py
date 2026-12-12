@@ -42,6 +42,13 @@ EMAIL2PERSON = {e: p for p, v in PEOPLE.items() for e in v["emails"]}
 # Several prefixes MAY share one friendly name (an area whose files don't sit
 # under a single directory): touches aggregate and the report prints one row.
 AREAS = [
+    # Phase D wave 4a (crates/kernel/): the same areas at their new paths, ahead
+    # of the later waves' blocks and the flat paths below for the same reason.
+    ("crates/kernel/authz",                                      "Authorization model"),
+    ("crates/kernel/config/src/llm",                             "LLM vendor infra"),
+    ("crates/kernel/semantic",                                   "Semantic model"),
+    ("crates/kernel/simulation",                                 "Metric-tree scenario simulation"),
+    ("crates/kernel/migration-tolerance",                        "Revert-safe migrations"),
     # Phase D wave 3b (the agentic API surfaces into crates/agentic/*-api): the same
     # areas at their new paths, ahead of the flat paths below for the same reason.
     ("crates/agentic/airway-api",                         "Airway surface"),

@@ -183,7 +183,7 @@ fn org_admin_ring_matches_the_shipped_guard() {
 
 /// The assignment graph's two shape-changing actions.
 ///
-/// `crates/authz/CLAUDE.md` requires a differential case per new `Action`, and
+/// `crates/kernel/authz/CLAUDE.md` requires a differential case per new `Action`, and
 /// these arrived without one — so the ring they were given had never been
 /// checked against the guard that actually ships in front of them. Both handlers
 /// take `OrgAdmin`, so both must agree with that guard's oracle exactly.
@@ -330,7 +330,7 @@ fn org_member_strict_ring_matches_the_shipped_guard() {
 }
 
 /// `Action::ExperimentPrice` sits on the `WorkspaceEdit` ring on purpose
-/// (`crates/authz/CLAUDE.md`: reuse a ring rather than inventing a synonym), and
+/// (`crates/kernel/authz/CLAUDE.md`: reuse a ring rather than inventing a synonym), and
 /// the shipped gate in front of it is `role_guards::ExperimentPricer`, whose
 /// legacy term is `WorkspaceEditor`'s: a real member, or an assume-session
 /// override. The model may only subtract from that.

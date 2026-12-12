@@ -14,4 +14,4 @@ Check:
   use it.
 - Raw SQL elsewhere in the code still naming a column or table this PR drops or renames.
   Grep for it: raw SQL survives a schema change that the compiler cannot see.
-- The entity in `crates/entity` and the migration out of step.
+- The entity in `crates/kernel/entity` and the migration out of step.

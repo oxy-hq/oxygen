@@ -415,15 +415,15 @@ def _self_test_affected() -> int:
     cases = [
         ("crates/server is oxy-server", cargo_package(root, "crates/server/src/main.rs") == "oxy-server"),
         ("crates/core is oxy-config-loader", cargo_package(root, "crates/core/src/lib.rs") == "oxy-config-loader"),
-        ("a nested module resolves to its crate", cargo_package(root, "crates/authz/src/lib.rs") == "oxy-authz"),
+        ("a nested module resolves to its crate", cargo_package(root, "crates/kernel/authz/src/lib.rs") == "oxy-authz"),
         ("a non-crate path has no package", cargo_package(root, "internal-docs/README.md") is None),
         (
             "a rust diff names its package",
-            affected(root, ["crates/authz/src/lib.rs"]) == ["cargo-package oxy-authz"],
+            affected(root, ["crates/kernel/authz/src/lib.rs"]) == ["cargo-package oxy-authz"],
         ),
         (
             "two crates earn two runs, never --workspace",
-            affected(root, ["crates/authz/src/lib.rs", "crates/core/src/lib.rs"])
+            affected(root, ["crates/kernel/authz/src/lib.rs", "crates/core/src/lib.rs"])
             == ["cargo-package oxy-authz", "cargo-package oxy-config-loader"],
         ),
         (
@@ -434,20 +434,20 @@ def _self_test_affected() -> int:
             "nothing it emits is a shell command",
             all(
                 " " not in line.split(" ", 1)[-1]
-                for line in affected(root, ["crates/authz/src/lib.rs", "web-app/src/x.tsx"])
+                for line in affected(root, ["crates/kernel/authz/src/lib.rs", "web-app/src/x.tsx"])
             ),
         ),
         (
             "every package name is a bare identifier the caller can validate",
             all(
                 line.removeprefix("cargo-package ").replace("-", "").replace("_", "").isalnum()
-                for line in affected(root, ["crates/authz/src/lib.rs", "crates/core/src/lib.rs"])
+                for line in affected(root, ["crates/kernel/authz/src/lib.rs", "crates/core/src/lib.rs"])
             ),
         ),
         ("a docs-only diff earns nothing", affected(root, ["internal-docs/x.md"]) == []),
         (
             "a mixed diff earns both",
-            len(affected(root, ["crates/authz/src/lib.rs", "web-app/src/x.tsx"])) == 2,
+            len(affected(root, ["crates/kernel/authz/src/lib.rs", "web-app/src/x.tsx"])) == 2,
         ),
     ]
     return _report("affected", cases)

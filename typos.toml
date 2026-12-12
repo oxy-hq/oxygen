@@ -11,7 +11,7 @@ RTO = "RTO"
 # "YoY" is the year-over-year abbreviation used in column names / examples.
 yoy = "yoy"
 # "caf" is the truncated slugifier output for inputs like "Café" — non-ASCII
-# is dropped, not romanised (see crates/shared/src/utils/slug.rs).
+# is dropped, not romanised (see crates/kernel/shared/src/utils/slug.rs).
 caf = "caf"
 # SQL verb pluralisation in prose / comments — "INSERTs", "DELETEs",
 # "UPDATEs", "SELECTs" are common when describing batched statements.

@@ -36,7 +36,7 @@ const CONTRACT_TS: &str = include_str!("../../../../sdk/typescript/src/testing/h
 const FUNCTION_LINT_TS: &str = include_str!("../../../../sdk/cli/src/publish/function-lint.ts");
 /// Where `is_safe_outbound` lives: `oxy_http`, because the Kubernetes token
 /// issuer fetch in `api-identity` uses the same guard as `ctx.fetch`.
-const PUBLIC_ONLY_RS: &str = include_str!("../../../http/src/public_only.rs");
+const PUBLIC_ONLY_RS: &str = include_str!("../../../kernel/http/src/public_only.rs");
 
 /// Every file a `source:` in the contract may name, by that name.
 const SOURCES: &[(&str, &str)] = &[
@@ -421,7 +421,7 @@ fn the_sdk_fetch_rules_are_is_safe_outbounds() {
     assert_eq!(
         sdk_rules, host_rules,
         "FETCH_RULES in host-contract.ts differs from `is_safe_outbound` in \
-         crates/http/src/public_only.rs (the \
+         crates/kernel/http/src/public_only.rs (the \
          scheme, the literal hosts and INTERNAL_SUFFIXES). Change both in one PR."
     );
 }

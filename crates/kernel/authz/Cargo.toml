@@ -1,0 +1,37 @@
+[package]
+name = "oxy-authz"
+version.workspace = true
+authors.workspace = true
+description = "Authorization for Oxy: the decision model and the enforcement driver port"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# These seven and nothing else (user decision, domain V3-f, 2026-12-04): never
+# axum, sea-orm, entity or any internal crate (and, as a review rule CI does
+# not check, not as a dev-dependency either), so the model builds and tests
+# without a database (crates/kernel/authz/CLAUDE.md).
+[dependencies]
+# Identifiers
+uuid = { workspace = true }
+
+# Logging
+tracing = { workspace = true }
+
+# The enforcement port (`port`, the crate `contracts-authz` until V3-f):
+# `Caller::token_expires_at` and the synthesized membership's timestamps, and
+# `CredentialContext::expires_at` (Q1 P5).
+chrono = { workspace = true }
+# `WorkspaceRole` and `UserStatus` serialize as the stored enums do (an eval
+# run's queued payload carries a role; domain V3-e1).
+serde = { workspace = true }
+# `AuthzEnforcer` and `RequestAuthenticator` are async traits behind `Arc<dyn _>`.
+async-trait = { workspace = true }
+# `AuthzError`.
+thiserror = { workspace = true }
+# Types only: `AuthzEnforcer::request_facts` / `may_preview` read the request's
+# extensions, and `AuthenticatedUser`'s refusals answer a `StatusCode` (Q1 P5).
+http = { workspace = true }
+
+[lints]
+workspace = true
