@@ -392,9 +392,9 @@ pub(super) fn should_resolve_role(
 mod role_resolution_tests {
     // Fully qualified, not `use super::…`: the custom-apps boundary test
     // resolves a `use` against the FILE's module path and does not model nested
-    // `mod` blocks, so `super::` from here reads as `crate::server::api::…` —
-    // one level above this surface — and reports a violation that is not one.
-    use crate::custom_apps_functions::host::factory::should_resolve_role;
+    // `mod` blocks, so `super::` from here reads one level above this module —
+    // and reports a violation that is not one.
+    use crate::host::factory::should_resolve_role;
     use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
 
     #[test]

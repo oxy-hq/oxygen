@@ -411,7 +411,7 @@ const ALLOWED: &[(&str, &str)] = &[
          custom-app Sentry hub",
     ),
     (
-        "@ca/custom_apps_functions/host/held_log.rs",
+        "@ca/host/held_log.rs",
         "detached write of a staging invocation's held side effects, so the record \
          lands even when the caller's future is dropped mid-await. Sub-second, one row",
     ),
@@ -569,6 +569,11 @@ fn scan_roots() -> Vec<PathBuf> {
         // follower every `/fn` call starts and the lease a tail stream holds are
         // still request paths. The rest of that crate is not walked.
         crates.join("custom-apps/core-runtime/src/tail"),
+        // The function host, cut out of the functions surface in custom-apps
+        // functions split F5: every `ctx.*` call a route invocation makes runs
+        // there, so it is the request path though it mounts no route (the
+        // custom-apps list calls it no surface).
+        crates.join("custom-apps/host/src"),
         // The V8 isolates a `/fn` request runs in (the broker's host-call
         // tasks, the decision bridge), cut out of the functions surface into
         // `oxy-custom-apps-isolate` with custom-apps functions split F4: still
@@ -655,10 +660,7 @@ fn spawn_sites(path: &Path) -> Vec<(usize, String)> {
 /// is declared `#[cfg(test)] mod x;` by its parent. Named here rather than matched
 /// by a looser pattern, so a production file that merely mentions testing in its
 /// name (`console_test.rs`, `self_test.rs`) stays in scope.
-const TEST_ONLY_FILES: &[&str] = &[
-    "@ca/runtime/test_calls.rs",
-    "@ca/custom_apps_functions/sdk_testing_drift.rs",
-];
+const TEST_ONLY_FILES: &[&str] = &["@ca/runtime/test_calls.rs", "@ca/sdk_testing_drift.rs"];
 
 /// A file that only ever compiles under `cfg(test)`: anything under a `tests/`
 /// directory, a `tests.rs` / `*_tests.rs` module, or one of [`TEST_ONLY_FILES`].
@@ -807,6 +809,12 @@ fn handlers_do_not_spawn_outside_the_allowlist() {
             "walk did not cover the custom-apps surface crate {dir}"
         );
     }
+    assert!(
+        files
+            .iter()
+            .any(|f| rel_of(f).starts_with("custom-apps/host/src/")),
+        "walk did not cover the function host (custom-apps/host)"
+    );
     assert!(
         files
             .iter()

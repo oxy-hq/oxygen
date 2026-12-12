@@ -1,4 +1,4 @@
-//! A directed event: a `ctx.apps.send` (`custom_apps_functions::host::apps_send`)
+//! A directed event: a `ctx.apps.send` (`oxy_custom_apps_host::host::apps_send`)
 //! as the relay reads it. Its outbox name is
 //! `call:<app>:<function>:<caller function>` ([`SendTarget`]); there is no
 //! schema and no subscription, and the one listener is the named function in

@@ -9,9 +9,8 @@
 /// Every `Deno.core.ops.*` reference in it sits inside a function body, so the
 /// script parses and evaluates on a bare context with only [`DENO_STUB`] in
 /// scope — which is what lets QuickJS run the identical text.
-pub const BOOTSTRAP: &str = include_str!(
-    "../../../crates/custom-apps/isolate/src/runtime/bootstrap.js"
-);
+pub const BOOTSTRAP: &str =
+    include_str!("../../../crates/custom-apps/isolate/src/runtime/bootstrap.js");
 
 /// What stands in for `deno_core`'s own `Deno.core.ops` table.
 ///

@@ -231,7 +231,7 @@ async fn a_staging_ask_run_is_stamped_and_recovery_retires_it() {
     let app_id = app(&t, slug).await;
     make_guest_staff();
     let hold = ask_scope(
-        oxy_api_custom_apps_functions::staging_held::held_log(),
+        oxy_custom_apps_host::staging_held::held_log(),
         &t.db,
         &on_host(&staging_host(&t, slug)),
         &gate_guest(&t),

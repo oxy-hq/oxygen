@@ -108,6 +108,13 @@ pub const CUSTOM_APPS_CRATES: &[CustomAppsCrate] = &[
         dir: "custom-apps/core-runtime",
         surface: false,
     },
+    // The function host (the ctx.* bindings, ProjectFunctionHostFactory), cut out
+    // of the functions surface in custom-apps functions split F5. It mounts no
+    // route; the guards that walk the request path name it themselves.
+    CustomAppsCrate {
+        dir: "custom-apps/host",
+        surface: false,
+    },
     // The V8 isolates Oxy Functions run in (the function runtime, the decision
     // isolate, admission), cut out of `api-custom-apps-functions` in custom-apps
     // functions split F4. An adapter with no routes.

@@ -2,7 +2,7 @@
 //! [`HeldRow`] a held `/fn` invocation, agent ask or automation run states,
 //! and the [`HeldLog`] port it is recorded through.
 //!
-//! The writer is `oxy_api_custom_apps_functions::staging_held` (`record_held`), the one
+//! The writer is `oxy_custom_apps_host::staging_held` (`record_held`), the one
 //! place an `app.staging.held` audit row is built: it names app-core's
 //! `AuditEntry`, so it cannot sit here (this crate does not depend on
 //! app-core, depth D5). The agent ask and the automation run moved to the

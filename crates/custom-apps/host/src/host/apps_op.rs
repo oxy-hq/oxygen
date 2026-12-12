@@ -58,7 +58,7 @@ use oxy_custom_apps_runtime::host_error::HostError;
 use uuid::Uuid;
 
 /// The whole of what a function without `calls` is told.
-pub(in crate::custom_apps_functions) const CAPABILITY_MISSING: &str = "AppsCapabilityMissing: this function has not declared the apps it calls (add \"calls\": { \"<app>\": [\"<function>\"] } to oxy-app.json)";
+pub(crate) const CAPABILITY_MISSING: &str = "AppsCapabilityMissing: this function has not declared the apps it calls (add \"calls\": { \"<app>\": [\"<function>\"] } to oxy-app.json)";
 /// `app` or `function` that is not a non-empty string.
 pub(super) const NAMES_INVALID: &str =
     "AppCallRefused: `app` and `function` must be non-empty strings";
@@ -199,11 +199,7 @@ impl ProjectFunctionHost {
     }
 
     /// `ctx.apps.call` and `ctx.apps.send`; see the module docs.
-    pub(in crate::custom_apps_functions) async fn apps_op(
-        &self,
-        op: &str,
-        payload: Value,
-    ) -> Result<Value, HostError> {
+    pub(crate) async fn apps_op(&self, op: &str, payload: Value) -> Result<Value, HostError> {
         let host_op = HostOp::sub_op("apps", op)
             .ok_or_else(|| HostError::backend(format!("unknown op '{op}'")))?;
         let target = self.check_target(&payload).map_err(HostError::backend)?;

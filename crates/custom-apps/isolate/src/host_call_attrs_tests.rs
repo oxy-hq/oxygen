@@ -382,11 +382,11 @@ fn every_typed_label_the_host_writes_is_placed() {
 fn typed_labels_in_host_sources() -> BTreeSet<String> {
     const HOST_SOURCES: &[&str] = &[
         // The emailer moved down to `oxy-surface-core`; the host and its ops are
-        // the functions surface's (this crate is `crates/custom-apps/isolate`
-        // since custom-apps functions split F4, two levels under `crates/`).
+        // `oxy-custom-apps-host`'s (this crate is `crates/custom-apps/isolate`
+        // since custom-apps functions split F4, the host its sibling since F5).
         "../../app-core/src/emails",
-        "../../api-custom-apps-functions/src/custom_apps_functions/host.rs",
-        "../../api-custom-apps-functions/src/custom_apps_functions/host",
+        "../host/src/host.rs",
+        "../host/src/host",
         // App-call errors: their labels are written with the kinds.
         "../core/src/core/calls.rs",
         // The storage module moved down with the serving lift, then into

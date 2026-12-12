@@ -184,7 +184,7 @@ pub(super) async fn nothing_pending(
 }
 
 /// The app's OLTP writer, DERIVED from the slug exactly as `ctx.oltp` derives
-/// it (`custom_apps_functions/host.rs`). The manifest gets no say: it may
+/// it (`crates/custom-apps/host/src/host.rs`). The manifest gets no say: it may
 /// declare *that* there are migrations, never *where* they land.
 pub(super) fn app_writer(app_slug: &str) -> Result<oxy_oltp::schema::WriterRef, MigrationError> {
     let writer_name = oxy_oltp::schema::app_writer_name(app_slug).ok_or_else(|| {

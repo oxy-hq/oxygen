@@ -44,10 +44,10 @@ use oxy_api_custom_apps_serve as custom_apps_serve;
 pub use crate::custom_apps_domain_routes::custom_apps_domain_routes;
 pub use crate::custom_apps_domain_routes::custom_apps_serve_public_state;
 pub use crate::custom_apps_usage_counter::custom_apps_usage_counter;
-use oxy_api_custom_apps_functions::custom_apps_functions::host::factory::ProjectFunctionHostFactory;
 use oxy_api_custom_apps_functions::custom_apps_functions::run_hosts::Hosts;
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
 use oxy_custom_apps::{tracking as custom_apps_tracking, usage_queue as custom_apps_usage_queue};
+use oxy_custom_apps_host::host::factory::ProjectFunctionHostFactory;
 use oxy_custom_apps_isolate::runtime::WarmPoolIsolateEngine;
 use oxy_surface_core::function_seam::{FunctionQueryExecutor, FunctionRuntime};
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
@@ -640,10 +640,9 @@ pub fn custom_apps_function_hosts(
 /// The ports every function host carries, each this binary's one adapter:
 /// the usage sink, app events, the sandbox branch homes, notifications and
 /// the registered sandbox companies
-/// (`oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts`).
-pub fn custom_apps_host_ports()
--> oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts {
-    oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts {
+/// (`oxy_custom_apps_host::host::HostPorts`).
+pub fn custom_apps_host_ports() -> oxy_custom_apps_host::host::HostPorts {
+    oxy_custom_apps_host::host::HostPorts {
         usage_sink: custom_apps_usage_sink(),
         app_events: custom_apps_app_events_host(),
         env_homes: custom_apps_env_branch_homes(),

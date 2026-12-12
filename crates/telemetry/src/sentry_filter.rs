@@ -1089,6 +1089,11 @@ mod tests {
             "oxy_api_custom_apps::agent::automation_run::executor",
             "oxy_custom_apps::storage::sweeper",
             "oxy_custom_apps::planes::storage::sweeper",
+            // The function host, since custom-apps functions split F5 cut it out
+            // of `oxy_api_custom_apps_functions::custom_apps_functions::host`.
+            "oxy_custom_apps_host::host",
+            "oxy_custom_apps_host::host::held_log",
+            "oxy_custom_apps_host::data_audit",
             "oxy::app_function",
             "custom_app_function",
         ] {

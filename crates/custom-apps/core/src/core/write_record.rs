@@ -8,7 +8,7 @@
 //! function. These items are therefore kept here; `data_audit` re-exports them
 //! so its own callers are unchanged. The audit-entry builders that pick the
 //! row's actor (`actor_entry`, `app_action_entry`, `with_first_target`) are
-//! `oxy_api_custom_apps_functions::write_record_audit`'s since depth D5: they name
+//! `oxy_custom_apps_host::write_record_audit`'s since depth D5: they name
 //! app-core's `AuditEntry`, and this crate no longer depends on app-core.
 
 /// The plane a `ctx.tx()` destination belongs to, from its connector's

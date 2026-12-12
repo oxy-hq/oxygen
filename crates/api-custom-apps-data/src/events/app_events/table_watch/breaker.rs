@@ -2,7 +2,7 @@
 //!
 //! The depth limit cannot see through a table write: handler A writes table
 //! T1, B watches T1 and writes T2, A watches T2. The host's loop guard
-//! (`custom_apps_functions::host::table_loop_guard`) refuses
+//! (`oxy_custom_apps_host::host::table_loop_guard`) refuses
 //! a function's write to the table that woke it; this breaker catches every
 //! loop the guard cannot name, visibly.
 //!

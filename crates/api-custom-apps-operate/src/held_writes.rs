@@ -2,7 +2,7 @@
 //! policy did **not** perform — what production would have done.
 //!
 //! The host records every held or refused call of an invocation in one
-//! `app.staging.held` audit row (`custom_apps_functions::host::held_log`),
+//! `app.staging.held` audit row (`oxy_custom_apps_host::host::held_log`),
 //! keyed by `metadata.invocation_id`. This reads those rows back for one
 //! invocation of one app.
 //!
@@ -38,7 +38,7 @@ use super::invocation_read::{build_label, invocation_of, require_readable};
 
 /// The audit action a held-write row is recorded under, in every
 /// non-production environment (the `environment` column says which). A
-/// stored, searched literal: `custom_apps_functions::data_audit`.
+/// stored, searched literal: `oxy_custom_apps_host::data_audit`.
 const HELD_ACTION: &str = "app.staging.held";
 
 /// How long after an invocation starts its held rows can still be written:

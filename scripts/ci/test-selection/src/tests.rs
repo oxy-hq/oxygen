@@ -149,6 +149,30 @@ fn a_skip_rules_rule_marks_the_reader_and_still_the_owner() {
     assert_eq!(selection, packages(&["core", "leaf", "mid", "top"]));
 }
 
+/// A `fallthrough` rule marks its reader and lets the rules after it run, so a
+/// later rule's readers and the file's own package are still marked. Without
+/// it guppy's default (`skip`) stops at the first rule and drops both: the
+/// function host's drift-test rule in `.config/test-selection.toml` needs this.
+#[test]
+fn a_fallthrough_rule_lets_the_next_rule_and_the_owner_match() {
+    let dir = workspace();
+    let cfg = config(
+        r#"
+        [[determinator.path-rule]]
+        globs = ["leaf/src/lib.rs"]
+        mark-changed = ["guard"]
+        post-rule = "fallthrough"
+
+        [[determinator.path-rule]]
+        globs = ["leaf/src/**"]
+        mark-changed = ["mid"]
+        post-rule = "skip-rules"
+        "#,
+    );
+    let selection = run(&dir, &["leaf/src/lib.rs"], &cfg).unwrap();
+    assert_eq!(selection, packages(&["guard", "leaf", "mid", "top"]));
+}
+
 #[test]
 fn ignored_paths_select_nothing_and_skip_always_test() {
     let dir = workspace();

@@ -25,11 +25,11 @@ use oxy_custom_apps_runtime::env_policy::HostOp;
 /// The committed copies, as workspace-relative paths from this crate.
 const TARGETS: [(&str, &str); 2] = [
     (
-        "../../sdk/typescript/src/testing/host-contract.gen.ts",
+        "../../../sdk/typescript/src/testing/host-contract.gen.ts",
         include_str!("../../../../sdk/typescript/src/testing/host-contract.gen.ts"),
     ),
     (
-        "../../sdk/cli/src/publish/host-contract.gen.ts",
+        "../../../sdk/cli/src/publish/host-contract.gen.ts",
         include_str!("../../../../sdk/cli/src/publish/host-contract.gen.ts"),
     ),
 ];
@@ -37,7 +37,7 @@ const TARGETS: [(&str, &str); 2] = [
 const HEADER: &str = "\
 // GENERATED: do not edit. The host's Rust source is the truth and this file is
 // rendered from it by `host_contract_gen.rs` in
-// crates/api-custom-apps-functions/src/custom_apps_functions/. A unit test
+// crates/custom-apps/host/src/. A unit test
 // there fails when this file is stale; `just gen-host-contract` rewrites it.
 ";
 

@@ -117,17 +117,24 @@ pub mod custom_apps_notifications_door {
 pub mod custom_apps_serve_door {
     pub use oxy_api_custom_apps_serve as serve;
 }
-/// The functions surface (the host, the queued function job, the read plane's
-/// cache and the webhooks), as
+/// The functions surface (the pipeline, the queued function job, the read
+/// plane's cache and the webhooks), as
 /// `oxy-api-custom-apps`' integration tests and the shared harness fixtures
 /// reach it (custom-apps split C8): a sibling surface's tests take
 /// `oxy-server` as a dev-dependency, never the functions piece itself. A T4
 /// re-export, which the re-export rule allows.
 pub mod custom_apps_functions_door {
     pub use oxy_api_custom_apps_functions::{
-        app_function_executor, custom_apps_functions, org_directory, public_route_roles,
-        public_routes, staging_held, webhooks, write_record_audit,
+        app_function_executor, custom_apps_functions, public_route_roles, public_routes, webhooks,
     };
+}
+/// The function host (`oxy-custom-apps-host`, custom-apps functions split F5:
+/// the `ctx.*` bindings, `HostPorts`, the held log, the org directory and the
+/// write audit), reached the same way and for the same readers as
+/// [`custom_apps_functions_door`]. A T3 re-export, which the re-export rule
+/// allows.
+pub mod custom_apps_host_door {
+    pub use oxy_custom_apps_host::{host, org_directory, staging_held, write_record_audit};
 }
 /// The V8 isolates (`oxy-custom-apps-isolate`, custom-apps functions split
 /// F4): the function runtime, the decision isolate and admission, as

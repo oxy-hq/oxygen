@@ -27,7 +27,7 @@
 use std::collections::BTreeSet;
 
 use oxy_custom_apps_runtime::env_policy::{Decision, EnvPolicy, HostOp, Target};
-use oxy_server::custom_apps_functions_door::custom_apps_functions::host::WriterCapability;
+use oxy_server::custom_apps_host_door::host::WriterCapability;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use serde_json::json;
 

@@ -12,7 +12,7 @@
 //! under `oltpChanges` (`custom_apps_publish::pipeline::promote`, so
 //! `apply_on_promote` then `install_on_promote`), and a function called
 //! through the serve route writes with `ctx.oltp`, the isolate and the host
-//! signing its transaction (`custom_apps_functions::host::oltp_sign`).
+//! signing its transaction (`oxy_custom_apps_host::host::oltp_sign`).
 
 use std::future::Future;
 use std::sync::Arc;

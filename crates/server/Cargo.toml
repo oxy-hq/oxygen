@@ -95,6 +95,11 @@ oxy-api-custom-apps-serve = { path = "../api-custom-apps-serve" }
 # the serve route's `FunctionInvoker`, the queued function job, `oxy migrate`'s
 # preflight and the console's ports' adapters.
 oxy-api-custom-apps-functions = { path = "../api-custom-apps-functions" }
+# The function host (the ctx.* bindings and `ProjectFunctionHostFactory`), cut
+# out of the functions surface in custom-apps functions split F5: built here
+# and handed to the surface as its `FunctionHostFactory`, to the agent piece as
+# its `HeldLog`, and under the console's `AppDataStores`.
+oxy-custom-apps-host = { workspace = true }
 # The V8 isolates, cut out of the functions surface in custom-apps functions
 # split F4: the `IsolateEngine` the hosts run on (`custom_apps_seams`), the
 # decision host and the boot-time limits (`custom_apps_function_runtime`).

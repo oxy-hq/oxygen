@@ -382,6 +382,9 @@ jobs:
               # The functions surface (the host, its V8 runtime, the queued
               # function job, the webhooks), cut out of it in custom-apps split C8.
               - "crates/api-custom-apps-functions/**"
+              # The function host (the ctx.* bindings), cut out of it in
+              # custom-apps functions split F5.
+              - "crates/custom-apps/host/**"
               - "crates/custom-apps/core/**"
               # Its kernel vocabulary (the storage meter, the usage report's rows),
               # cut out of it in custom-apps contracts PR1.

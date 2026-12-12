@@ -21,16 +21,16 @@ use oxy_custom_apps_runtime::read_plane::class::read_class;
 use oxy_custom_apps_runtime::read_plane::recorder::CLOCK_TTL_SECS;
 use oxy_custom_apps_runtime::read_plane::recorder::MAX_RELATIONS;
 use oxy_custom_apps_runtime::read_plane::recorder::ReadRecorder;
-use oxy_server::custom_apps_functions_door::custom_apps_functions::host::read_invalidate::{
+use oxy_server::custom_apps_host_door::host::read_invalidate::{
     FUNCTION_SOURCE, WriteSite, project_wide, written_by,
 };
-use oxy_server::custom_apps_functions_door::custom_apps_functions::host::read_record::{
+use oxy_server::custom_apps_host_door::host::read_record::{
     CatalogFor, LAKE_HOME, ROLLUP_TTL_SECS, ReadSite, rollup_read, sql_read, vet,
 };
-use oxy_server::custom_apps_functions_door::custom_apps_functions::host::relation_catalog::{
+use oxy_server::custom_apps_host_door::host::relation_catalog::{
     OLTP_CATALOG_SQL, RelationCatalog, RelationFacts, app_lake_scope,
 };
-use oxy_server::custom_apps_functions_door::custom_apps_functions::host::{
+use oxy_server::custom_apps_host_door::host::{
     FunctionCapabilities, ProjectFunctionHost, into_arc,
 };
 use oxy_shared::read_plane::{

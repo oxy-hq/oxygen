@@ -6,7 +6,7 @@
 //! `oxy_changes.actor`, `oxy_changes.invocation` and `oxy_changes.provenance`.
 //! The host sets them at the start of every production `ctx.oltp` transaction
 //! of an app whose build declares a table under `oltpChanges`
-//! (`custom_apps_functions::host::oltp_sign`), and of each migration file such
+//! (`oxy_custom_apps_host::host::oltp_sign`), and of each migration file such
 //! an app applies to production (`custom_apps_migrations::apply`): it reads
 //! the transaction id ([`TXID_SQL`]), then sets the three ([`SIGN_SQL`]), the
 //! way `PUBLISH_WITH_INVOKER_SQL` sets a publish's invoker

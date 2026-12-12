@@ -249,6 +249,12 @@ t2 = [
   # all wired by oxy-server; it reaches notifications through their
   # AppNotifications driver port (oxy-notifications-contracts).
   "oxy-api-custom-apps-functions",
+  # oxy-custom-apps-host (custom-apps functions split F5): the function host,
+  # the ctx.* bindings and ProjectFunctionHostFactory, cut out of
+  # oxy-api-custom-apps-functions. No routes: it implements the FunctionHost and
+  # FunctionHostFactory ports (oxy-custom-apps-runtime) that oxy-server wires
+  # into the functions surface, so it names no other adapter.
+  "oxy-custom-apps-host",
   # oxy-custom-apps-isolate (custom-apps functions split F4): the V8 isolates,
   # the decision isolate and admission, cut out of oxy-api-custom-apps-functions.
   # No routes: an adapter that implements the IsolateEngine port
@@ -338,7 +344,7 @@ analytics     = ["agentic-analytics", "oxy-api-eval"]
 automation    = ["agentic-automation", "oxy-api-automations"]
 billing       = ["oxy-usage-report", "oxy-api-billing"]
 cameras       = ["oxy-cameras", "oxy-api-cameras"]
-custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-environments", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data", "oxy-api-custom-apps-serve", "oxy-api-custom-apps-functions", "oxy-custom-apps-isolate", "oxy-custom-apps-seed", "oxy-api-custom-apps-launcher", "oxy-api-custom-apps-operate"]
+custom-apps   = ["oxy-custom-apps", "oxy-custom-apps-data", "oxy-custom-apps-runtime", "oxy-api-custom-apps", "oxy-api-custom-apps-agent", "oxy-api-custom-apps-build-checks", "oxy-api-custom-apps-environments", "oxy-api-custom-apps-publish", "oxy-api-custom-apps-data", "oxy-api-custom-apps-serve", "oxy-api-custom-apps-functions", "oxy-custom-apps-host", "oxy-custom-apps-isolate", "oxy-custom-apps-seed", "oxy-api-custom-apps-launcher", "oxy-api-custom-apps-operate"]
 data-plane    = ["oxy-api-data-plane"]
 decision      = ["oxy-decision", "oxy-api-decision"]
 documents     = ["oxy-api-documents"]

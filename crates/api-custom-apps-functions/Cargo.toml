@@ -5,7 +5,7 @@ authors.workspace = true
 # Editing this crate re-runs oxy-route-catalog's build script (it watches this
 # tree; see crates/route-catalog/build_route_catalog.rs) and rebuilds only
 # oxy-server, which mounts it.
-description = "Custom Apps functions surface: the Oxy Functions host, the invocation pipeline, the queued function job, the read plane's result cache, the failure pages and the provider webhooks — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C8). The V8 isolates are oxy-custom-apps-isolate's (split F4)"
+description = "Custom Apps functions surface: the invocation pipeline, the queued function job, the read plane's result cache, the failure pages and the provider webhooks — a sibling of oxy-api-custom-apps mounted by oxy-server (custom-apps split C8). The V8 isolates are oxy-custom-apps-isolate's (split F4) and the function host oxy-custom-apps-host's (split F5): this crate reaches both through ports oxy-server wires"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -18,18 +18,11 @@ edition.workspace = true
 # `AppDataStores` and `InboxWriter` (C8-prep).
 [dependencies]
 oxy-custom-apps = { workspace = true }          # the serve resolver, gate, build store, caches, call trace store, storage
-oxy-custom-apps-contracts = { workspace = true }  # the call trace's records and statuses
 oxy-custom-apps-data = { workspace = true }     # app events (`AppEventsHost`), the OLTP change stream's provenance and marks
 oxy-custom-apps-runtime = { workspace = true }  # the environment policy, failure classification, log line, tail, FunctionRuns
 oxy-surface-core = { workspace = true }         # the agent-token body, the function and decision seams
-# ctx.notify's driver port (`AppNotifications`), the kind catalogue and the
-# notify input: the notifications vocabulary (notifications contracts PR3).
-# Never oxy-notifications itself: a surface reaches another domain through
-# its driver port, and oxy-server wires the one implementation.
-oxy-notifications-contracts = { workspace = true }
 oxy-host-dispatch = { workspace = true }        # the console base URL, the pin gate's refusal body
 oxy-feature-flags = { workspace = true }        # `ctx.events.publish` asks the org's `app_events` flag first
-oxy-decision-wire = { workspace = true }        # the backtest window `ctx.math` reads
 oxy-config = { workspace = true }               # the workspace ports (`FunctionProjectContext::workspace`)
 oxy-authn = { workspace = true }
 oxy-platform = { workspace = true }             # the master key, ProcessPlatformDb
@@ -38,28 +31,13 @@ oxy-observability = { workspace = true }        # a function invocation's wide e
 oxy-access = { workspace = true }               # Caller, the enforcer
 oxy-http = { workspace = true }
 oxy-shared = { workspace = true }               # RouteRoleDecl, the request id, the pin scope
-oxy-sql-rules = { workspace = true }            # the read plane's table reads and write classes
 oxy-telemetry = { workspace = true }
 oxy-compile = { workspace = true }              # a staging pin's servability
 oxy-oltp = { workspace = true }
 oxy-slack-client = { workspace = true }         # the failure page's Slack post
-oxy-airlayer-compat = { workspace = true }
 entity = { workspace = true }
 agentic-core = { workspace = true }
 agentic-runtime = { workspace = true }
-agentic-connector = { workspace = true, features = [
-    "duckdb",
-    "postgres",
-    "clickhouse",
-    "snowflake",
-    "bigquery",
-    "mysql",
-    "domo",
-    "write-hold",
-    "json-rows",
-] }
-# `tenant`: the platform's own Airhouse clients.
-airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry", "tenant"] }
 
 axum = { workspace = true }
 async-trait = { workspace = true }
@@ -71,27 +49,28 @@ hex = { workspace = true }
 hmac = { workspace = true }
 lru = { workspace = true }
 parking_lot = { workspace = true }
-reqwest = { workspace = true, features = ["stream", "form", "query", "json"] }
 sea-orm = { workspace = true }
 sentry = { workspace = true }
-serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
-sqlparser = { workspace = true, features = ["visitor"] }
-thiserror = { workspace = true }
 tokio = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
-urlencoding = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../workspace-hack" }
 
 [dev-dependencies]
-# The host's tests classify its refusals as the broker does
-# (`host_call_attrs`, the isolate's since custom-apps functions split F4). Never
-# a normal dependency: the surface reaches the isolate only through the
-# `IsolateEngine` port oxy-server wires.
-oxy-custom-apps-isolate = { workspace = true }
+# The host's own types its integration cases name (`HostPorts`, the org
+# directory; custom-apps functions split F5). Never a normal dependency: the
+# surface builds a run's host through the `FunctionHostFactory` port oxy-server
+# wires.
+oxy-custom-apps-host = { workspace = true }
+# The integration group's DuckDB connector and semantic layer
+# (`staging_airhouse_sibling`), which the host used to bring in.
+agentic-connector = { workspace = true, features = ["duckdb"] }
+oxy-airlayer-compat = { workspace = true }
+# `tenant`: the platform's own Airhouse clients, which unit tests reach.
+airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry", "tenant"] }
 # `usage_fixtures`: an in-memory stand-in for a workspace's Airhouse.
 oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
 oxy-surface-core = { workspace = true, features = ["test-fixtures"] }

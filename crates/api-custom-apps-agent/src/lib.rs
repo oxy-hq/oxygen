@@ -101,7 +101,7 @@ pub struct CustomAppsAgentState {
     /// The kernel's org-membership port the viewer's reach is asked through
     /// (`/semantic-query`'s reach scope).
     pub tenancy: Arc<dyn TenancyMembership>,
-    /// The one `app.staging.held` writer (`oxy_api_custom_apps_functions::staging_held`),
+    /// The one `app.staging.held` writer (`oxy_custom_apps_host::staging_held`),
     /// which a held ask's statements and a held or preview automation start
     /// are recorded through. Required: a router built without it does not
     /// compile.

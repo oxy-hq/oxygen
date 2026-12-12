@@ -199,6 +199,10 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // staff OLTP and Airhouse sections followed from `../tenancy/api/src/
         // admin`. The client above stays scanned: the handlers call it.
         "../api-data-plane/src",
+        // The function host, cut out of the functions surface (custom-apps
+        // functions split F5): it mounts no route, but every `ctx.*` op a
+        // mounted `/fn` call makes runs in it, so it stays scanned as it was.
+        "../custom-apps/host/src",
         // Declared FleetOk wholesale by the `/admin` wildcard in global.rs, so a
         // route added under one inherits FleetOk without anyone deciding. Measured
         // diskless when those declarations were written; the reconcile config

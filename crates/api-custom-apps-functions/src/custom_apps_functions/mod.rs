@@ -20,9 +20,6 @@
 mod agent_gate;
 /// Whether a person may open an app, as `ctx.apps.call` and a send's delivery ask it.
 pub(crate) mod app_call_access;
-/// Drift guard: `oxyc`'s copy of the capability gates
-/// (`sdk/cli/src/publish/capabilities.ts`) names exactly the fields of
-/// `FunctionCapabilities`. Text scans of `host.rs` and the TypeScript.
 /// `x-oxy-live-build` on every `/fn` answer, and `409 ClientBuildStale` for a
 /// stale page's call to a function the live build lacks.
 mod build_handshake;
@@ -38,15 +35,10 @@ mod ctx_shapes;
 /// The promote checks' check-run port adapter, and the function-runs port's,
 /// which `oxy-server` wires.
 pub use check_run::{QueuedFunctionRuns, StagingCheckRuns};
-#[cfg(test)]
-mod cli_capabilities_drift;
 // Settles a route invocation as `cancelled` when its caller hangs up mid-run.
 /// The capacity `ctx.apps.call` takes for a callee: nested pools and the chain's budget.
 pub(crate) mod call_limits;
 mod client_gone;
-/// The audit record for every data-plane write a function makes (session
-/// tag, statement trailer, `audit_events` row).
-pub(crate) mod data_audit;
 /// `ctx.env` per (project, app, environment, shared keys), validated by one
 /// stamp read over the app's secret rows in place of listing and fetching
 /// each secret on every run. The secrets write path invalidates it.
@@ -63,15 +55,6 @@ mod failure_page;
 /// The `app_functions` row by `(app, build, function)`: written once when the
 /// build is created and never rewritten, so an entry never goes stale.
 mod function_cache;
-pub mod host;
-/// Renders `host-contract.gen.ts` (the op list, gates, limits and dialect facts
-/// the SDK and `oxyc` copy) from the host's compiled values and fails when the
-/// committed file is stale.
-/// The policy it reads is `oxy_custom_apps_runtime::env_policy` (custom-apps split B2b).
-#[cfg(test)]
-mod host_contract_gen;
-/// The ports every function host carries (`host::HostPorts`).
-mod host_ports;
 /// This run's lines to a live tail of its environment (`oxy_custom_apps_runtime::tail`).
 mod live_tail;
 /// What a function's `oxy-app.json` entry declares, as the host reads it.
@@ -101,18 +84,6 @@ pub mod run_hosts;
 /// The one place a run's `EnvPolicy` is assembled, for a route call and a
 /// queued run alike.
 mod run_policy;
-/// Drift guard: `@oxy-hq/sdk/testing`'s copy of the host's refusal words,
-/// absent globals and fetch rules (`sdk/typescript/src/testing/host-contract.ts`)
-/// says what the host says. Same shape as `cli_capabilities_drift`: text scans,
-/// no database.
-#[cfg(test)]
-mod sdk_testing_drift;
-/// Whether an invocation reads a branch, so may not start production work.
-mod staged_invocation;
-/// Per-invocation registry of open `ctx.tx()` transactions.
-mod tx;
-/// Which warehouses `ctx.warehouse.upsert` can reach, refused by name.
-mod upsert_support;
 
 pub(crate) use check_run::QueuedBy;
 

@@ -9,7 +9,7 @@
 //! - [`custom_app_hub`], bound onto a background function job (`app_function_executor`);
 //! - the isolate thread, host-call tasks and `spawn_blocking` closures, which
 //!   carry `Hub::current()` across explicitly (`oxy_custom_apps_isolate::runtime`,
-//!   `custom_apps_functions::host`);
+//!   `oxy_custom_apps_host::host`);
 //! - every request-scoped spawn inside the agentic crates, which goes through
 //!   `agentic_core::hub_task` (`spawn_with_hub`, `spawn_blocking_with_hub`,
 //!   `bind_current_hub`) and so carries whatever hub the handler bound without

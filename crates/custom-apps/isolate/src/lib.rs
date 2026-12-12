@@ -13,7 +13,10 @@
 /// decision module's batched named exports.
 pub mod decision;
 /// What a host op may say about itself on the platform trace (shape, never
-/// payload) — the helpers behind `runtime`'s per-op spans.
+/// payload) — the helpers behind `runtime`'s per-op spans. Its classifier
+/// (`classify_host_error_for`, `counts_toward_paging`) is public: the function
+/// host's refusal tests check their words against it (custom-apps functions
+/// split F5, a dev-dependency).
 pub mod host_call_attrs;
 /// The kind-first `error.type` of a failed host call, over `host_call_attrs`'s
 /// text classification.
@@ -24,6 +27,3 @@ pub mod limits;
 /// How one run ended (`RunOutcome`), settled from the isolate's result.
 mod run_outcome;
 pub mod runtime;
-/// Every gate of the real `FunctionCapabilities` open, for the test doubles.
-#[cfg(test)]
-mod test_grants;

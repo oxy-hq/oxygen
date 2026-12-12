@@ -32,9 +32,7 @@ pub(super) fn classify_host_error_typed(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use oxy_api_custom_apps_functions::custom_apps_functions::host::{
-        FunctionCapabilities, WriterCapability,
-    };
+    use oxy_custom_apps_host::host::{FunctionCapabilities, WriterCapability};
     use oxy_custom_apps_runtime::env_policy::{EnvPolicy, HostOp};
     use oxy_custom_apps_runtime::host_error::PolicyErrors;
 

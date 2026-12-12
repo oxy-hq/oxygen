@@ -1,12 +1,12 @@
 //! `oxy-api-custom-apps-functions`' port
-//! [`SandboxCompanies`](oxy_api_custom_apps_functions::custom_apps_functions::host::SandboxCompanies)
+//! [`SandboxCompanies`](oxy_custom_apps_host::host::SandboxCompanies)
 //! over the previews registry: the QuickBooks sandbox companies a
 //! provider-sandbox `ctx.fetch` may reach are the realm ids of the workspace's
 //! registered preview sources (`oxy_previews::sources`).
 
 use std::sync::Arc;
 
-use oxy_api_custom_apps_functions::custom_apps_functions::host::SandboxCompanies;
+use oxy_custom_apps_host::host::SandboxCompanies;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 

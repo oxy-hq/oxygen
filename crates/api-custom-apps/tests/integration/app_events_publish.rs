@@ -35,7 +35,7 @@ use oxy_oltp::entity::tenants::{self as oltp_tenants, Entity as OltpTenants};
 use oxy_oltp::events::{self as outbox, OutboxRow};
 use oxy_oltp::resolver::resolve_writer_connection_for_org;
 use oxy_server::custom_apps_data_door::app_events::relay::{RELAY_KIND, RelayStats, relay_once};
-use oxy_server::custom_apps_functions_door::custom_apps_functions::host::{
+use oxy_server::custom_apps_host_door::host::{
     FunctionCapabilities, ProjectFunctionHost, WriterCapability, into_arc,
 };
 use oxy_server::custom_apps_publish_door::custom_apps_publish::{OrgRef, PublishInput};

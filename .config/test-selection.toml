@@ -69,18 +69,27 @@ globs = ["crates/api-custom-apps-serve/src/client/**"]
 mark-changed = ["oxy-custom-apps-seed", "oxy-route-catalog", "oxy-api-previews"]
 post-rule = "skip-rules"
 
-# The functions surface's drift tests (`sdk_testing_drift`) include_str! three
-# of the isolate's files, which left that crate for oxy-custom-apps-isolate with
-# custom-apps functions split F4. The surface takes the isolate only as a
-# dev-dependency, for other tests; this rule does not lean on that edge.
+# The function host's drift tests (`sdk_testing_drift`) include_str! three of
+# the isolate's files (custom-apps functions splits F4 and F5). The host takes
+# the isolate only as a dev-dependency, so say it here. `skip-rules`: the files'
+# own package (the isolate) is still marked, and no later rule matches them.
 [[determinator.path-rule]]
 globs = [
   "crates/custom-apps/isolate/src/runtime.rs",
   "crates/custom-apps/isolate/src/runtime/bootstrap.js",
   "crates/custom-apps/isolate/src/host_call_attrs.rs",
 ]
-mark-changed = ["oxy-api-custom-apps-functions"]
+mark-changed = ["oxy-custom-apps-host"]
 post-rule = "skip-rules"
+
+# The isolate's `host_call_attrs_tests` scan the typed labels the notifications
+# surface and core write (`HOST_SOURCES`), and depend on neither crate. Before
+# the api* rule below, which stops the rules after it; `fallthrough`, so that
+# rule's readers and the files' own package are still marked.
+[[determinator.path-rule]]
+globs = ["crates/notifications/api/src/**", "crates/notifications/core/src/**"]
+mark-changed = ["oxy-custom-apps-isolate"]
+post-rule = "fallthrough"
 
 # oxy-route-catalog's build script reads every api-* crate's routes (it depends
 # normally only on oxy-surface-core, so nothing else marks it), and
@@ -138,13 +147,14 @@ post-rule = "skip-rules"
 
 # ── Files outside any package ────────────────────────────────────────────────
 
-# api-custom-apps include_str!s the create-oxy-app templates; the functions
-# surface the TS SDK contracts it checks for drift (`sdk_testing_drift`,
-# `cli_capabilities_drift`, `host_contract_gen`; custom-apps split C8);
-# oxy-custom-apps embeds the templates (`app_templates`, domain CA3).
+# api-custom-apps include_str!s the create-oxy-app templates; the function host
+# the TS SDK contracts it checks for drift (`sdk_testing_drift`,
+# `cli_capabilities_drift`, `host_contract_gen`; custom-apps split C8, in the
+# host's own crate since functions split F5); oxy-custom-apps embeds the
+# templates (`app_templates`, domain CA3).
 [[determinator.path-rule]]
 globs = ["sdk/**"]
-mark-changed = ["oxy-api-custom-apps", "oxy-api-custom-apps-functions", "oxy-custom-apps"]
+mark-changed = ["oxy-api-custom-apps", "oxy-custom-apps-host", "oxy-custom-apps"]
 
 # web-app is the `oxy-web` package (changelog only), but its built dist/ is
 # embedded into oxy-server by include_dir! (`static_assets`), so a frontend

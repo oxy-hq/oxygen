@@ -1,10 +1,12 @@
 //! The Oxy Functions surface (custom-apps split C8, out of
-//! `oxy-api-custom-apps`' `functions` group): the function host, the pipeline
-//! every invocation walks, the job that runs a queued function, the read
-//! plane's result cache, the failure pages, and the provider webhooks that
-//! queue a run. The V8 isolates (the function runtime, the decision isolate,
-//! admission) are `oxy-custom-apps-isolate`'s since custom-apps functions split
-//! F4; this crate reaches them only through the `IsolateEngine` port.
+//! `oxy-api-custom-apps`' `functions` group): the pipeline every invocation
+//! walks, the job that runs a queued function, the read plane's result cache,
+//! the failure pages, and the provider webhooks that queue a run. The V8
+//! isolates (the function runtime, the decision isolate, admission) are
+//! `oxy-custom-apps-isolate`'s since custom-apps functions split F4, and the
+//! function host (the `ctx.*` bindings) `oxy-custom-apps-host`'s since F5: this
+//! crate reaches them only through the `IsolateEngine` and
+//! `FunctionHostFactory` ports.
 //!
 //! A sibling surface of `oxy-api-custom-apps`: it names neither that crate
 //! nor any other `oxy-api-custom-apps-*` surface, and none of them names it.
@@ -21,10 +23,7 @@
 //!   (`AppDataStores`, an `InboxWriter`; custom-apps split C8-prep), whose
 //!   adapters `oxy-server` builds: the data stores over
 //!   [`custom_apps_functions::oltp_connection`], the inbox over
-//!   `oxy-api-notifications`' own writer;
-//! - `ctx.notify` and an app's audience go through notifications'
-//!   `AppNotifications` driver port, which `oxy-server` wires into the
-//!   host's `HostPorts` (notifications contracts PR3).
+//!   `oxy-api-notifications`' own writer.
 
 // The function futures exceed the default type-layout query depth of 128, as
 // they did in `oxy-api-custom-apps`.
@@ -45,29 +44,15 @@ pub mod custom_apps_functions;
 /// A function invocation's wide event and its kept log lines (out of the
 /// `usage` group with custom-apps split C8-prep: the host is its one caller).
 pub(crate) mod custom_apps_telemetry;
-// The production `FunctionProjectContext` and `FunctionQueryExecutor` are
-// `oxy-server`'s (`surface_contexts::custom_apps`, domain S3-7).
-/// The org directory `ctx.org.*` reads (out of the `serve` group with
-/// custom-apps split B5: the host is its one caller).
-pub mod org_directory;
-/// The one `app.staging.held` writer: the function host's held log, and the
-/// agent piece through the `HeldLog` port (out of the `environments` group
-/// with custom-apps split C6-prep).
-pub mod staging_held;
 /// The provider webhooks that queue a function run (out of the `events` group
 /// with custom-apps split C5-prep: they read the function's webhook contract
 /// and enqueue through `FunctionRuns`, nothing of app events).
 pub mod webhooks;
-/// The audit entries a custom app's writes and held calls are recorded as
-/// (out of the `serve` group with custom-apps split B5).
-pub mod write_record_audit;
 
-/// The deployment's master key, which seals secrets at rest and from which
-/// the provenance MACs' per-org keys derive (`oxy_custom_apps_data::events::
-/// provenance`, `oltp_changes::provenance`): read here and handed to them, so
-/// the domain names no platform crate (domain CA7). The function host is its
-/// one reader (`ctx.events` publish, `ctx.oltp` signing, the read plane's
-/// etags), so it sits in this group since custom-apps split C8-prep.
+/// The deployment's master key, from which the read plane's etag key derives
+/// (`custom_apps_functions::read_plane::etag`). The function host reads its
+/// own (`oxy-custom-apps-host`, custom-apps functions split F5) for
+/// `ctx.events` publish and `ctx.oltp` signing.
 pub(crate) fn master_key() -> [u8; 32] {
     oxy_platform::secrets::get_encryption_key()
 }

@@ -431,7 +431,7 @@ impl FunctionCapabilities {
 
     /// Every gate open, for a test double that stands in for a manifest
     /// declaring everything.
-    #[cfg(test)]
+    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn granting_everything() -> Self {
         Self {
             secrets_write: true,

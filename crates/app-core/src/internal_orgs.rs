@@ -5,7 +5,7 @@
 //! Configuration, not an `oxy-authz` ring: what being internal grants is
 //! decided by each consumer, and whoever can publish into, or open apps in, an
 //! internal org inherits it. The first consumer is `ctx.platform.facts()`
-//! (`oxy-app`, `custom_apps_functions/host/platform_facts`): an app in an
+//! (`oxy-app`, then `oxy-custom-apps-host`'s `host/platform_facts`): an app in an
 //! internal org may read ids and counts about every org, members of an internal
 //! org count as staff there, and the facts mark these orgs `internal`.
 

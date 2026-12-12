@@ -3,9 +3,27 @@
 //! Read by the host factory from what the surface hands it
 //! (custom-apps functions split F3).
 
-use crate::custom_apps_functions::host;
-pub(super) use crate::custom_apps_functions::manifest_entry::FunctionManifestEntry;
-use crate::custom_apps_functions::manifest_entry::ManifestEntryExt;
+use oxy_access::platform_access::PlatformActionSpecs;
+
+use crate::host;
+
+/// The entry the host parses: the runtime's struct with the `oxygen` block
+/// typed as `oxy_access`'s platform action specs, so it accepts and rejects
+/// what the surface's own reading of it does (functions split F5: the
+/// surface's `manifest_entry` names the same type).
+pub(super) type FunctionManifestEntry =
+    oxy_custom_apps_runtime::function_manifest::FunctionManifestEntry<PlatformActionSpecs>;
+
+/// The platform actions this function asks for (fail-closed: nothing unless a
+/// block names exactly what it asks). An org admin's approval is the host's
+/// second gate.
+fn platform_actions(entry: &FunctionManifestEntry) -> Vec<oxy_authz::Action> {
+    entry
+        .oxygen
+        .as_ref()
+        .map(PlatformActionSpecs::actions)
+        .unwrap_or_default()
+}
 
 /// Platform ceiling for a per-function `ctx.fetch` response cap. Ops-tunable
 /// so a tenant with unusually large source documents can be accommodated
@@ -101,12 +119,9 @@ fn declared_capabilities(
         org_read: entry.org_read(),
         platform_facts: entry.platform_facts(),
         decisions: entry.decisions(),
-        frontline_devices: entry
-            .platform_actions()
+        frontline_devices: platform_actions(entry)
             .contains(&oxy_authz::Action::FrontlineDeviceManage),
-        source_uploads: entry
-            .platform_actions()
-            .contains(&oxy_authz::Action::SourceUploadReport),
+        source_uploads: platform_actions(entry).contains(&oxy_authz::Action::SourceUploadReport),
         source_upload_pipelines: entry
             .oxygen
             .as_ref()

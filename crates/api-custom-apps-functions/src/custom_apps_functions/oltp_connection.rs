@@ -1,6 +1,7 @@
 //! The `ctx.oltp` home a function run is admitted to, as the console's
 //! app-data browser reads it ([`admitted_home`]). The connection to that home
-//! is the host's (`host::writer_connection`, previews P4b).
+//! is the host's (`oxy_custom_apps_host::host::writer_connection`, previews
+//! P4b).
 
 use sea_orm::DatabaseConnection;
 

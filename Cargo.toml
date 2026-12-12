@@ -36,6 +36,7 @@ members = [
   "crates/custom-apps/contracts",
   "crates/custom-apps/core-data",
   "crates/custom-apps/core-runtime",
+  "crates/custom-apps/host",
   "crates/custom-apps/isolate",
   "crates/custom-apps-seed",
   "crates/api-airway",
@@ -172,6 +173,7 @@ oxy-custom-apps = { path = "crates/custom-apps/core" }
 oxy-custom-apps-contracts = { path = "crates/custom-apps/contracts" }
 oxy-custom-apps-data = { path = "crates/custom-apps/core-data" }
 oxy-custom-apps-runtime = { path = "crates/custom-apps/core-runtime" }
+oxy-custom-apps-host = { path = "crates/custom-apps/host" }
 oxy-custom-apps-isolate = { path = "crates/custom-apps/isolate" }
 oxy-authz = { path = "crates/authz" }
 oxy-access = { path = "crates/server-authz" }

@@ -1,0 +1,96 @@
+[package]
+name = "oxy-custom-apps-host"
+version.workspace = true
+authors.workspace = true
+description = "Custom Apps function host: the ctx.* bindings an Oxy Function's isolate calls (query, fetch, oltp, airhouse, events, notify, apps, org, platform facts), the data-plane audit, and ProjectFunctionHostFactory, the one implementation of the FunctionHostFactory port. An adapter with no routes, cut out of oxy-api-custom-apps-functions (custom-apps functions split F5)"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# Cut out of oxy-api-custom-apps-functions (custom-apps functions split F5). An
+# adapter (T2): it implements `FunctionHostFactory` and `FunctionHost`, ports in
+# oxy-custom-apps-runtime (T1), over the custom-app cores and the T1 clients the
+# ctx.* ops reach. It names no other adapter: the surface reaches it through
+# `FunctionHostFactory`, the isolate through `FunctionHost`, the agent piece
+# through `HeldLog`, the console through `AppDataStores`; oxy-server (T3) builds
+# it and wires all four.
+[features]
+# `FunctionCapabilities::granting_everything`, for the fake hosts other crates'
+# unit tests build (the isolate's runtime and decision tests).
+test-fixtures = []
+
+[dependencies]
+oxy-custom-apps = { workspace = true }          # the serve resolver, build store, write record, storage, usage reads
+oxy-custom-apps-data = { workspace = true }     # app events (`AppEventsHost`), the OLTP change stream's provenance and marks
+oxy-custom-apps-runtime = { workspace = true }  # the function ABI, the environment policy, FunctionHostFactory
+oxy-surface-core = { workspace = true }         # the function seams, reach, the internal orgs
+# ctx.notify's driver port (`AppNotifications`), the kind catalogue and the
+# notify input: the notifications vocabulary (notifications contracts PR3).
+oxy-notifications-contracts = { workspace = true }
+oxy-feature-flags = { workspace = true }        # `ctx.events.publish` asks the org's `app_events` flag first
+oxy-decision-wire = { workspace = true }        # `ctx.math`'s columnar wire
+oxy-config = { workspace = true }               # the workspace ports (`FunctionProjectContext::workspace`)
+oxy-authn = { workspace = true }
+oxy-platform = { workspace = true }             # the master key
+oxy-authz = { workspace = true }
+oxy-access = { workspace = true }               # the platform action specs, the enforcer
+oxy-http = { workspace = true }                 # `ctx.fetch`'s public-only resolver
+oxy-shared = { workspace = true }
+oxy-sql-rules = { workspace = true }            # the write classes a statement is judged by
+oxy-telemetry = { workspace = true }            # the trace ids an outbound fetch carries
+oxy-oltp = { workspace = true }
+oxy-airlayer-compat = { workspace = true }
+entity = { workspace = true }
+agentic-core = { workspace = true }
+agentic-runtime = { workspace = true }
+agentic-connector = { workspace = true, features = [
+    "duckdb",
+    "postgres",
+    "clickhouse",
+    "snowflake",
+    "bigquery",
+    "mysql",
+    "domo",
+    "write-hold",
+    "json-rows",
+] }
+# `tenant`: the platform's own Airhouse clients.
+airhouse = { workspace = true, features = ["admin", "sql-rules", "preview-sql", "preview-registry", "tenant"] }
+
+async-trait = { workspace = true }
+base64 = { workspace = true, features = ["std"] }
+chrono = { workspace = true }
+hex = { workspace = true }
+parking_lot = { workspace = true }
+reqwest = { workspace = true, features = ["stream", "form", "query", "json"] }
+sea-orm = { workspace = true }
+sentry = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlparser = { workspace = true, features = ["visitor"] }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+tracing = { workspace = true }
+urlencoding = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+# `usage_fixtures`: an in-memory stand-in for a workspace's Airhouse.
+oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
+oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
+# The host-call classifier its refusal tests check their words against
+# (`host_call_attrs`), which the isolate owns (custom-apps functions split F4).
+# Tests only: the host reaches the isolate through no port and never names it.
+oxy-custom-apps-isolate = { workspace = true }
+agentic-pipeline = { workspace = true }
+duckdb = { workspace = true }
+futures = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["test-util"] }
+tokio-postgres = { workspace = true }
+wiremock = { workspace = true }
+
+[lints]
+workspace = true

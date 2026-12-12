@@ -11,11 +11,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use entity::prelude::AuditEvents;
 use entity::{app_builds, apps, audit_events, organizations, users, workspaces};
-use oxy_api_custom_apps_functions::custom_apps_functions::host::{
-    FunctionCapabilities, ProjectFunctionHost, into_arc,
-};
 use oxy_authn::token::app_access::ApprovedAction;
 use oxy_authz::Action;
+use oxy_custom_apps_host::host::{FunctionCapabilities, ProjectFunctionHost, into_arc};
 use oxy_custom_apps_runtime::env_policy::HostOp;
 use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
 use oxy_custom_apps_runtime::function_host::FunctionHost;

@@ -59,9 +59,7 @@ impl ProjectFunctionHost {
     /// `ctx.oltp` transaction commits: a no-op unless the build declares
     /// tables, the run is production's and the org has the flag. An error is a
     /// platform error: the caller drops the transaction, which rolls it back.
-    pub(in crate::custom_apps_functions::host) async fn nudge_oltp_changes(
-        &self,
-    ) -> Result<(), String> {
+    pub(in crate::host) async fn nudge_oltp_changes(&self) -> Result<(), String> {
         if !signs(self.caps.oltp_changes, &self.policy)
             || !oxy_custom_apps_data::oltp_changes::enabled_for(
                 oxy_feature_flags::port(),
@@ -91,10 +89,7 @@ impl ProjectFunctionHost {
     /// nudge again, bypassing the debounce, so the relay sees the commit that
     /// landed after the first nudge. Best effort: the data is committed, so a
     /// failure is logged, never raised to the app.
-    pub(in crate::custom_apps_functions::host) async fn nudge_after_slow_commit(
-        &self,
-        took: Duration,
-    ) {
+    pub(in crate::host) async fn nudge_after_slow_commit(&self, took: Duration) {
         if !renudges_after(took)
             || !signs(self.caps.oltp_changes, &self.policy)
             || !oxy_custom_apps_data::oltp_changes::enabled_for(
@@ -122,10 +117,7 @@ impl ProjectFunctionHost {
     /// [`Self::nudge_oltp_changes`] for the commit of `ctx.oltp.tx` handle
     /// `id`, and only for an OLTP handle. A failed nudge forgets the handle,
     /// which the caller then drops. `true` for an OLTP handle.
-    pub(in crate::custom_apps_functions::host) async fn nudge_before_tx_commit(
-        &self,
-        id: u64,
-    ) -> Result<bool, String> {
+    pub(in crate::host) async fn nudge_before_tx_commit(&self, id: u64) -> Result<bool, String> {
         let plane = self.tx_writes.lock().await.get(&id).map(|a| a.plane);
         if plane != Some("oltp") {
             return Ok(false);

@@ -7,6 +7,9 @@
 //! `oxy-api-custom-apps`' group, which reaches this crate through `oxy-server`'s
 //! door (`oxy_server::custom_apps_functions_door`), never a dependency.
 //!
+//! The host's own cases stay here too (custom-apps functions split F5, decision
+//! D5): they name `oxy-custom-apps-host` through a dev-dependency.
+//!
 //! | Module | Proves |
 //! | ------ | ------ |
 //! | `platform_facts` | `build_platform_facts` (the data behind `ctx.platform.facts()`): staff count in the totals and in no `*People` count; `lastActivityAt` moves only on a customer's own activity (never staff, an unattended run or a thread nobody owns) and is null past its 180-day horizon; staging views, invocations and promotes count nowhere; `weekly` lines up with `weeks` (clamped to 1..=26), `last7d` is the rolling seven days; only an internal org (`OXY_INTERNAL_ORGS`) is `internal`; the host op's gate (capability, then the internal orgs) passes the staff org and refuses a customer's, in staging too, the reply is cached, and a database error reaches the function as `PlatformFactsUnavailable` with no Postgres text |
@@ -52,8 +55,7 @@ pub(crate) fn usage_sink() -> std::sync::Arc<dyn oxy_custom_apps::usage_airhouse
 /// The ports every function host carries, as production builds them
 /// (`oxy-server`'s `custom_apps_host_ports()`): the usage sink, app events,
 /// the sandbox branch homes, notifications and the registered sandbox companies.
-pub(crate) fn host_ports() -> oxy_api_custom_apps_functions::custom_apps_functions::host::HostPorts
-{
+pub(crate) fn host_ports() -> oxy_custom_apps_host::host::HostPorts {
     oxy_server::custom_apps_host_ports()
 }
 

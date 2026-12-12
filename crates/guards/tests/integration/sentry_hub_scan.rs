@@ -503,9 +503,37 @@ fn custom_app_sources(files: &mut Vec<PathBuf>) {
     for dir in crate::custom_apps::surface_src_dirs() {
         rust_files(&dir, files);
     }
+    // The function host, which mounts no route so is no surface on the list, but
+    // is the function runtime's other half: cut out of the functions surface in
+    // custom-apps functions split F5, and kept in scope by name
+    // ([`is_function_host`]).
+    rust_files(&crate::guards_root().join(FUNCTION_HOST_SRC), files);
     // The V8 isolates, which make a hub rather than inherit one: not a surface
     // (no routes), so named (custom-apps functions split F4).
     rust_files(&crate::guards_root().join(ISOLATE_SRC), files);
+}
+
+/// The function host's `src`, relative to this crate. Every file in it is in
+/// [`data_plane_scope`] by name, as it was under `custom_apps_functions/`.
+const FUNCTION_HOST_SRC: &str = "../custom-apps/host/src";
+
+/// Whether `label` (as [`server_sources`] labels a file) is the function host's:
+/// a neutral `@ca/<path>` that resolves into [`FUNCTION_HOST_SRC`], or its
+/// crate root, which is never neutral.
+fn is_function_host(label: &str) -> bool {
+    if label.starts_with(&format!("{FUNCTION_HOST_SRC}/")) {
+        return true;
+    }
+    // `find` answers under `crates/`, with no `..` in the path: compare there, since
+    // `Path::starts_with` matches components and `guards/..` is two of them.
+    let host_src = crate::guards_root()
+        .parent()
+        .expect("crates/guards has a parent")
+        .join("custom-apps/host/src");
+    label.starts_with(crate::custom_apps::NEUTRAL)
+        && crate::custom_apps::find(label)
+            .iter()
+            .any(|file| file.starts_with(&host_src))
 }
 
 /// `oxy-custom-apps-isolate`'s sources: the function runtime and the decision
@@ -721,6 +749,7 @@ fn data_plane_scope(entry_points: &[&str]) -> Vec<(String, String)> {
         .into_iter()
         .filter(|(relative, text)| {
             let always_scanned = is_function_runtime(relative)
+                || is_function_host(relative)
                 || relative == "@ca/app_function_executor.rs"
                 || relative == PROCEDURE_RUN_EXECUTOR
                 || relative == CUSTOM_APPS_PUBLISH
@@ -1001,6 +1030,10 @@ fn the_data_plane_scope_follows_every_gate_entry_point() {
                 .iter()
                 .any(|path| path.starts_with("@ca/custom_apps_functions/")),
             "the function runtime directory is kept in the scope by name but names no file"
+        );
+        assert!(
+            paths.iter().any(|path| path == "@ca/host.rs"),
+            "the function host is kept in the scope by name but names no file"
         );
         assert!(
             paths.iter().any(|path| path == "@ca/runtime/warm_pool.rs"),

@@ -40,13 +40,13 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use oxy_api_custom_apps_functions::custom_apps_functions::host;
 use oxy_api_custom_apps_functions::custom_apps_functions::oltp_connection::{
     self, AdmittedHomeError,
 };
 use oxy_api_custom_apps_operate::data::{AppDataStores, HomeReadError};
 use oxy_api_custom_apps_publish::custom_apps_seed_moves as seed_moves;
 use oxy_custom_apps::publisher::Publisher;
+use oxy_custom_apps_host::host;
 use oxy_custom_apps_runtime::env_policy::{EnvBranchHomes, OltpHome};
 use oxy_custom_apps_seed::{FixtureRelease, SeedMoves};
 use oxy_oltp::resolver::WriterConnection;

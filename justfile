@@ -211,7 +211,7 @@ gen-schemas:
 
 # Rewrite sdk/**/host-contract.gen.ts from the host's compiled values (the freshness test in bless mode).
 gen-host-contract:
-    BLESS_HOST_CONTRACT=1 {{lease}} cargo nextest run -p oxy-api-custom-apps-functions --lib -E 'test(host_contract_gen)'
+    BLESS_HOST_CONTRACT=1 {{lease}} cargo nextest run -p oxy-custom-apps-host --lib -E 'test(host_contract_gen)'
 
 # Mutation-test the Rust your branch changed: would any test fail if this code
 # were wrong? Changed lines only, in the crates of scripts/ci/mutants-scope.txt;

@@ -18,7 +18,7 @@ fn read_only_host() -> Arc<MockHost> {
     Arc::new(MockHost {
         caps: Some(FunctionCapabilities {
             read_only: true,
-            ..crate::test_grants::granting_everything()
+            ..FunctionCapabilities::granting_everything()
         }),
         recorder: Some(ReadRecorder::default()),
         ..Default::default()
@@ -147,7 +147,7 @@ async fn a_caught_failure_is_never_kept() {
     let host = Arc::new(MockHost {
         caps: Some(FunctionCapabilities {
             read_only: true,
-            ..crate::test_grants::granting_everything()
+            ..FunctionCapabilities::granting_everything()
         }),
         recorder: Some(ReadRecorder::default()),
         query_error: Some("bad request: no such column".into()),

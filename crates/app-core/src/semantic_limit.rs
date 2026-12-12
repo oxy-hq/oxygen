@@ -1,7 +1,7 @@
 //! The outer row ceiling every semantic answer is read through.
 //!
 //! One definition for the `/semantic-query` endpoint and the function host's
-//! rollup read (`custom_apps_functions::host::read_rollup`): "a function sees one
+//! rollup read (`oxy_custom_apps_host::host::read_rollup`): "a function sees one
 //! row ceiling however the question was answered" is only true while the two are
 //! the same code.
 
@@ -10,7 +10,7 @@
 /// without forcing airlayer to know about it.
 ///
 /// `pub(crate)` because a bundle's `ctx.semantic` reads its rollup through the
-/// identical wrap (`custom_apps_functions::host::read_rollup`), and "a function
+/// identical wrap (`oxy_custom_apps_host::host::read_rollup`), and "a function
 /// sees one row ceiling however the question was answered" is only true while
 /// the two are the same code.
 pub fn wrap_with_limit(sql: &str, max_rows: usize) -> String {

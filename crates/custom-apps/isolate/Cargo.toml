@@ -38,9 +38,10 @@ workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 # The real `FunctionCapabilities` the broker's gate tests run against, so they
-# assert the host's own refusal words (`test_grants`). Tests only: the isolate
+# assert the host's own refusal words, with every gate open through the host's
+# `test-fixtures` constructor (`granting_everything`). Tests only: the isolate
 # names the host through the `FunctionHost` port alone.
-oxy-api-custom-apps-functions = { path = "../../api-custom-apps-functions" }
+oxy-custom-apps-host = { path = "../host", features = ["test-fixtures"] }
 # `decision::seed`'s unit tests check the isolate's stream against the engine's.
 oxy-decision = { path = "../../decision/core" }
 tempfile = { workspace = true }

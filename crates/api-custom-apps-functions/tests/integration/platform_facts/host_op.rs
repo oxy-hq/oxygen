@@ -6,13 +6,9 @@
 use std::sync::Arc;
 
 use entity::organizations;
-use oxy_api_custom_apps_functions::custom_apps_functions::host::platform_facts::{
-    UNAVAILABLE, admit, cached_reply, load_reply,
-};
-use oxy_api_custom_apps_functions::custom_apps_functions::host::{
-    FunctionCapabilities, ProjectFunctionHost, into_arc,
-};
 use oxy_custom_apps::platform_facts::build_platform_facts;
+use oxy_custom_apps_host::host::platform_facts::{UNAVAILABLE, admit, cached_reply, load_reply};
+use oxy_custom_apps_host::host::{FunctionCapabilities, ProjectFunctionHost, into_arc};
 use oxy_custom_apps_runtime::env_policy::HostOp;
 use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
 use oxy_custom_apps_runtime::function_host::FunctionHost;
