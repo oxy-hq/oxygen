@@ -110,6 +110,7 @@ pub mod app_events;
 pub mod app_function_invocation_calls;
 pub mod app_function_invocations;
 pub mod app_functions;
+pub mod app_llm_usage_daily;
 pub mod app_members;
 pub mod app_platform_grants;
 pub mod app_publish_attempts;

@@ -35,11 +35,13 @@ pub enum Family {
     /// `ctx.oxygen.*` — the platform actions an org admin approved for the
     /// app (`oxy_authz::Action::APP_ACTIONS`), one sub-op per operation.
     Oxygen,
+    /// `ctx.llm.*` — one model call on the workspace's own model.
+    Llm,
 }
 
 /// Each family's wire name, in the enum's declaration order (indexed by its discriminant;
 /// `wire_names_follow_the_declaration_order` holds the two together).
-const FAMILY_WIRE: [&str; 19] = [
+const FAMILY_WIRE: [&str; 20] = [
     "query",
     "query_stream",
     "fetch",
@@ -59,6 +61,7 @@ const FAMILY_WIRE: [&str; 19] = [
     "events",
     "apps",
     "oxygen",
+    "llm",
 ];
 
 impl Family {
@@ -83,6 +86,7 @@ impl Family {
         Family::Events,
         Family::Apps,
         Family::Oxygen,
+        Family::Llm,
     ];
 
     /// The family's wire name: the head of each of its ops' names.
@@ -167,12 +171,14 @@ pub enum Capability {
     /// `"oxygen": { "sourceUploads": … }` — and an org admin's approval,
     /// which the host asks after this.
     SourceUploads,
+    /// `llm.enabled` — `ctx.llm.complete`.
+    Llm,
 }
 
 /// Each capability's `FunctionCapabilities` field, in the enum's declaration order
 /// (indexed by its discriminant; `host_fields_follow_the_declaration_order` holds the two
 /// together).
-const HOST_FIELD: [Option<&str>; 17] = [
+const HOST_FIELD: [Option<&str>; 18] = [
     None,
     Some("secrets_write"),
     Some("email_send"),
@@ -190,6 +196,7 @@ const HOST_FIELD: [Option<&str>; 17] = [
     Some("customer_warehouse_writes"),
     Some("frontline_devices"),
     Some("source_uploads"),
+    Some("llm"),
 ];
 
 impl Capability {
@@ -303,6 +310,7 @@ mod declaration_order {
             ),
             (Capability::FrontlineDevices, Some("frontline_devices")),
             (Capability::SourceUploads, Some("source_uploads")),
+            (Capability::Llm, Some("llm")),
         ];
         assert_eq!(expected.len(), HOST_FIELD.len());
         for (i, (c, field)) in expected.into_iter().enumerate() {

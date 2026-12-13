@@ -253,6 +253,10 @@ const TABLES: &[(&str, Placement)] = &[
         },
     ),
     ("app_functions", Control("functions per build")),
+    (
+        "app_llm_usage_daily",
+        Control("per-app daily model-call counts: ids, names and token counts, no content"),
+    ),
     ("app_members", Control("per-app membership")),
     (
         "app_platform_grants",

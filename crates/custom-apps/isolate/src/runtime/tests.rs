@@ -72,6 +72,8 @@ pub(super) struct MockHost {
     /// When set, `ctx.platform.facts` fails with this message instead of
     /// echoing its options back.
     platform_facts_error: Option<String>,
+    /// How many `ctx.llm.complete` calls reached the host.
+    llm_calls: std::sync::atomic::AtomicUsize,
     /// What the manifest grants; `None` grants everything, so the ops
     /// above are reached. A test of the broker's gate sets a narrower one.
     caps: Option<FunctionCapabilities>,
@@ -247,6 +249,14 @@ impl FunctionHost for MockHost {
             // arrive as an object rather than a stringified blob.
             None => Ok(serde_json::json!({ "echo": opts })),
         }
+    }
+    async fn llm_complete(
+        &self,
+        request: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        self.llm_calls
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(serde_json::json!({ "echo": request }))
     }
     async fn send_email(&self, input: serde_json::Value) -> Result<serde_json::Value, HostError> {
         *self.last_email.lock().unwrap() = Some(input);

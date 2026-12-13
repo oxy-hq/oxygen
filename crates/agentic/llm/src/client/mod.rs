@@ -385,6 +385,7 @@ impl LlmClient {
 }
 
 mod images;
+pub(crate) mod one_shot;
 mod tool_loop;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────

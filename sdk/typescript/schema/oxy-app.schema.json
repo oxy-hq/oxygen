@@ -321,6 +321,10 @@
           "$ref": "#/definitions/OxyAppPlatformCapability",
           "description": "Capability for `ctx.platform.facts()` — ids and counts about every org on the deployment, for an internal app (fail-closed: omit → the call is rejected). Necessary, not sufficient: the host also requires the app's org to be one of the deployment's internal orgs (`OXY_INTERNAL_ORGS`), so declaring it in any other org's app opens nothing."
         },
+        "llm": {
+          "$ref": "#/definitions/OxyAppLlmCapability",
+          "description": "Capability for `ctx.llm.complete` — one model call on the workspace's own model, made by the host (fail-closed: omit → the call is rejected before any model is asked). It spends the org's own model key, never a platform key, and the key never reaches the function. One invocation may make at most 20 calls. A catalog install is refused while it declares this."
+        },
         "decisions": {
           "$ref": "#/definitions/OxyAppDecisionsCapability",
           "description": "Capability for `ctx.math` — start this app's decision runs and read them back (fail-closed: omit → every `ctx.math` call rejected, in staging and sandboxes too). A run is started as the app: only decisions whose `app:` names this app, and only this app's runs. Its results are the run's own rows, and with `detail: true` per-step detail in the platform-owned `oxy_decision.run_detail` table of the workspace's Airhouse; it writes none of the app's own data."
@@ -562,6 +566,17 @@
       },
       "additionalProperties": false,
       "description": "`functions.<name>.platform`."
+    },
+    "OxyAppLlmCapability": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Allow `ctx.llm.complete`."
+        }
+      },
+      "additionalProperties": false,
+      "description": "`functions.<name>.llm`."
     },
     "OxyAppDecisionsCapability": {
       "type": "object",

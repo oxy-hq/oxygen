@@ -27,7 +27,8 @@ describe("the capability map and the generated host contract", () => {
       "calls",
       "customer_warehouse_writes",
       "frontline_devices",
-      "source_uploads"
+      "source_uploads",
+      "llm"
     ]);
     expect(GATED_CAPABILITIES.map((c) => c.hostField).sort()).toEqual(Object.keys(GATE_OPS).sort());
   });

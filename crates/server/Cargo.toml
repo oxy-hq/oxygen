@@ -248,6 +248,9 @@ agentic-connector = { workspace = true, features = ["duckdb", "write-hold", "jso
 # The long-lived commands (`src/commands`): `serve`'s listener, SPA embed and
 # Swagger UI; `worker`'s runtime; `start`'s Airhouse and Docker bring-up.
 agentic-runtime = { workspace = true }
+# `ctx.llm.complete`'s adapter (`surface_contexts/custom_apps_functions.rs`):
+# the one-shot completion over a workspace's model.
+agentic-llm = { workspace = true }
 oxy-airconductor = { workspace = true }  # the queue, its router and transports (the composition; AC1)
 agentic-http = { workspace = true }
 agentic-pipeline = { workspace = true }
@@ -355,9 +358,7 @@ oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
 # their fixtures' host takes (`no_monitoring`, the test-utils harness).
 oxy-airlayer-compat = { workspace = true }
 # The promote checks' cases (domain CA3, up from oxy-api-custom-apps' group):
-# the notes' image limits (`agentic_llm::ImageLimits`) and a fake GitHub for
-# the runner's dispatch.
-agentic-llm = { workspace = true }
+# a fake GitHub for the runner's dispatch.
 wiremock = { workspace = true }
 # `compile` (from oxy-app's `tests/platform`, decompose T-small): the two
 # ignored `oxy compile` smoke tests drive the binary.

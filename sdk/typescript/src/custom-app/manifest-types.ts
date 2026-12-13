@@ -256,6 +256,14 @@ export interface OxyAppFunctionManifest {
    */
   platform?: OxyAppPlatformCapability;
   /**
+   * Capability for `ctx.llm.complete` — one model call on the workspace's own
+   * model, made by the host (fail-closed: omit → the call is rejected before
+   * any model is asked). It spends the org's own model key, never a platform
+   * key, and the key never reaches the function. One invocation may make at
+   * most 20 calls. A catalog install is refused while it declares this.
+   */
+  llm?: OxyAppLlmCapability;
+  /**
    * Capability for `ctx.math` — start this app's decision runs and read them
    * back (fail-closed: omit → every `ctx.math` call rejected, in staging and
    * sandboxes too). A run is started as the app: only decisions whose `app:`
@@ -541,6 +549,12 @@ export interface OxyAppOrgCapability {
 export interface OxyAppPlatformCapability {
   /** Allow `ctx.platform.facts()` (internal orgs only). */
   facts?: boolean;
+}
+
+/** `functions.<name>.llm`. */
+export interface OxyAppLlmCapability {
+  /** Allow `ctx.llm.complete`. */
+  enabled?: boolean;
 }
 
 /** `functions.<name>.decisions`. */

@@ -58,6 +58,9 @@ pub struct FunctionSummary {
     pub retries: Option<RetriesSummary>,
     /// The function may write app-scoped secrets via `ctx.secrets.set`.
     pub secrets_write: bool,
+    /// The function may call the workspace's model via `ctx.llm.complete`
+    /// (the manifest's `llm.enabled`).
+    pub llm: bool,
     /// Databases the function may write to via `ctx.warehouse`.
     pub destinations: Vec<String>,
     /// Author-declared example input (manifest `inputExample`) — a sample JSON
@@ -123,6 +126,8 @@ struct ManifestView {
     #[serde(default)]
     secrets: Option<SecretsView>,
     #[serde(default)]
+    llm: Option<LlmView>,
+    #[serde(default)]
     destinations: Option<Vec<String>>,
     #[serde(default, rename = "inputExample")]
     input_example: Option<serde_json::Value>,
@@ -146,6 +151,12 @@ struct RetriesView {
     min_timeout_ms: Option<u64>,
     #[serde(rename = "maxTimeoutMs")]
     max_timeout_ms: Option<u64>,
+}
+
+#[derive(Debug, serde::Deserialize, Default)]
+struct LlmView {
+    #[serde(default)]
+    enabled: Option<bool>,
 }
 
 #[derive(Debug, serde::Deserialize, Default)]
@@ -190,6 +201,7 @@ fn to_summary(name: String, manifest: Option<&serde_json::Value>) -> FunctionSum
         check: m.check.unwrap_or(false),
         retries,
         secrets_write: m.secrets.and_then(|s| s.write).unwrap_or(false),
+        llm: m.llm.and_then(|l| l.enabled).unwrap_or(false),
         destinations: m.destinations.unwrap_or_default(),
         input_example: m.input_example,
         input_schema: schema("inputSchema"),

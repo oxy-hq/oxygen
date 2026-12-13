@@ -48,6 +48,8 @@ mod events_regrant;
 pub mod factory;
 mod fallback_secrets;
 mod held_log;
+mod llm_op;
+pub mod llm_usage;
 mod math_host;
 mod math_op;
 mod notify_op;
@@ -63,6 +65,7 @@ pub mod read_record;
 pub mod relation_catalog;
 mod rollup_source;
 mod semantic_op;
+mod sql_build;
 mod table_loop_guard;
 mod table_ops;
 mod tx_ops;
@@ -71,8 +74,11 @@ mod warehouse_home;
 /// The connection a function's `ctx.oltp` opens, for the home its admission decided.
 mod writer_connection;
 
-pub use super::host_ports::{HostPorts, SandboxCompanies};
+pub use super::host_ports::{
+    FunctionLlm, HostPorts, LlmAnswer, LlmCall, LlmFailure, LlmSession, SandboxCompanies,
+};
 use oxy_custom_apps_runtime::env_policy::{Capability, EnvPolicy, HeldTarget, HostOp};
+use sql_build::{build_insert_sql, columns_and_values, engine_spelling, quote_ident};
 pub use writer_connection::writer_connection;
 
 // The host's own write rule, which the preflight judges live manifests with
@@ -228,6 +234,10 @@ pub struct ProjectFunctionHost {
     sandbox_companies: tokio::sync::OnceCell<std::collections::BTreeSet<String>>,
     /// Where those companies are read from (`HostPorts::sandbox_companies`).
     registered_companies: Arc<dyn super::host_ports::SandboxCompanies>,
+    /// The workspace's own model, for `ctx.llm.complete` (`HostPorts::llm`).
+    llm: Arc<dyn super::host_ports::FunctionLlm>,
+    /// Per-invocation `ctx.llm.complete` state: the call cap's counter, the session.
+    llm_invocation: llm_op::LlmInvocation,
     /// Every `ctx.oltp` statement runs held, whatever the environment: a
     /// decision model's loaders, and a `readOnly` function, never write (`oltp_guard`).
     reads_only: bool,
@@ -359,6 +369,9 @@ pub struct FunctionCapabilities {
     /// refused as undeclared (`host/app_access_op`), before the approval is
     /// read.
     pub source_upload_pipelines: BTreeSet<String>,
+    /// Gate for `ctx.llm.complete` — one call on the workspace's own model,
+    /// billed to the org's own key. Declared per function: `"llm": { "enabled": true }`.
+    pub llm: bool,
 }
 
 impl FunctionCapabilities {
@@ -439,6 +452,7 @@ impl FunctionCapabilities {
             notify_kinds: Some(BTreeMap::from([("ping".to_string(), false)])),
             org_read: true,
             platform_facts: true,
+            llm: true,
             decisions: true,
             storage_read: true,
             storage_write: true,
@@ -565,6 +579,8 @@ impl ProjectFunctionHost {
             app_events: ports.app_events,
             notifications: ports.notifications,
             registered_companies: ports.sandbox_companies,
+            llm: ports.llm,
+            llm_invocation: Default::default(),
             write_destinations,
             project_id,
             app_id,
@@ -1199,11 +1215,11 @@ impl FunctionHost for ProjectFunctionHost {
         let database = payload
             .get("database")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| "warehouse.query: `database` is required".to_string())?;
+            .ok_or("warehouse.query: `database` is required")?;
         let sql = payload
             .get("sql")
             .and_then(|v| v.as_str())
-            .ok_or_else(|| "warehouse.query: `sql` is required".to_string())?;
+            .ok_or("warehouse.query: `sql` is required")?;
 
         data_audit::record_db_span(&db_query_summary(sql), Some(database), None);
         let connector = self.connect(database).await?;
@@ -1480,6 +1496,15 @@ impl FunctionHost for ProjectFunctionHost {
         platform_facts::cached_reply(reads, internal, weeks)
             .await
             .map_err(HostError::from)
+    }
+
+    /// `ctx.llm.complete(request)` — one call on the workspace's own model
+    /// (`host/llm_op`). The capability gate is the broker's.
+    async fn llm_complete(
+        &self,
+        request: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        self.serve_llm_complete(request).await
     }
 
     /// `ctx.oxygen.*` — a platform action an org
@@ -1927,118 +1952,6 @@ async fn query_with_truncation(
     Ok((rows, truncated))
 }
 
-/// Build an `INSERT INTO table (cols) VALUES (...), (...)` statement from
-/// `{ table, rows: [{col: value, ...}, ...], conflictColumns?: [...] }`.
-/// `upsert` additionally appends `ON CONFLICT (conflictColumns) DO UPDATE SET
-/// col = EXCLUDED.col` for every non-key column — the Postgres/DuckDB
-/// upsert syntax, which covers the destinations this is scoped to (§11.3).
-/// [`upsert_support::check`] refuses the others by name before this is sent.
-///
-/// `dialect` decides how identifiers are quoted and `strings` how values are
-/// escaped; [`engine_spelling`] picks both for the connector the statement is
-/// sent to.
-fn build_insert_sql(
-    payload: &serde_json::Value,
-    upsert: bool,
-    dialect: SqlDialect,
-    strings: StringLiteral,
-) -> Result<String, String> {
-    let table = payload
-        .get("table")
-        .and_then(|v| v.as_str())
-        .ok_or_else(|| "`table` is required".to_string())?;
-    let quote_ident = identifier_quoter(dialect);
-    let (columns, values) = columns_and_values_with(payload, quote_ident, strings)?;
-    let mut sql = format!("INSERT INTO {} {values}", quote_ident(table));
-
-    if upsert {
-        let conflict_columns: Vec<String> = payload
-            .get("conflictColumns")
-            .and_then(|v| v.as_array())
-            .map(|cols| {
-                cols.iter()
-                    .filter_map(|c| c.as_str().map(quote_ident))
-                    .collect()
-            })
-            .unwrap_or_default();
-        if conflict_columns.is_empty() {
-            return Err("warehouse.upsert: `conflictColumns` must be a non-empty array".into());
-        }
-        let conflict_set: std::collections::HashSet<&str> = payload["conflictColumns"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|c| c.as_str())
-            .collect();
-        let update_assignments: Vec<String> = columns
-            .iter()
-            .filter(|c| !conflict_set.contains(c.as_str()))
-            .map(|c| {
-                let q = quote_ident(c);
-                format!("{q} = EXCLUDED.{q}")
-            })
-            .collect();
-        sql.push_str(&format!(" ON CONFLICT ({}) ", conflict_columns.join(", ")));
-        if update_assignments.is_empty() {
-            sql.push_str("DO NOTHING");
-        } else {
-            sql.push_str(&format!("DO UPDATE SET {}", update_assignments.join(", ")));
-        }
-    }
-
-    Ok(sql)
-}
-
-/// `(col, …) VALUES (…), (…)` from `payload.rows`, a non-empty array of objects
-/// that all carry the first row's columns. Returns the column names too, for
-/// callers that build more around them (`upsert`'s conflict clause).
-///
-/// For Airhouse, which is DuckDB: double-quoted identifiers, and a literal in
-/// which `''` is the only escape.
-fn columns_and_values(payload: &serde_json::Value) -> Result<(Vec<String>, String), String> {
-    columns_and_values_with(payload, quote_ident, StringLiteral::Standard)
-}
-
-/// [`columns_and_values`], quoting columns with `quote_ident` and writing
-/// values as `strings` says the destination reads them.
-fn columns_and_values_with(
-    payload: &serde_json::Value,
-    quote_ident: fn(&str) -> String,
-    strings: StringLiteral,
-) -> Result<(Vec<String>, String), String> {
-    let rows = payload
-        .get("rows")
-        .and_then(|v| v.as_array())
-        .filter(|rows| !rows.is_empty())
-        .ok_or_else(|| "`rows` must be a non-empty array".to_string())?;
-    let first = rows[0]
-        .as_object()
-        .ok_or_else(|| "each row must be an object".to_string())?;
-    let columns: Vec<String> = first.keys().cloned().collect();
-
-    let mut values_sql = Vec::with_capacity(rows.len());
-    for row in rows {
-        let obj = row
-            .as_object()
-            .ok_or_else(|| "each row must be an object".to_string())?;
-        let mut literals = Vec::with_capacity(columns.len());
-        for col in &columns {
-            let value = obj
-                .get(col)
-                .ok_or_else(|| format!("row missing column '{col}'"))?;
-            literals.push(json_value_to_sql_literal(value, strings));
-        }
-        values_sql.push(format!("({})", literals.join(", ")));
-    }
-    let quoted_columns: Vec<String> = columns.iter().map(|c| quote_ident(c)).collect();
-    let values = format!(
-        "({}) VALUES {}",
-        quoted_columns.join(", "),
-        values_sql.join(", ")
-    );
-    Ok((columns, values))
-}
-
 /// The message for a writer-keyed store whose gate is open but whose slug
 /// cannot name a schema. Names every rule the slug can fail, INCLUDING
 /// no-underscore — `app_writer_name` refuses `_` (it would alias a hyphenated
@@ -2052,68 +1965,6 @@ fn slug_cannot_back_a_schema(store: &str, slug: &str) -> String {
          Rename the app to one that qualifies.",
         max = oxy_oltp::schema::MAX_NAME_LEN,
     )
-}
-
-/// Double-quote an identifier, escaping embedded `"` (Postgres/DuckDB/
-/// ANSI-style quoting — the destinations `ctx.warehouse` targets).
-fn quote_ident(ident: &str) -> String {
-    format!("\"{}\"", ident.replace('"', "\"\""))
-}
-
-/// Backquote an identifier, escaping embedded backquotes: BigQuery and MySQL
-/// read a double-quoted word as a string.
-fn backquote_ident(ident: &str) -> String {
-    format!("`{}`", ident.replace('`', "``"))
-}
-
-/// Whether `dialect` quotes identifiers with backquotes rather than `"`.
-fn backquotes_identifiers(dialect: SqlDialect) -> bool {
-    dialect == SqlDialect::BigQuery || dialect == SqlDialect::MYSQL
-}
-
-/// How `dialect` quotes an identifier the host builds into SQL.
-fn identifier_quoter(dialect: SqlDialect) -> fn(&str) -> String {
-    if backquotes_identifiers(dialect) {
-        backquote_ident
-    } else {
-        quote_ident
-    }
-}
-
-/// How the statement the host builds must be spelled for `connector`.
-///
-/// Identifiers keep the double quotes production has always sent, and follow
-/// the engine only outside it. Values always follow the engine: a row is
-/// whatever the function was handed, often by an end user, and an engine that
-/// reads a backslash inside a literal would otherwise let one value end its
-/// literal and be read as the rest of the row.
-fn engine_spelling(
-    is_production: bool,
-    connector: &dyn DatabaseConnector,
-) -> (SqlDialect, StringLiteral) {
-    let dialect = connector.dialect();
-    let idents = if !is_production && backquotes_identifiers(dialect) {
-        dialect
-    } else {
-        SqlDialect::Postgres
-    };
-    (idents, connector.string_literal())
-}
-
-/// Render a JSON value as a SQL literal. Strings are escaped as `strings` says
-/// the destination reads them; objects/arrays are serialized to a JSON string
-/// literal (for `jsonb`-typed columns) and escaped the same way, so the engine
-/// reads back the JSON text that was serialized.
-fn json_value_to_sql_literal(value: &serde_json::Value, strings: StringLiteral) -> String {
-    match value {
-        serde_json::Value::Null => "NULL".to_string(),
-        serde_json::Value::Bool(b) => b.to_string(),
-        serde_json::Value::Number(n) => n.to_string(),
-        serde_json::Value::String(s) => strings.quote(s),
-        serde_json::Value::Array(_) | serde_json::Value::Object(_) => {
-            strings.quote(&value.to_string())
-        }
-    }
 }
 
 pub fn into_arc(host: ProjectFunctionHost) -> Arc<dyn FunctionHost> {

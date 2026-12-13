@@ -134,6 +134,7 @@ app_events = "custom-apps"
 app_function_invocation_calls = "custom-apps"
 app_function_invocations = "custom-apps"
 app_functions = "custom-apps"
+app_llm_usage_daily = "custom-apps"
 # judgment: written by oxy-tenancy (team grants) and api-frontline; an authority-model table that custom-apps only reads at serving time. `access` or `tenancy` may fit better; the sizing says re-owner, do not fix callers
 app_members = "custom-apps"
 # judgment: platform-wide grants of app powers; written by authn and identity, read by custom-apps. Owned by custom-apps by name; `access` or `identity` would also fit

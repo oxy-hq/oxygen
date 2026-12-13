@@ -56,7 +56,8 @@ export const HOST_OPS = [
   "tx.publish",
   "apps.call",
   "apps.send",
-  "events.changes"
+  "events.changes",
+  "llm.complete"
 ] as const;
 
 /** Each `FunctionCapabilities` gate field and the ops the broker refuses without it. */
@@ -68,6 +69,7 @@ export const GATE_OPS = {
   email_send: ["email.send"],
   events: ["events.publish", "tx.publish"],
   frontline_devices: ["oxygen.frontline.devices.list", "oxygen.frontline.devices.create", "oxygen.frontline.devices.reissueLink", "oxygen.frontline.devices.revoke"],
+  llm: ["llm.complete"],
   notify_kinds: ["notify"],
   oltp: ["tx.begin_oltp", "oltp.query", "oltp.exec"],
   org_read: ["org.people", "org.places", "org.assignments"],

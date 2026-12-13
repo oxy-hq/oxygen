@@ -37,6 +37,9 @@ impl HostOp {
             // Not a read, but the call writes nothing itself: the callee runs under
             // its own environment's policy (`host/apps_op.rs`).
             | AppsCall
+            // Not a read, but it writes no app state: one model call on the
+            // workspace's own model, the same in every environment.
+            | LlmComplete
             // A decision run reads production through its loaders and writes
             // no app state: what it stores is run bookkeeping (the run rows,
             // and with `detail` the platform's `oxy_decision.run_detail`).

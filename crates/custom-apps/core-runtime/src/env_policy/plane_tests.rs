@@ -70,6 +70,7 @@ fn non_production_allow_is_reads_only() {
         "org.places",
         "org.assignments",
         "platform.facts",
+        "llm.complete",
         "tx.rollback",
         // A decision run: its writes are run bookkeeping labelled with the
         // environment that started it (ruling R-a1), so it runs as production.

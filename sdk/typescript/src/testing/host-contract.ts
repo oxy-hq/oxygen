@@ -71,6 +71,7 @@ export const SURFACES = {
   orgPlaces: "ctx.org.places",
   orgAssignments: "ctx.org.assignments",
   platformFacts: "ctx.platform.facts",
+  llm: "ctx.llm.complete",
   math: "ctx.math",
   oxygen: "ctx.oxygen",
   semanticQuery: "ctx.semantic.query",
@@ -175,6 +176,11 @@ export const REFUSALS = {
     source: "host/platform_facts/serve.rs",
     refusal:
       'PlatformCapabilityMissing: this function has not declared the `platform.facts` capability (add "platform": { "facts": true } to its oxy-app.json entry)'
+  },
+  llm: {
+    source: "host/llm_op.rs",
+    refusal:
+      'LlmCapabilityMissing: this function has not declared the `llm` capability (add "llm": { "enabled": true } to its oxy-app.json entry).'
   },
   decisions: {
     source: "host/math_op.rs",
@@ -363,7 +369,8 @@ const GATE_MANIFEST = {
   calls: "calls",
   customer_warehouse_writes: "customerWarehouseWrites",
   frontline_devices: "oxygen.frontline.devices",
-  source_uploads: "oxygen.sourceUploads"
+  source_uploads: "oxygen.sourceUploads",
+  llm: "llm.enabled"
 } as const satisfies Record<GateField, string>;
 
 /**

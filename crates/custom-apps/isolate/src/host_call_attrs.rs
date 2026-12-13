@@ -346,6 +346,21 @@ const CALLER_ERROR_LABELS: &[&str] = &[
     "AppActionInvalid",
     // A kiosk id that names nothing in the org.
     "AppActionNotFound",
+    // `ctx.llm.complete`'s request malformed or over a documented limit
+    // (`host/llm_op.rs`): refused from the payload alone, before any model.
+    "LlmBadRequest",
+    // The app's own `ctx.llm.complete` loop against the per-invocation cap,
+    // which it can see.
+    "LlmCallLimit",
+    // An admin paused the app's model calls in its console: the app can only
+    // report it, and nobody is paged for a switch someone turned on purpose.
+    "LlmPaused",
+    // A model name the app's workspace does not have, or no default model:
+    // the org's configuration, which the app can only report.
+    "LlmModelNotFound",
+    // The org's own model call failed (its key, its quota, its provider); the
+    // message carries the failure class only. The org's to fix, never a page.
+    "LlmFailed",
 ];
 
 /// The typed labels the host writes for a condition that is not the app's
@@ -380,6 +395,9 @@ const CALLER_ERROR_LABELS: &[&str] = &[
 ///   the detail logged rather than handed to the app.
 #[cfg(test)]
 const PLATFORM_ERROR_LABELS: &[&str] = &[
+    // `ctx.llm.complete` could not read the pause switch or build the workspace context (`host/llm_op.rs`):
+    // the platform's own database, not the handler's arguments. It pages.
+    "LlmUnavailable",
     "SenderRejected",
     "EmailSendFailed",
     "EmailNotConfigured",
@@ -415,6 +433,8 @@ const PLATFORM_ERROR_LABELS: &[&str] = &[
     // logged, never handed to the app.
     "DecisionUnavailable",
     "OxygenCapabilityMissing",
+    // A capability the manifest lacks, as for the others above (`ctx.llm`).
+    "LlmCapabilityMissing",
     // The platform failing to do an approved action, or a process with no
     // platform actions installed (`oxy_surface_core::app_platform_seam`): ours.
     "AppActionUnavailable",

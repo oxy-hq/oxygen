@@ -639,7 +639,7 @@ pub fn custom_apps_function_hosts(
 
 /// The ports every function host carries, each this binary's one adapter:
 /// the usage sink, app events, the sandbox branch homes, notifications and
-/// the registered sandbox companies
+/// the registered sandbox companies and the workspace's model for `ctx.llm`
 /// (`oxy_custom_apps_host::host::HostPorts`).
 pub fn custom_apps_host_ports() -> oxy_custom_apps_host::host::HostPorts {
     oxy_custom_apps_host::host::HostPorts {
@@ -649,6 +649,9 @@ pub fn custom_apps_host_ports() -> oxy_custom_apps_host::host::HostPorts {
         notifications: crate::notifications_ports::app_notifications(),
         sandbox_companies:
             crate::surface_contexts::custom_apps_functions::SandboxCompaniesAdapter::port(),
+        llm: crate::surface_contexts::custom_apps_functions::FunctionLlmAdapter::port(
+            crate::runtime_host::runtime_host(),
+        ),
     }
 }
 

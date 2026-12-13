@@ -582,6 +582,14 @@ globalThis.__buildCtx = (ctxData) => ({
     // data.
     facts: (opts) => __wrapOp("op_ctx_platform_facts")(opts || {}),
   },
+  llm: {
+    // complete({ model?, system?, content, schema?, maxTokens? }) — one call on
+    // the workspace's own model, made by the host: no key in the app. Gated by
+    // the manifest's `llm.enabled`, in every environment. `schema` makes the
+    // answer JSON, parsed into `json`; an answer cut at `maxTokens` has none,
+    // so read `stopReason`. At most 20 calls per invocation.
+    complete: (request) => __wrapOp("op_ctx_llm_complete")(request || {}),
+  },
   math: {
     // A decision run of this app, started as the app (the host's, never a
     // name the call can give) and queued: simulate/optimize resolve to

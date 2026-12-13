@@ -39,7 +39,7 @@ const REACTIVE_KEYS: [&str; 1] = ["maxAgeSeconds"];
 
 /// What `readOnly: true` refuses beside it: the manifest path, and whether
 /// the function's spec grants it.
-pub const READ_ONLY_EXCLUDES: [(&str, fn(&Value) -> bool); 9] = [
+pub const READ_ONLY_EXCLUDES: [(&str, fn(&Value) -> bool); 10] = [
     ("destinations", |s| non_empty_array(s.get("destinations"))),
     ("customerWarehouseWrites", |s| {
         s.get("customerWarehouseWrites")
@@ -55,6 +55,9 @@ pub const READ_ONLY_EXCLUDES: [(&str, fn(&Value) -> bool); 9] = [
     ("storage.write", |s| is_true(s.pointer("/storage/write"))),
     ("webhook", |s| present(s.get("webhook"))),
     ("cache", |s| present(s.get("cache"))),
+    // Every `ctx.llm.complete` spends the org's key, so a read-only function
+    // (whose result may be reused) may not hold it.
+    ("llm", |s| is_true(s.pointer("/llm/enabled"))),
 ];
 
 /// Refuse a manifest whose functions misuse `readOnly` or `reactive`. The

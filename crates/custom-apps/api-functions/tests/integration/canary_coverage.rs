@@ -107,6 +107,13 @@ const EXEMPT: &[(&str, &str)] = &[
          is not internal and must not be: the gate is the point. Out of scope for the canary \
          by design; the internal accounts app is its live caller.",
     ),
+    (
+        "llm.complete",
+        "a model call every five minutes spends the canary workspace's own key and fails the \
+         canary whenever a provider is down, which is not the platform's health. Unblocked \
+         by a workspace model the canary may spend on, and a step that asks it one fixed \
+         question with a small `maxTokens`.",
+    ),
     ("math.simulate", DECISIONS),
     ("math.optimize", DECISIONS),
     ("math.run", DECISIONS),

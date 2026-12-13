@@ -81,6 +81,7 @@ impl CallLabel {
             | HostCall::OrgPlaces { .. }
             | HostCall::OrgAssignments { .. }
             | HostCall::PlatformFacts { .. }
+            | HostCall::LlmComplete { .. }
             | HostCall::Math { .. }
             | HostCall::AppAction { .. }
             | HostCall::Tx { .. }

@@ -26,6 +26,65 @@ pub struct HostPorts {
     /// The workspace's registered QuickBooks sandbox companies, which a
     /// provider-sandbox `ctx.fetch` may reach ([`SandboxCompanies`]).
     pub sandbox_companies: Arc<dyn SandboxCompanies>,
+    /// The workspace's own model, for `ctx.llm.complete` ([`FunctionLlm`]).
+    pub llm: Arc<dyn FunctionLlm>,
+}
+
+/// Model calls on a workspace's own model, made by the platform: the
+/// functions host names no model client, `oxy-server` implements this.
+#[async_trait::async_trait]
+pub trait FunctionLlm: Send + Sync {
+    /// Get ready to call `workspace_id`'s model. The host opens one session
+    /// per invocation, on the first call that reaches the port, and reuses it,
+    /// so what is costly to build is built once.
+    async fn open(
+        &self,
+        db: &DatabaseConnection,
+        workspace_id: Uuid,
+    ) -> Result<Arc<dyn LlmSession>, LlmFailure>;
+}
+
+/// One invocation's way to the workspace's model, from [`FunctionLlm::open`].
+#[async_trait::async_trait]
+pub trait LlmSession: Send + Sync {
+    /// Ask the model once. The prompt and the answer are the caller's data:
+    /// an implementation records neither.
+    async fn complete(&self, call: LlmCall) -> Result<LlmAnswer, LlmFailure>;
+}
+
+/// What one `ctx.llm.complete` asks, already validated by the host.
+pub struct LlmCall {
+    /// A model name from the workspace's config; `None` is its default model.
+    pub model: Option<String>,
+    pub system: String,
+    /// The text blocks joined with a blank line between them.
+    pub text: String,
+    pub schema: Option<serde_json::Value>,
+    pub max_tokens: u32,
+    /// Who called, for the inference span.
+    pub agent_name: String,
+}
+
+/// What the model answered, and what it cost in tokens.
+pub struct LlmAnswer {
+    pub text: String,
+    pub model: String,
+    pub stop_reason: &'static str,
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+}
+
+/// Why a call has no answer.
+pub enum LlmFailure {
+    /// The workspace has no such model. The words are safe to show.
+    ModelNotFound(String),
+    /// The platform could not get to the model just now (the workspace's
+    /// context would not build): its fault, not the caller's.
+    Unavailable,
+    /// The call failed; `class` is the inference span's error class.
+    Failed { class: &'static str },
 }
 
 /// The QuickBooks sandbox companies a workspace has registered, by realm id:

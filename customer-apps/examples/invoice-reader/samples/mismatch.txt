@@ -1,0 +1,9 @@
+Northwind Packaging
+Invoice NP-0457, dated 2026-12-03
+All amounts in EUR
+
+Paper cups 8 oz, 1000 pack: 3 x 41.00 = 123.00
+Lids, 1000 pack: 3 x 18.50 = 55.50
+Sleeves, 500 pack: 2 x 22.00 = 44.00
+
+Total: 242.50 EUR

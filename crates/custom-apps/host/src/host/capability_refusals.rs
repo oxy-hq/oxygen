@@ -6,8 +6,8 @@ use oxy_custom_apps_runtime::function_host::RunGrants;
 use oxy_custom_apps_runtime::host_error::HostError;
 
 use super::{
-    Capability, CapabilityArea, FunctionCapabilities, app_access_op, apps_op, math_op, notify_op,
-    platform_facts,
+    Capability, CapabilityArea, FunctionCapabilities, app_access_op, apps_op, llm_op, math_op,
+    notify_op, platform_facts,
 };
 
 /// The refusal of a capability whose missing grant is one fixed message, and its area.
@@ -25,6 +25,7 @@ pub(super) fn missing(capability: Capability) -> Option<(CapabilityArea, &'stati
         ),
         Capability::Notify => (CapabilityArea::Notify, notify_op::NOTIFY_CAPABILITY_MISSING),
         Capability::PlatformFacts => (CapabilityArea::Platform, platform_facts::CAPABILITY_MISSING),
+        Capability::Llm => (CapabilityArea::Llm, llm_op::CAPABILITY_MISSING),
         Capability::Decisions => (
             CapabilityArea::Decisions,
             math_op::DECISIONS_CAPABILITY_MISSING,
@@ -56,6 +57,7 @@ impl FunctionCapabilities {
             Capability::EmailSend => self.email_send,
             Capability::OrgRead => self.org_read,
             Capability::PlatformFacts => self.platform_facts,
+            Capability::Llm => self.llm,
             Capability::Decisions => self.decisions,
             Capability::StorageRead => self.storage_read,
             Capability::StorageWrite => self.storage_write,

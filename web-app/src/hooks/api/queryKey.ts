@@ -596,6 +596,8 @@ const customAppKeys = {
     environment
       ? (["customApps", "functions", id, name, "invocations", environment] as const)
       : (["customApps", "functions", id, name, "invocations"] as const),
+  /** The app's model-call usage over `days`. */
+  llmUsage: (id: string, days: number) => ["customApps", "llmUsage", id, days] as const,
   functionRun: (id: string, runId: string) => ["customApps", "functionRun", id, runId] as const,
   /** The app-wide invocation listing for one environment, window and filter set. */
   invocations: (id: string, query: AppInvocationQuery) =>

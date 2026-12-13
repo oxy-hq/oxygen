@@ -5,6 +5,7 @@ import { Functions } from "../../AppDetail/components/Functions";
 import { ConsolePanel } from "../../ConsolePanel";
 import { AppMapPanel } from "../AppMap";
 import { ChecksPanel } from "../Checks";
+import { ModelCallsPanel } from "../ModelCalls";
 import { SchedulesPanel } from "../Schedules";
 import { TestNotifications } from "../TestNotifications";
 import { Column, type Scope, TwoColumns } from "./layout";
@@ -55,6 +56,10 @@ export const FunctionsPage = ({
       <Column>
         <SchedulesPanel app={app} environment={environment} scope={scope} />
         <ChecksPanel app={app} environment={environment} scope={scope} />
+        <ModelCallsPanel
+          app={app}
+          environment={environment === PRODUCTION ? undefined : environment}
+        />
         <TestNotifications app={app} />
       </Column>
     </TwoColumns>

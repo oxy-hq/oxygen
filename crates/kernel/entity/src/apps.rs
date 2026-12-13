@@ -92,6 +92,13 @@ pub struct Model {
     /// `serde(default)` so a payload from before the column still deserializes.
     #[serde(default)]
     pub promotion_checks: Option<Json>,
+    /// An admin has paused the app's `ctx.llm.complete` calls: the host
+    /// refuses each one (`LlmPaused`) until it is turned back on. Read on
+    /// every call, by primary key. `serde(default)` so a payload from before
+    /// the column still deserializes.
+    #[sea_orm(default_value = false)]
+    #[serde(default)]
+    pub llm_paused: bool,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
     #[sea_orm(
@@ -157,6 +164,7 @@ mod tests {
             visibility: "org".into(),
             require_second_person_to_promote: false,
             promotion_checks: None,
+            llm_paused: false,
             created_at: Default::default(),
             updated_at: Default::default(),
         };

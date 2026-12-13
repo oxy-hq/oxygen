@@ -45,7 +45,8 @@ describe("readOnly / reactive rule", () => {
       "events.publish": { events: { publish: ["e"] } },
       "storage.write": { storage: { write: true } },
       webhook: { webhook: { verify: {} } },
-      cache: { cache: { ttlSeconds: 5 } }
+      cache: { cache: { ttlSeconds: 5 } },
+      llm: { llm: { enabled: true } }
     };
     for (const [field, spec] of Object.entries(clashes)) {
       expect(errors({ a: { readOnly: true, ...spec } })[0]).toContain(
@@ -53,6 +54,7 @@ describe("readOnly / reactive rule", () => {
       );
     }
     expect(errors({ a: { readOnly: true, storage: { read: true }, secrets: {} } })).toEqual([]);
+    expect(errors({ a: { readOnly: true, llm: { enabled: false } } })).toEqual([]);
   });
 
   it("readOnly must be a boolean, and the validator reports these", () => {

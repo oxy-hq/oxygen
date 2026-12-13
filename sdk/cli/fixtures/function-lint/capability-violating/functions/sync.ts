@@ -10,5 +10,6 @@ export default async function sync(_req: unknown, ctx: any) {
   await ctx.oltp.query("SELECT 1");
   await ctx.airhouse.append("t", [{ a: 1 }]);
   const facts = await ctx.platform.facts({ weeks: 4 });
-  return Response.json({ people, url, facts });
+  const answer = await ctx.llm.complete({ content: [{ type: "text", text: "hi" }] });
+  return Response.json({ people, url, facts, answer });
 }

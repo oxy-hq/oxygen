@@ -150,6 +150,7 @@ const ROWS: &[Row] = &[
     read(HostOp::AppsCall),
     write(HostOp::AppsSend, HOLD),
     read(HostOp::EventsChanges),
+    read(HostOp::LlmComplete),
     production_only(HostOp::FrontlineDevicesList, false),
     production_only(HostOp::FrontlineDevicesCreate, true),
     production_only(HostOp::FrontlineDevicesReissueLink, true),

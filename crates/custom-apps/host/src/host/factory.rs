@@ -443,6 +443,10 @@ mod tests {
         ] {
             assert!(!caps.allows(closed), "{closed:?} stays closed");
         }
+        assert!(
+            !caps.allows(Capability::Llm),
+            "a loader never spends a model"
+        );
         assert!(caps.allows(Capability::None), "semantic reads need no gate");
     }
 

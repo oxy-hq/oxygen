@@ -207,6 +207,13 @@ const ENTRIES = {
     ops: GATE_OPS.source_uploads,
     gate: "manifest",
     declares: (spec) => uploadsNamePipelines(spec)
+  },
+  llm: {
+    manifest: "llm.enabled",
+    declare: '"llm": { "enabled": true }',
+    ops: GATE_OPS.llm,
+    gate: "manifest",
+    declares: (spec) => flag(spec, "llm", "enabled")
   }
 } as const satisfies Record<GateField, Omit<GatedCapability, "hostField">>;
 

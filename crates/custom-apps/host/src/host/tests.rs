@@ -1,6 +1,7 @@
 //! `host.rs`'s unit tests, in a file of their own so the host's grows only
 //! with the host.
 
+use super::sql_build::{backquote_ident, json_value_to_sql_literal};
 use super::*;
 use agentic_connector::PostgresConnector;
 use serde_json::json;

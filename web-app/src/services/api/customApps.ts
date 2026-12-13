@@ -7,6 +7,7 @@ import type {
   AppFunctionSummary,
   AppInvocationList,
   AppInvocationQuery,
+  AppLlmUsage,
   AppNotificationKinds,
   AppSecrets,
   BatchAppResult,
@@ -284,6 +285,18 @@ export const CustomAppsService = {
     const response = await apiClient.post(`${appPath(id)}/rollback`, {
       build_id: buildId
     });
+    return response.data;
+  },
+
+  /** The app's model calls over the last `days` (`GET …/llm-usage`), counts only. */
+  async getLlmUsage(id: string, days = 30): Promise<AppLlmUsage> {
+    const response = await apiClient.get(`${appPath(id)}/llm-usage`, { params: { days } });
+    return response.data;
+  },
+
+  /** Pause or allow the app's model calls (`PUT …/llm-access`). */
+  async setLlmAccess(id: string, paused: boolean): Promise<{ paused: boolean }> {
+    const response = await apiClient.put(`${appPath(id)}/llm-access`, { paused });
     return response.data;
   },
 

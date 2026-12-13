@@ -1,0 +1,299 @@
+//! `ctx.llm.complete` — one call on the workspace's own model, made by the host.
+//!
+//! The function sends text and, when it wants structured output, a JSON schema;
+//! the platform asks the workspace's own model through the [`FunctionLlm`] port
+//! and answers with the text, the parsed JSON when there is some, and the token
+//! counts. The function never holds a key. Gates, in order: the `llm`
+//! capability (the broker's, from the op's registry row: [`CAPABILITY_MISSING`]
+//! is its words), the per-invocation call cap, the app's pause switch, the
+//! request, then the port. A call that reached the port is then counted
+//! (`llm_usage`), whether it answered or failed.
+//!
+//! **Nothing of the prompt or the answer is kept** by this file: the errors
+//! below carry a label and, for a provider failure, only its class. The
+//! provider's own message may quote the prompt, so it never gets this far.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use tokio::sync::OnceCell;
+
+use serde_json::{Map, Value, json};
+use uuid::Uuid;
+
+use super::llm_usage::{DbLedger, LlmLedger, Usage, UsageKey};
+use super::{
+    FunctionLlm, HostError, LlmAnswer, LlmCall, LlmFailure, LlmSession, ProjectFunctionHost,
+};
+use sea_orm::DatabaseConnection;
+
+/// What a function without the `llm` capability sees
+/// (`FunctionCapabilities::refuse`).
+pub(super) const CAPABILITY_MISSING: &str = "LlmCapabilityMissing: this function has not declared the `llm` capability \
+     (add \"llm\": { \"enabled\": true } to its oxy-app.json entry).";
+
+/// `ctx.llm.complete` calls one invocation may make: each spends the org's key.
+pub(super) const MAX_LLM_CALLS_PER_INVOCATION: usize = 20;
+
+/// Tokens asked for when the function names none.
+const DEFAULT_MAX_TOKENS: u32 = 4096;
+/// The most tokens one call may ask for.
+const MAX_MAX_TOKENS: u32 = 32_000;
+/// `system` and every text block together, in bytes.
+const MAX_TEXT_BYTES: usize = 1_048_576;
+/// The schema, serialized, in bytes.
+const MAX_SCHEMA_BYTES: usize = 65_536;
+
+fn bad(why: impl std::fmt::Display) -> HostError {
+    HostError::backend(format!("LlmBadRequest: {why}"))
+}
+
+/// A string member of `object`, `None` when absent, an error when it is not a string.
+fn string_member(object: &Map<String, Value>, key: &str) -> Result<Option<String>, HostError> {
+    match object.get(key) {
+        None | Some(Value::Null) => Ok(None),
+        Some(Value::String(s)) => Ok(Some(s.clone())),
+        Some(_) => Err(bad(format!("`{key}` must be a string"))),
+    }
+}
+
+/// The text of every block, joined with a blank line between them.
+fn joined_text(object: &Map<String, Value>) -> Result<String, HostError> {
+    let blocks = object
+        .get("content")
+        .and_then(Value::as_array)
+        .filter(|blocks| !blocks.is_empty())
+        .ok_or_else(|| bad("`content` must be a non-empty array of text blocks"))?;
+    let mut texts = Vec::with_capacity(blocks.len());
+    for block in blocks {
+        let block = block
+            .as_object()
+            .ok_or_else(|| bad("each `content` block must be an object"))?;
+        if block.get("type").and_then(Value::as_str) != Some("text") {
+            return Err(bad("each `content` block must have `type: \"text\"`"));
+        }
+        let text = block
+            .get("text")
+            .and_then(Value::as_str)
+            .ok_or_else(|| bad("each text block needs a string `text`"))?;
+        texts.push(text);
+    }
+    Ok(texts.join("\n\n"))
+}
+
+fn max_tokens(object: &Map<String, Value>) -> Result<u32, HostError> {
+    let Some(value) = object.get("maxTokens").filter(|v| !v.is_null()) else {
+        return Ok(DEFAULT_MAX_TOKENS);
+    };
+    value
+        .as_u64()
+        .and_then(|n| u32::try_from(n).ok())
+        .filter(|n| (1..=MAX_MAX_TOKENS).contains(n))
+        .ok_or_else(|| {
+            bad(format!(
+                "`maxTokens` must be an integer from 1 to {MAX_MAX_TOKENS}"
+            ))
+        })
+}
+
+fn schema(object: &Map<String, Value>) -> Result<Option<Value>, HostError> {
+    let Some(schema) = object.get("schema").filter(|v| !v.is_null()) else {
+        return Ok(None);
+    };
+    if !schema.is_object() {
+        return Err(bad("`schema` must be a JSON Schema object"));
+    }
+    if schema.to_string().len() > MAX_SCHEMA_BYTES {
+        return Err(bad(format!("`schema` is over {MAX_SCHEMA_BYTES} bytes")));
+    }
+    Ok(Some(schema.clone()))
+}
+
+/// The request as the function sent it, checked, as a call with no caller name
+/// yet (the host fills `agent_name`). Every refusal is `LlmBadRequest:`.
+pub(super) fn parse(request: &Value) -> Result<LlmCall, HostError> {
+    let object = request
+        .as_object()
+        .ok_or_else(|| bad("the request must be an object"))?;
+    let text = joined_text(object)?;
+    let system = string_member(object, "system")?.unwrap_or_default();
+    if system.len() + text.len() > MAX_TEXT_BYTES {
+        return Err(bad(format!(
+            "`system` and the text blocks together are over {MAX_TEXT_BYTES} bytes"
+        )));
+    }
+    Ok(LlmCall {
+        model: string_member(object, "model")?,
+        system,
+        text,
+        schema: schema(object)?,
+        max_tokens: max_tokens(object)?,
+        agent_name: String::new(),
+    })
+}
+
+/// The reply the function reads. `json` is there only when a schema was given
+/// and the text parses: an answer cut at `maxTokens` does not, and that is the
+/// function's to read off `stopReason`, not an error.
+pub(super) fn reply(answer: LlmAnswer, schema_given: bool) -> Value {
+    let parsed = schema_given
+        .then(|| serde_json::from_str::<Value>(&answer.text).ok())
+        .flatten();
+    let mut out = json!({
+        "text": answer.text,
+        "model": answer.model,
+        "stopReason": answer.stop_reason,
+        "usage": {
+            "inputTokens": answer.input_tokens,
+            "outputTokens": answer.output_tokens,
+            "cacheReadTokens": answer.cache_read_tokens,
+            "cacheWriteTokens": answer.cache_write_tokens,
+        },
+    });
+    if let (Some(parsed), Some(object)) = (parsed, out.as_object_mut()) {
+        object.insert("json".to_string(), parsed);
+    }
+    out
+}
+
+/// A port failure as the function sees it. A provider failure is its class
+/// and nothing else: the provider's words may quote the prompt.
+pub(super) fn failure(failure: LlmFailure) -> HostError {
+    match failure {
+        LlmFailure::ModelNotFound(why) => HostError::backend(format!("LlmModelNotFound: {why}")),
+        LlmFailure::Unavailable => HostError::backend(UNAVAILABLE),
+        LlmFailure::Failed { class } => {
+            HostError::backend(format!("LlmFailed: the model call failed ({class})"))
+        }
+    }
+}
+
+/// What a function sees when the platform could not reach the model: the
+/// workspace's context would not build. A platform fault, so the label pages.
+const UNAVAILABLE: &str = "LlmUnavailable: the model could not be reached just now. Try again.";
+
+/// What one invocation holds between its `ctx.llm.complete` calls.
+#[derive(Default)]
+pub(super) struct LlmInvocation {
+    /// Calls made so far, bounding how many (each spends the org's key) one run makes.
+    calls: AtomicUsize,
+    /// The port's session, opened by the first call that reaches the port. A
+    /// failed open is not kept, so the next call tries again.
+    session: OnceCell<Arc<dyn LlmSession>>,
+}
+
+/// What a function sees when an admin has paused the app's model calls.
+const PAUSED: &str = "LlmPaused: model calls are paused for this app. \
+     A platform admin turns them back on in the app's console.";
+
+/// Everything one call needs beside the request.
+pub(super) struct Caller<'a> {
+    pub port: &'a dyn FunctionLlm,
+    pub ledger: &'a dyn LlmLedger,
+    pub db: &'a DatabaseConnection,
+    pub workspace_id: Uuid,
+    pub agent_name: String,
+    pub key: UsageKey,
+    pub invocation: &'a LlmInvocation,
+}
+
+impl Caller<'_> {
+    /// Count the call, check the pause and the request, ask the port, count
+    /// what happened. The count comes first, so a loop over a bad request
+    /// still meets the cap.
+    pub(super) async fn complete(self, request: Value) -> Result<Value, HostError> {
+        self.admit()?;
+        self.refuse_if_paused().await?;
+        let mut call = parse(&request)?;
+        call.agent_name = self.agent_name.clone();
+        let schema_given = call.schema.is_some();
+        let requested = call.model.clone();
+        let outcome = self.ask(call).await;
+        self.record(requested.as_deref(), &outcome).await;
+        outcome
+            .map(|answer| reply(answer, schema_given))
+            .map_err(failure)
+    }
+
+    /// Open the invocation's session if this is the first call to get here,
+    /// then ask the model.
+    async fn ask(&self, call: LlmCall) -> Result<LlmAnswer, LlmFailure> {
+        let session = self
+            .invocation
+            .session
+            .get_or_try_init(|| self.port.open(self.db, self.workspace_id))
+            .await?;
+        session.complete(call).await
+    }
+
+    /// The per-invocation cap.
+    fn admit(&self) -> Result<(), HostError> {
+        let n = self.invocation.calls.fetch_add(1, Ordering::Relaxed) + 1;
+        if n > MAX_LLM_CALLS_PER_INVOCATION {
+            return Err(HostError::backend(format!(
+                "LlmCallLimit: this invocation exceeded the \
+                 {MAX_LLM_CALLS_PER_INVOCATION}-call limit of ctx.llm.complete"
+            )));
+        }
+        Ok(())
+    }
+
+    /// The pause is a spend control, so a read that fails refuses the call
+    /// rather than letting it through.
+    async fn refuse_if_paused(&self) -> Result<(), HostError> {
+        match self.ledger.is_paused(self.key.app_id).await {
+            Ok(false) => Ok(()),
+            Ok(true) => Err(HostError::backend(PAUSED)),
+            Err(e) => {
+                tracing::warn!(app_id = %self.key.app_id, "llm pause check failed: {e}");
+                Err(HostError::backend(
+                    "LlmUnavailable: model calls could not be checked just now. Try again.",
+                ))
+            }
+        }
+    }
+
+    /// Add the call to its day's row. A failed write is logged and never
+    /// fails the call: the function already paid for the answer.
+    async fn record(&self, requested: Option<&str>, outcome: &Result<LlmAnswer, LlmFailure>) {
+        let usage = Usage::of(requested, outcome);
+        if let Err(e) = self
+            .ledger
+            .record(&self.key, &usage, chrono::Utc::now())
+            .await
+        {
+            tracing::warn!(app_id = %self.key.app_id, "llm usage not recorded: {e}");
+        }
+    }
+}
+
+impl ProjectFunctionHost {
+    /// `ctx.llm.complete(request)`. The capability gate is the broker's; the
+    /// workspace is the host's, never the function's.
+    pub(super) async fn serve_llm_complete(&self, request: Value) -> Result<Value, HostError> {
+        let environment = self.policy.environment().name().to_string();
+        let agent_name = format!(
+            "app:{}/{}@{environment}",
+            self.identity.app_slug, self.identity.function_name
+        );
+        Caller {
+            port: self.llm.as_ref(),
+            ledger: &DbLedger(&self.db),
+            db: &self.db,
+            workspace_id: self.project_id,
+            agent_name,
+            key: UsageKey {
+                app_id: self.app_id,
+                function_name: self.identity.function_name.clone(),
+                environment,
+            },
+            invocation: &self.llm_invocation,
+        }
+        .complete(request)
+        .await
+    }
+}
+
+#[cfg(test)]
+#[path = "llm_op_tests.rs"]
+mod tests;

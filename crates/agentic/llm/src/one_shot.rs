@@ -9,8 +9,10 @@
 //! kernel's [`ModelResolver`] rather than the whole platform handle.
 
 mod images;
+mod request;
 
 pub use images::OneShotImageError;
+pub use request::{OneShotAnswer, OneShotError, OneShotRequest};
 
 use crate::{GenAiContext, LlmClient, ModelResolver, build_llm_client};
 

@@ -97,7 +97,10 @@ pub const fn read_class(op: HostOp) -> ReadClass {
         | HostOp::SourceUploadsReport
         | HostOp::EventsPublish
         | HostOp::AppsCall
-        | HostOp::AppsSend => SideEffect,
+        | HostOp::AppsSend
+        // Spends the org's key on every call, so a cached result must never
+        // replay it or skip it.
+        | HostOp::LlmComplete => SideEffect,
     }
 }
 

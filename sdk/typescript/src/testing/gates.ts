@@ -36,6 +36,8 @@ export interface FunctionGates {
   orgRead: boolean;
   /** `platform.facts` — the manifest half; the deployment's internal orgs are the host's. */
   platformFacts: boolean;
+  /** `llm.enabled` — `ctx.llm.complete`. */
+  llm: boolean;
   /** `decisions.enabled` — `ctx.math`. */
   decisions: boolean;
   /** `oxygen.frontline.devices: "manage"` — the manifest half; an org admin's approval is the host's. */
@@ -181,6 +183,7 @@ export function readGates(manifest: ManifestLike, functionName: string): Functio
     notifyKinds: notifyKinds(spec),
     orgRead: flag(spec, "org", "read"),
     platformFacts: flag(spec, "platform", "facts"),
+    llm: flag(spec, "llm", "enabled"),
     decisions: flag(spec, "decisions", "enabled"),
     frontlineDevices: asks(spec, "frontline", "devices", "manage"),
     sourceUploads: uploadPipelines(spec).length > 0,

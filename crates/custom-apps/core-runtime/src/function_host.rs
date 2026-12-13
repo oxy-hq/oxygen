@@ -175,6 +175,16 @@ pub trait FunctionHost: MathHost + ReadPlaneHost + Send + Sync {
             "ctx.platform.facts is not available in this host",
         ))
     }
+    /// `ctx.llm.complete(request)` — one call on the workspace's own model.
+    /// The same fail-closed default as `org_people`.
+    async fn llm_complete(
+        &self,
+        _request: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        Err(HostError::backend(
+            "ctx.llm.complete is not available in this host",
+        ))
+    }
     /// `ctx.oxygen.*` — a platform action an org
     /// admin approved for the app. `op` is the registry's row, already
     /// admitted by the broker; the org and workspace are the host's. The same

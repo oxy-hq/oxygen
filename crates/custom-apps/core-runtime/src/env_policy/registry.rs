@@ -360,6 +360,12 @@ host_ops! {
         family: Events("changes"), capability: Airhouse, staging: ALLOW,
         holds: by_not_running("airhouse", "READ"),
     },
+    /// One model call on the workspace's own model, made by the host. It changes
+    /// nothing outside the invocation, so every environment runs it.
+    LlmComplete = "llm.complete" {
+        family: Llm("complete"), capability: Llm, staging: ALLOW,
+        holds: by_not_running("llm", "COMPLETE"),
+    },
 }
 
 /// A `ctx.storage` op is logged under the sub-op it named.

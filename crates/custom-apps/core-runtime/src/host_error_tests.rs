@@ -21,6 +21,7 @@ fn capability_missing_renders_the_hosts_words_for_every_labelled_area() {
         (CapabilityArea::Airhouse, "AirhouseCapabilityMissing"),
         (CapabilityArea::Events, "EventsCapabilityMissing"),
         (CapabilityArea::Apps, "AppsCapabilityMissing"),
+        (CapabilityArea::Llm, "LlmCapabilityMissing"),
     ] {
         let text = format!("{label}: this function has not declared the `x` capability");
         let error = HostError::capability_missing(area, text.clone());

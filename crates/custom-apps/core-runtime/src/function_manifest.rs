@@ -132,6 +132,11 @@ pub struct FunctionManifestEntry<Oxygen> {
     /// staff read accounts in.
     #[serde(default)]
     pub platform: Option<PlatformSpec>,
+    /// Opt-in capability for `ctx.llm.complete()` — one call on the workspace's
+    /// own model, made by the host (fail-closed: absent → the call is rejected,
+    /// in every environment).
+    #[serde(default)]
+    pub llm: Option<LlmSpec>,
     /// Opt-in capability for `ctx.math` — start and read the app's own
     /// decision runs (fail-closed: absent → every call rejected, in every
     /// environment).
@@ -269,6 +274,14 @@ pub struct PlatformSpec {
     pub facts: Option<bool>,
 }
 
+/// `"llm": { "enabled": true }` — opt in to `ctx.llm.complete()`. A gate: the
+/// model a call may name is the workspace's own, never listed here.
+#[derive(Debug, Deserialize, Default, Clone)]
+pub struct LlmSpec {
+    #[serde(default)]
+    pub enabled: Option<bool>,
+}
+
 #[derive(Debug, Deserialize, Default, Clone)]
 pub struct StorageSpec {
     #[serde(default)]
@@ -384,6 +397,11 @@ impl<Oxygen> FunctionManifestEntry<Oxygen> {
             .as_ref()
             .and_then(|p| p.facts)
             .unwrap_or(false)
+    }
+
+    /// Whether `ctx.llm.complete()` is permitted (fail-closed default: false).
+    pub fn llm_enabled(&self) -> bool {
+        self.llm.as_ref().and_then(|l| l.enabled).unwrap_or(false)
     }
 
     /// Whether `ctx.math` is permitted (fail-closed default: false).
@@ -565,4 +583,42 @@ pub fn function_webhook_contract<Oxygen: serde::de::DeserializeOwned>(
         encoding: w.encoding.unwrap_or_else(|| "hex".to_string()),
         signature_prefix: w.signature_prefix.filter(|p| !p.is_empty()),
     })
+}
+
+#[cfg(test)]
+mod llm_gate_tests {
+    use super::*;
+
+    /// An entry as `oxy-app.json` writes it, with no `oxygen` block to type.
+    fn entry(json: serde_json::Value) -> FunctionManifestEntry<serde_json::Value> {
+        serde_json::from_value(json).expect("a function entry")
+    }
+
+    #[test]
+    fn llm_enabled_true_opens_the_gate() {
+        assert!(entry(serde_json::json!({ "llm": { "enabled": true } })).llm_enabled());
+    }
+
+    #[test]
+    fn llm_enabled_false_keeps_it_shut() {
+        assert!(!entry(serde_json::json!({ "llm": { "enabled": false } })).llm_enabled());
+    }
+
+    #[test]
+    fn an_absent_or_empty_llm_block_keeps_it_shut() {
+        assert!(!entry(serde_json::json!({})).llm_enabled());
+        assert!(!entry(serde_json::json!({ "llm": {} })).llm_enabled());
+    }
+
+    /// Like `platform`'s block, an unknown key is ignored and opens nothing.
+    #[test]
+    fn an_unknown_llm_key_is_ignored_like_platforms() {
+        assert!(
+            entry(serde_json::json!({ "platform": { "other": true } }))
+                .platform
+                .is_some()
+        );
+        assert!(!entry(serde_json::json!({ "llm": { "other": true } })).llm_enabled());
+        assert!(entry(serde_json::json!({ "llm": { "enabled": true, "other": 1 } })).llm_enabled());
+    }
 }

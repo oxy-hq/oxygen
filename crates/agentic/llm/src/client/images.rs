@@ -17,14 +17,14 @@ use crate::{
 const REFUSAL_MAX_CHARS: usize = 300;
 
 /// A stream's text, kept aside as it passes.
-type Aside = Arc<Mutex<String>>;
+pub(super) type Aside = Arc<Mutex<String>>;
 
 /// `inner` with each text chunk emptied, and the text it carried kept aside.
 ///
 /// What a private request hands [`genai::observe`]: the span still learns
 /// when the first chunk came, the usage and any error, and is shown none of
 /// the answer.
-fn text_aside(inner: ChunkStream) -> (ChunkStream, Aside) {
+pub(super) fn text_aside(inner: ChunkStream) -> (ChunkStream, Aside) {
     let aside = Aside::default();
     let kept = aside.clone();
     let emptied = async_stream::stream! {

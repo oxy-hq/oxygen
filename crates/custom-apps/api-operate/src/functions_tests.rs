@@ -153,3 +153,13 @@ fn summary_carries_the_next_run_of_a_schedule() {
             .is_none()
     );
 }
+
+#[test]
+fn llm_is_true_only_when_the_manifest_enables_it() {
+    let llm = |manifest: Option<serde_json::Value>| to_summary("f".into(), manifest.as_ref()).llm;
+    assert!(llm(Some(json!({ "llm": { "enabled": true } }))));
+    assert!(!llm(Some(json!({ "llm": { "enabled": false } }))));
+    assert!(!llm(Some(json!({ "llm": {} }))));
+    assert!(!llm(Some(json!({}))));
+    assert!(!llm(None));
+}

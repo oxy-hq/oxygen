@@ -92,6 +92,10 @@ pub(super) fn sample(op: HostOp) -> HostCall {
             opts: payload,
             reply,
         },
+        Family::Llm => HostCall::LlmComplete {
+            request: payload,
+            reply,
+        },
         Family::Math => HostCall::Math {
             op: sub,
             payload,
@@ -210,6 +214,10 @@ pub(super) fn loaded(op: HostOp) -> HostCall {
         },
         Family::Platform => HostCall::PlatformFacts {
             opts: serde_json::json!({ "weeks": s }),
+            reply,
+        },
+        Family::Llm => HostCall::LlmComplete {
+            request: serde_json::json!({ "content": [{ "type": "text", "text": s }] }),
             reply,
         },
         Family::Math => HostCall::Math {

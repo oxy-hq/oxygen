@@ -13,6 +13,8 @@
 
 import * as nodeCryptoImport from "node:crypto";
 import type {
+  LlmCompleteRequest,
+  LlmCompleteResult,
   NotifyResult,
   NotifyTarget,
   OxyCallerInfo,
@@ -88,6 +90,9 @@ interface NodeCryptoLike {
 }
 const nodeCryptoModule: NodeCryptoLike = nodeCryptoImport as unknown as NodeCryptoLike;
 
+/** `MAX_LLM_CALLS_PER_INVOCATION` in `host/llm_op.rs`. */
+const MAX_LLM_CALLS = 20;
+
 /** One database the project configures, as the context needs to know it. */
 export interface TestDatabase {
   dialect: Dialect;
@@ -117,6 +122,13 @@ export interface TestContextOptions {
    * the `platform.facts` op and throw.
    */
   platformFacts?: OxyPlatformFacts;
+  /**
+   * What `ctx.llm.complete` answers once the manifest grants `llm.enabled`.
+   * The request is passed in as the function made it. With none, the call
+   * throws a plain error saying so: the context never invents a model answer.
+   * At most 20 calls are answered per context, as the host allows per invocation.
+   */
+  llm?: (request: LlmCompleteRequest) => LlmCompleteResult | Promise<LlmCompleteResult>;
   /** `ctx.app.buildId`; the nil UUID when omitted. */
   buildId?: string;
   /**
@@ -323,6 +335,8 @@ export function createTestContext(
   };
 
   const notifyKeys = new Map<string, NotifyResult>();
+  // Calls `ctx.llm.complete` has made, for the per-invocation limit.
+  let llmCalls = 0;
 
   /**
    * `notifications::recipients::resolve`: each target to user ids, kept only
@@ -856,6 +870,25 @@ export function createTestContext(
             options.platformFacts ?? { generatedAt: new Date().toISOString(), weeks: [], orgs: [] }
           );
         }) as Promise<OxyPlatformFacts>
+    },
+    llm: {
+      complete: ((request: LlmCompleteRequest) =>
+        op("llm.complete", { ...request }, async (a) => {
+          if (!gates.llm) throw refuse(SURFACES.llm, REFUSALS.llm);
+          llmCalls += 1;
+          if (llmCalls > MAX_LLM_CALLS) {
+            throw hostError(
+              SURFACES.llm,
+              `LlmCallLimit: this invocation exceeded the ${MAX_LLM_CALLS}-call limit of ctx.llm.complete`
+            );
+          }
+          if (!options.llm) {
+            throw contextError(
+              "no llm answer was given to the testing context: pass `llm: (request) => result` to createTestContext"
+            );
+          }
+          return options.llm(a as unknown as LlmCompleteRequest);
+        })) as OxyFunctionContext["llm"]["complete"]
     },
     math: fakeMath({ op, gates, decisions: state.decisions, app: manifestSlug }),
     oxygen: { frontline: frontlineApi(), sourceUploads: sourceUploadsApi() },

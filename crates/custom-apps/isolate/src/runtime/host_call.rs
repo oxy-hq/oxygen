@@ -78,6 +78,12 @@ pub(super) enum HostCall {
         opts: serde_json::Value,
         reply: HostReply,
     },
+    /// `ctx.llm.complete(request)` — one call on the workspace's own model;
+    /// the workspace is the host's, never the function's.
+    LlmComplete {
+        request: serde_json::Value,
+        reply: HostReply,
+    },
     /// `ctx.oxygen.*` — the platform actions an org admin approved for the
     /// app. `op` names the operation; the org and whatever the operation acts
     /// on are the host's to resolve, never the function's to name freely.
@@ -146,6 +152,7 @@ impl HostCall {
             | HostCall::OrgPlaces { .. }
             | HostCall::OrgAssignments { .. } => Family::Org,
             HostCall::PlatformFacts { .. } => Family::Platform,
+            HostCall::LlmComplete { .. } => Family::Llm,
             HostCall::AppAction { .. } => Family::Oxygen,
             HostCall::Tx { .. } => Family::Tx,
             HostCall::Oltp { .. } => Family::Oltp,
@@ -179,6 +186,7 @@ impl HostCall {
             HostCall::OrgPlaces { .. } => Some("places"),
             HostCall::OrgAssignments { .. } => Some("assignments"),
             HostCall::PlatformFacts { .. } => Some("facts"),
+            HostCall::LlmComplete { .. } => Some("complete"),
             HostCall::Query { .. }
             | HostCall::QueryStream { .. }
             | HostCall::Fetch { .. }
@@ -229,6 +237,7 @@ impl HostCall {
             | HostCall::OrgPlaces { reply }
             | HostCall::OrgAssignments { reply }
             | HostCall::PlatformFacts { reply, .. }
+            | HostCall::LlmComplete { reply, .. }
             | HostCall::Tx { reply, .. }
             | HostCall::Oltp { reply, .. }
             | HostCall::Airhouse { reply, .. }
@@ -355,6 +364,7 @@ pub(super) async fn dispatch_host_call(
         HostCall::OrgPlaces { reply } => (reply, host.org_places().await),
         HostCall::OrgAssignments { reply } => (reply, host.org_assignments().await),
         HostCall::PlatformFacts { opts, reply } => (reply, host.platform_facts(opts).await),
+        HostCall::LlmComplete { request, reply } => (reply, host.llm_complete(request).await),
         HostCall::Math { payload, reply, .. } => (reply, host.math(sub_op_name(op), payload).await),
         HostCall::AppAction { payload, reply, .. } => (reply, host.app_action(op, payload).await),
     }

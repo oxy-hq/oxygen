@@ -97,6 +97,7 @@ fn read_only_refuses_every_write_and_send() {
         ("storage.write", json!({ "storage": { "write": true } })),
         ("webhook", json!({ "webhook": { "secretVar": "K" } })),
         ("cache", json!({ "cache": { "ttlSeconds": 30 } })),
+        ("llm", json!({ "llm": { "enabled": true } })),
     ];
     assert_eq!(grants.len(), READ_ONLY_EXCLUDES.len());
     for (field, grant) in grants {

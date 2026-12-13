@@ -68,6 +68,10 @@ fn every_host_call_span_carries_the_platform_only_target() {
             opts: json.clone(),
             reply: reply(),
         },
+        HostCall::LlmComplete {
+            request: json.clone(),
+            reply: reply(),
+        },
         HostCall::Tx {
             op: "begin".into(),
             payload: json.clone(),
@@ -121,6 +125,7 @@ fn every_host_call_span_carries_the_platform_only_target() {
             | HostCall::OrgPlaces { .. }
             | HostCall::OrgAssignments { .. }
             | HostCall::PlatformFacts { .. }
+            | HostCall::LlmComplete { .. }
             | HostCall::Tx { .. }
             | HostCall::Oltp { .. }
             | HostCall::Airhouse { .. }

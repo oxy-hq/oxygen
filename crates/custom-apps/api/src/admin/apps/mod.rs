@@ -24,6 +24,7 @@ pub mod fleet_health;
 pub mod handlers;
 /// The list rows' `availability` field: the per-app availability reading, in one read.
 pub mod list_availability;
+pub mod llm_usage;
 mod ops;
 /// Which promote checks hold the app's promote to production.
 pub mod promotion_checks;
@@ -145,6 +146,13 @@ fn core_routes() -> Router<CustomAppsState> {
         .route(
             "/{id}/promotion-rule",
             axum::routing::put(promotion_rule::set_promotion_rule),
+        )
+        // What the app's functions asked of the workspace's model, by day, and
+        // the switch that pauses it. Postgres alone — FleetOk.
+        .route("/{id}/llm-usage", get(llm_usage::get_llm_usage))
+        .route(
+            "/{id}/llm-access",
+            axum::routing::put(llm_usage::set_llm_access),
         )
         // Who may open the app. Staff-gated twin of the org's own
         // `/organizations/{id}/apps/{id}/access` — the org route needs an

@@ -34,6 +34,48 @@ async fn the_broker_refuses_an_ungranted_capability_before_the_host() {
     assert_eq!(host.host_call_failures(), [("email.send", "not_allowed")]);
 }
 
+/// `ctx.llm.complete` is fail-closed: without `"llm": { "enabled": true }` the
+/// broker refuses it in the host's words and the host method is never reached;
+/// with it the request crosses the boundary as an object.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_broker_refuses_llm_without_the_capability_and_never_reaches_the_host() {
+    let call = r#"ctx.llm.complete({ content: [{ type: "text", text: "hi" }] })"#;
+    let host = Arc::new(MockHost {
+        caps: Some(FunctionCapabilities::default()),
+        ..Default::default()
+    });
+    let resp = run_on(&attempt(call), test_ctx(), host.clone())
+        .await
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_str(&resp.body).unwrap();
+    let error = body["error"].as_str().unwrap_or_default();
+    assert_eq!(
+        error,
+        "ctx.llm.complete: LlmCapabilityMissing: this function has not declared the `llm` capability \
+         (add \"llm\": { \"enabled\": true } to its oxy-app.json entry)."
+    );
+    assert_eq!(
+        host.llm_calls.load(std::sync::atomic::Ordering::Relaxed),
+        0,
+        "never dispatched"
+    );
+    assert_eq!(host.host_call_failures(), [("llm.complete", "not_allowed")]);
+
+    let open = Arc::new(MockHost {
+        caps: Some(FunctionCapabilities {
+            llm: true,
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    let resp = run_on(&attempt(call), test_ctx(), open.clone())
+        .await
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_str(&resp.body).unwrap();
+    assert_eq!(body["ok"]["echo"]["content"][0]["text"], "hi", "{body}");
+    assert_eq!(open.llm_calls.load(std::sync::atomic::Ordering::Relaxed), 1);
+}
+
 /// Outside production the broker decides every op that holds by not running:
 /// a refused one is answered in the policy's words and noted in the held
 /// log under its plane and the identifiers it named; an isolated one goes

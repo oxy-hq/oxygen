@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 2,
+  "slug": "invoice-reader",
+  "name": "Invoice Reader",
+  "functions": {
+    "read-invoice": {
+      "route": true,
+      "timeoutSeconds": 60,
+      "llm": { "enabled": true }
+    }
+  }
+}

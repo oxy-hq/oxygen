@@ -84,6 +84,7 @@ pub fn app(id: Uuid, org_id: Uuid, workspace_id: Uuid) -> entity::apps::Model {
         last_promoted_at: None,
         require_second_person_to_promote: false,
         promotion_checks: None,
+        llm_paused: false,
         created_at: now,
         updated_at: now,
     }

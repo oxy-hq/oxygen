@@ -64,10 +64,12 @@ pub enum CapabilityArea {
     Apps,
     /// `oxygen.*` — the platform actions an org admin approves for an app.
     Oxygen,
+    /// `llm.enabled` — `ctx.llm.complete`.
+    Llm,
 }
 
 impl CapabilityArea {
-    const ALL: [Self; 12] = [
+    const ALL: [Self; 13] = [
         Self::Secrets,
         Self::Email,
         Self::Notify,
@@ -80,6 +82,7 @@ impl CapabilityArea {
         Self::Events,
         Self::Apps,
         Self::Oxygen,
+        Self::Llm,
     ];
 
     /// The word before `CapabilityMissing`; `None` for the unlabelled gate.
@@ -97,6 +100,7 @@ impl CapabilityArea {
             Self::Events => Some("Events"),
             Self::Apps => Some("Apps"),
             Self::Oxygen => Some("Oxygen"),
+            Self::Llm => Some("Llm"),
         }
     }
 

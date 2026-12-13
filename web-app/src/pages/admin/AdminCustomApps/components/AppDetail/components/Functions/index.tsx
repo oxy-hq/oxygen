@@ -162,5 +162,15 @@ const SurfaceBadges = ({ fn }: { fn: AppFunctionSummary }) => (
         Secrets
       </Badge>
     )}
+    {fn.llm && (
+      <Badge
+        variant='secondary'
+        className='h-5'
+        title="May call the workspace's model"
+        data-testid={`admin-app-function-${fn.name}-model`}
+      >
+        Model
+      </Badge>
+    )}
   </>
 );

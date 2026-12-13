@@ -203,6 +203,18 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    from production only. It also needs `"decisions": { "enabled":
    true }` on the function's own `oxy-app.json` entry, in staging and sandboxes
    too; without it every call throws `DecisionsCapabilityMissing`.
+   `ctx.llm.complete({ content: [{ type: "text", text }], system?, schema?,
+   model?, maxTokens? })` calls the workspace's own model from the host and
+   returns `{ text, json?, model, stopReason, usage }`. The key never reaches the
+   function. Do not call a model provider with `ctx.fetch`: use this. It needs
+   `"llm": { "enabled": true }` on the function's `oxy-app.json` entry, or it throws
+   `LlmCapabilityMissing`, and an invocation may make at most 20 calls
+   (`LlmCallLimit`). Pass `schema` for JSON: `json` is set when the answer parses,
+   and is absent when it was cut at `maxTokens`, so read `stopReason`. It runs in
+   every environment. A model the workspace lacks throws `LlmModelNotFound`, one the
+   platform could not reach `LlmUnavailable` (retry), a failed call `LlmFailed` with a class only. A catalog install is refused while
+   a function declares it. In tests, pass `llm: (request) => result` to
+   `createTestContext`.
    What the app STORES picks its surface by shape — facts through
    `ctx.airhouse`, records through `ctx.oltp`, files through
    `ctx.storage` — and customer warehouses are read-only. See

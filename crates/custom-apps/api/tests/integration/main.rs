@@ -218,6 +218,7 @@ mod function_failure_alerts;
 mod function_read_plane_host;
 mod home_preferences;
 mod invocation_queries;
+mod llm_usage_admin;
 mod me_apps;
 mod nonprod_function_uploads;
 mod oltp_changes_e2e;

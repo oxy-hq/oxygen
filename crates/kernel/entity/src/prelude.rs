@@ -22,6 +22,7 @@ pub use super::app_events::Entity as AppEvents;
 pub use super::app_function_invocation_calls::Entity as AppFunctionInvocationCalls;
 pub use super::app_function_invocations::Entity as AppFunctionInvocations;
 pub use super::app_functions::Entity as AppFunctions;
+pub use super::app_llm_usage_daily::Entity as AppLlmUsageDaily;
 pub use super::app_members::Entity as AppMembers;
 pub use super::app_platform_grants::Entity as AppPlatformGrants;
 pub use super::app_publish_attempts::Entity as AppPublishAttempts;

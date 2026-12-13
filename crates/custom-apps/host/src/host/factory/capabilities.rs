@@ -118,6 +118,7 @@ fn declared_capabilities(
         notify_kinds: notify_kinds(entry, build),
         org_read: entry.org_read(),
         platform_facts: entry.platform_facts(),
+        llm: entry.llm_enabled(),
         decisions: entry.decisions(),
         frontline_devices: platform_actions(entry)
             .contains(&oxy_authz::Action::FrontlineDeviceManage),

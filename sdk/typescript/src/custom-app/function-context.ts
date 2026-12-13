@@ -1219,6 +1219,59 @@ export interface OxyPlatformApi {
   facts(opts?: { weeks?: number }): Promise<OxyPlatformFacts>;
 }
 
+/** One block of text in a {@link LlmCompleteRequest}. */
+export interface LlmTextBlock {
+  type: "text";
+  text: string;
+}
+
+/** What `ctx.llm.complete` takes. */
+export interface LlmCompleteRequest {
+  /** A model name from the workspace's config.yml. Omit for its default model. */
+  model?: string;
+  system?: string;
+  content: LlmTextBlock[];
+  /** A JSON Schema. The answer is JSON matching it, parsed into `json`. */
+  schema?: Record<string, unknown>;
+  /** Default 4096, at most 32000. */
+  maxTokens?: number;
+}
+
+/** The tokens one `ctx.llm.complete` call used. */
+export interface LlmUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+}
+
+/** What `ctx.llm.complete` resolves to. */
+export interface LlmCompleteResult<T = unknown> {
+  text: string;
+  /** Set when `schema` was given and `text` parsed as JSON. Absent when the answer was cut short: read `stopReason`. */
+  json?: T;
+  model: string;
+  stopReason: "end_turn" | "max_tokens" | "tool_use" | "pause_turn";
+  usage: LlmUsage;
+}
+
+/**
+ * `ctx.llm` — one model call on the workspace's own model, made by the host.
+ * No key reaches the function.
+ *
+ * Two gates, both fail closed. The function's manifest entry must declare
+ * `"llm": { "enabled": true }`, or the call throws with `LlmCapabilityMissing`
+ * in its message; and one invocation may make at most 20 calls, after which the
+ * call throws `LlmCallLimit`. A request the host cannot use throws
+ * `LlmBadRequest`, a model the workspace lacks `LlmModelNotFound`, a model the
+ * platform could not reach `LlmUnavailable` (retry), and a failed call
+ * `LlmFailed` with the failure class and never the provider's words.
+ * A server older than December 2026 does not bind `ctx.llm`.
+ */
+export interface OxyLlmApi {
+  complete<T = unknown>(request: LlmCompleteRequest): Promise<LlmCompleteResult<T>>;
+}
+
 /** `ctx.app`: the build an invocation runs and its environment. Read-only. */
 export interface OxyFunctionApp {
   /** The `app_builds` id (a UUID) of the build this invocation runs. */
@@ -1299,6 +1352,13 @@ export interface OxyFunctionContext {
    * gates are in the host.
    */
   platform?: OxyPlatformApi;
+  /**
+   * One model call on the workspace's own model. See {@link OxyLlmApi}.
+   *
+   * Always bound on a current server, whatever the manifest says: the gates
+   * are in the host.
+   */
+  llm: OxyLlmApi;
   /**
    * Decision runs of this app. See {@link OxyMathApi}.
    *

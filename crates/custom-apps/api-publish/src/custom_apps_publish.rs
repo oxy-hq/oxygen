@@ -1109,8 +1109,7 @@ async fn upsert_app(
     input: &PublishInput,
 ) -> Result<(Uuid, bool, AppMutationRollback), PublishError> {
     let now = Utc::now().fixed_offset();
-    let existing = find_app(db, org.id, &input.app_slug).await?;
-    if let Some(row) = existing {
+    if let Some(row) = find_app(db, org.id, &input.app_slug).await? {
         // Authoritative check, before the row is touched. The fast path in
         // `publish` catches this before the bundle is unpacked, but the row can
         // change between the two reads.
@@ -1165,6 +1164,7 @@ async fn upsert_app(
         visibility: sea_orm::ActiveValue::NotSet,
         require_second_person_to_promote: sea_orm::ActiveValue::NotSet,
         promotion_checks: sea_orm::ActiveValue::NotSet,
+        llm_paused: sea_orm::ActiveValue::NotSet,
         id: ActiveValue::Set(id),
         slug: ActiveValue::Set(input.app_slug.clone()),
         name: ActiveValue::Set(name),

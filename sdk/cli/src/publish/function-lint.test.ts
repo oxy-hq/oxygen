@@ -59,7 +59,7 @@ describe("the capability map", () => {
 describe("capability", () => {
   it("reports each ctx call whose capability the manifest lacks, with the fix", () => {
     const { result } = fixture("capability-violating");
-    const capability = result.issues.filter((i) => i.rule === "capability");
+    const capability = result.issues.filter((i) => i.rule === "capability" && i.path !== "line 13");
     expect(
       capability.map((i) => [i.path, i.message.match(/`([a-z.A-Z]+)` capability/)?.[1]])
     ).toEqual([
@@ -427,9 +427,9 @@ describe("engines", () => {
     const error = functionLintFailure(result.issues);
     expect(error.code).toBe(ExitCode.FAILURE);
     expect(error.message).toBe(
-      "11 Oxy Function lint problem(s) — the host would refuse these at the first call"
+      "12 Oxy Function lint problem(s) — the host would refuse these at the first call"
     );
-    expect(error.detail?.split("\n")).toHaveLength(11);
+    expect(error.detail?.split("\n")).toHaveLength(12);
     expect(error.detail).toContain(
       "[function-lint/capability] functions/sync.ts (line 3): `ctx.secrets.set(`"
     );

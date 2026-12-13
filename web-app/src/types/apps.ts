@@ -271,6 +271,8 @@ export interface AppFunctionSummary {
   } | null;
   /** May write app-scoped secrets via `ctx.secrets.set`. */
   secrets_write: boolean;
+  /** May call the workspace's model with `ctx.llm.complete`. */
+  llm?: boolean;
   /** Databases the function may write to via `ctx.warehouse`. */
   destinations: string[];
   /** Author-declared example input (manifest `inputExample`) — prefilled into
@@ -878,4 +880,47 @@ export interface CustomDomainsResponse {
   domains: CustomDomain[];
   /** The host the customer's CNAME must point at; null until ops configure one. */
   cname_target: string | null;
+}
+
+/** One bucket of model-call counts. `cost_usd` is null when any priced row's
+ *  model has no known price. */
+export interface AppLlmTotal {
+  calls: number;
+  failed_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cost_usd: number | null;
+}
+
+/** `GET …/llm-usage`: an app's model calls over `days`, counts and names only. */
+export interface AppLlmUsage {
+  days: number;
+  paused: boolean;
+  total: AppLlmTotal;
+  by_function: {
+    function_name: string;
+    environment: string;
+    calls: number;
+    failed_calls: number;
+    input_tokens: number;
+    output_tokens: number;
+    cost_usd: number | null;
+    last_called_at: string;
+  }[];
+  by_model: {
+    model: string;
+    calls: number;
+    input_tokens: number;
+    output_tokens: number;
+    cost_usd: number | null;
+  }[];
+  by_day: {
+    day: string;
+    calls: number;
+    input_tokens: number;
+    output_tokens: number;
+    cost_usd: number | null;
+  }[];
 }

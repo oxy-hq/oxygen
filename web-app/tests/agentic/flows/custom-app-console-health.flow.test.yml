@@ -373,3 +373,20 @@ cases:
           (b) the panel shows a total but no invocation rows at all;
           (c) an error banner or a "Failed to load" message is visible;
           (d) the page is a blank screen or an unresolved loading skeleton.
+
+  # Read-only. None of the fixture's functions declares `llm` and it has no model
+  # calls, so the Model calls panel is absent: nothing to manage, no heading. The
+  # functions list is waited for first, so the check runs after the page has loaded.
+  - name: the Functions page has no Model calls panel when there is nothing to manage
+    tags: [custom-apps, console, functions]
+    steps:
+      - act: |
+          Use browser_navigate to open the app console's Functions page
+          directly: /admin/apps/local/pulse-demo/functions
+          Do NOT look for a page rail to click — it is hidden at this width.
+      - wait_for: "selector:[data-testid=apps-console-main][data-page=functions];timeout_ms=30000"
+      - wait_for: "selector:[data-testid=admin-app-functions-list];timeout_ms=30000"
+
+    expect:
+      - assert: "selector [data-testid=apps-console-panel-model-calls] is not visible"
+      - assert: "selector [data-testid=model-calls-change] is not visible"

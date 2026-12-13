@@ -10,7 +10,8 @@
       "storage": { "read": true, "write": true },
       "oltp": { "enabled": true },
       "airhouse": { "enabled": true },
-      "platform": { "facts": true }
+      "platform": { "facts": true },
+      "llm": { "enabled": true }
     }
   }
 }

@@ -95,6 +95,7 @@ export type HostOp =
   | "org.places"
   | "org.assignments"
   | "platform.facts"
+  | "llm.complete"
   | "math.simulate"
   | "math.optimize"
   | "math.run"

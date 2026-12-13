@@ -322,6 +322,25 @@ async fn op_ctx_platform_facts(
         .await?)
 }
 
+/// `ctx.llm.complete(request)` — bridge to `FunctionHost::llm_complete`.
+/// `request_json` (JSON-stringified by `__wrapOp`) is the function's request;
+/// which workspace's model answers is the host's to know.
+#[op2]
+#[string]
+async fn op_ctx_llm_complete(
+    state: Rc<RefCell<OpState>>,
+    #[string] request_json: String,
+) -> Result<String, JsErrorBox> {
+    let host = host_sender(&state)?;
+    let request = neutral::parse_payload(&request_json);
+    Ok(host
+        .call("ctx.llm.complete", |reply| HostCall::LlmComplete {
+            request,
+            reply,
+        })
+        .await?)
+}
+
 /// `ctx.math.*` — bridge to `FunctionHost::math`. `op` is `simulate` /
 /// `optimize` / `run`, `payload` its arguments (JSON-stringified by
 /// `__wrapOp`); the app a run belongs to is the host's.
@@ -456,6 +475,7 @@ deno_core::extension!(
         op_ctx_org_places,
         op_ctx_org_assignments,
         op_ctx_platform_facts,
+        op_ctx_llm_complete,
         op_ctx_math,
         op_ctx_oxygen,
         op_ctx_tx,

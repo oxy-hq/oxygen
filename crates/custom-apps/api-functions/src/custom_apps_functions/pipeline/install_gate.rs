@@ -20,7 +20,8 @@
 //! - **More data homes.** `ctx.airhouse`, warehouse writes and events are
 //!   written under schemas no install has.
 //! - **An admin's approval.** Notifying people, sending email, platform facts
-//!   and actions, and writing secrets are approved per install at install
+//!   and actions, writing secrets and `ctx.llm.complete` (which spends a key the
+//!   install's org has not agreed to spend) are approved per install at install
 //!   time (§2.4), which does not exist yet.
 //!
 //! A function that declares any of them is refused before it runs, naming the
@@ -51,6 +52,7 @@ pub(super) fn lacks(entry: &FunctionManifestEntry) -> Option<&'static str> {
         (entry.notify_kinds().is_some(), "notify"),
         (entry.email_send(), "email"),
         (entry.platform_facts(), "platform"),
+        (entry.llm_enabled(), "llm"),
         (!entry.platform_actions().is_empty(), "oxygen"),
     ]
     .into_iter()
@@ -128,6 +130,7 @@ mod tests {
                 serde_json::json!({ "notify": { "kinds": { "late": {} } } }),
                 "notify",
             ),
+            (serde_json::json!({ "llm": { "enabled": true } }), "llm"),
         ] {
             assert_eq!(lacks(&entry(json.clone())), Some(key), "{json}");
         }
