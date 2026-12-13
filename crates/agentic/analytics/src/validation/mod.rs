@@ -68,99 +68,65 @@ pub use validator::Validator;
 /// addition to backtick-quoted identifiers.
 pub(super) fn extract_table_column_refs(expr: &str) -> Vec<(String, String)> {
     let bytes = expr.as_bytes();
-    let n = bytes.len();
     let mut i = 0;
     let mut refs = Vec::new();
-
-    while i < n {
-        let b = bytes[i];
-
-        // ── Double-quoted identifier start ────────────────────────────────
-        // PostgreSQL: `"table"."column"` or `"schema"."table"."column"`.
-        if b == b'"' {
-            let (ident, next_i) = read_quoted_ident(bytes, i, b'"');
-            if ident.is_empty() {
-                i = next_i;
-                continue;
-            }
-            if next_i < n && bytes[next_i] == b'.' {
-                // Look for a second quoted or unquoted identifier.
-                let after_dot = next_i + 1;
-                if after_dot < n && bytes[after_dot] == b'"' {
-                    let (col, col_end) = read_quoted_ident(bytes, after_dot, b'"');
-                    if !col.is_empty() {
-                        refs.push((ident.to_lowercase(), col.to_lowercase()));
-                        i = col_end;
-                        continue;
-                    }
-                    i = col_end;
-                } else if after_dot < n
-                    && (bytes[after_dot].is_ascii_alphabetic() || bytes[after_dot] == b'_')
-                {
-                    let (col, col_end) = read_unquoted_ident(bytes, after_dot);
-                    if !col.is_empty() {
-                        refs.push((ident.to_lowercase(), col.to_lowercase()));
-                        i = col_end;
-                        continue;
-                    }
-                    i = col_end;
-                } else {
-                    i = after_dot;
-                }
-            } else {
-                i = next_i;
-            }
-            continue;
-        }
-
-        // ── Unquoted identifier start ──────────────────────────────────────
-        if b.is_ascii_alphabetic() || b == b'_' {
-            let (table, next_i) = read_unquoted_ident(bytes, i);
-
-            if next_i < n && bytes[next_i] == b'.' {
-                let after_dot = next_i + 1;
-
-                if after_dot < n && bytes[after_dot] == b'`' {
-                    // Backtick-quoted column: `column name`.
-                    let (col, col_end) = read_quoted_ident(bytes, after_dot, b'`');
-                    if !col.is_empty() {
-                        refs.push((table.to_lowercase(), col.to_lowercase()));
-                        i = col_end;
-                        continue;
-                    }
-                    i = col_end;
-                } else if after_dot < n && bytes[after_dot] == b'"' {
-                    // Double-quoted column after unquoted table.
-                    let (col, col_end) = read_quoted_ident(bytes, after_dot, b'"');
-                    if !col.is_empty() {
-                        refs.push((table.to_lowercase(), col.to_lowercase()));
-                        i = col_end;
-                        continue;
-                    }
-                    i = col_end;
-                } else if after_dot < n
-                    && (bytes[after_dot].is_ascii_alphabetic() || bytes[after_dot] == b'_')
-                {
-                    let (col, col_end) = read_unquoted_ident(bytes, after_dot);
-                    if !col.is_empty() {
-                        refs.push((table.to_lowercase(), col.to_lowercase()));
-                        i = col_end;
-                        continue;
-                    }
-                    i = col_end;
-                } else {
-                    i = after_dot;
-                }
-            } else {
-                i = next_i;
-            }
-            continue;
-        }
-
-        i += 1;
+    while i < bytes.len() {
+        i = scan_from(bytes, i, &mut refs);
     }
-
     refs
+}
+
+/// Look at the byte at `i`, record a reference if a qualified one starts
+/// there, and return where scanning resumes.
+fn scan_from(bytes: &[u8], i: usize, refs: &mut Vec<(String, String)>) -> usize {
+    let Some((table, table_quoted, next_i)) = read_head(bytes, i) else {
+        return i + 1;
+    };
+    if table.is_empty() || bytes.get(next_i) != Some(&b'.') {
+        return next_i;
+    }
+    let after_dot = next_i + 1;
+    match read_column(bytes, after_dot, table_quoted) {
+        Some((col, col_end)) => {
+            if !col.is_empty() {
+                refs.push((table.to_lowercase(), col.to_lowercase()));
+            }
+            col_end
+        }
+        None => after_dot,
+    }
+}
+
+/// Read the identifier that may start a reference at `i`: double-quoted or
+/// unquoted. Returns `(ident, was_quoted, end_i)`, or `None` when `i` starts
+/// neither.
+fn read_head(bytes: &[u8], i: usize) -> Option<(String, bool, usize)> {
+    match bytes[i] {
+        b'"' => {
+            let (ident, end) = read_quoted_ident(bytes, i, b'"');
+            Some((ident, true, end))
+        }
+        b if is_ident_start(b) => {
+            let (ident, end) = read_unquoted_ident(bytes, i);
+            Some((ident, false, end))
+        }
+        _ => None,
+    }
+}
+
+/// Read the column after the dot at `at`. A backtick-quoted column is only
+/// accepted after an unquoted table.
+fn read_column(bytes: &[u8], at: usize, table_quoted: bool) -> Option<(String, usize)> {
+    match *bytes.get(at)? {
+        b'"' => Some(read_quoted_ident(bytes, at, b'"')),
+        b'`' if !table_quoted => Some(read_quoted_ident(bytes, at, b'`')),
+        b if is_ident_start(b) => Some(read_unquoted_ident(bytes, at)),
+        _ => None,
+    }
+}
+
+fn is_ident_start(b: u8) -> bool {
+    b.is_ascii_alphabetic() || b == b'_'
 }
 
 /// Read a quoted identifier (backtick or double-quote) starting at `start`
@@ -458,5 +424,223 @@ mod tests {
     fn lowercases_identifiers() {
         let refs = extract_table_column_refs("Orders.Revenue");
         assert_eq!(refs, vec![("orders".into(), "revenue".into())]);
+    }
+
+    /// Every row pins what the function returns today, in order and with
+    /// duplicates. Rows marked QUIRK are suspected bugs kept on purpose.
+    #[test]
+    fn table_of_input_shapes() {
+        let cases: Vec<(&str, Vec<(&str, &str)>)> = vec![
+            ("", vec![]),
+            ("orders.revenue", vec![("orders", "revenue")]),
+            ("COUNT(*)", vec![]),
+            ("COUNT(orders.id)", vec![("orders", "id")]),
+            ("SUM(o.a) / SUM(o.b)", vec![("o", "a"), ("o", "b")]),
+            // Duplicates are kept.
+            ("o.a + o.a", vec![("o", "a"), ("o", "a")]),
+            ("ORDERS.Rev", vec![("orders", "rev")]),
+            (r#""Orders"."Rev""#, vec![("orders", "rev")]),
+            ("orders.`Gross Revenue`", vec![("orders", "gross revenue")]),
+            (r#""orders".revenue"#, vec![("orders", "revenue")]),
+            (r#"orders."revenue""#, vec![("orders", "revenue")]),
+            (r#""a.b".c"#, vec![("a.b", "c")]),
+            // QUIRK: three-part names yield only the first two parts.
+            ("schema.table.col", vec![("schema", "table")]),
+            (r#""s"."t"."c""#, vec![("s", "t")]),
+            (r#"a."b"."c""#, vec![("a", "b")]),
+            ("a.`b`.c", vec![("a", "b")]),
+            // QUIRK: four parts pair up as (1,2) and (3,4).
+            ("a.b.c.d", vec![("a", "b"), ("c", "d")]),
+            (r#""a"."b"."c"."d""#, vec![("a", "b"), ("c", "d")]),
+            // QUIRK: a backtick-quoted table, or a backtick after a quoted
+            // table, is not a reference.
+            ("`orders`.x", vec![]),
+            (r#""orders".`x`"#, vec![]),
+            // Empty quoted identifiers yield nothing.
+            (r#"orders."""#, vec![]),
+            (r#"""."x"#, vec![]),
+            (r#""orders"."""#, vec![]),
+            ("orders.``", vec![]),
+            (r#""a"."#, vec![]),
+            // Dot at the end, or followed by something that is no identifier.
+            ("orders.", vec![]),
+            ("orders. revenue", vec![]),
+            ("orders.1x", vec![]),
+            ("a..b", vec![]),
+            (r#""a" . b"#, vec![]),
+            (r#""x"y.z"#, vec![("y", "z")]),
+            // Unterminated quotes run to the end of the input.
+            (r#""orders"#, vec![]),
+            (r#"orders."rev"#, vec![("orders", "rev")]),
+            ("orders.`rev", vec![("orders", "rev")]),
+            // Numbers and identifiers starting with digits.
+            ("1.5", vec![]),
+            ("x1.y2", vec![("x1", "y2")]),
+            ("_t._c", vec![("_t", "_c")]),
+            ("1a.b", vec![("a", "b")]),
+            // QUIRK: string literals are not skipped, so a dotted literal
+            // counts as a reference.
+            ("'o.a'", vec![("o", "a")]),
+            ("x = 'a.b' AND c.d > 1", vec![("a", "b"), ("c", "d")]),
+            // Non-ASCII letters are not identifier characters unquoted.
+            ("caf\u{e9}.x", vec![]),
+            ("orders.\u{e9}", vec![]),
+            ("\u{e9}.x", vec![]),
+            ("\"\u{c9}\".\"\u{dc}\"", vec![("\u{e9}", "\u{fc}")]),
+            // Operators, whitespace and punctuation between references.
+            ("t.a-u.b", vec![("t", "a"), ("u", "b")]),
+            ("t.a\n+\tu.b", vec![("t", "a"), ("u", "b")]),
+            ("f(t.a, \"u\".`b`)", vec![("t", "a")]),
+            ("t.a.b", vec![("t", "a")]),
+        ];
+        for (input, want) in cases {
+            let want: Vec<(String, String)> = want
+                .into_iter()
+                .map(|(t, c)| (t.to_string(), c.to_string()))
+                .collect();
+            assert_eq!(extract_table_column_refs(input), want, "input: {input:?}");
+            assert_eq!(
+                oracle_extract_table_column_refs(input),
+                want,
+                "oracle, input: {input:?}"
+            );
+        }
+    }
+
+    /// Exhaustive over a small alphabet: the new code and the pre-refactor
+    /// code agree on every string up to length 7.
+    #[test]
+    fn matches_oracle_on_all_short_strings() {
+        let alphabet: [&str; 8] = ["a", "B", "_", "1", ".", "\"", "`", " "];
+        let mut inputs = vec![String::new()];
+        let mut frontier = vec![String::new()];
+        for _ in 0..7 {
+            let mut next = Vec::new();
+            for prefix in &frontier {
+                for ch in alphabet {
+                    next.push(format!("{prefix}{ch}"));
+                }
+            }
+            inputs.extend(next.iter().cloned());
+            frontier = next;
+        }
+        for input in inputs {
+            assert_eq!(
+                extract_table_column_refs(&input),
+                oracle_extract_table_column_refs(&input),
+                "input: {input:?}"
+            );
+        }
+    }
+
+    // The reference the new code is held to: the branches of the function as it
+    // was before the split, with the repeated "read a column, push it" step
+    // hoisted into `oracle_push_quoted`.
+    fn oracle_extract_table_column_refs(expr: &str) -> Vec<(String, String)> {
+        let bytes = expr.as_bytes();
+        let mut i = 0;
+        let mut refs = Vec::new();
+        while i < bytes.len() {
+            let b = bytes[i];
+            if b == b'"' {
+                i = oracle_quoted_head(bytes, i, &mut refs);
+            } else if b.is_ascii_alphabetic() || b == b'_' {
+                i = oracle_unquoted_head(bytes, i, &mut refs);
+            } else {
+                i += 1;
+            }
+        }
+        refs
+    }
+
+    fn oracle_has_dot_at(bytes: &[u8], i: usize) -> bool {
+        i < bytes.len() && bytes[i] == b'.'
+    }
+
+    fn oracle_is_ident_start(bytes: &[u8], i: usize) -> bool {
+        i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i] == b'_')
+    }
+
+    fn oracle_push_quoted(
+        bytes: &[u8],
+        at: usize,
+        quote: u8,
+        table: &str,
+        refs: &mut Vec<(String, String)>,
+    ) -> usize {
+        let (col, end) = oracle_read_quoted_ident(bytes, at, quote);
+        if !col.is_empty() {
+            refs.push((table.to_lowercase(), col.to_lowercase()));
+        }
+        end
+    }
+
+    fn oracle_push_unquoted(
+        bytes: &[u8],
+        at: usize,
+        table: &str,
+        refs: &mut Vec<(String, String)>,
+    ) -> usize {
+        let (col, end) = oracle_read_unquoted_ident(bytes, at);
+        if !col.is_empty() {
+            refs.push((table.to_lowercase(), col.to_lowercase()));
+        }
+        end
+    }
+
+    fn oracle_quoted_head(bytes: &[u8], i: usize, refs: &mut Vec<(String, String)>) -> usize {
+        let (ident, next_i) = oracle_read_quoted_ident(bytes, i, b'"');
+        if ident.is_empty() || !oracle_has_dot_at(bytes, next_i) {
+            return next_i;
+        }
+        let after_dot = next_i + 1;
+        if after_dot < bytes.len() && bytes[after_dot] == b'"' {
+            oracle_push_quoted(bytes, after_dot, b'"', &ident, refs)
+        } else if oracle_is_ident_start(bytes, after_dot) {
+            oracle_push_unquoted(bytes, after_dot, &ident, refs)
+        } else {
+            after_dot
+        }
+    }
+
+    fn oracle_unquoted_head(bytes: &[u8], i: usize, refs: &mut Vec<(String, String)>) -> usize {
+        let (table, next_i) = oracle_read_unquoted_ident(bytes, i);
+        if !oracle_has_dot_at(bytes, next_i) {
+            return next_i;
+        }
+        let after_dot = next_i + 1;
+        if after_dot < bytes.len() && bytes[after_dot] == b'`' {
+            oracle_push_quoted(bytes, after_dot, b'`', &table, refs)
+        } else if after_dot < bytes.len() && bytes[after_dot] == b'"' {
+            oracle_push_quoted(bytes, after_dot, b'"', &table, refs)
+        } else if oracle_is_ident_start(bytes, after_dot) {
+            oracle_push_unquoted(bytes, after_dot, &table, refs)
+        } else {
+            after_dot
+        }
+    }
+
+    fn oracle_read_quoted_ident(bytes: &[u8], start: usize, quote: u8) -> (String, usize) {
+        let n = bytes.len();
+        let mut i = start + 1;
+        let content_start = i;
+        while i < n && bytes[i] != quote {
+            i += 1;
+        }
+        let ident = String::from_utf8_lossy(&bytes[content_start..i]).into_owned();
+        if i < n {
+            i += 1;
+        }
+        (ident, i)
+    }
+
+    fn oracle_read_unquoted_ident(bytes: &[u8], start: usize) -> (String, usize) {
+        let n = bytes.len();
+        let mut i = start;
+        while i < n && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
+            i += 1;
+        }
+        let ident = String::from_utf8_lossy(&bytes[start..i]).into_owned();
+        (ident, i)
     }
 }
