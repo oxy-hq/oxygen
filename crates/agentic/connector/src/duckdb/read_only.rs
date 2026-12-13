@@ -130,66 +130,95 @@ struct Scanned {
 /// them (`dollar_tag_len`), so the two scanners agree on where text is.
 fn scan(stmt: &str) -> Option<Scanned> {
     let chars: Vec<char> = stmt.chars().collect();
-    let mut words = Vec::new();
-    let mut calls = Vec::new();
+    let mut scanned = Scanned {
+        words: Vec::new(),
+        calls: Vec::new(),
+    };
     let mut i = 0usize;
     while i < chars.len() {
-        let c = chars[i];
-        match c {
-            '\'' => i = skip_quoted(&chars, i)?,
-            '"' | '`' => {
-                let end = skip_quoted(&chars, i)?;
-                if opens_call(&chars, end) {
-                    let name: String = chars[i + 1..end - 1].iter().collect();
-                    let quote = c.to_string();
-                    calls.push(name.replace(&quote.repeat(2), &quote).to_ascii_uppercase());
-                }
-                i = end;
-            }
-            // A `$` that continues a name or number belongs to it (`x$y$` is
-            // one identifier to DuckDB). Not modelled: unreadable.
-            '$' if follows_identifier_char(&chars, i) => return None,
-            '$' => i = skip_dollar_quoted(&chars, i)?,
-            '-' if chars.get(i + 1) == Some(&'-') => {
-                while i < chars.len() && chars[i] != '\n' {
-                    i += 1;
-                }
-            }
-            '/' if chars.get(i + 1) == Some(&'*') => {
-                i += 2;
-                while i < chars.len() && !(chars[i] == '*' && chars.get(i + 1) == Some(&'/')) {
-                    i += 1;
-                }
-                if i >= chars.len() {
-                    return None;
-                }
-                i += 2;
-            }
-            c if c.is_ascii_alphabetic() || c == '_' => {
-                let start = i;
-                while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
-                    i += 1;
-                }
-                let word: String = chars[start..i].iter().collect();
-                if word.eq_ignore_ascii_case("e") && chars.get(i) == Some(&'\'') {
-                    // `E'…'` reads backslash escapes.
-                    return None;
-                }
-                if opens_call(&chars, i) {
-                    calls.push(word.to_ascii_uppercase());
-                }
-                words.push(word.to_ascii_uppercase());
-            }
-            c if c.is_ascii_digit() => {
-                // A number, or the tail of one (`1e10`): not a word.
-                while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
-                    i += 1;
-                }
-            }
-            _ => i += 1,
-        }
+        i = scan_token(&chars, i, &mut scanned)?;
     }
-    Some(Scanned { words, calls })
+    Some(scanned)
+}
+
+/// Reads the token that starts at `i` and returns the index after it. `None`
+/// when it is one the scanner cannot place.
+fn scan_token(chars: &[char], i: usize, out: &mut Scanned) -> Option<usize> {
+    let next = chars.get(i + 1);
+    match chars[i] {
+        '\'' => skip_quoted(chars, i),
+        '"' | '`' => scan_quoted_identifier(chars, i, out),
+        '$' => scan_dollar(chars, i),
+        '-' if next == Some(&'-') => Some(line_comment_end(chars, i)),
+        '/' if next == Some(&'*') => block_comment_end(chars, i),
+        c if c.is_ascii_alphabetic() || c == '_' => scan_word(chars, i, out),
+        // A number, or the tail of one (`1e10`): not a word.
+        c if c.is_ascii_digit() => Some(name_end(chars, i)),
+        _ => Some(i + 1),
+    }
+}
+
+/// A quoted identifier is never a word; it is a call when `(` follows it.
+fn scan_quoted_identifier(chars: &[char], start: usize, out: &mut Scanned) -> Option<usize> {
+    let end = skip_quoted(chars, start)?;
+    if opens_call(chars, end) {
+        let quote = chars[start].to_string();
+        let name: String = chars[start + 1..end - 1].iter().collect();
+        out.calls
+            .push(name.replace(&quote.repeat(2), &quote).to_ascii_uppercase());
+    }
+    Some(end)
+}
+
+/// A `$` that continues a name or number belongs to it (`x$y$` is one
+/// identifier to DuckDB). Not modelled: unreadable. Any other `$` must open a
+/// dollar quote.
+fn scan_dollar(chars: &[char], start: usize) -> Option<usize> {
+    if follows_identifier_char(chars, start) {
+        return None;
+    }
+    skip_dollar_quoted(chars, start)
+}
+
+fn scan_word(chars: &[char], start: usize, out: &mut Scanned) -> Option<usize> {
+    let end = name_end(chars, start);
+    let word: String = chars[start..end].iter().collect();
+    if word.eq_ignore_ascii_case("e") && chars.get(end) == Some(&'\'') {
+        // `E'…'` reads backslash escapes.
+        return None;
+    }
+    if opens_call(chars, end) {
+        out.calls.push(word.to_ascii_uppercase());
+    }
+    out.words.push(word.to_ascii_uppercase());
+    Some(end)
+}
+
+/// Index past the run of letters, digits and `_` that starts at `i`.
+fn name_end(chars: &[char], mut i: usize) -> usize {
+    while i < chars.len() && (chars[i].is_ascii_alphanumeric() || chars[i] == '_') {
+        i += 1;
+    }
+    i
+}
+
+/// Index of the newline that ends the `--` comment at `i`, or the end of the
+/// text. The newline itself is left for the main loop.
+fn line_comment_end(chars: &[char], mut i: usize) -> usize {
+    while i < chars.len() && chars[i] != '\n' {
+        i += 1;
+    }
+    i
+}
+
+/// Index just past the `/* … */` comment at `start` (comments do not nest).
+/// `None` when it never closes.
+fn block_comment_end(chars: &[char], start: usize) -> Option<usize> {
+    let mut i = start + 2;
+    while i < chars.len() && !(chars[i] == '*' && chars.get(i + 1) == Some(&'/')) {
+        i += 1;
+    }
+    (i < chars.len()).then_some(i + 2)
 }
 
 /// Whether the next token at or after `i`, past spaces and comments, is `(`.
@@ -197,23 +226,14 @@ fn scan(stmt: &str) -> Option<Scanned> {
 /// a call rather than waved through.
 fn opens_call(chars: &[char], mut i: usize) -> bool {
     while i < chars.len() {
+        let next = chars.get(i + 1);
         match chars[i] {
             c if c.is_whitespace() => i += 1,
-            '-' if chars.get(i + 1) == Some(&'-') => {
-                while i < chars.len() && chars[i] != '\n' {
-                    i += 1;
-                }
-            }
-            '/' if chars.get(i + 1) == Some(&'*') => {
-                i += 2;
-                while i < chars.len() && !(chars[i] == '*' && chars.get(i + 1) == Some(&'/')) {
-                    i += 1;
-                }
-                if i >= chars.len() {
-                    return true;
-                }
-                i += 2;
-            }
+            '-' if next == Some(&'-') => i = line_comment_end(chars, i),
+            '/' if next == Some(&'*') => match block_comment_end(chars, i) {
+                Some(end) => i = end,
+                None => return true,
+            },
             c => return c == '(',
         }
     }
@@ -257,3 +277,7 @@ fn skip_dollar_quoted(chars: &[char], start: usize) -> Option<usize> {
 #[cfg(test)]
 #[path = "read_only_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "read_only_oracle_tests.rs"]
+mod oracle_tests;

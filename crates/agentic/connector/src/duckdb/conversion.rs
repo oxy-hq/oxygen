@@ -56,41 +56,68 @@ pub(super) fn epoch_ts_to_iso(unit: &TimeUnit, value: i64) -> String {
     }
 }
 
+/// A numeric value as the `f64` a cell holds: booleans, every integer width,
+/// floats. `None` for anything else.
+fn numeric_as_f64(v: &Value) -> Option<f64> {
+    match v {
+        Value::Boolean(b) => Some(if *b { 1.0 } else { 0.0 }),
+        Value::Float(f) => Some(*f as f64),
+        Value::Double(f) => Some(*f),
+        other => integer_as_f64(other),
+    }
+}
+
+fn integer_as_f64(v: &Value) -> Option<f64> {
+    match v {
+        Value::TinyInt(n) => Some(*n as f64),
+        Value::SmallInt(n) => Some(*n as f64),
+        Value::Int(n) => Some(*n as f64),
+        Value::BigInt(n) => Some(*n as f64),
+        Value::HugeInt(n) => Some(*n as f64),
+        Value::UTinyInt(n) => Some(*n as f64),
+        Value::USmallInt(n) => Some(*n as f64),
+        Value::UInt(n) => Some(*n as f64),
+        Value::UBigInt(n) => Some(*n as f64),
+        _ => None,
+    }
+}
+
+/// A date, timestamp or time of day as the text a cell holds. `None` for any
+/// other value.
+fn temporal_as_text(v: &Value) -> Option<String> {
+    match v {
+        Value::Date32(days) => Some(epoch_days_to_iso(*days)),
+        Value::Timestamp(unit, value) => Some(epoch_ts_to_iso(unit, *value)),
+        Value::Time64(unit, value) => Some(time_of_day_to_iso(unit, *value)),
+        _ => None,
+    }
+}
+
+/// `HH:MM:SS`, dropping any fraction of a second.
+fn time_of_day_to_iso(unit: &TimeUnit, value: i64) -> String {
+    let secs = match unit {
+        TimeUnit::Second => value,
+        TimeUnit::Millisecond => value / 1_000,
+        TimeUnit::Microsecond => value / 1_000_000,
+        TimeUnit::Nanosecond => value / 1_000_000_000,
+    };
+    let h = secs / 3600;
+    let m = (secs % 3600) / 60;
+    let s = secs % 60;
+    format!("{h:02}:{m:02}:{s:02}")
+}
+
 /// Map a `duckdb::types::Value` to the connector-neutral [`CellValue`].
 pub(super) fn duckdb_to_cell(v: Value) -> CellValue {
     match v {
         Value::Null => CellValue::Null,
-        Value::Boolean(b) => CellValue::Number(if b { 1.0 } else { 0.0 }),
-        Value::TinyInt(n) => CellValue::Number(n as f64),
-        Value::SmallInt(n) => CellValue::Number(n as f64),
-        Value::Int(n) => CellValue::Number(n as f64),
-        Value::BigInt(n) => CellValue::Number(n as f64),
-        Value::HugeInt(n) => CellValue::Number(n as f64),
-        Value::UTinyInt(n) => CellValue::Number(n as f64),
-        Value::USmallInt(n) => CellValue::Number(n as f64),
-        Value::UInt(n) => CellValue::Number(n as f64),
-        Value::UBigInt(n) => CellValue::Number(n as f64),
-        Value::Float(f) => CellValue::Number(f as f64),
-        Value::Double(f) => CellValue::Number(f),
-        Value::Text(s) => CellValue::Text(s),
-        Value::Enum(s) => CellValue::Text(s),
+        Value::Text(s) | Value::Enum(s) => CellValue::Text(s),
         Value::Blob(b) => CellValue::Text(format!("<blob {} bytes>", b.len())),
-        Value::Date32(days) => CellValue::Text(epoch_days_to_iso(days)),
-        Value::Timestamp(unit, value) => CellValue::Text(epoch_ts_to_iso(&unit, value)),
-        Value::Time64(unit, value) => {
-            let secs = match unit {
-                TimeUnit::Second => value,
-                TimeUnit::Millisecond => value / 1_000,
-                TimeUnit::Microsecond => value / 1_000_000,
-                TimeUnit::Nanosecond => value / 1_000_000_000,
-            };
-            let h = secs / 3600;
-            let m = (secs % 3600) / 60;
-            let s = secs % 60;
-            CellValue::Text(format!("{h:02}:{m:02}:{s:02}"))
-        }
-        // Complex types — stringify so the LLM can read them.
-        other => CellValue::Text(format!("{other:?}")),
+        other => numeric_as_f64(&other)
+            .map(CellValue::Number)
+            .or_else(|| temporal_as_text(&other).map(CellValue::Text))
+            // Complex types — stringify so the LLM can read them.
+            .unwrap_or_else(|| CellValue::Text(format!("{other:?}"))),
     }
 }
 
@@ -158,74 +185,68 @@ pub(super) fn describe_type_to_typed(type_str: &str) -> TypedDataType {
 /// and to format Date / Timestamp rendering, but the actual variant chosen is
 /// driven by the value itself — callers don't need a perfectly-matching spec.
 pub(super) fn duckdb_value_to_typed(v: Value, data_type: &TypedDataType) -> TypedValue {
+    let _ = data_type; // hint reserved for future shape-aware rendering
     match v {
         Value::Null => TypedValue::Null,
-        Value::Boolean(b) => TypedValue::Bool(b),
-        Value::TinyInt(n) => TypedValue::Int32(n as i32),
-        Value::SmallInt(n) => TypedValue::Int32(n as i32),
-        Value::Int(n) => TypedValue::Int32(n),
-        Value::BigInt(n) => TypedValue::Int64(n),
-        Value::UTinyInt(n) => TypedValue::Int32(n as i32),
-        Value::USmallInt(n) => TypedValue::Int32(n as i32),
-        Value::UInt(n) => TypedValue::Int64(n as i64),
+        other => integer_typed(&other).unwrap_or_else(|| non_integer_typed(other)),
+    }
+}
+
+/// Booleans and integers, each in the narrowest [`TypedValue`] that holds its
+/// whole range.
+fn integer_typed(v: &Value) -> Option<TypedValue> {
+    match v {
+        Value::Boolean(b) => Some(TypedValue::Bool(*b)),
+        Value::TinyInt(n) => Some(TypedValue::Int32(*n as i32)),
+        Value::SmallInt(n) => Some(TypedValue::Int32(*n as i32)),
+        Value::Int(n) => Some(TypedValue::Int32(*n)),
+        Value::BigInt(n) => Some(TypedValue::Int64(*n)),
+        Value::UTinyInt(n) => Some(TypedValue::Int32(*n as i32)),
+        Value::USmallInt(n) => Some(TypedValue::Int32(*n as i32)),
+        Value::UInt(n) => Some(TypedValue::Int64(*n as i64)),
         // u64 → i64 lossy; route through Decimal to preserve the full range.
-        Value::UBigInt(n) => match i64::try_from(n) {
+        Value::UBigInt(n) => Some(match i64::try_from(*n) {
             Ok(v) => TypedValue::Int64(v),
             Err(_) => TypedValue::Decimal(n.to_string()),
-        },
+        }),
         // i128 — no direct TypedValue; serialize as Decimal string.
-        Value::HugeInt(n) => TypedValue::Decimal(n.to_string()),
+        Value::HugeInt(n) => Some(TypedValue::Decimal(n.to_string())),
+        _ => None,
+    }
+}
+
+fn non_integer_typed(v: Value) -> TypedValue {
+    match v {
         Value::Float(f) => TypedValue::Float64(f as f64),
         Value::Double(f) => TypedValue::Float64(f),
         Value::Decimal(d) => TypedValue::Decimal(d.to_string()),
-        Value::Text(s) => TypedValue::Text(s),
-        Value::Enum(s) => TypedValue::Text(s),
+        Value::Text(s) | Value::Enum(s) => TypedValue::Text(s),
         Value::Blob(b) => TypedValue::Bytes(b),
         Value::Date32(days) => TypedValue::Date(days),
-        Value::Timestamp(unit, value) => {
-            let micros = match unit {
-                TimeUnit::Second => value.saturating_mul(1_000_000),
-                TimeUnit::Millisecond => value.saturating_mul(1_000),
-                TimeUnit::Microsecond => value,
-                // Floor, not truncate: before 1970 the count is negative, and
-                // `/` would carry `.500000001` to `.500001`.
-                TimeUnit::Nanosecond => value.div_euclid(1_000),
-            };
-            TypedValue::Timestamp(micros)
-        }
+        Value::Timestamp(unit, value) => TypedValue::Timestamp(timestamp_micros(&unit, value)),
         // TIME-of-day, INTERVAL, and composite types (LIST, STRUCT, MAP, UNION)
         // have no direct TypedValue — emit the driver's string rendering.
-        other => {
-            let _ = data_type; // hint reserved for future shape-aware rendering
-            TypedValue::Text(format!("{other:?}"))
-        }
+        other => TypedValue::Text(format!("{other:?}")),
+    }
+}
+
+fn timestamp_micros(unit: &TimeUnit, value: i64) -> i64 {
+    match unit {
+        TimeUnit::Second => value.saturating_mul(1_000_000),
+        TimeUnit::Millisecond => value.saturating_mul(1_000),
+        TimeUnit::Microsecond => value,
+        // Floor, not truncate: before 1970 the count is negative, and
+        // `/` would carry `.500000001` to `.500001`.
+        TimeUnit::Nanosecond => value.div_euclid(1_000),
     }
 }
 
 pub(super) fn duckdb_to_cell_opt(v: Value) -> Option<CellValue> {
     match v {
-        Value::Null => None,
-        Value::Boolean(b) => Some(CellValue::Number(if b { 1.0 } else { 0.0 })),
-        Value::TinyInt(n) => Some(CellValue::Number(n as f64)),
-        Value::SmallInt(n) => Some(CellValue::Number(n as f64)),
-        Value::Int(n) => Some(CellValue::Number(n as f64)),
-        Value::BigInt(n) => Some(CellValue::Number(n as f64)),
-        Value::HugeInt(n) => Some(CellValue::Number(n as f64)),
-        Value::UTinyInt(n) => Some(CellValue::Number(n as f64)),
-        Value::USmallInt(n) => Some(CellValue::Number(n as f64)),
-        Value::UInt(n) => Some(CellValue::Number(n as f64)),
-        Value::UBigInt(n) => Some(CellValue::Number(n as f64)),
-        Value::Float(f) => Some(CellValue::Number(f as f64)),
-        Value::Double(f) => Some(CellValue::Number(f)),
-        Value::Text(s) => Some(CellValue::Text(s)),
-        Value::Enum(s) => Some(CellValue::Text(s)),
-        Value::Blob(_) => None,
+        Value::Null | Value::Blob(_) => None,
         // Schema sample values reach the LLM: a DATE column's samples were
         // `Date32(20148)` until these went through `duckdb_to_cell`.
-        v @ (Value::Date32(_) | Value::Timestamp(..) | Value::Time64(..)) => {
-            Some(duckdb_to_cell(v))
-        }
-        other => Some(CellValue::Text(format!("{other:?}"))),
+        other => Some(duckdb_to_cell(other)),
     }
 }
 
@@ -340,3 +361,7 @@ mod tests {
         assert_eq!(duckdb_to_cell_opt(Value::Null), None);
     }
 }
+
+#[cfg(test)]
+#[path = "conversion_tests.rs"]
+mod conversion_tests;
