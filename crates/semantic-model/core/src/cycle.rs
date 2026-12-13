@@ -7,7 +7,6 @@
 //! [`ConnectorProvider`] and, through its `PreaggViews` adapter, as the
 //! [`CycleWorkspace`].
 
-use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
 use agentic_core::connector::ConnectorProvider;
@@ -19,21 +18,22 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::freshness::{evaluate_refresh_key, rollup_refresh_key};
 use crate::generation::{
     GenerationSweep, PREAGG_BUILDER_GENERATION, built_rollup_hashes, read_builder_generation,
-    resolve_failed_rollup, write_builder_generation,
+    write_builder_generation,
 };
 use crate::ledger as preagg_ledger;
-use crate::rebuild::{
-    RebuildContext, build_layer_engine, connector_to_airlayer_dialect, rebuild_rollup,
-};
 use crate::worker_config::PreaggWorkerConfig;
 
+mod engines;
+mod fanout;
 mod rebuild_queue;
+#[cfg(test)]
+mod run_tests;
+mod scan;
 mod settle;
-use rebuild_queue::RebuildQueue;
-use settle::{FinishedRebuild, RebuildTally};
+use engines::Engines;
+use fanout::rebuild_outcome;
 
 /// Bounds concurrent CTAS and pull phases per worker process, across every
 /// cycle it runs. A rebuild waiting on its workspace's lock holds no permit.
@@ -164,259 +164,154 @@ pub async fn run_preagg_task(
     outcome_tx: mpsc::Sender<TaskOutcome>,
     cancel: CancellationToken,
 ) {
-    // Evict stale entries for rollups that may no longer exist in views.
-    // Use 2× the renewal_threshold as max_age so entries older than that
-    // are certainly from prior cycles and won't be re-validated this tick.
-    {
-        let mut guard = cache.write().expect("preagg cache lock poisoned");
-        guard.sweep(config.renewal_threshold * 2);
+    let (views, resolved) = match load_layer(&config, &cache, &host).await {
+        Ok(layer) => layer,
+        Err(message) => {
+            let _ = outcome_tx.send(TaskOutcome::Failed(message)).await;
+            return;
+        }
+    };
+    let cycle = Cycle {
+        config: &config,
+        cache: &cache,
+        host: &host,
+        request: &request,
+        event_tx: &event_tx,
+        cancel: &cancel,
+        cache_dir: oxy_shared::state_dir::get_airlayer_cache_dir(config.workspace_id),
+    };
+    let outcome = cycle.run(&views, &resolved).await;
+    let _ = outcome_tx.send(outcome).await;
+}
+
+/// Everything one cycle's steps share.
+struct Cycle<'a> {
+    config: &'a PreaggWorkerConfig,
+    cache: &'a Arc<RwLock<RefreshKeyCache>>,
+    host: &'a CycleHost,
+    request: &'a PreaggCycleRequest,
+    event_tx: &'a mpsc::Sender<(String, serde_json::Value)>,
+    cancel: &'a CancellationToken,
+    cache_dir: std::path::PathBuf,
+}
+
+impl Cycle<'_> {
+    /// The cycle after its layer loaded, answered as its outcome.
+    async fn run(
+        &self,
+        views: &[(oxy_airlayer_compat::View, String)],
+        resolved: &[Vec<oxy_airlayer_compat::preagg::RollupSpec>],
+    ) -> TaskOutcome {
+        // The planner needs the WHOLE layer, even for a targeted rebuild of one
+        // rollup: cross-view `parent:` chains and measures that reach through
+        // another view only resolve against the full set. One engine is built from
+        // this per dialect, once per cycle — see `RebuildContext::engine`.
+        let layer_views: Vec<oxy_airlayer_compat::View> =
+            views.iter().map(|(view, _)| view.clone()).collect();
+
+        // Whether the artifacts on disk were built by THIS builder. Not a
+        // freshness question — no refresh key can answer it — so it is settled
+        // once per cycle, before any key is probed. See
+        // [`PREAGG_BUILDER_GENERATION`].
+        let generation_stale =
+            read_builder_generation(&self.cache_dir) != Some(PREAGG_BUILDER_GENERATION);
+        let sweep = self.reconcile(views, resolved, generation_stale).await;
+
+        let today = chrono::Utc::now().format("%Y%m%dT%H%M%S").to_string();
+        let scan = self.scan(views, resolved, sweep).await;
+        let skipped_suffix = skip_suffix(scan.skipped_no_key, scan.skipped_no_datasource);
+
+        if scan.stale_work.is_empty() {
+            // Nothing left to invalidate: every generation-stale rollup was either
+            // already replaced, or is one no cycle can rebuild (its datasource is
+            // not configured, or the layer no longer declares it). Same guard as
+            // the one after the fan-out, for the same reason.
+            self.stamp_generation(generation_stale, &scan.sweep);
+            return TaskOutcome::Done {
+                answer: format!("all rollups are up to date{skipped_suffix}"),
+                metadata: None,
+            };
+        }
+
+        let total = scan.total_rollups;
+        let engines = match Engines::build(&*self.host.ctx, &layer_views, &scan.stale_work).await {
+            Ok(engines) => engines,
+            Err(message) => return TaskOutcome::Failed(message),
+        };
+        let (tally, sweep) = self
+            .rebuild_all(scan.stale_work, &engines, &today, scan.sweep)
+            .await;
+        self.stamp_generation(generation_stale, &sweep);
+        rebuild_outcome(tally, total, &skipped_suffix)
     }
 
-    let views = match host.views.load_views(config.database.as_deref()).await {
-        Ok(v) => v,
-        Err(e) => {
-            let _ = outcome_tx
-                .send(TaskOutcome::Failed(format!("load_view_files: {e}")))
-                .await;
-            return;
+    /// Housekeeping before any rollup is probed, and the generation sweep the
+    /// cycle then owes.
+    async fn reconcile(
+        &self,
+        views: &[(oxy_airlayer_compat::View, String)],
+        resolved: &[Vec<oxy_airlayer_compat::preagg::RollupSpec>],
+        generation_stale: bool,
+    ) -> GenerationSweep {
+        // Intersected with what the loaded layer still declares, which is what
+        // makes the sweep converge. A manifest entry for a rollup no longer
+        // declared — or for a database this workspace's config no longer selects —
+        // can never be rebuilt, so requiring it would leave the stamp unwritten and
+        // the cycle re-sweeping forever. What removes the leftovers depends on WHY
+        // the hash went undeclared: a rollup whose definition merely changed is
+        // superseded, and `commit_manifest_and_cache` reaps its manifest entry and
+        // Parquet when the replacement publishes; one whose `pre_aggregations:`
+        // block was DELETED outright has no replacement coming, so its artifacts
+        // still sit until a retraction — which is only ever reached from a rebuild
+        // — takes them. `preagg_ledger::prune` below drops the LEDGER entry either
+        // way, which is a third thing again. The remaining gap is that second
+        // case, and it is not this constant's problem.
+        let declared: std::collections::HashSet<String> =
+            resolved.iter().flatten().map(|r| r.hash.clone()).collect();
+        let built = built_rollup_hashes(&self.cache_dir);
+
+        // Nothing else bounds the ledger: a hash that stops existing — a rollup
+        // whose dimensions were edited, or one deleted outright — is never written
+        // again and never removed, while every status poll re-reads the file. Once
+        // per cycle, under the publish lock, drop what the workspace no longer has.
+        prune_ledger(self.config, &self.cache_dir, &built, &declared).await;
+
+        // The tables an earlier build of this workspace could not drop. Before
+        // the rebuilds, and on the up-to-date path too.
+        crate::failed_drops::retry_workspace(self.host, self.config, self.request, self.cancel)
+            .await;
+
+        // Off unless the deployment opts in (`leftover_tables::sweep_enabled`).
+        crate::leftover_tables::sweep_workspace(
+            self.host,
+            self.config,
+            views,
+            self.request,
+            self.cancel,
+        )
+        .await;
+
+        if !generation_stale {
+            return GenerationSweep::default();
         }
-    };
-
-    // Resolved once, before anything reads or prunes against the declared set.
-    // A rollup that refuses to resolve fails the cycle here, naming itself: the
-    // layer-wide engine below would refuse the same layer anyway, but only
-    // after the ledger had been pruned against whatever the other views
-    // declared.
-    let resolved = match resolve_cycle_rollups(&views) {
-        Ok(r) => r,
-        Err(e) => {
-            let _ = outcome_tx
-                .send(TaskOutcome::Failed(format!("preagg: {e}")))
-                .await;
-            return;
-        }
-    };
-
-    // The planner needs the WHOLE layer, even for a targeted rebuild of one
-    // rollup: cross-view `parent:` chains and measures that reach through
-    // another view only resolve against the full set. One engine is built from
-    // this per dialect, once per cycle — see `RebuildContext::engine`.
-    let layer_views: Vec<oxy_airlayer_compat::View> =
-        views.iter().map(|(view, _)| view.clone()).collect();
-
-    // Whether the artifacts on disk were built by THIS builder. Not a
-    // freshness question — no refresh key can answer it — so it is settled
-    // once per cycle, before any key is probed. See
-    // [`PREAGG_BUILDER_GENERATION`].
-    let cache_dir = oxy_shared::state_dir::get_airlayer_cache_dir(config.workspace_id);
-    let generation_stale = read_builder_generation(&cache_dir) != Some(PREAGG_BUILDER_GENERATION);
-    // Intersected with what the loaded layer still declares, which is what
-    // makes the sweep converge. A manifest entry for a rollup no longer
-    // declared — or for a database this workspace's config no longer selects —
-    // can never be rebuilt, so requiring it would leave the stamp unwritten and
-    // the cycle re-sweeping forever. What removes the leftovers depends on WHY
-    // the hash went undeclared: a rollup whose definition merely changed is
-    // superseded, and `commit_manifest_and_cache` reaps its manifest entry and
-    // Parquet when the replacement publishes; one whose `pre_aggregations:`
-    // block was DELETED outright has no replacement coming, so its artifacts
-    // still sit until a retraction — which is only ever reached from a rebuild
-    // — takes them. `preagg_ledger::prune` below drops the LEDGER entry either
-    // way, which is a third thing again. The remaining gap is that second
-    // case, and it is not this constant's problem.
-    let declared: std::collections::HashSet<String> =
-        resolved.iter().flatten().map(|r| r.hash.clone()).collect();
-    let built = built_rollup_hashes(&cache_dir);
-
-    // Nothing else bounds the ledger: a hash that stops existing — a rollup
-    // whose dimensions were edited, or one deleted outright — is never written
-    // again and never removed, while every status poll re-reads the file. Once
-    // per cycle, under the publish lock, drop what the workspace no longer has.
-    prune_ledger(&config, &cache_dir, &built, &declared).await;
-
-    // The tables an earlier build of this workspace could not drop. Before
-    // the rebuilds, and on the up-to-date path too.
-    crate::failed_drops::retry_workspace(&host, &config, &request, &cancel).await;
-
-    // Off unless the deployment opts in (`leftover_tables::sweep_enabled`).
-    crate::leftover_tables::sweep_workspace(&host, &config, &views, &request, &cancel).await;
-
-    let mut sweep = if generation_stale {
-        GenerationSweep::new(
+        let sweep = GenerationSweep::new(
             built,
             &declared,
-            &preagg_ledger::RollupLedger::load(&cache_dir),
+            &preagg_ledger::RollupLedger::load(&self.cache_dir),
             PREAGG_BUILDER_GENERATION,
-        )
-    } else {
-        GenerationSweep::default()
-    };
-    if generation_stale {
+        );
         tracing::info!(
             generation = PREAGG_BUILDER_GENERATION,
             rollups = sweep.len(),
             "preagg: builder generation changed; rebuilding every built rollup once"
         );
+        sweep
     }
 
-    let today = chrono::Utc::now().format("%Y%m%dT%H%M%S").to_string();
-
-    struct StaleWork {
-        view: oxy_airlayer_compat::View,
-        rollup: oxy_airlayer_compat::preagg::RollupSpec,
-        current_value: Option<String>,
-        database_name: String,
-    }
-
-    let mut stale_work: Vec<StaleWork> = Vec::new();
-    // Counts only rollups past both skip gates (configured datasource + has
-    // a refresh_key). The "N of total" outcome therefore excludes skipped
-    // rollups; skip_suffix reports those counts separately.
-    let mut total_rollups: usize = 0;
-    let mut skipped_no_key: usize = 0;
-    let mut skipped_no_datasource: usize = 0;
-    // `declared` above flattens all of `resolved`, while `zip` truncates
-    // silently: a length divergence would leave the generation sweep waiting
-    // on hashes no iteration here ever probes.
-    debug_assert_eq!(views.len(), resolved.len());
-    for ((view, database_name), view_rollups) in views.iter().zip(&resolved) {
-        // A targeted rebuild touches one view; don't probe refresh keys (which
-        // can mean a warehouse round-trip each) across the rest of the layer.
-        if let Some(t) = &request.target
-            && t.view != view.name
-        {
-            continue;
-        }
-        let rollups: Vec<_> = view_rollups
-            .iter()
-            .filter(|r| request.covers(&view.name, &r.name))
-            .cloned()
-            .collect();
-        if rollups.is_empty() {
-            continue;
-        }
-
-        // A fresh multi-tenant workspace may not have every datasource the
-        // seed/demo views reference. Skip those views rather than let each
-        // rollup hard-fail on `get_connector` and fail the whole cycle.
-        if !host.views.is_database_configured(database_name) {
-            skipped_no_datasource += rollups.len();
-            for rollup in &rollups {
-                // No cycle can rebuild these until the datasource is
-                // configured, so holding the generation stamp hostage to them
-                // would mean sweeping the whole workspace on every tick
-                // forever. Nothing removes them yet — retraction is the only
-                // path that drops a manifest entry, and it is reached from a
-                // rebuild — so a read still finds the Parquet, since the
-                // rollup path resolves no connector.
-                sweep.unrebuildable(&rollup.hash);
-                let _ = event_tx
-                    .send(
-                        PreaggEvent::RollupSkippedNoDatasource {
-                            view: view.name.clone(),
-                            rollup: rollup.name.clone(),
-                            database: database_name.clone(),
-                        }
-                        .to_wire(),
-                    )
-                    .await;
-            }
-            continue;
-        }
-
-        for rollup in rollups {
-            let refresh_key = rollup_refresh_key(&rollup, view);
-            // A rollup built by a previous builder generation is wrong
-            // regardless of what its refresh key says, so it overrides every
-            // freshness gate below exactly the way `force` does.
-            let generation_forces = sweep.contains(&rollup.hash);
-            // No refresh key means the heartbeat has no way to tell fresh from
-            // stale, so it skips. A forced rebuild has a person's answer to
-            // that question and builds it anyway.
-            if refresh_key.is_none() && !request.force && !generation_forces {
-                skipped_no_key += 1;
-                let _ = event_tx
-                    .send(
-                        PreaggEvent::RollupSkippedNoRefreshKey {
-                            view: view.name.clone(),
-                            rollup: rollup.name.clone(),
-                        }
-                        .to_wire(),
-                    )
-                    .await;
-                continue;
-            }
-            total_rollups += 1;
-
-            let (current_value, mut is_stale, rk_err) = match refresh_key {
-                Some(rk) => {
-                    evaluate_refresh_key(
-                        rk,
-                        &rollup.hash,
-                        &cache_dir,
-                        &cache,
-                        &*host.ctx,
-                        database_name,
-                    )
-                    .await
-                }
-                // Forced, and nothing to probe.
-                None => (None, true, None),
-            };
-            // Evaluate the key even when forcing — its value is what lands in
-            // the manifest, so skipping it would leave the next heartbeat
-            // comparing against a stale probe — but let the person's request,
-            // not the verdict, decide whether to rebuild.
-            if request.force || generation_forces {
-                is_stale = true;
-            }
-
-            // A probe that failed is reported either way, but it only *stops*
-            // the heartbeat: the probe is how it decides, whereas a forced
-            // rebuild has already been decided, and the build itself may well
-            // succeed where the key's SQL didn't.
-            let probe_failed = rk_err.is_some();
-            if let Some(err_msg) = rk_err {
-                let _ = event_tx
-                    .send(
-                        PreaggEvent::RefreshKeyError {
-                            rollup_hash: rollup.hash.clone(),
-                            error: err_msg,
-                        }
-                        .to_wire(),
-                    )
-                    .await;
-            }
-
-            if probe_failed && !request.force && !generation_forces {
-                // reported above; the heartbeat leaves it for the next tick
-            } else if is_stale {
-                stale_work.push(StaleWork {
-                    view: view.clone(),
-                    rollup,
-                    current_value,
-                    database_name: database_name.clone(),
-                });
-            } else {
-                let _ = event_tx
-                    .send(
-                        PreaggEvent::RollupFresh {
-                            view: view.name.clone(),
-                            rollup: rollup.name.clone(),
-                        }
-                        .to_wire(),
-                    )
-                    .await;
-            }
-        }
-    }
-
-    if stale_work.is_empty() {
-        // Nothing left to invalidate: every generation-stale rollup was either
-        // already replaced, or is one no cycle can rebuild (its datasource is
-        // not configured, or the layer no longer declares it). Same guard as
-        // the one after the fan-out, for the same reason.
+    /// The stamp has to prove its own claim — see `GenerationSweep`.
+    fn stamp_generation(&self, generation_stale: bool, sweep: &GenerationSweep) {
         if generation_stale && sweep.is_complete() {
-            write_builder_generation(&cache_dir);
+            write_builder_generation(&self.cache_dir);
         } else if generation_stale {
             // The one path where "why is this still sweeping?" would otherwise
             // have no log line: a targeted request that covered nothing.
@@ -425,244 +320,47 @@ pub async fn run_preagg_task(
                 "preagg: builder generation sweep incomplete; the next cycle finishes it"
             );
         }
-        let answer = format!(
-            "all rollups are up to date{}",
-            skip_suffix(skipped_no_key, skipped_no_datasource)
-        );
-        let _ = outcome_tx
-            .send(TaskOutcome::Done {
-                answer,
-                metadata: None,
-            })
-            .await;
-        return;
     }
 
-    let total = total_rollups;
-
-    // One engine per dialect for the WHOLE cycle, built before anything is
-    // spawned. `SemanticEngine::from_semantic_layer` validates the layer, so
-    // building it per rollup meant a single malformed view failed every rollup
-    // in the workspace — well-formed ones that built yesterday included — and
-    // said so once per rollup. It also deep-copied every view into each task of
-    // an unbounded fan-out. A layer that will not validate is one failure, once.
-    // Keyed by dialect, then indexed by database: two databases on the same
-    // dialect share one engine, and a cycle spanning dialects still gets the
-    // right one per rollup.
-    let mut by_dialect: Vec<(
-        oxy_airlayer_compat::Dialect,
-        Arc<oxy_airlayer_compat::SemanticEngine>,
-    )> = Vec::new();
-    let mut engines: HashMap<String, Arc<oxy_airlayer_compat::SemanticEngine>> = HashMap::new();
-    // Per DATABASE, not per cycle. `is_database_configured` above already
-    // filtered the not-declared case, so what fails here is "configured but
-    // currently unreachable" — transient, and no reason for one warehouse's
-    // expired credential to take down every rollup on another. The rollups
-    // behind a failed database are reported individually below, exactly as
-    // they would have been had `rebuild_rollup` resolved the connector itself.
-    let mut database_errors: HashMap<String, String> = HashMap::new();
-    for work in &stale_work {
-        if engines.contains_key(&work.database_name)
-            || database_errors.contains_key(&work.database_name)
-        {
-            continue;
-        }
-        let dialect = match host.ctx.get_connector(&work.database_name).await {
-            Ok(connector) => connector_to_airlayer_dialect(connector.dialect()),
-            Err(e) => {
-                tracing::warn!(
-                    database = %work.database_name,
-                    error = %e,
-                    "preagg: database unreachable; failing its rollups and continuing"
-                );
-                database_errors.insert(
-                    work.database_name.clone(),
-                    format!("get_connector({}) failed: {e}", work.database_name),
-                );
-                continue;
-            }
-        };
-        let engine = match by_dialect.iter().find(|(d, _)| *d == dialect) {
-            Some((_, engine)) => Arc::clone(engine),
-            None => match build_layer_engine(layer_views.clone(), &dialect) {
-                Ok(engine) => {
-                    by_dialect.push((dialect, Arc::clone(&engine)));
-                    engine
-                }
-                // A layer that will not validate is one failure, once — the
-                // whole point of hoisting this out of the per-rollup path.
-                Err(e) => {
-                    let _ = outcome_tx
-                        .send(TaskOutcome::Failed(format!(
-                            "preagg: the semantic model does not validate, so no rollup can be \
-                             planned ({dialect:?}): {e}"
-                        )))
-                        .await;
-                    return;
-                }
-            },
-        };
-        engines.insert(work.database_name.clone(), engine);
+    async fn emit(&self, event: PreaggEvent) {
+        let _ = self.event_tx.send(event.to_wire()).await;
     }
-
-    let mut tally = RebuildTally::default();
-    // At most `MAX_CONCURRENT_REBUILDS` rebuilds run at once in this process,
-    // and a cancel stops the ones still waiting for a permit.
-    let mut set: RebuildQueue<FinishedRebuild> = RebuildQueue::new(&cancel);
-
-    for work in stale_work {
-        if cancel.is_cancelled() {
-            break;
-        }
-
-        if let Some(error) = database_errors.get(&work.database_name) {
-            tally.failed += 1;
-            // The identical `get_connector` failure `rebuild_rollup` would have
-            // returned as `Err` had the pre-loop happened to succeed, so it
-            // resolves identically: same sweep bookkeeping, same decision about
-            // the artifact. Skipping it here is what used to leave the hash
-            // pending and hold the workspace's sweep open behind one
-            // unreachable warehouse.
-            let error = error.clone();
-            resolve_failed_rollup(
-                &mut sweep,
-                &work.rollup.hash,
-                &work.view.name,
-                &work.rollup.name,
-                &cache_dir,
-                &config,
-                &cache,
-            )
-            .await;
-            let _ = event_tx
-                .send(
-                    PreaggEvent::RollupFailed {
-                        view: work.view.name.clone(),
-                        rollup: work.rollup.name.clone(),
-                        error,
-                    }
-                    .to_wire(),
-                )
-                .await;
-            continue;
-        }
-
-        // Present by construction: the loop above built an engine for every
-        // database in `stale_work` that resolved, and the one case it skips —
-        // a database whose connector failed — was just reported and `continue`d
-        // past. A layer that fails to validate still returns rather than
-        // continuing, so no `stale_work` item reaches here without an engine.
-        let Some(engine) = engines.get(&work.database_name) else {
-            continue;
-        };
-        let rebuild_ctx = RebuildContext {
-            schema: config.schema.clone(),
-            workspace_id: config.workspace_id,
-            database_name: work.database_name.clone(),
-            manifest_write_lock: Arc::clone(&config.manifest_write_lock),
-            engine: Arc::clone(engine),
-            builder_generation: PREAGG_BUILDER_GENERATION,
-            cancel: cancel.clone(),
-            pull_timeout: REBUILD_TIMEOUT,
-            permits: Arc::clone(crate::rebuild::bounded::process_rebuild_permits()),
-            blob: Arc::clone(&config.blob),
-            parquet: Arc::clone(&config.parquet),
-        };
-        let ctx_clone: Arc<dyn ConnectorProvider> = Arc::clone(&host.ctx);
-        let cache_clone = Arc::clone(&cache);
-        let event_tx_clone = event_tx.clone();
-        let names = (
-            work.view.name.clone(),
-            work.rollup.name.clone(),
-            work.rollup.hash.clone(),
-        );
-        let today_clone = today.clone();
-
-        set.spawn(async move {
-            // Sent when the rebuild starts. A rollup the cycle's cancel skips
-            // before then never shows as started. Every started one gets a
-            // terminal event (see `RebuildTally::settle`), including one
-            // cancelled while it waits for a permit or its workspace's lock.
-            let _ = event_tx_clone
-                .send(
-                    PreaggEvent::RollupStarted {
-                        view: work.view.name.clone(),
-                        rollup: work.rollup.name.clone(),
-                    }
-                    .to_wire(),
-                )
-                .await;
-            let outcome = rebuild_rollup(
-                work.view,
-                work.rollup,
-                work.current_value,
-                today_clone,
-                ctx_clone,
-                rebuild_ctx,
-                cache_clone,
-            )
-            .await;
-            (names, outcome)
-        });
-    }
-
-    while let Some(join_result) = set.join_next().await {
-        match join_result {
-            // Cancelled before it started: it sent no `RollupStarted`, built
-            // and retracted nothing, and is counted in no outcome. Its hash
-            // stays pending in the sweep for the next cycle.
-            Ok(None) => {}
-            Ok(Some(finished)) => {
-                let event = tally
-                    .settle(finished, &mut sweep, &cache_dir, &config, &cache)
-                    .await;
-                let _ = event_tx.send(event.to_wire()).await;
-            }
-            Err(join_err) => {
-                tally.failed += 1;
-                tracing::warn!(error = %join_err, "preagg rollup task panicked");
-            }
-        }
-    }
-
-    // The stamp has to prove its own claim — see `GenerationSweep`.
-    if generation_stale && sweep.is_complete() {
-        write_builder_generation(&cache_dir);
-    } else if generation_stale {
-        tracing::info!(
-            remaining = sweep.len(),
-            "preagg: builder generation sweep incomplete; the next cycle finishes it"
-        );
-    }
-
-    let skipped_suffix = skip_suffix(skipped_no_key, skipped_no_datasource);
-    // Named, not folded into `succeeded`: a run row reading "rebuilt 3 of 3"
-    // for a rollup whose artifact was deleted is the run disagreeing with the
-    // table the reader is looking at.
-    let RebuildTally {
-        succeeded,
-        failed,
-        retracted,
-    } = tally;
-    let retracted_suffix = if retracted > 0 {
-        format!(", {retracted} retracted as empty")
-    } else {
-        String::new()
-    };
-    let outcome = if failed == 0 {
-        TaskOutcome::Done {
-            answer: format!(
-                "rebuilt {succeeded} of {total} rollups{retracted_suffix}{skipped_suffix}"
-            ),
-            metadata: None,
-        }
-    } else {
-        TaskOutcome::Failed(format!(
-            "{failed} of {total} rollups failed{retracted_suffix}{skipped_suffix}"
-        ))
-    };
-    let _ = outcome_tx.send(outcome).await;
 }
+
+/// Evict stale cache entries, load the layer's views and resolve every
+/// declared rollup. `Err` is the cycle's failure message.
+async fn load_layer(
+    config: &PreaggWorkerConfig,
+    cache: &RwLock<RefreshKeyCache>,
+    host: &CycleHost,
+) -> Result<LoadedLayer, String> {
+    // Evict stale entries for rollups that may no longer exist in views.
+    // Use 2× the renewal_threshold as max_age so entries older than that
+    // are certainly from prior cycles and won't be re-validated this tick.
+    {
+        let mut guard = cache.write().expect("preagg cache lock poisoned");
+        guard.sweep(config.renewal_threshold * 2);
+    }
+
+    let views = host
+        .views
+        .load_views(config.database.as_deref())
+        .await
+        .map_err(|e| format!("load_view_files: {e}"))?;
+
+    // Resolved once, before anything reads or prunes against the declared set.
+    // A rollup that refuses to resolve fails the cycle here, naming itself: the
+    // layer-wide engine below would refuse the same layer anyway, but only
+    // after the ledger had been pruned against whatever the other views
+    // declared.
+    let resolved = resolve_cycle_rollups(&views).map_err(|e| format!("preagg: {e}"))?;
+    Ok((views, resolved))
+}
+
+type LoadedLayer = (
+    Vec<(oxy_airlayer_compat::View, String)>,
+    Vec<Vec<oxy_airlayer_compat::preagg::RollupSpec>>,
+);
 
 // ── Helpers (moved from preagg_worker.rs) ────────────────────────────────────
 
