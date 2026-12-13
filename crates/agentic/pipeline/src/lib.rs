@@ -30,7 +30,6 @@ mod fsm_fallback;
 use agentic_runtime::function_schedule;
 mod headless;
 mod legacy_builder;
-pub use agentic_llm::one_shot;
 pub mod pipeline_ref;
 pub mod platform;
 pub use agentic_runtime::queued_answer;
@@ -98,8 +97,6 @@ pub use agentic_core::airconductor::TaskScope;
 pub use agentic_core::human_input::{
     AutoAcceptInputProvider, HumanInputHandle, HumanInputProvider,
 };
-pub use agentic_llm::LlmClient;
-pub use agentic_llm::{AnthropicProvider, OpenAiProvider};
 
 // Thinking mode preset for a run: `agentic-core`'s, re-exported by `agentic-runtime`
 // (out of `agentic-ports`, depth agentic-4 A2, and into the kernel in domain R5).

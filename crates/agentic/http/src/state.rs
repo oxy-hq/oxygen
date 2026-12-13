@@ -14,7 +14,6 @@ use std::sync::Arc;
 use agentic_runtime::drivers::AgenticDrivers;
 
 pub use agentic_runtime::agentic_state::AgenticState;
-pub use agentic_runtime::state::{RunError, RunStatus, RuntimeState};
 
 /// The state of the three agentic routers: the process's [`AgenticState`]
 /// and the driver ports over it.

@@ -35,14 +35,10 @@ allowed = [
   # Remove: `pub(crate) use`, or import in the test.
   "agentic-analytics::llm <- agentic_llm::LlmClient",
   "agentic-analytics::llm <- agentic_llm::ProviderClientFactory",
-  # agentic-http -> agentic-runtime (8): the transport re-states runtime items at
-  # its own paths (the `db` module is gone: its users import `agentic_runtime::crud`).
-  # Remove: import from agentic-runtime at the use site.
-  "agentic-http::routes <- agentic_runtime::thinking_mode::ThinkingMode",
+  # agentic-http -> agentic-runtime (1): `agentic_http::AgenticState` is named by
+  # oxy-server and its integration tests. Remove: they import
+  # `agentic_runtime::agentic_state::AgenticState`.
   "agentic-http::state <- agentic_runtime::agentic_state::AgenticState",
-  "agentic-http::state <- agentic_runtime::state::RunError",
-  "agentic-http::state <- agentic_runtime::state::RunStatus",
-  "agentic-http::state <- agentic_runtime::state::RuntimeState",
   # agentic-pipeline -> agentic-airway (11): the composition hands domain items to
   # oxy-server and the executor's doc paths. Remove: oxy-server names agentic-airway
   # itself.
@@ -73,12 +69,6 @@ allowed = [
   "agentic-pipeline <- agentic_automation::SOURCE_TYPE as WORKFLOW_SOURCE_TYPE",
   "agentic-pipeline <- agentic_automation::WorkspaceContext as WorkflowWorkspaceContext",
   "agentic-pipeline <- agentic_automation::WorkspaceReadError",
-  # agentic-pipeline -> agentic-llm (4): the composition re-states LLM client items
-  # for oxy-server. Remove: import from agentic-llm.
-  "agentic-pipeline <- agentic_llm::AnthropicProvider",
-  "agentic-pipeline <- agentic_llm::LlmClient",
-  "agentic-pipeline <- agentic_llm::OpenAiProvider",
-  "agentic-pipeline <- agentic_llm::one_shot",
   # agentic-pipeline -> agentic-runtime (61): old `agentic_pipeline::` paths kept when
   # the runtime took the types (agentic-4 C1, stage B). Remove: callers import from
   # agentic-runtime.

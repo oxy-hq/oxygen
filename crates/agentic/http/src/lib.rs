@@ -41,7 +41,7 @@ mod run_event_entry;
 pub mod sse;
 pub mod state;
 
-pub use state::{AgenticRoutes, AgenticState, RunStatus};
+pub use state::{AgenticRoutes, AgenticState};
 
 use sea_orm::DatabaseConnection;
 
