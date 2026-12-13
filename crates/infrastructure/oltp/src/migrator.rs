@@ -70,57 +70,84 @@ pub struct MigrateOutcome {
 /// perverse file could still fool it; the point is that the ordinary way to
 /// mention a keyword — writing about it — no longer changes how the file runs.
 fn mentions_concurrently(sql: &str) -> bool {
-    let mut code = String::with_capacity(sql.len());
+    const KEYWORD: &[u8] = b"CONCURRENTLY";
+    // Code on either side of a stripped span is joined with nothing between.
+    code_bytes(sql)
+        .windows(KEYWORD.len())
+        .any(|w| w.eq_ignore_ascii_case(KEYWORD))
+}
+
+/// The bytes of `sql` outside every comment and single-quoted literal.
+///
+/// Works on bytes: the delimiters are ASCII and a multi-byte character's
+/// bytes are all >= 0x80, so they never match one.
+fn code_bytes(sql: &str) -> Vec<u8> {
     let b = sql.as_bytes();
+    let mut code = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
-        // `--` to end of line.
-        if b[i] == b'-' && i + 1 < b.len() && b[i + 1] == b'-' {
-            while i < b.len() && b[i] != b'\n' {
+        match non_code_len(&b[i..]) {
+            Some(n) => i += n,
+            None => {
+                code.push(b[i]);
                 i += 1;
             }
-            continue;
         }
-        // `/* … */`, which Postgres allows to nest.
-        if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'*' {
-            let mut depth = 1;
-            i += 2;
-            while i < b.len() && depth > 0 {
-                if b[i] == b'/' && i + 1 < b.len() && b[i + 1] == b'*' {
-                    depth += 1;
-                    i += 2;
-                } else if b[i] == b'*' && i + 1 < b.len() && b[i + 1] == b'/' {
-                    depth -= 1;
-                    i += 2;
-                } else {
-                    i += 1;
-                }
-            }
-            continue;
-        }
-        // A single-quoted literal.
-        //
-        // `''` — SQL's escape — needs no special case here: it is TWO quotes,
-        // so treating it as "close, reopen" consumes the same bytes and the
-        // scanner re-aligns immediately. Only an odd run of quotes could shift
-        // the phase, and that is not valid SQL. An explicit branch for it was
-        // written first and removed: no input distinguished the two, which is
-        // the definition of untestable complexity.
-        if b[i] == b'\'' {
-            i += 1;
-            while i < b.len() {
-                if b[i] == b'\'' {
-                    i += 1;
-                    break;
-                }
-                i += 1;
-            }
-            continue;
-        }
-        code.push(b[i] as char);
-        i += 1;
     }
-    code.to_ascii_uppercase().contains("CONCURRENTLY")
+    code
+}
+
+/// How many bytes a comment or literal starting at the head of `rest` spans,
+/// or `None` when `rest` starts with code.
+fn non_code_len(rest: &[u8]) -> Option<usize> {
+    match rest {
+        [b'-', b'-', ..] => Some(line_comment_len(rest)),
+        [b'/', b'*', ..] => Some(block_comment_len(rest)),
+        [b'\'', ..] => Some(literal_len(rest)),
+        _ => None,
+    }
+}
+
+/// `--` up to, not including, the newline that ends it.
+fn line_comment_len(rest: &[u8]) -> usize {
+    rest.iter().position(|&c| c == b'\n').unwrap_or(rest.len())
+}
+
+/// `/* ... */`, which Postgres allows to nest; an unterminated one runs to
+/// the end.
+fn block_comment_len(rest: &[u8]) -> usize {
+    let mut depth = 1;
+    let mut i = 2;
+    while i < rest.len() && depth > 0 {
+        match rest[i..] {
+            [b'/', b'*', ..] => {
+                depth += 1;
+                i += 2;
+            }
+            [b'*', b'/', ..] => {
+                depth -= 1;
+                i += 2;
+            }
+            _ => i += 1,
+        }
+    }
+    i
+}
+
+/// A single-quoted literal, closing quote included; an unterminated one runs
+/// to the end.
+///
+/// `''` — SQL's escape — needs no special case here: it is TWO quotes,
+/// so treating it as "close, reopen" consumes the same bytes and the
+/// scanner re-aligns immediately. Only an odd run of quotes could shift
+/// the phase, and that is not valid SQL. An explicit branch for it was
+/// written first and removed: no input distinguished the two, which is
+/// the definition of untestable complexity.
+fn literal_len(rest: &[u8]) -> usize {
+    rest[1..]
+        .iter()
+        .position(|&c| c == b'\'')
+        .map_or(rest.len(), |p| p + 2)
 }
 
 /// Apply every unapplied migration from `revision_id` to `org_id`'s database.
@@ -628,5 +655,182 @@ mod concurrently_tests {
             "-- CONCURRENTLY, because this table is hot\n\
              CREATE INDEX CONCURRENTLY IF NOT EXISTS idx ON orders (id);"
         ));
+    }
+
+    #[derive(Clone, Copy)]
+    enum State {
+        Code,
+        Line,
+        Block(u32),
+        Literal,
+    }
+
+    /// One step of a reference scanner: the next state, how many bytes it
+    /// consumed and whether the byte at the head is code. Written as a state
+    /// machine, apart from the lexer under test; the scanner it replaced was
+    /// run against the same inputs before it was swapped out.
+    fn step(state: State, head: u8, next: Option<u8>) -> (State, usize, bool) {
+        match (state, head, next) {
+            (State::Code, b'-', Some(b'-')) => (State::Line, 2, false),
+            (State::Code, b'/', Some(b'*')) => (State::Block(1), 2, false),
+            (State::Code, b'\'', _) => (State::Literal, 1, false),
+            (State::Code, _, _) => (State::Code, 1, true),
+            (State::Line, b'\n', _) => (State::Code, 1, true),
+            (State::Line, _, _) => (State::Line, 1, false),
+            (State::Block(d), b'/', Some(b'*')) => (State::Block(d + 1), 2, false),
+            (State::Block(1), b'*', Some(b'/')) => (State::Code, 2, false),
+            (State::Block(d), b'*', Some(b'/')) => (State::Block(d - 1), 2, false),
+            (State::Block(d), _, _) => (State::Block(d), 1, false),
+            (State::Literal, b'\'', _) => (State::Code, 1, false),
+            (State::Literal, _, _) => (State::Literal, 1, false),
+        }
+    }
+
+    fn oracle(sql: &str) -> bool {
+        let b = sql.as_bytes();
+        let (mut state, mut i, mut code) = (State::Code, 0, Vec::new());
+        while i < b.len() {
+            let (next_state, used, keep) = step(state, b[i], b.get(i + 1).copied());
+            if keep {
+                code.push(b[i]);
+            }
+            state = next_state;
+            i += used;
+        }
+        String::from_utf8_lossy(&code)
+            .to_ascii_uppercase()
+            .contains("CONCURRENTLY")
+    }
+
+    /// Every case here records today's answer, including the ones that look
+    /// odd: the scanner does not know double quotes, dollar quoting or `E''`
+    /// strings, joins the code on either side of a comment with nothing
+    /// between, and matches the word inside a longer identifier.
+    #[test]
+    fn pinned_answers_for_every_construct() {
+        let cases: &[(&str, bool)] = &[
+            ("", false),
+            ("CONCURRENTLY", true),
+            ("concurrently", true),
+            ("CoNcUrReNtLy", true),
+            ("CONCURRENTL", false),
+            ("  \n\tCONCURRENTLY  ", true),
+            // A longer identifier still contains the word.
+            ("not_concurrently_named", true),
+            ("CONCURRENTLYX", true),
+            // Line comments.
+            ("-- CONCURRENTLY", false),
+            ("--", false),
+            ("--\nCONCURRENTLY", true),
+            ("-- c\nCONCURRENTLY", true),
+            ("-CONCURRENTLY", true),
+            ("CONCURRENTLY-", true),
+            ("CONCURRENTLY -- x", true),
+            // The newline that ends a line comment stays in the code.
+            ("CONC-- x\nURRENTLY", false),
+            // Block comments, nested and not.
+            ("/* CONCURRENTLY */", false),
+            ("/**/ CONCURRENTLY", true),
+            ("/* /* */ CONCURRENTLY */", false),
+            ("/* /* */ */ CONCURRENTLY", true),
+            ("/* /* /* */ */ */ CONCURRENTLY", true),
+            ("/*/ CONCURRENTLY */", false),
+            ("*/ CONCURRENTLY", true),
+            ("/* CONCURRENTLY", false),
+            ("/*", false),
+            ("CONCURRENTLY /*", true),
+            // Code either side of a comment is joined without a separator.
+            ("CONCUR/**/RENTLY", true),
+            ("CONC/* x */URRENTLY", true),
+            // Single-quoted literals.
+            ("'CONCURRENTLY'", false),
+            ("'CONCURRENTLY", false),
+            ("'", false),
+            ("''CONCURRENTLY", true),
+            ("'a''b' CONCURRENTLY", true),
+            ("'''CONCURRENTLY", false),
+            ("'-- x' CONCURRENTLY", true),
+            ("'/* x' CONCURRENTLY", true),
+            ("-- '\nCONCURRENTLY", true),
+            ("/* ' */ CONCURRENTLY", true),
+            // Not understood, on purpose: the word is code in each of these.
+            ("\"CONCURRENTLY\"", true),
+            ("$$ CONCURRENTLY $$", true),
+            ("$tag$ CONCURRENTLY $tag$", true),
+            ("E'it\\'s' CONCURRENTLY", false),
+            // Multi-byte text next to delimiters.
+            ("é-- c\nCONCURRENTLY", true),
+            ("'é' CONCURRENTLY", true),
+            ("é'CONCURRENTLY'", false),
+            ("/* é */CONCURRENTLY", true),
+            ("/* é CONCURRENTLY */é", false),
+            ("CONCURRENTLYé", true),
+            ("ÉCONCURRENTLY", true),
+            ("日本語 CONCURRENTLY 日本語", true),
+            ("日本語 '日本語 CONCURRENTLY'", false),
+            ("CONC日URRENTLY", false),
+        ];
+        for (sql, want) in cases {
+            assert_eq!(
+                oracle(sql),
+                *want,
+                "oracle disagrees with the table: {sql:?}"
+            );
+            assert_eq!(mentions_concurrently(sql), *want, "{sql:?}");
+        }
+    }
+
+    /// The scanner answers as the oracle does for every sequence of up to five
+    /// tokens drawn from the delimiters, the keyword and its halves, and
+    /// multi-byte text. `proptest` is not a dependency of this crate, so this
+    /// enumerates instead of sampling.
+    #[test]
+    fn matches_the_oracle_for_every_short_token_sequence() {
+        const TOKENS: &[&str] = &[
+            "-",
+            "/",
+            "*",
+            "'",
+            "\n",
+            "\"",
+            "$",
+            "é",
+            "x",
+            "CONC",
+            "urrently",
+            "CONCURRENTLY",
+        ];
+        // Every sequence of up to five tokens. The next level is built only
+        // when it will be checked: a sixth would be 3M strings nobody reads.
+        let mut level: Vec<String> = vec![String::new()];
+        for depth in 0..=5 {
+            for sql in &level {
+                assert_eq!(mentions_concurrently(sql), oracle(sql), "{sql:?}");
+            }
+            if depth == 5 {
+                break;
+            }
+            level = level
+                .iter()
+                .flat_map(|sql| TOKENS.iter().map(move |t| format!("{sql}{t}")))
+                .collect();
+        }
+    }
+
+    /// Cutting a string at every character boundary must not panic and must
+    /// match the oracle, whatever the cut leaves open.
+    #[test]
+    fn every_prefix_of_a_mixed_file_matches_the_oracle() {
+        let sql =
+            "/* é /* n */ */ -- 日本\nCREATE INDEX CONCURRENTLY i ON t (c) WHERE n = 'it''s é';";
+        for end in 0..=sql.len() {
+            if sql.is_char_boundary(end) {
+                assert_eq!(
+                    mentions_concurrently(&sql[..end]),
+                    oracle(&sql[..end]),
+                    "{end}"
+                );
+            }
+        }
     }
 }
