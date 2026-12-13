@@ -563,3 +563,54 @@ cache_ids_to_prune() {
   local keep=$1
   sort | sed -e '$d' | sed -e '$d' | { grep -v -x -F -e "$keep" || true; }
 }
+
+# --- The Airhouse images archive (prefetch-images.sh, "THE ARCHIVE"; images-archive.sh builds it) ---
+
+# images_archive_key: the object's key, a plain object directly under the cache root. Run from the repo root.
+images_archive_key() { printf '%s/images-%s.tar.zst' "$CRABBOX_CACHE_ROOT" "$(scripts/crabbox/prefetch-images.sh key)"; }
+
+images_archive_exists() {
+  aws s3api head-object --region "$CRABBOX_CACHE_REGION" --bucket "$CRABBOX_CACHE_BUCKET" --key "$1" >/dev/null 2>&1
+}
+
+# images_names_to_prune <current object name> < `aws s3 ls` lines: the archives to delete. Everything but the
+# three newest by upload time, and never the current one, however old it is. Lines of other kinds (the cache
+# directories, latest.json) are never matched.
+images_names_to_prune() {
+  local keep=$1
+  sed -n 's#^\([0-9-]* [0-9:]*\) *[0-9][0-9]* \(images-[0-9a-f]*\.tar\.zst\)$#\1 \2#p' |
+    sort -r | sed '1,3d' | cut -d' ' -f3 | { grep -v -x -F -e "$keep" || true; }
+}
+
+# prune_old_images <current object name>: delete the archives images_names_to_prune names.
+prune_old_images() {
+  local old name s3=s3://$CRABBOX_CACHE_BUCKET/$CRABBOX_CACHE_ROOT
+  old=$(aws s3 ls --region "$CRABBOX_CACHE_REGION" "$s3/" | images_names_to_prune "$1")
+  for name in $old; do
+    echo "deleting old images archive $CRABBOX_CACHE_ROOT/$name" >&2
+    aws s3 rm --region "$CRABBOX_CACHE_REGION" --quiet "$s3/$name"
+  done
+}
+
+# prepare_urls <cache prefix, or empty>: the arguments up.sh gives prepare-workdir.sh, one per line: the three
+# cache URLs when there is a cache, and with OXY_BOX_AIRHOUSE=1 also `--images <url>` when the archive for this
+# tree's key exists. Without --airhouse nothing more is asked of S3 and nothing more is signed. The URLs are
+# valid for 15 minutes and travel only in that unrecorded run (up.sh).
+prepare_urls() {
+  local prefix=${1:-} archive key url
+  if [ -n "$prefix" ]; then
+    for archive in $CRABBOX_CACHE_ARCHIVES; do
+      scripts/crabbox/presign.py GET "$CRABBOX_CACHE_BUCKET" "$prefix/$archive.tar.zst" --expires 900
+    done
+  fi
+  if [ "${OXY_BOX_AIRHOUSE:-0}" = 1 ] && [ "${CRABBOX_CACHE:-}" != none ]; then
+    key=$(images_archive_key) || return 0
+    # Sign first and print the pair only when both worked: a bare --images would abort prepare-workdir.sh.
+    if images_archive_exists "$key" && url=$(scripts/crabbox/presign.py GET "$CRABBOX_CACHE_BUCKET" "$key" --expires 900); then
+      echo --images
+      echo "$url"
+    else
+      echo "NOTE: no archive of the Airhouse images in the bucket for this tree ($key); the box will pull them (or the archive could not be signed)" >&2
+    fi
+  fi
+}

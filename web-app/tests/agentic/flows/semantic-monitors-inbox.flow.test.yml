@@ -6,57 +6,19 @@
 #
 #   1. The Monitors sub-tab lists real `.monitor.yml` configuration — proof
 #      the config READ succeeded and returned actual objects.
-#   2. The Inbox sub-tab is empty *because it resolved to a confirmed zero
-#      result*, not because a read failed and rendered indistinguishably from
-#      "nothing to show".
+#   2. The Inbox sub-tab lists the anomalies the dev seed wrote
+#      (`crates/composition/commands/src/dev/seed/seed_anomalies.rs`: "Daily order
+#      revenue" and "Daily order count", dated from the seed's day), so the
+#      read is proven to have returned real rows, not an empty list that is
+#      indistinguishable from a swallowed error. Case 2 asserts a seeded
+#      label by NAME, never a count or a position: a dismissed or
+#      acknowledged row keeps its status and leaves the default "New" view.
 #
-# WHY THIS DISTINCTION IS THE WHOLE POINT — `MonitorsTab.tsx` and
-# `AnomaliesInbox/index.tsx` both branch on `error` BEFORE they branch on
-# "zero rows": a genuinely failed read renders `error instanceof Error ?
-# error.message : "Failed to load monitor config."` / "Failed to load
-# anomalies." in a `text-destructive` block, distinct from the friendly empty
-# state. But `useQuery().data` returning `[]` (a real empty array — the
-# request succeeded and the server truly has nothing to say) is
-# INDISTINGUISHABLE, by construction, from an error silently swallowed
-# upstream into an empty array — both render nothing, and nothing looks like
-# nothing. The only way to tell them apart from the browser is to force the
-# ADJACENT signal — the Monitors read on the SAME page, over the SAME
-# workspace, at the SAME time — and confirm it came back with real content,
-# not empty and not erroring. Two reads of the same failure class covering
-# each other's blind spot.
-#
-# WHY THE INBOX BEING EMPTY IS EXPECTED HERE, NOT A BUG — internal-docs/
-# anomaly-monitoring.md and product-context.md's "Metric Tree & Anomaly
-# Monitoring" bullet: a scan excludes the current incomplete period, and a
-# series isn't scanned until it clears `min_history_buckets` (8 seasonal
-# cycles — 56 daily buckets, 2 for month). So "13 monitors configured, 0
-# anomalies" is an ordinary, healthy state on a workspace with real monitors.
-#
-# GENUINE PRODUCT FINDING (2026-08-25, driven against the split-fleet Docker
-# deployment, workspace 70787bb2-e11b-5488-b2c3-02e60d5fc7d3) — the emptiness
-# here is real, but the reason is narrower than "still warming up per-history
-# floors" and worth recording precisely:
-#   - `GET /api/<ws>/semantic/monitors` returns 13 monitor entries (confirmed
-#     — every label below is real response content) AND `coverage: []`.
-#   - Per anomaly-monitoring.md, a coverage row is written for EVERY scanned
-#     segment on EVERY scan attempt, including a skipped/warming one
-#     (`persist::upsert_coverage`, described there as "a skip is reported,
-#     not just performed"). Zero coverage rows therefore means this
-#     workspace has never been scanned at all — not that all 13 monitors are
-#     mid-warm-up (that state would still produce 13+ coverage rows, each
-#     flagged "Warming up").
-#   - Consistent with anomaly-monitoring.md's own gate: "Firing is gated
-#     behind OXY_INPROC_GLOBAL_WORKER... With it off, monitor CRUD works but
-#     nothing fires." Most likely explanation on this fleet: the global
-#     singleton worker that drives scheduled `monitor_scan` rows is off, or
-#     no scan has been manually triggered yet for this workspace.
-#   - This flow deliberately does NOT assert *which* of "never scanned" vs
-#     "scanned, all warming" is true, and does NOT click "Scan now" (that
-#     would write real anomaly/coverage rows into the shared fixture
-#     workspace other agents assert against — out of scope here). Both are
-#     legitimate "not broken" explanations; the flow's job is only to rule
-#     out the illegitimate one (a failed read rendering as empty), which it
-#     does by checking the Monitors read next to it.
+# The seed writes the anomalies wherever the seeded workspace's `.monitor.yml`
+# names their measures (`examples` does, `demo_project` does not), so this
+# bucket needs no `--fixtures`. The anomalies are not the output of a real scan
+# (that needs the warehouse and 8 seasonal cycles of history): they are what a
+# scan would have written, and the flow does NOT click "Scan now".
 #
 # Navigation is rail-driven (`rail-core` -> `ide-nav-semantic` -> the
 # "Anomalies" tab), matching semantic-object-detail.flow.test.yml, so the
@@ -71,7 +33,7 @@
 # the source, flagged rather than routed around, since this task's file
 # scope is `flows/` only.
 
-name: monitors load and the insights inbox is confirmed quiet, not broken
+name: monitors load and the insights inbox lists the seeded anomalies
 target: pipeline
 
 settings:
@@ -108,7 +70,9 @@ cases:
           button in the narrow IDE sidebar rail. The URL ends with
           /ide/semantic and the page opens on its default "Explorer" tab.
 
-      - wait_for: "selector:role=tab[name='Anomalies'];timeout_ms=30000"
+      # Not `role=tab[name='Anomalies']`: with anomalies seeded the tab's accessible
+      # name carries its count badge ("Anomalies 4"), which that selector does not match.
+      - wait_for: "selector:[role=tab]:has-text('Anomalies');timeout_ms=30000"
 
       - act: |
           browser_click the "Anomalies" tab (role=tab, accessible name
@@ -162,7 +126,7 @@ cases:
           path); the table is empty or missing; a loading spinner is still
           on screen.
 
-  - name: the Inbox sub-tab is confirmed empty, not silently broken
+  - name: the Inbox sub-tab lists the seeded anomalies, not an empty state
     tags: [semantic, monitors, anomalies, fleet, critical]
     steps:
       - wait_for: "selector:[data-testid=rail-core]"
@@ -178,41 +142,37 @@ cases:
           button in the narrow IDE sidebar rail. The URL ends with
           /ide/semantic and the page opens on its default "Explorer" tab.
 
-      - wait_for: "selector:role=tab[name='Anomalies'];timeout_ms=30000"
+      # Not `role=tab[name='Anomalies']`: with anomalies seeded the tab's accessible
+      # name carries its count badge ("Anomalies 4"), which that selector does not match.
+      - wait_for: "selector:[role=tab]:has-text('Anomalies');timeout_ms=30000"
 
       - act: |
           browser_click the "Anomalies" tab (role=tab, accessible name
           "Anomalies"). The Insights Inbox opens on its default "Inbox"
           sub-tab — no further click needed.
 
-      # The friendly, fully-resolved zero-result state (EmptyState in
-      # AnomaliesInbox/index.tsx) — rendered only once `isLoading` is false,
-      # `error` is unset, AND the list truly came back with zero events.
-      # Distinct in the DOM from BOTH the loading spinner and the error
-      # branch (`error && <div>...Failed to load anomalies...</div>`), which
-      # is what makes this a positive assertion of "confirmed quiet" rather
-      # than a mere absence of failure.
-      - wait_for: "selector:text=No anomalies in this view.;timeout_ms=30000"
+      # A seeded anomaly's label (AnomalyTable.tsx renders `anomaly.label ||
+      # anomaly.measure`; the seed sets the label). By name, not by count.
+      - wait_for: "selector:text=Daily order revenue;timeout_ms=30000"
 
     expect:
-      - assert: 'text "No anomalies in this view." is visible'
-      # The Inbox's own error path, ruled out by name. (`selector text=…`,
-      # not `text "…" is visible` — see the sibling case's comment.)
+      - assert: 'text "Daily order revenue" is visible'
+      # Rules out the friendly empty state and the Inbox's own error path.
+      # (`selector text=…`, not `text "…" is visible` — that form has no
+      # negation in runner/judge.ts.)
+      - assert: "selector text=No anomalies in this view. is not visible"
       - assert: "selector text=Failed to load anomalies. is not visible"
-      # The "Scan now" button is part of the fully-rendered empty state
-      # (EmptyState component) — its presence is further proof the page
-      # settled into the real empty-state branch rather than a stuck
-      # loading spinner or a differently-shaped failure.
+      # The toolbar of the fully rendered inbox.
       - assert: 'selector role=button[name*="Scan now"] is visible'
       - judge: |
           The Semantic Model's Anomalies tab is open on its Inbox sub-tab,
-          showing the friendly "no anomalies in this view" empty state with
-          a working "Scan now" affordance — not a loading spinner stuck on
-          screen, not an error banner, not a blank/broken page.
+          showing a table of anomalies (columns include Severity, Measure,
+          Period, Observed, Expected) with at least one row whose measure
+          reads "Daily order revenue" — not the "no anomalies in this view"
+          empty state, not a loading spinner, not an error banner.
 
           Fail if ANY of the following is true: an error alert or
           destructive-styled text is visible, including "Failed to load
           anomalies"; a raw filesystem path or IO error string is visible
           ("No such file or directory", "os error", an absolute path); a
-          loading spinner is still on screen; the page is blank or shows
-          neither the empty-state message nor an error.
+          loading spinner is still on screen; the table is empty or missing.

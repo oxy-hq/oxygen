@@ -12,12 +12,12 @@
 # admin-workspace-health — the admin surface + partner endpoints require the
 # enterprise code path and server-side OXY_OWNER gating. Do NOT use `--local`.
 #
-# No seed data: the harness is read-only (no DB seeding — 2026-05-06
-# incident rule), and cloud mode boots with `--clean`. So the flow asserts
-# the surface *resolves* (rows OR empty state), not specific seeded rows.
-# To exercise the fully-populated cockpit + org-chart + grant flow, run
-# `oxy seed --partners` against a manual `oxy serve --enterprise` and drive
-# it by hand — that path can't live in the read-only agentic harness.
+# Seed data: `oxy dev seed` always writes the partner orgs
+# (crates/composition/commands/src/dev/seed/seed_partners.rs), and the CI bucket this runs in
+# (`pipeline-admin`) runs it. So the flow asserts the seeded partners and orgs by
+# NAME: partners "Acme Consulting" (manages Northwind Traders and Globex
+# Corporation) and "Initech" (manages Umbrella Industries), and the unmanaged org
+# "Vandelay Industries". Never a count or a position: the ordering is the API's.
 
 name: admin tenants cockpit
 target: ide
@@ -48,13 +48,42 @@ cases:
           2. The path bar [data-testid=admin-tenants-browser-path] reads "Partners".
           Do not click anything — just confirm the browser rendered.
 
+      # A seeded partner, by name (EntityColumns.tsx renders `p.name`).
+      - wait_for: "selector:text=Acme Consulting;timeout_ms=30000"
+
     expect:
       - assert: selector [data-testid=admin-tenants-cockpit] is visible
       - assert: selector [data-testid=admin-tenants-browser-column-partners] is visible
       - assert: selector [data-testid=admin-tenants-browser-path] is visible
+      - assert: text "Acme Consulting" is visible
+      - assert: text "Initech" is visible
+      # The empty line must be gone: the seed wrote two partners.
+      - assert: selector text=No partners yet. is not visible
       - judge: |
           The page is at /admin/tenants?type=partners and shows the tenants column
-          browser: a "Partners" column on the left listing either partner rows or
-          the line "No partners yet.", a pane beside it, and a path bar along the
-          bottom reading "Partners". There is no error banner and no blank white
-          screen.
+          browser: a "Partners" column on the left listing partner rows including
+          "Acme Consulting" and "Initech", a pane beside it, and a path bar along
+          the bottom reading "Partners". It does not say "No partners yet." There
+          is no error banner and no blank white screen.
+
+  - name: the orgs tab lists the seeded orgs by name
+    tags: [admin, tenants, orgs, regression]
+    steps:
+      - act: |
+          browser_navigate to "/admin/tenants?type=orgs" — the same tenants
+          browser, on its Organizations tab.
+
+      - wait_for: "selector:[data-testid=admin-tenants-cockpit]"
+
+      # Seeded orgs, by name (EntityColumns.tsx renders `org.name`): one managed
+      # by a partner and the deliberately unmanaged one.
+      - wait_for: "selector:text=Northwind Traders;timeout_ms=30000"
+
+    expect:
+      - assert: text "Northwind Traders" is visible
+      - assert: text "Vandelay Industries" is visible
+      - assert: selector [data-testid=admin-tenants-cockpit] is visible
+      - judge: |
+          The page shows the tenants column browser on its Organizations tab,
+          listing org rows that include "Northwind Traders" and "Vandelay
+          Industries". No error banner and no blank white screen.

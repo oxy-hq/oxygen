@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# Runs on the laptop. Lease a box and bring the app up on it. Usage: up.sh [--size <name>] [--no-app] <slug>
+# Runs on the laptop. Lease a box and bring the app up on it. Usage: up.sh [--size <name>] [--no-app] [--airhouse] <slug>
+#
+# --airhouse (or OXY_BOX_AIRHOUSE=1) also starts the local Airhouse and loads the demo data into it: 47 to 80 s
+# more on a new box (README, "What a box shows"). The default is Postgres only; the SQL client and the demo-data
+# pages are empty without it. It also gives the box the archive of the Airhouse images from the S3 build cache
+# (prefetch-images.sh, "THE ARCHIVE"), loaded instead of pulled; the pull is the fallback.
 #
 # --size <name> picks the box size (CRABBOX_SIZE does too): small, standard (the default) or large. `up.sh --sizes`
 # prints each size with its type, vCPUs, memory, price and when to use it. CRABBOX_SERVER_TYPES, when set,
@@ -21,6 +26,7 @@ no_app=0
 while [ "$#" -gt 0 ]; do
   case $1 in
     --no-app) no_app=1; shift ;;
+    --airhouse) export OXY_BOX_AIRHOUSE=1; shift ;;
     --size) CRABBOX_SIZE=${2:?--size needs a name: small, standard or large}; shift 2 ;;
     --size=*) CRABBOX_SIZE=${1#--size=}; shift ;;
     --sizes)
@@ -33,7 +39,7 @@ while [ "$#" -gt 0 ]; do
     *) break ;;
   esac
 done
-slug=${1:?usage: up.sh [--size <name>] [--no-app] <slug>   (up.sh --sizes lists the sizes)}
+slug=${1:?usage: up.sh [--size <name>] [--no-app] [--airhouse] <slug>   (up.sh --sizes lists the sizes)}
 [ -n "${AWS_PROFILE:-}" ] || { echo "AWS_PROFILE is not set. Run: export AWS_PROFILE=oxy-playground" >&2; exit 1; }
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/crabbox/lib.sh
@@ -134,14 +140,13 @@ fi
 echo "CRABBOX_SLUG $slug"
 [ "${CRABBOX_NETWORK:-tailscale}" = public ] || note_if_relayed "$slug"
 
-# Sign the cache URLs only now that the box exists. They are valid for 15 minutes, and a lease can take
+# Sign the URLs only now that the box exists. They are valid for 15 minutes, and a lease can take
 # longer than that: on 2026-12-03 a warmup took 1,304 s (a box that never answered SSH, then no m9gd
 # capacity in us-west-2a), and every URL signed before it answered 403 by the time the restore ran.
-if [ -n "$cache" ]; then
-  for archive in $CRABBOX_CACHE_ARCHIVES; do
-    urls+=("$(scripts/crabbox/presign.py GET "$CRABBOX_CACHE_BUCKET" "$prefix/$archive.tar.zst" --expires 900)")
-  done
-fi
+# With --airhouse, a fourth one for the archive of the Airhouse images, when it exists (lib.sh, prepare_urls).
+while IFS= read -r url; do urls+=("$url"); done < <([ "$no_app" = 1 ] && OXY_BOX_AIRHOUSE=0; prepare_urls "${cache:+$prefix}")
+# A failed presign inside the process substitution would otherwise just leave the list short.
+[ -z "$cache" ] || [ "$(printf '%s\n' ${urls[@]+"${urls[@]}"} | grep -c '^https://')" -ge 3 ] || { echo "could not sign the three build cache URLs" >&2; exit 1; }
 
 # Before the first sync: pin the build path, start the restore and start the toolchain install, so that
 # both run while the tree syncs. The tree is not on the box yet, so setup-box.sh travels inside the
@@ -188,12 +193,12 @@ if [ "$no_app" = 1 ]; then
 elif [ "$(json_field "$state" private_git_key)" = "$(private_git_key)" ]; then
   # One run for setup, build and start: every `crabbox run` costs 15 to 20 s on top of its command. This one syncs the tree.
   step setup-build-run crabbox run --id "$slug" --no-hydrate --record-local --shell \
-    'scripts/crabbox/setup-box.sh && scripts/crabbox/build-app.sh && scripts/crabbox/run-app.sh'
+    "OXY_BOX_AIRHOUSE=${OXY_BOX_AIRHOUSE:-0} scripts/crabbox/setup-box.sh && OXY_BOX_AIRHOUSE=${OXY_BOX_AIRHOUSE:-0} scripts/crabbox/build-app.sh && OXY_BOX_AIRHOUSE=${OXY_BOX_AIRHOUSE:-0} scripts/crabbox/run-app.sh"
 else
   # The box lacks a private git dependency this Cargo.lock names. Copy it from the laptop between setup and build.
   step setup-box crabbox run --id "$slug" --no-hydrate --record-local --shell 'scripts/crabbox/setup-box.sh && scripts/crabbox/wait-restore.sh'
   step seed-cargo-git scripts/crabbox/seed-cargo-git.sh "$slug"
-  step build-and-run crabbox run --id "$slug" --no-hydrate --no-sync --record-local --shell 'scripts/crabbox/build-app.sh && scripts/crabbox/run-app.sh'
+  step build-and-run crabbox run --id "$slug" --no-hydrate --no-sync --record-local --shell "OXY_BOX_AIRHOUSE=${OXY_BOX_AIRHOUSE:-0} scripts/crabbox/build-app.sh && OXY_BOX_AIRHOUSE=${OXY_BOX_AIRHOUSE:-0} scripts/crabbox/run-app.sh"
 fi
 
 echo "Total ${SECONDS}s."

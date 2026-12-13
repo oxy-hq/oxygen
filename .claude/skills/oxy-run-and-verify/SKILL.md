@@ -70,6 +70,8 @@ Pick the **least-privileged persona that should see the feature**, and use a sec
 
 Seeded orgs: `local` (Demo `70787bb2-e11b-5488-b2c3-02e60d5fc7d3` from `./examples`, custom apps `oxy-starter` and `pulse-demo`), `acme` (partner; manages `northwind`, `globex`), `initech` (partner; manages `umbrella`), `vandelay` (unmanaged). Take workspace ids from `state.json`.
 
+**Seed data is part of a page.** A PR that adds a page or panel adds rows for it to the seed and a line to the manifest (`crates/composition/commands/src/dev/seed/manifest.rs`), or a `not_seeded` line saying why; `oxy dev seed --check` prints the table. The rule and what a box cannot show: `scripts/crabbox/README.md`, "What a box shows".
+
 ## Route map
 
 `W` = `/<org_slug>/workspaces/<workspace_id>` (see `workspaces[].home_path`). All paths are on `frontend_url`.

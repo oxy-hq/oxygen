@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Lives in scripts/crabbox/. Runs on the box via `crabbox run --no-sync --script`, BEFORE the first sync.
-# Usage: prepare-workdir.sh [<target-build url> <target-incremental url> <cargo-home url>]
+# Usage: prepare-workdir.sh [<target-build url> <target-incremental url> <cargo-home url>] [--images <images url>]
 #
 # 1. Pins the build path. Crabbox puts the tree at /work/crabbox/<lease>/oxygen-internal, so the path
 #    differs on every box, and rustc's incremental caches are tied to the absolute path they were built
@@ -17,6 +17,9 @@
 # 3. With three presigned GET URLs (made on the laptop by up.sh), starts restoring the build cache in the
 #    background: target/ into the fixed path, the cargo registry and git databases into ~/.cargo. The box
 #    never holds an AWS credential.
+# 3b. With `--images <url>` (up.sh --airhouse, when the archive of the Airhouse images exists in the bucket),
+#    downloads that archive to /work/.images-parts/images.tar.zst as a unit of its own, the same way. Docker is not installed
+#    yet, so it only downloads; prefetch-images.sh loads it. Independent of the cache URLs.
 # 4. When up.sh put a copy of setup-box.sh at the top of this script (see up.sh), starts it in the
 #    background too. The tree is not on the box yet, so it cannot be run from there.
 # Both background jobs keep running after this script returns, while the next run syncs the tree.
@@ -104,24 +107,18 @@ detach() {
   echo "$pid" >"$pidfile"
 }
 
-start_restore() {
-  if [ -e "$RESTORE.pid" ] || [ -d "$PINNED/target" ]; then
-    echo "not restoring: this box already has a target/ or a restore was started"
-    return
-  fi
+ensure_tools() {
   command -v zstd >/dev/null && command -v curl >/dev/null || {
     # Timeouts as in setup-box.sh: a stalled mirror connection otherwise hangs apt-get for many minutes.
     sudo apt-get -o Acquire::http::Timeout=30 -o Acquire::Retries=2 update -qq &&
       sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::http::Timeout=30 -o Acquire::Retries=2 \
         install -y -qq --no-install-recommends zstd curl
   }
-  mkdir -p "$HOME/.cargo"
-  cat >"$RESTORE.sh" <<'RESTORE_SCRIPT'
-#!/usr/bin/env bash
-# Written by prepare-workdir.sh. Args: <target-build url> <target-incremental url> <cargo-home url>
-set -uo pipefail
-# A kill would otherwise leave an empty log and no status, which reads as "never started".
-trap 'echo "restore: killed by a signal after $((SECONDS - ${start:-SECONDS}))s"; echo failed >/tmp/crabbox-restore.status; exit 1' TERM HUP INT
+}
+
+# The range download both background units use (the restore and the images archive).
+write_fetch_lib() {
+  cat >/tmp/crabbox-fetch.sh <<'FETCH_LIB'
 # The bucket is in Oregon and the box in Singapore. One curl stream between them carries about 20 MiB/s;
 # sixteen byte ranges of the same object together carried 280 MiB/s (measured 2026-12-03: a 3.9 GiB
 # archive in 14 s). So each archive is fetched as RANGES parallel ranges onto the local disk, the
@@ -129,17 +126,20 @@ trap 'echo "restore: killed by a signal after $((SECONDS - ${start:-SECONDS}))s"
 # --retry-all-errors also retries a failed name lookup, which plain --retry does not. A range is a
 # file of its own, so a retried range starts that file again; a size that does not add up fails closed.
 RANGES=16
-PARTS=/work/.restore-parts
+PARTS=${PARTS:-/work/.restore-parts}
 get() { curl -fsS --retry 3 --retry-all-errors --retry-delay 2 "$@"; }
-# fetch <directory to unpack into> <url> <name>
+# fetch <url> <name> <sink command...>: the object, fetched in ranges, then piped into the sink's stdin.
+# TAG prefixes the messages (the restore unit sets restore, the images unit images).
+untar() { zstd -d | tar -x -C "$1"; }
 fetch() {
-  local dest=$1 url=$2 dir=$PARTS/$3 size part i from to pid got rc=0 pids=()
+  local url=$1 name=$2 dir=$PARTS/$2 size part i from to pid got rc=0 pids=()
+  shift 2
   size=$(get -r 0-0 -D - -o /dev/null "$url" | tr -d '\r' | sed -n 's#^[Cc]ontent-[Rr]ange: bytes 0-0/##p')
   if ! [[ $size =~ ^[0-9]+$ ]] || ! mkdir -p "$dir" 2>/dev/null; then
     # No size from the bucket, or nowhere to put the ranges: one stream, as before 2026-12-03. A retry
     # after part of the body was written repeats bytes into the pipe, and zstd or tar then fail.
-    echo "restore: $3 as one stream"
-    get "$url" | zstd -d | tar -x -C "$dest"
+    echo "${TAG:-restore}: $name as one stream"
+    get "$url" | "$@"
     return
   fi
   part=$(((size + RANGES - 1) / RANGES))
@@ -154,15 +154,48 @@ fetch() {
   for pid in "${pids[@]}"; do wait "$pid" || rc=1; done
   got=$(stat -c %s "$dir"/* 2>/dev/null | awk '{s += $1} END {print s + 0}')
   if [ "$rc" != 0 ] || [ "$got" != "$size" ]; then
-    echo "restore: $3: the ranges did not all arrive (rc=$rc, $got of $size bytes)"
+    echo "${TAG:-restore}: $name: the ranges did not all arrive (rc=$rc, $got of $size bytes)"
     rm -rf "$dir"
     return 1
   fi
-  echo "restore: $3 downloaded, $((size / 1048576)) MiB at $((SECONDS - start))s"
-  cat "$dir"/* | zstd -d | tar -x -C "$dest" || rc=1
+  echo "${TAG:-restore}: $name downloaded, $((size / 1048576)) MiB at $((SECONDS - start))s"
+  cat "$dir"/* | "$@" || rc=1
   rm -rf "$dir"
   return "$rc"
 }
+# wait_for_host <url>: name lookup can fail for the first minute after boot (2026-12-03: three "Could not
+# resolve host" for the bucket while the box was joining the private network). Wait for it, at most 60 s.
+wait_for_host() {
+  local host=${1#https://} waited=0
+  host=${host%%/*}
+  until getent hosts "$host" >/dev/null; do
+    if [ "$waited" -ge 60 ]; then
+      echo "${TAG:-restore}: $host still does not resolve after ${waited}s; giving up (DNS on the box, not the cache)"
+      return 1
+    fi
+    echo "${TAG:-restore}: waiting for $host to resolve (${waited}s so far)"
+    sleep 5
+    waited=$((waited + 5))
+  done
+}
+FETCH_LIB
+}
+
+start_restore() {
+  if [ -e "$RESTORE.pid" ] || [ -d "$PINNED/target" ]; then
+    echo "not restoring: this box already has a target/ or a restore was started"
+    return
+  fi
+  ensure_tools
+  mkdir -p "$HOME/.cargo"
+  cat >"$RESTORE.sh" <<'RESTORE_SCRIPT'
+#!/usr/bin/env bash
+# Written by prepare-workdir.sh. Args: <target-build url> <target-incremental url> <cargo-home url>
+set -uo pipefail
+# A kill would otherwise leave an empty log and no status, which reads as "never started".
+trap 'echo "restore: killed by a signal after $((SECONDS - ${start:-SECONDS}))s"; echo failed >/tmp/crabbox-restore.status; exit 1' TERM HUP INT
+# fetch and wait_for_host: /tmp/crabbox-fetch.sh, written by start_downloads below, shared with the images download.
+. /tmp/crabbox-fetch.sh
 start=$SECONDS
 # A second run of this unit (a service restart) would extract over the first run's half-done target/.
 # Nothing should restart it any more (setup-box.sh stops needrestart doing so); if something does, fail
@@ -173,24 +206,10 @@ if [ -e /tmp/crabbox-restore.started ]; then
   exit 1
 fi
 : >/tmp/crabbox-restore.started
-# Name lookup can fail for the first minute after boot (2026-12-03: three "Could not resolve host" for
-# the bucket while the box was joining the private network). Wait for it, at most 60 s, before fetching.
-host=${1#https://}
-host=${host%%/*}
-waited=0
-until getent hosts "$host" >/dev/null; do
-  if [ "$waited" -ge 60 ]; then
-    echo "restore: $host still does not resolve after ${waited}s; giving up (DNS on the box, not the cache)"
-    echo failed >/tmp/crabbox-restore.status
-    exit 1
-  fi
-  echo "restore: waiting for $host to resolve (${waited}s so far)"
-  sleep 5
-  waited=$((waited + 5))
-done
-fetch /work/oxygen-internal "$1" target-build & a=$!
-fetch /work/oxygen-internal "$2" target-incremental & b=$!
-fetch "$HOME/.cargo" "$3" cargo-home & c=$!
+wait_for_host "$1" || { echo failed >/tmp/crabbox-restore.status; exit 1; }
+fetch "$1" target-build untar /work/oxygen-internal & a=$!
+fetch "$2" target-incremental untar /work/oxygen-internal & b=$!
+fetch "$3" cargo-home untar "$HOME/.cargo" & c=$!
 rc=0
 for pid in $a $b $c; do wait "$pid" || rc=1; done
 echo "restore finished rc=$rc in $((SECONDS - start))s: $(du -sh /work/oxygen-internal/target 2>/dev/null | cut -f1) in target/"
@@ -200,6 +219,39 @@ RESTORE_SCRIPT
   sudo mkdir -p /work/.restore-parts && sudo chown "$(id -u):$(id -g)" /work/.restore-parts
   detach crabbox-restore "$RESTORE.log" "$RESTORE.pid" bash "$RESTORE.sh" "$@"
   echo "restoring the build cache in the background (pid $(cat "$RESTORE.pid"), unit crabbox-restore, log $RESTORE.log)"
+}
+
+# The Airhouse images, as one archive (prefetch-images.sh, "THE ARCHIVE"): downloaded here, loaded later.
+# Its status is /tmp/crabbox-images.status (ok or failed), which prefetch-images.sh start reads. Never
+# fails the lease: without the archive prefetch-images.sh pulls, as it always has.
+start_images() {
+  [ ! -e /tmp/crabbox-images.pid ] || { echo "not downloading the images: this box already started it"; return; }
+  ensure_tools || { echo "images: could not install zstd and curl; the images will be pulled"; return; }
+  cat >/tmp/crabbox-images.sh <<'IMAGES_SCRIPT'
+#!/usr/bin/env bash
+# Written by prepare-workdir.sh. Args: <images url>
+set -uo pipefail
+trap 'echo "images: killed by a signal"; echo failed >/tmp/crabbox-images.status; exit 1' TERM HUP INT
+TAG=images
+PARTS=/work/.images-parts/ranges
+. /tmp/crabbox-fetch.sh
+start=$SECONDS
+archive=/work/.images-parts/images.tar.zst
+sink() { cat >"$1"; }
+rm -f "$archive" "$archive.part"
+if wait_for_host "$1" && fetch "$1" images sink "$archive.part" && [ -s "$archive.part" ] && mv "$archive.part" "$archive"; then
+  echo ok >/tmp/crabbox-images.status
+  echo "images: archive on disk after $((SECONDS - start))s: $(du -h "$archive" | cut -f1)"
+else
+  rm -f "$archive.part"
+  echo failed >/tmp/crabbox-images.status
+  echo "images: no archive after $((SECONDS - start))s; the images will be pulled"
+fi
+IMAGES_SCRIPT
+  sudo mkdir -p /work/.images-parts && sudo chown "$(id -u):$(id -g)" /work/.images-parts
+  rm -f /tmp/crabbox-images.status
+  detach crabbox-images /tmp/crabbox-images.log /tmp/crabbox-images.pid bash /tmp/crabbox-images.sh "$1"
+  echo "downloading the Airhouse images in the background (pid $(cat /tmp/crabbox-images.pid), unit crabbox-images, log /tmp/crabbox-images.log)"
 }
 
 start_setup() {
@@ -213,13 +265,20 @@ start_setup() {
 }
 
 main() {
+  local images_url=""
+  if [ "${1:-}" = --images ] || [ "${*: -2:1}" = --images ]; then
+    images_url=${*: -1}
+    set -- "${@:1:$(($# - 2))}"
+  fi
   pin
+  if [ "$#" = 3 ] || [ -n "$images_url" ]; then write_fetch_lib; fi
   if [ "$#" = 3 ]; then
     start_restore "$@"
   elif [ "$#" != 0 ]; then
-    echo "usage: prepare-workdir.sh [<target-build url> <target-incremental url> <cargo-home url>]" >&2
+    echo "usage: prepare-workdir.sh [<target-build url> <target-incremental url> <cargo-home url>] [--images <images url>]" >&2
     exit 1
   fi
+  if [ -n "$images_url" ]; then start_images "$images_url"; fi
   start_setup
   # up.sh reads this line: what the artifacts on this box were built from, if a cache was restored earlier.
   if [ -f "$PINNED/target/.crabbox-cache.json" ]; then

@@ -43,7 +43,7 @@ use uuid::Uuid;
 /// the DNS namespace — same input → same output across machines, so a fresh
 /// clone + `oxy dev seed` lands on the same workspace_id and any saved IDE
 /// state / bookmarks stay valid.
-fn demo_workspace_id() -> Uuid {
+pub fn demo_workspace_id() -> Uuid {
     Uuid::new_v5(&Uuid::NAMESPACE_DNS, b"demo.oxy.local")
 }
 
@@ -105,6 +105,8 @@ pub async fn seed_demo_with(
     }
     let conn = seed_rows(workspace_id, &resolved_str, example_apps).await?;
 
+    super::seed_anomalies::seed_demo_anomalies(&conn, workspace_id, &resolved).await;
+
     let mut compiled = Ok(());
     if options.compile || options.llm_keys || options.airhouse {
         let targets = super::seed_compile::seeded_workspaces(&conn, workspace_id).await?;
@@ -146,7 +148,8 @@ fn print_next_steps(compiled: bool, workspace_id: Uuid, path: &str) {
     }
     println!("  OXY_ROLE=all cargo run -p oxy-server -- serve --enterprise");
     println!(
-        "  http://localhost:5173/dev-login?as=member   (staff | owner | member | operator | partner)"
+        "  <frontend url>/dev-login?as=member   (staff | owner | member | operator | partner); \
+         `just up` prints the url, a Crabbox box prints its own"
     );
 }
 
@@ -428,6 +431,11 @@ pub async fn clear_demo(example_apps: Option<ExampleAppsSeam>) -> Result<(), Oxy
         ),
         Ok(_) => {}
         Err(e) => println!("{} seeded threads not cleared: {e}", "⚠️".warning()),
+    }
+
+    // The anomalies hang off the workspace id without a foreign key, so they would outlive it.
+    if let Err(e) = super::seed_anomalies::clear_demo_anomalies(&conn, demo_workspace_id()).await {
+        println!("{} seeded anomalies not cleared: {e}", "⚠️".warning());
     }
 
     let apps = match example_apps {

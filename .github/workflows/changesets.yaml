@@ -474,6 +474,9 @@ jobs:
             crabbox-scripts:
               - "scripts/crabbox/**"
               - "scripts/build-lease.py"
+              # images-archive.test.sh reads the image references out of these two files.
+              - "crates/composition/commands/src/docker/airhouse.rs"
+              - "crates/composition/commands/src/docker.rs"
               - ".github/workflows/ci.yaml"
               - ".github/workflows/changesets.yaml"
             docker:

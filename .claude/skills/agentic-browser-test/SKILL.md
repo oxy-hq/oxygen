@@ -258,14 +258,16 @@ The agentic-tests job is a reusable workflow at `.github/workflows/agentic-tests
 | Bucket | Flows | Seeds | Signs in as |
 |---|---|---|---|
 | `custom-app-console` | `admin-custom-apps-lifecycle`, `admin-custom-apps-browser`, `custom-app-console-health` | `examples --fixtures` | `global-admin@oxy.local` |
-| `pipeline` | `airway-pipeline-run`, `semantic-monitors-inbox` | `examples` | `flow@oxy.local` |
-| `pipeline-admin` | `pipeline-data-flow` | `examples` | `global-admin@oxy.local` |
-| `chat` | `chat-ask`, `chat-panel-agent-switch`, `threads-list` | `demo_project` | `flow@oxy.local` |
+| `pipeline` | `airway-pipeline-run`, `semantic-monitors-inbox` (asserts the seeded anomaly), `threads-list` (opens a seeded thread) | `examples` | `flow@oxy.local` |
+| `pipeline-admin` | `pipeline-data-flow`, `admin-tenants-cockpit` | `examples` | `global-admin@oxy.local` |
+| `chat` | `chat-ask`, `chat-panel-agent-switch` | `demo_project` | `flow@oxy.local` |
+| `chat-acme` | `chat-acme-threads` (path prefix `/acme`) | `examples` | `maya.nguyen@acme.test` |
 
 Every bucket is enterprise mode (`oxy serve --enterprise`, public port 3000), and **a bucket is (flows, seed, identity)** — all three are per-bucket fields in the matrix JSON:
 
 - **`seed_path` / `seed_flags`** — which workspace `oxy dev seed` writes as the Demo workspace. `demo_project/` holds a semantic model and two automations and nothing else: no custom app, no `.airway.yml`, no `.monitor.yml`. So **a flow about either core surface cannot pass against `demo_project/`** — use `examples`, and `--fixtures` as well if the flow needs `local/pulse-demo`'s release history and traffic.
 - **`identity`** — `OXY_FLOW_EMAIL`, which `runner/session.ts` honours. The runner injects exactly ONE session per invocation, and staff are bounced off every tenant workspace into `/admin`, so **a bucket cannot mix an `/admin` surface with a workspace surface.** That is why `pipeline` and `pipeline-admin` are two buckets. `OXY_GLOBAL_ADMINS` reaches only the seed process (it binds `flow@oxy.local` as Owner of `local`); the staff personas are seeded `app_admins` rows.
+- **`path_prefix`** (optional) — `OXY_PATH_PREFIX`: where `goto:` paths land. Unset, the Demo workspace. `chat-acme` signs in as Acme's Owner (`maya.nguyen@acme.test`, in the workflow's `OXY_DEV_LOGIN_EMAILS`) with `/acme`, so `goto:/threads` is Acme's Chat page. A flow whose case is tagged `org:<slug>` must sit in such a bucket (`suite.test.ts` checks it). Do not switch identity inside a flow with a `setup:` dev-login hop: the runner's own session is re-applied on the next page load.
 
 There is **no filename → bucket mapping any more.** The matrix names full filenames explicitly, because the runner selects any flow whose filename *contains* a positional argument, and prefix rules made a bucket silently widen when someone added a flow whose name extended an existing one. So when you add a flow, tell the dev which bucket to put it in by identity and fixture, not by prefix — and that the `flow_bucket` choice list in the `workflow_dispatch` trigger needs the bucket name too if the bucket is new.
 

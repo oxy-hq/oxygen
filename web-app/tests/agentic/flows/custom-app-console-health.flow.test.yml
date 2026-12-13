@@ -182,7 +182,7 @@ setup:
 
 cases:
   - name: the overview leads with production's numbers and the live build
-    tags: [custom-apps, console, health, critical]
+    tags: [custom-apps, console, health, critical, needs-fixtures]
     steps:
       - wait_for: "selector:[data-testid=apps-console];timeout_ms=30000"
       - wait_for: "selector:[data-testid=apps-console-overview];timeout_ms=30000"
@@ -232,7 +232,7 @@ cases:
           saying capture is off is not an error banner.
 
   - name: checks report a verdict for production and for staging
-    tags: [custom-apps, console, health, critical]
+    tags: [custom-apps, console, health, critical, needs-fixtures]
     steps:
       - act: |
           Use browser_navigate to open the app console's Functions page
@@ -278,7 +278,7 @@ cases:
           no checks against staging.
 
   - name: the release timeline shows production's history with the bad release live
-    tags: [custom-apps, console, releases, critical]
+    tags: [custom-apps, console, releases, critical, needs-fixtures]
     steps:
       - act: |
           Use browser_navigate to open the app console's Releases page
@@ -330,7 +330,7 @@ cases:
           (d) the page is a blank screen or an unresolved loading skeleton.
 
   - name: activity reads real traffic — a quiet panel would be the finding
-    tags: [custom-apps, console, activity, critical]
+    tags: [custom-apps, console, activity, critical, needs-fixtures]
     steps:
       - act: |
           Use browser_navigate to open the app console's Activity page

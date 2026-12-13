@@ -34,10 +34,11 @@ cases:
     steps:
       - wait_for: "selector:[data-testid=admin-apps-browser]"
 
-      # The first tier. `local` is the only seeded org with custom apps, so this
-      # fixture cannot prove that picking a *different* org narrows the second
-      # tier — `appBrowserModel.test.ts` is where that is specified. What it does
-      # prove is that the tiers render, that each hands off to the next, and that
+      # The first tier. `local` and Acme both have seeded custom apps (the seed
+      # deploys the example apps to Acme's workspace too), so a *different* org
+      # could narrow the second tier; this flow walks `local` only, and
+      # `appBrowserModel.test.ts` is where the narrowing is specified. What it
+      # proves is that the tiers render, that each hands off to the next, and that
       # the pane follows.
       - act: |
           In the Organizations column, click the local org's row

@@ -41,7 +41,7 @@ Claude cannot do the setup above for you: the logins need your browser.
 Pick a slug that is yours alone, for example `<name>-<branch>`. One slug is one box.
 
 ```bash
-scripts/crabbox/up.sh <slug>                  # lease, build, start the app; 3 to 9 minutes; prints the URL
+scripts/crabbox/up.sh <slug>                  # lease, build, start the app; 3 to 9 minutes without the Airhouse pull (see below); prints the URL
 scripts/crabbox/up.sh --size large <slug>     # a bigger box (see "Box sizes"); up.sh --sizes lists them
 crabbox run --id <slug> --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'            # after an edit
 crabbox run --id <slug> --no-hydrate --script scripts/crabbox/cargo.sh -- test -p <crate>
@@ -57,6 +57,56 @@ only through `cargo.sh`; bare `cargo` rebuilds everything.
 
 For a shell on the box, `crabbox ssh --id <slug>` prints the `ssh` command to run. An open ssh session
 does not count as use, so the box can still remove itself while you are in it.
+
+## What a box shows
+
+`run-app.sh` seeds the same demo data as `just up`, minus the model keys: the seven orgs and their people,
+the fixture app `local/pulse-demo` (five releases, invocations, vitals, audit rows, a schedule), the
+`oxy-starter` apps and three chat threads. It does not start the Airhouse unless you ask, so the SQL client and the
+pages that read the demo data are empty. Ask with `up.sh --airhouse <slug>` (or `OXY_BOX_AIRHOUSE=1` in front of
+`run-app.sh` or `rebuild-app.sh`): `build-app.sh` then pulls the images in the background (`prefetch-images.sh`, names
+read from `crates/composition/commands/src/docker/airhouse.rs`), `run-app.sh` waits up to 240 s and runs `oxy start --db-only`,
+and a failed pull falls back to Postgres only. The images are public on `ghcr.io`: no registry login. The cost, measured
+on m9gd.2xlarge boxes on 2026-12-13: `up.sh --airhouse` took 47 and 80 s longer than the default on two new boxes.
+Almost all of it is the seed loading the demo data into the Airhouse (about 90 s against 2 s); the image pull took
+12 and 41 s and finished inside the build. On 2026-12-11 the same pull took 379, 530 and 802 s on three boxes and
+24 s on a fourth; the cause was not found and it has not happened since, so a box can still be slow on a bad day
+(`prefetch: pulled in <n>s` in the output says how long it took). That, and the extra minute, is why it stays
+opt-in. Once it runs, the SQL client opens on the `airhouse` connection (the example config's, which needs an
+`AIRHOUSE_PASSWORD` a box does not have): pick `local` before the first query.
+
+**The images in the S3 build cache: insurance, not a speed-up.** With `--airhouse`, `up.sh` also hands the box
+`s3://oxy-playground-crabbox-cache/oxygen-internal/images-<key>.tar.zst` (332 MB: the three images as `docker save | zstd`),
+one more presigned GET in the same unrecorded `prepare-workdir` run, downloaded in sixteen byte ranges while the tree
+syncs. `prefetch-images.sh start` loads it (`docker load`, 3 to 5 s) and pulls only what is still missing, so a missing,
+partial or corrupt archive, a failed download or a failed load costs the pull and nothing else. Measured, a pull is
+6 s on a good day, so on a normal day the archive saves nothing and costs nothing; it is for a day like 2026-12-11.
+The key is `prefetch-images.sh key`: twelve hex digits of the three references and `arm64`, read by the same code that
+`prefetch-images.sh names` prints, so changing a reference in `airhouse.rs` or `docker.rs` is a different object and
+no box loads a stale one. Pinned today: `ghcr.io/oxy-hq/airhouse:0.1.51`, MinIO by digest, `postgres:18-alpine`.
+`postgres:18-alpine` is a moving tag: an archive older than a Postgres 18 patch release holds the older image, and
+`oxy start` pulls the difference as it always did. Only CI on `main` (the `images` job of `crabbox-cache.yaml`) and
+`refresh-cache.sh` write it, through `images-archive.sh`; a box started by `up.sh` never does, because it would let any
+branch's box write what every later box loads. It is a plain object under the cache root, never a directory, so
+`prune_old_caches` skips it as it skips `latest.json`; `images-archive.sh` keeps the three newest and the current key.
+Without `--airhouse` nothing changes: no S3 call, no URL, no download. The archive works only on Docker's containerd image
+store (the default on these boxes): `docker save` keeps no name for MinIO, which is pinned by digest, so after a load
+`prefetch-images.sh` gives it its name back with `ctr -n moby images tag`; without that `docker create` of the exact
+reference finds nothing. Tested with the registries pointed at 127.0.0.1: all three references resolve and the
+Airhouse starts (`scripts/crabbox/images-archive.test.sh`).
+
+`oxy dev seed --check` prints which pages have rows and which are empty on purpose, with the reason for each;
+`run-app.sh` runs it after the seed. What a box cannot show, because showing it needs a credential or a store
+a box does not have:
+
+- **Chat runs and anything that calls a model** (the agents, the Agentic analytics runs, a fixture's real
+  model calls): the box holds no model key.
+- **Org OLTP** (notifications, an app's records, the console's Data tab): no org has an OLTP store.
+- **ClickHouse** (the Traces console): not started.
+
+A PR that adds a page or a panel adds rows for it to the seed (`crates/composition/commands/src/dev/seed/`) and a line to
+its manifest (`manifest.rs`), or a `not_seeded` line there that says why. Nothing fails a PR for skipping
+this; `--check` fails only when a page the manifest says is seeded has no rows.
 
 ## Box sizes
 

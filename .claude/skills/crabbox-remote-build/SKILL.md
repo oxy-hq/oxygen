@@ -17,7 +17,7 @@ Crabbox leases an EC2 Linux arm64 box in `oxy-playground` (Singapore, `ap-southe
 
 Not for a quick `cargo check` or a small test run (every `crabbox run` costs about 20 s, plus 20 to 27 s when it syncs), and not for anything that needs a macOS binary.
 
-On the box the app is started by `run-app.sh`, not `just up`: this is the remote exception to `oxy-run-and-verify`. The `/dev-login?as=<persona>` sign-in is the same; `.oxy-dev/state.json`, slot ports and `just up --llm-keys` do not exist there.
+On the box the app is started by `run-app.sh`, not `just up`: this is the remote exception to `oxy-run-and-verify`. The `/dev-login?as=<persona>` sign-in is the same; `.oxy-dev/state.json`, slot ports and `just up --llm-keys` do not exist there. The box is seeded with `--fixtures` (so `local/pulse-demo` exists) and runs Postgres only: the local Airhouse (SQL client, demo-data pages) is opt-in with `up.sh --airhouse` / `OXY_BOX_AIRHOUSE=1`, because it adds 47 to 80 s to a new box, mostly the seed loading demo data into it (the SQL client then opens on the `airhouse` connection; pick `local`); what it cannot show (model keys, org OLTP, ClickHouse) is listed in the README, "What a box shows".
 
 ## Prerequisites
 
@@ -120,6 +120,7 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 - CI rebuilds it on every push to `main` (`.github/workflows/crabbox-cache.yaml`). By hand: `scripts/crabbox/refresh-cache.sh`, from a clean checkout of `origin/main`, 15 to 17 minutes; an agent may run it when `up.sh` prints its `NOTE`.
 - The box reads the bucket without a credential: the laptop signs one URL per object (`presign.py`, valid 15 to 30 minutes). Do not give the box an instance profile.
 - The bucket is in `us-west-2` and the boxes in Singapore. The restore downloads each archive as sixteen parallel byte ranges, so it takes about a minute and finishes before the build needs it.
+- With `up.sh --airhouse` the same bucket also holds `images-<key>.tar.zst` directly under `oxygen-internal/`: the three Airhouse images (`docker save | zstd`, 332 MB), written only by CI on `main` (job `images`) and `refresh-cache.sh`, never by a box. A box downloads it with one more presigned URL in the unrecorded `prepare-workdir` run and `prefetch-images.sh start` loads it (3 to 5 s); a missing or bad archive falls back to `docker pull`. It is insurance against a slow-registry day (379 to 802 s on 2026-12-11), not a speed-up: a normal pull is 6 s. The key is a hash of the three image references, so a changed reference is a new object. Without `--airhouse` nothing about it runs. Never put it in a directory under the root: `prune_old_caches` would count it as a cache.
 - The cache is a starting point. Workspace changes cost seconds; a widely used dependency in `Cargo.lock` approaches a full build (11 minutes); another Rust version means the cache is not restored at all.
 
 ## Rules

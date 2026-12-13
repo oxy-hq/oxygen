@@ -51,6 +51,7 @@ on:
           - custom-app-console
           - pipeline
           - pipeline-admin
+          - chat-acme
           - chat
         default: all
       oxy_binary_run_id:
@@ -146,6 +147,11 @@ jobs:
           # `global-admin@oxy.local` gets its standing from a seeded
           # `app_admins` ROW (`seed_platform_grants`), not from an env var, so
           # nothing here has to make an identity staff by hand.
+          #
+          # `path_prefix` — optional: where the bucket's `goto:` paths land. Unset, the runner
+          # drives the Demo workspace. `chat-acme` signs in as Acme's own Owner and sets `/acme`,
+          # because the identity is the invocation's (a `setup:` dev-login hop would be
+          # overwritten by the runner's own session on the next page load).
           #
           # FULL FILENAMES, not bare names. The runner selects a flow whose
           # filename CONTAINS a positional argument (runner/cli.ts, `globs`),
@@ -284,7 +290,12 @@ jobs:
       # must stay off the SERVER's environment: there it would make
       # `flow@oxy.local` staff too, and the SPA bounces staff off every tenant
       # workspace into `/admin`.
-      OXY_DEV_LOGIN_EMAILS: flow@oxy.local,global-admin@oxy.local,app-operator@oxy.local
+      OXY_DEV_LOGIN_EMAILS: flow@oxy.local,global-admin@oxy.local,app-operator@oxy.local,maya.nguyen@acme.test
+      # Where `goto:` paths land (runner/backend.ts `applyPathPrefix`). Empty for most
+      # buckets: the runner then defaults it to the Demo workspace. A bucket that signs
+      # in as an org's own member sets `path_prefix` to that org (`/acme`), so `goto:/threads`
+      # is the org's Chat page.
+      OXY_PATH_PREFIX: ${{ matrix.flow.path_prefix }}
       # The identity this bucket drives the product as (runner/session.ts).
       OXY_FLOW_EMAIL: ${{ matrix.flow.identity }}
       # Never send real email from a test server.
@@ -413,6 +424,16 @@ jobs:
           OXY_GLOBAL_ADMINS=flow@oxy.local \
             oxy dev seed --workspace-path "$GITHUB_WORKSPACE/$SEED_PATH" $SEED_FLAGS \
             2>&1 | tee web-app/tests/agentic/.logs/seed.log | tail -n 40
+
+      # The seed's own check (`crates/composition/commands/src/dev/seed/manifest.rs`): every
+      # demo surface the seed fills has rows. Only a bucket that seeds the
+      # fixture app (`--fixtures`) fills them all, so it runs there alone, and
+      # a failure fails that bucket, not the other jobs. A surface marked "not
+      # seeded" never fails it.
+      - name: Check the seed
+        if: matrix.flow.mode == 'cloud' && contains(matrix.flow.seed_flags, '--fixtures')
+        timeout-minutes: 2
+        run: oxy dev seed --check 2>&1 | tee web-app/tests/agentic/.logs/seed-check.log
 
       # Per-bucket action-cache. The exact key hashes every flow YAML
       # plus the runner files; the prefix restore-key brings in the

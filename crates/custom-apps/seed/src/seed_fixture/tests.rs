@@ -404,3 +404,16 @@ fn the_sentinel_is_the_last_event_written_whatever_the_seed_time() {
         );
     }
 }
+
+#[test]
+fn a_fixture_ages_a_day_after_its_seed_and_a_later_promote_defers_it() {
+    use super::calendar::{MAX_AGE, is_aged};
+    let cal = Calendar::at(t());
+    let live = cal.promote[LIVE - 1];
+    assert!(!is_aged(live, t()), "just seeded");
+    assert!(!is_aged(live, t() + MAX_AGE), "a day old is not yet aged");
+    assert!(is_aged(live, t() + MAX_AGE + chrono::Duration::minutes(1)));
+    let rolled_back = Some(t() + chrono::Duration::hours(20));
+    assert!(!is_aged(rolled_back, t() + chrono::Duration::hours(40)));
+    assert!(is_aged(None, t()), "no promote stamp: rebuild");
+}

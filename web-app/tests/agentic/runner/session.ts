@@ -17,7 +17,7 @@ import type { BackendMode } from "./types";
  * then times out on a testid that was never going to render.
  *
  * The workspace is the Demo workspace `oxy dev seed` writes at a deterministic id
- * (`Uuid::new_v5(NAMESPACE_DNS, "demo.oxy.local")`, crates/app/src/cli/commands/seed.rs).
+ * (`Uuid::new_v5(NAMESPACE_DNS, "demo.oxy.local")`, crates/composition/commands/src/dev/seed/seed.rs).
  * The runner (backend.ts) and CI seed it from this checkout's `demo_project/`,
  * the fixture the flows are authored against.
  */

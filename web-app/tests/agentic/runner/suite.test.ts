@@ -25,6 +25,8 @@ const FLOWS_DIR = resolve(__dirname, "../flows");
 // The file CI reads: `ci.yaml`'s `changesets` job and agentic-tests.yaml's
 // `resolve-matrix` both load it, so the test reads it too, not a copy.
 const BUCKETS = resolve(__dirname, "../ci-buckets.json");
+// Its `OXY_DEV_LOGIN_EMAILS` is the only allow-list a CI server honours.
+const WORKFLOW = resolve(__dirname, "../../../../.github/workflows/agentic-tests.yaml");
 
 const flowFiles = (): string[] =>
   readdirSync(FLOWS_DIR)
@@ -48,7 +50,10 @@ interface Bucket {
   flows: string;
   mode: string;
   seed_path?: string;
+  seed_flags?: string;
   identity?: string;
+  /** Where the bucket's `goto:` paths land (`OXY_PATH_PREFIX`); unset = the Demo workspace. */
+  path_prefix?: string;
 }
 
 /** The flow filenames one bucket names, as the workflow space-separates them. */
@@ -62,6 +67,35 @@ function buckets(): Bucket[] {
     throw new Error(`no buckets in ${BUCKETS}`);
   }
   return list;
+}
+
+/** The org slugs a flow's cases name through an `org:<slug>` tag. */
+const flowOrgs = (file: string): Set<string> =>
+  new Set(
+    loadFlow(resolve(FLOWS_DIR, file)).cases.flatMap((c) =>
+      (c.tags ?? []).filter((t) => t.startsWith("org:")).map((t) => t.slice("org:".length))
+    )
+  );
+
+/** Whether a bucket lands on `/<slug>` as a member of that org (a seeded `@<slug>.test` person). */
+const bucketReachesOrg = (bucket: Bucket, slug: string): boolean =>
+  bucket.path_prefix === `/${slug}` && (bucket.identity ?? "").endsWith(`@${slug}.test`);
+
+/** One line per (flow, org) pair that the flow's bucket cannot reach. */
+function orgOffenders(bucket: Bucket): string[] {
+  const where = `${bucket.name} (path_prefix "${bucket.path_prefix ?? ""}", identity "${bucket.identity ?? ""}")`;
+  return bucketFlows(bucket).flatMap((file) =>
+    [...flowOrgs(file)]
+      .filter((slug) => !bucketReachesOrg(bucket, slug))
+      .map((slug) => `${where} → ${file} names org ${slug}`)
+  );
+}
+
+/** The emails the CI server's dev-login allows, as the workflow's `OXY_DEV_LOGIN_EMAILS` names them. */
+function ciAllowList(): string[] {
+  const line = /^\s*OXY_DEV_LOGIN_EMAILS:\s*(\S+)\s*$/m.exec(readFileSync(WORKFLOW, "utf-8"));
+  if (!line) throw new Error("OXY_DEV_LOGIN_EMAILS not found in agentic-tests.yaml");
+  return line[1].split(",");
 }
 
 describe("every committed flow", () => {
@@ -179,6 +213,61 @@ describe("the CI bucket matrix", () => {
       offenders,
       `these flows execute a query but their bucket's fixture has no warehouse:\n${offenders.join("\n")}`
     ).toEqual([]);
+  });
+
+  it("keeps a flow that needs the fixture app in a bucket that seeds it", () => {
+    // `--fixtures` builds the `local/pulse-demo` app (releases, invocations, audit rows). A case
+    // tagged `needs-fixtures` asserts on it, so its bucket's `seed_flags` must carry the flag:
+    // otherwise the flow fails on a page with nothing on it, which reads as a product bug.
+    const offenders = buckets()
+      .filter((bucket) => !(bucket.seed_flags ?? "").split(/\s+/).includes("--fixtures"))
+      .flatMap((bucket) =>
+        bucketFlows(bucket)
+          .filter((file) =>
+            loadFlow(resolve(FLOWS_DIR, file)).cases.some((c) =>
+              (c.tags ?? []).includes("needs-fixtures")
+            )
+          )
+          .map((file) => `${bucket.name} (seed_flags "${bucket.seed_flags ?? ""}") → ${file}`)
+      );
+    expect(
+      offenders,
+      `these flows need the fixture app but their bucket does not seed with --fixtures:\n${offenders.join("\n")}`
+    ).toEqual([]);
+  });
+
+  it("signs every bucket in as an identity the CI server's dev-login allows", () => {
+    // A bucket identity missing from `OXY_DEV_LOGIN_EMAILS` gets a 403 from dev-login and fails
+    // before its first locator, which reads like a broken page.
+    const allowed = ciAllowList();
+    const offenders = buckets()
+      .filter((bucket) => bucket.identity && !allowed.includes(bucket.identity))
+      .map((bucket) => `${bucket.name}: ${bucket.identity}`);
+    expect(
+      offenders,
+      `identities missing from OXY_DEV_LOGIN_EMAILS:\n${offenders.join("\n")}`
+    ).toEqual([]);
+  });
+
+  it("keeps a flow that names an org in a bucket whose identity can reach that org", () => {
+    // A case tagged `org:<slug>` drives that org's own pages. Only a bucket whose `path_prefix`
+    // is `/<slug>` and whose identity is a member of the org (a seeded `@<slug>.test` person)
+    // lands there; anywhere else the flow opens the Demo workspace, or a 404.
+    const offenders = buckets().flatMap(orgOffenders);
+    expect(
+      offenders,
+      `flows outside a bucket that reaches their org:\n${offenders.join("\n")}`
+    ).toEqual([]);
+  });
+
+  it("only gives a bucket a path_prefix when its identity belongs to that org", () => {
+    const offenders = buckets()
+      .filter((b) => b.path_prefix)
+      .filter((b) => !(b.identity ?? "").endsWith(`@${b.path_prefix?.replace(/^\//, "")}.test`))
+      .map((b) => `${b.name}: ${b.path_prefix} with ${b.identity}`);
+    expect(offenders, `a path_prefix the identity cannot reach:\n${offenders.join("\n")}`).toEqual(
+      []
+    );
   });
 
   it("covers the product's core surfaces", () => {

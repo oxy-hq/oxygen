@@ -3,13 +3,21 @@
 # "Find a past conversation" on the apps-first chat surface. The bulk
 # threads-management list page was removed; the Chat page (/threads) — a
 # composer with a searchable "Recent threads" history below it — is its
-# replacement. This flow submits a question on the Chat page, then reopens
-# that thread from the history via search.
+# replacement. This flow searches that history for a thread the dev seed wrote
+# ("Which sales channel drives the most revenue?", from
+# crates/composition/commands/src/dev/seed/seed_threads/fixtures/orders-by-channel.json,
+# one copy per Local-org member) and opens it. It makes no model run: a live
+# run needs a model key and costs money, and `chat-ask` already covers one. The
+# thread is found by its TITLE, never by its position or its age (the seed
+# re-dates it to the day it runs).
+#
+# This flow sits in the `pipeline` bucket, seeded from `examples/`, because the
+# seeded threads name `_analytics.agentic.yml`, which `examples/` has and
+# `demo_project/` does not.
 #
 # Navigation note: shell v2 chrome is the left icon rail
 # ([data-testid=shell-rail]), which has no Chat entry since #4385, so the flow
-# reaches /threads by address. The Chat composer navigates to /threads/<id> on
-# submit.
+# reaches /threads by address.
 
 name: threads list
 target: threads
@@ -18,9 +26,8 @@ settings:
   runs: 1
   trace: on-failure
   cache_actions: true
-  # navigate + chat submit (1 analytics run) + navigate back + search + click
-  # + judge. Pad for the agentic analytics run on a single question.
-  max_steps: 25
+  # navigate + search + click + judge. No model run.
+  max_steps: 15
 
 setup:
       # `/home`, not `/`. Bare `/` is deliberately exempt from OXY_PATH_PREFIX
@@ -32,83 +39,58 @@ setup:
   - "goto:/home"
 
 cases:
-  - name: submit on the chat page, then reopen the thread from search
+  - name: find the seeded thread in the history and open it
     tags: [threads, regression]
     steps:
       - act: |
           browser_navigate to "/threads" — the Chat page, a composer with a
-          "Recent threads" history below it. Wait for the composer to render.
-
-      - wait_for: "selector:textarea[name=question]"
-
-      - act: |
-          Submit a question on the Chat page. The demo project ships a single
-          agent (`analytics`, analytics.agentic.yml) selected by default, so
-          no agent-picker step is needed:
-          1. browser_type into textarea[name=question]: "What were the total weekly sales by store?"
-          2. browser_click [data-testid=chat-panel-submit-button].
-          The URL changes to /threads/<id> and the analytics answer streams.
-
-      - wait_for: streaming_complete
-
-      - act: |
-          browser_navigate back to "/threads". The thread just submitted now
-          appears in the searchable history ([data-testid=thread-history-list]).
+          "Recent threads" history below it. Wait for the history to render.
 
       - wait_for: "selector:[data-testid=thread-history-list]"
 
       - act: |
-          browser_type into [data-testid=thread-history-search]: "weekly".
+          browser_type into [data-testid=thread-history-search]: "sales channel".
           The list filters server-side to threads whose title or input matches.
 
       - wait_for: network_idle
 
-      # The matching thread row is a [data-testid=thread-row] inside the list.
+      # The search is debounced (250 ms), so the unfiltered list is still on screen after the
+      # type: its first row is the newest seeded thread, not this one. Wait until another seeded
+      # thread's row is gone, i.e. until the list is the filtered one, before clicking.
+      - wait_for: "selector_hidden:[data-testid=thread-history-list] [data-testid=thread-row]:has-text(\"week-over-week\")"
+
+      # The seeded thread's row, by its title.
       - wait_for: "selector:[data-testid=thread-history-list] [data-testid=thread-row]"
 
       - act: |
-          browser_click the first [data-testid=thread-row] inside
-          [data-testid=thread-history-list] (a link to the thread). The URL
+          browser_click the [data-testid=thread-row] inside
+          [data-testid=thread-history-list] whose text reads "Which sales
+          channel drives the most revenue?" (a link to the thread). The URL
           changes to /threads/<id> and the conversation loads.
 
-      # The thread detail's message input marks the routed page as loaded —
-      # a hard gate that fails loudly if the click did not navigate.
       - wait_for: "selector:[data-testid=message-input-send-button]"
 
-      # THE CONVERSATION. The send button belongs to the composer, which mounts
-      # with the page shell — before the thread's history has been fetched. The
-      # judge below asks for a user message AND an agent response, so gating on
-      # the composer judges a spinner: that is exactly what it reported on the
-      # 2026-08-19 12:05 run, and only on the warm-cache pass, where the replay
-      # arrives faster than the fetch. `agent-response-text` is the rendered
-      # answer itself (components/AnswerContent/index.tsx:17), so it cannot be
-      # visible before there is an answer to see.
+      # The rendered answer itself (components/AnswerContent/index.tsx:17), so it
+      # cannot be visible before the thread's history has been fetched.
       - wait_for: "selector:[data-testid=agent-response-text];timeout_ms=60000"
 
-    # Everything structural is an assert. The judge failed this case twice
-    # (2026-11-28, #4598 and #4600) on a page that was correct: the body text
-    # held the question, a reasoning trace summarised as "5 LLM calls · 33.4s ·
-    # 3 steps", and the full answer. It failed for two reasons. The address bar
-    # is in neither the screenshot nor the page text, so it read the "Local /
-    # Thread" breadcrumb as the URL. And the viewport screenshot fell in the
-    # ~0.5s before the thread view scrolled to its end, while the chart was
-    # still loading, so it saw only the expanded trace and called it a live
-    # run. Visibility asserts ignore scroll position, so neither can recur.
     expect:
       # On a thread detail URL, not the list.
       - assert: "url matches /threads/[0-9a-f-]{36}$"
       - assert: "selector [data-testid=thread-history-list] is not visible"
-      # The past conversation: the user's question and the agent's answer.
-      - assert: "text \"What were the total weekly sales by store?\" is visible"
+      # The past conversation: the seeded question and an answer.
+      - assert: "text \"Which sales channel drives the most revenue?\" is visible"
       - assert: "selector [data-testid=agent-response-text] is visible"
       # Saved, not re-executing: no run is streaming into the thread.
       - assert: "selector [data-testid=message-input-stop-button] is not visible"
       - judge: |
-          The page shows a past conversation about weekly sales per store: the
-          user's question and the agent's answer to it. No error banner.
+          The page shows a past conversation about which sales channel drives
+          the most revenue: the user's question and the agent's written answer
+          to it. No error banner.
 
           The page text is authoritative for what the page holds; the
-          screenshot is one viewport and may show only its top. A "Reasoning
-          trace" panel with check-marked steps and a summary such as "5 LLM
-          calls · 33.4s · 3 steps" is the saved record of a finished run, not
-          a run in progress.
+          screenshot is one viewport and may show only its top. Ignore any chart
+          or data panel (the seeded run's data may not load in this fixture);
+          judge only the question, the answer text and the absence of an error
+          banner. A "Reasoning trace" panel with check-marked steps is the saved
+          record of a finished run, not a run in progress.

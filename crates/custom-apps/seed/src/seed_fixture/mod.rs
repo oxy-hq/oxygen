@@ -29,8 +29,10 @@
 //! developer's own `local/pulse-demo` is left alone. A fixture whose five
 //! builds exist and whose last-written row (the sentinel, `vitals::
 //! sentinel_event_id`) is there is *present* and nothing is done, whatever the
-//! presenter has since moved; anything less — a seed that stopped part way —
-//! is removed and rebuilt.
+//! presenter has since moved, for a day (`calendar::MAX_AGE`); anything less —
+//! a seed that stopped part way, or history that has aged past the day — is
+//! removed and rebuilt on the current time, so a long-lived database keeps
+//! a release calendar that ends now. Two seeds in a row leave the same rows.
 //!
 //! The bundle is `customer-apps/examples/pulse-demo/` — outside the
 //! `./examples` workspace the compile walks, and reviewable as plain files.
@@ -66,7 +68,7 @@ use crate::seed::SeedMoves;
 use oxy_custom_apps::cache as custom_apps_cache;
 
 pub use bundle::{RELEASES, Release, releases as bundle_releases};
-pub use calendar::{Calendar, LIVE, Stretch};
+pub use calendar::{Calendar, LIVE, MAX_AGE, Stretch, is_aged};
 pub use history::{R4_STORE_ERROR, Seeded, invocations as seeded_invocations};
 pub use runs::QUEUED_RUNS;
 pub use vitals::{MIN_SESSIONS, PageLoad, SCREENS, VITALS_KEYS, page_loads};
@@ -211,7 +213,7 @@ pub async fn seed_at(
     };
     let app_id = fixture_app_id(org.id);
     let releases = bundle::releases();
-    let rebuilt = match state(conn, org.id, app_id, &releases).await? {
+    let rebuilt = match state(conn, org.id, app_id, &releases, now).await? {
         State::Foreign => return Ok(Outcome::Foreign),
         State::Present => return Ok(Outcome::Present),
         State::Stale(app) => clear::remove((conn, publisher), &app).await?,
@@ -255,13 +257,15 @@ enum State {
 }
 
 /// Present: the row carries the derived id, exactly the five builds of the
-/// embedded bundle exist, and the sentinel — the last row a build writes — is
-/// there. A seed interrupted anywhere before it is `Stale`.
+/// embedded bundle exist, the sentinel — the last row a build writes — is
+/// there, and the history is no older than [`MAX_AGE`]. A seed interrupted
+/// anywhere before the sentinel, or one a day old, is `Stale` and rebuilt.
 async fn state(
     conn: &DatabaseConnection,
     org_id: Uuid,
     app_id: Uuid,
     releases: &[Release],
+    now: DateTime<Utc>,
 ) -> Result<State, DbErr> {
     let Some(app) = apps::Entity::find()
         .filter(apps::Column::OrgId.eq(org_id))
@@ -288,7 +292,10 @@ async fn state(
         .one(conn)
         .await?
         .is_some_and(|e| e.app_id == app_id);
-    Ok(if all && complete {
+    // Rows placed relative to a seed time stop looking current: past a day the
+    // fixture is rebuilt, so its release calendar, traffic and vitals move forward.
+    let aged = calendar::is_aged(app.last_promoted_at.map(|t| t.with_timezone(&Utc)), now);
+    Ok(if all && complete && !aged {
         State::Present
     } else {
         State::Stale(Box::new(app))

@@ -333,4 +333,26 @@ mod tests {
             "docker-compose.airhouse.yml and MINIO_IMAGE name different MinIO images"
         );
     }
+
+    /// `scripts/crabbox/prefetch-images.sh` reads the image names out of this file and `docker.rs` with
+    /// `sed`, by repo-relative path. A move of either breaks the script silently (it prints "cannot read
+    /// the image names; skipping"), so the script must name both where they are now.
+    #[test]
+    fn the_prefetch_script_reads_the_image_names_from_where_they_live() {
+        let script = include_str!("../../../../../scripts/crabbox/prefetch-images.sh");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        for path in [
+            "crates/composition/commands/src/docker/airhouse.rs",
+            "crates/composition/commands/src/docker.rs",
+        ] {
+            assert!(
+                root.join(path).is_file(),
+                "{path} moved: update this test and the script"
+            );
+            assert!(
+                script.contains(path),
+                "scripts/crabbox/prefetch-images.sh does not read {path}, where the image names are"
+            );
+        }
+    }
 }

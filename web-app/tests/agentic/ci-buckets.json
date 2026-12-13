@@ -10,7 +10,7 @@
   },
   {
     "name": "pipeline",
-    "flows": "airway-pipeline-run.flow.test.yml semantic-monitors-inbox.flow.test.yml",
+    "flows": "airway-pipeline-run.flow.test.yml semantic-monitors-inbox.flow.test.yml threads-list.flow.test.yml",
     "mode": "cloud",
     "port": 3000,
     "seed_path": "examples",
@@ -19,7 +19,7 @@
   },
   {
     "name": "pipeline-admin",
-    "flows": "pipeline-data-flow.flow.test.yml",
+    "flows": "pipeline-data-flow.flow.test.yml admin-tenants-cockpit.flow.test.yml",
     "mode": "cloud",
     "port": 3000,
     "seed_path": "examples",
@@ -28,11 +28,21 @@
   },
   {
     "name": "chat",
-    "flows": "chat-ask.flow.test.yml chat-panel-agent-switch.flow.test.yml threads-list.flow.test.yml",
+    "flows": "chat-ask.flow.test.yml chat-panel-agent-switch.flow.test.yml",
     "mode": "cloud",
     "port": 3000,
     "seed_path": "demo_project",
     "seed_flags": "--llm-keys",
     "identity": "flow@oxy.local"
+  },
+  {
+    "name": "chat-acme",
+    "flows": "chat-acme-threads.flow.test.yml",
+    "mode": "cloud",
+    "port": 3000,
+    "seed_path": "examples",
+    "seed_flags": "--llm-keys",
+    "identity": "maya.nguyen@acme.test",
+    "path_prefix": "/acme"
   }
 ]

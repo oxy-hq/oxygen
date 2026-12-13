@@ -72,6 +72,7 @@
     - "src/pages/thread/"
   flows:
     - threads-list
+    - chat-acme-threads
 
 - surface: admin-workspace-health
   paths:

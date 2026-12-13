@@ -1,0 +1,84 @@
+# yaml-language-server: $schema=../../../../json-schemas/flow-test.json
+#
+# Chat as an Acme person: the dev seed gives every member of Acme (and the other
+# partner orgs) the same three demo threads it gives the Local org's members, in the
+# org's own workspace, so `/dev-login?as=owner|member` lands on a Chat page with
+# history. This flow proves it: it signs in as Acme's Owner (`maya.nguyen@acme.test`,
+# the `owner` persona), opens Chat on Acme's org, finds a seeded thread by its TITLE
+# (never a count or a position: the seed re-dates it to the day it runs) and opens it.
+# A seed that stops writing the Acme threads fails here, with an empty history.
+#
+# No model run: the thread is the seed's. `chat-ask` covers a live run.
+#
+# Identity and path. The runner signs in as the bucket's identity and `goto:` paths
+# land under the bucket's `path_prefix`, so this flow sits in its own bucket,
+# `chat-acme` (`ci-buckets.json`): identity `maya.nguyen@acme.test`, prefix `/acme`.
+# Org pages live at `/<org>/<page>` (the old `/<org>/workspaces/<id>/…` address only
+# redirects), so `/threads` below is `/acme/threads`. The bucket seeds from
+# `examples/` for the reason `threads-list` does: the seeded threads name
+# `_analytics.agentic.yml`, which `demo_project/` lacks.
+
+name: chat as an acme person
+target: threads
+
+settings:
+  runs: 1
+  trace: on-failure
+  cache_actions: true
+  # navigate + search + click + judge. No model run.
+  max_steps: 15
+
+setup:
+  - "goto:/threads"
+
+cases:
+  - name: find the seeded thread in Acme's history and open it
+    tags: [threads, regression, "org:acme"]
+    steps:
+      - wait_for: "selector:[data-testid=thread-history-list]"
+
+      - act: |
+          browser_type into [data-testid=thread-history-search]: "sales channel".
+          The list filters server-side to threads whose title or input matches.
+
+      - wait_for: network_idle
+
+      # The search is debounced (250 ms), so the unfiltered list is still on screen after the
+      # type: its first row is the newest seeded thread, not this one. Wait until another seeded
+      # thread's row is gone, i.e. until the list is the filtered one, before clicking.
+      - wait_for: "selector_hidden:[data-testid=thread-history-list] [data-testid=thread-row]:has-text(\"week-over-week\")"
+
+      # The seeded thread's row, by its title.
+      - wait_for: "selector:[data-testid=thread-history-list] [data-testid=thread-row]"
+
+      - act: |
+          browser_click the [data-testid=thread-row] inside
+          [data-testid=thread-history-list] whose text reads "Which sales
+          channel drives the most revenue?" (a link to the thread). The URL
+          changes to /acme/threads/<id> and the conversation loads.
+
+      - wait_for: "selector:[data-testid=message-input-send-button]"
+
+      # The rendered answer itself (components/AnswerContent/index.tsx:17).
+      - wait_for: "selector:[data-testid=agent-response-text];timeout_ms=60000"
+
+    expect:
+      # In Acme's org, on a thread detail URL, not the list.
+      - assert: "url matches /acme/threads/[0-9a-f-]{36}$"
+      - assert: "selector [data-testid=thread-history-list] is not visible"
+      # The seeded question and the seeded answer text
+      # (seed_threads/fixtures/orders-by-channel.json).
+      - assert: "text \"Which sales channel drives the most revenue?\" is visible"
+      - assert: "text \"Online is the largest revenue channel\" is visible"
+      # Not an empty state, and saved rather than re-executing.
+      - assert: "selector body does not contain text \"No threads match\""
+      - assert: "selector [data-testid=message-input-stop-button] is not visible"
+      - judge: |
+          The page shows a past conversation about which sales channel drives
+          the most revenue: the user's question and the agent's written answer
+          to it. No error banner and no empty state.
+
+          The page text is authoritative for what the page holds; the
+          screenshot is one viewport and may show only its top. Ignore any chart
+          or data panel; judge only the question, the answer text and the
+          absence of an error banner.

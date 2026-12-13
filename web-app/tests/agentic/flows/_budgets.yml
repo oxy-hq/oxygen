@@ -78,11 +78,16 @@
   warm_usd: 0.005
 
 - flow: threads-list
-  # Chat-page flow: submit a question (one analytics streaming run), then
-  # navigate back and reopen the thread from the searchable history. Cold
-  # cost is dominated by the single analytics run plus the nav/search/click
-  # acts.
-  cold_usd: 0.60
+  # Chat-page flow: search the history for a seeded thread and open it. No
+  # model run (the thread is the dev seed's), so the cost is the nav/search/
+  # click acts plus one judge call.
+  cold_usd: 0.25
+  warm_usd: 0.005
+
+- flow: chat-acme-threads
+  # Same shape as `threads-list`, signed in as an Acme person: nav/search/click
+  # acts plus one judge call, no model run.
+  cold_usd: 0.25
   warm_usd: 0.005
 
 - flow: metric-tree
@@ -162,11 +167,10 @@
   warm_usd: 0.005
 
 - flow: admin-tenants-cockpit
-  # Navigate to /admin/tenants, confirm the cockpit shell, switch the rail
-  # to Partners, assert the registry resolves. No streaming LLM run — REST
-  # fetches + DOM assertions + one judge call. Same profile as
-  # admin-workspace-health.
-  cold_usd: 0.25
+  # Two cases: the Partners tab (cockpit shell, seeded partners by name) and
+  # the Orgs tab (one navigation, seeded orgs by name). No streaming LLM run —
+  # REST fetches + DOM assertions + one judge call each.
+  cold_usd: 0.35
   warm_usd: 0.005
 
 - flow: admin-custom-apps-lifecycle

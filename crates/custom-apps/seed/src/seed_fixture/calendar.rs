@@ -38,6 +38,23 @@ pub struct Calendar {
     pub promote: [Option<DateTime<Utc>>; RELEASES],
 }
 
+/// How long after its seed the fixture still reads as "now": the live release
+/// was promoted six hours before the seed (`Calendar::at`), so past this the
+/// timeline's "6 hours ago" would be a lie and the next seed rebuilds it.
+pub const MAX_AGE: Duration = Duration::hours(24);
+
+/// Whether a fixture whose live release was last promoted at `last_promoted`
+/// has aged past [`MAX_AGE`] as of `now`. A presenter's later promote or
+/// rollback moves `last_promoted` forward, so a fixture they have worked on
+/// stays until it too is a day old. No stamp at all counts as aged.
+pub fn is_aged(last_promoted: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+    let Some(promoted) = last_promoted else {
+        return true;
+    };
+    let seeded_at = promoted + Duration::hours(6);
+    now - seeded_at > MAX_AGE
+}
+
 /// One production stretch: a release serving production over `[start, end)`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stretch {

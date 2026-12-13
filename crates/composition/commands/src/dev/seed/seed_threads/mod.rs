@@ -9,9 +9,12 @@
 //! filters on `user_id = <caller>` (and `get_thread` does the same unless the
 //! caller holds an operator session), so a thread owned by a fabricated user
 //! would be invisible to whoever actually logs in — seeded and useless. Each
-//! fixture is therefore materialized **once per member of the Local org**,
-//! which is exactly the set `bind_org_admin_emails` creates from
-//! `OXY_GLOBAL_ADMINS`. Whoever signs in sees their own copy.
+//! fixture is therefore materialized **once per member of each seeded org, in
+//! that org's workspace**: the Local org's members (the set `bind_org_admin_emails`
+//! creates from `OXY_GLOBAL_ADMINS`) in the Demo workspace, and the members of
+//! Acme and the other partner orgs in their own workspace, so
+//! `/dev-login?as=owner|member` lands on a Home with content too. Whoever signs
+//! in sees their own copy.
 //!
 //! A thread is four tables, and the fixtures carry all four:
 //!
@@ -29,19 +32,23 @@
 //! process and render wrong. `wow-sales-growth.json` is a verbatim dump of a
 //! real run's rows for that reason; see the fixture table below.
 //!
-//! Idempotent — a thread whose deterministic id is already present is left
-//! untouched, so a re-run never clobbers a conversation someone continued.
+//! Idempotent — a thread whose deterministic id is already present is not
+//! written again, so a re-run never clobbers a conversation someone continued.
+//! It is **re-dated** instead: the seeded run's rows move so the thread is as
+//! old as its fixture says relative to now (`redate_delta`), which keeps "95
+//! minutes ago" true on a database that lives for weeks.
 
 use agentic_runtime::entity::{run, run_event};
 use airhouse::LOCAL_ORG_ID;
 use chrono::{Duration, Utc};
-use entity::prelude::{OrgMembers, Threads, Users};
-use entity::{org_members, threads, users};
+use entity::prelude::{OrgMembers, Threads, Users, Workspaces};
+use entity::{org_members, threads, users, workspaces};
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, DatabaseTransaction,
-    EntityTrait, QueryFilter, QuerySelect, TransactionTrait,
+    ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend,
+    DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter, QuerySelect, Statement,
+    TransactionTrait,
 };
 use serde::Deserialize;
 use uuid::Uuid;
@@ -135,6 +142,79 @@ fn seed_id(kind: &str, key: &str) -> Uuid {
     )
 }
 
+/// The key the deterministic ids hash. The Demo workspace's copies keep the
+/// original `<slug>.<user>` key, so ids from earlier seeds do not move; another
+/// workspace's copy names it, so a user in two orgs gets two threads.
+fn thread_key(slug: &str, user_id: Uuid, workspace_id: Uuid, demo_workspace_id: Uuid) -> String {
+    if workspace_id == demo_workspace_id {
+        format!("{slug}.{user_id}")
+    } else {
+        format!("{slug}.{user_id}.{workspace_id}")
+    }
+}
+
+/// A seeded thread this close to its target date is left as it is: a re-seed a
+/// minute later is not worth three writes.
+const REDATE_SLACK: Duration = Duration::minutes(30);
+
+/// How far to move a seeded thread so it is dated `target`, or `None` when it is
+/// already within [`REDATE_SLACK`] of it.
+fn redate_delta(
+    existing: chrono::DateTime<chrono::FixedOffset>,
+    target: chrono::DateTime<chrono::FixedOffset>,
+) -> Option<Duration> {
+    let delta = target - existing;
+    (delta.abs() > REDATE_SLACK).then_some(delta)
+}
+
+/// Shift the thread, its seeded run and the run's events by `delta`, keeping
+/// their spacing. Only the seeded run is touched: a run someone added to the
+/// thread keeps its own time.
+async fn redate_thread(
+    conn: &DatabaseConnection,
+    thread_id: Uuid,
+    run_id: &str,
+    delta: Duration,
+) -> Result<(), OxyError> {
+    // Microseconds, the precision of a Postgres timestamp: whole milliseconds left a re-dated
+    // thread up to a millisecond off its target (the database test caught it).
+    let secs = delta
+        .num_microseconds()
+        .map_or(delta.num_milliseconds() as f64 / 1e3, |us| us as f64 / 1e6);
+    let txn = conn
+        .begin()
+        .await
+        .map_err(|e| OxyError::DBError(format!("begin re-date transaction: {e}")))?;
+    let steps = [
+        (
+            "UPDATE threads SET created_at = created_at + make_interval(secs => $1) WHERE id = $2::uuid",
+            thread_id.to_string(),
+        ),
+        (
+            "UPDATE agentic_runs SET created_at = created_at + make_interval(secs => $1), \
+             updated_at = updated_at + make_interval(secs => $1) WHERE id = $2",
+            run_id.to_string(),
+        ),
+        (
+            "UPDATE agentic_run_events SET created_at = created_at + make_interval(secs => $1) \
+             WHERE run_id = $2",
+            run_id.to_string(),
+        ),
+    ];
+    for (sql, id) in steps {
+        txn.execute_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            sql,
+            [secs.into(), id.into()],
+        ))
+        .await
+        .map_err(|e| OxyError::DBError(format!("re-date seeded thread {thread_id}: {e}")))?;
+    }
+    txn.commit()
+        .await
+        .map_err(|e| OxyError::DBError(format!("commit re-date of {thread_id}: {e}")))
+}
+
 /// Seed every fixture for every member of the Local org, in `workspace_id`.
 ///
 /// Skips (does not error) on a non-local database: this fabricates rows that
@@ -143,6 +223,16 @@ fn seed_id(kind: &str, key: &str) -> Uuid {
 pub async fn seed_demo_threads(
     conn: &DatabaseConnection,
     workspace_id: Uuid,
+) -> Result<(), OxyError> {
+    seed_demo_threads_at(conn, workspace_id, Utc::now()).await
+}
+
+/// [`seed_demo_threads`] at a given "now": the clock seam the database test pins, since a
+/// seeded thread is re-dated only when it is more than 30 minutes off its target.
+pub async fn seed_demo_threads_at(
+    conn: &DatabaseConnection,
+    workspace_id: Uuid,
+    now: chrono::DateTime<Utc>,
 ) -> Result<(), OxyError> {
     if !super::seed_partners::is_local_db() {
         println!(
@@ -153,13 +243,13 @@ pub async fn seed_demo_threads(
         return Ok(());
     }
 
-    let owners = local_org_members(conn).await?;
-    if owners.is_empty() {
+    let targets = seed_targets(conn, workspace_id).await?;
+    if targets.is_empty() {
         // No members means nobody has been bound from OXY_GLOBAL_ADMINS yet.
         // Seeding for a user who cannot log in would produce rows no request
         // can ever read, so say why instead of reporting a hollow success.
         println!(
-            "{} no Local org members — skipping thread seed. \
+            "{} no org members — skipping thread seed. \
              Set OXY_GLOBAL_ADMINS and re-run so threads land on an account you can sign in as.",
             "⚠️".warning()
         );
@@ -169,9 +259,13 @@ pub async fn seed_demo_threads(
     let fixtures = parse_fixtures()?;
     let mut created = 0u32;
     let mut skipped = 0u32;
-    for user_id in &owners {
+    for target in &targets {
         for (fixture, spec) in &fixtures {
-            if ensure_thread(conn, fixture, spec.age_minutes, *user_id, workspace_id).await? {
+            let ctx = Ctx {
+                demo_workspace_id: workspace_id,
+                now,
+            };
+            if ensure_thread(conn, fixture, spec.age_minutes, target, &ctx).await? {
                 created += 1;
             } else {
                 skipped += 1;
@@ -180,13 +274,67 @@ pub async fn seed_demo_threads(
     }
 
     println!(
-        "{} seeded {created} thread{} across {} member{} ({skipped} already present)",
+        "{} seeded {created} thread{} across {} member{} ({skipped} already present, re-dated to now)",
         "💬".info(),
         if created == 1 { "" } else { "s" },
-        owners.len(),
-        if owners.len() == 1 { "" } else { "s" }
+        targets.len(),
+        if targets.len() == 1 { "" } else { "s" }
     );
     Ok(())
+}
+
+/// What one seed pass shares: the Demo workspace id (it picks the thread keys) and "now".
+struct Ctx {
+    demo_workspace_id: Uuid,
+    now: chrono::DateTime<Utc>,
+}
+
+/// Who gets a copy of the fixtures, and in which workspace.
+struct Target {
+    user_id: Uuid,
+    workspace_id: Uuid,
+}
+
+/// The Local org's members in the Demo workspace (`demo_workspace_id`), then
+/// every other org's members in that org's workspace. A user in two orgs gets a
+/// copy in each workspace.
+async fn seed_targets(
+    conn: &DatabaseConnection,
+    demo_workspace_id: Uuid,
+) -> Result<Vec<Target>, OxyError> {
+    let mut targets: Vec<Target> = local_org_members(conn)
+        .await?
+        .into_iter()
+        .map(|user_id| Target {
+            user_id,
+            workspace_id: demo_workspace_id,
+        })
+        .collect();
+    let org_workspaces: Vec<(Uuid, Uuid)> = Workspaces::find()
+        .filter(workspaces::Column::OrgId.is_not_null())
+        .filter(workspaces::Column::OrgId.ne(LOCAL_ORG_ID))
+        .select_only()
+        .column(workspaces::Column::Id)
+        .column(workspaces::Column::OrgId)
+        .into_tuple::<(Uuid, Uuid)>()
+        .all(conn)
+        .await
+        .map_err(|e| OxyError::DBError(format!("query org workspaces: {e}")))?;
+    for (workspace_id, org_id) in org_workspaces {
+        let members: Vec<Uuid> = OrgMembers::find()
+            .filter(org_members::Column::OrgId.eq(org_id))
+            .select_only()
+            .column(org_members::Column::UserId)
+            .into_tuple::<Uuid>()
+            .all(conn)
+            .await
+            .map_err(|e| OxyError::DBError(format!("query org members: {e}")))?;
+        targets.extend(members.into_iter().map(|user_id| Target {
+            user_id,
+            workspace_id,
+        }));
+    }
+    Ok(targets)
 }
 
 /// Parse every fixture up front, so a malformed one fails before any writes
@@ -229,22 +377,26 @@ async fn ensure_thread(
     conn: &DatabaseConnection,
     fixture: &ThreadFixture,
     age_minutes: i64,
-    user_id: Uuid,
-    workspace_id: Uuid,
+    target: &Target,
+    ctx: &Ctx,
 ) -> Result<bool, OxyError> {
-    let key = format!("{}.{user_id}", fixture.slug);
+    let user_id = target.user_id;
+    let workspace_id = target.workspace_id;
+    let key = thread_key(&fixture.slug, user_id, workspace_id, ctx.demo_workspace_id);
     let thread_id = seed_id("thread", &key);
+    let created_at = ctx.now.fixed_offset() - Duration::minutes(age_minutes);
 
-    if Threads::find_by_id(thread_id)
+    if let Some(existing) = Threads::find_by_id(thread_id)
         .one(conn)
         .await
         .map_err(|e| OxyError::DBError(format!("query seeded thread {thread_id}: {e}")))?
-        .is_some()
     {
+        if let Some(delta) = redate_delta(existing.created_at, created_at) {
+            redate_thread(conn, thread_id, &seed_id("run", &key).to_string(), delta).await?;
+        }
         return Ok(false);
     }
 
-    let created_at = Utc::now().fixed_offset() - Duration::minutes(age_minutes);
     let run_id = seed_id("run", &key).to_string();
 
     let txn = conn
@@ -252,60 +404,15 @@ async fn ensure_thread(
         .await
         .map_err(|e| OxyError::DBError(format!("begin seed transaction: {e}")))?;
 
-    threads::ActiveModel {
-        id: ActiveValue::Set(thread_id),
-        title: ActiveValue::Set(fixture.title.clone()),
-        input: ActiveValue::Set(fixture.input.clone()),
-        output: ActiveValue::Set(fixture.output.clone()),
-        source: ActiveValue::Set(fixture.source.clone()),
-        source_type: ActiveValue::Set(fixture.source_type.clone()),
-        references: ActiveValue::Set(fixture.references.clone()),
-        created_at: ActiveValue::Set(created_at),
-        user_id: ActiveValue::Set(Some(user_id)),
-        project_id: ActiveValue::Set(workspace_id),
-        is_processing: ActiveValue::Set(false),
-        sandbox_info: ActiveValue::Set(None),
-    }
-    .insert(&txn)
-    .await
-    .map_err(|e| OxyError::DBError(format!("insert seeded thread {thread_id}: {e}")))?;
+    thread_model(fixture, thread_id, target, created_at)
+        .insert(&txn)
+        .await
+        .map_err(|e| OxyError::DBError(format!("insert seeded thread {thread_id}: {e}")))?;
 
-    // The run row's own `metadata` carries agent_id/thinking_mode as well as the
-    // extension table: the API reads the extension first but falls back to
-    // `metadata.agent_id`, and only the fallback survives if the analytics
-    // migrator hasn't run on this database yet.
-    let metadata = serde_json::json!({
-        "agent_id": fixture.run.agent_id,
-        "thinking_mode": fixture.run.thinking_mode,
-    });
-    // Dated as if the run finished shortly after the thread opened, so the
-    // thread's "last activity" ordering matches its position in the list.
-    let finished_at = created_at + Duration::seconds(RUN_DURATION_SECS);
-
-    run::ActiveModel {
-        id: ActiveValue::Set(run_id.clone()),
-        question: ActiveValue::Set(fixture.run.question.clone()),
-        answer: ActiveValue::Set(fixture.run.answer.clone()),
-        error_message: ActiveValue::Set(None),
-        thread_id: ActiveValue::Set(Some(thread_id)),
-        source_type: ActiveValue::Set(Some(fixture.source_type.clone())),
-        metadata: ActiveValue::Set(Some(metadata)),
-        parent_run_id: ActiveValue::Set(None),
-        schedule_id: ActiveValue::Set(None),
-        task_status: ActiveValue::Set(Some(fixture.run.task_status.clone())),
-        task_metadata: ActiveValue::Set(None),
-        attempt: ActiveValue::Set(0),
-        recovery_requested_at: ActiveValue::Set(None),
-        driver_id: ActiveValue::Set(None),
-        driver_heartbeat_at: ActiveValue::Set(None),
-        cancel_requested_at: ActiveValue::Set(None),
-        workspace_id: ActiveValue::Set(workspace_id),
-        created_at: ActiveValue::Set(created_at),
-        updated_at: ActiveValue::Set(finished_at),
-    }
-    .insert(&txn)
-    .await
-    .map_err(|e| OxyError::DBError(format!("insert seeded run {run_id}: {e}")))?;
+    run_model(fixture, &run_id, thread_id, workspace_id, created_at)
+        .insert(&txn)
+        .await
+        .map_err(|e| OxyError::DBError(format!("insert seeded run {run_id}: {e}")))?;
 
     insert_events(&txn, &run_id, fixture, created_at).await?;
 
@@ -343,6 +450,71 @@ async fn ensure_thread(
     }
 
     Ok(true)
+}
+
+/// The `threads` row of one seeded copy.
+fn thread_model(
+    fixture: &ThreadFixture,
+    thread_id: Uuid,
+    target: &Target,
+    created_at: chrono::DateTime<chrono::FixedOffset>,
+) -> threads::ActiveModel {
+    threads::ActiveModel {
+        id: ActiveValue::Set(thread_id),
+        title: ActiveValue::Set(fixture.title.clone()),
+        input: ActiveValue::Set(fixture.input.clone()),
+        output: ActiveValue::Set(fixture.output.clone()),
+        source: ActiveValue::Set(fixture.source.clone()),
+        source_type: ActiveValue::Set(fixture.source_type.clone()),
+        references: ActiveValue::Set(fixture.references.clone()),
+        created_at: ActiveValue::Set(created_at),
+        user_id: ActiveValue::Set(Some(target.user_id)),
+        project_id: ActiveValue::Set(target.workspace_id),
+        is_processing: ActiveValue::Set(false),
+        sandbox_info: ActiveValue::Set(None),
+    }
+}
+
+/// The `agentic_runs` row behind a seeded thread.
+///
+/// The run row's own `metadata` carries agent_id/thinking_mode as well as the
+/// extension table: the API reads the extension first but falls back to
+/// `metadata.agent_id`, and only the fallback survives if the analytics
+/// migrator hasn't run on this database yet. It is dated as if the run finished
+/// shortly after the thread opened, so the thread's "last activity" ordering
+/// matches its position in the list.
+fn run_model(
+    fixture: &ThreadFixture,
+    run_id: &str,
+    thread_id: Uuid,
+    workspace_id: Uuid,
+    created_at: chrono::DateTime<chrono::FixedOffset>,
+) -> run::ActiveModel {
+    let metadata = serde_json::json!({
+        "agent_id": fixture.run.agent_id,
+        "thinking_mode": fixture.run.thinking_mode,
+    });
+    run::ActiveModel {
+        id: ActiveValue::Set(run_id.to_string()),
+        question: ActiveValue::Set(fixture.run.question.clone()),
+        answer: ActiveValue::Set(fixture.run.answer.clone()),
+        error_message: ActiveValue::Set(None),
+        thread_id: ActiveValue::Set(Some(thread_id)),
+        source_type: ActiveValue::Set(Some(fixture.source_type.clone())),
+        metadata: ActiveValue::Set(Some(metadata)),
+        parent_run_id: ActiveValue::Set(None),
+        schedule_id: ActiveValue::Set(None),
+        task_status: ActiveValue::Set(Some(fixture.run.task_status.clone())),
+        task_metadata: ActiveValue::Set(None),
+        attempt: ActiveValue::Set(0),
+        recovery_requested_at: ActiveValue::Set(None),
+        driver_id: ActiveValue::Set(None),
+        driver_heartbeat_at: ActiveValue::Set(None),
+        cancel_requested_at: ActiveValue::Set(None),
+        workspace_id: ActiveValue::Set(workspace_id),
+        created_at: ActiveValue::Set(created_at),
+        updated_at: ActiveValue::Set(created_at + Duration::seconds(RUN_DURATION_SECS)),
+    }
 }
 
 /// Write the transcript. Events are spread evenly between the run's start and
@@ -410,12 +582,26 @@ pub async fn clear_demo_threads(conn: &DatabaseConnection) -> Result<u64, OxyErr
         .await
         .map_err(|e| OxyError::DBError(format!("query users for thread sweep: {e}")))?;
 
+    let workspace_ids: Vec<Uuid> = Workspaces::find()
+        .select_only()
+        .column(workspaces::Column::Id)
+        .into_tuple::<Uuid>()
+        .all(conn)
+        .await
+        .map_err(|e| OxyError::DBError(format!("query workspaces for thread sweep: {e}")))?;
+    // The Demo-workspace key (`<slug>.<user>`) and, for every workspace, the
+    // workspace-keyed one (`<slug>.<user>.<workspace>`).
     let ids: Vec<Uuid> = user_ids
         .iter()
         .flat_map(|user_id| {
-            fixtures
-                .iter()
-                .map(move |(f, _)| seed_id("thread", &format!("{}.{user_id}", f.slug)))
+            let workspace_ids = &workspace_ids;
+            fixtures.iter().flat_map(move |(f, _)| {
+                std::iter::once(seed_id("thread", &format!("{}.{user_id}", f.slug))).chain(
+                    workspace_ids
+                        .iter()
+                        .map(move |w| seed_id("thread", &format!("{}.{user_id}.{w}", f.slug))),
+                )
+            })
         })
         .collect();
     if ids.is_empty() {
@@ -567,6 +753,30 @@ mod tests {
         for (f, _) in parse_fixtures().unwrap() {
             assert_eq!(f.run.question, f.input, "fixture {} drifted", f.slug);
         }
+    }
+
+    /// A re-seed moves a thread that has drifted from its fixture age, and
+    /// leaves one that is within the slack alone.
+    #[test]
+    fn redate_moves_only_a_thread_that_has_drifted() {
+        let now = Utc::now().fixed_offset();
+        let target = now - Duration::minutes(95);
+        assert_eq!(redate_delta(target - Duration::minutes(10), target), None);
+        assert_eq!(redate_delta(target + Duration::minutes(10), target), None);
+        let week_old = target - Duration::days(7);
+        assert_eq!(redate_delta(week_old, target), Some(Duration::days(7)));
+    }
+
+    /// The Demo workspace keeps the original key, so ids from earlier seeds do
+    /// not move; any other workspace's copy gets its own.
+    #[test]
+    fn the_demo_workspaces_key_is_the_original_one() {
+        let (user, demo, acme) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
+        assert_eq!(thread_key("s", user, demo, demo), format!("s.{user}"));
+        assert_ne!(
+            thread_key("s", user, acme, demo),
+            thread_key("s", user, demo, demo)
+        );
     }
 
     /// Ids must not move: a developer's bookmark, and the skip-if-present

@@ -19,9 +19,11 @@
 //! The files keep the names they had in `oxy-app` (`seed.rs`, `seed_partners.rs`,
 //! …), so the `super::seed_*` paths between them did not change in the move.
 
+pub mod manifest;
 mod retire_workspaces;
 mod seed;
 mod seed_airhouse;
+mod seed_anomalies;
 mod seed_compile;
 mod seed_llm_keys;
 mod seed_org_workspace;
@@ -33,8 +35,22 @@ use clap::Parser;
 use oxy_shared::errors::OxyError;
 use oxy_surface_core::seams::{DemoSeedFacts, ExampleAppsSeam};
 
-pub use seed::{SeedOptions, clear_demo, seed_demo, seed_demo_with, seeded_persona_emails};
+pub use seed::{
+    SeedOptions, clear_demo, demo_workspace_id, seed_demo, seed_demo_with, seeded_persona_emails,
+};
 pub use seed_compile::CompileSeeded;
+
+/// Write or re-date the seeded threads and anomalies as of `now`. The clock seam of the database
+/// test (`api-custom-apps` integration group): a re-run moves seeded rows only when they are
+/// off their target, so a test that runs it twice passes two different times, not two real runs.
+pub async fn reseed_threads_and_anomalies_at(
+    conn: &sea_orm::DatabaseConnection,
+    workspace_id: uuid::Uuid,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Result<(), OxyError> {
+    seed_threads::seed_demo_threads_at(conn, workspace_id, now).await?;
+    seed_anomalies::seed_at(conn, workspace_id, now).await
+}
 
 /// What the seed knows that its custom-app half asks
 /// (`ExampleAppsSeam::{deploy, fixtures}`): the three lookups
@@ -53,9 +69,14 @@ pub struct SeedArgs {
     #[clap(long)]
     pub workspace_path: Option<std::path::PathBuf>,
     /// Tear down instead of seeding: drops the demo workspace AND the seeded
-    /// partner + tenant rows. Leaves the Local org + guest user in place.
+    /// partner + tenant rows. Leaves the Local org in place.
     #[clap(long)]
     pub clear: bool,
+    /// Seed nothing: print which demo surfaces have rows (`manifest`), and exit
+    /// non-zero when one the seed fills is empty. Run it after
+    /// `oxy dev seed --fixtures`; a surface marked "not seeded" never fails it.
+    #[clap(long, conflicts_with_all = ["clear", "no_compile", "llm_keys", "fixtures", "org_workspace", "retire_extra_workspaces"])]
+    pub check: bool,
     /// Skip compiling + promoting the seeded workspaces. Without the compile a
     /// seeded workspace answers `503 needs_recompile` until `oxy dev compile
     /// --promote` runs for it.
@@ -97,6 +118,9 @@ pub async fn handle_seed_command(
     example_apps: Option<ExampleAppsSeam>,
     compile: CompileSeeded,
 ) -> Result<(), OxyError> {
+    if seed_args.check {
+        return manifest::run_check().await;
+    }
     if seed_args.retire_extra_workspaces {
         return retire_workspaces::retire_extra_workspaces()
             .await

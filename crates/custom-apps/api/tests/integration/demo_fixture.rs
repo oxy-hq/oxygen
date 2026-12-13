@@ -312,6 +312,69 @@ async fn demo_fixture_a_second_run_finds_it_present_and_writes_nothing() {
 }
 
 #[tokio::test]
+async fn demo_fixture_a_fixture_older_than_a_day_is_rebuilt_on_the_current_time() {
+    let db = seeded().await;
+    let old = Utc::now() - Duration::days(3);
+    build_at(&db, old).await;
+    let app = fixture_app_id(LOCAL_ORG_ID);
+    let first = footprint(&db, app).await;
+    // The live release was promoted six hours before the (old) seed time.
+    let promoted = |row: apps::Model| row.last_promoted_at.expect("promoted").with_timezone(&Utc);
+    let before = promoted(
+        apps::Entity::find_by_id(app)
+            .one(&db)
+            .await
+            .unwrap()
+            .unwrap(),
+    );
+    assert!(
+        before < Utc::now() - Duration::days(2),
+        "dated at the old seed"
+    );
+    let now = Utc::now();
+    let rebuilt = build_at(&db, now).await;
+    assert!(
+        rebuilt.rebuilt,
+        "an aged fixture is rebuilt, not left Present"
+    );
+    let after = promoted(
+        apps::Entity::find_by_id(app)
+            .one(&db)
+            .await
+            .unwrap()
+            .unwrap(),
+    );
+    assert!(
+        after > now - Duration::hours(7),
+        "the release calendar moved forward to the new seed time: {after}"
+    );
+    // How many quarter-hour runs a stretch holds depends on the seed minute, so
+    // only the structural rows are compared: the same fixture, nothing doubled.
+    let now_fp = footprint(&db, app).await;
+    for key in ["builds", "functions", "events", "schedules"] {
+        assert_eq!(now_fp[key], first[key], "{key}: same rows, nothing doubled");
+    }
+    // And a second run straight after is Present again.
+    let again = seed_fixture::seed_at(
+        (
+            &db,
+            &crate::publisher(),
+            &QueuedFunctionRuns {
+                queue: oxy_server::runtime_host::task_queue(),
+            },
+            &*crate::seed_moves(),
+        ),
+        demo_workspace_id(),
+        true,
+        seed::facts(),
+        now,
+    )
+    .await
+    .expect("second run");
+    assert!(matches!(again, Outcome::Present), "{again:?}");
+}
+
+#[tokio::test]
 async fn demo_fixture_a_partial_fixture_is_removed_and_rebuilt() {
     let db = seeded().await;
     // One seed time for both seeds: the same calendar, so the same rows.
@@ -565,4 +628,233 @@ fn postgres_entry(url: &str) -> String {
         user = url.username(),
         database = url.path().trim_start_matches('/'),
     )
+}
+
+/// What the harness cannot fill, so the check may find empty here: the seed is
+/// run without a compile (no revisions) and with `OXY_GLOBAL_ADMINS` stripped
+/// (nobody is bound to the Local org, so the Demo workspace has no thread owner).
+const HARNESS_GAPS: [&str; 2] = [
+    "/ide files and compiled model",
+    "Home and Chat, staff and Demo workspace",
+];
+
+/// The seed manifest (`oxy dev seed --check`) against a real seeded schema: every
+/// query runs (a renamed table is an ERROR, not a quiet zero), every surface the
+/// seed fills has rows, and emptying one makes the check fail.
+#[tokio::test]
+async fn seed_manifest_every_query_runs_and_an_emptied_surface_fails_the_check() {
+    use oxy_server::dev::seed::manifest::{SURFACES, Verdict, evaluate, render};
+
+    let db = seeded().await;
+    build(&db).await;
+    let results = evaluate(&db, SURFACES).await;
+    for (surface, verdict) in &results {
+        assert!(
+            !matches!(verdict, Verdict::Error(_)),
+            "{}: the manifest query does not run on the migrated schema: {verdict:?}",
+            surface.name
+        );
+        if matches!(verdict, Verdict::Empty) {
+            assert!(
+                HARNESS_GAPS.contains(&surface.name),
+                "{}: the seed left a surface it fills empty",
+                surface.name
+            );
+        }
+    }
+    let rows_of = |name: &str, results: &[(&oxy_server::dev::seed::manifest::Surface, Verdict)]| {
+        results
+            .iter()
+            .find(|(s, _)| s.name == name)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_else(|| panic!("no surface named {name}"))
+    };
+    const INVOCATIONS: &str = "App console: overview and functions (pulse-demo)";
+    assert!(matches!(rows_of(INVOCATIONS, &results), Verdict::Rows(n) if n > 0));
+    assert!(
+        matches!(rows_of("Home and Chat, Acme personas", &results), Verdict::Rows(n) if n > 0),
+        "the Acme personas see threads in Acme's workspace"
+    );
+
+    // Empty one seeded surface: the check must say EMPTY and fail.
+    db.execute_raw(Statement::from_string(
+        DatabaseBackend::Postgres,
+        "DELETE FROM app_function_invocations",
+    ))
+    .await
+    .expect("empty the surface");
+    let after = evaluate(&db, SURFACES).await;
+    assert_eq!(rows_of(INVOCATIONS, &after), Verdict::Empty);
+    let (table, ok) = render(&after);
+    assert!(!ok, "an empty seeded surface fails the check:\n{table}");
+    assert!(table.contains("EMPTY"), "{table}");
+}
+
+/// The seed's re-dating against a database, with "now" passed in (two real runs back to back
+/// prove nothing: a seeded thread is moved only when it is more than 30 minutes off its target).
+/// A second run three days later moves every seeded anomaly and thread by exactly three days,
+/// adds no rows, and leaves a thread and an anomaly the seed did not write where they were.
+#[tokio::test]
+async fn reseeding_three_days_later_moves_seeded_rows_and_leaves_the_users() {
+    use chrono::TimeZone;
+    use oxy_server::dev::seed::reseed_threads_and_anomalies_at;
+
+    let db = seeded().await;
+    let ws = demo_workspace_id();
+    let t0 = Utc.with_ymd_and_hms(2026, 12, 11, 12, 0, 0).unwrap();
+    reseed_threads_and_anomalies_at(&db, ws, t0)
+        .await
+        .expect("first reseed");
+    let (user_thread, user_anomaly) = insert_user_rows(&db, ws).await;
+
+    let before = reseed_snapshot(&db).await;
+    assert!(
+        before.threads.len() > 1,
+        "the seed wrote threads besides the user's"
+    );
+    assert!(
+        before.anomalies.len() > 1,
+        "the seed wrote anomalies besides the user's"
+    );
+
+    let three_days = Duration::days(3);
+    reseed_threads_and_anomalies_at(&db, ws, t0 + three_days)
+        .await
+        .expect("second reseed");
+    let after = reseed_snapshot(&db).await;
+
+    assert_eq!(
+        before.thread_ids(),
+        after.thread_ids(),
+        "no thread added or removed"
+    );
+    assert_eq!(
+        before.anomaly_ids(),
+        after.anomaly_ids(),
+        "the anomaly ids are stable and none was added"
+    );
+    for (id, was) in &before.threads {
+        let now = after.threads[id];
+        let want = if *id == user_thread {
+            *was
+        } else {
+            *was + three_days
+        };
+        assert_eq!(
+            now, want,
+            "thread {id}: the seed's move to the new now, the user's none"
+        );
+    }
+    for (id, (start, detected)) in &before.anomalies {
+        let (start_now, detected_now) = after.anomalies[id];
+        let by = if *id == user_anomaly {
+            Duration::zero()
+        } else {
+            three_days
+        };
+        assert_eq!(start_now, *start + by, "anomaly {id} period");
+        assert_eq!(detected_now, *detected + by, "anomaly {id} detection");
+    }
+}
+
+type Stamp = chrono::DateTime<chrono::FixedOffset>;
+
+/// Every thread's `created_at` and every anomaly's `(period_start, detected_at)`, by id.
+struct ReseedSnapshot {
+    threads: HashMap<Uuid, Stamp>,
+    anomalies: HashMap<Uuid, (Stamp, Stamp)>,
+}
+
+impl ReseedSnapshot {
+    fn thread_ids(&self) -> std::collections::BTreeSet<Uuid> {
+        self.threads.keys().copied().collect()
+    }
+    fn anomaly_ids(&self) -> std::collections::BTreeSet<Uuid> {
+        self.anomalies.keys().copied().collect()
+    }
+}
+
+async fn reseed_snapshot(db: &DatabaseConnection) -> ReseedSnapshot {
+    use entity::{metric_anomalies, threads};
+    ReseedSnapshot {
+        threads: threads::Entity::find()
+            .all(db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|t| (t.id, t.created_at))
+            .collect(),
+        anomalies: metric_anomalies::Entity::find()
+            .all(db)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|a| (a.id, (a.period_start, a.detected_at)))
+            .collect(),
+    }
+}
+
+/// A thread and an anomaly a person made: not the seed's ids, dated long before either run.
+async fn insert_user_rows(db: &DatabaseConnection, ws: Uuid) -> (Uuid, Uuid) {
+    use chrono::TimeZone;
+
+    let long_ago = Utc
+        .with_ymd_and_hms(2020, 1, 1, 0, 0, 0)
+        .unwrap()
+        .fixed_offset();
+    (
+        insert_user_thread(db, ws, long_ago).await,
+        insert_user_anomaly(db, ws, long_ago).await,
+    )
+}
+
+async fn insert_user_thread(db: &DatabaseConnection, ws: Uuid, at: Stamp) -> Uuid {
+    use entity::threads;
+    let thread = Uuid::new_v4();
+    threads::ActiveModel {
+        id: ActiveValue::Set(thread),
+        title: ActiveValue::Set("my own thread".into()),
+        input: ActiveValue::Set(String::new()),
+        output: ActiveValue::Set(String::new()),
+        source: ActiveValue::Set(String::new()),
+        source_type: ActiveValue::Set("agentic".into()),
+        references: ActiveValue::Set("[]".into()),
+        created_at: ActiveValue::Set(at),
+        project_id: ActiveValue::Set(ws),
+        is_processing: ActiveValue::Set(false),
+        ..Default::default()
+    }
+    .insert(db)
+    .await
+    .expect("a user thread");
+    thread
+}
+
+async fn insert_user_anomaly(db: &DatabaseConnection, ws: Uuid, at: Stamp) -> Uuid {
+    use entity::metric_anomalies;
+    let anomaly = Uuid::new_v4();
+    metric_anomalies::ActiveModel {
+        id: ActiveValue::Set(anomaly),
+        workspace_id: ActiveValue::Set(ws),
+        measure: ActiveValue::Set("orders.total_orders".into()),
+        time_dimension: ActiveValue::Set("orders.order_date".into()),
+        granularity: ActiveValue::Set("day".into()),
+        period_start: ActiveValue::Set(at),
+        period_end: ActiveValue::Set(at),
+        observed: ActiveValue::Set(1.0),
+        expected: ActiveValue::Set(2.0),
+        lower_bound: ActiveValue::Set(0.0),
+        upper_bound: ActiveValue::Set(3.0),
+        z_score: ActiveValue::Set(-1.0),
+        severity: ActiveValue::Set("low".into()),
+        status: ActiveValue::Set("new".into()),
+        dimension_key: ActiveValue::Set(String::new()),
+        detected_at: ActiveValue::Set(at),
+        updated_at: ActiveValue::Set(at),
+        ..Default::default()
+    }
+    .insert(db)
+    .await
+    .expect("a user anomaly");
+    anomaly
 }

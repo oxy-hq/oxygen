@@ -20,7 +20,8 @@ use oxy_surface_core::seams::ExampleAppsSeam;
 use uuid::Uuid;
 
 pub use oxy_commands::dev::seed::{
-    CompileSeeded, SeedArgs, SeedOptions, clear_demo, facts, seeded_persona_emails,
+    CompileSeeded, SeedArgs, SeedOptions, clear_demo, demo_workspace_id, facts, manifest,
+    reseed_threads_and_anomalies_at, seeded_persona_emails,
 };
 
 /// Compile + promote one seeded workspace: `oxy compile --workspace-path
@@ -131,6 +132,74 @@ mod tests {
             let persona = oxy_api_identity::sign_in::dev_login_persona_email(name)
                 .unwrap_or_else(|| panic!("seed names unknown persona {name}"));
             assert_eq!(persona, Some(email.as_str()), "{name}");
+        }
+    }
+
+    /// The scripts that sign a persona in carry the emails by hand. A renamed persona must fail
+    /// here, not as a demo box that cannot sign in.
+    #[test]
+    fn seeded_persona_emails_appear_in_the_scripts_that_sign_them_in() {
+        let run_app = include_str!("../../../../scripts/crabbox/run-app.sh");
+        let dev_up_state = include_str!("../../../../scripts/dev-up-state.py");
+        for (name, email) in super::seeded_persona_emails() {
+            assert!(
+                run_app.contains(&email),
+                "scripts/crabbox/run-app.sh does not name {name} ({email}): OXY_DEV_LOGIN_EMAILS"
+            );
+            assert!(
+                dev_up_state.contains(&email),
+                "scripts/dev-up-state.py does not name {name} ({email}): EXPECTED"
+            );
+        }
+    }
+
+    /// The `chat-acme` browser bucket signs in as Acme's Owner persona through the CI server's
+    /// `OXY_DEV_LOGIN_EMAILS` and the bucket file; both carry the email by hand.
+    #[test]
+    fn the_owner_persona_is_in_the_ci_allow_list_and_the_acme_bucket() {
+        let workflow = include_str!("../../../../.github/workflows/agentic-tests.yaml");
+        let buckets = include_str!("../../../../web-app/tests/agentic/ci-buckets.json");
+        let (_, owner) = super::seeded_persona_emails()
+            .into_iter()
+            .find(|(name, _)| *name == "owner")
+            .expect("the seed names an owner persona");
+        let allow_list = workflow
+            .lines()
+            .find(|l| l.trim_start().starts_with("OXY_DEV_LOGIN_EMAILS:"))
+            .expect("agentic-tests.yaml sets OXY_DEV_LOGIN_EMAILS");
+        assert!(
+            allow_list.contains(&owner),
+            "agentic-tests.yaml OXY_DEV_LOGIN_EMAILS does not name the owner persona ({owner})"
+        );
+        assert!(
+            buckets.contains(&format!("\"identity\": \"{owner}\"")),
+            "web-app/tests/agentic/ci-buckets.json has no bucket signed in as the owner persona ({owner})"
+        );
+    }
+
+    /// The Demo workspace id is derived once, here, and copied as a literal by the agentic runner
+    /// and the scripts. They are plain text files, read here rather than depended on.
+    #[test]
+    fn the_demo_workspace_id_literal_matches_the_derived_one() {
+        let id = super::demo_workspace_id().to_string();
+        for (file, text) in [
+            (
+                "web-app/tests/agentic/runner/session.ts",
+                include_str!("../../../../web-app/tests/agentic/runner/session.ts"),
+            ),
+            (
+                "scripts/dev-up-state.py",
+                include_str!("../../../../scripts/dev-up-state.py"),
+            ),
+            (
+                "scripts/seed-fixtures.sh",
+                include_str!("../../../../scripts/seed-fixtures.sh"),
+            ),
+        ] {
+            assert!(
+                text.contains(&id),
+                "{file} does not carry the Demo workspace id {id}"
+            );
         }
     }
 }

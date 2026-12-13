@@ -23,6 +23,7 @@
 # of cargo on 4 vCPU.
 #
 # Credentials:
+#   (The `images` job below holds the same role, for the Airhouse images archive.)
 #   - AWS: role oxy-playground-crabbox-cache-refresh (infrastructure repo,
 #     oxy-workload/618867225814/us-west-2/oxy-playground/crabbox-cache-refresh.tf), by GitHub OIDC. It
 #     trusts the subject `repo:oxy-hq/oxygen-internal:environment:crabbox-cache` only, and the
@@ -171,6 +172,34 @@ jobs:
             ls -l "$RUNNER_TEMP/crabbox-cache-out"
             echo '```'
           } >>"$GITHUB_STEP_SUMMARY"
+
+  # The archive of the three Airhouse images that `up.sh --airhouse` boxes load instead of pulling
+  # (scripts/crabbox/images-archive.sh, prefetch-images.sh "THE ARCHIVE"): images-<key>.tar.zst, a plain object
+  # directly under the cache prefix, written only here and by refresh-cache.sh. A no-op when the object for the
+  # key exists, which is every push but the one that changes an image reference. A job of its own so that a
+  # registry that is down fails this and never the build cache. The same role: ReadWriteTheCaches covers
+  # oxygen-internal/*, so it may put and delete an object directly under that prefix. It pulls the three public
+  # images and runs nothing from them.
+  images:
+    name: Archive the Airhouse images
+    if: >-
+      github.repository == 'oxy-hq/oxygen-internal' && github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' && vars.CRABBOX_CACHE_ROLE_ARN != ''
+    runs-on: warp-ubuntu-latest-arm64-8x
+    environment: crabbox-cache
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: aws-actions/configure-aws-credentials@e6de054238d6b7531b4efff3b6587d9aade6a06c # v6.2.3
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-session-name: crabbox-cache-images-${{ github.run_id }}
+      - name: Ensure the archive
+        run: scripts/crabbox/images-archive.sh ensure
 
   # A pull request that changes how the cache is built: build cold and keep the archives as artifacts,
   # with no AWS role. scripts/crabbox/verify-ci-cache.sh <run id> checks them on a box.

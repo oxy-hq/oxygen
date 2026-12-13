@@ -10,6 +10,10 @@ cd "$(pwd -P)"
 
 phase() { echo "==> $1 (elapsed ${SECONDS}s)"; }
 
+# Only with OXY_BOX_AIRHOUSE=1: pull the Postgres and Airhouse images in the background while this builds;
+# run-app.sh waits for them. Never fails the build (prefetch-images.sh).
+if [ "${OXY_BOX_AIRHOUSE:-0}" = 1 ]; then scripts/crabbox/prefetch-images.sh start || true; fi
+
 # crates/server/dist is a symlink to web-app/dist, embedded by include_dir! at compile time,
 # so the web build must precede cargo build.
 export NODE_OPTIONS=--max-old-space-size=8192

@@ -312,9 +312,10 @@ pipeline. A bucket is **(flows, seed, identity)**:
 | Bucket | Flows | Seeds | Signs in as |
 |---|---|---|---|
 | `custom-app-console` | `admin-custom-apps-lifecycle`, `admin-custom-apps-browser`, `custom-app-console-health` | `examples --fixtures` | `global-admin@oxy.local` |
-| `pipeline` | `airway-pipeline-run`, `semantic-monitors-inbox` | `examples` | `flow@oxy.local` |
-| `pipeline-admin` | `pipeline-data-flow` | `examples` | `global-admin@oxy.local` |
-| `chat` | `chat-ask`, `chat-panel-agent-switch`, `threads-list` | `demo_project` | `flow@oxy.local` |
+| `pipeline` | `airway-pipeline-run`, `semantic-monitors-inbox` (asserts the seeded anomaly), `threads-list` (opens a seeded thread) | `examples` | `flow@oxy.local` |
+| `pipeline-admin` | `pipeline-data-flow`, `admin-tenants-cockpit` | `examples` | `global-admin@oxy.local` |
+| `chat` | `chat-ask`, `chat-panel-agent-switch` | `demo_project` | `flow@oxy.local` |
+| `chat-acme` | `chat-acme-threads` (path prefix `/acme`) | `examples` | `maya.nguyen@acme.test` |
 
 Buckets share `backend_mode` (all `cloud` today). They also share one
 session, so a bucket cannot mix an `/admin` surface with a workspace
