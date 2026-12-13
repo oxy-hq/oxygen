@@ -28,6 +28,17 @@ pub struct HostPorts {
     pub sandbox_companies: Arc<dyn SandboxCompanies>,
     /// The workspace's own model, for `ctx.llm.complete` ([`FunctionLlm`]).
     pub llm: Arc<dyn FunctionLlm>,
+    /// The call gate every model call passes, for `ctx.llm.complete`
+    /// ([`LlmCallGates`]).
+    pub llm_gates: Arc<dyn LlmCallGates>,
+}
+
+/// The model-call gate (`agentic_core::llm::LlmCallGate`) over a host's own
+/// database handle. The gate's port names no database library, and a host is
+/// handed its connection per invocation, so `oxy-server` wires this and the
+/// host asks it for the gate over the connection it holds.
+pub trait LlmCallGates: Send + Sync {
+    fn over(&self, db: &DatabaseConnection) -> Arc<dyn agentic_core::llm::LlmCallGate>;
 }
 
 /// Model calls on a workspace's own model, made by the platform: the

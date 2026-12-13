@@ -163,8 +163,10 @@ fn graph_routes() -> Router<WorldModelState> {
 }
 
 /// The external seam's share: merged inside `/external/api/{workspace_id}`.
-/// No route here reads router state, so it takes none.
-pub fn external_routes() -> Router {
+/// No route here reads router state, so it takes none. `llm_gate` is the call
+/// gate the LLM passthrough's model calls pass (`agentic_core::llm::LlmCallGate`,
+/// which `oxy-server` wires).
+pub fn external_routes(llm_gate: std::sync::Arc<dyn agentic_core::llm::LlmCallGate>) -> Router {
     shared_routes()
         // Thin LLM passthrough for the standalone voice assistant: takes an
         // Anthropic Messages payload (system + messages + optional tools),
@@ -174,6 +176,7 @@ pub fn external_routes() -> Router {
             "/world-model/llm/messages",
             post(llm_proxy::proxy_llm_messages),
         )
+        .layer(axum::Extension(llm_proxy::ProxyGate(llm_gate)))
 }
 
 /// The public seam's share, merged beside `oxy-app`'s public tree under `/api`,
@@ -482,7 +485,7 @@ mod tests {
 
         for (tree, router) in [
             ("workspace", workspace_routes(test_state())),
-            ("external", external_routes()),
+            ("external", external_routes(llm_proxy::tests::gate())),
         ] {
             for uri in [
                 "/world-model/cameras",

@@ -3,9 +3,15 @@
 //! One additive upsert per call into `app_llm_usage_daily`: the app, the
 //! function, the environment, the model and the UTC day, with counts. **Never
 //! a prompt or an answer.** The pause is `apps.llm_paused`, one read by
-//! primary key on every call. Both sit behind [`LlmLedger`] so the host's
-//! tests need no database; [`DbLedger`] is the one production implementation.
+//! primary key on every call.
+//!
+//! The host reaches both through the kernel's call gate
+//! (`agentic_core::llm::LlmCallGate`, which every model caller passes), so
+//! its tests need no database. This file is the SQL the gate's one
+//! production implementation (`oxy-server`'s `PgLlmCallGate`) runs for a call
+//! made by an app: [`is_paused`] and [`record`].
 
+use agentic_core::llm::LlmCallUsage;
 use chrono::{DateTime, Utc};
 use entity::apps;
 use entity::prelude::Apps;
@@ -25,55 +31,25 @@ pub struct UsageKey {
     pub environment: String,
 }
 
-/// The counts of one call.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Usage {
-    /// The model that answered; for a failed call the name asked for, or
-    /// `default`.
-    pub model: String,
-    pub failed: bool,
-    pub input_tokens: i64,
-    pub output_tokens: i64,
-    pub cache_read_tokens: i64,
-    pub cache_write_tokens: i64,
-}
-
 fn count(n: u64) -> i64 {
     i64::try_from(n).unwrap_or(i64::MAX)
 }
 
-impl Usage {
-    /// The counts of a call that reached the port: what answered, or what was
-    /// asked for when nothing did.
-    pub fn of(requested: Option<&str>, outcome: &Result<LlmAnswer, LlmFailure>) -> Self {
-        match outcome {
-            Ok(answer) => Self {
-                model: answer.model.clone(),
-                failed: false,
-                input_tokens: count(answer.input_tokens),
-                output_tokens: count(answer.output_tokens),
-                cache_read_tokens: count(answer.cache_read_tokens),
-                cache_write_tokens: count(answer.cache_write_tokens),
-            },
-            Err(_) => Self {
-                model: requested.unwrap_or("default").to_string(),
-                failed: true,
-                input_tokens: 0,
-                output_tokens: 0,
-                cache_read_tokens: 0,
-                cache_write_tokens: 0,
-            },
-        }
+/// The counts of a call that reached the port: under the model that answered,
+/// or, when nothing did, under the name asked for (`default` for none) with no
+/// tokens.
+pub fn usage_of(requested: Option<&str>, outcome: &Result<LlmAnswer, LlmFailure>) -> LlmCallUsage {
+    match outcome {
+        Ok(answer) => LlmCallUsage {
+            model: answer.model.clone(),
+            failed: false,
+            input_tokens: answer.input_tokens,
+            output_tokens: answer.output_tokens,
+            cache_read_tokens: answer.cache_read_tokens,
+            cache_write_tokens: answer.cache_write_tokens,
+        },
+        Err(_) => LlmCallUsage::failed(requested.unwrap_or("default")),
     }
-}
-
-/// The pause read and the usage write, as the host needs them.
-#[async_trait::async_trait]
-pub trait LlmLedger: Send + Sync {
-    /// Whether an admin has paused the app's model calls.
-    async fn is_paused(&self, app_id: Uuid) -> Result<bool, DbErr>;
-    /// Add one call to its day's row.
-    async fn record(&self, key: &UsageKey, usage: &Usage, at: DateTime<Utc>) -> Result<(), DbErr>;
 }
 
 /// Additive, so concurrent pods sum. The row's `last_called_at` only moves
@@ -95,7 +71,7 @@ ON CONFLICT (app_id, function_name, environment, model, day) DO UPDATE SET
 "#;
 
 /// The upsert for one call at `at`; its day is `at`'s UTC date.
-pub fn upsert_statement(key: &UsageKey, usage: &Usage, at: DateTime<Utc>) -> Statement {
+pub fn upsert_statement(key: &UsageKey, usage: &LlmCallUsage, at: DateTime<Utc>) -> Statement {
     let values: Vec<Value> = vec![
         key.app_id.into(),
         key.function_name.clone().into(),
@@ -103,36 +79,37 @@ pub fn upsert_statement(key: &UsageKey, usage: &Usage, at: DateTime<Utc>) -> Sta
         usage.model.clone().into(),
         at.date_naive().into(),
         i64::from(usage.failed).into(),
-        usage.input_tokens.into(),
-        usage.output_tokens.into(),
-        usage.cache_read_tokens.into(),
-        usage.cache_write_tokens.into(),
+        count(usage.input_tokens).into(),
+        count(usage.output_tokens).into(),
+        count(usage.cache_read_tokens).into(),
+        count(usage.cache_write_tokens).into(),
         at.into(),
     ];
     Statement::from_sql_and_values(DatabaseBackend::Postgres, UPSERT, values)
 }
 
-/// Oxy's Postgres, the ledger in production.
-pub struct DbLedger<'a>(pub &'a DatabaseConnection);
+/// Whether an admin has paused the app's model calls. An app that is not
+/// there is not paused.
+pub async fn is_paused(db: &DatabaseConnection, app_id: Uuid) -> Result<bool, DbErr> {
+    let paused = Apps::find_by_id(app_id)
+        .select_only()
+        .column(apps::Column::LlmPaused)
+        .into_tuple::<bool>()
+        .one(db)
+        .await?;
+    Ok(paused.unwrap_or(false))
+}
 
-#[async_trait::async_trait]
-impl LlmLedger for DbLedger<'_> {
-    async fn is_paused(&self, app_id: Uuid) -> Result<bool, DbErr> {
-        let paused = Apps::find_by_id(app_id)
-            .select_only()
-            .column(apps::Column::LlmPaused)
-            .into_tuple::<bool>()
-            .one(self.0)
-            .await?;
-        Ok(paused.unwrap_or(false))
-    }
-
-    async fn record(&self, key: &UsageKey, usage: &Usage, at: DateTime<Utc>) -> Result<(), DbErr> {
-        self.0
-            .execute_raw(upsert_statement(key, usage, at))
-            .await
-            .map(|_| ())
-    }
+/// Add one call to its day's row.
+pub async fn record(
+    db: &DatabaseConnection,
+    key: &UsageKey,
+    usage: &LlmCallUsage,
+    at: DateTime<Utc>,
+) -> Result<(), DbErr> {
+    db.execute_raw(upsert_statement(key, usage, at))
+        .await
+        .map(|_| ())
 }
 
 #[cfg(test)]

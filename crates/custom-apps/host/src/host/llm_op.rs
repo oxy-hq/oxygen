@@ -5,9 +5,16 @@
 //! and answers with the text, the parsed JSON when there is some, and the token
 //! counts. The function never holds a key. Gates, in order: the `llm`
 //! capability (the broker's, from the op's registry row: [`CAPABILITY_MISSING`]
-//! is its words), the per-invocation call cap, the app's pause switch, the
-//! request, then the port. A call that reached the port is then counted
-//! (`llm_usage`), whether it answered or failed.
+//! is its words), the per-invocation call cap, the call gate (today the app's
+//! pause switch), the request, then the port. A call that reached the port is
+//! then told to the call gate, whether it answered or failed.
+//!
+//! The call gate is `agentic_core::llm::LlmCallGate`, the one every model
+//! caller passes. This host asks and tells it itself, as an app's function
+//! (`LlmCallSource::AppFunction`), because it counts a call that never got as
+//! far as a provider (no such model, no workspace context) as a failed one.
+//! The client its port calls the model with therefore carries no gate, or the
+//! call would be counted twice.
 //!
 //! **Nothing of the prompt or the answer is kept** by this file: the errors
 //! below carry a label and, for a provider failure, only its class. The
@@ -19,13 +26,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tokio::sync::OnceCell;
 
 use serde_json::{Map, Value, json};
-use uuid::Uuid;
 
-use super::llm_usage::{DbLedger, LlmLedger, Usage, UsageKey};
+use agentic_core::llm::{LlmCallGate, LlmCallSource, LlmCaller, LlmRefusal};
+
+use super::llm_usage::usage_of;
 use super::{
     FunctionLlm, HostError, LlmAnswer, LlmCall, LlmFailure, LlmSession, ProjectFunctionHost,
 };
 use sea_orm::DatabaseConnection;
+use uuid::Uuid;
 
 /// What a function without the `llm` capability sees
 /// (`FunctionCapabilities::refuse`).
@@ -189,21 +198,21 @@ const PAUSED: &str = "LlmPaused: model calls are paused for this app. \
 /// Everything one call needs beside the request.
 pub(super) struct Caller<'a> {
     pub port: &'a dyn FunctionLlm,
-    pub ledger: &'a dyn LlmLedger,
+    pub gate: &'a dyn LlmCallGate,
     pub db: &'a DatabaseConnection,
-    pub workspace_id: Uuid,
     pub agent_name: String,
-    pub key: UsageKey,
+    /// Who is calling, for the gate: the workspace and the app's function.
+    pub caller: LlmCaller,
     pub invocation: &'a LlmInvocation,
 }
 
 impl Caller<'_> {
-    /// Count the call, check the pause and the request, ask the port, count
-    /// what happened. The count comes first, so a loop over a bad request
+    /// Count the call, ask the gate, check the request, ask the port, tell
+    /// the gate what happened. The count comes first, so a loop over a bad request
     /// still meets the cap.
     pub(super) async fn complete(self, request: Value) -> Result<Value, HostError> {
-        self.admit()?;
-        self.refuse_if_paused().await?;
+        self.within_the_cap()?;
+        self.admitted().await?;
         let mut call = parse(&request)?;
         call.agent_name = self.agent_name.clone();
         let schema_given = call.schema.is_some();
@@ -221,13 +230,13 @@ impl Caller<'_> {
         let session = self
             .invocation
             .session
-            .get_or_try_init(|| self.port.open(self.db, self.workspace_id))
+            .get_or_try_init(|| self.port.open(self.db, self.caller.workspace_id))
             .await?;
         session.complete(call).await
     }
 
     /// The per-invocation cap.
-    fn admit(&self) -> Result<(), HostError> {
+    fn within_the_cap(&self) -> Result<(), HostError> {
         let n = self.invocation.calls.fetch_add(1, Ordering::Relaxed) + 1;
         if n > MAX_LLM_CALLS_PER_INVOCATION {
             return Err(HostError::backend(format!(
@@ -238,14 +247,22 @@ impl Caller<'_> {
         Ok(())
     }
 
-    /// The pause is a spend control, so a read that fails refuses the call
-    /// rather than letting it through.
-    async fn refuse_if_paused(&self) -> Result<(), HostError> {
-        match self.ledger.is_paused(self.key.app_id).await {
-            Ok(false) => Ok(()),
-            Ok(true) => Err(HostError::backend(PAUSED)),
-            Err(e) => {
-                tracing::warn!(app_id = %self.key.app_id, "llm pause check failed: {e}");
+    /// The app this call is made for, for a log line.
+    fn app_id(&self) -> Uuid {
+        match &self.caller.source {
+            LlmCallSource::AppFunction { app_id, .. } => *app_id,
+            LlmCallSource::AgentRun | LlmCallSource::Surface(_) => Uuid::nil(),
+        }
+    }
+
+    /// The call gate. It is a spend control, so only its yes lets the call
+    /// through: a gate that could not answer refuses.
+    async fn admitted(&self) -> Result<(), HostError> {
+        match self.gate.admit(&self.caller).await {
+            Ok(()) => Ok(()),
+            Err(LlmRefusal::Paused) => Err(HostError::backend(PAUSED)),
+            Err(LlmRefusal::Unavailable(why)) => {
+                tracing::warn!(app_id = %self.app_id(), "llm pause check failed: {why}");
                 Err(HostError::backend(
                     "LlmUnavailable: model calls could not be checked just now. Try again.",
                 ))
@@ -253,16 +270,12 @@ impl Caller<'_> {
         }
     }
 
-    /// Add the call to its day's row. A failed write is logged and never
+    /// Tell the gate what the call used. A failed write is logged and never
     /// fails the call: the function already paid for the answer.
     async fn record(&self, requested: Option<&str>, outcome: &Result<LlmAnswer, LlmFailure>) {
-        let usage = Usage::of(requested, outcome);
-        if let Err(e) = self
-            .ledger
-            .record(&self.key, &usage, chrono::Utc::now())
-            .await
-        {
-            tracing::warn!(app_id = %self.key.app_id, "llm usage not recorded: {e}");
+        let usage = usage_of(requested, outcome);
+        if let Err(e) = self.gate.record(&self.caller, &usage).await {
+            tracing::warn!(app_id = %self.app_id(), "llm usage not recorded: {e}");
         }
     }
 }
@@ -276,16 +289,19 @@ impl ProjectFunctionHost {
             "app:{}/{}@{environment}",
             self.identity.app_slug, self.identity.function_name
         );
+        let gate = self.llm_gates.over(&self.db);
         Caller {
             port: self.llm.as_ref(),
-            ledger: &DbLedger(&self.db),
+            gate: gate.as_ref(),
             db: &self.db,
-            workspace_id: self.project_id,
             agent_name,
-            key: UsageKey {
-                app_id: self.app_id,
-                function_name: self.identity.function_name.clone(),
-                environment,
+            caller: LlmCaller {
+                workspace_id: self.project_id,
+                source: LlmCallSource::AppFunction {
+                    app_id: self.app_id,
+                    function_name: self.identity.function_name.clone(),
+                    environment,
+                },
             },
             invocation: &self.llm_invocation,
         }

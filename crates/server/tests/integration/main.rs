@@ -37,6 +37,8 @@ mod decision_radish_isolate;
 // notifications surface running an app's function). Each needs both surfaces,
 // and a surface may not depend on another, so they are the composition root's.
 mod console_test_notification;
+// The model-call gate over Postgres: where each caller's record lives.
+mod llm_call_gate;
 // The operating graph's `ctx.org` directory and `ctx.user.reach` cases: they
 // read two surfaces (depth D5).
 mod operating_graph_surfaces;

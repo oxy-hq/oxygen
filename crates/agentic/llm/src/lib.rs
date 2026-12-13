@@ -55,7 +55,7 @@ mod openai_compat;
 pub use openai_compat::OpenAiCompatProvider;
 
 mod client;
-pub use client::LlmClient;
+pub use client::{LlmClient, TurnAnswer, TurnRequest};
 
 mod model_client;
 pub use model_client::build_llm_client;

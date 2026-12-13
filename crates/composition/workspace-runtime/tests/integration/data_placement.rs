@@ -896,6 +896,13 @@ const TABLES: &[(&str, Placement)] = &[
         "workspace_health_transitions",
         Control("workspace health status changes, as dimension names and statuses"),
     ),
+    (
+        "workspace_llm_usage_daily",
+        Control(
+            "per-workspace daily model-call counts of platform surfaces: ids, names and token \
+             counts, no content",
+        ),
+    ),
     ("workspace_members", Control("workspace membership")),
     (
         "workspace_compile_checks",

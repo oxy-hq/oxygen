@@ -206,6 +206,7 @@ pub mod ide_forwarder;
 /// `pods` (domain S2-j).
 pub mod ide_proxy;
 pub(crate) mod listener;
+pub mod llm_call_gate;
 mod logging;
 /// The notifications driver ports over their one implementation
 /// (notifications contracts PR3).
@@ -401,7 +402,8 @@ fn workspace_seam_routes(platform: &oxy_access::PlatformDatabase) -> SeamRouter 
 /// tree standalone apps call. The metric-monitoring anomaly inbox and the
 /// semantic surface's three are built over the state: `state_seams`.
 fn external_seam_routes() -> SeamRouter {
-    oxy_api_world_model::external_routes().with_state(())
+    oxy_api_world_model::external_routes(llm_call_gate::PgLlmCallGate::process_pool())
+        .with_state(())
 }
 
 /// Every surface this composition root mounts, by seam. `cli` forwards it into

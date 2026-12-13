@@ -1,3 +1,5 @@
+// bca: suppress-file(loc) -- a flat registration list: one `mod` and one `Box::new` line per
+// migration, in the order they run. It grows by two lines a migration and has no logic to split.
 pub use sea_orm_migration::prelude::*;
 
 mod m20220101_000001_create_table;
@@ -297,6 +299,7 @@ mod m20261208_000001_decision_runs_pruned_at;
 mod m20261208_000003_decision_runs_claimable_index;
 mod m20261209_000001_decision_runs_claim_epoch;
 mod m20261211_000001_app_llm_usage;
+mod m20261211_000002_workspace_llm_usage;
 
 pub use m20260922_000001_app_environments::BACKFILL_SQL as APP_ENVIRONMENTS_BACKFILL_SQL;
 pub use m20261001_000001_api_tokens::BACKFILL_SQL as API_TOKENS_BACKFILL_SQL;
@@ -616,6 +619,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261208_000003_decision_runs_claimable_index::Migration),
             Box::new(m20261209_000001_decision_runs_claim_epoch::Migration),
             Box::new(m20261211_000001_app_llm_usage::Migration),
+            Box::new(m20261211_000002_workspace_llm_usage::Migration),
         ]
     }
 

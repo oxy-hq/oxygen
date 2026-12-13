@@ -75,7 +75,8 @@ mod warehouse_home;
 mod writer_connection;
 
 pub use super::host_ports::{
-    FunctionLlm, HostPorts, LlmAnswer, LlmCall, LlmFailure, LlmSession, SandboxCompanies,
+    FunctionLlm, HostPorts, LlmAnswer, LlmCall, LlmCallGates, LlmFailure, LlmSession,
+    SandboxCompanies,
 };
 use oxy_custom_apps_runtime::env_policy::{Capability, EnvPolicy, HeldTarget, HostOp};
 use sql_build::{build_insert_sql, columns_and_values, engine_spelling, quote_ident};
@@ -236,6 +237,8 @@ pub struct ProjectFunctionHost {
     registered_companies: Arc<dyn super::host_ports::SandboxCompanies>,
     /// The workspace's own model, for `ctx.llm.complete` (`HostPorts::llm`).
     llm: Arc<dyn super::host_ports::FunctionLlm>,
+    /// The call gate `ctx.llm.complete` asks and tells (`HostPorts::llm_gates`).
+    llm_gates: Arc<dyn super::host_ports::LlmCallGates>,
     /// Per-invocation `ctx.llm.complete` state: the call cap's counter, the session.
     llm_invocation: llm_op::LlmInvocation,
     /// Every `ctx.oltp` statement runs held, whatever the environment: a
@@ -580,6 +583,7 @@ impl ProjectFunctionHost {
             notifications: ports.notifications,
             registered_companies: ports.sandbox_companies,
             llm: ports.llm,
+            llm_gates: ports.llm_gates,
             llm_invocation: Default::default(),
             write_destinations,
             project_id,

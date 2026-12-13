@@ -3,15 +3,18 @@
 use axum::Json;
 use axum::extract::Extension;
 use axum::http::StatusCode;
-use futures::StreamExt;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
+use agentic_core::llm::{
+    ClientSpec, GenAiContext, LlmCallGate, LlmCallSource, LlmCaller, LlmError, LlmVendor,
+};
 use agentic_core::tools::ToolDef;
-use agentic_llm::{AnthropicProvider, Chunk, LlmProvider, ThinkingConfig};
+use agentic_llm::{LlmClient, TurnAnswer, TurnRequest, client_for_spec};
 use agentic_runtime::platform::PlatformContext;
+use uuid::Uuid;
 
 // ── LLM proxy ────────────────────────────────────────────────────────────────
 //
@@ -28,6 +31,12 @@ use agentic_runtime::platform::PlatformContext;
 // untrusted, client-exposed token. There is no per-token rate limiting here —
 // the model pin + token clamp only stop callers requesting arbitrary/expensive
 // models or oversized completions; they do not throttle volume.
+//
+// The call goes through the shared client (`agentic_llm::LlmClient`), not a
+// provider built here, so it has an inference span and passes the call gate
+// (`agentic_core::llm::LlmCallGate`) like every other model call: asked
+// before, and counted after in `workspace_llm_usage_daily` under
+// [`PROXY_SOURCE`]. A place to bound volume now exists; nothing bounds it yet.
 
 /// Pinned, tool-capable Anthropic model configured for this workspace
 /// (`config.yml` → `claude-sonnet-4-6`, `key_var: ANTHROPIC_API_KEY`). The
@@ -39,6 +48,13 @@ const PROXY_MAX_TOKENS_CAP: u32 = 2048;
 /// interner will ever leak (see [`intern`]). Far above the fixed voice
 /// vocabulary (~14 tools); trips only on abuse.
 const MAX_INTERNED_STRINGS: usize = 1024;
+/// Who the call gate and the inference span are told is calling.
+const PROXY_SOURCE: &str = "world_model_proxy";
+
+/// The call gate this route's model calls pass, as the extension
+/// `external_routes` layers on.
+#[derive(Clone)]
+pub(crate) struct ProxyGate(pub Arc<dyn LlmCallGate>);
 
 fn default_max_tokens() -> u32 {
     1024
@@ -77,6 +93,7 @@ struct LlmProxyTool {
 /// Anthropic key is resolved per-workspace exactly like the agentic pipeline.
 #[tracing::instrument(skip_all)]
 pub async fn proxy_llm_messages(
+    Extension(ProxyGate(gate)): Extension<ProxyGate>,
     // `Option` (not a bare `Extension`): the platform context is injected by the
     // workspace/local-context middleware only once the workspace config
     // resolves. A workspace with no resolvable config never gets it, so a bare
@@ -109,21 +126,72 @@ pub async fn proxy_llm_messages(
             "ANTHROPIC_API_KEY is not configured for this workspace".to_string(),
         ))?;
 
-    let max_tokens = req.max_tokens.clamp(1, PROXY_MAX_TOKENS_CAP);
-    let provider = AnthropicProvider::new(api_key, PROXY_MODEL);
+    let workspace_id = agentic_runtime::platform::ProjectContext::workspace_id(platform.as_ref());
+    gated_turn(pinned_client(api_key), workspace_id, gate, &req)
+        .await
+        .map(Json)
+}
 
-    // `ToolDef` requires `'static` name/description; intern each distinct string
-    // once (bounded — see `intern`). A full interner (abuse via unique strings)
-    // rejects the request rather than leaking unbounded memory.
-    let mut tools: Vec<ToolDef> = Vec::with_capacity(req.tools.len());
-    for t in &req.tools {
+/// One turn of `req` on `client`, behind `gate`. The handler's only way to a
+/// provider: it cannot ask one without naming the gate.
+async fn gated_turn(
+    client: LlmClient,
+    workspace_id: Uuid,
+    gate: Arc<dyn LlmCallGate>,
+    req: &LlmProxyRequest,
+) -> Result<Value, (StatusCode, String)> {
+    let tools = tool_defs(&req.tools)?;
+    let client = metered(client, workspace_id, gate);
+    one_turn(&client, req, &tools).await
+}
+
+/// The shared client on the pinned model, with the workspace's key.
+fn pinned_client(api_key: String) -> LlmClient {
+    client_for_spec(&ClientSpec {
+        vendor: LlmVendor::Anthropic,
+        api_key,
+        model: PROXY_MODEL.to_string(),
+        base_url: None,
+        azure_deployment_id: None,
+        azure_api_version: None,
+        headers: None,
+        advisor: None,
+    })
+}
+
+/// `client`, with every request of it behind `gate` as this surface calling
+/// for `workspace_id`, and its inference spans naming both.
+fn metered(client: LlmClient, workspace_id: Uuid, gate: Arc<dyn LlmCallGate>) -> LlmClient {
+    client
+        .with_genai_context(GenAiContext {
+            agent_name: Some(PROXY_SOURCE.to_string()),
+            workspace_id: Some(workspace_id)
+                .filter(|id| !id.is_nil())
+                .map(|id| id.to_string()),
+            ..Default::default()
+        })
+        .with_call_gate(
+            gate,
+            LlmCaller {
+                workspace_id,
+                source: LlmCallSource::Surface(PROXY_SOURCE),
+            },
+        )
+}
+
+/// `ToolDef` requires `'static` name/description; intern each distinct string
+/// once (bounded — see `intern`). A full interner (abuse via unique strings)
+/// rejects the request rather than leaking unbounded memory.
+fn tool_defs(tools: &[LlmProxyTool]) -> Result<Vec<ToolDef>, (StatusCode, String)> {
+    let mut defs: Vec<ToolDef> = Vec::with_capacity(tools.len());
+    for t in tools {
         let (Some(name), Some(description)) = (intern(&t.name), intern(&t.description)) else {
             return Err((
                 StatusCode::BAD_REQUEST,
                 "too many distinct tool definitions".to_string(),
             ));
         };
-        tools.push(ToolDef {
+        defs.push(ToolDef {
             name,
             description,
             parameters: t.input_schema.clone(),
@@ -132,62 +200,72 @@ pub async fn proxy_llm_messages(
             strict: false,
         });
     }
+    Ok(defs)
+}
 
-    let mut stream = provider
-        .stream(
-            &req.system,
-            "",
-            &req.messages,
-            &tools,
-            &ThinkingConfig::Disabled,
-            None,
-            Some(max_tokens),
-        )
+/// One turn on `client`, answered in the Anthropic Messages response shape.
+async fn one_turn(
+    client: &LlmClient,
+    req: &LlmProxyRequest,
+    tools: &[ToolDef],
+) -> Result<Value, (StatusCode, String)> {
+    let answer = client
+        .single_turn(&TurnRequest {
+            system: &req.system,
+            messages: &req.messages,
+            tools,
+            max_tokens: Some(req.max_tokens.clamp(1, PROXY_MAX_TOKENS_CAP)),
+        })
         .await
-        .map_err(|e| (StatusCode::BAD_GATEWAY, format!("LLM provider error: {e}")))?;
+        .map_err(refusal)?;
+    Ok(messages_response(answer))
+}
 
-    // Fold the chunk stream into Anthropic Messages response shape: a single
-    // text block (if any) followed by the tool_use blocks. The client reads
-    // `content[].type` ("text" → concat, "tool_use" → action), so order within
-    // is irrelevant beyond grouping.
-    let mut text = String::new();
-    let mut tool_blocks: Vec<Value> = Vec::new();
-    let mut usage: Option<Value> = None;
-    let mut stop_reason = "end_turn";
-
-    while let Some(chunk) = stream.next().await {
-        match chunk.map_err(|e| (StatusCode::BAD_GATEWAY, format!("LLM stream error: {e}")))? {
-            Chunk::Text(t) => text.push_str(&t),
-            Chunk::ToolCall(tc) => {
-                stop_reason = "tool_use";
-                tool_blocks.push(json!({
-                    "type": "tool_use",
-                    "id": tc.id,
-                    "name": tc.name,
-                    "input": tc.input,
-                }));
-            }
-            Chunk::Done(u) => {
-                usage = Some(json!({
-                    "input_tokens": u.input_tokens,
-                    "output_tokens": u.output_tokens,
-                }));
-            }
-            Chunk::ThinkingSummary(_) | Chunk::RawBlock(_) => {}
-        }
+/// What the caller is told when the turn has no answer: the gate's refusal is
+/// the platform's (503), anything else the provider's (502).
+fn refusal(error: LlmError) -> (StatusCode, String) {
+    match error {
+        LlmError::Refused(refusal) => (StatusCode::SERVICE_UNAVAILABLE, refusal.to_string()),
+        other => (
+            StatusCode::BAD_GATEWAY,
+            format!("LLM provider error: {other}"),
+        ),
     }
+}
 
+/// The answer in Anthropic Messages response shape: a single text block (if
+/// any) followed by the tool_use blocks. The client reads `content[].type`
+/// ("text" → concat, "tool_use" → action), so order within is irrelevant
+/// beyond grouping.
+fn messages_response(answer: TurnAnswer) -> Value {
+    let stop_reason = if answer.tool_calls.is_empty() {
+        "end_turn"
+    } else {
+        "tool_use"
+    };
     let mut content: Vec<Value> = Vec::new();
-    if !text.is_empty() {
-        content.push(json!({ "type": "text", "text": text }));
+    if !answer.text.is_empty() {
+        content.push(json!({ "type": "text", "text": answer.text }));
     }
-    content.extend(tool_blocks);
-
-    Ok(Json(json!({
+    content.extend(answer.tool_calls.into_iter().map(|tc| {
+        json!({
+            "type": "tool_use",
+            "id": tc.id,
+            "name": tc.name,
+            "input": tc.input,
+        })
+    }));
+    let usage = answer.usage.map(|u| {
+        json!({
+            "input_tokens": u.input_tokens,
+            "output_tokens": u.output_tokens,
+        })
+    });
+    json!({
         "content": content,
         "stop_reason": stop_reason,
         "usage": usage,
-    })))
+    })
 }
 
 /// Intern a request-supplied string into a `&'static str` for [`ToolDef`],
@@ -212,3 +290,7 @@ fn intern(s: &str) -> Option<&'static str> {
     guard.insert(s.to_owned(), leaked);
     Some(leaked)
 }
+
+#[cfg(test)]
+#[path = "llm_proxy_tests.rs"]
+pub(crate) mod tests;

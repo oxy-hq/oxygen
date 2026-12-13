@@ -388,6 +388,7 @@ pub fn error_type(err: &LlmError) -> &'static str {
         LlmError::Suspended { .. } => "suspended",
         LlmError::MaxTokensReached { .. } => "max_tokens",
         LlmError::MaxToolRoundsReached { .. } => "max_tool_rounds",
+        LlmError::Refused(_) => "refused",
     }
 }
 

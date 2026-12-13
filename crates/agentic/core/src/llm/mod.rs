@@ -9,12 +9,16 @@
 //! [`AdvisorConfig`]) and the provider-neutral helpers ([`retry`],
 //! [`build_continue_messages`], [`inject_additional_properties_false`]).
 //!
+//! The call gate: [`LlmCallGate`], which a model call asks before it runs and
+//! tells what it used (`call_gate`).
+//!
 //! The providers (Anthropic, OpenAI, OpenAI-compatible), the tool-loop client
 //! and the engine stay in `agentic-llm`, which implements this trait and
 //! re-exports everything here at its old paths (`agentic_llm::LlmProvider`,
 //! `agentic_llm::LlmError`, …).
 
 mod advisor_config;
+mod call_gate;
 mod chat;
 mod error;
 mod genai_context;
@@ -27,6 +31,9 @@ mod schema;
 mod types;
 
 pub use advisor_config::AdvisorConfig;
+pub use call_gate::{
+    LlmCallGate, LlmCallSource, LlmCallUsage, LlmCaller, LlmRecordError, LlmRefusal,
+};
 pub use chat::{
     ClientSpec, LlmChat, LlmClientFactory, ToolExecutor, ToolFuture, build_continue_messages,
 };

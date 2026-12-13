@@ -64,6 +64,9 @@ pub enum LlmError {
         rounds: u32,
         prior_messages: Vec<serde_json::Value>,
     },
+    /// The call gate did not admit the call ([`super::LlmCallGate::admit`]):
+    /// no request was sent to the provider.
+    Refused(super::LlmRefusal),
 }
 
 impl std::fmt::Display for LlmError {
@@ -96,6 +99,7 @@ impl std::fmt::Display for LlmError {
                     "tool loop exhausted {rounds} rounds without final answer"
                 )
             }
+            LlmError::Refused(refusal) => write!(f, "model call refused: {refusal}"),
         }
     }
 }

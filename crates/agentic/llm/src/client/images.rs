@@ -91,7 +91,7 @@ impl LlmClient {
             // Before the request leaves, so time to first chunk includes the
             // upload, which is most of it with pictures.
             let started = std::time::Instant::now();
-            let opened = self.provider.stream(
+            let opened = self.gated(self.provider.stream(
                 request.system,
                 "",
                 &messages,
@@ -99,7 +99,7 @@ impl LlmClient {
                 &ThinkingConfig::Disabled,
                 None,
                 request.max_tokens,
-            );
+            ));
             let stream = opened
                 .await
                 .inspect_err(|e| genai::record_error(&span, e))

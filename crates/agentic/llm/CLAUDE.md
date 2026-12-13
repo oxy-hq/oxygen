@@ -117,6 +117,21 @@ upstream rename is a deliberate edit here.
   (defaults: `"custom"`, none); the three real providers map their host to the
   semconv value (`api.openai.com` → `openai`, `*.openai.azure.com` → `azure.ai.openai`).
 
+## The call gate (one way to a provider)
+
+Every `provider.stream()` call in `client/` goes through `LlmClient::gated`
+(`client/metering.rs`): the tool loop and plain completions, the round barred
+from tool calls, the one-shot request and the request with pictures. With a
+gate (`LlmClient::with_call_gate(gate, caller)`, the kernel's
+`agentic_core::llm::LlmCallGate`) the request is asked about first, and a
+refusal is `LlmError::Refused` with nothing sent; a request that was sent is
+recorded once, with the usage of its `Done` or as failed. Without one it is
+sent as before. **A new call site must open its stream through `gated`**, or
+it skips the pause and the usage record for every caller; `metering_tests.rs`
+has one test per call site. `LlmClient::single_turn` is one provider round
+with the caller's tools and no loop, for a surface that forwards a turn (the
+world-model voice proxy).
+
 ## Image input (one-shot only)
 
 `LlmClient::complete_with_images(&ImageRequest)` sends one user message that

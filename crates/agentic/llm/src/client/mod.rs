@@ -44,6 +44,9 @@ pub struct LlmClient {
     /// How the provider is sent pictures; `None` when it takes none
     /// (`crate::images`).
     image_wire: Option<ImageWire>,
+    /// The call gate every provider request passes, and who this client calls
+    /// for (`metering`); `None` sends requests unasked and unrecorded.
+    metering: Option<metering::Metering>,
 }
 
 impl LlmClient {
@@ -76,6 +79,7 @@ impl LlmClient {
             image_wire: ImageWire::of(&provider),
             provider: Arc::new(provider),
             genai: Arc::new(GenAiContext::default()),
+            metering: None,
         }
     }
 
@@ -118,8 +122,7 @@ impl LlmClient {
         // chunk includes connect, upload and the provider's queue.
         let started = std::time::Instant::now();
         let stream = self
-            .provider
-            .stream(
+            .gated(self.provider.stream(
                 system,
                 system_date_suffix,
                 messages,
@@ -127,7 +130,7 @@ impl LlmClient {
                 thinking,
                 response_schema,
                 max_tokens_override,
-            )
+            ))
             .await
             .inspect_err(|e| genai::record_error(span, e))?;
         let redact = self.genai.redact.clone();
@@ -143,7 +146,7 @@ impl LlmClient {
         r: super::StreamRequest<'_>,
     ) -> Result<genai::ChunkStream, LlmError> {
         let started = std::time::Instant::now();
-        let stream = (self.provider.stream_without_tool_calls(r).await)
+        let stream = (self.gated(self.provider.stream_without_tool_calls(r)).await)
             .inspect_err(|e| genai::record_error(span, e))?;
         let redact = self.genai.redact.clone();
         Ok(genai::observe(span.clone(), started, stream, redact))
@@ -385,8 +388,12 @@ impl LlmClient {
 }
 
 mod images;
+pub(crate) mod metering;
 pub(crate) mod one_shot;
 mod tool_loop;
+mod turn;
+
+pub use turn::{TurnAnswer, TurnRequest};
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 

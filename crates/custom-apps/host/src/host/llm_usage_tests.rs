@@ -24,7 +24,7 @@ fn answer() -> LlmAnswer {
 
 #[test]
 fn an_answer_counts_under_the_model_that_answered() {
-    let usage = Usage::of(Some("asked"), &Ok(answer()));
+    let usage = usage_of(Some("asked"), &Ok(answer()));
     assert_eq!(usage.model, "m-answered");
     assert!(!usage.failed);
     assert_eq!(
@@ -41,12 +41,12 @@ fn an_answer_counts_under_the_model_that_answered() {
 #[test]
 fn a_failure_counts_under_the_name_asked_for_or_default_with_no_tokens() {
     let failed = || Err(LlmFailure::Failed { class: "timeout" });
-    let asked = Usage::of(Some("gpt-9"), &failed());
+    let asked = usage_of(Some("gpt-9"), &failed());
     assert_eq!((asked.model.as_str(), asked.failed), ("gpt-9", true));
     assert_eq!(asked.input_tokens + asked.output_tokens, 0);
-    let unnamed = Usage::of(None, &failed());
+    let unnamed = usage_of(None, &failed());
     assert_eq!(unnamed.model, "default");
-    let missing = Usage::of(None, &Err(LlmFailure::ModelNotFound("x".into())));
+    let missing = usage_of(None, &Err(LlmFailure::ModelNotFound("x".into())));
     assert!(missing.failed, "a model that is not there is a failed call");
 }
 
@@ -55,7 +55,7 @@ fn the_upsert_adds_to_the_row_and_keys_it_by_utc_day() {
     let at = chrono::Utc
         .with_ymd_and_hms(2026, 12, 11, 23, 59, 59)
         .unwrap();
-    let stmt = upsert_statement(&key(), &Usage::of(None, &Ok(answer())), at);
+    let stmt = upsert_statement(&key(), &usage_of(None, &Ok(answer())), at);
     for column in [
         "calls",
         "failed_calls",

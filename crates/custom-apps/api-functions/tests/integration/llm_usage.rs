@@ -2,9 +2,10 @@
 //! upsert adds across calls on one day and splits by model, the pause read
 //! follows `apps.llm_paused`, and a deleted app takes its rows with it.
 
+use agentic_core::llm::LlmCallUsage;
 use chrono::{TimeZone, Utc};
 use entity::{app_llm_usage_daily, apps, organizations, workspaces};
-use oxy_custom_apps_host::host::llm_usage::{DbLedger, LlmLedger, Usage, UsageKey};
+use oxy_custom_apps_host::host::llm_usage::{UsageKey, is_paused, record};
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
     QueryOrder,
@@ -62,8 +63,8 @@ fn key(app_id: Uuid) -> UsageKey {
     }
 }
 
-fn usage(model: &str, failed: bool, tokens: i64) -> Usage {
-    Usage {
+fn usage(model: &str, failed: bool, tokens: u64) -> LlmCallUsage {
+    LlmCallUsage {
         model: model.into(),
         failed,
         input_tokens: tokens,
@@ -87,25 +88,20 @@ async fn rows(db: &DatabaseConnection, app_id: Uuid) -> Vec<app_llm_usage_daily:
 async fn the_upsert_adds_across_calls_on_one_day_and_splits_by_model_and_day() {
     let (db, _url) = fresh_db(Schema::Central).await;
     let app_id = app(&db).await;
-    let ledger = DbLedger(&db);
     let morning = Utc.with_ymd_and_hms(2026, 12, 11, 8, 0, 0).unwrap();
     let evening = Utc.with_ymd_and_hms(2026, 12, 11, 20, 0, 0).unwrap();
     let next_day = Utc.with_ymd_and_hms(2026, 12, 12, 0, 0, 1).unwrap();
     let k = key(app_id);
-    ledger
-        .record(&k, &usage("m-a", false, 10), evening)
+    record(&db, &k, &usage("m-a", false, 10), evening)
         .await
         .unwrap();
-    ledger
-        .record(&k, &usage("m-a", true, 0), morning)
+    record(&db, &k, &usage("m-a", true, 0), morning)
         .await
         .unwrap();
-    ledger
-        .record(&k, &usage("m-b", false, 5), morning)
+    record(&db, &k, &usage("m-b", false, 5), morning)
         .await
         .unwrap();
-    ledger
-        .record(&k, &usage("m-a", false, 1), next_day)
+    record(&db, &k, &usage("m-a", false, 1), next_day)
         .await
         .unwrap();
 
@@ -137,8 +133,7 @@ async fn the_upsert_adds_across_calls_on_one_day_and_splits_by_model_and_day() {
 async fn the_pause_read_follows_the_column_and_an_unknown_app_is_not_paused() {
     let (db, _url) = fresh_db(Schema::Central).await;
     let app_id = app(&db).await;
-    let ledger = DbLedger(&db);
-    assert!(!ledger.is_paused(app_id).await.unwrap());
+    assert!(!is_paused(&db, app_id).await.unwrap());
     let mut active: apps::ActiveModel = apps::Entity::find_by_id(app_id)
         .one(&db)
         .await
@@ -147,16 +142,15 @@ async fn the_pause_read_follows_the_column_and_an_unknown_app_is_not_paused() {
         .into();
     active.llm_paused = Set(true);
     active.update(&db).await.unwrap();
-    assert!(ledger.is_paused(app_id).await.unwrap());
-    assert!(!ledger.is_paused(Uuid::new_v4()).await.unwrap());
+    assert!(is_paused(&db, app_id).await.unwrap());
+    assert!(!is_paused(&db, Uuid::new_v4()).await.unwrap());
 }
 
 #[tokio::test]
 async fn deleting_the_app_deletes_its_rows() {
     let (db, _url) = fresh_db(Schema::Central).await;
     let app_id = app(&db).await;
-    DbLedger(&db)
-        .record(&key(app_id), &usage("m", false, 1), Utc::now())
+    record(&db, &key(app_id), &usage("m", false, 1), Utc::now())
         .await
         .unwrap();
     apps::Entity::delete_by_id(app_id).exec(&db).await.unwrap();

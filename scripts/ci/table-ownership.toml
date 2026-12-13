@@ -247,6 +247,8 @@ workspace_previews = "previews"
 # --- runtime
 # judgment: a scheduling row; runtime by the sizing
 workspace_periodic_ticks = "runtime"
+# judgment: model-call metering of the platform surfaces outside a run or an app, written by oxy-server's call gate (PgLlmCallGate) beside the run events that meter a run. No domain reads it yet; the first reader (the cost page) may re-owner it
+workspace_llm_usage_daily = "runtime"
 # --- slack
 slack_channel_defaults = "slack"
 slack_installations = "slack"

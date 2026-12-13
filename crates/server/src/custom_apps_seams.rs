@@ -639,8 +639,8 @@ pub fn custom_apps_function_hosts(
 
 /// The ports every function host carries, each this binary's one adapter:
 /// the usage sink, app events, the sandbox branch homes, notifications and
-/// the registered sandbox companies and the workspace's model for `ctx.llm`
-/// (`oxy_custom_apps_host::host::HostPorts`).
+/// the registered sandbox companies, the workspace's model for `ctx.llm` and
+/// the call gate its calls pass (`oxy_custom_apps_host::host::HostPorts`).
 pub fn custom_apps_host_ports() -> oxy_custom_apps_host::host::HostPorts {
     oxy_custom_apps_host::host::HostPorts {
         usage_sink: custom_apps_usage_sink(),
@@ -652,6 +652,7 @@ pub fn custom_apps_host_ports() -> oxy_custom_apps_host::host::HostPorts {
         llm: crate::surface_contexts::custom_apps_functions::FunctionLlmAdapter::port(
             crate::runtime_host::runtime_host(),
         ),
+        llm_gates: crate::llm_call_gate::PgLlmCallGates::port(),
     }
 }
 

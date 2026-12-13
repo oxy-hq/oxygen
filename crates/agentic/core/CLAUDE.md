@@ -221,6 +221,21 @@ old path. The adapters are `agentic-llm`'s: `LlmClient` implements `LlmChat`,
 inference spans and `reqwest` stay there. The pipeline passes the factory as a
 required value.
 
+## The call gate (`llm::LlmCallGate`)
+
+The one port a model call passes on its way to a provider: `admit` before the
+request (today only a custom app's pause switch), `record` once after, with
+counts and names and never content. `LlmCaller` says whose workspace and what
+asked (`AppFunction`, `Surface(name)`, `AgentRun`), and that source decides
+where the record lives, so no call is counted twice: `record` writes nothing
+for `AgentRun`, whose record is its run events. Neither method has a default,
+because one that admitted everything would fail open. Callers:
+`agentic_llm::LlmClient` around each provider request of a client given a gate
+(`with_call_gate`), and the functions host for `ctx.llm.complete`. The one
+adapter is `oxy-server`'s `PgLlmCallGate`. A budget, a model policy or a rate
+limit goes behind this port, not into a caller. Design:
+`internal-docs/2026-12-11-document-intake-design.md` §5.7.
+
 ## Build and test
 
 ```bash

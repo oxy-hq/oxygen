@@ -5,8 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use serde_json::{Value, json};
 
 use super::*;
-use crate::host::llm_usage::{LlmLedger, Usage, UsageKey};
-use sea_orm::DbErr;
+use agentic_core::llm::{LlmCallUsage, LlmRecordError};
 
 type Script = Box<dyn Fn() -> Result<LlmAnswer, LlmFailure> + Send + Sync>;
 
@@ -93,13 +92,14 @@ impl LlmSession for FakeSession {
     }
 }
 
-/// The pause switch and the usage rows, in memory.
+/// The call gate in memory: the pause switch and the usage rows.
 #[derive(Default)]
 struct FakeLedger {
     paused: bool,
     pause_read_fails: bool,
     record_fails: bool,
-    recorded: Mutex<Vec<(UsageKey, Usage)>>,
+    admitted: Mutex<Vec<LlmCaller>>,
+    recorded: Mutex<Vec<(LlmCaller, LlmCallUsage)>>,
 }
 
 impl FakeLedger {
@@ -110,34 +110,45 @@ impl FakeLedger {
         }
     }
 
-    fn recorded(&self) -> Vec<(UsageKey, Usage)> {
+    fn recorded(&self) -> Vec<(LlmCaller, LlmCallUsage)> {
         self.recorded.lock().unwrap().clone()
     }
 }
 
 #[async_trait::async_trait]
-impl LlmLedger for FakeLedger {
-    async fn is_paused(&self, _app_id: Uuid) -> Result<bool, DbErr> {
+impl LlmCallGate for FakeLedger {
+    async fn admit(&self, caller: &LlmCaller) -> Result<(), LlmRefusal> {
+        self.admitted.lock().unwrap().push(caller.clone());
         if self.pause_read_fails {
-            return Err(DbErr::Custom("down".into()));
+            return Err(LlmRefusal::Unavailable("down".into()));
         }
-        Ok(self.paused)
+        if self.paused {
+            return Err(LlmRefusal::Paused);
+        }
+        Ok(())
     }
 
-    async fn record(
-        &self,
-        key: &UsageKey,
-        usage: &Usage,
-        _at: chrono::DateTime<chrono::Utc>,
-    ) -> Result<(), DbErr> {
+    async fn record(&self, caller: &LlmCaller, usage: &LlmCallUsage) -> Result<(), LlmRecordError> {
         if self.record_fails {
-            return Err(DbErr::Custom("down".into()));
+            return Err(LlmRecordError("down".into()));
         }
         self.recorded
             .lock()
             .unwrap()
-            .push((key.clone(), usage.clone()));
+            .push((caller.clone(), usage.clone()));
         Ok(())
+    }
+}
+
+/// Who every test call is made for.
+fn caller() -> LlmCaller {
+    LlmCaller {
+        workspace_id: Uuid::from_u128(9),
+        source: LlmCallSource::AppFunction {
+            app_id: Uuid::from_u128(4),
+            function_name: "f".into(),
+            environment: "production".into(),
+        },
     }
 }
 
@@ -150,15 +161,10 @@ async fn run_with(
     let db = DatabaseConnection::default();
     Caller {
         port,
-        ledger,
+        gate: ledger,
         db: &db,
-        workspace_id: Uuid::nil(),
         agent_name: "app:a/f@production".into(),
-        key: UsageKey {
-            app_id: Uuid::nil(),
-            function_name: "f".into(),
-            environment: "production".into(),
-        },
+        caller: caller(),
         invocation,
     }
     .complete(request)
@@ -379,8 +385,11 @@ async fn an_answer_is_recorded_once_under_its_model_with_its_tokens() {
     let recorded = ledger.recorded();
     assert_eq!(recorded.len(), 1);
     let (key, usage) = &recorded[0];
-    assert_eq!(key.function_name, "f");
-    assert_eq!(key.environment, "production");
+    assert_eq!(
+        key,
+        &caller(),
+        "under the app, its function and environment"
+    );
     assert_eq!(usage.model, "m1");
     assert!(!usage.failed);
     assert_eq!(
@@ -527,4 +536,45 @@ async fn a_paused_app_or_a_bad_request_opens_nothing() {
         .await
         .unwrap_err();
     assert_eq!(port.opens(), 0);
+}
+
+#[tokio::test]
+async fn the_gate_is_asked_once_per_call_as_the_apps_function() {
+    let port = Fake::answering("ok", "end_turn");
+    let ledger = FakeLedger::default();
+    run_with(&port, &ledger, &LlmInvocation::default(), text_request())
+        .await
+        .unwrap();
+    assert_eq!(*ledger.admitted.lock().unwrap(), vec![caller()]);
+    assert_eq!(port.calls(), 1);
+}
+
+#[tokio::test]
+async fn the_session_is_opened_for_the_callers_workspace() {
+    struct Workspaces(Mutex<Vec<Uuid>>);
+    #[async_trait::async_trait]
+    impl FunctionLlm for Workspaces {
+        async fn open(
+            &self,
+            _db: &DatabaseConnection,
+            workspace_id: Uuid,
+        ) -> Result<Arc<dyn LlmSession>, LlmFailure> {
+            self.0.lock().unwrap().push(workspace_id);
+            Err(LlmFailure::Unavailable)
+        }
+    }
+    let port = Workspaces(Mutex::new(Vec::new()));
+    let db = DatabaseConnection::default();
+    Caller {
+        port: &port,
+        gate: &FakeLedger::default(),
+        db: &db,
+        agent_name: "app:a/f@production".into(),
+        caller: caller(),
+        invocation: &LlmInvocation::default(),
+    }
+    .complete(text_request())
+    .await
+    .unwrap_err();
+    assert_eq!(*port.0.lock().unwrap(), vec![Uuid::from_u128(9)]);
 }

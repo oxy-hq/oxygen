@@ -89,8 +89,7 @@ impl LlmClient {
         let answered = async {
             let started = std::time::Instant::now();
             let opened = self
-                .provider
-                .stream(
+                .gated(self.provider.stream(
                     request.system,
                     "",
                     &messages,
@@ -98,7 +97,7 @@ impl LlmClient {
                     &ThinkingConfig::Disabled,
                     request.schema,
                     request.max_tokens,
-                )
+                ))
                 .await;
             let stream = opened.map_err(|e| {
                 let hidden;

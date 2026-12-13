@@ -224,6 +224,7 @@ pub mod work_items;
 pub mod workspace_compile_checks;
 pub mod workspace_factory_grants;
 pub mod workspace_health_state;
+pub mod workspace_llm_usage_daily;
 pub mod workspace_members;
 pub mod workspace_oxy_lockdown;
 pub mod workspace_periodic_ticks;
