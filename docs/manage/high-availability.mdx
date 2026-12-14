@@ -1,79 +1,76 @@
 ---
 title: High availability
 sidebarTitle: High availability
-description: What stays available during a restart or deploy, what briefly pauses, and why your data is never at risk.
+description: What keeps working during a deploy or a restart, what you might notice, and why your data is never at risk.
 type: concept
 audience: admin
 tier: standard
 ---
 
-Oxygen is built so the things you and your team do all day — asking questions, viewing answers, opening dashboards — keep working through deploys, maintenance, and the occasional node restart. A smaller set of developer actions are handled by a single dedicated environment and pause for a few seconds when it restarts, then resume on their own.
+Oxygen Cloud is built so that deploys, maintenance and the occasional server restart go
+unnoticed. Nothing in the service depends on one particular server: any copy can answer
+any request, and any worker can pick up any background job. This page explains what that
+means for you during a deploy or a restart, and the few moments when you might notice one.
 
-This page explains exactly what falls into each bucket, what you'll see during a restart, and why your data is never at risk.
+## How Oxygen stays up
 
-## Always available
+Two kinds of server do the work, and neither keeps anything you would lose if it
+disappeared. [Platform architecture](/guide/manage/architecture) shows how they fit
+together.
 
-These run on a redundant, horizontally-scaled fleet. There's no single point of failure, they scale with your traffic, and a node restarting or being replaced is invisible to you:
+- **The serving fleet** answers every page, API call and chat stream. Several identical
+  copies run at once, normally spread over separate data centers. A copy that stops is
+  taken out of rotation and replaced, and the others carry its traffic.
+- **Workers** run everything that outlives a request: compiling your workspace, agent
+  answers, automations, data pipelines, schedules and monitor scans. Each job is a durable
+  entry in a queue, so a worker that stops hands its jobs back and another one carries on.
 
-- **Asking questions and viewing answers** — the chat experience and your results.
-- **Opening past conversations** — your full history, any time.
-- **Browsing** agents, automations, apps, and the semantic model.
-- **Running queries** against your connected warehouse.
-- **Charts you've already viewed**, query results, and saved files.
-- **Sign-in, settings, members, and API keys.**
+Your workspace itself is not on any of these servers. It is your Git repository, compiled
+into a revision stored in Oxygen's database, so a server that restarts has nothing to
+rebuild.
 
-<Check>
-If you're using Oxygen day-to-day to explore data, you are on the always-available path. A deploy or restart does not interrupt it.
-</Check>
+## During a deploy
 
-## Briefly pauses during a restart
+Deploys of Oxygen roll out one copy at a time. A new copy starts and is checked before an
+old one is retired, and a retiring copy stops taking new requests and finishes the ones it
+has first. Schema changes are made so that the old and new versions both work against
+them, so a deploy never needs downtime.
 
-These are handled by the **developer environment** (Oxygen Nexus) — a single dedicated instance that owns your project's working files and runs new computations:
+| You're doing… | During a deploy |
+| --- | --- |
+| Asking questions, chatting, viewing answers | Works normally |
+| Opening past conversations, dashboards and custom apps | Works normally |
+| Running queries against your warehouse | Works normally |
+| Pushing to your repository | Compiles as usual; a push during a deploy is compiled when a worker takes it |
+| A long answer streaming at the moment its server retires | The stream reconnects to another server and carries on |
+| An agent answer or automation running at that moment | Picked up by another worker shortly after; an automation resumes at the step it was on |
 
-- **Editing project files** and **Git** actions (commit, branch, push, pull).
-- **Compiling and publishing** changes you've made.
-- **Running a _new_ analysis.**
+## When something is unavailable
 
-When the developer environment restarts — during a deploy or maintenance — these pause for a few seconds. The app shows a calm notice rather than an error:
-
-> **Oxygen Nexus is temporarily unavailable.** File editing, Git, and live app runs are paused right now. Chat and your saved data keep working.
-
-The action resumes automatically once the environment is back; you can also retry. Nothing is lost.
-
-<Note>
-A new computation needs the developer environment because it runs against your project's live files. Everything that only **reads** already-saved data stays on the always-available fleet — which is why you can keep viewing conversations, dashboards, and results throughout.
-</Note>
+| If this is unavailable | What happens |
+| --- | --- |
+| One server or one worker | Nothing you would notice. Others take its traffic and its jobs |
+| Every worker at once | Pages, chat history and dashboards keep working; new agent answers and other background work wait in the queue and run when workers return |
+| A data center | Oxygen's database switches to its standby automatically, in about a minute; requests can fail until it has. The copies in the other data centers keep answering, with less capacity until that data center is back |
+| Your Git provider | Your workspace keeps serving its last compiled revision; new pushes compile once it is back |
+| A push that fails to compile | Your workspace keeps serving its last good revision while you fix it |
+| Your AI model provider | Agent answers fail after a few retries; everything else keeps working |
+| Your warehouse | Queries against it fail; pages and apps that don't need it keep working |
 
 ## Your data is never at risk
 
-The source of truth for your project is your **Git repository** plus Oxygen's managed **database and object storage** — all durable and backed up. The developer environment's local copy is only a fast-access cache: if it restarts, it rebuilds itself from Git. A restart can never lose committed work.
+The source of truth for your workspace is your **Git repository**. Oxygen's database is
+replicated across data centers and backed up continuously, with copies kept in a second
+region, and stored files and app builds are versioned. None of the servers that run
+Oxygen holds the only copy of your work, so one that restarts, or is replaced, loses
+nothing.
 
-## What you'll see during a deploy or restart
+Your agreement with Oxygen states the availability commitments that apply to you.
 
-| You're doing… | During a developer-environment restart |
-| --- | --- |
-| Chatting, viewing answers, opening past threads | Works normally |
-| Viewing dashboards and saved results | Works normally |
-| Running warehouse queries | Works normally |
-| Editing files / Git / publishing | Calm "temporarily unavailable" notice → resumes |
-| Running a new analysis or refreshing app data | "Restarting, will run once it's back" → resumes |
+Running Oxygen yourself? [Scaling and limits](/guide/manage/scaling#running-oxygen-yourself)
+covers sizing the database connections, running behind a connection pooler, and the
+settings that bound each server.
 
-Deploys are rolling: the serving fleet stays up the whole time, and the developer environment restarts briefly at the end.
-
-## Deploying Oxygen for high availability
-
-<Info>
-This section is for teams running **self-managed or Enterprise** Oxygen. On Oxygen Cloud, this is handled for you.
-</Info>
-
-Oxygen separates into independently-scaled roles so you can make the high-traffic path redundant:
-
-- **Serving fleet** — stateless replicas that handle all the always-available work above. Run **two or more** behind a load balancer and scale them with traffic; any replica can serve any request, so losing one is harmless.
-- **Developer environment** — a single instance that owns the working files and runs computations. It recovers by restarting and re-cloning from Git (its disk is a cache, not the source of truth). Keep its restarts short; the serving fleet keeps the product up while it does.
-- **Workers** — background processors (compiles, schedules, monitors) that scale independently of the serving fleet.
-
-This is the same split that lets cloud platforms keep a deployed app online while a build runs separately: the part everyone uses is replicated and elastic, and the single build/edit environment is isolated so its restarts don't take the product down.
-
-<Card title="Need help sizing or deploying for HA?" href="https://oxygen-hq.com/contact">
-Talk to us about a high-availability deployment for your team.
+<Card title="Questions about availability?" href="https://oxygen-hq.com/contact">
+Talk to us about your organization's requirements.
 </Card>

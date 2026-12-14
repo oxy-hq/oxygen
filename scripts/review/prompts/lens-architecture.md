@@ -12,5 +12,7 @@ Check:
 - A new crate that should have been a module, or the reverse (the litmus test in
   backend-architecture.md).
 - A dependency or feature change without `crates/workspace-hack` updated (`just hakari`).
-- A function over about 60 lines or a file over about 400 lines added by this PR, where
-  splitting it is straightforward.
+- A function this PR adds or grows past the measured shape limits (cognitive or cyclomatic
+  complexity over 15, more than 5 parameters), or a file past 600 lines of code, where
+  splitting it is straightforward. A line count per function is not a rule
+  (backend-architecture.md, "Function & File Size"); `just metrics` is the check.

@@ -92,6 +92,18 @@ fn raise_fd_limit() {
 #[cfg(not(unix))]
 fn raise_fd_limit() {}
 
+/// What has to hold before the CLI dispatches, whichever command runs.
+fn prepare_process(command: Option<&str>, role: Option<&str>) {
+    // Give the server enough file-descriptor headroom before it binds
+    // listeners / boots the embedded Postgres — macOS defaults to a
+    // soft NOFILE of 256, which busy instances exhaust (EMFILE).
+    raise_fd_limit();
+
+    // Before the dispatch, so the command's first database connection already
+    // carries the session's name.
+    oxy_server::db_session::install(command, role);
+}
+
 fn main() {
     dotenv().ok();
     let _sentry_guard = sentry_config::init_sentry(oxy_server::BUILD_SHA);
@@ -206,10 +218,7 @@ fn main() {
             );
         }
 
-        // Give the server enough file-descriptor headroom before it binds
-        // listeners / boots the embedded Postgres — macOS defaults to a
-        // soft NOFILE of 256, which busy instances exhaust (EMFILE).
-        raise_fd_limit();
+        prepare_process(command, role);
 
         let exit_code = match oxy_cli_shim::run(
             cli_owners(),

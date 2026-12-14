@@ -1,0 +1,139 @@
+---
+title: Platform architecture
+sidebarTitle: Architecture
+description: How Oxygen Cloud is put together, where each kind of your data is stored, how organizations are kept apart, and the limits that keep the service fair to everyone on it.
+type: concept
+audience: admin
+tier: standard
+---
+
+Oxygen Cloud is one managed service that every organization shares, run by Oxygen on
+Amazon Web Services in the United States. This page explains what runs where, where each
+kind of your data ends up, what keeps one organization's data and traffic away from
+another's, and what happens when a piece is unavailable. It is written for the person who
+has to answer "where does our data go?" for their team.
+
+## At a glance
+
+```mermaid
+flowchart LR
+  you["Your team<br/>browser · oxyc · CI · webhooks"]
+  git["Your Git repository"]
+
+  subgraph cloud["Oxygen Cloud"]
+    serving["Serving fleet<br/>every page and API call"]
+    workers["Workers<br/>compiles, schedules, agent runs, pipelines"]
+    db[("Oxygen database<br/>accounts, settings,<br/>compiled workspace, chat history")]
+    airhouse[("Airhouse<br/>your workspace's data")]
+    appdb[("App database<br/>one per organization")]
+    files[("File storage<br/>one area per app")]
+  end
+
+  wh[("Your warehouses<br/>read-only")]
+  ai["AI model provider<br/>with your key"]
+
+  you --> serving
+  git -- "push" --> workers
+  serving -- "queues work" --> workers
+  serving & workers --> db & airhouse & appdb & files
+  serving & workers --> wh
+  serving & workers --> ai
+```
+
+## The pieces
+
+| Piece | What it does | What it keeps |
+| --- | --- | --- |
+| **Serving fleet** | Answers every page load, API call and chat stream. Several identical copies run at once, normally spread over separate data centers (availability zones); any copy can answer any request | Nothing. A copy can be replaced at any moment without losing work |
+| **Workers** | Run everything that outlives a request: compiling your workspace, scheduled automations and functions, agent runs, data pipelines, monitor scans | Nothing. Each job is a durable entry in a queue, so a worker that restarts hands its jobs back to the others |
+| **Your Git repository** | The source of truth for your workspace: agents, semantic model, automations, apps' configuration | Your files, in your repository |
+| **Oxygen database** | Holds what the product needs to run your organization | Members, roles and settings; the compiled form of your workspace; conversations, answers and the results shown in them; documents and app records the platform manages for you |
+| **Airhouse** | The warehouse Oxygen manages for your workspace | Facts and history your apps and pipelines record |
+| **App database** | A transactional database set aside for your organization | Records your custom apps create and edit |
+| **File storage** | Files your custom apps store | One storage area per app |
+| **Your warehouses** | Snowflake, BigQuery, Postgres, ClickHouse and the others you connect | Your data stays there. Oxygen reads it; it writes only where an app is explicitly allowed to |
+| **AI model provider** | Writes the answers agents give | Oxygen sends it what the agent needs, using the key stored in your workspace's [secrets](/guide/manage/secrets) |
+
+## From a push to a served workspace
+
+1. You push to your repository's default branch.
+2. A worker compiles the workspace: it reads your files once, checks them, and stores the
+   result as a new **revision** in the Oxygen database.
+3. Every request from then on reads that compiled revision. No server reads your files on
+   the way.
+
+Two things follow. If a push fails to compile, your workspace keeps serving its last good
+revision while you fix it. And if your Git provider is unreachable, nothing you already
+published stops working; only new pushes wait.
+
+## Where your data lives
+
+| Your data | Where it is stored | Who can reach it |
+| --- | --- | --- |
+| Tables in your warehouse | Your warehouse | Oxygen reads with the credential you gave it; queries return to the person who asked |
+| Facts an app or pipeline records | Your workspace's Airhouse, in a schema per app | Your workspace, and only the app that owns the schema can write to it |
+| Records an app edits | Your organization's app database, in a schema per app | The app that owns the schema |
+| Files an app stores | That app's storage area | That app |
+| Questions, answers and settings | The Oxygen database | Your organization, by [role](/guide/manage/permissions) |
+| Secrets and API keys | The Oxygen database, encrypted | Used by the server on your behalf |
+
+## How organizations are kept apart
+
+The service is shared, so separation is enforced on every request rather than by giving
+each organization its own servers.
+
+- **Every request is authorized.** Membership, workspace role and app access are checked
+  on each request. A removed member or a revoked grant is refused data straight away, on
+  every copy of the server; an app's page itself can still open for up to a minute.
+- **Your stored data is separated by design.** Each workspace has its own Airhouse
+  catalog, each organization its own app database, and each app its own storage area and
+  schemas. An app cannot name another app's schema.
+- **App code runs in a sandbox.** An [Oxy Function](/guide/build/sdk/functions) runs in a
+  fresh, isolated JavaScript sandbox for each call, with a memory cap, and can use only
+  the capabilities its manifest declares. Anything undeclared is refused before a
+  connection is opened.
+- **Outbound calls from apps go to the public internet only.** `ctx.fetch` refuses
+  private and internal network addresses (loopback, private ranges, link-local, the
+  shared carrier range `100.64.0.0/10`, multicast and reserved ranges), follows no
+  redirects, and stops after 60 seconds or 10 MiB.
+- **Oxygen staff access is visible and can be turned off.** See
+  [Oxygen staff access](/guide/manage/permissions#oxygen-staff-access).
+
+## Limits that keep the service fair
+
+Because everyone shares the service, a few limits stop one burst of traffic, one runaway
+query or one misbehaving app from slowing down everyone else. When you hit one, you get a
+clear, retryable answer rather than a slow failure. [Scaling and limits](/guide/manage/scaling)
+lists them: how busy servers answer (`503` with `Retry-After`), the limits on Oxy Functions
+and webhooks, query result sizes, and how long records are kept. Two more:
+
+| Limit | Value | What you see |
+| --- | --- | --- |
+| API request time | 60 seconds | `408`. Long work, such as an agent answering a question, streams its progress or runs in the background instead |
+| App publishes | 120 an hour per organization and publisher | `429` |
+
+## When something is unavailable
+
+| If this is down | What happens |
+| --- | --- |
+| One server or one worker | Nothing you would notice. Others take its traffic and its jobs |
+| One data center | The Oxygen database fails over to its standby automatically, in about a minute; requests can fail until it has. The copies of the service in the other data centers keep answering, with less capacity until that data center is back |
+| Your Git provider | Your workspace keeps serving its last compiled revision; new pushes wait |
+| Your AI model provider | Agent answers fail after a few retries; everything else keeps working |
+| Your warehouse | Queries against it fail; pages and apps that don't need it keep working |
+
+Deploys of Oxygen itself are rolling, so the service stays up while a new version goes
+out. [High availability](/guide/manage/high-availability) covers what you see during one.
+
+## Backups
+
+The Oxygen database and the Airhouse catalog are backed up continuously, so they can be
+restored to a point in time, and backup copies are kept in a second AWS region. App
+builds, app files and Airhouse data are versioned, so an overwritten or deleted object can
+be recovered for a period afterwards. Your Git repository is the copy of your workspace
+that matters most: anything compiled from it can be compiled again. Your agreement with
+Oxygen states the availability and recovery commitments that apply to you.
+
+<Card title="Questions about security or data handling?" href="https://oxygen-hq.com/contact">
+Talk to us about your organization's review.
+</Card>

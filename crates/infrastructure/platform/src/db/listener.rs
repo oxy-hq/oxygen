@@ -116,7 +116,12 @@ fn password_factory(url: &str, var: &str) -> Result<ListenerConnectFactory, OxyE
         OxyError::Database(format!("listener factory: invalid {var}: {e}"))
     })?;
     Ok(Arc::new(move || {
-        let config = config.clone();
+        let mut config = config.clone();
+        // Read per connect, not once here: the factory can be built before
+        // `main` names the process.
+        if let Some(name) = super::session_name::listener_application_name() {
+            config.application_name(name);
+        }
         Box::pin(async move { Ok(config) })
     }))
 }
@@ -143,7 +148,11 @@ fn iam_factory(config: IamConfig) -> ListenerConnectFactory {
             let token = generate_auth_token(&config)
                 .await
                 .map_err(|e| format!("IAM token mint: {e}"))?;
-            Ok(build_iam_config(&config, &token))
+            let mut pg = build_iam_config(&config, &token);
+            if let Some(name) = super::session_name::listener_application_name() {
+                pg.application_name(name);
+            }
+            Ok(pg)
         })
     })
 }

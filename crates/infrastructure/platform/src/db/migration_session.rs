@@ -39,6 +39,7 @@ use super::auth_mode::{DatabaseAuthMode, IamConfig};
 use super::client::build_pg_connect_options;
 use super::direct::{Direct, DirectEndpoint, iam_at};
 use super::iam::generate_auth_token;
+use super::session_name::MIGRATION_APPLICATION_NAME;
 
 /// Enough for the advisory-lock holder, the migrator's own transaction and one
 /// pinned `CONCURRENTLY` session, with room to spare. The migrators run one
@@ -75,9 +76,12 @@ impl MigrationSessionSettings {
             .collect()
     }
 
-    /// `options`, a control-plane session's, as a migration session's.
+    /// `options`, a control-plane session's, as a migration session's: these
+    /// settings, and the migration sessions' own name in place of the pool's.
     fn apply(self, options: PgConnectOptions) -> PgConnectOptions {
-        options.options(self.startup_options())
+        options
+            .options(self.startup_options())
+            .application_name(MIGRATION_APPLICATION_NAME)
     }
 }
 

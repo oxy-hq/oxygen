@@ -187,6 +187,9 @@ pub use custom_apps_seams::{
 };
 /// The cameras sink's adapter onto the world-model live feed.
 mod camera_live_feed;
+/// Names the process's Postgres sessions; `main` calls it before the CLI
+/// dispatches.
+pub mod db_session;
 // `pub` for the demo seed (`dev::seed`, decompose SD): the surfaces'
 // integration tests build their fixtures on it.
 #[cfg(feature = "dev-tools")]

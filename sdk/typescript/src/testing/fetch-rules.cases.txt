@@ -1,0 +1,69 @@
+# One table, two implementations. Each line is a verdict and an IP literal:
+# what the host's `is_public_ip` (crates/kernel/http/src/public_only.rs) and
+# this SDK's `isSafeOutbound` (fetch-rules.ts) must both say about it. The
+# Rust unit tests and fetch-rules.test.ts each read this file, so a range one
+# side adds and the other forgets fails that side's tests. Add the address and
+# its nearest public neighbour here when either side learns a new range.
+
+# Loopback, unspecified, private, link-local, broadcast, documentation.
+refused 127.0.0.1
+refused 0.0.0.0
+refused 10.1.2.3
+refused 172.16.0.1
+refused 172.31.255.255
+refused 192.168.1.1
+refused 169.254.169.254
+refused 255.255.255.255
+refused 192.0.2.1
+refused 198.51.100.7
+refused 203.0.113.9
+public 8.8.8.8
+public 172.32.0.1
+public 93.184.216.34
+
+# "This network", 0.0.0.0/8.
+refused 0.1.2.3
+public 1.1.1.1
+
+# Shared address space, 100.64.0.0/10: carrier NAT, a cloud VPC, the tailnet.
+refused 100.64.0.1
+refused 100.100.100.100
+refused 100.127.255.254
+public 100.63.255.255
+public 100.128.0.1
+
+# IETF protocol assignments, 192.0.0.0/24.
+refused 192.0.0.8
+public 192.0.1.1
+
+# Benchmarking, 198.18.0.0/15.
+refused 198.18.0.1
+refused 198.19.255.254
+public 198.17.255.255
+public 198.20.0.1
+
+# Multicast and reserved, 224.0.0.0/3.
+refused 224.0.0.1
+refused 239.255.255.250
+refused 240.0.0.1
+public 223.255.255.254
+
+# IPv6: loopback, unspecified, link-local, unique-local, multicast.
+refused ::1
+refused ::
+refused fe80::1
+refused fd12:3456::1
+refused ff02::1
+refused ff0e::1
+public 2606:4700::1111
+public 2606:4700:4700::1111
+
+# A v4 address inside a v6 one is judged as the v4: mapped, NAT64, compatible.
+refused ::ffff:169.254.169.254
+refused ::ffff:10.0.0.5
+refused ::ffff:100.64.0.1
+refused 64:ff9b::169.254.169.254
+refused 64:ff9b::100.64.0.1
+refused ::10.0.0.5
+public ::ffff:8.8.8.8
+public 64:ff9b::8.8.8.8

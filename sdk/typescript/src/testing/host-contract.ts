@@ -416,11 +416,13 @@ export const ABSENT_GLOBALS = [
  * `is_safe_outbound` on the server, the first-layer check every `ctx.fetch`
  * URL meets before anything is sent: the scheme, the host names refused by
  * name, and the suffixes an internal name ends with. The IP rules (loopback,
- * unspecified, private, link-local, broadcast, documentation, v4-mapped and
- * embedded v6) are code, in `fetch-rules.ts`. What no unit test can reproduce
- * is the second layer — a public name that RESOLVES to a private address is
- * caught at connect time by `PublicOnlyDnsResolver` — so the context does not
- * pretend to.
+ * unspecified, private, link-local, broadcast, documentation, the shared
+ * address space `100.64.0.0/10` and the other special-purpose ranges,
+ * multicast, v4-mapped and embedded v6) are code, in `fetch-rules.ts`, held to
+ * the host by the table both sides test against (`fetch-rules.cases.txt`).
+ * What no unit test can reproduce is the second layer — a public name that
+ * RESOLVES to a private address is caught at connect time by
+ * `PublicOnlyDnsResolver` — so the context does not pretend to.
  */
 export const FETCH_RULES = {
   scheme: "https",

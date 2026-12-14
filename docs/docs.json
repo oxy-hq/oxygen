@@ -238,6 +238,7 @@
               "manage/api-keys",
               "manage/usage-limits",
               "manage/high-availability",
+              "manage/architecture",
               "manage/scaling",
               "manage/support"
             ]

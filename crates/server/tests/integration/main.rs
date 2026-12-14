@@ -31,6 +31,9 @@ mod operating_graph_fixture;
 
 // The decision engine in V8: the isolate is one surface's, the executor another's.
 mod decision_radish_isolate;
+// The Postgres session guards against a real server: the pool `main` installs
+// them on, and the migration pool `run_database_migrations` opens.
+mod db_session_names;
 // Notifications driven through a custom app: the console's "Test notifications"
 // (`oxy-api-custom-apps`, reading the catalogue through the port the
 // notifications surface implements) and a notification's function action (the

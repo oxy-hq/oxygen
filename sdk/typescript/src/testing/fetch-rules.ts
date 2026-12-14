@@ -2,7 +2,9 @@
 // first-layer check every `ctx.fetch` URL meets before anything is sent. The
 // names and suffixes come from `FETCH_RULES` in the contract, which the Rust
 // drift test holds to the host; the IP arithmetic below follows the Rust
-// line by line and is pinned by `fetch-rules.test.ts`.
+// line by line. `fetch-rules.cases.txt` is the table both sides are tested
+// against: the Rust unit tests and `fetch-rules.test.ts` each read it, so a
+// range one side adds and the other forgets fails that side's tests.
 //
 // What this cannot do, because no unit test can: the host's second layer
 // resolves the name and refuses a public name that points at a private
@@ -76,7 +78,7 @@ function parseV6(s: string): number[] | null {
   return [...h, ...new Array<number>(fill).fill(0), ...t];
 }
 
-/** `is_public_ip` in `host.rs`. */
+/** `is_public_ip` on the server. */
 export function isPublicIp(ip: Ip): boolean {
   const canonical = "v6" in ip ? (mappedV4(ip.v6) ?? ip) : ip;
   if ("v4" in canonical) return isPublicV4(canonical.v4);
@@ -90,20 +92,48 @@ export function isPublicIp(ip: Ip): boolean {
   const first = seg[0];
   const linkLocal = (first & 0xffc0) === 0xfe80;
   const uniqueLocal = (first & 0xfe00) === 0xfc00;
-  return !linkLocal && !uniqueLocal;
+  const multicast = (first & 0xff00) === 0xff00;
+  return !linkLocal && !uniqueLocal && !multicast;
 }
 
-function isPublicV4([a, b, c, d]: [number, number, number, number]): boolean {
-  if (a === 127) return false; // loopback
-  if (a === 0 && b === 0 && c === 0 && d === 0) return false; // unspecified
-  const isPrivate = a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
-  const linkLocal = a === 169 && b === 254;
-  const broadcast = a === 255 && b === 255 && c === 255 && d === 255;
-  const documentation =
+type V4 = [number, number, number, number];
+
+function isPublicV4(v4: V4): boolean {
+  return !isLocalV4(v4) && !isDocumentationV4(v4) && !isSpecialPurposeV4(v4);
+}
+
+/** std's `is_loopback`, `is_unspecified`, `is_private`, `is_link_local` and `is_broadcast`. */
+function isLocalV4([a, b, c, d]: V4): boolean {
+  if (a === 127) return true; // loopback
+  if (a === 0 && b === 0 && c === 0 && d === 0) return true; // unspecified
+  if (isPrivateV4(a, b)) return true;
+  if (a === 169 && b === 254) return true; // link-local
+  return a === 255 && b === 255 && c === 255 && d === 255; // broadcast
+}
+
+function isPrivateV4(a: number, b: number): boolean {
+  return a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+function isDocumentationV4([a, b, c]: V4): boolean {
+  return (
     (a === 192 && b === 0 && c === 2) ||
     (a === 198 && b === 51 && c === 100) ||
-    (a === 203 && b === 0 && c === 113);
-  return !isPrivate && !linkLocal && !broadcast && !documentation;
+    (a === 203 && b === 0 && c === 113)
+  );
+}
+
+/**
+ * `is_special_purpose_v4`: the ranges no public service lives in that the
+ * checks above let through. The one that matters is the shared address space:
+ * a cloud provider hands it out inside a VPC, so it reaches an internal host.
+ */
+function isSpecialPurposeV4([a, b, c]: V4): boolean {
+  if (a === 0) return true; // 0.0.0.0/8, "this network"
+  if (a === 100 && (b & 0xc0) === 64) return true; // 100.64.0.0/10, shared address space
+  if (a === 192 && b === 0 && c === 0) return true; // 192.0.0.0/24, protocol assignments
+  if (a === 198 && (b & 0xfe) === 18) return true; // 198.18.0.0/15, benchmarking
+  return a >= 224; // 224.0.0.0/3, multicast and reserved
 }
 
 /** `to_canonical()`: an IPv4-mapped address (`::ffff:a.b.c.d`) as its v4. */

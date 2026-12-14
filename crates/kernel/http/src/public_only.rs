@@ -78,7 +78,11 @@ pub fn is_public_ip(ip: &IpAddr) -> bool {
     }
     match ip {
         IpAddr::V4(v4) => {
-            !v4.is_private() && !v4.is_link_local() && !v4.is_broadcast() && !v4.is_documentation()
+            !v4.is_private()
+                && !v4.is_link_local()
+                && !v4.is_broadcast()
+                && !v4.is_documentation()
+                && !is_special_purpose_v4(&v4)
         }
         IpAddr::V6(v6) => {
             // NAT64 (`64:ff9b::/96`) and IPv4-compatible (`::/96`) addresses
@@ -94,9 +98,33 @@ pub fn is_public_ip(ip: &IpAddr) -> bool {
             let seg = v6.segments()[0];
             let link_local = (seg & 0xffc0) == 0xfe80;
             let unique_local = (seg & 0xfe00) == 0xfc00;
-            !link_local && !unique_local
+            !link_local && !unique_local && !v6.is_multicast()
         }
     }
+}
+
+/// The IPv4 ranges the standard library's stable predicates leave out, none of
+/// which is a destination on the public internet (the IANA special-purpose
+/// registry). `Ipv4Addr::is_shared` and its neighbours would say the same but
+/// are unstable.
+///
+/// The one that matters most here is `100.64.0.0/10`, the shared address space
+/// (RFC 6598): it is what a carrier-grade NAT hands out, and so what the
+/// company tailnet and some cluster pod networks are numbered from. An address
+/// in it is private in every way that counts for this check, and
+/// `is_private()` does not cover it.
+fn is_special_purpose_v4(v4: &std::net::Ipv4Addr) -> bool {
+    let [a, b, c, _] = v4.octets();
+    // 0.0.0.0/8, "this network": Linux routes it, and to this host.
+    a == 0
+        // 100.64.0.0/10, shared address space (carrier-grade NAT, tailnets).
+        || (a == 100 && (b & 0xc0) == 64)
+        // 192.0.0.0/24, IETF protocol assignments.
+        || (a == 192 && b == 0 && c == 0)
+        // 198.18.0.0/15, benchmarking between networks under test.
+        || (a == 198 && (b & 0xfe) == 18)
+        // 224.0.0.0/4 multicast and 240.0.0.0/4 reserved.
+        || a >= 224
 }
 
 /// Extract the IPv4 address embedded in an IPv4-compatible (`::/96`) or NAT64
@@ -189,6 +217,91 @@ mod tests {
         assert!(!is_safe_outbound(&url("https://10.0.0.5/")));
         assert!(!is_safe_outbound(&url("https://192.168.1.1/")));
         assert!(!is_safe_outbound(&url("https://[::1]/")));
+    }
+
+    /// The ranges `Ipv4Addr::is_private` does not cover and that are still
+    /// not the public internet. `100.64.0.0/10` is the one with something
+    /// behind it: the tailnet, and a pod network numbered from it.
+    #[test]
+    fn rejects_special_purpose_ranges_the_std_predicates_miss() {
+        for internal in [
+            "100.64.0.1",
+            "100.100.100.100",
+            "100.127.255.254",
+            "0.1.2.3",
+            "192.0.0.8",
+            "198.18.0.1",
+            "198.19.255.254",
+            "224.0.0.1",
+            "239.255.255.250",
+            "240.0.0.1",
+            "ff02::1",
+            // The same v4 addresses through the v6 forms `is_public_ip` unfolds.
+            "::ffff:100.64.0.1",
+            "64:ff9b::100.64.0.1",
+        ] {
+            let ip: IpAddr = internal.parse().unwrap();
+            assert!(!is_public_ip(&ip), "{internal} must not be public");
+        }
+        assert!(!is_safe_outbound(&url("https://100.64.0.1/")));
+    }
+
+    /// `@oxy-hq/sdk/testing` keeps a TypeScript copy of [`is_public_ip`] so an
+    /// app's unit test refuses what production refuses. Both sides are tested
+    /// against this one table (`fetch-rules.test.ts` reads it too), so a range
+    /// added here and forgotten there fails the SDK's tests, and the reverse
+    /// fails this one. The text scan in `sdk_testing_drift.rs` compares the
+    /// names and suffixes only; it cannot see arithmetic.
+    #[test]
+    fn agrees_with_the_sdk_test_context_on_every_shared_address() {
+        const CASES: &str =
+            include_str!("../../../../sdk/typescript/src/testing/fetch-rules.cases.txt");
+        let mut checked = 0;
+        for line in CASES.lines().map(str::trim) {
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let (verdict, address) = line.split_once(' ').expect("`<verdict> <address>`");
+            let public = match verdict {
+                "public" => true,
+                "refused" => false,
+                other => panic!("unknown verdict `{other}` in fetch-rules.cases.txt"),
+            };
+            let ip: IpAddr = address.parse().expect("an IP literal");
+            assert_eq!(is_public_ip(&ip), public, "{verdict} {address}");
+            let host = if ip.is_ipv6() {
+                format!("[{address}]")
+            } else {
+                address.to_string()
+            };
+            assert_eq!(
+                is_safe_outbound(&url(&format!("https://{host}/"))),
+                public,
+                "{verdict} {address}, as a URL"
+            );
+            checked += 1;
+        }
+        assert!(checked > 40, "read only {checked} cases: the table broke");
+    }
+
+    /// The edges of each range, from outside: a mask one bit too wide would
+    /// refuse real hosts.
+    #[test]
+    fn keeps_the_public_neighbours_of_each_special_range() {
+        for public in [
+            "100.63.255.255",
+            "100.128.0.1",
+            "1.1.1.1",
+            "192.0.1.1",
+            "198.17.255.255",
+            "198.20.0.1",
+            "223.255.255.254",
+            "8.8.8.8",
+            "2606:4700:4700::1111",
+        ] {
+            let ip: IpAddr = public.parse().unwrap();
+            assert!(is_public_ip(&ip), "{public} is public");
+        }
     }
 
     #[test]

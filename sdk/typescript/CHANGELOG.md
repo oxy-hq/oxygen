@@ -18,6 +18,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`createTestContext` refuses the `ctx.fetch` addresses the host now refuses.** The host's
+  public-address check gained the shared address space `100.64.0.0/10` (what a cloud VPC and
+  a tailnet hand out), `0.0.0.0/8`, `192.0.0.0/24`, `198.18.0.0/15`, `224.0.0.0/3` and IPv6
+  multicast. The test context's copy of that check did not have them, so a unit test calling
+  one of those addresses passed and the same call was refused in production. Both sides are
+  now tested against one table of addresses (`fetch-rules.cases.txt`).
+
 - **`@oxy-hq/sdk/decision` types match what a decision run sends.** A goal or constraint side
   that could not be computed arrives as `null`, so `DecisionScore.value` and each violation's
   `lhs`, `rhs` and `margin` (`DecisionViolation`) are `number | null`, as are a metric's `mean`
