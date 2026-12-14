@@ -104,7 +104,11 @@ impl InputSource for Noise {
     }
 }
 
-fn input<'a>(spec: &'a DecisionSpec, module: &'a mut Knob, entities: &[&str]) -> RunInput<'a> {
+fn input<'a>(
+    spec: &'a DecisionSpec,
+    module: &'a mut dyn Module,
+    entities: &[&str],
+) -> RunInput<'a> {
     let mut state = Frame::new(entities.len());
     state.insert("level", vec![5.0; entities.len()]).unwrap();
     RunInput {

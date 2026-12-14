@@ -278,8 +278,9 @@ pub fn optimize(mut input: RunInput, keep_detail: bool) -> Result<OptimizeResult
     let prep = prepare::prepare(&input)?;
     prepare::check_grid(spec, &prep.space)?;
     let levels = per_entity::levels(&input, &prep)?;
-    // Its contributions, plus live and the chosen vector on the holdout scenarios.
-    let per_entity_runs = levels.as_ref().map_or(0, |l| l.width() as u64 + 2);
+    // Its contributions, the chosen vector simulated (DE-19), plus live and the chosen
+    // vector on the holdout scenarios.
+    let per_entity_runs = levels.as_ref().map_or(0, |l| l.width() as u64 + 3);
     prepare::check_budget(
         &input,
         prepare::optimize_candidates(spec, &prep.space, keep_detail)

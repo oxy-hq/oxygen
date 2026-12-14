@@ -174,9 +174,10 @@ export interface EdgeUsed {
  * `optimize`'s per-entity suggestion (`sensitivity.per_entity`), for a decision
  * with `per_entity` parameters: one row per entity and parameter, its live value
  * beside the suggested one, chosen by coordinate ascent over each entity's own
- * levels. `score`, `metrics` and the holdout `vs_baseline` are over every entity
- * (absent for a caller narrowed away from any). A quantile goal or a constraint
- * over totals makes the result a local optimum, never worse than live.
+ * levels. `score`, `metrics`, `predicted`, `additivity_gap` and the holdout
+ * `vs_baseline` are over every entity (absent for a caller narrowed away from
+ * any). A quantile goal or a constraint over totals makes the result a local
+ * optimum, never worse than live by `predicted`.
  */
 export interface DecisionPerEntitySuggestion {
   method: "coordinate_ascent";
@@ -187,8 +188,20 @@ export interface DecisionPerEntitySuggestion {
     live: ParameterValue | null;
     suggested: ParameterValue | null;
   }[];
+  /** The suggested vector simulated on the search's scenarios. */
   score?: unknown;
   metrics?: Record<string, DecisionMetricSummary>;
+  /**
+   * The score the ascent ranked by: each entity's contribution summed, which
+   * assumes entities add up.
+   */
+  predicted?: unknown;
+  /**
+   * `score` minus `predicted` in the goal's value: about zero when entities add
+   * up; a gap means the module couples them (a shared budget, say), so the
+   * ranking held for the prediction only. `null` when either has no value.
+   */
+  additivity_gap?: number | null;
   vs_baseline?: unknown[];
   passes: number;
   converged: boolean;

@@ -6,6 +6,10 @@
 //! levels once ([`Contributions`]) and this module chooses the combination by arithmetic:
 //! the joint space is `levels^entities`, the work `entities × levels`.
 //!
+//! That additivity is an assumption a coded policy can break (a budget shared across
+//! entities), so every score here is a prediction. The run simulates the chosen vector
+//! whole and reports that, with the gap to the prediction (DE-19).
+//!
 //! **Coordinate ascent** from live: for each entity in turn, the level that most improves
 //! the joint goal with every other entity fixed, until a pass changes nothing (at most
 //! [`MAX_PASSES`]). Each move must be strictly better by [`rank`], so it never ends worse

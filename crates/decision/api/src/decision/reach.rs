@@ -435,9 +435,16 @@ const SENSITIVITY_AGGREGATES: [&str; 3] = ["parameters", "edges", "causal_floor_
 /// `negative_draws_partial` says only whether that count is known).
 const NOTE_AGGREGATES: [&str; 3] = ["regressors", "negative_draws", "negative_draws_partial"];
 
-/// The per-entity suggestion's totals over every entity; its `rows` are scoped
-/// ([`scope_sensitivity`]) and its `method`, `passes` and `converged` are not data.
-const PER_ENTITY_AGGREGATES: [&str; 3] = ["score", "metrics", "vs_baseline"];
+/// The per-entity suggestion's totals over every entity (the prediction and its gap to the
+/// simulation too, DE-19); its `rows` are scoped ([`scope_sensitivity`]) and its `method`,
+/// `passes` and `converged` are not data.
+const PER_ENTITY_AGGREGATES: [&str; 5] = [
+    "score",
+    "metrics",
+    "predicted",
+    "additivity_gap",
+    "vs_baseline",
+];
 
 /// A backtest's totals over every entity: withheld as `null`. Its `window` and
 /// `edges_used` are not data, and its `per_entity` rows are scoped ([`scope_backtest`]).

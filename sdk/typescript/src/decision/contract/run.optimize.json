@@ -315,6 +315,12 @@
           }
         }
       },
+      "predicted": {
+        "value": 12.5,
+        "feasible": true,
+        "violations": []
+      },
+      "additivity_gap": null,
       "vs_baseline": [
         {
           "metric": "lost",

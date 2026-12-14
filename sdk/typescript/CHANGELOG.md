@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A per-entity suggestion's `score` is the suggested vector simulated.**
+  `DecisionPerEntitySuggestion.score` and `metrics` come from simulating the suggested values
+  together on the search's scenarios, where they were the sum of each entity's contribution.
+  The sum the search ranked by is now `predicted`, and `additivity_gap` (`score` minus
+  `predicted`, `null` without both values) shows when the decision's module couples entities,
+  such as a budget shared across them. Both are withheld from a narrowed caller, as `score` is.
+
 ### Fixed
 
 - **`@oxy-hq/sdk/decision` types match what a decision run sends.** A goal or constraint side

@@ -1,7 +1,13 @@
 //! The per-entity search's simulation (design §1): each entity's levels around its own
 //! live value, every entity's contribution under each level, the ascent
-//! ([`crate::search::per_entity`]) and the chosen vector re-scored against live on the
-//! holdout scenarios.
+//! ([`crate::search::per_entity`]), the chosen vector simulated whole on the search's
+//! scenarios (DE-19), and re-scored against live on the holdout scenarios.
+//!
+//! The ascent ranks on a prediction: the sum of each entity's contribution, each measured
+//! beside the other entities at that simulation's level. That sum is the chosen vector's
+//! totals only while entities add up. A coded policy can couple them (a budget shared across
+//! entities), so the reported score is the chosen vector simulated, and the prediction
+//! stays beside it with the gap between the two.
 //!
 //! One simulation per level index `k`: every entity at its own `k`-th level (an entity
 //! with fewer levels at its live one), per-entity totals kept. So the cost is the most
@@ -27,15 +33,24 @@ pub struct PerEntityResult {
     /// One row per entity and searched parameter, the entity's live value beside the
     /// suggested one (equal where live stays best).
     pub rows: Vec<PerEntityChoice>,
-    /// The chosen vector on the search's scenarios.
+    /// The chosen vector simulated on the search's scenarios: its score (constraint
+    /// feasibility included) and metrics.
     pub score: Score,
     pub metrics: BTreeMap<String, MetricSummary>,
+    /// The score the ascent ranked by: the entities' contributions summed (DE-19).
+    pub predicted: Score,
+    /// `score` minus `predicted` in the goal's value; zero to rounding when entities add up,
+    /// so a gap says the module couples entities and the ascent's ranking (and its "never
+    /// worse than live") held for the prediction, not for the simulation. `None` when
+    /// either value is (an infeasible score has none).
+    pub additivity_gap: Option<f64>,
     /// The chosen vector minus live, paired on the holdout scenarios the ascent never saw;
     /// empty when wall time ran out first. Its tests, one per metric, are one family, so
     /// each carries its Holm-adjusted p-value in `p_adjusted` (DE-28).
     pub vs_baseline: Vec<MetricDiff>,
     /// Coordinate-ascent passes, and whether the last changed nothing. A quantile goal or
-    /// a constraint over totals makes the result a local optimum, never worse than live.
+    /// a constraint over totals makes the result a local optimum, never worse than live by
+    /// `predicted`.
     pub passes: usize,
     pub converged: bool,
 }
@@ -192,12 +207,19 @@ pub(super) fn search(
         live: levels.live.clone(),
     };
     let ascent = ascend(&contributions, &prep.goal);
+    let chosen = rows_at(levels, |e| ascent.choice[e]);
+    let Some(simulated) = simulate(input, prep, (&chosen, &scenarios), false, progress)? else {
+        return Ok(None);
+    };
+    let score = prep.goal.score(&simulated.totals);
     let vs_baseline = holdout(input, prep, levels, &ascent.choice, progress)?;
     let rows = choices(input, levels, &ascent.choice);
     Ok(Some(PerEntityResult {
         rows,
-        metrics: summarize(&ascent.totals, &spec.quantiles)?,
-        score: ascent.score,
+        metrics: summarize(&simulated.totals, &spec.quantiles)?,
+        additivity_gap: score.value.zip(ascent.score.value).map(|(s, p)| s - p),
+        score,
+        predicted: ascent.score,
         vs_baseline,
         passes: ascent.passes,
         converged: ascent.converged,

@@ -178,9 +178,10 @@ pub fn sensitivity(spec: &DecisionSpec, r: &OptimizeResult) -> Value {
 }
 
 /// The per-entity suggestion: its `rows` (one per entity and parameter, decoded as
-/// candidates are), and over every entity its `score`, `metrics` and holdout `vs_baseline`
-/// (aggregates, withheld from a narrowed caller), with the ascent's `passes` and whether
-/// it `converged`.
+/// candidates are), and over every entity its `score` and `metrics` (the chosen vector
+/// simulated), the `predicted` score the ascent ranked by and the `additivity_gap` between
+/// them (DE-19), and its holdout `vs_baseline` (aggregates, withheld from a narrowed
+/// caller), with the ascent's `passes` and whether it `converged`.
 fn per_entity_json(spec: &DecisionSpec, pe: &PerEntityResult) -> Value {
     let decoded = |p: &str, v: f64| {
         let one = oxy_decision::Candidate::from([(p.to_string(), v)]);
@@ -202,6 +203,8 @@ fn per_entity_json(spec: &DecisionSpec, pe: &PerEntityResult) -> Value {
         "rows": rows,
         "score": score_json(&pe.score),
         "metrics": metrics_json(&pe.metrics),
+        "predicted": score_json(&pe.predicted),
+        "additivity_gap": pe.additivity_gap,
         "vs_baseline": pe.vs_baseline.iter().map(diff_json).collect::<Vec<_>>(),
         "passes": pe.passes,
         "converged": pe.converged,

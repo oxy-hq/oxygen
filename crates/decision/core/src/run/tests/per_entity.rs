@@ -65,7 +65,8 @@ fn levels_follow_each_entitys_live_value_and_overrides_fix_them() -> Result<(), 
     Ok(())
 }
 
-/// The suggestion is never worse than live on the search's scenarios.
+/// The suggestion is never worse than live on the search's scenarios (by the prediction,
+/// which is the simulation here: `Knob` couples no entities).
 #[test]
 fn the_suggestion_is_never_worse_than_live() -> Result<(), DecisionError> {
     let spec = per_entity_spec();
@@ -75,7 +76,7 @@ fn the_suggestion_is_never_worse_than_live() -> Result<(), DecisionError> {
     };
     let out = optimize(input(&spec, &mut m, &["a", "b", "c", "d"]), false)?;
     let pe = out.per_entity.unwrap();
-    assert!(pe.score.value.unwrap() >= out.baseline.score.value.unwrap() - 1e-9);
+    assert!(pe.predicted.value.unwrap() >= out.baseline.score.value.unwrap() - 1e-9);
     Ok(())
 }
 
@@ -92,4 +93,85 @@ fn a_per_entity_live_value_needs_a_per_entity_parameter() {
     }];
     let p = problems(optimize(run, false).unwrap_err());
     assert!(p[0].contains("not `per_entity`"), "{p:?}");
+}
+
+/// `act = knob`, but every scenario's entities draw on one shared budget, first come first
+/// served in the run's entity order: a coded policy that couples entities, so an entity's
+/// contribution depends on the others' levels and the per-entity totals do not add up.
+struct SharedBudget(f64);
+
+impl Module for SharedBudget {
+    fn policy(&mut self, _: &str, b: &PolicyBatch<'_>) -> Result<Frame, ModuleError> {
+        let knob = b.parameters.get("knob").unwrap();
+        let mut left: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+        let mut act = Vec::with_capacity(knob.len());
+        for (r, k) in knob.iter().enumerate() {
+            let (c, s, _) = b.shape.parts(r);
+            let pool = left.entry((c, s)).or_insert(self.0);
+            let take = k.min(*pool);
+            *pool -= take;
+            act.push(take);
+        }
+        let mut f = Frame::new(act.len());
+        f.insert("act", act).unwrap();
+        Ok(f)
+    }
+
+    fn business_logic(
+        &mut self,
+        export: &str,
+        b: &BusinessLogicBatch<'_>,
+    ) -> Result<BusinessLogicOut, ModuleError> {
+        Knob::default().business_logic(export, b)
+    }
+}
+
+/// DE-19: under a policy that couples entities, the score reported for the chosen vector
+/// is that vector simulated on the search's scenarios, not the sum of each entity's
+/// contribution measured beside other entities at other levels.
+#[test]
+fn a_coupled_policy_reports_the_chosen_vector_as_simulated() -> Result<(), DecisionError> {
+    let spec = per_entity_spec();
+    let entities = ["a", "b", "c"];
+    let mut m = SharedBudget(9.0);
+    let pe = optimize(input(&spec, &mut m, &entities), false)?
+        .per_entity
+        .expect("a suggestion");
+    // The chosen vector, held by hand overrides, scored by `evaluate` on the same scenarios.
+    let mut m = SharedBudget(9.0);
+    let mut run = input(&spec, &mut m, &entities);
+    run.overrides = (pe.rows.iter())
+        .map(|r| Override {
+            entity: r.entity.clone(),
+            parameter: r.parameter.clone(),
+            value: r.suggested,
+        })
+        .collect();
+    let simulated = evaluate(run, &[], false)?.candidates[0].score.clone();
+    assert_eq!(pe.score, simulated, "{:?}", pe.rows);
+    // The prediction the ascent ranked by stays beside it, and the gap shows the coupling.
+    let gap = pe.additivity_gap.expect("both scores have a value");
+    assert!(gap.abs() > 1.0, "{gap} {:?} {:?}", pe.score, pe.predicted);
+    assert_eq!(
+        Some(gap),
+        Some(pe.score.value.unwrap() - pe.predicted.value.unwrap())
+    );
+    Ok(())
+}
+
+/// Without a coupling the contributions add up: the simulation agrees with the prediction.
+#[test]
+fn an_additive_policy_has_no_gap() -> Result<(), DecisionError> {
+    let spec = per_entity_spec();
+    let mut m = Knob {
+        noisy: true,
+        ..Knob::default()
+    };
+    let pe = optimize(input(&spec, &mut m, &["a", "b", "c", "d"]), false)?
+        .per_entity
+        .expect("a suggestion");
+    let gap = pe.additivity_gap.expect("both scores have a value");
+    assert!(gap.abs() < 1e-6, "{gap}");
+    assert_eq!(pe.score.feasible, pe.predicted.feasible);
+    Ok(())
 }

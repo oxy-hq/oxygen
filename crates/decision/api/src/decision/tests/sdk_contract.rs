@@ -242,6 +242,14 @@ fn optimize_result() -> OptimizeResult {
             ],
             score: unevaluable(),
             metrics: metrics(None),
+            // The ascent's prediction met the constraint the simulation breaks (DE-19); no
+            // gap without both values.
+            predicted: Score {
+                value: Some(12.5),
+                feasible: true,
+                violations: vec![],
+            },
+            additivity_gap: None,
             vs_baseline: vec![tested_diff(None)],
             passes: 2,
             converged: true,

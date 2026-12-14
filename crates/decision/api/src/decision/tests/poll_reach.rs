@@ -535,11 +535,18 @@ fn decision_poll_reach_per_entity_totals_are_withheld() {
     v.sensitivity.as_mut().unwrap()["per_entity"] = json!({
         "method": "coordinate_ascent", "rows": [],
         "score": { "value": 3.0 }, "metrics": {}, "vs_baseline": [],
+        "predicted": { "value": 4.0 }, "additivity_gap": -1.0,
         "passes": 2, "converged": true,
     });
     scope_aggregates(&mut v, &within(&["A"]), &entities(&["A", "B"]));
     let pe = &json_of(&v)["sensitivity"]["per_entity"];
-    for key in ["score", "metrics", "vs_baseline"] {
+    for key in [
+        "score",
+        "metrics",
+        "predicted",
+        "additivity_gap",
+        "vs_baseline",
+    ] {
         assert!(pe.get(key).is_none(), "{key} shown: {pe}");
     }
     assert_eq!(
