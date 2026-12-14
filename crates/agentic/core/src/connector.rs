@@ -251,6 +251,15 @@ impl ConnectorError {
 }
 
 impl QueryFailedDetails {
+    /// Whether the warehouse refused for lack of room rather than because of
+    /// the statement: SQLSTATE `53300` (too_many_connections, which Airhouse
+    /// also answers at its live tenant-instance cap) or `57P03`
+    /// (cannot_connect_now). The two codes `sqlx` treats as "not now"; a
+    /// caller answers these as retryable, never as a bad query.
+    pub fn is_capacity_refusal(&self) -> bool {
+        matches!(self.code.as_deref(), Some("53300" | "57P03"))
+    }
+
     /// These details with every credential-shaped value in the SQL and the
     /// server's text replaced (see `redact_credentials`). Constructors call
     /// it, because handlers read these fields straight into API responses;

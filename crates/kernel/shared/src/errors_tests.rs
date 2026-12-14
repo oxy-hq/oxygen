@@ -106,3 +106,13 @@ fn from_kind_answers_an_unknown_code_as_a_runtime_error() {
         "{error:?}"
     );
 }
+
+/// A refusal for capacity is "retry later", so it answers 503 and files a
+/// warning, not an error: the request was fine and the backend was full.
+#[test]
+fn at_capacity_is_a_retryable_503() {
+    let error = OxyError::AtCapacity("full".into());
+    assert_eq!(error.category(), "at_capacity");
+    assert_eq!(error.sentry_level(), tracing::Level::WARN);
+    assert_eq!(StatusCode::from(error), StatusCode::SERVICE_UNAVAILABLE);
+}

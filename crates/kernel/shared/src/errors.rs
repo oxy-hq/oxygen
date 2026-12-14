@@ -34,6 +34,13 @@ pub enum OxyError {
     /// variant.
     #[error("{0}")]
     DatabaseUnreachable(String),
+    /// A backend that refused for lack of room right now, not because of the
+    /// request: a warehouse answering SQLSTATE `53300` (too many connections,
+    /// or Airhouse's live tenant-instance cap) or `57P03` (cannot connect
+    /// now). The same request a moment later can succeed, so it answers `503`
+    /// and the caller retries with backoff; a `400` would blame the request.
+    #[error("{0}")]
+    AtCapacity(String),
     #[error("{0}")]
     Database(String),
     #[error("{0}")]
@@ -96,6 +103,7 @@ impl OxyError {
             OxyError::IOError(_) => "io",
             OxyError::DBError(_) => "database",
             OxyError::DatabaseUnreachable(_) => "database_unreachable",
+            OxyError::AtCapacity(_) => "at_capacity",
             OxyError::Database(_) => "database",
             OxyError::SecretManager(_) => "secret_manager",
             OxyError::SecretNotFound(_) => "secret_not_found",
@@ -135,6 +143,7 @@ impl OxyError {
             OxyError::IOError(_) => tracing::Level::ERROR,
             OxyError::DBError(_) => tracing::Level::ERROR,
             OxyError::DatabaseUnreachable(_) => tracing::Level::ERROR,
+            OxyError::AtCapacity(_) => tracing::Level::WARN,
             OxyError::Database(_) => tracing::Level::ERROR,
             OxyError::SecretManager(_) => tracing::Level::ERROR,
             OxyError::SecretNotFound(_) => tracing::Level::WARN,
@@ -447,6 +456,7 @@ impl From<OxyError> for StatusCode {
             OxyError::IOError(_) => StatusCode::INTERNAL_SERVER_ERROR,
             OxyError::DBError(_) => StatusCode::INTERNAL_SERVER_ERROR,
             OxyError::DatabaseUnreachable(_) => StatusCode::INTERNAL_SERVER_ERROR,
+            OxyError::AtCapacity(_) => StatusCode::SERVICE_UNAVAILABLE,
             OxyError::Database(_) => StatusCode::INTERNAL_SERVER_ERROR,
             OxyError::SecretManager(_) => StatusCode::INTERNAL_SERVER_ERROR,
             OxyError::SecretNotFound(_) => StatusCode::INTERNAL_SERVER_ERROR,

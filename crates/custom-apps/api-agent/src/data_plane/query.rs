@@ -23,7 +23,7 @@
 
 use std::sync::Arc;
 
-use agentic_connector::{ConnectorError, DatabaseConnector};
+use agentic_connector::{ConnectorError, DatabaseConnector, QueryFailedDetails};
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, Uri};
 use axum::response::{IntoResponse, Response};
@@ -43,7 +43,10 @@ use agentic_connector::typed_rows::typed_stream_to_json_objects;
 use oxy_custom_apps::read_only_sql::{is_read_only_sql, wrap_with_limit};
 use oxy_shared::pin_scope::scope_for;
 // `{ message }`, the envelope this endpoint has always answered errors in.
-use oxy_workspace_request::custom_app_http::{err, parse_versioned_body, wants_refresh};
+use oxy_shared::errors::OxyError;
+use oxy_workspace_request::custom_app_http::{
+    err, err_with_code, parse_versioned_body, wants_refresh,
+};
 use utoipa::ToSchema;
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -272,6 +275,23 @@ fn database_name(
     }
 }
 
+/// The response for a statement the warehouse refused. A refusal for capacity
+/// (`QueryFailedDetails::is_capacity_refusal`) is `OxyError::AtCapacity`, whose
+/// status comes from `OxyError`'s one mapping (503), with a reason that says to
+/// retry; anything else is the request's fault and stays a 400 with
+/// `otherwise`, the detail kept in the server log.
+pub(super) fn query_failed_response(
+    detail: &QueryFailedDetails,
+    otherwise: &'static str,
+) -> Response {
+    if detail.is_capacity_refusal() {
+        let reason = "the warehouse is at capacity right now; retry with backoff";
+        let status = StatusCode::from(OxyError::AtCapacity(reason.to_string()));
+        return err_with_code(status, reason, "warehouse_at_capacity");
+    }
+    err(StatusCode::BAD_REQUEST, otherwise)
+}
+
 /// Execute SQL via the connector and return the columnar `QueryResponse`.
 ///
 /// Before executing:
@@ -310,9 +330,9 @@ async fn run_sql_query(
     let stream = match query_result {
         Ok(s) => s,
         Err(ConnectorError::QueryFailed(detail)) => {
-            warn!(detail = ?detail.message, "query proxy: query failed");
-            return Err(err(
-                StatusCode::BAD_REQUEST,
+            warn!(detail = ?detail.message, code = ?detail.code, "query proxy: query failed");
+            return Err(query_failed_response(
+                &detail,
                 "query failed; see server logs for details",
             ));
         }

@@ -863,9 +863,9 @@ async fn execute_compiled_sql(
     let stream = match connector.execute_query_full(sql).await {
         Ok(s) => s,
         Err(ConnectorError::QueryFailed(detail)) => {
-            warn!(detail = ?detail.message, "semantic-query: warehouse query failed");
-            return Err(err(
-                StatusCode::BAD_REQUEST,
+            warn!(detail = ?detail.message, code = ?detail.code, "semantic-query: warehouse query failed");
+            return Err(super::query::query_failed_response(
+                &detail,
                 "semantic query failed; see server logs for details",
             ));
         }
