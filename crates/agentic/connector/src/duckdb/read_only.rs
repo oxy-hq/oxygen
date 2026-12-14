@@ -136,7 +136,13 @@ fn scan(stmt: &str) -> Option<Scanned> {
     };
     let mut i = 0usize;
     while i < chars.len() {
-        i = scan_token(&chars, i, &mut scanned)?;
+        let next = scan_token(&chars, i, &mut scanned)?;
+        // Every real token advances. One that does not is a scanner bug, and
+        // looping on it would never end: unreadable, so a write.
+        if next <= i {
+            return None;
+        }
+        i = next;
     }
     Some(scanned)
 }
@@ -226,6 +232,7 @@ fn block_comment_end(chars: &[char], start: usize) -> Option<usize> {
 /// a call rather than waved through.
 fn opens_call(chars: &[char], mut i: usize) -> bool {
     while i < chars.len() {
+        let before = i;
         let next = chars.get(i + 1);
         match chars[i] {
             c if c.is_whitespace() => i += 1,
@@ -235,6 +242,10 @@ fn opens_call(chars: &[char], mut i: usize) -> bool {
                 None => return true,
             },
             c => return c == '(',
+        }
+        // A step that did not advance would loop for ever: read it as a call.
+        if i <= before {
+            return true;
         }
     }
     false

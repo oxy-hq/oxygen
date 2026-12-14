@@ -282,3 +282,26 @@ fn what_the_scanner_cannot_read_is_a_write() {
     .collect::<Vec<_>>();
     assert!(read.is_empty(), "read as read-only: {read:#?}");
 }
+
+/// A `--` comment is skipped to the end of the line, or of the text when no
+/// newline follows, and the words around it are still judged.
+#[test]
+fn line_comments_at_every_position_are_skipped() {
+    for sql in [
+        "-- only a comment",
+        "-- first\nSELECT 1",
+        "SELECT 1 -- middle\n, 2",
+        "SELECT 1 --",
+        "SELECT a -- end, no newline",
+        "SELECT a --x\n-- y\n-- z",
+    ] {
+        assert!(is_read_only(sql), "{sql:?} reads only");
+    }
+    for sql in [
+        "-- first\nDROP TABLE t",
+        "SELECT 1 -- middle\n INTO t",
+        "SELECT * FROM enable_logging -- c\n()",
+    ] {
+        assert!(!is_read_only(sql), "{sql:?} writes");
+    }
+}
