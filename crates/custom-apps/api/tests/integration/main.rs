@@ -207,6 +207,7 @@ mod custom_apps_publish_machine;
 mod custom_domains;
 mod decision_loader_oltp;
 mod demo_fixture;
+mod demo_llm_usage;
 mod draft_publish_retention;
 mod env_oltp_branch;
 mod env_schedules;

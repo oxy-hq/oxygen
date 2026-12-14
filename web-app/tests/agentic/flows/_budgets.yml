@@ -40,7 +40,11 @@
   # measured — about $0.32. 0.45 keeps ~40% headroom for act variance while
   # staying low enough that a return of the hunt reports over budget instead
   # of hiding inside a generous ceiling.
-  cold_usd: 0.45
+  #
+  # Two cases were added after that measurement (the Model calls panel absent
+  # on pulse-demo, present on oxy-starter), each one navigate act and no judge:
+  # an estimate of about $0.03 each, the cost of the other navigations.
+  cold_usd: 0.55
   warm_usd: 0.02
 
 # ── data pipeline ────────────────────────────────────────────────────────────

@@ -146,10 +146,11 @@ pub const SURFACES: &[Surface] = &[
         "the org OLTP store",
         "needs an org OLTP store",
     ),
-    not_seeded(
+    seeded(
         "App console: model calls",
         "app_llm_usage_daily",
-        "needs a model key; the table arrives with the ctx.llm usage work",
+        "SELECT count(*) FROM app_llm_usage_daily u JOIN apps a ON a.id = u.app_id \
+         WHERE a.slug IN ('oxy-starter', 'oxy-starter-private')",
     ),
     not_seeded(
         "Chat runs and agents",

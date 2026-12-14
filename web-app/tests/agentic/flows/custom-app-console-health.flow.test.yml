@@ -390,3 +390,30 @@ cases:
     expect:
       - assert: "selector [data-testid=apps-console-panel-model-calls] is not visible"
       - assert: "selector [data-testid=model-calls-change] is not visible"
+
+  # Read-only. The seed writes model-call counts for the example app
+  # (`oxy-commands`' seed manifest: "App console: model calls"; the rows are
+  # `seed_llm_usage.rs`), so its Functions page shows the Model calls panel with
+  # the seeded functions, not the empty state. The app ships no functions of its
+  # own, which is why the panel is there at all: it appears because the table
+  # has calls in the window. Anchors read from `AppConsole/ModelCalls/`:
+  #   [data-testid=apps-console-model-calls]     the panel's body, once loaded
+  #   [data-testid=model-calls-empty]            "No model calls in the last N days."
+  #   [data-testid=model-calls-row-<fn>-<env>]   one row per function and environment
+  - name: the example app's Functions page lists its seeded model calls
+    tags: [custom-apps, console, functions]
+    steps:
+      - act: |
+          Use browser_navigate to open the app console's Functions page
+          directly: /admin/apps/local/oxy-starter/functions
+          Do NOT look for a page rail to click — it is hidden at this width.
+      - wait_for: "selector:[data-testid=apps-console-main][data-page=functions];timeout_ms=30000"
+      # The panel is its own fetch (`/llm-usage`), drawn as a skeleton until it
+      # answers; wait for the settled body, not the page.
+      - wait_for: "selector:[data-testid=apps-console-model-calls];timeout_ms=30000"
+
+    expect:
+      - assert: "selector [data-testid=model-calls-empty] is not visible"
+      - assert: "selector [data-testid=model-calls-table] is visible"
+      - assert: "selector [data-testid=model-calls-row-explain-top-stores-production] is visible"
+      - assert: "selector [data-testid=model-calls-row-explain-holiday-weeks-staging] is visible"

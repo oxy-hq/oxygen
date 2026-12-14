@@ -150,7 +150,7 @@ pub mod custom_apps_isolate_door {
 /// dev-dependency, never the seed itself. A T3 re-export, which the re-export
 /// rule allows.
 pub mod custom_apps_seed_door {
-    pub use oxy_custom_apps_seed::{SeedMoves, seed_fixture};
+    pub use oxy_custom_apps_seed::{SeedMoves, seed_fixture, seed_llm_usage};
 }
 /// The operate surface (`oxy-api-custom-apps-operate`, custom-apps split
 /// C11b): the read-backs, Run now, the app-data browser, the OLTP change

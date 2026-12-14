@@ -6,10 +6,12 @@
 //! seed itself (decompose SD, 2026-11-24). The integration-test fixture that
 //! composes the two is `oxy_server::dev::seed::fixture`.
 
+use std::path::Path;
 use std::sync::Arc;
 
 use airhouse::LOCAL_ORG_ID;
 use async_trait::async_trait;
+use chrono::Utc;
 use oxy_custom_apps::publisher::Publisher;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_shared::errors::OxyError;
@@ -21,6 +23,7 @@ use uuid::Uuid;
 
 use crate::seed_apps::{AppTarget, clear_example_apps, seed_example_apps, seeded_app_workspace_of};
 use crate::seed_fixture;
+use crate::seed_llm_usage::seed_example_llm_usage;
 use crate::seed_storage::{clear_storage_usage, seed_storage_usage};
 
 /// Deploy the example custom app to the demo workspace, and to Acme's (so the
@@ -77,6 +80,14 @@ pub async fn deploy_example_apps(
     // the rest of the seed is what a developer cannot work without.
     if let Err(e) = seed_storage_usage(conn, facts.is_local_db).await {
         println!("{} storage usage not seeded: {e}", "⚠️".warning());
+    }
+
+    // Likewise the Model calls panel's counts: they hang off `apps.id` too, and
+    // need no model key, only the model's name from the workspace's config.
+    if let Err(e) =
+        seed_example_llm_usage(conn, facts.is_local_db, Path::new(path), Utc::now()).await
+    {
+        println!("{} model calls not seeded: {e}", "⚠️".warning());
     }
 }
 
