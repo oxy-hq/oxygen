@@ -14,7 +14,7 @@
 //! which is what makes the "second cycle after a zero-row rebuild" case
 //! testable at all.
 
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use agentic_core::connector::{ConnectorError, ConnectorProvider, DatabaseConnector};
 use agentic_core::result::TypedValue;
@@ -87,7 +87,7 @@ pub(crate) fn eval_every_refresh_key(
     // looked at the rollup, not that anything rebuilt it, and treating the two
     // alike lets an actively-read rollup postpone its own cadence forever.
     {
-        let guard = cache.read().expect("preagg cache lock poisoned");
+        let guard = cache.read().unwrap_or_else(PoisonError::into_inner);
         if guard
             .get(rollup_hash, interval)
             .is_some_and(|e| !e.seeded_by_read)
@@ -124,7 +124,7 @@ pub(crate) fn eval_every_refresh_key(
             }
         };
         if age < chrono_interval {
-            let mut guard = cache.write().expect("preagg cache lock poisoned");
+            let mut guard = cache.write().unwrap_or_else(PoisonError::into_inner);
             guard.insert(rollup_hash.to_string(), None);
             return (None, false);
         }

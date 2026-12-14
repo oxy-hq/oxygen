@@ -97,6 +97,7 @@ use tokio_postgres::AsyncMessage;
 use tokio_postgres_rustls::MakeRustlsConnect;
 use tokio_util::sync::CancellationToken;
 
+use super::listener_health::ListenerHealth;
 use super::run_events::RunEventFanout;
 use super::wake::{WAKE_BUFFER, Wake, next_wake_for};
 use agentic_core::airconductor::{RUN_EVENTS_CHANNEL, RunEventWaker};
@@ -327,17 +328,14 @@ impl PostgresTaskRouter {
 
         let listener_cancel = cancel.clone();
         let tls = build_rustls_connector(options.tls_verification);
+        let sinks = ListenerSinks {
+            wakes,
+            last_probe_at_millis,
+            run_events,
+            health: ListenerHealth::new(),
+        };
         tokio::spawn(async move {
-            run_listener(
-                factory,
-                tls,
-                wakes,
-                last_probe_at_millis,
-                run_events,
-                listener_cancel,
-                options,
-            )
-            .await;
+            run_listener(factory, tls, sinks, listener_cancel, options).await;
         });
 
         (router, cancel)
@@ -602,14 +600,49 @@ impl rustls::client::danger::ServerCertVerifier for NoCertVerification {
     }
 }
 
+/// Where the listener delivers what it hears, and the record of whether it is
+/// connected ([`ListenerHealth`], read by `oxy worker`'s `/readyz`). One per
+/// listener, owned by its reconnect loop.
+struct ListenerSinks {
+    wakes: broadcast::Sender<Wake>,
+    last_probe_at_millis: Arc<AtomicI64>,
+    run_events: Arc<RunEventFanout>,
+    health: ListenerHealth,
+}
+
+impl ListenerSinks {
+    /// The connection is open and its `LISTEN`s are issued: say so once, count
+    /// the listener connected, and give everyone waiting one catch-up.
+    fn on_connected(&self) {
+        // The one line per (re)connect. A stream that polled through an outage
+        // has its wake path back from here on.
+        tracing::info!(
+            target: "router",
+            task_channel = TASK_ENQUEUED_CHANNEL,
+            probe_channel = HEALTH_PROBE_CHANNEL,
+            run_events_channel = RUN_EVENTS_CHANNEL,
+            "listener connected; LISTEN issued"
+        );
+        self.health.connected();
+        // On a fresh connection, wake anyone waiting to do an immediate
+        // catch-up claim. If a row was enqueued during the gap
+        // between connection death and now, the corresponding NOTIFY is
+        // lost server-side; this wake gives waiters one chance to find
+        // the row themselves.
+        let _ = self.wakes.send(Wake::All);
+        // Same for the streams: an append NOTIFYed during the gap is gone, so
+        // each parked stream reads `agentic_run_events` once now rather than
+        // waiting out its safety-net timer.
+        self.run_events.catch_up();
+    }
+}
+
 /// Owns the dedicated listener connection. Reconnects with backoff
 /// when the connection drops.
 async fn run_listener(
     factory: ListenerConfigFactory,
     tls: MakeRustlsConnect,
-    wakes: broadcast::Sender<Wake>,
-    last_probe_at_millis: Arc<AtomicI64>,
-    run_events: Arc<RunEventFanout>,
+    sinks: ListenerSinks,
     cancel: CancellationToken,
     options: PostgresTaskRouterOptions,
 ) {
@@ -619,22 +652,13 @@ async fn run_listener(
             return;
         }
 
-        match listen_once(
-            &factory,
-            &tls,
-            &wakes,
-            &last_probe_at_millis,
-            &run_events,
-            &cancel,
-            &options,
-        )
-        .await
-        {
+        match listen_once(&factory, &tls, &sinks, &cancel, &options).await {
             ListenExit::Cancelled => {
                 tracing::debug!(target: "router", "listener exited cleanly");
                 return;
             }
             exit => {
+                sinks.health.lost();
                 // Reconnect attempts are surfaced at warn (not info)
                 // because a healthy production deployment should see
                 // exactly one of these per Postgres failover. Repeated
@@ -663,7 +687,7 @@ async fn run_listener(
                 // connection died and when we'll reconnect. Without
                 // this, a notification arriving during the outage
                 // would be lost without a wake.
-                let _ = wakes.send(Wake::All);
+                let _ = sinks.wakes.send(Wake::All);
 
                 tokio::select! {
                     _ = tokio::time::sleep(backoff) => {}
@@ -725,9 +749,7 @@ impl From<tokio_postgres::Error> for ListenExit {
 async fn listen_once(
     factory: &ListenerConfigFactory,
     tls: &MakeRustlsConnect,
-    wakes: &broadcast::Sender<Wake>,
-    last_probe_at_millis: &Arc<AtomicI64>,
-    run_events: &Arc<RunEventFanout>,
+    sinks: &ListenerSinks,
     cancel: &CancellationToken,
     options: &PostgresTaskRouterOptions,
 ) -> ListenExit {
@@ -749,9 +771,9 @@ async fn listen_once(
     // probes), and sends its exit reason (server-close vs error)
     // when the stream dries up. Cancelling the parent (via
     // `cancel.cancelled()`) is signalled by aborting its JoinHandle.
-    let driver_wakes = wakes.clone();
-    let driver_probe = Arc::clone(last_probe_at_millis);
-    let driver_run_events = Arc::clone(run_events);
+    let driver_wakes = sinks.wakes.clone();
+    let driver_probe = Arc::clone(&sinks.last_probe_at_millis);
+    let driver_run_events = Arc::clone(&sinks.run_events);
     let (exit_tx, exit_rx) = tokio::sync::oneshot::channel::<ListenExit>();
     let driver = tokio::spawn(async move {
         let mut stream = futures::stream::poll_fn(move |cx| connection.poll_message(cx));
@@ -859,25 +881,7 @@ async fn listen_once(
         driver.abort();
         return ListenExit::Pg(e);
     }
-    // The one line per (re)connect. A stream that polled through an outage
-    // has its wake path back from here on.
-    tracing::info!(
-        target: "router",
-        task_channel = TASK_ENQUEUED_CHANNEL,
-        probe_channel = HEALTH_PROBE_CHANNEL,
-        run_events_channel = RUN_EVENTS_CHANNEL,
-        "listener connected; LISTEN issued"
-    );
-    // On a fresh connection, wake anyone waiting to do an immediate
-    // catch-up claim. If a row was enqueued during the gap
-    // between connection death and now, the corresponding NOTIFY is
-    // lost server-side; this wake gives waiters one chance to find
-    // the row themselves.
-    let _ = wakes.send(Wake::All);
-    // Same for the streams: an append NOTIFYed during the gap is gone, so
-    // each parked stream reads `agentic_run_events` once now rather than
-    // waiting out its safety-net timer.
-    run_events.catch_up();
+    sinks.on_connected();
 
     // Keepalive ticker. First tick fires after the full interval (not
     // immediately) — `Burst` would re-fire missed ticks back-to-back

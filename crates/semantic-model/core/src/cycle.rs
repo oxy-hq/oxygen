@@ -7,7 +7,7 @@
 //! [`ConnectorProvider`] and, through its `PreaggViews` adapter, as the
 //! [`CycleWorkspace`].
 
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use agentic_core::connector::ConnectorProvider;
 use agentic_core::delegation::TaskOutcome;
@@ -338,7 +338,7 @@ async fn load_layer(
     // Use 2× the renewal_threshold as max_age so entries older than that
     // are certainly from prior cycles and won't be re-validated this tick.
     {
-        let mut guard = cache.write().expect("preagg cache lock poisoned");
+        let mut guard = cache.write().unwrap_or_else(PoisonError::into_inner);
         guard.sweep(config.renewal_threshold * 2);
     }
 

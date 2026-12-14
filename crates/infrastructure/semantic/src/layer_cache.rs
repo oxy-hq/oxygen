@@ -62,7 +62,7 @@
 //! ping-pongs expensive reloads. See `engine_cache::get_or_build`.
 
 use std::num::NonZeroUsize;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use lru::LruCache;
@@ -168,7 +168,7 @@ impl SemanticLayerCache {
     /// always found, or missed, together.
     pub fn lookup(&self, key: &LayerKey) -> Option<Arc<airlayer::SemanticLayer>> {
         let key = canonical_key(key);
-        let mut guard = self.inner.lock().expect("layer cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let entry = guard.get(&key)?;
         if crate::engine_cache::expires(key.source) && entry.built_at.elapsed() >= self.ttl {
             guard.pop(&key);
@@ -179,7 +179,7 @@ impl SemanticLayerCache {
 
     pub fn insert(&self, key: LayerKey, layer: Arc<airlayer::SemanticLayer>) {
         let key = canonical_key(&key);
-        let mut guard = self.inner.lock().expect("layer cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         guard.put(
             key,
             Entry {
@@ -196,7 +196,7 @@ impl SemanticLayerCache {
     /// invalidates. Dropping only the working-copy key would leave a stale
     /// revision entry for the next fleet read to serve.
     pub fn invalidate_workspace(&self, workspace_id: Uuid) {
-        let mut guard = self.inner.lock().expect("layer cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let doomed: Vec<LayerKey> = guard
             .iter()
             .map(|(k, _)| *k)
@@ -210,7 +210,10 @@ impl SemanticLayerCache {
     /// Entry count. Test/diagnostic use — an unbounded map is invisible from
     /// `lookup` alone, which is how one would come back.
     pub fn len(&self) -> usize {
-        self.inner.lock().expect("layer cache mutex poisoned").len()
+        self.inner
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -252,6 +255,32 @@ mod tests {
         assert!(cache.lookup(&working_copy).is_some());
         assert!(cache.lookup(&compiled).is_some());
         assert_eq!(cache.len(), 2);
+    }
+
+    /// One panic while the lock is held must not turn every later semantic
+    /// query on the process into a panic. The cache is only a memo, so a
+    /// recovered guard serves on: the worst a half-finished write can leave
+    /// is a miss.
+    #[test]
+    fn a_poisoned_lock_keeps_serving() {
+        let cache = SemanticLayerCache::new();
+        let key = LayerKey::working_copy(Uuid::new_v4());
+        cache.insert(key, layer());
+
+        let poisoner = cache.clone();
+        let panicked = std::thread::spawn(move || {
+            let _held = poisoner.inner.lock().unwrap();
+            panic!("a panic while the cache lock is held");
+        })
+        .join();
+        assert!(panicked.is_err());
+        assert!(cache.inner.is_poisoned(), "the panic poisoned the lock");
+
+        assert!(cache.lookup(&key).is_some(), "a lookup still answers");
+        cache.invalidate_workspace(key.workspace_id);
+        assert!(cache.is_empty(), "and invalidation still clears");
+        cache.insert(key, layer());
+        assert_eq!(cache.len(), 1, "and an insert still lands");
     }
 
     /// `for_source` must agree with `EngineKey::for_source` on what `None`

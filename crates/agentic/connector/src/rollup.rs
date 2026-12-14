@@ -12,7 +12,7 @@
 
 use std::fmt;
 use std::path::Path;
-use std::sync::{Mutex, OnceLock, RwLock};
+use std::sync::{Mutex, OnceLock, PoisonError, RwLock};
 
 use agentic_core::result::{CellValue, QueryRow};
 use serde_json::Value;
@@ -91,9 +91,7 @@ fn pooled_duckdb_connection() -> Result<duckdb::Connection, RollupError> {
                 .expect("open primary in-memory DuckDB connection for preagg pool"),
         )
     });
-    let guard = primary
-        .lock()
-        .expect("preagg DuckDB primary mutex poisoned");
+    let guard = primary.lock().unwrap_or_else(PoisonError::into_inner);
     guard
         .try_clone()
         .map_err(|e| RollupError::runtime(format!("DuckDB try_clone failed: {e}")))
@@ -195,7 +193,7 @@ fn prepare_connection(
     // do not serialize on a process-wide mutex through DuckDB execution.
     if S3_SECRET_APPLIED
         .read()
-        .expect("preagg S3 secret fingerprint lock poisoned")
+        .unwrap_or_else(PoisonError::into_inner)
         .as_deref()
         == Some(fingerprint.as_str())
     {
@@ -218,7 +216,7 @@ fn prepare_connection(
     // one waited.
     let mut applied = S3_SECRET_APPLIED
         .write()
-        .expect("preagg S3 secret fingerprint lock poisoned");
+        .unwrap_or_else(PoisonError::into_inner);
     let secret_applied = applied.as_deref() == Some(fingerprint.as_str());
 
     for stmt in &rest {

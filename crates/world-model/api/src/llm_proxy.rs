@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use agentic_core::llm::{
     ClientSpec, GenAiContext, LlmCallGate, LlmCallSource, LlmCaller, LlmError, LlmVendor,
@@ -279,7 +279,7 @@ fn messages_response(answer: TurnAnswer) -> Value {
 fn intern(s: &str) -> Option<&'static str> {
     static CACHE: OnceLock<Mutex<HashMap<String, &'static str>>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut guard = cache.lock().expect("intern cache mutex poisoned");
+    let mut guard = cache.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some(&existing) = guard.get(s) {
         return Some(existing);
     }

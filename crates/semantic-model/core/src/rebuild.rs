@@ -3,7 +3,7 @@
 //! Each function owns one phase of the rebuild pipeline:
 //! `rebuild_rollup` orchestrates them in sequence.
 
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use tokio::sync::Mutex as TokioMutex;
@@ -658,7 +658,7 @@ async fn commit_manifest_and_cache(
     // artifacts it removes. Reaping locally does not close it.
 
     {
-        let mut guard = cache.write().expect("preagg cache lock poisoned");
+        let mut guard = cache.write().unwrap_or_else(PoisonError::into_inner);
         guard.insert(rollup_hash.to_string(), current_refresh_key_value.clone());
     }
 

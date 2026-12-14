@@ -45,7 +45,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::SystemTime;
 
 use duckdb::Connection;
@@ -124,10 +124,7 @@ impl PoolEntry {
     /// `primary`. The returned connection has its own statement cache and
     /// can be dropped at end of query without losing any loaded tables.
     pub(super) fn checkout(&self) -> Result<Connection, OxyError> {
-        let primary = self
-            .primary
-            .lock()
-            .expect("DuckDB pool primary mutex poisoned");
+        let primary = self.primary.lock().unwrap_or_else(PoisonError::into_inner);
         let conn = primary
             .try_clone()
             .map_err(|err| connector_internal_error(CREATE_CONN, &err))?;
@@ -205,15 +202,13 @@ impl DuckDBPool {
             let mut locks = self
                 .init_locks
                 .lock()
-                .expect("DuckDB pool init_locks mutex poisoned");
+                .unwrap_or_else(PoisonError::into_inner);
             locks
                 .entry(key.target.clone())
                 .or_insert_with(|| Arc::new(Mutex::new(())))
                 .clone()
         };
-        let _init_guard = init_lock
-            .lock()
-            .expect("DuckDB pool per-target init mutex poisoned");
+        let _init_guard = init_lock.lock().unwrap_or_else(PoisonError::into_inner);
 
         // Double-check: a concurrent caller may have initialised while we waited.
         if let Some(entry) = self.lookup_fresh(&key) {
@@ -226,7 +221,7 @@ impl DuckDBPool {
             session_setup,
         });
         let target = key.target.clone();
-        let mut slots = self.slots.lock().expect("DuckDB pool slots mutex poisoned");
+        let mut slots = self.slots.lock().unwrap_or_else(PoisonError::into_inner);
         // `insert` returns the previously-stored slot (if any); dropping it
         // here releases the stale `PoolEntry`'s primary connection — i.e. the
         // in-memory database tied to it. This is the eviction.
@@ -275,13 +270,13 @@ impl DuckDBPool {
     /// maps stay consistent with each other.
     pub(super) fn release(&self, target: &PoolTarget) {
         {
-            let mut slots = self.slots.lock().expect("DuckDB pool slots mutex poisoned");
+            let mut slots = self.slots.lock().unwrap_or_else(PoisonError::into_inner);
             slots.remove(target);
         }
         let mut locks = self
             .init_locks
             .lock()
-            .expect("DuckDB pool init_locks mutex poisoned");
+            .unwrap_or_else(PoisonError::into_inner);
         let uncontended = locks
             .get(target)
             .is_some_and(|lock| Arc::strong_count(lock) == 1);
@@ -305,14 +300,17 @@ impl DuckDBPool {
     /// them — and neither map has (or should have) a production reader.
     #[cfg(test)]
     pub(super) fn slot_count(&self) -> usize {
-        self.slots.lock().expect("slots mutex poisoned").len()
+        self.slots
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .len()
     }
 
     #[cfg(test)]
     pub(super) fn init_lock_count(&self) -> usize {
         self.init_locks
             .lock()
-            .expect("init_locks mutex poisoned")
+            .unwrap_or_else(PoisonError::into_inner)
             .len()
     }
 
@@ -320,7 +318,7 @@ impl DuckDBPool {
     pub(super) fn holds_slot(&self, target: &PoolTarget) -> bool {
         self.slots
             .lock()
-            .expect("slots mutex poisoned")
+            .unwrap_or_else(PoisonError::into_inner)
             .contains_key(target)
     }
 
@@ -331,7 +329,7 @@ impl DuckDBPool {
     pub(super) fn clone_init_lock(&self, target: &PoolTarget) -> Option<Arc<Mutex<()>>> {
         self.init_locks
             .lock()
-            .expect("init_locks mutex poisoned")
+            .unwrap_or_else(PoisonError::into_inner)
             .get(target)
             .cloned()
     }
@@ -340,7 +338,7 @@ impl DuckDBPool {
     pub(super) fn holds_init_lock(&self, target: &PoolTarget) -> bool {
         self.init_locks
             .lock()
-            .expect("init_locks mutex poisoned")
+            .unwrap_or_else(PoisonError::into_inner)
             .contains_key(target)
     }
 
@@ -348,7 +346,7 @@ impl DuckDBPool {
     /// haven't changed). A stale slot returns `None` — the caller will then
     /// rebuild and replace via [`Self::get_or_init`].
     fn lookup_fresh(&self, key: &PoolKey) -> Option<Arc<PoolEntry>> {
-        let slots = self.slots.lock().expect("DuckDB pool slots mutex poisoned");
+        let slots = self.slots.lock().unwrap_or_else(PoisonError::into_inner);
         slots
             .get(&key.target)
             .filter(|slot| slot.key == *key)
@@ -431,6 +429,28 @@ mod tests {
             Arc::ptr_eq(&entry1, &entry2),
             "matching key must return the same Arc<PoolEntry>"
         );
+    }
+
+    /// A panic inside `init` poisons the target's init lock, which is held
+    /// across it. The next caller for that target must still get a connection:
+    /// the lock guards no data, so recovering it is safe, and refusing it would
+    /// fail every later query on the target until the process restarted.
+    #[test]
+    fn a_panicking_init_does_not_wedge_its_target() {
+        let pool = DuckDBPool::default();
+        let key = fake_local_key(Path::new("/tmp/duckdb-pool-test-poison"));
+
+        let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let _ = pool.get_or_init(key.clone(), || panic!("init failed mid-load"));
+        }));
+        assert!(panicked.is_err(), "the first init panics");
+        let init_lock = pool.init_locks.lock().unwrap()[&key.target].clone();
+        assert!(init_lock.is_poisoned(), "the panic poisoned the init lock");
+
+        let entry = pool
+            .get_or_init(key, dummy_entry)
+            .expect("the next caller still initialises the target");
+        entry.checkout().expect("and checks a connection out of it");
     }
 
     /// Verifies the per-target init lock: two threads that both miss the cache

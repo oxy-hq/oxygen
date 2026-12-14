@@ -9,7 +9,7 @@
 //! TTL is a safety net.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use uuid::Uuid;
@@ -36,7 +36,7 @@ impl<V: Send + Sync + 'static> TtlCache<V> {
     }
 
     pub fn lookup(&self, key: Uuid) -> Option<Arc<V>> {
-        let mut guard = self.inner.lock().expect("ttl cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let Some(entry) = guard.get(&key) else {
             return None;
         };
@@ -48,7 +48,7 @@ impl<V: Send + Sync + 'static> TtlCache<V> {
     }
 
     pub fn remove(&self, key: Uuid) {
-        let mut guard = self.inner.lock().expect("ttl cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         guard.remove(&key);
     }
 
@@ -58,7 +58,7 @@ impl<V: Send + Sync + 'static> TtlCache<V> {
 
     /// [`Self::insert`], recording the `tag` the value was built from.
     pub fn insert_tagged(&self, key: Uuid, tag: Option<Uuid>, value: Arc<V>) {
-        let mut guard = self.inner.lock().expect("ttl cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         guard.insert(
             key,
             Entry {
@@ -72,7 +72,7 @@ impl<V: Send + Sync + 'static> TtlCache<V> {
     /// [`Self::lookup`], where an entry built from a different `tag` is a miss
     /// (and is dropped, exactly like an expired one).
     pub fn lookup_tagged(&self, key: Uuid, tag: Option<Uuid>) -> Option<Arc<V>> {
-        let mut guard = self.inner.lock().expect("ttl cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let entry = guard.get(&key)?;
         if entry.built_at.elapsed() >= self.ttl || entry.tag != tag {
             guard.remove(&key);

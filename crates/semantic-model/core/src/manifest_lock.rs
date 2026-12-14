@@ -5,7 +5,7 @@
 //! [`crate::rebuild`] publishes the manifest under it.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use tokio::sync::Mutex as TokioMutex;
 use uuid::Uuid;
@@ -24,7 +24,7 @@ pub fn manifest_write_lock_for(workspace_id: Uuid) -> Arc<TokioMutex<()>> {
     let mut locks = LOCKS
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
-        .expect("preagg manifest lock registry poisoned");
+        .unwrap_or_else(PoisonError::into_inner);
     Arc::clone(
         locks
             .entry(workspace_id)

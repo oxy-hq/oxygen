@@ -69,7 +69,7 @@
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::num::NonZeroUsize;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use lru::LruCache;
@@ -249,7 +249,7 @@ impl SemanticEngineCache {
     /// one ([`crate::content_alias`]).
     pub fn lookup(&self, key: &EngineKey) -> Option<Arc<airlayer::SemanticEngine>> {
         let key = canonical_key(key);
-        let mut guard = self.inner.lock().expect("engine cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let entry = guard.get(&key)?;
         if expires(key.source) && entry.built_at.elapsed() >= self.ttl {
             guard.pop(&key);
@@ -282,7 +282,7 @@ impl SemanticEngineCache {
         // other workspaces. Two concurrent misses both build and the last
         // writer wins, which is idempotent.
         let engine = Arc::new(build()?);
-        let mut guard = self.inner.lock().expect("engine cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         // No eager sweep of the workspace's other revisions. Across a promote
         // window, requests pinned to the old revision and the new one are both
         // in flight, so evicting one on the other's insert makes the two
@@ -306,7 +306,7 @@ impl SemanticEngineCache {
     /// invalidates. Removing only the working-copy key would leave a stale
     /// revision entry to be served by the next fleet read.
     pub fn invalidate_workspace(&self, workspace_id: Uuid) {
-        let mut guard = self.inner.lock().expect("engine cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let doomed: Vec<EngineKey> = guard
             .iter()
             .map(|(k, _)| *k)
@@ -342,7 +342,7 @@ impl SemanticEngineCache {
     /// this source was built from the layer being replaced.
     pub fn invalidate_source(&self, workspace_id: Uuid, source: LayerSource) {
         let source = crate::content_alias::canonical_source(workspace_id, source);
-        let mut guard = self.inner.lock().expect("engine cache mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         let doomed: Vec<EngineKey> = guard
             .iter()
             .map(|(k, _)| *k)
@@ -357,7 +357,7 @@ impl SemanticEngineCache {
     pub fn len(&self) -> usize {
         self.inner
             .lock()
-            .expect("engine cache mutex poisoned")
+            .unwrap_or_else(PoisonError::into_inner)
             .len()
     }
 

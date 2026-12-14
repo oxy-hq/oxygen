@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 use std::time::Duration;
 
 use crate::engine::query::{
@@ -374,12 +374,12 @@ pub fn check_and_seed_freshness(
     renewal_threshold_secs: u64,
 ) -> bool {
     let threshold = Duration::from_secs(renewal_threshold_secs);
-    let guard = cache.read().expect("preagg cache lock poisoned");
+    let guard = cache.read().unwrap_or_else(PoisonError::into_inner);
     if let Some(entry) = guard.get(rollup_hash, threshold) {
         return entry.value.as_deref() == manifest_value;
     }
     drop(guard);
-    let mut wguard = cache.write().expect("preagg cache lock poisoned");
+    let mut wguard = cache.write().unwrap_or_else(PoisonError::into_inner);
     // A READ seed: it memoises this check for the next reader, and deliberately
     // does not read as build recency to the rebuild worker's `Every` evaluator,
     // which shares this cache.

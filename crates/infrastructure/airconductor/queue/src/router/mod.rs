@@ -33,9 +33,11 @@
 //!   (see `background.rs`); see `crud::reap_stale_tasks`. Different
 //!   responsibility, different cadence.
 
+mod listener_health;
 mod postgres;
 mod run_events;
 mod wake;
+pub use listener_health::listeners_down;
 pub use postgres::{
     DEFAULT_LISTENER_KEEPALIVE_INTERVAL, HEALTH_PROBE_CHANNEL, LAST_PROBE_RECEIVED_MILLIS,
     ListenerConfigFactory, PROBES_RECEIVED, PostgresTaskRouter, PostgresTaskRouterOptions,

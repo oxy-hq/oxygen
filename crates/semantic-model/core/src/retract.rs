@@ -27,7 +27,7 @@
 //! statement about one artifact the sweep is holding a hash for, so it removes
 //! exactly that hash.
 
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, PoisonError, RwLock};
 
 use oxy_airlayer_compat::query::refresh_key_cache::RefreshKeyCache;
 
@@ -186,7 +186,7 @@ pub(crate) async fn retract_under_publish_lock(
                 // the PREVIOUS, non-empty build's, which layer 1 would otherwise
                 // keep reading as build recency for a rollup whose artifact was
                 // just deleted.
-                let mut guard = cache.write().expect("preagg cache lock poisoned");
+                let mut guard = cache.write().unwrap_or_else(PoisonError::into_inner);
                 guard.invalidate(rollup_hash);
             }
             preagg_ledger::record_empty(
@@ -201,7 +201,7 @@ pub(crate) async fn retract_under_publish_lock(
         }
         Retraction::Wrong => {
             {
-                let mut guard = cache.write().expect("preagg cache lock poisoned");
+                let mut guard = cache.write().unwrap_or_else(PoisonError::into_inner);
                 guard.invalidate(rollup_hash);
             }
             preagg_ledger::forget(cache_dir, rollup_hash).await;

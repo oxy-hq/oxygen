@@ -28,7 +28,7 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, OnceLock, PoisonError, RwLock};
 
 use uuid::Uuid;
 
@@ -53,7 +53,7 @@ fn registry() -> &'static RwLock<Vec<(&'static str, PostProvisionHook)>> {
 pub fn register_post_provision_hook(name: &'static str, hook: PostProvisionHook) {
     registry()
         .write()
-        .expect("post-provision registry poisoned")
+        .unwrap_or_else(PoisonError::into_inner)
         .push((name, hook));
     tracing::info!(hook = name, "registered post-provision hook");
 }
@@ -67,7 +67,7 @@ pub async fn invoke_all(workspace_id: Uuid) {
     // — unusual but cheap to guard against).
     let hooks: Vec<(&'static str, PostProvisionHook)> = registry()
         .read()
-        .expect("post-provision registry poisoned")
+        .unwrap_or_else(PoisonError::into_inner)
         .clone();
     for (name, hook) in hooks {
         match hook(workspace_id).await {

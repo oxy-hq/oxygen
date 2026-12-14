@@ -144,26 +144,83 @@ async fn readyz(
 ) -> impl IntoResponse {
     let router_ok = state.router_connected.load(Ordering::Relaxed);
     let recovery_ok = state.recovery_alive.load(Ordering::Relaxed);
-    let ready = router_ok && recovery_ok;
+    // The task router's LISTEN connection is this process's line to Postgres:
+    // dedicated, so a busy query pool cannot make it look down, and
+    // reconnected on loss. A down server closes it at once; a silent network
+    // drop is noticed at its next keepalive ping (5 min). No query runs here,
+    // so a probe every few seconds across the fleet costs the database nothing.
+    let postgres_ok = oxy_airconductor::router::listeners_down() == 0;
+    let ready = router_ok && recovery_ok && postgres_ok;
     let code = if ready {
         StatusCode::OK
     } else {
         StatusCode::SERVICE_UNAVAILABLE
     };
-    // TODO(worker-fleet): `router_connected` only flips once at startup —
-    // it does not yet reflect LISTEN socket loss or reconnect attempts. So
-    // /readyz can report ready:true during a Postgres outage. The LISTEN
-    // keepalive currently masks this for short outages, but a long Postgres
-    // outage should drop us out of the LB. Fix by exposing a "connection
-    // healthy" signal from `PostgresTaskRouter` and watching it here.
-    // Tracked alongside the scope-survey items in
-    // `internal-docs/worker-fleet.md`.
     (
         code,
         Json(json!({
             "ready": ready,
             "router_connected": router_ok,
             "recovery_alive": recovery_ok,
+            "postgres_connected": postgres_ok,
         })),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::extract::State;
+    use oxy_airconductor::router::{ListenerConfigFactory, PostgresTaskRouter, listeners_down};
+    use std::time::Duration;
+
+    fn started_state() -> WorkerHealthState {
+        let state = WorkerHealthState::new("test", "worker-test".to_string());
+        state
+            .router_connected_handle()
+            .store(true, Ordering::Relaxed);
+        state.recovery_alive_handle().store(true, Ordering::Relaxed);
+        state
+    }
+
+    async fn readiness(state: &WorkerHealthState) -> StatusCode {
+        readyz(State(state.clone())).await.into_response().status()
+    }
+
+    /// `/readyz` follows the task router's LISTEN connection: not ready while
+    /// it cannot connect, as during a Postgres outage (here, a listener whose
+    /// every connect fails), and ready again once no listener is down. Before
+    /// this it stayed green through the outage. One test, because the count of
+    /// listeners down is process-wide.
+    #[tokio::test]
+    async fn readiness_follows_the_listener_connection() {
+        let state = started_state();
+        assert_eq!(listeners_down(), 0);
+        assert_eq!(readiness(&state).await, StatusCode::OK);
+
+        let unreachable: ListenerConfigFactory =
+            Arc::new(|| Box::pin(async { Err("postgres is unreachable".to_string()) }));
+        let (_router, cancel) =
+            PostgresTaskRouter::start(sea_orm::DatabaseConnection::default(), unreachable);
+        assert_eq!(
+            listeners_down(),
+            1,
+            "the listener counts as down from the start"
+        );
+        assert_eq!(
+            readiness(&state).await,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "a worker that cannot reach Postgres is not ready"
+        );
+
+        cancel.cancel();
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while listeners_down() > 0 {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await
+        .expect("a stopped listener is uncounted");
+        assert_eq!(readiness(&state).await, StatusCode::OK);
+    }
 }
