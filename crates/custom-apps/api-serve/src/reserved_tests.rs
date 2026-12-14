@@ -85,6 +85,39 @@ fn the_live_build_probe_is_get_only() {
     assert_eq!(classify_reserved("builds", &Method::GET), Reserved::Unknown);
 }
 
+/// The recorder is fetched, its chunks are posted: each name answers one verb
+/// only, so a wrong one is an unknown resource rather than a fall-through to
+/// the bundle (which would let an app serve its own file at the recorder URL).
+#[test]
+fn the_recorder_and_its_ingest_answer_one_verb_each() {
+    assert_eq!(
+        classify_reserved("replay.js", &Method::GET),
+        Reserved::Insights(super::insights::InsightsPath::ReplayScript)
+    );
+    assert_eq!(
+        classify_reserved("replay.js", &Method::POST),
+        Reserved::Unknown
+    );
+    assert_eq!(
+        classify_reserved("replay", &Method::POST),
+        Reserved::Insights(super::insights::InsightsPath::Replay)
+    );
+    assert_eq!(classify_reserved("replay", &Method::GET), Reserved::Unknown);
+    assert_eq!(
+        classify_reserved("replays", &Method::POST),
+        Reserved::Unknown
+    );
+    assert_eq!(
+        classify_reserved("survey.js", &Method::GET),
+        Reserved::Insights(super::insights::InsightsPath::SurveyScript)
+    );
+    assert_eq!(
+        classify_reserved("survey", &Method::POST),
+        Reserved::Insights(super::insights::InsightsPath::Survey)
+    );
+    assert_eq!(classify_reserved("survey", &Method::GET), Reserved::Unknown);
+}
+
 /// The manifest is written into the build prefix at publish, so it must
 /// reach the ordinary dispatch rather than being answered here. Getting this
 /// wrong 404s the document the service worker's whole precache depends on —

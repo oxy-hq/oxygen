@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { AxiosError, type AxiosResponse } from "axios";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type AppEnvironment, CustomAppsService } from "@/services/api/customApps";
 import type { AppSecrets } from "@/types/apps";
 
@@ -11,6 +12,33 @@ vi.mock("@/services/api/customApps", () => ({
 }));
 
 import { Secrets } from "./index";
+
+// Radix's Select reaches for pointer-capture and scrollIntoView, neither of which jsdom
+// implements. Without them the trigger click throws instead of opening the listbox.
+beforeAll(() => {
+  Element.prototype.hasPointerCapture ??= () => false;
+  Element.prototype.setPointerCapture ??= () => {};
+  Element.prototype.releasePointerCapture ??= () => {};
+  Element.prototype.scrollIntoView ??= () => {};
+});
+
+/** The environment picker: the design system's select, whose options are listed in a
+ *  popover once it is opened. */
+const picker = () => screen.getByTestId("admin-app-secrets-environment");
+
+/** The environments the picker offers, by name, read by opening it. */
+const offered = async (waitFor: string) => {
+  await userEvent.click(picker());
+  await screen.findByRole("option", { name: waitFor });
+  const names = screen.getAllByRole("option").map((o) => o.textContent);
+  await userEvent.keyboard("{Escape}");
+  return names;
+};
+
+const pick = async (name: string) => {
+  await userEvent.click(picker());
+  await userEvent.click(await screen.findByRole("option", { name }));
+};
 
 const secrets: AppSecrets = {
   app_id: "app-1",
@@ -124,20 +152,18 @@ describe("Secrets panel — environments", () => {
     renderPane();
     await screen.findByTestId("admin-app-secret-STRIPE_KEY");
     expect(CustomAppsService.listSecrets).toHaveBeenCalledWith("app-1", "production");
-    expect(screen.getByTestId("admin-app-secrets-environment")).toHaveValue("production");
+    expect(picker()).toHaveTextContent("Production");
   });
 
   it("offers staging and each sandbox, and lists the one picked", async () => {
     vi.mocked(CustomAppsService.listSecrets).mockResolvedValue(secrets);
     renderPane();
-    const picker = screen.getByTestId("admin-app-secrets-environment");
-    await screen.findByRole("option", { name: "Sandbox dev-luong" });
-    expect(
-      within(picker)
-        .getAllByRole("option")
-        .map((o) => o.getAttribute("value"))
-    ).toEqual(["production", "staging", "dev-luong"]);
-    fireEvent.change(picker, { target: { value: "dev-luong" } });
+    expect(await offered("Sandbox dev-luong")).toEqual([
+      "Production",
+      "Staging",
+      "Sandbox dev-luong"
+    ]);
+    await pick("Sandbox dev-luong");
     await waitFor(() =>
       expect(CustomAppsService.listSecrets).toHaveBeenCalledWith("app-1", "dev-luong")
     );
@@ -174,10 +200,7 @@ describe("Secrets panel — environments", () => {
         : secrets
     );
     renderPane();
-    await screen.findByRole("option", { name: "Sandbox dev-luong" });
-    fireEvent.change(screen.getByTestId("admin-app-secrets-environment"), {
-      target: { value: "dev-luong" }
-    });
+    await pick("Sandbox dev-luong");
     const shared = await screen.findByTestId("admin-app-secret-inherits-WEBHOOK_SECRET");
     expect(shared).toHaveTextContent("Uses production\u2019s value");
     expect(screen.getByTestId("admin-app-secret-inherits-QB_TOKEN")).toHaveTextContent(
@@ -216,10 +239,7 @@ describe("Secrets panel — environments", () => {
         : secrets
     );
     renderPane();
-    await screen.findByRole("option", { name: "Sandbox dev-luong" });
-    fireEvent.change(screen.getByTestId("admin-app-secrets-environment"), {
-      target: { value: "dev-luong" }
-    });
+    await pick("Sandbox dev-luong");
     await waitFor(() =>
       expect(CustomAppsService.listSecrets).toHaveBeenCalledWith("app-1", "dev-luong")
     );
@@ -241,9 +261,7 @@ describe("Secrets panel — environments", () => {
         <Secrets appId='app-1' />
       </QueryClientProvider>
     );
-    await screen.findByRole("option", { name: "Sandbox dev-luong" });
-    const picker = screen.getByTestId("admin-app-secrets-environment");
-    fireEvent.change(picker, { target: { value: "dev-luong" } });
+    await pick("Sandbox dev-luong");
     await waitFor(() =>
       expect(CustomAppsService.listSecrets).toHaveBeenCalledWith("app-1", "dev-luong")
     );
@@ -255,7 +273,7 @@ describe("Secrets panel — environments", () => {
       { ...environment("dev-luong", "dev"), status: "deleting" }
     ]);
     await client.invalidateQueries();
-    await waitFor(() => expect(picker).toHaveValue("production"));
+    await waitFor(() => expect(picker()).toHaveTextContent("Production"));
     expect(await screen.findByTestId("admin-app-secret-STRIPE_KEY")).toBeInTheDocument();
     expect(screen.queryByText(/Couldn.t load/)).not.toBeInTheDocument();
   });
@@ -279,10 +297,7 @@ describe("Secrets panel — environments", () => {
         : secrets
     );
     renderPane();
-    await screen.findByRole("option", { name: "Sandbox dev-luong" });
-    fireEvent.change(screen.getByTestId("admin-app-secrets-environment"), {
-      target: { value: "dev-luong" }
-    });
+    await pick("Sandbox dev-luong");
     const held = await screen.findByTestId("admin-app-secret-WEBHOOK_SECRET");
     expect(
       await within(held).findByRole("button", { name: "Copy from production" })
@@ -301,9 +316,7 @@ describe("Secrets panel — environments", () => {
     });
     renderPane();
     await screen.findByTestId("admin-app-secret-STRIPE_KEY");
-    fireEvent.change(screen.getByTestId("admin-app-secrets-environment"), {
-      target: { value: "staging" }
-    });
+    await pick("Staging");
     const refused = await screen.findByTestId("admin-app-secrets-nonprod-refused");
     expect(refused).toHaveTextContent("Staging secrets are set by Oxy staff");
     expect(screen.queryByText(/Couldn.t load/)).not.toBeInTheDocument();
@@ -311,7 +324,7 @@ describe("Secrets panel — environments", () => {
 
     fireEvent.click(within(refused).getByRole("button", { name: "Back to production" }));
     expect(await screen.findByTestId("admin-app-secret-STRIPE_KEY")).toBeInTheDocument();
-    expect(screen.getByTestId("admin-app-secrets-environment")).toHaveValue("production");
+    expect(picker()).toHaveTextContent("Production");
   });
 
   it("keeps production, and says why nothing else is offered, when environments are refused", async () => {
@@ -319,12 +332,7 @@ describe("Secrets panel — environments", () => {
     vi.mocked(CustomAppsService.listSecrets).mockResolvedValue(secrets);
     renderPane();
     expect(await screen.findByTestId("admin-app-secrets-nonprod-locked")).toBeInTheDocument();
-    const picker = screen.getByTestId("admin-app-secrets-environment");
-    expect(
-      within(picker)
-        .getAllByRole("option")
-        .map((o) => o.getAttribute("value"))
-    ).toEqual(["production"]);
+    expect(await offered("Production")).toEqual(["Production"]);
     expect(await screen.findByTestId("admin-app-secret-STRIPE_KEY")).toBeInTheDocument();
   });
 });

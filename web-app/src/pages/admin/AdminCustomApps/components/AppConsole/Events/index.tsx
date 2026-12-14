@@ -2,13 +2,13 @@ import { BroadcastIcon, MagnifyingGlassIcon } from "@phosphor-icons/react";
 import { useMemo, useState } from "react";
 import { Input } from "@/components/ui/shadcn/input";
 import { useAppEventsDead, useAppEventTypes } from "@/hooks/api/customApps/useAppEvents";
-import { cn } from "@/libs/shadcn/utils";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { AdminKpiStrip } from "@/pages/admin/components/AdminKpiStrip";
 import type { CustomApp } from "@/types/apps";
 import { formatCount } from "../../../../utils";
 import { ConsolePanel } from "../../ConsolePanel";
+import { ConsoleToggle } from "../ConsoleToggle";
 import { DeadLetters } from "./DeadLetters";
 import { EventTypesTable } from "./EventTypesTable";
 import { eventsView, filterEventRows, formatWait } from "./eventsView";
@@ -100,16 +100,20 @@ export const EventsPage = ({
         info='Each type this app publishes or listens to. Counts are read live from the deliveries and re-read every 30 seconds. For a type this app publishes, every listener counts, whichever app it is in.'
         actions={
           <div className='flex items-center gap-1.5'>
-            <Toggle
+            <ConsoleToggle
               pressed={pendingOnly}
               onChange={setPendingOnly}
               testId='admin-app-events-filter-pending'
             >
               Pending
-            </Toggle>
-            <Toggle pressed={deadOnly} onChange={setDeadOnly} testId='admin-app-events-filter-dead'>
+            </ConsoleToggle>
+            <ConsoleToggle
+              pressed={deadOnly}
+              onChange={setDeadOnly}
+              testId='admin-app-events-filter-dead'
+            >
               Dead letters
-            </Toggle>
+            </ConsoleToggle>
             <div className='relative max-sm:hidden'>
               <MagnifyingGlassIcon className='-translate-y-1/2 absolute top-1/2 left-2 size-3 text-muted-foreground' />
               <Input
@@ -177,30 +181,3 @@ export const EventsPage = ({
     </div>
   );
 };
-
-const Toggle = ({
-  pressed,
-  onChange,
-  testId,
-  children
-}: {
-  pressed: boolean;
-  onChange: (next: boolean) => void;
-  testId: string;
-  children: string;
-}) => (
-  <button
-    type='button'
-    aria-pressed={pressed}
-    onClick={() => onChange(!pressed)}
-    data-testid={testId}
-    className={cn(
-      "h-7 border px-2 text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-      pressed
-        ? "border-foreground/30 bg-foreground text-background"
-        : "border-border/60 text-muted-foreground hover:text-foreground"
-    )}
-  >
-    {children}
-  </button>
-);

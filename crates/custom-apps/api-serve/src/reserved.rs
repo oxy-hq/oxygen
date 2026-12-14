@@ -34,6 +34,8 @@ pub(super) enum Reserved {
     /// `GET __oxy/build` — the build this app serves now, polled by a
     /// long-open tab to notice a publish. See `live_build`.
     LiveBuild,
+    /// The session recorder, the survey widget and what they post (`insights`).
+    Insights(super::insights::InsightsPath),
     /// `GET __oxy/fn-events` — the read plane's invalidation stream (H6).
     /// See `fn_events`.
     FnEvents,
@@ -54,6 +56,14 @@ pub(super) enum Reserved {
 /// that does not exist, and answering it the same way as any other unknown
 /// reserved path keeps the surface from advertising which verbs it takes.
 pub(super) fn classify_reserved(name: &str, method: &axum::http::Method) -> Reserved {
+    match super::insights::classify(name, method) {
+        Some(path) => Reserved::Insights(path),
+        None => classify_platform(name, method),
+    }
+}
+
+/// [`classify_reserved`] for every name but the session insights' own.
+fn classify_platform(name: &str, method: &axum::http::Method) -> Reserved {
     let prefix = oxy_custom_apps::asset_manifest::RESERVED_PLATFORM_PREFIX;
     let sw = crate::client::SERVICE_WORKER_PATH.trim_start_matches(prefix);
     let beacon = crate::client::BEACON_PATH.trim_start_matches(prefix);

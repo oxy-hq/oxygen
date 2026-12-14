@@ -17,6 +17,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { useOxyApp, useResolvedManifest } from "../custom-app/react";
 import { cx } from "./cx";
 import { useDockPrefetch } from "./dockPrefetch";
+import { feedbackEntries } from "./feedbackEntry";
 import { ModeSwitch } from "./ModeSwitch";
 import { OxyMark } from "./marks";
 import { useOxyModePin, useShellMode } from "./mode";
@@ -158,9 +159,17 @@ function railParts(
   data: ShellContextData | null,
   currentAppSlug: string | undefined,
   abs: (url?: string | null) => string | undefined
-): { groups: RailItem[][]; workspaceTile: ReactNode; workspaceLabel: string } {
+): {
+  groups: RailItem[][];
+  workspaceTile: ReactNode;
+  workspaceLabel: string;
+  footerItems: RailItem[] | undefined;
+} {
+  // "Send feedback", when the build offers a survey from the menu (feedbackEntry.tsx).
+  const footerItems = feedbackEntries();
   if (!data) {
     return {
+      footerItems,
       groups: [[]],
       workspaceTile: (
         <span className='oxy-workspace-tile'>
@@ -171,6 +180,7 @@ function railParts(
     };
   }
   return {
+    footerItems,
     groups: buildRailGroups(data, currentAppSlug, abs),
     workspaceTile: (
       <WorkspaceTile name={data.workspace.name} logoUrl={data.logo_url ?? undefined} />
@@ -254,7 +264,11 @@ export function OxyShell({
   // injection — fall back to the manifest's own slug for matching/labels.
   const effectiveSlug = appSlug || manifest.slug;
   const currentApp = data?.apps.find((app) => app.slug === effectiveSlug);
-  const { groups, workspaceTile, workspaceLabel } = railParts(data, effectiveSlug, abs);
+  const { groups, workspaceTile, workspaceLabel, footerItems } = railParts(
+    data,
+    effectiveSlug,
+    abs
+  );
   const page = pageLabel ?? appLabel(currentApp, manifest.name, effectiveSlug);
   // Ask Oxygen: only with the org's flag on (shell-context `ask_enabled`) and an agent bound.
   const ask = useShellAsk(data, currentApp, manifest.ask, askHotkey);
@@ -302,6 +316,7 @@ export function OxyShell({
               title={workspaceLabel}
               groups={groups}
               groupTitles={[undefined, "Apps"]}
+              footerItems={footerItems}
               // Open, the mode switch is the sheet's "Appearance" row, as Oxygen's rail
               // draws its account menu as a row with its name; closed, the one icon.
               bottom={(open: boolean) => modeSwitch(open ? "sheet" : "rail")}
@@ -358,6 +373,7 @@ export function OxyShell({
               title={workspaceLabel}
               top={workspaceTile}
               groups={groups}
+              footerItems={footerItems}
               bottom={modeSwitch("sheet")}
             />
           )}

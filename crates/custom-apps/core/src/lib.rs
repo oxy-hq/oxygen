@@ -91,8 +91,9 @@ pub mod planes;
 pub mod usage;
 
 pub use self::bundles::{
-    artifact_cache, asset_manifest, build_provenance, build_store, bundle_validation,
-    function_read_plane, function_schema, precompress, publish_attempts, updates,
+    artifact_cache, asset_manifest, build_provenance, build_store, bundle_validation, client_prefs,
+    function_read_plane, function_schema, insights, precompress, publish_attempts, survey_defs,
+    updates,
 };
 pub use self::core::{
     agent, agent_built, app_check, app_migrations, app_names, app_templates, auth, authenticate,

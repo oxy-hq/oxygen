@@ -15,6 +15,17 @@ describe("consolePageFrom", () => {
     }
   });
 
+  it("lists Sessions right after Activity, and Feedback right after Sessions", () => {
+    const ids = CONSOLE_PAGES.map((p) => p.id);
+    expect(ids.indexOf("sessions")).toBe(ids.indexOf("activity") + 1);
+    expect(ids.indexOf("feedback")).toBe(ids.indexOf("sessions") + 1);
+    expect(consolePageFrom("feedback")).toBe("feedback");
+    expect(consolePageFrom("sessions")).toBe("sessions");
+    expect(consolePagePath(app, "sessions", "?env=staging")).toBe(
+      "/admin/apps/acme/store-ops/sessions?env=staging"
+    );
+  });
+
   it("names no page for a segment none has, rather than falling back to the overview", () => {
     expect(consolePageFrom("logs")).toBeNull();
     expect(consolePageFrom("overview")).toBeNull();
@@ -39,6 +50,12 @@ describe("consolePagePath", () => {
   it("drops one page's selection when moving to another", () => {
     expect(consolePagePath(app, "events", "?env=staging&fn=checkout&section=x")).toBe(
       "/admin/apps/acme/store-ops/events?env=staging"
+    );
+  });
+
+  it("opens Sessions on one recording, keeping the environment", () => {
+    expect(consolePagePath(app, "sessions", "?env=staging&tab=live", { recording: "r-1" })).toBe(
+      "/admin/apps/acme/store-ops/sessions?env=staging&recording=r-1"
     );
   });
 

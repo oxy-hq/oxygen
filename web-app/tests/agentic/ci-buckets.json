@@ -1,7 +1,7 @@
 [
   {
     "name": "custom-app-console",
-    "flows": "admin-custom-apps-lifecycle.flow.test.yml admin-custom-apps-browser.flow.test.yml custom-app-console-health.flow.test.yml",
+    "flows": "admin-custom-apps-lifecycle.flow.test.yml admin-custom-apps-browser.flow.test.yml custom-app-console-health.flow.test.yml custom-app-session-insights.flow.test.yml",
     "mode": "cloud",
     "port": 3000,
     "seed_path": "examples",

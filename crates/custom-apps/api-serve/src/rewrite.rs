@@ -263,8 +263,15 @@ pub(crate) fn inject_app_config(
         runtime.base_path,
         crate::client::WEB_MANIFEST_PATH
     );
+    // The insights loader rides only on a build that turned insights on, so
+    // every other app's pages carry none of it.
+    let insights = if runtime.insights.is_empty() {
+        ""
+    } else {
+        crate::client::insights_loader_tag()
+    };
     let snippet = format!(
-        "{manifest_link}<script>window.__OXY_APP__=JSON.parse('{escaped_for_js_string}');</script>{}",
+        "{manifest_link}<script>window.__OXY_APP__=JSON.parse('{escaped_for_js_string}');</script>{}{insights}",
         crate::client::runtime_script_tag_for(runtime.updates)
     );
 
@@ -314,6 +321,7 @@ mod tests {
             build_id: String::new(),
             environment: "production".to_string(),
             updates: "observe",
+            insights: Default::default(),
         }
     }
 

@@ -56,6 +56,7 @@ mod readback;
 mod run_audit;
 mod run_readback;
 mod sandbox_build_reach;
+mod session_insight_reads;
 mod slug_invocation_reads;
 
 pub(crate) use log_reads::{ERRORS_ROUTE, LOGS_ROUTE};

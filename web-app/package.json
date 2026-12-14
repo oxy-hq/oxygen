@@ -90,6 +90,7 @@
     "rehype-sanitize": "^6.0.0",
     "remark-directive": "^4.0.0",
     "remark-gfm": "^4.0.1",
+    "rrweb": "2.2.2",
     "sonner": "^2.0.8",
     "sql-formatter": "^15.10.0",
     "tailwind-merge": "^3.7.3",

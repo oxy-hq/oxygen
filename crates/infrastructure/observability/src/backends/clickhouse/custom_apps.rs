@@ -30,19 +30,19 @@ use crate::types::{
 ///
 /// Only for values this process derived (an id it loaded, a parsed name). A
 /// value a caller typed is bound instead — see [`BindParams`].
-fn escape_sql_literal(s: &str) -> String {
+pub(super) fn escape_sql_literal(s: &str) -> String {
     s.replace('\\', "\\\\").replace('\'', "''")
 }
 
 /// A `column = {column:String}` conjunct: the placeholder of a server-side
 /// query parameter, never the value. ClickHouse substitutes the value after
 /// parsing, so nothing a caller types is ever read as SQL.
-fn bound_equals(column: &'static str) -> String {
+pub(super) fn bound_equals(column: &'static str) -> String {
     format!(" AND {column} = {{{column}:String}}")
 }
 
 /// Binds a query's server-side parameters, one per [`bound_equals`] it carries.
-trait BindParams {
+pub(super) trait BindParams {
     fn params(self, params: &[(&'static str, &str)]) -> Self;
 }
 

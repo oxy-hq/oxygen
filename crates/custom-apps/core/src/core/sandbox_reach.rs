@@ -125,6 +125,23 @@ pub const PUBLIC_ROUTES: &[(&str, bool)] = &[
     ("/customer-apps/{org_slug}/{app_slug}/logs", true),
     ("/customer-apps/{org_slug}/{app_slug}/errors", false),
     ("/customer-apps/{org_slug}/{app_slug}/invocations", false),
+    // Session insights: recordings of people, and what a model wrote about
+    // them. An app's admins read these; a sandbox agent does not.
+    ("/customer-apps/{org_slug}/{app_slug}/replays", false),
+    (
+        "/customer-apps/{org_slug}/{app_slug}/replays/{recording_id}",
+        false,
+    ),
+    ("/customer-apps/{org_slug}/{app_slug}/replays/live", false),
+    ("/customer-apps/{org_slug}/{app_slug}/replays/facets", false),
+    ("/customer-apps/{org_slug}/{app_slug}/forms", false),
+    ("/customer-apps/{org_slug}/{app_slug}/forms/fields", false),
+    ("/customer-apps/{org_slug}/{app_slug}/heatmap", false),
+    (
+        "/customer-apps/{org_slug}/{app_slug}/heatmap/screens",
+        false,
+    ),
+    ("/customer-apps/{org_slug}/{app_slug}/insights/ai", false),
     ("/customer-apps/{org_slug}/{app_slug}/debug", false),
     ("/customer-apps/{org_slug}/{app_slug}/health", false),
     ("/customer-apps/health", false),

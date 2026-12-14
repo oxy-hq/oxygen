@@ -73,6 +73,7 @@ mod local;
 pub mod metering;
 mod ops;
 pub mod quota;
+pub mod replays;
 pub mod retention;
 pub mod s3;
 #[cfg(test)]

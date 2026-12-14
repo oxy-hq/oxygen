@@ -464,6 +464,8 @@ pub struct ClientErrorGroup {
     pub last_seen: String,
 }
 
+pub use crate::replay_types::*;
+
 /// One persisted Oxy Function log line, as read back.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FunctionLogRow {

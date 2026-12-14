@@ -68,6 +68,8 @@ fn the_required_task_kinds_are_the_ones_the_fleet_knows() {
             "custom_app_build_checks",
             "custom_app_production_check_failed",
             "custom_app_build_checks_ai",
+            "custom_app_insights_ai",
+            "custom_app_replay_forget",
         ]
     );
 }

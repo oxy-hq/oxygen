@@ -112,7 +112,8 @@ pub fn customer_run_sql(alias: &str) -> String {
 /// checks: staff's review of a build, and a note that could not be written
 /// says so on the build.
 /// Nor `react_memory_merge`, the platform shortening a user's agent notes
-/// after their chat.
+/// after their chat. Nor `custom_app_replay_forget`, the platform finishing an
+/// app admin's delete of one person's session recordings.
 const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "health_eval_workspace",
     "preagg_cycle",
@@ -127,6 +128,7 @@ const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "custom_app_sandbox_teardown",
     "custom_app_usage_backfill",
     "custom_app_usage_purge",
+    "custom_app_replay_forget",
     "app_events_relay",
     "app_table_watch",
     "oltp_changes_relay",

@@ -13,7 +13,7 @@ use oxy_access::PlatformDatabase;
 use oxy_custom_apps::custom_domains::DomainRoutes;
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
-use crate::{custom_apps_tail, custom_domains, health};
+use crate::{custom_apps_tail, custom_domains, health, session_insights_routes};
 
 /// What [`public_routes`] takes from router state, built by `oxy-server` and
 /// applied inside. Every field is required: a mount without one does not
@@ -77,6 +77,8 @@ pub fn public_routes(state: ServePublicState) -> Router {
             "/custom-domains/tls-ask",
             get(custom_domains::handoff::tls_ask),
         )
+        // Session insights' console reads, each behind an app-admin check.
+        .merge(session_insights_routes::session_insights_routes())
         .with_state(state)
 }
 
@@ -90,7 +92,8 @@ const fn fleet(path: &'static str) -> RouteRoleDecl {
 
 /// Every route [`public_routes`] mounts, and which pod may serve it: all
 /// FleetOk (health reads the build store and Postgres; the custom-domain
-/// routes are Postgres reads behind the resolver cache). Paths are absolute:
+/// routes are Postgres reads behind the resolver cache; the session insights'
+/// reads are ClickHouse, the build store and the asset bucket). Paths are absolute:
 /// the public seam merges this tree at the `/api` root.
 pub fn public_route_roles() -> &'static [RouteRoleDecl] {
     const ROLES: &[RouteRoleDecl] = &[
@@ -99,6 +102,15 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
         fleet("/custom-domains/authorize"),
         fleet("/custom-domains/session"),
         fleet("/custom-domains/tls-ask"),
+        fleet("/customer-apps/{org_slug}/{app_slug}/replays"),
+        fleet("/customer-apps/{org_slug}/{app_slug}/replays/{recording_id}"),
+        fleet("/customer-apps/{org_slug}/{app_slug}/replays/live"),
+        fleet("/customer-apps/{org_slug}/{app_slug}/replays/facets"),
+        fleet("/customer-apps/{org_slug}/{app_slug}/forms"),
+        fleet("/customer-apps/{org_slug}/{app_slug}/forms/fields"),
+        fleet("/customer-apps/{org_slug}/{app_slug}/heatmap"),
+        fleet("/customer-apps/{org_slug}/{app_slug}/heatmap/screens"),
+        fleet("/customer-apps/{org_slug}/{app_slug}/insights/ai"),
     ];
     ROLES
 }

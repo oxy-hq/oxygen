@@ -1,0 +1,192 @@
+# yaml-language-server: $schema=../../../../json-schemas/flow-test.json
+#
+# The console's session-insight pages render one of their designed states, never
+# an error: Sessions (Recordings, Heatmaps, Live, Insights tabs) and Feedback,
+# on `local/pulse-demo`.
+#
+# WHY THIS FLOW EXISTS. Sessions and Feedback read stores that a deployment may
+# not have. Recordings, heatmaps and AI notes live in the observability store
+# (ClickHouse); where it is not configured every one of those routes answers 501,
+# and the console is built to say so ("Session capture needs the observability
+# store") rather than show an error. Survey answers are usage events read from
+# Postgres (with Airhouse in front when the app's workspace has one). So the
+# claim this flow holds is not "there is data" but "each page settles on content
+# OR on the empty state designed for this case", whichever this backend allows:
+#
+#   - CI's `custom-app-console` bucket runs no ClickHouse, so Recordings, Heatmaps
+#     and Insights show the 501 state, and Feedback its empty state (the fixture
+#     declares a survey but seeds no answers).
+#   - A `just up` stack with capture on shows lists, a screen picker, a digest
+#     panel, and survey answers once someone has used the app.
+#
+# Every wait below is a comma list of those states, and every assert names the
+# same list: Playwright's `.first()` over a selector list is whichever exists,
+# so one assert holds on both backends. A failed read draws `admin-async-error`
+# (AdminAsync) and matches none of them, so the wait times out and the case
+# fails: an error is never an accepted state. The "no error" asserts are scoped
+# to the page (`apps-console-main`), so a panel elsewhere in the console's shell
+# cannot fail this flow for a reason that is not about these pages.
+#
+# IDENTITY. Staff, like the other console flows: `global-admin@oxy.local` via the
+# bucket's `OXY_FLOW_EMAIL`. The session-insight routes sit behind the app-admin
+# gate (`replay::read::admin_gate`), and `Ring::AppAdmin` admits staff. UNRECORDED
+# and UNRUN: authored in a worktree whose default ports (3000/3001/5173) belonged
+# to other stacks, so that staff pass that gate on these slug-addressed routes is
+# read from the source, not seen. If they do not, the first case fails on its
+# settled-state wait with "Couldn't load this app's sessions." on screen.
+#
+# NAVIGATION. Pages by URL, never the page rail: the rail is `lg:hidden` while
+# the fleet's column browser is railed (see `custom-app-console-health`'s header,
+# which paid $1.00 learning it). The Sessions TABS are a different control: they
+# sit in the page body (`AdminDetailTabs`, `admin-app-sessions-tabs-<id>`), so
+# they are clicked. `setup:` runs before every case, so each case starts on
+# Recordings.
+#
+# READ-ONLY. Nothing here asks for an AI note, deletes a recording or watches
+# anyone live: those write, or cost a model call.
+#
+# ANCHORS (web-app/src/pages/admin/AdminCustomApps/components/AppConsole/):
+#   [data-testid=apps-console-main][data-page=sessions|feedback]  the page shown
+#   [data-testid=admin-app-sessions-tabs]                          the tab bar
+#   [data-testid=admin-app-sessions-tabs-<recordings|heatmaps|live|insights>]
+#   Recordings: admin-app-sessions-list | admin-app-sessions-empty | admin-app-sessions-unconfigured
+#   Heatmaps:   admin-app-heatmaps-screen | admin-app-heatmaps-empty | admin-app-sessions-unconfigured
+#   Insights:   admin-app-insights-digest | admin-app-sessions-unconfigured (+ admin-app-insights-ask)
+#   Feedback:   admin-app-feedback-kpis | admin-app-feedback-empty (+ admin-app-feedback-example)
+
+name: custom app console session insights pages render their designed states
+target: custom-app
+
+settings:
+  runs: 1
+  trace: on-failure
+  cache_actions: true
+  # Three single-action acts (two tab clicks, one navigate); the rest is waits
+  # and $0 asserts.
+  max_steps: 12
+
+setup:
+  - "goto:/admin/apps/local/pulse-demo/sessions"
+
+cases:
+  - name: sessions opens on recordings with the list or a designed empty state
+    tags: [custom-apps, console, sessions, critical]
+    steps:
+      - wait_for: "selector:[data-testid=apps-console-main][data-page=sessions];timeout_ms=30000"
+      - wait_for: "selector:[data-testid=admin-app-sessions-tabs];timeout_ms=30000"
+      - wait_for: "selector:[data-testid=admin-app-sessions-list], [data-testid=admin-app-sessions-empty], [data-testid=admin-app-sessions-unconfigured];timeout_ms=30000"
+
+    expect:
+      - assert: "selector [data-testid=admin-app-sessions-tabs-recordings] is visible"
+      - assert: "selector [data-testid=admin-app-sessions-tabs-heatmaps] is visible"
+      - assert: "selector [data-testid=admin-app-sessions-tabs-live] is visible"
+      - assert: "selector [data-testid=admin-app-sessions-tabs-insights] is visible"
+      - assert: "selector [data-testid=admin-app-sessions-tabs-recordings] has attribute aria-current=page"
+      - assert: "selector [data-testid=apps-console-panel-sessions] is visible"
+      - assert: "selector [data-testid=admin-app-sessions-list], [data-testid=admin-app-sessions-empty], [data-testid=admin-app-sessions-unconfigured] is visible"
+      - assert: "selector [data-testid=apps-console-main] [data-testid=admin-async-error] is not visible"
+      - assert: "selector [data-testid=apps-console-page-missing] is not visible"
+      - judge: |
+          This is the Sessions page of the admin console for the custom app
+          "Pulse (demo fixture)". A tab bar reads Recordings, Heatmaps, Live and
+          Insights above a "Sessions" panel. Which tab is selected has already been
+          checked; do not judge it from how the tab bar looks. The panel
+          shows one of: a list of recorded sessions; a message that no sessions
+          were recorded, with the `"insights": { "replay": true }` setting that
+          turns recording on; or a message that session capture needs the
+          observability store.
+
+          Fail if ANY of the following is true:
+          (a) an error banner or a "Couldn't load" / "Failed to load" message is visible;
+          (b) the page is a blank screen or an unresolved loading skeleton;
+          (c) the page says the console page does not exist;
+          (d) any visible text contains a raw filesystem path or "os error".
+
+          Either message is a designed state, not an error: do not fail for it.
+
+  - name: heatmaps settles on a screen picker or a designed empty state
+    tags: [custom-apps, console, sessions, heatmaps]
+    steps:
+      - wait_for: "selector:[data-testid=admin-app-sessions-tabs];timeout_ms=30000"
+      - act: |
+          Click the Heatmaps tab [data-testid=admin-app-sessions-tabs-heatmaps].
+      - wait_for: "selector:[data-testid=admin-app-heatmaps];timeout_ms=30000"
+      - wait_for: "selector:[data-testid=admin-app-heatmaps-screen], [data-testid=admin-app-heatmaps-empty], [data-testid=admin-app-sessions-unconfigured];timeout_ms=30000"
+
+    expect:
+      - assert: "selector [data-testid=admin-app-sessions-tabs-heatmaps] has attribute aria-current=page"
+      - assert: "selector [data-testid=apps-console-panel-heatmaps] is visible"
+      - assert: "selector [data-testid=admin-app-heatmaps-screen], [data-testid=admin-app-heatmaps-empty], [data-testid=admin-app-sessions-unconfigured] is visible"
+      - assert: "selector [data-testid=apps-console-main] [data-testid=admin-async-error] is not visible"
+      - judge: |
+          This is the Heatmaps tab of the pulse-demo app's Sessions page. A
+          "Heatmaps" panel with device and window pickers shows one of: a screen
+          picker (and below it a click map, a most-clicked elements table and a
+          scroll reach chart); a message that no clicks were recorded, saying
+          heatmaps come from session replay; or a message that session capture
+          needs the observability store.
+
+          Fail if ANY of the following is true:
+          (a) an error banner or a "Couldn't load" / "Failed to load" message is visible;
+          (b) the page is a blank screen or an unresolved loading skeleton;
+          (c) any visible text contains a raw filesystem path or "os error".
+
+  - name: insights settles on the digest panel or a designed empty state
+    tags: [custom-apps, console, sessions, insights]
+    steps:
+      - wait_for: "selector:[data-testid=admin-app-sessions-tabs];timeout_ms=30000"
+      - act: |
+          Click the Insights tab [data-testid=admin-app-sessions-tabs-insights].
+      - wait_for: "selector:[data-testid=admin-app-insights];timeout_ms=30000"
+      - wait_for: "selector:[data-testid=admin-app-insights-digest], [data-testid=admin-app-sessions-unconfigured];timeout_ms=30000"
+
+    expect:
+      - assert: "selector [data-testid=admin-app-sessions-tabs-insights] has attribute aria-current=page"
+      - assert: "selector [data-testid=apps-console-panel-insights-digest] is visible"
+      - assert: "selector [data-testid=apps-console-panel-insights-ask] is visible"
+      - assert: "selector [data-testid=admin-app-insights-ask] textarea is visible"
+      - assert: "selector [data-testid=admin-app-insights-ask-submit] is visible"
+      - assert: "selector [data-testid=admin-app-insights-digest], [data-testid=admin-app-sessions-unconfigured] is visible"
+      - assert: "selector [data-testid=apps-console-main] [data-testid=admin-async-error] is not visible"
+      - judge: |
+          This is the Insights tab of the pulse-demo app's Sessions page. A
+          "Digest" panel shows either the latest AI digest, a line saying there is
+          no digest yet, or a message that session capture needs the
+          observability store; beside or below it an "Ask about these sessions"
+          panel. Its question box and Ask button have already been checked and may
+          sit below the screenshot's edge: do not judge them from the screenshot.
+
+          Fail if ANY of the following is true:
+          (a) an error banner or a "Couldn't load" / "Failed to load" message is visible;
+          (b) the page is a blank screen or an unresolved loading skeleton;
+          (c) any visible text contains a raw filesystem path or "os error".
+
+  - name: feedback shows survey answers or how to declare a survey
+    tags: [custom-apps, console, feedback, critical]
+    steps:
+      - act: |
+          Use browser_navigate to open the app console's Feedback page
+          directly: /admin/apps/local/pulse-demo/feedback
+          Do NOT look for a page rail to click — it is hidden at this width.
+      - wait_for: "selector:[data-testid=apps-console-main][data-page=feedback];timeout_ms=30000"
+      - wait_for: "selector:[data-testid=admin-app-feedback-kpis], [data-testid=admin-app-feedback-empty];timeout_ms=30000"
+
+    expect:
+      - assert: "selector [data-testid=apps-console-page-feedback] is visible"
+      # Answers (the totals strip) or the empty state's `insights.surveys`
+      # example: one of the two is the settled page, on any backend.
+      - assert: "selector [data-testid=admin-app-feedback-kpis], [data-testid=admin-app-feedback-example] is visible"
+      - assert: "selector [data-testid=apps-console-main] [data-testid=admin-async-error] is not visible"
+      - judge: |
+          This is the Feedback page of the pulse-demo app console. It shows
+          either survey results (a strip of totals and a panel per survey with
+          responses, dismissed share and each question summed), or a message
+          that there are no survey answers in the last 90 days with an example
+          `"insights": { "surveys": [...] }` block from oxy-app.json and a line
+          about `window.oxySurvey.show(...)`.
+
+          Fail if ANY of the following is true:
+          (a) an error banner or a "Couldn't load" / "Failed to load" message is visible;
+          (b) the page is a blank screen or an unresolved loading skeleton;
+          (c) the page says the console page does not exist;
+          (d) any visible text contains a raw filesystem path or "os error".

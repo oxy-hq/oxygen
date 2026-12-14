@@ -94,6 +94,12 @@ describe("ConsoleNav", () => {
     expect(screen.getByTestId("apps-console-nav-data").getAttribute("href")).toBe(
       "/admin/apps/local/shop/data?env=staging"
     );
+    expect(screen.getByTestId("apps-console-nav-sessions").getAttribute("href")).toBe(
+      "/admin/apps/local/shop/sessions?env=staging"
+    );
+    expect(screen.getByTestId("apps-console-nav-feedback").getAttribute("href")).toBe(
+      "/admin/apps/local/shop/feedback?env=staging"
+    );
   });
 
   it("shows a count only when something is wrong", () => {

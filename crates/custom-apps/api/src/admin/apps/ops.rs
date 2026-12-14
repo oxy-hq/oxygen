@@ -381,6 +381,12 @@ pub(super) async fn delete_one(
              — proceeding with DB row delete; reclaim manually if needed"
         );
     }
+    // Session recordings sit outside the silo (`storage::replays`), so the
+    // silo delete above does not reach them. Same best-effort posture; a miss
+    // still expires with its day's prefix within 30 days.
+    if let Err(e) = crate::custom_apps_storage::replays::delete_app_recordings(id).await {
+        tracing::warn!("delete_one {id}: session recordings could not be removed: {e}");
+    }
 
     // The domain rows go with the app (`ON DELETE CASCADE`); the sessions
     // opened on them are tokens, which would not. Best-effort, as above: a

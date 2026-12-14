@@ -1,0 +1,221 @@
+import type { eventWithTime } from "rrweb";
+import { apiClient } from "./axios";
+import { environmentParams } from "./customApps";
+
+/**
+ * Session recordings of a custom app: the routes behind the console's Sessions page
+ * (`crates/custom-apps/api-serve/src/replay`). The recorder in the app's browser
+ * (`@rrweb/record`) sends chunks; these read them back. Field names are camelCase on
+ * the wire and are kept as-is here.
+ *
+ * App-admin standing only: a 403 or 404 is the caller's reach, not a fault. A 501 is a
+ * deployment with no observability store (ClickHouse), which has nowhere to keep them.
+ */
+
+/** One recorded session, summed over its chunks. */
+export interface ReplaySummary {
+  recordingId: string;
+  sessionId: string;
+  userId: string;
+  /** Empty for a viewer with no mailbox (a frontline PIN worker). */
+  userEmail: string;
+  environment: string;
+  buildId: string;
+  /** ISO 8601, UTC. */
+  startedAt: string;
+  endedAt: string;
+  durationMs: number;
+  chunks: number;
+  bytes: number;
+  events: number;
+  clicks: number;
+  rageClicks: number;
+  errors: number;
+  networkErrors: number;
+  navigations: number;
+  /** Clicks nothing on the page answered within a second. */
+  deadClicks: number;
+  /**
+   * 0–100: how much the session is worth watching. Rage clicks weigh most, then
+   * errors, failed requests and dead clicks; a ranking, not a measurement.
+   */
+  score: number;
+  /** What the score is for, in a few words ("3 rage clicks"). Empty for a smooth session. */
+  reason: string;
+  /** The screens seen, in order, with the app's base path stripped (`/checklists`). */
+  paths: string[];
+  userAgent: string;
+  viewportWidth: number;
+  /** The address the page connected from; empty when none was recorded. */
+  ip?: string;
+  /** What the app tagged the session with (`tagSession`), each `key=value`. */
+  tags?: string[];
+}
+
+export interface ReplayList {
+  /** Newest first. */
+  replays: ReplaySummary[];
+}
+
+/** One recording, whole: every rrweb event in order, ready for `new Replayer(events)`. */
+export interface ReplayRecording {
+  replay: ReplaySummary;
+  events: eventWithTime[];
+  /** Chunks the summary counts that could not be read: playback jumps across them. */
+  missingChunks: number;
+  /** The recording was longer than the server will return in one read. */
+  truncated: boolean;
+  /** The newest chunk's sequence number: what a live view asks for chunks after. */
+  lastSeq?: number | null;
+}
+
+/** Someone in the app now: a recording whose last chunk arrived in the last minute. */
+export interface LiveViewer {
+  recordingId: string;
+  userId: string;
+  userEmail: string;
+  startedAt: string;
+  lastSeenAt: string;
+  /** The screen they are on, base path stripped. */
+  currentPath: string;
+  viewportWidth: number;
+}
+
+/** What a session list is narrowed to; an empty value is no filter. */
+export interface ReplayFilters {
+  userId: string;
+  /** A screen the recording reached. */
+  path: string;
+  /** `phone`, `tablet` or `desk`. */
+  device: string;
+  /** A build row id. */
+  buildId: string;
+  /** `key=value`. */
+  tag: string;
+}
+
+export const NO_REPLAY_FILTERS: ReplayFilters = {
+  userId: "",
+  path: "",
+  device: "",
+  buildId: "",
+  tag: ""
+};
+
+export interface ReplayListQuery {
+  /** 1..720. */
+  hours: number;
+  /** 1..200. */
+  limit: number;
+  environment: string;
+  filters?: ReplayFilters;
+}
+
+/** One value a list can be narrowed to, with how many recordings have it. */
+export interface ReplayFacet {
+  value: string;
+  /** A person's email for a user id; otherwise the value. */
+  label: string;
+  sessions: number;
+}
+
+export interface ReplayFacets {
+  people: ReplayFacet[];
+  screens: ReplayFacet[];
+  devices: ReplayFacet[];
+  versions: ReplayFacet[];
+  tags: ReplayFacet[];
+}
+
+/** The list's filters as the route's query parameters, the empty ones left out. */
+const filterParams = (f: ReplayFilters = NO_REPLAY_FILTERS) =>
+  Object.fromEntries(
+    [
+      ["user_id", f.userId],
+      ["path", f.path],
+      ["device", f.device],
+      ["build_id", f.buildId],
+      ["tag", f.tag]
+    ].filter(([, v]) => v)
+  );
+
+/** An app's slug-addressed root, which the insight routes (replays, heatmaps, AI notes) share. */
+export const appSlugPath = (orgSlug: string, appSlug: string) =>
+  `/customer-apps/${encodeURIComponent(orgSlug)}/${encodeURIComponent(appSlug)}`;
+
+const replaysPath = (orgSlug: string, appSlug: string) =>
+  `${appSlugPath(orgSlug, appSlug)}/replays`;
+
+export const AppReplaysService = {
+  /** What the list over the last `hours` can be narrowed to. */
+  async facets(
+    orgSlug: string,
+    appSlug: string,
+    query: { hours: number; environment: string }
+  ): Promise<ReplayFacets> {
+    const response = await apiClient.get<ReplayFacets>(`${replaysPath(orgSlug, appSlug)}/facets`, {
+      params: { hours: query.hours, ...environmentParams(query.environment) }
+    });
+    return response.data;
+  },
+  /** Recorded sessions in one environment over the last `hours`, newest first. */
+  async list(orgSlug: string, appSlug: string, query: ReplayListQuery): Promise<ReplayList> {
+    const response = await apiClient.get<ReplayList>(replaysPath(orgSlug, appSlug), {
+      params: {
+        hours: query.hours,
+        limit: query.limit,
+        ...environmentParams(query.environment),
+        ...filterParams(query.filters)
+      }
+    });
+    return response.data;
+  },
+
+  /**
+   * One recording's events. 404 when it does not exist (or no longer does). A live
+   * view reads it as a cursor (`live`): every read, its first included, returns an
+   * unbroken run and stops at a chunk not there yet, so `lastSeq` never passes one;
+   * with `sinceSeq`, only the chunks after that one.
+   */
+  async get(
+    orgSlug: string,
+    appSlug: string,
+    recordingId: string,
+    environment: string,
+    { sinceSeq, live }: { sinceSeq?: number | null; live?: boolean } = {}
+  ): Promise<ReplayRecording> {
+    const response = await apiClient.get<ReplayRecording>(
+      `${replaysPath(orgSlug, appSlug)}/${encodeURIComponent(recordingId)}`,
+      {
+        params: {
+          ...environmentParams(environment),
+          ...(sinceSeq != null ? { since_seq: sinceSeq } : {}),
+          ...(live ? { live: true } : {})
+        }
+      }
+    );
+    return response.data;
+  },
+
+  /** Who is in the app now, in one environment. */
+  async live(orgSlug: string, appSlug: string, environment: string): Promise<LiveViewer[]> {
+    const response = await apiClient.get<{ live: LiveViewer[] }>(
+      `${replaysPath(orgSlug, appSlug)}/live`,
+      { params: environmentParams(environment) }
+    );
+    return response.data.live;
+  },
+
+  /** Every recording of one viewer in this app, in every environment: a privacy request. */
+  async deleteForUser(
+    orgSlug: string,
+    appSlug: string,
+    userId: string
+  ): Promise<{ deletedChunks: number }> {
+    const response = await apiClient.delete<{ deletedChunks: number }>(
+      replaysPath(orgSlug, appSlug),
+      { params: { user_id: userId } }
+    );
+    return response.data;
+  }
+};

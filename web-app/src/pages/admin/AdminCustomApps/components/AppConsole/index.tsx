@@ -15,6 +15,7 @@ import { type ConsolePageId, consolePageFrom, consolePagePath } from "./consoleP
 import { EnvironmentStrip } from "./EnvironmentStrip";
 import { EventsPage } from "./Events";
 import { environmentScope } from "./environmentScope";
+import { FeedbackPage } from "./Feedback";
 import { ActivityPage } from "./pages/ActivityPage";
 import { DataPage } from "./pages/DataPage";
 import { FunctionsPage } from "./pages/FunctionsPage";
@@ -22,6 +23,7 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { ReleasesPage } from "./pages/ReleasesPage";
 import { SecretsPage } from "./pages/SecretsPage";
 import { SettingsPage } from "./pages/SettingsPage";
+import { SessionsPage } from "./Sessions";
 
 /**
  * One app, whole: the surface an operator works in, reached from the fleet at
@@ -166,6 +168,10 @@ const ConsolePageBody = ({
           onOpenFunction={onOpenFunction}
         />
       );
+    case "sessions":
+      return <SessionsPage app={app} environment={environment} scope={scope} />;
+    case "feedback":
+      return <FeedbackPage app={app} />;
     case "functions":
       return (
         <FunctionsPage

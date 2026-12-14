@@ -35,7 +35,8 @@ describe("sourceTypeToJobType", () => {
     for (const kind of [
       "custom_app_build_checks",
       "custom_app_production_check_failed",
-      "custom_app_build_checks_ai"
+      "custom_app_build_checks_ai",
+      "custom_app_replay_forget"
     ]) {
       expect(isSystemSource(kind), kind).toBe(true);
     }

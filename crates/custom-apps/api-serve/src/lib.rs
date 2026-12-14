@@ -67,10 +67,12 @@ use oxy_surface_core::function_seam::FunctionRequest;
 
 mod credential_refusal;
 mod headers;
+mod insights;
 mod live_build;
 mod reserved;
 use oxy_custom_apps::resolve;
 pub(crate) mod rewrite;
+mod runtime_prefs;
 mod sources;
 
 // The rest of what serves an app: the routes and state oxy-server mounts
@@ -89,10 +91,20 @@ pub mod function_relay;
 pub mod function_request;
 pub mod health;
 pub mod html_cache;
+/// AI notes on a session, a window's digest, and asking about sessions.
+pub mod insights_ai;
+/// The session insights' error body and read store.
+mod insights_http;
 pub(crate) mod invocation_placement;
+/// Session replay: the recorder, its ingest, and the reads the console makes.
+pub mod replay;
+/// Session insights' console reads: recordings, heatmaps, forms, model notes.
+pub mod session_insights_routes;
 // The served request's and the beacon's wide events (custom-apps split C7-prep,
 // out of `usage::telemetry`, now `functions::custom_apps_telemetry`).
 pub mod serve_telemetry;
+/// In-app feedback surveys: the widget and the answers it posts.
+pub mod surveys;
 
 use headers::*;
 use reserved::{Reserved, classify_reserved, reserved_platform_path};
@@ -552,6 +564,7 @@ impl ServeContext {
                 })
                 .await
             }
+            Reserved::Insights(path) => self.answer_insights(path, body).await,
             // A real object inside the build, written at publish — fall
             // through to the ordinary dispatch so it rides the same LRU,
             // pre-compression, and absence caching as every other asset.
@@ -1259,6 +1272,8 @@ fn on_custom_app_subdomain(headers: &HeaderMap) -> bool {
 
 #[cfg(test)]
 mod reserved_tests;
+#[cfg(test)]
+mod sources_insights_tests;
 
 /// Test-only view of the origin's cache policy, so
 /// `custom_apps_asset_manifest` can assert that the set of paths its service

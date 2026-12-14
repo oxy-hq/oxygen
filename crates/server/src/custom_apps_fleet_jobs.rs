@@ -58,7 +58,7 @@ impl oxy_custom_apps::storage::fleet_claims::FleetClaims for FleetClaimRows {
 /// `all`/`ide` serve — and each claims its interval in `fleet_job_claims`, so
 /// the fleet runs it once per interval (`crate::drivers::fleet_jobs`).
 pub(crate) fn fleet_jobs() -> Vec<FleetJobSeam> {
-    vec![
+    super::session_insights::with_fleet_jobs(vec![
         // Verify that the asset bucket enforces the TTL classes this binary
         // stamps on objects: once per build across the fleet.
         FleetJobSeam {
@@ -164,5 +164,5 @@ pub(crate) fn fleet_jobs() -> Vec<FleetJobSeam> {
         },
         // The read plane's lake sweep. Claimed per interval.
         crate::custom_apps_read_plane::lake_sweep_seam(),
-    ]
+    ])
 }

@@ -213,6 +213,12 @@ pub trait ObservabilityStore: Send + Sync + std::fmt::Debug {
         Ok(Vec::new())
     }
 
+    /// Session insights (recordings' index, heatmaps, live view, model notes),
+    /// where this backend keeps them. `None` when it keeps none.
+    fn session_insights(&self) -> Option<&dyn crate::session_insights::SessionInsightsStore> {
+        None
+    }
+
     /// Persisted Oxy Function log lines over a window, newest first.
     /// `invocation_id` / `request_id` empty mean "any"; both set means both.
     /// `environment` empty means production only, which is what every read

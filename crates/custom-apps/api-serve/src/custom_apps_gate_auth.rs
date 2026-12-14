@@ -20,9 +20,15 @@ pub(crate) fn gate_auth() -> oxy_custom_apps::gate::GateAuth {
         authz: oxy_access::enforcer(),
         authn: oxy_authn::gate_authn::request_authenticator(auth_platform()),
         hosts: oxy_host_dispatch::hosts::current(),
-        platform: std::sync::Arc::new(oxy_platform::ProcessPlatformDb),
+        platform: platform_database(),
         mark_surface: oxy_telemetry::sentry_filter::mark_custom_app_surface,
     }
+}
+
+/// This process's platform database, as `oxy-custom-apps` connects to it: the
+/// gate's, and the app-admin check's the session insights' reads make.
+pub(crate) fn platform_database() -> oxy_custom_apps::PlatformDatabase {
+    std::sync::Arc::new(oxy_platform::ProcessPlatformDb)
 }
 
 /// The auth port every `oxy-authn` entry point here is handed: this process's

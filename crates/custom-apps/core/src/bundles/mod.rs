@@ -20,10 +20,16 @@ pub mod asset_manifest;
 pub mod build_provenance;
 pub mod build_store;
 pub mod bundle_validation;
+/// The per-build preferences for the browser-side runtime, from `oxy-app.json`.
+pub mod client_prefs;
 /// A function's `readOnly` and `reactive`: what publish refuses.
 pub mod function_read_plane;
 pub mod function_schema;
+/// `insights` in `oxy-app.json`: session replay, masking, surveys.
+pub mod insights;
 pub mod precompress;
 /// Every publish, failed ones included, and how long each of its stages took.
 pub mod publish_attempts;
+/// `insights.surveys` in `oxy-app.json`: the in-app surveys an app declares.
+pub mod survey_defs;
 pub mod updates;

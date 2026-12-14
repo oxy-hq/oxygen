@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { useAppEnvironments } from "@/hooks/api/customApps/useAppEnvironments";
 import { isForbidden } from "@/hooks/api/httpStatus";
+import { AdminSelect } from "@/pages/admin/components/AdminSelect";
 import { PRODUCTION } from "@/types/appEnvironments";
 import { environmentLabel, STAGING } from "./environmentLabel";
 
@@ -41,19 +42,13 @@ export const EnvironmentPicker = ({
         <label htmlFor={id} className='text-muted-foreground text-xs'>
           Environment
         </label>
-        <select
+        <AdminSelect
           id={id}
           value={value}
-          onChange={(e) => onChange(e.target.value)}
-          className='h-7 border border-input bg-background px-2 text-xs'
-          data-testid='admin-app-secrets-environment'
-        >
-          {names.map((name) => (
-            <option key={name} value={name}>
-              {environmentLabel(name)}
-            </option>
-          ))}
-        </select>
+          onChange={onChange}
+          testId='admin-app-secrets-environment'
+          options={names.map((name) => ({ value: name, label: environmentLabel(name) }))}
+        />
       </div>
       {locked && (
         <p className='text-muted-foreground text-xs' data-testid='admin-app-secrets-nonprod-locked'>

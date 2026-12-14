@@ -52,6 +52,9 @@
 /// reviewing a build, not the tenant's work.
 /// `react_memory_merge` shortens a user's agent notes after their chat
 /// (`agentic_pipeline::queued_run::memory_merge`): upkeep no member started.
+/// `custom_app_replay_forget` finishes an app admin's delete of one person's
+/// session recordings (`oxy-api-custom-apps` `replay::forget_task`), queued by
+/// the delete.
 pub const SYSTEM_SOURCE_TYPES: &[&str] = &[
     "preagg_cycle",
     "preview_analyze",
@@ -65,6 +68,7 @@ pub const SYSTEM_SOURCE_TYPES: &[&str] = &[
     "custom_app_sandbox_teardown",
     "custom_app_usage_backfill",
     "custom_app_usage_purge",
+    "custom_app_replay_forget",
     "app_events_relay",
     "app_table_watch",
     "oltp_changes_relay",

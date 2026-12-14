@@ -1,6 +1,7 @@
 import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/shadcn/button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";
+import { AdminSelect } from "@/pages/admin/components/AdminSelect";
 
 /** What the explorer is narrowed to. `""` is "any". All of it is sent to the
  *  server, which applies it before the cap. */
@@ -9,8 +10,6 @@ export interface InvocationFilters {
   outcome: "all" | "failed";
   mode: string;
 }
-
-const SELECT = "h-7 border border-input bg-background px-1.5 text-xs";
 
 /** One dense row: function, outcome, mode, and when the window was read. */
 export const InvocationsFilters = ({
@@ -42,20 +41,16 @@ export const InvocationsFilters = ({
       className='flex flex-wrap items-center gap-2 text-xs'
       data-testid='admin-app-invocations-filters'
     >
-      <select
+      <AdminSelect
         value={value.fn}
-        onChange={(e) => onChange({ ...value, fn: e.target.value })}
-        className={SELECT}
-        aria-label='Function'
-        data-testid='admin-app-invocations-filter-function'
-      >
-        <option value=''>All functions</option>
-        {fnOptions.map((name) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-      </select>
+        onChange={(fn) => onChange({ ...value, fn })}
+        label='Function'
+        testId='admin-app-invocations-filter-function'
+        options={[
+          { value: "", label: "All functions" },
+          ...fnOptions.map((name) => ({ value: name, label: name }))
+        ]}
+      />
       <ToggleGroup
         type='single'
         size='sm'
@@ -74,20 +69,16 @@ export const InvocationsFilters = ({
           Failed
         </ToggleGroupItem>
       </ToggleGroup>
-      <select
+      <AdminSelect
         value={value.mode}
-        onChange={(e) => onChange({ ...value, mode: e.target.value })}
-        className={SELECT}
-        aria-label='Mode'
-        data-testid='admin-app-invocations-filter-mode'
-      >
-        <option value=''>Any mode</option>
-        {modes.map((mode) => (
-          <option key={mode} value={mode}>
-            {mode}
-          </option>
-        ))}
-      </select>
+        onChange={(mode) => onChange({ ...value, mode })}
+        label='Mode'
+        testId='admin-app-invocations-filter-mode'
+        options={[
+          { value: "", label: "Any mode" },
+          ...modes.map((mode) => ({ value: mode, label: mode }))
+        ]}
+      />
       <span className='ml-auto flex items-center gap-1 text-muted-foreground'>
         <span title={asOf.toLocaleString()}>
           as of{" "}

@@ -484,6 +484,23 @@ const ALLOWED: &[(&str, &str)] = &[
          executor does",
     ),
     (
+        "@ca/insights_ai/digest_sweep.rs",
+        "`spawn_periodic_sweep` is a fleet job (started on every worker, run by the \
+         one that claims the interval in `fleet_job_claims`) and only queues the \
+         window's digest tasks",
+    ),
+    (
+        "@ca/replay/forget_executor.rs",
+        "a queue executor's own task: `ReplayForgetExecutor::execute` runs the \
+         `custom_app_replay_forget` follow-up pass of a recording delete, bound to \
+         the custom-app Sentry hub",
+    ),
+    (
+        "@ca/insights_ai/executor.rs",
+        "a queue executor's own task: `InsightsAiExecutor::execute`, bound to the \
+         custom-app Sentry hub",
+    ),
+    (
         "@ca/oltp/oltp_changes/relay/executor.rs",
         "a queue executor's own task: `RelayExecutor::execute` runs the \
          `oltp_changes_relay` pass under a spawn that answers cancel and always \

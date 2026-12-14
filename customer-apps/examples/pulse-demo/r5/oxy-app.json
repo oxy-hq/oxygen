@@ -51,5 +51,33 @@
         "send": true
       }
     }
+  },
+  "insights": {
+    "replay": true,
+    "surveys": [
+      {
+        "id": "pulse-useful",
+        "trigger": {
+          "screen": "/",
+          "delaySeconds": 20
+        },
+        "questions": [
+          {
+            "id": "recommend",
+            "type": "nps",
+            "prompt": "How likely are you to recommend Pulse to a colleague?"
+          },
+          {
+            "id": "better",
+            "type": "text",
+            "prompt": "What would make it more useful?",
+            "showIf": {
+              "question": "recommend",
+              "atMost": 8
+            }
+          }
+        ]
+      }
+    ]
   }
 }

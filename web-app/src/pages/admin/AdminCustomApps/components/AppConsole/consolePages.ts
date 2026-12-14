@@ -1,10 +1,12 @@
 import {
   BroadcastIcon,
+  ChatCircleTextIcon,
   DatabaseIcon,
   FunctionIcon,
   GearIcon,
   KeyIcon,
   type Icon as PhosphorIcon,
+  PlayCircleIcon,
   PulseIcon,
   RocketIcon,
   SquaresFourIcon
@@ -28,6 +30,8 @@ import {
 export type ConsolePageId =
   | "overview"
   | "activity"
+  | "sessions"
+  | "feedback"
   | "functions"
   | "events"
   | "releases"
@@ -54,6 +58,8 @@ export type ConsolePage = {
 export const CONSOLE_PAGES: readonly ConsolePage[] = [
   { id: "overview", label: "Overview", segment: "", icon: SquaresFourIcon },
   { id: "activity", label: "Activity", segment: "activity", icon: PulseIcon },
+  { id: "sessions", label: "Sessions", segment: "sessions", icon: PlayCircleIcon },
+  { id: "feedback", label: "Feedback", segment: "feedback", icon: ChatCircleTextIcon },
   { id: "functions", label: "Functions", segment: "functions", icon: FunctionIcon },
   { id: "events", label: "Events", segment: "events", icon: BroadcastIcon },
   { id: "releases", label: "Releases", segment: "releases", icon: RocketIcon },

@@ -45,7 +45,7 @@ src/
 ├── contexts/        # React context providers
 ├── hooks/
 │   ├── api/         # TanStack Query hooks, one subfolder per domain
-│   │   └── queryKey.ts  # All query keys defined here
+│   │   └── queryKey.ts  # Query keys (see API Layer for domain key modules)
 │   ├── auth/
 │   ├── messaging/   # SSE streaming hooks
 │   └── workflow/
@@ -158,7 +158,7 @@ Keep in the component: dialog open/close state, form state, UI-only toggles that
 - The `axios.ts` interceptor handles JWT attachment from `localStorage` and redirects to `/login` on 401 — do not duplicate this logic.
 - Use **TanStack React Query** for all server state (fetching, caching, mutations). Do not store server data in Zustand or component state.
 - All hooks that call the API (`useQuery`, `useMutation`, `useInfiniteQuery`) must live in `src/hooks/api/`. Do not place them in pages, components, or other hook folders.
-- Every `useQuery` / `useInfiniteQuery` hook must use a `queryKey` defined in `src/hooks/api/queryKey.ts` — never use ad-hoc inline arrays. Add new keys to that file before creating the hook.
+- Every `useQuery` / `useInfiniteQuery` hook must use a named `queryKey`, defined before the hook — never an ad-hoc inline array. Keys live in `src/hooks/api/queryKey.ts`; once that file is at its code-metrics limit (growing it fails the gate), a domain's new keys go in a key module beside its hooks, `src/hooks/api/<domain>/<name>Keys.ts`: one named export, keys keeping the domain's prefix (`["customApps", …]`) so a prefix invalidation still reaches them.
 
 ## Routing
 

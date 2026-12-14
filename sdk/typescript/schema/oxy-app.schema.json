@@ -134,6 +134,10 @@
           "type": "boolean",
           "description": "Opt out of the platform's automatic, zero-config usage instrumentation: SPA pageviews, Core Web Vitals, engagement time, and uncaught-error counts, posted to `<base>/__oxy/beacon` by the runtime Oxy injects into every served page. `false` silences the **client** runtime only — the server still records one view row per HTML navigation (that floor is not opt-out-able), so the Activity tab never goes dark, it just loses the in-page detail.\n\nDistinct from `useTrackEvent` (your own named events): those are additive and always on. This governs only the events the platform sends on your behalf.\n\nHonored at publish time (see  {@link  performance }  for why it is not round-tripped here). Default: `true`."
         },
+        "insights": {
+          "$ref": "#/definitions/OxyAppInsightsManifest",
+          "description": "Session insights: record how people use the app so its admins can replay a session in the App Console (Sessions). **Off unless set** — unlike  {@link  analytics } , which defaults on, a recording copies the screen, so an app asks for it. `analytics: false` also turns recording off.\n\nEvery input's value is masked and passwords are never captured. Page text is recorded as shown unless you mark it: `mask` selectors (or a `data-oxy-mask` attribute / `oxy-mask` class) replace text with `*`; `block` selectors (or `data-oxy-block` / `oxy-block`) leave the element out of the recording entirely. Masking happens in the browser, so masked text never leaves the device. Recordings are kept 30 days and only the app's admins can watch them.\n\nHonored at publish time, like  {@link  performance } ."
+        },
         "notifications": {
           "$ref": "#/definitions/OxyAppNotificationsManifest",
           "description": "The notification catalogue: how each kind the app's functions send (`functions.<name>.notify.kinds`) is labelled, grouped and ranked — the tree a phone groups notifications by, and the one people mute in. Each kind sits in a category path of up to 3 segments (`operations/food-safety`; none → `general`), has a `level` (`passive` | `active` | `time_sensitive` | `critical`) and up to 3 `actions`.\n\nWhich kinds a function may send is still its own `notify.kinds`; a kind it sends that is missing here gets the defaults (category `general`, the kind humanized, `critical` when marked so). Publish refuses a malformed or unknown category, a bad level, more than 3 actions, an action naming a function the app does not declare, and an `oxy.` kind; `oxyc validate` and the Vite plugin say so first.\n\nRead by the platform at **publish time**, so it is documented here but not round-tripped through the dev-time manifest fetch."
@@ -965,6 +969,139 @@
       },
       "additionalProperties": false,
       "description": "Browser-runtime performance opt-outs — the `performance` block in `oxy-app.json`."
+    },
+    "OxyAppInsightsManifest": {
+      "type": "object",
+      "properties": {
+        "replay": {
+          "type": "boolean",
+          "description": "Record sessions for replay. Default: `false`."
+        },
+        "mask": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "CSS selectors whose text is masked (replaced with `*`) in a recording — sales figures, people's names. Up to 32; a selector the browser cannot parse is skipped."
+        },
+        "block": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "CSS selectors whose elements are left out of a recording entirely (playback shows an empty box of the same size) — an ID photo, a signature. Up to 32."
+        },
+        "screenParams": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Query parameters that are part of a screen, for an app that routes by one (`[\"module\"]` for `?module=tasks`). Heatmaps, forms, the recordings' screen filter and survey triggers then treat `/?module=tasks` and `/?module=reports` as two screens; every other query parameter is still dropped. Letters, digits, `_ . -`; up to 5."
+        },
+        "surveys": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/OxyAppSurvey"
+          },
+          "description": "In-app surveys the platform shows and records (answers appear on the App Console's Feedback page). Shown whatever `analytics` says. A survey that breaks a rule is dropped at publish with a logged reason, never a failed publish. Apps can also open one with `window.oxySurvey.show(id)`, and the SDK shell offers the one marked `menu` as \"Send feedback\"."
+        }
+      },
+      "additionalProperties": false,
+      "description": "Session insights — the `insights` block in `oxy-app.json`."
+    },
+    "OxyAppSurvey": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Letters, digits, `-` or `_`; up to 64."
+        },
+        "title": {
+          "type": "string",
+          "description": "Accessible name of the survey card."
+        },
+        "thanks": {
+          "type": "string",
+          "description": "Shown after the last answer. Default \"Thank you!\"."
+        },
+        "trigger": {
+          "type": "object",
+          "properties": {
+            "screen": {
+              "type": "string"
+            },
+            "delaySeconds": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false,
+          "description": "Show on a screen (a path prefix such as `/checklists`, or `/?module=tasks` with `screenParams`) after a delay (≤ 3600 s) on that screen."
+        },
+        "once": {
+          "type": "boolean",
+          "description": "Once per person (remembered in their browser). Default `true`."
+        },
+        "sample": {
+          "type": "number",
+          "description": "Share of visits shown the survey, 0–1. Default `1`."
+        },
+        "menu": {
+          "type": "boolean",
+          "description": "Offer it from the SDK shell's rail and phone menu as \"Send feedback\" (or its `title`), opened every time it is asked for (`once` and `sample` govern only its `trigger`). One survey per app; a second `menu` is ignored. Default `false`."
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/OxyAppSurveyQuestion"
+          },
+          "description": "1 to 8 questions, asked one at a time."
+        }
+      },
+      "required": ["id", "questions"],
+      "additionalProperties": false,
+      "description": "One in-app survey — an entry of `insights.surveys`. Up to 10 per app."
+    },
+    "OxyAppSurveyQuestion": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["nps", "stars", "thumbs", "choice", "text"],
+          "description": "`nps` 0–10, `stars` 1–5, `thumbs` 1/0, `choice` (2–8 `options`), `text` (≤ 1000 chars)."
+        },
+        "prompt": {
+          "type": "string",
+          "description": "Up to 200 characters."
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "showIf": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string"
+            },
+            "atMost": {
+              "type": "number"
+            },
+            "atLeast": {
+              "type": "number"
+            }
+          },
+          "required": ["question"],
+          "additionalProperties": false,
+          "description": "Ask only when an earlier scale answer is within bounds."
+        }
+      },
+      "required": ["id", "type", "prompt"],
+      "additionalProperties": false
     },
     "OxyAppNotificationsManifest": {
       "type": "object",

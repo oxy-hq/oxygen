@@ -4,6 +4,7 @@ import { useSecretsGaps } from "@/hooks/api/customApps/useAppSecrets";
 import { isForbidden } from "@/hooks/api/httpStatus";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminInfo } from "@/pages/admin/components/AdminInfo";
+import { AdminSelect } from "@/pages/admin/components/AdminSelect";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import { PRODUCTION } from "@/types/appEnvironments";
 import { STAGING } from "../AppDetail/components/Secrets/environmentLabel";
@@ -70,19 +71,16 @@ export const EnvironmentStrip = ({
           <label htmlFor={id} className='text-muted-foreground'>
             Environment
           </label>
-          <select
+          <AdminSelect
             id={id}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
-            className='h-7 border border-input bg-background px-2 text-xs'
-            data-testid='apps-console-environment-select'
-          >
-            {names.map((name) => (
-              <option key={name} value={name}>
-                {environmentOption(name, gaps[name])}
-              </option>
-            ))}
-          </select>
+            onChange={onChange}
+            testId='apps-console-environment-select'
+            options={names.map((name) => ({
+              value: name,
+              label: environmentOption(name, gaps[name])
+            }))}
+          />
         </span>
       )}
     </div>

@@ -18,6 +18,7 @@ pub mod experiment;
 pub mod health;
 pub mod previews;
 pub mod semantic;
+pub mod session_insights;
 pub mod slack;
 pub mod threads;
 pub mod world_model;

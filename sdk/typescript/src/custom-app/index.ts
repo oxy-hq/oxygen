@@ -115,7 +115,12 @@ export type {
   HomeWidgetApp,
   WidgetSize
 } from "./home-layout";
-export type { OxyAppEnvironment, OxyInjectedAppConfig } from "./inject";
+export type {
+  OxyAppEnvironment,
+  OxyInjectedAppConfig,
+  OxyInjectedInsights,
+  OxySurveyWidget
+} from "./inject";
 export { readAppEnvironment, readInjectedAppConfig } from "./inject";
 export type { OxyAppLogger, OxyAppLogLevel } from "./logger";
 export { getOxyAppLogger, setOxyAppLogger } from "./logger";
@@ -137,6 +142,7 @@ export type {
   OxyAppFetchManifest,
   OxyAppFrontlineCapability,
   OxyAppFunctionManifest,
+  OxyAppInsightsManifest,
   OxyAppManifest,
   OxyAppMigrationsManifest,
   OxyAppNonProductionManifest,
@@ -157,6 +163,8 @@ export type {
   OxyAppSourceUploadsCapability,
   OxyAppStorageCapability,
   OxyAppStorageManifest,
+  OxyAppSurvey,
+  OxyAppSurveyQuestion,
   OxyAppWebhookManifest,
   ResolvedCustomAppManifest
 } from "./manifest";
@@ -242,6 +250,8 @@ export {
   useSemanticQuery,
   useTrackEvent
 } from "./react";
+export type { OxyReplayApi, OxySessionTags } from "./session-tags";
+export { tagSession } from "./session-tags";
 // World-model hooks (graph / instances / driver-tree)
 export { readJsonSseStream } from "./sse";
 export type { AppUpdateState } from "./update-hooks";

@@ -21,3 +21,9 @@
 
 # Scaffolding templates are copied into a customer's repo, not maintained here.
 ./sdk/cli/templates/**
+
+# Vendored third-party builds, kept byte-for-byte as their publisher shipped
+# them (the session recorder's @rrweb/record, with its license and integrity
+# note beside it). Minified code measured as ours would be ours to simplify.
+./crates/custom-apps/api-serve/src/replay/vendor/**
+

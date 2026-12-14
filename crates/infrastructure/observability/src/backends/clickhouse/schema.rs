@@ -351,6 +351,86 @@ ORDER BY (org_id, app_id, timestamp)
 SETTINGS ttl_only_drop_parts = 1
 "#;
 
+/// The session-replay index: one row per stored recording chunk. The bytes
+/// are in the asset bucket (`custom-app-replays/`); a row names the object and
+/// counts what it held, so listing sessions never opens a recording.
+///
+/// 30-day retention (`RETENTION_TABLES`), like the client errors: a recording
+/// copies screen content, and the index carries who was watched and where.
+pub const CREATE_CUSTOM_APP_REPLAY_CHUNKS_TABLE: &str = r#"
+CREATE TABLE IF NOT EXISTS custom_app_replay_chunks (
+    timestamp DateTime64(3) DEFAULT now64(3),
+    org_id String,
+    app_id String,
+    environment LowCardinality(String) DEFAULT 'production',
+    build_id String DEFAULT '',
+    recording_id String,
+    session_id String DEFAULT '',
+    user_id String DEFAULT '',
+    user_email String DEFAULT '',
+    seq UInt32,
+    object_key String,
+    bytes UInt32 DEFAULT 0,
+    events UInt32 DEFAULT 0,
+    first_event_ms Int64 DEFAULT 0,
+    last_event_ms Int64 DEFAULT 0,
+    clicks UInt32 DEFAULT 0,
+    rage_clicks UInt32 DEFAULT 0,
+    errors UInt32 DEFAULT 0,
+    network_errors UInt32 DEFAULT 0,
+    navigations UInt32 DEFAULT 0,
+    dead_clicks UInt32 DEFAULT 0,
+    paths Array(String),
+    user_agent String DEFAULT '',
+    viewport_width UInt32 DEFAULT 0,
+    click_paths Array(String),
+    click_x Array(Int32),
+    click_y Array(Int32),
+    click_vw Array(UInt32),
+    click_dw Array(UInt32),
+    click_dh Array(UInt32),
+    click_el Array(String),
+    click_ms Array(Int64),
+    click_sc Array(String),
+    scroll_paths Array(String),
+    scroll_depth Array(UInt8),
+    scroll_vw Array(UInt32),
+    ip String DEFAULT '',
+    tags Array(String),
+    field_paths Array(String),
+    field_forms Array(String),
+    field_names Array(String),
+    field_ms Array(UInt32),
+    field_filled Array(UInt8),
+    field_at Array(Int64),
+    submit_paths Array(String),
+    submit_forms Array(String)
+) ENGINE = MergeTree()
+PARTITION BY toDate(timestamp)
+ORDER BY (org_id, app_id, timestamp)
+SETTINGS ttl_only_drop_parts = 1
+"#;
+
+/// Model-written session insights: a session's notes, a window's digest, an
+/// answer to an admin's question (`oxy-api-custom-apps::insights_ai`). Text a
+/// model wrote about recorded usage, so the same 30 days as the recordings.
+pub const CREATE_CUSTOM_APP_INSIGHT_NOTES_TABLE: &str = r#"
+CREATE TABLE IF NOT EXISTS custom_app_insight_notes (
+    timestamp DateTime64(3) DEFAULT now64(3),
+    org_id String,
+    app_id String,
+    environment LowCardinality(String) DEFAULT 'production',
+    kind LowCardinality(String),
+    subject String,
+    model String DEFAULT '',
+    status LowCardinality(String),
+    body String
+) ENGINE = MergeTree()
+PARTITION BY toDate(timestamp)
+ORDER BY (org_id, app_id, kind, timestamp)
+SETTINGS ttl_only_drop_parts = 1
+"#;
+
 /// Columns added after a table first shipped. `CREATE TABLE IF NOT EXISTS` is
 /// a no-op on an existing table, so a deployment that created these tables
 /// before the platform trace existed needs the columns added in place; each
@@ -379,6 +459,23 @@ pub const CUSTOM_APP_ENVIRONMENT_ALTERS: &[&str] = &[
 /// before the column existed.
 pub const PRODUCTION_ONLY: &str = "environment IN ('production', '')";
 
+/// Columns the replay index gained after its first rows: idempotent, every boot.
+pub const CUSTOM_APP_REPLAY_ALTERS: &[&str] = &[
+    "ALTER TABLE custom_app_replay_chunks ADD COLUMN IF NOT EXISTS click_sc Array(String)",
+    // The page's address, the app's tags, and form analytics (1 Dec 2026).
+    "ALTER TABLE custom_app_replay_chunks \
+     ADD COLUMN IF NOT EXISTS ip String DEFAULT '', \
+     ADD COLUMN IF NOT EXISTS tags Array(String), \
+     ADD COLUMN IF NOT EXISTS field_paths Array(String), \
+     ADD COLUMN IF NOT EXISTS field_forms Array(String), \
+     ADD COLUMN IF NOT EXISTS field_names Array(String), \
+     ADD COLUMN IF NOT EXISTS field_ms Array(UInt32), \
+     ADD COLUMN IF NOT EXISTS field_filled Array(UInt8), \
+     ADD COLUMN IF NOT EXISTS field_at Array(Int64), \
+     ADD COLUMN IF NOT EXISTS submit_paths Array(String), \
+     ADD COLUMN IF NOT EXISTS submit_forms Array(String)",
+];
+
 pub const CUSTOM_APP_TRACE_ID_ALTERS: &[&str] = &[
     "ALTER TABLE custom_app_events ADD COLUMN IF NOT EXISTS trace_id String DEFAULT '', ADD COLUMN IF NOT EXISTS span_id String DEFAULT ''",
     "ALTER TABLE custom_app_logs ADD COLUMN IF NOT EXISTS trace_id String DEFAULT '', ADD COLUMN IF NOT EXISTS span_id String DEFAULT ''",
@@ -394,6 +491,8 @@ pub const ALL_DDL: &[&str] = &[
     CREATE_CUSTOM_APP_EVENTS_TABLE,
     CREATE_CUSTOM_APP_LOGS_TABLE,
     CREATE_CUSTOM_APP_CLIENT_ERRORS_TABLE,
+    CREATE_CUSTOM_APP_REPLAY_CHUNKS_TABLE,
+    CREATE_CUSTOM_APP_INSIGHT_NOTES_TABLE,
 ];
 
 #[cfg(test)]

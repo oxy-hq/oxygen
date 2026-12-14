@@ -64,7 +64,7 @@ async fn custom_app_compression_skips_html_but_not_other_text() {
 /// here, or dropped, is a change to what a worker can run, so it is spelled
 /// out rather than derived from the constants it is built from.
 #[test]
-fn the_task_kinds_are_exactly_these_thirteen() {
+fn the_task_kinds_are_exactly_these_fifteen() {
     let mut kinds: Vec<&str> = tasks().iter().map(|t| t.kind).collect();
     kinds.sort_unstable();
     assert_eq!(
@@ -75,7 +75,9 @@ fn the_task_kinds_are_exactly_these_thirteen() {
             "custom_app_build_checks",
             "custom_app_build_checks_ai",
             "custom_app_env_oltp_branch",
+            "custom_app_insights_ai",
             "custom_app_production_check_failed",
+            "custom_app_replay_forget",
             "custom_app_sandbox_migrations",
             "custom_app_sandbox_oltp",
             "custom_app_sandbox_teardown",

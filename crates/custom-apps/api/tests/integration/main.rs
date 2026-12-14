@@ -218,6 +218,7 @@ mod function_env_rotation;
 mod function_failure_alerts;
 mod function_read_plane_host;
 mod home_preferences;
+mod insights_ai_asking;
 mod invocation_queries;
 mod llm_usage_admin;
 mod me_apps;

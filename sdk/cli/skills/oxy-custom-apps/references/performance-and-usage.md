@@ -94,6 +94,83 @@ false` stops only the *client* runtime — Oxy still records one view row per na
 server-side, so the Activity tab never goes dark. Reach for these rarely: the defaults are
 the fast, observable path.
 
+### Session replay (opt-in): `insights`
+
+An app's admins can watch recorded sessions in the App Console (**Sessions**): the
+screen as the person saw it, with their screen changes, errors and failed requests
+marked on the timeline. It is **off unless the app asks**, and `analytics: false`
+turns it off too:
+
+```jsonc
+{ "insights": {
+    "replay": true,
+    "mask": [".sales-total", "[data-staff-name]"],  // text → "*"
+    "block": [".id-photo"] } }                      // element left out entirely
+```
+
+- **Every input value is masked, always**; passwords are never captured. Page *text*
+  is recorded as shown unless marked, so before turning replay on, mark what is
+  sensitive: list selectors above, or put `data-oxy-mask` / `data-oxy-block` (or the
+  `oxy-mask` / `oxy-block` classes) on the element. Masking runs in the browser.
+- Requests are recorded as method, path (no query string), status and duration —
+  never headers or bodies.
+- The recorder loads after the page's `load` event from `__oxy/replay.js` and sends a
+  chunk every 5 s to `__oxy/replay`; it never runs for an app that did not turn it on.
+- Recordings are kept **30 days**; only the app's admins can list, watch or delete
+  them (Sessions → "Delete this person's recordings").
+- The request's **IP address** is kept with each recording (the same 30 days, removed
+  by the same delete).
+- **Tag a session** so admins can filter the list to it, e.g. by store or role:
+  `tagSession({ store: "7", role: "manager" })` from `@oxy-hq/sdk`. Keys are letters,
+  digits and `_ . : -`; values are text, numbers or booleans of up to 100 characters;
+  20 at most. Tags are shown to admins beside the recording, so never put anything
+  sensitive in one. Without replay on, `tagSession` does nothing that leaves the page.
+- **Forms** are measured from the same recording: each field's time, whether it was
+  left empty or revisited, and where people gave up (never what was typed). A field is
+  named by `data-oxy-field`, else its test id, `name`, `aria-label`, label, `id` or
+  placeholder (an id React's `useId` made up is skipped), and a form by `data-oxy-form`,
+  else the same. Name the fields of a checklist or log when their markup does not.
+- **Screens.** Heatmaps, forms, the screen filter and survey triggers group by screen:
+  the path, query dropped. An app that switches screens with a query parameter
+  (`?module=tasks`) names it, or every module reads as `/`:
+  `"insights": { "screenParams": ["module"] }` (up to 5). Other parameters are still
+  dropped, so ids never split a screen.
+
+The same recording gives the console **heatmaps** (taps and scroll depth per screen,
+split phone / tablet / desk), a **live** list of who is in the app (about 20 s
+behind), and session notes and a digest written by the workspace's own model.
+
+### In-app surveys: `insights.surveys`
+
+```jsonc
+{ "insights": { "surveys": [{
+    "id": "checklist-ease",
+    "trigger": { "screen": "/checklists", "delaySeconds": 5 },
+    "questions": [
+      { "id": "ease", "type": "stars", "prompt": "How easy was today's checklist?" },
+      { "id": "why", "type": "text", "prompt": "What made it hard?",
+        "showIf": { "question": "ease", "atMost": 3 } } ] }] } }
+```
+
+- Types: `nps` (0–10), `stars` (1–5), `thumbs`, `choice` (2–8 `options`), `text`.
+  Up to 10 surveys, 8 questions each; one that breaks a rule is **dropped at publish**
+  (logged), never a failed publish.
+- `trigger.screen` is a path prefix; with `screenParams` it can name one, e.g.
+  `"/?module=tasks"`. The delay counts from arriving on the screen; a URL rewrite that
+  stays on it does not restart it.
+- Oxy shows it on its trigger screen after the delay, once per person unless
+  `"once": false`, on a `"sample"` share of visits; or open it yourself with
+  `window.oxySurvey.show("checklist-ease")`. Surveys show even with `analytics: false`.
+- **A feedback button for free:** mark one survey `"menu": true` (give it no `trigger`)
+  and `<OxyShell>` offers it as **Send feedback** (or the survey's `title`) at the foot
+  of the rail and in the phone menu; it opens every time it is picked, whatever `once`
+  says. Outside the shell, call `window.oxySurvey?.open("feedback")` from your own button.
+- Keep surveys off crew/kiosk screens unless that is the point: the card sits at the
+  bottom right, over the app.
+- Answers (text as typed, up to 1,000 characters) land in the app's usage events as
+  `oxy-survey` and on the console's **Feedback** page, linked to the session when
+  replay is on.
+
 ### A tab left open across a publish (automatic — and what it can cost you)
 
 Oxy's injected runtime also watches for a newer build. Every app gets this with no bundle

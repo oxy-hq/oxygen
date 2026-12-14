@@ -36,6 +36,7 @@ export type {
   OxyAppFetchManifest,
   OxyAppFrontlineCapability,
   OxyAppFunctionManifest,
+  OxyAppInsightsManifest,
   OxyAppManifest,
   OxyAppMigrationsManifest,
   OxyAppNonProductionManifest,
@@ -52,6 +53,8 @@ export type {
   OxyAppSourceUploadsCapability,
   OxyAppStorageCapability,
   OxyAppStorageManifest,
+  OxyAppSurvey,
+  OxyAppSurveyQuestion,
   OxyAppWebhookManifest
 } from "./manifest-types";
 export type {

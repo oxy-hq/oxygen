@@ -12,11 +12,19 @@
 // (`@asType integer`, `@minimum`, `@maximum`, `@pattern`, `@minLength`) are
 // read by the generator as constraints — keep them beside the field they bind.
 //
-// No imports beyond the notification catalogue and the widgets file (also pure types), and nothing
-// past ES2020: this module is compiled under every package's tsconfig.
+// No imports beyond the notification catalogue, the widgets file and the insights
+// block (also pure types), and nothing past ES2020: this module is compiled under
+// every package's tsconfig.
 
+import type { OxyAppInsightsManifest } from "./insights-manifest";
 import type { OxyAppNotificationsManifest } from "./notification-catalog";
 import type { OxyAppWidget } from "./widgets";
+
+export type {
+  OxyAppInsightsManifest,
+  OxyAppSurvey,
+  OxyAppSurveyQuestion
+} from "./insights-manifest";
 
 /** The events a function may publish; each name must be declared in the app's `events`. */
 export interface OxyAppFunctionEventsManifest {
@@ -848,6 +856,22 @@ export interface OxyAppManifest {
    * round-tripped here). Default: `true`.
    */
   analytics?: boolean;
+  /**
+   * Session insights: record how people use the app so its admins can replay a
+   * session in the App Console (Sessions). **Off unless set** — unlike
+   * {@link analytics}, which defaults on, a recording copies the screen, so an app
+   * asks for it. `analytics: false` also turns recording off.
+   *
+   * Every input's value is masked and passwords are never captured. Page text is
+   * recorded as shown unless you mark it: `mask` selectors (or a `data-oxy-mask`
+   * attribute / `oxy-mask` class) replace text with `*`; `block` selectors (or
+   * `data-oxy-block` / `oxy-block`) leave the element out of the recording
+   * entirely. Masking happens in the browser, so masked text never leaves the
+   * device. Recordings are kept 30 days and only the app's admins can watch them.
+   *
+   * Honored at publish time, like {@link performance}.
+   */
+  insights?: OxyAppInsightsManifest;
   /**
    * The notification catalogue: how each kind the app's functions send
    * (`functions.<name>.notify.kinds`) is labelled, grouped and ranked — the tree

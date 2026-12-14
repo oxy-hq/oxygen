@@ -254,6 +254,7 @@ const SYSTEM_SOURCE_TYPES: readonly string[] = [
   "custom_app_sandbox_teardown",
   "custom_app_usage_backfill",
   "custom_app_usage_purge",
+  "custom_app_replay_forget",
   "app_events_relay",
   "app_table_watch",
   "oltp_changes_relay",

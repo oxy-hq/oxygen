@@ -135,13 +135,13 @@ fn clamp(hours: Option<u32>, limit: Option<u32>) -> (u32, u32) {
     )
 }
 
-fn error_response(status: StatusCode, message: &str) -> Response {
+pub(crate) fn error_response(status: StatusCode, message: &str) -> Response {
     (status, Json(serde_json::json!({ "error": message }))).into_response()
 }
 
 /// Observability off is not an error — it is the default on a dev box. 501 says
 /// the capability is absent, distinct from a 500 that reads as "the query broke".
-fn store_or_501()
+pub(crate) fn store_or_501()
 -> Result<&'static std::sync::Arc<dyn oxy_observability::ObservabilityStore>, Response> {
     oxy_observability::global::get_global().ok_or_else(|| {
         error_response(

@@ -37,6 +37,21 @@ pub const SERVICE_WORKER_PATH: &str = "__oxy/sw.js";
 /// Bundle-relative path the client runtime posts analytics batches to.
 pub const BEACON_PATH: &str = "__oxy/beacon";
 
+/// Bundle-relative path of the session recorder (`replay::script`), loaded by
+/// the runtime only for a build that turned `insights.replay` on.
+pub const REPLAY_SCRIPT_PATH: &str = "__oxy/replay.js";
+
+/// Bundle-relative path the recorder posts recording chunks to
+/// (`replay::ingest`).
+pub const REPLAY_PATH: &str = "__oxy/replay";
+
+/// Bundle-relative path of the in-app survey widget (`surveys::script`), loaded
+/// by the runtime only for a build that declares `insights.surveys`.
+pub const SURVEY_SCRIPT_PATH: &str = "__oxy/survey.js";
+
+/// Bundle-relative path survey answers post to (`surveys::ingest`).
+pub const SURVEY_PATH: &str = "__oxy/survey";
+
 /// Bundle-relative path the client runtime polls to learn which build is live.
 ///
 /// Answers the `app_builds.id` UUID — the same id `window.__OXY_APP__.buildId`
@@ -182,6 +197,8 @@ pub fn web_manifest_json(
 /// deployment step that can leave the binary and the scripts out of sync.
 const SERVICE_WORKER_SRC: &str = include_str!("client/sw.js");
 const RUNTIME_SRC: &str = include_str!("client/runtime.js");
+const INSIGHTS_LOADER_SRC: &str = include_str!("client/insights_loader.js");
+
 /// The boot kick (`window.__OXY_BOOT__`). Its own file so `runtime.js` does not
 /// grow; it ships in the same inline `<script>`, ahead of the runtime.
 const BOOT_SRC: &str = include_str!("client/boot.js");
@@ -205,6 +222,14 @@ pub fn service_worker_js() -> &'static str {
 pub fn runtime_script_tag() -> &'static str {
     static TAG: OnceLock<String> = OnceLock::new();
     TAG.get_or_init(|| inline_script(&strip_comments(RUNTIME_SRC)))
+}
+
+/// The `<script>` that loads the session recorder and the survey widget, for
+/// a build whose `insights` turned either on (`rewrite::inject_app_config`
+/// adds it only then). Comments stripped like the runtime's.
+pub fn insights_loader_tag() -> &'static str {
+    static TAG: OnceLock<String> = OnceLock::new();
+    TAG.get_or_init(|| format!("<script>{}</script>", strip_comments(INSIGHTS_LOADER_SRC)))
 }
 
 /// The runtime `<script>` for a document whose update mode is `updates`
@@ -591,6 +616,7 @@ mod client_artifact_tests {
             ("sw.js", SERVICE_WORKER_SRC),
             ("runtime.js", RUNTIME_SRC),
             ("boot.js", BOOT_SRC),
+            ("insights_loader.js", INSIGHTS_LOADER_SRC),
         ] {
             let stripped = strip_comments(raw);
             assert_eq!(
@@ -701,7 +727,14 @@ mod client_artifact_tests {
         use oxy_custom_apps::asset_manifest::{
             RESERVED_PLATFORM_PREFIX, is_reserved_platform_path,
         };
-        for path in [SERVICE_WORKER_PATH, BEACON_PATH] {
+        for path in [
+            SERVICE_WORKER_PATH,
+            BEACON_PATH,
+            REPLAY_SCRIPT_PATH,
+            REPLAY_PATH,
+            SURVEY_SCRIPT_PATH,
+            SURVEY_PATH,
+        ] {
             assert!(
                 is_reserved_platform_path(path),
                 "{path} must sit under {RESERVED_PLATFORM_PREFIX}"

@@ -88,6 +88,12 @@ pub(crate) struct AppRuntimeConfig {
     /// and narrowed per BUILD by its manifest in `render_html` — never per
     /// viewer, so the memoized HTML key stays valid.
     pub updates: &'static str,
+    /// The build's session insights (`insights` in `oxy-app.json`): whether
+    /// the runtime records the page for replay, and the selectors it masks.
+    /// Per BUILD, like `analytics`, and applied in `render_html` for the same
+    /// reason. Absent from the page when nothing is on.
+    #[serde(skip_serializing_if = "oxy_custom_apps::insights::InsightsPrefs::is_empty")]
+    pub insights: oxy_custom_apps::insights::InsightsPrefs,
 }
 
 impl AppRuntimeConfig {
@@ -120,6 +126,8 @@ impl AppRuntimeConfig {
                 oxy_custom_apps::updates::platform_mode(),
                 oxy_custom_apps::updates::AppUpdatePolicy::Platform,
             ),
+            // Off until the serving build's manifest turns it on (`render_html`).
+            insights: Default::default(),
         }
     }
 }
@@ -402,7 +410,7 @@ pub(crate) async fn serve_from_s3_build(
 /// can never serve a superseded build.
 ///
 /// `Err` carries the response to return as-is.
-async fn load_build(
+pub(super) async fn load_build(
     db: &sea_orm::DatabaseConnection,
     app_id: Uuid,
     build_pk: Uuid,
@@ -519,14 +527,7 @@ pub(super) fn render_html(
     // serving. A build with no manifest keeps the defaults (both on).
     let mut runtime = runtime.clone();
     if let Some(m) = &manifest {
-        runtime.service_worker = m.client.service_worker;
-        runtime.analytics = m.client.analytics;
-        // Per BUILD, like the two above — never per viewer — so the memoized
-        // render keyed by build stays valid.
-        runtime.updates = oxy_custom_apps::updates::runtime_mode(
-            oxy_custom_apps::updates::platform_mode(),
-            m.client.auto_update,
-        );
+        runtime.apply_build_prefs(&m.client);
     }
     let rewritten = rewrite_served_base_path(bytes, &runtime.base_path, runtime.app_id, app_id);
     let body = Bytes::from(inject_app_config(&rewritten, &runtime, resolved_path));
@@ -614,7 +615,7 @@ fn negotiated_body(rendered: &RenderedHtml, headers: &HeaderMap) -> (Bytes, Opti
 /// costs exactly one doomed probe per process — the absence is remembered — and
 /// every caller degrades to "no preload hints, no precache list" rather than
 /// failing. That is the whole compatibility story for older builds.
-async fn load_asset_manifest(app_id: Uuid, build_id: &str) -> Option<AssetManifest> {
+pub(super) async fn load_asset_manifest(app_id: Uuid, build_id: &str) -> Option<AssetManifest> {
     let bytes =
         super::bundle_cache::get_or_fetch(app_id, build_id, asset_manifest::ASSET_MANIFEST_PATH)
             .await
@@ -703,7 +704,7 @@ fn asset_response(
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     /// Source maps are never served. They were, silently, because
@@ -849,7 +850,7 @@ mod tests {
         assert_eq!(serve_guard("index.html", false), ServeGuard::Allow);
     }
 
-    fn test_runtime() -> AppRuntimeConfig {
+    pub(crate) fn test_runtime() -> AppRuntimeConfig {
         AppRuntimeConfig {
             app_id: Uuid::nil(),
             slug: "hello-oxy".to_string(),
@@ -864,10 +865,11 @@ mod tests {
             build_id: String::new(),
             environment: "production".to_string(),
             updates: "observe",
+            insights: Default::default(),
         }
     }
 
-    fn manifest_with_entries() -> AssetManifest {
+    pub(crate) fn manifest_with_entries() -> AssetManifest {
         AssetManifest {
             schema_version: asset_manifest::SCHEMA_VERSION,
             build_id: "build-7".into(),
@@ -1123,6 +1125,7 @@ mod tests {
             service_worker: false,
             analytics: false,
             auto_update: oxy_custom_apps::updates::AppUpdatePolicy::Prompt,
+            insights: Default::default(),
         };
         let rendered = render_html(
             b"<html><head></head></html>",

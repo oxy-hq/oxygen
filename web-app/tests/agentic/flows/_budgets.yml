@@ -47,6 +47,15 @@
   cold_usd: 0.55
   warm_usd: 0.02
 
+- flow: custom-app-session-insights
+  # FOUR cases over one app's Sessions and Feedback pages: two tab clicks and
+  # one navigate (one action each), the rest waits and $0 asserts, four judge
+  # calls. Shaped like `custom-app-console-health` once its acts were single
+  # navigations, which MEASURED about $0.08 per nav-plus-judge case. An
+  # ESTIMATE: this flow has not been run (its header says why).
+  cold_usd: 0.40
+  warm_usd: 0.02
+
 # ── data pipeline ────────────────────────────────────────────────────────────
 
 - flow: pipeline-data-flow

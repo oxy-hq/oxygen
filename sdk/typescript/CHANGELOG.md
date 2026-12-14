@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`tagSession(tags)`: tag the person's recorded session.** For an app that records
+  sessions (`insights.replay`), the tags are sent with the recording, so the app's admins
+  can narrow the console's session list to a store, a role or a kiosk. A tag set before
+  the platform's recorder has loaded is queued in `window.oxyReplay.pending`. Without
+  replay it sends nothing. `Window` gains `oxyReplay` (`OxyReplayApi`); the tags type is
+  `OxySessionTags`.
+
+- **`insights` in `oxy-app.json`, and "Send feedback" in `<OxyShell>`.** The manifest takes
+  an optional `insights` block (`OxyAppInsightsManifest`): `replay`, `mask`, `block`,
+  `screenParams` (the query parameters that are part of a screen, for an app that routes
+  by `?module=`) and `surveys` (`OxyAppSurvey`), all off unless the app asks, and carried in the generated
+  `schema/oxy-app.schema.json`. A survey marked `menu: true` is offered by the shell at the
+  foot of the rail and in the phone's nav sheet, named by its `title` or "Send feedback";
+  a pick asks the platform's survey widget to open it (`window.oxySurvey.open`), every
+  time. `OxyInjectedAppConfig` gains `insights` (`OxyInjectedInsights`), and `Window`
+  gains `oxySurvey` (`OxySurveyWidget`), so an app outside the shell can open a survey
+  from its own button with types. A page whose build offers no menu survey renders the
+  shell exactly as before.
+
 ### Changed
 
 - **A per-entity suggestion's `score` is the suggested vector simulated.**

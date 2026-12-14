@@ -17,6 +17,8 @@
 
 use std::sync::Arc;
 
+mod session_insights;
+
 use crate::custom_apps_environment_seams::{
     custom_apps_env_branch_homes, custom_apps_environment_routes, custom_apps_environments_state,
     custom_apps_sandbox_token_audit,
@@ -65,7 +67,7 @@ use tower_http::compression::predicate::{DefaultPredicate, NotForContentType, Pr
 /// The task kinds a worker runs for custom apps, each with the executor that
 /// runs it.
 pub(crate) fn tasks() -> Vec<TaskSeam> {
-    vec![
+    session_insights::with_tasks(vec![
         // A custom app's ask is not here: its executor starts agents through
         // the driver ports, which a seam cannot carry, so `oxy-server`
         // registers it on every driver itself (`drivers::driver_tasks`,
@@ -238,7 +240,7 @@ pub(crate) fn tasks() -> Vec<TaskSeam> {
                 })
             },
         },
-    ]
+    ])
 }
 
 /// The promote checks' routes (`oxy-api-custom-apps-build-checks`, domain CA3),

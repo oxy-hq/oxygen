@@ -6,12 +6,16 @@
 mod build_sessions;
 mod custom_apps;
 mod execution_analytics;
+mod insight_notes;
 mod latency_cost;
 mod metrics;
 mod org_apps;
+mod replay_heatmap;
+mod replays;
 pub mod schema;
 #[cfg(test)]
 mod scope_live_tests;
+mod session_insights;
 mod traces;
 
 use std::collections::HashMap;
@@ -78,35 +82,7 @@ where
 }
 
 #[cfg(test)]
-mod iso_utc_tests {
-    use super::iso_utc;
-
-    /// Regression guard for the "Invalid time value" trace crash: serving
-    /// timestamps must render as ISO-8601 **UTC** (`…Z`, forced `'UTC'` tz) so
-    /// the frontend `new Date(…)` parses them as UTC rather than browser-local.
-    #[test]
-    fn renders_iso_8601_utc_with_zulu_suffix() {
-        assert_eq!(
-            iso_utc("timestamp"),
-            "formatDateTime(timestamp, '%Y-%m-%dT%H:%i:%S.%fZ', 'UTC')"
-        );
-    }
-
-    /// Regression guard for the "spans don't fit the waterfall" bug: minutes
-    /// MUST use `%i`. ClickHouse's `%M` is the full month name (e.g. `July`),
-    /// which yields an unparseable `…T14:July:00…Z` timestamp → `NaN` offsets →
-    /// a zero trace-total → collapsed waterfall bars. Verified against
-    /// ClickHouse 25.12: `%M` emits the month name, `%i` emits the minute.
-    #[test]
-    fn uses_minute_specifier_not_month_name() {
-        let sql = iso_utc("timestamp");
-        assert!(sql.contains("%H:%i:%S"), "minutes must use %i, got: {sql}");
-        assert!(
-            !sql.contains("%M"),
-            "%M is the month name in ClickHouse's formatDateTime, not minutes: {sql}"
-        );
-    }
-}
+mod iso_utc_tests;
 
 /// (table, ttl column, has a partition key)
 ///
@@ -144,6 +120,10 @@ const RETENTION_TABLES: &[(&str, &str, bool, Option<u32>)] = &[
     // Same 30 days as the logs, for the same reason: free text a page threw can
     // carry application data that a usage count cannot.
     ("custom_app_client_errors", "timestamp", true, Some(30)),
+    // A recording is a copy of a screen. The bytes it indexes expire with their
+    // day's prefix at 30 days (`storage::replays`); the rows go with them.
+    ("custom_app_replay_chunks", "timestamp", true, Some(30)),
+    ("custom_app_insight_notes", "timestamp", true, Some(30)),
 ];
 
 /// Build the retention DDL for one observability table. Pure so the
@@ -172,73 +152,7 @@ fn retention_ttl_sql(table: &str, column: &str, retention_days: u32) -> String {
 }
 
 #[cfg(test)]
-mod retention_ttl_tests {
-    use super::retention_ttl_sql;
-
-    /// Regression guard for the retention feature never having worked. Every
-    /// timestamp column on these tables is `DateTime64`, which ClickHouse
-    /// refuses as a TTL expression (`Code: 450 BAD_TTL_EXPRESSION`). The ALTER
-    /// therefore failed on the first table and returned early, so no
-    /// observability table ever received a TTL.
-    ///
-    /// Observed in oxy-dev on 2026-09-03: `observability_spans` held 54 days
-    /// and 12.9M rows with no TTL clause at all, and its 510 MiB parts could no
-    /// longer be merged inside the server's 3.2 GiB memory cap.
-    #[test]
-    fn casts_datetime64_columns_to_datetime() {
-        let sql = retention_ttl_sql("observability_spans", "timestamp", 90);
-        assert!(
-            sql.contains("toDateTime(timestamp)"),
-            "TTL column must be cast out of DateTime64, got: {sql}"
-        );
-        assert!(
-            !sql.contains("TTL timestamp +"),
-            "bare DateTime64 column is rejected by ClickHouse: {sql}"
-        );
-    }
-
-    /// The interval and DELETE action must survive the cast.
-    #[test]
-    fn keeps_interval_and_delete_action() {
-        assert_eq!(
-            retention_ttl_sql("observability_metric_usage", "created_at", 30),
-            "ALTER TABLE observability_metric_usage MODIFY TTL toDateTime(created_at) + INTERVAL 30 DAY DELETE"
-        );
-    }
-
-    /// `ttl_only_drop_parts` is only sound on a partitioned table: it removes a
-    /// part only once EVERY row in it has expired, and on an unpartitioned
-    /// table merges keep folding fresh rows into the same part, so that never
-    /// happens and the TTL silently deletes nothing.
-    ///
-    /// This pins the third field of `RETENTION_TABLES` to the actual DDL rather
-    /// than to a comment, so adding `PARTITION BY` to a table — or adding a new
-    /// unpartitioned one to the list — fails here instead of silently
-    /// disabling its retention in production.
-    #[test]
-    fn partition_flag_matches_the_schema_ddl() {
-        for (table, _, partitioned, _) in super::RETENTION_TABLES {
-            let ddl = crate::backends::clickhouse::schema::ALL_DDL
-                .iter()
-                .find(|d| d.contains(&format!("CREATE TABLE IF NOT EXISTS {table} (")))
-                .unwrap_or_else(|| panic!("no DDL in ALL_DDL for {table}"));
-            assert_eq!(
-                ddl.contains("PARTITION BY"),
-                *partitioned,
-                "{table}: RETENTION_TABLES says partitioned={partitioned}, DDL disagrees"
-            );
-        }
-    }
-
-    /// Zero means "no retention": remove the TTL rather than setting a
-    /// zero-day one, which would delete everything on the next merge.
-    #[test]
-    fn zero_days_removes_ttl_rather_than_expiring_everything() {
-        let sql = retention_ttl_sql("observability_spans", "timestamp", 0);
-        assert_eq!(sql, "ALTER TABLE observability_spans REMOVE TTL");
-        assert!(!sql.contains("INTERVAL 0 DAY"), "must not set a 0-day TTL");
-    }
-}
+mod retention_ttl_tests;
 
 use crate::scope::WorkspaceScope;
 use crate::store::ObservabilityStore;
@@ -432,6 +346,7 @@ impl ClickHouseObservabilityStorage {
             .iter()
             .chain(schema::CUSTOM_APP_METER_ALTERS)
             .chain(schema::CUSTOM_APP_ENVIRONMENT_ALTERS)
+            .chain(schema::CUSTOM_APP_REPLAY_ALTERS)
         {
             if let Err(e) = self.client.query(alter).execute().await {
                 tracing::warn!(error = %e, alter, "ClickHouse schema ALTER skipped");
@@ -843,6 +758,10 @@ impl ObservabilityStore for ClickHouseObservabilityStorage {
             custom_apps::get_client_errors(self, org_id, app_id, hours, limit, build_id),
         )
         .await
+    }
+
+    fn session_insights(&self) -> Option<&dyn crate::SessionInsightsStore> {
+        Some(self)
     }
 
     async fn get_function_logs(

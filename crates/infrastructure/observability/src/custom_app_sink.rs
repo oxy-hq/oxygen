@@ -29,12 +29,22 @@ use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
 
 use crate::flush_queue::FlushQueue;
 use crate::store::ObservabilityStore;
-use crate::types::{CustomAppClientErrorRecord, CustomAppEventRecord, CustomAppLogRecord};
+use crate::types::{
+    CustomAppClientErrorRecord, CustomAppEventRecord, CustomAppLogRecord,
+    CustomAppReplayChunkRecord,
+};
 
 /// See [`crate::telemetry`] for the cost model behind these two numbers: an
 /// `INSERT` creates a MergeTree part, so a fast cadence at low volume produces
-/// near-empty parts for background merges to chase.
-const FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(15);
+/// near-empty parts for background merges to chase. Also how late a row can
+/// land after its record was taken in, which a session recording's privacy
+/// delete waits out before its follow-up pass.
+pub const FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// The longest a failed batch waits before its next insert: the backoff doubles
+/// from one second up to this. A row whose insert failed can land this much
+/// later again, which the recording delete's last follow-up round waits out.
+pub const MAX_RETRY_BACKOFF: std::time::Duration = std::time::Duration::from_secs(60);
 const FLUSH_BATCH_SIZE: usize = 200;
 
 /// Bounded loss under a store outage, per stream. Custom-app events are higher
@@ -45,6 +55,7 @@ struct Sinks {
     events: UnboundedSender<CustomAppEventRecord>,
     logs: UnboundedSender<CustomAppLogRecord>,
     client_errors: UnboundedSender<CustomAppClientErrorRecord>,
+    replay_chunks: UnboundedSender<CustomAppReplayChunkRecord>,
 }
 
 static SINKS: OnceLock<Sinks> = OnceLock::new();
@@ -58,20 +69,23 @@ type Receivers = (
     UnboundedReceiver<CustomAppEventRecord>,
     UnboundedReceiver<CustomAppLogRecord>,
     UnboundedReceiver<CustomAppClientErrorRecord>,
+    UnboundedReceiver<CustomAppReplayChunkRecord>,
 );
 
 fn install() -> Option<Receivers> {
     let (event_tx, event_rx) = unbounded_channel();
     let (log_tx, log_rx) = unbounded_channel();
     let (err_tx, err_rx) = unbounded_channel();
+    let (replay_tx, replay_rx) = unbounded_channel();
     SINKS
         .set(Sinks {
             events: event_tx,
             logs: log_tx,
             client_errors: err_tx,
+            replay_chunks: replay_tx,
         })
         .ok()?;
-    Some((event_rx, log_rx, err_rx))
+    Some((event_rx, log_rx, err_rx, replay_rx))
 }
 
 /// Record one custom-app request. Never blocks, never fails the caller.
@@ -108,6 +122,21 @@ pub fn record_client_errors(errors: Vec<CustomAppClientErrorRecord>) {
     }
 }
 
+/// Record the index rows of stored session-recording chunks. Never blocks,
+/// never fails the caller.
+///
+/// Its own stream: a recording chunk's row must not compete with error detail
+/// or function output for a shared buffer during a store outage. A row lost to
+/// an outage leaves its chunk unindexed, and the chunk expires with its day.
+pub fn record_replay_chunks(chunks: Vec<CustomAppReplayChunkRecord>) {
+    let Some(sinks) = SINKS.get() else {
+        return;
+    };
+    for chunk in chunks {
+        let _ = sinks.replay_chunks.send(chunk);
+    }
+}
+
 /// Whether telemetry is being collected. For call sites that would otherwise do
 /// real work (cloning strings, formatting a route) to build a record that is
 /// about to be dropped.
@@ -115,11 +144,11 @@ pub fn is_enabled() -> bool {
     SINKS.get().is_some()
 }
 
-/// Install the sink and spawn the two bridge tasks that drain it into `store`.
+/// Install the sink and spawn the bridge tasks (one per stream) that drain it into `store`.
 ///
 /// Call once, at startup, after the store is resolved. A second call is a no-op.
 pub fn spawn_custom_app_bridges(store: Arc<dyn ObservabilityStore>) {
-    let Some((event_rx, log_rx, err_rx)) = install() else {
+    let Some((event_rx, log_rx, err_rx, replay_rx)) = install() else {
         return;
     };
     spawn_stream(
@@ -131,9 +160,25 @@ pub fn spawn_custom_app_bridges(store: Arc<dyn ObservabilityStore>) {
     spawn_stream(log_rx, store.clone(), "custom_app_logs", |store, batch| {
         Box::pin(async move { store.insert_custom_app_logs(batch).await })
     });
-    spawn_stream(err_rx, store, "custom_app_client_errors", |store, batch| {
-        Box::pin(async move { store.insert_custom_app_client_errors(batch).await })
-    });
+    spawn_stream(
+        err_rx,
+        store.clone(),
+        "custom_app_client_errors",
+        |store, batch| Box::pin(async move { store.insert_custom_app_client_errors(batch).await }),
+    );
+    spawn_stream(
+        replay_rx,
+        store,
+        "custom_app_replay_chunks",
+        |store, batch| {
+            Box::pin(async move {
+                match store.session_insights() {
+                    Some(insights) => insights.insert_replay_chunks(batch).await,
+                    None => Ok(()),
+                }
+            })
+        },
+    );
 }
 
 type InsertFuture = std::pin::Pin<
@@ -155,7 +200,7 @@ fn spawn_stream<T, F>(
         let mut queue: FlushQueue<T> = FlushQueue::new(
             MAX_BUFFERED,
             std::time::Duration::from_secs(1),
-            std::time::Duration::from_secs(60),
+            MAX_RETRY_BACKOFF,
         );
         let mut interval = tokio::time::interval(FLUSH_INTERVAL);
         interval.tick().await; // consume the immediate first tick

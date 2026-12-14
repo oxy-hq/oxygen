@@ -2,6 +2,7 @@ import { ListBulletsIcon, MagnifyingGlassIcon, StackIcon } from "@phosphor-icons
 
 import { Input } from "@/components/ui/shadcn/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/shadcn/toggle-group";
+import { AdminSelect } from "@/pages/admin/components/AdminSelect";
 import type { CompileView } from "../useCompilesSelection";
 
 const STATUSES = ["", "compiling", "ready", "failed"] as const;
@@ -35,19 +36,14 @@ export const CompileSearch = ({
         data-testid='admin-compiles-filter'
       />
     </div>
-    <select
+    <AdminSelect
       value={status}
-      onChange={(e) => onStatusChange(e.target.value)}
-      className='h-7 shrink-0 border border-input bg-background px-2 text-xs'
-      aria-label='Status filter'
-      data-testid='admin-compiles-status-filter'
-    >
-      {STATUSES.map((s) => (
-        <option key={s || "any"} value={s}>
-          {s || "any status"}
-        </option>
-      ))}
-    </select>
+      onChange={onStatusChange}
+      className='shrink-0'
+      label='Status filter'
+      testId='admin-compiles-status-filter'
+      options={STATUSES.map((s) => ({ value: s, label: s || "any status" }))}
+    />
   </>
 );
 

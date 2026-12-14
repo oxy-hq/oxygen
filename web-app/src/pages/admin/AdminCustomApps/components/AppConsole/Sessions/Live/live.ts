@@ -1,0 +1,50 @@
+import type { LiveViewer } from "@/services/api/appReplays";
+
+/**
+ * Who is in the app now, and when a watched person has gone. Pure.
+ *
+ * Live is behind by design: the recorder sends a chunk every few seconds and the index
+ * is written every fifteen, so what a watcher sees is about twenty seconds old.
+ */
+
+/** Roughly how far behind a live view is: what the page tells the watcher. */
+export const LIVE_BEHIND_SECONDS = 20;
+/** No new chunk for this long and the person has left (or closed the tab). */
+export const LEFT_AFTER_MS = 90_000;
+
+export type ScreenNow = { path: string; people: number };
+
+/** The screens people are on now, the busiest first, then by path. */
+export function screensNow(viewers: readonly Pick<LiveViewer, "currentPath">[]): ScreenNow[] {
+  const counts = new Map<string, number>();
+  for (const v of viewers) {
+    const path = v.currentPath || "/";
+    counts.set(path, (counts.get(path) ?? 0) + 1);
+  }
+  return [...counts]
+    .map(([path, people]) => ({ path, people }))
+    .sort((a, b) => b.people - a.people || a.path.localeCompare(b.path));
+}
+
+/** The person has sent nothing new for `LEFT_AFTER_MS`. */
+export const hasLeft = (lastNewAt: number, now: number): boolean =>
+  now - lastNewAt >= LEFT_AFTER_MS;
+
+/**
+ * The time a live replayer starts from: the newest event read so far. rrweb applies
+ * every event older than its live baseline at once and plays the newer ones as they
+ * come, so starting from the newest shows the page as it is now, rather than replaying
+ * the whole session from its first event in real time and never catching up.
+ */
+export function liveBaseline(events: readonly { timestamp: number }[]): number | null {
+  let newest: number | null = null;
+  for (const e of events) {
+    if (Number.isFinite(e.timestamp) && (newest === null || e.timestamp > newest))
+      newest = e.timestamp;
+  }
+  return newest;
+}
+
+/** "1 person" / "3 people". */
+export const peopleCount = (n: number): string =>
+  `${n.toLocaleString()} ${n === 1 ? "person" : "people"}`;

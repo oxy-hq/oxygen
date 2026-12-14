@@ -35,12 +35,20 @@ oxy-telemetry = { workspace = true }            # metrics, the request span, the
 oxy-shared = { workspace = true }               # RouteRoleDecl, the read-plane vocabulary
 oxy-airconductor = { workspace = true }  # the LISTEN helper (`router::connect_listener`; AC1)
 entity = { workspace = true }
+# The session insights' queued work (`insights_ai`, `replay::forget_task`): the
+# task spec and the model port (agentic-core), the queue and run rows
+# (agentic-runtime), and the one-shot model call the notes make (agentic-llm).
+agentic-core = { workspace = true }
+agentic-runtime = { workspace = true }
+agentic-llm = { workspace = true }
+sentry = { workspace = true }       # the executors' custom-app hub
 
 async-trait = { workspace = true }
 axum = { workspace = true }
 # `bundle_cache`'s cached bytes.
 bytes = { workspace = true }
 chrono = { workspace = true }
+flate2 = { workspace = true }           # a gzipped replay chunk
 futures = { workspace = true }
 lru = { workspace = true }
 parking_lot = { workspace = true }
@@ -52,6 +60,7 @@ tokio = { workspace = true }
 tokio-postgres = { workspace = true }
 tokio-util = { workspace = true }
 tracing = { workspace = true }
+url = { workspace = true }               # a heatmap screen's path and parameters
 urlencoding = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
