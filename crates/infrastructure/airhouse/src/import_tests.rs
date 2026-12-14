@@ -436,3 +436,7 @@ async fn the_example_stores_parquet_loads_from_a_scratch_file() {
         );
     }
 }
+
+// The statements the load sends, their order, and every refusal path.
+#[path = "import/statement_tests.rs"]
+mod statement_tests;

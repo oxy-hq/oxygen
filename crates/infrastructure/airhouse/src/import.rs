@@ -35,15 +35,12 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use sea_orm::DatabaseConnection;
 use thiserror::Error;
 use tokio::sync::mpsc;
-use tokio_postgres::{Client, NoTls, SimpleQueryMessage};
 use uuid::Uuid;
 
-use crate::admin::UserRole;
-use crate::broker::{BrokerError, DEFAULT_INTERNAL_TTL, SystemPurpose};
-use crate::ensure_tenant::{EnsureTenantError, ensure_tenant};
+use crate::broker::BrokerError;
+use crate::ensure_tenant::EnsureTenantError;
 
 /// The two file formats a file DuckDB reads, and so the two this loads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -328,73 +325,13 @@ pub async fn load_with(
     for alias in &file.aliases {
         alias.check()?;
     }
+    refuse_existing_target(sink, file).await?;
 
-    if file.if_exists == IfExists::Fail {
-        let existing = sink
-            .count(&exists_sql(&file.target))
-            .await
-            .map_err(ImportError::Load)?;
-        if existing > 0 {
-            return Err(ImportError::AlreadyExists(file.target.clone()));
-        }
-    }
-
-    // The file is read on a blocking thread and handed over one INSERT at a
-    // time, so a large file is never held in memory as SQL.
-    let (tx, mut rx) = mpsc::channel::<ReadEvent>(2);
-    let reader = {
-        let path = file.path.clone();
-        let format = file.format;
-        let target = file.target.clone();
-        tokio::task::spawn_blocking(move || {
-            if let Err(e) = read_file(&path, format, &target, batching, &tx) {
-                let _ = tx.blocking_send(ReadEvent::Failed(e));
-            }
-        })
-    };
-
-    let columns = match rx.recv().await {
-        Some(ReadEvent::Columns(columns)) => columns,
-        Some(ReadEvent::Failed(e)) => return Err(ImportError::Read(e)),
-        Some(ReadEvent::Insert { .. }) | None => {
-            return Err(ImportError::Read(
-                "the reader stopped before describing the file".into(),
-            ));
-        }
-    };
-    if columns.is_empty() {
-        return Err(ImportError::Read("the file has no columns".into()));
-    }
+    let (mut rx, reader) = spawn_reader(file, batching);
+    let columns = receive_columns(&mut rx).await?;
 
     sink.execute("BEGIN").await.map_err(ImportError::Load)?;
-    let loaded = async {
-        for statement in setup_sql(file, &columns) {
-            sink.execute(&statement).await.map_err(ImportError::Load)?;
-        }
-        let mut rows = 0u64;
-        while let Some(event) = rx.recv().await {
-            match event {
-                ReadEvent::Insert { sql, rows: batch } => {
-                    sink.execute(&sql).await.map_err(ImportError::Load)?;
-                    rows += batch;
-                }
-                ReadEvent::Failed(e) => return Err(ImportError::Read(e)),
-                ReadEvent::Columns(_) => {}
-            }
-        }
-        for alias in &file.aliases {
-            sink.execute(&format!(
-                "CREATE VIEW {} AS SELECT * FROM {}",
-                alias.sql(),
-                file.target.sql()
-            ))
-            .await
-            .map_err(ImportError::Load)?;
-        }
-        sink.execute("COMMIT").await.map_err(ImportError::Load)?;
-        Ok(rows)
-    }
-    .await;
+    let loaded = run_transaction(sink, file, &columns, &mut rx).await;
 
     // Dropping the receiver stops a reader still producing batches.
     drop(rx);
@@ -417,6 +354,105 @@ pub async fn load_with(
             Err(e)
         }
     }
+}
+
+/// `IfExists::Fail`: refuse before anything is sent when the target is there.
+async fn refuse_existing_target(
+    sink: &dyn ImportSink,
+    file: &ImportFile,
+) -> Result<(), ImportError> {
+    if file.if_exists != IfExists::Fail {
+        return Ok(());
+    }
+    let existing = sink
+        .count(&exists_sql(&file.target))
+        .await
+        .map_err(ImportError::Load)?;
+    if existing > 0 {
+        return Err(ImportError::AlreadyExists(file.target.clone()));
+    }
+    Ok(())
+}
+
+/// The file is read on a blocking thread and handed over one INSERT at a
+/// time, so a large file is never held in memory as SQL.
+fn spawn_reader(
+    file: &ImportFile,
+    batching: Batching,
+) -> (mpsc::Receiver<ReadEvent>, tokio::task::JoinHandle<()>) {
+    let (tx, rx) = mpsc::channel::<ReadEvent>(2);
+    let path = file.path.clone();
+    let format = file.format;
+    let target = file.target.clone();
+    let reader = tokio::task::spawn_blocking(move || {
+        if let Err(e) = read_file(&path, format, &target, batching, &tx) {
+            let _ = tx.blocking_send(ReadEvent::Failed(e));
+        }
+    });
+    (rx, reader)
+}
+
+/// The reader's first event: the file's columns.
+async fn receive_columns(
+    rx: &mut mpsc::Receiver<ReadEvent>,
+) -> Result<Vec<ImportedColumn>, ImportError> {
+    let columns = match rx.recv().await {
+        Some(ReadEvent::Columns(columns)) => columns,
+        Some(ReadEvent::Failed(e)) => return Err(ImportError::Read(e)),
+        Some(ReadEvent::Insert { .. }) | None => {
+            return Err(ImportError::Read(
+                "the reader stopped before describing the file".into(),
+            ));
+        }
+    };
+    if columns.is_empty() {
+        return Err(ImportError::Read("the file has no columns".into()));
+    }
+    Ok(columns)
+}
+
+/// Everything between `BEGIN` and the end of `COMMIT`: the setup statements,
+/// each batch the reader sends, the alias views. Returns the rows loaded.
+async fn run_transaction(
+    sink: &dyn ImportSink,
+    file: &ImportFile,
+    columns: &[ImportedColumn],
+    rx: &mut mpsc::Receiver<ReadEvent>,
+) -> Result<u64, ImportError> {
+    for statement in setup_sql(file, columns) {
+        sink.execute(&statement).await.map_err(ImportError::Load)?;
+    }
+    let rows = insert_batches(sink, rx).await?;
+    for alias in &file.aliases {
+        sink.execute(&format!(
+            "CREATE VIEW {} AS SELECT * FROM {}",
+            alias.sql(),
+            file.target.sql()
+        ))
+        .await
+        .map_err(ImportError::Load)?;
+    }
+    sink.execute("COMMIT").await.map_err(ImportError::Load)?;
+    Ok(rows)
+}
+
+/// Send each `INSERT` the reader produces until it ends; the rows sent.
+async fn insert_batches(
+    sink: &dyn ImportSink,
+    rx: &mut mpsc::Receiver<ReadEvent>,
+) -> Result<u64, ImportError> {
+    let mut rows = 0u64;
+    while let Some(event) = rx.recv().await {
+        match event {
+            ReadEvent::Insert { sql, rows: batch } => {
+                sink.execute(&sql).await.map_err(ImportError::Load)?;
+                rows += batch;
+            }
+            ReadEvent::Failed(e) => return Err(ImportError::Read(e)),
+            ReadEvent::Columns(_) => {}
+        }
+    }
+    Ok(rows)
 }
 
 enum ReadEvent {
@@ -483,20 +519,7 @@ fn read_file(
     ))
     .map_err(|e| e.to_string())?;
 
-    let columns: Vec<ImportedColumn> = {
-        let mut stmt = conn
-            .prepare("SELECT column_name, column_type FROM (DESCRIBE import_source)")
-            .map_err(|e| e.to_string())?;
-        let rows = stmt
-            .query_map([], |row| {
-                Ok(ImportedColumn {
-                    name: row.get(0)?,
-                    data_type: row.get(1)?,
-                })
-            })
-            .map_err(|e| e.to_string())?;
-        rows.collect::<Result<_, _>>().map_err(|e| e.to_string())?
-    };
+    let columns = describe_source(&conn)?;
     if tx
         .blocking_send(ReadEvent::Columns(columns.clone()))
         .is_err()
@@ -506,7 +529,34 @@ fn read_file(
     if columns.is_empty() {
         return Ok(());
     }
+    stream_batches(&conn, &columns, target, batching, tx)
+}
 
+/// The columns of `import_source`, with the types DuckDB gave them.
+fn describe_source(conn: &duckdb::Connection) -> Result<Vec<ImportedColumn>, String> {
+    let mut stmt = conn
+        .prepare("SELECT column_name, column_type FROM (DESCRIBE import_source)")
+        .map_err(|e| e.to_string())?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(ImportedColumn {
+                name: row.get(0)?,
+                data_type: row.get(1)?,
+            })
+        })
+        .map_err(|e| e.to_string())?;
+    rows.collect::<Result<_, _>>().map_err(|e| e.to_string())
+}
+
+/// Send `import_source`'s rows as `INSERT` batches, each cut when it reaches
+/// `batching`. Stops quietly when the receiver is gone.
+fn stream_batches(
+    conn: &duckdb::Connection,
+    columns: &[ImportedColumn],
+    target: &TableRef,
+    batching: Batching,
+    tx: &mpsc::Sender<ReadEvent>,
+) -> Result<(), String> {
     let select = format!(
         "SELECT {} FROM import_source",
         columns
@@ -517,7 +567,7 @@ fn read_file(
     );
     let mut stmt = conn.prepare(&select).map_err(|e| e.to_string())?;
     let mut rows = stmt.query([]).map_err(|e| e.to_string())?;
-    let mut batch = InsertBatch::new(target, &columns);
+    let mut batch = InsertBatch::new(target, columns);
     while let Some(row) = rows.next().map_err(|e| e.to_string())? {
         let mut values = Vec::with_capacity(columns.len());
         for i in 0..columns.len() {
@@ -526,7 +576,7 @@ fn read_file(
         }
         batch.push(&values);
         if batch.rows as usize >= batching.max_rows || batch.sql.len() >= batching.max_bytes {
-            let full = std::mem::replace(&mut batch, InsertBatch::new(target, &columns));
+            let full = std::mem::replace(&mut batch, InsertBatch::new(target, columns));
             if tx.blocking_send(full.finish()).is_err() {
                 return Ok(());
             }
@@ -602,142 +652,8 @@ fn quote_literal(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }
 
-// ── Production: the workspace's tenant over pgwire ──────────────────────────
-
-/// Loads files into a workspace's Airhouse. Production is [`TenantImporter`];
-/// a test hands its own over an in-process DuckDB.
-#[async_trait]
-pub trait WorkspaceImporter: Send + Sync {
-    /// `Ok` when a load into `workspace_id` can be attempted: the deployment
-    /// has Airhouse and the workspace has a tenant, provisioned now if it had
-    /// none. Checked before an upload's body is read, so a failure is reported
-    /// before the bytes are sent.
-    async fn ready(&self, workspace_id: Uuid) -> Result<(), ImportError>;
-    async fn import(
-        &self,
-        workspace_id: Uuid,
-        file: &ImportFile,
-    ) -> Result<ImportOutcome, ImportError>;
-}
-
-/// The workspace's own tenant (provisioned first when missing), reached with
-/// an Admin credential minted by the service-account broker for
-/// [`SystemPurpose::FileImport`].
-pub struct TenantImporter {
-    db: DatabaseConnection,
-}
-
-impl TenantImporter {
-    pub fn new(db: DatabaseConnection) -> Self {
-        Self { db }
-    }
-}
-
-#[async_trait]
-impl WorkspaceImporter for TenantImporter {
-    async fn ready(&self, workspace_id: Uuid) -> Result<(), ImportError> {
-        if crate::token_broker().is_none() || crate::wire_endpoint().is_none() {
-            return Err(ImportError::NotConfigured);
-        }
-        ensure_tenant(&self.db, workspace_id).await?;
-        Ok(())
-    }
-
-    async fn import(
-        &self,
-        workspace_id: Uuid,
-        file: &ImportFile,
-    ) -> Result<ImportOutcome, ImportError> {
-        self.ready(workspace_id).await?;
-        let broker = crate::token_broker().ok_or(ImportError::NotConfigured)?;
-        let endpoint = crate::wire_endpoint().ok_or(ImportError::NotConfigured)?;
-        let cred = broker
-            .mint_for_system(
-                workspace_id,
-                SystemPurpose::FileImport,
-                UserRole::Admin,
-                DEFAULT_INTERNAL_TTL,
-            )
-            .await?;
-
-        // NoTls, as `AirhouseConnector`: the wire endpoint is in-cluster only.
-        let mut config = tokio_postgres::Config::new();
-        config
-            .host(&endpoint.host)
-            .port(endpoint.port)
-            .user(&cred.username)
-            .password(&cred.password)
-            .dbname(&cred.tenant);
-        let (client, connection) = config.connect(NoTls).await.map_err(|e| {
-            ImportError::Load(format!(
-                "could not connect to {}:{}: {}",
-                endpoint.host,
-                endpoint.port,
-                pg_text(&e)
-            ))
-        })?;
-        let driver = tokio::spawn(async move {
-            if let Err(e) = connection.await {
-                tracing::warn!("Airhouse import connection ended: {e}");
-            }
-        });
-
-        let outcome = load(&WireSink { client }, file).await;
-        // The sink owned the client; it is dropped, so the driver ends.
-        let _ = driver.await;
-        if let Ok(outcome) = &outcome {
-            tracing::info!(
-                %workspace_id,
-                table = %outcome.table,
-                rows = outcome.rows,
-                "Airhouse import: loaded a file"
-            );
-        }
-        outcome
-    }
-}
-
-struct WireSink {
-    client: Client,
-}
-
-#[async_trait]
-impl ImportSink for WireSink {
-    async fn execute(&self, sql: &str) -> Result<(), String> {
-        self.client
-            .simple_query(sql)
-            .await
-            .map(|_| ())
-            .map_err(|e| pg_text(&e))
-    }
-
-    async fn count(&self, sql: &str) -> Result<u64, String> {
-        let messages = self
-            .client
-            .simple_query(sql)
-            .await
-            .map_err(|e| pg_text(&e))?;
-        for message in messages {
-            if let SimpleQueryMessage::Row(row) = message {
-                return row
-                    .get(0)
-                    .unwrap_or("0")
-                    .parse::<u64>()
-                    .map_err(|e| format!("count did not parse: {e}"));
-            }
-        }
-        Ok(0)
-    }
-}
-
-/// The server's message with its SQLSTATE rather than `tokio_postgres`'s
-/// "db error". `DETAIL` is left out: it can carry a row's values.
-fn pg_text(e: &tokio_postgres::Error) -> String {
-    match e.as_db_error() {
-        Some(db) => format!("[{}] {}", db.code().code(), db.message()),
-        None => e.to_string(),
-    }
-}
+mod tenant;
+pub use tenant::{TenantImporter, WorkspaceImporter};
 
 #[cfg(test)]
 #[path = "import_tests.rs"]
