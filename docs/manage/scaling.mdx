@@ -1,0 +1,116 @@
+---
+title: Scaling and limits
+sidebarTitle: Scaling and limits
+description: The limits that keep one busy workspace from slowing everyone else down, what you see when you reach one, and how to respond.
+type: concept
+audience: admin
+tier: standard
+---
+
+Oxygen serves every workspace from a shared fleet that grows with traffic. A
+few limits keep that fleet fair: no single workspace, app or sender can take so
+much that everyone else slows down. This page lists each limit, what you see
+when you reach it, and what to do.
+
+<Check>
+Every limit here is a **retryable** answer. Nothing is lost when you hit one:
+wait as long as the response says, then try again.
+</Check>
+
+## When Oxygen is busy: `503`
+
+Each server takes a bounded amount of work at once, and **one workspace can use
+at most a quarter of it**. A request over either bound is answered right away
+with `503 Service Unavailable` and a `Retry-After` header, rather than queued
+until it times out.
+
+- **Live streams** (a chat answer arriving, a page that updates as data
+  changes) have a separate budget. A long-lived stream never takes a slot from
+  ordinary requests.
+- **Health checks** are never refused.
+
+If you call the API from your own code, honour `Retry-After` and back off.
+
+## Oxy Functions
+
+| Limit | Value | When you reach it |
+| --- | --- | --- |
+| Run time | 10 s by default for a route, 300 s at most (set `timeoutSeconds`) | the call fails with a timeout |
+| Memory | 128 MiB per call | that call is stopped; others are unaffected |
+| Calls per person | 60 a minute per person, app and function (set `rateLimitPerMinute`) | `429` with `RateLimitExceeded` |
+| Concurrent calls | bounded per server and per organization | `503` once a short wait for a free slot runs out |
+
+See [Functions](/build/sdk/functions) for timeouts by invocation mode.
+
+## Webhooks
+
+An app webhook verifies every delivery before your function runs. If one
+address sends **30 deliveries a minute that fail verification** to the same
+endpoint, that address gets `429` with `Retry-After` for the rest of the
+minute. Deliveries that verify are never counted, and other senders are not
+affected. After you fix a provider's signing secret, its next retry after that
+minute goes through; providers retry a `429` on their own.
+
+## Query results
+
+Queries return at most 10,000 rows, and a result that hits a size limit is
+returned **marked truncated** rather than failing. See
+[Large query results](/build/connect-data/query-limits).
+
+## How long records are kept
+
+By default:
+
+| Record | Kept for |
+| --- | --- |
+| Function call history, and the idempotency keys it holds | 200 days |
+| Notification delivery attempts | 90 days |
+| Agent and automation run history | 90 days |
+
+An [idempotency key](/build/sdk/functions) stops deduplicating once its call is
+older than this window. The notifications in a person's inbox are not affected.
+
+## Running Oxygen yourself
+
+<Info>
+This section is for **self-managed and Enterprise** deployments. On Oxygen
+Cloud, all of this is handled for you.
+</Info>
+
+Read [High availability](/manage/high-availability) for the roles Oxygen runs
+as. To size a deployment:
+
+- **Count database connections first.** Each Oxygen process keeps its own pool
+  (`OXY_DATABASE_MAX_CONNECTIONS`) plus a few long-lived connections that
+  listen for events. Count every server and worker, plus one more of each for a
+  rolling deploy, and keep the total under your Postgres `max_connections`.
+  This usually limits how far you can scale out before CPU does.
+- **Behind a connection pooler** such as PgBouncer in transaction mode, Oxygen's
+  event listeners and migrations still need a direct session. Point
+  `OXY_DATABASE_DIRECT_URL` at the database itself (or
+  `OXY_DATABASE_DIRECT_HOST` and `OXY_DATABASE_DIRECT_PORT` with IAM
+  authentication), and keep the pool's own URL on the pooler. Poolers drop
+  per-connection settings, so the session timeouts below have no effect
+  through one.
+- **Migrations wait at most 5 seconds for a table lock**
+  (`OXY_MIGRATION_LOCK_TIMEOUT_SECS`). A migration that cannot get one fails
+  without blocking the table, and applies when run again once the long
+  transaction ahead of it ends.
+
+| Setting | Default | Controls |
+| --- | --- | --- |
+| `OXY_MAX_INFLIGHT_REQUESTS` | 1024 | requests one server takes at once |
+| `OXY_MAX_INFLIGHT_PER_WORKSPACE` | a quarter of the above | one workspace's share |
+| `OXY_MAX_INFLIGHT_STREAMS` | 4096 | live streams one server holds open |
+| `OXY_MAX_INFLIGHT_STREAMS_PER_WORKSPACE` | a quarter of the above | one workspace's share |
+| `OXY_RESULT_CACHE_MAX_MB` | 64 | memory for cached query results, per server |
+| `OXY_APP_INVOCATION_RETENTION_DAYS` | 200 | function call history |
+| `OXY_NOTIFICATION_DELIVERY_RETENTION_DAYS` | 90 | notification delivery attempts |
+| `OXY_DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_SECS`, `OXY_DATABASE_STATEMENT_TIMEOUT_SECS` | off | session timeouts. **Leave them off.** Some background work (app migrations, provisioning, sandbox cleanup) holds a transaction open for as long as it runs, with no fixed bound, and a timeout would cancel it partway through |
+
+Watch `oxy_http_admission_shed_total` for refusals and `oxy_http_open_streams`
+for open streams on each process's `/metrics` endpoint.
+
+<Card title="Need help sizing a deployment?" href="https://oxygen-hq.com/contact">
+Talk to us about running Oxygen at your scale.
+</Card>

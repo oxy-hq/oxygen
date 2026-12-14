@@ -123,7 +123,7 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use oxy_airconductor::entity::task_queue;
-use sea_orm::sea_query::Expr;
+use sea_orm::sea_query::{Expr, ExprTrait};
 use sea_orm::{
     ColumnTrait, DatabaseBackend, DatabaseConnection, EntityTrait, FromQueryResult, QueryFilter,
     QuerySelect, Statement,
@@ -621,7 +621,16 @@ fn fold_queue_depth(rows: &[QueueDepthRow]) -> QueueDepthByKind {
     folded
 }
 
-async fn read_queue_depth(db: &DatabaseConnection) -> Result<Vec<QueueDepthRow>, sea_orm::DbErr> {
+/// The statuses the depth gauges count: the rows that are not finished work.
+///
+/// `idx_task_queue_live_status` is partial on exactly these
+/// (`agentic_runtime::migration::LIVE_STATUS_INDEX_SQL`), and the planner uses
+/// a partial index only for a query that implies its predicate. So this list
+/// and that index change together, the index by a new migration.
+const LIVE_STATUSES: [&str; 3] = ["queued", "claimed", "dead"];
+
+/// The queue-depth read: live rows by status and kind.
+fn queue_depth_query() -> sea_orm::Select<task_queue::Entity> {
     // The task's kind lives ONLY inside the `spec` JSONB — there is no
     // `source_type` column on `agentic_task_queue` (that column is on
     // `agentic_runs`; selecting it here errored on every scrape and took
@@ -640,30 +649,32 @@ async fn read_queue_depth(db: &DatabaseConnection) -> Result<Vec<QueueDepthRow>,
     // the JSON extraction stays `Expr::cust` — it names no column, so it
     // can't carry that failure mode.
     //
-    // COST: the *output* is bounded (≤3 statuses × 3 folded kinds), but the
-    // scan is not, and this is a new cost because the query never once ran
-    // successfully. Neither partial index covers the predicate —
-    // `idx_task_queue_poll` is `WHERE queue_status = 'queued'`,
-    // `idx_task_queue_reap` is `WHERE queue_status = 'claimed'`, and nothing
-    // covers `'dead'` — so the planner falls back to a sequential scan over
-    // every retained row, including the `completed`/`failed` ones
-    // `purge_old_terminal_tasks` holds for 7 and 30 days respectively. That
-    // is once per scrape per worker replica. Fine at current queue volume
-    // *assuming retention is enabled* — both TTLs accept `0`/`off`/`never`
-    // (`RetentionConfig::from_env`), and with either disabled the scanned
-    // set is unbounded and grows monotonically for the life of the
-    // deployment, which is a different risk profile than "fine at current
-    // volume". Either way, if the table grows this wants an index covering
-    // the three statuses before it wants any other optimisation.
+    // COST: once per scrape per worker replica, and bounded by the live rows.
+    // `idx_task_queue_live_status` holds exactly the rows this counts, so the
+    // `completed`, `cancelled` and `failed` rows retention keeps for 7 and 30
+    // days are never read (before it, no index covered the three statuses and
+    // every scrape read the whole table). The kind is read from each live
+    // row's heap tuple: Postgres does not answer an expression from an index.
+    //
+    // The statuses are written into the statement as constants, not bound.
+    // A bound `IN ($1, $2, $3)` implies the index's predicate only while
+    // Postgres plans the statement for its values; once it settles on a
+    // generic plan the partial index is out of reach and the scan is back.
     let spec_type = Expr::cust("spec->>'type'");
+    let live = Expr::col((task_queue::Entity, task_queue::Column::QueueStatus))
+        .is_in(LIVE_STATUSES.map(|status| Expr::Constant(status.into())));
     task_queue::Entity::find()
         .select_only()
         .column(task_queue::Column::QueueStatus)
         .expr_as(spec_type.clone(), "spec_type")
         .expr_as(Expr::cust("COUNT(*)::bigint"), "count")
-        .filter(task_queue::Column::QueueStatus.is_in(["queued", "claimed", "dead"]))
+        .filter(live)
         .group_by(task_queue::Column::QueueStatus)
         .group_by(spec_type)
+}
+
+async fn read_queue_depth(db: &DatabaseConnection) -> Result<Vec<QueueDepthRow>, sea_orm::DbErr> {
+    queue_depth_query()
         .into_model::<QueueDepthRow>()
         .all(db)
         .await
@@ -910,6 +921,74 @@ mod tests {
         // A spec with no `type` key at all — malformed, or the legacy
         // externally-tagged shape `extract_task_type` still falls back for.
         assert_eq!(row("queued", None, 1).task_kind_label(), "other");
+    }
+
+    /// The gauge reads `idx_task_queue_live_status` only while its predicate
+    /// implies the index's. A status added to one and not the other, or a
+    /// status list that goes back to bound parameters, turns every scrape
+    /// into a scan of the whole table again, and nothing else fails.
+    #[test]
+    fn the_depth_query_states_the_live_status_index_predicate() {
+        use sea_orm::QueryTrait;
+
+        let statuses = LIVE_STATUSES.map(|s| format!("'{s}'")).join(", ");
+        let index = agentic_runtime::migration::LIVE_STATUS_INDEX_SQL;
+        assert!(
+            index.ends_with(&format!("WHERE queue_status IN ({statuses})")),
+            "the index is not partial on the gauge's statuses: {index}"
+        );
+
+        let query = queue_depth_query().build(DatabaseBackend::Postgres);
+        assert!(
+            query
+                .sql
+                .contains(&format!(r#""queue_status" IN ({statuses})"#)),
+            "the gauge lost the index predicate: {}",
+            query.sql
+        );
+        assert!(
+            query.values.is_none_or(|v| v.0.is_empty()),
+            "a bound status cannot imply a partial index's predicate"
+        );
+    }
+
+    /// Against a real schema: the read runs, and Postgres can prove its
+    /// predicate implies the index's. With sequential scans off the planner
+    /// has one other way to reach the rows, the partial index, and takes it
+    /// only when that proof holds. Skips without `OXY_DATABASE_URL`.
+    #[tokio::test]
+    async fn the_depth_read_runs_and_can_use_the_live_status_index() {
+        use sea_orm::{ConnectionTrait, QueryTrait, TransactionTrait};
+
+        let Some(db) =
+            oxy_test_utils::db::test_db::<agentic_runtime::migration::RuntimeMigrator>().await
+        else {
+            eprintln!("{}", oxy_test_utils::db::SKIP_MSG);
+            return;
+        };
+        read_queue_depth(&db).await.expect("the gauge query runs");
+
+        let built = queue_depth_query().build(DatabaseBackend::Postgres);
+        let txn = db.begin().await.expect("begin");
+        txn.execute_unprepared("SET LOCAL enable_seqscan = off")
+            .await
+            .expect("set");
+        let plan: Vec<String> = txn
+            .query_all_raw(Statement::from_string(
+                DatabaseBackend::Postgres,
+                format!("EXPLAIN {}", built.sql),
+            ))
+            .await
+            .expect("explain")
+            .into_iter()
+            .map(|row| row.try_get_by_index::<String>(0).expect("plan line"))
+            .collect();
+        txn.rollback().await.expect("rollback");
+        let plan = plan.join("\n");
+        assert!(
+            plan.contains("idx_task_queue_live_status"),
+            "the depth query did not use the live-status index:\n{plan}"
+        );
     }
 
     #[test]

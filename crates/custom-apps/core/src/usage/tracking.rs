@@ -345,7 +345,9 @@ pub async fn retention_cleanup(db: &DatabaseConnection) -> Result<(u64, u64), se
 
 /// Spawn a background task that runs [`retention_cleanup`] every 6
 /// hours so the 90-day TTL is actually enforced, and with it the function
-/// call-trace prune (`call_trace_store::prune_expired`, a 3-day window). Called once from
+/// call-trace prune (`call_trace_store::prune_expired`, a 3-day window) and the
+/// function invocation prune (`invocation_retention::prune_expired`, a window
+/// of `invocation_retention_days`). Called once from
 /// `serve::start_server_and_web_app` at startup — mirrors how the
 /// observability crate spawns its own retention task.
 ///
@@ -362,7 +364,16 @@ pub async fn retention_cleanup(db: &DatabaseConnection) -> Result<(u64, u64), se
 /// every transient error into a CrashLoopBackoff.
 /// `platform` is the platform database the purge connects to on each pass
 /// (domain CA7: a port, so this crate names no platform crate).
-pub fn spawn_retention_cleanup(platform: crate::PlatformDatabase) {
+/// `invocation_retention_days` is the deployment's
+/// `OXY_APP_INVOCATION_RETENTION_DAYS`, which the caller reads from the boot
+/// config: fixed for the process's life, so it is handed in once.
+/// `guests` are the prunes of other domains that ride this loop
+/// ([`GuestPrune`]), run last on every tick.
+pub fn spawn_retention_cleanup(
+    platform: crate::PlatformDatabase,
+    invocation_retention_days: u32,
+    guests: Vec<GuestPrune>,
+) {
     tokio::spawn(async move {
         // First cleanup after 60s — give startup a chance to finish
         // migrations + the in-proc-worker boot before we run a big
@@ -410,8 +421,51 @@ pub fn spawn_retention_cleanup(platform: crate::PlatformDatabase) {
                     tracing::warn!("custom-app retention cleanup: call trace prune failed: {e}")
                 }
             }
+            // Function invocations last, on the deployment's window: their
+            // traces were just pruned, so little is left to cascade. One
+            // bounded pass a tick; a backlog drains over the following ticks.
+            match crate::invocation_retention::prune_expired(&db, invocation_retention_days).await {
+                Ok(0) => {}
+                Ok(n) => tracing::info!(
+                    "custom-app retention cleanup: purged {n} function invocations older than {invocation_retention_days}d"
+                ),
+                Err(e) => {
+                    tracing::warn!("custom-app retention cleanup: invocation prune failed: {e}")
+                }
+            }
+            for guest in &guests {
+                guest.run_on(&db).await;
+            }
         }
     });
+}
+
+/// A retention prune another domain owns, run on this loop's tick rather than
+/// on a loop of its own: one more periodic sweep of the platform database is
+/// one more thing to start, stop and stagger. This crate names no other
+/// domain, so `oxy-server` hands the prune in. It must be what the prunes
+/// above are: bounded per pass, and safe on every replica at once.
+pub struct GuestPrune {
+    /// What it deletes, for the log line: "notification deliveries".
+    pub what: &'static str,
+    /// One bounded pass over the platform database; how many rows went.
+    pub pass: Box<dyn Fn(DatabaseConnection) -> GuestPass + Send + Sync>,
+}
+
+/// One pass of a [`GuestPrune`].
+pub type GuestPass =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Result<u64, sea_orm::DbErr>> + Send>>;
+
+impl GuestPrune {
+    /// Run one pass and log what it did. A failure is the next tick's to retry.
+    async fn run_on(&self, db: &DatabaseConnection) {
+        let what = self.what;
+        match (self.pass)(db.clone()).await {
+            Ok(0) => {}
+            Ok(n) => tracing::info!("custom-app retention cleanup: purged {n} {what}"),
+            Err(e) => tracing::warn!("custom-app retention cleanup: {what} prune failed: {e}"),
+        }
+    }
 }
 
 /// Prefix the platform reserves for its own auto-instrumentation

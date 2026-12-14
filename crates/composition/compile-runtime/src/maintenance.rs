@@ -1,7 +1,7 @@
 //! Periodic maintenance for the compile boundary's `revisions` table.
 //!
-//! Two jobs, both pure DB sweeps (no working copy needed, so this is safe to
-//! run on any node — serve or worker — and is idempotent across replicas):
+//! Two jobs, neither needing a working copy, so this is safe to run on any
+//! node — serve or worker — and is idempotent across replicas:
 //!
 //!   1. **Reaper** — a compile that crashed / OOM'd / was SIGKILL'd mid-run
 //!      leaves its `revisions` row stuck at `status = 'compiling'` forever.
@@ -19,6 +19,12 @@
 //!      `on_delete = Cascade`). The current revision of every workspace and
 //!      anything inside the window are kept — the window doubles as the
 //!      rollback horizon for `/admin/compiles/{revision_id}/promote`.
+//!
+//!      With a compile-boundary bucket, a revision's blobs go first: the
+//!      semantic view and topic bodies its rows name and no revision that
+//!      stays names (`oxy_compile::blob_gc`, which is where the order, the
+//!      bounds and what a refusing bucket does are argued). That step is the
+//!      one part of this loop that is not a pure DB sweep.
 
 use std::time::Duration;
 
@@ -31,10 +37,6 @@ const INTERVAL_ENV: &str = "OXY_COMPILE_MAINTENANCE_INTERVAL_SECS";
 const DEFAULT_STUCK_TIMEOUT_SECS: u64 = 900; // 15 min — well above the slowest expected compile.
 const DEFAULT_RETENTION_DAYS: u64 = 30;
 const DEFAULT_INTERVAL_SECS: u64 = 300; // 5 min
-/// Cap per retention cycle so a large backlog can't hold a long lock; the next
-/// tick continues where this one stopped.
-const DELETE_BATCH: i64 = 1000;
-
 /// The retention rule (a SQL predicate over `revisions r`), in the compile
 /// domain since wave S6 so a route can name it without this crate.
 pub use oxy_compile::served_revision::REVISION_IN_USE;
@@ -125,10 +127,13 @@ async fn reap_stuck_compiles(db: &DatabaseConnection, timeout_secs: u64) {
 }
 
 /// Delete a bounded batch of non-current revisions finished older than the
-/// window. Never touches any workspace's `current_revision_id`; the FK cascade
-/// removes the `*_definitions` child rows. Safe against an in-flight reader:
-/// readers only ever resolve and read the *current* revision, which is excluded
-/// here, and no request outlives the (days-long) retention window.
+/// window, each one's blobs before its rows (`oxy_compile::blob_gc`: at most
+/// a thousand revisions and a minute a pass; the next tick continues where
+/// this one stopped). Never touches any workspace's `current_revision_id`; the
+/// FK cascade removes the `*_definitions` child rows. Safe against an
+/// in-flight reader: readers only ever resolve and read the *current*
+/// revision, which is excluded here, and no request outlives the (days-long)
+/// retention window.
 ///
 /// **A revision any `app_builds` row pins is kept too** — the staging pin
 /// (`app_builds.semantic_revision_id`, see `oxy_custom_apps::staging_pin`). The
@@ -136,27 +141,13 @@ async fn reap_stuck_compiles(db: &DatabaseConnection, timeout_secs: u64) {
 /// simpler one, and still bounded, because builds are themselves GC'd
 /// keep-last-N per app — the pin is released when its build is.
 pub async fn prune_old_revisions(db: &DatabaseConnection, retention_days: u64) {
-    let secs = retention_days as i64 * 86_400;
-    let sql = format!(
-        "DELETE FROM revisions \
-         WHERE revision_id IN ( \
-             SELECT r.revision_id FROM revisions r \
-             WHERE r.finished_at IS NOT NULL \
-               AND r.finished_at < now() - ($1::bigint * interval '1 second') \
-               AND NOT {REVISION_IN_USE} \
-             LIMIT $2 \
-         )"
-    );
-    match db
-        .execute_raw(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            sql,
-            [secs.into(), DELETE_BATCH.into()],
-        ))
-        .await
-    {
-        Ok(r) if r.rows_affected() > 0 => tracing::info!(
-            pruned = r.rows_affected(),
+    match oxy_compile::blob_gc::collect_revisions(db, retention_days).await {
+        Ok(c) if c.revisions > 0 || c.held > 0 => tracing::info!(
+            pruned = c.revisions,
+            blobs = c.blobs,
+            held = c.held,
+            blobs_left_behind = c.blobs_left_behind,
+            more = c.more,
             "compile_maintenance: pruned old non-current revisions"
         ),
         Ok(_) => {}
@@ -201,3 +192,8 @@ mod tests {
         assert!(REVISION_IN_USE.contains("app_builds b"));
     }
 }
+
+// Against a real schema, with the bucket in memory.
+#[cfg(test)]
+#[path = "maintenance_db_tests.rs"]
+mod db_tests;

@@ -8,6 +8,8 @@
 /// What the host learned about one `ctx.*` call, for its trace record.
 pub mod call_note;
 pub mod call_trace_store;
+/// The age-based prune of `app_function_invocations`.
+pub mod invocation_retention;
 pub mod platform_facts;
 pub mod tracking;
 pub mod usage_airhouse;

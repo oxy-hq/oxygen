@@ -216,6 +216,78 @@ fn raw_str(c: &[char], i: usize) -> Option<Tok> {
     })
 }
 
+/// The argument text of every call to `callee` in `code`: what sits between
+/// `callee(` and its matching `)`. `callee` matches as a whole path segment
+/// (`execute` does not match `execute_unprepared`, nor `pre_execute`), and
+/// parentheses inside strings and comments do not count.
+pub(super) fn call_args(code: &str, callee: &str) -> Vec<String> {
+    let c: Vec<char> = code.chars().collect();
+    let name: Vec<char> = callee.chars().collect();
+    let toks = lex(&c);
+    let mut out = Vec::new();
+    for (n, t) in toks.iter().enumerate() {
+        let at = t.span.start;
+        let open = at + name.len();
+        if t.kind != Kind::Code
+            || !c[at..].starts_with(&name)
+            || c.get(open) != Some(&'(')
+            || ident_char_before(&c, at)
+        {
+            continue;
+        }
+        if let Some(close) = matching_paren(&c, &toks[n..], open) {
+            out.push(c[open + 1..close].iter().collect());
+        }
+    }
+    out
+}
+
+/// The index of the `)` closing the `(` at `open`, reading `toks` (which
+/// start at or before it) so that only code parentheses count.
+fn matching_paren(c: &[char], toks: &[Tok], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for t in toks
+        .iter()
+        .filter(|t| t.kind == Kind::Code && t.span.start >= open)
+    {
+        match c[t.span.start] {
+            '(' => depth += 1,
+            ')' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(t.span.start);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// `code` without the body of any `fn <name>(…) { … }`: the signature stays,
+/// the block is cut by matching its braces.
+pub(super) fn without_fn_body(code: &str, name: &str) -> String {
+    let signature =
+        Regex::new(&format!(r"\bfn\s+{}\s*\(", regex::escape(name))).expect("valid regex");
+    let mut out = String::with_capacity(code.len());
+    let mut rest = code;
+    while let Some(m) = signature.find(rest) {
+        let Some(open) = rest[m.end()..].find('{').map(|n| m.end() + n + 1) else {
+            break;
+        };
+        out.push_str(&rest[..open]);
+        rest = match block_end(&rest[open..]) {
+            Some(n) => {
+                out.push('}');
+                &rest[open + n..]
+            }
+            None => "",
+        };
+    }
+    out.push_str(rest);
+    out
+}
+
 /// A path under `root`, `/`-separated, as the guards' lists spell it.
 pub(super) fn relative(root: &Path, path: &Path) -> String {
     path.strip_prefix(root)

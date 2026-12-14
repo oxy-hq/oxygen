@@ -1,3 +1,4 @@
+use oxy_migration_tolerance::concurrently;
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{ConnectionTrait, Statement};
 
@@ -45,8 +46,11 @@ async fn drop_if_invalid(manager: &SchemaManager<'_>, index: &str) -> Result<(),
         ))
         .await?;
     if invalid.is_some() {
-        db.execute_unprepared(&format!("DROP INDEX CONCURRENTLY IF EXISTS {index}"))
-            .await?;
+        concurrently::execute(
+            manager,
+            &format!("DROP INDEX CONCURRENTLY IF EXISTS {index}"),
+        )
+        .await?;
     }
     Ok(())
 }
@@ -66,14 +70,20 @@ impl MigrationTrait for Migration {
         )
         .await?;
         drop_if_invalid(manager, NEW_INDEX).await?;
-        db.execute_unprepared(&format!(
-            "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS {NEW_INDEX} \
+        concurrently::execute(
+            manager,
+            &format!(
+                "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS {NEW_INDEX} \
              ON app_function_invocations \
              (app_id, function_name, user_id, environment, idempotency_key)"
-        ))
+            ),
+        )
         .await?;
-        db.execute_unprepared(&format!("DROP INDEX CONCURRENTLY IF EXISTS {OLD_INDEX}"))
-            .await?;
+        concurrently::execute(
+            manager,
+            &format!("DROP INDEX CONCURRENTLY IF EXISTS {OLD_INDEX}"),
+        )
+        .await?;
         Ok(())
     }
 
@@ -88,13 +98,19 @@ impl MigrationTrait for Migration {
         )
         .await?;
         drop_if_invalid(manager, OLD_INDEX).await?;
-        db.execute_unprepared(&format!(
-            "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS {OLD_INDEX} \
+        concurrently::execute(
+            manager,
+            &format!(
+                "CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS {OLD_INDEX} \
              ON app_function_invocations (app_id, function_name, user_id, idempotency_key)"
-        ))
+            ),
+        )
         .await?;
-        db.execute_unprepared(&format!("DROP INDEX CONCURRENTLY IF EXISTS {NEW_INDEX}"))
-            .await?;
+        concurrently::execute(
+            manager,
+            &format!("DROP INDEX CONCURRENTLY IF EXISTS {NEW_INDEX}"),
+        )
+        .await?;
         db.execute_unprepared(
             "ALTER TABLE app_function_invocations DROP COLUMN IF EXISTS environment",
         )

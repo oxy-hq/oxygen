@@ -10,10 +10,7 @@ use axum::{
 };
 use chrono::{Duration, Utc};
 use entity::{prelude::Users, users, users::UserStatus};
-use governor::{
-    DefaultKeyedRateLimiter, Quota, RateLimiter,
-    clock::{Clock, DefaultClock},
-};
+use governor::Quota;
 use handlebars::Handlebars;
 use jsonwebtoken::{Validation, decode};
 use once_cell::sync::Lazy;
@@ -31,6 +28,7 @@ use oxy_surface_core::session::{OrgInfo, UserInfo, validate_return_to_url};
 
 use super::anonymous_link::SignInLink;
 use super::dto::*;
+use crate::public_rate_limit::SweptLimiter;
 
 // ─── Magic Link Rate Limiter ────────────────────────────────────────────────
 //
@@ -39,21 +37,25 @@ use super::dto::*;
 // Checked before the allowlist so timing cannot reveal allowlist membership.
 //
 // Limit: 5 requests per email per hour.
+//
+// The email is the caller's to choose on an unauthenticated route, so the
+// bucket map is swept as it is used (`SweptLimiter`, in `public_rate_limit`):
+// it holds the emails asked for within the last hour and one refill interval
+// (12 minutes), not every email the process was ever sent.
 
-static MAGIC_LINK_RATE_LIMITER: Lazy<DefaultKeyedRateLimiter<String>> =
-    Lazy::new(|| RateLimiter::keyed(Quota::per_hour(NonZeroU32::new(5).expect("5 > 0"))));
+fn magic_link_quota() -> Quota {
+    Quota::per_hour(NonZeroU32::new(5).expect("5 > 0"))
+}
+
+static MAGIC_LINK_RATE_LIMITER: Lazy<SweptLimiter<String>> =
+    Lazy::new(|| SweptLimiter::new(magic_link_quota()));
 
 /// Returns `None` if the request is allowed, or `Some(seconds)` with the wait
 /// time until the next request is permitted.
 pub(super) fn check_magic_link_rate_limit(email: &str) -> Option<u64> {
-    match MAGIC_LINK_RATE_LIMITER.check_key(&email.to_lowercase()) {
-        Ok(()) => None,
-        Err(not_until) => {
-            let wait = not_until.wait_time_from(DefaultClock::default().now());
-            Some(wait.as_secs().max(1))
-        }
-    }
+    MAGIC_LINK_RATE_LIMITER.check(&email.to_lowercase())
 }
+
 // ─── OAuth state (CSRF defense) ────────────────────────────────────────────
 //
 // The frontend fetches a signed state token via `POST /auth/oauth/state`,
@@ -487,6 +489,52 @@ fn is_email_allowed(email: &str, config: &MagicLinkAuth) -> bool {
             .allowed_emails
             .iter()
             .any(|e| e.eq_ignore_ascii_case(email))
+}
+
+#[cfg(test)]
+mod magic_link_rate_limit_tests {
+    use std::time::Duration;
+
+    use governor::clock::FakeRelativeClock;
+
+    use super::{SweptLimiter, magic_link_quota};
+
+    /// The shipped quota on a clock the test moves: an email's bucket is gone
+    /// once its hour (and one 12-minute refill interval) has passed, and an
+    /// email still over budget is neither dropped nor forgiven before then.
+    #[test]
+    fn a_sweep_drops_the_emails_whose_hour_has_passed() {
+        let clock = FakeRelativeClock::default();
+        let limiter: SweptLimiter<String, _> =
+            SweptLimiter::with_clock(magic_link_quota(), clock.clone());
+        for i in 0..200 {
+            assert_eq!(limiter.check(&format!("probe-{i}@example.com")), None);
+        }
+        let spent = "spent@example.com".to_string();
+        for _ in 0..5 {
+            assert_eq!(limiter.check(&spent), None);
+        }
+        assert!(limiter.check(&spent).is_some(), "5 an hour");
+        assert_eq!(limiter.len(), 201);
+
+        clock.advance(Duration::from_secs(5 * 60));
+        limiter.sweep();
+        assert_eq!(limiter.len(), 201, "nothing has refilled yet");
+        assert!(
+            limiter.check(&spent).is_some(),
+            "a sweep is not a way round the limit"
+        );
+
+        // 30 minutes in: one request refilled at 12, five have not.
+        clock.advance(Duration::from_secs(25 * 60));
+        limiter.sweep();
+        assert_eq!(limiter.len(), 1, "only the email still drawing down stays");
+
+        // Past the hour plus one refill interval.
+        clock.advance(Duration::from_secs(43 * 60));
+        limiter.sweep();
+        assert_eq!(limiter.len(), 0, "a full bucket is not worth an entry");
+    }
 }
 
 #[cfg(test)]

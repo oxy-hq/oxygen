@@ -100,6 +100,15 @@
 //! `tests::read_only_family` fails the build if that changes — the point being
 //! that losing tolerance is discovered at compile time rather than during a
 //! revert.
+//!
+//! # Also here: [`concurrently`]
+//!
+//! The other thing every migrator shares: how a `CREATE INDEX CONCURRENTLY`
+//! runs under the migration session's `lock_timeout`. It is here because this
+//! is the one leaf all eight migrators depend on, not because it is about
+//! tolerance.
+
+pub mod concurrently;
 
 use std::collections::HashSet;
 

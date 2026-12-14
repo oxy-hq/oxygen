@@ -726,13 +726,31 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
                 None
             },
         },
-        // The 90-day retention sweep for page-view and event rows.
+        // The 90-day retention sweep for page-view and event rows, and with it
+        // the prunes of function call traces and function invocations. The
+        // notification delivery ledger's prune rides the same tick: the loop is
+        // custom apps', the table is notifications', so it is handed in here.
         BackgroundSeam {
             name: "custom_app_tracking_retention",
             start: |_| {
-                custom_apps_tracking::spawn_retention_cleanup(Arc::new(
-                    oxy_platform::ProcessPlatformDb,
-                ));
+                let boot = oxy_surface_core::config::BootConfig::current();
+                let delivery_days = boot.notification_delivery_retention_days;
+                custom_apps_tracking::spawn_retention_cleanup(
+                    Arc::new(oxy_platform::ProcessPlatformDb),
+                    boot.app_invocation_retention_days,
+                    vec![custom_apps_tracking::GuestPrune {
+                        what: "notification deliveries past their retention window",
+                        pass: Box::new(move |db| {
+                            Box::pin(async move {
+                                oxy_api_notifications::delivery_retention::prune_expired(
+                                    &db,
+                                    delivery_days,
+                                )
+                                .await
+                            })
+                        }),
+                    }],
+                );
                 None
             },
         },

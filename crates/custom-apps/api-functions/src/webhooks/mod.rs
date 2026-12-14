@@ -4,3 +4,4 @@
 
 pub mod app_function;
 pub mod app_function_env;
+mod strikes;

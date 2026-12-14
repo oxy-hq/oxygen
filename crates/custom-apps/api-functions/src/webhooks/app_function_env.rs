@@ -33,6 +33,7 @@ use std::sync::Arc;
 
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
 use chrono::Utc;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
@@ -41,6 +42,7 @@ use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use super::app_function::{
     no_such_webhook, payload_of, resolve_app, secret_not_configured, verify_signature,
 };
+use super::strikes;
 use crate::custom_apps_functions::function_webhook_contract;
 use oxy_custom_apps::env_resolve::{resolve_function_environment, sandbox_row};
 use oxy_custom_apps::sandbox_activity::is_past_idle_expiry;
@@ -62,12 +64,26 @@ struct Endpoint {
 }
 
 /// `POST /api/webhooks/apps-env/{environment}/{org_slug}/{app_slug}/{function_name}`
+///
+/// A sender that keeps failing to deliver to this endpoint is refused before
+/// anything is read (`webhooks::strikes`), as on production's route.
 #[tracing::instrument(skip_all, fields(environment = %path.0, org = %path.1, app = %path.2, function = %path.3))]
 pub async fn app_function_env_webhook(
     State(runs): State<Arc<dyn FunctionRuns>>,
     Path(path): Path<(String, String, String, String)>,
     headers: HeaderMap,
     body: Bytes,
+) -> Response {
+    let key = strikes::key(&headers, &[&path.0, &path.1, &path.2, &path.3]);
+    strikes::guard(key.as_ref(), deliver(runs.as_ref(), &path, &headers, &body)).await
+}
+
+/// Resolve the endpoint, verify the sender, queue the run.
+async fn deliver(
+    runs: &dyn FunctionRuns,
+    path: &(String, String, String, String),
+    headers: &HeaderMap,
+    body: &[u8],
 ) -> Result<StatusCode, Refusal> {
     let db = oxy_platform::db::establish_connection()
         .await
@@ -78,20 +94,20 @@ pub async fn app_function_env_webhook(
                 "database unavailable".to_string(),
             )
         })?;
-    let endpoint = resolve_endpoint(&db, &path).await?;
+    let endpoint = resolve_endpoint(&db, path).await?;
     // Past this point the endpoint is admitted to exist, so failures are 401 —
     // the caller has proven nothing yet.
     let contract = &endpoint.contract;
     let keys = environment_secret(&endpoint, &contract.secret_var).await?;
     verify_signature(
-        &headers,
-        &body,
+        headers,
+        body,
         &contract.signature_header,
         &contract.encoding,
         contract.signature_prefix.as_deref(),
         &keys,
     )?;
-    enqueue((&db, runs.as_ref()), &endpoint, &body).await
+    enqueue((&db, runs), &endpoint, body).await
 }
 
 /// The environment a path segment names, when this route serves it: any

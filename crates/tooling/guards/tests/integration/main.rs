@@ -37,6 +37,7 @@ mod env_reads;
 mod gated_caller_has_one_constructor;
 mod handler_spawns;
 mod ide_router_state_impls;
+mod migration_index_builds;
 mod no_dropped_partner_tables;
 mod paginated_links_keep_the_api_prefix;
 mod project_context_impls;

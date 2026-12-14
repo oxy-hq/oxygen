@@ -1161,6 +1161,9 @@ as its cron would — `oxyc fn run <app> <fn> --app-env dev-x --as-schedule` (no
 input, system identity). Webhooks reach a sandbox on their own route,
 `/api/webhooks/apps-env/dev-x/<org>/<app>/<fn>`, verified with the sandbox's
 own `secretVar` value — set it with `env secret set`; staging's does not count.
+After 30 failed deliveries in a minute from one address to one endpoint, the
+route answers `429` with `Retry-After` until the minute ends: fix the secret,
+then wait it out.
 It starts with no build, costs nothing idle, and is gone after 7 idle days or
 an explicit delete — safe to use for every iteration that would otherwise
 touch staging. Limit: 20 per app, counting ones still being deleted.

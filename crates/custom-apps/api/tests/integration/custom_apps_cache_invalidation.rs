@@ -137,6 +137,27 @@ const ALLOWED: &[(&str, &str)] = &[
          only — a miss is never cached — and it never updates a slug nor deletes a \
          row",
     ),
+    (
+        "custom-apps/core/src/usage/invocation_retention_tests.rs",
+        "test fixture (`#[cfg(test)]`, a file of its own so the sweep beside it \
+         stays in frame): inserts one org and one app under fresh uuid slugs so \
+         the invocation rows it prunes have a build to hang off. Inserts only — a \
+         miss is never cached — and it never updates a slug nor deletes a row",
+    ),
+    (
+        "composition/compile-runtime/src/maintenance_db_tests.rs",
+        "test fixture (`#[cfg(test)]`): inserts one org per test under a fresh \
+         uuid slug so the revisions it collects have a workspace to belong to. \
+         Inserts only — a miss is never cached — and it never updates a slug nor \
+         deletes an org or app row",
+    ),
+    (
+        "notifications/api/src/delivery_retention_tests.rs",
+        "test fixture (`#[cfg(test)]`): inserts one org per test under a fresh \
+         uuid slug so the delivery rows it prunes have a notification to hang \
+         off. Inserts only — a miss is never cached — and it never updates a \
+         slug nor deletes an org or app row",
+    ),
 ];
 
 /// Files below the cache that write a row but cannot name the invalidator,

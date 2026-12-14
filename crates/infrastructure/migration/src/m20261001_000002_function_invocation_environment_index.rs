@@ -1,3 +1,4 @@
+use oxy_migration_tolerance::concurrently;
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{ConnectionTrait, Statement};
 
@@ -40,8 +41,11 @@ async fn drop_if_invalid(manager: &SchemaManager<'_>, index: &str) -> Result<(),
         ))
         .await?;
     if invalid.is_some() {
-        db.execute_unprepared(&format!("DROP INDEX CONCURRENTLY IF EXISTS {index}"))
-            .await?;
+        concurrently::execute(
+            manager,
+            &format!("DROP INDEX CONCURRENTLY IF EXISTS {index}"),
+        )
+        .await?;
     }
     Ok(())
 }
@@ -54,21 +58,23 @@ impl MigrationTrait for Migration {
 
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         drop_if_invalid(manager, INDEX).await?;
-        manager
-            .get_connection()
-            .execute_unprepared(&format!(
+        concurrently::execute(
+            manager,
+            &format!(
                 "CREATE INDEX CONCURRENTLY IF NOT EXISTS {INDEX} \
                  ON app_function_invocations (app_id, environment, created_at DESC)"
-            ))
-            .await?;
+            ),
+        )
+        .await?;
         Ok(())
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        manager
-            .get_connection()
-            .execute_unprepared(&format!("DROP INDEX CONCURRENTLY IF EXISTS {INDEX}"))
-            .await?;
+        concurrently::execute(
+            manager,
+            &format!("DROP INDEX CONCURRENTLY IF EXISTS {INDEX}"),
+        )
+        .await?;
         Ok(())
     }
 }

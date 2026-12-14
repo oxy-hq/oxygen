@@ -35,6 +35,7 @@
 use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
+use axum::response::Response;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use hmac::{Hmac, KeyInit, Mac};
@@ -42,6 +43,7 @@ use sha2::Sha256;
 
 use std::sync::Arc;
 
+use super::strikes;
 use crate::custom_apps_functions::function_webhook_contract;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
 use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger, WebhookContract};
@@ -64,12 +66,35 @@ pub(super) fn secret_not_configured() -> (StatusCode, String) {
 }
 
 /// `POST /api/webhooks/apps/{org_slug}/{app_slug}/{function_name}`
+///
+/// A sender that keeps failing to deliver to this endpoint is refused before
+/// anything is read (`webhooks::strikes`).
 #[tracing::instrument(skip_all, fields(org = %org_slug, app = %app_slug, function = %function_name))]
 pub async fn app_function_webhook(
     State(runs): State<Arc<dyn FunctionRuns>>,
     Path((org_slug, app_slug, function_name)): Path<(String, String, String)>,
     headers: HeaderMap,
     body: Bytes,
+) -> Response {
+    let key = strikes::key(&headers, &[&org_slug, &app_slug, &function_name]);
+    strikes::guard(
+        key.as_ref(),
+        deliver(
+            runs.as_ref(),
+            (&org_slug, &app_slug, &function_name),
+            &headers,
+            &body,
+        ),
+    )
+    .await
+}
+
+/// Resolve the endpoint, verify the sender, queue the run.
+async fn deliver(
+    runs: &dyn FunctionRuns,
+    (org_slug, app_slug, function_name): (&str, &str, &str),
+    headers: &HeaderMap,
+    body: &[u8],
 ) -> Result<StatusCode, (StatusCode, String)> {
     let db = oxy_platform::db::establish_connection()
         .await
@@ -81,21 +106,21 @@ pub async fn app_function_webhook(
             )
         })?;
 
-    let (app, contract) = resolve_webhook_target(&db, &org_slug, &app_slug, &function_name).await?;
+    let (app, contract) = resolve_webhook_target(&db, org_slug, app_slug, function_name).await?;
 
     // Past this point the endpoint is admitted to exist, so failures are 401 —
     // the caller has proven nothing yet.
     let keys = resolve_signing_keys(&app, &contract.secret_var).await?;
     verify_signature(
-        &headers,
-        &body,
+        headers,
+        body,
         &contract.signature_header,
         &contract.encoding,
         contract.signature_prefix.as_deref(),
         &keys,
     )?;
 
-    enqueue((&db, runs.as_ref()), &app, &function_name, &body).await
+    enqueue((&db, runs), &app, function_name, body).await
 }
 
 /// The signing key(s) a declared `secretVar` resolves to.

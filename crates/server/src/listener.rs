@@ -14,11 +14,17 @@
 use oxy_airconductor::router::{ListenerConfigFactory, TlsVerification};
 use oxy_platform::db::{SslMode, listener_ssl_mode_from_env};
 use oxy_shared::errors::OxyError;
+use oxy_surface_core::config::BootConfig;
 
 /// The router's connection factory, honouring `OXY_DATABASE_AUTH_MODE`
-/// exactly as the pool does.
+/// exactly as the pool does, and connecting to the deployment's direct
+/// endpoint when it set one (`OXY_DATABASE_DIRECT_URL` or
+/// `OXY_DATABASE_DIRECT_HOST`): a `LISTEN` session must outlive one
+/// transaction, so it never goes through a transaction-mode pooler that may
+/// front the pool. Every `LISTEN` in the binary gets its factory here.
 pub fn listener_factory_from_env() -> Result<ListenerConfigFactory, OxyError> {
-    oxy_platform::db::listener_factory_from_env()
+    let direct = crate::boot_config::direct_endpoint(&BootConfig::current())?;
+    oxy_platform::db::listener_factory(&direct)
 }
 
 /// The listener's certificate-verification posture, matching the pool's

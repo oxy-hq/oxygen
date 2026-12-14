@@ -297,6 +297,9 @@ uuid = { workspace = true }
 rustls = { workspace = true }
 sentry = { workspace = true }
 tokio = { workspace = true }
+# `admission`: an event stream keeps its slot until its body ends, and the
+# body is re-wrapped as a stream that owns the slot (`StreamExt::inspect`).
+futures = { workspace = true }
 tower = { workspace = true }
 # The custom-app mount's compression layer (`custom_apps_seams`), and the
 # router's CORS and timeout layers (`router`; `trace` came with them from
@@ -339,8 +342,8 @@ oxy-decision = { path = "../decision/core" }
 # `console_test_notification` and `notification_function_action`: the
 # notification tests that span the custom-app and notifications surfaces (a
 # surface may not depend on another, not even for tests), with the org-store
-# fixture (`oltp_fx`) and a gzipped bundle to publish.
-futures = { workspace = true }
+# fixture (`oltp_fx`) and a gzipped bundle to publish. (`futures`, which they
+# also use, is a normal dependency: `admission` holds a stream's slot in its body.)
 flate2 = { workspace = true }
 tar = { workspace = true }
 # `routing::fleet_canary` (up from oxy-app's `tests/routing` in decompose LIFT)

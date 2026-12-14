@@ -235,7 +235,10 @@ secret named in `secretVar`, compared in constant time against
 unverified request. `secretVar` may hold several comma-separated keys, so a
 provider's key rotation doesn't drop events. A verified request is answered
 `202` immediately and the function runs in the background with no invoking
-user. Without a `webhook` block the endpoint answers `404`. A provider that
+user. Without a `webhook` block the endpoint answers `404`. After 30 failed
+deliveries (`401` or `404`) from one address to one endpoint within a minute,
+that address gets `429` with `Retry-After` for the rest of the minute; deliveries
+that verify are never counted. A provider that
 puts a fixed prefix before the digest — GitHub's `sha256=<hex>` — declares it
 as `"signaturePrefix": "sha256="`, and the platform requires and strips it.
 

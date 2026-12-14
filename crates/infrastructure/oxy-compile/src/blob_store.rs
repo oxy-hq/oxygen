@@ -126,6 +126,29 @@ pub fn canonical_key(workspace_id: Uuid, kind: BlobKind, name: &str, body: &[u8]
     )
 }
 
+/// Whether `key` is a compiled blob of `workspace_id`: the shape
+/// [`canonical_key`] gives,
+/// `workspaces/<workspace_id>/<semantic_views|semantic_topics>/<file>.yml`,
+/// with nothing below the file.
+///
+/// The collector ([`crate::blob_gc`]) deletes only keys that pass, so a
+/// `compiled_sql_blob_key` holding anything else can never make it remove an
+/// object another writer or another workspace owns: the same bucket holds the
+/// DuckDB mirror (`workspaces/<id>/duckdb/…`) and the runtime artifacts
+/// (`runtime/…`).
+pub fn is_compiled_blob_key(workspace_id: Uuid, key: &str) -> bool {
+    let Some(rest) = key.strip_prefix(&format!("workspaces/{workspace_id}/")) else {
+        return false;
+    };
+    let Some((kind, file)) = rest.split_once('/') else {
+        return false;
+    };
+    let is_kind = [BlobKind::SemanticView, BlobKind::SemanticTopic]
+        .iter()
+        .any(|k| k.prefix() == kind);
+    is_kind && !file.contains('/') && file.len() > ".yml".len() && file.ends_with(".yml")
+}
+
 /// Upload a body to S3 under the canonical key. Returns the key on
 /// success; `Ok(None)` when no bucket is configured (caller stores
 /// NULL key); `Err` on transport / permission failure.
@@ -241,6 +264,63 @@ pub async fn delete_object(key: &str) -> Result<bool, BlobError> {
     }
 }
 
+/// The most keys one S3 `DeleteObjects` request takes.
+const MAX_DELETE_KEYS: usize = 1000;
+
+/// Delete every object in `keys`, [`MAX_DELETE_KEYS`] to a request. `Ok(false)`
+/// when no bucket is configured (nothing was there to delete), `Ok(true)` once
+/// every key is gone.
+///
+/// Idempotent, like [`delete_object`]: S3 answers a key that was never there
+/// as deleted. An `Err` means at least one key may still exist; a caller
+/// repeats the whole call, which costs nothing for the keys that already went.
+pub async fn delete_objects(keys: &[String]) -> Result<bool, BlobError> {
+    let Some(bucket) = bucket() else {
+        return Ok(false);
+    };
+    let client = s3_client().await;
+    for chunk in keys.chunks(MAX_DELETE_KEYS) {
+        let send = client
+            .delete_objects()
+            .bucket(&bucket)
+            .delete(delete_payload(chunk)?)
+            .send();
+        let out = tokio::time::timeout(BLOB_OP_TIMEOUT, send)
+            .await
+            .map_err(|_| {
+                BlobError::Transport(format!("S3 delete timed out after {BLOB_OP_TIMEOUT:?}"))
+            })?
+            .map_err(|e| BlobError::Transport(format!("{}", e.into_service_error())))?;
+        // `quiet` leaves only the keys S3 refused in the answer.
+        if let Some(first) = out.errors().first() {
+            return Err(BlobError::Transport(format!(
+                "S3 refused to delete {} of {} keys; the first: {}",
+                out.errors().len(),
+                chunk.len(),
+                first.code().unwrap_or("no error code"),
+            )));
+        }
+    }
+    Ok(true)
+}
+
+fn delete_payload(keys: &[String]) -> Result<aws_sdk_s3::types::Delete, BlobError> {
+    let objects = keys
+        .iter()
+        .map(|key| {
+            aws_sdk_s3::types::ObjectIdentifier::builder()
+                .key(key)
+                .build()
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|e| BlobError::Transport(format!("build the delete request: {e}")))?;
+    aws_sdk_s3::types::Delete::builder()
+        .set_objects(Some(objects))
+        .quiet(true)
+        .build()
+        .map_err(|e| BlobError::Transport(format!("build the delete request: {e}")))
+}
+
 /// Upload `body` to an explicit `key` (unlike `put_blob`, which content-
 /// addresses the key). Used by the DuckDB S3 mirror, whose keys follow a
 /// `workspaces/{id}/duckdb/{revision}/…` scheme. `Ok(None)` when no bucket is
@@ -317,6 +397,40 @@ mod tests {
         assert_ne!(a, different_body, "different body must yield different key");
         assert!(a.starts_with(&format!("workspaces/{ws}/semantic_views/orders-")));
         assert!(a.ends_with(".yml"));
+    }
+
+    /// The collector deletes only what the compiler's own key layout produces,
+    /// under the workspace whose revision names it.
+    #[test]
+    fn only_a_canonical_key_of_the_workspace_reads_as_its_compiled_blob() {
+        let ws = Uuid::new_v4();
+        let other_ws = Uuid::new_v4();
+        for kind in [BlobKind::SemanticView, BlobKind::SemanticTopic] {
+            let key = canonical_key(ws, kind, "orders/by day", b"select 1");
+            assert!(is_compiled_blob_key(ws, &key), "{key}");
+            assert!(!is_compiled_blob_key(other_ws, &key), "another workspace's");
+        }
+        for other in [
+            // The other writers of this bucket.
+            format!("workspaces/{ws}/duckdb/local/0123456789abcdef-orders.parquet"),
+            format!("workspaces/{ws}/duckdb/orders.yml"),
+            format!("runtime/results/{ws}/abc.parquet"),
+            format!("runtime/charts/{ws}/sales.png"),
+            format!("runtime/preagg/{ws}/manifest.json"),
+            format!("runtime/react-results/{ws}/x.json"),
+            // Near misses of the layout itself.
+            format!("workspaces/{ws}/semantic_views"),
+            format!("workspaces/{ws}/semantic_views/"),
+            format!("workspaces/{ws}/semantic_views/.yml"),
+            format!("workspaces/{ws}/semantic_views/orders-abc.json"),
+            format!("workspaces/{ws}/semantic_views/nested/orders-abc.yml"),
+            format!("workspaces/{ws}/semantic_models/orders-abc.yml"),
+            format!("/workspaces/{ws}/semantic_views/orders-abc.yml"),
+            format!("workspaces/{ws}"),
+            String::new(),
+        ] {
+            assert!(!is_compiled_blob_key(ws, &other), "{other}");
+        }
     }
 
     #[test]

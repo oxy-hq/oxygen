@@ -14,8 +14,10 @@
 //! environment counts: a developer opening a sandbox is not usage.
 //!
 //! Every Postgres query names the apps it wants (`app_id = ANY`), which is what
-//! lets it use each table's `(app_id, …, time)` index. The invocation table is
-//! never pruned, so a scan by time alone would read all of it.
+//! lets it use each table's `(app_id, …, time)` index. The invocation table
+//! holds every app's rows for `OXY_APP_INVOCATION_RETENTION_DAYS` (200 by
+//! default; `oxy_custom_apps::invocation_retention` prunes it), so a scan by
+//! time alone would read every app's two weeks rather than the named apps'.
 //!
 //! Up from `oxy_usage_report::collect` (2026-11-26): this surface's weekly
 //! job is its only caller, and the custom-app usage reads it runs are

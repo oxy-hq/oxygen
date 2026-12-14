@@ -276,8 +276,10 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
     // OTel exports only instruments that hold data, so every synchronous one
     // needs a sample — without this the assertions below pass vacuously.
     // Observables export from their callbacks and need nothing.
-    i.http_request_duration.record(0.1, &[]);
-    i.http_active_requests.add(1, &[]);
+    i.http.request_duration.record(0.1, &[]);
+    i.http.active_requests.add(1, &[]);
+    i.http.admission_shed.add(1, &[]);
+    i.http.open_streams.add(1, &[]);
     i.db_pool_probe_duration.record(0.001, &[]);
     i.db_pool_probe_failures.add(1, &[]);
     i.custom_app_request_duration.record(0.1, &[]);
@@ -303,6 +305,8 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
     for (name, expected) in [
         ("http_server_request_duration_seconds", "histogram"),
         ("http_server_active_requests", "gauge"),
+        ("oxy_http_admission_shed_total", "counter"),
+        ("oxy_http_open_streams", "gauge"),
         ("oxy_db_pool_probe_duration_seconds", "histogram"),
         ("oxy_db_pool_probe_failures_total", "counter"),
         ("oxy_db_pool_connections", "gauge"),
@@ -486,10 +490,14 @@ fn seeding_makes_a_first_event_visible_to_increase() {
     let exchange_rejections = crate::metrics::record::OIDC_EXCHANGE_REJECT_REASONS
         .iter()
         .map(|reason| format!(r#"oxy_oidc_exchange_rejected_total{{oxy_reason="{reason}"}}"#));
+    let admission_sheds = crate::metrics::record::HTTP_ADMISSION_SHED_REASONS
+        .iter()
+        .map(|reason| format!(r#"oxy_http_admission_shed_total{{oxy_reason="{reason}"}}"#));
     for name in ["oxy_custom_app_bundle_cache_evictions_total".to_owned()]
         .into_iter()
         .chain(probe_failure_series())
         .chain(exchange_rejections)
+        .chain(admission_sheds)
     {
         let line = body
             .lines()

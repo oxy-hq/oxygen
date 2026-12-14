@@ -1,3 +1,4 @@
+use oxy_migration_tolerance::concurrently;
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{ConnectionTrait, Statement};
 
@@ -55,23 +56,30 @@ impl MigrationTrait for Migration {
             ))
             .await?;
         if invalid.is_some() {
-            db.execute_unprepared(&format!("DROP INDEX CONCURRENTLY IF EXISTS {INDEX}"))
-                .await?;
+            concurrently::execute(
+                manager,
+                &format!("DROP INDEX CONCURRENTLY IF EXISTS {INDEX}"),
+            )
+            .await?;
         }
-        db.execute_unprepared(&format!(
-            "CREATE INDEX CONCURRENTLY IF NOT EXISTS {INDEX} \
+        concurrently::execute(
+            manager,
+            &format!(
+                "CREATE INDEX CONCURRENTLY IF NOT EXISTS {INDEX} \
              ON app_function_invocations (app_id, function_name, failure_fingerprint, created_at) \
              WHERE failure_fingerprint IS NOT NULL"
-        ))
+            ),
+        )
         .await?;
         Ok(())
     }
 
     async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        manager
-            .get_connection()
-            .execute_unprepared(&format!("DROP INDEX CONCURRENTLY IF EXISTS {INDEX}"))
-            .await?;
+        concurrently::execute(
+            manager,
+            &format!("DROP INDEX CONCURRENTLY IF EXISTS {INDEX}"),
+        )
+        .await?;
         Ok(())
     }
 }

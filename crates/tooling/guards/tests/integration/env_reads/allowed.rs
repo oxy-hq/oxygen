@@ -691,16 +691,6 @@ pub const ALLOWED: &[(&str, &str, &str)] = &[
         "telemetry and logging bootstrap, read before the app layer exists",
     ),
     (
-        "OXY_MAX_INFLIGHT_PER_WORKSPACE",
-        "crates/server/src/admission.rs",
-        "read at the call site with its default; migrate to BootConfig when the module is next changed",
-    ),
-    (
-        "OXY_MAX_INFLIGHT_REQUESTS",
-        "crates/server/src/admission.rs",
-        "read at the call site with its default; migrate to BootConfig when the module is next changed",
-    ),
-    (
         "OXY_METRICS_PORT",
         "crates/server/src/metrics_server.rs",
         "read at the call site with its default; migrate to BootConfig when the module is next changed",

@@ -300,16 +300,11 @@ mod m20261208_000003_decision_runs_claimable_index;
 mod m20261209_000001_decision_runs_claim_epoch;
 mod m20261211_000001_app_llm_usage;
 mod m20261211_000002_workspace_llm_usage;
+mod m20261213_000001_function_invocation_created_at_index;
+mod m20261213_000003_notification_delivery_attempted_at_index;
 
-pub use m20260922_000001_app_environments::BACKFILL_SQL as APP_ENVIRONMENTS_BACKFILL_SQL;
-pub use m20261001_000001_api_tokens::BACKFILL_SQL as API_TOKENS_BACKFILL_SQL;
-pub use m20261006_000003_workspace_health_transitions::BACKFILL_SQL as WORKSPACE_HEALTH_TRANSITIONS_BACKFILL_SQL;
-pub use m20261017_000001_notification_settings::BACKFILL_SQL as NOTIFICATION_SETTINGS_BACKFILL_SQL;
-pub use m20261017_000003_app_environment_events_retained_builds::BACKFILL_SQL as RETAINED_BUILDS_STAGING_BACKFILL_SQL;
-pub use m20261019_000001_function_invocation_activity_index::ACTIVITY_PREDICATE as FUNCTION_INVOCATION_ACTIVITY_PREDICATE;
-pub use m20261020_000001_drop_app_build_pointer_columns::BACKFILL_SQL as DROP_POINTER_COLUMNS_BACKFILL_SQL;
-pub use m20261020_000001_drop_app_build_pointer_columns::RESTORE_SQL as DROP_POINTER_COLUMNS_RESTORE_SQL;
-pub use m20261030_000001_function_invocation_failure_feed_index::FAILURE_PREDICATE as FUNCTION_INVOCATION_FAILURE_PREDICATE;
+mod exported_sql;
+pub use exported_sql::*;
 
 pub struct Migrator;
 
@@ -620,6 +615,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20261209_000001_decision_runs_claim_epoch::Migration),
             Box::new(m20261211_000001_app_llm_usage::Migration),
             Box::new(m20261211_000002_workspace_llm_usage::Migration),
+            Box::new(m20261213_000001_function_invocation_created_at_index::Migration),
+            Box::new(m20261213_000003_notification_delivery_attempted_at_index::Migration),
         ]
     }
 

@@ -101,6 +101,8 @@ pub mod channels;
 pub mod console_test;
 pub mod deliver;
 pub mod delivery;
+/// The age-based prune of `notification_deliveries`.
+pub mod delivery_retention;
 pub mod devices;
 pub mod fcm;
 pub mod filter;

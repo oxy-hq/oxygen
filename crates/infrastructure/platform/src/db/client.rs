@@ -8,6 +8,7 @@ use tokio::sync::OnceCell;
 use super::auth_mode::{DatabaseAuthMode, IamConfig, SslMode};
 use super::iam;
 use super::pool_probe;
+use super::session_timeouts::session_timeouts;
 
 static DB_POOL: OnceCell<DatabaseConnection> = OnceCell::const_new();
 
@@ -393,6 +394,8 @@ async fn connect_password() -> Result<DatabaseConnection, OxyError> {
         .idle_timeout(IDLE_TIMEOUT)
         .max_lifetime(MAX_LIFETIME)
         .sqlx_logging(sqlx_logging_enabled());
+    let timeouts = session_timeouts();
+    opt.map_sqlx_postgres_opts(move |options| timeouts.apply(options));
 
     connect_sea_orm_with_retry(opt).await
 }
@@ -424,18 +427,22 @@ async fn connect_iam() -> Result<DatabaseConnection, OxyError> {
     Ok(db)
 }
 
-fn build_pg_connect_options(config: &IamConfig, token: &str) -> PgConnectOptions {
+pub(crate) fn build_pg_connect_options(config: &IamConfig, token: &str) -> PgConnectOptions {
     let ssl_mode = match config.ssl_mode {
         SslMode::Require => PgSslMode::Require,
         SslMode::VerifyFull => PgSslMode::VerifyFull,
     };
-    PgConnectOptions::new()
-        .host(&config.host)
-        .port(config.port)
-        .username(&config.user)
-        .database(&config.database)
-        .password(token)
-        .ssl_mode(ssl_mode)
+    // Built here, not at the pool, so the options the token refresh swaps in
+    // every ten minutes carry the session timeouts as well.
+    session_timeouts().apply(
+        PgConnectOptions::new()
+            .host(&config.host)
+            .port(config.port)
+            .username(&config.user)
+            .database(&config.database)
+            .password(token)
+            .ssl_mode(ssl_mode),
+    )
 }
 
 async fn refresh_iam_token_loop(pool: sqlx::PgPool, config: IamConfig) {

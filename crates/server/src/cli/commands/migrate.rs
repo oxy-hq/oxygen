@@ -2,8 +2,12 @@ use agentic_pipeline::{AirwayMigrator, AnalyticsMigrator, AutomationMigrator};
 use agentic_runtime::migration::RuntimeMigrator;
 use migration::{Migrator, MigratorTrait};
 use oxy_cameras::CamerasMigrator;
-use oxy_platform::db::establish_connection;
+use oxy_platform::db::{
+    MigrationSessionSettings, close_migration_pool, establish_connection, open_migration_pool,
+};
 use oxy_shared::errors::OxyError;
+use oxy_surface_core::config::BootConfig;
+use oxy_surface_core::config::migration_session::LOCK_TIMEOUT_VAR;
 use std::time::{Duration, Instant};
 
 /// Run ALL database migrations to the latest version.
@@ -93,19 +97,82 @@ pub fn skip_migrations_requested() -> bool {
         .unwrap_or(false)
 }
 
+/// The sessions the migrators run on, from `OXY_MIGRATION_LOCK_TIMEOUT_SECS`.
+/// `oxy-platform` reads no config, so the value crosses here.
+fn migration_session_settings(config: &BootConfig) -> MigrationSessionSettings {
+    MigrationSessionSettings {
+        lock_timeout: config.migration_lock_timeout_secs.map(Duration::from_secs),
+    }
+}
+
+/// `err` with what to do about it, when it is the migration session's
+/// `lock_timeout` cancelling a statement. Any other error is returned as it
+/// came.
+///
+/// Recognised by Postgres' own wording for SQLSTATE 55P03 from a timeout
+/// (`canceling statement due to lock timeout`): by the time an error reaches
+/// here each migrator has already rendered it to text. A server set to another
+/// message language still fails the step, without the hint.
+fn explain_lock_timeout(err: OxyError, settings: MigrationSessionSettings) -> OxyError {
+    let Some(timeout) = settings.lock_timeout else {
+        return err;
+    };
+    let message = err.to_string();
+    if !message.contains("due to lock timeout") {
+        return err;
+    }
+    OxyError::RuntimeError(format!(
+        "{message}\n\
+         migrations: a statement waited more than {}s for a lock and was cancelled \
+         ({LOCK_TIMEOUT_VAR}), so it did not queue every other query on that table behind \
+         itself. Another session holds a conflicting lock, usually a long transaction (look \
+         in pg_stat_activity for an old xact_start). The migration it belonged to is not \
+         recorded and is still pending: one that runs in a transaction was rolled back \
+         whole, and every migration before it stays applied. Run the migrate step again once \
+         that transaction has ended. Set {LOCK_TIMEOUT_VAR} higher to wait longer, or to 0 \
+         for no timeout.",
+        timeout.as_secs()
+    ))
+}
+
 pub async fn run_database_migrations(_enterprise: bool) -> Result<(), OxyError> {
     println!("migrations: establishing database connection (this builds the connection pool)");
-    let db = establish_connection()
+    let app = establish_connection()
         .await
         .map_err(|e| OxyError::RuntimeError(format!("Failed to connect to database: {}", e)))?;
 
+    // The migrators do not run on the pool that serves requests. They get
+    // sessions of their own, opened with a `lock_timeout` and with the request
+    // pool's opt-in `statement_timeout` and `idle_in_transaction_session_timeout`
+    // switched off, so a migration behaves the same whether the migrate job or
+    // a booting `oxy serve` runs it. Nothing is ever `SET` on a request session:
+    // the settings are startup options of this pool, which is closed below.
+    // See `oxy_platform::db::open_migration_pool`.
+    // Behind a transaction-mode pooler the run's session advisory lock and its
+    // startup options would not hold, so with a direct endpoint configured the
+    // migration sessions connect there (`oxy_platform::db::DirectEndpoint`).
+    let boot = BootConfig::current();
+    let settings = migration_session_settings(&boot);
+    let direct = crate::boot_config::direct_endpoint(&boot)?;
+    let db = open_migration_pool(&app, settings, &direct).await?;
+    let result = migrate_under_the_advisory_lock(&db)
+        .await
+        .map_err(|e| explain_lock_timeout(e, settings));
+    close_migration_pool(&db).await;
+    result
+}
+
+/// Take the migration advisory lock on one of `db`'s sessions, run every
+/// migrator on `db`, and release the lock.
+async fn migrate_under_the_advisory_lock(db: &sea_orm::DatabaseConnection) -> Result<(), OxyError> {
     // Serialise migrations across processes with a session-level advisory lock.
     // Multiple oxy nodes booting together (the split fleet, or `oxy start`'s
     // serve + worker) would otherwise run these migrators concurrently, and the
     // `CREATE TYPE` enum migrations are NOT concurrency-safe → a duplicate-key
     // crash on `pg_type`. Holding the lock makes the losers WAIT, then find every
     // migration already applied (a no-op). The lock is held on one dedicated
-    // pooled connection (pool max is 80, so it never starves the migrators) and
+    // session of the migration pool (which keeps room for the migrators beside
+    // it; an idle session holding the lock is not in a transaction) and
     // released even when a migrator fails, so a failure can't wedge other nodes
     // behind a stuck lock. A process that dies mid-migration drops its
     // connection, and Postgres releases the lock on disconnect too.
@@ -126,7 +193,7 @@ pub async fn run_database_migrations(_enterprise: bool) -> Result<(), OxyError> 
     acquire_migration_lock(&mut lock_conn).await?;
     println!("migrations: advisory lock held, running SeaORM migrations");
 
-    let result = run_all_migrators(&db).await;
+    let result = run_all_migrators(db).await;
 
     if let Err(e) = sqlx::query("SELECT pg_advisory_unlock($1)")
         .bind(MIGRATION_ADVISORY_LOCK_KEY)
@@ -284,4 +351,65 @@ async fn run_all_migrators(db: &sea_orm::DatabaseConnection) -> Result<(), OxyEr
     // migration step is needed here.
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn settings(secs: Option<u64>) -> MigrationSessionSettings {
+        MigrationSessionSettings {
+            lock_timeout: secs.map(Duration::from_secs),
+        }
+    }
+
+    /// What a migrator's failure looks like once it reaches the runner, for a
+    /// statement the session's `lock_timeout` cancelled.
+    const LOCK_TIMEOUT_FAILURE: &str = "Failed to run database migrations: Execution Error: \
+        error returned from database: canceling statement due to lock timeout";
+
+    #[test]
+    fn the_lock_timeout_crosses_to_the_migration_sessions_as_a_duration() {
+        let with = |raw: Option<&str>| {
+            let raw = raw.map(str::to_string);
+            migration_session_settings(&BootConfig::parse(&|name| {
+                (name == LOCK_TIMEOUT_VAR).then(|| raw.clone()).flatten()
+            }))
+        };
+        assert_eq!(with(None), settings(Some(5)), "on by default");
+        assert_eq!(with(Some("30")), settings(Some(30)));
+        assert_eq!(with(Some("0")), settings(None), "`0` is no timeout");
+    }
+
+    #[test]
+    fn a_lock_timeout_failure_says_what_happened_and_what_to_do() {
+        let err = explain_lock_timeout(
+            OxyError::RuntimeError(LOCK_TIMEOUT_FAILURE.to_string()),
+            settings(Some(5)),
+        )
+        .to_string();
+        assert!(err.contains(LOCK_TIMEOUT_FAILURE), "keeps the cause: {err}");
+        assert!(err.contains("more than 5s"), "{err}");
+        assert!(err.contains(LOCK_TIMEOUT_VAR), "{err}");
+        assert!(err.contains("still pending"), "{err}");
+        assert!(err.contains("Run the migrate step again"), "{err}");
+    }
+
+    #[test]
+    fn any_other_failure_is_left_as_it_came() {
+        let other = "Failed to run database migrations: relation \"apps\" does not exist";
+        let err =
+            explain_lock_timeout(OxyError::RuntimeError(other.to_string()), settings(Some(5)));
+        assert_eq!(
+            err.to_string(),
+            OxyError::RuntimeError(other.to_string()).to_string()
+        );
+
+        // With the timeout off the words cannot be ours, so nothing is added.
+        let err = explain_lock_timeout(
+            OxyError::RuntimeError(LOCK_TIMEOUT_FAILURE.to_string()),
+            settings(None),
+        );
+        assert!(!err.to_string().contains(LOCK_TIMEOUT_VAR));
+    }
 }

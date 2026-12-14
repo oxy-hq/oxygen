@@ -24,20 +24,29 @@
 //! is (an unrecognised role, an unparseable URL) so that [`BootConfig::validate`]
 //! can name it and the lenient path can fall back to the old behaviour.
 
+pub mod admission;
 pub mod airhouse_pool;
 pub mod app_checks;
+pub mod app_invocation_retention;
+pub mod database;
+pub mod database_direct;
 pub mod decision_retention;
 pub mod decision_runs;
 pub mod duckdb;
 pub mod metering;
+pub mod migration_session;
+pub mod notification_delivery_retention;
 pub mod preagg;
 pub mod retention;
 pub mod role;
 
 use std::sync::{Arc, OnceLock};
 
+pub use admission::AdmissionConfig;
 pub use airhouse_pool::AirhousePoolConfig;
 pub use app_checks::AppChecksConfig;
+pub use database::DatabaseSessionConfig;
+pub use database_direct::DatabaseDirectConfig;
 pub use decision_retention::DecisionRetentionConfig;
 pub use decision_runs::DecisionRunsConfig;
 pub use duckdb::DuckDbConfig;
@@ -85,6 +94,15 @@ pub struct BootConfig {
     /// What a finished decision run keeps, and for how long (DE-12). Lenient: a value
     /// it cannot read keeps everything of that kind, with a warning.
     pub decision_retention: DecisionRetentionConfig,
+    /// `OXY_APP_INVOCATION_RETENTION_DAYS`: days an Oxy Function invocation row
+    /// is kept before the custom-app retention sweep deletes it. Lenient: a
+    /// value it cannot read is the default (`app_invocation_retention`).
+    pub app_invocation_retention_days: u32,
+    /// `OXY_NOTIFICATION_DELIVERY_RETENTION_DAYS`: days a delivery attempt is
+    /// kept in `notification_deliveries` before the retention sweep deletes it.
+    /// Lenient: a value it cannot read is the default
+    /// (`notification_delivery_retention`).
+    pub notification_delivery_retention_days: u32,
     /// What the Airhouse connection pool may hold open. Permissive: an
     /// unconfigured deployment gets a conservative ceiling rather than none.
     pub airhouse_pool: AirhousePoolConfig,
@@ -104,6 +122,28 @@ pub struct BootConfig {
     /// unset or blank. The custom-apps core reads the same variable for
     /// `ctx.storage` itself (`planes/storage`).
     pub documents_bucket: Option<String>,
+    /// How much one replica takes on before it sheds: the request ceiling, the
+    /// open-stream ceiling, and one workspace's share of each. Permissive.
+    pub admission: AdmissionConfig,
+    /// The server-side timeouts of the control-plane Postgres pool's sessions.
+    /// Permissive.
+    pub database: DatabaseSessionConfig,
+    /// Where the control-plane sessions that must outlive one transaction
+    /// (`LISTEN`, the migration lock) connect when not where the pool does.
+    /// Strict: a value that would quietly fall back to the pool's endpoint
+    /// refuses the boot ([`database_direct`]).
+    pub database_direct: DatabaseDirectConfig,
+    /// `OXY_MIGRATION_LOCK_TIMEOUT_SECS`: seconds a schema-migration statement
+    /// may wait for a lock before it is cancelled and the migrate step fails
+    /// (`migration_session`). `None` is no timeout, which only `0` asks for;
+    /// unset or unreadable is the default, 5.
+    pub migration_lock_timeout_secs: Option<u64>,
+    /// `OXY_RESULT_CACHE_MAX_MB`: the resident-byte budget of the custom-app
+    /// data-plane result cache, in megabytes, as the deployment set it. `None`
+    /// when unset or not a positive integer, and the cache's own default (64)
+    /// then applies (`oxy_workspace_runtime::result_cache`, which `oxy-server`
+    /// hands this to at boot).
+    pub result_cache_max_mb: Option<usize>,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
@@ -123,12 +163,21 @@ impl BootConfig {
             metering: MeteringConfig::parse(var),
             decision_runs: DecisionRunsConfig::parse(var),
             decision_retention: DecisionRetentionConfig::parse(var),
+            app_invocation_retention_days: app_invocation_retention::parse(var),
+            notification_delivery_retention_days: notification_delivery_retention::parse(var),
             airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
             duckdb: duckdb::parse(var),
             preagg_leftover_sweep: preagg::parse_leftover_sweep(var),
             documents_bucket: var("OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET")
                 .filter(|b| !b.trim().is_empty()),
+            admission: AdmissionConfig::parse(var),
+            database: DatabaseSessionConfig::parse(var),
+            database_direct: DatabaseDirectConfig::parse(var),
+            migration_lock_timeout_secs: migration_session::parse_lock_timeout_secs(var),
+            result_cache_max_mb: var("OXY_RESULT_CACHE_MAX_MB")
+                .and_then(|v| v.trim().parse::<usize>().ok())
+                .filter(|mb| *mb > 0),
         }
     }
 
@@ -140,7 +189,8 @@ impl BootConfig {
     /// The first value the deployment set that this process cannot use, if any.
     pub fn validate(&self) -> Result<(), ConfigError> {
         self.role.validate()?;
-        self.run_retention.validate()
+        self.run_retention.validate()?;
+        self.database_direct.validate()
     }
 
     /// Parse the environment once for this process and keep it. Called first
@@ -197,9 +247,28 @@ mod tests {
         assert!(cfg.internal_orgs.is_empty());
         assert_eq!(cfg.service_tokens, None);
         assert_eq!(cfg.run_retention.days(), Some(90));
+        assert_eq!(cfg.app_invocation_retention_days, 200);
+        assert_eq!(cfg.notification_delivery_retention_days, 90);
         assert!(!cfg.preagg_leftover_sweep);
         assert_eq!(cfg.documents_bucket, None);
+        assert_eq!(cfg.result_cache_max_mb, None);
+        assert_eq!(cfg.migration_lock_timeout_secs, Some(5));
         assert_eq!(cfg.validate(), Ok(()));
+    }
+
+    /// A budget of nothing would be the unbounded cache the budget replaced,
+    /// so `0` reads as unset, like any value that is not a count of megabytes.
+    #[test]
+    fn the_result_cache_budget_is_megabytes_or_unset() {
+        let var = "OXY_RESULT_CACHE_MAX_MB";
+        assert_eq!(parse(&[(var, " 16 ")]).result_cache_max_mb, Some(16));
+        for unusable in ["0", "-4", "64MB", ""] {
+            assert_eq!(
+                parse(&[(var, unusable)]).result_cache_max_mb,
+                None,
+                "{unusable:?}"
+            );
+        }
     }
 
     /// The document library's bucket is the custom-app asset bucket, by the

@@ -78,6 +78,22 @@ pub const OIDC_EXCHANGE_REJECT_REASONS: [&str; 14] = [
     "ambiguous_policy",
 ];
 
+/// Which ceiling the admission layer refused a request at: the `reason` label
+/// of `oxy_http_admission_shed_total`, and the full list [`seed_zero_series`]
+/// seeds at zero. The first two are a request refused at the replica's ceiling
+/// or at one workspace's share of it; the `stream_` pair are the same two
+/// bounds for an event stream, which has a budget of its own.
+pub const HTTP_ADMISSION_SHED_GLOBAL: &str = "global";
+pub const HTTP_ADMISSION_SHED_WORKSPACE: &str = "workspace";
+pub const HTTP_ADMISSION_SHED_STREAM_GLOBAL: &str = "stream_global";
+pub const HTTP_ADMISSION_SHED_STREAM_WORKSPACE: &str = "stream_workspace";
+pub const HTTP_ADMISSION_SHED_REASONS: [&str; 4] = [
+    HTTP_ADMISSION_SHED_GLOBAL,
+    HTTP_ADMISSION_SHED_WORKSPACE,
+    HTTP_ADMISSION_SHED_STREAM_GLOBAL,
+    HTTP_ADMISSION_SHED_STREAM_WORKSPACE,
+];
+
 /// Give the synchronous counters an alert can be written against a sample at
 /// zero, at install time.
 ///
@@ -102,8 +118,11 @@ pub const OIDC_EXCHANGE_REJECT_REASONS: [&str; 14] = [
 /// on them needs the birth clause `(x > 0) unless (x offset 1h)` instead.
 ///
 /// Seeding is also *not* free of meaning: it asserts these series should exist
-/// on every process. Both do — the pool probe runs everywhere, and the bundle
-/// cache is constructed on any role that can serve a custom app.
+/// on every process. They do — the pool probe runs everywhere, and the bundle
+/// cache is constructed on any role that can serve a custom app. The admission
+/// counter is seeded on a worker too, which serves no API: a series that stays
+/// at zero there says the truth, and it carries the attributes a serve
+/// replica's does.
 pub(super) fn seed_zero_series(i: &Instruments) {
     i.custom_app_bundle_cache_evictions.add(0, &[]);
     for reason in DB_POOL_PROBE_FAILURE_REASONS {
@@ -121,6 +140,33 @@ pub(super) fn seed_zero_series(i: &Instruments) {
         i.oidc_exchange_rejected
             .add(0, &[KeyValue::new(REASON, reason)]);
     }
+    // Shedding is rare by design, so the first refusal is the one that
+    // matters: seeded, it is a visible delta on every replica.
+    for reason in HTTP_ADMISSION_SHED_REASONS {
+        i.http
+            .admission_shed
+            .add(0, &[KeyValue::new(REASON, reason)]);
+    }
+}
+
+/// One request refused by the admission layer with `503 + Retry-After`.
+///
+/// `reason` is one of [`HTTP_ADMISSION_SHED_REASONS`], the only label. The
+/// workspace is deliberately not one: at this layer it is a path segment no
+/// one has authenticated, so a caller could mint a series per request.
+pub fn http_admission_shed(reason: &'static str) {
+    with_instruments(|i| {
+        i.http
+            .admission_shed
+            .add(1, &[KeyValue::new(REASON, reason)]);
+    });
+}
+
+/// One event stream opened (`1`) or ended (`-1`). The caller owns the pairing:
+/// the admission layer's stream slot adds on creation and subtracts on drop,
+/// so a stream abandoned by its client still comes off the count.
+pub fn http_open_streams(delta: i64) {
+    with_instruments(|i| i.http.open_streams.add(delta, &[]));
 }
 
 /// One trusted-access exchange refused.
@@ -408,6 +454,9 @@ mod tests {
         custom_app_admission_wait("org", 0.0);
         custom_app_admission_shed("org", "global");
         oidc_exchange_rejected("replayed");
+        http_admission_shed(HTTP_ADMISSION_SHED_STREAM_GLOBAL);
+        http_open_streams(1);
+        http_open_streams(-1);
         compile_duration(COMPILE_SOURCE_GIT, COMPILE_OUTCOME_READY, 0.5);
         compile_fetch_duration(true, 1.2);
         ide_forward(IDE_FORWARD_IDE_ONLY, "/api/{workspace_id}/x", true);

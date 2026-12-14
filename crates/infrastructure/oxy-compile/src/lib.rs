@@ -59,6 +59,8 @@
 
 mod agent_ref;
 mod automation_check;
+/// Retention: a revision's blobs, then its rows.
+pub mod blob_gc;
 pub mod blob_store;
 mod classic_agents;
 pub mod compile;

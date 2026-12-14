@@ -39,9 +39,7 @@ use std::collections::BTreeSet;
 use std::sync::RwLock;
 use std::sync::atomic::Ordering;
 
-use opentelemetry::metrics::{
-    Counter, Histogram, Meter, ObservableCounter, ObservableGauge, UpDownCounter,
-};
+use opentelemetry::metrics::{Counter, Histogram, Meter, ObservableCounter, ObservableGauge};
 
 use oxy_shared::db_pool_metrics;
 
@@ -89,7 +87,7 @@ pub const MAX_LABELLED_FUNCTIONS: usize = 128;
 /// Seconds buckets for inbound HTTP. The semconv-recommended set for
 /// `http.server.request.duration`, unchanged — a shared boundary set is what
 /// lets one recording rule cover both this and any other semconv-shaped source.
-const HTTP_DURATION_BUCKETS: &[f64] = &[
+pub(super) const HTTP_DURATION_BUCKETS: &[f64] = &[
     0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0,
 ];
 
@@ -156,15 +154,10 @@ const COMPILE_FETCH_BUCKETS: &[f64] = &[
 /// registration: the handle owns the callback registration, and dropping it
 /// would silently stop the series.
 pub struct Instruments {
-    /// `http.server.request.duration` — the RED triad for every inbound
-    /// request. Rate and errors are both derivable from this one histogram
-    /// (`_count` and a `http.response.status_code` filter), so there is no
-    /// separate request counter.
-    pub http_request_duration: Histogram<f64>,
-    /// `http.server.active_requests` — in-flight requests. The saturation
-    /// signal a duration histogram cannot give: a queue builds here before it
-    /// shows up as latency.
-    pub http_active_requests: UpDownCounter<i64>,
+    /// The inbound HTTP instruments: the request histogram, the in-flight
+    /// gauge, and what the admission layer shed or holds open
+    /// ([`super::http_instruments`]).
+    pub http: super::http_instruments::HttpInstruments,
 
     /// `oxy.db.pool.probe.duration` — how long the pool health probe waited
     /// for a connection.
@@ -291,17 +284,7 @@ impl Instruments {
     /// callbacks that read [`super::sources`].
     pub fn new(meter: &Meter) -> Self {
         Self {
-            http_request_duration: meter
-                .f64_histogram("http.server.request.duration")
-                .with_description("Duration of inbound HTTP server requests.")
-                .with_unit("s")
-                .with_boundaries(HTTP_DURATION_BUCKETS.to_vec())
-                .build(),
-            http_active_requests: meter
-                .i64_up_down_counter("http.server.active_requests")
-                .with_description("Inbound HTTP requests currently being served.")
-                .with_unit("{request}")
-                .build(),
+            http: super::http_instruments::HttpInstruments::new(meter),
 
             // Built from the kernel's definition (`oxy_shared::db_pool_metrics`),
             // which the pool monitor records through the global meter: the same

@@ -23,7 +23,77 @@ pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
     let config = BootConfig::init().map_err(|e| e.to_string())?;
     service_tokens(&config).map_err(|e| e.to_string())?;
     hosts::install(validated(hosts::from_env())?);
+    install_database_session_timeouts(&config);
+    log_direct_endpoint(&config);
+    // The result cache's byte budget: `oxy-workspace-runtime` names nothing of
+    // the config module, so the value crosses here. A second caller in one
+    // process keeps the first, like the timeouts above.
+    oxy_workspace_runtime::result_cache::configure_budget_mb(config.result_cache_max_mb);
     Ok(config)
+}
+
+/// Hand the control-plane pool the session timeouts the deployment set, before
+/// anything opens it. `oxy-platform` cannot read `BootConfig` itself (the two
+/// crates sit side by side), so the values cross here.
+fn install_database_session_timeouts(config: &BootConfig) {
+    let timeouts = session_timeouts(config);
+    if !oxy_platform::db::configure_session_timeouts(timeouts) {
+        // `init` is called once per server command, so this is a second caller
+        // in one process (a test harness, mostly). The pool keeps the first.
+        tracing::debug!("database session timeouts were already set; keeping the first");
+        return;
+    }
+    if timeouts != oxy_platform::db::SessionTimeouts::default() {
+        tracing::info!(
+            idle_in_transaction_secs = config.database.idle_in_transaction_secs,
+            statement_secs = config.database.statement_secs,
+            "control-plane Postgres sessions open with server-side timeouts"
+        );
+    }
+}
+
+/// Where the control-plane sessions that must outlive one transaction connect
+/// (`LISTEN`, the migration lock): `oxy_platform::db::DirectEndpoint`, built
+/// from the deployment's `OXY_DATABASE_DIRECT_*`. Validated here as well as at
+/// boot because `oxy migrate` reads the configuration without `init`: a value
+/// the boot would refuse is refused there too, never read as "unset".
+pub(crate) fn direct_endpoint(
+    config: &BootConfig,
+) -> Result<oxy_platform::db::DirectEndpoint, oxy_shared::errors::OxyError> {
+    let direct = &config.database_direct;
+    direct
+        .validate()
+        .map_err(|e| oxy_shared::errors::OxyError::Database(e.to_string()))?;
+    Ok(oxy_platform::db::DirectEndpoint {
+        url: direct.url.clone(),
+        host: direct.host.clone(),
+        port: direct.port(),
+    })
+}
+
+/// Say where the direct sessions go when it is not the pool's endpoint, so a
+/// deployment behind a pooler can see that its listeners are not behind it.
+fn log_direct_endpoint(config: &BootConfig) {
+    let direct = &config.database_direct;
+    if direct.url.is_some() {
+        tracing::info!(
+            "LISTEN and migration-lock sessions connect to OXY_DATABASE_DIRECT_URL, not the pool's endpoint"
+        );
+    } else if let Some(host) = &direct.host {
+        tracing::info!(
+            host = %host,
+            port = direct.port(),
+            "LISTEN and migration-lock sessions connect to OXY_DATABASE_DIRECT_HOST, not the pool's endpoint"
+        );
+    }
+}
+
+fn session_timeouts(config: &BootConfig) -> oxy_platform::db::SessionTimeouts {
+    let seconds = |secs: Option<u64>| secs.map(std::time::Duration::from_secs);
+    oxy_platform::db::SessionTimeouts {
+        idle_in_transaction: seconds(config.database.idle_in_transaction_secs),
+        statement: seconds(config.database.statement_secs),
+    }
 }
 
 /// The services `OXY_SERVICE_TOKENS` configures, or why it cannot be used. The
@@ -57,6 +127,32 @@ mod tests {
             .map(|(k, v)| (k.to_string(), v.to_string()))
             .collect();
         HostsConfig::parse(&|name| map.get(name).cloned())
+    }
+
+    #[test]
+    fn the_database_timeouts_cross_to_the_pool_as_durations() {
+        let map = HashMap::from([
+            (
+                "OXY_DATABASE_IDLE_IN_TRANSACTION_TIMEOUT_SECS".to_string(),
+                "1800".to_string(),
+            ),
+            (
+                "OXY_DATABASE_STATEMENT_TIMEOUT_SECS".to_string(),
+                "0".to_string(),
+            ),
+        ]);
+        let timeouts = session_timeouts(&BootConfig::parse(&|name| map.get(name).cloned()));
+        assert_eq!(
+            timeouts.idle_in_transaction,
+            Some(std::time::Duration::from_secs(1800))
+        );
+        assert_eq!(
+            timeouts.statement, None,
+            "`0` is no timeout, not a zero one"
+        );
+
+        let unset = session_timeouts(&BootConfig::parse(&|_| None));
+        assert_eq!(unset, oxy_platform::db::SessionTimeouts::default());
     }
 
     // `BootConfig::validate`'s service-token assertions, moved with the parse.

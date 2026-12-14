@@ -45,6 +45,7 @@ use oxy_shared::errors::OxyError;
 use tokio_postgres::config::SslMode as PgSslMode;
 
 use super::auth_mode::{DatabaseAuthMode, IamConfig, SslMode};
+use super::direct::{Direct, DirectEndpoint, iam_at};
 use super::iam::generate_auth_token;
 
 /// Mints a fresh `tokio_postgres::Config` per (re)connect. Spelled out rather
@@ -57,14 +58,30 @@ pub type ListenerConnectFactory = Arc<
         + 'static,
 >;
 
-/// Build a [`ListenerConnectFactory`] using the same `OXY_DATABASE_AUTH_MODE`
-/// selection that [`super::establish_connection`] honours.
+/// Build a [`ListenerConnectFactory`] for the endpoint the pool connects to,
+/// using the same `OXY_DATABASE_AUTH_MODE` selection that
+/// [`super::establish_connection`] honours. [`listener_factory`] with no
+/// direct endpoint.
 ///
 /// Returned closure is `Arc`-shared; cheap to clone into the router.
 pub fn listener_factory_from_env() -> Result<ListenerConnectFactory, OxyError> {
-    match DatabaseAuthMode::from_env()? {
-        DatabaseAuthMode::Password => password_factory_from_env(),
-        DatabaseAuthMode::Iam => Ok(iam_factory(IamConfig::from_env()?)),
+    listener_factory(&DirectEndpoint::default())
+}
+
+/// Build a [`ListenerConnectFactory`] for `direct` when it is set, else for
+/// the endpoint the pool connects to. A `LISTEN` session must outlive one
+/// transaction, so behind a transaction-mode pooler it connects past it
+/// ([`super::direct`]). An endpoint written for the other auth mode is an
+/// error, not a fallback.
+pub fn listener_factory(direct: &DirectEndpoint) -> Result<ListenerConnectFactory, OxyError> {
+    let mode = DatabaseAuthMode::from_env()?;
+    match (mode, direct.resolve(mode)?) {
+        (_, Direct::Url(url)) => password_factory(&url, "OXY_DATABASE_DIRECT_URL"),
+        (DatabaseAuthMode::Password, _) => password_factory_from_env(),
+        (DatabaseAuthMode::Iam, Direct::Host { host, port }) => {
+            Ok(iam_factory(iam_at(&IamConfig::from_env()?, &host, port)))
+        }
+        (DatabaseAuthMode::Iam, Direct::Pool) => Ok(iam_factory(IamConfig::from_env()?)),
     }
 }
 
@@ -89,8 +106,14 @@ fn password_factory_from_env() -> Result<ListenerConnectFactory, OxyError> {
                 .to_string(),
         )
     })?;
+    password_factory(&url, "OXY_DATABASE_URL")
+}
+
+/// A factory over one DSN, parsed once. `var` names where it came from, for
+/// the error.
+fn password_factory(url: &str, var: &str) -> Result<ListenerConnectFactory, OxyError> {
     let config: tokio_postgres::Config = url.parse().map_err(|e: tokio_postgres::Error| {
-        OxyError::Database(format!("listener factory: invalid database url: {e}"))
+        OxyError::Database(format!("listener factory: invalid {var}: {e}"))
     })?;
     Ok(Arc::new(move || {
         let config = config.clone();
@@ -289,6 +312,82 @@ mod tests {
             Ok(f) => f,
             Err(e) => panic!("expected iam factory, got error: {e}"),
         };
+        clear_env();
+    }
+
+    /// With a direct URL the listener connects there, not to the pool's
+    /// `OXY_DATABASE_URL`, which a pooler may now front.
+    #[tokio::test]
+    #[serial]
+    async fn a_direct_url_takes_the_listener_past_the_pool_endpoint() {
+        clear_env();
+        unsafe {
+            std::env::set_var(
+                "OXY_DATABASE_URL",
+                "postgresql://u:p@pooler.example.com:6432/oxy",
+            );
+        }
+        let direct = DirectEndpoint {
+            url: Some("postgresql://u:p@instance.example.com:5432/oxy".into()),
+            ..Default::default()
+        };
+        let factory = match listener_factory(&direct) {
+            Ok(f) => f,
+            Err(e) => panic!("expected a direct factory, got error: {e}"),
+        };
+        let cfg = factory().await.expect("config");
+        assert_eq!(
+            cfg.get_hosts(),
+            &[tokio_postgres::config::Host::Tcp(
+                "instance.example.com".into()
+            )]
+        );
+        assert_eq!(cfg.get_ports(), &[5432]);
+        // And with none set, the pool's endpoint, as before.
+        let pool = match listener_factory(&DirectEndpoint::default()) {
+            Ok(f) => f,
+            Err(e) => panic!("expected the pool's factory, got error: {e}"),
+        };
+        assert_eq!(pool().await.expect("config").get_ports(), &[6432]);
+        clear_env();
+    }
+
+    /// An endpoint written for the other auth mode refuses to build a factory
+    /// rather than falling back to the pool's endpoint.
+    #[tokio::test]
+    #[serial]
+    async fn a_direct_endpoint_for_the_other_mode_is_refused() {
+        clear_env();
+        unsafe {
+            std::env::set_var("OXY_DATABASE_URL", "postgresql://u:p@db.example.com/oxy");
+        }
+        let iam_style = DirectEndpoint {
+            host: Some("instance.example.com".into()),
+            ..Default::default()
+        };
+        match listener_factory(&iam_style) {
+            Ok(_) => panic!("a host is not a password-mode endpoint"),
+            Err(e) => assert!(format!("{e}").contains("OXY_DATABASE_DIRECT_URL"), "{e}"),
+        }
+        unsafe {
+            std::env::set_var("OXY_DATABASE_AUTH_MODE", "iam");
+            std::env::set_var("OXY_DATABASE_HOST", "proxy.example.com");
+            std::env::set_var("OXY_DATABASE_NAME", "oxydb");
+            std::env::set_var("OXY_DATABASE_USER", "oxy_app");
+            std::env::set_var("OXY_DATABASE_REGION", "us-west-2");
+        }
+        let password_style = DirectEndpoint {
+            url: Some("postgresql://u:p@instance.example.com/oxy".into()),
+            ..Default::default()
+        };
+        match listener_factory(&password_style) {
+            Ok(_) => panic!("a URL is not an iam-mode endpoint"),
+            Err(e) => assert!(format!("{e}").contains("OXY_DATABASE_DIRECT_HOST"), "{e}"),
+        }
+        // The IAM form builds (calling it would mint a real token).
+        if let Err(e) = listener_factory(&iam_style) {
+            panic!("expected an iam factory for the direct host, got error: {e}");
+        }
         clear_env();
     }
 }

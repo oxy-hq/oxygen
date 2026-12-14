@@ -11,6 +11,8 @@ mod compile_task_backoff_index;
 mod run_notify_requested;
 mod run_retention_indexes;
 mod run_source_file_index;
+mod task_queue_claim_epoch;
+mod task_queue_live_status_index;
 mod task_queue_notify_payload;
 mod task_queue_retry_attempt;
 mod task_queue_root_task_id;
@@ -22,6 +24,8 @@ pub use run_retention_indexes::{
     AddRunRetentionIndexes, RUN_RETENTION_INDEX_SQL, RUN_THREAD_INDEX_SQL,
 };
 pub use run_source_file_index::{AddRunSourceFileIndex, RUN_SOURCE_FILE_INDEX_SQL};
+use task_queue_claim_epoch::AddTaskQueueClaimEpoch;
+pub use task_queue_live_status_index::{AddTaskQueueLiveStatusIndex, LIVE_STATUS_INDEX_SQL};
 pub use task_queue_notify_payload::{AddTaskQueueNotifyPayload, MAX_TASK_ID_IN_PAYLOAD};
 pub use task_queue_retry_attempt::AddTaskQueueRetryAttempt;
 pub use task_queue_root_task_id::{AddTaskQueueRootTaskId, ROOT_INDEX_SQL, ROOT_OF_FN_SQL};
@@ -66,6 +70,7 @@ impl MigratorTrait for RuntimeMigrator {
             Box::new(AddTaskQueueRunIdIndex),
             Box::new(AddRunRetentionIndexes),
             Box::new(CreateAgentMemoryNotes),
+            Box::new(AddTaskQueueLiveStatusIndex),
         ]
     }
 
@@ -1917,49 +1922,6 @@ impl MigrationTrait for AddTaskQueueFirstDeferredAt {
             manager
                 .get_connection()
                 .execute_unprepared("ALTER TABLE agentic_task_queue DROP COLUMN first_deferred_at")
-                .await?;
-        }
-        Ok(())
-    }
-}
-
-/// **A claim identity that only ever goes up.**
-///
-/// `claim_count` is a retry budget, not an identity: graceful release, a
-/// deferral and `reset_task_to_queued` all decrement or zero it, so two
-/// different claims of one row can carry the same count. `claim_epoch` is
-/// bumped by every claim (and every adopt) and never decremented or reset, so
-/// `claim_epoch = $n` in a predicate matches exactly one claim — which is what
-/// lets a stale execution's heartbeat or terminal write match no row once this
-/// process (whose `worker_id` is stable) has re-claimed the task.
-struct AddTaskQueueClaimEpoch;
-
-impl MigrationName for AddTaskQueueClaimEpoch {
-    fn name(&self) -> &str {
-        "m20261019_000001_add_task_queue_claim_epoch"
-    }
-}
-
-#[async_trait::async_trait]
-impl MigrationTrait for AddTaskQueueClaimEpoch {
-    async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        if !column_exists(manager, "agentic_task_queue", "claim_epoch").await? {
-            manager
-                .get_connection()
-                .execute_unprepared(
-                    "ALTER TABLE agentic_task_queue \
-                     ADD COLUMN claim_epoch BIGINT NOT NULL DEFAULT 0",
-                )
-                .await?;
-        }
-        Ok(())
-    }
-
-    async fn down(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        if column_exists(manager, "agentic_task_queue", "claim_epoch").await? {
-            manager
-                .get_connection()
-                .execute_unprepared("ALTER TABLE agentic_task_queue DROP COLUMN claim_epoch")
                 .await?;
         }
         Ok(())

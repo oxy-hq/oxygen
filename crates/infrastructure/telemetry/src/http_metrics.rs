@@ -79,7 +79,7 @@ struct InFlight(Vec<KeyValue>);
 
 impl InFlight {
     fn enter(attrs: Vec<KeyValue>) -> Self {
-        metrics::with_instruments(|i| i.http_active_requests.add(1, &attrs));
+        metrics::with_instruments(|i| i.http.active_requests.add(1, &attrs));
         Self(attrs)
     }
 }
@@ -89,7 +89,7 @@ impl Drop for InFlight {
         // Byte-identical attributes to the increment, by construction: the
         // guard owns the vector rather than rebuilding it. A mismatch would
         // leak a series that nothing ever decrements.
-        metrics::with_instruments(|i| i.http_active_requests.add(-1, &self.0));
+        metrics::with_instruments(|i| i.http.active_requests.add(-1, &self.0));
     }
 }
 
@@ -126,7 +126,7 @@ pub async fn record(request: Request, next: Next) -> Response {
         if status.is_server_error() {
             attrs.push(KeyValue::new("error.type", status.as_u16().to_string()));
         }
-        i.http_request_duration.record(elapsed, &attrs);
+        i.http.request_duration.record(elapsed, &attrs);
     });
 
     response

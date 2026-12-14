@@ -54,6 +54,8 @@
 //!   verdict) and the context it resolves; `oxy-app` keeps the request-facing entry.
 //! - `call_trace`, `call_trace_store`: every `ctx.*` call of one function
 //!   invocation as a timed record (the console's waterfall), and its table.
+//! - `invocation_retention`: the age-based prune of `app_function_invocations`,
+//!   run by `tracking`'s cleanup loop.
 //! - `custom_domains`: customer-owned hostnames for an app — claim, DNS proof,
 //!   removal — and the sign-in handoff that gives a browser a session on one.
 //! - `planes`: the one read that resolves an environment's planes (`environment_planes`)
@@ -106,8 +108,8 @@ pub use self::planes::{outbox, storage};
 #[cfg(any(test, feature = "test-fixtures"))]
 pub use self::usage::usage_fixtures;
 pub use self::usage::{
-    call_note, call_trace_store, platform_facts, tracking, usage_airhouse, usage_backfill,
-    usage_queue, usage_reads, usage_rows, usage_writes,
+    call_note, call_trace_store, invocation_retention, platform_facts, tracking, usage_airhouse,
+    usage_backfill, usage_queue, usage_reads, usage_rows, usage_writes,
 };
 
 /// The shared in-source DB harness (`oxy_test_utils::db`), so these tests migrate

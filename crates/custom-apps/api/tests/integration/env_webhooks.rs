@@ -17,6 +17,7 @@
 use axum::body::Bytes;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
+use axum::response::Response;
 use entity::apps;
 use hmac::{Hmac, KeyInit, Mac};
 use oxy_platform::secrets::secret_manager::SecretManagerService;
@@ -110,6 +111,19 @@ fn signed(key: &str) -> HeaderMap {
     headers
 }
 
+/// A handler's answer as `(status, text)`: the text is a refusal's body, and
+/// empty for a success.
+async fn answer_of(response: Response) -> (StatusCode, String) {
+    let status = response.status();
+    if status.is_success() {
+        return (status, String::new());
+    }
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("read the refusal");
+    (status, String::from_utf8_lossy(&body).into_owned())
+}
+
 /// A delivery to the environment route: its status, and the refusal's text.
 async fn deliver(t: &Tenant, environment: &str, slug: &str, key: &str) -> (StatusCode, String) {
     let path = Path((
@@ -119,19 +133,14 @@ async fn deliver(t: &Tenant, environment: &str, slug: &str, key: &str) -> (Statu
         "hook".to_string(),
     ));
     let runs = State(oxy_server::custom_apps_function_runs());
-    match app_function_env_webhook(runs, path, signed(key), Bytes::from_static(BODY)).await {
-        Ok(status) => (status, String::new()),
-        Err(refused) => refused,
-    }
+    answer_of(app_function_env_webhook(runs, path, signed(key), Bytes::from_static(BODY)).await)
+        .await
 }
 
 async fn deliver_to_production(t: &Tenant, slug: &str, key: &str) -> (StatusCode, String) {
     let path = Path((t.org_slug.clone(), slug.to_string(), "hook".to_string()));
     let runs = State(oxy_server::custom_apps_function_runs());
-    match app_function_webhook(runs, path, signed(key), Bytes::from_static(BODY)).await {
-        Ok(status) => (status, String::new()),
-        Err(refused) => refused,
-    }
+    answer_of(app_function_webhook(runs, path, signed(key), Bytes::from_static(BODY)).await).await
 }
 
 /// The webhook tasks queued for `app`, as `(environment, spec)`; production's
