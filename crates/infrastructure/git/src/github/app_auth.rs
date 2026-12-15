@@ -1,5 +1,6 @@
 use chrono::{Duration, Utc};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
+use oxy_http::SendGuarded;
 use oxy_shared::errors::OxyError;
 use reqwest::{
     Client,
@@ -97,7 +98,7 @@ impl GitHubAppAuth {
             .client
             .get(&url)
             .header(AUTHORIZATION, format!("Bearer {}", jwt))
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| {
                 OxyError::RuntimeError(format!("Failed to list app installations: {e}"))
@@ -138,7 +139,7 @@ impl GitHubAppAuth {
             .client
             .get(&url)
             .header(AUTHORIZATION, format!("Bearer {}", jwt))
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| OxyError::RuntimeError(format!("Failed to get installation info: {e}")))?;
 
@@ -200,7 +201,7 @@ impl GitHubAppAuth {
             .client
             .post(&url)
             .header(AUTHORIZATION, format!("Bearer {}", jwt))
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| {
                 OxyError::RuntimeError(format!("Failed to get installation token: {e}"))

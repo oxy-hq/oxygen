@@ -12,6 +12,7 @@
 //!   used; its `token_uri` is not — the token endpoint is fixed, so a key file
 //!   cannot point the server at another host.
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use entity::device_tokens;
@@ -185,7 +186,7 @@ impl Fcm {
                 ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
                 ("assertion", assertion.as_str()),
             ])
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| format!("oauth token request failed: {e}"))?;
         let status = res.status();
@@ -219,7 +220,7 @@ impl Fcm {
             .post(url)
             .bearer_auth(bearer)
             .json(&message(token, signal))
-            .send()
+            .send_guarded()
             .await;
         let res = match res {
             Ok(r) => r,

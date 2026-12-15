@@ -8,9 +8,7 @@ use serde_json::{Value, json};
 
 use agentic_core::tools::ToolDef;
 
-use super::constants::{
-    OPENAI_BASE_URL, build_llm_http_client, parse_retry_after, send_error_to_llm,
-};
+use super::constants::{OPENAI_BASE_URL, build_llm_http_client, parse_retry_after, send};
 use super::sse::{ApiError, pop_sse_event, sse_data, sse_event_type};
 use super::{
     Chunk, ContentBlock, LlmError, LlmProvider, ReasoningEffort, ResponseSchema, StopReason,
@@ -271,16 +269,17 @@ impl LlmProvider for OpenAiProvider {
             ThinkingConfig::Disabled | ThinkingConfig::Manual { .. } => {}
         }
 
+        let url = self.responses_url();
         let mut req = self
             .client
-            .post(self.responses_url())
+            .post(&url)
             .header("Authorization", format!("Bearer {}", self.api_key))
             .header("content-type", "application/json");
         for (name, value) in &self.headers {
             req = req.header(name, value);
         }
 
-        let response = req.json(&body).send().await.map_err(send_error_to_llm)?;
+        let response = send(req.json(&body), &url).await?;
 
         let status = response.status();
         if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {

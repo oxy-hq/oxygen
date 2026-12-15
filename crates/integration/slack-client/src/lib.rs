@@ -1,3 +1,4 @@
+use oxy_http::SendGuarded;
 use oxy_shared::errors::OxyError;
 use reqwest::Client;
 use serde::Deserialize;
@@ -57,7 +58,7 @@ impl SlackClient {
             req = req.bearer_auth(t);
         }
         let resp: Value = req
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| OxyError::RuntimeError(format!("slack {method} http: {e}")))?
             .json()
@@ -81,7 +82,7 @@ impl SlackClient {
             .bearer_auth(bot_token)
             .header("Content-Type", "application/json; charset=utf-8")
             .json(body)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| OxyError::RuntimeError(format!("slack {method} http: {e}")))?
             .json()
@@ -265,7 +266,7 @@ impl SlackClient {
                 "text": text,
                 "blocks": blocks,
             }))
-            .send()
+            .send_guarded()
             .await;
         match result {
             Ok(resp) if resp.status().is_success() => {}
@@ -294,7 +295,7 @@ impl SlackClient {
             .post(response_url)
             .header("Content-Type", "application/json; charset=utf-8")
             .json(&serde_json::json!({ "delete_original": true }))
-            .send()
+            .send_guarded()
             .await;
         match result {
             Ok(resp) if resp.status().is_success() => {}
@@ -386,7 +387,7 @@ impl SlackClient {
             .http
             .post(&upload_url)
             .multipart(form)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| OxyError::RuntimeError(format!("files upload POST: {e}")))?;
         if !resp.status().is_success() {

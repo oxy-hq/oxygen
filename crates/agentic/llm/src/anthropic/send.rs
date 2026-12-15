@@ -18,9 +18,10 @@ impl AnthropicProvider {
         body: Value,
         thinking: &ThinkingConfig,
     ) -> Result<ChunkStream, LlmError> {
+        let url = self.messages_url();
         let mut req = self
             .client
-            .post(self.messages_url())
+            .post(&url)
             .header("x-api-key", &self.api_key)
             .header("anthropic-version", ANTHROPIC_VERSION)
             .header("content-type", "application/json");
@@ -30,7 +31,7 @@ impl AnthropicProvider {
             req = req.header(name, value);
         }
 
-        let response = req.json(&body).send().await.map_err(send_error_to_llm)?;
+        let response = send(req.json(&body), &url).await?;
 
         let status = response.status();
         if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {

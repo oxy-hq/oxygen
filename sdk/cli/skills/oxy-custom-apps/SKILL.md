@@ -179,7 +179,9 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    `ctx.semantic.query`, `ctx.warehouse.query`,
    `ctx.warehouse.{insert,exec,upsert}` (to Airhouse, or to a customer
    warehouse the function names in `customerWarehouseWrites`), `ctx.airway.run`,
-   `ctx.fetch` (SSRF-allowlisted), `ctx.env`, `ctx.user`, `ctx.log`.
+   `ctx.fetch` (SSRF-allowlisted, 60 s a call; after 5 calls in a row to one
+   host get no answer, the app's calls to that host fail at once for 30 s with
+   "… paused … (circuit breaker)"), `ctx.env`, `ctx.user`, `ctx.log`.
    `ctx.math` runs the workspace's decision models (`decisions/*.decision.yml`)
    that the app lists in `oxy-app.json`'s top-level `"decisions": { "<name>":
    { "levers": [...] } }` block (`levers` = the parameters whose live values

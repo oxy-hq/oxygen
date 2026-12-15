@@ -9,6 +9,7 @@
 //! A DM is a post whose `channel` is the Slack user id; `chat.postMessage`
 //! opens the conversation itself, so there is no separate `conversations.open`.
 
+use oxy_http::SendGuarded;
 use std::fmt;
 use std::time::Duration;
 
@@ -260,7 +261,7 @@ impl SlackClient {
             .bearer_auth(token)
             .header("Content-Type", "application/json; charset=utf-8")
             .json(body)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| SendError::Transport(format!("slack {METHOD} http: {e}")))?;
         if resp.status() == reqwest::StatusCode::TOO_MANY_REQUESTS {

@@ -68,12 +68,44 @@ pub(super) fn parse_retry_after(headers: &reqwest::header::HeaderMap) -> Option<
     Some(Duration::from_secs(secs))
 }
 
-/// Classify a reqwest transport error from `.send()` into an [`LlmError`].
+/// Send a provider request to `url` through its host's circuit breaker
+/// (`oxy_http::SendGuarded`), with a failure classified by
+/// [`send_error_to_llm`]. Every provider sends this way.
+///
+/// A built-in provider's API counts against the platform's budget of
+/// breakers. Any other endpoint (a base URL from a customer's config, an
+/// OpenAI-compatible server) counts against the budget of hosts customers
+/// configured, so many dead endpoints cannot crowd the built-in providers'
+/// breakers out.
+pub(super) async fn send(
+    req: reqwest::RequestBuilder,
+    url: &str,
+) -> Result<reqwest::Response, LlmError> {
+    use oxy_http::SendGuarded;
+    let sent = if is_built_in(url) {
+        req.send_guarded().await
+    } else {
+        req.send_guarded_configured().await
+    };
+    sent.map_err(send_error_to_llm)
+}
+
+/// Whether `url` is under a built-in provider's API root.
+fn is_built_in(url: &str) -> bool {
+    [ANTHROPIC_BASE_URL, OPENAI_BASE_URL].iter().any(|base| {
+        url.strip_prefix(base)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    })
+}
+
+/// Classify a failed `.send_guarded()` into an [`LlmError`].
 ///
 /// Connection failures and timeouts are transient — worth a bounded retry —
-/// and map to [`LlmError::Transient`].  Everything else surfaces as
-/// [`LlmError::Http`] (non-retryable).
-pub(super) fn send_error_to_llm(err: reqwest::Error) -> LlmError {
+/// and map to [`LlmError::Transient`]. A refusal by the provider's open
+/// circuit breaker is not: a retry inside the open window is refused again, so
+/// the run fails at once with the breaker's message ([`LlmError::Http`]).
+/// Everything else surfaces as [`LlmError::Http`] (non-retryable).
+pub(super) fn send_error_to_llm(err: oxy_http::SendError) -> LlmError {
     if err.is_connect() || err.is_timeout() {
         LlmError::Transient(err.to_string())
     } else {
@@ -105,6 +137,33 @@ mod tests {
         // The rare HTTP-date form is not honored — falls back to computed backoff.
         let h = headers_with_retry_after("Wed, 21 Oct 2026 07:28:00 GMT");
         assert_eq!(parse_retry_after(&h), None);
+    }
+
+    #[test]
+    fn an_open_breaker_is_not_retried() {
+        let err = oxy_http::SendError::Open {
+            host: "api.anthropic.com:443".into(),
+            retry_after: Duration::from_secs(12),
+        };
+        match send_error_to_llm(err) {
+            LlmError::Http(msg) => assert!(msg.contains("circuit breaker"), "{msg}"),
+            other => panic!("expected a non-retryable error, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn only_a_built_in_api_root_counts_as_the_platform_s() {
+        assert!(is_built_in("https://api.anthropic.com/v1/messages"));
+        assert!(is_built_in("https://api.openai.com/v1/responses"));
+        for configured in [
+            "http://localhost:11434/v1/chat/completions",
+            "https://gw.example/v1/responses",
+            "https://api.openai.com/v1.evil.example/responses",
+            "https://api.openai.com/v1@evil.example/responses",
+            "https://res.openai.azure.com/openai/deployments/d/chat/completions",
+        ] {
+            assert!(!is_built_in(configured), "{configured}");
+        }
     }
 
     #[test]

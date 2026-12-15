@@ -5,6 +5,7 @@
 //! origin, so the client drops the `Authorization` header on the way — the
 //! redirect URL carries its own short-lived credential.
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use reqwest::{Response, StatusCode};
@@ -59,7 +60,7 @@ impl GitHubClient {
             .client
             .get(&url)
             .timeout(TARBALL_TIMEOUT)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| TarballError::Unavailable(transport_error(e)))?;
 
@@ -90,8 +91,8 @@ impl GitHubClient {
 /// redirect that URL is the archive host's, and for a private repository it
 /// carries a short-lived download token in its query string. This text goes
 /// into a task's failure message and a log line, so the token must not.
-pub fn transport_error(error: reqwest::Error) -> String {
-    error.without_url().to_string()
+pub fn transport_error(error: impl Into<oxy_http::SendError>) -> String {
+    error.into().without_url().to_string()
 }
 
 /// GitHub reports both of its rate limits as 403 or 429. What marks one is a

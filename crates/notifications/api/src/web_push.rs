@@ -57,6 +57,7 @@
 //! Generating the pair is an operator runbook in
 //! `internal-docs/custom-app-notifications.md` → Rollout.
 
+use oxy_http::SendGuarded;
 use std::net::{IpAddr, Ipv4Addr};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -377,7 +378,13 @@ impl WebPush {
             // empty payload is what a push service rejects as malformed.
             None => req.header("Content-Length", "0"),
         };
-        let res = req.send().await.map_err(|e| e.to_string())?;
+        // The endpoint is whatever the device's owner registered, so its
+        // breaker is theirs alone: endpoints they point at dead hosts stop
+        // only their own pushes, never the platform's breakers.
+        let res = req
+            .send_guarded_for(row.user_id)
+            .await
+            .map_err(|e| e.to_string())?;
 
         let status = res.status();
         if status.is_success() {

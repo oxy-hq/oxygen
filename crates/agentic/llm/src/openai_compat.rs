@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use agentic_core::tools::ToolDef;
 
-use super::constants::{build_llm_http_client, parse_retry_after, send_error_to_llm};
+use super::constants::{build_llm_http_client, parse_retry_after, send};
 use super::sse::{ApiError, pop_sse_event, sse_data};
 use super::{
     Chunk, ContentBlock, LlmError, LlmProvider, ResponseSchema, StopReason, ThinkingConfig,
@@ -380,7 +380,7 @@ impl LlmProvider for OpenAiCompatProvider {
             req = req.header(name, value);
         }
 
-        let response = req.json(&body).send().await.map_err(send_error_to_llm)?;
+        let response = send(req.json(&body), &self.completions_url).await?;
 
         let status = response.status();
         if status == reqwest::StatusCode::UNAUTHORIZED || status == reqwest::StatusCode::FORBIDDEN {

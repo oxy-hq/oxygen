@@ -36,13 +36,21 @@
 //! of everything that only needs `OxyError`. `reqwest` and `tokio` are its named
 //! kernel exception in `scripts/ci/crate-layers.toml`.
 //!
+//! A request sent with [`SendGuarded::send_guarded`] goes through its host's
+//! circuit breaker ([`breaker`]): after repeated calls with no answer, calls to
+//! that host are refused at once for a while instead of each waiting out its
+//! deadline.
+//!
 //! The guard test in `lib_tests.rs` fails the build on a `reqwest::Client`
 //! constructed anywhere else outside test code, unless the site is listed in
 //! its `ALLOWED` backlog with a reason. The map of every duplicated
 //! infrastructure client (HTTP, ClickHouse, Postgres, S3, LLM) and the order
 //! to converge them: `internal-docs/infrastructure-clients.md`.
 
+pub mod breaker;
 pub mod public_only;
+
+pub use breaker::{SendError, SendGuarded};
 
 use std::sync::OnceLock;
 use std::time::Duration;

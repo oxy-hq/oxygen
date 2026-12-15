@@ -5,6 +5,7 @@
 //! (query cap), §11.9 (fetch size cap), §11.3 (warehouse write scope —
 //! per-function fail-closed `destinations` allowlist).
 
+use oxy_http::SendGuarded;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -1072,13 +1073,12 @@ impl FunctionHost for ProjectFunctionHost {
             req = req.body(body);
         }
 
-        let sent = req.send().await;
+        // Through a breaker of this app's own for the host: a host the app
+        // chose that stops answering stops only this app's calls to it.
+        let sent = req.send_guarded_for(self.app_id).await;
         // A call sent to a provider sandbox is recorded whether or not it got
         // an answer, before any error is raised (`provider_fetch`).
-        if let Some(url) = &sandbox {
-            let status = sent.as_ref().ok().map(|r| r.status().as_u16());
-            self.note_sent(&method, url, status).await;
-        }
+        self.note_if_sent(&method, sandbox.as_ref(), &sent).await;
         let mut resp = sent.map_err(|e| format!("fetch failed: {e}"))?;
         let status = resp.status().as_u16();
 

@@ -6,6 +6,7 @@
 //! every remote-backed workspace, so the cheapest form of the question is the
 //! one worth having.
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use reqwest::StatusCode;
@@ -62,7 +63,7 @@ impl GitHubClient {
             .get(&url)
             .header("Accept", "application/vnd.github.sha")
             .timeout(BRANCH_HEAD_TIMEOUT)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| BranchHeadError::Unavailable(transport_error(e)))?;
 

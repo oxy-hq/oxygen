@@ -21,6 +21,7 @@
 //! `OXY_APNS_SANDBOX` silences iOS pushes (every send fails) but deregisters
 //! nobody.
 
+use oxy_http::SendGuarded;
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -211,7 +212,7 @@ impl Apns {
         for (name, value) in headers(&self.topic, bearer, signal, now) {
             req = req.header(name, value);
         }
-        let res = match req.json(&payload(signal)).send().await {
+        let res = match req.json(&payload(signal)).send_guarded().await {
             Ok(r) => r,
             // `without_url`: the URL carries the device token, which is never logged.
             Err(e) => return Outcome::Failed(e.without_url().to_string()),

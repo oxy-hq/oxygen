@@ -15,6 +15,9 @@ edition.workspace = true
 # kernel stops compiling reqwest into everything.
 [dependencies]
 reqwest = { workspace = true, features = ["json"] }
+# `breaker::SendError`, and the breaker's open/close log lines.
+thiserror = { workspace = true }
+tracing = { workspace = true }
 # `public_only::PublicOnlyDnsResolver` resolves with `tokio::net::lookup_host`.
 tokio = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }

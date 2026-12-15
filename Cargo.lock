@@ -9953,7 +9953,9 @@ name = "oxy-http"
 version = "0.5.164"
 dependencies = [
  "reqwest 0.13.5",
+ "thiserror 2.0.21",
  "tokio",
+ "tracing",
  "workspace-hack",
 ]
 

@@ -285,3 +285,36 @@ fn a_failed_registry_read_is_no_companies_so_the_call_holds() {
         vec!["111".to_string(), "222".to_string()]
     );
 }
+
+#[tokio::test]
+async fn a_call_the_breaker_refused_is_not_noted_as_sent() {
+    let refused: Result<reqwest::Response, oxy_http::SendError> = Err(oxy_http::SendError::Open {
+        host: "sandbox.example:443".into(),
+        retry_after: std::time::Duration::from_secs(5),
+    });
+    assert_eq!(super::sent_status(&refused), None, "nothing went out");
+
+    let failed = oxy_http::client()
+        .get("http://")
+        .build()
+        .map(|_| ())
+        .unwrap_err();
+    let unanswered = Err(oxy_http::SendError::from(failed));
+    assert_eq!(
+        super::sent_status(&unanswered),
+        Some(None),
+        "sent, no answer"
+    );
+
+    let sandbox = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::any())
+        .respond_with(wiremock::ResponseTemplate::new(503))
+        .mount(&sandbox)
+        .await;
+    let answered = oxy_http::client()
+        .get(sandbox.uri())
+        .send()
+        .await
+        .map_err(oxy_http::SendError::from);
+    assert_eq!(super::sent_status(&answered), Some(Some(503)));
+}

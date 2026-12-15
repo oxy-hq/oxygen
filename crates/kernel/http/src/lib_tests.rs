@@ -323,3 +323,6 @@ fn defaults_are_what_the_docs_say() {
 
 #[path = "deadline_tests.rs"]
 mod deadline;
+
+#[path = "breaker_guard_tests.rs"]
+mod breaker_guard;

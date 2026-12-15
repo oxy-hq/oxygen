@@ -3,6 +3,7 @@ use crate::github::{
     github_api_url,
     types::*,
 };
+use oxy_http::SendGuarded;
 use oxy_shared::errors::OxyError;
 use reqwest::{
     Client,
@@ -42,7 +43,7 @@ pub async fn exchange_oauth_code(code: &str) -> Result<String, OxyError> {
             client_secret: &client_secret,
             code,
         })
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| OxyError::RuntimeError(format!("Failed to exchange OAuth code: {e}")))?;
 
@@ -95,7 +96,7 @@ impl GitHubClient {
     pub async fn validate_connection(&self) -> Result<(), OxyError> {
         let url = format!("{}/installation", self.base_url);
 
-        let response = self.client.get(&url).send().await.map_err(|e| {
+        let response = self.client.get(&url).send_guarded().await.map_err(|e| {
             OxyError::RuntimeError(format!("Failed to validate GitHub connection: {e}"))
         })?;
 
@@ -115,7 +116,7 @@ impl GitHubClient {
     pub async fn get_current_user(&self) -> Result<String, OxyError> {
         let url = format!("{}/user", self.base_url);
         let response =
-            self.client.get(&url).send().await.map_err(|e| {
+            self.client.get(&url).send_guarded().await.map_err(|e| {
                 OxyError::RuntimeError(format!("Failed to fetch current user: {e}"))
             })?;
 
@@ -152,7 +153,7 @@ impl GitHubClient {
                 "{}/user/repos?sort=updated&per_page={}&page={}",
                 self.base_url, per_page, page
             );
-            let response = self.client.get(&url).send().await.map_err(|e| {
+            let response = self.client.get(&url).send_guarded().await.map_err(|e| {
                 OxyError::RuntimeError(format!("Failed to fetch user repositories: {e}"))
             })?;
 
@@ -238,7 +239,7 @@ impl GitHubClient {
         );
 
         let response =
-            self.client.get(&url).send().await.map_err(|e| {
+            self.client.get(&url).send_guarded().await.map_err(|e| {
                 OxyError::RuntimeError(format!("Failed to fetch repositories: {e}"))
             })?;
 
@@ -278,7 +279,7 @@ impl GitHubClient {
         let response = self
             .client
             .get(&url)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| OxyError::RuntimeError(format!("Failed to fetch branches: {e}")))?;
 
@@ -303,7 +304,7 @@ impl GitHubClient {
         let response = self
             .client
             .get(&url)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| OxyError::RuntimeError(format!("Failed to fetch repository: {e}")))?;
 
@@ -341,7 +342,7 @@ impl GitHubClient {
         let response = self
             .client
             .get(&url)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| OxyError::RuntimeError(format!("Failed to fetch branch: {e}")))?;
 
@@ -391,7 +392,7 @@ impl GitHubClient {
             .client
             .get(&url)
             .query(&[("ref", git_ref)])
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| OxyError::RuntimeError(format!("Failed to fetch {path}: {e}")))?;
         match response.status() {
@@ -420,7 +421,7 @@ impl GitHubClient {
         );
 
         let response =
-            self.client.get(&url).send().await.map_err(|e| {
+            self.client.get(&url).send_guarded().await.map_err(|e| {
                 OxyError::RuntimeError(format!("Failed to fetch commit details: {e}"))
             })?;
 
@@ -516,7 +517,7 @@ impl GitHubClient {
             .client
             .post(&url)
             .json(&payload)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| OxyError::RuntimeError(format!("Failed to create repository: {e}")))?;
 
@@ -567,7 +568,7 @@ impl GitHubClient {
                 "{}/user/installations?per_page={per_page}&page={page}",
                 self.base_url
             );
-            let response = self.client.get(&url).send().await.map_err(|e| {
+            let response = self.client.get(&url).send_guarded().await.map_err(|e| {
                 OxyError::RuntimeError(format!("Failed to list user installations: {e}"))
             })?;
 

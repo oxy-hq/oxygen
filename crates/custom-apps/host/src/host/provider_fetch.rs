@@ -232,6 +232,20 @@ impl ProjectFunctionHost {
             .await
     }
 
+    /// Record a call to a registered provider sandbox (`sandbox`, when the
+    /// gate sent it there) if it was sent: with or without an answer, but not
+    /// one its host's circuit breaker refused, since nothing went out.
+    pub(super) async fn note_if_sent(
+        &self,
+        method: &str,
+        sandbox: Option<&Url>,
+        sent: &Result<reqwest::Response, oxy_http::SendError>,
+    ) {
+        if let (Some(url), Some(status)) = (sandbox, sent_status(sent)) {
+            self.note_sent(method, url, status).await;
+        }
+    }
+
     /// Record one call that was sent to a registered provider sandbox: its
     /// method, host, path and the status it answered (`None`: no response).
     /// Noted in the held-write log — beside the held calls — but not counted
@@ -258,6 +272,19 @@ impl ProjectFunctionHost {
         };
         let (trace_id, _) = Self::trace_context();
         self.held.note(record, trace_id).await;
+    }
+}
+
+/// What a sandbox note records of a call: `Some(status)` when it went out
+/// (`None` inside: no answer), `None` when its host's circuit breaker refused
+/// it and nothing was sent.
+pub(super) fn sent_status(
+    sent: &Result<reqwest::Response, oxy_http::SendError>,
+) -> Option<Option<u16>> {
+    match sent {
+        Err(e) if e.is_open() => None,
+        Err(_) => Some(None),
+        Ok(response) => Some(Some(response.status().as_u16())),
     }
 }
 

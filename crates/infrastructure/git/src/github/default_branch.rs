@@ -3,6 +3,7 @@
 //! check needs it recorded on the workspace row before it can ask where that
 //! branch is; this is how a remote-backed workspace with none gets one.
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use reqwest::StatusCode;
@@ -48,7 +49,7 @@ impl GitHubClient {
             .get(&url)
             .header("Accept", "application/vnd.github+json")
             .timeout(timeout.min(DEFAULT_BRANCH_TIMEOUT))
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| BranchHeadError::Unavailable(transport_error(e)))?;
 
