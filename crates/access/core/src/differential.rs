@@ -309,6 +309,16 @@ fn frontline_device_manage_ring_matches_the_shipped_guard() {
     }
 }
 
+/// A frontline device's call (`Action::KioskDeviceCall`): the shipped gate
+/// (`oxy_custom_apps::device`) admits a device, never a person, so no caller
+/// shape here holds it — not the owner, not the override, not a partner. A
+/// device is decided by `oxy_authz::kiosk_device`, whose own sweep is in that
+/// crate.
+#[test]
+fn kiosk_device_call_ring_holds_no_person() {
+    assert_matches_oracle(Action::KioskDeviceCall, |_| false);
+}
+
 #[test]
 fn org_admin_strict_ring_matches_the_shipped_guard() {
     // role_guards::OrgAdminStrict — rejects the override.

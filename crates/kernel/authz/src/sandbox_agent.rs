@@ -150,6 +150,7 @@ pub(crate) fn covers(reach: &SandboxAgentReach, action: Action, resource: &Resou
         | Action::ManageDocuments
         | Action::ManageAssignments
         | Action::FrontlineDeviceManage
+        | Action::KioskDeviceCall
         | Action::ServiceAccountManage
         | Action::TokenInventoryView
         | Action::TokenGrantRevoke

@@ -149,6 +149,7 @@ pub async fn load_principal_facts_scoped(
         platform: tenant.standing.grant,
         is_global_owner: tenant.standing.flags.is_global_owner,
         token: None,
+        kiosk_device: None,
     };
     // The cap at the source. A no-op for a session and for a legacy key.
     Some(caller.narrow(facts))

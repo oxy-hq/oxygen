@@ -734,6 +734,10 @@ const TABLES: &[(&str, Placement)] = &[
     ),
     ("org_invitations", Control("org invitations")),
     (
+        "org_kiosk_device_apps",
+        Control("which apps a frontline device may call: device and app ids"),
+    ),
+    (
         "org_kiosk_devices",
         Control("kiosk enrolment and secret hashes"),
     ),

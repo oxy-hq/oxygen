@@ -50,12 +50,14 @@ use uuid::Uuid;
 mod app_access;
 mod app_check;
 pub mod factory;
+pub mod kiosk_device;
 pub mod port;
 mod principal;
 mod sandbox_agent;
 mod token;
 pub mod token_source;
 pub use app_access::{AppActionGrant, AppReach};
+pub use kiosk_device::KioskDeviceReach;
 pub use port::*;
 pub use principal::*;
 pub use sandbox_agent::{EnvFacet, SandboxAgent, SandboxAgentReach, SandboxApp};
@@ -129,6 +131,17 @@ pub enum Action {
     /// kiosks (`app_access`) holds this action and nothing else of the ring;
     /// riding `MemberSetRole`, it would have held role changes too.
     FrontlineDeviceManage,
+    /// A bound frontline DEVICE — a store till — calls a custom app's function
+    /// route with its own short-lived device token, nobody signed in
+    /// ([`kiosk_device`]). Held by **no person, token or staff standing**: its
+    /// ring admits nobody through [`PrincipalFacts`]. The one principal that
+    /// holds it is a device, through [`kiosk_device::KioskDeviceReach::allows`],
+    /// and only on an app of its own org that an org admin granted it.
+    ///
+    /// Its own action rather than [`Self::AppAccess`]: opening an app is a
+    /// person's act and every person shape reaches it some way, while this is
+    /// one device's act on one granted app, and a device covers nothing else.
+    KioskDeviceCall,
     /// Create, edit, disable or delete an org's SERVICE ACCOUNTS, and mint,
     /// extend, regenerate or revoke their tokens — org owner/admin, a managing
     /// partner, or a global operator. Same ring as member management, and for
@@ -600,13 +613,14 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 63] = [
+    pub const ALL: [Action; 64] = [
         Action::OrgRead,
         Action::ManageLocations,
         Action::ManageOrgRoles,
         Action::ManageDocuments,
         Action::ManageAssignments,
         Action::FrontlineDeviceManage,
+        Action::KioskDeviceCall,
         Action::ServiceAccountManage,
         Action::TokenInventoryView,
         Action::TokenGrantRevoke,
@@ -677,6 +691,7 @@ impl Action {
             Action::ManageDocuments => "manage_documents",
             Action::ManageAssignments => "manage_assignments",
             Action::FrontlineDeviceManage => "frontline_device_manage",
+            Action::KioskDeviceCall => "kiosk_device_call",
             Action::ServiceAccountManage => "service_account_manage",
             Action::TokenInventoryView => "token_inventory_view",
             Action::TokenGrantRevoke => "token_grant_revoke",
@@ -743,6 +758,7 @@ impl Action {
     fn ring(self) -> Ring {
         match self {
             Action::OrgRead => Ring::Read,
+            Action::KioskDeviceCall => Ring::KioskDevice,
             Action::MemberInvite | Action::MemberSetRole | Action::MemberRemove => Ring::OrgAdmin,
             Action::ManageLocations
             | Action::ManageOrgRoles
@@ -1427,6 +1443,9 @@ enum Ring {
     PlatformCap(Cap),
     /// Platform tier — a global **owner** only (Billing queue, global-admin mgmt).
     GlobalOwnerOnly,
+    /// No person, token or staff standing: [`Action::KioskDeviceCall`]. A
+    /// device decides it through [`kiosk_device`], never through these facts.
+    KioskDevice,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -1750,6 +1769,13 @@ pub struct PrincipalFacts {
     /// A fact, not a second principal: [`allows`] reads it to subtract, per
     /// decision, what the token does not cover.
     pub token: Option<TokenReach>,
+    /// Set when the principal is a bound frontline **device** calling with its
+    /// own device token, not a person ([`kiosk_device`]). [`allows`] asks it
+    /// first and decides by it alone: a device holds
+    /// [`Action::KioskDeviceCall`] on its granted apps and nothing else,
+    /// whatever else these facts say. `None` for every person, token and
+    /// staff standing — the loader never sets it; only the device gate does.
+    pub kiosk_device: Option<KioskDeviceReach>,
 }
 
 /// A service account's standing: its org, and whether it is an admin there.
@@ -1793,6 +1819,12 @@ pub struct Denied {
 /// with exhaustiveness as the compiler's job: a new [`Action`] with no `Ring`, or a
 /// `Ring` with no arm here, fails the build.
 pub fn allows(facts: &PrincipalFacts, action: Action, resource: &Resource) -> bool {
+    // A frontline device is its own principal, decided by its own reach and
+    // nothing else: one action on the apps it was granted. Asked before any
+    // other rule, so no fact beside it can widen it.
+    if let Some(device) = &facts.kiosk_device {
+        return device.allows(action, resource);
+    }
     // A token narrows its bearer, and this is where: per decision, because the facts
     // load once per request and the target varies. Outside every grant the token
     // decides as a non-member would — before any other rule, the self rule included.
@@ -1883,6 +1915,9 @@ pub fn allows(facts: &PrincipalFacts, action: Action, resource: &Resource) -> bo
     };
 
     match action.ring() {
+        // A device's own act. No fact a person, a token or staff can hold
+        // reaches it, so nobody here may.
+        Ring::KioskDevice => false,
         // Reading a tenant you don't belong to is the support engineer's power, and it
         // is now a capability an app-only role simply doesn't hold.
         Ring::Read => member_here || staff(Cap::ViewTenants, RoleCeiling::Viewer),

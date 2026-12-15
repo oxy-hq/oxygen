@@ -399,6 +399,7 @@ pub(super) fn test_ctx() -> InvocationCtx {
             org_role: None,
             teams: Vec::new(),
             kind: CtxIdentityKind::User,
+            device: None,
             reach: oxy_custom_apps_runtime::function_ctx::CtxReach {
                 everywhere: false,
                 via: None,

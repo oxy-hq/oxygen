@@ -78,6 +78,7 @@ mod sources;
 // The rest of what serves an app: the routes and state oxy-server mounts
 // ([`routes`]), and the gate-auth construction (a private copy).
 mod custom_apps_gate_auth;
+mod device_gate;
 pub(crate) use custom_apps_gate_auth::{auth_platform, gate_auth, master_key};
 mod routes;
 pub use routes::{ServePublicState, console_routes, public_route_roles, public_routes};

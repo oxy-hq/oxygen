@@ -26,6 +26,7 @@ mod cli_login;
 mod deactivated_owner;
 mod device_login;
 mod device_login_approver;
+mod device_token;
 mod discovery;
 mod email_identity;
 mod full_reach;

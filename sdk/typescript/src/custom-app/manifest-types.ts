@@ -86,6 +86,16 @@ export interface OxyAppFunctionManifest {
   timezone?: string;
   /** Expose `POST .../fn/<name>` (called via `useFunction`). Default: true. */
   route?: boolean;
+  /**
+   * Let a bound frontline device (a store till) call this function's route
+   * with its own device token, nobody signed in. Default: false — a device
+   * call to a function without it is refused, so no existing function starts
+   * taking them. Needs the route: not allowed with `route: false`.
+   *
+   * Inside the run `ctx.user.kind` is `"device"` and `ctx.user.device` says
+   * which. Treat the body as a webhook's: whoever holds the device can send it.
+   */
+  devices?: boolean;
   /** Wire the function in as an Airway pipeline transform step. */
   airwayStep?: OxyAppAirwayStepManifest;
   /**

@@ -14,6 +14,9 @@
 //!   hint — one attribute builder for setting and clearing both.
 //! - [`frontline_kiosk_mode`]: "leave kiosk mode" from the tablet itself, and
 //!   the signed-in account the enrol confirm page warns about.
+//! - [`frontline_device_sync`]: a bound device's own short-lived token, for
+//!   calling its granted apps' `"devices": true` functions with nobody signed
+//!   in, and the org-admin routes that grant it those apps.
 //!
 //! Mounted by the `oxy-server` composition root through two seams, because the
 //! surface sits on both sides of the auth stack:
@@ -41,6 +44,8 @@
 mod access_audit;
 pub mod frontline;
 pub mod frontline_admin;
+mod frontline_device_status;
+pub mod frontline_device_sync;
 pub mod frontline_devices;
 pub mod frontline_grants;
 pub mod frontline_kiosk_cookie;
@@ -70,6 +75,12 @@ pub fn public_routes() -> Router {
         .route("/frontline/roster", get(frontline::roster))
         .route("/frontline/login", post(frontline::login))
         .route("/frontline/device", get(frontline_devices::device_status))
+        // The device's own token, minted with its kiosk cookie and nothing
+        // else: what a till sends its outbox with when nobody is signed in.
+        .route(
+            "/frontline/device/token",
+            post(frontline_device_sync::device_token),
+        )
         .route(
             "/frontline/devices/bind",
             get(frontline_devices::bind_page).post(frontline_devices::bind_submit),
@@ -156,6 +167,13 @@ fn org_frontline_routes() -> Router<oxy_access::PlatformDatabase> {
             "/devices/{id}/re-enrol",
             post(frontline_devices::reenrol_device),
         )
+        // Which apps the device may call with its own token (a till's
+        // outbox). Replaced whole, like a worker's apps.
+        .route(
+            "/devices/{id}/apps",
+            get(frontline_device_sync::list_device_apps)
+                .put(frontline_device_sync::put_device_apps),
+        )
         // "Leave kiosk mode", from the tablet itself: revokes the kiosk the
         // request's own `oxy_kiosk` cookie names and clears that cookie. No
         // `{id}` in the path — the cookie is what says which kiosk, so an admin
@@ -182,6 +200,11 @@ pub fn public_route_roles() -> &'static [RouteRoleDecl] {
         RouteRoleDecl {
             method: "*",
             path: "/frontline/device",
+            role: FLEET,
+        },
+        RouteRoleDecl {
+            method: "*",
+            path: "/frontline/device/token",
             role: FLEET,
         },
         RouteRoleDecl {
@@ -234,6 +257,11 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
         RouteRoleDecl {
             method: "*",
             path: "/orgs/{org_id}/frontline/devices/{id}/re-enrol",
+            role: FLEET,
+        },
+        RouteRoleDecl {
+            method: "*",
+            path: "/orgs/{org_id}/frontline/devices/{id}/apps",
             role: FLEET,
         },
         RouteRoleDecl {

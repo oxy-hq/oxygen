@@ -5932,55 +5932,55 @@ value = 2626.0
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 4272.0
+value = 4307.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "Action"
 metric = "wmc"
-value = 108.0
+value = 110.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "Action::as_str"
 metric = "abc"
-value = 63.0
-
-[[entry]]
-path = "crates/kernel/authz/src/lib.rs"
-qualified = "Action::as_str"
-metric = "cyclomatic"
 value = 64.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
+qualified = "Action::as_str"
+metric = "cyclomatic"
+value = 65.0
+
+[[entry]]
+path = "crates/kernel/authz/src/lib.rs"
 qualified = "Action::ring"
 metric = "abc"
-value = 48.76474136094644
+value = 49.64876634922564
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "Action::ring"
 metric = "cyclomatic"
-value = 44.0
+value = 45.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "allows"
 metric = "abc"
-value = 140.70181235506527
+value = 142.91955779388627
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "allows"
 metric = "cognitive"
-value = 57.0
+value = 58.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "allows"
 metric = "cyclomatic"
-value = 93.0
+value = 95.0
 
 [[entry]]
 path = "crates/kernel/authz/src/token_tests.rs"

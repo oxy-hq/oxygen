@@ -77,11 +77,14 @@ impl FunctionHostFactory for ProjectFunctionHostFactory {
             .as_ref()
             .and_then(|j| serde_json::from_value(j.clone()).ok())
             .unwrap_or_default();
-        let caps = manifest_capabilities(
-            &entry,
-            &spec.app,
-            &spec.build,
-            spec.install_store.as_deref(),
+        let caps = capabilities::for_the_caller(
+            manifest_capabilities(
+                &entry,
+                &spec.app,
+                &spec.build,
+                spec.install_store.as_deref(),
+            ),
+            spec.identity_kind,
         );
         // §11.3 allowlist — databases `ctx.warehouse.*` may write to.
         let write_destinations = entry.write_destinations();
@@ -383,9 +386,16 @@ pub(super) fn should_resolve_role(
     has_org: bool,
     no_write_destinations: bool,
 ) -> bool {
-    identity_kind == oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User
-        && has_org
-        && !no_write_destinations
+    use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
+    // A device is never given a workspace role: it is not a member of
+    // anything, and its run reaches the app's own data (`ctx.oltp`,
+    // `ctx.airhouse`) as a frontline worker's call does, with the Reader
+    // default for a customer warehouse.
+    let person = match identity_kind {
+        CtxIdentityKind::User => true,
+        CtxIdentityKind::System | CtxIdentityKind::Device => false,
+    };
+    person && has_org && !no_write_destinations
 }
 
 #[cfg(test)]
@@ -409,6 +419,8 @@ mod role_resolution_tests {
         // give every timer an Admin airhouse credential. This is the part of
         // the change a future refactor is most likely to "simplify" away.
         assert!(!should_resolve_role(CtxIdentityKind::System, true, false));
+        // Nor a device's: it holds no role anywhere to resolve.
+        assert!(!should_resolve_role(CtxIdentityKind::Device, true, false));
     }
 
     #[test]

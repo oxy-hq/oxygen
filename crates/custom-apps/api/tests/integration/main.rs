@@ -172,6 +172,7 @@ mod custom_app_activity_roles;
 mod custom_app_deletion;
 mod custom_app_functions_clickhouse;
 mod custom_app_functions_client_gone;
+mod custom_app_functions_device;
 mod custom_app_functions_diskless;
 mod custom_app_functions_e2e;
 #[path = "../../../../tooling/test-utils/harness/custom_apps/custom_app_functions_fixture.rs"]

@@ -78,7 +78,28 @@ pub struct AuthOutcome {
     /// The user with the credential the request arrived with — what every
     /// further authorization question about this request must be asked of, so
     /// an API token's grants and standing flags hold on the custom-app paths too.
+    ///
+    /// For a [`Self::device`] call this is a caller with **no** standing: the
+    /// device's id, no email, no credential. Every ring a person could hold
+    /// refuses it (no membership, grant or staff row names that id), which is
+    /// the fail-closed default for anything downstream that asks it.
     pub caller: oxy_authz::Caller,
+    /// Set when a bound frontline device called with its own device token
+    /// (`device::admit`) rather than a person. `user_id` is then the device's
+    /// id — never a `users.id` — `user_email` is `None` and `user_name` the
+    /// device's label.
+    pub device: Option<DevicePrincipal>,
+}
+
+/// The frontline device behind a route call, as the device gate admitted it:
+/// bound, unrevoked, holding the secret its token was minted from, of the
+/// app's org, and granted this app.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DevicePrincipal {
+    pub id: uuid::Uuid,
+    pub org_id: uuid::Uuid,
+    pub location_id: Option<uuid::Uuid>,
+    pub name: String,
 }
 
 /// Authenticate the request and confirm the caller has access to
@@ -131,5 +152,88 @@ pub async fn authenticate_and_authorize(
         user_picture: user.picture,
         is_staff: request.is_staff,
         caller: request.caller,
+        device: None,
+    })
+}
+
+/// Authorize a frontline device's call to `(org_slug, app_slug)`: the device
+/// the token gate already resolved (`oxy_authn::frontline_device_token`) —
+/// bound, unrevoked, holding the secret its token was minted from.
+///
+/// The shipped rule is the app being of the device's org **and** a grant row
+/// (`org_kiosk_device_apps`) naming it, read now, uncached, so a removed
+/// grant holds on the next call. It is ANDed with the model,
+/// `oxy_authz::KioskDeviceReach::allows(KioskDeviceCall, ..)`, which can only
+/// subtract. An unknown org or app, another org's app and an ungranted app
+/// all answer the same `404`: a device learns nothing about apps it may not
+/// call.
+///
+/// The outcome's `caller` has **no** standing — the device's id, no email, no
+/// credential — so anything downstream that asks it a person's question is
+/// refused. `user_id` is the device's id; the run keys its rate limit,
+/// result cache and idempotency on it, per device.
+pub async fn authorize_device(
+    db: &sea_orm::DatabaseConnection,
+    (org_slug, app_slug): (&str, &str),
+    device: DevicePrincipal,
+    authz: std::sync::Arc<dyn oxy_authz::AuthzEnforcer>,
+) -> Result<AuthOutcome, http::StatusCode> {
+    use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QuerySelect};
+    let resolved = crate::resolve::resolve_rows(db, org_slug, app_slug)
+        .await
+        .map_err(|refusal| refusal.status())?;
+    // The app-side term of `shipped_app_access` holds for a device too: an app
+    // nobody has published is no device's to call. A precondition rather than
+    // a term of `existing_allow`, because the model below knows nothing of
+    // publication and would disagree on every call to a granted draft.
+    if resolved.app.published_at.is_none() {
+        return Err(http::StatusCode::NOT_FOUND);
+    }
+    let granted: Vec<Uuid> = entity::org_kiosk_device_apps::Entity::find()
+        .select_only()
+        .column(entity::org_kiosk_device_apps::Column::AppId)
+        .filter(entity::org_kiosk_device_apps::Column::DeviceId.eq(device.id))
+        .into_tuple()
+        .all(db)
+        .await
+        .map_err(|e| {
+            error!("device grants lookup failed for device {}: {e}", device.id);
+            http::StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    let app = resolved.app;
+    // The caller-side terms of `shipped_app_access` (membership, grants to
+    // people, staff) are a person's and do not apply; a device's are the org
+    // and the grant, the same two the model states.
+    let existing_allow = app.org_id == device.org_id && granted.contains(&app.id);
+    let reach = oxy_authz::KioskDeviceReach {
+        device_id: device.id,
+        org_id: device.org_id,
+        apps: granted,
+    };
+    let facts = oxy_authz::PrincipalFacts {
+        user_id: device.id,
+        kiosk_device: Some(reach),
+        ..Default::default()
+    };
+    if !oxy_authz::enforce(
+        "custom_apps.device_call",
+        &facts,
+        oxy_authz::Action::KioskDeviceCall,
+        &oxy_authz::Resource::app(app.id, app.org_id),
+        existing_allow,
+    ) {
+        return Err(http::StatusCode::NOT_FOUND);
+    }
+    Ok(AuthOutcome {
+        environments: resolved.environments,
+        serving: resolved.serving,
+        user_id: device.id,
+        user_email: None,
+        user_name: device.name.clone(),
+        user_picture: None,
+        is_staff: false,
+        caller: oxy_authz::Caller::without_credential(device.id, "", authz),
+        app,
+        device: Some(device),
     })
 }

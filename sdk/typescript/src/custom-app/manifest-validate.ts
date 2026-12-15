@@ -195,6 +195,15 @@ function surfaceRule(raw: Record<string, unknown>): ManifestIssue[] {
         message: `function ${JSON.stringify(name)} must enable at least one of route/schedule/airwayStep/webhook`
       });
     }
+    // A device reaches a function through its route alone, so `devices`
+    // without one would publish an opt-in nothing can use.
+    if (fn.devices === true && !route) {
+      out.push({
+        level: "error",
+        path: `functions.${name}.devices`,
+        message: `function ${JSON.stringify(name)} declares \`devices: true\` but its route is off: a device calls a function through its route`
+      });
+    }
   }
   return out;
 }

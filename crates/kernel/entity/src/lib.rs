@@ -187,6 +187,7 @@ pub mod org_billing;
 pub mod org_frontline_members;
 pub mod org_home_layouts;
 pub mod org_invitations;
+pub mod org_kiosk_device_apps;
 pub mod org_kiosk_devices;
 pub mod org_members;
 pub mod org_role_members;

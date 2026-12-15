@@ -18,6 +18,7 @@ mod common;
 
 mod frontline_app_grant;
 mod frontline_device_guards;
+mod frontline_device_sync;
 mod frontline_devices;
 mod frontline_kiosk_leave_route;
 mod frontline_kiosk_mode;

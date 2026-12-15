@@ -163,6 +163,20 @@ describe("validateOxyAppManifest", () => {
     }
   });
 
+  it("takes devices only beside a route, and only as a boolean", () => {
+    const fns = (functions: Record<string, unknown>) =>
+      messages({ schemaVersion: 2, slug: "x", functions });
+    expect(fns({ sync: { devices: true } })).toEqual([]);
+    expect(fns({ sync: { route: true, devices: true } })).toEqual([]);
+    expect(fns({ sync: { route: true, devices: false } })).toEqual([]);
+    expect(fns({ sync: { route: false, schedule: "* * * * *", devices: true } })).toEqual([
+      'function "sync" declares `devices: true` but its route is off: a device calls a function through its route'
+    ]);
+    // A schedule alone turns the route off by default, so the opt-in is dead.
+    expect(fns({ sync: { schedule: "* * * * *", devices: true } })).toHaveLength(1);
+    expect(fns({ sync: { devices: "yes" } }).length).toBeGreaterThan(0);
+  });
+
   describe("app events", () => {
     const base = { schemaVersion: 2, slug: "x" };
 

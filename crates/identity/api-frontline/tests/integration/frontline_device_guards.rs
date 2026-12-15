@@ -25,7 +25,8 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::Response;
-use axum::routing::{patch, post};
+use axum::routing::{patch, post, put};
+use oxy_api_frontline::frontline_device_sync::put_device_apps;
 use oxy_api_frontline::frontline_devices::{reenrol_device, update_device};
 use oxy_api_frontline::frontline_kiosk_mode::leave_kiosk;
 use oxy_authz::OrgRole;
@@ -160,6 +161,46 @@ async fn an_owner_and_an_admin_may_take_a_tablet_out_of_kiosk_mode() {
             status,
             StatusCode::FORBIDDEN,
             "{role:?} must pass OrgAdmin on leave_kiosk, got {status}"
+        );
+    }
+}
+
+/// Granting a device apps — what its own token may then call — as `role`.
+async fn grant_device_apps_as(role: OrgRole) -> StatusCode {
+    let org_id = Uuid::new_v4();
+    let router = Router::new()
+        .route(
+            "/orgs/{org_id}/frontline/devices/{id}/apps",
+            put(put_device_apps),
+        )
+        .layer(middleware::from_fn(inject_org(org_id, role)))
+        .with_state(platform());
+    let req = Request::builder()
+        .method("PUT")
+        .uri(format!("/orgs/{org_id}/frontline/devices/{DEVICE}/apps"))
+        .header("content-type", "application/json")
+        .body(Body::from(r#"{"apps":[]}"#))
+        .unwrap();
+    router.oneshot(req).await.expect("oneshot").status()
+}
+
+#[tokio::test]
+async fn a_plain_member_cannot_grant_a_device_apps() {
+    assert_eq!(
+        grant_device_apps_as(OrgRole::Member).await,
+        StatusCode::FORBIDDEN,
+        "what a till may call is an OrgAdmin decision, like enrolling it"
+    );
+}
+
+#[tokio::test]
+async fn an_owner_and_an_admin_may_grant_a_device_apps() {
+    for role in [OrgRole::Owner, OrgRole::Admin] {
+        let status = grant_device_apps_as(role.clone()).await;
+        assert_ne!(
+            status,
+            StatusCode::FORBIDDEN,
+            "{role:?} must pass OrgAdmin on put_device_apps, got {status}"
         );
     }
 }

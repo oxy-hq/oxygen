@@ -1,4 +1,5 @@
 use oxy_custom_apps::auth::OrgTeamRef;
+use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
 use oxy_surface_core::operating_graph::reach::Reach;
 use uuid::Uuid;
 
@@ -22,7 +23,7 @@ fn facts() -> ViewerFacts {
             },
         ],
         reach: Reach::nowhere(),
-        human: true,
+        kind: CtxIdentityKind::User,
     }
 }
 
@@ -84,7 +85,14 @@ fn every_fact_a_run_sees_moves_the_digest() {
         (
             "kind",
             ViewerFacts {
-                human: false,
+                kind: CtxIdentityKind::System,
+                ..facts()
+            },
+        ),
+        (
+            "device",
+            ViewerFacts {
+                kind: CtxIdentityKind::Device,
                 ..facts()
             },
         ),

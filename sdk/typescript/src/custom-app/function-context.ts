@@ -81,7 +81,29 @@ export interface OxyOrgTeam {
  * must check this rather than sniff the synthetic `email` — and must have a
  * sensible answer for the case where there is nobody to send to.
  */
-export type OxyIdentityKind = "user" | "system";
+export type OxyIdentityKind = "user" | "system" | "device";
+
+/**
+ * `ctx.user.device` — the frontline device (a store till or tablet) that
+ * called, present exactly when `ctx.user.kind === "device"`.
+ *
+ * A device calls a function only when the function declares `"devices": true`
+ * in `oxy-app.json`, only in production, and only for an app an org admin
+ * granted that device. It is not a person: `ctx.user.email`, `name`,
+ * `appRole` and `orgRole` are absent, `teams` is empty and `reach` is the
+ * device's own location. The run may not use `ctx.apps.*`, `ctx.events.*`,
+ * `ctx.oxygen.*`, `ctx.platform.*` or `ctx.org.*`.
+ */
+export interface OxyFunctionDevice {
+  /** The device's id — the same as `ctx.user.id`. Never a user id. */
+  id: string;
+  /** The location the device was placed at, or `null`. */
+  locationId: string | null;
+  /** The device's org — always the app's org. */
+  orgId: string;
+  /** The admin's label for the device ("Front till"). Free text. */
+  name: string;
+}
 
 /**
  * Identity of the invoking user (route) or the system identity (schedule,
@@ -191,6 +213,11 @@ export interface OxyFunctionUser {
    * ```
    */
   kind?: OxyIdentityKind;
+  /**
+   * Which device called, when {@link kind} is `"device"`; absent otherwise.
+   * See {@link OxyFunctionDevice}.
+   */
+  device?: OxyFunctionDevice;
   /**
    * Where the caller may act, derived by the platform from their assignments
    * — a system invocation or an app

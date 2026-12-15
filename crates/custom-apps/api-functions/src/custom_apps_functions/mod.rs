@@ -701,6 +701,20 @@ async fn admit_route_call<'a>(
     request: &RouteRequest<'a>,
 ) -> Result<RouteCall<'a>, Response> {
     let (manifest, function_name) = (&admitted.manifest, request.function_name);
+    // A device reaches only a function that opted in, and is told so before
+    // anything else is looked at — the result cache and an idempotent replay
+    // included, so neither can hand a device what a person's call produced.
+    // Read from the stored manifest here, not trusted to the SDK validator.
+    if outcome.device.is_some() && manifest.devices != Some(true) {
+        return Err(json_error(
+            StatusCode::FORBIDDEN,
+            "FunctionNotForDevices",
+            &format!(
+                "function '{function_name}' does not declare `devices: true`, so a device \
+                 token cannot call it"
+            ),
+        ));
+    }
     // `route` defaults to active unless schedule/airwayStep are the only
     // declared surfaces — the SDK validator already enforced "at least one
     // surface active" at publish time, so a missing/true `route` here means
@@ -903,9 +917,12 @@ async fn isolate_route(
         user_id: outcome.user_id,
         user_email: outcome.user_email.clone(),
         caller: oxy_access::Caller::from(outcome.caller.clone()),
-        user_name: Some(outcome.user_name.clone()),
+        // A device is not a person: no display name reaches `ctx.user`, its
+        // label is `ctx.user.device.name`.
+        user_name: outcome.device.is_none().then(|| outcome.user_name.clone()),
         user_picture: outcome.user_picture.clone(),
-        identity_kind: oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User,
+        identity_kind: route_identity_kind(outcome),
+        device: outcome.device.as_ref().map(ctx_device),
         org_id: app.org_id,
         invocation_id: run.invocation_id,
         function_name: request.function_name,
@@ -932,6 +949,31 @@ async fn isolate_route(
         facts: run.query.and_then(|q| q.facts),
     };
     run_stage(args).await
+}
+
+/// Who a route call is: a person, or a frontline device that called with its
+/// own token (`AuthOutcome::device`). A route call is never the system.
+fn route_identity_kind(
+    outcome: &AuthOutcome,
+) -> oxy_custom_apps_runtime::function_ctx::CtxIdentityKind {
+    use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
+    if outcome.device.is_some() {
+        CtxIdentityKind::Device
+    } else {
+        CtxIdentityKind::User
+    }
+}
+
+/// `ctx.user.device` for the device the gate admitted.
+fn ctx_device(
+    device: &oxy_custom_apps::authenticate::DevicePrincipal,
+) -> oxy_custom_apps_runtime::function_ctx::CtxDevice {
+    oxy_custom_apps_runtime::function_ctx::CtxDevice {
+        id: device.id.to_string(),
+        location_id: device.location_id.map(|l| l.to_string()),
+        org_id: device.org_id.to_string(),
+        name: device.name.clone(),
+    }
 }
 
 /// Drive the isolate inside the build's semantic pin, as every door does: a
@@ -1362,6 +1404,8 @@ fn system_run_args<'a>(
         user_name,
         user_picture,
         identity_kind,
+        // A queued run is never a device's: a device reaches only a route.
+        device: None,
         org_id: app.org_id,
         invocation_id: run.invocation_id,
         function_name,
@@ -1483,9 +1527,12 @@ struct RunArgs<'a> {
     /// it lacks is any way to carry them through the task queue.
     user_name: Option<String>,
     user_picture: Option<String>,
-    /// Whether a human or the platform triggered this run; surfaced as
-    /// `ctx.user.kind` and the gate on every human-only identity field.
+    /// Whether a human, the platform or a frontline device triggered this
+    /// run; surfaced as `ctx.user.kind` and the gate on every human-only
+    /// identity field.
     identity_kind: oxy_custom_apps_runtime::function_ctx::CtxIdentityKind,
+    /// `ctx.user.device`: set exactly when `identity_kind` is `Device`.
+    device: Option<oxy_custom_apps_runtime::function_ctx::CtxDevice>,
     org_id: Uuid,
     invocation_id: Uuid,
     /// Identity of the run, for the invocation span only — the isolate learns
@@ -1678,7 +1725,14 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     // project-context build, the largest future on the path. Inline it would
     // add its whole size to the invocation future every frame above reserves
     // — the overflow `invoke_admitted` boxes against.
-    let human = args.identity_kind == oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User;
+    // Only a person's run carries a person into its calls and events. A
+    // system run's calls run as the system; a device's run makes none (the
+    // broker refuses `ctx.apps.*` and `ctx.events.*` to it).
+    let human = match args.identity_kind {
+        oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User => true,
+        oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::System
+        | oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::Device => false,
+    };
     let person = human.then(|| Person {
         caller: args.caller.clone().into(),
         user_id: args.user_id,
@@ -1737,7 +1791,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         org_role,
         teams,
         reach,
-        human: _,
+        kind: _,
     } = facts;
     let teams = teams
         .into_iter()
@@ -1789,6 +1843,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
             org_role,
             teams,
             kind: args.identity_kind,
+            device: args.device,
             reach,
         },
         env: env.values,

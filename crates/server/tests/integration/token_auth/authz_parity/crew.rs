@@ -86,6 +86,18 @@ fn requests(mine: &Persona) -> Vec<Req> {
             Some(json!({ "name": format!("renamed {}", mine.n) })),
         ),
         (
+            "GET device apps",
+            "GET",
+            format!("{base}/devices/{device}/apps"),
+            None,
+        ),
+        (
+            "PUT device apps",
+            "PUT",
+            format!("{base}/devices/{device}/apps"),
+            Some(json!({ "apps": [APP_ORG.id] })),
+        ),
+        (
             "POST device enrol-link",
             "POST",
             format!(

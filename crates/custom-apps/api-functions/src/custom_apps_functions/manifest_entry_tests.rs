@@ -68,3 +68,17 @@ fn a_malformed_value_reads_as_absent_without_failing_the_entry() {
         assert!(parsed.secrets_write(), "{json}");
     }
 }
+
+/// A device reaches a function only on an explicit `"devices": true`: absent,
+/// `false` and anything that is not a boolean all leave it closed, so no
+/// function shipped before the flag existed starts taking device calls.
+#[test]
+fn devices_is_an_explicit_opt_in() {
+    assert_eq!(entry(json!({ "route": true })).devices, None);
+    assert_eq!(entry(json!({ "devices": false })).devices, Some(false));
+    assert_eq!(entry(json!({ "devices": true })).devices, Some(true));
+    assert!(
+        serde_json::from_value::<FunctionManifestEntry>(json!({ "devices": "yes" })).is_err(),
+        "a string is not an opt-in"
+    );
+}

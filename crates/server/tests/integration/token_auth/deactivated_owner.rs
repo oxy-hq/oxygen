@@ -34,7 +34,7 @@ use super::{Fixture, call, fixture, minted_pat};
 /// `POST /customer-apps/<org>/<app>/fn/<name>`, mounted as
 /// `custom_apps_seams::outer` mounts it: the route's state carries the query
 /// executor, so a mount without one does not compile.
-fn function_surface() -> Router {
+pub(super) fn function_surface() -> Router {
     Router::new()
         .route(
             "/customer-apps/{*path}",

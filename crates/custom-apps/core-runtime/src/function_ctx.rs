@@ -125,6 +125,36 @@ pub enum CtxIdentityKind {
     /// behaviour change: the run would then execute under that operator's
     /// authority rather than the owner's.
     System,
+    /// A bound frontline **device** — a store till or tablet — called the
+    /// function's route with its own short-lived device token, nobody signed
+    /// in. Only a function that declared `"devices": true` is reachable this
+    /// way, and only in production.
+    ///
+    /// Not a person and not the platform: `id` is the device's id (never a
+    /// `users.id`), `email`, `name`, `picture`, `appRole` and `orgRole` are
+    /// absent, `teams` is empty, `reach` is the device's own location (or
+    /// nowhere), and [`CtxUser::device`] says which device. The run reaches
+    /// the app's own data as a person's call does, never with a workspace
+    /// role, and may not call another app, publish an event, use an
+    /// `oxygen` / `platform` host op, read `ctx.org`, notify or write a secret
+    /// (the broker refuses them).
+    Device,
+}
+
+/// `ctx.user.device`: which frontline device called, present exactly when
+/// `ctx.user.kind == "device"`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CtxDevice {
+    /// The device's row id (`org_kiosk_devices.id`), the same as `ctx.user.id`.
+    pub id: String,
+    /// The location the admin placed the device at, when there is one.
+    #[serde(rename = "locationId")]
+    pub location_id: Option<String>,
+    /// The org the device is enrolled in — always the app's org.
+    #[serde(rename = "orgId")]
+    pub org_id: String,
+    /// The admin's label for the device ("Front till").
+    pub name: String,
 }
 
 /// The identity of whoever (or whatever) invoked this function.
@@ -203,8 +233,12 @@ pub struct CtxUser {
     /// an app through `app_team_grants`, which is already folded into
     /// [`Self::app_role`].
     pub teams: Vec<CtxTeam>,
-    /// Whether a human or the platform invoked this function.
+    /// Whether a human, the platform or a frontline device invoked this
+    /// function.
     pub kind: CtxIdentityKind,
+    /// Which device called, when `kind` is `"device"`; absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device: Option<CtxDevice>,
     /// Where the caller may act — the operating graph's answer, decided from
     /// their assignments before the function runs and applied by the function
     /// through `@oxy-hq/sdk/ops`. A system invocation reaches everywhere; a

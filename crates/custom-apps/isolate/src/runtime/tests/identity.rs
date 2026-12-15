@@ -16,6 +16,7 @@ fn full_identity() -> CtxUser {
             name: "Finance".into(),
         }],
         kind: CtxIdentityKind::User,
+        device: None,
         reach: oxy_custom_apps_runtime::function_ctx::CtxReach {
             everywhere: true,
             via: Some("app-admin"),
@@ -60,6 +61,7 @@ fn a_frontline_user_serializes_email_as_null_not_absent_and_not_empty() {
         org_role: None,
         teams: Vec::new(),
         kind: CtxIdentityKind::User,
+        device: None,
         reach: oxy_custom_apps_runtime::function_ctx::CtxReach {
             everywhere: false,
             via: None,
@@ -94,6 +96,67 @@ fn system_identity_omits_every_human_field() {
         assert!(json.get(absent).is_none(), "{absent} must be absent");
     }
     assert_eq!(json["teams"], serde_json::json!([]));
+}
+
+/// A frontline device's call: the exact `ctx.user` a function sees. Not a
+/// person and not the platform — no email, no name, no role of any kind, no
+/// teams; `reach` is the device's own location; `device` says which one.
+#[test]
+fn a_device_identity_is_a_device_and_never_a_person_or_an_admin() {
+    let json: serde_json::Value = serde_json::to_value(CtxUser {
+        id: "44444444-4444-4444-4444-444444444444".into(),
+        email: None,
+        org_id: "22222222-2222-2222-2222-222222222222".into(),
+        name: None,
+        picture: None,
+        app_role: None,
+        org_role: None,
+        teams: Vec::new(),
+        kind: CtxIdentityKind::Device,
+        device: Some(oxy_custom_apps_runtime::function_ctx::CtxDevice {
+            id: "44444444-4444-4444-4444-444444444444".into(),
+            location_id: Some("55555555-5555-5555-5555-555555555555".into()),
+            org_id: "22222222-2222-2222-2222-222222222222".into(),
+            name: "Front till".into(),
+        }),
+        reach: oxy_custom_apps_runtime::function_ctx::CtxReach {
+            everywhere: false,
+            via: None,
+            locations: vec![uuid::Uuid::from_u128(
+                0x55555555_5555_5555_5555_555555555555,
+            )],
+        },
+    })
+    .unwrap();
+    assert_eq!(
+        json,
+        serde_json::json!({
+            "id": "44444444-4444-4444-4444-444444444444",
+            "email": null,
+            "orgId": "22222222-2222-2222-2222-222222222222",
+            "teams": [],
+            "kind": "device",
+            "device": {
+                "id": "44444444-4444-4444-4444-444444444444",
+                "locationId": "55555555-5555-5555-5555-555555555555",
+                "orgId": "22222222-2222-2222-2222-222222222222",
+                "name": "Front till"
+            },
+            "reach": {
+                "everywhere": false,
+                "via": null,
+                "locations": ["55555555-5555-5555-5555-555555555555"]
+            }
+        })
+    );
+}
+
+/// Every non-device identity leaves `device` out, so `ctx.user.device` is
+/// `undefined` for a person and a schedule alike.
+#[test]
+fn a_person_or_a_schedule_carries_no_device() {
+    let json = serde_json::to_value(full_identity()).unwrap();
+    assert!(json.get("device").is_none(), "{json}");
 }
 
 /// The isolate's view, end to end: `ctx.user.orgId` is what the SDK types

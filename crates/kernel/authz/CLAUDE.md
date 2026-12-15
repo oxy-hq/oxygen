@@ -66,7 +66,7 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
 
 ## Vocabulary
 
-- **`Action`** (63) — the closed vocabulary of things a caller can do. This is what call
+- **`Action`** (64) — the closed vocabulary of things a caller can do. This is what call
   sites name.
 - **`Ring`** — the authority level that gates an action. **Private on purpose:** a
   ring is how the model is *stated*, not a menu callers pick from. Public, it would let a
@@ -227,6 +227,18 @@ existing check, use `require` and say so.
 5. Write its arm in `sandbox_agent::covers`, which will not compile without one. That
    match has no wildcard on purpose, and the arm to write is `false`: a sandbox agent
    token (`oxy_sbx_`) covers four actions, and a new one is not a fifth by default.
+6. Write its arm in `KioskDeviceReach::allows` (`kiosk_device.rs`), the same way and
+   for the same reason: the arm is `false`, since a frontline device holds one action.
+
+## A frontline device is its own principal
+
+`PrincipalFacts::kiosk_device` (`kiosk_device.rs`) is set only by the custom-app
+device gate, never by the loader. `allows()` asks it before anything else and decides
+by it alone: a device holds `Action::KioskDeviceCall` on the apps an org admin granted
+it, in production, and nothing else; `Ring::KioskDevice` admits no person, token or
+staff standing. `KioskDeviceReach::allows` lists every other action by name with no
+wildcard, so a new `Action` needs its arm there too (write `false`). The sweep is
+`kiosk_device_tests::allows_decides_a_device_by_its_reach_alone`.
 
 ## A credential narrows as a fact, never as a ring
 

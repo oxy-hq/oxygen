@@ -21,6 +21,14 @@ use serde::Deserialize;
 pub struct FunctionManifestEntry<Oxygen> {
     #[serde(default)]
     pub route: Option<bool>,
+    /// `"devices": true` — a bound frontline device (a store till) may call
+    /// this function's route with its own device token, nobody signed in.
+    /// Absent or `false` refuses every device call (`FunctionNotForDevices`),
+    /// so no function an app shipped before this existed starts accepting
+    /// them. Only meaningful beside an active route: the SDK refuses it with
+    /// `route: false`, and the host reads `== Some(true)` itself.
+    #[serde(default)]
+    pub devices: Option<bool>,
     #[serde(default, rename = "timeoutSeconds")]
     pub timeout_seconds: Option<u32>,
     #[serde(default, rename = "rateLimitPerMinute")]

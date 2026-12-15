@@ -111,22 +111,29 @@ async fn invoke_function(
         body,
     } = request;
     let environment = route_preflight(&method, &headers)?;
-    let outcome = match authenticate_and_authorize(
-        &headers,
-        org_slug,
-        app_slug,
-        oxy_authn::token::SandboxAgent::Admit,
-    )
-    .await
-    {
-        Ok(o) => o,
-        // The bare status, for everyone but a sandbox agent token: it is told
-        // an app that is not its own in the body the gate below tells it a
-        // sandbox that is not its own, so the two read the same.
-        Err(status) => {
-            return Err(oxy_surface_core::agent_body::status_response(
-                &headers, status,
-            ));
+    let outcome = if let Some(presented) = oxy_authn::frontline_device_token::presented(&headers) {
+        // A frontline device's own token (`device_gate`): decided here and
+        // nowhere else, before the ordinary authentication, which would read
+        // it as an unknown bearer.
+        crate::device_gate::admit(presented, &environment, org_slug, app_slug).await?
+    } else {
+        match authenticate_and_authorize(
+            &headers,
+            org_slug,
+            app_slug,
+            oxy_authn::token::SandboxAgent::Admit,
+        )
+        .await
+        {
+            Ok(o) => o,
+            // The bare status, for everyone but a sandbox agent token: it is told
+            // an app that is not its own in the body the gate below tells it a
+            // sandbox that is not its own, so the two read the same.
+            Err(status) => {
+                return Err(oxy_surface_core::agent_body::status_response(
+                    &headers, status,
+                ));
+            }
         }
     };
     let arrived = invocation_placement::Arrived {

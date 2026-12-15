@@ -16,6 +16,7 @@ pub mod caller_parts;
 pub mod constants;
 pub mod extractor;
 pub mod frontline;
+pub mod frontline_device_token;
 /// The kernel authentication ports (`oxy_authz::{RequestAuthenticator, TokenFacts}`)
 /// over this crate, which every surface hands the custom-app gate (Q1 P2).
 pub mod gate_authn;

@@ -54,6 +54,7 @@ export type {
   OxyFrontlineApi,
   OxyFunctionApp,
   OxyFunctionContext,
+  OxyFunctionDevice,
   OxyFunctionHandler,
   OxyFunctionRequest,
   OxyFunctionRow,

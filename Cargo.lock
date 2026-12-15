@@ -9234,6 +9234,7 @@ dependencies = [
  "chrono",
  "entity",
  "hex",
+ "hmac 0.13.0",
  "http 1.5.0",
  "jsonwebtoken 11.1.0",
  "log",

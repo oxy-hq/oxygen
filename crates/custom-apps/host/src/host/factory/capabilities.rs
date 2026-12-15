@@ -66,6 +66,114 @@ pub(super) fn manifest_capabilities(
     declared
 }
 
+/// Whether a frontline **device's** run may use `capability` when its
+/// function declared it. One exhaustive match with no wildcard: a new
+/// capability does not compile until someone decides it for a device.
+///
+/// Refused, whatever the function declared:
+///
+/// - `ctx.apps.call` / `ctx.apps.send` (`Calls`): the callee would run for
+///   nobody a person can be held to;
+/// - `ctx.events.publish`, alone or on a `ctx.oltp.tx` handle (`Events`): a
+///   subscriber's run would start from a device;
+/// - `ctx.oxygen.*` (`FrontlineDevices`, `SourceUploads`): an org admin
+///   approved those for the app acting for a person, and one of them manages
+///   the very devices this is;
+/// - `ctx.platform.facts` (`PlatformFacts`) and `ctx.org.*` (`OrgRead`): the
+///   deployment's and the org's people are no device's to read;
+/// - `ctx.notify` (`Notify`): it addresses the org's people;
+/// - `ctx.secrets.set` (`SecretsWrite`): a written secret records who wrote
+///   it as a user, and a device id is not one.
+///
+/// Everything else — the app's own `ctx.oltp` / `ctx.airhouse`, storage,
+/// fetch, email, the model, decisions, a customer-warehouse write (which a
+/// device makes with the Reader default, holding no workspace role) — stays
+/// as declared: what the function does with the app's own data is the app's
+/// to decide, as for a person's call.
+pub(super) fn device_may(capability: oxy_custom_apps_runtime::env_policy::Capability) -> bool {
+    use oxy_custom_apps_runtime::env_policy::Capability;
+    match capability {
+        Capability::None
+        | Capability::EmailSend
+        | Capability::Decisions
+        | Capability::StorageRead
+        | Capability::StorageWrite
+        | Capability::StorageReadAndWrite
+        | Capability::Oltp
+        | Capability::Airhouse
+        | Capability::WarehouseWrite
+        | Capability::Llm => true,
+        Capability::SecretsWrite
+        | Capability::Notify
+        | Capability::OrgRead
+        | Capability::PlatformFacts
+        | Capability::Events
+        | Capability::Calls
+        | Capability::FrontlineDevices
+        | Capability::SourceUploads => false,
+    }
+}
+
+/// `caps` as the run's caller may use them: a person's and the system's are
+/// the manifest's, unchanged; a device's lose every power [`device_may`]
+/// refuses. The broker then refuses each with its ordinary "capability
+/// missing" answer. `device_run_withholds_exactly_what_device_may_refuses`
+/// sweeps every host op against [`device_may`].
+pub(super) fn for_the_caller(
+    caps: host::FunctionCapabilities,
+    identity_kind: oxy_custom_apps_runtime::function_ctx::CtxIdentityKind,
+) -> host::FunctionCapabilities {
+    use oxy_custom_apps_runtime::env_policy::Capability;
+    use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
+    match identity_kind {
+        CtxIdentityKind::User | CtxIdentityKind::System => caps,
+        CtxIdentityKind::Device => {
+            let keep = |c: Capability| device_may(c);
+            host::FunctionCapabilities {
+                secrets_write: kept(keep(Capability::SecretsWrite), caps.secrets_write, false),
+                email_send: kept(keep(Capability::EmailSend), caps.email_send, false),
+                notify_kinds: kept(keep(Capability::Notify), caps.notify_kinds.clone(), None),
+                org_read: kept(keep(Capability::OrgRead), caps.org_read, false),
+                platform_facts: kept(keep(Capability::PlatformFacts), caps.platform_facts, false),
+                decisions: kept(keep(Capability::Decisions), caps.decisions, false),
+                storage_read: kept(keep(Capability::StorageRead), caps.storage_read, false),
+                storage_write: kept(keep(Capability::StorageWrite), caps.storage_write, false),
+                events: kept(keep(Capability::Events), caps.events.clone(), None),
+                events_writer: kept(
+                    keep(Capability::Events),
+                    caps.events_writer.clone(),
+                    host::WriterCapability::Disabled,
+                ),
+                calls: kept(
+                    keep(Capability::Calls),
+                    caps.calls.clone(),
+                    Default::default(),
+                ),
+                frontline_devices: kept(
+                    keep(Capability::FrontlineDevices),
+                    caps.frontline_devices,
+                    false,
+                ),
+                source_uploads: kept(keep(Capability::SourceUploads), caps.source_uploads, false),
+                source_upload_pipelines: kept(
+                    keep(Capability::SourceUploads),
+                    caps.source_upload_pipelines.clone(),
+                    Default::default(),
+                ),
+                llm: kept(keep(Capability::Llm), caps.llm, false),
+                ..caps
+            }
+        }
+    }
+}
+
+/// What a device's run keeps of one declared power: the declared value when
+/// [`device_may`] allows it (`allowed`), `closed` when it refuses. One call per
+/// field, so [`for_the_caller`] stays a flat list rather than a branch per power.
+fn kept<T>(allowed: bool, declared: T, closed: T) -> T {
+    if allowed { declared } else { closed }
+}
+
 /// An install's `ctx.oltp`: the store named after its catalog app, never one
 /// derived from the install's own slug. No name (the catalog app's slug
 /// cannot back one) leaves it closed.
@@ -194,3 +302,84 @@ fn event_catalog_for(
 #[cfg(test)]
 #[path = "fetch_cap_tests.rs"]
 mod fetch_cap_tests;
+
+#[cfg(test)]
+mod device_tests {
+    use super::*;
+    use oxy_custom_apps_runtime::env_policy::{Capability, HostOp};
+    use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
+
+    /// A function that declared every power there is.
+    fn everything() -> host::FunctionCapabilities {
+        host::FunctionCapabilities {
+            secrets_write: true,
+            email_send: true,
+            notify_kinds: Some(Default::default()),
+            org_read: true,
+            platform_facts: true,
+            decisions: true,
+            storage_read: true,
+            storage_write: true,
+            oltp: host::WriterCapability::resolve(true, "till"),
+            airhouse: host::WriterCapability::resolve(true, "till"),
+            events: Some(["sale.recorded".to_string()].into()),
+            events_writer: host::WriterCapability::resolve(true, "till"),
+            calls: oxy_custom_apps::calls::DeclaredCalls::from_manifest(Some(
+                &serde_json::json!({ "calls": { "other": ["fn"] } }),
+            ))
+            .expect("calls"),
+            frontline_devices: true,
+            source_uploads: true,
+            llm: true,
+            ..Default::default()
+        }
+    }
+
+    /// The powers a device's run loses, and only those: every host op whose
+    /// gate reaches past the app's own data is refused, every other op is
+    /// left exactly as the manifest declared it. Swept over every op the
+    /// broker knows, so a new op is placed by its gate without a decision
+    /// being forgotten here.
+    #[test]
+    fn device_run_withholds_exactly_what_device_may_refuses() {
+        let person = for_the_caller(everything(), CtxIdentityKind::User);
+        let device = for_the_caller(everything(), CtxIdentityKind::Device);
+        for op in HostOp::ALL {
+            let capability = op.spec().capability;
+            assert_eq!(
+                device.allows(capability),
+                person.allows(capability) && device_may(capability),
+                "{op:?} ({capability:?}) on a device run"
+            );
+        }
+        // Each refused power really was declared, so the sweep proves a
+        // refusal and not a manifest that never asked.
+        for capability in [
+            Capability::Calls,
+            Capability::Events,
+            Capability::FrontlineDevices,
+            Capability::SourceUploads,
+            Capability::PlatformFacts,
+            Capability::OrgRead,
+            Capability::Notify,
+            Capability::SecretsWrite,
+        ] {
+            assert!(!device_may(capability), "{capability:?}");
+            assert!(person.allows(capability), "{capability:?} declared");
+            assert!(!device.allows(capability), "{capability:?} withheld");
+        }
+        // The app's own data stays open to it.
+        for capability in [Capability::Oltp, Capability::Airhouse] {
+            assert!(device.allows(capability), "{capability:?}");
+        }
+    }
+
+    /// A schedule and a person keep what they declared.
+    #[test]
+    fn a_person_and_the_system_keep_what_they_declared() {
+        for kind in [CtxIdentityKind::User, CtxIdentityKind::System] {
+            let caps = for_the_caller(everything(), kind);
+            assert!(caps.allows(Capability::Calls) && caps.allows(Capability::Events));
+        }
+    }
+}

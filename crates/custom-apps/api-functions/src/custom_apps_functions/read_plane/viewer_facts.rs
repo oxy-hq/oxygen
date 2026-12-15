@@ -29,6 +29,7 @@
 use std::time::Instant;
 
 use oxy_custom_apps::auth::OrgTeamRef;
+use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
 use oxy_surface_core::operating_graph::reach::{Caller, Reach, reach_of};
 use sea_orm::DatabaseConnection;
 use sha2::{Digest, Sha256};
@@ -52,8 +53,14 @@ pub struct Asking<'a> {
     pub policy: &'a EnvPolicy,
     pub user_id: Uuid,
     pub org_id: Uuid,
-    /// A person, not a schedule, an Airway step or another system run.
-    pub human: bool,
+    /// A person, the platform (a schedule, an Airway step or another system
+    /// run), or a frontline device. Matched three ways below, never read as
+    /// "a person or not": a device is neither, and must get neither a
+    /// person's standing nor the system's everywhere.
+    pub kind: CtxIdentityKind,
+    /// The device's location, for a [`CtxIdentityKind::Device`] run: its
+    /// whole reach. `None` for everyone else, and for a device placed nowhere.
+    pub device_location: Option<Uuid>,
 }
 
 /// `ctx.env` and the identity facts of one run. Not `Debug`: `env` holds
@@ -65,8 +72,8 @@ pub struct ViewerFacts {
     pub org_role: Option<String>,
     pub teams: Vec<OrgTeamRef>,
     pub reach: Reach,
-    /// Whether these are a person's facts ([`Asking::human`]).
-    pub human: bool,
+    /// Whose facts these are ([`Asking::kind`]).
+    pub kind: CtxIdentityKind,
 }
 
 /// Everything a query-mode run is given of the request beside its function,
@@ -100,14 +107,32 @@ pub struct Sent<'a> {
 /// fact's closed value.
 pub async fn resolve(asking: Asking<'_>) -> ViewerFacts {
     let a = &asking;
+    let human = a.kind == CtxIdentityKind::User;
     let (env, app_role, org_standing, held) = tokio::join!(
         env_cache::resolve(a.db, a.app.project_id, a.app.id, a.policy),
-        // Asked for the environment the run was admitted to: a sandbox agent
-        // token is the app's admin on a sandbox it created, and nowhere else.
-        // For every other caller this is `resolve_app_role`, unchanged.
-        oxy_custom_apps::agent::resolve_app_role_in(a.db, a.caller, a.app, a.policy.environment()),
         async {
-            if a.human {
+            match a.kind {
+                // Asked for the environment the run was admitted to: a sandbox
+                // agent token is the app's admin on a sandbox it created, and
+                // nowhere else. For every other caller this is
+                // `resolve_app_role`, unchanged.
+                CtxIdentityKind::User | CtxIdentityKind::System => {
+                    oxy_custom_apps::agent::resolve_app_role_in(
+                        a.db,
+                        a.caller,
+                        a.app,
+                        a.policy.environment(),
+                    )
+                    .await
+                }
+                // A device holds no role in the app, and is not asked for one:
+                // its caller has no standing, and the answer must not depend
+                // on that staying true.
+                CtxIdentityKind::Device => Ok(None),
+            }
+        },
+        async {
+            if human {
                 // One membership read covers both the role and the teams gate.
                 oxy_custom_apps::auth::resolve_org_standing(a.db, a.user_id, a.org_id).await
             } else {
@@ -117,7 +142,7 @@ pub async fn resolve(asking: Asking<'_>) -> ViewerFacts {
         async {
             // The caller's positions, what reach is decided from. A schedule
             // has none to read: it reaches everywhere as the system.
-            if a.human {
+            if human {
                 oxy_surface_core::operating_graph::reach::held_by(a.db, a.org_id, a.user_id).await
             } else {
                 Ok(Vec::new())
@@ -137,25 +162,36 @@ pub async fn resolve(asking: Asking<'_>) -> ViewerFacts {
     });
     // Reach: the rule over the facts above. Fail-closed like its siblings: a
     // positions read that errored yields nowhere, never everywhere.
-    let caller = Caller {
-        system: !a.human,
-        app_admin: app_role.as_deref() == Some("admin"),
-        member: org_role.is_some(),
-    };
-    let reach = held.map_or_else(
-        |e| {
-            error!("reach lookup failed for app {app_id}: {e}");
-            Reach::nowhere()
+    let reach = match a.kind {
+        CtxIdentityKind::User | CtxIdentityKind::System => {
+            let caller = Caller {
+                system: a.kind == CtxIdentityKind::System,
+                app_admin: app_role.as_deref() == Some("admin"),
+                member: org_role.is_some(),
+            };
+            held.map_or_else(
+                |e| {
+                    error!("reach lookup failed for app {app_id}: {e}");
+                    Reach::nowhere()
+                },
+                |held| reach_of(caller, &held),
+            )
+        }
+        // A device reaches where it stands, and nowhere when it stands
+        // nowhere — never the system's everywhere.
+        CtxIdentityKind::Device => Reach {
+            everywhere: false,
+            via: None,
+            locations: a.device_location.into_iter().collect(),
         },
-        |held| reach_of(caller, &held),
-    );
+    };
     ViewerFacts {
         env,
         app_role,
         org_role: org_role.map(str::to_string),
         teams,
         reach,
-        human: a.human,
+        kind: a.kind,
     }
 }
 
@@ -175,7 +211,12 @@ pub async fn of_route_caller(
         policy,
         user_id: outcome.user_id,
         org_id: outcome.app.org_id,
-        human: true,
+        kind: if outcome.device.is_some() {
+            CtxIdentityKind::Device
+        } else {
+            CtxIdentityKind::User
+        },
+        device_location: outcome.device.as_ref().and_then(|d| d.location_id),
     })
     .await;
     let digest = facts.digest(&Who {
@@ -210,7 +251,13 @@ impl ViewerFacts {
         field(&mut d, token);
         field(&mut d, who.sent.method.as_bytes());
         optional(&mut d, who.sent.content_type);
-        d.update([u8::from(self.human)]);
+        // A person 1 and the system 0, as the boolean this replaced wrote
+        // them, so no digest already keyed moves; a device is 2.
+        d.update([match self.kind {
+            CtxIdentityKind::System => 0u8,
+            CtxIdentityKind::User => 1,
+            CtxIdentityKind::Device => 2,
+        }]);
         optional(&mut d, self.app_role.as_deref());
         optional(&mut d, self.org_role.as_deref());
         let mut teams: Vec<&OrgTeamRef> = self.teams.iter().collect();
@@ -258,8 +305,12 @@ impl<'a> Asking<'a> {
             policy: &args.policy,
             user_id: args.user_id,
             org_id: args.org_id,
-            human: args.identity_kind
-                == oxy_custom_apps_runtime::function_ctx::CtxIdentityKind::User,
+            kind: args.identity_kind,
+            device_location: args
+                .device
+                .as_ref()
+                .and_then(|d| d.location_id.as_deref())
+                .and_then(|l| l.parse().ok()),
         }
     }
 }

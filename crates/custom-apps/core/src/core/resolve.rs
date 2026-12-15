@@ -336,7 +336,7 @@ fn admitted(lookup: Result<UserLookup, UserLookupError>) -> Result<UserRow, Refu
 
 /// Step 3: the rows, through the `(org_slug, app_slug)` cache. A miss is not
 /// cached — a newly created app is reachable at once.
-async fn resolve_rows(
+pub(crate) async fn resolve_rows(
     db: &DatabaseConnection,
     org_slug: &str,
     app_slug: &str,
