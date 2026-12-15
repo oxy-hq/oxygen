@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.38.0] - 2026-12-15
+
+Everything since 2.37.0 on main: an app's session tags and the `insights` block of
+`oxy-app.json` for the platform's session insights (#4705), and the decision fixes below.
+
 ### Added
 
 - **`tagSession(tags)`: tag the person's recorded session.** For an app that records
@@ -27,6 +32,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gains `oxySurvey` (`OxySurveyWidget`), so an app outside the shell can open a survey
   from its own button with types. A page whose build offers no menu survey renders the
   shell exactly as before.
+
+- **`ctx.llm.complete(request)`: one model call on the workspace's own model.** The host makes
+  the call with the org's own key, which never reaches the function, and answers with the
+  `text`, the parsed `json` when a JSON Schema was given, the `model`, the `stopReason` and the
+  token `usage` (`LlmCompleteRequest`, `LlmCompleteResult`, `OxyLlmApi`) (#5318). A function
+  must declare `"llm": { "enabled": true }` in `oxy-app.json` (`OxyAppLlmCapability`), and one
+  invocation may make at most 20 calls. A call while an Oxygen operator has paused the org's
+  model calls throws `LlmSuspended` (#5369). `@oxy-hq/sdk/testing`'s context answers
+  `ctx.llm.complete` from the `llm` option of `createTestContext`, gated and capped as the host
+  does.
+- **A frontline device can call a function.** `"devices": true` on a function in
+  `oxy-app.json` lets a bound store till or tablet call its route with its own device token,
+  nobody signed in (production only, for an app an org admin granted the device). Inside the
+  run `ctx.user.kind` is `"device"` (`OxyIdentityKind`) and `ctx.user.device`
+  (`OxyFunctionDevice`) names the device and its location (#5358).
 
 ### Changed
 
