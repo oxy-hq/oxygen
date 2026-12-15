@@ -143,6 +143,35 @@ pub use oxy_shared::feature_flags::FN_READ_PLANE;
 /// lives here rather than in `oxy_shared::feature_flags`.
 pub const APP_SHELL_ASK: &str = "app_shell_ask";
 
+/// Kill switches (`internal-docs/feature-flags.md`, "Kill switches"): three
+/// per-org flags an operator turns on to stop what is hurting other tenants,
+/// with no deploy and no database edit. **On means stopped**, so everything
+/// that fails a flag read serves the off variant and keeps serving: a cache
+/// not loaded yet, the flag's own switch off, rules this build cannot read.
+/// Stop one org with an org override to `on`, everyone with the fallthrough.
+///
+/// Every Oxy Function invocation, whichever door it came in by (a route call,
+/// a schedule, a webhook's queued run, Run now, an Airway step), is refused at
+/// the one admission stage for an org this serves `on`: a route call answers
+/// `503 FunctionsPaused` with `Retry-After`, a queued run fails with the
+/// reason. Read with [`is_enabled_for`] and the app's org.
+pub const PAUSE_APP_FUNCTIONS: &str = "pause_app_functions";
+
+/// Kill switch: a custom-app webhook delivery to an org this serves `on` is
+/// answered `503` with `Retry-After` once its app is found, before the
+/// signing secret is read or anything is queued, so the sender keeps the
+/// event and retries it after the switch is off. Production and
+/// non-production webhook routes both. Read with [`is_enabled_for`] and the
+/// app's org.
+pub const PAUSE_APP_WEBHOOKS: &str = "pause_app_webhooks";
+
+/// Kill switch: every model call that passes the call gate
+/// (`agentic_core::llm::LlmCallGate`: an app function's `ctx.llm.complete`, a
+/// platform surface) for a workspace of an org this serves `on` is refused
+/// `LlmRefusal::Suspended`. Read with [`is_enabled_for`] and the caller's
+/// org by the gate's one implementation (`oxy-server`'s `PgLlmCallGate`).
+pub const PAUSE_LLM_CALLS: &str = "pause_llm_calls";
+
 #[cfg(test)]
 mod port_tests {
     //! The port answers exactly what the functions it wraps answer, so moving

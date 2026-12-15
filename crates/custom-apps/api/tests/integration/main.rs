@@ -220,6 +220,7 @@ mod function_read_plane_host;
 mod home_preferences;
 mod insights_ai_asking;
 mod invocation_queries;
+mod kill_switches;
 mod llm_usage_admin;
 mod me_apps;
 mod nonprod_function_uploads;

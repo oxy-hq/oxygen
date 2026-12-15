@@ -195,6 +195,11 @@ pub(super) struct LlmInvocation {
 const PAUSED: &str = "LlmPaused: model calls are paused for this app. \
      A platform admin turns them back on in the app's console.";
 
+/// What a function sees when an operator has stopped its org's model calls
+/// (the `pause_llm_calls` kill switch).
+const SUSPENDED: &str = "LlmSuspended: model calls are suspended for this organization by \
+     an Oxygen operator. Try again later.";
+
 /// Everything one call needs beside the request.
 pub(super) struct Caller<'a> {
     pub port: &'a dyn FunctionLlm,
@@ -261,6 +266,7 @@ impl Caller<'_> {
         match self.gate.admit(&self.caller).await {
             Ok(()) => Ok(()),
             Err(LlmRefusal::Paused) => Err(HostError::backend(PAUSED)),
+            Err(LlmRefusal::Suspended) => Err(HostError::backend(SUSPENDED)),
             Err(LlmRefusal::Unavailable(why)) => {
                 tracing::warn!(app_id = %self.app_id(), "llm pause check failed: {why}");
                 Err(HostError::backend(

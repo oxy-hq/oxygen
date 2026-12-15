@@ -224,7 +224,7 @@ required value.
 ## The call gate (`llm::LlmCallGate`)
 
 The one port a model call passes on its way to a provider: `admit` before the
-request (today only a custom app's pause switch), `record` once after, with
+request (a custom app's pause switch and the per-org `pause_llm_calls` kill switch), `record` once after, with
 counts and names and never content. `LlmCaller` says whose workspace and what
 asked (`AppFunction`, `Surface(name)`, `AgentRun`), and that source decides
 where the record lives, so no call is counted twice: `record` writes nothing

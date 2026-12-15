@@ -264,3 +264,83 @@ async fn a_record_for_a_workspace_that_is_not_there_is_an_error_not_a_row() {
     assert!(gate.record(&nowhere, &usage("m", false, 1)).await.is_err());
     assert_eq!(every_row_count(&db).await, (0, 0));
 }
+
+/// The flags an operator set: `pause_llm_calls` on for `stopped` only.
+struct Stopped(Uuid);
+
+impl oxy_shared::feature_flags::FeatureFlags for Stopped {
+    fn enabled(&self, key: &'static str, scope: oxy_shared::feature_flags::FlagScope) -> bool {
+        key == oxy_feature_flags::PAUSE_LLM_CALLS
+            && scope == oxy_shared::feature_flags::FlagScope::Org(self.0)
+    }
+
+    fn rollout_on(&self, _flag: &'static str) -> bool {
+        false
+    }
+}
+
+async fn org_of(db: &DatabaseConnection, app_id: Uuid) -> Uuid {
+    apps::Entity::find_by_id(app_id)
+        .one(db)
+        .await
+        .unwrap()
+        .unwrap()
+        .org_id
+}
+
+#[tokio::test]
+async fn the_org_kill_switch_stops_every_caller_in_that_org_and_no_other() {
+    let (db, _url) = fresh_db(Schema::Central).await;
+    let (workspace_id, app_id) = seed(&db).await;
+    let org = org_of(&db, app_id).await;
+    let agent_run = LlmCaller {
+        workspace_id,
+        source: LlmCallSource::AgentRun,
+    };
+
+    let stopped = PgLlmCallGate::with_flags(db.clone(), std::sync::Arc::new(Stopped(org)));
+    for caller in [
+        app_caller(workspace_id, app_id),
+        surface_caller(workspace_id),
+        agent_run.clone(),
+    ] {
+        assert_eq!(
+            stopped.admit(&caller).await,
+            Err(LlmRefusal::Suspended),
+            "{caller:?}"
+        );
+    }
+
+    // The app's own pause does not hide the org's: the caller is told the
+    // switch that is not its to undo.
+    let mut active: apps::ActiveModel = apps::Entity::find_by_id(app_id)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap()
+        .into();
+    active.llm_paused = Set(true);
+    active.update(&db).await.unwrap();
+    assert_eq!(
+        stopped.admit(&app_caller(workspace_id, app_id)).await,
+        Err(LlmRefusal::Suspended)
+    );
+
+    let elsewhere =
+        PgLlmCallGate::with_flags(db.clone(), std::sync::Arc::new(Stopped(Uuid::new_v4())));
+    assert_eq!(
+        elsewhere.admit(&app_caller(workspace_id, app_id)).await,
+        Err(LlmRefusal::Paused),
+        "another org's switch leaves the app's own pause"
+    );
+    for caller in [surface_caller(workspace_id), agent_run] {
+        elsewhere
+            .admit(&caller)
+            .await
+            .expect("another org's switch stops nothing here");
+    }
+    elsewhere
+        .admit(&surface_caller(Uuid::new_v4()))
+        .await
+        .expect("a workspace with no row has no org to stop");
+}

@@ -343,7 +343,7 @@ where
              refusing it unread for the rest of the window"
         );
     }
-    outcome.into_response()
+    super::answer(outcome)
 }
 
 /// [`guarded`] over the process's own tallies; with no client address
@@ -354,7 +354,7 @@ where
 {
     match key {
         Some(key) => guarded(&STRIKES, key, deliver).await,
-        None => deliver.await.into_response(),
+        None => super::answer(deliver.await),
     }
 }
 

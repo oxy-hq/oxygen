@@ -250,6 +250,56 @@ pub static FLAGS: &[FlagDef] = &[
         kind: FlagKind::Rollout,
         sunset: Some("2027-06-30"),
     },
+    FlagDef {
+        key: super::PAUSE_APP_FUNCTIONS,
+        description: "Kill switch: stop an org's Oxy Functions. On (an org override to on, \
+                      or everyone) refuses every invocation of that org's functions at \
+                      admission, whatever started it: a route call answers 503 \
+                      FunctionsPaused with Retry-After, a scheduled, webhook or Run now \
+                      run fails with the reason. Off, the flag's switch off, or an \
+                      unreadable rule: functions run. Reaches every pod within the flag \
+                      refresh.",
+        default_enabled: false,
+        variants: BOOLEAN,
+        unit: Unit::Org,
+        // Read with the app's org at the admission stage (`is_enabled_for`).
+        per_org: true,
+        client: false,
+        kind: FlagKind::Product,
+        sunset: None,
+    },
+    FlagDef {
+        key: super::PAUSE_APP_WEBHOOKS,
+        description: "Kill switch: stop taking an org's custom-app webhook deliveries. On \
+                      (an org override to on, or everyone) answers each delivery 503 with \
+                      Retry-After once its app is found, before the secret is read or a run \
+                      is queued, so the sender keeps the event and retries it. Off, the \
+                      flag's switch off, or an unreadable rule: deliveries are taken.",
+        default_enabled: false,
+        variants: BOOLEAN,
+        unit: Unit::Org,
+        // Read with the app's org by both webhook routes (`is_enabled_for`).
+        per_org: true,
+        client: false,
+        kind: FlagKind::Product,
+        sunset: None,
+    },
+    FlagDef {
+        key: super::PAUSE_LLM_CALLS,
+        description: "Kill switch: stop an org's model calls that pass the call gate: its \
+                      apps' ctx.llm.complete and the platform surfaces (world-model \
+                      proxy). On (an org override to on, or everyone) refuses each call \
+                      before it reaches a provider. Agent runs do not pass the gate yet. \
+                      Off, the flag's switch off, or an unreadable rule: calls run.",
+        default_enabled: false,
+        variants: BOOLEAN,
+        unit: Unit::Org,
+        // Read with the caller's org by `PgLlmCallGate::admit` (`is_enabled_for`).
+        per_org: true,
+        client: false,
+        kind: FlagKind::Product,
+        sunset: None,
+    },
 ];
 
 pub fn get(key: &str) -> Option<&'static FlagDef> {
@@ -324,6 +374,32 @@ mod tests {
                 "{} repeats a variant",
                 flag.key
             );
+        }
+    }
+
+    #[test]
+    fn kill_switches_are_per_org_server_only_and_serve_by_default() {
+        for key in [
+            super::super::PAUSE_APP_FUNCTIONS,
+            super::super::PAUSE_APP_WEBHOOKS,
+            super::super::PAUSE_LLM_CALLS,
+        ] {
+            let flag = get(key).expect("every kill switch is declared");
+            assert!(
+                flag.per_org,
+                "{key}: one org is stopped with an org override"
+            );
+            assert!(
+                !flag.default_enabled,
+                "{key}: on means stopped, so an unloaded cache must serve off"
+            );
+            assert_eq!(
+                flag.off(),
+                "off",
+                "{key}: off (serving) is what every failure serves"
+            );
+            assert!(!flag.client, "{key}: server-only");
+            assert!(matches!(flag.kind, FlagKind::Product), "{key}: no sunset");
         }
     }
 

@@ -1,7 +1,7 @@
 //! [`LlmCallGate`]: the one port a model call passes on its way to a provider.
 //!
 //! Two questions, asked of one place: may this call run ([`LlmCallGate::admit`],
-//! today only a custom app's pause switch), and what did it use
+//! today a custom app's pause switch and the org kill switch), and what did it use
 //! ([`LlmCallGate::record`]). A budget, a model policy or a rate limit is a
 //! change behind this port, so it lands once for every caller.
 //!
@@ -95,6 +95,10 @@ impl LlmCallUsage {
 pub enum LlmRefusal {
     /// An admin paused the caller's model calls.
     Paused,
+    /// An operator stopped model calls for the caller's whole org during an
+    /// incident (the `pause_llm_calls` kill switch). Unlike [`Self::Paused`],
+    /// it is not the caller's to undo.
+    Suspended,
     /// The answer could not be read. A gate is a spend control, so it refuses
     /// rather than letting the call through. The reason is for a log, not for
     /// the caller's user.
@@ -105,6 +109,10 @@ impl std::fmt::Display for LlmRefusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             LlmRefusal::Paused => write!(f, "model calls are paused for this caller"),
+            LlmRefusal::Suspended => write!(
+                f,
+                "model calls are suspended for this organization by an operator; try again later"
+            ),
             LlmRefusal::Unavailable(_) => write!(f, "model calls could not be checked just now"),
         }
     }

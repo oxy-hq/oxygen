@@ -212,7 +212,7 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    (`LlmCallLimit`). Pass `schema` for JSON: `json` is set when the answer parses,
    and is absent when it was cut at `maxTokens`, so read `stopReason`. It runs in
    every environment. A model the workspace lacks throws `LlmModelNotFound`, one the
-   platform could not reach `LlmUnavailable` (retry), a failed call `LlmFailed` with a class only. A catalog install is refused while
+   platform could not reach `LlmUnavailable` (retry), a failed call `LlmFailed` with a class only, and a call while an Oxygen operator has stopped the org's model calls `LlmSuspended` (retry later). A catalog install is refused while
    a function declares it. In tests, pass `llm: (request) => result` to
    `createTestContext`.
    What the app STORES picks its surface by shape — facts through

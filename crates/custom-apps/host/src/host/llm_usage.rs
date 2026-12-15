@@ -9,7 +9,7 @@
 //! (`agentic_core::llm::LlmCallGate`, which every model caller passes), so
 //! its tests need no database. This file is the SQL the gate's one
 //! production implementation (`oxy-server`'s `PgLlmCallGate`) runs for a call
-//! made by an app: [`is_paused`] and [`record`].
+//! made by an app: [`standing`] and [`record`].
 
 use agentic_core::llm::LlmCallUsage;
 use chrono::{DateTime, Utc};
@@ -88,16 +88,33 @@ pub fn upsert_statement(key: &UsageKey, usage: &LlmCallUsage, at: DateTime<Utc>)
     Statement::from_sql_and_values(DatabaseBackend::Postgres, UPSERT, values)
 }
 
+/// What the gate admits an app's call on, from one read: the app's own pause
+/// and the org whose kill switch (`pause_llm_calls`) also applies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AppLlmStanding {
+    pub paused: bool,
+    pub org_id: Uuid,
+}
+
+/// The app's [`AppLlmStanding`], or `None` for an app that is not there.
+pub async fn standing(
+    db: &DatabaseConnection,
+    app_id: Uuid,
+) -> Result<Option<AppLlmStanding>, DbErr> {
+    let row = Apps::find_by_id(app_id)
+        .select_only()
+        .column(apps::Column::LlmPaused)
+        .column(apps::Column::OrgId)
+        .into_tuple::<(bool, Uuid)>()
+        .one(db)
+        .await?;
+    Ok(row.map(|(paused, org_id)| AppLlmStanding { paused, org_id }))
+}
+
 /// Whether an admin has paused the app's model calls. An app that is not
 /// there is not paused.
 pub async fn is_paused(db: &DatabaseConnection, app_id: Uuid) -> Result<bool, DbErr> {
-    let paused = Apps::find_by_id(app_id)
-        .select_only()
-        .column(apps::Column::LlmPaused)
-        .into_tuple::<bool>()
-        .one(db)
-        .await?;
-    Ok(paused.unwrap_or(false))
+    Ok(standing(db, app_id).await?.is_some_and(|s| s.paused))
 }
 
 /// Add one call to its day's row.

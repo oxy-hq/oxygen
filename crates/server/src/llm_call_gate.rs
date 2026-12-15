@@ -11,9 +11,16 @@
 //!
 //! | Caller | `admit` | `record` |
 //! | --- | --- | --- |
-//! | An app's function (`ctx.llm.complete`) | the app's pause switch (`apps.llm_paused`); a read that fails refuses | `app_llm_usage_daily` |
-//! | A platform surface (`world_model_proxy`) | yes | `workspace_llm_usage_daily` |
-//! | An agent run | yes | nothing: the run's own `llm_end` events are its record |
+//! | An app's function (`ctx.llm.complete`) | the org's kill switch, then the app's pause switch (`apps.llm_paused`); a read that fails refuses | `app_llm_usage_daily` |
+//! | A platform surface (`world_model_proxy`) | the org's kill switch; a workspace read that fails admits | `workspace_llm_usage_daily` |
+//! | An agent run | as a surface | nothing: the run's own `llm_end` events are its record |
+//!
+//! The org's kill switch is `oxy_feature_flags::PAUSE_LLM_CALLS`, read for the
+//! org of the app or the caller's workspace: an operator stops an org's model
+//! calls (`LlmRefusal::Suspended`) with no deploy. A surface's org is read
+//! only to apply that switch, so a failed read lets the call through rather
+//! than add a new way for the surface to fail; an app's pause was already
+//! read fail-closed, and its org comes in the same read.
 //!
 //! Counts and names only: the port carries no prompt and no answer.
 //! Design: `internal-docs/2026-12-11-document-intake-design.md` §5.7.
@@ -24,9 +31,15 @@ use agentic_core::llm::{
     LlmCallGate, LlmCallSource, LlmCallUsage, LlmCaller, LlmRecordError, LlmRefusal,
 };
 use chrono::{DateTime, Utc};
+use entity::prelude::Workspaces;
+use entity::workspaces;
 use oxy_custom_apps_host::host::LlmCallGates;
 use oxy_custom_apps_host::host::llm_usage::{self, UsageKey};
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, Value};
+use oxy_shared::feature_flags::{FeatureFlags, FlagScope};
+use sea_orm::{
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait, QuerySelect,
+    Statement, Value,
+};
 use uuid::Uuid;
 
 /// The call gate over Oxy's Postgres.
@@ -34,17 +47,85 @@ pub struct PgLlmCallGate {
     /// `None`: the process's pool, looked up at each call. A router is built
     /// before any request has a connection to hand over.
     db: Option<DatabaseConnection>,
+    /// Where the org's kill switch is read: the process's flags, a fake in a
+    /// test.
+    flags: Arc<dyn FeatureFlags>,
 }
 
 impl PgLlmCallGate {
     /// The gate over `db`: what a caller that holds a connection uses.
     pub fn over(db: DatabaseConnection) -> Arc<dyn LlmCallGate> {
-        Arc::new(Self { db: Some(db) })
+        Self::with_flags(db, Arc::new(oxy_feature_flags::OxyFeatureFlags))
+    }
+
+    /// The gate over `db`, reading the kill switch from `flags`.
+    pub fn with_flags(
+        db: DatabaseConnection,
+        flags: Arc<dyn FeatureFlags>,
+    ) -> Arc<dyn LlmCallGate> {
+        Arc::new(Self {
+            db: Some(db),
+            flags,
+        })
     }
 
     /// The gate over the process's connection pool.
     pub fn process_pool() -> Arc<dyn LlmCallGate> {
-        Arc::new(Self { db: None })
+        Arc::new(Self {
+            db: None,
+            flags: Arc::new(oxy_feature_flags::OxyFeatureFlags),
+        })
+    }
+
+    /// Whether the kill switch stops `org`'s model calls.
+    fn suspended(&self, org: Option<Uuid>) -> bool {
+        org.is_some_and(|org| {
+            self.flags
+                .enabled(oxy_feature_flags::PAUSE_LLM_CALLS, FlagScope::Org(org))
+        })
+    }
+
+    /// An app's call: the org's switch, then the app's own pause, from one
+    /// read that refuses when it fails. An app that is gone is admitted, as
+    /// before the switch.
+    async fn admit_app(&self, app_id: Uuid) -> Result<(), LlmRefusal> {
+        let db = self.db().await.map_err(LlmRefusal::Unavailable)?;
+        let standing = llm_usage::standing(&db, app_id)
+            .await
+            .map_err(|e| LlmRefusal::Unavailable(e.to_string()))?;
+        match standing {
+            Some(s) if self.suspended(Some(s.org_id)) => Err(LlmRefusal::Suspended),
+            Some(s) if s.paused => Err(LlmRefusal::Paused),
+            _ => Ok(()),
+        }
+    }
+
+    /// Any other call: the org of the caller's workspace, read only for the
+    /// switch, so a read that fails admits (logged).
+    async fn admit_workspace(&self, workspace_id: Uuid) -> Result<(), LlmRefusal> {
+        let org = match self.workspace_org(workspace_id).await {
+            Ok(org) => org,
+            Err(e) => {
+                tracing::warn!(%workspace_id, "llm call gate: could not read the workspace's org, admitting: {e}");
+                return Ok(());
+            }
+        };
+        if self.suspended(org) {
+            return Err(LlmRefusal::Suspended);
+        }
+        Ok(())
+    }
+
+    async fn workspace_org(&self, workspace_id: Uuid) -> Result<Option<Uuid>, String> {
+        let db = self.db().await?;
+        let org = Workspaces::find_by_id(workspace_id)
+            .select_only()
+            .column(workspaces::Column::OrgId)
+            .into_tuple::<Option<Uuid>>()
+            .one(&db)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(org.flatten())
     }
 
     async fn db(&self) -> Result<DatabaseConnection, String> {
@@ -157,16 +238,10 @@ pub async fn record_at(
 impl LlmCallGate for PgLlmCallGate {
     async fn admit(&self, caller: &LlmCaller) -> Result<(), LlmRefusal> {
         match &caller.source {
-            LlmCallSource::AppFunction { app_id, .. } => {
-                let db = self.db().await.map_err(LlmRefusal::Unavailable)?;
-                match llm_usage::is_paused(&db, *app_id).await {
-                    Ok(false) => Ok(()),
-                    Ok(true) => Err(LlmRefusal::Paused),
-                    Err(e) => Err(LlmRefusal::Unavailable(e.to_string())),
-                }
+            LlmCallSource::AppFunction { app_id, .. } => self.admit_app(*app_id).await,
+            LlmCallSource::Surface(_) | LlmCallSource::AgentRun => {
+                self.admit_workspace(caller.workspace_id).await
             }
-            // Nothing bounds these yet.
-            LlmCallSource::Surface(_) | LlmCallSource::AgentRun => Ok(()),
         }
     }
 

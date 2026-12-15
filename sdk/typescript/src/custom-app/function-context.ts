@@ -1264,8 +1264,10 @@ export interface LlmCompleteResult<T = unknown> {
  * in its message; and one invocation may make at most 20 calls, after which the
  * call throws `LlmCallLimit`. A request the host cannot use throws
  * `LlmBadRequest`, a model the workspace lacks `LlmModelNotFound`, a model the
- * platform could not reach `LlmUnavailable` (retry), and a failed call
- * `LlmFailed` with the failure class and never the provider's words.
+ * platform could not reach `LlmUnavailable` (retry), a failed call
+ * `LlmFailed` with the failure class and never the provider's words, and a
+ * call while an Oxygen operator has stopped the org's model calls
+ * `LlmSuspended` (retry later).
  * A server older than December 2026 does not bind `ctx.llm`.
  */
 export interface OxyLlmApi {

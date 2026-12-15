@@ -44,6 +44,9 @@ pub mod custom_apps_functions;
 /// A function invocation's wide event and its kept log lines (out of the
 /// `usage` group with custom-apps split C8-prep: the host is its one caller).
 pub(crate) mod custom_apps_telemetry;
+/// The org kill switches the function and webhook doors read
+/// (`pause_app_functions`, `pause_app_webhooks`).
+pub(crate) mod kill_switch;
 /// The provider webhooks that queue a function run (out of the `events` group
 /// with custom-apps split C5-prep: they read the function's webhook contract
 /// and enqueue through `FunctionRuns`, nothing of app events).

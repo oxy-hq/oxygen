@@ -355,6 +355,10 @@ const CALLER_ERROR_LABELS: &[&str] = &[
     // An admin paused the app's model calls in its console: the app can only
     // report it, and nobody is paged for a switch someone turned on purpose.
     "LlmPaused",
+    // An operator stopped the org's model calls with the `pause_llm_calls`
+    // kill switch during an incident: deliberate, already being handled, so
+    // the app can only report it and nobody is paged again for it.
+    "LlmSuspended",
     // A model name the app's workspace does not have, or no default model:
     // the org's configuration, which the app can only report.
     "LlmModelNotFound",

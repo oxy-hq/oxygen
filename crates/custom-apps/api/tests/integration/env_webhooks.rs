@@ -40,9 +40,9 @@ use crate::staging_functions::make_guest_staff;
 const HEADER: &str = "x-sig";
 const HOOK_JS: &str =
     "export default async (req, ctx) => Response.json({ channel: ctx.channel, body: req.body });";
-const BODY: &[u8] = br#"{"event":"order.created"}"#;
+pub(crate) const BODY: &[u8] = br#"{"event":"order.created"}"#;
 
-fn hook() -> FunctionSpec {
+pub(crate) fn hook() -> FunctionSpec {
     FunctionSpec {
         name: "hook",
         manifest: json!({ "webhook": { "secretVar": "SIGNING", "signatureHeader": HEADER } }),
@@ -58,7 +58,7 @@ fn route_only() -> FunctionSpec {
     }
 }
 
-fn use_a_fixed_encryption_key() {
+pub(crate) fn use_a_fixed_encryption_key() {
     // SAFETY: nextest runs each test in its own process.
     unsafe {
         std::env::set_var(
@@ -68,7 +68,7 @@ fn use_a_fixed_encryption_key() {
     }
 }
 
-async fn set_secret(t: &Tenant, app: Uuid, environment: Option<&str>, value: &str) {
+pub(crate) async fn set_secret(t: &Tenant, app: Uuid, environment: Option<&str>, value: &str) {
     let secrets = SecretManagerService::new(demo_workspace_id());
     secrets
         .set_app_secret_in(&t.db, app, environment, "SIGNING", value, t.guest_id)
@@ -100,7 +100,7 @@ async fn hooked_app(t: &Tenant, slug: &str) -> apps::Model {
     app
 }
 
-fn signed(key: &str) -> HeaderMap {
+pub(crate) fn signed(key: &str) -> HeaderMap {
     let mut mac = Hmac::<Sha256>::new_from_slice(key.as_bytes()).expect("a key");
     mac.update(BODY);
     let mut headers = HeaderMap::new();
@@ -145,7 +145,10 @@ async fn deliver_to_production(t: &Tenant, slug: &str, key: &str) -> (StatusCode
 
 /// The webhook tasks queued for `app`, as `(environment, spec)`; production's
 /// task names none.
-async fn queued_webhooks(db: &DatabaseConnection, app: Uuid) -> Vec<(Option<String>, Value)> {
+pub(crate) async fn queued_webhooks(
+    db: &DatabaseConnection,
+    app: Uuid,
+) -> Vec<(Option<String>, Value)> {
     let rows = db
         .query_all_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,

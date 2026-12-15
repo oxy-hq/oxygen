@@ -142,9 +142,52 @@ pub(super) enum PrepareError {
     CatalogInstall {
         power: &'static str,
     },
+    /// The run is held back for now: a `503` on the route.
+    Held(Held),
+}
+
+/// Why a run is held back, not refused for good: each is a `503` on the
+/// route, whose `error` name is a contract.
+#[derive(Debug)]
+pub(super) enum Held {
     /// A catalog install whose org has no store for it yet, called by a
     /// function that uses one (`install_gate::NOT_READY_CODE`).
     InstallNotReady,
+    /// An operator stopped the org's functions
+    /// (`oxy_feature_flags::PAUSE_APP_FUNCTIONS`, [`crate::kill_switch`]).
+    Paused,
+}
+
+/// The route's `error` name for [`Held::Paused`], a contract.
+pub(super) const PAUSED_CODE: &str = "FunctionsPaused";
+/// What a caller is told when its org's functions are stopped.
+pub(super) const PAUSED_MESSAGE: &str = "an Oxygen operator has paused this organization's \
+     functions; nothing ran. Try again later";
+
+impl Held {
+    fn code(&self) -> &'static str {
+        match self {
+            Self::InstallNotReady => install_gate::NOT_READY_CODE,
+            Self::Paused => PAUSED_CODE,
+        }
+    }
+
+    fn message(&self) -> &'static str {
+        match self {
+            Self::InstallNotReady => install_gate::NOT_READY_MESSAGE,
+            Self::Paused => PAUSED_MESSAGE,
+        }
+    }
+
+    /// The route's `503`. A paused org's also says when to come back: the
+    /// switch is an operator's, and a retry after it is off goes through.
+    fn into_response(self) -> Response {
+        let response = json_error(StatusCode::SERVICE_UNAVAILABLE, self.code(), self.message());
+        match self {
+            Self::Paused => crate::kill_switch::with_retry_after(response),
+            Self::InstallNotReady => response,
+        }
+    }
 }
 
 impl From<EnvironmentRefused> for PrepareError {
@@ -240,11 +283,7 @@ impl PrepareError {
                 oxy_custom_apps::catalog::CATALOG_INSTALL_CODE,
                 &install_gate::refused_message(function_name, power),
             ),
-            Self::InstallNotReady => json_error(
-                S::SERVICE_UNAVAILABLE,
-                install_gate::NOT_READY_CODE,
-                install_gate::NOT_READY_MESSAGE,
-            ),
+            Self::Held(held) => held.into_response(),
         }
     }
 
@@ -268,7 +307,7 @@ impl PrepareError {
             Self::BuildStore(e) => format!("build store fetch failed: {e}"),
             Self::ArtifactMissing(artifact_rel) => format!("artifact '{artifact_rel}' not found"),
             Self::CatalogInstall { power } => install_gate::refused_message(function_name, power),
-            Self::InstallNotReady => install_gate::NOT_READY_MESSAGE.to_string(),
+            Self::Held(held) => held.message().to_string(),
         }
     }
 }
@@ -282,6 +321,7 @@ pub(super) async fn admit(
     function_name: &str,
     door: Door<'_>,
 ) -> Result<Admitted, PrepareError> {
+    refuse_a_stopped_org(oxy_feature_flags::port(), app)?;
     // Only a route call reaches an install's build; a queued run of one
     // resolves none (`resolve_function_environment`).
     let builds_owner = match &door {
@@ -342,6 +382,20 @@ pub(super) async fn admit(
     })
 }
 
+/// The org's functions kill switch, read first: before any read of the
+/// app's environments or builds, so a stopped org costs no database work,
+/// and before the invocation row, so a refusal leaves none.
+fn refuse_a_stopped_org(
+    flags: &dyn oxy_shared::feature_flags::FeatureFlags,
+    app: &apps::Model,
+) -> Result<(), PrepareError> {
+    if crate::kill_switch::stops(flags, oxy_feature_flags::PAUSE_APP_FUNCTIONS, app.org_id) {
+        tracing::warn!(app = %app.id, org = %app.org_id, "function refused: the org's functions are paused");
+        return Err(PrepareError::Held(Held::Paused));
+    }
+    Ok(())
+}
+
 /// A catalog install's function that declares a power an install cannot have
 /// yet is refused here, before any invocation row (`install_gate`).
 fn refuse_what_an_install_lacks(
@@ -373,7 +427,7 @@ async fn refuse_an_install_not_ready(
         .await
         .map_err(|e| PrepareError::EnvironmentLookup(e.to_string()))?;
     match state.and_then(|row| StoreState::parse(&row.store)) {
-        Some(StoreState::NeedsStore) => Err(PrepareError::InstallNotReady),
+        Some(StoreState::NeedsStore) => Err(PrepareError::Held(Held::InstallNotReady)),
         _ => Ok(()),
     }
 }
@@ -679,3 +733,7 @@ fn persist_logs(finished: &Finished<'_>) -> Vec<LogLine> {
     );
     logs
 }
+
+#[cfg(test)]
+#[path = "pipeline/kill_switch_tests.rs"]
+mod kill_switch_tests;
