@@ -18,6 +18,19 @@
 //! about whether the identifier exists. **Revoke** is a timestamp; the row is
 //! the audit trail of which tablet a shift was signed in on.
 //!
+//! **Re-enrol** is for the same kiosk on a fresh install — an app reinstalled,
+//! a tablet wiped or swapped at the same counter. An org admin asks for a new
+//! one-time link for a device that is still live ([`reenrol_link`]); binding
+//! with it **rotates** the device secret in the same UPDATE that spends the
+//! link, so the cookie the old install held stops resolving at once, and the
+//! row — its id, name, place and the audit trail keyed on that id — carries on.
+//! Until the link is used the old cookie keeps working: issuing a link changes
+//! nothing on the counter, and an unused one expires in a day like any other.
+//! It is a louder act than replacing a lost link for a tablet that never
+//! arrived (its own route, its own audit name, a confirm in Settings → Crew),
+//! because whoever opens it takes the kiosk over from the tablet holding it.
+//! A revoked device is refused: bringing one back is enrolling it.
+//!
 //! # What this is not
 //!
 //! Not a second session. The device cookie says *where* a PIN may be entered;
@@ -32,7 +45,8 @@
 //! Secrets are hashed with SHA-256 — they are 256 random bits, so the slow hash
 //! the PIN needs (`oxy_authn::frontline::hash_pin`) would buy nothing here and
 //! would put an Argon2 pass on every roster read. The pure functions
-//! (`create`, `bind_with_token`, `revoke`, `bound_device`) take a database and
+//! (`create`, `bind_with_token`, `reissue_link`, `reenrol_link`, `revoke`,
+//! `bound_device`) take a database and
 //! are what `tests/platform/frontline_devices.rs` drives; the handlers are thin.
 
 use axum::Json;
@@ -261,9 +275,11 @@ pub enum DeviceError {
     NoSuchToken,
     #[error("no such device")]
     NotFound,
-    /// A new enrol link is only for a tablet that never arrived. A bound kiosk
-    /// moving to another tablet is revoke-and-enrol, so a link cannot quietly
-    /// re-point a device a shift is already signing in on.
+    /// `reissue_link` is only for a tablet that never arrived. A bound kiosk
+    /// gets a new link through [`reenrol_link`] instead — its own route, audit
+    /// name and confirm — so a lost-link reissue (or an app's host op, which
+    /// calls `reissue_link`) cannot quietly re-point a device a shift is
+    /// already signing in on.
     #[error("only a kiosk still waiting for its tablet can get a new link")]
     NotPending,
     /// A revoked row is the record of which tablet a shift was signed in on.
@@ -359,7 +375,17 @@ pub async fn create(
 /// Single use by construction: the token hash is cleared in the same UPDATE
 /// that sets the secret, and the UPDATE is filtered on the hash still being
 /// present, so two tablets opening the same link race on one row and exactly
-/// one of them binds.
+/// one of them binds. It is also filtered on the device still being
+/// unrevoked, so a revoke that lands between the read and the write wins.
+///
+/// The same call binds a **re-enrol** link ([`reenrol_link`]) on a device that
+/// is already bound: the new secret overwrites the old hash, so the previous
+/// install's cookie stops resolving in this UPDATE, and `bound_at` moves to
+/// now — it records the binding the kiosk is on, not its first one (the audit
+/// log and `created_at` keep the history). Nothing else on the row changes. A
+/// bound row only ever carries a token hash because an admin asked for a
+/// re-enrol link: `create` and `reissue_link` are the only other writers of
+/// the column, and both leave the row unbound.
 pub async fn bind_with_token(
     db: &DatabaseConnection,
     token: &str,
@@ -367,9 +393,7 @@ pub async fn bind_with_token(
     let hash = sha256_hex(token.trim());
     let now = Utc::now();
     let row = devices::Entity::find()
-        .filter(devices::Column::EnrolTokenHash.eq(&hash))
-        .filter(devices::Column::RevokedAt.is_null())
-        .filter(devices::Column::BoundAt.is_null())
+        .filter(live_link(&hash))
         .one(db)
         .await?
         .ok_or(DeviceError::NoSuchToken)?;
@@ -399,18 +423,42 @@ pub async fn bind_with_token(
             sea_orm::sea_query::Expr::value(Option::<chrono::DateTime<chrono::FixedOffset>>::None),
         )
         .filter(devices::Column::Id.eq(row.id))
-        .filter(devices::Column::EnrolTokenHash.eq(&hash))
+        .filter(live_link(&hash))
         .exec(db)
         .await?;
     if res.rows_affected != 1 {
         return Err(DeviceError::NoSuchToken);
     }
+    note_rebind(&row);
     let bound = devices::Entity::find_by_id(row.id)
         .one(db)
         .await?
         .ok_or(DeviceError::NotFound)?;
     let cookie_value = format!("{}.{secret}", bound.id);
     Ok((bound, cookie_value))
+}
+
+/// The rows a link with this token hash may still bind: the hash is on the row
+/// and the device is unrevoked. The bind's read and its UPDATE both filter on
+/// it, so a revoke or a second bind between them makes the UPDATE match nothing.
+fn live_link(hash: &str) -> sea_orm::Condition {
+    sea_orm::Condition::all()
+        .add(devices::Column::EnrolTokenHash.eq(hash))
+        .add(devices::Column::RevokedAt.is_null())
+}
+
+/// What the bind logs about `row` as it was read before the bind: a re-enrol
+/// when the device was already bound, so the rotation that just killed the old
+/// install's cookie is on record. Its own function to keep `bind_with_token`
+/// under the complexity limit (`bca.toml`).
+fn note_rebind(row: &devices::Model) {
+    if row.bound_at.is_some() {
+        info!(
+            device = %row.id,
+            org = %row.org_id,
+            "kiosk re-enrolled; the previous install's cookie no longer resolves"
+        );
+    }
 }
 
 /// Replace a lost or expired enrol link. The old token stops working in the
@@ -452,6 +500,63 @@ pub async fn reissue_link(
         .await?;
     if res.rows_affected != 1 {
         return Err(DeviceError::NotPending);
+    }
+    let fresh = devices::Entity::find_by_id(id)
+        .one(db)
+        .await?
+        .ok_or(DeviceError::NotFound)?;
+    Ok((fresh, token))
+}
+
+/// A one-time enrol link for a device that is **already live** — the same
+/// kiosk on a reinstalled app or a wiped tablet, which before this had to be
+/// enrolled as a new device and so split its history across two rows.
+///
+/// Issuing it changes nothing on the counter: the bound tablet's cookie keeps
+/// working until the link is **bound** ([`bind_with_token`]), and the bind is
+/// what rotates the secret. A second call replaces the first link (one hash
+/// column), and the deadline is the same [`ENROL_LINK_HOURS`] as any link.
+///
+/// Any unrevoked device of this org: a kiosk still waiting for its tablet gets
+/// a link here exactly as [`reissue_link`] would give it, so a client does not
+/// have to know which state the row is in. Revoked is [`DeviceError::Revoked`]
+/// — the cookie is dead and the row is history; bringing the tablet back is
+/// enrolling it. Another org's id is `NotFound`, the fence `revoke` puts up.
+///
+/// Filtered on the row still being this org's and unrevoked, so a revoke that
+/// lands between the read and the write wins and no link to a dead row is
+/// handed out.
+pub async fn reenrol_link(
+    db: &DatabaseConnection,
+    org_id: Uuid,
+    id: Uuid,
+) -> Result<(devices::Model, String), DeviceError> {
+    let row = devices::Entity::find_by_id(id)
+        .filter(devices::Column::OrgId.eq(org_id))
+        .one(db)
+        .await?
+        .ok_or(DeviceError::NotFound)?;
+    if row.revoked_at.is_some() {
+        return Err(DeviceError::Revoked);
+    }
+    let token = random_secret();
+    let expires = Utc::now() + Duration::hours(ENROL_LINK_HOURS);
+    let res = devices::Entity::update_many()
+        .col_expr(
+            devices::Column::EnrolTokenHash,
+            sea_orm::sea_query::Expr::value(sha256_hex(&token)),
+        )
+        .col_expr(
+            devices::Column::EnrolExpiresAt,
+            sea_orm::sea_query::Expr::value(expires),
+        )
+        .filter(devices::Column::Id.eq(id))
+        .filter(devices::Column::OrgId.eq(org_id))
+        .filter(devices::Column::RevokedAt.is_null())
+        .exec(db)
+        .await?;
+    if res.rows_affected != 1 {
+        return Err(DeviceError::Revoked);
     }
     let fresh = devices::Entity::find_by_id(id)
         .one(db)
@@ -664,16 +769,14 @@ fn dead_link_page() -> Response {
 }
 
 /// Look a token up WITHOUT spending it — what the confirm page needs to name
-/// the device. Same filters as the bind, so the page and the bind agree on
-/// which links are live.
+/// the device (and to say when it replaces a tablet already bound). Same
+/// filters as the bind, so the page and the bind agree on which links are live.
 pub async fn peek_token(
     db: &DatabaseConnection,
     token: &str,
 ) -> Result<devices::Model, DeviceError> {
     let row = devices::Entity::find()
-        .filter(devices::Column::EnrolTokenHash.eq(sha256_hex(token.trim())))
-        .filter(devices::Column::RevokedAt.is_null())
-        .filter(devices::Column::BoundAt.is_null())
+        .filter(live_link(&sha256_hex(token.trim())))
         .one(db)
         .await?
         .ok_or(DeviceError::NoSuchToken)?;
@@ -842,7 +945,12 @@ pub async fn bind_page(headers: HeaderMap, Query(q): Query<BindQuery>) -> Respon
     match peek_token(&db, &q.token).await {
         Ok(row) => {
             let account = super::frontline_kiosk_mode::signed_in_account(&headers).await;
-            confirm_page(&row.name, q.token.trim(), account.as_deref())
+            confirm_page(
+                &row.name,
+                q.token.trim(),
+                account.as_deref(),
+                row.bound_at.is_some(),
+            )
         }
         Err(DeviceError::NoSuchToken) => dead_link_page(),
         Err(e) => {
@@ -853,8 +961,20 @@ pub async fn bind_page(headers: HeaderMap, Query(q): Query<BindQuery>) -> Respon
 }
 
 /// "Enroll this tablet as *name*?" — with the stronger warning when `account`
-/// names who this browser is signed in as. Everything printed is escaped.
-fn confirm_page(name: &str, token: &str, account: Option<&str>) -> Response {
+/// names who this browser is signed in as, and a line saying the tablet now
+/// enrolled as *name* stops signing crew in when `replaces` (a re-enrol link).
+/// Everything printed is escaped.
+fn confirm_page(name: &str, token: &str, account: Option<&str>, replaces: bool) -> Response {
+    let replacing = if replaces {
+        format!(
+            "<p class=\"warn\" id=\"replaces-warning\">This replaces the tablet enrolled as \
+             \u{201c}{name}\u{201d} now. It stops signing crew in as soon as you enroll this \
+             one.</p>",
+            name = escape(name),
+        )
+    } else {
+        String::new()
+    };
     let (warning, button) = match account {
         Some(account) => (
             format!(
@@ -881,7 +1001,7 @@ fn confirm_page(name: &str, token: &str, account: Option<&str>) -> Response {
              <meta name=\"referrer\" content=\"no-referrer\">\
              <title>Enroll kiosk</title><style>{PAGE_CSS}</style>\
              <h1>Enroll this tablet as \u{201c}{name}\u{201d}?</h1>\
-             {warning}\
+             {replacing}{warning}\
              <form method=\"post\" action=\"/api/frontline/devices/bind\">\
              <input type=\"hidden\" name=\"token\" value=\"{token}\">\
              {button}</form>",
@@ -1302,7 +1422,7 @@ async fn place_name(db: &DatabaseConnection, org_id: Uuid, id: Option<Uuid>) -> 
 /// `POST /api/orgs/{org_id}/frontline/devices/{id}/enrol-link` — org admin.
 /// A new one-time link for a kiosk whose tablet never bound; the previous link
 /// dies. Answers the same body as create. 409 once the kiosk is bound or
-/// revoked.
+/// revoked — a bound kiosk's new link is `…/re-enrol` ([`reenrol_device`]).
 #[instrument(skip_all, fields(org = %org_id, device = %id))]
 pub async fn reissue_enrol_link(
     OrgAdminFor(_ctx, _): ManagesFrontlineDevices,
@@ -1329,6 +1449,46 @@ pub async fn reissue_enrol_link(
         Err(e) => {
             warn!(error = %e, "kiosk enrol link reissue failed");
             json_error(StatusCode::INTERNAL_SERVER_ERROR, "reissue failed")
+        }
+    }
+}
+
+/// `POST /api/orgs/{org_id}/frontline/devices/{id}/re-enrol` — org admin.
+/// A new one-time link for a kiosk that is already enrolled, for the same
+/// kiosk on a reinstalled app or a wiped tablet. Binding it rotates the
+/// device secret, so the old install's cookie stops working then; until it is
+/// used the tablet on the counter is untouched. The device keeps its id, name,
+/// place and history. Answers the same body as create. 404 for another org's
+/// device, 409 for a revoked one.
+///
+/// No host op calls this: an app's `ctx.frontline.devices.reissue` stays the
+/// lost-link reissue, pending kiosks only.
+#[instrument(skip_all, fields(org = %org_id, device = %id))]
+pub async fn reenrol_device(
+    OrgAdminFor(_ctx, _): ManagesFrontlineDevices,
+    actor: oxy_surface_core::audit::RequestActor,
+    Path((org_id, id)): Path<(Uuid, Uuid)>,
+    headers: HeaderMap,
+) -> Response {
+    let Ok(db) = establish_connection().await else {
+        return json_error(StatusCode::SERVICE_UNAVAILABLE, "database unavailable");
+    };
+    match reenrol_link(&db, org_id, id).await {
+        Ok((row, token)) => {
+            audit::record_best_effort(
+                &db,
+                audit::AuditEntry::for_request(&actor, "frontline.device.reenrol_link_issued")
+                    .org(org_id)
+                    .target("frontline_device", row.id.to_string(), row.name.clone()),
+            )
+            .await;
+            Json(CreatedDevice::new(row, &token, &headers)).into_response()
+        }
+        Err(DeviceError::NotFound) => json_error(StatusCode::NOT_FOUND, "no such device"),
+        Err(e @ DeviceError::Revoked) => json_error(StatusCode::CONFLICT, e.to_string()),
+        Err(e) => {
+            warn!(error = %e, "kiosk re-enrol link failed");
+            json_error(StatusCode::INTERNAL_SERVER_ERROR, "re-enrol failed")
         }
     }
 }
@@ -1475,301 +1635,5 @@ pub mod app_ops {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn digest_comparison_rejects_length_and_content_mismatches() {
-        let a = sha256_hex("secret");
-        assert!(digest_eq(&a, &sha256_hex("secret")));
-        assert!(!digest_eq(&a, &sha256_hex("secret2")));
-        assert!(!digest_eq(&a, &a[..10]));
-    }
-
-    #[test]
-    fn a_cookie_gated_response_is_marked_uncacheable() {
-        let mut r = Json(serde_json::json!({ "bound": false })).into_response();
-        no_store(&mut r);
-        assert_eq!(r.headers()[header::CACHE_CONTROL], "no-store, private");
-        assert_eq!(r.headers()[header::VARY], "Cookie");
-    }
-
-    #[test]
-    fn the_confirm_page_escapes_what_it_prints() {
-        assert_eq!(
-            escape("Front <counter> & \"bar\""),
-            "Front &lt;counter&gt; &amp; &quot;bar&quot;"
-        );
-    }
-
-    #[test]
-    fn the_enrol_link_is_minted_on_the_host_a_cli_arrived_on() {
-        let mut h = HeaderMap::new();
-        h.insert(header::HOST, HeaderValue::from_static("aip.dev.oxy.tech"));
-        h.insert("x-forwarded-proto", HeaderValue::from_static("https"));
-        assert_eq!(enrol_link_base(&h), "https://aip.dev.oxy.tech");
-        // A browser's Origin still wins, as everywhere else.
-        h.insert(
-            header::ORIGIN,
-            HeaderValue::from_static("https://app.oxygen-hq.com"),
-        );
-        assert_eq!(enrol_link_base(&h), "https://app.oxygen-hq.com");
-        // Nothing at all: the helper's fallback, unchanged.
-        assert_eq!(enrol_link_base(&HeaderMap::new()), "http://localhost:3000");
-    }
-
-    /// The default is thirty minutes, and it has to be a value the writers
-    /// would accept — a default outside its own bounds is one an admin can
-    /// never type back in, and `effective_idle_timeout` would hand it out while
-    /// `validate_idle_timeout` refused it.
-    #[test]
-    fn the_default_is_thirty_minutes_inside_its_own_bounds() {
-        assert_eq!(
-            DEFAULT_IDLE_TIMEOUT_SECONDS, 1800,
-            "the stores' agreed idle sign-out is 30 minutes"
-        );
-        assert_eq!(
-            validate_idle_timeout(Some(DEFAULT_IDLE_TIMEOUT_SECONDS)).unwrap(),
-            Some(DEFAULT_IDLE_TIMEOUT_SECONDS as i32),
-            "an admin must be able to ask for the default explicitly"
-        );
-        assert_eq!(
-            effective_idle_timeout(Some(DEFAULT_IDLE_TIMEOUT_SECONDS as i32)),
-            DEFAULT_IDLE_TIMEOUT_SECONDS,
-            "and a row holding it must read back as itself, not be clamped away"
-        );
-    }
-
-    /// NULL is the default, not "no timeout". Every kiosk enrolled before the
-    /// column existed reads as the default, which is what makes the column
-    /// nullable instead of a backfill.
-    #[test]
-    fn an_unset_idle_timeout_reads_as_the_default() {
-        assert_eq!(
-            effective_idle_timeout(None),
-            DEFAULT_IDLE_TIMEOUT_SECONDS,
-            "an unset column must not read as 'never sign out'"
-        );
-        assert_eq!(effective_idle_timeout(Some(900)), 900);
-        // A hand-written row cannot turn the timeout into ~4 billion seconds
-        // by wrapping, nor into something that signs a worker out mid-tap.
-        assert_eq!(
-            effective_idle_timeout(Some(-1)),
-            DEFAULT_IDLE_TIMEOUT_SECONDS
-        );
-        assert_eq!(
-            effective_idle_timeout(Some(1)),
-            DEFAULT_IDLE_TIMEOUT_SECONDS
-        );
-        // ...nor into one the shift session outlives.
-        assert_eq!(
-            effective_idle_timeout(Some(IDLE_TIMEOUT_MAX_SECONDS as i32 + 1)),
-            DEFAULT_IDLE_TIMEOUT_SECONDS
-        );
-        assert_eq!(
-            effective_idle_timeout(Some(IDLE_TIMEOUT_MAX_SECONDS as i32)),
-            IDLE_TIMEOUT_MAX_SECONDS
-        );
-    }
-
-    #[test]
-    fn an_idle_timeout_outside_the_usable_range_is_refused() {
-        // Omitted stays omitted: the row must not freeze a copy of today's
-        // default, or changing the default would leave old kiosks behind.
-        assert_eq!(validate_idle_timeout(None).unwrap(), None);
-        assert_eq!(validate_idle_timeout(Some(300)).unwrap(), Some(300));
-        assert_eq!(
-            validate_idle_timeout(Some(IDLE_TIMEOUT_MIN_SECONDS)).unwrap(),
-            Some(IDLE_TIMEOUT_MIN_SECONDS as i32)
-        );
-        assert_eq!(
-            validate_idle_timeout(Some(IDLE_TIMEOUT_MAX_SECONDS)).unwrap(),
-            Some(IDLE_TIMEOUT_MAX_SECONDS as i32)
-        );
-        // Zero is ambiguous ("instantly" or "never"), so it is refused rather
-        // than guessed at; past the shift length it could never fire.
-        for bad in [0, 1, IDLE_TIMEOUT_MAX_SECONDS + 1, u32::MAX] {
-            assert!(
-                matches!(
-                    validate_idle_timeout(Some(bad)),
-                    Err(DeviceError::BadIdleTimeout)
-                ),
-                "{bad} should not be storable"
-            );
-        }
-    }
-
-    /// The ceiling is the shift, not a second copy of twelve.
-    #[test]
-    fn the_idle_ceiling_tracks_the_shift_length() {
-        assert_eq!(
-            IDLE_TIMEOUT_MAX_SECONDS as i64,
-            super::super::frontline::SHIFT_HOURS * 3600
-        );
-    }
-
-    /// The PATCH body has to carry three states, not two.
-    ///
-    /// "Leave it alone", "put this tablet back on the platform default" and
-    /// "make it 900 seconds" are three different requests, and the middle one
-    /// is the whole reason a kiosk no longer has to be re-enrolled to change
-    /// its sign-out. A plain `Option` folds `null` into absent and quietly
-    /// deletes that request — which is why the field is a double option and
-    /// why this asserts on the wire form rather than on the struct.
-    #[test]
-    fn a_patch_body_tells_absent_from_null_from_a_number() {
-        let parse = |s: &str| {
-            serde_json::from_str::<UpdateDeviceRequest>(s)
-                .expect("a PATCH body")
-                .idle_timeout_seconds
-        };
-        assert_eq!(parse("{}"), None, "absent must leave the row alone");
-        assert_eq!(
-            parse(r#"{"idle_timeout_seconds":null}"#),
-            Some(None),
-            "null must be expressible, or nothing can go back to the default"
-        );
-        assert_eq!(parse(r#"{"idle_timeout_seconds":900}"#), Some(Some(900)));
-        // A body that only renames says nothing about the timeout.
-        assert_eq!(parse(r#"{"name":"Counter 1"}"#), None);
-    }
-
-    /// A number the wire type cannot hold never reaches the bounds check.
-    ///
-    /// `idle_timeout_seconds` is a `u32`, so `-1`, `1.5` and anything past
-    /// `u32::MAX` are refused inside axum's `Json` extractor: `422`, with
-    /// axum's own plain-text body rather than `{"error": …}`. The `400` and its
-    /// bounds sentence are for a whole number out of range. Pinned because the
-    /// route's docs (here, `types/frontline.ts`, `frontline-identity.md`) say
-    /// which is which.
-    #[tokio::test]
-    async fn a_timeout_the_wire_type_cannot_hold_is_the_extractors_422() {
-        use axum::extract::FromRequest;
-        for body in [
-            r#"{"idle_timeout_seconds":-1}"#,
-            r#"{"idle_timeout_seconds":1.5}"#,
-            r#"{"idle_timeout_seconds":4294967296}"#,
-        ] {
-            let req = axum::http::Request::builder()
-                .method("PATCH")
-                .header(header::CONTENT_TYPE, "application/json")
-                .body(axum::body::Body::from(body))
-                .expect("request");
-            let refused = Json::<UpdateDeviceRequest>::from_request(req, &())
-                .await
-                .expect_err("not a u32, so not a body");
-            assert_eq!(
-                refused.into_response().status(),
-                StatusCode::UNPROCESSABLE_ENTITY,
-                "{body}"
-            );
-        }
-    }
-
-    /// One name rule, shared by enrolment and rename — a rename that accepted
-    /// what enrolment refuses would leave a kiosk nobody can pick out of a list.
-    #[test]
-    fn a_kiosk_name_is_trimmed_and_never_blank() {
-        assert_eq!(validate_name("  Front counter  ").unwrap(), "Front counter");
-        for bad in ["", "   ", &"x".repeat(NAME_MAX_CHARS + 1)] {
-            assert!(matches!(validate_name(bad), Err(DeviceError::BadName)));
-        }
-        assert!(validate_name(&"x".repeat(NAME_MAX_CHARS)).is_ok());
-    }
-
-    #[test]
-    fn a_secret_is_long_and_never_repeats() {
-        let a = random_secret();
-        assert_eq!(a.len(), 64);
-        assert_ne!(a, random_secret());
-    }
-
-    fn org_row() -> organizations::Model {
-        let now = Utc::now().fixed_offset();
-        organizations::Model {
-            id: Uuid::new_v4(),
-            name: "Poke House".into(),
-            slug: "poke-house".into(),
-            logo: None,
-            logo_content_type: None,
-            created_at: now,
-            updated_at: now,
-        }
-    }
-
-    /// The kiosk is told its own id, so Settings → Crew can mark "This
-    /// browser" — and the rest of the body is what it always was.
-    #[test]
-    fn a_bound_kiosk_is_told_its_own_id() {
-        let device = BoundDevice {
-            id: Uuid::new_v4(),
-            org_id: Uuid::new_v4(),
-            name: "Front counter".into(),
-            return_to: None,
-            location_id: None,
-            idle_timeout_seconds: DEFAULT_IDLE_TIMEOUT_SECONDS,
-        };
-        let org = org_row();
-        let body = bound_status_json(&device, &org, None, None);
-        assert_eq!(body["id"], serde_json::json!(device.id));
-        assert_eq!(body["bound"], true);
-        assert_eq!(body["org"], "poke-house");
-        assert_eq!(body["device"], "Front counter");
-        assert_eq!(body["idleTimeoutSeconds"], DEFAULT_IDLE_TIMEOUT_SECONDS);
-    }
-
-    /// The kiosk is told whose session cookie it carries — null, not absent,
-    /// when none, so the web app can tell "signed out" from an older server.
-    #[test]
-    fn a_bound_kiosk_is_told_whose_session_its_cookie_carries() {
-        let device = BoundDevice {
-            id: Uuid::new_v4(),
-            org_id: Uuid::new_v4(),
-            name: "Front counter".into(),
-            return_to: None,
-            location_id: None,
-            idle_timeout_seconds: DEFAULT_IDLE_TIMEOUT_SECONDS,
-        };
-        let org = org_row();
-        let signed_in = bound_status_json(&device, &org, None, Some("user-a".into()));
-        assert_eq!(signed_in["sessionUserId"], "user-a");
-        let signed_out = bound_status_json(&device, &org, None, None);
-        assert!(signed_out.get("sessionUserId").is_some_and(|v| v.is_null()));
-    }
-
-    async fn page_text(resp: Response) -> String {
-        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
-            .await
-            .expect("page body");
-        String::from_utf8(bytes.to_vec()).expect("utf-8 page")
-    }
-
-    #[tokio::test]
-    async fn the_enrol_page_names_a_signed_in_account_and_asks_to_enroll_anyway() {
-        let resp = confirm_page("Front counter", "tok", Some("robert@<oxy>.tech"));
-        assert_eq!(resp.status(), StatusCode::OK);
-        assert_eq!(resp.headers()[header::CACHE_CONTROL], "no-store, private");
-        let page = page_text(resp).await;
-        assert!(
-            page.contains("signed in to Oxygen as robert@&lt;oxy&gt;.tech in this browser"),
-            "the account is named, escaped: {page}"
-        );
-        assert!(page.contains("every Oxygen app"), "{page}");
-        assert!(page.contains("Settings \u{2192} Crew"), "{page}");
-        assert!(page.contains("private window"), "{page}");
-        assert!(page.contains(">Enroll anyway</button>"), "{page}");
-        assert!(!page.contains("Enroll this tablet</button>"), "{page}");
-        // Still a confirm page: the bind is the form's POST, not this GET.
-        assert!(page.contains("method=\"post\""), "{page}");
-    }
-
-    #[tokio::test]
-    async fn the_enrol_page_without_an_account_is_the_plain_one() {
-        let page = page_text(confirm_page("Front <counter>", "t\"ok", None)).await;
-        assert!(page.contains("Front &lt;counter&gt;"), "{page}");
-        assert!(page.contains("value=\"t&quot;ok\""), "{page}");
-        assert!(page.contains(">Enroll this tablet</button>"), "{page}");
-        assert!(!page.contains("signed-in-warning"), "{page}");
-        assert!(!page.contains("Enroll anyway"), "{page}");
-    }
-}
+#[path = "frontline_devices_tests.rs"]
+mod tests;

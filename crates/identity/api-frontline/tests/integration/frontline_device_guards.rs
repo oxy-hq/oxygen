@@ -26,7 +26,7 @@ use axum::http::{Request, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::{patch, post};
-use oxy_api_frontline::frontline_devices::update_device;
+use oxy_api_frontline::frontline_devices::{reenrol_device, update_device};
 use oxy_api_frontline::frontline_kiosk_mode::leave_kiosk;
 use oxy_authz::OrgRole;
 use oxy_authz::org_context::OrgContext;
@@ -160,6 +160,48 @@ async fn an_owner_and_an_admin_may_take_a_tablet_out_of_kiosk_mode() {
             status,
             StatusCode::FORBIDDEN,
             "{role:?} must pass OrgAdmin on leave_kiosk, got {status}"
+        );
+    }
+}
+
+/// A re-enrol link as `role`. It takes a kiosk over from the tablet holding it,
+/// so it stands behind the same OrgAdmin door as enrolling and revoking.
+async fn reenrol_kiosk_as(role: OrgRole) -> StatusCode {
+    let org_id = Uuid::new_v4();
+    let router = Router::new()
+        .route(
+            "/orgs/{org_id}/frontline/devices/{id}/re-enrol",
+            post(reenrol_device),
+        )
+        .layer(middleware::from_fn(inject_org(org_id, role)))
+        .with_state(platform());
+    let req = Request::builder()
+        .method("POST")
+        .uri(format!(
+            "/orgs/{org_id}/frontline/devices/{DEVICE}/re-enrol"
+        ))
+        .body(Body::empty())
+        .unwrap();
+    router.oneshot(req).await.expect("oneshot").status()
+}
+
+#[tokio::test]
+async fn a_plain_member_cannot_re_enrol_a_kiosk() {
+    assert_eq!(
+        reenrol_kiosk_as(OrgRole::Member).await,
+        StatusCode::FORBIDDEN,
+        "a re-enrol link takes a kiosk over — an OrgAdmin act, like enrolling one"
+    );
+}
+
+#[tokio::test]
+async fn an_owner_and_an_admin_may_re_enrol_a_kiosk() {
+    for role in [OrgRole::Owner, OrgRole::Admin] {
+        let status = reenrol_kiosk_as(role.clone()).await;
+        assert_ne!(
+            status,
+            StatusCode::FORBIDDEN,
+            "{role:?} must pass OrgAdmin on reenrol_device, got {status}"
         );
     }
 }

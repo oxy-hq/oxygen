@@ -7,7 +7,8 @@ import {
   idleTimeoutLabel,
   idleTimeoutMinutesField,
   idleTimeoutPatch,
-  kioskState
+  kioskState,
+  reenrolPending
 } from "./frontline";
 
 const NOW = Date.parse("2026-09-07T12:00:00Z");
@@ -59,12 +60,30 @@ describe("kioskState", () => {
 
 describe("awaitingTablet", () => {
   it("is true only while some kiosk is still waiting", () => {
-    const bound = kiosk({ id: "k2", bound_at: new Date(NOW).toISOString() });
+    // A bind clears the link columns, so a bound row carries none.
+    const bound = kiosk({
+      id: "k2",
+      bound_at: new Date(NOW).toISOString(),
+      enrol_expires_at: null
+    });
     const revoked = kiosk({ id: "k3", revoked_at: new Date(NOW).toISOString() });
     const expired = kiosk({ id: "k4", enrol_expires_at: new Date(NOW - 1).toISOString() });
     expect(awaitingTablet([bound, revoked, expired], NOW)).toBe(false);
     expect(awaitingTablet([bound, kiosk()], NOW)).toBe(true);
     expect(awaitingTablet([], NOW)).toBe(false);
+  });
+
+  it("is true while a bound kiosk has a re-enrol link out, and only until it expires", () => {
+    const reenrolling = kiosk({ bound_at: new Date(NOW - HOUR).toISOString() });
+    expect(kioskState(reenrolling, NOW)).toBe("bound");
+    expect(reenrolPending(reenrolling, NOW)).toBe(true);
+    expect(awaitingTablet([reenrolling], NOW)).toBe(true);
+    const lapsed = kiosk({
+      bound_at: new Date(NOW - HOUR).toISOString(),
+      enrol_expires_at: new Date(NOW - 1).toISOString()
+    });
+    expect(reenrolPending(lapsed, NOW)).toBe(false);
+    expect(awaitingTablet([lapsed], NOW)).toBe(false);
   });
 });
 

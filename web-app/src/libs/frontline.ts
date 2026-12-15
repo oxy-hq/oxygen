@@ -17,12 +17,27 @@ export function kioskState(device: KioskDeviceRow, now = Date.now()): KioskState
 }
 
 /**
+ * True while a bound kiosk has a re-enrol link out: the tablet holding it still
+ * signs crew in, and a fresh install may take it over at any moment.
+ */
+export function reenrolPending(device: KioskDeviceRow, now = Date.now()): boolean {
+  return (
+    kioskState(device, now) === "bound" &&
+    !!device.enrol_expires_at &&
+    new Date(device.enrol_expires_at).getTime() > now
+  );
+}
+
+/**
  * True while some kiosk's enrol link is live and unspent — the window in
- * which a tablet may bind at any moment. The bind happens on that other
- * device, so nothing in the admin's browser would otherwise refetch.
+ * which a tablet may bind at any moment, a re-enrol link included. The bind
+ * happens on that other device, so nothing in the admin's browser would
+ * otherwise refetch.
  */
 export function awaitingTablet(devices: KioskDeviceRow[], now = Date.now()): boolean {
-  return devices.some((device) => kioskState(device, now) === "waiting");
+  return devices.some(
+    (device) => kioskState(device, now) === "waiting" || reenrolPending(device, now)
+  );
 }
 
 /**

@@ -4,6 +4,7 @@ export {
   useFrontlineDevices,
   useFrontlineWorkers,
   useLeaveKioskMode,
+  useReenrolDevice,
   useReissueEnrolLink,
   useResetWorkerPin,
   useRevokeDevice,

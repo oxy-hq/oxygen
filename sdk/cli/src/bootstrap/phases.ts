@@ -205,7 +205,7 @@ export const PHASES: readonly Phase[] = [
     title: "crew identities and the kiosks their PINs work on",
     surface: "tenant",
     automation: "manual",
-    how: "`POST /api/orgs/{org_id}/frontline/workers` enrols one; `PUT …/workers/{user_id}/apps` grants app access; `POST …/devices` registers a kiosk and returns the one-time enrol link a person opens ON the tablet (`GET`/`POST /api/frontline/devices/bind`), reissued by `POST …/devices/{id}/enrol-link`",
+    how: "`POST /api/orgs/{org_id}/frontline/workers` enrols one; `PUT …/workers/{user_id}/apps` grants app access; `POST …/devices` registers a kiosk and returns the one-time enrol link a person opens ON the tablet (`GET`/`POST /api/frontline/devices/bind`), reissued by `POST …/devices/{id}/enrol-link` (a tablet that never bound) or `POST …/devices/{id}/re-enrol` (a bound kiosk on a fresh install; the bind rotates its cookie)",
     who: "an org admin — so staff need an assume-role session",
     idempotent: "conflicts",
     wrong:

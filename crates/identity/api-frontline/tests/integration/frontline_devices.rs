@@ -9,7 +9,7 @@
 //! org is on the row rather than assumed.
 
 use axum::http::{HeaderMap, HeaderValue, header};
-use entity::{org_kiosk_devices, organizations, users};
+use entity::{locations, org_kiosk_devices, organizations, users};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
     QueryFilter, Statement, TransactionTrait,
@@ -19,7 +19,7 @@ use uuid::Uuid;
 use crate::common::{Schema, fresh_db};
 use oxy_api_frontline::frontline_devices::{
     DEFAULT_IDLE_TIMEOUT_SECONDS, DeviceError, DeviceUpdate, KIOSK_COOKIE_NAME, NewDevice,
-    bind_with_token, bound_device, create, reissue_link, revoke, update,
+    bind_with_token, bound_device, create, reenrol_link, reissue_link, revoke, update,
 };
 
 async fn seed_org(db: &DatabaseConnection) -> Uuid {
@@ -351,6 +351,197 @@ async fn a_new_enrol_link_kills_the_old_one_and_only_while_unbound() {
     assert!(matches!(
         reissue_link(&db, org, waiting.id).await,
         Err(DeviceError::NotPending)
+    ));
+}
+
+async fn seed_location(db: &DatabaseConnection, org: Uuid) -> Uuid {
+    let id = Uuid::new_v4();
+    let now = chrono::Utc::now().fixed_offset();
+    locations::ActiveModel {
+        id: ActiveValue::Set(id),
+        org_id: ActiveValue::Set(org),
+        name: ActiveValue::Set("Clovis".into()),
+        status: ActiveValue::Set("open".into()),
+        timezone: ActiveValue::Set("UTC".into()),
+        external_id: ActiveValue::Set(None),
+        parent_id: ActiveValue::Set(None),
+        kind: ActiveValue::Set(Some("store".into())),
+        created_at: ActiveValue::Set(now),
+        updated_at: ActiveValue::Set(now),
+        ..Default::default()
+    }
+    .insert(db)
+    .await
+    .expect("seed location");
+    id
+}
+
+/// The same kiosk on a fresh install: a reinstalled till, a wiped tablet.
+///
+/// Before re-enrol, a bound kiosk could get no new link (409), so the admin
+/// made a second device and the kiosk's history split across two rows. Now the
+/// row carries on — same id, name and place — and the bind is the moment the
+/// old install stops: its cookie resolves right up to the bind and never after.
+#[tokio::test]
+async fn a_live_kiosk_re_enrols_in_place_and_the_old_cookie_dies_at_the_bind() {
+    let (db, _url) = fresh_db(Schema::Central).await;
+    let org = seed_org(&db).await;
+    let other_org = seed_org(&db).await;
+    let place = seed_location(&db, org).await;
+
+    let (row, token) = create(
+        &db,
+        org,
+        NewDevice {
+            name: "Front till",
+            location_id: Some(place),
+            idle_timeout_seconds: Some(600),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("create");
+    let (first, old_cookie) = bind_with_token(&db, &token).await.expect("bind");
+    let first_bound_at = first.bound_at.expect("bound");
+
+    // The org filter is the fence: another org's admin gets nothing.
+    assert!(matches!(
+        reenrol_link(&db, other_org, row.id).await,
+        Err(DeviceError::NotFound)
+    ));
+
+    // Issuing a link changes nothing on the counter: the old install still
+    // signs crew in, and the lost-link reissue still refuses a bound kiosk.
+    let (issued, superseded) = reenrol_link(&db, org, row.id).await.expect("re-enrol link");
+    assert!(issued.enrol_token_hash.is_some() && issued.bound_at.is_some());
+    assert!(
+        issued
+            .enrol_expires_at
+            .is_some_and(|t| t > chrono::Utc::now() + chrono::Duration::hours(23)),
+        "a re-enrol link gets the same full day as any link"
+    );
+    assert!(
+        bound_device(&db, &with_cookie(&old_cookie))
+            .await
+            .expect("lookup")
+            .is_some(),
+        "an outstanding link must not switch the tablet off"
+    );
+    assert!(matches!(
+        reissue_link(&db, org, row.id).await,
+        Err(DeviceError::NotPending)
+    ));
+
+    // A second link kills the first, as with every link.
+    let (_, latest) = reenrol_link(&db, org, row.id).await.expect("again");
+    assert!(matches!(
+        bind_with_token(&db, &superseded).await,
+        Err(DeviceError::NoSuchToken)
+    ));
+    assert!(
+        bound_device(&db, &with_cookie(&old_cookie))
+            .await
+            .expect("lookup")
+            .is_some(),
+        "a dead link binds nothing and rotates nothing"
+    );
+
+    // The bind: the new install resolves, the old one stops at once.
+    let (rebound, new_cookie) = bind_with_token(&db, &latest).await.expect("re-bind");
+    assert_ne!(new_cookie, old_cookie);
+    assert!(
+        bound_device(&db, &with_cookie(&old_cookie))
+            .await
+            .expect("lookup")
+            .is_none(),
+        "the old install's cookie must stop resolving at the bind"
+    );
+    let device = bound_device(&db, &with_cookie(&new_cookie))
+        .await
+        .expect("lookup")
+        .expect("the new install resolves");
+    // Same kiosk: id, org, name, place, sign-out, created — all carried on.
+    assert_eq!(device.id, row.id);
+    assert_eq!(device.org_id, org);
+    assert_eq!(device.name, "Front till");
+    assert_eq!(device.location_id, Some(place));
+    assert_eq!(device.idle_timeout_seconds, 600);
+    assert_eq!(rebound.created_at, row.created_at);
+    assert!(rebound.enrol_token_hash.is_none() && rebound.enrol_expires_at.is_none());
+    assert!(
+        rebound.bound_at.is_some_and(|t| t >= first_bound_at),
+        "bound_at records the binding the kiosk is on now"
+    );
+    let rows = org_kiosk_devices::Entity::find()
+        .filter(org_kiosk_devices::Column::OrgId.eq(org))
+        .all(&db)
+        .await
+        .expect("rows");
+    assert_eq!(rows.len(), 1, "re-enrolling makes no second device");
+
+    // Single use, here too.
+    assert!(matches!(
+        bind_with_token(&db, &latest).await,
+        Err(DeviceError::NoSuchToken)
+    ));
+
+    // A kiosk still waiting for its tablet gets a link here just as the
+    // lost-link reissue would give it.
+    let (waiting, lost) = create(
+        &db,
+        org,
+        NewDevice {
+            name: "Drive-thru",
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("create");
+    let (_, fresh) = reenrol_link(&db, org, waiting.id).await.expect("pending");
+    assert!(matches!(
+        bind_with_token(&db, &lost).await,
+        Err(DeviceError::NoSuchToken)
+    ));
+    bind_with_token(&db, &fresh).await.expect("binds");
+}
+
+/// A revoked kiosk is history, not a kiosk to bring back with a link — at
+/// issue, and also when the revoke lands after the link went out.
+#[tokio::test]
+async fn a_revoked_kiosk_cannot_be_re_enrolled_even_with_a_link_already_out() {
+    let (db, _url) = fresh_db(Schema::Central).await;
+    let org = seed_org(&db).await;
+
+    let (row, token) = create(
+        &db,
+        org,
+        NewDevice {
+            name: "Front till",
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("create");
+    let (_, old_cookie) = bind_with_token(&db, &token).await.expect("bind");
+
+    // A link goes out, then the tablet is reported stolen and revoked.
+    let (_, link) = reenrol_link(&db, org, row.id).await.expect("link");
+    assert!(revoke(&db, org, row.id).await.expect("revoke"));
+    assert!(matches!(
+        bind_with_token(&db, &link).await,
+        Err(DeviceError::NoSuchToken)
+    ));
+    assert!(
+        bound_device(&db, &with_cookie(&old_cookie))
+            .await
+            .expect("lookup")
+            .is_none()
+    );
+
+    // And no new link for it.
+    assert!(matches!(
+        reenrol_link(&db, org, row.id).await,
+        Err(DeviceError::Revoked)
     ));
 }
 

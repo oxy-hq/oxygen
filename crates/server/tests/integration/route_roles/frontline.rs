@@ -52,6 +52,10 @@ fn changing_a_kiosk_stays_on_the_fleet_like_the_rest_of_them() {
             "POST",
             format!("/api/orgs/{ORG}/frontline/devices/{DEVICE}/enrol-link"),
         ),
+        (
+            "POST",
+            format!("/api/orgs/{ORG}/frontline/devices/{DEVICE}/re-enrol"),
+        ),
         // Leaving kiosk mode from the tablet: a manager freeing a stuck phone
         // must not need the singleton to be up.
         ("POST", format!("/api/orgs/{ORG}/frontline/device/leave")),

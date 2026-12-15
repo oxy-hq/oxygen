@@ -94,6 +94,14 @@ fn requests(mine: &Persona) -> Vec<Req> {
             ),
             None,
         ),
+        // A bound kiosk of the persona's own, re-enrolled before the DELETE
+        // below revokes it (a revoked one would answer 409, not 200).
+        (
+            "POST device re-enrol",
+            "POST",
+            format!("{base}/devices/{device}/re-enrol"),
+            None,
+        ),
         (
             "DELETE device",
             "DELETE",

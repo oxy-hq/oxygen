@@ -3,7 +3,9 @@
 //! Two lifetimes in one row. Before binding, `enrol_token_hash` and
 //! `enrol_expires_at` hold a one-time link an org admin hands to the tablet;
 //! after, `secret_hash` holds the long-lived credential the browser carries in
-//! the `oxy_kiosk` cookie and the token columns are NULL. `revoked_at` is how a
+//! the `oxy_kiosk` cookie and the token columns are NULL — until an admin asks
+//! for a re-enrol link, which puts a token on a bound row; binding it replaces
+//! `secret_hash` and clears the token again. `revoked_at` is how a
 //! lost tablet is switched off; the row stays, because which kiosk a shift was
 //! signed in on is part of the audit trail. See the migration and
 //! `internal-docs/frontline-identity.md`.
@@ -23,7 +25,8 @@ pub struct Model {
     /// The app this kiosk was enrolled for, if the admin named one. The login
     /// page sends a signed-in worker here when no `return_to` was given.
     pub return_to: Option<String>,
-    /// SHA-256 of the one-time enrol token; NULL once bound or never issued.
+    /// SHA-256 of the one-time enrol token; NULL once bound or never issued,
+    /// and set on a bound row only while a re-enrol link is outstanding.
     pub enrol_token_hash: Option<String>,
     pub enrol_expires_at: Option<DateTimeWithTimeZone>,
     /// SHA-256 of the device secret the cookie carries; NULL until bound.

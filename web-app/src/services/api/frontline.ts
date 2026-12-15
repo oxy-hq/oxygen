@@ -141,6 +141,23 @@ export class FrontlineService {
   }
 
   /**
+   * A new one-time link for a kiosk that is already enrolled — the same kiosk
+   * on a reinstalled app or a wiped tablet. The tablet holding it keeps working
+   * until the link is used; binding it rotates the kiosk's cookie, so the old
+   * install stops at once. The row keeps its id, name and place. Same body as
+   * `createDevice`. 409 for a revoked kiosk.
+   */
+  static async reenrolDevice(
+    orgId: string,
+    deviceId: KioskDeviceRow["id"]
+  ): Promise<CreatedKioskDevice> {
+    const response = await apiClient.post<CreatedKioskDevice>(
+      `/orgs/${orgId}/frontline/devices/${deviceId}/re-enrol`
+    );
+    return response.data;
+  }
+
+  /**
    * Changes an enrolled kiosk in place — the tablet keeps its cookie, so this
    * is the alternative to revoke-and-enrol for a wrong number.
    *

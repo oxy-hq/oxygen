@@ -142,11 +142,19 @@ fn org_frontline_routes() -> Router<oxy_access::PlatformDatabase> {
             axum::routing::delete(frontline_devices::revoke_device)
                 .patch(frontline_devices::update_device),
         )
-        // A lost or expired link for a tablet that never bound. Unbound only:
-        // moving a bound kiosk is revoke-and-enrol, not a quiet re-point.
+        // A lost or expired link for a tablet that never bound. Unbound only,
+        // so a lost-link reissue can never quietly re-point a bound kiosk.
         .route(
             "/devices/{id}/enrol-link",
             post(frontline_devices::reissue_enrol_link),
+        )
+        // The same kiosk on a fresh install: a new link for a live device,
+        // whose bind rotates the secret and kills the old install's cookie.
+        // Its own route (and audit name), because it takes a kiosk over from
+        // the tablet holding it.
+        .route(
+            "/devices/{id}/re-enrol",
+            post(frontline_devices::reenrol_device),
         )
         // "Leave kiosk mode", from the tablet itself: revokes the kiosk the
         // request's own `oxy_kiosk` cookie names and clears that cookie. No
@@ -221,6 +229,11 @@ pub fn route_roles() -> &'static [RouteRoleDecl] {
         RouteRoleDecl {
             method: "*",
             path: "/orgs/{org_id}/frontline/devices/{id}/enrol-link",
+            role: FLEET,
+        },
+        RouteRoleDecl {
+            method: "*",
+            path: "/orgs/{org_id}/frontline/devices/{id}/re-enrol",
             role: FLEET,
         },
         RouteRoleDecl {

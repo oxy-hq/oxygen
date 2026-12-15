@@ -99,6 +99,12 @@ export const useReissueEnrolLink = () =>
     FrontlineService.reissueEnrolLink(vars.orgId, vars.deviceId)
   );
 
+/** The re-enrol link for a bound kiosk; like the others, shown once and not cached. */
+export const useReenrolDevice = () =>
+  useDeviceMutation((vars: { orgId: string; deviceId: string }) =>
+    FrontlineService.reenrolDevice(vars.orgId, vars.deviceId)
+  );
+
 /**
  * Change a kiosk that is already on a counter. Invalidates the device list like
  * its siblings, so the row an admin just edited re-reads from the server rather

@@ -43,7 +43,8 @@ export function EnrolLinkDialog({
           <DialogTitle>Enroll {device?.name}</DialogTitle>
           <DialogDescription>
             Scan this code with the tablet, or open the link on it. It works once, for 24 hours.
-            Lost it? Make a new link from the kiosk's row.
+            Lost it? Make a new link from the kiosk's row. A re-enroll link replaces the tablet
+            holding the kiosk once it is used.
           </DialogDescription>
         </DialogHeader>
         {/* Rendered locally: the URL carries the enrol token, so it never goes to a QR service.
