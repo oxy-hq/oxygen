@@ -42,5 +42,6 @@ pub fn host_of(state: &crate::app_state::AppState) -> RuntimeHost {
         local_duckdb: state.local_duckdb,
         feature_flags: state.feature_flags,
         metric_usage: state.metric_usage,
+        llm_call_gate: crate::llm_call_gate::PgLlmCallGate::process_pool(),
     })
 }

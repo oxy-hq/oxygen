@@ -368,6 +368,7 @@ mod tests {
                     local_duckdb,
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
+                    llm_call_gate: crate::open_llm_gate::gate(),
                 }),
                 crate::workspace_ports::tenancy_membership(),
             ),
@@ -607,6 +608,9 @@ mod no_compiles;
 #[cfg(test)]
 #[path = "../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[cfg(test)]
+#[path = "../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
 #[cfg(test)]
 #[path = "../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

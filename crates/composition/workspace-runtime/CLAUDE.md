@@ -94,7 +94,10 @@ resolver (`oxy_compile::CompiledRevisions`, which `oxy-surface-core`'s
 `compiled_reader` implements and `AppState::compiled_revisions` carries) and
 the Airhouse pool's `PoolCeiling` (from `BootConfig`), and since depth G5b the
 workspace opener (`oxy_config::workspace_source::WorkspaceOpener`) and the
-local-directory DuckDB pool (`agentic_connector::LocalDuckDb`). It is built
+local-directory DuckDB pool (`agentic_connector::LocalDuckDb`), and since G3 the
+model-call gate (`agentic_core::llm::LlmCallGate`) every run's clients pass
+(`ProjectHost::llm_call_gate`; `oxy-server`'s `PgLlmCallGate`, and the
+`open_llm_gate` harness in tests). It is built
 from one [`RuntimeHostParts`](src/runtime_host.rs), every field required.
 Every connect takes `connector::ConnectPorts` (the ceiling and the pool) as a
 required value; a surface with no host reads the ceiling from

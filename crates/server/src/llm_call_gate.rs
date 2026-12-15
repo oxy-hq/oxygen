@@ -13,7 +13,7 @@
 //! | --- | --- | --- |
 //! | An app's function (`ctx.llm.complete`) | the org's kill switch, then the app's pause switch (`apps.llm_paused`); a read that fails refuses | `app_llm_usage_daily` |
 //! | A platform surface (`world_model_proxy`) | the org's kill switch; a workspace read that fails admits | `workspace_llm_usage_daily` |
-//! | An agent run | as a surface | nothing: the run's own `llm_end` events are its record |
+//! | An agent run (every client a run builds, through `RuntimeHost`) | as a surface | nothing: the run's own `llm_end` events are its record |
 //!
 //! The org's kill switch is `oxy_feature_flags::PAUSE_LLM_CALLS`, read for the
 //! org of the app or the caller's workspace: an operator stops an org's model

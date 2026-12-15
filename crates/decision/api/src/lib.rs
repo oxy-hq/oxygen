@@ -365,6 +365,9 @@ mod no_monitoring;
 #[path = "../tests/integration/no_runtime.rs"]
 mod no_runtime;
 #[cfg(test)]
+#[path = "../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
+#[cfg(test)]
 #[path = "../../../server/src/workspace_ports.rs"]
 #[allow(dead_code)]
 mod workspace_ports;

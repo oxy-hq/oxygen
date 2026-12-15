@@ -518,6 +518,7 @@ async fn with_no_model_the_two_rows_are_skipped_and_say_so() {
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
+                    llm_call_gate: crate::open_llm_gate::gate(),
                 },
             ),
         ),

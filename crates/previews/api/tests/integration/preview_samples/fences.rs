@@ -101,6 +101,7 @@ async fn an_app_scoped_rotator_registered_behind_the_save_never_runs() {
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
+                    llm_call_gate: crate::open_llm_gate::gate(),
                 },
             ),
         ),

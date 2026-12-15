@@ -32,6 +32,8 @@ mod app_environments;
 mod no_compiles;
 #[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
 #[path = "../../../../tooling/test-utils/harness/custom_apps/staging_homes_fixture.rs"]
 mod staging_homes_fixture;
 #[path = "../../../../server/src/workspace_ports.rs"]
@@ -83,6 +85,7 @@ pub(crate) fn query_executor()
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
+                    llm_call_gate: crate::open_llm_gate::gate(),
                 },
             ),
             agentic_pipeline::drivers::PipelineDrivers::detached().airway,

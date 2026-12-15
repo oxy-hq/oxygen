@@ -156,6 +156,8 @@ pub(super) enum Held {
     /// An operator stopped the org's functions
     /// (`oxy_feature_flags::PAUSE_APP_FUNCTIONS`, [`crate::kill_switch`]).
     Paused,
+    /// An operator stopped this app's functions (`apps.functions_paused`).
+    AppPaused,
 }
 
 /// The route's `error` name for [`Held::Paused`], a contract.
@@ -163,12 +165,16 @@ pub(super) const PAUSED_CODE: &str = "FunctionsPaused";
 /// What a caller is told when its org's functions are stopped.
 pub(super) const PAUSED_MESSAGE: &str = "an Oxygen operator has paused this organization's \
      functions; nothing ran. Try again later";
+/// What a caller is told when the app's own functions are stopped. The same
+/// `error` name as the org's: a caller handles both the same way.
+pub(super) const APP_PAUSED_MESSAGE: &str = "an Oxygen operator has paused this app's \
+     functions; nothing ran. Try again later";
 
 impl Held {
     fn code(&self) -> &'static str {
         match self {
             Self::InstallNotReady => install_gate::NOT_READY_CODE,
-            Self::Paused => PAUSED_CODE,
+            Self::Paused | Self::AppPaused => PAUSED_CODE,
         }
     }
 
@@ -176,15 +182,17 @@ impl Held {
         match self {
             Self::InstallNotReady => install_gate::NOT_READY_MESSAGE,
             Self::Paused => PAUSED_MESSAGE,
+            Self::AppPaused => APP_PAUSED_MESSAGE,
         }
     }
 
-    /// The route's `503`. A paused org's also says when to come back: the
-    /// switch is an operator's, and a retry after it is off goes through.
+    /// The route's `503`. A paused org's or app's also says when to come
+    /// back: the switch is an operator's, and a retry after it is off goes
+    /// through.
     fn into_response(self) -> Response {
         let response = json_error(StatusCode::SERVICE_UNAVAILABLE, self.code(), self.message());
         match self {
-            Self::Paused => crate::kill_switch::with_retry_after(response),
+            Self::Paused | Self::AppPaused => crate::kill_switch::with_retry_after(response),
             Self::InstallNotReady => response,
         }
     }
@@ -322,6 +330,7 @@ pub(super) async fn admit(
     door: Door<'_>,
 ) -> Result<Admitted, PrepareError> {
     refuse_a_stopped_org(oxy_feature_flags::port(), app)?;
+    refuse_a_paused_app(app)?;
     // Only a route call reaches an install's build; a queued run of one
     // resolves none (`resolve_function_environment`).
     let builds_owner = match &door {
@@ -392,6 +401,19 @@ fn refuse_a_stopped_org(
     if crate::kill_switch::stops(flags, oxy_feature_flags::PAUSE_APP_FUNCTIONS, app.org_id) {
         tracing::warn!(app = %app.id, org = %app.org_id, "function refused: the org's functions are paused");
         return Err(PrepareError::Held(Held::Paused));
+    }
+    Ok(())
+}
+
+/// The app's own functions switch (`apps.functions_paused`), read from the
+/// row the caller resolved, so it costs nothing. A route call's row may come
+/// from the resolution cache, so another replica sees a change within its
+/// TTL (`CACHE_TTL`, 60 s, the `Retry-After` the refusal asks for); a queued
+/// run's row is read fresh.
+fn refuse_a_paused_app(app: &apps::Model) -> Result<(), PrepareError> {
+    if app.functions_paused {
+        tracing::warn!(app = %app.id, org = %app.org_id, "function refused: the app's functions are paused");
+        return Err(PrepareError::Held(Held::AppPaused));
     }
     Ok(())
 }

@@ -40,6 +40,8 @@ mod simulation_routes;
 mod no_compiles;
 #[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
 #[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
@@ -70,6 +72,7 @@ fn experiment_ports() -> oxy_api_experiment::ports::ExperimentPorts {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             metric_usage: crate::workspace_ports::metric_usage(),
+            llm_call_gate: crate::open_llm_gate::gate(),
         },
     );
     oxy_api_experiment::ports::ExperimentPorts {

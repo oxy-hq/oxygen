@@ -25,6 +25,8 @@ mod workspace_repository_columns;
 mod no_compiles;
 #[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
 #[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]

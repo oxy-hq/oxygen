@@ -7,8 +7,8 @@ use std::sync::Arc;
 
 use agentic_core::events::{DomainEvents, EventStream};
 use agentic_core::llm::{
-    ClientSpec, GenAiContext, InitialMessages, LlmChat, LlmClientFactory, LlmError, LlmOutput,
-    LlmVendor, ToolExecutor, ToolLoopConfig,
+    ClientSpec, GenAiContext, InitialMessages, LlmCallGate, LlmCaller, LlmChat, LlmClientFactory,
+    LlmError, LlmOutput, LlmVendor, ToolExecutor, ToolLoopConfig,
 };
 use agentic_core::tools::ToolDef;
 use serde_json::Value;
@@ -52,12 +52,38 @@ impl<Ev: DomainEvents> LlmChat<Ev> for LlmClient {
 
 /// Builds an [`LlmClient`] over the provider a [`ClientSpec`] names: the
 /// kernel `LlmClientFactory` port's one adapter.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ProviderClientFactory;
+///
+/// [`ProviderClientFactory::gated`] puts every client it builds behind a call
+/// gate, as one caller ([`LlmClient::with_call_gate`]): how an agent run's
+/// clients answer to the org's kill switch. [`Default`] builds ungated
+/// clients, for a caller with no gate to hand (a test, the CLI).
+#[derive(Clone, Default)]
+pub struct ProviderClientFactory {
+    gate: Option<(Arc<dyn LlmCallGate>, LlmCaller)>,
+}
+
+impl ProviderClientFactory {
+    /// A factory whose clients ask `gate` before each provider request, as
+    /// `caller`.
+    pub fn gated(gate: Arc<dyn LlmCallGate>, caller: LlmCaller) -> Self {
+        Self {
+            gate: Some((gate, caller)),
+        }
+    }
+
+    /// The client for `spec`, behind this factory's gate when it has one.
+    pub fn client(&self, spec: &ClientSpec) -> LlmClient {
+        let client = client_for_spec(spec);
+        match &self.gate {
+            Some((gate, caller)) => client.with_call_gate(gate.clone(), caller.clone()),
+            None => client,
+        }
+    }
+}
 
 impl<Ev: DomainEvents> LlmClientFactory<Ev> for ProviderClientFactory {
     fn build(&self, spec: &ClientSpec) -> Arc<dyn LlmChat<Ev>> {
-        Arc::new(client_for_spec(spec))
+        Arc::new(self.client(spec))
     }
 }
 

@@ -217,6 +217,7 @@ mod example_app_serving;
 mod function_env_rotation;
 mod function_failure_alerts;
 mod function_read_plane_host;
+mod functions_access_admin;
 mod home_preferences;
 mod insights_ai_asking;
 mod invocation_queries;
@@ -327,6 +328,8 @@ mod publishing;
 mod no_compiles;
 #[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
 #[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]

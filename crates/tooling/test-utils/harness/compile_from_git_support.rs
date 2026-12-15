@@ -166,6 +166,7 @@ pub(crate) async fn bound_platform(
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             metric_usage: crate::workspace_ports::metric_usage(),
+            llm_call_gate: crate::open_llm_gate::gate(),
         },
     );
     let ctx = OxyProjectContext::new(manager, &host).with_db(Arc::new(db.clone()));

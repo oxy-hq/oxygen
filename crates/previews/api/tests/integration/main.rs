@@ -65,6 +65,7 @@ pub(crate) fn harness_run_resolver(
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
+                    llm_call_gate: crate::open_llm_gate::gate(),
                 },
             ),
         ),
@@ -111,6 +112,8 @@ mod compile_dispatcher;
 
 #[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
 #[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]
@@ -177,6 +180,7 @@ fn runtime_host() -> oxy_workspace_runtime::runtime_host::RuntimeHost {
             local_duckdb: workspace_ports::local_duckdb(),
             feature_flags: workspace_ports::feature_flags(),
             metric_usage: workspace_ports::metric_usage(),
+            llm_call_gate: crate::open_llm_gate::gate(),
         },
     )
 }

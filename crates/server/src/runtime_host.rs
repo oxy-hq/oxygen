@@ -112,6 +112,7 @@ pub fn runtime_host() -> RuntimeHost {
         local_duckdb: crate::workspace_ports::local_duckdb(),
         feature_flags: crate::workspace_ports::feature_flags(),
         metric_usage: crate::workspace_ports::metric_usage(),
+        llm_call_gate: crate::llm_call_gate::PgLlmCallGate::process_pool(),
     })
 }
 

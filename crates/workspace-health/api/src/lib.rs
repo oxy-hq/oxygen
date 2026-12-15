@@ -172,6 +172,9 @@ mod no_compiles;
 #[path = "../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
 #[cfg(test)]
+#[path = "../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
+#[cfg(test)]
 #[path = "../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.
 #[allow(dead_code)]

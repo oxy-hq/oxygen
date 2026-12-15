@@ -1,5 +1,5 @@
-//! The functions kill switch at the admission stage: a stopped org is refused
-//! before anything is read, and each door renders the refusal in its own
+//! The functions kill switches at the admission stage: a stopped org, or an
+//! app whose own functions are paused, is refused before anything is read, and each door renders the refusal in its own
 //! contract (a `503` with `Retry-After` on the route, a message on the queue).
 
 use axum::http::{StatusCode, header};
@@ -7,7 +7,7 @@ use entity::apps;
 use oxy_feature_flags::{PAUSE_APP_FUNCTIONS, PAUSE_APP_WEBHOOKS};
 use uuid::Uuid;
 
-use super::{Held, PAUSED_CODE, PrepareError, refuse_a_stopped_org};
+use super::{Held, PAUSED_CODE, PrepareError, refuse_a_paused_app, refuse_a_stopped_org};
 use crate::kill_switch::{RETRY_AFTER_SECS, fake::Stopped};
 
 fn app_of(org_id: Uuid) -> apps::Model {
@@ -74,4 +74,32 @@ async fn the_route_answers_503_with_retry_after_and_a_stable_name() {
 fn the_queue_records_why_the_run_did_not_happen() {
     let message = PrepareError::Held(Held::Paused).into_message("f");
     assert!(message.contains("paused"), "{message}");
+}
+
+#[test]
+fn a_paused_app_is_refused_and_an_unpaused_one_admitted() {
+    let mut app = app_of(Uuid::new_v4());
+    assert!(refuse_a_paused_app(&app).is_ok());
+    app.functions_paused = true;
+    assert!(matches!(
+        refuse_a_paused_app(&app),
+        Err(PrepareError::Held(Held::AppPaused))
+    ));
+}
+
+#[tokio::test]
+async fn a_paused_app_answers_like_a_paused_org_but_names_the_app() {
+    let response = PrepareError::Held(Held::AppPaused).into_response("f");
+    assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert_eq!(
+        response.headers().get(header::RETRY_AFTER).unwrap(),
+        &RETRY_AFTER_SECS.to_string()
+    );
+    let body = axum::body::to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(body["error"], PAUSED_CODE);
+    let message = PrepareError::Held(Held::AppPaused).into_message("f");
+    assert!(message.contains("this app's functions"), "{message}");
 }

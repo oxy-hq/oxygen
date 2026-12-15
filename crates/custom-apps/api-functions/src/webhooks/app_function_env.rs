@@ -126,7 +126,7 @@ async fn resolve_endpoint(
     let app = resolve_app(db, org_slug, app_slug)
         .await
         .ok_or_else(no_such_webhook)?;
-    super::refuse_a_stopped_org(oxy_feature_flags::port(), &app)?;
+    super::refuse_while_paused(oxy_feature_flags::port(), &app)?;
     if !is_open(db, &app, &environment).await {
         return Err(no_such_webhook());
     }

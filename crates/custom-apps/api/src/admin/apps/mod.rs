@@ -21,6 +21,7 @@ pub mod catalog;
 pub mod catalog_console;
 mod dto;
 pub mod fleet_health;
+pub mod functions_access;
 pub mod handlers;
 /// The list rows' `availability` field: the per-app availability reading, in one read.
 pub mod list_availability;
@@ -153,6 +154,13 @@ fn core_routes() -> Router<CustomAppsState> {
         .route(
             "/{id}/llm-access",
             axum::routing::put(llm_usage::set_llm_access),
+        )
+        // The switch that stops the app's functions and its webhook intake
+        // (G3), the per-app twin of the org's kill switch. Postgres alone —
+        // FleetOk.
+        .route(
+            "/{id}/functions-access",
+            get(functions_access::get_functions_access).put(functions_access::set_functions_access),
         )
         // Who may open the app. Staff-gated twin of the org's own
         // `/organizations/{id}/apps/{id}/access` — the org route needs an

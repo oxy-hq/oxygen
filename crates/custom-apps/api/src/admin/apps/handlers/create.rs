@@ -219,6 +219,7 @@ fn new_app_model(req: CreateAppRequest, slug: String, org_slug: &str) -> apps::A
         require_second_person_to_promote: sea_orm::ActiveValue::NotSet,
         promotion_checks: sea_orm::ActiveValue::NotSet,
         llm_paused: sea_orm::ActiveValue::NotSet,
+        functions_paused: sea_orm::ActiveValue::NotSet,
         id: ActiveValue::Set(Uuid::new_v4()),
         slug: ActiveValue::Set(slug),
         name: ActiveValue::Set(req.name),

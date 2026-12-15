@@ -55,6 +55,7 @@ fn production_resolver(db: &DatabaseConnection) -> Arc<dyn RunPlatformResolver> 
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             metric_usage: crate::workspace_ports::metric_usage(),
+            llm_call_gate: crate::open_llm_gate::gate(),
         },
     );
     CallerRunResolver::shared(
@@ -136,6 +137,7 @@ async fn a_started_ask_is_driven_by_recovery_as_the_caller_the_gate_authenticate
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
+                    llm_call_gate: crate::open_llm_gate::gate(),
                 },
             ),
         ),

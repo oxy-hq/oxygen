@@ -10,10 +10,10 @@
 //! fake implements `ProjectContext` directly instead, and then must not
 //! implement the pieces.
 //!
-//! **Eight methods have no default here (audit B16, 2026-12-05):**
+//! **Nine methods have no default here (audit B16, 2026-12-05):**
 //! `resolve_agent`, `resolve_context_documents`, `workspace_id`, `requester`,
-//! `preview_scope`, `is_workspace_preview`, `staging_app_id` and
-//! `sandbox_environment`. Each default failed open: a host that forgot one
+//! `preview_scope`, `is_workspace_preview`, `staging_app_id`,
+//! `sandbox_environment` and (G3, 2026-12-15) `llm_call_gate`. Each default failed open: a host that forgot one
 //! read production's files, stamped runs under the nil workspace, resumed a
 //! member's run as the driver, or ran a preview's writes for real. Every
 //! production host comes through this piece, so the compiler makes it state
@@ -24,6 +24,7 @@
 
 use std::sync::Arc;
 
+use agentic_core::llm::LlmCallGate;
 use async_trait::async_trait;
 
 use crate::airway_request::ResolvedPipelineDestination;
@@ -208,6 +209,15 @@ pub trait ProjectHost: Send + Sync {
     /// runs as staging's, so staging's ask could cancel them and the sandbox's
     /// own could not.
     fn sandbox_environment(&self) -> Option<String>;
+
+    /// The call gate every model call of a run on this host passes
+    /// (`agentic_core::llm::LlmCallGate`), asked as `LlmCallSource::AgentRun`
+    /// for this host's workspace: an operator's kill switch for the org
+    /// (`pause_llm_calls`) refuses the run's next call.
+    ///
+    /// No default (B16): an ungated client is the open answer, so a host
+    /// that forgot it would keep spending a stopped org's model budget.
+    fn llm_call_gate(&self) -> Arc<dyn LlmCallGate>;
 
     /// Whether the per-org `react_runtime` flag is on for this workspace's
     /// org. With it on, a served chat runs on the react runtime, whatever the

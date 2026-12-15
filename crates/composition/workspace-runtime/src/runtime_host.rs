@@ -26,6 +26,9 @@ use std::sync::Arc;
 /// Re-exported so a surface that builds a host names the two workspace ports
 /// through the runtime (depth G5b).
 pub use agentic_connector::LocalDuckDb;
+/// Re-exported so a surface that builds a host names the model-call gate
+/// through the runtime (G3).
+pub use agentic_core::llm::LlmCallGate;
 use agentic_runtime::compile_dispatch::{CompileDispatcher, CompileDispatcherFactory};
 /// Re-exported so a surface that builds a host names the monitoring port
 /// through the runtime.
@@ -75,6 +78,10 @@ pub struct RuntimeHost {
     /// B1); `oxy_observability::metric_usage`'s port in production
     /// (`crates/server/src/workspace_ports.rs`).
     metric_usage: &'static dyn MetricUsage,
+    /// The gate every model call of a run on a context of this host passes
+    /// (`ProjectHost::llm_call_gate`): the org's kill switch. `oxy-server`'s
+    /// `PgLlmCallGate` in production.
+    llm_call_gate: Arc<dyn LlmCallGate>,
 }
 
 /// Every port a [`RuntimeHost`] carries, by name: [`RuntimeHost::new`]'s one
@@ -92,6 +99,7 @@ pub struct RuntimeHostParts {
     pub local_duckdb: &'static dyn LocalDuckDb,
     pub feature_flags: &'static dyn FeatureFlags,
     pub metric_usage: &'static dyn MetricUsage,
+    pub llm_call_gate: Arc<dyn LlmCallGate>,
 }
 
 impl RuntimeHost {
@@ -106,6 +114,7 @@ impl RuntimeHost {
             local_duckdb,
             feature_flags,
             metric_usage,
+            llm_call_gate,
         } = parts;
         Self {
             compile,
@@ -117,7 +126,13 @@ impl RuntimeHost {
             local_duckdb,
             feature_flags,
             metric_usage,
+            llm_call_gate,
         }
+    }
+
+    /// The gate this host's contexts hand their runs' model clients.
+    pub fn llm_call_gate(&self) -> Arc<dyn LlmCallGate> {
+        self.llm_call_gate.clone()
     }
 
     /// The feature-flags port this host's contexts read their flags through.

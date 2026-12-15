@@ -7,7 +7,10 @@
 //!   taken;
 //! - `pause_app_functions`: a run already queued for a stopped org fails at
 //!   admission with the reason and leaves no invocation row; off again, it
-//!   runs.
+//!   runs;
+//! - one app's own switch (`apps.functions_paused`): its deliveries are a
+//!   `503` and its queued run fails at admission, while another app of the
+//!   same org is taken; off again, the run runs.
 
 use axum::body::Bytes;
 use axum::extract::{Path, State};
@@ -133,4 +136,62 @@ async fn a_stopped_orgs_queued_run_fails_at_admission_and_runs_nothing() {
         .map(|row| row.mode)
         .collect();
     assert_eq!(modes, vec!["webhook".to_string()]);
+}
+
+/// Set `apps.functions_paused`, as the console's switch does, and drop this
+/// replica's cached resolution of the app, as it does.
+async fn pause_app(t: &Tenant, app: Uuid, paused: bool) {
+    let mut row: entity::apps::ActiveModel = entity::apps::Entity::find_by_id(app)
+        .one(&t.db)
+        .await
+        .expect("read the app")
+        .expect("the app")
+        .into();
+    row.functions_paused = Set(paused);
+    row.update(&t.db).await.expect("set the switch");
+    oxy_custom_apps::cache::invalidate_app_resolution_cache_for_app(app);
+}
+
+#[tokio::test]
+async fn a_paused_app_is_refused_at_both_doors_and_its_sibling_is_not() {
+    let t = seeded_tenant().await;
+    let app = hooked_app(&t, "paused-app").await;
+    let sibling = hooked_app(&t, "sibling-app").await;
+    // Taken before the switch, as a delivery in flight during an incident is.
+    assert_eq!(
+        deliver(&t, "paused-app").await.status(),
+        StatusCode::ACCEPTED
+    );
+    let (_, spec) = queued_webhooks(&t.db, app).await.remove(0);
+    let spec: agentic_core::delegation::TaskSpec =
+        serde_json::from_value(spec).expect("a TaskSpec");
+
+    pause_app(&t, app, true).await;
+    let refused = deliver(&t, "paused-app").await;
+    assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(refused.headers().contains_key(header::RETRY_AFTER));
+    assert_eq!(
+        queued_webhooks(&t.db, app).await.len(),
+        1,
+        "nothing more is queued while the switch is on"
+    );
+    let outcome = run_spec(&t.db, spec.clone()).await;
+    let agentic_core::delegation::TaskOutcome::Failed(why) = outcome else {
+        panic!("a paused app's run fails: {outcome:?}");
+    };
+    assert!(why.contains("this app's functions"), "{why}");
+    assert!(invocations(&t.db, app, "hook").await.is_empty());
+    assert_eq!(
+        deliver(&t, "sibling-app").await.status(),
+        StatusCode::ACCEPTED,
+        "another app of the org is taken"
+    );
+    assert_eq!(queued_webhooks(&t.db, sibling).await.len(), 1);
+
+    pause_app(&t, app, false).await;
+    let outcome = run_spec(&t.db, spec).await;
+    assert!(
+        matches!(outcome, agentic_core::delegation::TaskOutcome::Done { .. }),
+        "off again, the run runs: {outcome:?}"
+    );
 }

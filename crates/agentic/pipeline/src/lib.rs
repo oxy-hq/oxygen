@@ -43,6 +43,7 @@ pub mod recovery;
 pub mod retry;
 pub mod rollup_reads;
 pub mod run_execution;
+mod run_llm;
 use agentic_runtime::run_metadata;
 pub mod scheduler;
 #[cfg(test)]
@@ -547,8 +548,9 @@ impl PipelineBuilder {
             metric_sink: self.platform.metric_sink(),
             human_input: self.human_input.clone(),
             sql_generation_mode: self.analytics_sql_mode,
-            // The kernel chat factory (domain R7): this facade wires the adapter.
-            llm: std::sync::Arc::new(agentic_llm::ProviderClientFactory),
+            // The kernel chat factory (domain R7): this facade wires the
+            // adapter, behind the platform's call gate (G3).
+            llm: run_llm::shared_factory(&self.platform),
             // Forward the platform's preagg wiring so the analytics
             // Specifying stage can short-circuit to local Parquet.
             preagg: crate::rollup_reads::rollups(self.platform.preagg_context()),
@@ -697,8 +699,9 @@ impl PipelineBuilder {
             metric_sink: self.platform.metric_sink(),
             human_input: self.human_input.clone(),
             sql_generation_mode: self.analytics_sql_mode,
-            // The kernel chat factory (domain R7): this facade wires the adapter.
-            llm: std::sync::Arc::new(agentic_llm::ProviderClientFactory),
+            // The kernel chat factory (domain R7): this facade wires the
+            // adapter, behind the platform's call gate (G3).
+            llm: run_llm::shared_factory(&self.platform),
             // Forward the platform's preagg wiring so the analytics
             // Specifying stage can short-circuit to local Parquet.
             preagg: crate::rollup_reads::rollups(self.platform.preagg_context()),

@@ -49,7 +49,11 @@ async fn built_with(base_dir: &PathBuf, domain_docs: Option<Vec<String>>) -> Vec
         ..Default::default()
     };
     let (solver, _) = config
-        .build_solver_with_context(base_dir, build_ctx, &crate::llm::ProviderClientFactory)
+        .build_solver_with_context(
+            base_dir,
+            build_ctx,
+            &crate::llm::ProviderClientFactory::default(),
+        )
         .await
         .expect("the solver builds");
     solver.domain_docs

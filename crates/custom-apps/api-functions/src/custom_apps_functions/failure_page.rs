@@ -402,6 +402,7 @@ mod tests {
             require_second_person_to_promote: false,
             promotion_checks: None,
             llm_paused: false,
+            functions_paused: false,
             visibility: "org".into(),
             created_at: Utc::now().fixed_offset(),
             updated_at: Utc::now().fixed_offset(),

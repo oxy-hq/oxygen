@@ -302,6 +302,7 @@ mod m20261211_000001_app_llm_usage;
 mod m20261211_000002_workspace_llm_usage;
 mod m20261213_000001_function_invocation_created_at_index;
 mod m20261213_000003_notification_delivery_attempted_at_index;
+mod m20261215_000001_app_functions_paused;
 
 mod exported_sql;
 pub use exported_sql::*;
@@ -617,6 +618,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261211_000002_workspace_llm_usage::Migration),
             Box::new(m20261213_000001_function_invocation_created_at_index::Migration),
             Box::new(m20261213_000003_notification_delivery_attempted_at_index::Migration),
+            Box::new(m20261215_000001_app_functions_paused::Migration),
         ]
     }
 

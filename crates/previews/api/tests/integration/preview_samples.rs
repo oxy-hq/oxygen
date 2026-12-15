@@ -269,6 +269,7 @@ async fn no_scoped_writer_refuses_the_sample_and_writes_nothing() {
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
+                    llm_call_gate: crate::open_llm_gate::gate(),
                 },
             ),
         ),

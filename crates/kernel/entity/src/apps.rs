@@ -99,6 +99,14 @@ pub struct Model {
     #[sea_orm(default_value = false)]
     #[serde(default)]
     pub llm_paused: bool,
+    /// An operator has paused the app's functions: every run is refused
+    /// (`FunctionsPaused`, a `503` with `Retry-After`) and its webhook
+    /// deliveries are answered `503`, until it is turned back on. The per-app
+    /// twin of the org's `pause_app_functions` flag. `serde(default)` so a
+    /// payload from before the column still deserializes.
+    #[sea_orm(default_value = false)]
+    #[serde(default)]
+    pub functions_paused: bool,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
     #[sea_orm(
@@ -165,6 +173,7 @@ mod tests {
             require_second_person_to_promote: false,
             promotion_checks: None,
             llm_paused: false,
+            functions_paused: false,
             created_at: Default::default(),
             updated_at: Default::default(),
         };

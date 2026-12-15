@@ -126,7 +126,9 @@ gate (`LlmClient::with_call_gate(gate, caller)`, the kernel's
 `agentic_core::llm::LlmCallGate`) the request is asked about first, and a
 refusal is `LlmError::Refused` with nothing sent; a request that was sent is
 recorded once, with the usage of its `Done` or as failed. Without one it is
-sent as before. **A new call site must open its stream through `gated`**, or
+sent as before. An agent run's clients get one from `ProviderClientFactory::gated`
+(`agentic_pipeline::run_llm`); its `Default` builds ungated clients, for tests and
+callers with no gate. **A new call site must open its stream through `gated`**, or
 it skips the pause and the usage record for every caller; `metering_tests.rs`
 has one test per call site. `LlmClient::single_turn` is one provider round
 with the caller's tools and no loop, for a surface that forwards a turn (the

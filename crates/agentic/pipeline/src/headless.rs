@@ -130,7 +130,11 @@ pub async fn run_agentic_answer(
             )
         })?;
 
-    let client = platform::build_llm_client(&info);
+    // Behind the platform's call gate, as every run's client (G3).
+    let client = crate::run_llm::client(
+        &*platform,
+        &agentic_core::llm::ClientSpec::from_model_info(&info),
+    );
     // An agent with no `instructions:` gets an empty system prompt rather than
     // a default one. A librarian's whole behaviour is in that block, and
     // substituting house instructions for a missing one would answer in a
@@ -253,7 +257,7 @@ async fn run_agentic_headless(
         announce_fsm(&events);
     }
     let (solver, automation_files) = config
-        .build_solver_with_context(&base_dir, ctx, &agentic_llm::ProviderClientFactory)
+        .build_solver_with_context(&base_dir, ctx, &crate::run_llm::client_factory(&*platform))
         .await
         .map_err(|e| HeadlessError::Run(format!("failed to build agentic solver: {e}")))?;
 

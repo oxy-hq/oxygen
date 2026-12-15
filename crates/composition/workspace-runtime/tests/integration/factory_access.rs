@@ -271,6 +271,7 @@ fn behind_middleware(inner: Router<GateState>) -> Router {
                         local_duckdb: crate::workspace_ports::local_duckdb(),
                         feature_flags: crate::workspace_ports::feature_flags(),
                         metric_usage: crate::workspace_ports::metric_usage(),
+                        llm_call_gate: crate::open_llm_gate::gate(),
                     },
                 ),
                 crate::platform_publisher::PipelinePlatformPublisher::shared(),

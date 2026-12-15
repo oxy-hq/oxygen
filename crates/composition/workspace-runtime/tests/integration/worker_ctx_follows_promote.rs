@@ -119,6 +119,7 @@ async fn tick_context(
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             metric_usage: crate::workspace_ports::metric_usage(),
+            llm_call_gate: crate::open_llm_gate::gate(),
         },
     );
     let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
@@ -256,6 +257,7 @@ async fn a_request_context_does_not_re_resolve() {
                 local_duckdb: crate::workspace_ports::local_duckdb(),
                 feature_flags: crate::workspace_ports::feature_flags(),
                 metric_usage: crate::workspace_ports::metric_usage(),
+                llm_call_gate: crate::open_llm_gate::gate(),
             },
         ),
     );

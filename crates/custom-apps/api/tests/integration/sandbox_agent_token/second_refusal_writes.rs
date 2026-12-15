@@ -21,6 +21,7 @@ use axum::http::{Request, StatusCode, header};
 use axum::routing::{MethodRouter, delete, patch, post, put};
 use oxy_api_custom_apps::admin::app_publish_tokens as publish_tokens;
 use oxy_api_custom_apps::admin::apps::access::set_app_access;
+use oxy_api_custom_apps::admin::apps::functions_access::set_functions_access;
 use oxy_api_custom_apps::admin::apps::handlers as admin;
 use oxy_api_custom_apps::admin::apps::llm_usage::set_llm_access;
 use oxy_api_custom_apps::admin::apps::promotion_checks::set_promotion_checks;
@@ -120,6 +121,11 @@ fn fixed_state_writes() -> Vec<Write> {
             put(set_promotion_rule),
         ),
         write("PUT", "/customer-apps/{id}/llm-access", put(set_llm_access)),
+        write(
+            "PUT",
+            "/customer-apps/{id}/functions-access",
+            put(set_functions_access),
+        ),
         write(
             "PUT",
             "/customer-apps/{id}/catalog",
@@ -335,6 +341,7 @@ fn settings_body(path: &str) -> Option<Value> {
         "/customer-apps/{id}/promotion-rule" => json!({ "require_second_person_to_promote": true }),
         "/customer-apps/{id}/promotion-checks" => json!({ "required": [] }),
         "/customer-apps/{id}/llm-access" => json!({ "paused": true }),
+        "/customer-apps/{id}/functions-access" => json!({ "paused": true }),
         "/customer-apps/{id}/access" => json!({ "visibility": "restricted" }),
         "/customer-apps/{id}/notification-test" => json!({ "kind": "list_overdue" }),
         "/customer-apps/{id}/environments/{name}/schedules" => json!({ "enabled": true }),

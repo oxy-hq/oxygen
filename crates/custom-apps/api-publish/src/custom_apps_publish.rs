@@ -1159,12 +1159,12 @@ async fn upsert_app(
         .clone()
         .unwrap_or_else(|| humanize_slug(&input.app_slug));
     let model = apps::ActiveModel {
-        // Leave to the DB default ('org'): a new app is org-visible unless
-        // explicitly restricted later.
+        // DB defaults: org-visible until restricted, nothing paused.
         visibility: sea_orm::ActiveValue::NotSet,
         require_second_person_to_promote: sea_orm::ActiveValue::NotSet,
         promotion_checks: sea_orm::ActiveValue::NotSet,
         llm_paused: sea_orm::ActiveValue::NotSet,
+        functions_paused: sea_orm::ActiveValue::NotSet,
         id: ActiveValue::Set(id),
         slug: ActiveValue::Set(input.app_slug.clone()),
         name: ActiveValue::Set(name),

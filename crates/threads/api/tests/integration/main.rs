@@ -37,6 +37,8 @@ mod thread_role_guards;
 mod compile_dispatcher;
 #[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
 /// `oxy-server`'s adapter for this crate's requester-context port (domain
 /// S3-3): the executors here run over the real port.
 #[path = "../../../../server/src/surface_contexts/threads.rs"]

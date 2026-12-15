@@ -414,6 +414,12 @@ impl ProjectHost for OxyProjectContext {
         self.hold_scope()?.app_id()
     }
 
+    /// The host's call gate: the org's model-call kill switch applies to
+    /// every run this context starts.
+    fn llm_call_gate(&self) -> Arc<dyn agentic_core::llm::LlmCallGate> {
+        self.host.llm_call_gate()
+    }
+
     /// The `react_runtime` flag for the workspace's org; `false` when the
     /// org cannot be read.
     async fn react_runtime_enabled(&self) -> bool {

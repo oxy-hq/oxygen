@@ -200,6 +200,7 @@ mod tests {
             require_second_person_to_promote: false,
             promotion_checks: stored,
             llm_paused: false,
+            functions_paused: false,
             created_at: Default::default(),
             updated_at: Default::default(),
         }

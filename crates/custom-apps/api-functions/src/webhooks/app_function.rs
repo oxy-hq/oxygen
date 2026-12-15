@@ -216,7 +216,7 @@ async fn resolve_webhook_target(
     let app = resolve_app(db, org_slug, app_slug)
         .await
         .ok_or_else(not_found)?;
-    super::refuse_a_stopped_org(oxy_feature_flags::port(), &app)?;
+    super::refuse_while_paused(oxy_feature_flags::port(), &app)?;
     let manifest = function_manifest(db, &app, function_name)
         .await
         .ok_or_else(not_found)?;

@@ -209,6 +209,12 @@ impl ProjectHost for PreviewPlatformContext {
         .await
     }
 
+    /// The previewed workspace's host's gate: a dry run's agent step spends
+    /// the previewed org's model budget, so that org's kill switch stops it.
+    fn llm_call_gate(&self) -> Arc<dyn agentic_core::llm::LlmCallGate> {
+        self.inner.runtime_host().llm_call_gate()
+    }
+
     /// `false`, whatever the org's `react_memory` flag says: a preview writes
     /// nothing, so a react run here reads and writes no notes and queues no
     /// merge.

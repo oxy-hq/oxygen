@@ -166,6 +166,9 @@ mod no_compiles;
 #[path = "../../../tooling/test-utils/harness/no_monitoring.rs"]
 #[allow(dead_code)]
 mod no_monitoring;
+#[path = "../../../tooling/test-utils/harness/open_llm_gate.rs"]
+#[allow(dead_code)]
+mod open_llm_gate;
 #[cfg(feature = "dev-tools")]
 #[path = "../../../tooling/test-utils/harness/unconfigured_preview_airhouse.rs"]
 #[allow(dead_code)]

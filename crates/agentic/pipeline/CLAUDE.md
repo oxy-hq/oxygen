@@ -40,7 +40,7 @@ started_pipeline.drive(db, state, answer_rx, cancel_rx).await;
 | `bi_queries` | The adapters behind automation's BI ports (`agentic_automation::ports`): `OmniApiQueries` over `omni`, `LookerApiQueries` over `oxy-looker`, each building its client per call. `step_ports()` is what every step runner here hands `run_automation_step` (domain phase, wave D), with the rollup reads below |
 | `rollup_reads` | The adapters behind the two domains' rollup ports over `agentic_connector::rollup`: analytics' `RollupReader` (`DuckDbRollupReader`; `rollups()` pairs it with the platform's `PreaggContext` for every analytics run started here) and automation's `RollupReads` (`DuckDbRollupReads`, in `step_ports()`). Each read runs on a blocking thread with the caller's hub (domain R6) |
 | `platform::resolve_connectors()` | Resolve database names → `ConnectorConfig` via `ProjectContext` |
-| `platform::build_llm_client()` | Map a `ResolvedModelInfo` to a concrete `LlmClient` |
+| `run_llm` | Every model client a run builds (the analytics factory, the react engine's, the memory merge's, the headless answer's), behind the platform's call gate (`ProjectContext::llm_call_gate`) as `LlmCallSource::AgentRun`, so the org's `pause_llm_calls` reaches runs. A new client for a run comes from here, never `client_for_spec` directly |
 
 ## Config Path Resolution
 

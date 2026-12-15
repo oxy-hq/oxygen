@@ -28,7 +28,6 @@ pub(crate) use agent_connectors::{fsm_connectors, react_connectors};
 pub use as_workspace::{PlatformAsWorkspace, workspace_of};
 pub use preview::{AirwayStepMode, IdentityResolver, PreviewScope, RunPlatformResolver};
 
-pub(crate) use agentic_llm::build_llm_client;
 pub(crate) use agentic_runtime::platform::resolve_connectors;
 pub use agentic_runtime::platform::{
     CompileDispatcher, ConnectorProvider, PlatformContext, ProjectContext, Requester,

@@ -251,6 +251,13 @@ pub trait ProjectContext: Send + Sync {
         None
     }
 
+    /// The call gate the run's model clients pass, or `None`, the default
+    /// and a test fake's answer, for ungated clients. Every host made of the
+    /// pieces answers `Some`: `ProjectHost::llm_call_gate` has no default.
+    fn llm_call_gate(&self) -> Option<Arc<dyn agentic_core::llm::LlmCallGate>> {
+        None
+    }
+
     /// Whether the per-org `react_runtime` flag is on for this workspace's
     /// org. With it on, a served chat runs on the react runtime, whatever the
     /// agent's `runtime:` key says, and so does a staff dry run's agent step
@@ -439,6 +446,10 @@ where
 
     fn sandbox_environment(&self) -> Option<String> {
         ProjectHost::sandbox_environment(self)
+    }
+
+    fn llm_call_gate(&self) -> Option<Arc<dyn agentic_core::llm::LlmCallGate>> {
+        Some(ProjectHost::llm_call_gate(self))
     }
 
     async fn react_runtime_enabled(&self) -> bool {

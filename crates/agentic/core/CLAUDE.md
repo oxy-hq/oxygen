@@ -231,7 +231,9 @@ where the record lives, so no call is counted twice: `record` writes nothing
 for `AgentRun`, whose record is its run events. Neither method has a default,
 because one that admitted everything would fail open. Callers:
 `agentic_llm::LlmClient` around each provider request of a client given a gate
-(`with_call_gate`), and the functions host for `ctx.llm.complete`. The one
+(`with_call_gate`; every agent run's clients get one from the run's platform,
+`ProjectHost::llm_call_gate`, through `agentic_pipeline::run_llm`), and the
+functions host for `ctx.llm.complete`. The one
 adapter is `oxy-server`'s `PgLlmCallGate`. A budget, a model policy or a rate
 limit goes behind this port, not into a caller. Design:
 `internal-docs/2026-12-11-document-intake-design.md` §5.7.

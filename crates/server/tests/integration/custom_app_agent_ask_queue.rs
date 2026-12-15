@@ -122,6 +122,7 @@ fn executor(db: &DatabaseConnection) -> AgentAskExecutor {
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
+                    llm_call_gate: crate::open_llm_gate::gate(),
                 },
             ),
         ),
@@ -204,6 +205,7 @@ async fn a_queued_ask_is_prepared_as_the_caller_who_asked() {
                     local_duckdb: crate::workspace_ports::local_duckdb(),
                     feature_flags: crate::workspace_ports::feature_flags(),
                     metric_usage: crate::workspace_ports::metric_usage(),
+                    llm_call_gate: crate::open_llm_gate::gate(),
                 },
             ),
         ),
@@ -504,6 +506,7 @@ fn caller_resolver(db: &DatabaseConnection) -> Arc<CallerRunResolver> {
             local_duckdb: crate::workspace_ports::local_duckdb(),
             feature_flags: crate::workspace_ports::feature_flags(),
             metric_usage: crate::workspace_ports::metric_usage(),
+            llm_call_gate: crate::open_llm_gate::gate(),
         },
     );
     Arc::new(CallerRunResolver::new(

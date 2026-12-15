@@ -29,6 +29,8 @@ mod slack_webhook_events;
 mod no_compiles;
 #[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
 mod no_monitoring;
+#[path = "../../../../tooling/test-utils/harness/open_llm_gate.rs"]
+mod open_llm_gate;
 /// `oxy-server`'s adapter for this crate's context port (domain S3-3): the
 /// run host here is built over the real port.
 #[path = "../../../../server/src/surface_contexts/slack.rs"]

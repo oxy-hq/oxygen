@@ -24,6 +24,8 @@ pub const REFUSED_WRITES: &[(&str, &str)] = &[
     ("PUT", "/customer-apps/{id}/promotion-rule"),
     // Pausing the app's model calls (`admin::apps::llm_usage`).
     ("PUT", "/customer-apps/{id}/llm-access"),
+    // Pausing the app's functions (`admin::apps::functions_access`).
+    ("PUT", "/customer-apps/{id}/functions-access"),
     // Whether the app is offered for other orgs to install
     // (`admin::apps::catalog`).
     ("PUT", "/customer-apps/{id}/catalog"),
