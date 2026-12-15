@@ -34,7 +34,7 @@ impl UnifiClient {
         Ok(Self {
             base_url: base,
             api_key: api_key.into(),
-            http: oxy_http::builder()
+            http: oxy_http::builder(oxy_http::Deadline::Total(oxy_http::REQUEST_TIMEOUT))
                 .user_agent("oxy-unifi/0.1")
                 .build()
                 .map_err(|e| UnifiError::Transport(e.to_string()))?,

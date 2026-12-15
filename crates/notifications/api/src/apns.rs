@@ -152,12 +152,11 @@ impl Apns {
         }
         let key = EncodingKey::from_ec_pem(native_push::unescape_pem(&pem).as_bytes())
             .map_err(|e| ConfigError::PrivateKey(e.to_string()))?;
-        let http = oxy_http::builder()
+        // `notify` awaits delivery under a contract that it never hangs.
+        let http = oxy_http::builder(oxy_http::Deadline::Total(Duration::from_secs(10)))
             // APNs speaks only HTTP/2; this also pins TLS ALPN to `h2`.
             .http2_prior_knowledge()
             .redirect(reqwest::redirect::Policy::none())
-            // `notify` awaits delivery under a contract that it never hangs.
-            .timeout(Duration::from_secs(10))
             .connect_timeout(Duration::from_secs(5))
             .build()
             .map_err(|e| ConfigError::Client(e.to_string()))?;

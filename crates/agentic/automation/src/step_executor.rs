@@ -625,8 +625,8 @@ async fn execute_http_request(
         return Ok(held_http_result(reason, shown, url_tmpl));
     }
 
-    let client = oxy_http::builder()
-        .timeout(std::time::Duration::from_secs(timeout_secs))
+    let deadline = oxy_http::Deadline::Total(std::time::Duration::from_secs(timeout_secs));
+    let client = oxy_http::builder(deadline)
         // Do NOT follow redirects: `validate_egress` only vets the initial URL, so a
         // 3xx to a private IP or a non-`allow_hosts` host would slip past the egress
         // guard — and this task ships declared secrets to the endpoint.

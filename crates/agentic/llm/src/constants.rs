@@ -45,9 +45,8 @@ pub(super) const LLM_READ_TIMEOUT: Duration = Duration::from_secs(120);
 /// unreachable in practice for these settings — the fallback only exists so the
 /// infallible `Provider::new` constructors keep their signatures.
 pub(super) fn build_llm_http_client() -> reqwest::Client {
-    oxy_http::builder()
+    oxy_http::builder(oxy_http::Deadline::BetweenReads(LLM_READ_TIMEOUT))
         .connect_timeout(LLM_CONNECT_TIMEOUT)
-        .read_timeout(LLM_READ_TIMEOUT)
         .build()
         .unwrap_or_else(|err| {
             tracing::warn!(

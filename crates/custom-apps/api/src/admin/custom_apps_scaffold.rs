@@ -122,9 +122,8 @@ pub async fn scaffold_pr(
         .await
         .map_err(|e| ScaffoldError::Auth(e.to_string()))?;
 
-    let client = oxy_http::builder()
+    let client = oxy_http::builder(oxy_http::Deadline::Total(GITHUB_REQUEST_TIMEOUT))
         .user_agent("oxy-app/customer-apps-scaffold")
-        .timeout(GITHUB_REQUEST_TIMEOUT)
         .build()
         .map_err(|e| ScaffoldError::Transport(e.to_string()))?;
     let api = GitHubApi {

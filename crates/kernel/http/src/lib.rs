@@ -11,11 +11,15 @@
 //! - [`builder`] — the same defaults on a fresh `ClientBuilder`, for a caller
 //!   that genuinely needs its own client: a different timeout, default headers,
 //!   a redirect policy, a cookie jar, a DNS resolver. The caller finishes the
-//!   build. **It carries no overall timeout**, because the callers that need
-//!   their own client are mostly the ones that stream (LLM responses, the IDE
-//!   proxy, a ClickHouse query, a GitHub archive download) and an overall
-//!   timeout would cut a legitimately long response; set `.timeout()` or
-//!   `.read_timeout()` yourself, and say why.
+//!   build. **Its [`Deadline`] is a required argument**: [`Deadline::Total`] for
+//!   an exchange with an API, [`Deadline::BetweenReads`] for a response that
+//!   streams or runs as long as the far side takes (LLM responses, the IDE
+//!   proxy, a ClickHouse query), where an overall cap would cut a legitimate
+//!   response but a peer that stops sending must still free the connection.
+//!   Until 2026-12-15 it carried no timeout at all, and 11 of its 36 callers
+//!   set none, so a provider that stopped answering held the connection and
+//!   the task awaiting it until the OS gave up
+//!   (`internal-docs/2026-12-13-reference-architecture-review.md`, gap G4).
 //!
 //! What the defaults deliberately leave alone:
 //!
@@ -53,6 +57,14 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// keeps it per request (`RequestBuilder::timeout` overrides this one).
 pub const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The [`Deadline::BetweenReads`] for a query engine that sends nothing until
+/// its result is ready (ClickHouse, Looker, Cube, Domo). Ten minutes: longer
+/// than any query a person waits on, so it never cuts a slow one that is still
+/// running, and short enough that a peer that stopped answering frees the
+/// connection and the run awaiting it. The engine's own limit
+/// (`max_execution_time`, a Looker query timeout) stays the real ceiling.
+pub const QUERY_READ_TIMEOUT: Duration = Duration::from_secs(600);
+
 /// How long an idle pooled connection is kept. reqwest's own default; stated
 /// so a change is one line here rather than a surprise.
 pub const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
@@ -63,14 +75,37 @@ pub const POOL_IDLE_TIMEOUT: Duration = Duration::from_secs(90);
 /// this default.
 pub const USER_AGENT: &str = concat!("oxy/", env!("CARGO_PKG_VERSION"));
 
+/// How long a request on a client from [`builder`] may take.
+///
+/// Required, because a client with none waits on a peer that stopped answering
+/// for as long as the socket stays open, holding the connection and whatever
+/// awaits it (a request handler, a worker slot). `RequestBuilder::timeout`
+/// still overrides it for one request, in either direction.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Deadline {
+    /// Connect to last body byte (`ClientBuilder::timeout`). For an exchange
+    /// with an API: a token, a lookup, a webhook, a push.
+    Total(Duration),
+    /// No overall cap, but no single read waits longer than this
+    /// (`ClientBuilder::read_timeout`, which restarts after every read and
+    /// covers the wait for the response head). For a response that streams or
+    /// runs as long as the far side takes: an LLM, a query engine, the IDE
+    /// proxy. Pick the longest silence a healthy peer can produce, and say why.
+    BetweenReads(Duration),
+}
+
 /// A `ClientBuilder` carrying the process defaults — user agent, connect
-/// timeout, pool idle timeout — and **no overall request timeout**. For the
-/// caller that needs a client of its own; see the module docs for when.
-pub fn builder() -> reqwest::ClientBuilder {
-    reqwest::Client::builder()
+/// timeout, pool idle timeout — and the caller's [`Deadline`]. For the caller
+/// that needs a client of its own; see the module docs for when.
+pub fn builder(deadline: Deadline) -> reqwest::ClientBuilder {
+    let builder = reqwest::Client::builder()
         .user_agent(USER_AGENT)
         .connect_timeout(CONNECT_TIMEOUT)
-        .pool_idle_timeout(POOL_IDLE_TIMEOUT)
+        .pool_idle_timeout(POOL_IDLE_TIMEOUT);
+    match deadline {
+        Deadline::Total(limit) => builder.timeout(limit),
+        Deadline::BetweenReads(limit) => builder.read_timeout(limit),
+    }
 }
 
 /// The shared client: [`builder`] plus [`REQUEST_TIMEOUT`], built once per
@@ -80,8 +115,7 @@ pub fn client() -> reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            builder()
-                .timeout(REQUEST_TIMEOUT)
+            builder(Deadline::Total(REQUEST_TIMEOUT))
                 .build()
                 // Fails only if the TLS backend cannot initialise, which
                 // `reqwest::Client::new()` would also panic on.

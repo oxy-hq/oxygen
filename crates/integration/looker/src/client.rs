@@ -74,8 +74,7 @@ pub struct LookerApiClient {
 impl LookerApiClient {
     /// Creates a new Looker API client with the given configuration.
     pub fn new(config: LookerAuthConfig) -> Result<Self, LookerError> {
-        let http_client = oxy_http::builder()
-            .timeout(Duration::from_secs(30))
+        let http_client = oxy_http::builder(oxy_http::Deadline::Total(Duration::from_secs(30)))
             .build()
             .map_err(|e| LookerError::ConfigError {
                 message: format!("Failed to create HTTP client: {}", e),

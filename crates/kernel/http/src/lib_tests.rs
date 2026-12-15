@@ -50,7 +50,7 @@ const ALLOWED: &[(&str, &str)] = &[];
 
 /// Where this test may say "instead".
 const DOOR: &str = "`oxy_http::client()` for a plain request, or \
-                    `oxy_http::builder()` when the site needs its own timeout, \
+                    `oxy_http::builder(Deadline)` when the site needs its own deadline, \
                     headers, redirect policy or resolver (finish the build yourself)";
 
 fn workspace_root() -> &'static Path {
@@ -310,8 +310,16 @@ fn defaults_are_what_the_docs_say() {
     let a = super::client();
     let b = super::client();
     assert_eq!(format!("{a:?}"), format!("{b:?}"));
-    // The builder carries the defaults and finishes without an overall timeout.
-    super::builder()
-        .build()
-        .expect("a builder with only the shared defaults is constructible");
+    // Either deadline builds.
+    for deadline in [
+        super::Deadline::Total(super::REQUEST_TIMEOUT),
+        super::Deadline::BetweenReads(super::REQUEST_TIMEOUT),
+    ] {
+        super::builder(deadline)
+            .build()
+            .expect("a builder with the shared defaults and a deadline is constructible");
+    }
 }
+
+#[path = "deadline_tests.rs"]
+mod deadline;

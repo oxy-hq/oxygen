@@ -69,8 +69,7 @@ fn repo_url(owner: &str, repo: &str) -> String {
 }
 
 async fn fetch(owner: &str, repo: &str, token: Option<&str>) -> Option<Resolved> {
-    let client = oxy_http::builder()
-        .timeout(TIMEOUT)
+    let client = oxy_http::builder(oxy_http::Deadline::Total(TIMEOUT))
         .redirect(reqwest::redirect::Policy::none())
         .user_agent(USER_AGENT)
         .build()

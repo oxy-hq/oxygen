@@ -1990,9 +1990,9 @@ pub fn into_arc(host: ProjectFunctionHost) -> Arc<dyn FunctionHost> {
 /// either layer on a later hop (reqwest gives no per-hop validation hook) —
 /// and so an upload the environment policy sends to a minted URL
 /// (`env_policy::upload`) goes to that URL or nowhere. A total timeout bounds
-/// the call.
+/// the call; each request sets it again (`FETCH_TOTAL_TIMEOUT`).
 fn fetch_client() -> reqwest::Client {
-    oxy_http::builder()
+    oxy_http::builder(oxy_http::Deadline::Total(FETCH_TOTAL_TIMEOUT))
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(std::time::Duration::from_secs(10))
         .dns_resolver(Arc::new(PublicOnlyDnsResolver))

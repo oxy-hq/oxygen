@@ -89,8 +89,7 @@ pub fn body(cfg: &DispatchConfig<'_>, inputs: &RunnerInputs) -> Value {
 /// (`oxy_http`), with this request's own timeout. Each request still
 /// sends GitHub its own `User-Agent` ([`send`]).
 pub fn client() -> Result<reqwest::Client, DispatchFailed> {
-    oxy_http::builder()
-        .timeout(REQUEST_TIMEOUT)
+    oxy_http::builder(oxy_http::Deadline::Total(REQUEST_TIMEOUT))
         .build()
         .map_err(|e| DispatchFailed(format!("no HTTP client: {e}")))
 }

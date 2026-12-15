@@ -69,8 +69,7 @@ impl NeonProvider {
         base_url: impl Into<String>,
     ) -> Self {
         Self {
-            http: oxy_http::builder()
-                .timeout(REQUEST_TIMEOUT)
+            http: oxy_http::builder(oxy_http::Deadline::Total(REQUEST_TIMEOUT))
                 .build()
                 .expect("reqwest client with a timeout is always constructible"),
             base_url: base_url.into().trim_end_matches('/').to_string(),

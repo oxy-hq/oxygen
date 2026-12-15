@@ -44,11 +44,13 @@ impl LookerEngine {
             client_id,
             client_secret,
             // `builder()`, not `client()`: a query runs as long as the engine
-            // takes, so no overall timeout; the shared client is the fallback a
-            // failed build (TLS init) would also have panicked on.
-            client: oxy_http::builder()
-                .build()
-                .unwrap_or_else(|_| oxy_http::client()),
+            // takes, so no overall cap, only a silence cap; the shared client is
+            // the fallback a failed build (TLS init) would also have panicked on.
+            client: oxy_http::builder(oxy_http::Deadline::BetweenReads(
+                oxy_http::QUERY_READ_TIMEOUT,
+            ))
+            .build()
+            .unwrap_or_else(|_| oxy_http::client()),
             token: Mutex::new(None),
         }
     }

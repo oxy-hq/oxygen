@@ -44,8 +44,7 @@ fn client() -> Option<&'static reqwest::Client> {
     static CLIENT: OnceLock<Option<reqwest::Client>> = OnceLock::new();
     CLIENT
         .get_or_init(|| {
-            public_only::builder()
-                .timeout(FETCH_TIMEOUT)
+            public_only::builder(oxy_http::Deadline::Total(FETCH_TIMEOUT))
                 .build()
                 .map_err(|e| tracing::error!(error = %e, "oidc issuer: no http client"))
                 .ok()

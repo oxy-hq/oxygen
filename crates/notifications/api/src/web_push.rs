@@ -242,18 +242,18 @@ impl WebPush {
             key,
             public_key: public.to_string(),
             subject: subject.to_string(),
-            http: oxy_http::builder()
+            http: oxy_http::builder(oxy_http::Deadline::Total(Duration::from_secs(10)))
                 // NO REDIRECTS. The endpoint is caller-supplied (see
                 // `check_endpoint`), so following a 302 would let an allowed
                 // host hand us an internal one and walk straight past the host
                 // check there.
                 .redirect(reqwest::redirect::Policy::none())
-                // A timeout is not politeness. `notify` awaits this inline under
-                // a contract that a push failure never propagates — a HANG is
-                // not a failure, it never returns, so an unbounded call holds
-                // the notifying request open for as long as a blackhole endpoint
-                // keeps the socket. Which a caller can arrange.
-                .timeout(Duration::from_secs(10))
+                // The deadline (10s, 5s of it to connect) is not politeness.
+                // `notify` awaits this inline under a contract that a push
+                // failure never propagates — a HANG is not a failure, it never
+                // returns, so an unbounded call holds the notifying request open
+                // for as long as a blackhole endpoint keeps the socket. Which a
+                // caller can arrange.
                 .connect_timeout(Duration::from_secs(5))
                 .build()
                 .map_err(|e| ConfigError::PrivateKey(e.to_string()))?,

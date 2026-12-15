@@ -135,8 +135,7 @@ async fn unifi_key(workspace: &dyn WorkspaceSource) -> Option<String> {
 }
 
 async fn fetch_from_unifi(key: &str) -> Result<WorldModelCamerasResponse, (StatusCode, String)> {
-    let client = oxy_http::builder()
-        .timeout(Duration::from_secs(15))
+    let client = oxy_http::builder(oxy_http::Deadline::Total(Duration::from_secs(15)))
         .build()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let resp = client
@@ -381,8 +380,7 @@ pub async fn weather_tile(
         "https://tile.openweathermap.org/map/{}/{}/{}/{}.png?appid={}",
         path.layer, path.z, path.x, path.y, key
     );
-    let client = oxy_http::builder()
-        .timeout(Duration::from_secs(10))
+    let client = oxy_http::builder(oxy_http::Deadline::Total(Duration::from_secs(10)))
         .build()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let resp = client
@@ -606,8 +604,7 @@ pub async fn weather_current_batch(
         StatusCode::SERVICE_UNAVAILABLE,
         "openweathermap integration not configured for this workspace".to_string(),
     ))?;
-    let client = oxy_http::builder()
-        .timeout(Duration::from_secs(10))
+    let client = oxy_http::builder(oxy_http::Deadline::Total(Duration::from_secs(10)))
         .build()
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
 

@@ -140,7 +140,8 @@ pub async fn start() -> Result<LocalAirhouse, OxyError> {
 
 /// The control plane answers its health check on the host.
 async fn admin_healthy() -> bool {
-    let Ok(client) = oxy_http::builder().timeout(Duration::from_secs(2)).build() else {
+    let deadline = oxy_http::Deadline::Total(Duration::from_secs(2));
+    let Ok(client) = oxy_http::builder(deadline).build() else {
         return false;
     };
     client

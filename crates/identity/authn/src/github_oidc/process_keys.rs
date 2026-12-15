@@ -22,8 +22,7 @@ use jsonwebtoken::jwk::JwkSet;
 const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 
 async fn fetch_jwks() -> Result<JwkSet, reqwest::Error> {
-    oxy_http::builder()
-        .timeout(FETCH_TIMEOUT)
+    oxy_http::builder(oxy_http::Deadline::Total(FETCH_TIMEOUT))
         .redirect(reqwest::redirect::Policy::none())
         .build()?
         .get(GITHUB_JWKS_URL)

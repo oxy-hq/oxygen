@@ -138,10 +138,9 @@ pub(super) async fn exchange_github_code_for_user_info(
 
     let redirect_uri = format!("{}/github/callback", oauth_redirect_base(base_url));
 
-    let client = oxy_http::builder()
-        .user_agent("Oxy/1.0")
-        .build()
-        .map_err(|e| OxyError::RuntimeError(e.to_string()))?;
+    // The shared client: 30 s overall, and the `oxy/<version>` user agent
+    // GitHub requires.
+    let client = oxy_http::client();
 
     // Exchange the authorization code for an access token.
     let token_response = client

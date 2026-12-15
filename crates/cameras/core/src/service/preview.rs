@@ -71,8 +71,7 @@ const DEFAULT_EDGE_PLAYBACK_PORT: u16 = 9996;
 fn http_client() -> &'static reqwest::Client {
     static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
     CLIENT.get_or_init(|| {
-        oxy_http::builder()
-            .timeout(SNAPSHOT_TIMEOUT)
+        oxy_http::builder(oxy_http::Deadline::Total(SNAPSHOT_TIMEOUT))
             .cookie_store(true)
             .build()
             .expect("build shared HTTP client for preview proxies")

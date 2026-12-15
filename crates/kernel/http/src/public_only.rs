@@ -15,16 +15,15 @@
 //!
 //! [`builder`] puts the resolver on a client and turns redirects off, so a
 //! `302` to an internal address cannot launder past either layer on a later
-//! hop (reqwest gives no per-hop validation hook). The caller sets its own
-//! timeout.
+//! hop (reqwest gives no per-hop validation hook). The caller names its
+//! [`Deadline`](super::Deadline), as for [`super::builder`].
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
 /// [`super::builder`] with redirects off and the [`PublicOnlyDnsResolver`].
-/// No overall timeout: set one.
-pub fn builder() -> reqwest::ClientBuilder {
-    super::builder()
+pub fn builder(deadline: super::Deadline) -> reqwest::ClientBuilder {
+    super::builder(deadline)
         .redirect(reqwest::redirect::Policy::none())
         .dns_resolver(Arc::new(PublicOnlyDnsResolver))
 }
