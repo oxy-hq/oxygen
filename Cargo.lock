@@ -7413,6 +7413,31 @@ dependencies = [
 ]
 
 [[package]]
+name = "oxy-airdynamic"
+version = "0.5.164"
+dependencies = [
+ "async-trait",
+ "oxy-airdynamic-wire",
+ "proptest",
+ "rand 0.10.4",
+ "thiserror 2.0.21",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
+name = "oxy-airdynamic-wire"
+version = "0.5.164"
+dependencies = [
+ "humantime",
+ "proptest",
+ "serde",
+ "serde_yaml",
+ "thiserror 2.0.21",
+ "workspace-hack",
+]
+
+[[package]]
 name = "oxy-airlayer-compat"
 version = "0.5.164"
 dependencies = [

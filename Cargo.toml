@@ -67,6 +67,8 @@ members = [
   "crates/composition/commands",
   "crates/cameras/core",
   "crates/composition/config-loader",
+  "crates/airdynamic/core",
+  "crates/airdynamic/wire",
   "crates/decision/core",
   "crates/decision/wire",
   "crates/kernel/entity",
@@ -156,6 +158,7 @@ oxy-airconductor-worker = { path = "crates/infrastructure/airconductor/worker" }
 oxy-authn = { path = "crates/identity/authn" }
 oxy-surface-core = { path = "crates/infrastructure/app-core" }
 oxy-decision-wire = { path = "crates/decision/wire" }
+oxy-airdynamic-wire = { path = "crates/airdynamic/wire" }
 oxy-notifications = { path = "crates/notifications/core" }
 oxy-notifications-contracts = { path = "crates/notifications/contracts" }
 oxy-host-dispatch = { path = "crates/infrastructure/host-dispatch" }

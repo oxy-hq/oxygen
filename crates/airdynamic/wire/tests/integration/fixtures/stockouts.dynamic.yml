@@ -1,0 +1,19 @@
+# Second schema_hash golden: an occurrence target, `given`, `first_seen: true`, no timezone.
+name: stockouts
+module: ./stockouts.world.ts
+
+stages:
+  - name: hourly
+    grain: { entity: stores.id, time: sales.hour, step: hour }
+    state: [stock.on_hand]
+
+targets:
+  - { name: stockout, stage: hourly, actual: stock.out_flag, support: [0, 1], kind: occurrence }
+  - { name: lost_units, stage: hourly, actual: sales.lost_units, support: [0, .inf], given: stockout, first_seen: true }
+
+scoring:
+  schedule: "0 * * * *"
+  observation_lag: 1h
+  settle_after: 1h
+  horizons: [1]
+  coverage: [0.8]

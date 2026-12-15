@@ -1,0 +1,60 @@
+# worlds/fba_inventory.dynamic.yml
+name: fba_inventory
+description: FBA demand and stock cover, scored daily
+module: ./fba_inventory.world.ts          # relative to this file, as decision's `module:`
+params: { lead_time_days: 14, suppressed_is_censored: true }
+
+stages:
+  - name: daily
+    grain: { entity: products.sku, time: inventory.date, step: day, timezone: America/Los_Angeles }
+    context:  [products.category, products.launch_date]          # C
+    state:    [inventory.on_hand_end, inventory.inbound_units]  # M
+    action:   [fbm_policy_shadow.order_qty, listing.price]      # A
+    reward:   [orders.margin]                                   # R
+    derived:  [revenue]                                         # module.derive
+    support_pairs: [[listing.price, inventory.on_hand_end]]
+    group:    products.category                               # §8.4 group residuals
+    season:   7                                               # steps; for ref:seasonal_naive
+    # auxiliary: [labor.hours_traded]                         # read by observe only (Customer R)
+
+targets:
+  - { name: units_demand,   stage: daily, actual: orders.units_sold,         support: [0, .inf], value_weight: products.unit_margin }
+  - { name: demand_cum_14d, stage: daily, actual: orders.units_sold_next_14d, support: [0, .inf] }
+    # if airlayer cannot express a forward window: `actual: units_next_14d`, a `derived` column
+    # module.derive sums from the next 14 daily `orders.units_sold` rows
+
+producers:
+  - name: cover_sim
+    source: push                         # host op or HTTP
+    targets: [units_demand, demand_cum_14d]
+
+decisions:
+  source: warehouse                      # a semantic view over the customer's shadow-policy log
+  recommended:    fbm_policy_shadow.recommended_qty
+  taken:          fbm_policy_shadow.order_qty
+  propensity:     fbm_policy_shadow.choice_probability
+  arm:            fbm_policy_shadow.holdout_arm
+  policy_version: fbm_policy_shadow.policy_version
+
+events:
+  - { name: stockout, target: demand_cum_14d, lead_time: 14d, foresight_threshold: 0.5 }
+
+scoring:
+  schedule: "30 6 * * *"
+  observation_lag: 2d                    # nothing fetched inside it
+  settle_after: 3d                       # rows inside it are `unsettled` (§8.1); ≥ observation_lag
+  coverage_floor: 0.8                    # §8.6
+  references: [zero, seasonal_naive]     # §8.6
+  restatement_lookback: 21d
+  horizons: [1, 7, 14, 28]
+  coverage: [0.7, 0.8, 0.9]
+detectors:
+  cusum:   { shift_sd: 1.0, arl0_steps: 730, close_after: 14, horizons: [1, 7, 14] }   # h calibrated, §8.4
+  lag1:    { fdr: 0.05 }
+  support: { bins: 20, tail: 0.005, min_count: 20, window: 365d }
+sim:                                     # optional; these are the defaults
+  calibration_window: 365d
+  faults: [regime_shift, hidden_ar1, censor_as_zero, biased_producer, out_of_support, ignored_breach,
+           unsettled_tail, group_shock, mutating_decision, leaky_feature, concentrated]
+  gates: default                         # §12.5's SLA table; per-gate overrides allowed
+  gap: { cadence: "0 7 * * 0", horizons: [1, 7, 14], max_ratio: 1.5, coverage_tol: 0.10, max_vwe: 1.0 }

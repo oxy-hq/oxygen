@@ -99,7 +99,7 @@ exclude = ["workspace-hack"]
 t0 = [
   "agentic-core", "entity", "oxy-airlayer-compat",
   "oxy-authz", "oxy-cli-shim", "oxy-config", "oxy-semantic",
-  "oxy-decision-wire", "oxy-duckdb-limits", "oxy-experiment", "oxy-forecast", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
+  "oxy-airdynamic-wire", "oxy-decision-wire", "oxy-duckdb-limits", "oxy-experiment", "oxy-forecast", "oxy-http", "oxy-migration-tolerance", "oxy-shared",
   "oxy-simulation", "oxy-web",
   # oxy-notifications-contracts (notifications contracts PR1): the
   # notifications domain's vocabulary (ctx.notify's input, the kind catalogue,
@@ -138,7 +138,7 @@ t1 = [
   # vocabulary the eval, Slack and thread surfaces share, down from `oxy`, over
   # the kernel only.
   "agentic-connector", "agentic-llm", "agentic-runtime",
-  "airhouse", "migration", "omni",
+  "airhouse", "migration", "omni", "oxy-airdynamic",
   "oxy-authn", "oxy-compile", "oxy-decision", "oxy-exec-types", "oxy-git",
   "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-slack-client", "oxy-telemetry",
@@ -616,7 +616,7 @@ domain_cores = [
 ]
 infrastructure = [
   "agentic-connector", "agentic-llm", "agentic-runtime",
-  "airhouse", "migration", "omni",
+  "airhouse", "migration", "omni", "oxy-airdynamic",
   "oxy-authn", "oxy-compile", "oxy-decision", "oxy-exec-types", "oxy-git",
   "oxy-host-dispatch", "oxy-looker", "oxy-observability", "oxy-oltp", "oxy-platform",
   "oxy-slack-client", "oxy-telemetry",
