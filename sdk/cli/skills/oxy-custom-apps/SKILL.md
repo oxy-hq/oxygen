@@ -858,7 +858,7 @@ oxyc fn dev report --read-through --env dev     # reads hit that deployment; wri
 - **Exit codes:** `0` for a 2xx `Response`; `1` when the handler throws or
   answers non-2xx (as `fn call`); `2` for a function the manifest does not
   declare, or a missing env file.
-- **A local run is not the isolate.** There is no timeout, memory or log cap;
+- **A local run is not the isolate.** There is no timeout, memory, CPU-time or log cap;
   `Buffer`, `TextEncoder` and `process` exist where the isolate lacks them; and
   every warehouse, semantic, storage, fetch and email call is a stub in memory,
   so (without `--read-through`) nothing reaches a deployment. The context does refuse what the manifest

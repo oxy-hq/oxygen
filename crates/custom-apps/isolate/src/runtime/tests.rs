@@ -4,6 +4,7 @@
 mod apps;
 mod attachments_and_notify;
 mod broker_gates;
+mod cpu_limit;
 mod crypto;
 mod decide_throughput;
 mod delivery;

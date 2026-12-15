@@ -33,6 +33,7 @@ pub mod database_direct;
 pub mod decision_retention;
 pub mod decision_runs;
 pub mod duckdb;
+pub mod function_cpu_limit;
 pub mod metering;
 pub mod migration_session;
 pub mod notification_delivery_retention;
@@ -103,6 +104,10 @@ pub struct BootConfig {
     /// Lenient: a value it cannot read is the default
     /// (`notification_delivery_retention`).
     pub notification_delivery_retention_days: u32,
+    /// `OXY_FUNCTION_CPU_LIMIT_MS`: CPU time one Oxy Function invocation may
+    /// use before its isolate is terminated. `None` when turned off with `0`.
+    /// Lenient: a value it cannot read is the default (`function_cpu_limit`).
+    pub function_cpu_limit_ms: Option<u64>,
     /// What the Airhouse connection pool may hold open. Permissive: an
     /// unconfigured deployment gets a conservative ceiling rather than none.
     pub airhouse_pool: AirhousePoolConfig,
@@ -165,6 +170,7 @@ impl BootConfig {
             decision_retention: DecisionRetentionConfig::parse(var),
             app_invocation_retention_days: app_invocation_retention::parse(var),
             notification_delivery_retention_days: notification_delivery_retention::parse(var),
+            function_cpu_limit_ms: function_cpu_limit::parse(var),
             airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
             duckdb: duckdb::parse(var),

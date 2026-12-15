@@ -8,6 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::{mpsc, oneshot};
 
 use super::BOOTSTRAP_JS;
+use super::cpu_time::ThreadCpu;
 use super::engine::{ActiveEngine, IsolateConfig, JsEngine};
 use super::host_call::HostCall;
 use super::ops::{FunctionLogs, OpContext};
@@ -101,6 +102,9 @@ pub(super) struct IsolateRun {
     pub(super) cancelled: Arc<AtomicBool>,
     pub(super) logs: Arc<std::sync::Mutex<Vec<LogLine>>>,
     pub(super) meters: InvocationMeters,
+    /// Where the isolate thread hands its CPU clock to the broker, which
+    /// enforces the CPU-time limit with it (`cpu_time`). `None`: not wanted.
+    pub(super) cpu_tx: Option<oneshot::Sender<ThreadCpu>>,
 }
 
 /// Body that runs on the isolate thread.
@@ -125,9 +129,15 @@ async fn execute_isolate<E: JsEngine>(
 /// created just now or built ahead of demand by the warm pool.
 pub(super) async fn execute_on_engine<E: JsEngine>(
     mut engine: E,
-    run: IsolateRun,
+    mut run: IsolateRun,
     handle_tx: oneshot::Sender<E::Terminate>,
 ) -> Result<FnResponse, RuntimeError> {
+    // Read here, on the thread the run is about to use, and before the
+    // terminate handle the broker waits for: whatever the thread spent before
+    // this point (a warm isolate's creation) is not the run's.
+    if let (Some(cpu_tx), Some(cpu)) = (run.cpu_tx.take(), ThreadCpu::current()) {
+        let _ = cpu_tx.send(cpu);
+    }
     let oom = engine.oom_flag();
     let _ = handle_tx.send(engine.terminate_handle());
     let result = execute_isolate_inner(&mut engine, run).await;
@@ -159,6 +169,7 @@ async fn execute_isolate_inner<E: JsEngine>(
         cancelled,
         logs,
         meters,
+        cpu_tx: _,
     } = run;
     // The ops read this at call time, not at creation: the isolate does not
     // know whose invocation it serves until here.

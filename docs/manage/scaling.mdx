@@ -37,6 +37,7 @@ If you call the API from your own code, honour `Retry-After` and back off.
 | --- | --- | --- |
 | Run time | 10 s by default for a route, 300 s at most (set `timeoutSeconds`) | the call fails with a timeout |
 | Memory | 128 MiB per call | that call is stopped; others are unaffected |
+| CPU time | 30 s per call; time spent waiting on a query, `ctx.fetch` or another call does not count | the call fails with a timeout that names CPU time |
 | Calls per person | 60 a minute per person, app and function (set `rateLimitPerMinute`) | `429` with `RateLimitExceeded` |
 | Concurrent calls | bounded per server and per organization | `503` once a short wait for a free slot runs out |
 

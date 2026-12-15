@@ -61,6 +61,13 @@ fn ended(
             0,
             None,
         ),
+        // A run stopped for its CPU time is a time limit, so it records as
+        // `timeout`, with a message that names CPU time so one row tells it
+        // apart from a run that waited; the counter is the series that does.
+        Err(e @ RuntimeError::CpuLimit { .. }) => {
+            oxy_telemetry::metrics::record::custom_app_cpu_termination(&org_id.to_string());
+            ("timeout", Some(e.to_string()), String::new(), 0, None)
+        }
         // Both of the new platform-side refusals record as `error` on the
         // invocation row rather than as new status strings. `status_label`
         // reaches `app_function_invocations`, the operator logs UI and the
@@ -108,7 +115,10 @@ fn error_kind_of(error: &RuntimeError) -> Option<HostErrorKind> {
         RuntimeError::Js(_) => Some(HostErrorKind::Threw),
         RuntimeError::Internal(_) => Some(HostErrorKind::Internal),
         RuntimeError::OutOfMemory => Some(HostErrorKind::MemoryLimit),
-        RuntimeError::Cancelled | RuntimeError::Timeout | RuntimeError::Overloaded => None,
+        RuntimeError::Cancelled
+        | RuntimeError::Timeout
+        | RuntimeError::CpuLimit { .. }
+        | RuntimeError::Overloaded => None,
     }
 }
 

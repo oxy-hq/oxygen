@@ -288,6 +288,7 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
     i.custom_app_function_host_calls.record(1.0, &[]);
     i.custom_app_function_invocations.add(1, &[]);
     i.custom_app_heap_terminations.add(1, &[]);
+    i.custom_app_cpu_terminations.add(1, &[]);
     i.custom_app_admission_wait.record(0.001, &[]);
     i.custom_app_admission_shed.add(1, &[]);
     i.custom_app_bundle_cache_evictions.add(1, &[]);
@@ -322,6 +323,7 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
         ("oxy_custom_app_isolates_live_peak", "gauge"),
         ("oxy_custom_app_isolates_abandoned_total", "counter"),
         ("oxy_custom_app_isolates_heap_terminations_total", "counter"),
+        ("oxy_custom_app_isolates_cpu_terminations_total", "counter"),
         ("oxy_custom_app_admission_in_use", "gauge"),
         ("oxy_custom_app_admission_limit", "gauge"),
         ("oxy_custom_app_admission_queued", "gauge"),
@@ -510,6 +512,7 @@ fn seeding_makes_a_first_event_visible_to_increase() {
     for absent in [
         "oxy_custom_app_admission_shed_total",
         "oxy_custom_app_isolates_heap_terminations_total",
+        "oxy_custom_app_isolates_cpu_terminations_total",
         "oxy_custom_app_function_invocations_total",
     ] {
         assert!(

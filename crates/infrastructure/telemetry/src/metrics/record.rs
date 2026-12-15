@@ -262,6 +262,15 @@ pub fn custom_app_heap_termination(org_id: &str) {
     });
 }
 
+/// One isolate terminated for using more than its CPU time limit. Labelled by
+/// org only, for the reason [`custom_app_heap_termination`] is.
+pub fn custom_app_cpu_termination(org_id: &str) {
+    with_instruments(|i| {
+        i.custom_app_cpu_terminations
+            .add(1, &[KeyValue::new(ORG, org_id.to_owned())]);
+    });
+}
+
 /// How long one invocation waited for a concurrency permit.
 ///
 /// Recorded on **every** admitted invocation, including the uncontended ones
@@ -451,6 +460,7 @@ mod tests {
         custom_app_function("org", "app", "fn", "ok", 0.5, Some(0.006), 3);
         custom_app_function("org", "app", "fn", "error", 0.5, None, 0);
         custom_app_heap_termination("org");
+        custom_app_cpu_termination("org");
         custom_app_admission_wait("org", 0.0);
         custom_app_admission_shed("org", "global");
         oidc_exchange_rejected("replayed");

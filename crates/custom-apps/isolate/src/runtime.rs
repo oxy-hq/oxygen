@@ -39,7 +39,7 @@
 //!
 //! This module is the engine-neutral runtime: the bootstrap script, admission and the
 //! broker loop ([`broker`]), the isolate thread ([`isolate_thread`]) and
-//! its limits ([`isolate_limits`]). The JS engine sits
+//! its limits ([`isolate_limits`], and the CPU-time limit in [`cpu_time`]). The JS engine sits
 //! behind [`engine::JsEngine`] (`deno_core` is its only implementation,
 //! in `engine/deno`); what each `ctx.*` op does is in [`ops`], and the
 //! broker's side of a host call in [`host_call`].
@@ -52,6 +52,7 @@ mod broker;
 mod call_label;
 #[cfg(test)]
 mod call_label_tests;
+mod cpu_time;
 mod decision_bridge;
 mod engine;
 mod host_call;
@@ -107,7 +108,8 @@ const BOOTSTRAP_JS: &str = include_str!("runtime/bootstrap.js");
 ///
 /// `cancel` resolving (the client disconnected, or the dashboard cancel
 /// flag was observed) terminates the isolate promptly via
-/// `terminate_execution`. `timeout` is enforced here (not by the caller
+/// `terminate_execution`. So does using more than the process's CPU-time limit
+/// ([`cpu_time`]), which ends the run with `CpuLimit`. `timeout` is enforced here (not by the caller
 /// wrapping this future in `tokio::time::timeout`): on elapse the isolate is
 /// terminated the same way as a cancel, and we wait up to `TIMEOUT_GRACE`
 /// for the isolate thread to actually exit before returning — so in the common
@@ -139,7 +141,7 @@ async fn run(
         req,
         host,
         cancel,
-        timeout,
+        cpu_time::TimeLimits::for_function(timeout),
         logs,
         meters,
         isolate_span,

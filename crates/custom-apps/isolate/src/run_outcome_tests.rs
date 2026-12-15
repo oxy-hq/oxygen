@@ -63,6 +63,7 @@ fn the_kind_a_runtime_error_carries_matches_its_text() {
     for error in [
         RuntimeError::Cancelled,
         RuntimeError::Timeout,
+        RuntimeError::CpuLimit { limit_ms: 30_000 },
         RuntimeError::Overloaded,
     ] {
         assert_eq!(error_kind_of(&error), None, "{error}");
@@ -85,4 +86,23 @@ fn the_invocation_kinds_render_what_the_runtime_error_renders() {
         HostError::memory_limit().to_string(),
         RuntimeError::OutOfMemory.to_string()
     );
+}
+
+/// A run stopped for its CPU time records as a `timeout`, which is what it is
+/// to the caller, with a message that says it was CPU time: the row is where
+/// an author learns which of the two limits stopped them.
+#[test]
+fn a_run_over_its_cpu_time_records_as_a_timeout_that_names_cpu_time() {
+    let (status, error, _, _, kind) = super::ended(
+        Err(RuntimeError::CpuLimit { limit_ms: 30_000 }),
+        uuid::Uuid::new_v4(),
+    );
+    assert_eq!(status, "timeout");
+    assert_eq!(
+        error.as_deref(),
+        Some("function used more than its 30000 ms of CPU time")
+    );
+    assert_eq!(kind, None);
+    let failure = Failure::of(status, 0, error.as_deref(), None, None).expect("a failure");
+    assert_eq!(failure.kind, "timeout", "the app's, like any timeout");
 }

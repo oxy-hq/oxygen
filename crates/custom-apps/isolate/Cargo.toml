@@ -36,6 +36,11 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
+# A function's CPU-time limit reads its isolate thread's CPU clock
+# (`pthread_getcpuclockid`), which only Linux has (`runtime/cpu_time.rs`).
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true }
+
 [dev-dependencies]
 # The real `FunctionCapabilities` the broker's gate tests run against, so they
 # assert the host's own refusal words, with every gate open through the host's

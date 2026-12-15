@@ -287,6 +287,15 @@ pub enum RuntimeError {
     /// attributable to one invocation.
     #[error("function exceeded its memory limit")]
     OutOfMemory,
+    /// The isolate used more CPU time than its limit and was terminated.
+    ///
+    /// A time limit like [`RuntimeError::Timeout`], and recorded with the
+    /// `timeout` status for that reason (a new status string would be a wire
+    /// change for every reader of `app_function_invocations`); the message is
+    /// what tells the two apart on a row, and
+    /// `oxy_custom_app_isolates_cpu_terminations_total` counts it.
+    #[error("function used more than its {limit_ms} ms of CPU time")]
+    CpuLimit { limit_ms: u64 },
     /// No concurrency permit came free within the queue budget.
     ///
     /// The platform declining to start the work, not the function failing. The

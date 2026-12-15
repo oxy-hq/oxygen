@@ -404,7 +404,10 @@ async fn invoke(
         FnRequest::from_body(b"{}".to_vec()),
         Arc::new(MockHost::default()),
         cancel_rx,
-        timeout,
+        super::cpu_time::TimeLimits {
+            wall: timeout,
+            cpu: None,
+        },
         Arc::new(std::sync::Mutex::new(Vec::new())),
         InvocationMeters::start(),
         tracing::Span::none(),

@@ -1,11 +1,14 @@
 //! The caller's side of a run: admission, then the loop that services the
-//! isolate's host calls and enforces cancel, timeout and grace.
+//! isolate's host calls and enforces cancel, timeout, the CPU-time limit and
+//! grace.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot};
 
+use super::cpu_time::{CPU_POLL, ThreadCpu, TimeLimits};
 use super::engine::{ActiveEngine, JsEngine, TerminateHandle};
 use super::host_call::HostCall;
 use super::host_call_task;
@@ -34,7 +37,8 @@ pub(super) async fn run_in(
     req: FnRequest,
     host: std::sync::Arc<dyn FunctionHost>,
     mut cancel: oneshot::Receiver<()>,
-    timeout: std::time::Duration,
+    // The wall-clock timeout and the CPU-time limit (`cpu_time`).
+    limits: TimeLimits,
     // Shared with the caller: the isolate appends `console.*`/`ctx.log` here and
     // the caller drains it after (surfaced back to the app, not just tracing).
     logs: Arc<std::sync::Mutex<Vec<LogLine>>>,
@@ -93,9 +97,10 @@ pub(super) async fn run_in(
         }
     };
 
-    let (call_tx, mut call_rx) = mpsc::unbounded_channel::<HostCall>();
+    let (call_tx, call_rx) = mpsc::unbounded_channel::<HostCall>();
     let (done_tx, done_rx) = oneshot::channel::<Result<FnResponse, RuntimeError>>();
     let (handle_tx, handle_rx) = oneshot::channel::<<ActiveEngine as JsEngine>::Terminate>();
+    let (cpu_tx, cpu_rx) = oneshot::channel::<ThreadCpu>();
     let cancelled = Arc::new(AtomicBool::new(false));
 
     // Sentry hubs are per thread: the job carries this invocation's hub onto
@@ -112,6 +117,7 @@ pub(super) async fn run_in(
                 cancelled: cancelled.clone(),
                 logs,
                 meters: meters.clone(),
+                cpu_tx: limits.cpu.is_some().then_some(cpu_tx),
             },
             handle_tx,
             done_tx,
@@ -125,84 +131,181 @@ pub(super) async fn run_in(
     // Held in a guard: if this future is dropped (a route caller hung up and
     // axum dropped the handler), nothing below runs, so the isolate would
     // otherwise run on to completion with its admission permit already gone.
-    let mut isolate_handle = TerminateOnDrop {
+    let isolate_handle = TerminateOnDrop {
         handle: handle_rx.await.ok(),
         cancelled: cancelled.clone(),
         finished: false,
     };
+    // The isolate thread sends its CPU clock before its terminate handle, so
+    // this is already here; an `Err` is a platform with no clock, or an
+    // isolate that failed to start.
+    let cpu = match limits.cpu {
+        Some(limit) => cpu_rx.await.ok().map(|cpu| CpuWatch { cpu, limit }),
+        None => None,
+    };
 
-    tokio::pin!(done_rx);
-    let sleep = tokio::time::sleep(timeout);
-    tokio::pin!(sleep);
-    // Grace timer, armed only after the wall-clock timeout fires. Starts
-    // already-elapsed but is gated off by `if timed_out` until then.
-    let grace = tokio::time::sleep(std::time::Duration::ZERO);
-    tokio::pin!(grace);
-    let mut timed_out = false;
-    loop {
-        tokio::select! {
-            // Cancellation: terminate the isolate; the thread's done_tx will
-            // then deliver an error/partial which we map to Cancelled.
-            _ = &mut cancel => {
-                isolate_handle.terminate();
-                return Err(RuntimeError::Cancelled);
-            }
-            // Wall-clock timeout: terminate the isolate the same way as
-            // cancel, then keep looping until the isolate thread actually
-            // exits (`done_rx` below) so the OS thread + V8 isolate don't
-            // outlive this call — but only up to `TIMEOUT_GRACE` (armed here),
-            // after which we give up waiting (see the grace branch).
-            _ = &mut sleep, if !timed_out => {
-                timed_out = true;
-                isolate_handle.terminate();
-                grace
-                    .as_mut()
-                    .reset(tokio::time::Instant::now() + TIMEOUT_GRACE);
-            }
-            // Grace expired: the isolate did not exit within `TIMEOUT_GRACE`
-            // of termination. This only happens if it's parked in a host call
-            // that hasn't returned (terminate_execution can't interrupt a
-            // pending host await — there's no running JS to throw into). Host
-            // ops are individually bounded (ctx.fetch carries connect+total
-            // timeouts; connectors carry their own), so rather than block this
-            // request indefinitely we return Timeout and let the detached
-            // thread unwind on its own once the host op completes — its
-            // `done_tx`/`call_tx` sends then no-op against our dropped ends.
-            _ = &mut grace, if timed_out => {
-                // Deliberate, and worth counting: see `abandoned_isolates`.
-                let abandoned_total = oxy_telemetry::metrics::sources::isolate_abandoned();
-                tracing::warn!(
-                    abandoned_total,
-                    grace_secs = TIMEOUT_GRACE.as_secs(),
-                    "isolate thread did not exit after termination; detaching it"
-                );
-                return Err(RuntimeError::Timeout);
-            }
-            // Service a host call from the isolate on a task of its own, so
-            // concurrent ctx.* awaits inside one function don't serialize
-            // (`host_call_task`: its span, its failure note, its trace record).
-            maybe_call = call_rx.recv() => {
-                match maybe_call {
-                    Some(call) => host_call_task::spawn_host_call(call, host.clone(), &meters),
-                    None => { /* sender dropped; isolate is finishing */ }
+    Supervision {
+        call_rx,
+        host,
+        meters,
+        isolate_handle,
+        cpu,
+        stopped: None,
+    }
+    .until_done(done_rx, cancel, limits.wall)
+    .await
+}
+
+/// A CPU clock and the limit it is held to.
+struct CpuWatch {
+    cpu: ThreadCpu,
+    limit: Duration,
+}
+
+impl CpuWatch {
+    /// Whether the thread has used more than the limit. A clock that can no
+    /// longer be read belongs to a thread that has exited, which used nothing
+    /// more.
+    fn passed(&self) -> bool {
+        self.cpu.used().is_some_and(|used| used > self.limit)
+    }
+}
+
+/// Why the broker terminated a running isolate.
+#[derive(Clone, Copy)]
+enum Stop {
+    /// The wall-clock timeout.
+    Wall,
+    /// The CPU-time limit.
+    Cpu(Duration),
+}
+
+impl Stop {
+    fn error(self) -> RuntimeError {
+        match self {
+            Stop::Wall => RuntimeError::Timeout,
+            Stop::Cpu(limit) => RuntimeError::CpuLimit {
+                limit_ms: u64::try_from(limit.as_millis()).unwrap_or(u64::MAX),
+            },
+        }
+    }
+}
+
+/// The broker's side of a started isolate: services its host calls and
+/// enforces cancel, the wall-clock timeout, the CPU-time limit and the grace.
+struct Supervision {
+    call_rx: mpsc::UnboundedReceiver<HostCall>,
+    host: Arc<dyn FunctionHost>,
+    meters: InvocationMeters,
+    isolate_handle: TerminateOnDrop,
+    cpu: Option<CpuWatch>,
+    /// Set once the broker has terminated the isolate for a limit.
+    stopped: Option<Stop>,
+}
+
+impl Supervision {
+    /// Terminate the isolate for `stop`, and give it [`TIMEOUT_GRACE`] to exit.
+    fn stop(&mut self, stop: Stop, grace: std::pin::Pin<&mut tokio::time::Sleep>) {
+        self.stopped = Some(stop);
+        self.isolate_handle.terminate();
+        grace.reset(tokio::time::Instant::now() + TIMEOUT_GRACE);
+    }
+
+    async fn until_done(
+        mut self,
+        done_rx: oneshot::Receiver<Result<FnResponse, RuntimeError>>,
+        mut cancel: oneshot::Receiver<()>,
+        timeout: Duration,
+    ) -> Result<FnResponse, RuntimeError> {
+        tokio::pin!(done_rx);
+        let sleep = tokio::time::sleep(timeout);
+        tokio::pin!(sleep);
+        // Grace timer, armed only once a limit has terminated the isolate.
+        // Starts already-elapsed but is gated off by `stopped` until then.
+        let grace = tokio::time::sleep(Duration::ZERO);
+        tokio::pin!(grace);
+        let mut cpu_tick = tokio::time::interval(CPU_POLL);
+        cpu_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        let watching_cpu = self.cpu.is_some();
+        loop {
+            tokio::select! {
+                // Cancellation: terminate the isolate; the thread's done_tx will
+                // then deliver an error/partial which we map to Cancelled.
+                _ = &mut cancel => {
+                    self.isolate_handle.terminate();
+                    return Err(RuntimeError::Cancelled);
                 }
-            }
-            done = &mut done_rx => {
-                isolate_handle.finished = true;
-                // `select!` picks among ready branches at random, so a call
-                // the isolate sent just before it finished can still be
-                // queued here. Count it now, or an un-awaited call goes
-                // missing from the trace instead of reading as unfinished.
-                while let Ok(call) = call_rx.try_recv() {
-                    host_call_task::spawn_host_call(call, host.clone(), &meters);
+                // Wall-clock timeout: terminate the isolate the same way as
+                // cancel, then keep looping until the isolate thread actually
+                // exits (`done_rx` below) so the OS thread + V8 isolate don't
+                // outlive this call — but only up to `TIMEOUT_GRACE` (armed
+                // here), after which we give up waiting (see the grace branch).
+                _ = &mut sleep, if self.stopped.is_none() => {
+                    self.stop(Stop::Wall, grace.as_mut());
                 }
-                if timed_out {
-                    return Err(RuntimeError::Timeout);
+                // CPU-time limit: read the isolate thread's clock, and stop it
+                // the way a timeout does once it has used more than its limit.
+                _ = cpu_tick.tick(), if watching_cpu && self.stopped.is_none() => {
+                    if let Some(limit) = self.cpu.as_ref().filter(|w| w.passed()).map(|w| w.limit) {
+                        self.stop(Stop::Cpu(limit), grace.as_mut());
+                    }
                 }
-                return done.unwrap_or_else(|_| {
-                    Err(RuntimeError::Internal("isolate thread vanished".into()))
-                });
+                // Grace expired: the isolate did not exit within `TIMEOUT_GRACE`
+                // of termination. This only happens if it's parked in a host
+                // call that hasn't returned (terminate_execution can't interrupt
+                // a pending host await — there's no running JS to throw into).
+                // Host ops are individually bounded (ctx.fetch carries
+                // connect+total timeouts; connectors carry their own), so rather
+                // than block this request indefinitely we return the limit's
+                // error and let the detached thread unwind on its own once the
+                // host op completes — its `done_tx`/`call_tx` sends then no-op
+                // against our dropped ends.
+                _ = &mut grace, if self.stopped.is_some() => {
+                    // Deliberate, and worth counting: see `abandoned_isolates`.
+                    let abandoned_total = oxy_telemetry::metrics::sources::isolate_abandoned();
+                    tracing::warn!(
+                        abandoned_total,
+                        grace_secs = TIMEOUT_GRACE.as_secs(),
+                        "isolate thread did not exit after termination; detaching it"
+                    );
+                    return Err(self.stopped.map_or(RuntimeError::Timeout, Stop::error));
+                }
+                // Service a host call from the isolate on a task of its own, so
+                // concurrent ctx.* awaits inside one function don't serialize
+                // (`host_call_task`: its span, its failure note, its trace record).
+                maybe_call = self.call_rx.recv() => {
+                    if let Some(call) = maybe_call {
+                        host_call_task::spawn_host_call(call, self.host.clone(), &self.meters);
+                    }
+                }
+                done = &mut done_rx => return self.finish(done),
             }
+        }
+    }
+
+    /// The run's result once the isolate thread reported.
+    fn finish(
+        mut self,
+        done: Result<Result<FnResponse, RuntimeError>, oneshot::error::RecvError>,
+    ) -> Result<FnResponse, RuntimeError> {
+        self.isolate_handle.finished = true;
+        // `select!` picks among ready branches at random, so a call
+        // the isolate sent just before it finished can still be
+        // queued here. Count it now, or an un-awaited call goes
+        // missing from the trace instead of reading as unfinished.
+        while let Ok(call) = self.call_rx.try_recv() {
+            host_call_task::spawn_host_call(call, self.host.clone(), &self.meters);
+        }
+        let done =
+            done.unwrap_or_else(|_| Err(RuntimeError::Internal("isolate thread vanished".into())));
+        match (self.stopped, done) {
+            (None, done) => done,
+            (Some(Stop::Wall), _) => Err(RuntimeError::Timeout),
+            // A run that returned a response before the termination reached it
+            // has not failed: the CPU clock is read between polls, so a
+            // function can finish in the same moment it passes the limit.
+            (Some(Stop::Cpu(_)), Ok(response)) => Ok(response),
+            (Some(stop @ Stop::Cpu(_)), Err(_)) => Err(stop.error()),
         }
     }
 }

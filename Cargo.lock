@@ -9694,6 +9694,7 @@ dependencies = [
  "deno_error",
  "hex",
  "hmac 0.13.0",
+ "libc",
  "oxy-custom-apps",
  "oxy-custom-apps-contracts",
  "oxy-custom-apps-host",

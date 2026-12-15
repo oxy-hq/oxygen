@@ -216,6 +216,14 @@ pub struct Instruments {
     /// that would previously have OOM-killed the whole serve process.
     pub custom_app_heap_terminations: Counter<u64>,
 
+    /// `oxy.custom_app.isolates.cpu_terminations` — isolates killed for using
+    /// more than their CPU time limit (`OXY_FUNCTION_CPU_LIMIT_MS`).
+    ///
+    /// Its own series for the reason the heap one is: the invocation row
+    /// records the run as a `timeout`, and only this counter tells a function
+    /// that spun on a core apart from one that waited.
+    pub custom_app_cpu_terminations: Counter<u64>,
+
     /// `oxy.custom_app.admission.wait` — how long an invocation queued for a
     /// concurrency permit before running.
     ///
@@ -339,6 +347,14 @@ impl Instruments {
                     "Isolates terminated for breaching their per-isolate heap ceiling. Before the \
                      ceiling existed this was a process-wide OOM kill; a non-zero value here is a \
                      tenant that would previously have taken the serve fleet down.",
+                )
+                .with_unit("{isolate}")
+                .build(),
+            custom_app_cpu_terminations: meter
+                .u64_counter("oxy.custom_app.isolates.cpu_terminations")
+                .with_description(
+                    "Isolates terminated for using more than their CPU time limit: a function \
+                     that kept a core of the shared serve process busy, not one that waited.",
                 )
                 .with_unit("{isolate}")
                 .build(),
