@@ -45,6 +45,20 @@ pub struct Model {
     /// no backfill. The platform only carries the number — the countdown runs
     /// in the custom app.
     pub idle_timeout_seconds: Option<i32>,
+    /// The device's public key: base64url (no padding) of the DER
+    /// `SubjectPublicKeyInfo` of an ECDSA P-256 key the device generated and
+    /// keeps. Set at bind when the client sends one, replaced by a re-enrol
+    /// bind, cleared by a bind that sends none. NULL: the device has no key,
+    /// so it gets no device token (`oxy_authn::frontline_device_key`).
+    pub public_key: Option<String>,
+    /// base64url (no padding) of the SHA-256 of the key's DER bytes.
+    pub key_id: Option<String>,
+    /// `ES256` (ECDSA P-256 with SHA-256), the only one accepted.
+    pub key_alg: Option<String>,
+    /// When the key was bound. The four key columns are all set or all NULL:
+    /// the bind writes them together, and the mint reads a partial key as none
+    /// (`frontline_device_proof`). No CHECK holds it yet (see the migration).
+    pub key_bound_at: Option<DateTimeWithTimeZone>,
 }
 
 impl ActiveModelBehavior for ActiveModel {}

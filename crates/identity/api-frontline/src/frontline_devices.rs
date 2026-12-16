@@ -40,8 +40,10 @@
 //! cookie can be copied off a tablet by someone with the tablet. What it
 //! closes is the network — a PIN is no longer a bearer credential.
 //!
-//! One exception, narrow by construction: a bound device may trade its cookie
-//! for a fifteen-minute **device token** of its own
+//! One exception, narrow by construction: a bound device that enrolled a key
+//! at bind (a native till; the bind form's `public_key`) may trade its cookie
+//! and a request signed by that key for a fifteen-minute **device token** of
+//! its own
 //! ([`super::frontline_device_sync`]), which only the custom-app function
 //! route reads, for a `"devices": true` function of an app an org admin
 //! granted that device. There, and only there, a function sees a device
@@ -76,6 +78,7 @@ use sha2::{Digest, Sha256};
 use tracing::{info, instrument, warn};
 use uuid::Uuid;
 
+use super::frontline_device_proof::{bind_update, key_from_form};
 #[cfg(test)]
 use super::frontline_device_status::bound_status_json;
 pub use super::frontline_device_status::device_status;
@@ -85,6 +88,7 @@ use super::frontline_kiosk_cookie::{
     set_cookie_values,
 };
 use oxy_access::role_guards::{OrgAdminAction, OrgAdminFor};
+use oxy_authn::frontline_device_key::DevicePublicKey;
 use oxy_authz::Action;
 use oxy_host_dispatch::link_base::extract_base_url_from_headers;
 use oxy_surface_core::session::{is_request_secure, validate_return_to_url};
@@ -382,14 +386,12 @@ pub async fn create(
         return_to: Set(return_to),
         enrol_token_hash: Set(Some(sha256_hex(&token))),
         enrol_expires_at: Set(Some((now + Duration::hours(ENROL_LINK_HOURS)).into())),
-        secret_hash: Set(None),
         created_by: Set(created_by),
         created_at: Set(now.into()),
-        bound_at: Set(None),
-        last_seen_at: Set(None),
-        revoked_at: Set(None),
         location_id: Set(location_id),
         idle_timeout_seconds: Set(idle_timeout_seconds),
+        // Unbound: no secret, no key, never seen, not revoked — all NULL.
+        ..Default::default()
     }
     .insert(db)
     .await?;
@@ -417,6 +419,18 @@ pub async fn bind_with_token(
     db: &DatabaseConnection,
     token: &str,
 ) -> Result<(devices::Model, String), DeviceError> {
+    bind_with_token_and_key(db, token, None).await
+}
+
+/// [`bind_with_token`], also binding the device's public `key` in the same
+/// UPDATE — or clearing the row's key when `key` is `None`, so a re-enrol
+/// never leaves the old install's key trusted. A device token is minted only
+/// for a device with a key (`super::frontline_device_proof`).
+pub async fn bind_with_token_and_key(
+    db: &DatabaseConnection,
+    token: &str,
+    key: Option<&DevicePublicKey>,
+) -> Result<(devices::Model, String), DeviceError> {
     let hash = sha256_hex(token.trim());
     let now = Utc::now();
     let row = devices::Entity::find()
@@ -428,29 +442,7 @@ pub async fn bind_with_token(
         return Err(DeviceError::NoSuchToken);
     }
     let secret = random_secret();
-    let res = devices::Entity::update_many()
-        .col_expr(
-            devices::Column::SecretHash,
-            sea_orm::sea_query::Expr::value(sha256_hex(&secret)),
-        )
-        .col_expr(
-            devices::Column::BoundAt,
-            sea_orm::sea_query::Expr::value(now),
-        )
-        .col_expr(
-            devices::Column::LastSeenAt,
-            sea_orm::sea_query::Expr::value(now),
-        )
-        .col_expr(
-            devices::Column::EnrolTokenHash,
-            sea_orm::sea_query::Expr::value(Option::<String>::None),
-        )
-        .col_expr(
-            devices::Column::EnrolExpiresAt,
-            sea_orm::sea_query::Expr::value(Option::<chrono::DateTime<chrono::FixedOffset>>::None),
-        )
-        .filter(devices::Column::Id.eq(row.id))
-        .filter(live_link(&hash))
+    let res = bind_update(row.id, live_link(&hash), sha256_hex(&secret), key, now)
         .exec(db)
         .await?;
     if res.rows_affected != 1 {
@@ -911,6 +903,12 @@ fn confirm_page(name: &str, token: &str, account: Option<&str>, replaces: bool) 
 #[derive(Debug, Deserialize)]
 pub struct BindForm {
     pub token: String,
+    /// The device's ECDSA P-256 public key, base64 of its DER
+    /// `SubjectPublicKeyInfo` — sent by a native client that keeps the private
+    /// half in hardware. The browser's confirm page sends none, so a browser
+    /// kiosk is bound without a key and gets no device token.
+    #[serde(default)]
+    pub public_key: Option<String>,
 }
 
 /// `POST /api/frontline/devices/bind` (form body `token=…`) — public; the
@@ -924,14 +922,18 @@ pub struct BindForm {
 /// redirect that looks like success: the link is dead by then and every retry
 /// would look identical. It is logged and answered as the failure it is.
 pub async fn bind_submit(headers: HeaderMap, body: String) -> Response {
-    let token = match serde_urlencoded::from_str::<BindForm>(&body) {
-        Ok(f) => f.token,
-        Err(_) => return dead_link_page(),
+    let Ok(form) = serde_urlencoded::from_str::<BindForm>(&body) else {
+        return dead_link_page();
+    };
+    // Read before the link is spent: a key that will not parse costs nothing.
+    let key = match key_from_form(form.public_key.as_deref()) {
+        Ok(key) => key,
+        Err(e) => return json_error(StatusCode::BAD_REQUEST, e.to_string()),
     };
     let Ok(db) = establish_connection().await else {
         return unavailable_page();
     };
-    match bind_with_token(&db, &token).await {
+    match bind_with_token_and_key(&db, &form.token, key.as_ref()).await {
         Ok((row, cookie_value)) => {
             let cookies = kiosk_cookies(&cookie_value, is_request_secure(&headers));
             let Some(cookies) = set_cookie_values(&cookies) else {
@@ -952,7 +954,7 @@ pub async fn bind_submit(headers: HeaderMap, body: String) -> Response {
                     ),
                 );
             };
-            info!(device = %row.id, org = %row.org_id, "kiosk bound");
+            info!(device = %row.id, org = %row.org_id, key_id = ?row.key_id, "kiosk bound");
             let to = match row.return_to.as_deref() {
                 Some(url) => format!("/login?return_to={}", urlencoding::encode(url)),
                 None => "/login".to_string(),
@@ -1131,6 +1133,9 @@ pub struct DeviceRow {
     /// default) and it is why `PATCH …/devices/{id}` takes `null` as "follow
     /// the platform" rather than expecting a client to spell the number.
     pub idle_timeout_seconds: u32,
+    /// When the device's current key was bound; null when it has none, and
+    /// then it gets no device token until it is re-enrolled with one.
+    pub key_bound_at: Option<String>,
 }
 
 impl DeviceRow {
@@ -1150,6 +1155,7 @@ impl DeviceRow {
             location_id: r.location_id,
             location_name,
             idle_timeout_seconds: effective_idle_timeout(r.idle_timeout_seconds),
+            key_bound_at: rfc(r.key_bound_at),
         }
     }
 }

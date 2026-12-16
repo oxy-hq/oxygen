@@ -20,7 +20,9 @@
 //! - **Minted from the device, never a PIN.** `POST /api/frontline/device/token`
 //!   answers only a request carrying an `oxy_kiosk` cookie that resolves to a
 //!   bound, unrevoked device (`frontline_devices::bound_device`), the same
-//!   proof the roster asks for. No person's credential is involved or
+//!   proof the roster asks for, **and** signed by the key that device enrolled
+//!   at bind, with a fresh, single-use nonce ([`super::frontline_device_key`]).
+//!   A device with no key gets no token. No person's credential is involved or
 //!   consulted.
 //! - **Keyed from the device's current secret.** The MAC key is derived from
 //!   the deployment's master key *and* the device row's `secret_hash`
@@ -55,12 +57,20 @@
 //!
 //! # What this does not close
 //!
-//! - **The tablet itself.** Whoever holds the bound device holds its cookie,
-//!   and so can mint tokens until the device is revoked — the same as the PIN
-//!   pad it already is. Revoke is the answer to a lost or stolen till.
-//! - **Any page in an enrolled browser.** A browser kiosk carries the cookie
-//!   on every request to the API's origin, so a page running there can mint a
-//!   token too. It reaches exactly what the device could, no more.
+//! - **The tablet itself.** Whoever holds the bound device can *use* its key
+//!   (a rooted till can sign anything), and so can mint tokens until the
+//!   device is revoked — the same as the PIN pad it already is. Revoke is the
+//!   answer to a lost or stolen till. What the key does close is a **copy**: a
+//!   kiosk secret lifted from a backup or a storage dump mints nothing without
+//!   the hardware-held key.
+//! - **Not the ambient cookie, any more.** A browser kiosk carries the cookie
+//!   on every request to the API's origin, so any page there — another custom
+//!   app on the same origin included — can *send* a mint request. It cannot
+//!   sign one: a browser kiosk is bound by the confirm page, which sends no
+//!   key, so it has none and is refused (`device_key_required`). A WebCrypto
+//!   key would not help, because same-origin script could use it; browser
+//!   kiosks sync under the signed-in person's token instead
+//!   (`internal-docs/proposals/edge-authorization.md`, §9).
 //! - **The function's own choices.** An opted-in function decides what a
 //!   device's request may write to the app's own data. `"devices": true` is
 //!   the author saying the function treats its input the way a webhook must.

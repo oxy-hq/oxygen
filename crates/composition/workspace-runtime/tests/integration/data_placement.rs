@@ -738,6 +738,14 @@ const TABLES: &[(&str, Placement)] = &[
         Control("which apps a frontline device may call: device and app ids"),
     ),
     (
+        "org_kiosk_device_nonces",
+        Control(
+            "single-use nonces a frontline device signed its token requests with, the replay \
+             refusal for the device token mint: a device id, a nonce and a timestamp, pruned \
+             at the device's next mint once past the replay window, no org content",
+        ),
+    ),
+    (
         "org_kiosk_devices",
         Control("kiosk enrolment and secret hashes"),
     ),

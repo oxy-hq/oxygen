@@ -98,6 +98,23 @@ describe("KiosksPane — This browser", () => {
   });
 });
 
+describe("KiosksPane — Device key", () => {
+  it("marks a live kiosk enrolled with its own key, and no other", () => {
+    const keyed = { ...row("kiosk-1", "Front till"), key_bound_at: "2026-12-15T00:00:00Z" };
+    const revoked = {
+      ...row("kiosk-2", "Old till"),
+      key_bound_at: "2026-12-15T00:00:00Z",
+      revoked_at: "2026-12-16T00:00:00Z"
+    };
+    pane([keyed, revoked, row("kiosk-3", "Counter browser")]);
+    expect(screen.getByTestId("settings-crew-kiosk-device-key-kiosk-1")).toHaveTextContent(
+      "Device key"
+    );
+    expect(screen.queryByTestId("settings-crew-kiosk-device-key-kiosk-2")).toBeNull();
+    expect(screen.queryByTestId("settings-crew-kiosk-device-key-kiosk-3")).toBeNull();
+  });
+});
+
 describe("KiosksPane — Re-enroll", () => {
   const waiting: KioskDeviceRow = {
     ...row("kiosk-3", "Back office"),

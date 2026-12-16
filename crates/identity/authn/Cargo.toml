@@ -35,6 +35,9 @@ argon2 = { workspace = true }
 base64 = { workspace = true }
 sha2 = { workspace = true }
 hmac = { workspace = true }  # the frontline device token's MAC (frontline_device_token)
+# A frontline device's ECDSA P-256 key and its mint signature
+# (frontline_device_key). Already in the tree through jsonwebtoken's backend.
+aws-lc-rs = { workspace = true }
 hex = { workspace = true }
 rand = { workspace = true }
 

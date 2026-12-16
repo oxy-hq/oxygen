@@ -2,6 +2,7 @@ import {
   ArrowsClockwiseIcon,
   CircleNotchIcon,
   DevicesIcon,
+  KeyIcon,
   QrCodeIcon
 } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
@@ -13,7 +14,9 @@ import type { KioskDeviceRow } from "@/types/frontline";
 /**
  * A kiosk's name, with a badge on the row that is this very browser — so an
  * admin looking at the list on the tablet (or on a phone that got enrolled by
- * mistake) can tell which row is the one in their hand.
+ * mistake) can tell which row is the one in their hand — and one on a live
+ * kiosk that holds its own key, the only kind that can sync with nobody signed
+ * in.
  */
 export function KioskName({
   device,
@@ -33,6 +36,17 @@ export function KioskName({
         >
           <DevicesIcon className='h-3 w-3' />
           This browser
+        </Badge>
+      )}
+      {device.key_bound_at && !device.revoked_at && (
+        <Badge
+          variant='outline'
+          className='gap-1'
+          title='Enrolled with a key held on the device: it can sync on its own, with nobody signed in.'
+          data-testid={`settings-crew-kiosk-device-key-${device.id}`}
+        >
+          <KeyIcon className='h-3 w-3' />
+          Device key
         </Badge>
       )}
     </div>

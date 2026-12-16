@@ -17,6 +17,8 @@
 //! - [`frontline_device_sync`]: a bound device's own short-lived token, for
 //!   calling its granted apps' `"devices": true` functions with nobody signed
 //!   in, and the org-admin routes that grant it those apps.
+//! - [`frontline_device_proof`]: the device's key bound at enrolment, and the
+//!   signed, single-use proof of possession a device token is minted for.
 //!
 //! Mounted by the `oxy-server` composition root through two seams, because the
 //! surface sits on both sides of the auth stack:
@@ -44,6 +46,7 @@
 mod access_audit;
 pub mod frontline;
 pub mod frontline_admin;
+pub mod frontline_device_proof;
 mod frontline_device_status;
 pub mod frontline_device_sync;
 pub mod frontline_devices;
@@ -75,8 +78,9 @@ pub fn public_routes() -> Router {
         .route("/frontline/roster", get(frontline::roster))
         .route("/frontline/login", post(frontline::login))
         .route("/frontline/device", get(frontline_devices::device_status))
-        // The device's own token, minted with its kiosk cookie and nothing
-        // else: what a till sends its outbox with when nobody is signed in.
+        // The device's own token, minted with its kiosk cookie and a request
+        // signed by its enrolled key: what a till sends its outbox with when
+        // nobody is signed in.
         .route(
             "/frontline/device/token",
             post(frontline_device_sync::device_token),

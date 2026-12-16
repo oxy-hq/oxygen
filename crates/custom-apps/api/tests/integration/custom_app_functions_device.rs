@@ -131,6 +131,13 @@ async fn seed_bound_device(
         revoked_at: ActiveValue::Set(None),
         location_id: ActiveValue::Set(Some(location)),
         idle_timeout_seconds: ActiveValue::Set(None),
+        // The function route reads the token, not the key: this seed mints
+        // its token straight from the secret, as the mint does once the key's
+        // proof has been checked (`token_auth/device_token.rs` covers that).
+        public_key: ActiveValue::Set(None),
+        key_id: ActiveValue::Set(None),
+        key_alg: ActiveValue::Set(None),
+        key_bound_at: ActiveValue::Set(None),
     }
     .insert(db)
     .await

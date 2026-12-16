@@ -717,6 +717,10 @@ async fn kiosk_row(db: &DatabaseConnection, device: Uuid, name: &str, bound: boo
         revoked_at: Set(None),
         location_id: Set(Some(STORE_A)),
         idle_timeout_seconds: Set(None),
+        public_key: Set(None),
+        key_id: Set(None),
+        key_alg: Set(None),
+        key_bound_at: Set(None),
     }
     .insert(db)
     .await

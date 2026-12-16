@@ -1,16 +1,20 @@
 //! A bound device syncing on its own: the device token it mints with its
-//! kiosk cookie, and the apps an org admin lets it call with that token.
+//! kiosk cookie and its enrolled key, and the apps an org admin lets it call
+//! with that token.
 //!
 //! The threat reasoning — what a device token closes and what it does not —
 //! is `oxy_authn::frontline_device_token`'s module doc. In short: a store till
-//! trades its one-year `oxy_kiosk` cookie for a fifteen-minute token, keyed
+//! trades its one-year `oxy_kiosk` cookie, plus a request signed by the key it
+//! enrolled at bind, for a fifteen-minute token, keyed
 //! from the device's current secret, that only the custom-app function route
 //! reads, and only for a function that declared `"devices": true` in an app
 //! an org admin granted **that device** here. A revoke or a re-enrol kills the
 //! token on its next use; nothing else in Oxygen accepts it.
 //!
-//! - `POST /api/frontline/device/token` — public, the cookie is the proof, as
-//!   for the roster. No PIN and no person: a device's token is the device's.
+//! - `POST /api/frontline/device/token` — public; the cookie says which device,
+//!   and a signature by that device's enrolled key proves the request comes
+//!   from it (`super::frontline_device_proof`). A device with no key gets no
+//!   token. No PIN and no person: a device's token is the device's.
 //! - `GET` / `PUT /api/orgs/{org_id}/frontline/devices/{id}/apps` — org admin,
 //!   the same `FrontlineDeviceManage` ring as every kiosk route. The grants are
 //!   their own table (`org_kiosk_device_apps`), never `app_members`: a device
@@ -37,25 +41,44 @@ use serde::{Deserialize, Serialize};
 use tracing::{instrument, warn};
 use uuid::Uuid;
 
+use super::frontline_device_proof::{self, ProofRefusal};
 use super::frontline_devices::{ManagesFrontlineDevices, bound_device_row, json_error, no_store};
 use oxy_access::role_guards::OrgAdminFor;
 
-/// Mint a device token for the device this request's kiosk cookie proves, or
-/// `None` when it proves none (absent, forged, revoked, stale — one answer).
-pub async fn mint_for_cookie(
+/// What a mint request comes to.
+#[derive(Debug)]
+pub enum MintOutcome {
+    /// The kiosk cookie proves no device (absent, forged, revoked, stale —
+    /// one answer, as for the roster).
+    NotADevice,
+    /// The cookie proved a device, and its proof of possession failed.
+    Refused(ProofRefusal),
+    /// A token for this device.
+    Minted(Box<devices::Model>, Minted),
+}
+
+/// Mint a device token for the device this request's kiosk cookie proves,
+/// when `body` carries that device's proof of possession: a request signed by
+/// its enrolled key, fresh and never seen (`super::frontline_device_proof`).
+/// The cookie alone mints nothing.
+pub async fn mint_with_proof(
     db: &DatabaseConnection,
     headers: &HeaderMap,
+    body: &str,
     master_key: &[u8; 32],
     now: chrono::DateTime<Utc>,
-) -> Result<Option<(devices::Model, Minted)>, DbErr> {
+) -> Result<MintOutcome, DbErr> {
     let Some(row) = bound_device_row(db, headers).await? else {
-        return Ok(None);
+        return Ok(MintOutcome::NotADevice);
     };
-    let Some(secret_hash) = row.secret_hash.as_deref() else {
-        return Ok(None);
+    let Some(secret_hash) = row.secret_hash.clone() else {
+        return Ok(MintOutcome::NotADevice);
     };
-    let minted = frontline_device_token::mint(master_key, row.id, secret_hash, now);
-    Ok(Some((row, minted)))
+    if let Err(refusal) = frontline_device_proof::check(db, &row, body, now).await? {
+        return Ok(MintOutcome::Refused(refusal));
+    }
+    let minted = frontline_device_token::mint(master_key, row.id, &secret_hash, now);
+    Ok(MintOutcome::Minted(Box::new(row), minted))
 }
 
 /// What `POST /api/frontline/device/token` answers.
@@ -81,15 +104,18 @@ pub struct DeviceTokenDevice {
 
 /// `POST /api/frontline/device/token` — public. Answers a fifteen-minute
 /// device token to a request whose `oxy_kiosk` cookie resolves to a bound,
-/// unrevoked device; `401` to every other request, the same body whatever the
-/// reason. Never cached.
-pub async fn device_token(headers: HeaderMap) -> Response {
-    let mut resp = device_token_body(&headers).await;
+/// unrevoked device **and** whose JSON body `{ts, nonce, sig}` is signed by
+/// that device's enrolled key. `401 not an enrolled device` to a request the
+/// cookie proves nothing for, the same body whatever the reason; past the
+/// cookie, the device is told why (`ProofRefusal`: `403` when it has no key and
+/// must be re-enrolled, `401` otherwise). Never cached.
+pub async fn device_token(headers: HeaderMap, body: String) -> Response {
+    let mut resp = device_token_body(&headers, &body).await;
     no_store(&mut resp);
     resp
 }
 
-async fn device_token_body(headers: &HeaderMap) -> Response {
+async fn device_token_body(headers: &HeaderMap, body: &str) -> Response {
     let unauthorized = || json_error(StatusCode::UNAUTHORIZED, "not an enrolled device");
     if super::frontline_kiosk_cookie::extract_kiosk_cookie(headers).is_none() {
         return unauthorized();
@@ -99,8 +125,8 @@ async fn device_token_body(headers: &HeaderMap) -> Response {
     };
     let now = Utc::now();
     let master_key = oxy_platform::secrets::get_encryption_key();
-    match mint_for_cookie(&db, headers, &master_key, now).await {
-        Ok(Some((row, minted))) => Json(DeviceTokenBody {
+    match mint_with_proof(&db, headers, body, &master_key, now).await {
+        Ok(MintOutcome::Minted(row, minted)) => Json(DeviceTokenBody {
             expires_in: (minted.expires_at - now)
                 .num_seconds()
                 .clamp(0, TTL_SECONDS),
@@ -114,7 +140,8 @@ async fn device_token_body(headers: &HeaderMap) -> Response {
             },
         })
         .into_response(),
-        Ok(None) => unauthorized(),
+        Ok(MintOutcome::Refused(refusal)) => refusal.response(now),
+        Ok(MintOutcome::NotADevice) => unauthorized(),
         Err(e) => {
             warn!(error = %e, "device token: kiosk lookup failed");
             json_error(

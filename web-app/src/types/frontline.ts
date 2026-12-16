@@ -167,6 +167,13 @@ export interface KioskDeviceRow {
   location_name: string | null;
   /** Seconds of inactivity before the app signs the shift out; the default (1800) when unset. */
   idle_timeout_seconds: number;
+  /**
+   * When the device's own key was bound — a native till sends one at enrolment.
+   * Null when it has none: it then gets no device token (it syncs only under a
+   * signed-in person) until it is re-enrolled from a client that sends a key.
+   * Absent on servers older than device keys.
+   */
+  key_bound_at?: string | null;
 }
 
 export interface ListDevicesResponse {
