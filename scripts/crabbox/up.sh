@@ -22,6 +22,23 @@
 #   CRABBOX_MAX_BOXES=<n>  how many boxes may run in the account before a new one is refused (default in lib.sh)
 #   CRABBOX_MAX_BOXES_PER_PERSON=<n>  how many of them one person may run (default in lib.sh); 0: not checked
 set -euo pipefail
+usage='usage: up.sh [--size <name>] [--no-app] [--airhouse] <slug>   (up.sh --sizes lists the sizes)'
+# A word up.sh does not take is refused before anything is leased, never skipped: the loop below took
+# --help as the slug and went on towards a lease. Exit 2, as demo.sh does for an unknown option.
+refuse() {
+  { echo "up.sh: $1"; echo "$usage"; } >&2
+  exit 2
+}
+# -h or --help anywhere, after the slug or in place of an option's value too, prints the help and wins over
+# everything else on the line: the comment at the top of this file, without the "# ".
+for arg in "$@"; do
+  case $arg in
+    -h | --help)
+      sed -n '2,/^set /{/^#/s/^# \{0,1\}//p;}' "$0"
+      exit 0
+      ;;
+  esac
+done
 no_app=0
 while [ "$#" -gt 0 ]; do
   case $1 in
@@ -36,10 +53,15 @@ while [ "$#" -gt 0 ]; do
       print_sizes
       exit 0
       ;;
+    -*) refuse "unknown option $1" ;;
     *) break ;;
   esac
 done
-slug=${1:?usage: up.sh [--size <name>] [--no-app] [--airhouse] <slug>   (up.sh --sizes lists the sizes)}
+[ -n "${1:-}" ] || refuse "no slug given"
+slug=$1
+# Options go before the slug, and the slug is the last word: one after it (--no-app included; --help was
+# taken above) would otherwise be ignored while the lease went on.
+[ "$#" = 1 ] || refuse "nothing may follow the slug, got: ${*:2}"
 [ -n "${AWS_PROFILE:-}" ] || { echo "AWS_PROFILE is not set. Run: export AWS_PROFILE=oxy-playground" >&2; exit 1; }
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=scripts/crabbox/lib.sh

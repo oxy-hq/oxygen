@@ -1216,6 +1216,12 @@ jobs:
       - name: Crabbox stale-name wait
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: bash scripts/crabbox/stale-name.test.sh
+      - name: Crabbox up.sh arguments
+        if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
+        run: bash scripts/crabbox/up-args.test.sh
+      - name: Crabbox down.sh arguments
+        if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
+        run: bash scripts/crabbox/down.test.sh
       - name: Crabbox box sizes
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: bash scripts/crabbox/box-sizes.test.sh
