@@ -9,7 +9,8 @@
 // flow.gif when an ffmpeg that can write GIF is on PATH (the one Playwright downloads cannot).
 //
 //   --base-url <url>   default http://127.0.0.1:3000 (the app on the box). From the laptop:
-//                      http://crabbox-<slug>.tailnet.oxy.tech:3000
+//                      http://<box's 100.x address>:3000 (tailscale ip -4 crabbox-<slug>; the
+//                      tailnet.oxy.tech name is forced onto HTTPS by oxy.tech's HSTS)
 //   --headed           draw the browser on $DISPLAY (:99 on a box leased with --desktop), so that
 //                      `crabbox artifacts collect --video` records it
 //   --browser-path <p> use this browser binary instead of the Chromium Playwright downloaded

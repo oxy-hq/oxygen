@@ -69,7 +69,9 @@ scripts/crabbox/down.sh <slug>                # stop it; everything on the box i
 
 Every box has headless Chromium (`$BROWSER`, about 15 to 17 s more per lease). For screenshots of the app use `demo.sh` above; the skill's "Browser on the box" covers other uses.
 
-Open the app at `http://crabbox-<slug>.tailnet.oxy.tech:3000/dev-login?as=staff`. Run cargo on the box
+Open the app at the address `up.sh` prints, `http://<box's 100.x address>:3000/dev-login?as=staff`
+(`tailscale ip -4 crabbox-<slug>` gives it). Not `crabbox-<slug>.tailnet.oxy.tech`: oxy.tech's HSTS covers
+its subdomains, so a browser forces that name onto HTTPS and the app answers only HTTP. Run cargo on the box
 only through `cargo.sh`; bare `cargo` rebuilds everything.
 
 For a shell on the box, `crabbox ssh --id <slug>` prints the `ssh` command to run. An open ssh session

@@ -86,7 +86,8 @@ crabbox logs run_<id> --source local --tail 100          # that run's stdout and
 ## View and verify
 
 - Tunnel: run `crabbox tunnel --id <slug> --local-port 3000 3000` in the background, wait for `http://127.0.0.1:3000`, then open `http://127.0.0.1:3000/dev-login?as=staff`. `/api/ready` returns success when the app is up.
-- Without a tunnel: `http://crabbox-<slug>.tailnet.oxy.tech:3000/dev-login?as=staff`.
+- Without a tunnel: `http://<ip>:3000/dev-login?as=staff`, with the box's 100.x address that `up.sh` prints (`tailscale ip -4 crabbox-<slug>`). Never give a person the `crabbox-<slug>.tailnet.oxy.tech` name for a browser: oxy.tech sends HSTS with `includeSubDomains`, so the browser forces it onto HTTPS and fails with `ERR_SSL_PROTOCOL_ERROR`. `curl` ignores HSTS, so a curl check of the name passes while the browser fails.
+- In a cloud session the two split: the session has no route to 100.x, so check the app yourself through the name (`curl http://crabbox-<slug>.tailnet.oxy.tech:3000/api/ready`, which `cloud-session.sh route` forwards; `up.sh` prints it there), and still hand the person the 100.x link. A tunnel there opens a port on the session, not on the person's device.
 
 Anyone on the private network can sign in to a box's app without a password, so no real customer data goes on a box. No LLM keys are on the box, so chat runs fail.
 

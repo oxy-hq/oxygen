@@ -225,9 +225,24 @@ else
 fi
 
 echo "Total ${SECONDS}s."
-echo "View it:  crabbox tunnel --id $slug --local-port 3000 3000"
-echo "          then open http://127.0.0.1:3000/dev-login?as=staff"
-echo "          or the private URL printed above, http://crabbox-$slug.$CRABBOX_TAILNET_DOMAIN:3000 (no tunnel)"
+# The box's address on the private network, not its name: oxy.tech sends HSTS with includeSubDomains, so a
+# browser that has been to oxy.tech forces http://crabbox-<slug>.tailnet.oxy.tech:3000 onto HTTPS, and the
+# app answers plain HTTP (ERR_SSL_PROTOCOL_ERROR in Chrome, 2026-12-16). HSTS never covers an IP address.
+box_ip=$(tailscale ip -4 "crabbox-$slug" 2>/dev/null | head -1 || true)
+if [ -n "$box_ip" ]; then
+  echo "Open it:  http://$box_ip:3000/dev-login?as=staff"
+  echo "          or tunnel it: crabbox tunnel --id $slug --local-port 3000 3000, then http://127.0.0.1:3000/dev-login?as=staff"
+else
+  echo "Open it:  the box's 100.x address printed above (run-app.sh), at http://<ip>:3000/dev-login?as=staff"
+  echo "          or tunnel it: crabbox tunnel --id $slug --local-port 3000 3000, then http://127.0.0.1:3000/dev-login?as=staff"
+fi
+# A Claude Code cloud session has no route to 100.x: its userspace Tailscale reaches the box only through
+# the name cloud-session.sh's `route` maps to a loopback address and forwards with `tailscale nc`. So the
+# session checks the app by that name (no browser there, so no HSTS) and hands the person the IP above.
+if [ "${CLAUDE_CODE_REMOTE:-}" = true ]; then
+  echo "Check it from this session: curl http://crabbox-$slug.$CRABBOX_TAILNET_DOMAIN:3000/api/ready"
+  echo "          (100.x has no route from a cloud session; give the person the Open it link, not this name)"
+fi
 echo "After an edit: crabbox run --id $slug --no-hydrate --record-local --shell 'scripts/crabbox/rebuild-app.sh'"
 echo "Read a run back: crabbox history --source local --limit 5, then crabbox logs <run id> --source local --tail 100"
 echo "Stop it:  $stop_cmd"

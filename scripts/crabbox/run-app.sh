@@ -107,18 +107,18 @@ phase "seed check"
 "$OXY" dev seed --check || echo "NOTE: a surface the seed fills is empty (EMPTY above); the box is up but that page will look blank" >&2
 
 # The box's address on the company's private network: it joined Headscale when it was leased
-# (.crabbox.yaml, `tailscale:`). MagicDNS gives it a name, crabbox-<slug>.tailnet.oxy.tech.
-# Crabbox records both under /var/lib/crabbox when the box joins; the tailscale CLI is the fallback.
+# (.crabbox.yaml, `tailscale:`). Crabbox records it under /var/lib/crabbox when the box joins; the
+# tailscale CLI is the fallback. The URL uses the address, not the MagicDNS name
+# crabbox-<slug>.tailnet.oxy.tech: oxy.tech sends HSTS with includeSubDomains, so a browser that has
+# been to oxy.tech forces the name onto HTTPS and fails (ERR_SSL_PROTOCOL_ERROR, 2026-12-16).
 ts_ip=$(cat /var/lib/crabbox/tailscale-ipv4 2>/dev/null || tailscale ip -4 2>/dev/null | head -1 || true)
-ts_name=$(cat /var/lib/crabbox/tailscale-fqdn 2>/dev/null || true)
-ts_name=${ts_name%.}
 
 echo
 echo "Two ways to open the app:"
 echo "1. Tunnel (always works). On the laptop run: crabbox tunnel --id <slug> --local-port 3000 3000"
 echo "   then open: http://127.0.0.1:3000/dev-login?as=staff"
 if [ -n "$ts_ip" ]; then
-  echo "2. Private URL: http://${ts_name:-$ts_ip}:3000/dev-login?as=staff  (or http://$ts_ip:3000)"
+  echo "2. Private URL: http://$ts_ip:3000/dev-login?as=staff"
   echo "   Needs the laptop to be on the company's private network (Tailscale joined to headscale.ops.oxy.tech)."
   if ! curl -sf --max-time 3 "http://$ts_ip:3000/api/ready" >/dev/null; then
     echo "   (the app does not answer on $ts_ip:3000: if it was started by an older run-app.sh it listens" >&2
