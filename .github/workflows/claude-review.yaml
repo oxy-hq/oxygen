@@ -41,8 +41,13 @@ jobs:
       'oxy-hq/oxygen-internal' && !(startsWith(github.head_ref, 'release/') &&
       github.event.pull_request.user.login == 'oxyhelper[bot]' &&
       github.event.sender.login == 'oxyhelper[bot]') }}
-    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
-    timeout-minutes: 30
+    # REVIEW_RUNNER names the ARC scale set whose pods may create proof sandboxes
+    # (arc-review-2x). A person sets it after the infrastructure apply; unset, this is the
+    # runner the job has always had.
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.REVIEW_RUNNER || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
+    # A proof can run 18 minutes past the round's start (REVIEW_PROOF_DEADLINE_MS), so with
+    # proofs on the job and the Review step get longer; with them off, what they always had.
+    timeout-minutes: ${{ (vars.REVIEW_PROOF == 'observe' || vars.REVIEW_PROOF == 'promote') && 45 || 30 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -99,6 +104,34 @@ jobs:
         continue-on-error: true
         run: scripts/ci/install-bca.sh
 
+      # Proof runs (internal-docs/2026-12-15-review-proof-runs-design.md) drive Agent Sandbox pods
+      # with kubectl, so it is installed only when the switch is on. Pinned, and the binary is
+      # checked against the sha256 file dl.k8s.io publishes beside it before it reaches PATH.
+      # `continue-on-error`: without kubectl the proof is `skipped` and the review runs as it does
+      # with the switch off, so a download failure here must not stop the job (and turn the gate
+      # red). A checksum mismatch still fails this step loudly in the log, and puts nothing on PATH.
+      - name: Install kubectl (pinned, checksum-verified)
+        if: ${{ vars.REVIEW_PROOF == 'observe' || vars.REVIEW_PROOF == 'promote' }}
+        continue-on-error: true
+        env:
+          KUBECTL_VERSION: v1.37.4
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            aarch64 | arm64) arch=arm64 ;;
+            x86_64) arch=amd64 ;;
+            *) echo "::error::no kubectl build for $(uname -m)"; exit 1 ;;
+          esac
+          base="https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${arch}"
+          dir="$RUNNER_TEMP/kubectl-bin"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/kubectl" "$base/kubectl"
+          expected="$(curl -fsSL --retry 3 "$base/kubectl.sha256")"
+          echo "${expected}  ${dir}/kubectl" | sha256sum --check --strict -
+          chmod 0755 "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
+
       - name: Install the reviewer
         working-directory: scripts/review
         run: pnpm install --prod --frozen-lockfile --prefer-offline
@@ -107,10 +140,13 @@ jobs:
       # it says so on the PR and fails `review-gate`. Raise it on purpose, never to make
       # a red check go away.
       - name: Review
-        timeout-minutes: 25
+        timeout-minutes: ${{ (vars.REVIEW_PROOF == 'observe' || vars.REVIEW_PROOF == 'promote') && 40 || 25 }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # off | observe | promote (the repository variable): scripts/review/config.ts. Unset or
+          # anything else is off.
+          REVIEW_PROOF: ${{ vars.REVIEW_PROOF || 'off' }}
           PR: ${{ github.event.pull_request.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: node scripts/review/review.ts --pr "$PR" --post --require-key --no-graph

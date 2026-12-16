@@ -1,6 +1,7 @@
 // Scheduling model passes under one dollar cap, and folding their answers together.
 
 import { dedupFindings, normalizeFinding, severityRank } from "./findings.ts";
+import type { ProofMode, ProofRecord } from "./proof.ts";
 import type {
   Candidate,
   FindingsOutput,
@@ -108,28 +109,12 @@ export interface Verified {
   rejected: Candidate[];
 }
 
-/**
- * Apply the verifier's verdicts. Without a verifier run, only high-confidence
- * candidates are posted and the rest are shown as possible.
- */
-export function applyVerification(
+/** Duplicates first, so the finding they fold into carries every pass that saw it. */
+function foldDuplicates(
   candidates: readonly Candidate[],
-  verdicts: readonly VerifyVerdict[] | null
-): Verified {
-  const out: Verified = { confirmed: [], possible: [], rejected: [] };
-  if (!verdicts) {
-    for (const c of candidates) {
-      (c.confidence >= 0.8 ? out.confirmed : out.possible).push({
-        ...unsuggested(c),
-        unverified: true,
-        why: "not verified: the verifier did not run"
-      });
-    }
-    return out;
-  }
-  const byId = new Map(verdicts.map((v) => [v.id, v]));
-  const sources = new Map(candidates.map((c) => [c.cid, [...c.sources]]));
-  // Duplicates first, so the finding they fold into carries every pass that saw it.
+  byId: ReadonlyMap<string, VerifyVerdict>,
+  sources: ReadonlyMap<string | undefined, string[]>
+): Set<string | undefined> {
   const dups = new Set<string | undefined>();
   for (const c of candidates) {
     const into = c.cid === undefined ? undefined : byId.get(c.cid)?.duplicate_of;
@@ -138,16 +123,74 @@ export function applyVerification(
     dups.add(c.cid);
     for (const s of c.sources) if (!target.includes(s)) target.push(s);
   }
+  return dups;
+}
+
+/** What a proof may do to a candidate: the ledger's record, and whether `promote` acts on it. */
+interface Proofs {
+  of(c: Candidate): ProofRecord | undefined;
+  attach(c: Candidate): Candidate;
+  promotes(c: Candidate, severity: Candidate["severity"]): boolean;
+}
+
+function proofsFor(proofs: ReadonlyMap<string, ProofRecord> | undefined, mode?: ProofMode): Proofs {
+  const of = (c: Candidate): ProofRecord | undefined =>
+    c.cid === undefined ? undefined : proofs?.get(c.cid);
+  return {
+    of,
+    attach: (c) => {
+      const proof = of(c);
+      return proof ? { ...c, proof } : c;
+    },
+    promotes: (c, severity) =>
+      mode === "promote" &&
+      of(c)?.outcome === "reproduced" &&
+      severityRank(severity) >= severityRank("should_fix")
+  };
+}
+
+/**
+ * Apply the verifier's verdicts. Without a verifier run, only high-confidence
+ * candidates are posted and the rest are shown as possible.
+ *
+ * `proofs` is the proof ledger's records by candidate id (never anything the verifier said),
+ * attached to the candidate it belongs to in every mode. In `promote` mode, and only there, a
+ * should-fix or blocking candidate that is still uncertain and whose proof reproduced becomes
+ * confirmed. A proof never demotes, drops or re-severities anything.
+ */
+export function applyVerification(
+  candidates: readonly Candidate[],
+  verdicts: readonly VerifyVerdict[] | null,
+  proofs?: ReadonlyMap<string, ProofRecord>,
+  mode?: ProofMode
+): Verified {
+  const out: Verified = { confirmed: [], possible: [], rejected: [] };
+  const proof = proofsFor(proofs, mode);
+  if (!verdicts) {
+    for (const c of candidates) {
+      const proven = proof.promotes(c, c.severity);
+      (c.confidence >= 0.8 || proven ? out.confirmed : out.possible).push({
+        ...proof.attach(unsuggested(c)),
+        ...(proven ? {} : { unverified: true, why: "not verified: the verifier did not run" })
+      });
+    }
+    return out;
+  }
+  const byId = new Map(verdicts.map((v) => [v.id, v]));
+  const sources = new Map(candidates.map((c) => [c.cid, [...c.sources]]));
+  const dups = foldDuplicates(candidates, byId, sources);
   for (const c of candidates) {
     if (dups.has(c.cid)) continue;
     const v = c.cid === undefined ? undefined : byId.get(c.cid);
     const verdict = v?.verdict ?? "uncertain";
     const severity = v?.severity ?? c.severity;
-    const bare = unsuggested(c);
+    const bare = proof.attach(unsuggested(c));
     if (verdict === "confirmed") {
-      const kept = v?.suggestion_ok === true ? c : bare;
+      const kept = v?.suggestion_ok === true ? proof.attach(c) : bare;
       out.confirmed.push({ ...kept, severity, sources: sources.get(c.cid) ?? c.sources });
     } else if (verdict === "rejected") out.rejected.push({ ...bare, why: v?.reason ?? "" });
+    else if (proof.promotes(c, severity))
+      out.confirmed.push({ ...bare, severity, sources: sources.get(c.cid) ?? c.sources });
     else if (severityRank(severity) >= severityRank("should_fix"))
       out.possible.push({ ...bare, severity, why: v?.reason ?? "no verdict" });
     else out.rejected.push({ ...bare, why: `uncertain nit: ${v?.reason ?? ""}` });

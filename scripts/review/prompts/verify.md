@@ -32,6 +32,6 @@ Reject only with a reason from the code. "Seems unlikely" is `uncertain`, not
 {{candidates}}
 </candidates>
 
-{{rules}}
+{{rules}}{{proof}}
 
 {{context}}

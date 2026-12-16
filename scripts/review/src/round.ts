@@ -8,6 +8,9 @@ import type { Loaded } from "./load.ts";
 import type { Scheduled, Verified } from "./passes.ts";
 import { applyVerification, Budget, collectCandidates, schedulePasses } from "./passes.ts";
 import { contextBlock, generalPrompt, lensPrompt, recheckPrompt, verifyPrompt } from "./prompts.ts";
+import type { ProofRecord } from "./proof.ts";
+import type { ProofConfig, ProofSetup } from "./proof-round.ts";
+import { recordsOf, reserveVerify, summarize } from "./proof-round.ts";
 import { providerFor } from "./provider.ts";
 import type { SummaryView } from "./render.ts";
 import { judgementOf, roadmapLines } from "./roadmap.ts";
@@ -64,19 +67,25 @@ interface Prompts {
   general: () => string;
   lens: (lens: LensPick) => string;
   recheck: () => string;
-  verify: (candidates: readonly Candidate[]) => string;
+  verify: (candidates: readonly Candidate[], proofMax?: number) => string;
 }
 
 interface Exec {
   runPass: RunPass;
   cwd: string;
   graph: boolean;
+  /** Proof runs: the mode and what the verify pass needs to run one. Absent in a bare Exec. */
+  proof?: ProofSetup;
 }
 
 interface VerifyRun {
   verdicts: VerifyVerdict[] | null;
   result: PassResult<VerifyOutput> | null;
   skipped?: string | null;
+  /** The proof ledger's records for this round's candidates; absent when none were made. */
+  proofs?: Map<string, ProofRecord>;
+  /** Why proofs were on but the verifier was not offered them. */
+  proofNote?: string;
 }
 
 interface Sifted {
@@ -236,25 +245,29 @@ async function verify(
   exec: Exec
 ): Promise<VerifyRun> {
   if (!candidates.length) return { verdicts: [], result: null };
-  if (!budget.tryReserve(config.BUDGET.verify))
-    return { verdicts: null, result: null, skipped: "no budget left for the verifier" };
+  const lane = await reserveVerify(candidates, budget, exec.proof);
+  if (!lane) return { verdicts: null, result: null, skipped: "no budget left for the verifier" };
   const result = await exec.runPass<VerifyOutput>({
     name: "verify",
-    prompt: prompts.verify(candidates),
+    prompt: prompts.verify(candidates, lane.proofMax),
     schema: PASS_SCHEMA,
     owns: OWNS_VERIFY,
     effort: config.EFFORT.verify,
     taskTokens: config.TASK_TOKENS.verify,
     provider: providerFor("verify"),
-    budgetUsd: config.BUDGET.verify,
+    budgetUsd: lane.cap,
     cwd: exec.cwd,
-    graph: exec.graph
+    graph: exec.graph,
+    ...lane.pass
   });
-  budget.settle(config.BUDGET.verify, result.cost);
+  budget.settle(lane.cap, result.cost);
+  const proofs = recordsOf(lane, candidates);
   return {
     verdicts: result.output?.results ?? null,
     result,
-    skipped: result.ok ? null : `the verifier did not finish (${result.subtype})`
+    skipped: result.ok ? null : `the verifier did not finish (${result.subtype})`,
+    ...(proofs ? { proofs } : {}),
+    ...(lane.note ? { proofNote: lane.note } : {})
   };
 }
 
@@ -298,13 +311,14 @@ function promptsFor(load: RoundInput, repo: string, prior: readonly Finding[]): 
         mergeBase: load.mergeBase,
         head: load.head
       }),
-    verify: (candidates) =>
+    verify: (candidates, proofMax) =>
       verifyPrompt({
         candidates,
         context,
         mergeBase: load.mergeBase,
         head: load.head,
-        maxFindings: max
+        maxFindings: max,
+        proofMax
       })
   };
 }
@@ -327,7 +341,7 @@ async function sift(
     findings.filter((f) => !isClosed(f.status))
   );
   const v = await verify(fresh, budget, prompts, exec);
-  const verified = applyVerification(fresh, v.verdicts);
+  const verified = applyVerification(fresh, v.verdicts, v.proofs, exec.proof?.mode);
   const { kept, dropped } = applyFilters(verified.confirmed, config);
   return {
     findings,
@@ -355,6 +369,12 @@ interface RoundContext {
   skipped: Skipped[];
   budget: Budget;
   started: number;
+}
+
+/** `{proofs}` when a proof was recorded, else nothing: a round that ran none has no new keys. */
+function proofsRecord(proofs: VerifyRun["proofs"]): Pick<Round, "proofs"> {
+  const summary = summarize(proofs);
+  return summary ? { proofs: summary } : {};
 }
 
 function roundRecord({
@@ -403,7 +423,8 @@ function roundRecord({
           ...(r.costBasis && r.costBasis !== "list" ? { costBasis: r.costBasis } : {})
         }
       ])
-    )
+    ),
+    ...proofsRecord(sifted.verify.proofs)
   };
 }
 
@@ -441,6 +462,8 @@ function viewOf({
     closedNow,
     cost: budget.spent,
     ms: Date.now() - started,
+    ...proofsRecord(sifted.verify.proofs),
+    ...(sifted.verify.proofNote ? { proofNote: sifted.verify.proofNote } : {}),
     reason:
       state.status === "incomplete"
         ? `The general pass did not finish (\`${general?.subtype ?? "no_result"}\`${why}).`
@@ -478,10 +501,30 @@ export async function runRound({
   repo,
   runPass,
   cwd,
-  graph
-}: { load: RoundInput; repo: string } & Exec): Promise<RoundOutcome> {
+  graph,
+  proof
+}: {
+  load: RoundInput;
+  repo: string;
+  runPass: RunPass;
+  cwd: string;
+  graph: boolean;
+  /** Proof runs; the mode defaults to `REVIEW_PROOF`, which is `off` unless a person set it. */
+  proof?: ProofConfig;
+}): Promise<RoundOutcome> {
   const started = Date.now();
-  const exec: Exec = { runPass, cwd, graph };
+  const exec: Exec = {
+    runPass,
+    cwd,
+    graph,
+    proof: {
+      ...(proof ?? { mode: config.PROOF_MODE }),
+      head: load.head,
+      mergeBase: load.mergeBase,
+      cwd,
+      startedAt: started
+    }
+  };
   const prior = openFindings(load.prev);
   const budget = new Budget(config.BUDGET.total, config.BUDGET.overshoot);
   // Every push rechecks what is open, incremental or not: after a force-push a fix
@@ -505,13 +548,14 @@ export async function runRound({
     status: statusOf(all),
     findings: added.findings,
     next: added.next,
-    possible: sifted.possible.map(({ title, file, line, severity, category, why }) => ({
+    possible: sifted.possible.map(({ title, file, line, severity, category, why, proof }) => ({
       title,
       file,
       line,
       severity,
       category,
-      why: why ?? ""
+      why: why ?? "",
+      ...(proof ? { proof: proof.outcome } : {})
     }))
   };
   state.verdict = verdictFor(openFindings(state));

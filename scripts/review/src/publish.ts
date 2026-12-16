@@ -74,7 +74,8 @@ export async function postInline({
   head,
   picks,
   summaryUrl,
-  clean = keep
+  clean = keep,
+  proof = false
 }: {
   gh: Pick<GitHub, "createReview" | "listReviewComments">;
   repo: string;
@@ -83,6 +84,8 @@ export async function postInline({
   picks: readonly InlinePick[];
   summaryUrl: string | undefined;
   clean?: Clean;
+  /** Post a reproduced finding's test with it: only the `promote` proof mode does. */
+  proof?: boolean;
 }): Promise<Map<string, number>> {
   if (!picks.length) return new Map();
   const ids = picks.map((p) => p.finding.id).join(", ");
@@ -95,7 +98,7 @@ export async function postInline({
       ...(p.startLine === undefined ? {} : { start_line: p.startLine, start_side: "RIGHT" }),
       line: p.line,
       side: "RIGHT",
-      body: clean(renderInline(p.finding, { suggest: p.suggest }))
+      body: clean(renderInline(p.finding, { suggest: p.suggest, proof }))
     }))
   });
   const posted = await gh.listReviewComments(repo, pr);

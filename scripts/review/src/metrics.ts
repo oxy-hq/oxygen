@@ -5,6 +5,7 @@ import type * as Config from "../config.ts";
 import type { Escape } from "./escapes.ts";
 import { isBot, threadReplies } from "./feedback.ts";
 import { matchesAny } from "./globs.ts";
+import type { ProofOutcome } from "./proof.ts";
 import { decodeState, findSummaryComment } from "./state.ts";
 import type {
   Category,
@@ -46,6 +47,8 @@ export interface RecordFinding {
   replies: number;
   /** Its inline comment offered a one-click suggestion. */
   suggested: boolean;
+  /** How the proof run for it ended, when the verifier ran one. */
+  proof?: ProofOutcome;
 }
 
 export interface PrRecord {
@@ -131,11 +134,13 @@ export function detectRevert(
 
 /**
  * One pass's spend, summed. The token fields count only `metered` runs: rounds recorded
- * before usage was kept carry a cost and no tokens.
+ * before usage was kept carry a cost and no tokens. `ms` is wall time: the pass's own, or for
+ * the `proof` row the time proof runs took in their pods (their model cost is the verify pass's).
  */
 export interface PassTotals {
   runs: number;
   cost: number;
+  ms: number;
   metered: number;
   input: number;
   cacheWrite: number;
@@ -146,6 +151,7 @@ export interface PassTotals {
 const noSpend = (): PassTotals => ({
   runs: 0,
   cost: 0,
+  ms: 0,
   metered: 0,
   input: 0,
   cacheWrite: 0,
@@ -156,7 +162,7 @@ const noSpend = (): PassTotals => ({
 /** Add one pass run, or one PR's totals, into the entry for `name`. */
 function addSpend(out: Record<string, PassTotals>, name: string, add: PassTotals): void {
   const into = out[name] ?? noSpend();
-  for (const k of Object.keys(into) as (keyof PassTotals)[]) into[k] += add[k];
+  for (const k of Object.keys(into) as (keyof PassTotals)[]) into[k] += add[k] ?? 0;
   out[name] = into;
 }
 
@@ -169,6 +175,7 @@ export function passTotals(rounds: readonly Round[]): Record<string, PassTotals>
       addSpend(out, name, {
         runs: 1,
         cost: p.cost,
+        ms: p.ms,
         metered: u ? 1 : 0,
         input: u?.input ?? 0,
         cacheWrite: u?.cacheWrite ?? 0,
@@ -176,6 +183,9 @@ export function passTotals(rounds: readonly Round[]): Record<string, PassTotals>
         output: u?.output ?? 0
       });
     }
+  // Proof runs are not a pass: they cost no model spend of their own, only pod time.
+  for (const r of rounds)
+    if (r.proofs) addSpend(out, "proof", { ...noSpend(), runs: r.proofs.runs, ms: r.proofs.ms });
   return out;
 }
 
@@ -280,7 +290,8 @@ export function prRecord({
       rule: f.rule,
       status: f.status,
       replies: replies.get(f.id)?.length ?? 0,
-      suggested: f.suggested === true
+      suggested: f.suggested === true,
+      ...(f.proof ? { proof: f.proof.outcome } : {})
     })
   );
   return {
@@ -379,6 +390,11 @@ export interface Aggregate {
   cost: { total: number; perPr: number; p50ms: number | null; p90ms: number | null };
   /** Spend by pass name, summed over every round of every PR in the window. */
   byPass: Record<string, PassTotals>;
+  /**
+   * Findings whose proof reproduced against all the others: does a reproduced finding get
+   * fixed more often? `ran` is how many findings had a proof run at all; 0 until phase 2.
+   */
+  proof: { ran: number; reproduced: Bucket; rest: Bucket };
   size: { median: number | null; over1000: number };
   people: {
     approved: number;
@@ -445,6 +461,25 @@ function sumPasses(records: readonly PrRecord[]): Record<string, PassTotals> {
   return out;
 }
 
+function coverageOf(records: readonly PrRecord[], v2: readonly PrRecord[]): Aggregate["coverage"] {
+  return {
+    v2: v2.length,
+    legacy: records.filter((r) => r.review === "legacy").length,
+    none: records.filter((r) => r.review === "none").length,
+    reviewedHead: records.filter((r) => r.reviewedHead).length,
+    mergedUnreviewed: records.filter((r) => !r.reviewedHead).map((r) => r.number),
+    incomplete: v2.filter((r) => r.status === "incomplete").map((r) => r.number)
+  };
+}
+
+function proofOf(findings: readonly RecordFinding[]): Aggregate["proof"] {
+  return {
+    ran: findings.filter((f) => f.proof && f.proof !== "skipped").length,
+    reproduced: tally(findings.filter((f) => f.proof === "reproduced")),
+    rest: tally(findings.filter((f) => f.proof !== "reproduced"))
+  };
+}
+
 /** The numbers the weekly report prints. */
 export function aggregate(records: readonly PrRecord[]): Aggregate {
   const v2 = records.filter((r) => r.review === "v2");
@@ -455,14 +490,7 @@ export function aggregate(records: readonly PrRecord[]): Aggregate {
   const cost = v2.reduce((n, r) => n + (r.cost ?? 0), 0);
   return {
     prs: records.length,
-    coverage: {
-      v2: v2.length,
-      legacy: records.filter((r) => r.review === "legacy").length,
-      none: records.filter((r) => r.review === "none").length,
-      reviewedHead: records.filter((r) => r.reviewedHead).length,
-      mergedUnreviewed: records.filter((r) => !r.reviewedHead).map((r) => r.number),
-      incomplete: v2.filter((r) => r.status === "incomplete").map((r) => r.number)
-    },
+    coverage: coverageOf(records, v2),
     findings: {
       ...totals,
       addressedPct: pct(totals.addressed, totals.n),
@@ -488,6 +516,7 @@ export function aggregate(records: readonly PrRecord[]): Aggregate {
       p90ms: quantile(ms, 0.9)
     },
     byPass: sumPasses(v2),
+    proof: proofOf(findings),
     size: { median: quantile(lines, 0.5), over1000: records.filter((r) => r.lines > 1000).length },
     people: {
       approved: records.filter((r) => r.approved).length,

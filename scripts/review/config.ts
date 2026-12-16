@@ -2,6 +2,7 @@
 // explains each choice; change the number there and here together.
 
 import { usd } from "./src/env.ts";
+import { parseProofMode } from "./src/proof.ts";
 import type { Category, Effort, Lens, Severity, Verdict } from "./src/types.ts";
 
 export { CATEGORIES, SEVERITIES } from "./src/types.ts";
@@ -205,8 +206,24 @@ export const BUDGET = {
   lens: usd(process.env, "REVIEW_LENS_BUDGET_USD", 0.75),
   verify: usd(process.env, "REVIEW_VERIFY_BUDGET_USD", 1.0),
   recheck: usd(process.env, "REVIEW_RECHECK_BUDGET_USD", 0.5),
+  // What the verify pass may spend on writing proof tests, on top of its own cap and carved
+  // out of `total`, never added to it. Reserved only when the proof mode is not `off`.
+  proof: usd(process.env, "REVIEW_PROOF_BUDGET_USD", 0.5),
   overshoot: usd(process.env, "REVIEW_OVERSHOOT_USD", 0.25)
 };
+
+// Proof runs (internal-docs/code-review.md, "Proof runs"): the verify pass may run one test in
+// a disposable sandbox pod to reproduce a finding. `off` (the default, and what any unknown
+// value means) leaves the round exactly as it was; `observe` runs, records and shows the proofs
+// and changes no verdict; `promote` also lets a reproduced uncertain finding count as confirmed.
+export const PROOF_MODE = parseProofMode(process.env.REVIEW_PROOF);
+export const PROOF_MAX_PER_ROUND = 3;
+export const PROOF_TIMEOUT_MS = 600_000;
+export const PROOF_CLAIM_WAIT_MS = 60_000;
+// Proofs end this long after the round starts (REVIEW_PROOF_DEADLINE_MS): the review job is
+// killed at 30 minutes (45 with proofs on, claude-review.yaml), and one proof can take 20+
+// (a head run and a merge-base run of PROOF_TIMEOUT_MS each, plus staging).
+export const PROOF_DEADLINE_MS = usd(process.env, "REVIEW_PROOF_DEADLINE_MS", 18 * 60_000);
 
 // A round's second and third lens start when the first lens's response begins arriving,
 // so they can read its prompt prefix from the cache instead of each writing ~30K tokens

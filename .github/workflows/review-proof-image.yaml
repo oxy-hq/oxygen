@@ -1,0 +1,179 @@
+name: Review proof image
+
+# Builds the image the review's proof-run pods start from: the ARC runner image plus a built tree
+# of `main` (scripts/review/proof-image/, internal-docs/2026-12-15-review-proof-runs-design.md,
+# "The build cache is the hard part"), and pushes it to ECR as `review-proof:main` and
+# `review-proof:<sha>`. The pool's SandboxTemplate (infrastructure repo, terraform-arc/review-proof.tf)
+# names `:main`.
+#
+# Weekdays at 00:30 UTC, half an hour before the pool's warm window opens (01:00, as
+# warm-runners.tf), so a pod claimed in the morning starts on yesterday's main, and on demand.
+# Not on every push: the image is a cache, a day-old one costs a PR a few more crates to compile,
+# and a build is tens of minutes of cargo.
+#
+# Runner: WarpBuild arm64 8x, not ARC, by the rule in internal-docs/ci-runners.md ("Publishes,
+# signs, or holds an environment secret"): this job assumes an AWS role that can push to the
+# registry the proof pods pull from. arm64, because the ARC runner image and the nodes are.
+#
+# Credentials, none of which reach a layer:
+#   - AWS: the role in vars.REVIEW_PROOF_IMAGE_ROLE_ARN, by GitHub OIDC. Its trust is this
+#     repository's `refs/heads/main` and this workflow only (infrastructure repo, ecr.tf), and it
+#     can push to the one repository and pull the runner image. A branch run cannot assume it.
+#   - The GitHub App token, read-only on the four private dependency repositories, as in
+#     .github/actions/setup-rust-ci. It enters the build as a BuildKit secret, which is mounted for
+#     one RUN and never part of the image (the Dockerfile's `cargo fetch`).
+#
+# Variables a person sets once the infrastructure is applied; until all three are set the job does
+# not start (its `if`), so the schedule costs nothing, and a dispatch that starts it anyway stops
+# at the first step with a notice:
+#   REVIEW_PROOF_IMAGE_ROLE_ARN  the push role
+#   REVIEW_PROOF_ECR_REPO        the repository URI, <account>.dkr.ecr.<region>.amazonaws.com/review-proof
+#   REVIEW_PROOF_BASE_IMAGE      the ARC runner image to build FROM, a full reference with tag
+#   (ARGO_APP_CLIENT_ID and ARGO_APP_PRIVATE_KEY are the App credentials the other workflows use.)
+on:
+  schedule:
+    - cron: "30 0 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, never cancelled half way: a half-built image is only wasted minutes, but two
+# pushes of `:main` racing could leave the older one on the tag.
+concurrency:
+  group: review-proof-image
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  image:
+    name: Build and push the proof image
+    if: github.repository == 'oxy-hq/oxygen-internal' && github.ref == 'refs/heads/main' && vars.REVIEW_PROOF_IMAGE_ROLE_ARN != '' && vars.REVIEW_PROOF_ECR_REPO != '' && vars.REVIEW_PROOF_BASE_IMAGE != ''
+    runs-on: warp-ubuntu-latest-arm64-8x
+    permissions:
+      contents: read
+      id-token: write
+    timeout-minutes: 120
+    env:
+      ROLE_ARN: ${{ vars.REVIEW_PROOF_IMAGE_ROLE_ARN }}
+      ECR_REPO: ${{ vars.REVIEW_PROOF_ECR_REPO }}
+      BASE_IMAGE: ${{ vars.REVIEW_PROOF_BASE_IMAGE }}
+    steps:
+      - name: Check the proof image is set up
+        id: gate
+        run: |
+          if [ -z "$ROLE_ARN" ] || [ -z "$ECR_REPO" ] || [ -z "$BASE_IMAGE" ]; then
+            echo "::notice::Review proof image skipped: set the repository variables REVIEW_PROOF_IMAGE_ROLE_ARN, REVIEW_PROOF_ECR_REPO and REVIEW_PROOF_BASE_IMAGE once the proof infrastructure is applied."
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.gate.outputs.go == 'true'
+
+      # The target/ of six crates' unit tests plus node_modules, the layers, and the image's own
+      # copy: make the room the runner image does not leave.
+      - name: Free disk space
+        if: steps.gate.outputs.go == 'true'
+        uses: jlumbroso/free-disk-space@cf1e78c50ca91e757bab3edc229027eebfc07871 # main
+        with:
+          tool-cache: false
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: false
+          docker-images: true
+          swap-storage: false
+
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        if: steps.gate.outputs.go == 'true'
+        id: app-token
+        with:
+          client-id: ${{ vars.ARGO_APP_CLIENT_ID }}
+          private-key: ${{ secrets.ARGO_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-contents: read
+          repositories: |
+            airlayer
+            airform
+            airway-internal
+            snowflake-rs
+
+      - uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        if: steps.gate.outputs.go == 'true'
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: us-west-2
+          role-session-name: review-proof-image-${{ github.run_id }}
+
+      # The build context is a `git archive` of this commit: no .git, no untracked files, and not
+      # the root .dockerignore, which drops scripts/, sdk/ and tests/ that the image needs. The
+      # Dockerfile stays where it is (`-f`).
+      - name: Make the build context
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -euo pipefail
+          ctx="$RUNNER_TEMP/proof-context"
+          mkdir -p "$ctx"
+          git archive HEAD | tar -x -C "$ctx"
+          rm -f "$ctx/.dockerignore"
+          echo "CONTEXT=$ctx" >> "$GITHUB_ENV"
+
+      # Log in to the registry the image goes to and the one the base image comes from (the
+      # same one, or the infrastructure account's). `--password-stdin`: the password is masked
+      # and never on a command line.
+      - name: Log in to ECR
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -euo pipefail
+          for ref in "$ECR_REPO" "$BASE_IMAGE"; do
+            host="${ref%%/*}"
+            region="$(sed -nE 's/^[0-9]+\.dkr\.ecr\.([a-z0-9-]+)\.amazonaws\.com$/\1/p' <<<"$host")"
+            [ -n "$region" ] || { echo "::error::$host is not an ECR registry host"; exit 1; }
+            aws ecr get-login-password --region "$region" | docker login --username AWS --password-stdin "$host"
+          done
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.gate.outputs.go == 'true'
+
+      # pnpm is the version the repo pins in the root package.json, not a copy of it here.
+      - name: Read the pnpm version
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          set -euo pipefail
+          v="$(sed -nE 's/.*"packageManager": *"pnpm@([0-9.]+)[+"].*/\1/p' package.json)"
+          [ -n "$v" ] || { echo "::error::no pnpm@ packageManager in package.json"; exit 1; }
+          echo "PNPM_VERSION=$v" >> "$GITHUB_ENV"
+
+      - name: Build and push
+        if: steps.gate.outputs.go == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ env.CONTEXT }}
+          file: scripts/review/proof-image/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: |
+            ${{ env.ECR_REPO }}:main
+            ${{ env.ECR_REPO }}:${{ github.sha }}
+          build-args: |
+            RUNNER_IMAGE=${{ env.BASE_IMAGE }}
+            SEED_SHA=${{ github.sha }}
+            PNPM_VERSION=${{ env.PNPM_VERSION }}
+          # The token is a secret mount, not a build-arg: it is not in the image or its history.
+          secrets: |
+            gh_token=${{ steps.app-token.outputs.token }}
+          provenance: false
+
+      - name: Summary
+        if: steps.gate.outputs.go == 'true'
+        run: |
+          {
+            echo "### Review proof image"
+            echo
+            echo "\`${ECR_REPO}:main\` and \`:${GITHUB_SHA}\`, from \`${BASE_IMAGE}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

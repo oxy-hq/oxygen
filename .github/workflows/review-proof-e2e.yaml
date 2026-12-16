@@ -1,0 +1,76 @@
+name: Review proof e2e
+
+# The review's proof-run machinery, end to end, on a throwaway kind cluster: the real Agent Sandbox
+# controller, a warm pool of the demo image, and eval/proof-smoke.ts driving one proof through the
+# production code (the claim, the pod, staging, the head and merge-base runs, the verdict, the claim
+# deleted). `kind-demo.sh all` must end `reproduced`, and `kind-demo.sh negative` (the head set to
+# the base) must end `not_reproduced`: the second step is what shows the first one can fail. See
+# scripts/review/proof-image/README.md, "Demo on kind".
+#
+# It runs only for a change to what the demo reads (the paths below), so the unit tests in
+# scripts/review/ are not the only thing between a refactor of proof-sandbox.ts and a review that
+# silently skips every proof.
+#
+# Runner: WarpBuild arm64 4x, not ARC. kind needs a Docker daemon of its own on the machine it
+# runs on (nodes are privileged containers with their own cgroups), which a Warp VM has and ARC's
+# privileged sidecar beside the job pod is not shaped for. arm64 because kind-demo.sh was proven
+# there; it also runs on amd64 (a fork's ubuntu-latest). Both are throwaway machines, so the demo
+# may open the Docker socket to every user (KIND_DEMO_OPEN_DOCKER), which it only does when the
+# runner's own user cannot reach Docker.
+on:
+  pull_request:
+    # Everything the demo reads: the reviewer's sources (the proof modules import others, and the
+    # fixture plants its bug in src/globs.ts), the smoke command, the image inputs (the reviewer's
+    # lockfile and the root package.json's pnpm pin), and this file.
+    paths:
+      - "scripts/review/src/**"
+      - "scripts/review/eval/proof-smoke.ts"
+      - "scripts/review/proof-image/**"
+      - "scripts/review/package.json"
+      - "scripts/review/pnpm-lock.yaml"
+      - "scripts/review/pnpm-workspace.yaml"
+      - "package.json"
+      - ".github/workflows/review-proof-e2e.yaml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-proof-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  e2e:
+    name: Proof run on kind
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || 'warp-ubuntu-latest-arm64-4x' }}
+    timeout-minutes: 25
+    env:
+      # A throwaway runner: see the header.
+      KIND_DEMO_OPEN_DOCKER: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+          package_json_file: scripts/review/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: scripts/review/pnpm-lock.yaml
+
+      - name: Kind demo, the proof must reproduce
+        run: scripts/review/proof-image/kind-demo.sh all
+
+      - name: Kind demo, a head at the base must not reproduce
+        run: scripts/review/proof-image/kind-demo.sh negative
+
+      - name: Delete the cluster
+        if: always()
+        run: scripts/review/proof-image/kind-demo.sh down

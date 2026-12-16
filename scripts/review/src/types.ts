@@ -2,6 +2,8 @@
 // (base64 in the summary comment, read back by the next round and by the metrics), so
 // changing a field here is a change to STATE_VERSION's meaning.
 
+import type { McpServerConfig } from "@anthropic-ai/claude-agent-sdk";
+import type { ProofOutcome, ProofRecord } from "./proof.ts";
 import type { PassOwns } from "./schemas.ts";
 
 export const SEVERITIES = ["blocking", "should_fix", "nit"] as const;
@@ -163,6 +165,8 @@ export interface Candidate {
   cid?: string;
   unverified?: boolean;
   why?: string;
+  /** What the proof ledger recorded for this candidate; never anything the model said about it. */
+  proof?: ProofRecord;
 }
 
 /** A finding the PR carries, in the stored state. */
@@ -189,6 +193,8 @@ export interface Finding {
   suggestion?: string;
   /** Its inline comment offered a one-click suggestion: the metrics compare what that led to. */
   suggested?: boolean;
+  /** The proof run for it, when the verifier ran one (proof.ts); absent when none did. */
+  proof?: ProofRecord;
 }
 
 export interface Possible {
@@ -198,6 +204,8 @@ export interface Possible {
   severity: Severity;
   category: Category;
   why: string;
+  /** Outcome of the proof run for it, when one ran. */
+  proof?: ProofOutcome;
 }
 
 /** Tokens one pass used, summed over its turns (the SDK's per-model totals). */
@@ -244,6 +252,14 @@ export interface Round {
   rejected?: number;
   filtered?: number;
   passes?: Record<string, PassSummary>;
+  /** Proof runs of this round: calls recorded, pod time, and how each ended. Absent when none ran. */
+  proofs?: ProofRounds;
+}
+
+export interface ProofRounds {
+  runs: number;
+  ms: number;
+  outcomes: Partial<Record<ProofOutcome, number>>;
 }
 
 /**
@@ -375,7 +391,16 @@ export interface Provider {
 }
 
 export type RunPass = <T>(
-  spec: PassSpec & { provider: Provider; budgetUsd: number; cwd: string; graph: boolean }
+  spec: PassSpec & {
+    provider: Provider;
+    budgetUsd: number;
+    cwd: string;
+    graph: boolean;
+    /** Extra in-process MCP servers (the proof tool), merged beside the graph server. */
+    mcp?: Record<string, McpServerConfig>;
+    /** Tool names allowed on top of `ALLOWED_TOOLS`, for the servers in `mcp`. */
+    extraTools?: string[];
+  }
 ) => Promise<PassResult<T>>;
 
 // ---- GitHub -------------------------------------------------------------------------

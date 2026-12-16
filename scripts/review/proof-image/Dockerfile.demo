@@ -1,0 +1,49 @@
+# syntax=docker/dockerfile:1.7
+#
+# A slim stand-in for the proof-run pod image (Dockerfile), for the kind demo (kind-demo.sh,
+# README.md "Demo on kind"). It keeps what the pod contract and proof-sandbox.ts rely on and drops
+# the Rust toolchain and the cargo cache, which a vitest proof does not need:
+#   - user `runner`, uid 1001, the user the pods run as;
+#   - node and pnpm on PATH (pnpm into ~/.local, as the real image does);
+#   - the tree at /work-seed, not /work/src: the SandboxTemplate's `seed` init container restores
+#     it by tarring the entries of /work-seed into /work/src because an emptyDir hides whatever the image has at
+#     /work/src. Only scripts/review/node_modules (and vitest, which the real image gets from the
+#     web-app workspace) is in it; the proof's sync brings the sources;
+#   - /work/.seed-sha, the file the pod's readiness probe waits for;
+#   - rsync, which proof-sandbox.ts prefers for the sync (it has a find/cmp fallback).
+# The build context is a directory holding scripts/review's package.json, pnpm-lock.yaml and
+# pnpm-workspace.yaml, and nothing else (kind-demo.sh makes it).
+
+ARG NODE_IMAGE=node:26-slim
+FROM ${NODE_IMAGE}
+
+ARG PNPM_VERSION=12.29.0
+ARG VITEST_VERSION=5.1.2
+
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends rsync \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --create-home --uid 1001 --shell /bin/bash runner \
+    && mkdir -p /work/src /work/incoming /work-seed/scripts/review \
+    && echo demo > /work/.seed-sha \
+    && chown -R runner:runner /work /work-seed
+
+USER runner
+ENV PNPM_HOME=/home/runner/.local/share/pnpm \
+    CI=true \
+    pnpm_config_verify_deps_before_run=false \
+    PATH=/home/runner/.local/bin:${PATH}
+RUN npm install -g --prefix /home/runner/.local "pnpm@${PNPM_VERSION}" && pnpm --version
+
+# The reviewer's own deps from its lockfile, as the real image installs them, plus vitest.
+WORKDIR /work-seed/scripts/review
+COPY --chown=runner:runner package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+# pnpm (11 and 12) fails an install that skips a dependency's build script (esbuild's, which only checks
+# its binary); the demo does not need it run.
+ENV pnpm_config_strict_dep_builds=false
+RUN pnpm install --frozen-lockfile \
+    && pnpm add --save-dev --workspace-root "vitest@${VITEST_VERSION}" \
+    && pnpm exec vitest --version
+
+WORKDIR /work/src

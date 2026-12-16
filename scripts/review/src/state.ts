@@ -1,6 +1,7 @@
 // The review's memory between pushes, carried base64-encoded in the summary comment.
 // It is also the record the weekly metrics read, so its fields are a contract.
 
+import type { ProofRecord } from "./proof.ts";
 import { clip } from "./text.ts";
 import type {
   Candidate,
@@ -15,6 +16,9 @@ import type {
 const STATE_RE = /<!-- oxy-review:state ([A-Za-z0-9+/=]+) -->/g;
 const MAX_ROUNDS = 20;
 const MAX_FINDINGS = 80;
+// An open finding keeps this much of its proof's test: the state is the trace of what ran, and
+// the next round never posts it again (a proof is posted once, with the inline comment).
+const MAX_PROOF_TEST = 3000;
 
 export const CLOSED: readonly ClosedStatus[] = ["fixed", "withdrawn", "obsolete"];
 
@@ -113,10 +117,21 @@ export function addFindings(
       first: sha.slice(0, 9),
       reasoning: f.reasoning,
       fix: f.fix,
-      ...(f.suggestion === undefined ? {} : { suggestion: f.suggestion })
+      ...(f.suggestion === undefined ? {} : { suggestion: f.suggestion }),
+      ...(f.proof ? { proof: f.proof } : {})
     })
   );
   return { findings: [...state.findings, ...added], added, next };
+}
+
+/**
+ * A proof record at storage size: always its outcome, reason, check, digest and pod, so a run
+ * can be traced; its test and command only while the finding is open and the state has room.
+ */
+function compactProof(proof: ProofRecord, keepTest: boolean): ProofRecord {
+  if (!keepTest) return { ...proof, command: "", test: { path: proof.test.path, content: "" } };
+  const content = proof.test.content.slice(0, MAX_PROOF_TEST);
+  return { ...proof, test: { path: proof.test.path, content } };
 }
 
 /**
@@ -130,12 +145,17 @@ export function compactForStorage(
 ): ReviewState {
   const findings = state.findings.slice(-MAX_FINDINGS).map((f): Finding => {
     // A suggestion is posted once, with the inline comment; the state never needs it.
-    const { suggestion: _suggestion, ...kept } = f;
+    const { suggestion: _suggestion, proof, ...kept } = f;
     if (lean || isClosed(f.status)) {
       const { reasoning: _reasoning, fix: _fix, ...rest } = kept;
-      return rest;
+      return proof ? { ...rest, proof: compactProof(proof, false) } : rest;
     }
-    return { ...kept, reasoning: clip(f.reasoning ?? "", 700), fix: clip(f.fix ?? "", 400) };
+    return {
+      ...kept,
+      reasoning: clip(f.reasoning ?? "", 700),
+      fix: clip(f.fix ?? "", 400),
+      ...(proof ? { proof: compactProof(proof, true) } : {})
+    };
   });
   return { ...state, findings, rounds: state.rounds.slice(-MAX_ROUNDS) };
 }

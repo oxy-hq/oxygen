@@ -85,6 +85,16 @@ function suggestionLine({ with: w, without: wo }: Aggregate["suggestions"]): str
   return `One-click suggestions: ${w.n} posted, ${rate(w)} addressed; should-fix and blocking findings without one: ${rate(wo)} of ${wo.n}.`;
 }
 
+/** Whether a reproduced finding gets fixed more often than the rest; empty until proofs ran. */
+export function proofLine(agg: Pick<Aggregate, "proof" | "byPass">): string {
+  const { ran, reproduced, rest } = agg.proof;
+  if (!ran) return "";
+  const rate = (b: Bucket) => pct(b.n ? Math.round((100 * b.addressed) / b.n) : null);
+  const pods = agg.byPass.proof;
+  const time = pods ? ` Pod time ${Math.round(pods.ms / 1000)}s over ${pods.runs} call(s).` : "";
+  return `Proof runs: ${ran} finding(s) had one; reproduced ${reproduced.n} (${rate(reproduced)} addressed), all others ${rest.n} (${rate(rest)} addressed).${time}`;
+}
+
 function escapesSection(escapes: readonly Escape[]): string {
   const broad = escapes.filter((e) => e.broad).map((e) => e.fix);
   const lines: string[] = [];
@@ -196,6 +206,7 @@ export function renderReport({
     bucketTable("By severity", agg.bySeverity),
     bucketTable("By pass", agg.byLens),
     suggestionLine(agg.suggestions),
+    ...(proofLine(agg) ? [proofLine(agg)] : []),
     `Verifier: rejected ${agg.verifier.rejected} of ${agg.verifier.candidates} candidates before posting.`,
     "",
     "### Cost",

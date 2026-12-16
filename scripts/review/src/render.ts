@@ -11,6 +11,7 @@ import type {
   LensPick,
   Mode,
   Possible,
+  ProofRounds,
   ReviewState,
   RoadmapJudgement,
   Severity,
@@ -63,6 +64,10 @@ export interface SummaryView {
   droppedChecklist?: readonly string[];
   /** STEP_BACK_ROUNDS: from this many rounds that each added findings, ask for a step back. */
   stepBackAfter?: number;
+  /** Proof runs this round made (round.ts); absent when none did, so the Coverage line is too. */
+  proofs?: ProofRounds;
+  /** Why proofs were on but not run this round, in a few words (the budget did not fit them). */
+  proofNote?: string;
 }
 
 /**
@@ -187,6 +192,29 @@ function possibleSection(possible: readonly Possible[]): string {
   ].join("\n");
 }
 
+const OUTCOME_WORDS: readonly [keyof NonNullable<ProofRounds["outcomes"]>, string][] = [
+  ["reproduced", "reproduced"],
+  ["inconclusive", "inconclusive"],
+  ["not_reproduced", "not reproduced"],
+  ["skipped", "skipped"]
+];
+
+/** "Proof runs: 3 (1 reproduced, 1 inconclusive, 1 skipped)"; only outcomes that happened. */
+function proofLine(p: ProofRounds): string {
+  const parts = OUTCOME_WORDS.flatMap(([k, word]) =>
+    p.outcomes[k] ? [`${p.outcomes[k]} ${word}`] : []
+  );
+  return `- Proof runs: ${p.runs}${parts.length ? ` (${parts.join(", ")})` : ""}`;
+}
+
+/** The Coverage lines about proofs: what ran, or why none did. Empty when proofs were off. */
+function proofLines(view: SummaryView): string[] {
+  return [
+    ...(view.proofs ? [proofLine(view.proofs)] : []),
+    ...(view.proofNote ? [`- Proof runs not run: ${oneLine(view.proofNote)}`] : [])
+  ];
+}
+
 function coverageSection(view: SummaryView, roadmap: RoadmapJudgement | undefined): string {
   const lines: string[] = [];
   if (roadmap)
@@ -220,6 +248,7 @@ function coverageSection(view: SummaryView, roadmap: RoadmapJudgement | undefine
     lines.push(
       `- Filtered before posting: ${view.dropped.length} (low confidence, suppressed category, nit cap, or rejected by the verifier)`
     );
+  lines.push(...proofLines(view));
   return ["<details><summary>Coverage</summary>", "", ...lines, "</details>"].join("\n");
 }
 
@@ -281,12 +310,41 @@ export function suggestionBlock(text: string): string {
   return `${fence}suggestion\n${text}\n${fence}`;
 }
 
+const LANG: Record<string, string> = { rs: "rust", ts: "ts", tsx: "tsx" };
+
+/**
+ * The test that reproduced a finding, folded, with where it goes and the command that ran it.
+ * The fence is longer than any backtick run in the test, as `suggestionBlock`'s is.
+ */
+function proofBlock(f: Finding): string {
+  const p = f.proof;
+  if (p?.outcome !== "reproduced" || !p.test.content) return "";
+  const fence = "`".repeat(Math.max(3, longestTickRun(p.test.content) + 1));
+  const where = p.check.kind === "rust_unit" ? "appended to" : "a new file,";
+  const lang = LANG[p.test.path.split(".").pop() ?? ""] ?? "";
+  return [
+    "<details><summary>Reproducing test</summary>",
+    "",
+    `Failed as predicted in a disposable sandbox on this head. The test, ${where} \`${p.test.path}\`:`,
+    "",
+    `${fence}${lang}\n${p.test.content.replace(/\s+$/, "")}\n${fence}`,
+    "",
+    `Ran: \`${p.command}\``,
+    "</details>"
+  ].join("\n");
+}
+
 /**
  * The body of one inline review comment. With `suggest`, the finding's suggestion goes in
  * as a GitHub suggestion block: the comment must span exactly the lines it replaces.
  */
-export function renderInline(f: Finding, { suggest = false }: { suggest?: boolean } = {}): string {
+export function renderInline(
+  f: Finding,
+  { suggest = false, proof = false }: { suggest?: boolean; proof?: boolean } = {}
+): string {
   const block = suggest && f.suggestion !== undefined ? suggestionBlock(f.suggestion) : "";
+  // Only `promote` mode posts a test; `observe` keeps it in the state and says nothing here.
+  const test = proof ? proofBlock(f) : "";
   return [
     `**${f.id} · ${SEVERITY_LABEL[f.severity]} · ${f.category}**: ${f.title}`,
     "",
@@ -295,6 +353,8 @@ export function renderInline(f: Finding, { suggest = false }: { suggest?: boolea
     f.fix ? `**Fix:** ${f.fix}` : "",
     "",
     block,
+    "",
+    test,
     "",
     block
       ? "<sub>Commit the suggestion, or push your own fix. Wrong? Reply here with why: the next push re-checks it.</sub>"

@@ -160,7 +160,8 @@ async function publish(args: Args, load: Loaded, outcome: RoundOutcome): Promise
       head: load.head,
       picks,
       summaryUrl: load.summary?.html_url,
-      clean
+      clean,
+      proof: config.PROOF_MODE === "promote"
     }).catch((e: unknown) => {
       warn(view, `inline comments were not posted: ${messageOf(e)}`);
       return new Map<string, number>();
@@ -322,7 +323,27 @@ async function complexityFor(mergeBase: string, cwd: string): Promise<string> {
   return complexityBlock(await scan({ bin, mergeBase, cwd }));
 }
 
+/**
+ * A cancelled job (SIGINT, then SIGTERM) must not leave a proof sandbox running: abort the
+ * in-flight proofs and delete every claim still outstanding (bounded, a few seconds), then exit
+ * with the signal's code. Claims that slip through expire on their own (`shutdownTime`).
+ */
+function releaseProofsOnSignal(): void {
+  if (config.PROOF_MODE === "off") return;
+  for (const [signal, code] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143]
+  ] as const)
+    process.once(signal, () => {
+      import("./src/proof-sandbox.ts")
+        .then((m) => m.KubectlSandbox.releaseAll())
+        .catch(() => undefined)
+        .finally(() => process.exit(code));
+    });
+}
+
 async function main(): Promise<void> {
+  releaseProofsOnSignal();
   const args = cli();
   const cwd = process.cwd();
   let load: Loaded | null = null;

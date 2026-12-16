@@ -20,6 +20,11 @@ on:
         description: "Comma-separated case ids (empty: all)"
         required: false
         default: ""
+      proof:
+        description: "Let the verifier run proof tests in sandbox pods (observe mode: records, changes no verdict). Needs the review runner and a proof cluster; without them every proof is skipped"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +33,10 @@ permissions:
 jobs:
   eval:
     if: ${{ github.repository == 'oxy-hq/oxygen-internal' }}
-    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
+    # REVIEW_RUNNER names the ARC scale set whose pods may create proof sandboxes
+    # (arc-review-2x). A person sets it after the infrastructure apply; unset, this is the
+    # runner the job has always had.
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.REVIEW_RUNNER || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -46,6 +54,34 @@ jobs:
       - uses: ./.github/actions/claude-search-tools
         with:
           graph: "false"
+      # Proof runs (internal-docs/2026-12-15-review-proof-runs-design.md) drive Agent Sandbox pods
+      # with kubectl, so it is installed only when the `proof` input is on. Pinned, and the binary is
+      # checked against the sha256 file dl.k8s.io publishes beside it before it reaches PATH.
+      # `continue-on-error`: without kubectl the proof is `skipped` and the review runs as it does
+      # with the switch off, so a download failure here must not stop the job (and turn the gate
+      # red). A checksum mismatch still fails this step loudly in the log, and puts nothing on PATH.
+      - name: Install kubectl (pinned, checksum-verified)
+        if: ${{ inputs.proof }}
+        continue-on-error: true
+        env:
+          KUBECTL_VERSION: v1.37.4
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            aarch64 | arm64) arch=arm64 ;;
+            x86_64) arch=amd64 ;;
+            *) echo "::error::no kubectl build for $(uname -m)"; exit 1 ;;
+          esac
+          base="https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${arch}"
+          dir="$RUNNER_TEMP/kubectl-bin"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/kubectl" "$base/kubectl"
+          expected="$(curl -fsSL --retry 3 "$base/kubectl.sha256")"
+          echo "${expected}  ${dir}/kubectl" | sha256sum --check --strict -
+          chmod 0755 "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
+
       - name: Install the reviewer
         working-directory: scripts/review
         run: pnpm install --prod --frozen-lockfile --prefer-offline
@@ -56,9 +92,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MAX_TOTAL_USD: ${{ inputs.max_total_usd }}
           ONLY: ${{ inputs.only }}
+          PROOF: ${{ inputs.proof }}
         run: |
           args=(--max-total-usd "$MAX_TOTAL_USD" --out "$RUNNER_TEMP/review-eval.json")
           [ -n "$ONLY" ] && args+=(--only "$ONLY")
+          [ "$PROOF" = true ] && args+=(--proof)
           node scripts/review/eval/eval.ts "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

@@ -234,7 +234,9 @@ export const runPass: RunPass = async <T>({
   cwd,
   graph,
   owns,
-  onFirstResponse
+  onFirstResponse,
+  mcp,
+  extraTools
 }: Parameters<RunPass>[0]): Promise<PassResult<T>> => {
   const { query } = await import("@anthropic-ai/claude-agent-sdk");
   const started = Date.now();
@@ -255,12 +257,13 @@ export const runPass: RunPass = async <T>({
         outputFormat: { type: "json_schema", schema },
         ...promptOptions(),
         tools: ["Read", "Grep", "Glob", "Bash"],
-        allowedTools: graph
-          ? [...ALLOWED_TOOLS]
-          : ALLOWED_TOOLS.filter((t) => !t.startsWith("mcp__")),
+        allowedTools: [
+          ...(graph ? ALLOWED_TOOLS : ALLOWED_TOOLS.filter((t) => !t.startsWith("mcp__"))),
+          ...(extraTools ?? [])
+        ],
         permissionMode: "dontAsk",
         strictMcpConfig: true,
-        mcpServers: graph ? GRAPH_SERVER : {},
+        mcpServers: { ...(graph ? GRAPH_SERVER : {}), ...(mcp ?? {}) },
         persistSession: false,
         // No GitHub token or other secret (redact.ts), no path outside the checkout
         // (guard.ts), and the pass's own endpoint and credential when it has one

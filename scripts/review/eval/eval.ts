@@ -2,7 +2,10 @@
 // Replay the reviewer on golden cases (known bugs at a known commit) and score it.
 // Every case reserves the full per-review cap before it starts, and the run stops
 // before it could pass --max-total-usd.
-//   node scripts/review/eval/eval.ts --max-total-usd 15 [--only id,id] [--out dir]
+//   node scripts/review/eval/eval.ts --max-total-usd 15 [--only id,id] [--out dir] [--proof]
+// --proof runs every case with REVIEW_PROOF=observe (proof runs on, no verdict changed) and
+// scores what they did; it needs `kubectl` and access to the review-proof pool. Without it the
+// cases run with REVIEW_PROOF=off, whatever the environment says.
 
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { BUDGET, MODELS } from "../config.ts";
 import { git, run } from "../src/exec.ts";
-import type { GoldenCase, Hit, Score, Stage, StageDebug } from "../src/score.ts";
+import type { GoldenCase, Hit, ProofSummary, Score, Stage, StageDebug } from "../src/score.ts";
 import { scoreCase, summarize } from "../src/score.ts";
 import type { ReviewState } from "../src/types.ts";
 
@@ -23,9 +26,12 @@ const { values: args } = parseArgs({
     only: { type: "string" },
     "max-total-usd": { type: "string" },
     out: { type: "string" },
-    graph: { type: "boolean", default: false }
+    graph: { type: "boolean", default: false },
+    proof: { type: "boolean", default: false }
   }
 });
+// review.ts reads this when it loads, in the child process each case runs in.
+process.env.REVIEW_PROOF = args.proof ? "observe" : "off";
 
 const max = Number(args["max-total-usd"]);
 if (!(max > 0))
@@ -90,7 +96,9 @@ async function review(kase: GoldenCase, tree: string, out: string): Promise<Scor
     debug,
     findings: state.findings.filter((f) => f.status === "open"),
     possible: state.possible ?? [],
-    cost: state.rounds.at(-1)?.cost ?? 0
+    cost: state.rounds.at(-1)?.cost ?? 0,
+    proofs: last?.proofs,
+    verifyCost: last?.passes?.verify?.cost
   });
 }
 
@@ -128,6 +136,20 @@ const describe = (h: Hit): string =>
     ? `${h.result} (${LOST[h.stage]})`
     : h.result;
 
+/** One line for the proof arm: what ran, whether it showed the known bugs, what it may have cost. */
+function proofLine(p: ProofSummary): string {
+  const outcomes = Object.entries(p.outcomes)
+    .map(([k, n]) => `${n} ${k}`)
+    .join(", ");
+  const share = p.verifyCostShare === null ? "n/a" : `${p.verifyCostShare}%`;
+  return (
+    `proofs: ${p.runs} call(s) in ${p.cases} case(s) (${outcomes}); ` +
+    `reproduced ${p.reproduced} of ${p.eligible} expected bug(s) in cases marked proof; ` +
+    `pod time ${Math.round(p.podMs / 1000)}s; ` +
+    `verify spend in those cases $${p.verifyCost} (${share} of the run, an upper bound on proof cost)`
+  );
+}
+
 const scores: Score[] = [];
 let spent = 0;
 for (const kase of cases) {
@@ -144,6 +166,7 @@ for (const kase of cases) {
   console.log(
     `${s.id} (#${s.pr}) $${s.cost}: ${s.hits.map(describe).join(", ") || "clean case"}${extra}`
   );
+  if (s.proofs) console.log(`  proofs: ${s.proofs.runs} (${JSON.stringify(s.proofs.outcomes)})`);
   const passes = passLog.get(s.id) ?? [];
   console.log(
     `  passes: ${passes.map((p) => `${p.name}=${p.subtype}($${p.cost})`).join(" ") || "none recorded"}`
@@ -156,6 +179,7 @@ for (const kase of cases) {
 }
 const summary = summarize(scores);
 console.log(JSON.stringify(summary, null, 2));
+if (summary.proof) console.log(proofLine(summary.proof));
 if (args.out)
   writeFileSync(
     args.out,

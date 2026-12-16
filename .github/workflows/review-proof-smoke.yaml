@@ -1,0 +1,155 @@
+name: Review proof smoke
+
+# Phase 0 of the proof runs' rollout (internal-docs/2026-12-15-review-proof-runs-design.md) ends
+# with "run one proof on oxy-ci": this is that, as a button. It runs real proofs against the
+# `review-proof` warm pool, through the same code the review uses (eval/proof-smoke.ts), from the
+# same runner and with the same kubectl setup as claude-review.yaml, so what it proves is what the
+# review job can do.
+#
+# What it proves, from a scratch clone of this checkout (proof-image/smoke-fixture.sh: a base with a
+# tiny correct module, a head that breaks it, and the test that shows the break):
+#   - with the head, each selected check ends `reproduced`;
+#   - with the head set to the base, the same test ends `not_reproduced`: a proof that cannot fail
+#     proves nothing.
+# The job summary lists the outcome and the pod time of every proof. The rust_unit one runs a test
+# of oxy-authz in a pod whose /work/src was restored from the image, so its time is the cargo
+# cache measurement phase 0 wants: a warm cache is seconds, a cold build of the crate is minutes.
+#
+# It runs whatever REVIEW_PROOF says: it is the check that comes BEFORE proofs are switched on
+# (phase 0 ends with it, then REVIEW_PROOF=observe). It needs only REVIEW_RUNNER pointed at the
+# runner that reaches the pool, and it stops with a message when the pool cannot be reached,
+# rather than failing in a way that reads like a broken proof.
+on:
+  workflow_dispatch:
+    inputs:
+      check:
+        description: "Which check to prove with"
+        type: choice
+        options: [both, vitest, rust_unit]
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: review-proof-smoke
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  smoke:
+    name: Proofs against the pool
+    if: ${{ github.repository == 'oxy-hq/oxygen-internal' }}
+    # The runner claude-review.yaml uses: the ARC scale set whose pods may create proof sandboxes.
+    runs-on: ${{ vars.REVIEW_RUNNER || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
+    timeout-minutes: 45
+    env:
+      CHECK: ${{ inputs.check }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+          package_json_file: scripts/review/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+          cache-dependency-path: scripts/review/pnpm-lock.yaml
+
+      # The same step as claude-review.yaml's (keep them in step): pinned, and checked against the
+      # sha256 file dl.k8s.io publishes beside the binary before it reaches PATH. No
+      # `continue-on-error` here: without kubectl there is nothing to smoke-test.
+      - name: Install kubectl (pinned, checksum-verified)
+        env:
+          KUBECTL_VERSION: v1.37.4
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            aarch64 | arm64) arch=arm64 ;;
+            x86_64) arch=amd64 ;;
+            *) echo "::error::no kubectl build for $(uname -m)"; exit 1 ;;
+          esac
+          base="https://dl.k8s.io/release/${KUBECTL_VERSION}/bin/linux/${arch}"
+          dir="$RUNNER_TEMP/kubectl-bin"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/kubectl" "$base/kubectl"
+          expected="$(curl -fsSL --retry 3 "$base/kubectl.sha256")"
+          echo "${expected}  ${dir}/kubectl" | sha256sum --check --strict -
+          chmod 0755 "$dir/kubectl"
+          echo "$dir" >> "$GITHUB_PATH"
+          "$dir/kubectl" version --client
+
+      - name: Check the pool is reachable
+        run: |
+          set -euo pipefail
+          if ! kubectl -n review-proof get sandboxwarmpools.extensions.agents.x-k8s.io review-proof; then
+            echo "::error::cannot read the review-proof warm pool: this runner has no kubeconfig for oxy-ci, or the pool is not applied. Set REVIEW_RUNNER to the arc-review-2x scale set, or apply terraform-arc/review-proof.tf."
+            exit 1
+          fi
+          if ! kubectl -n review-proof auth can-i create sandboxclaims.extensions.agents.x-k8s.io; then
+            echo "::error::this runner may not create sandbox claims in review-proof: use the runner whose service account the infrastructure repo grants it (REVIEW_RUNNER)."
+            exit 1
+          fi
+
+      - name: Install the reviewer
+        working-directory: scripts/review
+        run: pnpm install --prod --frozen-lockfile --prefer-offline
+
+      - name: Make the fixture
+        run: |
+          set -euo pipefail
+          scripts/review/proof-image/smoke-fixture.sh "$RUNNER_TEMP/proof-smoke" | tee "$RUNNER_TEMP/fixture.env"
+          cat "$RUNNER_TEMP/fixture.env" >> "$GITHUB_ENV"
+
+      - name: Prove
+        run: |
+          set -uo pipefail
+          summary="$RUNNER_TEMP/summary.md"
+          printf '### Review proof smoke\n\n| check | head | expected | outcome | pod time |\n| --- | --- | --- | --- | --- |\n' >| "$summary"
+          failed=0
+
+          # prove <label> <check> <head> <expect> <more proof-smoke flags...>
+          prove() {
+            local label=$1 check=$2 head=$3 want=$4 log
+            shift 4
+            log="$RUNNER_TEMP/proof-$label.log"
+            echo "::group::$label ($check, expect $want)"
+            # proof-smoke validates the request against the working tree, so it is at --head.
+            git -C "$FIXTURE" -c core.fsmonitor=false checkout -q --detach "$head"
+            node scripts/review/eval/proof-smoke.ts \
+              --repo "$FIXTURE" --base "$BASE" --head "$head" --check "$check" \
+              --expect "$want" "$@" 2>&1 | tee "$log"
+            local rc=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            local got ms
+            got="$(sed -nE 's/^proof-smoke: outcome ([a-z_]+),.*/\1/p' "$log" | tail -1)"
+            ms="$(sed -nE 's/.*pod time ([0-9]+) ms.*/\1/p' "$log" | tail -1)"
+            printf '| %s | %s | %s | %s | %s |\n' "$check" "${head:0:8}" "$want" "${got:-none}" \
+              "${ms:+$((ms / 1000)) s}" >> "$summary"
+            if [ "$rc" -ne 0 ]; then
+              echo "::error::$label: outcome ${got:-none}, expected $want (exit $rc)"
+              failed=1
+            fi
+          }
+
+          vitest_flags=(--file "$VITEST_FILE" --test-file "$VITEST_TEST" --predicted "$VITEST_PREDICTED"
+            --finding "clampToRange no longer returns the maximum for a value above the range")
+          rust_flags=(--file "$RUST_FILE" --test-file "$RUST_TEST" --predicted "$RUST_PREDICTED"
+            --crate "$RUST_CRATE" --filter "$RUST_FILTER"
+            --finding "percent no longer reaches 100 for a full ratio")
+
+          for check in vitest rust_unit; do
+            [ "$CHECK" = both ] || [ "$CHECK" = "$check" ] || continue
+            flags=("${vitest_flags[@]}")
+            [ "$check" = rust_unit ] && flags=("${rust_flags[@]}")
+            prove "$check-head" "$check" "$HEAD" reproduced "${flags[@]}"
+            prove "$check-negative" "$check" "$BASE" not_reproduced "${flags[@]}"
+          done
+
+          cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          exit "$failed"

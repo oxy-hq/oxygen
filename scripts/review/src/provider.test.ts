@@ -213,6 +213,7 @@ test("each per-pass cap is overridable on its own, and a nonsense value keeps th
     lens: 0.75,
     verify: 1.0,
     recheck: 0.5,
+    proof: 0.5,
     overshoot: 0.25
   });
   // Four times the verify cap, for a pass whose spend the SDK prices as if it were Opus.
