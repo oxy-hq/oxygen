@@ -25,6 +25,10 @@ pub struct Model {
     /// When the preview's own strict `CREATE SCHEMA` succeeded. `None`: the
     /// preview never created this schema, so it is never dropped.
     pub schema_created_at: Option<DateTimeWithTimeZone>,
+    /// When a creator claimed the first create, before sending `CREATE
+    /// SCHEMA`. Held while it is no older than `created_at` (a re-arm after a
+    /// drop outdates it): a schema present under a held claim is the claim's.
+    pub schema_claimed_at: Option<DateTimeWithTimeZone>,
     /// The `preview_schema_drop` run that claimed this schema, while it runs.
     pub drop_run_id: Option<String>,
     pub drop_claimed_at: Option<DateTimeWithTimeZone>,

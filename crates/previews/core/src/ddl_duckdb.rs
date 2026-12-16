@@ -37,6 +37,17 @@ impl DuckDbPreviewDdl {
 
 #[async_trait]
 impl SchemaCreator for DuckDbPreviewDdl {
+    async fn schema_exists(&self, schema: &str) -> Result<bool, PreviewDdlError> {
+        let probe = schema_exists_sql(&self.ns, schema)?;
+        let n = self
+            .conn
+            .lock()
+            .map_err(|_| PreviewDdlError::Backend("duckdb connection poisoned".into()))?
+            .query_row(&probe, [], |row| row.get::<_, i64>(0))
+            .map_err(|e| PreviewDdlError::Backend(format!("{probe}: {e}")))?;
+        Ok(n > 0)
+    }
+
     async fn create_schema(&self, schema: &str) -> Result<(), PreviewDdlError> {
         let Err(error) = self.execute(Ddl::CreateSchema(schema.to_string())) else {
             return Ok(());
@@ -44,14 +55,8 @@ impl SchemaCreator for DuckDbPreviewDdl {
         let PreviewDdlError::Backend(message) = error else {
             return Err(error);
         };
-        let probe = schema_exists_sql(&self.ns, schema)?;
-        let exists = self
-            .conn
-            .lock()
-            .map_err(|_| PreviewDdlError::Backend("duckdb connection poisoned".into()))?
-            .query_row(&probe, [], |row| row.get::<_, i64>(0))
-            .map_err(|e| PreviewDdlError::Backend(format!("{probe}: {e}")))?;
-        Err(create_failed(schema, exists > 0, message))
+        let exists = self.schema_exists(schema).await?;
+        Err(create_failed(schema, exists, message))
     }
 }
 

@@ -10,8 +10,10 @@
 //! 2. the name is well formed for the key's namespace
 //!    (`^preview_[a-z0-9_]{1,24}_[0-9a-f]{6}__[a-z0-9_]+$`, and
 //!    `PreviewNamespace::owns_schema`);
-//! 3. the preview created it (`schema_created_at`): a row whose schema the
-//!    preview never created is closed without any DDL.
+//! 3. the preview created it (`schema_created_at`), or claimed its create
+//!    (`schema_claimed_at`, a creator cut off before recording it): a row
+//!    whose schema the preview never created or claimed is closed without any
+//!    DDL.
 //!
 //! Then only the relations the preview **recorded** in its shadow map are
 //! dropped (views first). When nothing else is left, the schema is dropped,

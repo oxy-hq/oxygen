@@ -154,12 +154,16 @@ pub fn schema_exists_sql(ns: &PreviewNamespace, schema: &str) -> Result<String, 
 /// builds its create failure with it.
 pub fn create_failed(schema: &str, exists: bool, error: String) -> PreviewDdlError {
     if exists {
-        PreviewDdlError::AlreadyExists(format!(
-            "a schema named {schema:?} already exists and the preview did not create it"
-        ))
+        PreviewDdlError::AlreadyExists(not_the_previews(schema))
     } else {
         PreviewDdlError::Backend(error)
     }
+}
+
+/// Why a schema that was there before the preview claimed it is refused: the
+/// `refused_reason` the registry records.
+pub fn not_the_previews(schema: &str) -> String {
+    format!("a schema named {schema:?} already exists and the preview did not create it")
 }
 
 pub(crate) fn quote_ident(name: &str) -> String {
@@ -173,10 +177,14 @@ pub(crate) fn quote_literal(value: &str) -> String {
 /// Creates a preview schema, strictly: [`PreviewDdlError::AlreadyExists`] when
 /// a schema of that name is already there, whoever made it.
 /// `previews::registry::ensure_schema` calls it only after the schema's
-/// registry row is written, and only when the row says the preview has not
-/// created the schema yet.
+/// registry row is written and claimed, and only when the row says the
+/// preview has not created the schema yet.
 #[async_trait]
 pub trait SchemaCreator: Send + Sync {
+    /// Whether a schema of that name is there ([`schema_exists_sql`]): what
+    /// the registry asks before it claims a first create, so a schema that
+    /// was there first is refused rather than claimed.
+    async fn schema_exists(&self, schema: &str) -> Result<bool, PreviewDdlError>;
     async fn create_schema(&self, schema: &str) -> Result<(), PreviewDdlError>;
 }
 

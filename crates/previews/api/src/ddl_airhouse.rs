@@ -144,6 +144,11 @@ fn first_count(rows: &[SimpleQueryMessage]) -> i64 {
 
 #[async_trait]
 impl SchemaCreator for AirhousePreviewDdl {
+    async fn schema_exists(&self, schema: &str) -> Result<bool, PreviewDdlError> {
+        let probe = schema_exists_sql(&self.ns, schema)?;
+        Ok(first_count(&self.query(&probe).await?) > 0)
+    }
+
     async fn create_schema(&self, schema: &str) -> Result<(), PreviewDdlError> {
         let Err(error) = self.execute(Ddl::CreateSchema(schema.to_string())).await else {
             return Ok(());
@@ -151,8 +156,7 @@ impl SchemaCreator for AirhousePreviewDdl {
         let PreviewDdlError::Backend(message) = error else {
             return Err(error);
         };
-        let probe = schema_exists_sql(&self.ns, schema)?;
-        let exists = first_count(&self.query(&probe).await?) > 0;
+        let exists = self.schema_exists(schema).await?;
         Err(create_failed(schema, exists, message))
     }
 }

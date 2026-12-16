@@ -16,9 +16,15 @@ use oxy_previews::ddl::SchemaDropper;
 use oxy_previews::registry::refuse;
 
 /// The rows this run still holds a claim on, locked until the transaction
-/// ends, in `schema_name` order (the registry's lock order).
+/// ends, in `schema_name` order (the registry's lock order). A row whose first
+/// create is claimed but not recorded counts as created: its creator was cut
+/// off, perhaps after Airhouse made the schema, and a schema there under a
+/// held claim is the preview's (`oxy_previews::registry`, `claim`; the claim
+/// predicate is the one there). Absent, it is simply not there to drop.
 const LOCK_CLAIMED_SQL: &str = "\
-    SELECT schema_name, live_schema, (schema_created_at IS NOT NULL) AS created \
+    SELECT schema_name, live_schema, \
+        (schema_created_at IS NOT NULL \
+         OR (schema_claimed_at IS NOT NULL AND schema_claimed_at >= created_at)) AS created \
     FROM workspace_preview_schemas \
     WHERE workspace_id = $1 AND preview_key = $2 AND schema_name = ANY($3) \
       AND dropped_at IS NULL AND refused_at IS NULL AND drop_run_id = $4 \

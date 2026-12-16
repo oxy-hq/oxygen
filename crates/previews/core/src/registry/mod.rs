@@ -4,14 +4,16 @@
 //! when, and which relations it created in them. Plain Postgres; safe on any
 //! pod.
 //!
-//! **Registry first, and never adopt.** A preview schema is created only by
-//! [`ensure_schema`]: it writes the schema's row, and only then sends a
+//! **Registry first, and never adopt what was there first.** A preview schema
+//! is created only by [`ensure_schema`]: it writes the schema's row, claims
+//! the create once Airhouse says the schema is absent, and only then sends a
 //! **strict** `CREATE SCHEMA` (no `IF NOT EXISTS`), recording
 //! `schema_created_at` when that succeeds. So every schema a preview created
 //! has a row saying so, and the TTL drop (`previews::maintenance`,
 //! `previews::drop`) drops only those. A schema of that name that was already
-//! there (a customer's `preview_<key>__marketing`, made by hand) fails the
-//! create: its row is **refused** and the write is refused with it, for good.
+//! there (a customer's `preview_<key>__marketing`, made by hand) is found by
+//! that check: its row is **refused** and the write is refused with it, for
+//! good.
 //! A customer schema called `preview_notes` never gets a row at all.
 //!
 //! **The clock.** A row expires [`schema_ttl`] after its preview last wrote.
@@ -46,26 +48,20 @@
 //!
 //! **Lock order.** Anything that locks these rows in one transaction takes
 //! registry rows (`workspace_preview_schemas`, in `schema_name` order) before
-//! shadow-map rows (`workspace_preview_tables`). [`ensure_schema`] locks its
-//! one row across `CREATE SCHEMA`, and the drop locks its claimed rows across
-//! its DDL (up to 30s a statement), so a write to that key can wait on either.
+//! shadow-map rows (`workspace_preview_tables`). The drop locks its claimed
+//! rows across its DDL (up to 30s a statement), so a write to that key can
+//! wait on it. [`ensure_schema`] holds no row lock across Airhouse: each of
+//! its statements commits on its own ([`claim`]).
 //!
-//! **A refusal that was the preview's own schema.** A `CREATE SCHEMA` whose
-//! response is lost (timeout) but which ran on the server looks, on retry,
-//! like a schema that already existed: the row is refused and the schema is
-//! left, never adopted. To recover, check the schema holds nothing but what the
-//! preview recorded (`workspace_preview_tables` for its key and live schema),
-//! then either drop it by hand and set `dropped_at = now()`, or clear
-//! `refused_at` / `refused_reason` and set `schema_created_at = now()` so the
-//! TTL drop takes it (`internal-docs/airhouse-integration.md`).
+//! **A schema the preview created but had not recorded** (its `CREATE SCHEMA`
+//! response was lost, or the creator was cut off) is not refused: the row's
+//! claim (`schema_claimed_at`) says a creator vouched for it, so the next
+//! write adopts it. Only a schema there before the claim is refused.
 
 use std::time::Duration;
 
 use oxy_sql_rules::preview_sql::{PreviewNamespace, Refused};
-use sea_orm::{
-    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, Statement,
-    TransactionTrait,
-};
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};
 use uuid::Uuid;
 
 // The shadow map (`load_shadow`, `upsert_shadow`, `record_step`, …) is
@@ -73,6 +69,8 @@ use uuid::Uuid;
 // too; its callers name it there (the re-exports here went in domain D).
 
 use super::ddl::{PreviewDdlError, SchemaCreator, well_formed};
+
+mod claim;
 
 pub const TTL_ENV: &str = "OXY_PREVIEW_SCHEMA_TTL_HOURS";
 const DEFAULT_TTL_HOURS: u64 = 72;
@@ -105,7 +103,7 @@ pub enum RegistryError {
 
 /// Register `ns`'s stand-in for `live_schema`, or re-arm its row: expiry
 /// `ttl` from now, not dropped, no drop claimed. A row re-armed after a drop
-/// starts over (new creator run, not created yet, no attempts). A refused row
+/// starts over (new creator run, not created or claimed yet, no attempts). A refused row
 /// is left as it is and returns nothing. Returns whether the preview already
 /// created the schema.
 const ARM_SQL: &str = "\
@@ -117,6 +115,7 @@ const ARM_SQL: &str = "\
                                  ELSE EXCLUDED.created_by_run_id END, \
         created_at = CASE WHEN s.dropped_at IS NULL THEN s.created_at ELSE now() END, \
         schema_created_at = CASE WHEN s.dropped_at IS NULL THEN s.schema_created_at END, \
+        schema_claimed_at = CASE WHEN s.dropped_at IS NULL THEN s.schema_claimed_at END, \
         drop_attempts = CASE WHEN s.dropped_at IS NULL THEN s.drop_attempts ELSE 0 END, \
         last_written_at = now(), expires_at = EXCLUDED.expires_at, \
         dropped_at = NULL, drop_run_id = NULL, drop_claimed_at = NULL \
@@ -127,19 +126,18 @@ const ARM_SQL: &str = "\
 /// 1. the name must be one the DDL port accepts — no row is written otherwise;
 /// 2. the registry row is written (and committed: `db` is a connection, never
 ///    a transaction a caller could roll back after the schema exists);
-/// 3. when the row says the preview has not created the schema yet, the row is
-///    locked (`FOR UPDATE`) and re-read, a strict `CREATE SCHEMA` is sent
-///    through `ddl`, and `schema_created_at` recorded — all under that lock.
+/// 3. when the row says the preview has not created the schema yet, the first
+///    create is claimed and run ([`claim`]): Airhouse is asked whether the
+///    schema is there, the row is claimed in a committed statement, a strict
+///    `CREATE SCHEMA` is sent through `ddl`, and `schema_created_at` recorded.
+///    No control-plane transaction is open while Airhouse works.
 ///
-/// The lock is what makes two concurrent first writes safe: the second waits,
-/// re-reads the row, finds the schema created and sends nothing. Without it,
-/// its strict create would fail against the first caller's fresh schema and
-/// refuse the preview's own schema.
-///
-/// A schema that already exists when the preview first creates it is someone
-/// else's: its row is refused and so is this write (`RegistryError::Refused`),
-/// now and every time after. A failed create leaves the row uncreated, and a
-/// retry tries again. Returns the schema name.
+/// A schema that is there before the row is claimed is someone else's: its
+/// row is refused and so is this write (`RegistryError::Refused`), now and
+/// every time after. A schema there once the row is claimed is the claim's
+/// (two concurrent first writes, or a creator cut off after Airhouse made it)
+/// and is adopted. A failed create leaves the row claimed and uncreated, and a
+/// retry creates or adopts. Returns the schema name.
 pub async fn ensure_schema(
     db: &DatabaseConnection,
     ddl: &dyn SchemaCreator,
@@ -155,92 +153,8 @@ pub async fn ensure_schema(
     if arm_row(db, workspace_id, ns, &schema, &live, run_id, ttl).await? {
         return Ok(schema);
     }
-    create_locked(db, ddl, workspace_id, &schema).await?;
+    claim::create_claimed(db, ddl, workspace_id, &schema).await?;
     Ok(schema)
-}
-
-/// The armed row, locked and re-read: whether the preview created the schema
-/// (perhaps a concurrent caller, just now) and whether it is refused.
-const LOCK_ROW_SQL: &str = "\
-    SELECT (schema_created_at IS NOT NULL) AS created, (refused_at IS NOT NULL) AS refused \
-    FROM workspace_preview_schemas \
-    WHERE workspace_id = $1 AND schema_name = $2 AND dropped_at IS NULL \
-    FOR UPDATE";
-
-/// Refuse a row only while the preview has not created its schema: a refusal
-/// can never land on a schema the preview did create.
-const REFUSE_UNCREATED_SQL: &str = "\
-    UPDATE workspace_preview_schemas \
-    SET refused_at = now(), refused_reason = $3, drop_run_id = NULL, drop_claimed_at = NULL \
-    WHERE workspace_id = $1 AND schema_name = $2 AND refused_at IS NULL \
-      AND schema_created_at IS NULL";
-
-/// Step 3 of [`ensure_schema`], under the row's lock.
-async fn create_locked(
-    db: &DatabaseConnection,
-    ddl: &dyn SchemaCreator,
-    workspace_id: Uuid,
-    schema: &str,
-) -> Result<(), RegistryError> {
-    let key = || vec![workspace_id.into(), schema.into()];
-    let txn = db.begin().await?;
-    let row = txn
-        .query_one_raw(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            LOCK_ROW_SQL,
-            key(),
-        ))
-        .await?;
-    let Some(row) = row else {
-        txn.rollback().await?;
-        return Err(RegistryError::Ddl(PreviewDdlError::Backend(format!(
-            "{schema:?} was dropped while it was being created; retry the write"
-        ))));
-    };
-    if row.try_get::<bool>("", "created")? {
-        txn.commit().await?;
-        return Ok(());
-    }
-    if row.try_get::<bool>("", "refused")? {
-        txn.rollback().await?;
-        return Err(Refused(refusal(db, workspace_id, schema).await?).into());
-    }
-    create_and_record(txn, ddl, workspace_id, schema).await
-}
-
-/// The strict create, and its outcome on the locked row, committed together.
-async fn create_and_record(
-    txn: DatabaseTransaction,
-    ddl: &dyn SchemaCreator,
-    workspace_id: Uuid,
-    schema: &str,
-) -> Result<(), RegistryError> {
-    let key = || vec![workspace_id.into(), schema.into()];
-    match ddl.create_schema(schema).await {
-        Ok(()) => {
-            let sql = "UPDATE workspace_preview_schemas SET schema_created_at = now() \
-                       WHERE workspace_id = $1 AND schema_name = $2";
-            exec(&txn, sql, key()).await?;
-            txn.commit().await?;
-            Ok(())
-        }
-        Err(PreviewDdlError::AlreadyExists(why)) => {
-            tracing::warn!(%workspace_id, %schema, "previews: refusing a preview schema that \
-                already existed; it is not the preview's to write into or drop");
-            let mut values = key();
-            values.push(why.clone().into());
-            exec(&txn, REFUSE_UNCREATED_SQL, values).await?;
-            txn.commit().await?;
-            Err(Refused(format!("{why}; the preview will not write into it")).into())
-        }
-        Err(other) => {
-            txn.rollback().await?;
-            Err(match other {
-                PreviewDdlError::Refused(refused) => refused.into(),
-                other => RegistryError::Ddl(other),
-            })
-        }
-    }
 }
 
 /// [`ARM_SQL`]: `true` when the preview already created the schema.
@@ -300,7 +214,7 @@ async fn refusal(
 /// Mark a schema as not the preview's to touch any more: never written into,
 /// claimed or dropped again. The drop's refusal, for a schema the preview
 /// created that also holds relations it did not; [`ensure_schema`]'s own
-/// refusal goes through [`REFUSE_UNCREATED_SQL`] instead.
+/// refusal goes through `claim::REFUSE_UNCLAIMED_SQL` instead.
 pub async fn refuse<C: ConnectionTrait>(
     db: &C,
     workspace_id: Uuid,

@@ -15,7 +15,9 @@ use oxy_previews::ddl::{PreviewDdlError, Relation, RelationKind, SchemaDropper, 
 pub struct ClaimedSchema {
     pub live_schema: String,
     /// The preview's own strict `CREATE SCHEMA` succeeded
-    /// (`schema_created_at`). A schema it never created is never touched.
+    /// (`schema_created_at`), or a creator claimed the create and was cut off
+    /// before recording it (`schema_claimed_at`). A schema it never created
+    /// or claimed is never touched.
     pub created: bool,
     /// Lowercase names of the relations the preview recorded in this schema
     /// (shadow-map rows in any state, `dropped` included: they are written

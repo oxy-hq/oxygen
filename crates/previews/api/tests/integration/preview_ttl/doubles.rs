@@ -10,20 +10,60 @@ use oxy_previews::ddl::{
     OpenSchemaDropper, PreviewDdlError, Relation, SchemaCreator, SchemaDropper,
 };
 use oxy_previews::ddl_duckdb::{DuckDbDroppers, DuckDbPreviewDdl};
-use sea_orm::{DatabaseConnection, EntityTrait};
+use sea_orm::{
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, EntityTrait, Statement, TransactionTrait,
+};
 use uuid::Uuid;
 
 /// Records, at the moment each schema is created, whether its registry row
-/// already existed (and was live).
+/// already existed (and was live), and whether another session could lock
+/// that row then (`locked`: it could not).
 pub(super) struct Observing {
     pub db: DatabaseConnection,
     pub ws: Uuid,
     pub inner: DuckDbPreviewDdl,
     pub seen: std::sync::Mutex<Vec<(String, bool)>>,
+    pub locked: AtomicBool,
+}
+
+impl Observing {
+    pub fn new(db: DatabaseConnection, ws: Uuid, inner: DuckDbPreviewDdl) -> Self {
+        Self {
+            db,
+            ws,
+            inner,
+            seen: Default::default(),
+            locked: AtomicBool::new(false),
+        }
+    }
+
+    /// Whether a session of its own finds the row locked (`FOR UPDATE
+    /// NOWAIT` fails with `55P03`).
+    async fn row_locked(&self, schema: &str) -> bool {
+        let txn = self.db.begin().await.unwrap();
+        let lock = txn
+            .query_one_raw(Statement::from_sql_and_values(
+                DatabaseBackend::Postgres,
+                "SELECT 1 AS one FROM workspace_preview_schemas \
+                 WHERE workspace_id = $1 AND schema_name = $2 FOR UPDATE NOWAIT",
+                [self.ws.into(), schema.into()],
+            ))
+            .await;
+        txn.rollback().await.unwrap();
+        match lock {
+            Ok(_) => false,
+            Err(e) if e.to_string().contains("could not obtain lock") => true,
+            Err(e) => panic!("probing the row lock: {e}"),
+        }
+    }
 }
 
 #[async_trait]
 impl SchemaCreator for Observing {
+    async fn schema_exists(&self, schema: &str) -> Result<bool, PreviewDdlError> {
+        self.inner.schema_exists(schema).await
+    }
+
     async fn create_schema(&self, schema: &str) -> Result<(), PreviewDdlError> {
         let row =
             entity::workspace_preview_schemas::Entity::find_by_id((self.ws, schema.to_string()))
@@ -32,7 +72,33 @@ impl SchemaCreator for Observing {
                 .unwrap();
         let registered = row.is_some_and(|r| r.dropped_at.is_none());
         self.seen.lock().unwrap().push((schema.into(), registered));
+        if registered && self.row_locked(schema).await {
+            self.locked.store(true, Ordering::SeqCst);
+        }
         self.inner.create_schema(schema).await
+    }
+}
+
+/// A creator cut off around `CREATE SCHEMA`: with `runs` set the statement
+/// reaches the stand-in and its response is lost (Airhouse made the schema,
+/// the caller saw a timeout); without it, Airhouse is unreachable and nothing
+/// is sent. Either way the caller gets a backend error.
+pub(super) struct CutOff {
+    pub inner: DuckDbPreviewDdl,
+    pub runs: bool,
+}
+
+#[async_trait]
+impl SchemaCreator for CutOff {
+    async fn schema_exists(&self, schema: &str) -> Result<bool, PreviewDdlError> {
+        self.inner.schema_exists(schema).await
+    }
+
+    async fn create_schema(&self, schema: &str) -> Result<(), PreviewDdlError> {
+        if self.runs {
+            self.inner.create_schema(schema).await?;
+        }
+        Err(PreviewDdlError::Backend("CREATE SCHEMA timed out".into()))
     }
 }
 
@@ -81,10 +147,10 @@ impl SchemaDropper for FlakyDropper {
 
 /// Makes two callers' creates meet: the first `CREATE SCHEMA` to arrive waits
 /// (up to [`Rendezvous::WAIT`]) for a second before either is sent, and
-/// every create that reaches the stand-in is counted. When both callers get
-/// this far they race head on, however loaded the test host is. When the
-/// second never arrives (it is waiting on the first caller's row lock), the
-/// first goes ahead after the wait.
+/// every create that made the schema is counted. When both callers get this
+/// far they race head on, however loaded the test host is. When the second
+/// never arrives (it found the schema recorded already), the first goes ahead
+/// after the wait.
 pub(super) struct Rendezvous {
     pub inner: DuckDbPreviewDdl,
     pub creates: std::sync::atomic::AtomicUsize,
@@ -107,6 +173,10 @@ impl Rendezvous {
 
 #[async_trait]
 impl SchemaCreator for Rendezvous {
+    async fn schema_exists(&self, schema: &str) -> Result<bool, PreviewDdlError> {
+        self.inner.schema_exists(schema).await
+    }
+
     async fn create_schema(&self, schema: &str) -> Result<(), PreviewDdlError> {
         if self.arrivals.fetch_add(1, Ordering::SeqCst) == 0 {
             let _ = tokio::time::timeout(Self::WAIT, self.second.notified()).await;
@@ -115,7 +185,10 @@ impl SchemaCreator for Rendezvous {
             // started waiting yet.
             self.second.notify_one();
         }
-        self.creates.fetch_add(1, Ordering::SeqCst);
-        self.inner.create_schema(schema).await
+        let made = self.inner.create_schema(schema).await;
+        if made.is_ok() {
+            self.creates.fetch_add(1, Ordering::SeqCst);
+        }
+        made
     }
 }
