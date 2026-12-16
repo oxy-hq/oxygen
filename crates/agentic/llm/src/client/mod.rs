@@ -284,7 +284,7 @@ impl LlmClient {
                     "",
                     &messages,
                     &[],
-                    &ThinkingConfig::Disabled,
+                    &ThinkingConfig::Off,
                     None,
                     Some(max_tokens),
                 )
@@ -343,7 +343,7 @@ impl LlmClient {
                     "",
                     &messages,
                     &[],
-                    &ThinkingConfig::Disabled,
+                    &ThinkingConfig::Off,
                     None,
                     None,
                 )

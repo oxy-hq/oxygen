@@ -96,7 +96,7 @@ impl LlmClient {
                 "",
                 &messages,
                 &[],
-                &ThinkingConfig::Disabled,
+                &ThinkingConfig::Off,
                 None,
                 request.max_tokens,
             ));

@@ -115,7 +115,7 @@ fn anthropics_request_body_carries_the_pictures() {
         "",
         &[message],
         &[],
-        &ThinkingConfig::Disabled,
+        &ThinkingConfig::Off,
         None,
         Some(512),
     );
@@ -130,7 +130,10 @@ fn anthropics_request_body_carries_the_pictures() {
         content[3],
         json!({ "type": "text", "text": "what changed?", "cache_control": { "type": "ephemeral" } })
     );
-    assert!(body.get("tools").is_none() && body.get("thinking").is_none());
+    assert!(body.get("tools").is_none());
+    // `complete_with_images` sends `Off`: on a Claude 5 model that is an
+    // explicit off-switch, since a missing field means adaptive thinking there.
+    assert_eq!(body["thinking"], json!({ "type": "disabled" }));
 }
 
 /// The bounds of a client built on `provider`.

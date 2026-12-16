@@ -290,7 +290,7 @@ impl LlmProvider for OpenAiCompatProvider {
         };
         // Inject CoT prefix when thinking is enabled.
         let effective_system = match thinking {
-            ThinkingConfig::Disabled => system.to_string(),
+            ThinkingConfig::Disabled | ThinkingConfig::Off => system.to_string(),
             _ => inject_cot(system),
         };
 
@@ -408,7 +408,7 @@ impl LlmProvider for OpenAiCompatProvider {
             return Err(LlmError::Http(format!("HTTP {status}: {text}")));
         }
 
-        let enable_cot = !matches!(thinking, ThinkingConfig::Disabled);
+        let enable_cot = !matches!(thinking, ThinkingConfig::Disabled | ThinkingConfig::Off);
 
         let s = stream! {
             use tokio_stream::StreamExt as _;

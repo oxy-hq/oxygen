@@ -266,7 +266,7 @@ impl LlmProvider for OpenAiProvider {
                     "summary": "auto"
                 });
             }
-            ThinkingConfig::Disabled | ThinkingConfig::Manual { .. } => {}
+            ThinkingConfig::Disabled | ThinkingConfig::Off | ThinkingConfig::Manual { .. } => {}
         }
 
         let url = self.responses_url();

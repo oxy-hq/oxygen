@@ -36,7 +36,8 @@ pub struct LlmClient {
 
 // agentic_core::llm
 pub enum ThinkingConfig {
-    Disabled,
+    Disabled,                      // no thinking asked for: field omitted
+    Off,                           // thinking off, explicitly (no-tools calls)
     Adaptive,                      // native 4.6+
     Manual { budget_tokens: u32 }, // native 3.7-4.6
     Effort(ReasoningEffort),       // Low | Medium | High | XHigh(4.7+) | Max
@@ -47,6 +48,17 @@ The variant says what the caller wants; the Anthropic provider converts it to
 whatever the target model accepts (`Manual`->`Effort` on 4.7+, `Adaptive`/`Effort`
 ->`Manual` below 4.6, `xhigh`->`high` below 4.7), warning once per provider. So
 pick the variant that expresses intent, not the one the model happens to take.
+
+`Disabled` omits the `thinking` field, and on the Claude 5 models a missing
+field means adaptive thinking, paid out of `max_tokens`. The tool-using callers
+(tool loop and engine defaults, the analytics solvers, `single_turn`) still send
+`Disabled`; whether agents should turn thinking off is an open decision. `Off`
+is the explicit switch, sent by the no-tools calls (one-shot, images, the plain
+completions in `client/mod.rs`): below 5 (and for an unparseable id) it is the
+same body as `Disabled`; Opus 5 / Sonnet 5 / Haiku 5.5 get `{"type": "disabled"}`;
+Sonnet 5.5 gets `{"type": "between_tools"}`; Opus 5.5, Fable and Mythos cannot
+turn thinking off and get `output_config.effort: "low"`. Table:
+`DisabledThinking` in `anthropic.rs`.
 
 ## Thinking Support
 

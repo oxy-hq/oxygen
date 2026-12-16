@@ -101,9 +101,17 @@ impl ReasoningEffort {
 /// extended thinking at all, and no rewrite helps there.
 #[derive(Debug, Clone, Default)]
 pub enum ThinkingConfig {
-    /// No extended thinking (default).
+    /// No extended thinking asked for (default). The Anthropic provider leaves
+    /// the `thinking` field out, which on Claude 5 models means they think
+    /// adaptively; use [`ThinkingConfig::Off`] to turn thinking off there.
     #[default]
     Disabled,
+    /// Thinking turned off, said explicitly. The Anthropic provider sends each
+    /// model's off-switch (`disabled`, Sonnet 5.5's `between_tools`, or effort
+    /// `low` where thinking cannot be turned off), and below Claude 5 the same
+    /// body as `Disabled`. Other providers treat it as `Disabled`. Used by the
+    /// no-tools calls (one-shot, images, plain completions).
+    Off,
     /// The model decides when to think and for how long. Sends
     /// `"thinking": {"type": "adaptive"}`; below Claude 4.6, where that does
     /// not exist, the Anthropic provider sends a mid-range budget instead.

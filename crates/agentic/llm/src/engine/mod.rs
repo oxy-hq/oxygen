@@ -195,7 +195,7 @@ impl LlmEngine {
     /// for this thinking config (as `AnthropicProvider` computes it).
     fn cap(&self, current: Option<u32>) -> u32 {
         current.unwrap_or(match &self.cfg.thinking {
-            ThinkingConfig::Disabled => DEFAULT_MAX_TOKENS,
+            ThinkingConfig::Disabled | ThinkingConfig::Off => DEFAULT_MAX_TOKENS,
             ThinkingConfig::Adaptive | ThinkingConfig::Effort(_) => THINKING_MAX_TOKENS,
             ThinkingConfig::Manual { budget_tokens } => {
                 THINKING_MAX_TOKENS.max(budget_tokens.saturating_add(DEFAULT_MAX_TOKENS))

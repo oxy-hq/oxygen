@@ -155,6 +155,72 @@ fn effort_for_budget(budget_tokens: u32) -> ReasoningEffort {
     }
 }
 
+/// What a [`ThinkingConfig::Disabled`] request puts on the wire for a model.
+///
+/// Leaving `thinking` out stopped meaning "no thinking" with the Claude 5
+/// generation: those models think when the field is absent, and the thinking
+/// is paid out of `max_tokens`, so a small budget can run out before any text.
+/// Nor is there one explicit off-switch they all accept:
+///
+/// | Model | `{"type": "disabled"}` | What turns thinking off |
+/// |---|---|---|
+/// | below 5 | accepted | omitting the field (and has always been sent) |
+/// | Opus 5, Sonnet 5, Haiku 5.5 | accepted at effort `high` or below | `disabled` |
+/// | Sonnet 5.5 | 400 | `{"type": "between_tools"}` (this model only) |
+/// | Opus 5.5, Fable, Mythos | 400 | nothing: thinking is always on |
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DisabledThinking {
+    /// No `thinking` field: what this provider always sent.
+    Omit,
+    /// `{"type": "disabled"}`.
+    Disabled,
+    /// `{"type": "between_tools"}`, Sonnet 5.5's thinking-off setting.
+    BetweenTools,
+    /// Thinking cannot be turned off, so ask for as little as there is: no
+    /// `thinking` field and `output_config.effort: "low"`.
+    LowEffort,
+}
+
+/// The model family named in a Claude id (`opus`, `sonnet`, `haiku`,
+/// `fable`, `mythos`), or `None` when the id names none of them.
+fn claude_family(model: &str) -> Option<&'static str> {
+    let lower = model.to_ascii_lowercase();
+    let idx = lower.rfind("claude-")?;
+    let rest = &lower[idx + "claude-".len()..];
+    rest.split(['-', '.']).find_map(|tok| {
+        ["opus", "sonnet", "haiku", "fable", "mythos"]
+            .into_iter()
+            .find(|family| tok == *family)
+    })
+}
+
+/// How `model` is told not to think. See [`DisabledThinking`] for the table.
+///
+/// Below 5, and for an id that does not parse (a proxy alias, a gateway), the
+/// field stays omitted, as it always was: omission means no thinking there,
+/// and a proxy's model is not this code's to guess. A Claude 5 id this table
+/// does not list (a later Sonnet or Haiku, a family it has never seen) gets
+/// `LowEffort` when its family is one of the always-thinking ones and is
+/// otherwise left omitted: an explicit off-switch a model rejects would 400
+/// every call, which is worse than the truncation the one-shot error names.
+fn disabled_thinking_for(model: &str) -> DisabledThinking {
+    let Some(version) = claude_version(model) else {
+        return DisabledThinking::Omit;
+    };
+    if version.0 < 5 {
+        return DisabledThinking::Omit;
+    }
+    match (claude_family(model), version) {
+        (Some("fable" | "mythos"), _) => DisabledThinking::LowEffort,
+        (Some("opus"), (5, 0)) => DisabledThinking::Disabled,
+        (Some("opus"), _) => DisabledThinking::LowEffort,
+        (Some("sonnet"), (5, 0)) => DisabledThinking::Disabled,
+        (Some("sonnet"), (5, 5)) => DisabledThinking::BetweenTools,
+        (Some("haiku"), (5, 5)) => DisabledThinking::Disabled,
+        _ => DisabledThinking::Omit,
+    }
+}
+
 /// Raises `total` to `usage[key]` when that is present and larger.
 fn raise_to(usage: &Value, key: &str, total: &mut usize) {
     if let Some(v) = usage[key].as_u64() {
@@ -219,6 +285,11 @@ pub struct AnthropicProvider {
     /// 4.6-only. Said plainly because this comment is where a reader checks the
     /// claim, and crediting the guard alone would send them to the wrong line.
     thinking_warned: AtomicBool,
+    /// Latches the "this model cannot turn thinking off" warning. Its own
+    /// latch, not `thinking_warned`: it fires on the caller's VARIANT
+    /// (`Disabled`), and sharing would let a run mixing `Disabled` states with
+    /// a translated `Manual` one silence one of the two messages.
+    disabled_warned: AtomicBool,
     /// The advisor declared on every request, when set (react only: the FSM
     /// tool loop does not resume a `pause_turn`).
     advisor: Option<AdvisorConfig>,
@@ -234,6 +305,7 @@ impl AnthropicProvider {
             headers: HashMap::new(),
             client: build_llm_http_client(),
             thinking_warned: AtomicBool::new(false),
+            disabled_warned: AtomicBool::new(false),
             advisor: None,
         }
     }
@@ -261,6 +333,7 @@ impl AnthropicProvider {
             headers: HashMap::new(),
             client: build_llm_http_client(),
             thinking_warned: AtomicBool::new(false),
+            disabled_warned: AtomicBool::new(false),
             advisor: None,
         }
     }
@@ -298,7 +371,7 @@ impl AnthropicProvider {
     /// The `anthropic-beta` header value for a request, if it needs one.
     fn beta_header(&self, thinking: &ThinkingConfig) -> Option<String> {
         let mut betas = Vec::new();
-        if !matches!(thinking, ThinkingConfig::Disabled) {
+        if !matches!(thinking, ThinkingConfig::Disabled | ThinkingConfig::Off) {
             betas.push(ANTHROPIC_THINKING_BETA);
         }
         if self.advisor.is_some() {
@@ -405,7 +478,7 @@ impl AnthropicProvider {
             // same headroom -- the model still allocates thinking tokens out
             // of max_tokens, and DEFAULT_MAX_TOKENS would cap it far too low.
             ThinkingConfig::Adaptive | ThinkingConfig::Effort(_) => THINKING_MAX_TOKENS,
-            ThinkingConfig::Disabled => DEFAULT_MAX_TOKENS,
+            ThinkingConfig::Disabled | ThinkingConfig::Off => DEFAULT_MAX_TOKENS,
         });
 
         // Mark the last message's last non-thinking content block with
@@ -472,10 +545,41 @@ impl AnthropicProvider {
                 // would silently drop constrained decoding.
                 body["output_config"]["effort"] = json!(effort.as_str());
             }
+            // No field: on a Claude 5 model that means adaptive thinking.
+            // Kept as it is for the tool-using callers (agents); `Off` is the
+            // explicit switch.
             ThinkingConfig::Disabled => {}
+            ThinkingConfig::Off => self.write_off_switch(&mut body),
         }
 
         body
+    }
+
+    /// Turn thinking off in `body` the way this model accepts; see
+    /// [`DisabledThinking`]. Omitting the field turns thinking ON for the
+    /// Claude 5 models, which then spend `max_tokens` on it and can stop
+    /// before any text.
+    fn write_off_switch(&self, body: &mut Value) {
+        match disabled_thinking_for(&self.model) {
+            DisabledThinking::Omit => {}
+            DisabledThinking::Disabled => {
+                body["thinking"] = json!({"type": "disabled"});
+            }
+            DisabledThinking::BetweenTools => {
+                body["thinking"] = json!({"type": "between_tools"});
+            }
+            DisabledThinking::LowEffort => {
+                if !self.disabled_warned.swap(true, Ordering::Relaxed) {
+                    tracing::warn!(
+                        model = %self.model,
+                        "this model cannot turn thinking off, so a no-thinking request \
+                         was sent at effort `low`"
+                    );
+                }
+                // Merge, as for `Effort`: keep a structured-output `format`.
+                body["output_config"]["effort"] = json!(ReasoningEffort::Low.as_str());
+            }
+        }
     }
 
     /// [`Self::build_request_body`] for a call that may not call a tool: no

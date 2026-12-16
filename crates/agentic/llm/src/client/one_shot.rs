@@ -11,7 +11,7 @@ use super::LlmClient;
 use super::images::{Aside, text_aside};
 use crate::genai::{self, ChunkStream, InferenceRequest};
 use crate::one_shot::{OneShotAnswer, OneShotRequest};
-use crate::{Chunk, LlmError, ThinkingConfig, Usage};
+use crate::{Chunk, LlmError, StopReason, ThinkingConfig, Usage};
 
 /// The first error of a stream, kept aside as it passes.
 type ErrorAside = Arc<Mutex<Option<LlmError>>>;
@@ -94,7 +94,7 @@ impl LlmClient {
                     "",
                     &messages,
                     &[],
-                    &ThinkingConfig::Disabled,
+                    &ThinkingConfig::Off,
                     request.schema,
                     request.max_tokens,
                 ))
@@ -129,7 +129,16 @@ impl LlmClient {
         };
         let (text, usage) = answered.instrument(span.clone()).await?;
         if text.is_empty() {
-            let err = LlmError::Parse("no text content in response".into());
+            // Cut at `max_tokens` with no text: the budget went on thinking.
+            // Its own class, so a caller can say "raise the budget" rather
+            // than "could not parse".
+            let err = if usage.stop_reason == StopReason::MaxTokens {
+                LlmError::EmptyResponse {
+                    reason: "max_tokens was reached before any text was written".into(),
+                }
+            } else {
+                LlmError::Parse("no text content in response".into())
+            };
             genai::record_error(&span, &err);
             return Err(err);
         }
@@ -314,6 +323,22 @@ mod tests {
             .await
             .unwrap_err();
         assert_eq!(genai::error_type(&error), "parse");
+    }
+
+    #[tokio::test]
+    async fn empty_answer_cut_at_max_tokens_is_an_empty_response() {
+        // Thinking spent the whole budget: no text, stopped at max_tokens.
+        let usage = Usage {
+            output_tokens: 400,
+            stop_reason: StopReason::MaxTokens,
+            ..Default::default()
+        };
+        let provider = Scripted::new(vec![done(usage)]);
+        let error = LlmClient::with_provider(provider)
+            .complete_one_shot(&request(None, false))
+            .await
+            .unwrap_err();
+        assert_eq!(genai::error_type(&error), "empty_response");
     }
 
     #[derive(Default, Clone)]

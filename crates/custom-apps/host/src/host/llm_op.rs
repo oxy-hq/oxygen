@@ -171,11 +171,22 @@ pub(super) fn failure(failure: LlmFailure) -> HostError {
     match failure {
         LlmFailure::ModelNotFound(why) => HostError::backend(format!("LlmModelNotFound: {why}")),
         LlmFailure::Unavailable => HostError::backend(UNAVAILABLE),
+        LlmFailure::Failed {
+            class: EMPTY_RESPONSE,
+        } => HostError::backend(format!(
+            "LlmFailed: the model call failed ({EMPTY_RESPONSE}): the model used the whole \
+             maxTokens budget before writing any text (thinking counts against it); raise maxTokens"
+        )),
         LlmFailure::Failed { class } => {
             HostError::backend(format!("LlmFailed: the model call failed ({class})"))
         }
     }
 }
+
+/// The failure class of an answer cut at `max_tokens` before any text: the
+/// model spent the budget thinking. `agentic_llm`'s `genai::error_type` word
+/// for `LlmError::EmptyResponse`.
+const EMPTY_RESPONSE: &str = "empty_response";
 
 /// What a function sees when the platform could not reach the model: the
 /// workspace's context would not build. A platform fault, so the label pages.

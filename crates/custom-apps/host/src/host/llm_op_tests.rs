@@ -309,6 +309,22 @@ async fn a_failure_tells_its_class_and_nothing_else() {
 }
 
 #[tokio::test]
+async fn a_budget_spent_before_any_text_says_to_raise_max_tokens() {
+    let port = Fake::failing(|| LlmFailure::Failed {
+        class: "empty_response",
+    });
+    let err = run(&port, &LlmInvocation::default(), text_request())
+        .await
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.starts_with("LlmFailed: the model call failed (empty_response): "),
+        "{err}"
+    );
+    assert!(err.contains("raise maxTokens"), "{err}");
+}
+
+#[tokio::test]
 async fn model_not_found_names_the_model() {
     let port = Fake::failing(|| {
         LlmFailure::ModelNotFound("the workspace has no model named `gpt-9`".into())

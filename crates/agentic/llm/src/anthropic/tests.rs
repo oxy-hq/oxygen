@@ -281,10 +281,145 @@ fn effort_gets_thinking_headroom_in_max_tokens() {
     );
 }
 
+/// `(thinking field, output_config.effort)` of a `thinking` body for `model`.
+fn thinking_wire(model: &str, thinking: &ThinkingConfig) -> (Option<Value>, Option<Value>) {
+    let body = body_for(model, thinking);
+    (
+        body.get("thinking").cloned(),
+        body.get("output_config")
+            .and_then(|c| c.get("effort"))
+            .cloned(),
+    )
+}
+
 #[test]
-fn disabled_sends_no_thinking_field() {
-    let body = body_for("claude-sonnet-5", &ThinkingConfig::Disabled);
+fn off_sends_the_off_switch_each_model_accepts() {
+    // The Claude 5 models think when `thinking` is absent, so omitting it is
+    // not "off" there. Each row is what that model accepts (claude-api docs).
+    let off = Some(json!({"type": "disabled"}));
+    let between = Some(json!({"type": "between_tools"}));
+    let low = Some(json!("low"));
+    let cases: &[(&str, Option<Value>, Option<Value>)] = &[
+        // Below 5: omission is no thinking, and is what was always sent.
+        ("claude-3-5-sonnet-20241022", None, None),
+        ("claude-haiku-4-5-20251001", None, None),
+        ("claude-sonnet-4-6", None, None),
+        ("claude-opus-4-8", None, None),
+        // Accept `disabled` (at the default effort, which is `high` or below).
+        ("claude-opus-5", off.clone(), None),
+        ("claude-sonnet-5", off.clone(), None),
+        ("claude-haiku-5-5", off.clone(), None),
+        // `disabled` is a 400; `between_tools` is this model's off-switch.
+        ("claude-sonnet-5-5", between.clone(), None),
+        // Thinking cannot be turned off: no field, lowest effort.
+        ("claude-opus-5-5", None, low.clone()),
+        ("claude-fable-5-2", None, low.clone()),
+        ("claude-mythos-5-1", None, low.clone()),
+        // Suffixes and vendor prefixes do not change the answer.
+        ("claude-opus-5-5[1m]", None, low.clone()),
+        ("us.anthropic.claude-sonnet-5-5-v1:0", between.clone(), None),
+        ("claude-haiku-5-5-20261001", off.clone(), None),
+        // A 5.x pairing this code has no row for, and ids it cannot parse,
+        // keep the omission: a guessed off-switch could 400 every call.
+        ("claude-sonnet-5-7", None, None),
+        ("claude-haiku-6", None, None),
+        ("my-gateway-alias", None, None),
+    ];
+    for (model, thinking, effort) in cases {
+        assert_eq!(
+            thinking_wire(model, &ThinkingConfig::Off),
+            (thinking.clone(), effort.clone()),
+            "{model}"
+        );
+    }
+}
+
+#[test]
+fn disabled_still_omits_the_field_on_every_model() {
+    // The tool-using callers (agents, the tool loop, `single_turn`) send
+    // `Disabled` and keep main's body: no `thinking`, no effort, on 5.x too.
+    for model in [
+        "claude-sonnet-4-6",
+        "claude-opus-5",
+        "claude-sonnet-5",
+        "claude-haiku-5-5",
+        "claude-sonnet-5-5",
+        "claude-opus-5-5",
+        "claude-fable-5-2",
+        "my-gateway-alias",
+    ] {
+        let body = body_for(model, &ThinkingConfig::Disabled);
+        assert_eq!(
+            thinking_wire(model, &ThinkingConfig::Disabled),
+            (None, None),
+            "{model}"
+        );
+        assert_eq!(body["max_tokens"], DEFAULT_MAX_TOKENS, "{model}");
+    }
+}
+
+#[test]
+fn neither_disabled_nor_off_sends_the_thinking_beta_header() {
+    // The off-switch is not a thinking mode; the beta stays off.
+    for model in ["claude-sonnet-5-5", "claude-haiku-5-5", "claude-opus-5-5"] {
+        let provider = AnthropicProvider::new("key", model);
+        assert_eq!(provider.beta_header(&ThinkingConfig::Off), None, "{model}");
+        assert_eq!(
+            provider.beta_header(&ThinkingConfig::Disabled),
+            None,
+            "{model}"
+        );
+    }
+}
+
+#[test]
+fn off_low_effort_keeps_a_structured_output_format() {
+    let schema = ResponseSchema {
+        name: "answer".to_string(),
+        schema: json!({"type": "object"}),
+    };
+    let body = AnthropicProvider::new("key", "claude-opus-5-5").build_request_body(
+        "sys",
+        "",
+        &[],
+        &[],
+        &ThinkingConfig::Off,
+        Some(&schema),
+        None,
+    );
+    assert_eq!(body["output_config"]["effort"], "low");
+    assert_eq!(body["output_config"]["format"]["type"], "json_schema");
     assert!(body.get("thinking").is_none());
+}
+
+#[test]
+fn the_other_thinking_configs_are_unchanged_on_the_claude_5_models() {
+    // The `Off` mapping must not leak into the variants that ask for
+    // thinking.
+    for model in [
+        "claude-opus-5",
+        "claude-sonnet-5-5",
+        "claude-haiku-5-5",
+        "claude-opus-5-5",
+    ] {
+        let adaptive = body_for(model, &ThinkingConfig::Adaptive);
+        assert_eq!(adaptive["thinking"], json!({"type": "adaptive"}), "{model}");
+        assert!(adaptive.get("output_config").is_none(), "{model}");
+
+        let effort = body_for(model, &ThinkingConfig::Effort(ReasoningEffort::High));
+        assert_eq!(effort["thinking"], json!({"type": "adaptive"}), "{model}");
+        assert_eq!(effort["output_config"]["effort"], "high", "{model}");
+
+        // Manual is translated to Effort on 4.7+, as before.
+        let manual = body_for(
+            model,
+            &ThinkingConfig::Manual {
+                budget_tokens: 20_000,
+            },
+        );
+        assert_eq!(manual["thinking"], json!({"type": "adaptive"}), "{model}");
+        assert_eq!(manual["output_config"]["effort"], "high", "{model}");
+    }
 }
 
 #[test]
