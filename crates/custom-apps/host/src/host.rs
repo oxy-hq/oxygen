@@ -300,8 +300,15 @@ pub struct FunctionCapabilities {
     /// Gate for `ctx.notify`: the kinds the manifest declared, each mapped to
     /// whether it is critical. `None` → not declared, every call refused.
     pub notify_kinds: Option<BTreeMap<String, bool>>,
-    /// Gate for `ctx.org.people()` — the org's people directory, read-only.
+    /// Gate for `ctx.org.people()` — the org's people directory, read-only —
+    /// and for the whole org's `ctx.org.places()` and `ctx.org.assignments()`.
     pub org_read: bool,
+    /// What a frontline device's run may read of `ctx.org` when its function
+    /// declared `org.read`: its own location's places and assignments, never
+    /// the whole org's, and never `people()` (`org_read` stays false for a
+    /// device). Set only by `factory::capabilities::for_the_caller`; closed for
+    /// every other run, which reads by `org_read` alone.
+    pub device_org_read: DeviceOrgRead,
     /// Gate for `ctx.platform.facts()` — ids and counts about every org. The
     /// first of two: the app's org must also be one of the deployment's
     /// internal orgs, `OXY_INTERNAL_ORGS` ([`platform_facts::platform_facts_gate`]).
@@ -396,6 +403,11 @@ impl FunctionCapabilities {
             Capability::Airhouse => matches!(self.airhouse, WriterCapability::Enabled { .. }),
             Capability::Events => self.events.is_some(),
             Capability::Calls => !self.calls.is_empty(),
+            // `places()` and `assignments()`: the whole org with `org.read`, or a
+            // device's own location.
+            Capability::OrgReadOwnLocation => {
+                self.org_read || matches!(self.device_org_read, DeviceOrgRead::At(_))
+            }
             // Decided per database the call names (`check_write_destination`),
             // after the op is admitted; the op itself is open to every function.
             Capability::WarehouseWrite => true,
@@ -419,7 +431,9 @@ impl FunctionCapabilities {
             return Err(HostError::capability_missing(area, message));
         }
         Err(match capability {
-            Capability::OrgRead => refuse_org(op),
+            Capability::OrgRead | Capability::OrgReadOwnLocation => {
+                refuse_org(op, self.device_org_read)
+            }
             Capability::StorageRead
             | Capability::StorageWrite
             | Capability::StorageReadAndWrite => self.refuse_storage(capability),
@@ -472,6 +486,26 @@ impl FunctionCapabilities {
             ..Default::default()
         }
     }
+}
+
+/// How much of `ctx.org` a frontline device's run reads
+/// ([`FunctionCapabilities::device_org_read`]). Closed by default, so a run
+/// nobody narrowed reads by `org_read` alone and a device's run that was not
+/// narrowed reads nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DeviceOrgRead {
+    /// Not a device's run, or a device's whose function did not declare
+    /// `org.read`.
+    #[default]
+    Closed,
+    /// A device placed at this location, whose function declared `org.read`:
+    /// that location's place (and its ancestors) and the assignments of the
+    /// people rostered there.
+    At(Uuid),
+    /// A device placed nowhere, whose function declared `org.read`. Refused,
+    /// never widened to the whole org, and refused rather than answered
+    /// empty, so the app can tell "no store" from "nobody here".
+    Unplaced,
 }
 
 /// What an op's method says when it runs without the capability the broker
@@ -1461,24 +1495,27 @@ impl FunctionHost for ProjectFunctionHost {
     /// `ctx.org.places()` — the org's locations, hierarchy and external ids.
     /// Same capability as `people()`: a place is not a secret, and an app
     /// that shows "Clovis" needs the row before it knows whether the caller
-    /// reaches it. The whole registry, not a reach-scoped slice.
+    /// reaches it. The whole registry, not a reach-scoped slice — except for
+    /// a frontline device, which reads its own place and that place's
+    /// ancestors (`DeviceOrgRead::At`).
     async fn org_places(&self) -> Result<serde_json::Value, HostError> {
-        org_places_directory(&self.db, self.org_id)
+        let scope = self.org_scope(HostOp::OrgPlaces)?;
+        org_places_in(&self.db, self.org_id, scope)
             .await
             .map_err(HostError::from)
     }
 
     /// `ctx.org.assignments()` — who holds which position where. Scoped like
     /// `people()`: the assignments of people who can reach this app, which is
-    /// what makes it not a widening of the directory.
+    /// what makes it not a widening of the directory. A frontline device reads
+    /// the assignments at its own location, plus the org-wide ones of the
+    /// people rostered there (`org_assignments_at`).
     async fn org_assignments(&self) -> Result<serde_json::Value, HostError> {
-        org_assignments_directory(
-            (&self.db, self.notifications.as_ref()),
-            self.org_id,
-            self.app_id,
-        )
-        .await
-        .map_err(HostError::from)
+        let ports = (&self.db, self.notifications.as_ref());
+        let scope = self.org_scope(HostOp::OrgAssignments)?;
+        org_assignments_in(ports, self.org_id, self.app_id, scope)
+            .await
+            .map_err(HostError::from)
     }
 
     /// `ctx.platform.facts(opts)` — ids and counts about every org on the
@@ -2003,13 +2040,74 @@ fn fetch_client() -> reqwest::Client {
 #[cfg(test)]
 mod tests;
 
-/// `ctx.org.*` without `org.read`; the member is named for all but `people`.
-fn refuse_org(op: HostOp) -> HostError {
-    let text = match op {
-        HostOp::OrgPeople => "OrgCapabilityMissing: this function has not declared the `org.read` \
-             capability (add \"org\": { \"read\": true } to its oxy-app.json entry)"
-            .to_string(),
-        other => org_capability_missing(other.sub_name().unwrap_or_default()),
+impl ProjectFunctionHost {
+    /// Which slice of the org `ctx.org.places()` / `assignments()` read: the
+    /// whole org (`None`) with `org.read`, or a device's own location. The
+    /// broker admitted the op on one of the two (`FunctionCapabilities::allows`);
+    /// anything else is refused again here rather than widened.
+    fn org_scope(&self, op: HostOp) -> Result<Option<Uuid>, HostError> {
+        if self.caps.org_read {
+            return Ok(None);
+        }
+        match self.caps.device_org_read {
+            DeviceOrgRead::At(location) => Ok(Some(location)),
+            other => Err(refuse_org(op, other)),
+        }
+    }
+}
+
+/// `ctx.org.places()` over `scope` ([`ProjectFunctionHost::org_scope`]): the
+/// whole org, or a device's own location. Out of the host's impl, like
+/// [`org_assignments_in`], so its methods stay a call each.
+async fn org_places_in(
+    db: &DatabaseConnection,
+    org_id: Uuid,
+    scope: Option<Uuid>,
+) -> Result<serde_json::Value, String> {
+    match scope {
+        None => org_places_directory(db, org_id).await,
+        Some(at) => org_places_at(db, org_id, at).await,
+    }
+}
+
+/// `ctx.org.assignments()` over `scope`, as [`org_places_in`].
+async fn org_assignments_in(
+    ports: (
+        &DatabaseConnection,
+        &dyn oxy_notifications_contracts::app::AppNotifications<DatabaseConnection>,
+    ),
+    org_id: Uuid,
+    app_id: Uuid,
+    scope: Option<Uuid>,
+) -> Result<serde_json::Value, String> {
+    match scope {
+        None => org_assignments_directory(ports, org_id, app_id).await,
+        Some(at) => org_assignments_at(ports, org_id, app_id, at).await,
+    }
+}
+
+/// `ctx.org.*` refused; the member is named for all but `people`. A device
+/// whose function declared `org.read` is told why it is refused, not that the
+/// manifest lacks the key.
+fn refuse_org(op: HostOp, device: DeviceOrgRead) -> HostError {
+    let member = op.sub_name().unwrap_or_default();
+    let text = match device {
+        DeviceOrgRead::Unplaced => format!(
+            "OrgCapabilityMissing: ctx.org.{member} on a device placed at no location: a \
+             device reads only its own location's places and assignments, and this one has \
+             none (an org admin sets it on the device)"
+        ),
+        DeviceOrgRead::At(_) => format!(
+            "OrgCapabilityMissing: ctx.org.{member} is not open to a device: a device reads \
+             only its own location's places and assignments"
+        ),
+        DeviceOrgRead::Closed => match op {
+            HostOp::OrgPeople => "OrgCapabilityMissing: this function has not declared the \
+                 `org.read` capability (add \"org\": { \"read\": true } to its oxy-app.json \
+                 entry)"
+                .to_string(),
+            _ => org_capability_missing(member),
+        },
     };
     HostError::capability_missing(CapabilityArea::Org, text)
 }
@@ -2057,4 +2155,7 @@ fn org_capability_missing(member: &str) -> String {
     )
 }
 
-pub use crate::org_directory::{org_assignments_directory, org_directory, org_places_directory};
+pub use crate::org_directory::{
+    org_assignments_at, org_assignments_directory, org_directory, org_places_at,
+    org_places_directory,
+};

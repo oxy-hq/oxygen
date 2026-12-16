@@ -27,7 +27,9 @@ const HOST_RS: &str = include_str!("host.rs");
 /// capability. `catalog_install` is not a gate a manifest opens: it marks a
 /// catalog install's run, which the host refuses `ctx.airway.run` for, and
 /// `read_only` is a promise the function makes: it closes every side effect
-/// rather than opening a gate. The TypeScript file carries the same names in its own doc
+/// rather than opening a gate. `device_org_read` is no manifest key either: it
+/// narrows the `org_read` gate for a frontline device's run, set from the
+/// caller by `for_the_caller`. The TypeScript file carries the same names in its own doc
 /// comment, and another non-gate field has to be added here on purpose — the
 /// test below fails until it is, which is the point.
 pub(super) const NOT_GATES: &[&str] = &[
@@ -39,6 +41,7 @@ pub(super) const NOT_GATES: &[&str] = &[
     "oltp_changes",
     "catalog_install",
     "read_only",
+    "device_org_read",
 ];
 
 /// Strip full-line `//` comments and `/* … */` blocks, trimming what is left.

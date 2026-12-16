@@ -85,6 +85,7 @@ impl FunctionHostFactory for ProjectFunctionHostFactory {
                 spec.install_store.as_deref(),
             ),
             spec.identity_kind,
+            spec.device_location,
         );
         // §11.3 allowlist — databases `ctx.warehouse.*` may write to.
         let write_destinations = entry.write_destinations();

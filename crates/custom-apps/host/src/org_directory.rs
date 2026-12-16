@@ -1,6 +1,8 @@
 //! The org directory `ctx.org.people()`, `ctx.org.places()` and
 //! `ctx.org.assignments()` read: the people an app may name, the org's places and
-//! the assignments held by somebody in the app's audience.
+//! the assignments held by somebody in the app's audience. A frontline device's
+//! run reads a slice of the last two: its own location's (`org_places_at`,
+//! `org_assignments_at`).
 //!
 //! Free functions on a database, an org and an app — not on the function host,
 //! which needs a project context, connectors and a workspace to construct — so the
@@ -14,7 +16,10 @@
 //! Who is in an app's audience is notifications' rule, read through its
 //! `AppNotifications` driver port (notifications contracts PR3).
 
+use std::collections::{HashMap, HashSet};
+
 use oxy_notifications_contracts::app::{AppAudience, AppNotifications};
+use oxy_surface_core::operating_graph::dto::AssignmentRow;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
@@ -40,26 +45,108 @@ pub async fn org_assignments_directory(
     org_id: Uuid,
     app_id: Uuid,
 ) -> Result<serde_json::Value, String> {
-    use oxy_surface_core::operating_graph::dto::AssignmentsQuery;
-    use oxy_surface_core::operating_graph::readers as assignments;
     let audience = notifications.audience(db, org_id, app_id).await?.ids;
-    let rows: Vec<_> = assignments::rows(db, org_id, &AssignmentsQuery::default())
+    let rows = audience_rows(all_assignments(db, org_id).await?, &audience, |_| true);
+    Ok(serde_json::json!({ "total": rows.len(), "assignments": rows }))
+}
+
+/// `ctx.org.places()` for a frontline device at `location`: that place and its
+/// ancestors (so a store can show its region), in the same shape and order as
+/// [`org_places_directory`]. Never a sibling or a child. A location that is
+/// not this org's answers no places.
+pub async fn org_places_at(
+    db: &DatabaseConnection,
+    org_id: Uuid,
+    location: Uuid,
+) -> Result<serde_json::Value, String> {
+    let rows = oxy_surface_core::operating_graph::readers::location_rows(db, org_id)
         .await
-        .map_err(|e| format!("ctx.org.assignments: {e}"))?
+        .map_err(|e| format!("ctx.org.places: {e}"))?;
+    let parents: HashMap<Uuid, Option<Uuid>> = rows.iter().map(|l| (l.id, l.parent_id)).collect();
+    // Up the hierarchy from the device's place. Bounded by the org's place
+    // count and a visited set, so a cycle in the data cannot loop.
+    let mut line = HashSet::new();
+    let mut at = Some(location);
+    while let Some(id) = at {
+        if !parents.contains_key(&id) || !line.insert(id) {
+            break;
+        }
+        at = parents[&id];
+    }
+    let places: Vec<_> = rows.into_iter().filter(|l| line.contains(&l.id)).collect();
+    Ok(serde_json::json!({ "total": places.len(), "places": places }))
+}
+
+/// `ctx.org.assignments()` for a frontline device at `location`: the
+/// assignments held at that location, plus the org-wide ones (no location)
+/// of people who also hold one there — everyone the kiosk at that location
+/// admits, with every position they hold, so an approval checked on the till
+/// gets the verdict a person's read would give. Nobody else's org-wide rows,
+/// and no other location's. Then the app-audience filter a person's call
+/// applies, and a supervisor is named only when they are in the audience and
+/// rostered at the location too, so a row cannot name another store's
+/// people.
+pub async fn org_assignments_at(
+    (db, notifications): (
+        &DatabaseConnection,
+        &dyn AppNotifications<DatabaseConnection>,
+    ),
+    org_id: Uuid,
+    app_id: Uuid,
+    location: Uuid,
+) -> Result<serde_json::Value, String> {
+    let audience = notifications.audience(db, org_id, app_id).await?.ids;
+    // One read of the org's rows, narrowed here: "held at no location" is
+    // not a filter `AssignmentsQuery` can express.
+    let all = all_assignments(db, org_id).await?;
+    let rostered: HashSet<Uuid> = all
+        .iter()
+        .filter(|a| a.location_id == Some(location))
+        .map(|a| a.user_id)
+        .collect();
+    let here: Vec<AssignmentRow> = all
         .into_iter()
+        .filter(|a| match a.location_id {
+            Some(at) => at == location,
+            None => rostered.contains(&a.user_id),
+        })
+        .collect();
+    let rows = audience_rows(here, &audience, |s| rostered.contains(&s));
+    Ok(serde_json::json!({ "total": rows.len(), "assignments": rows }))
+}
+
+/// Every assignment of the org, with the names a screen shows.
+async fn all_assignments(
+    db: &DatabaseConnection,
+    org_id: Uuid,
+) -> Result<Vec<AssignmentRow>, String> {
+    use oxy_surface_core::operating_graph::dto::AssignmentsQuery;
+    oxy_surface_core::operating_graph::readers::rows(db, org_id, &AssignmentsQuery::default())
+        .await
+        .map_err(|e| format!("ctx.org.assignments: {e}"))
+}
+
+/// `rows` held by somebody in `audience`. The supervisor is a person too. One
+/// the app may not name — an area manager holding no grant on it, or one
+/// `may_name` refuses — is withheld from the row, not the row from the app:
+/// the assignment is still real.
+fn audience_rows(
+    rows: Vec<AssignmentRow>,
+    audience: &HashSet<Uuid>,
+    may_name: impl Fn(Uuid) -> bool,
+) -> Vec<AssignmentRow> {
+    rows.into_iter()
         .filter(|a| audience.contains(&a.user_id))
         .map(|mut a| {
-            // The supervisor is a person too. One the app may not name — an
-            // area manager holding no grant on it — is withheld from the
-            // row, not the row from the app: the assignment is still real.
-            if a.supervisor_id.is_some_and(|s| !audience.contains(&s)) {
+            if a.supervisor_id
+                .is_some_and(|s| !audience.contains(&s) || !may_name(s))
+            {
                 a.supervisor_id = None;
                 a.supervisor_name = None;
             }
             a
         })
-        .collect();
-    Ok(serde_json::json!({ "total": rows.len(), "assignments": rows }))
+        .collect()
 }
 
 pub async fn org_directory(

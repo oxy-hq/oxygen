@@ -306,11 +306,7 @@ impl<'a> Asking<'a> {
             user_id: args.user_id,
             org_id: args.org_id,
             kind: args.identity_kind,
-            device_location: args
-                .device
-                .as_ref()
-                .and_then(|d| d.location_id.as_deref())
-                .and_then(|l| l.parse().ok()),
+            device_location: args.device_location,
         }
     }
 }

@@ -79,11 +79,16 @@ pub(super) fn manifest_capabilities(
 /// - `ctx.oxygen.*` (`FrontlineDevices`, `SourceUploads`): an org admin
 ///   approved those for the app acting for a person, and one of them manages
 ///   the very devices this is;
-/// - `ctx.platform.facts` (`PlatformFacts`) and `ctx.org.*` (`OrgRead`): the
-///   deployment's and the org's people are no device's to read;
+/// - `ctx.platform.facts` (`PlatformFacts`) and `ctx.org.people()`
+///   (`OrgRead`): the deployment's and the org's people are no device's to
+///   read;
 /// - `ctx.notify` (`Notify`): it addresses the org's people;
 /// - `ctx.secrets.set` (`SecretsWrite`): a written secret records who wrote
 ///   it as a user, and a device id is not one.
+///
+/// Allowed but narrowed: `ctx.org.places()` and `ctx.org.assignments()`
+/// (`OrgReadOwnLocation`) read only the device's own location's slice, and
+/// nothing for a device placed nowhere ([`for_the_caller`]).
 ///
 /// Everything else — the app's own `ctx.oltp` / `ctx.airhouse`, storage,
 /// fetch, email, the model, decisions, a customer-warehouse write (which a
@@ -102,7 +107,8 @@ pub(super) fn device_may(capability: oxy_custom_apps_runtime::env_policy::Capabi
         | Capability::Oltp
         | Capability::Airhouse
         | Capability::WarehouseWrite
-        | Capability::Llm => true,
+        | Capability::Llm
+        | Capability::OrgReadOwnLocation => true,
         Capability::SecretsWrite
         | Capability::Notify
         | Capability::OrgRead
@@ -119,17 +125,32 @@ pub(super) fn device_may(capability: oxy_custom_apps_runtime::env_policy::Capabi
 /// refuses. The broker then refuses each with its ordinary "capability
 /// missing" answer. `device_run_withholds_exactly_what_device_may_refuses`
 /// sweeps every host op against [`device_may`].
+///
+/// A device's declared `org.read` becomes [`host::DeviceOrgRead`]: its own
+/// `location` (`HostSpec::device_location`), or a refusal when it stands
+/// nowhere, never the whole org.
 pub(super) fn for_the_caller(
     caps: host::FunctionCapabilities,
     identity_kind: oxy_custom_apps_runtime::function_ctx::CtxIdentityKind,
+    location: Option<uuid::Uuid>,
 ) -> host::FunctionCapabilities {
     use oxy_custom_apps_runtime::env_policy::Capability;
     use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
     match identity_kind {
-        CtxIdentityKind::User | CtxIdentityKind::System => caps,
+        CtxIdentityKind::User | CtxIdentityKind::System => host::FunctionCapabilities {
+            // Only a device's run is narrowed; a person's reads by `org_read`.
+            device_org_read: host::DeviceOrgRead::Closed,
+            ..caps
+        },
         CtxIdentityKind::Device => {
             let keep = |c: Capability| device_may(c);
+            let device_org_read = if caps.org_read && keep(Capability::OrgReadOwnLocation) {
+                location.map_or(host::DeviceOrgRead::Unplaced, host::DeviceOrgRead::At)
+            } else {
+                host::DeviceOrgRead::Closed
+            };
             host::FunctionCapabilities {
+                device_org_read,
                 secrets_write: kept(keep(Capability::SecretsWrite), caps.secrets_write, false),
                 email_send: kept(keep(Capability::EmailSend), caps.email_send, false),
                 notify_kinds: kept(keep(Capability::Notify), caps.notify_kinds.clone(), None),
@@ -225,6 +246,8 @@ fn declared_capabilities(
         email_send: entry.email_send(),
         notify_kinds: notify_kinds(entry, build),
         org_read: entry.org_read(),
+        // Narrowed for a device's run by `for_the_caller`; closed here.
+        device_org_read: host::DeviceOrgRead::Closed,
         platform_facts: entry.platform_facts(),
         llm: entry.llm_enabled(),
         decisions: entry.decisions(),
@@ -340,10 +363,15 @@ mod device_tests {
     /// left exactly as the manifest declared it. Swept over every op the
     /// broker knows, so a new op is placed by its gate without a decision
     /// being forgotten here.
+    /// Where the swept device stands.
+    fn store() -> uuid::Uuid {
+        uuid::Uuid::from_u128(0x5707e)
+    }
+
     #[test]
     fn device_run_withholds_exactly_what_device_may_refuses() {
-        let person = for_the_caller(everything(), CtxIdentityKind::User);
-        let device = for_the_caller(everything(), CtxIdentityKind::Device);
+        let person = for_the_caller(everything(), CtxIdentityKind::User, None);
+        let device = for_the_caller(everything(), CtxIdentityKind::Device, Some(store()));
         for op in HostOp::ALL {
             let capability = op.spec().capability;
             assert_eq!(
@@ -368,9 +396,86 @@ mod device_tests {
             assert!(person.allows(capability), "{capability:?} declared");
             assert!(!device.allows(capability), "{capability:?} withheld");
         }
-        // The app's own data stays open to it.
-        for capability in [Capability::Oltp, Capability::Airhouse] {
+        // The app's own data stays open to it, and the org's places and
+        // assignments, narrowed to its own location.
+        for capability in [
+            Capability::Oltp,
+            Capability::Airhouse,
+            Capability::OrgReadOwnLocation,
+        ] {
             assert!(device.allows(capability), "{capability:?}");
+        }
+        assert_eq!(device.device_org_read, host::DeviceOrgRead::At(store()));
+        assert!(!device.org_read, "never the whole org");
+    }
+
+    /// A device's `ctx.org` reads: its own location's, only when the function
+    /// declared `org.read`, and refused (not widened) when it stands nowhere.
+    #[test]
+    fn a_device_reads_its_own_location_of_the_org_and_nothing_else() {
+        let undeclared = host::FunctionCapabilities {
+            org_read: false,
+            ..everything()
+        };
+        for (caps, location, expected) in [
+            (
+                everything(),
+                Some(store()),
+                host::DeviceOrgRead::At(store()),
+            ),
+            (everything(), None, host::DeviceOrgRead::Unplaced),
+            (
+                undeclared.clone(),
+                Some(store()),
+                host::DeviceOrgRead::Closed,
+            ),
+            (undeclared, None, host::DeviceOrgRead::Closed),
+        ] {
+            let device = for_the_caller(caps, CtxIdentityKind::Device, location);
+            assert_eq!(device.device_org_read, expected, "{location:?}");
+            assert!(
+                !device.allows(Capability::OrgRead),
+                "people() stays refused"
+            );
+            assert_eq!(
+                device.allows(Capability::OrgReadOwnLocation),
+                matches!(expected, host::DeviceOrgRead::At(_)),
+                "{expected:?}"
+            );
+            for op in [HostOp::OrgPeople, HostOp::OrgPlaces, HostOp::OrgAssignments] {
+                let refused = device.refuse(op);
+                let open =
+                    op != HostOp::OrgPeople && matches!(expected, host::DeviceOrgRead::At(_));
+                assert_eq!(refused.is_ok(), open, "{op:?} with {expected:?}");
+                if let Err(e) = refused {
+                    assert!(e.to_string().contains("OrgCapabilityMissing"), "{e}");
+                }
+            }
+        }
+    }
+
+    /// A person's and the system's `ctx.org` reads are the manifest's, whole
+    /// org, never narrowed, whatever location a caller passes; and without
+    /// `org.read` all three are refused, a device's slice included.
+    #[test]
+    fn a_person_reads_the_whole_org_by_org_read_alone() {
+        for kind in [CtxIdentityKind::User, CtxIdentityKind::System] {
+            let caps = for_the_caller(everything(), kind, Some(store()));
+            assert_eq!(caps.device_org_read, host::DeviceOrgRead::Closed);
+            for op in [HostOp::OrgPeople, HostOp::OrgPlaces, HostOp::OrgAssignments] {
+                assert!(caps.refuse(op).is_ok(), "{op:?}");
+            }
+            let undeclared = for_the_caller(
+                host::FunctionCapabilities {
+                    org_read: false,
+                    ..everything()
+                },
+                kind,
+                Some(store()),
+            );
+            for op in [HostOp::OrgPeople, HostOp::OrgPlaces, HostOp::OrgAssignments] {
+                assert!(undeclared.refuse(op).is_err(), "{op:?}");
+            }
         }
     }
 
@@ -378,7 +483,7 @@ mod device_tests {
     #[test]
     fn a_person_and_the_system_keep_what_they_declared() {
         for kind in [CtxIdentityKind::User, CtxIdentityKind::System] {
-            let caps = for_the_caller(everything(), kind);
+            let caps = for_the_caller(everything(), kind, None);
             assert!(caps.allows(Capability::Calls) && caps.allows(Capability::Events));
         }
     }

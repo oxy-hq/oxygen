@@ -323,7 +323,7 @@
         },
         "org": {
           "$ref": "#/definitions/OxyAppOrgCapability",
-          "description": "Capability for `ctx.org.people()` — the org's people directory, READ-ONLY (fail-closed: omit → the call is rejected before any query).\n\nDeclare it for a function that has to name a person: an assignee, a roster entry, who submitted something. It answers with a display name and a role.\n\nThree things it deliberately is not, so nobody plans around them: it returns **no email and no phone** — naming a colleague is a different need from contacting them off-platform (to reach someone, `ctx.notify` them by id); and it returns **no location**, which the platform does not hold for a member. It does include frontline workers granted to this app, tagged `kind: \"frontline\"`.\n\nOne flag, not `read`/`write`: there is no write. Editing the directory would put tenant membership behind an app's manifest."
+          "description": "Capability for `ctx.org.people()` — the org's people directory, READ-ONLY (fail-closed: omit → the call is rejected before any query).\n\nDeclare it for a function that has to name a person: an assignee, a roster entry, who submitted something. It answers with a display name and a role.\n\nThree things it deliberately is not, so nobody plans around them: it returns **no email and no phone** — naming a colleague is a different need from contacting them off-platform (to reach someone, `ctx.notify` them by id); and it returns **no location**, which the platform does not hold for a member. It does include frontline workers granted to this app, tagged `kind: \"frontline\"`.\n\nOne flag, not `read`/`write`: there is no write. Editing the directory would put tenant membership behind an app's manifest.\n\nOn a frontline device's call (`devices: true`), `people()` is refused and `places()` / `assignments()` answer the device's own location only; a device with no location is refused them."
         },
         "platform": {
           "$ref": "#/definitions/OxyAppPlatformCapability",
@@ -558,7 +558,7 @@
       "properties": {
         "read": {
           "type": "boolean",
-          "description": "Allow `ctx.org.people()`."
+          "description": "Allow `ctx.org.people()`, `places()` and `assignments()`. A device's call gets `places()` and `assignments()` for its own location only."
         }
       },
       "additionalProperties": false,

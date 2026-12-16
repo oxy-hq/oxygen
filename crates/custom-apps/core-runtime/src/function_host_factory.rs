@@ -59,6 +59,11 @@ pub struct HostSpec {
     /// Whether a person or the platform triggered the run: only a person's
     /// run resolves a workspace role.
     pub identity_kind: CtxIdentityKind,
+    /// The location a [`CtxIdentityKind::Device`] run's device is placed at,
+    /// from the device row the gate read: what its `ctx.org.places()` and
+    /// `ctx.org.assignments()` are narrowed to. `None` for every other run,
+    /// and for a device placed nowhere (whose `ctx.org` reads are refused).
+    pub device_location: Option<Uuid>,
     /// Who invoked, with the credential the request arrived with.
     pub caller: oxy_authz::Caller,
     /// The run's actor: the invoking user, or the org owner a system run is

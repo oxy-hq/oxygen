@@ -139,7 +139,7 @@ pub enum Capability {
     EmailSend,
     /// `notify` — the declared kinds; the kind named is checked by the op.
     Notify,
-    /// `org.read` — the three `ctx.org` reads.
+    /// `org.read` — `ctx.org.people()`, the org's whole directory.
     OrgRead,
     /// `platform.facts`; the op then also requires an internal org.
     PlatformFacts,
@@ -173,12 +173,19 @@ pub enum Capability {
     SourceUploads,
     /// `llm.enabled` — `ctx.llm.complete`.
     Llm,
+    /// `org.read` again, for `ctx.org.places()` and `ctx.org.assignments()`:
+    /// a person's or the system's run reads the whole org with it, and a
+    /// frontline device's run only its own location's slice
+    /// (`FunctionCapabilities::device_org_read`). A device is refused
+    /// [`Capability::OrgRead`], so `people()` stays closed to it. The same
+    /// manifest key as `OrgRead`, so it names the same field.
+    OrgReadOwnLocation,
 }
 
 /// Each capability's `FunctionCapabilities` field, in the enum's declaration order
 /// (indexed by its discriminant; `host_fields_follow_the_declaration_order` holds the two
 /// together).
-const HOST_FIELD: [Option<&str>; 18] = [
+const HOST_FIELD: [Option<&str>; 19] = [
     None,
     Some("secrets_write"),
     Some("email_send"),
@@ -197,6 +204,7 @@ const HOST_FIELD: [Option<&str>; 18] = [
     Some("frontline_devices"),
     Some("source_uploads"),
     Some("llm"),
+    Some("org_read"),
 ];
 
 impl Capability {
@@ -311,6 +319,7 @@ mod declaration_order {
             (Capability::FrontlineDevices, Some("frontline_devices")),
             (Capability::SourceUploads, Some("source_uploads")),
             (Capability::Llm, Some("llm")),
+            (Capability::OrgReadOwnLocation, Some("org_read")),
         ];
         assert_eq!(expected.len(), HOST_FIELD.len());
         for (i, (c, field)) in expected.into_iter().enumerate() {

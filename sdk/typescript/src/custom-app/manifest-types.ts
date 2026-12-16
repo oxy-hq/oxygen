@@ -263,6 +263,10 @@ export interface OxyAppFunctionManifest {
    *
    * One flag, not `read`/`write`: there is no write. Editing the directory
    * would put tenant membership behind an app's manifest.
+   *
+   * On a frontline device's call (`devices: true`), `people()` is refused and
+   * `places()` / `assignments()` answer the device's own location only;
+   * a device with no location is refused them.
    */
   org?: OxyAppOrgCapability;
   /**
@@ -559,7 +563,10 @@ export interface OxyAppStorageCapability {
 
 /** `functions.<name>.org`. */
 export interface OxyAppOrgCapability {
-  /** Allow `ctx.org.people()`. */
+  /**
+   * Allow `ctx.org.people()`, `places()` and `assignments()`. A device's call
+   * gets `places()` and `assignments()` for its own location only.
+   */
   read?: boolean;
 }
 

@@ -241,11 +241,11 @@ host_ops! {
         holds: by_not_running("org", "READ"),
     },
     OrgPlaces = "org.places" {
-        family: Org("places"), capability: OrgRead, staging: ALLOW,
+        family: Org("places"), capability: OrgReadOwnLocation, staging: ALLOW,
         holds: by_not_running("org", "READ"),
     },
     OrgAssignments = "org.assignments" {
-        family: Org("assignments"), capability: OrgRead, staging: ALLOW,
+        family: Org("assignments"), capability: OrgReadOwnLocation, staging: ALLOW,
         holds: by_not_running("org", "READ"),
     },
     /// Ids and counts the platform holds, the same in every environment.

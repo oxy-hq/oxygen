@@ -393,7 +393,9 @@ pub struct OltpSpec {
 
 /// The read gates on the org and the platform a manifest opens, each fail-closed.
 impl<Oxygen> FunctionManifestEntry<Oxygen> {
-    /// Whether `ctx.org.people()` is permitted (fail-closed default: false).
+    /// Whether `ctx.org.*` is permitted (fail-closed default: false). A
+    /// frontline device's run gets only its own location's places and
+    /// assignments from it (`factory::capabilities::for_the_caller`).
     pub fn org_read(&self) -> bool {
         self.org.as_ref().and_then(|o| o.read).unwrap_or(false)
     }

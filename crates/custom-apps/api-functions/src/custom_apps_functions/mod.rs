@@ -923,6 +923,7 @@ async fn isolate_route(
         user_picture: outcome.user_picture.clone(),
         identity_kind: route_identity_kind(outcome),
         device: outcome.device.as_ref().map(ctx_device),
+        device_location: outcome.device.as_ref().and_then(|d| d.location_id),
         org_id: app.org_id,
         invocation_id: run.invocation_id,
         function_name: request.function_name,
@@ -1406,6 +1407,7 @@ fn system_run_args<'a>(
         identity_kind,
         // A queued run is never a device's: a device reaches only a route.
         device: None,
+        device_location: None,
         org_id: app.org_id,
         invocation_id: run.invocation_id,
         function_name,
@@ -1533,6 +1535,10 @@ struct RunArgs<'a> {
     identity_kind: oxy_custom_apps_runtime::function_ctx::CtxIdentityKind,
     /// `ctx.user.device`: set exactly when `identity_kind` is `Device`.
     device: Option<oxy_custom_apps_runtime::function_ctx::CtxDevice>,
+    /// The device's location, as the gate read it from the device's row:
+    /// its reach and what its `ctx.org` reads are narrowed to. `None` for
+    /// every other run and for a device placed nowhere.
+    device_location: Option<Uuid>,
     org_id: Uuid,
     invocation_id: Uuid,
     /// Identity of the run, for the invocation span only — the isolate learns
@@ -1769,6 +1775,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         function_manifest: args.function_manifest.take(),
         install_store: args.install_store.take(),
         identity_kind: args.identity_kind,
+        device_location: args.device_location,
         caller: args.caller.clone().into(),
         user_id: args.user_id,
     };

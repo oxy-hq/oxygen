@@ -136,8 +136,10 @@ pub enum CtxIdentityKind {
     /// nowhere), and [`CtxUser::device`] says which device. The run reaches
     /// the app's own data as a person's call does, never with a workspace
     /// role, and may not call another app, publish an event, use an
-    /// `oxygen` / `platform` host op, read `ctx.org`, notify or write a secret
-    /// (the broker refuses them).
+    /// `oxygen` / `platform` host op, read `ctx.org.people()`, notify or write
+    /// a secret (the broker refuses them). With `org.read` declared, its
+    /// `ctx.org.places()` and `ctx.org.assignments()` answer its own
+    /// location's slice, and are refused for a device placed nowhere.
     Device,
 }
 
