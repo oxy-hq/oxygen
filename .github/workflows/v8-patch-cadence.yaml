@@ -1,0 +1,130 @@
+name: V8 patch cadence
+
+# Makes the V8 patch policy observable (internal-docs/custom-app-isolate-limits.md,
+# "V8 patch cadence"; review gap G8). Oxy Functions run customer TypeScript in V8
+# isolates inside the shared `serve` process, so a V8 escape reaches every tenant on
+# that pod. The policy: a newer V8 that our embedding (deno_core -> deno_v8 -> v8)
+# can take is in production within 14 days of being published.
+#
+# Daily, scripts/ci/v8_patch_cadence.py reads the pinned chain from Cargo.lock, asks
+# crates.io what is newer, and prints how far behind we are: versions, and days since
+# the newer one appeared. Past the window the job fails and one tracking issue
+# (label `v8-cadence`) is opened, or its body refreshed; back inside it, the issue is
+# closed. It reports and never bumps: a deno_core bump can change the isolate's API,
+# so a person opens that PR, and CI on it is the gate.
+#
+# On a pull request that changes the script, its tests or this file, only the unit
+# tests run: no network, no issue.
+#
+# Tokens: GITHUB_TOKEN only. `contents: read` for the checkout; `issues: write` on
+# the scheduled job alone, for the tracking issue. crates.io needs no credential.
+
+on:
+  schedule:
+    - cron: "23 3 * * *" # 10:23 in Vietnam
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "scripts/ci/v8_patch_cadence.py"
+      - "scripts/ci/v8_patch_cadence.test.py"
+      - ".github/workflows/v8-patch-cadence.yaml"
+
+concurrency:
+  group: v8-patch-cadence-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  self-test:
+    name: Unit tests
+    if: github.repository == 'oxy-hq/oxygen-internal'
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      # Runs first: a checker broken into always-passing is the one failure the real
+      # run cannot report about itself. python3 is installed rather than asserted.
+      - name: v8_patch_cadence.test.py
+        run: |
+          set -euo pipefail
+          command -v python3 >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3; }
+          python3 -I scripts/ci/v8_patch_cadence.test.py -v
+
+  check:
+    name: Pinned V8 against crates.io
+    needs: [self-test]
+    if: github.repository == 'oxy-hq/oxygen-internal' && github.event_name != 'pull_request'
+    runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # main's lockfile is what ships; a dispatch from a branch still checks main.
+          ref: main
+
+      - name: Compare
+        id: compare
+        run: |
+          set -euo pipefail
+          command -v python3 >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq python3; }
+          set +e
+          python3 -I scripts/ci/v8_patch_cadence.py --lockfile Cargo.lock \
+            --summary "$RUNNER_TEMP/v8-cadence.md" --json "$RUNNER_TEMP/v8-cadence.json"
+          status=$?
+          set -e
+          echo "status=$status" >> "$GITHUB_OUTPUT"
+          if [[ -f "$RUNNER_TEMP/v8-cadence.md" ]]; then cat "$RUNNER_TEMP/v8-cadence.md" >> "$GITHUB_STEP_SUMMARY"; fi
+          # 0 is within policy and 3 past it. Anything else (2, the check's own failure:
+          # crates.io down, a reshaped lockfile; or 1, a crash) is red with no issue,
+          # since it says nothing about V8.
+          if [[ "$status" != 0 && "$status" != 3 ]]; then exit 1; fi
+
+      - name: Tracking issue
+        if: steps.compare.outputs.status == '0' || steps.compare.outputs.status == '3'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATUS: ${{ steps.compare.outputs.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          title="V8 is past its 14-day patch window"
+          n=$(gh issue list --repo "$GITHUB_REPOSITORY" --label v8-cadence --state open --json number,title \
+                -q "map(select(.title == \"$title\")) | .[0].number // empty")
+          if [[ "$STATUS" == 0 ]]; then
+            if [[ -n "$n" ]]; then
+              gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Back within the policy as of $RUN_URL."
+            fi
+            exit 0
+          fi
+          body="$RUNNER_TEMP/issue.md"
+          {
+            cat "$RUNNER_TEMP/v8-cadence.md"
+            echo
+            echo "Last checked: $RUN_URL. This body is rewritten by each daily run, and the issue closes itself once the bump is on main."
+            echo
+            echo "Policy, owner and how to test a bump: internal-docs/custom-app-isolate-limits.md, \"V8 patch cadence\"."
+          } >"$body"
+          gh label create v8-cadence --repo "$GITHUB_REPOSITORY" --color B60205 \
+            --description "The V8 that runs Oxy Functions is past its patch window" 2>/dev/null || true
+          if [[ -n "$n" ]]; then
+            gh issue edit "$n" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+            echo "updated #$n"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --label v8-cadence --body-file "$body"
+          fi
+
+      - name: Verdict
+        if: steps.compare.outputs.status == '3'
+        run: |
+          echo "::error::the pinned V8 is past its 14-day patch window; see the job summary"
+          exit 1

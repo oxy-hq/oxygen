@@ -70,6 +70,7 @@ candidate_workflows:
   - ".github/workflows/showcase.yaml"
   - ".github/workflows/skills-publish.yaml"
   - ".github/workflows/update-product-context.yaml"
+  - ".github/workflows/v8-patch-cadence.yaml"
   - ".github/workflows/weekly-code-health.yaml"
 
 # Minutes from the later of "label added" and "head committed" with no required
