@@ -56,22 +56,27 @@
 //!
 //! ## Rollout: read first, write in the next release
 //!
-//! Both framings are always read. Writing bound values waits on
-//! [`WRITE_BOUND`], off in the release that first reads them: during a rolling
-//! deploy the old pods still serve, and a reverted image must still read what
-//! the new one wrote. A value already stored stays unbound until it is next
-//! written (a rotation, a re-mint, a re-cut). Refusing unbound values is a
-//! later step still, after a re-seal of every row.
+//! Both framings are always read. Writing bound values waited on
+//! [`WRITE_BOUND`], off in the release that first read them
+//! ([oxy-hq/oxygen-internal#5388]): during a rolling deploy the old pods still
+//! serve, and a reverted image must still read what the new one wrote. It is
+//! on since the next release (step two), so an image older than #5388 cannot
+//! open a value this one writes: a revert stops at #5388's release. A value
+//! already stored stays unbound until it is next written (a rotation, a
+//! re-mint, a re-cut) or re-sealed. Refusing unbound values is a later step
+//! still, after a re-seal of every row.
+//!
+//! [oxy-hq/oxygen-internal#5388]: https://github.com/oxy-hq/oxygen-internal/pull/5388
 
 use sea_orm::prelude::Uuid;
 
 use super::PlatformDb;
 
-/// Whether new values are sealed bound. Off until the release that reads the
-/// bound framing has replaced every older pod; see the module docs. Mirrors
+/// Whether new values are sealed bound. On since the release after the one
+/// that first read the bound framing; see the module docs. Mirrors
 /// `oxy_platform::secrets::binding::WRITE_BOUND` for workspace and org
 /// secrets.
-pub const WRITE_BOUND: bool = false;
+pub const WRITE_BOUND: bool = true;
 
 const DOMAIN: &[u8] = b"oxy/bound/v2/";
 

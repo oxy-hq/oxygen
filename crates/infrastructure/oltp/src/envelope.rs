@@ -4,9 +4,9 @@
 //! at boot; a test binary or example that seals or opens one installs it too.
 //!
 //! Every credential names the row it is stored in, a [`Binding`]: sealed bound
-//! (review gap G16), it opens only as that row's. Which framing is written
-//! waits on [`entity::platform_db::binding::WRITE_BOUND`]; both are read, so a
-//! password sealed by an older image, or by this one before the switch, still
+//! (review gap G16), it opens only as that row's. Which framing is written is
+//! [`entity::platform_db::binding::WRITE_BOUND`], on since step two; both are
+//! read, so a password sealed by an older image, or before the switch, still
 //! opens. The framing and the rollout are `entity::platform_db::binding`'s.
 //!
 //! The error is the platform's, unchanged, so each caller's message reads as it

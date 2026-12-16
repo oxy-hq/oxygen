@@ -137,10 +137,13 @@ fn every_binding_has_its_own_associated_data() {
     assert!(data.ends_with(b"r"));
 }
 
-/// The rollout's first step: this release reads bound values and writes none.
-/// The release that turns [`WRITE_BOUND`] on changes this test with it.
+/// The rollout's second step: new values are written bound, so each opens as
+/// its own row and column and not as an unbound value.
 #[test]
-fn this_release_still_writes_unbound_values() {
-    let sealed = seal(&Aead, &Binding::camera_device_secret(id(1)), b"s").unwrap();
-    assert_eq!(Aead.open(&sealed).unwrap(), b"s");
+fn new_values_are_written_bound() {
+    for at in every_column(id(1), "r") {
+        let sealed = seal(&Aead, &at, b"s").unwrap();
+        assert_eq!(open(&Aead, &at, &sealed).unwrap(), b"s");
+        assert!(Aead.open(&sealed).is_err(), "{at:?} was written unbound");
+    }
 }

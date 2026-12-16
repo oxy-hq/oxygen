@@ -22,10 +22,10 @@
 //! A bound secret is sealed with
 //! [`Binding::camera_device_secret`] as AES-GCM associated data
 //! ([`entity::platform_db::binding`]), so a secret copied onto another device's
-//! row does not open there. Both are always read; which one is written waits on
-//! [`entity::platform_db::binding::WRITE_BOUND`], off in the release that first
-//! reads `0x02`, so a rolling deploy's older pods and a reverted image still
-//! read every row.
+//! row does not open there. Both are always read; which one is written is
+//! [`entity::platform_db::binding::WRITE_BOUND`]: off in the release that first
+//! read `0x02`, so a rolling deploy's older pods and a reverted image still
+//! read every row, and on since the release after it, which writes `0x02`.
 //!
 //! Wire format: `version_byte || envelope_blob` where
 //! `envelope_blob = nonce(12) || ciphertext`.
@@ -196,7 +196,8 @@ mod tests {
         old.extend(oxy_platform::secrets::envelope::seal(plaintext).unwrap());
         assert_eq!(open(DEVICE, &old).unwrap(), plaintext);
 
-        let new = seal(DEVICE, plaintext).unwrap();
+        let port = InstalledPlatformDb::<OxyError>::default();
+        let new = seal_as(false, &port, DEVICE, plaintext).unwrap();
         assert_eq!(new[0], SEAL_VERSION);
         assert_eq!(
             oxy_platform::secrets::envelope::open(&new[1..]).unwrap(),
@@ -240,15 +241,28 @@ mod tests {
         assert!(open(DEVICE, &relabelled).is_err());
     }
 
-    /// An unbound secret (`0x01`), what every row holds today, still opens
-    /// whichever device reads it, and this release still writes it.
+    /// An unbound secret (`0x01`), what rows written before step two hold,
+    /// still opens whichever device reads it.
     #[serial]
     #[test]
-    fn this_release_still_writes_unbound_secrets_and_reads_them_anywhere() {
+    fn an_unbound_secret_still_opens_anywhere() {
+        let _g = ENV_MUTEX.lock().unwrap();
+        set_test_key();
+        let port = InstalledPlatformDb::<OxyError>::default();
+        let blob = seal_as(false, &port, DEVICE, b"device-secret").unwrap();
+        assert_eq!(blob[0], SEAL_VERSION);
+        assert_eq!(open(OTHER_DEVICE, &blob).unwrap(), b"device-secret");
+    }
+
+    /// Step two: a new secret is written bound to its device (`0x02`).
+    #[serial]
+    #[test]
+    fn new_secrets_are_written_bound() {
         let _g = ENV_MUTEX.lock().unwrap();
         set_test_key();
         let blob = seal(DEVICE, b"device-secret").unwrap();
-        assert_eq!(blob[0], SEAL_VERSION);
-        assert_eq!(open(OTHER_DEVICE, &blob).unwrap(), b"device-secret");
+        assert_eq!(blob[0], BOUND_SEAL_VERSION);
+        assert_eq!(open(DEVICE, &blob).unwrap(), b"device-secret");
+        assert!(open(OTHER_DEVICE, &blob).is_err());
     }
 }

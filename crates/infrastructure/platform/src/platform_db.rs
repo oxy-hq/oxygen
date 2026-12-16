@@ -122,10 +122,10 @@ mod tests {
         assert!(binding::open(&wrong, &at, &sealed).is_err());
     }
 
-    /// The bytes every row holds today, an unbound envelope, still open as
-    /// any row's, and this release still writes them.
+    /// The bytes rows written before step two hold, an unbound envelope,
+    /// still open as any row's; a new value is written bound to its row.
     #[test]
-    fn an_unbound_envelope_still_opens_and_is_still_written() {
+    fn an_unbound_envelope_still_opens_and_new_values_are_bound() {
         let port = KeyedEnvelope([4u8; 32]);
         let stored = envelope::seal_with_key(&port.0, b"bearer").unwrap();
         for at in [
@@ -134,7 +134,9 @@ mod tests {
         ] {
             assert_eq!(binding::open(&port, &at, &stored).unwrap(), b"bearer");
         }
-        let written = binding::seal(&port, &Binding::airhouse_bearer(Uuid::nil()), b"b").unwrap();
-        assert_eq!(port.open(&written).unwrap(), b"b");
+        let at = Binding::airhouse_bearer(Uuid::nil());
+        let written = binding::seal(&port, &at, b"b").unwrap();
+        assert!(port.open(&written).is_err(), "a new value is written bound");
+        assert_eq!(binding::open(&port, &at, &written).unwrap(), b"b");
     }
 }
