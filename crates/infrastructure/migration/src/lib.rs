@@ -308,6 +308,8 @@ mod m20261215_000003_org_kiosk_device_key_and_nonces;
 mod m20261216_000300_drop_stripe_webhook_events;
 mod m20261216_000400_github_webhook_deliveries;
 mod m20261216_000700_preview_schema_claim;
+mod m20261216_000710_notification_notices_told;
+mod m20261216_000720_notification_retention_indexes;
 
 mod exported_sql;
 pub use exported_sql::*;
@@ -629,6 +631,8 @@ impl MigratorTrait for Migrator {
             Box::new(m20261216_000300_drop_stripe_webhook_events::Migration),
             Box::new(m20261216_000400_github_webhook_deliveries::Migration),
             Box::new(m20261216_000700_preview_schema_claim::Migration),
+            Box::new(m20261216_000710_notification_notices_told::Migration),
+            Box::new(m20261216_000720_notification_retention_indexes::Migration),
         ]
     }
 

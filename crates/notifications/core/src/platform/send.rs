@@ -1,7 +1,9 @@
 //! Writing a platform notice: the send, a signal per new recipient, and the
 //! delivery task, in one transaction.
 //!
-//! **At most once per (recipient, org, kind, subject).** The check and the
+//! **At most once per (recipient, org, kind, subject)**, for as long as the
+//! person and the org exist: past the inbox window the row goes, and its key
+//! stays in `notification_notices_told` ([`already_told`]). The check and the
 //! insert run under a transaction-scoped advisory lock on (org, kind,
 //! subject), so two pods observing the same workspace become ready, or a
 //! webhook delivered twice, cannot both tell the same person. The org is part
@@ -159,24 +161,42 @@ async fn lock_subject(txn: &DatabaseTransaction, notice: &PlatformNotice) -> Res
     Ok(())
 }
 
-/// Which of `people` already hold this notice, in this org.
+/// Which of `people` already hold this notice, in this org: an inbox row
+/// about it, or, once the inbox retention sweep took that row, the dedupe key
+/// it left behind in `notification_notices_told`
+/// (`oxy_api_notifications::inbox_retention`). One statement over both, so the
+/// sweep moving a row from one to the other is seen as before or after,
+/// never as neither.
+const ALREADY_TOLD_SQL: &str = "\
+SELECT user_id FROM notifications \
+ WHERE user_id = ANY($1::uuid[]) AND org_id = $2 AND kind = $3 \
+   AND subject_kind = $4 AND subject_id = $5 \
+UNION \
+SELECT user_id FROM notification_notices_told \
+ WHERE user_id = ANY($1::uuid[]) AND org_id = $2 AND kind = $3 \
+   AND subject_kind = $4 AND subject_id = $5";
+
 async fn already_told(
     txn: &DatabaseTransaction,
     notice: &PlatformNotice,
     people: &[Uuid],
 ) -> Result<Vec<Uuid>, DbErr> {
     let subject = notice.subject();
-    notifications::Entity::find()
-        .select_only()
-        .column(notifications::Column::UserId)
-        .filter(notifications::Column::UserId.is_in(people.iter().copied()))
-        .filter(notifications::Column::OrgId.eq(notice.org_id()))
-        .filter(notifications::Column::Kind.eq(notice.kind()))
-        .filter(notifications::Column::SubjectKind.eq(subject.kind))
-        .filter(notifications::Column::SubjectId.eq(subject.id))
-        .into_tuple::<Uuid>()
-        .all(txn)
-        .await
+    txn.query_all_raw(Statement::from_sql_and_values(
+        txn.get_database_backend(),
+        ALREADY_TOLD_SQL,
+        [
+            people.to_vec().into(),
+            notice.org_id().into(),
+            notice.kind().into(),
+            subject.kind.into(),
+            subject.id.into(),
+        ],
+    ))
+    .await?
+    .iter()
+    .map(|r| r.try_get::<Uuid>("", "user_id"))
+    .collect()
 }
 
 async fn record(

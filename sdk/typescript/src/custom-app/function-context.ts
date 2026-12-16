@@ -738,9 +738,9 @@ export interface NotifyInput {
    */
   slack?: boolean;
   /**
-   * Make the call safe to retry: a second call with the same key, in the same
-   * app and environment, tells nobody and resolves to the first call's
-   * result with `deduplicated: true`. Name the event (`overdue:${occurrenceId}`).
+   * Make the call safe to retry for 30 days: a second call with the same key,
+   * in the same app and environment, tells nobody and resolves to the first
+   * call's result with `deduplicated: true`. Name the event (`overdue:${id}`).
    */
   idempotencyKey?: string;
   /**

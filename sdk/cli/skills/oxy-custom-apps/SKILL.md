@@ -410,13 +410,14 @@ await ctx.notify({
   title: "Opening list is 30 minutes late",
   link: `/lists/${listId}`,                         // a path inside the app
   email: true,                                      // optional; slack: true too
-  idempotencyKey: `overdue:${occurrenceId}`,        // retry-safe
+  idempotencyKey: `overdue:${occurrenceId}`,        // retry-safe for 30 days
 });
 ```
 
 `oxy-app.json`: `"notify": { "kinds": { "list_overdue": {} } }` on the function
 (`{ "critical": true }` for a kind people must not mute). Everyone lands in
-their Oxygen inbox — frontline crew too, who have no email — and is pushed,
+their Oxygen inbox (kept 30 days, then gone with its text and its
+idempotency key) — frontline crew too, who have no email — and is pushed,
 emailed or Slacked where they can be. `slack: true` DMs each person's own Slack
 account (found by their email once the org has connected Slack), so an app
 never holds a Slack token or maps users to Slack ids. Needs the org's OLTP

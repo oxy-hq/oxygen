@@ -108,6 +108,8 @@ pub mod fcm;
 pub mod filter;
 pub mod handlers;
 pub mod inbox;
+/// The inbox's window: notifications, their sends and their content past it.
+pub mod inbox_retention;
 pub mod inbox_store;
 pub mod inbox_view;
 mod native_push;
@@ -135,7 +137,7 @@ use axum::Router;
 use axum::routing::{get, patch, post};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 use oxy_slack_contracts::dm::SlackDirectMessages;
-use oxy_surface_core::seams::{NotificationsSeam, TaskSeam};
+use oxy_surface_core::seams::{FleetJobSeam, NotificationsSeam, TaskSeam};
 use sea_orm::DatabaseConnection;
 
 /// The notification routes, relative to the `/api` root — moved out of
@@ -307,6 +309,22 @@ pub fn tasks() -> Vec<TaskSeam> {
             },
         },
     ]
+}
+
+/// The jobs whose answer is global rather than per replica, for
+/// `SurfaceSeams::fleet_jobs`: the inbox's window
+/// (`OXY_NOTIFICATION_RETENTION_DAYS`), once an hour across the fleet.
+pub fn fleet_jobs() -> Vec<FleetJobSeam> {
+    vec![FleetJobSeam {
+        name: inbox_retention::JOB,
+        start: |deps| {
+            inbox_retention::spawn(
+                deps.db.clone(),
+                deps.shutdown.clone(),
+                oxy_surface_core::config::BootConfig::current().notification_retention_days,
+            );
+        },
+    }]
 }
 
 /// What `oxy serve` and `oxy worker` run at boot, for

@@ -176,6 +176,38 @@ pub async fn read(
         .collect())
 }
 
+/// Delete the messages `ids` names, as the owner on one short connection; how
+/// many went. For inbox retention (`oxy_api_notifications::inbox_retention`),
+/// which deletes a send's content before the rows that point at it. An id with
+/// no row is no error, so a pass that stopped halfway can run again.
+///
+/// Like a read, no reconcile: content is only in a store a send wrote to, and
+/// a tenant whose inbox table was never created holds none ([`Ok(0)`]). An org
+/// with no tenant is [`InboxError::NotProvisioned`], which the caller reads as
+/// "nothing to delete".
+pub async fn delete(
+    control: &DatabaseConnection,
+    org_id: Uuid,
+    ids: &[Uuid],
+) -> Result<u64, InboxError> {
+    if ids.is_empty() {
+        return Ok(0);
+    }
+    let tenant = active_tenant(control, org_id).await?;
+    let client = owner_client(&tenant).await?;
+    match client
+        .execute(
+            &format!("DELETE FROM {INBOX_MESSAGES_TABLE} WHERE id = ANY($1)"),
+            &[&ids],
+        )
+        .await
+    {
+        Ok(n) => Ok(n),
+        Err(e) if e.code() == Some(&tokio_postgres::error::SqlState::UNDEFINED_TABLE) => Ok(0),
+        Err(e) => Err(InboxError::Query(e.to_string())),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

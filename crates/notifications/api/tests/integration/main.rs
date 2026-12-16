@@ -28,6 +28,7 @@ mod durable_run_queue;
 #[path = "../../../../tooling/test-utils/harness/oltp_fx.rs"]
 mod oltp_fx;
 
+mod inbox_retention;
 mod notification_categories;
 mod notification_devices;
 mod notifications_send;

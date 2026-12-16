@@ -64,13 +64,13 @@ impl oxy_notifications::ports::RoleAssignments for GraphRoles {
     }
 }
 
-struct World {
-    workspace: Uuid,
-    app: AppRef,
-    member: Uuid,
-    teammate: Uuid,
-    stranger: Uuid,
-    team: Uuid,
+pub(crate) struct World {
+    pub(crate) workspace: Uuid,
+    pub(crate) app: AppRef,
+    pub(crate) member: Uuid,
+    pub(crate) teammate: Uuid,
+    pub(crate) stranger: Uuid,
+    pub(crate) team: Uuid,
 }
 
 async fn seed_user(db: &DatabaseConnection, email: Option<String>) -> Uuid {
@@ -104,7 +104,7 @@ async fn join(db: &DatabaseConnection, org: Uuid, user: Uuid) {
     .expect("join org");
 }
 
-async fn seed_world(db: &DatabaseConnection, org: Uuid) -> World {
+pub(crate) async fn seed_world(db: &DatabaseConnection, org: Uuid) -> World {
     let workspace = Uuid::new_v4();
     workspaces::ActiveModel {
         id: ActiveValue::Set(workspace),
@@ -180,7 +180,7 @@ async fn seed_world(db: &DatabaseConnection, org: Uuid) -> World {
     }
 }
 
-fn outgoing(org: Uuid, w: &World, recipients: Vec<Uuid>) -> Outgoing {
+pub(crate) fn outgoing(org: Uuid, w: &World, recipients: Vec<Uuid>) -> Outgoing {
     Outgoing {
         org_id: org,
         app: Some(w.app.clone()),
@@ -199,7 +199,7 @@ fn outgoing(org: Uuid, w: &World, recipients: Vec<Uuid>) -> Outgoing {
     }
 }
 
-async fn signals(db: &DatabaseConnection, send_id: Uuid) -> Vec<notifications::Model> {
+pub(crate) async fn signals(db: &DatabaseConnection, send_id: Uuid) -> Vec<notifications::Model> {
     notifications::Entity::find()
         .filter(notifications::Column::MessageId.eq(send_id))
         .all(db)

@@ -4,9 +4,10 @@
 //! hands this in).
 //!
 //! The table takes a row per (notification, channel) a delivery attempted, up
-//! to three per recipient of every send, and until this sweep a row went only
-//! when its notification did, which is never: the inbox is kept. It is the
-//! largest of the notification ledgers and the only one nothing shows a person.
+//! to three per recipient of every send, and goes with its notification
+//! (`ON DELETE CASCADE`), which the inbox retention fleet job deletes after
+//! `OXY_NOTIFICATION_RETENTION_DAYS` ([`crate::inbox_retention`], 30 days). So
+//! this sweep only bites when its window is set shorter than the inbox's.
 //!
 //! **What reads a row, and for how long.**
 //!
@@ -24,10 +25,8 @@
 //! again after its rows went sends again.
 //!
 //! **What does not go.** The notification itself (`notifications`) and the send
-//! (`notification_sends`) are not touched: the first is the inbox a person
-//! scrolls back in and the record that a platform notice was already sent, the
-//! second holds the idempotency key of the call. Neither has a stated expiry
-//! (`internal-docs/custom-app-notifications.md`, "Retention").
+//! (`notification_sends`): those are the inbox's, and go with it
+//! ([`crate::inbox_retention`]).
 //!
 //! **What goes is decided by age alone**, on `attempted_at`, which the claim
 //! and the outcome both stamp: a row past the window is deleted whatever its

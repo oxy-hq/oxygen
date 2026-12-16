@@ -65,11 +65,15 @@ By default:
 | Record | Kept for |
 | --- | --- |
 | Function call history, and the idempotency keys it holds | 200 days |
-| Notification delivery attempts | 90 days |
+| Notifications in a person's inbox, read or unread, and the idempotency keys of the calls that sent them | 30 days |
+| Notification delivery attempts | 90 days, and never longer than their notification |
 | Agent and automation run history | 90 days |
 
 An [idempotency key](/build/sdk/functions) stops deduplicating once its call is
-older than this window. The notifications in a person's inbox are not affected.
+older than this window: a function call's after 200 days, a `ctx.notify` call's
+after 30. When a notification leaves the inbox, what it said is deleted from the
+organization's own database too. A notice Oxygen sends itself (a workspace is
+ready, a run failed) is still never sent twice about the same thing.
 
 ## Running Oxygen yourself
 

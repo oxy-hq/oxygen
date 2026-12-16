@@ -732,6 +732,9 @@ pub fn surface_seams() -> SurfaceSeams {
             .into_iter()
             // Decision retention (DE-12): old runs' totals and Airhouse detail.
             .chain(decision_experiments::fleet_jobs())
+            // The inbox's window: notifications, their sends and their text in
+            // the org's store, past `OXY_NOTIFICATION_RETENTION_DAYS`.
+            .chain(oxy_api_notifications::fleet_jobs())
             .collect(),
         global_ticks: global_ticks(),
         outer_decls: oxy_api_custom_apps_serve::serve_dispatch_roles().to_vec(),

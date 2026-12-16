@@ -276,6 +276,12 @@ const ALLOWED: &[(&str, &str)] = &[
     ),
     // ---- api-notifications ----
     (
+        "notifications/api/src/inbox_retention.rs",
+        "`spawn` is a fleet job (started on every worker, run by the one that claims \
+         the interval in `fleet_job_claims`): the hourly inbox retention pass; it is \
+         not on a request path",
+    ),
+    (
         "notifications/api/src/settings/summary_task.rs",
         "a queue executor's own task: `QuietSummaryExecutor::execute` runs the summary \
          under a spawn and reports through the task's channels",

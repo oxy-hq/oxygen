@@ -37,6 +37,7 @@ pub mod function_cpu_limit;
 pub mod metering;
 pub mod migration_session;
 pub mod notification_delivery_retention;
+pub mod notification_retention;
 pub mod ops_slack;
 pub mod preagg;
 pub mod retention;
@@ -106,6 +107,11 @@ pub struct BootConfig {
     /// Lenient: a value it cannot read is the default
     /// (`notification_delivery_retention`).
     pub notification_delivery_retention_days: u32,
+    /// `OXY_NOTIFICATION_RETENTION_DAYS`: days a notification stays in the
+    /// inbox before the inbox retention sweep deletes it, its send and its
+    /// content. Lenient: a value it cannot read is the default, 30
+    /// (`notification_retention`).
+    pub notification_retention_days: u32,
     /// `OXY_FUNCTION_CPU_LIMIT_MS`: CPU time one Oxy Function invocation may
     /// use before its isolate is terminated. `None` when turned off with `0`.
     /// Lenient: a value it cannot read is the default (`function_cpu_limit`).
@@ -175,6 +181,7 @@ impl BootConfig {
             decision_retention: DecisionRetentionConfig::parse(var),
             app_invocation_retention_days: app_invocation_retention::parse(var),
             notification_delivery_retention_days: notification_delivery_retention::parse(var),
+            notification_retention_days: notification_retention::parse(var),
             function_cpu_limit_ms: function_cpu_limit::parse(var),
             airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
@@ -261,6 +268,7 @@ mod tests {
         assert_eq!(cfg.run_retention.days(), Some(90));
         assert_eq!(cfg.app_invocation_retention_days, 200);
         assert_eq!(cfg.notification_delivery_retention_days, 90);
+        assert_eq!(cfg.notification_retention_days, 30);
         assert!(!cfg.preagg_leftover_sweep);
         assert_eq!(cfg.documents_bucket, None);
         assert_eq!(cfg.result_cache_max_mb, None);
