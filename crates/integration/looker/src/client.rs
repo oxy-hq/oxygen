@@ -1,5 +1,6 @@
 //! Looker API client implementation
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use reqwest::{Client, RequestBuilder, Response};
@@ -104,7 +105,7 @@ impl LookerApiClient {
                 ("client_id", &self.config.client_id),
                 ("client_secret", &self.config.client_secret),
             ])
-            .send()
+            .send_guarded_configured()
             .await?;
 
         if !response.status().is_success() {
@@ -283,7 +284,7 @@ impl LookerApiClient {
         debug!("Fetching LookML models from Looker API");
 
         let request = self.get("lookml_models").await?;
-        let response = request.send().await?;
+        let response = request.send_guarded_configured().await?;
         let response = self.handle_response(response).await?;
         let models: Vec<LookmlModel> = response.json().await?;
 
@@ -323,7 +324,7 @@ impl LookerApiClient {
 
         let endpoint = format!("lookml_models/{}/explores/{}", model, explore);
         let request = self.get(&endpoint).await?;
-        let response = request.send().await?;
+        let response = request.send_guarded_configured().await?;
         let response = self.handle_response(response).await?;
         let explore_metadata: LookmlModelExplore = response.json().await?;
 
@@ -380,7 +381,7 @@ impl LookerApiClient {
         );
 
         let request = self.post("queries/run/json_detail").await?;
-        let response = request.json(&query).send().await?;
+        let response = request.json(&query).send_guarded_configured().await?;
         let response = self.handle_response(response).await?;
 
         let query_response = self.parse_query_response(response).await?;
@@ -431,7 +432,7 @@ impl LookerApiClient {
         );
 
         let request = self.post("queries").await?;
-        let response = request.json(&query).send().await?;
+        let response = request.json(&query).send_guarded_configured().await?;
         let response = self.handle_response(response).await?;
 
         let saved_query: Query = response.json().await.map_err(|e| LookerError::QueryError {
@@ -463,7 +464,7 @@ impl LookerApiClient {
 
         let endpoint = format!("queries/{}/run/json_detail", query_id);
         let request = self.get(&endpoint).await?;
-        let response = request.send().await?;
+        let response = request.send_guarded_configured().await?;
         let response = self.handle_response(response).await?;
 
         let query_response = self.parse_query_response(response).await?;
@@ -493,7 +494,7 @@ impl LookerApiClient {
         );
 
         let request = self.post("queries/run/sql").await?;
-        let response = request.json(&query).send().await?;
+        let response = request.json(&query).send_guarded_configured().await?;
         let response = self.handle_response(response).await?;
 
         let sql = response.text().await.map_err(|e| LookerError::QueryError {

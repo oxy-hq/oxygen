@@ -4,10 +4,13 @@
 //! outside test code is counted, and the count may not exceed the file's entry
 //! in `UNGUARDED`.
 //!
-//! **Move a site** with `use oxy_http::SendGuarded;` and `.send_guarded()`, or
-//! `.send_guarded_for(tenant)` where a customer chose the host, then lower the
-//! file's count (or delete its line). An entry that counts more than the file
-//! holds fails until it is lowered, so the list cannot drift above the code.
+//! **Move a site** with `use oxy_http::SendGuarded;` and `.send_guarded()` for
+//! a fixed provider our code names, `.send_guarded_for(tenant)` where a
+//! customer chose the host and its tenant is in reach, or
+//! `.send_guarded_configured()` where it is not; then lower the file's count
+//! (or delete its line). An entry that counts more than the file holds fails
+//! until it is lowered, so the list cannot drift above the code. What is left
+//! is listed with the reason it stays.
 //!
 //! The count is by text: a `.send()` in such a file that is not an HTTP send (a
 //! cloud SDK's builder) is counted too and stays listed, with the reason beside
@@ -20,60 +23,24 @@ use std::fs;
 /// Files still sending with plain `.send()`, and how many: the backlog of
 /// G4 (internal-docs/2026-12-13-reference-architecture-review.md).
 const UNGUARDED: &[(&str, usize)] = &[
-    ("crates/agentic/analytics/src/engine/cube.rs", 2),
-    ("crates/agentic/analytics/src/engine/looker.rs", 2),
-    // The `http_request` task: a host the workspace chose, so it needs `send_guarded_for` with a
-    // tenant key, and agentic-automation does not see the workspace id.
-    ("crates/agentic/automation/src/step_executor.rs", 1),
-    ("crates/agentic/connector/src/clickhouse.rs", 2),
-    ("crates/agentic/connector/src/domo.rs", 2),
-    ("crates/agentic/pipeline/src/executor/mod.rs", 1),
-    ("crates/cameras/core/src/service/preview.rs", 4),
+    // `ping`, a reachability probe: through the breaker it would report a
+    // recovered Cube as down for up to 30 s. `execute` is guarded.
+    ("crates/agentic/analytics/src/engine/cube.rs", 1),
+    // `hls_fetch`: LL-HLS blocking playlist reloads hold a request open by
+    // design, so five of them timing out would pause the edge box's
+    // snapshots and recordings too. The other three are guarded per workspace.
+    ("crates/cameras/core/src/service/preview.rs", 1),
     // Local `oxy start` health probes on loopback.
     ("crates/composition/commands/src/docker.rs", 1),
     ("crates/composition/commands/src/docker/airhouse.rs", 1),
-    ("crates/custom-apps/api-build-checks/src/dispatch.rs", 1),
-    (
-        "crates/custom-apps/api-functions/src/custom_apps_functions/failure_incident.rs",
-        1,
-    ),
-    (
-        "crates/custom-apps/api/src/admin/custom_apps_scaffold.rs",
-        7,
-    ),
-    ("crates/custom-apps/core/src/core/custom_domains/dns.rs", 1),
-    ("crates/identity/api/src/oidc_issuer_fetch.rs", 1),
-    ("crates/identity/api/src/org_api_access/repo_resolve.rs", 1),
-    ("crates/identity/api/src/sign_in/ops.rs", 7),
-    ("crates/identity/authn/src/github_oidc/process_keys.rs", 1),
-    ("crates/infrastructure/airhouse/src/admin/client.rs", 15),
-    (
-        "crates/infrastructure/airhouse/src/admin/client/capabilities.rs",
-        1,
-    ),
+    // Probes whether a local Airhouse is up at boot; its purpose is to see
+    // the failure.
     ("crates/infrastructure/airhouse/src/config.rs", 1),
-    ("crates/infrastructure/airhouse/src/stats/mod.rs", 1),
-    ("crates/infrastructure/oltp/src/provider/neon.rs", 1),
-    ("crates/integration/looker/src/client.rs", 7),
+    // Its retry policy classifies the raw `reqwest::Error` (`is_temporary`,
+    // `retry_delay_seconds`); a refusal would need its own class first.
     ("crates/integration/omni/src/client.rs", 4),
     // The IDE pod over the cluster network, not a provider.
     ("crates/server/src/ide_proxy.rs", 1),
-    ("crates/tenancy/api/src/llm_key_validation.rs", 2),
-    (
-        "crates/workspace-config/api/src/integrations/quickbooks/oauth/callback.rs",
-        1,
-    ),
-    (
-        "crates/workspace-health/core/src/reconcile/toast/analytics.rs",
-        2,
-    ),
-    (
-        "crates/workspace-health/core/src/reconcile/toast/auth.rs",
-        1,
-    ),
-    ("crates/world-model/api/src/competitors.rs", 1),
-    ("crates/world-model/api/src/foot_traffic.rs", 2),
-    ("crates/world-model/api/src/video.rs", 3),
 ];
 
 fn is_code(line: &str) -> bool {

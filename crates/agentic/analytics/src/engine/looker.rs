@@ -20,6 +20,7 @@
 
 use agentic_core::result::{CellValue, QueryResult, QueryRow};
 use async_trait::async_trait;
+use oxy_http::SendGuarded;
 use reqwest::Client;
 use tokio::sync::Mutex;
 
@@ -64,7 +65,7 @@ impl LookerEngine {
                 ("client_id", self.client_id.as_str()),
                 ("client_secret", self.client_secret.as_str()),
             ])
-            .send()
+            .send_guarded_configured()
             .await
             .map_err(|e| EngineError::Transport(format!("Looker login failed: {e}")))?;
 
@@ -109,7 +110,7 @@ impl LookerEngine {
             .post(&url)
             .bearer_auth(token)
             .json(&query.payload)
-            .send()
+            .send_guarded_configured()
             .await
             .map_err(|e| EngineError::Transport(e.to_string()))
     }

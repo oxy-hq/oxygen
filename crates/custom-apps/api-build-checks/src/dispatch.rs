@@ -18,6 +18,7 @@
 //! The token goes in the `Authorization` header and nowhere else: never in a
 //! log line, a summary or an error.
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use oxy_surface_core::config::AppChecksConfig;
@@ -108,7 +109,7 @@ async fn send(
         .header("X-GitHub-Api-Version", GITHUB_API_VERSION)
         .header(reqwest::header::USER_AGENT, USER_AGENT)
         .json(&body(cfg, inputs))
-        .send()
+        .send_guarded()
         .await;
     match sent {
         Ok(response) if response.status().is_success() => Ok(()),

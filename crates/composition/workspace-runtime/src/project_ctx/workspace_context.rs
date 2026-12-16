@@ -260,6 +260,11 @@ impl WorkspaceHost for OxyProjectContext {
         self.workspace_manager.revision_id()
     }
 
+    /// The workspace: an `http_request` step's host is one it chose.
+    fn egress_tenant(&self) -> Option<uuid::Uuid> {
+        Some(self.workspace_manager.workspace_id())
+    }
+
     /// Enqueue the same deduped, backed-off self-heal compile the workspace
     /// middleware enqueues for a replica with no compiled config.
     ///

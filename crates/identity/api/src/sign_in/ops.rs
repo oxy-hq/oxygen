@@ -15,6 +15,7 @@ use handlebars::Handlebars;
 use jsonwebtoken::{Validation, decode};
 use once_cell::sync::Lazy;
 use oxy_config::auth::MagicLinkAuth;
+use oxy_http::SendGuarded;
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};
 use serde::Deserialize;
 use std::num::NonZeroU32;
@@ -152,7 +153,7 @@ pub(super) async fn exchange_github_code_for_user_info(
             ("code", code),
             ("redirect_uri", redirect_uri.as_str()),
         ])
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| OxyError::RuntimeError(format!("GitHub token request failed: {e}")))?;
 
@@ -185,7 +186,7 @@ pub(super) async fn exchange_github_code_for_user_info(
         .get("https://api.github.com/user")
         .bearer_auth(&access_token)
         .header("Accept", "application/vnd.github.v3+json")
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| OxyError::RuntimeError(format!("GitHub /user request failed: {e}")))?
         .json()
@@ -200,7 +201,7 @@ pub(super) async fn exchange_github_code_for_user_info(
             .get("https://api.github.com/user/emails")
             .bearer_auth(&access_token)
             .header("Accept", "application/vnd.github.v3+json")
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| {
                 OxyError::RuntimeError(format!("GitHub /user/emails request failed: {e}"))
@@ -296,7 +297,7 @@ pub(super) async fn exchange_google_code_for_user_info(
         .post("https://oauth2.googleapis.com/token")
         .header("Content-Type", "application/json")
         .json(&token_request)
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| {
             tracing::error!("Failed to send token request to Google: {}", e);
@@ -329,7 +330,7 @@ pub(super) async fn exchange_google_code_for_user_info(
     let user_info_response = client
         .get("https://www.googleapis.com/oauth2/v2/userinfo")
         .header("Authorization", format!("Bearer {access_token}"))
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| {
             tracing::error!("Failed to send userinfo request to Google: {}", e);
@@ -393,7 +394,7 @@ pub(super) async fn exchange_okta_code_for_user_info(
     let token_response = client
         .post(&token_url)
         .form(&token_params)
-        .send()
+        .send_guarded_configured()
         .await
         .map_err(|e| {
             tracing::error!("Failed to send token request to Okta: {}", e);
@@ -429,7 +430,7 @@ pub(super) async fn exchange_okta_code_for_user_info(
     let user_info_response = client
         .get(&userinfo_url)
         .header("Authorization", format!("Bearer {access_token}"))
-        .send()
+        .send_guarded_configured()
         .await
         .map_err(|e| {
             tracing::error!("Failed to send userinfo request to Okta: {}", e);

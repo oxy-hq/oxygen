@@ -1,3 +1,4 @@
+use oxy_http::SendGuarded;
 use reqwest::{Client, StatusCode};
 use serde::Serialize;
 
@@ -119,7 +120,7 @@ impl AirhouseAdminClient {
     /// in the UI next to the connection panel, mirroring Oxy's VersionBadge.
     pub async fn server_version(&self) -> Result<String, AirhouseError> {
         let url = format!("{}/health", self.base_url.trim_end_matches('/'));
-        let resp = self.client.get(url).send().await?;
+        let resp = self.client.get(url).send_guarded().await?;
         match resp.status() {
             StatusCode::OK => Ok(resp.json::<HealthResponse>().await?.version),
             s => Err(AirhouseError::Provisioning(format!(
@@ -137,7 +138,7 @@ impl AirhouseAdminClient {
             .post(self.url("/tenants"))
             .bearer_auth(&self.token)
             .json(&CreateTenantRequest { id })
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::CREATED => Ok(resp.json::<TenantRecordRaw>().await?.into()),
@@ -157,7 +158,7 @@ impl AirhouseAdminClient {
             .client
             .get(self.url(&format!("/tenants/{id}")))
             .bearer_auth(&self.token)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::OK => Ok(Some(resp.json::<TenantRecordRaw>().await?.into())),
@@ -176,7 +177,7 @@ impl AirhouseAdminClient {
             .client
             .get(self.url("/tenants"))
             .bearer_auth(&self.token)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::OK => {
@@ -199,7 +200,7 @@ impl AirhouseAdminClient {
             .client
             .delete(self.url(&format!("/tenants/{id}")))
             .bearer_auth(&self.token)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::NO_CONTENT => Ok(()),
@@ -226,7 +227,7 @@ impl AirhouseAdminClient {
             .put(self.url(&format!("/tenants/{tenant_id}/catalog-indexes")))
             .bearer_auth(&self.token)
             .json(&SetCatalogIndexesRequest { enabled })
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             // Contract is 202 (async apply accepted); accept 200 too in case
@@ -257,7 +258,7 @@ impl AirhouseAdminClient {
             .client
             .get(self.url(&format!("/tenants/{tenant_id}/catalog-indexes")))
             .bearer_auth(&self.token)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::OK => Ok(resp.json::<CatalogIndexesResponse>().await?),
@@ -287,7 +288,7 @@ impl AirhouseAdminClient {
                 password,
                 role: &role,
             })
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::CREATED => Ok(resp.json::<UserRecord>().await?),
@@ -307,7 +308,7 @@ impl AirhouseAdminClient {
             .client
             .get(self.url(&format!("/tenants/{tenant_id}/users")))
             .bearer_auth(&self.token)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::OK => Ok(resp.json::<Vec<UserRecord>>().await?),
@@ -330,7 +331,7 @@ impl AirhouseAdminClient {
             .client
             .delete(self.url(&format!("/tenants/{tenant_id}/users/{username}")))
             .bearer_auth(&self.token)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::NO_CONTENT => Ok(true),
@@ -366,7 +367,7 @@ impl AirhouseAdminClient {
                 max_role: &max_role,
                 max_ttl_secs,
             })
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::CREATED => {
@@ -394,7 +395,7 @@ impl AirhouseAdminClient {
             .client
             .get(self.url("/service-accounts"))
             .bearer_auth(&self.token)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::OK => Ok(resp.json::<Vec<ServiceAccountRecord>>().await?),
@@ -416,7 +417,7 @@ impl AirhouseAdminClient {
             .client
             .delete(self.url(&format!("/service-accounts/{id}")))
             .bearer_auth(&self.token)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::NO_CONTENT => Ok(()),
@@ -460,7 +461,7 @@ impl AirhouseAdminClient {
                 uncached_reads: claims.uncached_reads,
                 read_only: claims.read_only,
             })
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::CREATED => Ok(resp.json::<EphemeralCredential>().await?),
@@ -499,7 +500,7 @@ impl AirhouseAdminClient {
             .client
             .delete(self.url(&format!("/tenants/{tenant_id}/tokens/{username}")))
             .bearer_auth(bearer)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::NO_CONTENT => Ok(true),
@@ -525,6 +526,7 @@ mod tests {
     use super::*;
 
     mod mint_tests;
+    mod revoke_tests;
 
     fn tenant_json() -> serde_json::Value {
         json!({
@@ -802,65 +804,5 @@ mod tests {
                 .await
                 .is_ok()
         );
-    }
-
-    // ── Token mint + revoke ───────────────────────────────────────────────────
-
-    #[tokio::test]
-    async fn test_revoke_token_204_returns_true() {
-        let server = MockServer::start().await;
-        Mock::given(method("DELETE"))
-            .and(path("/admin/v1/tenants/acme/tokens/eph_a1b2c3d4ef98"))
-            .respond_with(ResponseTemplate::new(204))
-            .mount(&server)
-            .await;
-
-        let client = AirhouseAdminClient::new(server.uri(), "tok");
-        let revoked = client
-            .revoke_token("acme", "eph_a1b2c3d4ef98", TokenAuth::Admin)
-            .await
-            .unwrap();
-        assert!(revoked);
-    }
-
-    #[tokio::test]
-    async fn test_revoke_token_404_returns_false() {
-        let server = MockServer::start().await;
-        Mock::given(method("DELETE"))
-            .and(path("/admin/v1/tenants/acme/tokens/eph_missing"))
-            .respond_with(ResponseTemplate::new(404))
-            .mount(&server)
-            .await;
-
-        let client = AirhouseAdminClient::new(server.uri(), "tok");
-        let revoked = client
-            .revoke_token("acme", "eph_missing", TokenAuth::Admin)
-            .await
-            .unwrap();
-        assert!(!revoked);
-    }
-
-    #[tokio::test]
-    async fn test_revoke_token_403_when_sa_did_not_issue() {
-        let server = MockServer::start().await;
-        Mock::given(method("DELETE"))
-            .and(path("/admin/v1/tenants/acme/tokens/eph_a1b2c3d4ef98"))
-            .respond_with(
-                ResponseTemplate::new(403)
-                    .set_body_string("service account 'sa_other' did not issue this credential"),
-            )
-            .mount(&server)
-            .await;
-
-        let client = AirhouseAdminClient::new(server.uri(), "tok");
-        let err = client
-            .revoke_token(
-                "acme",
-                "eph_a1b2c3d4ef98",
-                TokenAuth::ServiceAccount("ahsa_other_sa"),
-            )
-            .await
-            .unwrap_err();
-        assert!(matches!(err, AirhouseError::Forbidden(_)));
     }
 }

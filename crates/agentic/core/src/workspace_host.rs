@@ -290,6 +290,20 @@ pub trait WorkspaceHost: Send + Sync {
         HttpReview::Proceed
     }
 
+    /// The tenant an `http_request` step's outbound call is counted against
+    /// by the per-host circuit breaker (`oxy_http::SendGuarded::send_guarded_for`):
+    /// the workspace's id. The step's host is one the workspace chose, so its
+    /// failures must stop only this workspace's calls to it.
+    ///
+    /// Named apart from `ProjectHost::workspace_id`, which a type implementing
+    /// both traits would otherwise call ambiguously. `None`, the default, is a
+    /// host with no workspace row (the CLI, test fakes): the step then sends
+    /// in the breaker's budget for configured hosts. Both production hosts
+    /// override it.
+    fn egress_tenant(&self) -> Option<uuid::Uuid> {
+        None
+    }
+
     async fn list_automation_files(&self) -> Result<Vec<PathBuf>, String>;
 
     /// Read the raw YAML content of an automation file.

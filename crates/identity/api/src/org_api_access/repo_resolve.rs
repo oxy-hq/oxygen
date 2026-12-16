@@ -15,6 +15,7 @@
 //! not followed, and the request times out. A repository that cannot be read
 //! is simply unresolved — the caller may then supply the ids itself.
 
+use oxy_http::SendGuarded;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -80,7 +81,7 @@ async fn fetch(owner: &str, repo: &str, token: Option<&str>) -> Option<Resolved>
     if let Some(token) = token {
         request = request.bearer_auth(token);
     }
-    let response = match request.send().await {
+    let response = match request.send_guarded().await {
         Ok(response) => response,
         Err(e) => {
             tracing::warn!(error = %e, "trust policy: could not reach GitHub to resolve a repository");

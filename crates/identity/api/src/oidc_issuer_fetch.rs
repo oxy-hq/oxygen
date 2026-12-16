@@ -13,6 +13,7 @@
 //! `kid` and at most once every 30 seconds. An issuer registered with its keys
 //! inline is never fetched for at all.
 
+use oxy_http::SendGuarded;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -63,12 +64,14 @@ pub async fn fetch_json(url: &str) -> Result<Value, String> {
     }
     let client = client().ok_or_else(|| "no http client".to_string())?;
     let unreadable = |e: reqwest::Error| format!("{url} could not be read: {e}");
+    // The issuer is one an org admin registered, and no org id is in reach
+    // here: the budget of configured hosts.
     let mut response = client
         .get(parsed)
         .header(reqwest::header::ACCEPT, "application/json")
-        .send()
+        .send_guarded_configured()
         .await
-        .map_err(unreadable)?
+        .map_err(|e| format!("{url} could not be read: {e}"))?
         .error_for_status()
         .map_err(unreadable)?;
     let mut body: Vec<u8> = Vec::new();

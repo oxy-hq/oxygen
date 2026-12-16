@@ -20,6 +20,7 @@
 //!    reports `password: None` regardless of what the wire said, matching the
 //!    trait contract and keeping "lost password ⇒ reset it" true everywhere.
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -102,7 +103,7 @@ impl NeonProvider {
         }
 
         let resp = req
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| ProviderError::Transport(e.to_string()))?;
         let status = resp.status();

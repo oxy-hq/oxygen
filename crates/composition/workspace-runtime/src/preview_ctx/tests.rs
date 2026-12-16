@@ -95,6 +95,7 @@ async fn every_resolver_answers_from_the_staging_revision() {
         HashSet::from(["clickhouse".to_string(), "airhouse".to_string()])
     );
     assert_eq!(ctx.compiled_revision(), Some(staging));
+    assert_eq!(ctx.egress_tenant(), Some(ws));
     assert!(ctx.workspace_path().is_none());
     assert_eq!(ctx.preview_scope().map(|s| s.revision_id), Some(staging));
 }

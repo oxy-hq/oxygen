@@ -337,6 +337,12 @@ impl WorkspaceHost for PreviewPlatformContext {
         Some(self.scope.revision_id)
     }
 
+    /// The previewed workspace, as on its production context: a preview's
+    /// held writes never send, and its reads share the workspace's breakers.
+    fn egress_tenant(&self) -> Option<uuid::Uuid> {
+        Some(self.workspace_id)
+    }
+
     /// `false`, never asked: a preview reads its staging revision and holds
     /// writes, and a compile would mint and promote a `main` revision of the
     /// workspace it is previewing.

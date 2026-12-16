@@ -8,6 +8,7 @@
 use super::super::source::{ReconcileError, SourceCtx};
 use super::truncate_body;
 use super::{API_TOKEN_SECRET, CLIENT_ID_SECRET, CLIENT_SECRET_SECRET};
+use oxy_http::SendGuarded;
 
 /// Resolve a bearer token for the reporting calls. OAuth client-credentials if
 /// both are present; else the static token; else `NotConfigured`.
@@ -44,7 +45,7 @@ async fn exchange_client_credentials(
             "clientSecret": client_secret,
             "userAccessType": "TOAST_MACHINE_CLIENT",
         }))
-        .send()
+        .send_guarded_configured()
         .await
         .map_err(|e| ReconcileError::Unreachable(format!("toast auth: {e}")))?;
     // Read the body as text first so a non-JSON / error response (wrong host,

@@ -5,6 +5,7 @@
 //! only sees [`TaskExecutor`]; this crate registers the executor for each task
 //! kind it runs (`kinds`, domain AC0a), and the worker dispatches by kind.
 
+use oxy_http::SendGuarded;
 use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
@@ -1169,6 +1170,7 @@ impl PipelineTaskExecutor {
         let token = mint_google_access_token(
             &sa_json,
             "https://www.googleapis.com/auth/spreadsheets.readonly",
+            self.platform.workspace_id(),
         )
         .await?;
         obj.insert("access_token".to_string(), serde_json::Value::String(token));
@@ -1247,8 +1249,14 @@ impl PipelineTaskExecutor {
 /// Exchange a Google service-account key for a one-hour access token.
 ///
 /// The RS256 JWT-bearer flow Google's service-account keys use (the same flow
-/// BigQuery takes), scoped to what this executor reads.
-async fn mint_google_access_token(sa_json: &str, scope: &str) -> Result<String, String> {
+/// BigQuery takes), scoped to what this executor reads. The token URI comes
+/// from the workspace's key, so the call counts against the workspace's own
+/// breakers (`tenant`), not the platform's.
+async fn mint_google_access_token(
+    sa_json: &str,
+    scope: &str,
+    tenant: uuid::Uuid,
+) -> Result<String, String> {
     let key: serde_json::Value = serde_json::from_str(sa_json)
         .map_err(|e| format!("google service-account key is not valid JSON: {e}"))?;
     let client_email = key["client_email"]
@@ -1297,7 +1305,7 @@ async fn mint_google_access_token(sa_json: &str, scope: &str) -> Result<String, 
             ("grant_type", "urn:ietf:params:oauth:grant-type:jwt-bearer"),
             ("assertion", assertion.as_str()),
         ])
-        .send()
+        .send_guarded_for(tenant)
         .await
         .map_err(|e| format!("google token exchange failed: {e}"))?;
 

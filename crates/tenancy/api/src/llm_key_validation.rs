@@ -11,6 +11,7 @@
 //! caller, when `oxy-llm` was folded into `oxy-config` in depth G1 (wave G).
 //! The LLM runtime is `agentic-llm`.
 
+use oxy_http::SendGuarded;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -88,7 +89,7 @@ async fn validate_anthropic_at(api_key: &str, base_url: &str) -> Result<(), KeyV
         .get(url)
         .header("x-api-key", api_key)
         .header("anthropic-version", ANTHROPIC_API_VERSION)
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| KeyValidationError::unreachable(VENDOR, e.to_string()))?;
     interpret_status(response.status(), VENDOR)
@@ -102,7 +103,7 @@ async fn validate_openai_at(api_key: &str, base_url: &str) -> Result<(), KeyVali
     let response = probe_client()
         .get(url)
         .bearer_auth(api_key)
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| KeyValidationError::unreachable(VENDOR, e.to_string()))?;
     interpret_status(response.status(), VENDOR)

@@ -10,6 +10,7 @@ use crate::integrations::quickbooks::oauth::state::QuickbooksOauthStateService;
 use axum::extract::Query;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Redirect, Response};
+use oxy_http::SendGuarded;
 use oxy_platform::secrets::secret_manager::SecretManagerService;
 use oxy_platform::secrets::store::SecretsManager;
 use serde::Deserialize;
@@ -165,7 +166,7 @@ async fn exchange_code(
             ("code", code),
             ("redirect_uri", redirect_uri),
         ])
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| e.to_string())?;
     let status = resp.status();

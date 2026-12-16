@@ -20,6 +20,7 @@ use crate::apps_helpers;
 use axum::Json;
 use axum::http::StatusCode;
 use oxy_config::workspace_source::WorkspaceSource;
+use oxy_http::SendGuarded;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -247,7 +248,7 @@ async fn fetch_one(
     let resp = client
         .post(BESTTIME_LIVE_URL)
         .query(&query)
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| format!("besttime: {}", scrub_api_key(&e.to_string(), api_key)))?;
     let status = resp.status();
@@ -409,7 +410,7 @@ async fn fetch_radar(
     let resp = client
         .get(BESTTIME_RADAR_URL)
         .query(&query)
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| format!("besttime radar: {}", scrub_api_key(&e.to_string(), api_key)))?;
     let status = resp.status();

@@ -18,6 +18,7 @@
 //! Schema is introspected from `system.columns` on `prepare_schema` and cached
 //! from then on — never at construction, which every query would otherwise pay.
 
+use oxy_http::SendGuarded;
 use std::collections::HashMap;
 
 use async_trait::async_trait;
@@ -298,7 +299,7 @@ impl ClickHouseConnector {
             .header("X-ClickHouse-Key", &self.password)
             .header("X-ClickHouse-Database", &self.database)
             .body(sql.to_string())
-            .send()
+            .send_guarded_configured()
             .await
             .map_err(|e| ConnectorError::query_failed(sql.to_string(), e.to_string()))?;
         if !response.status().is_success() {
@@ -387,7 +388,7 @@ async fn http_query<C: DeserializeOwned>(
         .header("X-ClickHouse-Key", password)
         .header("X-ClickHouse-Database", database)
         .body(body.clone())
-        .send()
+        .send_guarded_configured()
         .await
         .map_err(|e| ConnectorError::query_failed(sql.to_string(), e.to_string()))?;
 

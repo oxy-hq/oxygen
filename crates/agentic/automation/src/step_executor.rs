@@ -23,6 +23,7 @@ use oxy_config::model::{
     ExecuteSQLTask, HttpRequestTask, LookerQueryTask, OmniQueryTask, SQL, SemanticQueryTask, Task,
     TaskType,
 };
+use oxy_http::SendGuarded;
 
 /// Default row limit for step execution results.
 const DEFAULT_SAMPLE_LIMIT: u64 = 10_000;
@@ -666,10 +667,13 @@ async fn execute_http_request(
         req = req.body(body);
     }
 
-    let resp = req
-        .send()
-        .await
-        .map_err(|e| format!("http_request: send failed: {e}"))?;
+    // The host is one the workspace chose: its breaker is the workspace's own,
+    // so a dead endpoint stops only this workspace's calls to it.
+    let sent = match workspace.egress_tenant() {
+        Some(tenant) => req.send_guarded_for(tenant).await,
+        None => req.send_guarded_configured().await,
+    };
+    let resp = sent.map_err(|e| format!("http_request: send failed: {e}"))?;
     let status = resp.status().as_u16();
     let text = resp
         .text()

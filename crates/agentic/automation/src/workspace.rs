@@ -93,6 +93,11 @@ pub trait WorkspaceContext: Send + Sync {
         HttpReview::Proceed
     }
 
+    /// See [`WorkspaceHost::egress_tenant`].
+    fn egress_tenant(&self) -> Option<uuid::Uuid> {
+        None
+    }
+
     /// See [`WorkspaceHost::list_automation_files`].
     async fn list_automation_files(&self) -> Result<Vec<PathBuf>, String>;
 
@@ -225,6 +230,10 @@ where
 
     async fn review_http(&self, method: &str, url: &str) -> HttpReview {
         WorkspaceHost::review_http(self, method, url).await
+    }
+
+    fn egress_tenant(&self) -> Option<uuid::Uuid> {
+        WorkspaceHost::egress_tenant(self)
     }
 
     async fn list_automation_files(&self) -> Result<Vec<PathBuf>, String> {

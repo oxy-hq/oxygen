@@ -13,6 +13,7 @@
 
 use agentic_core::result::{CellValue, QueryResult, QueryRow};
 use async_trait::async_trait;
+use oxy_http::SendGuarded;
 use reqwest::Client;
 
 use super::translate::cube_translate;
@@ -90,7 +91,7 @@ impl SemanticEngine for CubeEngine {
                 .post(&url)
                 .bearer_auth(&self.api_token)
                 .json(&query.payload)
-                .send()
+                .send_guarded_configured()
                 .await
                 .map_err(|e| EngineError::Transport(e.to_string()))?;
 

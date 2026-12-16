@@ -11,6 +11,7 @@
 //! The URL is a constant. Nothing a request carries reaches it, so there is
 //! nothing here for a caller to point elsewhere; redirects are not followed.
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use super::keys::{self, FetchFuture};
@@ -21,16 +22,17 @@ use jsonwebtoken::jwk::JwkSet;
 /// that will retry.
 const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 
-async fn fetch_jwks() -> Result<JwkSet, reqwest::Error> {
+async fn fetch_jwks() -> Result<JwkSet, oxy_http::SendError> {
     oxy_http::builder(oxy_http::Deadline::Total(FETCH_TIMEOUT))
         .redirect(reqwest::redirect::Policy::none())
         .build()?
         .get(GITHUB_JWKS_URL)
-        .send()
+        .send_guarded()
         .await?
         .error_for_status()?
         .json::<JwkSet>()
         .await
+        .map_err(Into::into)
 }
 
 fn fetch() -> FetchFuture {

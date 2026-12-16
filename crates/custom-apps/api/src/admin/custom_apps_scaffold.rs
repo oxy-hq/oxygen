@@ -21,6 +21,7 @@
 //! timeout — without it a stalled GitHub leaves the scaffold (and the
 //! caller's POST) hanging until the proxy gives up.
 
+use oxy_http::SendGuarded;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -310,7 +311,7 @@ impl GitHubApi {
             .get(&url)
             .header(AUTHORIZATION, format!("Bearer {}", self.token))
             .header("Accept", "application/vnd.github+json")
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| ScaffoldError::Transport(e.to_string()))?;
         if !resp.status().is_success() {
@@ -335,7 +336,7 @@ impl GitHubApi {
             .header(AUTHORIZATION, format!("Bearer {}", self.token))
             .header("Accept", "application/vnd.github+json")
             .json(&body)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| ScaffoldError::Transport(e.to_string()))?;
         if !resp.status().is_success() {
@@ -356,7 +357,7 @@ impl GitHubApi {
             .get(&url)
             .header(AUTHORIZATION, format!("Bearer {}", self.token))
             .header("Accept", "application/vnd.github+json")
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| ScaffoldError::Transport(e.to_string()))?;
         if !resp.status().is_success() {
@@ -391,7 +392,7 @@ impl GitHubApi {
             .header(AUTHORIZATION, format!("Bearer {}", self.token))
             .header("Accept", "application/vnd.github+json")
             .json(&body)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| ScaffoldError::Transport(e.to_string()))?;
         if !resp.status().is_success() {
@@ -435,7 +436,7 @@ impl GitHubApi {
             .header(AUTHORIZATION, format!("Bearer {}", self.token))
             .header("Accept", "application/vnd.github+json")
             .json(&body)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| ScaffoldError::Transport(e.to_string()))?;
         if !resp.status().is_success() {
@@ -471,7 +472,7 @@ impl GitHubApi {
             .header(AUTHORIZATION, format!("Bearer {}", self.token))
             .header("Accept", "application/vnd.github+json")
             .json(&body)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| ScaffoldError::Transport(e.to_string()))?;
         if !resp.status().is_success() {
@@ -507,7 +508,7 @@ impl GitHubApi {
             .header(AUTHORIZATION, format!("Bearer {}", self.token))
             .header("Accept", "application/vnd.github+json")
             .json(&payload)
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| ScaffoldError::Transport(e.to_string()))?;
         if !resp.status().is_success() {

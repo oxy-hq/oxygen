@@ -13,6 +13,7 @@ pub mod prometheus;
 pub mod types;
 pub mod v1;
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use serde::de::DeserializeOwned;
@@ -128,7 +129,7 @@ impl StatsEndpoint {
             request = request.bearer_auth(token);
         }
         let resp = request
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| StatsError::Unreachable(e.without_url().to_string()))?;
         if resp.status().is_success() {

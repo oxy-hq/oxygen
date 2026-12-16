@@ -20,7 +20,7 @@
 #![cfg(feature = "domo")]
 
 use async_trait::async_trait;
-use oxy_http::QUERY_READ_TIMEOUT;
+use oxy_http::{QUERY_READ_TIMEOUT, SendGuarded};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -288,7 +288,7 @@ async fn fetch_schema(
     );
     let resp = client
         .get(&url)
-        .send()
+        .send_guarded_configured()
         .await
         .map_err(|e| ConnectorError::ConnectionError(e.to_string()))?;
 
@@ -383,7 +383,7 @@ impl DomoConnector {
             .client
             .post(&url)
             .json(&ExecuteQueryRequest { sql })
-            .send()
+            .send_guarded_configured()
             .await
             .map_err(|e| ConnectorError::query_failed(sql.to_string(), e.to_string()))?;
 

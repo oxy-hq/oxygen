@@ -29,6 +29,7 @@
 //! - The Oxy proxy gates on workspace ownership; talking directly
 //!   would skip that.
 
+use oxy_http::SendGuarded;
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -170,7 +171,7 @@ pub async fn snapshot(
 
     let resp = http_client()
         .get(&url)
-        .send()
+        .send_guarded_for(workspace_id)
         .await
         .map_err(|e| ServiceError::Upstream(format!("GET {url}: {e}")))?;
 
@@ -438,7 +439,7 @@ pub async fn recording_clip(
             ("duration", duration_str.as_str()),
             ("format", "fmp4"),
         ])
-        .send()
+        .send_guarded_for(workspace_id)
         .await
         .map_err(|e| ServiceError::Upstream(format!("GET {base}: {e}")))?;
 
@@ -591,7 +592,7 @@ pub async fn list_recordings(
         .get(&base)
         .basic_auth("oxy", Some("any"))
         .query(&[("path", mtx_path.as_str())])
-        .send()
+        .send_guarded_for(workspace_id)
         .await
         .map_err(|e| ServiceError::Upstream(format!("GET {base}: {e}")))?;
 

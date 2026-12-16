@@ -1,6 +1,7 @@
 //! `GET /admin/v1/capabilities`: features a platform confirms before relying
 //! on them. An Airhouse older than the endpoint answers 404.
 
+use oxy_http::SendGuarded;
 use reqwest::StatusCode;
 use serde::Deserialize;
 
@@ -32,7 +33,7 @@ impl AirhouseAdminClient {
             .client
             .get(self.url("/capabilities"))
             .bearer_auth(&self.token)
-            .send()
+            .send_guarded()
             .await?;
         match resp.status() {
             StatusCode::OK => Ok(resp.json::<Capabilities>().await?),

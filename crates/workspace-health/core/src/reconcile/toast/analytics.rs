@@ -8,6 +8,7 @@
 //! `parse_report_guid`, `parse_metrics_rows`, `reduce_check` and `reduce` are
 //! pure and unit-tested without a network.
 
+use oxy_http::SendGuarded;
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
@@ -126,7 +127,7 @@ async fn create_report(
         .post(&url)
         .bearer_auth(token)
         .json(&body)
-        .send()
+        .send_guarded_configured()
         .await
         .map_err(|e| ReconcileError::Unreachable(format!("toast metrics create: {e}")))?;
     let status = resp.status();
@@ -167,7 +168,7 @@ async fn poll_report(
         let resp = http
             .get(&url)
             .bearer_auth(token)
-            .send()
+            .send_guarded_configured()
             .await
             .map_err(|e| ReconcileError::Unreachable(format!("toast metrics fetch: {e}")))?;
         let status = resp.status();

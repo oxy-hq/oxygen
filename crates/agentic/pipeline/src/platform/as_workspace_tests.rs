@@ -216,6 +216,10 @@ impl WorkspaceHost for Overriding {
     fn compiled_revision(&self) -> Option<uuid::Uuid> {
         Some(uuid::Uuid::from_u128(1))
     }
+
+    fn egress_tenant(&self) -> Option<uuid::Uuid> {
+        Some(uuid::Uuid::from_u128(2))
+    }
 }
 
 async fn assert_overrides_arrive(workspace: &dyn WorkspaceContext) {
@@ -232,6 +236,9 @@ async fn assert_overrides_arrive(workspace: &dyn WorkspaceContext) {
         workspace.compiled_revision(),
         Some(uuid::Uuid::from_u128(1))
     );
+    // The `http_request` step's breaker key: lost, a workspace's dead host
+    // would pause it for every other workspace calling that host.
+    assert_eq!(workspace.egress_tenant(), Some(uuid::Uuid::from_u128(2)));
     assert_eq!(
         workspace.resolve_automation_yaml("r").await.expect("yaml"),
         "r"

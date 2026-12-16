@@ -17,6 +17,7 @@
 
 use axum::Json;
 use axum::http::StatusCode;
+use oxy_http::SendGuarded;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::time::Duration;
@@ -144,7 +145,7 @@ async fn run_overpass(query: &str) -> Result<Value, (StatusCode, String)> {
         // reqwest form-encodes to `data=<urlencoded query>` and sets the
         // `application/x-www-form-urlencoded` content type Overpass expects.
         .form(&[("data", query)])
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| {
             (

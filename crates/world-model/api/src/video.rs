@@ -24,6 +24,7 @@ use axum::extract::Path as AxumPath;
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::Response;
 use oxy_config::workspace_source::WorkspaceSource;
+use oxy_http::SendGuarded;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -142,7 +143,7 @@ async fn fetch_from_unifi(key: &str) -> Result<WorldModelCamerasResponse, (Statu
         .get(UNIFI_LIST_DEVICES_URL)
         .header("X-API-Key", key)
         .header("Accept", "application/json")
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, format!("unifi: {e}")))?;
     let status = resp.status();
@@ -385,7 +386,7 @@ pub async fn weather_tile(
         .map_err(|e| (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()))?;
     let resp = client
         .get(&url)
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, format!("owm: {e}")))?;
     let status = resp.status();
@@ -539,7 +540,7 @@ async fn fetch_one(
     );
     let resp = client
         .get(&url)
-        .send()
+        .send_guarded()
         .await
         .map_err(|e| format!("owm: {e}"))?;
     let status = resp.status();

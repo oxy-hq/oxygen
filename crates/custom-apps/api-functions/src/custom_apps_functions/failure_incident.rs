@@ -20,6 +20,7 @@
 //! field below to the attribute named beside it.
 
 use chrono::{DateTime, SecondsFormat, Utc};
+use oxy_http::SendGuarded;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -81,14 +82,19 @@ pub(super) async fn post(
     body: &Value,
     timeout: std::time::Duration,
 ) -> Result<(), String> {
-    let sent = oxy_http::client()
+    // The URL is the operator's (`webhook_url`), one fixed host: the platform's
+    // breaker budget.
+    let response = oxy_http::client()
         .post(url)
         .timeout(timeout)
         .json(body)
-        .send()
+        .send_guarded()
         .await
-        .and_then(|r| r.error_for_status());
-    sent.map(|_| ()).map_err(|e| e.without_url().to_string())
+        .map_err(|e| e.without_url().to_string())?;
+    response
+        .error_for_status()
+        .map(|_| ())
+        .map_err(|e| e.without_url().to_string())
 }
 
 #[cfg(test)]

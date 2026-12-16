@@ -16,6 +16,16 @@ pub enum AirhouseError {
     RateLimited(String),
     #[error("provisioning failed: {0}")]
     Provisioning(String),
+    /// The request failed on the way, or the host's circuit breaker refused it
+    /// (`oxy_http::SendGuarded`) because Airhouse stopped answering.
     #[error("transport error: {0}")]
-    Transport(#[from] reqwest::Error),
+    Transport(#[from] oxy_http::SendError),
+}
+
+/// A failure reading a response the host did send (`resp.json()`,
+/// `resp.text()`), which never went through the breaker.
+impl From<reqwest::Error> for AirhouseError {
+    fn from(e: reqwest::Error) -> Self {
+        AirhouseError::Transport(e.into())
+    }
 }

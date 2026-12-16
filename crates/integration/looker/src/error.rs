@@ -122,6 +122,19 @@ impl From<reqwest::Error> for LookerError {
     }
 }
 
+/// A send through the host's circuit breaker: a refusal reads as the
+/// connection failure it stands in for.
+impl From<oxy_http::SendError> for LookerError {
+    fn from(err: oxy_http::SendError) -> Self {
+        match err {
+            oxy_http::SendError::Request(err) => err.into(),
+            open @ oxy_http::SendError::Open { .. } => LookerError::ConnectionError {
+                message: open.to_string(),
+            },
+        }
+    }
+}
+
 impl From<serde_json::Error> for LookerError {
     fn from(err: serde_json::Error) -> Self {
         LookerError::ApiError {

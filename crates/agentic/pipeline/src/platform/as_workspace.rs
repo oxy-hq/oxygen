@@ -135,6 +135,10 @@ where
         WorkspaceHost::review_http(&*self.0, method, url).await
     }
 
+    fn egress_tenant(&self) -> Option<uuid::Uuid> {
+        WorkspaceHost::egress_tenant(&*self.0)
+    }
+
     async fn list_automation_files(&self) -> Result<Vec<PathBuf>, String> {
         WorkspaceHost::list_automation_files(&*self.0).await
     }

@@ -6,6 +6,7 @@
 //! the public internet's, which is the one that matters for a public hostname.
 //! A TXT record is public data, so asking a public resolver discloses nothing.
 
+use oxy_http::SendGuarded;
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -59,7 +60,7 @@ impl DohResolver {
             .get(resolver)
             .query(&[("name", name), ("type", "TXT")])
             .header("accept", "application/dns-json")
-            .send()
+            .send_guarded()
             .await
             .map_err(|e| LookupError(e.to_string()))?;
         if !response.status().is_success() {
