@@ -21,6 +21,7 @@ oxy-workspace-request = { workspace = true }
 oxy-surface-core = { workspace = true }            # AppState, write_hold, preagg_context, PreaggCacheCtx, seams::TaskSeam
 oxy-notifications-contracts = { workspace = true }  # the PlatformNotices port the anomaly notice goes through
 oxy-access = { workspace = true }
+oxy-host-dispatch = { workspace = true }  # the fleet claim the retention sweep runs under (`anomaly_retention`)
 oxy-metric-monitoring = { workspace = true }   # the computation: detection, scan, the tree's pure half
 oxy-airlayer-compat = { workspace = true }
 oxy-authn = { workspace = true }

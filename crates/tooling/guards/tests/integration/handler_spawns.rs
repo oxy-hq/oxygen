@@ -155,6 +155,12 @@ const ALLOWED: &[(&str, &str)] = &[
          insights delivery under a spawn and reports through the task's channels",
     ),
     (
+        "metric-monitoring/api/src/anomaly_retention.rs",
+        "`spawn` is a fleet job (started on every worker, run by the one that claims \
+         the interval in `fleet_job_claims`): the hourly anomaly retention pass; it is \
+         not on a request path",
+    ),
+    (
         "@ca/agent_ask/start.rs",
         "drives a custom-app ask in the request's process when `AskAdmission` refuses \
          the queue (an app's staging host); every other ask is queued. Documented in \

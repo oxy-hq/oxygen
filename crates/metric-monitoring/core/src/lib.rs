@@ -57,6 +57,7 @@ pub mod monitoring;
 pub mod notify;
 pub mod persist;
 pub mod preview;
+pub mod retention;
 pub mod service;
 pub mod store;
 pub mod tick;

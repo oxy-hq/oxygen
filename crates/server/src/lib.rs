@@ -728,14 +728,7 @@ pub fn surface_seams() -> SurfaceSeams {
         // The jobs whose answer is global rather than per replica: started by
         // every process that runs singleton work (each `oxy worker`, an
         // `all`/`ide` serve), each claiming its interval in `fleet_job_claims`.
-        fleet_jobs: custom_apps_seams::fleet_jobs()
-            .into_iter()
-            // Decision retention (DE-12): old runs' totals and Airhouse detail.
-            .chain(decision_experiments::fleet_jobs())
-            // The inbox's window: notifications, their sends and their text in
-            // the org's store, past `OXY_NOTIFICATION_RETENTION_DAYS`.
-            .chain(oxy_api_notifications::fleet_jobs())
-            .collect(),
+        fleet_jobs: fleet_jobs(),
         global_ticks: global_ticks(),
         outer_decls: oxy_api_custom_apps_serve::serve_dispatch_roles().to_vec(),
         // Opens a decision run's module on its own V8 isolate.
@@ -749,6 +742,24 @@ pub fn surface_seams() -> SurfaceSeams {
         >()),
         notifications: Some(oxy_api_notifications::seam()),
     }
+}
+
+/// The jobs whose answer is global rather than per replica: started by every
+/// process that runs singleton work (each `oxy worker`, an `all`/`ide` serve),
+/// each claiming its interval in `fleet_job_claims`. Its own list, so
+/// [`surface_seams`] stays a table of one line per seam.
+fn fleet_jobs() -> Vec<oxy_surface_core::seams::FleetJobSeam> {
+    custom_apps_seams::fleet_jobs()
+        .into_iter()
+        // Decision retention (DE-12): old runs' totals and Airhouse detail.
+        .chain(decision_experiments::fleet_jobs())
+        // The inbox's window: notifications, their sends and their text in
+        // the org's store, past `OXY_NOTIFICATION_RETENTION_DAYS`.
+        .chain(oxy_api_notifications::fleet_jobs())
+        // The Insights Inbox's window: closed anomaly events past
+        // `OXY_ANOMALY_RETENTION_DAYS`, whole, with their ledger rows.
+        .chain(oxy_api_metric_monitoring::fleet_jobs())
+        .collect()
 }
 
 /// The ticks the global singleton driver runs each pass, in order. Its own list, so

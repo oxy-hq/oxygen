@@ -38,6 +38,10 @@
 //! `oxy_metric_monitoring::notify::enqueue_if_due`, and its task's executor is
 //! [`anomaly_notify`], handed to the global-run driver through [`tasks`]
 //! (`SurfaceSeams::tasks`).
+//!
+//! The inbox's retention is a fleet job, [`anomaly_retention`], handed in
+//! through [`fleet_jobs`] (`SurfaceSeams::fleet_jobs`): a closed insight goes
+//! after `OXY_ANOMALY_RETENTION_DAYS`, as a whole event.
 
 // The same headroom every surface crate takes (see
 // `crates/server/src/recursion_limit_guard.rs`): an async handler's future can
@@ -45,6 +49,7 @@
 #![recursion_limit = "256"]
 
 pub mod anomaly_notify;
+pub mod anomaly_retention;
 pub mod metric_anomalies;
 pub mod metric_exec;
 pub mod metric_tree;
@@ -57,6 +62,7 @@ use axum::routing::{get, post};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
 pub use anomaly_notify::tasks;
+pub use anomaly_retention::fleet_jobs;
 pub use state::MetricMonitoringState;
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`.

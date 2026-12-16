@@ -19,3 +19,4 @@ mod durable_run_queue;
 
 mod anomaly_bulk_status;
 mod anomaly_notify;
+mod anomaly_retention;

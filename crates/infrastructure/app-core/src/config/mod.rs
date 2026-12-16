@@ -26,6 +26,7 @@
 
 pub mod admission;
 pub mod airhouse_pool;
+pub mod anomaly_retention;
 pub mod app_checks;
 pub mod app_invocation_retention;
 pub mod database;
@@ -112,6 +113,11 @@ pub struct BootConfig {
     /// content. Lenient: a value it cannot read is the default, 30
     /// (`notification_retention`).
     pub notification_retention_days: u32,
+    /// `OXY_ANOMALY_RETENTION_DAYS`: days a closed insight (an anomaly event
+    /// dismissed or acknowledged) stays readable before the anomaly retention
+    /// sweep deletes it. Lenient: a value it cannot read is the default, 90
+    /// (`anomaly_retention`).
+    pub anomaly_retention_days: u32,
     /// `OXY_FUNCTION_CPU_LIMIT_MS`: CPU time one Oxy Function invocation may
     /// use before its isolate is terminated. `None` when turned off with `0`.
     /// Lenient: a value it cannot read is the default (`function_cpu_limit`).
@@ -182,6 +188,7 @@ impl BootConfig {
             app_invocation_retention_days: app_invocation_retention::parse(var),
             notification_delivery_retention_days: notification_delivery_retention::parse(var),
             notification_retention_days: notification_retention::parse(var),
+            anomaly_retention_days: anomaly_retention::parse(var),
             function_cpu_limit_ms: function_cpu_limit::parse(var),
             airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
@@ -269,6 +276,7 @@ mod tests {
         assert_eq!(cfg.app_invocation_retention_days, 200);
         assert_eq!(cfg.notification_delivery_retention_days, 90);
         assert_eq!(cfg.notification_retention_days, 30);
+        assert_eq!(cfg.anomaly_retention_days, 90);
         assert!(!cfg.preagg_leftover_sweep);
         assert_eq!(cfg.documents_bucket, None);
         assert_eq!(cfg.result_cache_max_mb, None);
