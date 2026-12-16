@@ -176,6 +176,36 @@ fn coverage_layout_credit_and_state() {
 }
 
 #[test]
+fn coverage_on_the_straddle_row() {
+    // Quantiles 10, 20, 40 at 0.1, 0.5, 0.9 on [0, inf): the upper tail has mass 0.1 and decay
+    // length beta = 20 / ln 5. An observation [q_K, q_K + beta ln 2] holds 0.05 of it.
+    let b = buf(&LEVELS, &[10.0, 20.0, 40.0], 0.0, INF);
+    let d = b.view();
+    let beta = 20.0 / 5f64.ln();
+    let u = 40.0 + beta * 2f64.ln();
+    let c = coverage(
+        &d,
+        &Intervals {
+            lo: &[40.0],
+            hi: &[u],
+        },
+        &[0.85],
+    )
+    .unwrap();
+    // F runs 0.9 to 0.95; the 0.85 band tops out at 0.925: half the width, not the point rule.
+    assert!((c.credit[0] - 0.5).abs() < 1e-9, "{}", c.credit[0]);
+    // A one-ulp-either-side straddle of q_K: a credit in [0, 1], never NaN or negative.
+    let (l, u) = (40f64.next_down(), 40f64.next_up());
+    let obs = Intervals { lo: &[l], hi: &[u] };
+    let c = coverage(&d, &obs, &[0.5, 0.8, 0.85, 0.9]).unwrap();
+    for x in c.credit {
+        assert!((0.0..=1.0).contains(&x), "{x}");
+    }
+    let ls = log_score(&d, &obs).unwrap();
+    assert!(!ls.zero_mass[0], "{ls:?}");
+}
+
+#[test]
 fn coverage_rejects_bad_levels() {
     let b = buf(&LEVELS, &[10.0, 20.0, 40.0], 0.0, INF);
     let obs = Intervals {

@@ -114,11 +114,12 @@ pub struct CoverageOut {
     pub state: Vec<CoverState>,
 }
 
-fn credit_at(fl: f64, fu: f64, band: (f64, f64)) -> f64 {
-    let width = fu - fl;
+/// `fl = F(l⁻)` and `width = P(l ≤ Y ≤ u)`: the band's share of the interval's mass.
+fn credit_at(fl: f64, width: f64, band: (f64, f64)) -> f64 {
     if width > 0.0 {
-        let overlap = (fu.min(band.1) - fl.max(band.0)).max(0.0);
-        overlap / width
+        let overlap = ((fl + width).min(band.1) - fl.max(band.0)).max(0.0);
+        // `fl + width` rounds, so the ratio can overshoot 1 by an ulp-scale amount.
+        (overlap / width).min(1.0)
     } else if fl >= band.0 && fl <= band.1 {
         1.0
     } else {
@@ -152,10 +153,10 @@ pub fn coverage(d: &Dists, obs: &Intervals, central_levels: &[f64]) -> KResult<C
     for i in 0..n {
         let f = d.row(i);
         let (l, u) = (obs.lo[i], obs.hi[i]);
-        let (fl, fu) = (f.cdf_left(l), f.cdf(u));
+        let (fl, width) = (f.cdf_left(l), f.interval_mass(l, u));
         for &c in central_levels {
             let band = ((1.0 - c) / 2.0, (1.0 + c) / 2.0);
-            out.credit.push(credit_at(fl, fu, band));
+            out.credit.push(credit_at(fl, width, band));
             out.state
                 .push(state_at(l, u, f.quantile(band.0), f.quantile(band.1)));
         }

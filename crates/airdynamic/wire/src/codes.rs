@@ -56,3 +56,70 @@ impl WorldKind {
         }
     }
 }
+
+code_enum!(
+    /// What a data check found. Persisted in `checks` rows; never renumber.
+    CheckCode {
+        Unsettled = 0, Closed = 1, Missing = 2, AfterSettled = 3, Leak = 4,
+        MutatedDecision = 5, MutatedFirstSeen = 6, LowCoverage = 7, Concentration = 8,
+        SupportViolation = 9, SupportUnfitted = 10, InvalidRow = 11, Unchanged = 12,
+        StateMissing = 13
+    }
+);
+
+impl CheckCode {
+    /// The snake_case name the HTTP and SDK surfaces carry. Never rename.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            CheckCode::Unsettled => "unsettled",
+            CheckCode::Closed => "closed",
+            CheckCode::Missing => "missing",
+            CheckCode::AfterSettled => "after_settled",
+            CheckCode::Leak => "leak",
+            CheckCode::MutatedDecision => "mutated_decision",
+            CheckCode::MutatedFirstSeen => "mutated_first_seen",
+            CheckCode::LowCoverage => "low_coverage",
+            CheckCode::Concentration => "concentration",
+            CheckCode::SupportViolation => "support_violation",
+            CheckCode::SupportUnfitted => "support_unfitted",
+            CheckCode::InvalidRow => "invalid_row",
+            CheckCode::Unchanged => "unchanged",
+            CheckCode::StateMissing => "state_missing",
+        }
+    }
+}
+
+/// What a per-level score row measures (design §10.2 `score_levels.metric`). Stored by name,
+/// not by code; `score_levels` rows sort `Pinball` before `Coverage`, so keep the order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum LevelMetric {
+    Pinball,
+    Coverage,
+}
+
+impl LevelMetric {
+    /// The stored name. Never rename.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LevelMetric::Pinball => "pinball",
+            LevelMetric::Coverage => "coverage",
+        }
+    }
+}
+
+code_enum!(
+    /// Where a prediction came from (design §10.2 `predictions.source`).
+    PredictionSource { HostOp = 0, Http = 1, Warehouse = 2, Twin = 3 }
+);
+
+impl PredictionSource {
+    /// The stored name. Never rename.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PredictionSource::HostOp => "host_op",
+            PredictionSource::Http => "http",
+            PredictionSource::Warehouse => "warehouse",
+            PredictionSource::Twin => "twin",
+        }
+    }
+}

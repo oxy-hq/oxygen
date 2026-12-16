@@ -1,6 +1,6 @@
 //! Row validation for quantile batches and observation intervals.
 
-use crate::dist::{Dists, Intervals};
+use crate::dist::{Dists, Intervals, Support};
 use crate::error::{IssueCode, KResult, RowIssue, check_len, row_u32};
 
 pub(crate) fn dist_issue(row: &[f64], lo: f64, hi: f64) -> Option<IssueCode> {
@@ -28,6 +28,22 @@ fn obs_issue(l: f64, u: f64, lo: f64, hi: f64) -> Option<IssueCode> {
     } else {
         None
     }
+}
+
+/// Per-row issues of observation intervals alone (no distribution): at most one per row, in
+/// row order. `Err` only when `lo` and `hi` differ in length.
+pub fn obs_issues(obs: &Intervals, support: Support) -> KResult<Vec<RowIssue>> {
+    check_len("obs.hi", obs.lo.len(), obs.hi.len())?;
+    let mut issues = Vec::new();
+    for (i, (&l, &u)) in obs.lo.iter().zip(obs.hi).enumerate() {
+        if let Some(code) = obs_issue(l, u, support.lo, support.hi) {
+            issues.push(RowIssue {
+                row: row_u32(i)?,
+                code,
+            });
+        }
+    }
+    Ok(issues)
 }
 
 /// Per-row issues, at most one for the distribution then one for the observation, in row

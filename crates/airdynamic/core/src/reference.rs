@@ -3,7 +3,7 @@
 //! Every producer is compared against `ref:zero` and `ref:seasonal_naive`, quantile vectors
 //! (every level at the reference value) built here so the same scoring code runs on them. They
 //! are scored only on pinball, CRPS and VWE, which read the quantile vector, never on PIT, log
-//! score or coverage, which read F (R10). Coverage and concentration are the unit-weighted
+//! score or coverage, which read F (design §8.6). Coverage and concentration are the unit-weighted
 //! shares that accompany each metric.
 
 use crate::dist::{Dists, DistsBuf, Support};

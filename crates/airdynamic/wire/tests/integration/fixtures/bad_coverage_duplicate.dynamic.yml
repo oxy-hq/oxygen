@@ -1,0 +1,30 @@
+name: store_sales
+description: Daily sales per store for a restaurant chain
+module: ./store_sales.world.ts
+params: { open_hour: 10 }
+
+stages:
+  - name: daily
+    grain: { entity: stores.id, time: sales.date, step: day, timezone: America/New_York }
+    context:  [stores.region, stores.format]
+    state:    [sales.net_sales_end, staffing.scheduled_hours]
+    action:   [promo.discount_pct]
+    reward:   [sales.margin]
+    group:    stores.region
+    season:   7
+    auxiliary: [labor.hours_traded]
+
+targets:
+  - { name: net_sales, stage: daily, actual: sales.net_sales, support: [0, .inf] }
+
+producers:
+  - name: sales_model
+    source: push
+    targets: [net_sales]
+
+scoring:
+  schedule: "0 5 * * *"
+  observation_lag: 1d
+  settle_after: 2d
+  horizons: [1, 7]
+  coverage: [0.8, 0.8]

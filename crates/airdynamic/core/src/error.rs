@@ -60,6 +60,10 @@ pub enum IssueCode {
     ObsOutsideSupport = 4,
     Leak = 5,
     AfterSettled = 6,
+    /// The target step is before the issue step.
+    NegativeHorizon = 7,
+    /// Rows of one call share a prediction id but differ.
+    DuplicateId = 8,
 }
 
 impl IssueCode {
@@ -73,6 +77,8 @@ impl IssueCode {
             IssueCode::ObsOutsideSupport => "observation outside the support",
             IssueCode::Leak => "available after issue",
             IssueCode::AfterSettled => "after settlement, not unsettled",
+            IssueCode::NegativeHorizon => "target before the issue step",
+            IssueCode::DuplicateId => "rows share a prediction id but differ",
         }
     }
 }

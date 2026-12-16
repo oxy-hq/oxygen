@@ -1,7 +1,9 @@
 use oxy_airdynamic::error::KernelError;
 use oxy_airdynamic::support::{
-    SupportParams, SupportSummary, support_check, support_fit, support_overlap,
+    PairSummary, SupportParams, SupportSummary, combine_violations, support_check, support_fit,
+    support_overlap, support_pairs_check, support_pairs_fit,
 };
+use proptest::prelude::*;
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 
@@ -264,4 +266,167 @@ fn unsorted_feature_column_is_a_shape_error() {
         support_overlap(&s, &t, &p),
         Err(KernelError::Shape { .. })
     ));
+}
+
+fn pp(bins: u16, n_min: u64) -> SupportParams {
+    SupportParams {
+        bins,
+        tail: 0.005,
+        n_min,
+    }
+}
+
+fn line() -> (Vec<f64>, Vec<f64>) {
+    let cond: Vec<f64> = (1..=100).map(f64::from).collect();
+    let act = cond.iter().map(|c| 2.0 * c).collect();
+    (act, cond)
+}
+
+#[test]
+fn pair_known_values() {
+    let (act, cond) = line();
+    let s = support_pairs_fit(&[(&act, &cond)], &pp(4, 20)).unwrap();
+    assert_eq!(s.bin_lo, vec![1.0, 26.0, 51.0, 76.0]);
+    assert_eq!(s.bin_hi, vec![25.0, 50.0, 75.0, 100.0]);
+    assert_eq!(s.seen_lo[1], 52.0);
+    assert_eq!(s.seen_hi[1], 100.0);
+    assert_eq!(
+        support_pairs_check(&s, &[(&[300.0], &[50.0])]).unwrap(),
+        vec![1]
+    );
+    assert_eq!(
+        support_pairs_check(&s, &[(&[100.0], &[50.0])]).unwrap(),
+        vec![0]
+    );
+}
+
+#[test]
+fn condition_past_the_ends_uses_end_bins() {
+    let (act, cond) = line();
+    let s = support_pairs_fit(&[(&act, &cond)], &pp(4, 20)).unwrap();
+    // last bin seen 152..200; first bin seen 2..50
+    let got = support_pairs_check(
+        &s,
+        &[(&[180.0, 1000.0, 10.0, -5.0], &[500.0, 500.0, -9.0, -9.0])],
+    )
+    .unwrap();
+    assert_eq!(got, vec![0, 1, 0, 1]);
+}
+
+#[test]
+fn first_violating_pair_wins_and_count_must_match() {
+    let (act, cond) = line();
+    let s = support_pairs_fit(&[(&act, &cond), (&act, &cond)], &pp(4, 20)).unwrap();
+    let bad = [999.0];
+    let ok = [100.0];
+    let c = [50.0];
+    assert_eq!(
+        support_pairs_check(&s, &[(&ok, &c), (&bad, &c)]).unwrap(),
+        vec![2]
+    );
+    assert!(matches!(
+        support_pairs_check(&s, &[(&ok, &c)]),
+        Err(KernelError::Shape { .. })
+    ));
+}
+
+#[test]
+fn encoding_is_pinned() {
+    assert_eq!(
+        combine_violations(&[0, 2, 0], &[1, 1, 0], 3).unwrap(),
+        vec![4, 2, 0]
+    );
+    assert!(matches!(
+        combine_violations(&[0], &[2], u16::MAX - 1),
+        Err(KernelError::Param(_))
+    ));
+    assert!(matches!(
+        combine_violations(&[0], &[], 1),
+        Err(KernelError::Shape { .. })
+    ));
+}
+
+#[test]
+fn empty_history_is_param() {
+    let e: [f64; 0] = [];
+    assert!(matches!(
+        support_pairs_fit(&[(&e, &e)], &pp(4, 20)),
+        Err(KernelError::Param(_))
+    ));
+}
+
+#[test]
+fn empty_target_is_ok() {
+    let (act, cond) = line();
+    let s = support_pairs_fit(&[(&act, &cond)], &pp(4, 20)).unwrap();
+    let e: [f64; 0] = [];
+    assert_eq!(
+        support_pairs_check(&s, &[(&e, &e)]).unwrap(),
+        Vec::<u16>::new()
+    );
+}
+
+#[test]
+fn nan_is_invalid_row() {
+    let p = pp(4, 1);
+    assert!(matches!(
+        support_pairs_fit(&[(&[1.0, f64::NAN], &[1.0, 2.0])], &p),
+        Err(KernelError::InvalidRow { row: 1, .. })
+    ));
+    assert!(matches!(
+        support_pairs_fit(&[(&[1.0, 2.0], &[f64::NAN, 2.0])], &p),
+        Err(KernelError::InvalidRow { row: 0, .. })
+    ));
+    assert!(matches!(
+        support_pairs_fit(&[(&[1.0, 2.0], &[1.0])], &p),
+        Err(KernelError::Shape { .. })
+    ));
+}
+
+#[test]
+fn tied_conditions_across_a_chunk_boundary_are_not_flagged() {
+    // 10 rows, 2 bins, condition tied at the boundary (rows 4..6 all 5.0)
+    let cond = [1.0, 2.0, 3.0, 4.0, 5.0, 5.0, 5.0, 6.0, 7.0, 8.0];
+    let act = [9.0, 8.0, 7.0, 6.0, 5.0, 4.0, 3.0, 2.0, 1.0, 0.0];
+    let s = support_pairs_fit(&[(&act, &cond)], &pp(2, 1)).unwrap();
+    assert_eq!(
+        support_pairs_check(&s, &[(&act, &cond)]).unwrap(),
+        vec![0; 10]
+    );
+}
+
+fn bits(s: &PairSummary) -> Vec<u64> {
+    [&s.bin_lo, &s.bin_hi, &s.seen_lo, &s.seen_hi]
+        .into_iter()
+        .flatten()
+        .map(|x| x.to_bits())
+        .collect()
+}
+
+fn pair_data() -> impl Strategy<Value = (Vec<f64>, Vec<f64>)> {
+    (1usize..=500).prop_flat_map(|n| {
+        // few distinct values so ties are common
+        let v = prop::collection::vec((-20i32..20).prop_map(f64::from), n);
+        (v.clone(), v)
+    })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(64))]
+
+    #[test]
+    fn in_sample_rows_never_flagged((a, c) in pair_data(), bins in 1u16..30, n_min in 0u64..30) {
+        let s = support_pairs_fit(&[(&a, &c)], &pp(bins, n_min)).unwrap();
+        let got = support_pairs_check(&s, &[(&a, &c)]).unwrap();
+        prop_assert!(got.iter().all(|&x| x == 0));
+    }
+
+    #[test]
+    fn determinism((a, c) in pair_data()) {
+        let p = pp(10, 5);
+        let x = support_pairs_fit(&[(&a, &c)], &p).unwrap();
+        let y = support_pairs_fit(&[(&a, &c)], &p).unwrap();
+        prop_assert_eq!(x.pair.clone(), y.pair.clone());
+        prop_assert_eq!(bits(&x), bits(&y));
+    }
 }

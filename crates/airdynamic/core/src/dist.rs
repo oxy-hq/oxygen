@@ -295,13 +295,17 @@ impl Cdf {
             .map_or_else(|| 1.0 - self.cdf_left(y), |t| t.beyond(y))
     }
 
-    /// `P(l ≤ Y ≤ u) = F(u) − F(l⁻)`; past `q_K` on a tailed upper side it is computed as
-    /// `sf_left(l) − sf(u)`, so a far interval keeps its mass instead of cancelling to 0.
+    /// `P(l ≤ Y ≤ u) = F(u) − F(l⁻)`, in `[0, 1]` and never negative. Past `q_K` on a tailed
+    /// upper side it is computed as `sf_left(l) − sf(u)`, so a far interval keeps its mass
+    /// instead of cancelling to 0; across `q_K` it is the knots' part plus the tail's
+    /// (`straddle_mass`), so `1 − tail` rounding cannot take it below 0.
     pub fn interval_mass(&self, l: f64, u: f64) -> f64 {
-        match self.upper_past(l) {
-            Some(_) => self.sf_left(l) - self.sf(u),
-            None => self.cdf(u) - self.cdf_left(l),
-        }
+        let m = match self.upper {
+            Some(t) if l > t.q => self.sf_left(l) - self.sf(u),
+            Some(t) if u > t.q => straddle_mass(self, t, l, u),
+            _ => self.cdf(u) - self.cdf_left(l),
+        };
+        m.max(0.0).min(1.0)
     }
 
     /// The probability mass sitting exactly at `y` (0 off an atom).
@@ -342,6 +346,14 @@ impl Cdf {
         let top = self.upper.map_or(self.support.hi, |t| t.q);
         self.knots.quantile(p, top)
     }
+}
+
+/// `P(l ≤ Y ≤ u)` for `l ≤ q_K < u` on a tailed upper side: the knots' part up to `q_K`
+/// (atom at `q_K` included) plus the tail's part from `q_K` to `u`. Each is non-negative;
+/// `exp_m1` keeps the tail's mass when `u − q_K` is tiny.
+fn straddle_mass(f: &Cdf, t: Tail, l: f64, u: f64) -> f64 {
+    let interior = (f.knots.cdf(t.q) - f.cdf_left(l)).max(0.0);
+    interior - t.tau * (-(u - t.q) / t.beta).exp_m1()
 }
 
 fn finite_or_zero(v: f64) -> f64 {

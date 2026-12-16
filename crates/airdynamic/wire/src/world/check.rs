@@ -69,7 +69,7 @@ fn check_references(w: &WorldDef) -> Result<(), WireError> {
     }
 }
 
-/// The bounds the detector kernels accept, checked at parse time (R22).
+/// The bounds the detector kernels accept, checked at parse time (design §8.4).
 fn check_detectors(d: &DetectorDefs) -> Result<(), WireError> {
     if let Some(c) = &d.cusum {
         check_cusum(c)?;
@@ -226,6 +226,23 @@ fn open_unit(x: f64) -> bool {
     x > 0.0 && x < 1.0
 }
 
+/// Every coverage level inside (0, 1), each once: a repeated level would score two
+/// `score_levels` rows under one key in one run.
+fn check_coverage(levels: &[f64]) -> Result<(), WireError> {
+    if !levels.iter().all(|c| open_unit(*c)) {
+        return Err(refuse(
+            "scoring.coverage",
+            "every level must be inside (0, 1)",
+        ));
+    }
+    let mut sorted = levels.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    if sorted.windows(2).any(|w| w[0] == w[1]) {
+        return Err(refuse("scoring.coverage", "each level may appear once"));
+    }
+    Ok(())
+}
+
 fn check_scoring(s: &ScoringDef) -> Result<(), WireError> {
     if s.settle_after < s.observation_lag {
         return Err(refuse(
@@ -239,12 +256,7 @@ fn check_scoring(s: &ScoringDef) -> Result<(), WireError> {
             "needs at least one horizon, each positive",
         ));
     }
-    if !s.coverage.iter().all(|c| open_unit(*c)) {
-        return Err(refuse(
-            "scoring.coverage",
-            "every level must be inside (0, 1)",
-        ));
-    }
+    check_coverage(&s.coverage)?;
     if !open_unit(s.coverage_floor) {
         return Err(refuse("scoring.coverage_floor", "must be inside (0, 1)"));
     }

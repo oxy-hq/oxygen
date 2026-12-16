@@ -2,7 +2,7 @@
 name = "oxy-airdynamic"
 version.workspace = true
 authors.workspace = true
-description = "The Airdynamic engine: pure, deterministic numeric kernels over columnar batches (no I/O, no clock)"
+description = "The Airdynamic engine: pure, deterministic numeric kernels over columnar batches, and a lifecycle that does I/O only through its ports"
 documentation.workspace = true
 publish.workspace = true
 edition.workspace = true
@@ -12,11 +12,15 @@ oxy-airdynamic-wire = { workspace = true }
 thiserror = { workspace = true }
 async-trait = { workspace = true }
 uuid = { workspace = true }
+chrono = { workspace = true }
+chrono-tz = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
 proptest = { workspace = true }
 rand = { workspace = true }
+# The fakes' tests only: the engine itself names no runtime.
+tokio = { workspace = true }
 
 # One integration target, modules inside.
 [[test]]

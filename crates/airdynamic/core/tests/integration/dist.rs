@@ -1,5 +1,6 @@
 use oxy_airdynamic::dist::{Dists, DistsBuf, Intervals, Support, exceed_prob, quantile_at};
 use oxy_airdynamic::error::{IssueCode, KernelError};
+use oxy_airdynamic::score::log_score;
 use oxy_airdynamic::validate::validate;
 use proptest::prelude::*;
 
@@ -404,4 +405,78 @@ fn survival_matches_one_minus_cdf_in_the_body() {
     }
     // The atom at 0 (mass 0.5) is in P(Y ≥ 0) but not in P(Y > 0).
     assert!(near(f.sf_left(0.0) - f.sf(0.0), 0.5));
+}
+
+/// `x` stepped `n` ulps up (`up`) or down.
+fn ulps(x: f64, n: u32, up: bool) -> f64 {
+    (0..n).fold(x, |v, _| if up { v.next_up() } else { v.next_down() })
+}
+
+/// `(u − q_K)/β′` for the row's upper tail, or `None` if the tail is undefined.
+fn upper_scale(levels: &[f64], vs: &[f64], u: f64) -> Option<f64> {
+    let k = vs.len();
+    if k < 2 {
+        return None;
+    }
+    let (ta, tb) = (1.0 - levels[k - 2], 1.0 - levels[k - 1]);
+    let beta = (vs[k - 1] - vs[k - 2]) / (tb / ta).ln();
+    (beta.is_finite() && beta > 0.0).then(|| (u - vs[k - 1]) / beta)
+}
+
+/// Rows with strictly increasing quantiles (so the upper tail is defined) and an unbounded
+/// upper side: support `[0, inf)` or `(-inf, inf)`.
+fn tailed_row() -> impl Strategy<Value = (Vec<f64>, Vec<f64>, f64)> {
+    (
+        // A low top level leaves a heavy tail, where `1 − tail` rounds hardest.
+        prop_oneof![Just(30u32), Just(100u32)]
+            .prop_flat_map(|cap| prop::collection::btree_set(1u32..cap, 2..=9)),
+        prop::collection::vec(1u32..=40, 9),
+        1u32..=60,
+        0u32..4,
+        prop::bool::ANY,
+    )
+        .prop_map(|(lv, steps, base, scale, open_below)| {
+            let levels: Vec<f64> = lv.iter().map(|&i| i as f64 / 100.0).collect();
+            let sc = [0.37, 1.0, 3.1, 17.0][scale as usize];
+            let mut q = base as f64 * sc;
+            let vs = (0..levels.len())
+                .map(|i| {
+                    q += steps[i] as f64 * sc;
+                    q
+                })
+                .collect();
+            (levels, vs, if open_below { -INF } else { 0.0 })
+        })
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(512))]
+
+    #[test]
+    fn interval_mass_nonnegative_across_q_k(
+        (levels, vs, lo) in tailed_row(),
+        down in prop_oneof![0u32..6, 0u32..3000],
+        up in prop_oneof![1u32..4, 1u32..3000],
+    ) {
+        let k = vs.len();
+        let q_k = vs[k - 1];
+        let (l, u) = (ulps(q_k, down, false), ulps(q_k, up, true));
+        prop_assume!(u > q_k);
+        let b = buf(&levels, &vs, lo, INF);
+        let f = b.view().row(0);
+        let m = f.interval_mass(l, u);
+        prop_assert!((0.0..=1.0).contains(&m), "mass {m} on [{l}, {u}]");
+        // Strictly positive wherever the tail's own mass is a normal f64.
+        if let Some(x) = upper_scale(&levels, &vs, u)
+            && x.is_normal()
+            && (levels[k - 1].next_up() < 1.0)
+        {
+            let tail = (1.0 - levels[k - 1]) * x;
+            prop_assume!(tail.is_normal());
+            prop_assert!(m > 0.0, "mass {m} on [{l}, {u}], q_K {q_k}");
+            let one = Intervals { lo: &[l], hi: &[u] };
+            let ls = log_score(&b.view(), &one).unwrap();
+            prop_assert!(!ls.zero_mass[0], "zero_mass on [{l}, {u}]");
+        }
+    }
 }

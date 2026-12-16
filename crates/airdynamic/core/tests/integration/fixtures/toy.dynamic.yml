@@ -1,0 +1,32 @@
+# The hand-checked `toy` world (plan 2, Task 11): every expected score in `world_run.rs` is
+# derived by hand from design §8.2–§8.3. UTC, so the numbers are calendar-free.
+name: toy
+module: ./toy.world.ts
+
+stages:
+  - name: daily
+    grain: { entity: stores.store, time: sales.day, step: day }
+    auxiliary: [on_hand, open]          # read by observe only: on_hand = 0 → right, open = 0 → closed
+
+targets:
+  - { name: units, stage: daily, actual: sales.units, support: [0, .inf] }
+
+producers:
+  - name: pusher                        # recorded through record_predictions
+    source: push
+    targets: [units]
+  - name: vendor                        # pulled each run; first seen at pull, so backfill (§11.1)
+    source: warehouse
+    target: units
+    rows: [vf.p50]
+    issued_at: vf.issued_at
+    model_version: vf.model_version
+
+scoring:
+  schedule: "0 5 * * *"
+  observation_lag: 1d
+  settle_after: 2d
+  restatement_lookback: 5d
+  coverage: [0.8]
+  references: [zero]
+  horizons: [1]

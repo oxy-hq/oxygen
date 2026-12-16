@@ -7417,10 +7417,13 @@ name = "oxy-airdynamic"
 version = "0.5.164"
 dependencies = [
  "async-trait",
+ "chrono",
+ "chrono-tz 0.10.4",
  "oxy-airdynamic-wire",
  "proptest",
  "rand 0.10.4",
  "thiserror 2.0.21",
+ "tokio",
  "uuid",
  "workspace-hack",
 ]

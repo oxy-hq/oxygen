@@ -14,7 +14,6 @@ use oxy_airdynamic::error::KernelError;
 use oxy_airdynamic::group::{GroupRows, group_residual};
 use oxy_airdynamic::lag1::{Lag1State, benjamini_hochberg, lag1_test, lag1_update};
 use oxy_airdynamic::reference::{RefKind, concentration, entity_coverage, reference_dists};
-use oxy_airdynamic::score::CoverageOut;
 use oxy_airdynamic::score::{brier, coverage, interval_residual, log_score, pinball, pit};
 use oxy_airdynamic::support::{SupportParams, support_check, support_fit, support_overlap};
 use oxy_airdynamic::validate::validate;
@@ -144,15 +143,7 @@ fn empty_batches_everywhere() {
 }
 
 fn empty_batch_types() {
-    let ob = ObservationBatch {
-        series: vec![],
-        target: vec![],
-        t: vec![],
-        lo: vec![],
-        hi: vec![],
-        kind: vec![],
-        obs_version: vec![],
-    };
+    let ob = ObservationBatch::default();
     assert!(ob.is_empty());
     ob.check_shape().unwrap();
     let st = StateBatch {
@@ -190,52 +181,17 @@ fn empty_batch_types() {
     assert!(de.is_empty());
     de.check_shape().unwrap();
     let pr = PredictionBatch {
-        id: vec![],
-        series: vec![],
-        t: vec![],
-        issued_at: vec![],
-        horizon: vec![],
-        producer: vec![],
         levels: LEVELS.to_vec(),
-        q: vec![],
-        point: vec![],
-        epistemic_sd: vec![],
-        prob: vec![],
-        backfill: vec![],
-        support_violation: vec![],
+        ..Default::default()
     };
     assert!(pr.is_empty());
     pr.check_shape().unwrap();
-    let sc = ScoreBatch {
-        prediction: vec![],
-        obs_version: vec![],
-        obs_observed_at: vec![],
-        series: vec![],
-        group: vec![],
-        target: vec![],
-        producer: vec![],
-        horizon: vec![],
-        issued_at: vec![],
-        backfill: vec![],
-        settled: vec![],
-        t: vec![],
-        residual: vec![],
-        has_dist: vec![],
-        z: vec![],
-        informative: vec![],
-        log_score: vec![],
-        cover: CoverageOut {
-            credit: vec![],
-            state: vec![],
-        },
-        support_violation: vec![],
-        stamp: RunStamp {
-            revision: String::new(),
-            module_build: String::new(),
-            kernel: "",
-            world_kind: WorldKind::Real,
-        },
-    };
+    let sc = ScoreBatch::empty(RunStamp {
+        revision: String::new(),
+        module_build: String::new(),
+        kernel: "".into(),
+        world_kind: WorldKind::Real,
+    });
     assert!(sc.is_empty());
     sc.check_shape().unwrap();
     let dt = DetectionBatch {

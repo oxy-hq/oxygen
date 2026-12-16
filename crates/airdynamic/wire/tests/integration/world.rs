@@ -73,6 +73,10 @@ fn bad_fixtures_refuse_with_paths() {
             "scoring.coverage",
         ),
         (
+            include_str!("fixtures/bad_coverage_duplicate.dynamic.yml"),
+            "scoring.coverage",
+        ),
+        (
             include_str!("fixtures/bad_horizons_empty.dynamic.yml"),
             "scoring.horizons",
         ),
@@ -162,7 +166,10 @@ fn step_and_target_kind_names_round_trip_through_serde() {
 fn duplicate_names_are_refused() {
     let dup_target = STORE.replace(
         "  - { name: net_sales, stage: daily, actual: sales.net_sales, support: [0, .inf] }",
-        "  - { name: net_sales, stage: daily, actual: sales.net_sales, support: [0, .inf] }\n  - { name: net_sales, stage: daily, actual: sales.other, support: [0, .inf] }",
+        concat!(
+            "  - { name: net_sales, stage: daily, actual: sales.net_sales, support: [0, .inf] }\n",
+            "  - { name: net_sales, stage: daily, actual: sales.other, support: [0, .inf] }",
+        ),
     );
     assert_eq!(refused_path(&dup_target), "targets[1].name");
     let dup_producer = STORE.replace(
@@ -339,7 +346,8 @@ fn producer_refusal_table() {
     const PUSH: &str = "    source: push\n    targets: [net_sales]";
     let wh = |extra: &str| {
         format!(
-            "    source: warehouse\n    target: net_sales\n    rows: [a.b]\n    issued_at: a.issued\n    model_version: a.v{extra}"
+            "    source: warehouse\n    target: net_sales\n    rows: [a.b]\n    \
+             issued_at: a.issued\n    model_version: a.v{extra}"
         )
     };
     let cases: Vec<(String, &str)> = vec![
@@ -406,4 +414,27 @@ fn producer_refusal_table() {
     // The full shapes parse.
     parse_world(&STORE.replace(PUSH, &wh("\n    available_lag: { a.b: 1d }"))).unwrap();
     parse_world(STORE).unwrap();
+}
+
+/// A world with no producers parses: `producers` defaults to empty (the engine's
+/// `empty_everything` run starts from such a world).
+#[test]
+fn world_without_producers_parses() {
+    let yaml = r#"
+name: bare
+module: ./bare.world.ts
+stages:
+  - name: daily
+    grain: { entity: stores.store, time: sales.day, step: day }
+targets:
+  - { name: units, stage: daily, actual: sales.units, support: [0, .inf] }
+scoring:
+  schedule: "0 5 * * *"
+  observation_lag: 1d
+  settle_after: 2d
+  horizons: [1]
+  coverage: [0.8]
+"#;
+    let w = parse_world(yaml).unwrap();
+    assert!(w.producers.is_empty());
 }

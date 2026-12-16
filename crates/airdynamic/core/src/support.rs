@@ -259,3 +259,165 @@ pub fn support_overlap(
         dist_p95: quantile7(&dist, 0.95),
     })
 }
+
+/// Per-(pair, bin) action range, flat and sorted by pair then bin (design §8.4). Bins are
+/// equal-count over the *condition*; `seen_lo` / `seen_hi` bound the action in each bin.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PairSummary {
+    pub pair: Vec<u16>,
+    pub bin_lo: Vec<f64>,
+    pub bin_hi: Vec<f64>,
+    pub seen_lo: Vec<f64>,
+    pub seen_hi: Vec<f64>,
+}
+
+/// The bin of condition `x` among ascending upper edges `his`: the first whose edge is at or
+/// above `x`, and the last bin for a value past the end. Fit and check both use it, so a row
+/// is in the bin it was fitted into, ties included.
+fn pair_bin_of(his: &[f64], x: f64) -> usize {
+    his.partition_point(|&h| h < x).min(his.len() - 1)
+}
+
+fn pair_columns(pairs: &[(&[f64], &[f64])]) -> KResult<usize> {
+    if pairs.len() > MAX_FEATURES {
+        return Err(KernelError::Param("at most 65,534 pairs"));
+    }
+    let n = pairs.first().map_or(0, |(a, _)| a.len());
+    for (action, condition) in pairs {
+        check_len("pair action column", n, action.len())?;
+        check_len("pair condition column", n, condition.len())?;
+        for col in [action, condition] {
+            if let Some(row) = col.iter().position(|x| !x.is_finite()) {
+                return Err(KernelError::InvalidRow {
+                    row,
+                    reason: "non-finite pair value",
+                });
+            }
+        }
+    }
+    Ok(n)
+}
+
+/// Fits one pair: equal-count condition bins, then each row's action folded into the bin the
+/// check's lookup assigns its condition. A chunk whose upper edge repeats the previous one's
+/// (a tie across the boundary) is unreachable by that lookup, so it is not a bin.
+fn fit_one_pair(j: u16, action: &[f64], condition: &[f64], b: usize, s: &mut PairSummary) {
+    let n = condition.len();
+    let mut order: Vec<usize> = (0..n).collect();
+    order.sort_by(|&x, &y| condition[x].total_cmp(&condition[y]));
+    let (mut los, mut his) = (vec![], vec![]);
+    for k in 0..b {
+        let chunk = &order[k * n / b..(k + 1) * n / b];
+        let (Some(&first), Some(&last)) = (chunk.first(), chunk.last()) else {
+            continue;
+        };
+        let hi = condition[last];
+        if his.last().is_none_or(|&h| h < hi) {
+            los.push(condition[first]);
+            his.push(hi);
+        }
+    }
+    let mut seen = vec![(f64::INFINITY, f64::NEG_INFINITY); his.len()];
+    for (&a, &c) in action.iter().zip(condition) {
+        let e = &mut seen[pair_bin_of(&his, c)];
+        e.0 = e.0.min(a);
+        e.1 = e.1.max(a);
+    }
+    for (k, (lo, hi)) in seen.into_iter().enumerate() {
+        s.pair.push(j);
+        s.bin_lo.push(los[k]);
+        s.bin_hi.push(his[k]);
+        s.seen_lo.push(lo);
+        s.seen_hi.push(hi);
+    }
+}
+
+/// Fits support pairs `(action, condition)`. The condition gets `clamp(floor(n / n_min), 1,
+/// bins)` equal-count bins. An empty history is `Param`, NaN is `InvalidRow`, unequal
+/// columns are `Shape`, and more than `u16::MAX − 1` pairs is `Param`.
+pub fn support_pairs_fit(pairs: &[(&[f64], &[f64])], p: &SupportParams) -> KResult<PairSummary> {
+    check_params(p)?;
+    let n = pair_columns(pairs)?;
+    if n == 0 {
+        return Err(KernelError::Param("empty history"));
+    }
+    let b = bin_count_for(n, p);
+    let mut s = PairSummary {
+        pair: vec![],
+        bin_lo: vec![],
+        bin_hi: vec![],
+        seen_lo: vec![],
+        seen_hi: vec![],
+    };
+    for (j, (action, condition)) in pairs.iter().enumerate() {
+        fit_one_pair(j as u16, action, condition, b, &mut s);
+    }
+    Ok(s)
+}
+
+/// Each pair's bin range in `s.pair` (non-decreasing, every pair with at least one bin).
+fn pair_ranges(s: &PairSummary) -> KResult<Vec<std::ops::Range<usize>>> {
+    let nb = s.pair.len();
+    for (what, got) in [
+        ("bin_lo", s.bin_lo.len()),
+        ("bin_hi", s.bin_hi.len()),
+        ("seen_lo", s.seen_lo.len()),
+        ("seen_hi", s.seen_hi.len()),
+    ] {
+        check_len(what, nb, got)?;
+    }
+    if let Some(w) = s.pair.windows(2).find(|w| w[0] > w[1]) {
+        return Err(KernelError::shape(
+            "pair column (non-decreasing)",
+            usize::from(w[0]),
+            usize::from(w[1]),
+        ));
+    }
+    let np = s.pair.last().map_or(0, |&l| usize::from(l) + 1);
+    Ok((0..np)
+        .map(|j| {
+            let lo = s.pair.partition_point(|&g| usize::from(g) < j);
+            let hi = s.pair.partition_point(|&g| usize::from(g) <= j);
+            lo..hi
+        })
+        .collect())
+}
+
+/// `0` in range, else the first out-of-range pair's index + 1. A condition past either end
+/// uses the end bin; an empty target is `Ok(vec![])`; a pair count unlike `s`'s is `Shape`.
+pub fn support_pairs_check(s: &PairSummary, pairs: &[(&[f64], &[f64])]) -> KResult<Vec<u16>> {
+    let ranges = pair_ranges(s)?;
+    check_len("pair count", ranges.len(), pairs.len())?;
+    if let Some(r) = ranges.iter().find(|r| r.is_empty()) {
+        return Err(KernelError::shape("bins per pair", 1, r.len()));
+    }
+    let n = pair_columns(pairs)?;
+    Ok((0..n)
+        .map(|i| {
+            pairs
+                .iter()
+                .zip(&ranges)
+                .position(|((action, condition), r)| {
+                    let k = r.start + pair_bin_of(&s.bin_hi[r.clone()], condition[i]);
+                    action[i] < s.seen_lo[k] || action[i] > s.seen_hi[k]
+                })
+                .map_or(0, |j| j as u16 + 1)
+        })
+        .collect())
+}
+
+/// The persisted violation code: the marginal code wins when non-zero, else pair code `c`
+/// becomes `n_features + c` (pair `j` is `F + 1 + j`). A code past `u16::MAX` is `Param`.
+pub fn combine_violations(marginal: &[u16], pairs: &[u16], n_features: u16) -> KResult<Vec<u16>> {
+    check_len("pair violations", marginal.len(), pairs.len())?;
+    marginal
+        .iter()
+        .zip(pairs)
+        .map(|(&m, &c)| match (m, c) {
+            (0, 0) => Ok(0),
+            (0, c) => u16::try_from(u32::from(n_features) + u32::from(c))
+                .map_err(|_| KernelError::Param("violation code exceeds u16")),
+            (m, _) => Ok(m),
+        })
+        .collect()
+}
