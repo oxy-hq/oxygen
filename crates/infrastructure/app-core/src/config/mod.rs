@@ -173,9 +173,25 @@ pub struct BootConfig {
     /// The ops Slack channel: the bot token, the paging channel, and where the
     /// weekly statement report goes (`ops_slack`). Permissive.
     pub ops_slack: OpsSlackConfig,
+    /// `OXY_AIRWAY_AMBIENT_READ_PREFIXES`: the extra local paths and object-store
+    /// prefixes an Airway source may read with the server's own credentials,
+    /// beyond each workspace's upload zone, comma-separated and as written
+    /// (blank entries dropped). Empty when unset: only the zone is readable.
+    /// `oxy-server` hands it to `agentic_airway::ambient_read` at boot, which
+    /// refuses the boot on an entry it cannot use.
+    pub airway_ambient_read_prefixes: Vec<String>,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
+
+/// A comma-separated value's entries, trimmed, blank ones dropped.
+fn comma_list(raw: &str) -> Vec<String> {
+    raw.split(',')
+        .map(str::trim)
+        .filter(|entry| !entry.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
 
 impl BootConfig {
     /// Parse a configuration from `var`, a lookup over variable names. Lenient:
@@ -212,6 +228,9 @@ impl BootConfig {
                 .and_then(|v| v.trim().parse::<usize>().ok())
                 .filter(|mb| *mb > 0),
             ops_slack: OpsSlackConfig::parse(var),
+            airway_ambient_read_prefixes: var("OXY_AIRWAY_AMBIENT_READ_PREFIXES")
+                .map(|v| comma_list(&v))
+                .unwrap_or_default(),
         }
     }
 
@@ -290,7 +309,30 @@ mod tests {
         assert_eq!(cfg.result_cache_max_mb, None);
         assert_eq!(cfg.migration_lock_timeout_secs, Some(5));
         assert_eq!(cfg.ops_slack.db_report_target(), None);
+        assert!(cfg.airway_ambient_read_prefixes.is_empty());
         assert_eq!(cfg.validate(), Ok(()));
+    }
+
+    /// Entries are trimmed and blanks (a trailing comma) dropped; their meaning
+    /// is `agentic_airway::ambient_read`'s to judge at boot.
+    #[test]
+    fn the_airway_ambient_read_prefixes_are_a_comma_list() {
+        let cfg = parse(&[(
+            "OXY_AIRWAY_AMBIENT_READ_PREFIXES",
+            " /data/ue , s3://legacy-bucket/reports,, ",
+        )]);
+        assert_eq!(
+            cfg.airway_ambient_read_prefixes,
+            vec![
+                "/data/ue".to_string(),
+                "s3://legacy-bucket/reports".to_string()
+            ]
+        );
+        assert!(
+            parse(&[("OXY_AIRWAY_AMBIENT_READ_PREFIXES", " , ")])
+                .airway_ambient_read_prefixes
+                .is_empty()
+        );
     }
 
     /// A budget of nothing would be the unbounded cache the budget replaced,

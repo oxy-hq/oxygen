@@ -60,14 +60,13 @@ export AWS_REGION=us-east-1
 export AWS_ALLOW_HTTP=true          # extract only; without it the run fails
 ```
 
-**3. Point the pipeline at your workspace.** `base_path` must equal
-`<zone>/<workspace_id>/<kind>/<pipeline>` exactly — the server refuses an
-upload whose pipeline reads anywhere else, and names both values when they
-differ, so a wrong guess here tells you the right answer. The `<pipeline>`
-segment is this file's relative path with `/` → `__`, hence
-`pipelines__ubereats`. The example ships the all-zeros UUID, which was the
-legacy `--local` workspace; under `just up` put the seeded workspace's id there
-instead (it is in the web app's URL), then let `just up` compile it.
+**3. Leave `base_path` out.** The example declares none, so the run derives
+`<zone>/<workspace_id>/<kind>/<pipeline>` (the `<pipeline>` segment is this
+file's relative path with `/` → `__`, hence `pipelines__ubereats`), which is
+exactly where uploads land. A declared one must sit inside this workspace's
+zone: the run reads it with the server's own credentials and refuses anything
+else, and the upload endpoint refuses one that differs from where it writes,
+naming both values.
 
 **4. A destination.** The example ships `database: local-acme`, which is
 `airhouse_managed` — the realistic target, and it needs an airhouse tenant,

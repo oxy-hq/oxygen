@@ -74,6 +74,17 @@ path or `s3://`, `gs://`, `az://` plus a glob `pattern`); `ubereats` reads its
 workbook has **no Airway path** — read as CSV it is binary noise. Export it to
 CSV, or keep the data in a Google Sheet and use `google_sheets`.
 
+**A `base_path` the server reads with its own credentials must be inside the
+workspace's upload zone.** A local path or an object-store URL (`s3://`,
+`s3a://`, `gs://`, `az://`, …) on `filesystem` or `ubereats` carries no login
+of the pipeline's, so a run refuses it ("…read with the server's own
+credentials…") unless it lies under this workspace's own upload zone or a
+location the deployment's operator has allowed. Another workspace's zone, any
+other bucket, a relative path or one containing `..` never passes, and the
+check runs after `base_path_var` resolves. For an uploadable source the fix is
+to **omit `base_path`**: the run derives the zone the reports are uploaded to.
+`sftp://` logs in with its own credential and is not affected.
+
 **Destinations** are `airhouse` (production — where every real pipeline lands)
 and `postgres`; a `memory` destination exists for tests only.
 

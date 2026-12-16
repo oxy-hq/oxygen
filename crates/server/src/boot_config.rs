@@ -30,7 +30,22 @@ pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
     // the config module, so the value crosses here. A second caller in one
     // process keeps the first, like the timeouts above.
     oxy_workspace_runtime::result_cache::configure_budget_mb(config.result_cache_max_mb);
+    install_airway_ambient_reads(&config)?;
     Ok(config)
+}
+
+/// Hand Airway the prefixes the operator lets a source read with the server's
+/// own credentials (`OXY_AIRWAY_AMBIENT_READ_PREFIXES`), on every role, before
+/// any run: `agentic-airway` cannot read `BootConfig` itself. An entry it
+/// cannot use refuses the boot, naming it, rather than admitting less (or more)
+/// than the operator wrote.
+fn install_airway_ambient_reads(config: &BootConfig) -> Result<(), String> {
+    let first =
+        agentic_airway::ambient_read::install_extra_prefixes(&config.airway_ambient_read_prefixes)?;
+    if !first {
+        tracing::debug!("airway ambient-read prefixes were already installed; keeping the first");
+    }
+    Ok(())
 }
 
 /// Hand the control-plane pool the session timeouts the deployment set, before

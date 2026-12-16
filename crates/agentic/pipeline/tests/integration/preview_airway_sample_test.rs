@@ -9,6 +9,7 @@
 //!
 //! Requires Docker (or `OXY_DATABASE_URL`); self-skips otherwise.
 
+mod ambient_reads;
 mod fences;
 mod fixture;
 mod toast_stub;

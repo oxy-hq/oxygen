@@ -10,6 +10,7 @@
 //! [airway]: https://github.com/oxy-hq/airway-internal
 
 pub mod admission;
+pub mod ambient_read;
 pub mod boxed;
 pub mod config;
 pub mod contract;
@@ -31,6 +32,7 @@ pub mod upload_zone;
 pub mod worker;
 
 pub use admission::AirwayAdmission;
+pub use ambient_read::AmbientReadScope;
 pub use config::{
     AirwayPipelineSpec, DestinationConfig, DestinationRef, DestinationSpec, SourceConfig,
 };

@@ -2,24 +2,18 @@ name: ubereats
 source:
   kind: ubereats
   config:
-    # The landing zone this pipeline READS, which must equal where the upload
-    # endpoint WRITES. The server refuses an upload whose pipeline reads from
-    # somewhere else, naming both values — so if this is wrong, the first
-    # upload tells you exactly what to put here.
+    # No `base_path`: the server derives the landing zone this pipeline reads,
+    # `<OXY_SOURCE_UPLOAD_ZONE>/<workspace_id>/ubereats/pipelines__ubereats`,
+    # which is exactly where the upload endpoint writes its reports. The last
+    # segment is this file's relative path with `__` for `/`, so two pipelines
+    # of one name in different directories never share a zone.
     #
-    # Shape: <OXY_SOURCE_UPLOAD_ZONE>/<workspace_id>/<source_kind>/<pipeline>
-    #
-    # The all-zeros UUID below is not a placeholder — it is the real workspace
-    # id in local mode (`LOCAL_WORKSPACE_ID` == `Uuid::nil()`), which is the
-    # mode this example is written for, so it runs as shipped. In cloud each
-    # workspace has its own UUID and this segment has to be that one; the
-    # upload endpoint names both values when they disagree.
-    #
-    # The trailing segment is the PIPELINE, derived from this file's whole
-    # relative path with `__` for `/` — so `pipelines/ubereats.airway.yml` is
-    # `pipelines__ubereats`. The directory is included because two pipelines
-    # of the same name in different directories would otherwise share a zone.
-    base_path: s3://oxy-local-source-uploads/00000000-0000-0000-0000-000000000000/ubereats/pipelines__ubereats
+    # Declaring one is allowed only inside this workspace's zone (or a prefix
+    # the operator lists in `OXY_AIRWAY_AMBIENT_READ_PREFIXES`): the zone is read
+    # with the server's own credentials, so a run refuses a path outside it,
+    # and the upload endpoint refuses one that disagrees with where it writes.
+    # The all-zeros workspace id this example once declared was the retired
+    # `--local` workspace's, and no `just up` workspace has it.
 
     # Store scoping, matched per ROW — one report section can span stores this
     # tenancy does not own. Keyed on the store NAME, not the id: reports exist

@@ -26,7 +26,7 @@ use super::{ColumnHintsByResource, Finding, LiveColumn, PipelineCheck, PipelineI
 use crate::config::{AirwayPipelineSpec, DestinationSpec};
 use crate::extension::workspace_pipeline_state;
 use crate::placeholder::offline_source_connector;
-use crate::{Environment, ResourceInfo, SourceConnector};
+use crate::{Environment, ResourceInfo};
 
 /// One pipeline file a branch changed, as its two compiled definitions:
 /// `live_def` the promoted revision's (`None`: added), `branch_def` the
@@ -204,7 +204,9 @@ fn side(label: &str, definition: &Value, build: bool) -> Result<Side, String> {
 /// The connector a run of `spec` would build, with placeholder credentials,
 /// in production. A preview's Airway sample counts a source's resources with
 /// it too.
-pub fn offline_connector(spec: &AirwayPipelineSpec) -> Result<Box<dyn SourceConnector>, String> {
+pub fn offline_connector(
+    spec: &AirwayPipelineSpec,
+) -> Result<crate::placeholder::OfflineSource, String> {
     offline_source_connector(spec.source.clone(), Environment::Production)
         .map_err(|e| e.to_string())
 }

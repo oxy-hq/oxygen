@@ -722,8 +722,10 @@ impl PipelineTaskExecutor {
         // An uploadable source's landing zone is SERVER-owned, so a pipeline
         // that omits `base_path` gets the derived one here rather than making
         // an operator transcribe a bucket, a workspace uuid and a path slug by
-        // hand. A declared value is left alone: the source also reads zones
-        // nothing derives (`/data/ubereats`, a pre-existing bucket).
+        // hand. A declared value is left alone here: whether the server may read
+        // it with its own credentials (this workspace's zone, or an operator
+        // prefix such as `/data/ubereats`) is decided once `base_path_var` has
+        // resolved, by the worker's `agentic_airway::ambient_read` admission.
         self.fill_upload_zone(&mut spec, pipeline_ref)?;
         self.resolve_airway_source_secrets(&mut spec).await?;
         let airhouse_db = self.resolve_airway_destination(&mut spec).await?;

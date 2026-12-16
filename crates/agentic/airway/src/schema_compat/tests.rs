@@ -10,7 +10,6 @@ use airway::schema::{Column, Table};
 use airway::types::{ColumnHints, DataType, WriteDisposition};
 
 use super::*;
-use crate::placeholder::substitute_secret_vars;
 
 fn spec(yaml: &str) -> AirwayPipelineSpec {
     AirwayPipelineSpec::from_yaml_str(yaml).expect("fixture spec parses")
@@ -161,9 +160,7 @@ destination:
 /// Build a connector the way the analyze task will: substitute placeholders,
 /// build offline, read what it advertises.
 fn offline_resources(spec: &AirwayPipelineSpec) -> Vec<ResourceInfo> {
-    let mut source = spec.source.clone();
-    substitute_secret_vars(&mut source.config);
-    crate::build_source_connector(&source, None, Environment::Production)
+    crate::placeholder::offline_source_connector(spec.source.clone(), Environment::Production)
         .expect("connector builds offline")
         .resources()
 }

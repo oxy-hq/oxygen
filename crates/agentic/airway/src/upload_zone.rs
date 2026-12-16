@@ -235,12 +235,31 @@ pub fn pipeline_base_path(
     source_kind: &str,
     pipeline_slug: &str,
 ) -> String {
-    let tail = format!("{workspace_id}/{source_kind}/{pipeline_slug}");
+    format!(
+        "{}/{source_kind}/{pipeline_slug}",
+        zone_root_url(bucket, root, workspace_id)
+    )
+}
+
+/// Everything one workspace's reports live under: `s3://<bucket>[/<root>]/<ws>`.
+///
+/// The prefix every [`pipeline_base_path`] of that workspace extends, from the
+/// same arithmetic, so the zone the ambient-read guard
+/// ([`crate::ambient_read`]) admits and the zone uploads land in cannot drift.
+fn zone_root_url(bucket: &str, root: &str, workspace_id: Uuid) -> String {
     if root.is_empty() {
-        format!("s3://{bucket}/{tail}")
+        format!("s3://{bucket}/{workspace_id}")
     } else {
-        format!("s3://{bucket}/{root}/{tail}")
+        format!("s3://{bucket}/{root}/{workspace_id}")
     }
+}
+
+/// This workspace's whole upload zone, from the configured [`ZONE_VAR`]: the
+/// one place a source may read with the server's own credentials without an
+/// operator vouching for it ([`crate::ambient_read`]).
+pub fn workspace_zone_root(workspace_id: Uuid) -> Result<String, ZoneError> {
+    let (bucket, root) = zone_from_env()?;
+    Ok(zone_root_url(&bucket, &root, workspace_id))
 }
 
 /// A declared `base_path`, normalized — or `None` when it names nowhere.
@@ -313,6 +332,22 @@ mod tests {
         assert_eq!(
             pipeline_base_path(&bucket, &root, WS, "ubereats", "pipelines__ubereats"),
             "s3://oxy-dev-source-uploads/7067a766-a618-4aad-9104-46b24f35a47a/ubereats/pipelines__ubereats"
+        );
+    }
+
+    /// The workspace's zone root is the prefix of every base path derived for
+    /// it, with or without a root prefix: one arithmetic, so the zone the
+    /// ambient-read guard admits is the zone uploads land in.
+    #[test]
+    fn the_workspace_zone_root_prefixes_every_derived_base_path() {
+        for (bucket, root) in [("b", ""), ("b", "reports/eu")] {
+            let zone = zone_root_url(bucket, root, WS);
+            let derived = pipeline_base_path(bucket, root, WS, "ubereats", "p__ue");
+            assert_eq!(derived, format!("{zone}/ubereats/p__ue"));
+        }
+        assert_eq!(
+            zone_root_url("b", "", WS),
+            "s3://b/7067a766-a618-4aad-9104-46b24f35a47a"
         );
     }
 

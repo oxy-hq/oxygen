@@ -123,10 +123,16 @@ pub fn substitute_secret_vars(value: &mut serde_json::Value) {
 /// construction performs no I/O, so `access_token` is never called.
 ///
 /// The error is the factory's own; each caller words its wrapper.
+///
+/// Built without the ambient-read admission ([`crate::ambient_read`]): a
+/// staff preview must still evaluate a pipeline whose `base_path` a run would
+/// refuse, and a `base_path_var` is a placeholder here. That is safe only
+/// because the result is an [`OfflineSource`], which exposes what a connector
+/// *declares* and has no way to read.
 pub fn offline_source_connector(
     mut source: crate::SourceConfig,
     environment: crate::Environment,
-) -> Result<Box<dyn crate::SourceConnector>, crate::AirwayError> {
+) -> Result<OfflineSource, crate::AirwayError> {
     let read_only = source
         .config
         .get("access_token_var")
@@ -135,7 +141,38 @@ pub fn offline_source_connector(
     substitute_secret_vars(&mut source.config);
     let tokens = read_only
         .then(|| crate::QuickBooksTokens::ReadOnly(std::sync::Arc::new(PlaceholderAccessToken)));
-    crate::build_source_connector(&source, tokens, environment)
+    crate::source_factory::build_unadmitted(&source, tokens, environment).map(OfflineSource)
+}
+
+/// A connector built offline, reduced to what it declares.
+///
+/// Deliberately not a [`crate::SourceConnector`]: it was built with
+/// placeholder credentials and without the ambient-read admission, so handing
+/// out `extract` would let an offline caller read a `base_path` a run refuses
+/// (`/proc/self`, another tenant's zone) with the server's credentials.
+pub struct OfflineSource(Box<dyn crate::SourceConnector>);
+
+impl OfflineSource {
+    pub fn resources(&self) -> Vec<crate::ResourceInfo> {
+        self.0.resources()
+    }
+
+    pub fn contracts(&self) -> std::collections::HashMap<String, crate::SourceContract> {
+        self.0.contracts()
+    }
+
+    pub fn table_name_mappings(&self) -> std::collections::HashMap<String, String> {
+        self.0.table_name_mappings()
+    }
+
+    pub fn column_hints(
+        &self,
+    ) -> std::collections::HashMap<
+        String,
+        std::collections::HashMap<String, airway::types::ColumnHints>,
+    > {
+        self.0.column_hints()
+    }
 }
 
 #[cfg(test)]

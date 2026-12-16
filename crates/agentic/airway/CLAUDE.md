@@ -74,6 +74,18 @@ Migrator: `AirwayMigrator`, tracking table `seaql_migrations_airway`.
   factory; both halves are required, since airway resolves sandbox hosts from
   a process-wide global oxy does not install.
 
+- **A source reads with the server's credentials only inside its workspace's
+  zone.** `build_source_connector` takes an `AmbientReadScope` (required) and
+  refuses a `filesystem` / `ubereats` `base_path` that is local or an
+  object-store URL outside `<OXY_SOURCE_UPLOAD_ZONE>/<workspace>` and the
+  operator's `OXY_AIRWAY_AMBIENT_READ_PREFIXES` (`ambient_read`; installed by
+  `oxy-server` at boot). The worker builds the scope after the executor
+  resolved `base_path_var`. Offline builds (previews, schema checks) skip it
+  only because `placeholder::offline_source_connector` returns an
+  `OfflineSource` with no `extract`; never hand an unadmitted
+  `SourceConnector` out. A new kind whose config names a path the engine reads
+  ambiently goes in `AMBIENT_PATH_KINDS`.
+
 ## Testing
 
 - Unit tests: `cargo nextest run -p agentic-airway`

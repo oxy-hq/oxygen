@@ -24,7 +24,15 @@ use crate::harness::test_db;
 /// A worker under the default admission, `permissive` / `production`, so it
 /// drives the same admission path a normal run takes. A `memory` destination
 /// writes no lake, so nobody need hear of its writes.
+/// A worker whose runs may read this process's temp dir: a local `base_path`
+/// reads with the server's own credentials, so a run admits it only under an
+/// operator prefix, and this process vouches for its temp dir as
+/// `OXY_AIRWAY_AMBIENT_READ_PREFIXES` does in a deployment.
 fn memory_worker(db: &sea_orm::DatabaseConnection) -> AirwayWorker {
+    agentic_airway::ambient_read::install_extra_prefixes(&[std::env::temp_dir()
+        .display()
+        .to_string()])
+    .expect("the temp dir is a usable prefix");
     AirwayWorker::new(
         Arc::new(db.clone()),
         agentic_airway::AirwayAdmission::default(),

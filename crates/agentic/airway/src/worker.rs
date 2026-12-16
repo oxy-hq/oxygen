@@ -346,6 +346,22 @@ async fn drive(
     let _ = outcome_tx.send(outcome).await;
 }
 
+/// The run's source connector, admitted against what the run may read with the
+/// server's own credentials: its workspace's upload zone and the operator's
+/// prefixes, never a path the pipeline merely names (`crate::ambient_read`).
+/// Called after the executor resolved `base_path_var` into `base_path`, so the
+/// value admitted is the value read; every run and every preview sample
+/// passes here.
+fn run_source(
+    source: &crate::SourceConfig,
+    tokens: Option<crate::QuickBooksTokens>,
+    environment: airway::connector::Environment,
+    workspace_id: Uuid,
+) -> Result<Box<dyn airway::connector::SourceConnector>, AirwayError> {
+    let reads = crate::ambient_read::AmbientReadScope::for_workspace(workspace_id);
+    build_source_connector(source, tokens, environment, &reads)
+}
+
 /// Build the airway [`Pipeline`] from a spec and drive it to
 /// completion. Pure airway-side; the runtime bridge lives in
 /// [`AirwayWorker::execute`].
@@ -397,7 +413,7 @@ async fn run_pipeline(
     crate::deployment_config::install_once(db.as_ref()).await?;
 
     // ── Build pluggable parts ──────────────────────────────────────────────
-    let connector = build_source_connector(&spec.source, tokens, admission.environment)?;
+    let connector = run_source(&spec.source, tokens, admission.environment, workspace_id)?;
     // Read the **declared** contract map here, while the concrete connector is
     // still in hand, so the run's `pipeline_plan` can tell the operator how
     // each resource behaves. `contracts()`, not `contract_for()`: the latter

@@ -174,6 +174,13 @@ pub(super) fn executor_on(
 /// A directory holding three user rows, and a filesystem → memory pipeline
 /// named `name` over it.
 pub(super) fn users(name: &str) -> (tempfile::TempDir, String) {
+    // A local `base_path` reads with the server's own credentials, so a run
+    // admits it only under an operator prefix; this process vouches for its
+    // temp dir, as `OXY_AIRWAY_AMBIENT_READ_PREFIXES` does in a deployment.
+    agentic_airway::ambient_read::install_extra_prefixes(&[std::env::temp_dir()
+        .display()
+        .to_string()])
+    .expect("the temp dir is a usable prefix");
     let dir = tempfile::tempdir().expect("tempdir");
     let mut f = std::fs::File::create(dir.path().join("users.jsonl")).unwrap();
     for (id, who) in [(1, "Alice"), (2, "Bob"), (3, "Carol")] {
