@@ -7,14 +7,20 @@ build, a full run of the app, or a failed CI run. Not for a quick `cargo check`.
 ## Set up once
 
 ```bash
-brew install openclaw/tap/crabbox rsync awscli
-aws sso login --profile oxy-playground && export AWS_PROFILE=oxy-playground
-tailscale login --login-server https://headscale.ops.oxy.tech     # Linux: tailscale up --login-server ...
-scripts/crabbox/coordinator-login.sh                              # GitHub sign-in; up.sh refuses without it
+scripts/crabbox/setup.sh            # installs what is missing, opens each sign-in in your browser
+scripts/crabbox/setup.sh --check    # changes nothing; says what is missing (exit 1) or "Ready"
 ```
 
-- **AWS.** The profile is account `618867225814`, role `AdministratorAccess`, region `us-west-2`, start URL
-  `https://oxy-tech.awsapps.com/start`. Every command needs `AWS_PROFILE=oxy-playground`.
+It walks five steps: tools, private network, AWS, coordinator, `crabbox doctor`. Each step first checks
+it can reach what it needs (Homebrew, the network's control server, AWS, the coordinator), and the run
+stops at the first step that is still not right, saying what to do. Run it again until it says `Ready`,
+then put the `export AWS_PROFILE=...` line it prints in your shell's startup file. On Linux it installs
+nothing, and says what to install.
+
+- **AWS.** Account `618867225814`, role `AdministratorAccess`, region `us-west-2`, start URL
+  `https://oxy-tech.awsapps.com/start`. The script finds your profile for that account whatever you called
+  it (or takes `--profile <name>`), and writes one named `oxy-playground` only when you have none. Every
+  command needs `AWS_PROFILE` set to it.
 - **Private network (Tailscale).** Boxes are reached only there. Install the
   [Tailscale app](https://tailscale.com/download), 1.104.4 or newer, and sign in with your `oxy.tech`
   Google account.
@@ -34,7 +40,8 @@ detail this page leaves out.
 - "Bring this failed CI run to a box and reproduce it: `<run url>`."
 - "Stop my box."
 
-Claude cannot do the setup above for you: the logins need your browser.
+Claude runs `scripts/crabbox/setup.sh --check` first. It cannot do the sign-ins for you, because they need
+your browser: when one is missing, it asks you to run `scripts/crabbox/setup.sh` in your terminal.
 
 ## From claude.ai/code, with no laptop
 

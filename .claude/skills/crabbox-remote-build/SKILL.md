@@ -1,6 +1,6 @@
 ---
 name: crabbox-remote-build
-description: Use when a heavy Rust build or a full run of the Oxy app would tie up the laptop, several agents each need their own build machine, or a failed CI run has to be reproduced. Leases an EC2 Linux arm64 box with Crabbox (oxy-playground account), restores a build cache from S3, syncs the working tree, builds and runs the app there, and shows it on the laptop. Also says which of Crabbox's own commands work here and replaces Crabbox's generic published skill, which must not be installed in this repo. Triggers on "build on a remote box", "crabbox", "crabbox init", "crabbox skill", "offload the build", "run the app remotely", "I need a second build machine", "cargo build is hogging my laptop", "reproduce this CI failure", "crabbox usage", "box-hours per person". Not for a quick `cargo check`, and not for anything that needs a macOS binary.
+description: Use when a heavy Rust build or a full run of the Oxy app would tie up the laptop, several agents each need their own build machine, or a failed CI run has to be reproduced. Leases an EC2 Linux arm64 box with Crabbox (oxy-playground account), restores a build cache from S3, syncs the working tree, builds and runs the app there, and shows it on the laptop. Also says which of Crabbox's own commands work here and replaces Crabbox's generic published skill, which must not be installed in this repo. Triggers on "build on a remote box", "crabbox", "crabbox init", "crabbox skill", "offload the build", "run the app remotely", "I need a second build machine", "cargo build is hogging my laptop", "reproduce this CI failure", "crabbox usage", "box-hours per person", "set up crabbox", "crabbox setup", "crabbox not working on my laptop". Not for a quick `cargo check`, and not for anything that needs a macOS binary.
 ---
 
 # Build and run Oxy on a Crabbox box
@@ -21,23 +21,23 @@ On the box the app is started by `run-app.sh`, not `just up`: this is the remote
 
 ## Prerequisites
 
-The user does these once (`scripts/crabbox/README.md`, "Set up once"). Check them; do not do them for the user, because the logins need their browser.
+Before the first box of a session, run `scripts/crabbox/setup.sh --check`. It changes nothing and opens no browser, and checks, in order, that each of these can be reached and is set up: the tools (crabbox, rsync 3, AWS CLI v2, git, python3), the private network (Tailscale signed in to `tailnet.oxy.tech`), AWS, the coordinator, and `crabbox doctor`. It ends with `Ready` and `export AWS_PROFILE=<name>` (exit 0), or with `FAIL` and the step it stopped at (exit 1).
 
-1. `crabbox` and rsync 3 are installed (`brew install openclaw/tap/crabbox rsync`).
-2. `aws sso login --profile oxy-playground` has been run. Every command needs `AWS_PROFILE=oxy-playground`.
-3. `crabbox doctor` prints no `failed` line. It fails when the user config (`crabbox config path`) is not mode 0600.
-4. The laptop is on the private network: in `tailscale status` this device's name ends in `.tailnet.oxy.tech`. The `oxy-private-network` skill covers the network.
-5. The laptop is signed in to the coordinator: `crabbox whoami` prints `user=github:<id> org=oxy-hq`. If not, the user runs `scripts/crabbox/coordinator-login.sh` ("The coordinator").
-6. Only when `up.sh` asks for it: `cargo fetch` on the laptop. The box cannot fetch the private `oxy-hq` git dependencies, so they are copied from the laptop.
+- On `Ready`, use the profile it names: `export AWS_PROFILE=<name>` before every command below. It finds the profile by account (`618867225814`), so it may not be called `oxy-playground`. Never assume that name on a laptop.
+- On `FAIL` for something that needs no browser (a missing tool, an old crabbox, the config file's mode, the coordinator mode), run `scripts/crabbox/setup.sh` without `--check`: it fixes those itself. Then `--check` again.
+- On `FAIL` that needs the person (an AWS SSO, Tailscale or coordinator sign-in, or installing the Tailscale app: the output says "needs your browser" or "needs your password", with or without `--check`), ask the user to run `scripts/crabbox/setup.sh` in their own terminal. Do not run the sign-in commands it names yourself. Run `--check` again when they say it's done.
+- On "cannot reach ...", the laptop's network is the problem (internet, VPN, proxy). Tell the user which address. Do not work around it.
+
+One more prerequisite the script does not cover: only when `up.sh` asks for it, `cargo fetch` on the laptop. The box cannot fetch the private `oxy-hq` git dependencies, so they are copied from the laptop. The `oxy-private-network` skill covers the network.
 
 Settings are in `.crabbox.yaml`. Read its comments before changing it.
 
-**In a Claude Code cloud session** (`CLAUDE_CODE_REMOTE=true`, started from claude.ai/code or the Claude app), run `scripts/crabbox/cloud-session.sh` once before anything else. It stands in for prerequisites 1 to 5: it installs the tools, joins the private network as `tag:agent` through the session's proxy, writes the `oxy-playground` profile from the environment's narrow key, and checks the coordinator token. Then everything below works unchanged with `AWS_PROFILE=oxy-playground`. If it says the environment lacks variables, tell the user to run `scripts/crabbox/cloud-env.sh` on their laptop and paste what it copies into their environment's settings; never ask them to paste a key into the chat. The session builds what is committed: push work in progress to a branch before the VM can be reclaimed. The "laptop must stay awake" rule does not apply there.
+**In a Claude Code cloud session** (`CLAUDE_CODE_REMOTE=true`, started from claude.ai/code or the Claude app), run `scripts/crabbox/cloud-session.sh` once before anything else. It stands in for `setup.sh`, which refuses to run there: it installs the tools, joins the private network as `tag:agent` through the session's proxy, writes the `oxy-playground` profile from the environment's narrow key, and checks the coordinator token. Then everything below works unchanged with `AWS_PROFILE=oxy-playground`. If it says the environment lacks variables, tell the user to run `scripts/crabbox/cloud-env.sh` on their laptop and paste what it copies into their environment's settings; never ask them to paste a key into the chat. The session builds what is committed: push work in progress to a branch before the VM can be reclaimed. The "laptop must stay awake" rule does not apply there.
 
 ## Start a box
 
 ```bash
-export AWS_PROFILE=oxy-playground
+export AWS_PROFILE=<the profile setup.sh printed>   # oxy-playground for most people, not all
 scripts/crabbox/up.sh <slug>            # lease, restore the cache, sync, build, start the app
 scripts/crabbox/up.sh --no-app <slug>   # the same without building or starting anything: builds and tests only
 scripts/crabbox/up.sh --size large <slug>   # small | standard (default) | large; `up.sh --sizes` lists them

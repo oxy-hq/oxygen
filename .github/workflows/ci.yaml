@@ -1219,6 +1219,9 @@ jobs:
       - name: Crabbox up.sh arguments
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: bash scripts/crabbox/up-args.test.sh
+      - name: Crabbox laptop setup
+        if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
+        run: bash scripts/crabbox/setup.test.sh
       - name: Crabbox down.sh arguments
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: bash scripts/crabbox/down.test.sh
