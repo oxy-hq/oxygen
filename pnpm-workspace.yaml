@@ -13,18 +13,22 @@ overrides:
   # monaco-editor drags in dompurify <3.4.11, which has 13 moderate XSS
   # advisories (GHSA-v2wj-7wpq-c8vv et al). Pin the transitive dep past them.
   dompurify: '>=3.4.11'
-peerDependencyRules:
-  allowedVersions:
-    '@typescript-eslint/parser>typescript': '7'
-    '@typescript-eslint/eslint-plugin>typescript': '7'
-    '@typescript-eslint/utils>typescript': '7'
-    '@typescript-eslint/type-utils>typescript': '7'
-    '@typescript-eslint/project-service>typescript': '7'
-    '@typescript-eslint/tsconfig-utils>typescript': '7'
-    '@typescript-eslint/typescript-estree>typescript': '7'
-    vite-plugin-node-polyfills>vite: '8'
+  # typescript-eslint 8 declares `typescript: >=4.8.4 <6.1.0` as a peer, and
+  # this repo is on TypeScript 7. Widen the declared peer so it resolves to the
+  # 7 installed here. (Was `peerDependencyRules.allowedVersions`, which pnpm 12
+  # deprecates and pnpm 13 will not read.)
+  '@typescript-eslint/*>typescript:peer': '>=4.8.4 <6.1.0 || 7'
 allowBuilds:
   '@sentry/cli': false
   '@swc/core': false
   '@tailwindcss/oxide': false
   esbuild: false
+# pnpm 12 links the agent skills a direct dependency ships into the project's
+# agent skill directories (`.claude/skills` here) once someone approves them.
+# This repo's skills are its own, reviewed in PRs, so these are denied: pnpm
+# links none of them and stops offering them for approval.
+permissions:
+  tsdown:
+    skills: false
+  '@tanstack/react-table':
+    skills: false

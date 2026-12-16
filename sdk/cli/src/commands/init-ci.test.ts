@@ -274,15 +274,15 @@ describe("workflowYaml", () => {
   const setupNode = (job: Job) => job.steps.find((s) => s.uses === "actions/setup-node@v4");
 
   /**
-   * v4 does not support pnpm 11. With nothing in the repo to defer to, the
-   * workflow says pnpm 11 and a Node that runs it (pnpm 11 needs >= 22.13).
+   * v4 does not support pnpm 11 or 12. With nothing in the repo to defer to,
+   * the workflow says pnpm 12 and the Node the template asks for (>= 22.13).
    */
-  it("installs pnpm 11 with action-setup v6, on Node 26, when the repo pins neither", () => {
+  it("installs pnpm 12 with action-setup v6, on Node 26, when the repo pins neither", () => {
     for (const base of [OPTIONS, INLINE]) {
       const { build, publish } = jobs(base);
       const pnpm = build.steps.filter((s) => s.uses?.startsWith("pnpm/action-setup@"));
       expect(pnpm.map((s) => s.uses)).toEqual(["pnpm/action-setup@v6"]);
-      expect(pnpm[0]?.with).toEqual({ version: 11 });
+      expect(pnpm[0]?.with).toEqual({ version: 12 });
       // pnpm before setup-node, as in the template: setup-node may shell out to it.
       expect(build.steps.indexOf(pnpm[0] as Step)).toBeLessThan(
         build.steps.indexOf(setupNode(build) as Step)
@@ -317,7 +317,7 @@ describe("workflowYaml", () => {
     });
     const unpinned = jobs({ ...OPTIONS, nodeVersionFile: true }).build;
     expect(unpinned.steps.find((s) => s.uses === "pnpm/action-setup@v6")?.with).toEqual({
-      version: 11
+      version: 12
     });
   });
 
@@ -333,10 +333,10 @@ describe("workflowYaml", () => {
     };
     expect(pkg.packageManager.split("@")[1]?.split(".")[0]).toBe(DEFAULT_PNPM_MAJOR);
     expect(readFileSync(join(template, ".nvmrc"), "utf8").trim()).toBe(DEFAULT_NODE_VERSION);
-    // pnpm 11.22.0 declares `engines.node: >=22.13`; the template says the same.
+    // The template asks for Node >= 22.13 (pnpm 11's floor; pnpm 12 is a native
+    // binary and asks for less), and the default Node must meet it.
     expect(pkg.engines.node).toBe(">=22.13");
-    // setup-node resolves a bare major to its newest release, and every 22.x
-    // from 22.13 on runs pnpm 11; Node 20 does not.
+    // setup-node resolves a bare major to its newest release.
     expect(Number(DEFAULT_NODE_VERSION)).toBeGreaterThanOrEqual(22);
   });
 });
@@ -376,7 +376,7 @@ describe("packageJsonPinsPnpm", () => {
 
 /**
  * init-ci runs in repos it did not scaffold. One still on pnpm 10 conventions
- * — no pin, `onlyBuiltDependencies` — gets a workflow running pnpm 11, which
+ * — no pin, `onlyBuiltDependencies` — gets a workflow running pnpm 12, which
  * ignores that key and fails the install: said when the file is written.
  */
 describe("pnpmWarnings", () => {
@@ -403,13 +403,13 @@ describe("pnpmWarnings", () => {
     repoWith({ private: true }, NEW_WAY);
     const [only, ...rest] = pnpmWarnings(dir);
     expect(rest).toEqual([]);
-    expect(only?.warning).toBe("package.json pins no pnpm, so the workflow installs pnpm 11");
+    expect(only?.warning).toBe("package.json pins no pnpm, so the workflow installs pnpm 12");
     expect(only?.hint).toContain("corepack use pnpm@<version>");
   });
 
-  it("warns about onlyBuiltDependencies wherever the build runs pnpm 11", () => {
-    const ignored = /onlyBuiltDependencies`, which pnpm 11 ignores/;
-    // Unpinned (pnpm 11 by default), pinned to 11, or a pin too loose to rule 11 out.
+  it("warns about onlyBuiltDependencies wherever the build runs pnpm 11 or later", () => {
+    const ignored = /onlyBuiltDependencies`, which pnpm 11 and later ignore/;
+    // Unpinned (pnpm 12 by default), pinned to 11, or a pin too loose to rule 11 out.
     expect(repoWith({}, OLD_WAY)).toEqual([expect.any(String), expect.stringMatching(ignored)]);
     for (const pin of [
       { packageManager: "pnpm@11.22.0" },
@@ -422,7 +422,7 @@ describe("pnpmWarnings", () => {
 
   it("leaves a repo pinned to pnpm 10, or already on allowBuilds, alone", () => {
     expect(repoWith({ packageManager: "pnpm@10.33.0" }, OLD_WAY)).toEqual([]);
-    // Both keys: allowBuilds is the one pnpm 11 reads, so the repo has moved.
+    // Both keys: allowBuilds is the one pnpm 11 and later read, so the repo has moved.
     expect(repoWith({ packageManager: "pnpm@11.22.0" }, `${OLD_WAY}${NEW_WAY}`)).toEqual([]);
     // An unreadable workspace file is not evidence of the old key.
     expect(repoWith({ packageManager: "pnpm@11.22.0" }, "{ not: [yaml")).toEqual([]);
@@ -603,17 +603,17 @@ describe("oxyc init-ci, through the binary", () => {
     const pnpmStep = (job: Job) => job.steps.find((s) => s.uses === "pnpm/action-setup@v6");
     const nodeStep = (job: Job) => job.steps.find((s) => s.uses === "actions/setup-node@v4");
 
-    // Nothing pinned, and build scripts approved the pnpm 10 way: pnpm 11 and
+    // Nothing pinned, and build scripts approved the pnpm 10 way: pnpm 12 and
     // the default Node — and the command says what that will do to the build.
     writeFileSync(join(repo, "pnpm-workspace.yaml"), "onlyBuiltDependencies:\n  - esbuild\n");
     const unpinned = run(appDir, ["--no-register"]);
     expect(unpinned.status, unpinned.stderr).toBe(0);
-    expect(pnpmStep(build())?.with).toEqual({ version: 11 });
+    expect(pnpmStep(build())?.with).toEqual({ version: 12 });
     expect(nodeStep(build())?.with).toEqual({ "node-version": 26 });
     expect(unpinned.stderr).toContain(
-      "package.json pins no pnpm, so the workflow installs pnpm 11"
+      "package.json pins no pnpm, so the workflow installs pnpm 12"
     );
-    expect(unpinned.stderr).toContain("which pnpm 11 ignores");
+    expect(unpinned.stderr).toContain("which pnpm 11 and later ignore");
 
     // Pinned at the root, as the template pins it: no `version:`, and .nvmrc.
     writeFileSync(

@@ -52,7 +52,7 @@ jobs:
           fetch-depth: 0
 
       # Node before the search kit, so its global `ast-grep` lands on this Node's PATH.
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           run_install: false
           package_json_file: scripts/review/package.json

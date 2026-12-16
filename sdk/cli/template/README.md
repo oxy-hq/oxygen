@@ -498,20 +498,20 @@ should.
 ## Node and pnpm
 
 Node **26** (`.nvmrc`), matching the customer-apps monorepo this build config
-is derived from. Anything from **22.13** up works (`engines.node`): that is the
-floor pnpm 11 itself requires, so a Node below it cannot run pnpm here at all.
+is derived from. Anything from **22.13** up works (`engines.node`), the floor
+this template supports.
 Use **pnpm**, never npm or yarn — there is no `package-lock.json` here and
 there should not be one.
 
 pnpm is **pinned**, not just floored: `packageManager` in `package.json` names
-pnpm 11.22.0, and that one line decides the pnpm everywhere. `corepack enable
+pnpm 12.29.0, and that one line decides the pnpm everywhere. `corepack enable
 pnpm` installs exactly it; a pnpm 10 already on your PATH switches itself to
 it; CI's `pnpm/action-setup` installs it — which is why the workflow carries
 no `version:` of its own: the action refuses to run with two. To move to
 another pnpm, change that line (`corepack use pnpm@<version>`).
 
 Dependencies' install scripts are approved in `pnpm-workspace.yaml`, in the
-`allowBuilds` map. pnpm 11 **fails the install** (`ERR_PNPM_IGNORED_BUILDS`)
+`allowBuilds` map. pnpm 11 and later **fail the install** (`ERR_PNPM_IGNORED_BUILDS`)
 on a dependency with a build script the map does not decide, so the first
 install after adding such a dependency stops until somebody sets it to `true`
 (run the script) or `false` (skip it) there and commits that. A repo that

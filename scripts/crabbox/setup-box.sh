@@ -5,7 +5,7 @@
 # Versions are the ones the repo pins at origin/main (e4580e0a4, 2026-11-29):
 #   rust 1.100.0        <- rust-toolchain.toml
 #   node 26             <- .node-version (CI: actions/setup-node node-version: 26)
-#   pnpm 11.22.0        <- package.json "packageManager" (via corepack)
+#   pnpm 12.29.0        <- package.json "packageManager" (via corepack)
 #   python 3.14 pinned in .python-version, but scripts only need python3 (CI uses the OS one)
 #   mold 2.42.0         <- .github/actions/setup-mold/action.yaml (optional, best effort)
 #   nextest 0.9.148     <- .github/workflows/ci.yaml env NEXTEST_VERSION (the just test recipes need it)
@@ -24,7 +24,7 @@ set -euo pipefail
 
 RUST_VERSION=1.100.0
 NODE_MAJOR=26
-PNPM_VERSION=11.22.0
+PNPM_VERSION=12.29.0
 MOLD_VERSION=2.42.0
 NEXTEST_VERSION=0.9.148
 MOLD_SHA256_AARCH64=3c9a0a3624aac8a2007569ae50c33b3129a0f0ae8bcc974aeee2f8939d295190

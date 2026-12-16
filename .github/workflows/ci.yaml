@@ -580,7 +580,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           run_install: false
       - name: Install Node.js
@@ -1425,11 +1425,11 @@ jobs:
         working-directory: customer-apps/examples/platform-canary
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           run_install: false
           # The canary's own `packageManager`: it is its own workspace, and
-          # its lockfile is the one pnpm 11 wrote.
+          # its lockfile is the one pnpm 12 wrote.
           package_json_file: customer-apps/examples/platform-canary/package.json
       - name: Install Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v6
@@ -1656,7 +1656,7 @@ jobs:
       # the binary serve 404 on `/`, failing every browser flow -- so the
       # web-app is built before cargo, here and in cargo-test-archive.
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6.0.9
+        uses: pnpm/action-setup@v6.1.1
         with:
           run_install: false
       - name: Setup Node.js
@@ -1900,7 +1900,7 @@ jobs:
       # the same dist bytes through the crates/server/dist symlink, and an empty
       # web-app/dist serves 404 on `/`. Build the web-app before cargo.
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6.0.9
+        uses: pnpm/action-setup@v6.1.1
         with:
           run_install: false
       - name: Setup Node.js

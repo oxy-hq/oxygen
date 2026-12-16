@@ -117,7 +117,7 @@ for n in pnpm pnpx yarn yarnpkg; do
   if [ "${STUB_PNPM_BROKEN:-}" = 1 ]; then
     ln -s "$S/gone/$n.js" "$B/$n"
   else
-    printf '#!%s\necho 11.22.0\n' "$BASH" >"$B/$n"
+    printf '#!%s\necho 12.29.0\n' "$BASH" >"$B/$n"
     chmod +x "$B/$n"
   fi
 done
@@ -158,7 +158,7 @@ done; echo "$found"; }
 
 scenario fresh
 check "fresh box: succeeds" 0 "$(background)"
-check "fresh box: ends on the versions" "Versions: rustc 1.100.0 | node v26.0.0 | pnpm 11.22.0" "$(tail -n 1 "$S/out")"
+check "fresh box: ends on the versions" "Versions: rustc 1.100.0 | node v26.0.0 | pnpm 12.29.0" "$(tail -n 1 "$S/out")"
 
 scenario mirror_down
 check "NodeSource fails every time: the script fails" 1 "$(background STUB_NODESOURCE_FAILS=99)"
@@ -178,7 +178,7 @@ half_installed
 check "half-installed box: succeeds in one pass" 0 "$(background)"
 check "half-installed box: no dangling shim left" "" "$(dangling)"
 check "half-installed box: ends on Node 26 and pnpm" \
-  "Versions: rustc 1.100.0 | node v26.0.0 | pnpm 11.22.0" "$(tail -n 1 "$S/out")"
+  "Versions: rustc 1.100.0 | node v26.0.0 | pnpm 12.29.0" "$(tail -n 1 "$S/out")"
 
 scenario live_links
 healthy

@@ -198,7 +198,7 @@ jobs:
           ref: ${{ needs.determine-build-type.outputs.is_stable == 'true' &&
             needs.determine-build-type.outputs.version || github.sha }}
 
-      - uses: pnpm/action-setup@v6.0.9
+      - uses: pnpm/action-setup@v6.1.1
         with:
           run_install: false
 
@@ -408,7 +408,7 @@ jobs:
           ref: ${{ needs.determine-build-type.outputs.is_stable == 'true' &&
             needs.determine-build-type.outputs.version || github.sha }}
 
-      - uses: pnpm/action-setup@v6.0.9
+      - uses: pnpm/action-setup@v6.1.1
         with:
           run_install: false
 

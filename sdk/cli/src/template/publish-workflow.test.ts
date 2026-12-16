@@ -111,7 +111,7 @@ describe("the scaffold's publish workflow", () => {
    * package.json's `packageManager` pins and throws "Multiple versions of pnpm
    * specified" on a `version:` input that differs from it, so the workflow
    * carries none and the template's package.json carries the pin — the same
-   * one this repo builds with. v4 does not support pnpm 11.
+   * one this repo builds with. v4 does not support pnpm 11 or 12.
    */
   it("installs the pnpm package.json pins, and names no version of its own", () => {
     const pnpm = build.steps.filter((s) => s.uses?.startsWith("pnpm/action-setup@"));
@@ -125,12 +125,12 @@ describe("the scaffold's publish workflow", () => {
       };
     const template = readPackage(resolve(PACKAGE_ROOT, "template", "package.json"));
     const repo = readPackage(resolve(PACKAGE_ROOT, "..", "..", "package.json"));
-    expect(template.packageManager).toMatch(/^pnpm@11\.\d+\.\d+\+sha512\.[0-9a-f]+$/);
+    expect(template.packageManager).toMatch(/^pnpm@12\.\d+\.\d+\+sha512\.[0-9a-f]+$/);
     expect(
       template.packageManager,
       "bump template/package.json's packageManager along with the repo root's"
     ).toBe(repo.packageManager);
-    // pnpm 11 needs Node >= 22.13, and .nvmrc is what both jobs install.
+    // The template asks for Node >= 22.13, and .nvmrc is what both jobs install.
     expect(template.engines).toEqual({ node: ">=22.13", pnpm: ">=11" });
     const nvmrc = readFileSync(resolve(PACKAGE_ROOT, "template", ".nvmrc"), "utf8").trim();
     expect(Number(nvmrc)).toBeGreaterThanOrEqual(22);

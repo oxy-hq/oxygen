@@ -282,11 +282,12 @@ jobs:
       # pnpm BEFORE setup-node: setup-node's `cache: pnpm` shells out to
       # `pnpm store path`, so it fails if pnpm is not already installed.
       #
-      # v6, the first major that supports pnpm 11; v4 does not. And NO
+      # v6 (6.1.0 is the first release that supports pnpm 12; the `v6` tag
+      # is past it); v4 supports neither 11 nor 12. And NO
       # `version:` input, on purpose: the action installs the pnpm that
       # package.json's `packageManager` pins, and it fails this step
       # ("Multiple versions of pnpm specified") when a `version:` differs from
-      # that pin — `11` against `11.22.0` included. A package.json with no pin
+      # that pin — `12` against `12.29.0` included. A package.json with no pin
       # fails here too ("No pnpm version is specified"); the fix is the
       # template's `packageManager` line, which `oxyc update` shows in its
       # package.json diff, not a `version:` in this managed file.
@@ -300,8 +301,8 @@ jobs:
         with:
           # .nvmrc is the single source of truth (26, what the customer-apps
           # monorepo pins), so read the file rather than restating a number
-          # here. Whatever it says must be >= 22.13: that is the Node pnpm 11
-          # requires, and package.json's `engines.node` says so too.
+          # here. Whatever it says must be >= 22.13, the floor package.json's
+          # `engines.node` states.
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml

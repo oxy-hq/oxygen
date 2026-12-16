@@ -12,7 +12,7 @@ packages:
   - "apps/*"
   - "apps/*/*"
 
-# Which dependencies may run their install/postinstall scripts. pnpm 11 runs
+# Which dependencies may run their install/postinstall scripts. pnpm 11+ runs
 # none it has not been told about, and FAILS the install
 # (`ERR_PNPM_IGNORED_BUILDS`) on any dependency with a build script this map
 # does not decide. These three are what the real app bundles need: esbuild and
@@ -24,17 +24,17 @@ packages:
 #
 # The key is `allowBuilds`. pnpm 11 removed `onlyBuiltDependencies`, the list
 # this file used to carry, and ignores it without a word: with esbuild listed
-# there, pnpm 11.22.0 still fails an app's install on `Ignored build scripts:
+# there, pnpm 11.22.0 and later still fail an app's install on `Ignored build scripts:
 # esbuild@0.28.2`. pnpm 10.33 reads `allowBuilds` too, though it rarely gets
-# the chance: package.json pins pnpm 11.22.0 (`packageManager`), and a pnpm 10
+# the chance: package.json pins pnpm 12.29.0 (`packageManager`), and a pnpm 10
 # switches itself to that version before installing anything.
 allowBuilds:
   esbuild: true
   sharp: true
   unrs-resolver: true
 
-# pnpm 11 lays `node_modules` out for a new store version, so its first install
-# over a tree pnpm 10 wrote has to delete the tree and recreate it — and it
+# pnpm 11 and later lay `node_modules` out for a new store version, so the first
+# install over a tree pnpm 10 wrote has to delete the tree and recreate it — and it
 # asks first. With no terminal to ask on — an agent or a script running
 # `pnpm install`, or `oxyc publish`, which runs one — it aborts instead, with
 # `ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY`. Nothing is lost by not asking:

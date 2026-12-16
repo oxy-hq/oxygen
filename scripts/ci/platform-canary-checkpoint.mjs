@@ -397,8 +397,9 @@ function stageCanary(work, tarballs) {
   // The committed lockfile pins the npm packages; overriding them means the
   // lockfile must be updated, which a CI install (frozen by default) refuses
   // with ERR_PNPM_LOCKFILE_CONFIG_MISMATCH. `frozenLockfile: false` here is the
-  // one form pnpm 11 honours under CI: an `.npmrc` `frozen-lockfile=false` and
-  // `npm_config_frozen_lockfile=false` are both ignored (tested), and this
+  // one form pnpm 11 honours under CI (12 honours it too): an `.npmrc`
+  // `frozen-lockfile=false` and `npm_config_frozen_lockfile=false` are both
+  // ignored (tested on 11), and this
   // keeps the manifest's own `pnpm install` as the install step.
   writeFileSync(
     join(app, "pnpm-workspace.yaml"),

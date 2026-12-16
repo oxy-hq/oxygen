@@ -212,7 +212,7 @@ function provePlantFails(appDir) {
 //    which breaks every scaffold's install until someone publishes.
 // ---------------------------------------------------------------------------
 log("== range check: template @oxy-hq/* pins vs. this repo's versions ==");
-/** `pnpm@11.22.0+sha512…` -> `pnpm@11.22.0`. The hash is an integrity suffix,
+/** `pnpm@12.29.0+sha512…` -> `pnpm@12.29.0`. The hash is an integrity suffix,
  *  and `corepack use pnpm@x` — the natural way to bump — writes it on whichever
  *  manifest it touches, so both sides have to be normalised or a routine bump
  *  reports as drift. */

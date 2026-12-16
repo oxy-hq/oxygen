@@ -436,7 +436,7 @@ jobs:
           TAR_SHA256: ${{ needs.deps.outputs.tar_sha256 }}
         run: scripts/ci/codehealth-unpack-deps.sh
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: ${{ !inputs.dry_run && steps.pick.outputs.proceed == 'true' && steps.pick.outputs.rust != 'true' }}
         with:
           run_install: false
@@ -683,7 +683,7 @@ jobs:
           TAR_SHA256: ${{ needs.deps.outputs.tar_sha256 }}
         run: scripts/ci/codehealth-unpack-deps.sh
 
-      - uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: needs.propose.outputs.rust != 'true'
         with:
           run_install: false
