@@ -86,4 +86,20 @@ PATH="$work/empty" wait_for_stale_name foo >"$work/out" 2>&1 || rc=$?
 check "tailscale missing: succeeds" 0 "$rc"
 check "tailscale missing: no waiting message" 0 "$(grep -c waiting "$work/out" || true)"
 
+
+# cloud_route_leased (lib.sh): in a cloud session, the suffixed slug Crabbox leases under gets its route
+# from the `provisioning` line, before the bootstrap wait dials it; the asked-for slug is not routed again.
+cloud_route_box() { echo "routed $1" >>"$work/routes"; }
+lease_output=$'leasing m9gd.2xlarge in subnet-1
+provisioning provider=aws lease=cbx_1 slug=foo-a804 class=beast region=ap-southeast-1
+provisioned lease=cbx_1 server=i-1 type=m9gd.2xlarge
+leased cbx_1 slug=foo-a804 provider=aws server=i-1 type=m9gd.2xlarge'
+: >"$work/routes"
+out=$(printf '%s\n' "$lease_output" | cloud_route_leased foo)
+check "cloud_route_leased passes the lease output through" "$lease_output" "$out"
+check "cloud_route_leased routes the suffixed slug once" "routed foo-a804" "$(cat "$work/routes")"
+: >"$work/routes"
+printf '%s\n' "${lease_output//foo-a804/foo}" | cloud_route_leased foo >/dev/null
+check "cloud_route_leased leaves the asked-for slug to up.sh" "" "$(cat "$work/routes")"
+
 if [ "$fails" = 0 ]; then echo "all passed"; else echo "$fails failed"; exit 1; fi

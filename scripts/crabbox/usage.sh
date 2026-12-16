@@ -17,7 +17,9 @@
 # WHERE EACH NUMBER COMES FROM. A box removes itself by shutting down (idle, ttl or max life), and that
 # leaves no TerminateInstances event, so its end has to be found another way. Per box:
 #   start  its RunInstances event (CloudTrail keeps 90 days). The event also names who leased it, even
-#          for a box from before up.sh tagged crabbox:owner, so the owner is always read from there.
+#          for a box from before up.sh tagged crabbox:owner, so the owner is read from there. Except a
+#          box leased from a Claude Code cloud session: those share the crabbox-cloud-agent key, so the
+#          owner is the box's crabbox:owner tag, cloud/<email> (self-reported; see cloud_owner).
 #   end    exact:    still running (counted to now); terminated recently enough that describe-instances
 #                    still shows it, with the time in its StateTransitionReason (about an hour); or a
 #                    TerminateInstances/StopInstances event (down.sh, crabbox stop).
@@ -146,8 +148,9 @@ TRANSITION = re.compile(r"\((\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) GMT\)")
 
 
 def visible(region):
-    """What describe-instances still shows of the Crabbox boxes: {instance id: (state, end or None)}."""
-    out = {}
+    """What describe-instances still shows of the Crabbox boxes: {instance id: (state, end or None)},
+    and {instance id: its crabbox:owner tag}."""
+    out, owners = {}, {}
     data = aws("ec2", "describe-instances", "--region", region, "--filters", "Name=tag:crabbox,Values=true")
     for r in data.get("Reservations", []):
         for i in r.get("Instances", []):
@@ -155,7 +158,30 @@ def visible(region):
             m = TRANSITION.search(i.get("StateTransitionReason") or "")
             end = dt.datetime.strptime(m.group(1), "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC).timestamp() if m else None
             out[i["InstanceId"]] = (state, end)
-    return out
+            for t in i.get("Tags") or []:
+                if t.get("Key") == "crabbox:owner" and t.get("Value"):
+                    owners[i["InstanceId"]] = t["Value"]
+    return out, owners
+
+
+CLOUD_AGENT = "crabbox-cloud-agent"
+
+
+def cloud_owner(box, owners):
+    """Who a box leased from a Claude Code cloud session belongs to. Every such session leases with the
+    shared crabbox-cloud-agent key (cloud-session.sh), so the RunInstances event names no person; up.sh
+    tags the box crabbox:owner=cloud/<email> right after the lease, from CRABBOX_OWNER in the person's own
+    cloud environment (lib.sh, tag_box_owner). AWS did not check that name, which the cloud/ prefix says.
+    From describe-instances while AWS shows the box, else from that CreateTags event, in its first hour.
+    A box with neither stays under crabbox-cloud-agent."""
+    if box["id"] in owners:
+        return owners[box["id"]]
+    for e in lookup(box["region"], "ResourceName", box["id"], box["start"], box["start"] + 3600):
+        if e.get("eventName") == "CreateTags" and not e.get("errorCode"):
+            o = tags_of(e).get("crabbox:owner", "")
+            if o:
+                return o
+    return box["owner"]
 
 
 def stops(region, start, end):
@@ -256,8 +282,10 @@ def main():
         found = launches(region, since - LOOKBACK, until)
         if not found:
             continue
-        vis, stopped = visible(region), stops(region, since - LOOKBACK, now)
+        (vis, owners), stopped = visible(region), stops(region, since - LOOKBACK, now)
         for box in found.values():
+            if box["owner"] == CLOUD_AGENT:
+                box["owner"] = cloud_owner(box, owners)
             resolve_end(box, vis, stopped, now)
             box["hours"] = hours(box["start"], box["end"], since, until)
             box["low_hours"] = hours(box["start"], box["low"], since, until)

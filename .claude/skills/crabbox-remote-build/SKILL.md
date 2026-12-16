@@ -32,6 +32,8 @@ The user does these once (`scripts/crabbox/README.md`, "Set up once"). Check the
 
 Settings are in `.crabbox.yaml`. Read its comments before changing it.
 
+**In a Claude Code cloud session** (`CLAUDE_CODE_REMOTE=true`, started from claude.ai/code or the Claude app), run `scripts/crabbox/cloud-session.sh` once before anything else. It stands in for prerequisites 1 to 5: it installs the tools, joins the private network as `tag:agent` through the session's proxy, writes the `oxy-playground` profile from the environment's narrow key, and checks the coordinator token. Then everything below works unchanged with `AWS_PROFILE=oxy-playground`. If it says the environment lacks variables, tell the user to run `scripts/crabbox/cloud-env.sh` on their laptop and paste what it copies into their environment's settings; never ask them to paste a key into the chat. The session builds what is committed: push work in progress to a branch before the VM can be reclaimed. The "laptop must stay awake" rule does not apply there.
+
 ## Start a box
 
 ```bash
@@ -142,7 +144,7 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 - A box removes itself 60 minutes after the last `crabbox` command against it, 2 hours after a command that was cut off, and after 24 hours whatever happens (25 at the most).
 - The account's budget is $350 a month, which leaves about 90 box-hours at the m9gd.2xlarge rate and about 60 at the c9gd.4xlarge rate. It emails; it stops nothing.
 - `up.sh` tags each box it leases with `crabbox:owner` (the leaser's AWS identity, `tay@oxy.tech`) and `crabbox:slug`, from the laptop. Crabbox cannot add EC2 tags itself, and the box gets no credential to do it. A box leased before 2026-12-04, or by a bare `crabbox warmup`, has no owner tag; its `RunInstances` event in CloudTrail still names the leaser.
-- Who used how much: `just crabbox-usage` (today) or `just crabbox-usage --since month --boxes`, read-only (`scripts/crabbox/usage.sh`). A box that removed itself leaves no `TerminateInstances` event, so its end is the last expiry Crabbox set, marked `estimate`; the `low` column counts it only to its last CloudTrail event. Cost Explorer shows $0 here because the bill goes to the payer account. `crabbox usage` needs the optional coordinator, so it misses everyone not signed in to it.
+- Who used how much: `just crabbox-usage` (today) or `just crabbox-usage --since month --boxes`, read-only (`scripts/crabbox/usage.sh`). A box that removed itself leaves no `TerminateInstances` event, so its end is the last expiry Crabbox set, marked `estimate`; the `low` column counts it only to its last CloudTrail event. Cost Explorer shows $0 here because the bill goes to the payer account. `crabbox usage` needs the optional coordinator, so it misses everyone not signed in to it. A box leased from a cloud session shows as `cloud/<email>`, from its owner tag: the shared `crabbox-cloud-agent` key names no person.
 
 ## One box for all your worktrees (`rjust`)
 

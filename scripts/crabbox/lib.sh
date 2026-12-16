@@ -5,6 +5,23 @@
 # 2026-12-03: 28 ms to a box there against 213 ms to one in Oregon, and one `crabbox run` took 13 s
 # against 36 s.
 CRABBOX_REGION=ap-southeast-1
+
+# A Claude Code cloud session's environment brings AWS credentials of its own, which win over the
+# oxy-playground profile that cloud-session.sh writes from the agent key: every AWS call then failed with
+# AuthFailure (2026-12-16). The scripts here need only that profile. Nothing on a laptop.
+if [ "${CLAUDE_CODE_REMOTE:-}" = true ] || [ "${CRABBOX_CLOUD_SESSION_FORCE:-}" = 1 ]; then
+  unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_SECURITY_TOKEN
+  export AWS_PROFILE=oxy-playground
+  # A value pasted into the environment's settings can carry a CR, spaces or quotes. cloud-session.sh
+  # cleans only its own copies; these two are read again here (tag_box_owner) and by Crabbox. Neither a
+  # token nor an email has a space or a quote of its own.
+  for v in CRABBOX_COORDINATOR_TOKEN CRABBOX_OWNER; do
+    [ -n "${!v:-}" ] || continue
+    printf -v "$v" '%s' "$(printf '%s' "${!v}" | tr -d "\r\n\t \"'")"
+    export "${v?}"
+  done
+  unset v
+fi
 # Where the build cache bucket and the private-network key are. They stayed in Oregon: CI writes the cache
 # from runners in the US, and a box in Singapore downloads it in parallel byte ranges, which makes the
 # distance cost seconds (prepare-workdir.sh).
@@ -138,7 +155,9 @@ require_room_for_person() {
 # owner_from_arn <arn>: who an AWS caller is, as CloudTrail names them. The session name of an assumed
 # role (an SSO login: arn:...:assumed-role/AWSReservedSSO_.../tay@oxy.tech -> tay@oxy.tech), the user name
 # of an IAM user, else the whole ARN. scripts/crabbox/usage.sh reads the owner of a box from its
-# RunInstances event the same way, so a tagged box and an untagged one count under the same name.
+# RunInstances event the same way, so a tagged box and an untagged one count under the same name. The
+# exception is a box leased from a cloud session, whose identity is the shared crabbox-cloud-agent:
+# usage.sh counts it under its cloud/<email> tag (tag_box_owner).
 owner_from_arn() {
   case $1 in
     arn:aws:sts::*:assumed-role/*/* | arn:aws:iam::*:user/*) printf '%s\n' "${1##*/}" ;;
@@ -158,6 +177,9 @@ tag_box_owner() {
   local slug=$1 arn owner ids
   arn=$(aws sts get-caller-identity --query Arn --output text) || return 1
   owner=$(owner_from_arn "$arn")
+  # A cloud session leases with the shared crabbox-cloud-agent key (cloud-session.sh), so the AWS
+  # identity names no person; CRABBOX_OWNER, from the person's own cloud environment, does.
+  if [ "$owner" = crabbox-cloud-agent ] && [ -n "${CRABBOX_OWNER:-}" ]; then owner="cloud/$CRABBOX_OWNER"; fi
   ids=$(aws ec2 describe-instances --region "$CRABBOX_REGION" \
     --filters Name=tag:crabbox,Values=true "Name=tag:slug,Values=$slug" Name=instance-state-name,Values=pending,running \
     --query 'Reservations[].Instances[].InstanceId' --output text) || return 1
@@ -180,6 +202,34 @@ CRABBOX_TAILNET_DOMAIN=tailnet.oxy.tech
 # device that joins with it gets only tag:crabbox, which the policy lets open no connection, and which
 # members reach on 22, 2222 and 3000 only. Rotate it if a box may have run something hostile.
 CRABBOX_TAILNET_KEY_PARAM=/oxy-playground/tailscale/crabbox-authkey
+
+# cloud_route_box <slug>: in a Claude Code cloud session, make crabbox-<slug> reachable. The session's
+# Tailscale runs in userspace, with no route to the box and no MagicDNS, and Crabbox dials the box
+# directly while it boots (cloud-session.sh, "route"). Nothing on a laptop.
+cloud_route_box() {
+  [ "${CLAUDE_CODE_REMOTE:-}" = true ] || [ "${CRABBOX_CLOUD_SESSION_FORCE:-}" = 1 ] || return 0
+  "$(dirname "${BASH_SOURCE[0]}")/cloud-session.sh" route "$1"
+}
+
+# cloud_route_leased <slug>: copies Crabbox's lease output through, and in a cloud session routes each
+# other slug it names as soon as it names it. Crabbox leases under a suffixed slug (<slug>-a804, up.sh)
+# when the name is still held, and its `provisioning` line names it before the bootstrap wait dials the
+# box by that name, which up.sh's first cloud_route_box did not route.
+cloud_route_leased() {
+  local line s routed=" $1 "
+  while IFS= read -r line; do
+    printf '%s\n' "$line"
+    case $line in
+      provisioning\ *\ slug=* | leased\ *\ slug=*)
+        s=${line#* slug=}
+        s=${s%% *}
+        case $routed in *" $s "*) continue ;; esac
+        routed="$routed$s "
+        cloud_route_box "$s" || echo "NOTE: could not route crabbox-$s through the private network"
+        ;;
+    esac
+  done
+}
 
 # Exit unless this laptop is signed in to the company's private network: every command after the lease
 # reaches the box there.

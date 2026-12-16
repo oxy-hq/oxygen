@@ -99,6 +99,7 @@ box_answers() { [ -x "$state/ssh" ] && [ -f "$state/dest" ] && box_ssh -o Connec
 
 resolve_ssh() {
   local printed
+  cloud_route_box "$(box_id)"
   # --reclaim moves the claim from the worktree that ran up.sh to the claim checkout, once per box.
   # crabbox prints every word quoted: 'ssh' '-i' '<key>' ... 'crabbox@<ip>'. Our -o options go
   # first, so they win over its own.

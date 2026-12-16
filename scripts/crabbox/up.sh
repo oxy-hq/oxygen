@@ -69,6 +69,7 @@ cd "$(git rev-parse --show-toplevel)"
 [ -n "${CRABBOX_SERVER_TYPES:-}" ] || require_size "${CRABBOX_SIZE:-$CRABBOX_DEFAULT_SIZE}"
 keep_laptop_awake
 require_private_network
+cloud_route_box "$slug"
 
 stop_cmd="AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh $slug"
 log=$(mktemp "${TMPDIR:-/tmp}/crabbox-up.XXXXXX")
@@ -144,7 +145,7 @@ else
   # The key and the control server go to this one command only. Crabbox puts the key in the box's user data,
   # and the box joins as crabbox-<slug> with tag:crabbox.
   ts_key=$(crabbox_tailnet_key) || { echo "could not read the private-network key $CRABBOX_TAILNET_KEY_PARAM from SSM" >&2; exit 1; }
-  CRABBOX_TAILSCALE_AUTH_KEY=$ts_key TS_CONTROL_URL=$CRABBOX_CONTROL_URL step warmup lease_box "$slug" 2>&1 | tee "$log"
+  CRABBOX_TAILSCALE_AUTH_KEY=$ts_key TS_CONTROL_URL=$CRABBOX_CONTROL_URL step warmup lease_box "$slug" 2>&1 | cloud_route_leased "$slug" | tee "$log"
   unset ts_key
   # Crabbox leases under a suffixed slug (<slug>-a804) when the name is still held by an earlier lease,
   # for example a box that has stopped answering. Every later step must use the slug it leased.

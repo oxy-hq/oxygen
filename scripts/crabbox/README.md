@@ -36,6 +36,23 @@ detail this page leaves out.
 
 Claude cannot do the setup above for you: the logins need your browser.
 
+## From claude.ai/code, with no laptop
+
+A Claude Code cloud session (claude.ai/code, or the Code tab of the Claude app) leases and drives boxes the
+same way, so you can ask from a browser or a phone and close the laptop. Once, after "Set up once":
+
+```bash
+AWS_PROFILE=oxy-playground scripts/crabbox/cloud-env.sh   # copies 6 variables to the clipboard, prints none
+```
+
+Paste them into claude.ai/code → your environment's settings → Environment variables. Use an environment of
+your own: it holds your coordinator token, and anyone who can use an environment can read its variables.
+Network access: Full. Then ask as above in a cloud session on this repo; Claude runs
+`scripts/crabbox/cloud-session.sh` first, which joins the private network as `tag:agent` (boxes only) and
+leases with a key that can touch only what Crabbox creates. Your boxes count toward your four.
+
+The cloud session builds what is committed and pushed: it has no copy of your laptop's uncommitted work.
+
 ## By hand
 
 Pick a slug that is yours alone, for example `<name>-<branch>`. One slug is one box.

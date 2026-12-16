@@ -98,12 +98,13 @@ def iso(h): return at(h).strftime("%Y-%m-%dT%H:%M:%SZ")
 def epoch(h): return str(int(at(h).timestamp()))
 def user(name): return {"type": "AssumedRole", "arn": f"arn:aws:sts::1:assumed-role/AWSReservedSSO_Admin/{name}"}
 def wrap(events): return {"Events": [{"CloudTrailEvent": json.dumps(e)} for e in events]}
-def run(iid, h, who, type_, slug, max_ttl=14400, crabbox=True, error=None):
+def agent(): return {"type": "IAMUser", "arn": "arn:aws:iam::1:user/crabbox-cloud-agent"}
+def run(iid, h, who, type_, slug, max_ttl=14400, crabbox=True, error=None, ident=None):
     tags = [{"key": "slug", "value": slug}, {"key": "created_at", "value": epoch(h)},
             {"key": "max_ttl_secs", "value": str(max_ttl)}, {"key": "expires_at", "value": epoch(h + 1)}]
     if crabbox:
         tags.append({"key": "crabbox", "value": "true"})
-    e = {"eventName": "RunInstances", "eventTime": iso(h), "userIdentity": user(who),
+    e = {"eventName": "RunInstances", "eventTime": iso(h), "userIdentity": ident or user(who),
          "requestParameters": {"instanceType": type_,
                                "tagSpecificationSet": {"items": [{"resourceType": "instance", "tags": tags}]}}}
     if error:
@@ -118,10 +119,10 @@ def touch(iid, h, expires_h):
     return {"eventName": "CreateTags", "eventTime": iso(h),
             "requestParameters": {"resourcesSet": {"items": [{"resourceId": iid}]},
                                   "tagSet": {"items": [{"key": "expires_at", "value": epoch(expires_h)}]}}}
-def owner_tag(iid, h):  # up.sh's own tag: no expires_at, so it says nothing about the end
+def owner_tag(iid, h, owner="bob@oxy.tech"):  # up.sh's own tag: no expires_at, so it says nothing about the end
     return {"eventName": "CreateTags", "eventTime": iso(h),
             "requestParameters": {"resourcesSet": {"items": [{"resourceId": iid}]},
-                                  "tagSet": {"items": [{"key": "crabbox:owner", "value": "bob@oxy.tech"}]}}}
+                                  "tagSet": {"items": [{"key": "crabbox:owner", "value": owner}]}}}
 def write(region, name, data):
     os.makedirs(f"{fx}/{region}", exist_ok=True)
     with open(f"{fx}/{region}/{name}", "w") as f:
@@ -138,15 +139,22 @@ write(sg, "event-RunInstances.json", wrap([  # newest first, as CloudTrail retur
     run("i-d", 1, "bob@oxy.tech", "c9gd.4xlarge", "bob-idle"),               # removed itself at 3:30
     run("i-e", -2, "alice@oxy.tech", "c9gd.4xlarge", "alice-overnight"),     # 22:00 yesterday, down at 2
     run("i-old", -30, "alice@oxy.tech", "c9gd.4xlarge", "alice-ancient"),    # ended before the window
+    run("i-k", 11, "", "c9gd.4xlarge", "carol-cloud", ident=agent()),        # cloud session, running: 1 h
+    run("i-m", 7, "", "c9gd.4xlarge", "carol-cloud-2", ident=agent()),       # cloud session, downed at 8
+    run("i-n", 9, "", "c9gd.4xlarge", "nobody-cloud", ident=agent()),        # cloud session, never tagged
 ]))
-write(sg, "event-TerminateInstances.json", wrap([term("i-c", 6), term("i-e", 2), term("i-old", -27)]))
+write(sg, "event-TerminateInstances.json", wrap([term("i-c", 6), term("i-e", 2), term("i-old", -27),
+                                                 term("i-m", 8), term("i-n", 9.5)]))
 write(sg, "describe.json", {"Reservations": [{"Instances": [
     {"InstanceId": "i-a", "State": {"Name": "running"}, "StateTransitionReason": ""},
+    {"InstanceId": "i-k", "State": {"Name": "running"}, "StateTransitionReason": "",
+     "Tags": [{"Key": "crabbox:owner", "Value": "cloud/carol@oxy.tech"}]},
     {"InstanceId": "i-b", "State": {"Name": "terminated"},
      "StateTransitionReason": "User initiated (2026-12-04 09:30:00 GMT)"},
 ]}]})
 write(sg, "resource-i-d.json", wrap([touch("i-d", 2.5, 3.5), touch("i-d", 2, 3), owner_tag("i-d", 1)]))
 write(sg, "resource-i-h.json", wrap([owner_tag("i-h", 6.6), touch("i-h", 6.5, 9)]))
+write(sg, "resource-i-m.json", wrap([touch("i-m", 7.5, 8.5), owner_tag("i-m", 7.05, "cloud/carol@oxy.tech")]))
 write(us, "event-RunInstances.json", wrap([run("i-u", 4, "bob@oxy.tech", "m9gd.2xlarge", "bob-oregon")]))
 write(us, "event-TerminateInstances.json", wrap([term("i-u", 5, "bob@oxy.tech")]))
 PY
@@ -175,7 +183,11 @@ check "the old region is read too, and an unknown price shows ?" \
   '1 1.00 0.00 1.00 ? ?' "$(row bob@oxy.tech m9gd.2xlarge us-west-2)"
 check "per-owner total marks an unpriced part" '4.50 $3.50+?' \
   "$(awk '$1 == "bob@oxy.tech" && $2 == "all" { print $3, $4 }' <<<"$out")"
-check "the total" '7 11.00 3.50 9.60 $10.00+?' "$(awk '$1 == "TOTAL" { print $2, $3, $4, $5, $6 }' <<<"$out")"
+check "a cloud-session box counts under its owner tag: from describe-instances, else its CreateTags event" \
+  '2 2.00 0.00 2.00 1.000 $2.00' "$(row cloud/carol@oxy.tech c9gd.4xlarge ap-southeast-1)"
+check "... and one never tagged stays under the shared key" \
+  '1 0.50 0.00 0.50 1.000 $0.50' "$(row crabbox-cloud-agent c9gd.4xlarge ap-southeast-1)"
+check "the total" '10 13.50 3.50 12.10 $12.50+?' "$(awk '$1 == "TOTAL" { print $2, $3, $4, $5, $6 }' <<<"$out")"
 
 empty=$(CRABBOX_USAGE_NOW=$now "$here/usage.sh" --since 2026-11-01 --until 2026-11-02)
 check "a window with no box says so" "No Crabbox box ran in this window." "$(tail -1 <<<"$empty")"
