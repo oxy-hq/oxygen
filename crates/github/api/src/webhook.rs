@@ -21,6 +21,15 @@
 //! A verified push to a workspace's default branch always queues a commit
 //! compile; the `compile_reconcile` gate it once shared with the periodic check
 //! is retired.
+//!
+//! **A redelivered push is a no-op.** Each delivery carries an
+//! `X-GitHub-Delivery` GUID, and a redelivery the original's. A push is acted
+//! on once per id ([`crate::deliveries`], which says why the compile dedupe is
+//! not enough), and a repeat answers `200` with nothing done. A push whose
+//! handling fails gives its id back, so "Redeliver" retries it. A delivery with
+//! no usable id, or one whose id cannot be recorded, is still acted on, with a
+//! warning: refusing it would lose the push. `ping` and the ignored events act
+//! on nothing, so they record nothing.
 
 use axum::body::Bytes;
 use axum::extract::State;
@@ -31,6 +40,8 @@ use sha2::Sha256;
 
 use oxy_compile::CompileHost;
 use oxy_compile::push::PushEvent;
+
+use crate::deliveries;
 
 /// The App's webhook secret, as set in the GitHub App's settings.
 const SECRET_ENV: &str = "GITHUB_WEBHOOK_SECRET";
@@ -57,12 +68,21 @@ pub async fn github_webhook(
         .unwrap_or_default();
     match event {
         "ping" => (StatusCode::OK, "pong".to_string()),
-        "push" => handle_push(&compile, &body).await,
+        "push" => {
+            let delivery = headers
+                .get("x-github-delivery")
+                .and_then(|v| v.to_str().ok());
+            handle_push(&compile, &body, deliveries::delivery_id(delivery)).await
+        }
         other => (StatusCode::ACCEPTED, format!("ignored: {other} events")),
     }
 }
 
-async fn handle_push(compile: &CompileHost, body: &[u8]) -> (StatusCode, String) {
+async fn handle_push(
+    compile: &CompileHost,
+    body: &[u8],
+    delivery: Option<&str>,
+) -> (StatusCode, String) {
     let push: PushEvent = match serde_json::from_slice(body) {
         Ok(push) => push,
         Err(e) => {
@@ -83,6 +103,38 @@ async fn handle_push(compile: &CompileHost, body: &[u8]) -> (StatusCode, String)
             );
         }
     };
+    let claimed = match delivery {
+        Some(id) => match deliveries::claim(&db, id, "push", chrono::Utc::now()).await {
+            Ok(true) => Some(id),
+            Ok(false) => {
+                tracing::info!(
+                    target: "compile_reconcile",
+                    delivery = %id,
+                    repository = %push.repository.full_name,
+                    "github push redelivered; already handled"
+                );
+                return (
+                    StatusCode::OK,
+                    format!("delivery {id} was already handled; nothing done"),
+                );
+            }
+            Err(e) => {
+                tracing::warn!(
+                    error = %e, delivery = %id,
+                    "github push: could not record the delivery id; handling it anyway"
+                );
+                None
+            }
+        },
+        None => {
+            tracing::warn!(
+                repository = %push.repository.full_name,
+                "github push carries no usable X-GitHub-Delivery id; a redelivery of it \
+                 will be handled again"
+            );
+            None
+        }
+    };
     match compile.commands().handle_push(&db, &push).await {
         Ok(handled) => {
             tracing::info!(
@@ -96,6 +148,15 @@ async fn handle_push(compile: &CompileHost, body: &[u8]) -> (StatusCode, String)
         }
         Err(e) => {
             tracing::error!(error = %e, "github push could not be handled");
+            // Give the id back, so a redelivery of this push is acted on.
+            if let Some(id) = claimed
+                && let Err(e) = deliveries::release(&db, id).await
+            {
+                tracing::warn!(
+                    error = %e, delivery = %id,
+                    "github push: could not release the delivery id of a failed push"
+                );
+            }
             // GitHub does not redeliver on its own; a 500 shows the failure
             // under "Recent deliveries", and the periodic check covers it.
             (

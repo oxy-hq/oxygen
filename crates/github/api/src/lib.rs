@@ -31,6 +31,7 @@ use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 pub mod account;
 pub mod attach;
 pub mod callback;
+pub mod deliveries;
 pub mod installations;
 pub mod namespaces;
 pub mod state;

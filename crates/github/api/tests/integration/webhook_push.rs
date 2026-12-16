@@ -50,13 +50,28 @@ fn configure(secret: Option<&str>) {
     }
 }
 
-/// Deliver `body` to the route as GitHub would, signed with `secret`.
+/// Deliver `body` to the route as GitHub would, signed with `secret`, as a
+/// fresh delivery.
 async fn deliver(event: &str, body: &Value, secret: Option<&str>) -> (StatusCode, String) {
+    let id = Uuid::new_v4().to_string();
+    deliver_as(event, body, secret, Some(&id)).await
+}
+
+/// [`deliver`] with the `X-GitHub-Delivery` id given (none when `None`), as a
+/// redelivery carries the original's.
+async fn deliver_as(
+    event: &str,
+    body: &Value,
+    secret: Option<&str>,
+    delivery: Option<&str>,
+) -> (StatusCode, String) {
     let raw = serde_json::to_vec(body).unwrap();
     let mut request = Request::post(PATH_TO_ROUTE)
         .header("content-type", "application/json")
-        .header("x-github-event", event)
-        .header("x-github-delivery", Uuid::new_v4().to_string());
+        .header("x-github-event", event);
+    if let Some(delivery) = delivery {
+        request = request.header("x-github-delivery", delivery);
+    }
     if let Some(secret) = secret {
         let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
         mac.update(&raw);
@@ -216,4 +231,82 @@ async fn without_a_configured_secret_the_route_does_not_exist() {
     configure(Some(""));
     let (status, _) = deliver("push", &main_push(), Some("")).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+/// End every queued compile without a revision, as a compile that was
+/// cancelled does: the head is neither served nor ready and nothing is in
+/// flight, so the compile dedupe would queue the same push again. That is the
+/// window where only the delivery id stops a redelivery.
+async fn end_compiles_without_a_revision(db: &DatabaseConnection) {
+    db.execute_raw(Statement::from_string(
+        DatabaseBackend::Postgres,
+        "UPDATE agentic_task_queue SET queue_status = 'cancelled', updated_at = now() \
+         WHERE spec->>'type' = 'compile'",
+    ))
+    .await
+    .expect("end the compiles");
+}
+
+const QUEUED_ONE: &str = "1 workspace(s) match; 1 handed to the compile queue";
+
+/// The same delivery id twice is one effect; a different id is a second. The
+/// first compile is ended without a revision before each repeat, so the
+/// compile dedupe would let the push through: the 200 and the unchanged queue
+/// are the delivery id's doing.
+#[tokio::test]
+async fn a_redelivered_push_is_a_no_op_and_a_new_delivery_is_not() {
+    let db = test_db_with(Schema::All).await;
+    configure(Some(SECRET));
+    let ws = seed_matching_workspace(&db).await;
+    let body = main_push();
+    let first = Uuid::new_v4().to_string();
+
+    assert_eq!(
+        deliver_as("push", &body, Some(SECRET), Some(&first)).await,
+        (StatusCode::ACCEPTED, QUEUED_ONE.to_string())
+    );
+    end_compiles_without_a_revision(&db).await;
+
+    // GitHub's "Redeliver": the same id, the same body.
+    assert_eq!(
+        deliver_as("push", &body, Some(SECRET), Some(&first)).await,
+        (
+            StatusCode::OK,
+            format!("delivery {first} was already handled; nothing done")
+        )
+    );
+    assert_eq!(compile_tasks(&db).await, vec![ws.to_string()]);
+
+    // A different delivery of the same push is acted on.
+    assert_eq!(
+        deliver("push", &body, Some(SECRET)).await,
+        (StatusCode::ACCEPTED, QUEUED_ONE.to_string())
+    );
+    assert_eq!(
+        compile_tasks(&db).await,
+        vec![ws.to_string(), ws.to_string()]
+    );
+}
+
+/// A push with no delivery id is still acted on, every time: it cannot be told
+/// from a new push, and refusing it would lose one.
+#[tokio::test]
+async fn a_push_without_a_delivery_id_is_still_handled() {
+    let db = test_db_with(Schema::All).await;
+    configure(Some(SECRET));
+    let ws = seed_matching_workspace(&db).await;
+    let body = main_push();
+
+    for expected in [1, 2] {
+        assert_eq!(
+            deliver_as("push", &body, Some(SECRET), None).await,
+            (StatusCode::ACCEPTED, QUEUED_ONE.to_string())
+        );
+        assert_eq!(compile_tasks(&db).await.len(), expected);
+        end_compiles_without_a_revision(&db).await;
+    }
+    assert_eq!(
+        compile_tasks(&db).await,
+        vec![ws.to_string(), ws.to_string()]
+    );
 }

@@ -568,6 +568,13 @@ const TABLES: &[(&str, Placement)] = &[
     ("git_namespaces", Control("git provider installs")),
     ("github_accounts", Control("user GitHub OAuth")),
     (
+        "github_webhook_deliveries",
+        Control(
+            "the GitHub webhook's delivery ids it acted on, so a redelivered push is a no-op: \
+             a GUID, the event name and a timestamp, pruned after 7 days, no repository content",
+        ),
+    ),
+    (
         "home_user_preferences",
         Control(
             "a person's own choices about Oxy's home: which widget copies they hid and whether Today shows; no org content",
