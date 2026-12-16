@@ -4267,7 +4267,7 @@ async fn jwt_auth_rejects_expired_token() {
         .await
         .unwrap()
         .unwrap();
-    let secret = oxy_cameras::secrets::open(&device.device_secret).unwrap();
+    let secret = oxy_cameras::secrets::open(device.device_id, &device.device_secret).unwrap();
 
     let expired_exp = chrono::Utc::now().timestamp() - 600;
     let jwt = oxy_cameras::auth::jwt::sign(device_id, &secret, expired_exp);

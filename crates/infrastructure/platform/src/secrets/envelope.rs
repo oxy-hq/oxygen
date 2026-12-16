@@ -55,6 +55,12 @@ pub fn seal_bound_with_key(
     Ok(out)
 }
 
+/// [`seal_bound_with_key`] under the platform master key: what
+/// [`crate::ProcessPlatformDb`] seals a bound value with.
+pub fn seal_bound(plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+    seal_bound_with_key(&get_encryption_key(), plaintext, aad)
+}
+
 /// Open a blob produced by [`seal`].
 pub fn open(blob: &[u8]) -> Result<Vec<u8>, OxyError> {
     open_with_key(&get_encryption_key(), blob)
@@ -63,6 +69,11 @@ pub fn open(blob: &[u8]) -> Result<Vec<u8>, OxyError> {
 /// [`open`] with a key the caller already holds.
 pub fn open_with_key(key: &[u8; 32], blob: &[u8]) -> Result<Vec<u8>, OxyError> {
     open_bound_with_key(key, blob, b"")
+}
+
+/// [`open_bound_with_key`] under the platform master key.
+pub fn open_bound(blob: &[u8], aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+    open_bound_with_key(&get_encryption_key(), blob, aad)
 }
 
 /// Open a blob [`seal_bound_with_key`] produced with the same `aad`.

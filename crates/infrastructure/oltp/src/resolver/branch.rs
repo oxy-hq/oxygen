@@ -19,6 +19,7 @@ use crate::OltpBranch;
 use crate::entity::branches::{self as oltp_branches, BranchStatus};
 use crate::entity::roles::{self as oltp_roles, Entity as OltpRoles};
 use crate::entity::tenants::{self as oltp_tenants, TenantStatus};
+use crate::envelope::Binding;
 use crate::provisioner::BranchSite;
 use crate::schema::{self, GrantLevel, WriterRef};
 
@@ -99,8 +100,15 @@ pub(crate) async fn resolve_branch_writer_in_schema(
             org_id,
             writer: writer.to_string(),
         })?;
-    let password =
-        branch_password(db, &tenant, &row, &role, &production.password_ciphertext).await?;
+    let production_at = Binding::oltp_role(production.tenant_row_id, &production.role_name);
+    let password = branch_password(
+        db,
+        &tenant,
+        &row,
+        &role,
+        (&production_at, &production.password_ciphertext),
+    )
+    .await?;
 
     let (host, port) = split_host_port(&row.host);
     let base = format!(
@@ -136,7 +144,8 @@ pub async fn resolve_branch_analyst_connection_for_org(
         .analyst_password_ciphertext
         .as_ref()
         .ok_or(ResolveError::NoAnalystCredential(org_id))?;
-    let password = branch_password(db, &tenant, &row, &role, production).await?;
+    let production_at = Binding::oltp_tenant_analyst(tenant.id);
+    let password = branch_password(db, &tenant, &row, &role, (&production_at, production)).await?;
 
     let (host, port) = split_host_port(&row.host);
     Ok(Some(AnalystConnection {
@@ -186,15 +195,18 @@ pub(crate) async fn resolve_branch_owner(
     };
     // The branch's own sealed owner password where it has one (Neon); the
     // tenant's where the branch shares the tenant's roles (a local cluster).
-    let sealed = match &row.owner_password_ciphertext {
-        Some(sealed) => sealed,
-        None if schema::shares_role_namespace(&tenant.provider) => tenant
-            .owner_password_ciphertext
-            .as_ref()
-            .ok_or(ResolveError::BranchOwnerCredentialMissing(org_id, branch))?,
+    let (at, sealed) = match &row.owner_password_ciphertext {
+        Some(sealed) => (Binding::oltp_branch_owner(row.id), sealed),
+        None if schema::shares_role_namespace(&tenant.provider) => (
+            Binding::oltp_tenant_owner(tenant.id),
+            tenant
+                .owner_password_ciphertext
+                .as_ref()
+                .ok_or(ResolveError::BranchOwnerCredentialMissing(org_id, branch))?,
+        ),
         None => return Err(ResolveError::BranchOwnerCredentialMissing(org_id, branch)),
     };
-    let password = open(sealed)?;
+    let password = open(&at, sealed)?;
     Ok(Some(BranchOwner {
         dsn: crate::provisioner::branch_dsn(
             &tenant.provider,
@@ -258,27 +270,27 @@ async fn active_branch(
 ///
 /// Its own sealed row where the branch has its own copy of the role (Neon).
 /// Production's where the provider shares one role namespace across databases
-/// (`LocalProvider`): there the role IS production's, and so is its password.
+/// (`LocalProvider`): there the role IS production's, and so is its password,
+/// opened as the production row it is stored in.
 async fn branch_password(
     db: &DatabaseConnection,
     tenant: &oltp_tenants::Model,
     row: &oltp_branches::Model,
     role: &str,
-    production_sealed: &[u8],
+    (production_at, production_sealed): (&Binding, &[u8]),
 ) -> Result<String, ResolveError> {
     if schema::shares_role_namespace(&tenant.provider) {
-        return open(production_sealed);
+        return open(production_at, production_sealed);
     }
-    let sealed = BranchSite::of_org_branch(row)
-        .roles
-        .password_of(db, role)
-        .await?
-        .ok_or_else(|| ResolveError::BranchCredentialMissing {
+    let roles = BranchSite::of_org_branch(row).roles;
+    let sealed = roles.password_of(db, role).await?.ok_or_else(|| {
+        ResolveError::BranchCredentialMissing {
             org_id: tenant.org_id,
             branch: row.kind,
             role: role.to_string(),
-        })?;
-    open(&sealed)
+        }
+    })?;
+    open(&roles.binding(role), &sealed)
 }
 
 #[cfg(test)]

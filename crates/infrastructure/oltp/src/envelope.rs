@@ -3,16 +3,23 @@
 //! `oxy-platform` itself. `oxy-server` installs `oxy_platform::ProcessPlatformDb`
 //! at boot; a test binary or example that seals or opens one installs it too.
 //!
+//! Every credential names the row it is stored in, a [`Binding`]: sealed bound
+//! (review gap G16), it opens only as that row's. Which framing is written
+//! waits on [`entity::platform_db::binding::WRITE_BOUND`]; both are read, so a
+//! password sealed by an older image, or by this one before the switch, still
+//! opens. The framing and the rollout are `entity::platform_db::binding`'s.
+//!
 //! The error is the platform's, unchanged, so each caller's message reads as it
 //! did when this called `oxy_platform::secrets::envelope`.
 
-use ::entity::platform_db::{InstalledPlatformDb, PlatformDb};
+use ::entity::platform_db::InstalledPlatformDb;
+pub(crate) use ::entity::platform_db::binding::Binding;
 use oxy_shared::errors::OxyError;
 
-pub(crate) fn seal(plaintext: &[u8]) -> Result<Vec<u8>, OxyError> {
-    PlatformDb::seal(&InstalledPlatformDb::<OxyError>::default(), plaintext)
+pub(crate) fn seal(at: &Binding, plaintext: &[u8]) -> Result<Vec<u8>, OxyError> {
+    ::entity::platform_db::binding::seal(&InstalledPlatformDb::<OxyError>::default(), at, plaintext)
 }
 
-pub(crate) fn open(sealed: &[u8]) -> Result<Vec<u8>, OxyError> {
-    PlatformDb::open(&InstalledPlatformDb::<OxyError>::default(), sealed)
+pub(crate) fn open(at: &Binding, sealed: &[u8]) -> Result<Vec<u8>, OxyError> {
+    ::entity::platform_db::binding::open(&InstalledPlatformDb::<OxyError>::default(), at, sealed)
 }

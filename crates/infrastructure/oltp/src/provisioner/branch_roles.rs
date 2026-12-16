@@ -52,7 +52,8 @@ impl OltpProvisioner {
             batch.push(crate::roles::grant_connect_sql(&role)?);
             self.sql.execute_batch(&owner_dsn, &batch).await?;
 
-            site.roles.insert(&self.db, &role, seal(&password)?).await?;
+            let sealed = seal(&site.roles.binding(&role), &password)?;
+            site.roles.insert(&self.db, &role, sealed).await?;
             info!(branch = %site.label, role = %role, "minted OLTP branch credential");
         }
         Ok(())
@@ -277,7 +278,7 @@ impl OltpProvisioner {
         site: &BranchSite,
     ) -> Result<String, ProvisionerError> {
         let password = match &site.owner_password_ciphertext {
-            Some(sealed) => open(sealed)?,
+            Some(sealed) => open(&site.owner_binding(), sealed)?,
             None if schema::shares_role_namespace(&tenant.provider) => {
                 self.owner_password(tenant, tenant.org_id)?
             }

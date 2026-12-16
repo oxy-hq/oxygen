@@ -215,14 +215,15 @@ async fn verify_jwt(db: &DatabaseConnection, raw: &str) -> Result<AuthOutcome, S
         .ok_or(StatusCode::UNAUTHORIZED)?;
 
     let now = chrono::Utc::now().timestamp();
-    let device_secret = crate::secrets::open(&device.device_secret).map_err(|e| {
-        tracing::error!(
-            device_id = %device_id,
-            error = %e,
-            "edge-auth: failed to open sealed device_secret"
-        );
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+    let device_secret =
+        crate::secrets::open(device.device_id, &device.device_secret).map_err(|e| {
+            tracing::error!(
+                device_id = %device_id,
+                error = %e,
+                "edge-auth: failed to open sealed device_secret"
+            );
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
     let verified = jwt::verify(raw, &device_secret, now).map_err(|e| {
         tracing::info!(
             device_id = %device_id,

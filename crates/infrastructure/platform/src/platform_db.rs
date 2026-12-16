@@ -43,4 +43,98 @@ impl PlatformDb for ProcessPlatformDb {
     fn open(&self, sealed: &[u8]) -> Result<Vec<u8>, OxyError> {
         crate::secrets::envelope::open(sealed)
     }
+
+    fn seal_bound(&self, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+        crate::secrets::envelope::seal_bound(plaintext, aad)
+    }
+
+    fn open_bound(&self, sealed: &[u8], aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+        crate::secrets::envelope::open_bound(sealed, aad)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use entity::platform_db::binding::{self, Binding};
+    use entity::platform_db::{ConnectFuture, PlatformDb};
+    use oxy_shared::errors::OxyError;
+    use uuid::Uuid;
+
+    use crate::secrets::envelope;
+
+    /// [`super::ProcessPlatformDb`]'s envelope under a key of the test's own,
+    /// so the kernel's binding runs over the real cipher without touching the
+    /// process key.
+    struct KeyedEnvelope([u8; 32]);
+
+    impl PlatformDb for KeyedEnvelope {
+        type Error = OxyError;
+
+        fn connect(&self) -> ConnectFuture<'_, OxyError> {
+            Box::pin(async { Err(OxyError::DBError("no database (test)".into())) })
+        }
+
+        fn master_key_text_for_signing(&self) -> Option<String> {
+            None
+        }
+
+        fn seal(&self, plaintext: &[u8]) -> Result<Vec<u8>, OxyError> {
+            envelope::seal_with_key(&self.0, plaintext)
+        }
+
+        fn open(&self, sealed: &[u8]) -> Result<Vec<u8>, OxyError> {
+            envelope::open_with_key(&self.0, sealed)
+        }
+
+        fn seal_bound(&self, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+            envelope::seal_bound_with_key(&self.0, plaintext, aad)
+        }
+
+        fn open_bound(&self, sealed: &[u8], aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+            envelope::open_bound_with_key(&self.0, sealed, aad)
+        }
+    }
+
+    /// Over AES-GCM, a bound Airhouse bearer or OLTP password opens only as
+    /// its own row and column, and never as unbound: the tag is what tells the
+    /// two framings of a bare envelope apart (`entity::platform_db::binding`).
+    #[test]
+    fn a_bound_envelope_opens_only_as_its_own_row_over_the_real_cipher() {
+        let port = KeyedEnvelope([4u8; 32]);
+        let (tenant, other) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let at = Binding::oltp_role(tenant, "oxy_app_shop_rw");
+        let sealed = binding::seal_as(true, &port, &at, b"pw").unwrap();
+        assert_eq!(binding::open(&port, &at, &sealed).unwrap(), b"pw");
+        assert!(port.open(&sealed).is_err(), "a bound value is not unbound");
+        for elsewhere in [
+            Binding::oltp_role(other, "oxy_app_shop_rw"),
+            Binding::oltp_role(tenant, "oxy_app_other_rw"),
+            Binding::oltp_branch_role(tenant, "oxy_app_shop_rw"),
+            Binding::airhouse_bearer(tenant),
+        ] {
+            assert!(
+                binding::open(&port, &elsewhere, &sealed).is_err(),
+                "{elsewhere:?}"
+            );
+        }
+        // Under another key it opens as nothing.
+        let wrong = KeyedEnvelope([5u8; 32]);
+        assert!(binding::open(&wrong, &at, &sealed).is_err());
+    }
+
+    /// The bytes every row holds today, an unbound envelope, still open as
+    /// any row's, and this release still writes them.
+    #[test]
+    fn an_unbound_envelope_still_opens_and_is_still_written() {
+        let port = KeyedEnvelope([4u8; 32]);
+        let stored = envelope::seal_with_key(&port.0, b"bearer").unwrap();
+        for at in [
+            Binding::airhouse_bearer(Uuid::from_u128(9)),
+            Binding::oltp_tenant_owner(Uuid::from_u128(10)),
+        ] {
+            assert_eq!(binding::open(&port, &at, &stored).unwrap(), b"bearer");
+        }
+        let written = binding::seal(&port, &Binding::airhouse_bearer(Uuid::nil()), b"b").unwrap();
+        assert_eq!(port.open(&written).unwrap(), b"b");
+    }
 }

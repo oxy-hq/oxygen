@@ -83,7 +83,7 @@ impl MigrationTrait for SealDeviceSecrets {
             if !crate::secrets::looks_sealed(&secret) {
                 continue;
             }
-            let opened = crate::secrets::open(&secret)
+            let opened = crate::secrets::open(device_id, &secret)
                 .map_err(|e| DbErr::Custom(format!("open device_secret for {device_id}: {e}")))?;
             db.execute_raw(Statement::from_sql_and_values(
                 backend,
@@ -108,7 +108,7 @@ fn seal_unsealed_device_secrets(
         .into_iter()
         .filter(|(_, secret)| !crate::secrets::looks_sealed(secret))
         .map(|(device_id, secret)| {
-            crate::secrets::seal_with(port, &secret)
+            crate::secrets::seal_with(port, device_id, &secret)
                 .map(|sealed| (device_id, sealed))
                 .map_err(|e| {
                     DbErr::Custom(format!(
@@ -147,6 +147,14 @@ mod tests {
         fn open(&self, sealed: &[u8]) -> Result<Vec<u8>, OxyError> {
             Ok(sealed[1..].to_vec())
         }
+
+        fn seal_bound(&self, plaintext: &[u8], _aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+            self.seal(plaintext)
+        }
+
+        fn open_bound(&self, sealed: &[u8], _aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+            self.open(sealed)
+        }
     }
 
     fn id(n: u128) -> uuid::Uuid {
@@ -171,13 +179,13 @@ mod tests {
     /// other row is sealed through the port.
     #[test]
     fn seals_only_the_rows_not_yet_sealed() {
-        let already = crate::secrets::seal_with(&Marking, b"done").unwrap();
+        let already = crate::secrets::seal_with(&Marking, id(2), b"done").unwrap();
         let rows = vec![(id(1), b"raw".to_vec()), (id(2), already)];
         let writes = seal_unsealed_device_secrets(&Marking, rows).unwrap();
         assert_eq!(writes.len(), 1, "{writes:?}");
         assert_eq!(writes[0].0, id(1));
         assert_eq!(
-            crate::secrets::open_with(&Marking, &writes[0].1).unwrap(),
+            crate::secrets::open_with(&Marking, id(1), &writes[0].1).unwrap(),
             b"raw"
         );
     }

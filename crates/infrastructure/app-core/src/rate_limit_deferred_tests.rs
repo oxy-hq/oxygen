@@ -34,6 +34,14 @@ impl entity::platform_db::PlatformDb for NoDatabase {
             "no master key in this unit test".into(),
         ))
     }
+
+    fn seal_bound(&self, plaintext: &[u8], _aad: &[u8]) -> Result<Vec<u8>, Self::Error> {
+        self.seal(plaintext)
+    }
+
+    fn open_bound(&self, sealed: &[u8], _aad: &[u8]) -> Result<Vec<u8>, Self::Error> {
+        self.open(sealed)
+    }
 }
 
 fn at(secs: i64) -> DateTime<Utc> {

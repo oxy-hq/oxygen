@@ -42,6 +42,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use entity::platform_db::PlatformDb;
+use entity::platform_db::binding::{self, Binding};
 use entity::workspace_members::WorkspaceRole;
 use oxy_shared::errors::OxyError;
 use rand::RngExt;
@@ -858,8 +859,14 @@ impl AirhouseTokenBroker {
         let bearer_ciphertext = row
             .bearer_ciphertext
             .ok_or(BrokerError::TenantHasNoServiceAccount(workspace_id))?;
-        let bearer_bytes = PlatformDb::open(&*self.platform, &bearer_ciphertext)
-            .map_err(|e| BrokerError::Crypto(workspace_id, e.to_string()))?;
+        // Opened as the workspace asked for: a bound bearer copied onto another
+        // workspace's row does not open (review gap G16).
+        let bearer_bytes = binding::open(
+            &*self.platform,
+            &Binding::airhouse_bearer(workspace_id),
+            &bearer_ciphertext,
+        )
+        .map_err(|e| BrokerError::Crypto(workspace_id, e.to_string()))?;
         let sa_bearer = String::from_utf8(bearer_bytes)
             .map_err(|e| BrokerError::Crypto(workspace_id, format!("non-utf8 bearer: {e}")))?;
 

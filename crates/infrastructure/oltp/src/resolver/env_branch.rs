@@ -18,6 +18,7 @@ use crate::entity::env_branches::{self, EnvBranchStatus};
 use crate::entity::roles::{self as oltp_roles, Entity as OltpRoles};
 use crate::entity::tenants::{self as oltp_tenants, TenantStatus};
 use crate::env_branches::EnvBranchKey;
+use crate::envelope::Binding;
 use crate::provisioner::BranchSite;
 use crate::schema::{self, GrantLevel, WriterRef};
 use oxy_shared::oltp_writer::BranchCut;
@@ -147,15 +148,18 @@ pub(crate) async fn resolve_env_branch_owner(
     };
     // The branch's own sealed owner password where it has one (Neon); the
     // tenant's where branches share the tenant's roles (a local cluster).
-    let sealed = match &site.owner_password_ciphertext {
-        Some(sealed) => sealed.clone(),
-        None if schema::shares_role_namespace(&tenant.provider) => tenant
-            .owner_password_ciphertext
-            .clone()
-            .ok_or_else(missing)?,
+    let (at, sealed) = match &site.owner_password_ciphertext {
+        Some(sealed) => (site.owner_binding(), sealed.clone()),
+        None if schema::shares_role_namespace(&tenant.provider) => (
+            Binding::oltp_tenant_owner(tenant.id),
+            tenant
+                .owner_password_ciphertext
+                .clone()
+                .ok_or_else(missing)?,
+        ),
         None => return Err(missing()),
     };
-    let password = open(&sealed)?;
+    let password = open(&at, &sealed)?;
     Ok(Some(BranchOwner {
         dsn: crate::provisioner::branch_dsn(&tenant.provider, &site, &site.owner_role, &password),
         owner_role: site.owner_role.clone(),
@@ -228,7 +232,8 @@ async fn role_password(
     production: &oltp_roles::Model,
 ) -> Result<String, ResolveError> {
     if schema::shares_role_namespace(&tenant.provider) {
-        return open(&production.password_ciphertext);
+        let at = Binding::oltp_role(production.tenant_row_id, &production.role_name);
+        return open(&at, &production.password_ciphertext);
     }
     let sealed = site.roles.password_of(db, role).await?.ok_or_else(|| {
         ResolveError::EnvBranchCredentialMissing {
@@ -237,7 +242,7 @@ async fn role_password(
             role: role.to_string(),
         }
     })?;
-    open(&sealed)
+    open(&site.roles.binding(role), &sealed)
 }
 
 #[cfg(test)]

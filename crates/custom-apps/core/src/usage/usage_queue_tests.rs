@@ -88,6 +88,14 @@ impl entity::platform_db::PlatformDb for NoDatabase {
     fn open(&self, _sealed: &[u8]) -> Result<Vec<u8>, Self::Error> {
         Err(Self::Error::from("no master key".to_string()))
     }
+
+    fn seal_bound(&self, plaintext: &[u8], _aad: &[u8]) -> Result<Vec<u8>, Self::Error> {
+        self.seal(plaintext)
+    }
+
+    fn open_bound(&self, sealed: &[u8], _aad: &[u8]) -> Result<Vec<u8>, Self::Error> {
+        self.open(sealed)
+    }
 }
 
 /// A mirror writes no view, so no role is ever asked for.

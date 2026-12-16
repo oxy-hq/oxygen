@@ -47,6 +47,8 @@ Camera fleet domain crate. Owns:
   test binary that seals or opens one must install
   `oxy_platform::ProcessPlatformDb` (the shared harness's `fresh_db` does).
   `oxy-platform` is a dev-dependency only, for that and the parity test.
+  `seal` and `open` take the `device_id`: a `0x02` secret is bound to it
+  (`entity::platform_db::binding`), so it never opens as another device's.
 - **Forbidden**: imports from `agentic-*` (per
   `backend-architecture.md` — platform crates never import agentic).
 - **Cross-aggregate refs**: `sites.workspace_id` is a loose `Uuid`

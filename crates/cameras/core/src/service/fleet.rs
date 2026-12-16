@@ -75,7 +75,7 @@ pub async fn enroll_device(
 
     // Seal the HMAC secret at-rest. The DB column holds the sealed
     // blob from this point on; every read goes through `secrets::open`.
-    let sealed_secret = crate::secrets::seal(input.device_secret)
+    let sealed_secret = crate::secrets::seal(input.device_id, input.device_secret)
         .map_err(|e| ServiceError::Internal(format!("seal device_secret: {e}")))?;
 
     let am = device_registry::ActiveModel {
@@ -176,7 +176,7 @@ pub async fn announce_device(
         .await?
         .ok_or(ServiceError::NotFound)?;
 
-    let device_secret = crate::secrets::open(&device.device_secret)
+    let device_secret = crate::secrets::open(device.device_id, &device.device_secret)
         .map_err(|e| ServiceError::Internal(format!("open device_secret: {e}")))?;
     let expected = expected_announce_signature(&device_secret, input.device_id, input.timestamp);
     if !constant_time_eq(input.signature, &expected) {
@@ -463,7 +463,7 @@ pub async fn bootstrap_device(
         .await?
         .ok_or(ServiceError::NotFound)?;
 
-    let device_secret = crate::secrets::open(&device.device_secret)
+    let device_secret = crate::secrets::open(device.device_id, &device.device_secret)
         .map_err(|e| ServiceError::Internal(format!("open device_secret: {e}")))?;
     let expected = expected_announce_signature(&device_secret, input.device_id, input.timestamp);
     if !constant_time_eq(input.signature, &expected) {

@@ -24,6 +24,12 @@ use chrono::Utc;
 use super::{
     OltpProvisioner, ProvisionerError, WriterCredentials, dsn_for, is_unconfined, open, seal,
 };
+use crate::envelope::Binding;
+
+mod analyst_grants;
+mod sealed;
+
+use sealed::role_at;
 
 /// Whether a teardown statement must find what it is removing.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -301,10 +307,7 @@ impl OltpProvisioner {
         // untouched) pays a few redundant GRANTs and nothing else.
         self.apply_writer_ddl(&tenant, writer, grant).await?;
 
-        let mut active: oltp_roles::ActiveModel = row.into();
-        active.password_ciphertext = ActiveValue::Set(seal(&password)?);
-        active.rotated_at = ActiveValue::Set(Some(Utc::now().into()));
-        active.update(&self.db).await?;
+        self.store_role_password(row, &password).await?;
 
         // Restore analyst visibility, the same repair `ensure_writer` makes: a
         // re-mint's `DROP OWNED` drops the writer's `ALTER DEFAULT PRIVILEGES …
@@ -440,10 +443,7 @@ impl OltpProvisioner {
         self.reapply_analyst_grants(&tenant, analyst_role.as_str())
             .await?;
 
-        let mut active: oltp_tenants::ActiveModel = tenant.into();
-        active.analyst_password_ciphertext = ActiveValue::Set(Some(seal(&password)?));
-        active.updated_at = ActiveValue::Set(Utc::now().into());
-        let row = active.update(&self.db).await?;
+        let row = self.store_analyst_password(tenant, &password).await?;
 
         info!(
             role = analyst_role.as_str(),
@@ -482,7 +482,11 @@ impl OltpProvisioner {
             .await?
             .ok_or(ProvisionerError::NotProvisioned(org_id))?;
         let writer_dsn = schema::with_search_path(
-            &dsn_for(&tenant, &role_name, &open(&row.password_ciphertext)?),
+            &dsn_for(
+                &tenant,
+                &role_name,
+                &open(&role_at(&row), &row.password_ciphertext)?,
+            ),
             writer,
         );
 
@@ -532,7 +536,7 @@ impl OltpProvisioner {
         //
         // The sealed password is kept when it still works, because re-minting
         // unconditionally would rotate a live credential on every provision.
-        let existing = open(&row.password_ciphertext).ok();
+        let existing = open(&role_at(row), &row.password_ciphertext).ok();
         if let Some(password) = existing {
             let dsn = dsn_for(tenant, &row.role_name, &password);
             if self
@@ -574,10 +578,7 @@ impl OltpProvisioner {
             .mint_role(tenant, &row.role_name, RoleClass::Writer)
             .await?;
 
-        let mut active: oltp_roles::ActiveModel = row.clone().into();
-        active.password_ciphertext = ActiveValue::Set(seal(&password)?);
-        active.rotated_at = ActiveValue::Set(Some(Utc::now().into()));
-        active.update(&self.db).await?;
+        self.store_role_password(row.clone(), &password).await?;
         Ok(password)
     }
 
@@ -596,6 +597,7 @@ impl OltpProvisioner {
         let password = self
             .mint_role(tenant, &role_name, RoleClass::Writer)
             .await?;
+        let sealed = seal(&Binding::oltp_role(tenant.id, &role_name), &password)?;
 
         oltp_roles::ActiveModel {
             id: ActiveValue::Set(Uuid::new_v4()),
@@ -613,7 +615,7 @@ impl OltpProvisioner {
                 GrantLevel::ReadWrite => DbGrantLevel::ReadWrite,
                 GrantLevel::ReadOnly => DbGrantLevel::ReadOnly,
             }),
-            password_ciphertext: ActiveValue::Set(seal(&password)?),
+            password_ciphertext: ActiveValue::Set(sealed),
             claimed_by_workspace_id: ActiveValue::Set(claimant),
             // Unset: "never chosen", so readers use the kind's default until
             // someone calls `set_analytics_visibility`.
@@ -1064,109 +1066,6 @@ impl OltpProvisioner {
                 &prepare(schema::revoke_analyst_schema_sql(writer, analyst_role)),
             )
             .await?;
-        Ok(())
-    }
-
-    /// Release every analyst grant across the tenant, so the role can be
-    /// dropped.
-    ///
-    /// Runs before a re-mint. `DROP ROLE` refuses while anything depends on the
-    /// role, and the dependency `DROP OWNED BY` cannot clear from the owner's
-    /// connection is the `ALTER DEFAULT PRIVILEGES` entry each WRITER created
-    /// when the schema was opted into analytics — it belongs to that writer's
-    /// default-privilege set, so only that writer can remove it. This connects
-    /// as each writer in turn and does exactly that.
-    ///
-    /// Paired with [`Self::reapply_analyst_grants`], which puts back whatever
-    /// the tenant is supposed to hold once the new role exists.
-    async fn release_analyst_grants(
-        &self,
-        tenant: &oltp_tenants::Model,
-        analyst_role: &str,
-    ) -> Result<(), ProvisionerError> {
-        let owner_password = self.owner_password(tenant, tenant.org_id)?;
-        let owner_dsn = dsn_for(tenant, &tenant.owner_role, &owner_password);
-
-        let rows = OltpRoles::find()
-            .filter(oltp_roles::Column::TenantRowId.eq(tenant.id))
-            .all(&self.db)
-            .await?;
-
-        for row in rows {
-            let writer = match row.writer_kind {
-                WriterKind::App => WriterRef::app(&row.writer_name),
-                WriterKind::Pipeline => WriterRef::pipeline(&row.writer_name),
-            }?;
-            let writer_dsn = schema::with_search_path(
-                &dsn_for(tenant, &row.role_name, &open(&row.password_ciphertext)?),
-                &writer,
-            );
-            // Unconditional, not gated on stored visibility: this is about what
-            // Postgres still HOLDS, not what the tenant chose. A schema opted
-            // out after being opted in can retain an entry, and one missed
-            // entry is the whole drop refused.
-            self.revoke_analyst_access(
-                tenant,
-                &writer,
-                &owner_dsn,
-                &writer_dsn,
-                analyst_role,
-                Strictness::TolerateMissing,
-            )
-            .await?;
-        }
-        Ok(())
-    }
-
-    /// Re-apply every analyst grant this tenant is supposed to hold.
-    ///
-    /// Called after the analyst role is re-minted. `mint_role`'s remediation
-    /// path DELETES the role through the provider and re-creates it, and
-    /// Postgres keys ACL entries on the role OID — so a fresh role with the
-    /// same name inherits none of the old one's grants. Every `GRANT SELECT`
-    /// `set_analytics_visibility` ever issued is gone, and the analyst comes
-    /// back able to authenticate and unable to read anything: `permission
-    /// denied` across the org's whole `postgres_managed` path, from a call
-    /// whose logs say it succeeded.
-    ///
-    /// This is the same fix the writer path carries, on the role with more
-    /// behind it: a writer re-mint costs one schema, an analyst re-mint costs
-    /// every schema at once. `reconcile_grants` repairs it, but that is
-    /// reachable only from `migrator::apply_to_org`, so neither `provision` nor
-    /// the console ever ran it.
-    async fn reapply_analyst_grants(
-        &self,
-        tenant: &oltp_tenants::Model,
-        analyst_role: &str,
-    ) -> Result<(), ProvisionerError> {
-        let owner_password = self.owner_password(tenant, tenant.org_id)?;
-        let owner_dsn = dsn_for(tenant, &tenant.owner_role, &owner_password);
-
-        let rows = OltpRoles::find()
-            .filter(oltp_roles::Column::TenantRowId.eq(tenant.id))
-            .all(&self.db)
-            .await?;
-
-        for row in rows {
-            let writer = match row.writer_kind {
-                WriterKind::App => WriterRef::app(&row.writer_name),
-                WriterKind::Pipeline => WriterRef::pipeline(&row.writer_name),
-            }?;
-            // The STORED choice, falling back to the kind's default only when
-            // nobody has made one — the same rule `reconcile_grants` follows.
-            // Re-deriving unconditionally would reinstate a grant an operator
-            // revoked.
-            if !crate::migrator::effective_visibility(row.analytics_visible, &row.writer_kind) {
-                continue;
-            }
-            let writer_dsn = schema::with_search_path(
-                &dsn_for(tenant, &row.role_name, &open(&row.password_ciphertext)?),
-                &writer,
-            );
-            self.grant_analyst_access(tenant, &writer, &owner_dsn, &writer_dsn, analyst_role)
-                .await?;
-            info!(schema = %writer.schema_name(), "re-applied analyst grants after re-mint");
-        }
         Ok(())
     }
 

@@ -14,7 +14,7 @@
 //! Callers hold a `workspace_id`; tenants are keyed by `org_id`. The hop goes
 //! through `workspaces.org_id`, which is a lookup rather than an inference.
 
-use crate::envelope;
+use crate::envelope::{self, Binding};
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
 
@@ -265,7 +265,7 @@ async fn analyst_connection_for_org(
         .analyst_password_ciphertext
         .as_ref()
         .ok_or(ResolveError::NoAnalystCredential(org_id))?;
-    let password = open(sealed)?;
+    let password = open(&Binding::oltp_tenant_analyst(tenant.id), sealed)?;
 
     let (host, port) = split_host_port(&tenant.host);
     Ok(AnalystConnection {
@@ -406,7 +406,10 @@ pub async fn resolve_writer_connection_for_org(
             writer: writer.to_string(),
         })?;
 
-    let password = open(&row.password_ciphertext)?;
+    let password = open(
+        &Binding::oltp_role(row.tenant_row_id, &row.role_name),
+        &row.password_ciphertext,
+    )?;
     let (host, port) = split_host_port(&tenant.host);
     // One definition of "which providers need TLS", shared with the analyst
     // DSN and the provisioner — three copies is how they drifted apart.
@@ -476,8 +479,9 @@ pub(crate) fn split_host_port(host: &str) -> (String, u16) {
     }
 }
 
-fn open(ciphertext: &[u8]) -> Result<String, ResolveError> {
-    let bytes = envelope::open(ciphertext).map_err(|e| ResolveError::Crypto(e.to_string()))?;
+/// Open a credential stored in the row `at` names.
+fn open(at: &Binding, ciphertext: &[u8]) -> Result<String, ResolveError> {
+    let bytes = envelope::open(at, ciphertext).map_err(|e| ResolveError::Crypto(e.to_string()))?;
     String::from_utf8(bytes).map_err(|e| ResolveError::Crypto(e.to_string()))
 }
 

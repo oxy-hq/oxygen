@@ -18,6 +18,7 @@ use crate::env_branches::EnvBranchKey;
 use crate::provider::ProjectBranch;
 
 use super::{OltpProvisioner, ProvisionerError, seal};
+use crate::envelope::Binding;
 
 /// The instants a cut records: where the branch forked, and when it lapses.
 #[derive(Debug, Clone, Copy)]
@@ -107,7 +108,7 @@ impl OltpProvisioner {
     ) -> Result<rows::Model, ProvisionerError> {
         let now = Utc::now().fixed_offset();
         let sealed = match &cut.owner_role.password {
-            Some(pw) => Some(seal(pw)?),
+            Some(pw) => Some(seal(&Binding::oltp_env_branch_owner(row.id), pw)?),
             None => None,
         };
         let changes = rows::ActiveModel {

@@ -107,6 +107,14 @@ pub(crate) fn test_platform() -> AuthPlatform {
                 "no master key in this unit test".to_string(),
             ))
         }
+
+        fn seal_bound(&self, plaintext: &[u8], _aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+            self.seal(plaintext)
+        }
+
+        fn open_bound(&self, sealed: &[u8], _aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+            self.open(sealed)
+        }
     }
 
     AuthPlatform::new(NoDatabase)

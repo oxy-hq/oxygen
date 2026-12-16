@@ -1,5 +1,5 @@
 use chrono::{DateTime, FixedOffset, Utc};
-use entity::platform_db::PlatformDb;
+use entity::platform_db::binding::{self, Binding};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, ConnectionTrait, DatabaseBackend,
     DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter, Statement, TransactionTrait,
@@ -117,6 +117,17 @@ pub struct TenantProvisioner {
 }
 
 impl TenantProvisioner {
+    /// Seal a service-account bearer for the workspace's tenant row, bound to
+    /// it (review gap G16, `entity::platform_db::binding`).
+    fn seal_bearer(&self, workspace_id: Uuid, bearer: &str) -> Result<Vec<u8>, ProvisionerError> {
+        binding::seal(
+            &*self.platform,
+            &Binding::airhouse_bearer(workspace_id),
+            bearer.as_bytes(),
+        )
+        .map_err(|e| ProvisionerError::Crypto(e.to_string()))
+    }
+
     /// `platform` seals each service account's bearer under the master key;
     /// [`crate::provisioner_for`] passes
     /// [`crate::platform::InstalledPlatformDb`].
@@ -575,8 +586,7 @@ impl TenantProvisioner {
         let max_role = created.record.max_role.clone();
         let max_ttl_secs = created.record.max_ttl_secs;
 
-        let bearer_ciphertext = PlatformDb::seal(&*self.platform, created.bearer.as_bytes())
-            .map_err(|e| ProvisionerError::Crypto(e.to_string()))?;
+        let bearer_ciphertext = self.seal_bearer(local.workspace_id, &created.bearer)?;
 
         let now = Utc::now().fixed_offset();
         let mut active: airhouse_tenants::ActiveModel = local.into();
@@ -650,8 +660,7 @@ impl TenantProvisioner {
             .await?;
         let new_sa_id = created.record.id.clone();
 
-        let bearer_ciphertext = PlatformDb::seal(&*self.platform, created.bearer.as_bytes())
-            .map_err(|e| ProvisionerError::Crypto(e.to_string()))?;
+        let bearer_ciphertext = self.seal_bearer(local.workspace_id, &created.bearer)?;
         let now = Utc::now().fixed_offset();
 
         // Step 3: persist.

@@ -18,6 +18,11 @@
 //! user names it, as in `dyn PlatformDb<Error = OxyError>`.
 //! Its one install, [`install_platform_db`], read back through the late-bound
 //! [`InstalledPlatformDb`], is shared by Airhouse, OLTP and the camera domain.
+//!
+//! [`binding`] binds what they seal to the row it is stored in
+//! ([`PlatformDb::seal_bound`]), so it does not open as another tenant's.
+
+pub mod binding;
 
 use std::any::Any;
 use std::future::Future;
@@ -54,6 +59,15 @@ pub trait PlatformDb: Send + Sync {
     /// Opens a blob `seal` produced, under the master key read at the moment
     /// it is asked for.
     fn open(&self, sealed: &[u8]) -> Result<Vec<u8>, Self::Error>;
+
+    /// [`PlatformDb::seal`] with AES-GCM associated data `aad`: the blob opens
+    /// only through [`PlatformDb::open_bound`] given the same `aad`, never
+    /// through [`PlatformDb::open`]. Callers name a [`binding::Binding`] and go
+    /// through [`binding::seal`] rather than call this.
+    fn seal_bound(&self, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, Self::Error>;
+
+    /// Opens a blob [`PlatformDb::seal_bound`] produced with the same `aad`.
+    fn open_bound(&self, sealed: &[u8], aad: &[u8]) -> Result<Vec<u8>, Self::Error>;
 }
 
 /// What every operation of [`InstalledPlatformDb`] fails with when nothing is
@@ -120,6 +134,14 @@ impl<E: From<String> + Send + 'static> PlatformDb for InstalledPlatformDb<E> {
     fn open(&self, sealed: &[u8]) -> Result<Vec<u8>, E> {
         PlatformDb::open(&**installed::<E>()?, sealed)
     }
+
+    fn seal_bound(&self, plaintext: &[u8], aad: &[u8]) -> Result<Vec<u8>, E> {
+        PlatformDb::seal_bound(&**installed::<E>()?, plaintext, aad)
+    }
+
+    fn open_bound(&self, sealed: &[u8], aad: &[u8]) -> Result<Vec<u8>, E> {
+        PlatformDb::open_bound(&**installed::<E>()?, sealed, aad)
+    }
 }
 
 #[cfg(test)]
@@ -144,6 +166,14 @@ mod tests {
         }
 
         fn open(&self, sealed: &[u8]) -> Result<Vec<u8>, String> {
+            Ok(sealed.to_vec())
+        }
+
+        fn seal_bound(&self, plaintext: &[u8], _aad: &[u8]) -> Result<Vec<u8>, String> {
+            Ok(plaintext.to_vec())
+        }
+
+        fn open_bound(&self, sealed: &[u8], _aad: &[u8]) -> Result<Vec<u8>, String> {
             Ok(sealed.to_vec())
         }
     }
@@ -175,6 +205,16 @@ mod tests {
         assert!(seal.contains("no platform database port"), "{seal}");
         let open = PlatformDb::open(&*port, b"x").expect_err("no port");
         assert!(open.contains("no platform database port"), "{open}");
+        let seal_bound = PlatformDb::seal_bound(&*port, b"x", b"a").expect_err("no port");
+        assert!(
+            seal_bound.contains("no platform database port"),
+            "{seal_bound}"
+        );
+        let open_bound = PlatformDb::open_bound(&*port, b"x", b"a").expect_err("no port");
+        assert!(
+            open_bound.contains("no platform database port"),
+            "{open_bound}"
+        );
         assert_eq!(PlatformDb::master_key_text_for_signing(&*port), None);
     }
 }

@@ -88,6 +88,14 @@ pub(crate) mod test_support {
         fn open(&self, _sealed: &[u8]) -> Result<Vec<u8>, OxyError> {
             Err(OxyError::from("no master key in tests".to_string()))
         }
+
+        fn seal_bound(&self, plaintext: &[u8], _aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+            self.seal(plaintext)
+        }
+
+        fn open_bound(&self, sealed: &[u8], _aad: &[u8]) -> Result<Vec<u8>, OxyError> {
+            self.open(sealed)
+        }
     }
 
     pub(crate) fn dispatch() -> HostDispatch {

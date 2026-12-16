@@ -1,6 +1,7 @@
 //! The sealed values already in the database, tried on a key: what the first
 //! boot looks at before it records a check value.
 
+use entity::platform_db::binding::Binding;
 use sea_orm::{ConnectionTrait, DatabaseBackend, QueryResult, Statement};
 use uuid::Uuid;
 
@@ -16,8 +17,11 @@ const FAILED_IDS_KEPT: usize = 20;
 /// How a sealed column stores its bytes.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Encoding {
-    /// `nonce || ciphertext` as `BYTEA` ([`envelope::seal`]).
-    Envelope,
+    /// `nonce || ciphertext` as `BYTEA` ([`envelope::seal`]), bound to nothing
+    /// or to the row the function names from its `scope`: the AES-GCM tag
+    /// tells which (`entity::platform_db::binding`). The row also selects
+    /// `scope`.
+    RowEnvelope(fn(Uuid) -> Binding),
     /// A workspace secret, `TEXT`: the envelope in base64, bound to its
     /// project and name when it starts `v2:` (`binding`). The row also
     /// selects `scope` (the project id) and `name`.
@@ -26,8 +30,10 @@ pub(super) enum Encoding {
     /// `key_version` is 2 (`binding`). The row also selects `key_version`,
     /// `scope` (the org id) and `name`.
     OrgSecret,
-    /// One version byte (`0x01`), then the envelope (`oxy_cameras::secrets`).
-    VersionedEnvelope,
+    /// One version byte, then the envelope (`oxy_cameras::secrets`): `0x01`
+    /// bound to nothing, `0x02` bound to the row the function names from its
+    /// `scope`. The row also selects `scope`.
+    VersionedEnvelope(fn(Uuid) -> Binding),
 }
 
 /// One kind of sealed value to try the key on.
@@ -61,27 +67,29 @@ const SOURCES: &[Source] = &[
     Source {
         what: "Airhouse service-account bearers (airhouse_tenants.bearer_ciphertext)",
         table: "airhouse_tenants",
-        sql: "SELECT id::text AS id, bearer_ciphertext AS v FROM airhouse_tenants \
-              WHERE bearer_ciphertext IS NOT NULL \
+        sql: "SELECT id::text AS id, bearer_ciphertext AS v, workspace_id::text AS scope \
+              FROM airhouse_tenants WHERE bearer_ciphertext IS NOT NULL \
               ORDER BY COALESCE(sa_rotated_at, sa_created_at, created_at) DESC LIMIT",
-        encoding: Encoding::Envelope,
+        encoding: Encoding::RowEnvelope(Binding::airhouse_bearer),
     },
     Source {
         what: "OLTP owner passwords (oltp_tenants.owner_password_ciphertext)",
         table: "oltp_tenants",
-        sql: "SELECT id::text AS id, owner_password_ciphertext AS v FROM oltp_tenants \
-              WHERE owner_password_ciphertext IS NOT NULL ORDER BY updated_at DESC LIMIT",
-        encoding: Encoding::Envelope,
+        sql: "SELECT id::text AS id, owner_password_ciphertext AS v, id::text AS scope \
+              FROM oltp_tenants WHERE owner_password_ciphertext IS NOT NULL \
+              ORDER BY updated_at DESC LIMIT",
+        encoding: Encoding::RowEnvelope(Binding::oltp_tenant_owner),
     },
     Source {
         what: "camera device secrets (device_registry.device_secret)",
         table: "device_registry",
         // Rows the sealing migration has not reached are plaintext; only a
-        // row with the version byte is a sealed value.
-        sql: "SELECT device_id::text AS id, device_secret AS v FROM device_registry \
-              WHERE substring(device_secret from 1 for 1) = '\\x01'::bytea \
+        // row with a version byte is a sealed value.
+        sql: "SELECT device_id::text AS id, device_secret AS v, device_id::text AS scope \
+              FROM device_registry \
+              WHERE substring(device_secret from 1 for 1) IN ('\\x01'::bytea, '\\x02'::bytea) \
               ORDER BY manufactured_at DESC LIMIT",
-        encoding: Encoding::VersionedEnvelope,
+        encoding: Encoding::VersionedEnvelope(Binding::camera_device_secret),
     },
 ];
 
@@ -99,7 +107,8 @@ pub struct Sample {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Sealed {
     pub value: Vec<u8>,
-    /// The tenant the row belongs to (a project or an org), for a bound value.
+    /// The tenant the row belongs to (a project, an org, a workspace, an OLTP
+    /// tenant row or a device), for a bound value.
     pub scope: Option<Uuid>,
     pub name: Option<String>,
     /// `org_secrets.key_version`.
@@ -110,15 +119,23 @@ pub(super) fn opens(key: &[u8; 32], encoding: Encoding, sealed: &Sealed) -> bool
     let value = &sealed.value;
     let scope = sealed.scope.unwrap_or_default();
     let name = sealed.name.as_deref().unwrap_or_default();
+    let bound_to = |bind: fn(Uuid) -> Binding, blob: &[u8]| {
+        sealed.scope.is_some_and(|scope| {
+            envelope::open_bound_with_key(key, blob, bind(scope).associated_data()).is_ok()
+        })
+    };
     match encoding {
-        Encoding::Envelope => envelope::open_with_key(key, value).is_ok(),
+        Encoding::RowEnvelope(bind) => {
+            envelope::open_with_key(key, value).is_ok() || bound_to(bind, value)
+        }
         Encoding::WorkspaceSecret => std::str::from_utf8(value)
             .is_ok_and(|text| binding::open_workspace_secret(key, scope, name, text).is_ok()),
         Encoding::OrgSecret => sealed.version.is_some_and(|version| {
             binding::open_org_secret(key, version, scope, name, value).is_ok()
         }),
-        Encoding::VersionedEnvelope => match value.split_first() {
+        Encoding::VersionedEnvelope(bind) => match value.split_first() {
             Some((1, rest)) => envelope::open_with_key(key, rest).is_ok(),
+            Some((2, rest)) => bound_to(bind, rest),
             _ => false,
         },
     }
@@ -130,17 +147,19 @@ fn read_row(row: &QueryResult, encoding: Encoding) -> Result<Sealed, sea_orm::Db
         Encoding::WorkspaceSecret => row.try_get::<String>("", "v")?.into_bytes(),
         _ => row.try_get::<Vec<u8>>("", "v")?,
     };
-    let bound = matches!(encoding, Encoding::WorkspaceSecret | Encoding::OrgSecret);
-    if !bound {
+    let scope: String = row.try_get("", "scope")?;
+    let scope = Uuid::parse_str(&scope).ok();
+    let named = matches!(encoding, Encoding::WorkspaceSecret | Encoding::OrgSecret);
+    if !named {
         return Ok(Sealed {
             value,
+            scope,
             ..Sealed::default()
         });
     }
-    let scope: String = row.try_get("", "scope")?;
     Ok(Sealed {
         value,
-        scope: Uuid::parse_str(&scope).ok(),
+        scope,
         name: Some(row.try_get("", "name")?),
         version: match encoding {
             Encoding::OrgSecret => Some(row.try_get("", "key_version")?),
@@ -242,9 +261,15 @@ mod tests {
             ..plain(blob.clone())
         };
         for (encoding, sealed) in [
-            (Encoding::Envelope, plain(blob.clone())),
+            (
+                Encoding::RowEnvelope(Binding::airhouse_bearer),
+                plain(blob.clone()),
+            ),
             (Encoding::WorkspaceSecret, plain(b64)),
-            (Encoding::VersionedEnvelope, plain(versioned)),
+            (
+                Encoding::VersionedEnvelope(Binding::camera_device_secret),
+                plain(versioned),
+            ),
             (Encoding::OrgSecret, org_v1),
         ] {
             assert!(opens(&key, encoding, &sealed), "{encoding:?}");
@@ -253,7 +278,8 @@ mod tests {
         // Not base64, and not the version byte: not a value that opens.
         let not_base64 = plain(b"not base64!!".to_vec());
         assert!(!opens(&key, Encoding::WorkspaceSecret, &not_base64));
-        assert!(!opens(&key, Encoding::VersionedEnvelope, &plain(blob)));
+        let versioned = Encoding::VersionedEnvelope(Binding::camera_device_secret);
+        assert!(!opens(&key, versioned, &plain(blob)));
     }
 
     /// A bound value is tried as its own row: under the right key it opens,
@@ -287,6 +313,76 @@ mod tests {
                 ..sealed
             };
             assert!(!opens(&key, encoding, &elsewhere), "{encoding:?}");
+        }
+    }
+
+    /// A bound Airhouse bearer, OLTP owner password or device secret is tried
+    /// as its own row: under the right key it opens, so the first boot counts
+    /// it rather than refusing over it; as another row's, or under another
+    /// key, it does not.
+    #[test]
+    fn a_bound_tenant_ciphertext_opens_under_its_key_as_its_own_row() {
+        let (key, other) = ([7u8; 32], [8u8; 32]);
+        let (row, elsewhere) = (Uuid::from_u128(21), Uuid::from_u128(22));
+        let bound = |bind: fn(Uuid) -> Binding| {
+            envelope::seal_bound_with_key(&key, b"v", bind(row).associated_data()).unwrap()
+        };
+        let mut device = vec![2u8];
+        device.extend(bound(Binding::camera_device_secret));
+        for (encoding, value) in [
+            (
+                Encoding::RowEnvelope(Binding::airhouse_bearer),
+                bound(Binding::airhouse_bearer),
+            ),
+            (
+                Encoding::RowEnvelope(Binding::oltp_tenant_owner),
+                bound(Binding::oltp_tenant_owner),
+            ),
+            (
+                Encoding::VersionedEnvelope(Binding::camera_device_secret),
+                device,
+            ),
+        ] {
+            let at = |scope| Sealed {
+                value: value.clone(),
+                scope: Some(scope),
+                ..Sealed::default()
+            };
+            assert!(opens(&key, encoding, &at(row)), "{encoding:?}");
+            assert!(!opens(&other, encoding, &at(row)), "{encoding:?}");
+            assert!(!opens(&key, encoding, &at(elsewhere)), "{encoding:?}");
+            assert!(
+                !opens(&key, encoding, &plain(value.clone())),
+                "{encoding:?}"
+            );
+        }
+    }
+
+    /// The bytes these columns hold today, unbound, still open with or
+    /// without the row's scope: the first framing is read as before.
+    #[test]
+    fn an_unbound_tenant_ciphertext_still_opens_for_any_row() {
+        let key = [7u8; 32];
+        let blob = envelope::seal_with_key(&key, b"v").unwrap();
+        let mut device = vec![1u8];
+        device.extend_from_slice(&blob);
+        for (encoding, value) in [
+            (
+                Encoding::RowEnvelope(Binding::airhouse_bearer),
+                blob.clone(),
+            ),
+            (Encoding::RowEnvelope(Binding::oltp_tenant_owner), blob),
+            (
+                Encoding::VersionedEnvelope(Binding::camera_device_secret),
+                device,
+            ),
+        ] {
+            let scoped = Sealed {
+                scope: Some(Uuid::from_u128(5)),
+                ..plain(value.clone())
+            };
+            assert!(opens(&key, encoding, &plain(value)), "{encoding:?}");
+            assert!(opens(&key, encoding, &scoped), "{encoding:?}");
         }
     }
 }

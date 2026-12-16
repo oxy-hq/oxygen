@@ -30,6 +30,7 @@ use crate::entity::tenants as oltp_tenants;
 use crate::provider::ProjectBranch;
 
 use super::{OltpProvisioner, ProvisionerError, seal};
+use crate::envelope::Binding;
 
 /// An advisory lock held by an otherwise idle transaction; released when the
 /// transaction ends — by [`Self::release`], or by the rollback a drop sends
@@ -157,8 +158,9 @@ impl OltpProvisioner {
         cut: &ProjectBranch,
     ) -> Result<oltp_branches::Model, ProvisionerError> {
         let now = Utc::now();
+        let branch_row_id = Uuid::new_v4();
         let mut active = oltp_branches::ActiveModel {
-            id: ActiveValue::Set(Uuid::new_v4()),
+            id: ActiveValue::Set(branch_row_id),
             tenant_row_id: ActiveValue::Set(tenant.id),
             kind: ActiveValue::Set(kind),
             status: ActiveValue::Set(BranchStatus::Provisioning),
@@ -169,7 +171,7 @@ impl OltpProvisioner {
             updated_at: ActiveValue::Set(now.into()),
             ..Default::default()
         };
-        apply_cut(&mut active, cut)?;
+        apply_cut(&mut active, branch_row_id, cut)?;
         Ok(active.insert(&self.db).await?)
     }
 
@@ -185,7 +187,7 @@ impl OltpProvisioner {
         // Only the columns that change are Set; `update_many().set()` writes
         // exactly those.
         let mut changes = <oltp_branches::ActiveModel as Default>::default();
-        apply_cut(&mut changes, cut)?;
+        apply_cut(&mut changes, row.id, cut)?;
         changes.platform_schema_version = ActiveValue::Set(platform_version);
         changes.last_reset_at = ActiveValue::Set(Some(Utc::now().into()));
         changes.updated_at = ActiveValue::Set(Utc::now().into());
@@ -258,11 +260,13 @@ impl OltpProvisioner {
     }
 }
 
-/// Copy the provider's answer onto a branch row, sealing a disclosed owner
-/// password. `None` stays `None`: that provider's branch shares the tenant's
-/// owner, and there is no branch-only secret to keep.
+/// Copy the provider's answer onto the branch row `branch_row_id`, sealing a
+/// disclosed owner password bound to that row. `None` stays `None`: that
+/// provider's branch shares the tenant's owner, and there is no branch-only
+/// secret to keep.
 fn apply_cut(
     active: &mut oltp_branches::ActiveModel,
+    branch_row_id: Uuid,
     cut: &ProjectBranch,
 ) -> Result<(), ProvisionerError> {
     active.provider_branch_id = ActiveValue::Set(cut.id.clone());
@@ -271,7 +275,7 @@ fn apply_cut(
     active.database_name = ActiveValue::Set(cut.database.name.clone());
     active.owner_role = ActiveValue::Set(cut.owner_role.name.clone());
     active.owner_password_ciphertext = ActiveValue::Set(match &cut.owner_role.password {
-        Some(pw) => Some(seal(pw)?),
+        Some(pw) => Some(seal(&Binding::oltp_branch_owner(branch_row_id), pw)?),
         None => None,
     });
     Ok(())
