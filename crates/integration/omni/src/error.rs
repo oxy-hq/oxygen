@@ -50,10 +50,29 @@ pub enum OmniError {
 
     #[error("Query polling failed: {0}")]
     QueryPollingError(String),
+
+    /// Omni's host stopped answering, so its circuit breaker refused the call
+    /// without sending it (`oxy_http::SendGuarded`).
+    #[error("{host} is not answering, so calls to it are paused for {retry_after_secs}s")]
+    Paused { host: String, retry_after_secs: u64 },
+}
+
+impl From<oxy_http::SendError> for OmniError {
+    fn from(error: oxy_http::SendError) -> Self {
+        match error {
+            oxy_http::SendError::Open { host, retry_after } => OmniError::Paused {
+                host,
+                retry_after_secs: retry_after.as_secs().max(1),
+            },
+            // Sent and failed: the class the retry policy already reads.
+            oxy_http::SendError::Request(e) => OmniError::HttpError(e),
+        }
+    }
 }
 
 impl Clone for OmniError {
     fn clone(&self) -> Self {
+        // bca: suppress(cyclomatic) -- one arm per OmniError variant, an exhaustive map the compiler checks
         match self {
             OmniError::ApiError {
                 message,
@@ -80,6 +99,13 @@ impl Clone for OmniError {
             OmniError::ServerError(msg) => OmniError::ServerError(msg.clone()),
             OmniError::QueryTimeoutError(msg) => OmniError::QueryTimeoutError(msg.clone()),
             OmniError::QueryPollingError(msg) => OmniError::QueryPollingError(msg.clone()),
+            OmniError::Paused {
+                host,
+                retry_after_secs,
+            } => OmniError::Paused {
+                host: host.clone(),
+                retry_after_secs: *retry_after_secs,
+            },
         }
     }
 }
@@ -95,6 +121,10 @@ impl OmniError {
             OmniError::ApiError { status_code, .. } => *status_code >= 500,
             OmniError::QueryPollingError(_) => true, // Polling failures might be temporary network issues
             OmniError::QueryTimeoutError(_) => false, // Timeout errors indicate configuration or query complexity issues
+            // The breaker already decided the host is down: a retry within its
+            // window is refused again without a request, so it only spends
+            // attempts (and a poll loop's whole budget).
+            OmniError::Paused { .. } => false,
             _ => false,
         }
     }
@@ -107,6 +137,9 @@ impl OmniError {
             OmniError::HttpError(_) => Some(2),       // 2 seconds for HTTP errors
             OmniError::ConnectionError(_) => Some(3), // 3 seconds for connection errors
             OmniError::QueryPollingError(_) => Some(5), // 5 seconds for polling failures
+            OmniError::Paused {
+                retry_after_secs, ..
+            } => Some(*retry_after_secs),
             _ => None,
         }
     }
@@ -164,6 +197,9 @@ impl OmniError {
                 format!(
                     "Query polling failed: {message}\nNote: This may be a temporary network issue, the operation will be retried automatically"
                 )
+            }
+            OmniError::Paused { .. } => {
+                format!("{self}\nNote: Omni stopped answering; try again once the pause ends")
             }
             _ => self.to_string(),
         }

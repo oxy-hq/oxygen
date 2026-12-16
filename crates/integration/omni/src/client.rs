@@ -15,6 +15,8 @@ pub struct OmniApiClient {
     client: Client,
     retry_policy: RetryPolicy,
     timeout_config: TimeoutConfig,
+    /// Whose circuit breaker a call counts against (`crate::breaker`).
+    pub(crate) breaker_tenant: Option<String>,
 }
 
 impl OmniApiClient {
@@ -157,18 +159,7 @@ impl OmniApiClient {
     }
 
     pub fn new(base_url: String, api_token: String) -> Result<Self, OmniError> {
-        Self::validate_client_config(&base_url, &api_token)?;
-
-        let client =
-            oxy_http::builder(oxy_http::Deadline::Total(Duration::from_secs(30))).build()?;
-
-        Ok(Self {
-            base_url: base_url.trim_end_matches('/').to_string(),
-            api_token,
-            client,
-            retry_policy: RetryPolicy::new(RetryConfig::for_api_calls()),
-            timeout_config: TimeoutConfig::default(),
-        })
+        Self::with_retry_config(base_url, api_token, RetryConfig::for_api_calls())
     }
 
     /// Create a new Omni API client with custom retry configuration
@@ -188,6 +179,7 @@ impl OmniApiClient {
             client,
             retry_policy: RetryPolicy::new(retry_config),
             timeout_config: TimeoutConfig::default(),
+            breaker_tenant: None,
         })
     }
 
@@ -216,6 +208,7 @@ impl OmniApiClient {
             client,
             retry_policy: RetryPolicy::new(RetryConfig::for_api_calls()),
             timeout_config,
+            breaker_tenant: None,
         })
     }
 
@@ -496,7 +489,7 @@ impl OmniApiClient {
     where
         T: for<'de> Deserialize<'de>,
     {
-        let response = request.send().await.map_err(OmniError::HttpError)?;
+        let response = self.send(request).await?;
 
         self.handle_response(response).await
     }
@@ -529,7 +522,7 @@ impl OmniApiClient {
                     let operation_name_inner = operation_name_clone.clone();
                     async move {
                         let request_start = Instant::now();
-                        let response = request.send().await.map_err(|e| {
+                        let response = self.send(request).await.map_err(|e| {
                             let request_duration = request_start.elapsed();
                             warn!(
                                 error = %e,
@@ -538,7 +531,7 @@ impl OmniApiClient {
                                 request_duration_ms = request_duration.as_millis(),
                                 "HTTP request failed, will be retried if temporary"
                             );
-                            OmniError::HttpError(e)
+                            e
                         })?;
 
                         let request_duration = request_start.elapsed();
@@ -664,11 +657,8 @@ impl OmniApiClient {
                 let request_clone = query_request_clone.clone();
                 async move {
                     let response = self
-                        .authenticated_post(&url_clone)
-                        .json(&request_clone)
-                        .send()
-                        .await
-                        .map_err(OmniError::HttpError)?;
+                        .send(self.authenticated_post(&url_clone).json(&request_clone))
+                        .await?;
 
                     self.handle_streaming_response(response).await
                 }
@@ -1199,7 +1189,7 @@ impl QueryPoller {
                 let request = self.client.authenticated_get(&url);
                 async move {
                     let http_start = Instant::now();
-                    let response = request.send().await.map_err(|e| {
+                    let response = self.client.send(request).await.map_err(|e| {
                         warn!(
                             error = %e,
                             error_type = std::any::type_name_of_val(&e),
@@ -1208,7 +1198,7 @@ impl QueryPoller {
                             http_duration_ms = http_start.elapsed().as_millis(),
                             "HTTP request to wait endpoint failed"
                         );
-                        OmniError::HttpError(e)
+                        e
                     })?;
 
                     let status_code = response.status().as_u16();

@@ -37,16 +37,34 @@ pub struct ExternalValue {
     pub groups: Option<Vec<(Vec<String>, f64)>>,
 }
 
-/// Per-batch context: the reference instant for window resolution, the
+/// Per-batch context: the workspace, the reference instant for window resolution, the
 /// adapter's decrypted secrets (keyed by name, only those present), and the
 /// time budget for any async report.
 pub struct SourceCtx {
+    /// The workspace the batch is for. A source calling a host every tenant
+    /// shares keys that host's circuit breaker on it, so one workspace's
+    /// failing calls pause only its own.
+    pub workspace_id: uuid::Uuid,
     pub now: chrono::DateTime<chrono::Utc>,
     pub secrets: HashMap<String, String>,
     pub report_timeout: Duration,
 }
 
 impl SourceCtx {
+    pub fn new(
+        workspace_id: uuid::Uuid,
+        now: chrono::DateTime<chrono::Utc>,
+        secrets: HashMap<String, String>,
+        report_timeout: Duration,
+    ) -> Self {
+        Self {
+            workspace_id,
+            now,
+            secrets,
+            report_timeout,
+        }
+    }
+
     /// Decrypted value for `name`, if the workspace had that secret configured.
     pub fn secret(&self, name: &str) -> Option<&str> {
         self.secrets.get(name).map(String::as_str)

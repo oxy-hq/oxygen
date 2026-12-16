@@ -21,6 +21,9 @@ use agentic_core::workspace_host::IntegrationConfig;
 /// A host with one Omni integration (`omni`) and one Looker one (`looker`).
 struct Host;
 
+/// `Host`'s egress tenant.
+const WORKSPACE: uuid::Uuid = uuid::Uuid::from_u128(7);
+
 #[async_trait]
 impl WorkspaceContext for Host {
     /// No rollup tier: a test host runs no rebuild worker.
@@ -32,6 +35,9 @@ impl WorkspaceContext for Host {
 
     fn workspace_path(&self) -> Option<&Path> {
         None
+    }
+    fn egress_tenant(&self) -> Option<uuid::Uuid> {
+        Some(WORKSPACE)
     }
     fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
         vec![]
@@ -163,6 +169,7 @@ async fn omni_asks_with_the_integrations_credentials_and_reports_the_sql() {
             OmniConnection {
                 base_url: "https://omni.example".into(),
                 api_key: "omni-key".into(),
+                egress_tenant: Some(WORKSPACE),
             },
             OmniTopicQuery {
                 topic: "orders".into(),
@@ -384,6 +391,7 @@ fn connections_never_print_their_secret() {
         OmniConnection {
             base_url: "https://omni.example".into(),
             api_key: "omni-key".into(),
+            egress_tenant: None,
         }
     );
     let looker = format!(

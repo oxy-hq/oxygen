@@ -21,7 +21,8 @@
 //! stop calls to the rest. For a host a customer chose (`ctx.fetch`, a Web Push
 //! endpoint), the key also names the tenant
 //! ([`SendGuarded::send_guarded_for`]): otherwise one app's slow endpoint on a
-//! shared host would cut that host off for every other app.
+//! shared host would cut that host off for every other app. The same holds for
+//! a vendor host every tenant calls with its own credentials (Toast).
 //!
 //! **Each budget apart.** Only failing hosts are tracked, and each budget is
 //! bounded on its own:
@@ -155,7 +156,8 @@ pub trait SendGuarded {
 
     /// Send through a breaker of the request's host that belongs to `tenant`
     /// alone. For a host the tenant chose, so its failures stop only its own
-    /// calls.
+    /// calls; and for a vendor's host every tenant shares (Toast's gateway),
+    /// where one tenant's timeouts (a large report) must not pause the rest.
     fn send_guarded_for(
         self,
         tenant: impl std::fmt::Display,

@@ -36,9 +36,6 @@ const UNGUARDED: &[(&str, usize)] = &[
     // Probes whether a local Airhouse is up at boot; its purpose is to see
     // the failure.
     ("crates/infrastructure/airhouse/src/config.rs", 1),
-    // Its retry policy classifies the raw `reqwest::Error` (`is_temporary`,
-    // `retry_delay_seconds`); a refusal would need its own class first.
-    ("crates/integration/omni/src/client.rs", 4),
     // The IDE pod over the cluster network, not a provider.
     ("crates/server/src/ide_proxy.rs", 1),
 ];

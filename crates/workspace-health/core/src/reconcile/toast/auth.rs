@@ -6,22 +6,21 @@
 //! unit-tested pure parse step.
 
 use super::super::source::{ReconcileError, SourceCtx};
+use super::gateway::Gateway;
 use super::truncate_body;
 use super::{API_TOKEN_SECRET, CLIENT_ID_SECRET, CLIENT_SECRET_SECRET};
-use oxy_http::SendGuarded;
 
 /// Resolve a bearer token for the reporting calls. OAuth client-credentials if
 /// both are present; else the static token; else `NotConfigured`.
 pub async fn resolve_bearer(
-    http: &reqwest::Client,
-    base_url: &str,
+    gateway: &Gateway<'_>,
     ctx: &SourceCtx,
 ) -> Result<String, ReconcileError> {
     match (
         ctx.secret(CLIENT_ID_SECRET),
         ctx.secret(CLIENT_SECRET_SECRET),
     ) {
-        (Some(id), Some(secret)) => exchange_client_credentials(http, base_url, id, secret).await,
+        (Some(id), Some(secret)) => exchange_client_credentials(gateway, id, secret).await,
         _ => ctx
             .secret(API_TOKEN_SECRET)
             .map(str::to_string)
@@ -32,20 +31,19 @@ pub async fn resolve_bearer(
 /// OAuth2 client-credentials login: POST the client pair to Toast's auth
 /// endpoint and return the issued access token.
 async fn exchange_client_credentials(
-    http: &reqwest::Client,
-    base_url: &str,
+    gateway: &Gateway<'_>,
     client_id: &str,
     client_secret: &str,
 ) -> Result<String, ReconcileError> {
-    let url = format!("{base_url}/authentication/v1/authentication/login");
-    let resp = http
-        .post(&url)
+    let request = gateway
+        .post("/authentication/v1/authentication/login")
         .json(&serde_json::json!({
             "clientId": client_id,
             "clientSecret": client_secret,
             "userAccessType": "TOAST_MACHINE_CLIENT",
-        }))
-        .send_guarded_configured()
+        }));
+    let resp = gateway
+        .send(request)
         .await
         .map_err(|e| ReconcileError::Unreachable(format!("toast auth: {e}")))?;
     // Read the body as text first so a non-JSON / error response (wrong host,

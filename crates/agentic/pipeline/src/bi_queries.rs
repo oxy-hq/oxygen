@@ -31,8 +31,13 @@ impl OmniTopicQueries for OmniApiQueries {
         connection: OmniConnection,
         query: OmniTopicQuery,
     ) -> Result<OmniTopicAnswer, OmniQueryError> {
-        let client = omni::OmniApiClient::new(connection.base_url, connection.api_key)
+        let mut client = omni::OmniApiClient::new(connection.base_url, connection.api_key)
             .map_err(|e| OmniQueryError::Client(e.to_string()))?;
+        // The workspace chose the Omni host: its failures pause only this
+        // workspace's calls to it.
+        if let Some(tenant) = connection.egress_tenant {
+            client = client.with_breaker_tenant(tenant);
+        }
 
         let mut query_builder = omni::QueryStructure::builder()
             .topic(query.topic)

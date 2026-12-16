@@ -8,7 +8,6 @@
 //! `parse_report_guid`, `parse_metrics_rows`, `reduce_check` and `reduce` are
 //! pure and unit-tested without a network.
 
-use oxy_http::SendGuarded;
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
@@ -16,6 +15,7 @@ use serde_json::Value;
 
 use super::super::config::{ExternalKey, ExternalSpec};
 use super::super::source::{ExternalValue, ReconcileError};
+use super::gateway::Gateway;
 use super::truncate_body;
 
 /// Per-restaurant sums across the report's rows (dates + revenue centers).
@@ -88,15 +88,14 @@ pub struct MetricsRow {
 /// degrades the affected checks with the rate-limited reason rather than
 /// serving a stale prior report.
 pub async fn fetch_report(
-    http: &reqwest::Client,
-    base_url: &str,
+    gateway: &Gateway<'_>,
     token: &str,
     restaurant_ids: &[String],
     window: &[String; 2],
     timeout: Duration,
 ) -> Result<Vec<MetricsRow>, ReconcileError> {
-    let guid = create_report(http, base_url, token, restaurant_ids, window).await?;
-    let body = poll_report(http, base_url, token, &guid, timeout).await?;
+    let guid = create_report(gateway, token, restaurant_ids, window).await?;
+    let body = poll_report(gateway, token, &guid, timeout).await?;
     let rows = parse_metrics_rows(&body);
     log_report_summary(window, restaurant_ids, &by_restaurant(&rows));
     Ok(rows)
@@ -104,14 +103,12 @@ pub async fn fetch_report(
 
 /// `POST /era/v1/metrics` → `reportRequestGuid`.
 async fn create_report(
-    http: &reqwest::Client,
-    base_url: &str,
+    gateway: &Gateway<'_>,
     token: &str,
     restaurant_ids: &[String],
     window: &[String; 2],
 ) -> Result<String, ReconcileError> {
     let (start, end) = business_dates(window)?;
-    let url = format!("{base_url}/era/v1/metrics");
     // Per the OpenAPI schema (MetricsReportingDataRequest): dates are INTEGERS
     // (YYYYMMDD), and restaurantIds + excludedRestaurantIds are both REQUIRED
     // keys. An empty `restaurantIds` (with empty `excludedRestaurantIds`) means
@@ -123,11 +120,12 @@ async fn create_report(
         "restaurantIds": restaurant_ids,
         "excludedRestaurantIds": [],
     });
-    let resp = http
-        .post(&url)
+    let request = gateway
+        .post("/era/v1/metrics")
         .bearer_auth(token)
-        .json(&body)
-        .send_guarded_configured()
+        .json(&body);
+    let resp = gateway
+        .send(request)
         .await
         .map_err(|e| ReconcileError::Unreachable(format!("toast metrics create: {e}")))?;
     let status = resp.status();
@@ -155,20 +153,17 @@ async fn create_report(
 /// ASSUMPTION (Toast docs don't pin the not-ready signal): a 202/404 or a
 /// non-array 200 means "still generating"; a 200 array is the result.
 async fn poll_report(
-    http: &reqwest::Client,
-    base_url: &str,
+    gateway: &Gateway<'_>,
     token: &str,
     guid: &str,
     timeout: Duration,
 ) -> Result<Value, ReconcileError> {
-    let url = format!("{base_url}/era/v1/metrics/{guid}");
+    let path = format!("/era/v1/metrics/{guid}");
     let start = Instant::now();
     let interval = Duration::from_millis(1000);
     loop {
-        let resp = http
-            .get(&url)
-            .bearer_auth(token)
-            .send_guarded_configured()
+        let resp = gateway
+            .send(gateway.get(&path).bearer_auth(token))
             .await
             .map_err(|e| ReconcileError::Unreachable(format!("toast metrics fetch: {e}")))?;
         let status = resp.status();

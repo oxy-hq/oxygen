@@ -84,6 +84,10 @@ impl fmt::Display for RollupReadError {
 pub struct OmniConnection {
     pub base_url: String,
     pub api_key: String,
+    /// The workspace's egress tenant ([`crate::WorkspaceContext::egress_tenant`]):
+    /// the workspace chose the Omni host, so calls to it count against this
+    /// tenant's own circuit breaker. `None` when the host has none.
+    pub egress_tenant: Option<uuid::Uuid>,
 }
 
 impl fmt::Debug for OmniConnection {
@@ -91,6 +95,7 @@ impl fmt::Debug for OmniConnection {
         f.debug_struct("OmniConnection")
             .field("base_url", &self.base_url)
             .field("api_key", &"<redacted>")
+            .field("egress_tenant", &self.egress_tenant)
             .finish()
     }
 }

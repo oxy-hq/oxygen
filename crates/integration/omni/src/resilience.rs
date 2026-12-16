@@ -184,6 +184,7 @@ impl RetryPolicy {
 
 /// Determine if an error should trigger a retry attempt
 fn should_retry(error: &OmniError) -> bool {
+    // bca: suppress(cyclomatic) -- one arm per OmniError variant, an exhaustive map the compiler checks
     match error {
         // Always retry these temporary errors
         OmniError::HttpError(req_error) => {
@@ -213,6 +214,9 @@ fn should_retry(error: &OmniError) -> bool {
 
         OmniError::QueryTimeoutError(_) => false, // Timeout errors indicate configuration or query complexity issues
         OmniError::QueryPollingError(_) => true, // Polling failures might be temporary network issues
+        // The host's breaker refused the call: it stays refused until its
+        // window ends, which is longer than these backoffs.
+        OmniError::Paused { .. } => false,
     }
 }
 

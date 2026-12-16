@@ -245,11 +245,7 @@ impl LiveReconcileRunner {
                 secrets.insert(slot.to_string(), value);
             }
         }
-        let ctx = SourceCtx {
-            now: self.now,
-            secrets,
-            report_timeout: self.report_timeout,
-        };
+        let ctx = SourceCtx::new(workspace_id, self.now, secrets, self.report_timeout);
         source.fetch_externals(&ctx, requests).await
     }
 

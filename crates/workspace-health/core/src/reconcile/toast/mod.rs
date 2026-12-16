@@ -8,6 +8,7 @@
 
 mod analytics;
 mod auth;
+mod gateway;
 
 use async_trait::async_trait;
 
@@ -90,7 +91,8 @@ impl ReconcileSource for ToastSource {
         // requests already name. Empty ⇒ omit it ⇒ Toast covers the whole
         // management group. No separate restaurant config is ever required.
         let restaurant_ids = restaurant_filter(requests);
-        let token = match auth::resolve_bearer(&self.http, &self.base_url, ctx).await {
+        let gateway = gateway::Gateway::new(&self.http, &self.base_url, ctx.workspace_id);
+        let token = match auth::resolve_bearer(&gateway, ctx).await {
             Ok(t) => t,
             Err(e) => return err_for_all(requests, e),
         };
@@ -102,8 +104,7 @@ impl ReconcileSource for ToastSource {
             let window = req.window;
             if !reports.contains_key(window) {
                 let report = analytics::fetch_report(
-                    &self.http,
-                    &self.base_url,
+                    &gateway,
                     &token,
                     &restaurant_ids,
                     window,

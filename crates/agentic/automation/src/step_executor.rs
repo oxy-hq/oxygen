@@ -455,7 +455,11 @@ async fn execute_omni_query(
 
     let answer = omni
         .query_topic(
-            OmniConnection { base_url, api_key },
+            OmniConnection {
+                base_url,
+                api_key,
+                egress_tenant: workspace.egress_tenant(),
+            },
             OmniTopicQuery {
                 topic: topic.to_string(),
                 fields: fields.clone(),

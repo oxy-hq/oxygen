@@ -5,6 +5,7 @@
 //! - Data models for Omni API responses and requests
 //! - Error handling and resilience features
 
+mod breaker;
 pub mod client;
 pub mod error;
 pub mod models;
