@@ -122,7 +122,7 @@ impl OpenAiProvider {
     /// `base_url` should point to the root of the OpenAI-compatible API,
     /// e.g. `"https://api.openai.com/v1"`.  The `/responses` path is
     /// appended automatically, matching the behaviour of
-    /// [`OpenAiCompatProvider`] which appends `/chat/completions`.
+    /// [`OpenAiCompatProvider`](crate::OpenAiCompatProvider) which appends `/chat/completions`.
     pub fn with_base_url(
         api_key: impl Into<String>,
         model: impl Into<String>,

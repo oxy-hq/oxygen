@@ -155,7 +155,8 @@ fn effort_for_budget(budget_tokens: u32) -> ReasoningEffort {
     }
 }
 
-/// What a [`ThinkingConfig::Disabled`] request puts on the wire for a model.
+/// What a [`ThinkingConfig::Off`] request puts on the wire for a model.
+/// ([`ThinkingConfig::Disabled`] still omits the field, whatever the model.)
 ///
 /// Leaving `thinking` out stopped meaning "no thinking" with the Claude 5
 /// generation: those models think when the field is absent, and the thinking
@@ -244,7 +245,7 @@ fn parse_stop_reason(sr: &str) -> StopReason {
 ///
 /// Supports every [`ThinkingConfig`] variant on every model, by rewriting
 /// whichever it is handed into a shape the target accepts -- see
-/// [`Self::resolve_thinking`] for the four conversions and their version
+/// `Self::resolve_thinking` for the four conversions and their version
 /// boundaries. A caller therefore states intent and does not have to match the
 /// variant to the model.
 /// Encrypted thinking blobs (type + thinking + signature) are emitted as
@@ -287,7 +288,7 @@ pub struct AnthropicProvider {
     thinking_warned: AtomicBool,
     /// Latches the "this model cannot turn thinking off" warning. Its own
     /// latch, not `thinking_warned`: it fires on the caller's VARIANT
-    /// (`Disabled`), and sharing would let a run mixing `Disabled` states with
+    /// (`Off`), and sharing would let a run mixing `Off` states with
     /// a translated `Manual` one silence one of the two messages.
     disabled_warned: AtomicBool,
     /// The advisor declared on every request, when set (react only: the FSM

@@ -2,10 +2,15 @@
 //!
 //! # Streaming
 //!
-//! [`LlmProvider::stream`] returns a [`Stream`] of [`Chunk`] items.
+//! [`LlmProvider::stream`] returns a [`Stream`](futures_core::Stream) of [`Chunk`] items.
 //! [`LlmClient::run_with_tools`] consumes the stream and emits granular
-//! [`CoreEvent`]s: [`LlmStart`], [`LlmToken`], [`LlmEnd`],
-//! [`ThinkingStart`], [`ThinkingToken`], [`ThinkingEnd`].
+//! [`CoreEvent`](agentic_core::CoreEvent)s:
+//! [`LlmStart`](agentic_core::CoreEvent::LlmStart),
+//! [`LlmToken`](agentic_core::CoreEvent::LlmToken),
+//! [`LlmEnd`](agentic_core::CoreEvent::LlmEnd),
+//! [`ThinkingStart`](agentic_core::CoreEvent::ThinkingStart),
+//! [`ThinkingToken`](agentic_core::CoreEvent::ThinkingToken),
+//! [`ThinkingEnd`](agentic_core::CoreEvent::ThinkingEnd).
 //!
 //! # Thinking support
 //!

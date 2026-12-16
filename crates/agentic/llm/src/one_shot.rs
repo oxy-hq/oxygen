@@ -1,8 +1,9 @@
 //! A workspace's model for one completion, with no tools and no streaming:
-//! [`prepare_one_shot`] resolves it once, [`OneShotCompleter`] runs it. A
+//! [`prepare_one_shot`](crate::one_shot::prepare_one_shot) resolves it once,
+//! [`OneShotCompleter`](crate::one_shot::OneShotCompleter) runs it. A
 //! host crate that builds no provider itself reaches a workspace's model this
 //! way (`oxy-api-eval`'s judge, `oxy-api-custom-apps`' advisory notes on a
-//! build's checks); a user message that carries pictures is [`images`]'.
+//! build's checks); a user message that carries pictures is `images`'.
 //!
 //! In `agentic-llm` since domain R5 (from `agentic-ports`, which dissolved):
 //! it builds a client, so it belongs with the providers, and it asks the
@@ -22,7 +23,7 @@ use crate::{GenAiContext, LlmClient, ModelResolver, build_llm_client};
 /// call — cloning is cheap (the inner [`LlmClient`] is `Arc`-backed).
 ///
 /// A user message that carries pictures goes through
-/// [`OneShotCompleter::complete_with_images`] ([`images`]).
+/// [`OneShotCompleter::complete_with_images`] (`images`).
 #[derive(Clone)]
 pub struct OneShotCompleter {
     client: LlmClient,

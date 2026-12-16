@@ -158,7 +158,8 @@ impl LlmClient {
     /// inside [`LlmError::Suspended`] — it already contains the user turn,
     /// every prior tool round, and the assistant turn with the `ask_user` call.
     /// This function appends the tool result (the user's answer) and returns
-    /// the complete history ready for [`InitialMessages::Messages`].
+    /// the complete history ready for
+    /// [`InitialMessages::Messages`](agentic_core::llm::InitialMessages::Messages).
     ///
     /// Passing `prior_messages` ensures the LLM sees all tool calls it made
     /// before suspending, not just the ask_user exchange.
@@ -252,7 +253,7 @@ impl LlmClient {
         Ok(text)
     }
 
-    /// Like [`complete`] but with an explicit `max_tokens` cap on the response.
+    /// Like [`Self::complete`] but with an explicit `max_tokens` cap on the response.
     ///
     /// Useful for constrained outputs (e.g. asking the model to reply with a
     /// single letter).

@@ -24,7 +24,7 @@
 //! attribute is capped at [`CONTENT_MAX_BYTES`]. A failed request records the provider's
 //! message on `oxy.error.message` beside the low-cardinality `error.type`.
 //!
-//! [`observe`] is the only place usage, finish reason, time-to-first-chunk and
+//! `observe` is the only place usage, finish reason, time-to-first-chunk and
 //! the error class are recorded, so the three call sites in [`LlmClient`]
 //! cannot drift apart.
 //!
