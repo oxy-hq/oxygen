@@ -12,6 +12,7 @@ mod run_notify_requested;
 mod run_retention_indexes;
 mod run_source_file_index;
 mod task_queue_claim_epoch;
+mod task_queue_dedupe_key;
 mod task_queue_live_status_index;
 mod task_queue_notify_payload;
 mod task_queue_retry_attempt;
@@ -25,6 +26,7 @@ pub use run_retention_indexes::{
 };
 pub use run_source_file_index::{AddRunSourceFileIndex, RUN_SOURCE_FILE_INDEX_SQL};
 use task_queue_claim_epoch::AddTaskQueueClaimEpoch;
+pub use task_queue_dedupe_key::{AddTaskQueueDedupeKey, DEDUPE_KEY_INDEX_SQL};
 pub use task_queue_live_status_index::{AddTaskQueueLiveStatusIndex, LIVE_STATUS_INDEX_SQL};
 pub use task_queue_notify_payload::{AddTaskQueueNotifyPayload, MAX_TASK_ID_IN_PAYLOAD};
 pub use task_queue_retry_attempt::AddTaskQueueRetryAttempt;
@@ -71,6 +73,7 @@ impl MigratorTrait for RuntimeMigrator {
             Box::new(AddRunRetentionIndexes),
             Box::new(CreateAgentMemoryNotes),
             Box::new(AddTaskQueueLiveStatusIndex),
+            Box::new(AddTaskQueueDedupeKey),
         ]
     }
 

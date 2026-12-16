@@ -33,7 +33,7 @@ If **any** of these is yes, default to TaskSpec.
 3. **Implement the executor** — invoke the actual work, emit lifecycle events (`Started`, `Progress(_)`, `Done` / `Failed`).
 4. **Wire the enqueue site** — replace the `tokio::spawn` with an enqueue of the spec (`crud::enqueue_task`, or the domain's `RunQueue` port).
 5. **Status tracking** — domain-specific status columns are updated by the executor as the single writer. Never spawn AND update from the same call site.
-6. **Idempotency** — if the same logical work is enqueued twice (e.g., same repo URL + target path), dedupe on a stable key before INSERT.
+6. **Idempotency** — if the same logical work can be enqueued twice (a retry, two replicas, e.g. same repo URL + target path), enqueue it with a dedupe key: `TaskQueue::enqueue_once(db, task, &DedupeKey::for_spec(&spec, &[tenant, ..]))`. The database lets one live task hold the key; a second call gets `Enqueued::Joined` and should roll back its run row. Don't hand-roll a count-then-insert. Semantics: `internal-docs/worker-fleet.md`, "A retried enqueue joins the live task".
 7. **Retry policy** — set a `TaskPolicy` with backoff. Don't retry terminal errors (auth expired, permission denied); do retry transient ones (network blip).
 8. **Tests** — unit-test the executor happy path + at least one failure mode + idempotency.
 

@@ -3,11 +3,12 @@
 use std::sync::atomic::Ordering;
 
 use agentic_core::airconductor::{TaskScope, TerminalWrite};
+use agentic_core::task_queue::NewTask;
 use sea_orm::{
-    ActiveValue::*, ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait,
-    Statement,
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait, Statement,
 };
 
+use super::enqueue::{REENQUEUE_COLUMNS, queued_row};
 use super::now;
 use super::reap::TASKS_DEAD_LETTERED;
 use crate::entity::task_queue;
@@ -78,83 +79,20 @@ async fn enqueue_task_inner(
     now: sea_orm::prelude::DateTimeWithTimeZone,
     available_at: sea_orm::prelude::DateTimeWithTimeZone,
 ) -> Result<(), DbErr> {
-    let model = task_queue::ActiveModel {
-        task_id: Set(task_id.to_string()),
-        run_id: Set(run_id.to_string()),
-        parent_task_id: Set(parent_task_id.map(String::from)),
-        // The trigger derives it; see `task_queue::Model::root_task_id`.
-        root_task_id: NotSet,
-        queue_status: Set("queued".to_string()),
-        spec: Set(serde_json::to_value(spec).unwrap()),
-        policy: Set(policy.map(|p| serde_json::to_value(p).unwrap())),
-        worker_id: Set(None),
-        last_heartbeat: Set(None),
-        claimed_at: Set(None),
-        visibility_timeout_secs: Set(60),
-        claim_count: Set(0),
-        claim_epoch: Set(0),
-        max_claims: Set(3),
-        scope_owned: Set(scope.is_owned()),
-        // Explicitly `now()`, not `NotSet`. An enqueue MEANS "claimable now",
-        // and saying so is what makes the upsert below correct: this row is
-        // also the conflict path for re-enqueueing an existing `task_id`
-        // (retry, reset). Leaving the column unwritten there would inherit a
-        // prior `defer_task` deadline, so an explicit re-enqueue would sit
-        // invisible for the remainder of a deferral its caller never chose.
-        //
-        // **This timestamp comes from the APP's clock, and the predicate that
-        // reads it (`available_at <= now()` in `claim_task_under_root`)
-        // evaluates on the DATABASE's.** They are different machines in any
-        // real deployment. If the database runs behind the app by more than
-        // the enqueue→claim gap — milliseconds — a freshly enqueued row is
-        // briefly invisible to a claim.
-        //
-        // Deliberately left as-is — but cost it honestly, because this comment
-        // is what someone will re-decide from. The skew *window* is
-        // sub-second; the *latency* is up to one poll interval, 10s by
-        // default. A missed claim returns `Ok(None)` from `recv_assignment`,
-        // which parks on `new_task_notify` / `router.wait_for_task` — and this
-        // enqueue's NOTIFY was already consumed by the poll that missed it, so
-        // absent unrelated traffic the next wake is `DEFAULT_POLL_INTERVAL`.
-        //
-        // Still latency rather than lost work, which is what keeps it out of
-        // scope: a server-side `now()` would mean hand-writing this upsert
-        // (SeaORM's `ActiveModel` cannot express it) and re-deriving the
-        // conflict semantics above. It is written down because it is invisible
-        // in the code and reads as a logic bug when it bites — the claim just
-        // returns `None`, and in tests that surfaces as an unrelated assertion
-        // failing several steps later.
-        //
-        // `created_at` below is stamped from the same clock and is
-        // `claim_task_under_root`'s `ORDER BY` key, so multi-instance skew also perturbs
-        // claim *order*. Fairness rather than correctness, and equally
-        // invisible.
-        available_at: Set(available_at),
-        // Fresh work is not waiting on anything — clear any prior streak, on
-        // the upsert path too (same reasoning as `available_at`).
-        first_deferred_at: Set(None),
-        // A fresh enqueue is a first attempt, on the upsert path too.
-        retry_attempt: Set(0),
-        created_at: Set(now),
-        updated_at: Set(now),
+    let task = NewTask {
+        task_id,
+        run_id,
+        parent_task_id,
+        spec,
+        policy,
+        scope,
+        available_at: Some(available_at),
     };
+    let model = queued_row(&task, now);
     task_queue::Entity::insert(model)
         .on_conflict(
             sea_orm::sea_query::OnConflict::column(task_queue::Column::TaskId)
-                .update_columns([
-                    task_queue::Column::QueueStatus,
-                    task_queue::Column::Spec,
-                    task_queue::Column::Policy,
-                    task_queue::Column::WorkerId,
-                    task_queue::Column::LastHeartbeat,
-                    task_queue::Column::ClaimedAt,
-                    task_queue::Column::ClaimCount,
-                    // Clears any prior deferral — see `available_at` above.
-                    task_queue::Column::AvailableAt,
-                    task_queue::Column::FirstDeferredAt,
-                    task_queue::Column::RetryAttempt,
-                    task_queue::Column::UpdatedAt,
-                ])
+                .update_columns(REENQUEUE_COLUMNS)
                 .to_owned(),
         )
         .exec(db)
@@ -466,8 +404,9 @@ pub async fn requeue_task(
     spec: &agentic_core::delegation::TaskSpec,
 ) -> Result<(), DbErr> {
     use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
-    // Use upsert: INSERT if no row exists, UPDATE if it does.
-    db.execute_raw(Statement::from_sql_and_values(
+    // Use upsert: INSERT if no row exists, UPDATE if it does. A keyed row
+    // whose key another live task holds is not revived.
+    let res = db.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         "INSERT INTO agentic_task_queue \
              (task_id, run_id, queue_status, spec, worker_id, last_heartbeat, \
@@ -488,8 +427,11 @@ pub async fn requeue_task(
             serde_json::to_value(spec).unwrap().into(),
         ],
     ))
-    .await?;
-    Ok(())
+    .await;
+    match res {
+        Ok(_) => Ok(()),
+        Err(e) => Err(super::enqueue::explain_revive_err(db, task_id, e).await),
+    }
 }
 
 /// Reset an EXISTING **terminal** task row back to `queued` in place — for a
@@ -531,8 +473,12 @@ pub async fn reset_task_to_queued(db: &DatabaseConnection, task_id: &str) -> Res
              WHERE task_id = $1 AND queue_status NOT IN ('queued', 'claimed')",
             [task_id.into()],
         ))
-        .await?;
-    Ok(res.rows_affected())
+        .await;
+    // A keyed row whose key another live task holds is not revived.
+    match res {
+        Ok(res) => Ok(res.rows_affected()),
+        Err(e) => Err(super::enqueue::explain_revive_err(db, task_id, e).await),
+    }
 }
 
 /// Make a task globally claimable by the coordinator (`scope_owned = false`).

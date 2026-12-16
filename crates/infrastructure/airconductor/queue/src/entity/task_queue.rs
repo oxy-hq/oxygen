@@ -63,6 +63,11 @@ pub struct Model {
     /// execution in flight is attempt `retry_attempt + 1`. Bumped only by
     /// `crud::requeue_failed_attempt`; reset by a fresh enqueue.
     pub retry_attempt: i32,
+    /// The [`agentic_core::task_queue::DedupeKey`] this task was queued
+    /// under; NULL for an unkeyed enqueue. Unique over live (`queued`,
+    /// `claimed`) rows (`idx_task_queue_dedupe_key_live`, runtime migration
+    /// `AddTaskQueueDedupeKey`), and kept when the task ends, which frees it.
+    pub dedupe_key: Option<String>,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
 }

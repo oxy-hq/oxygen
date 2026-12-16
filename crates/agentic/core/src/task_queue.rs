@@ -117,6 +117,86 @@ pub struct NewTask<'a> {
     pub available_at: Option<DateTime<FixedOffset>>,
 }
 
+/// The longest stored [`DedupeKey`] the queue accepts, in bytes. Keys are
+/// ids, not content; the cap keeps one well inside a btree index entry.
+pub const MAX_DEDUPE_KEY_LEN: usize = 512;
+
+/// A dedupe key: at most one **live** (`queued` or `claimed`) task holds a
+/// given key, so a retried enqueue of the same logical work joins the task
+/// already in flight instead of running it twice (gap G10).
+///
+/// **Namespaced by construction.** The stored key starts with the spec's
+/// kind (the stored `type` tag, and the inner kind of a `custom` task), so
+/// two features cannot collide however they spell their parts; the caller
+/// adds what scopes the work, the tenant first where it matters
+/// (`[workspace_id, user_id]`). Each part is escaped, so `["a:b", "c"]` and
+/// `["a", "b:c"]` are different keys.
+///
+/// **A finished task frees its key.** The uniqueness holds over live rows
+/// only: once the task is `completed`, `failed`, `cancelled` or `dead`, the
+/// same key queues a new task. Finished work asked for again is new work (the
+/// state it acts on may have changed since), and retention purges terminal
+/// rows after days, so a key held past the end would not be a promise the
+/// queue could keep. Work that must run once ever needs a deterministic task
+/// id, not a key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DedupeKey {
+    namespace: String,
+    stored: String,
+}
+
+impl DedupeKey {
+    /// The key for `spec`'s kind, scoped by `parts` in order.
+    pub fn for_spec(spec: &TaskSpec, parts: &[&str]) -> Self {
+        let namespace = Self::namespace_of(spec);
+        let mut stored = namespace.clone();
+        for part in parts {
+            stored.push(':');
+            stored.push_str(&escape_part(part));
+        }
+        Self { namespace, stored }
+    }
+
+    /// The string the queue stores (`agentic_task_queue.dedupe_key`).
+    pub fn as_str(&self) -> &str {
+        &self.stored
+    }
+
+    /// Whether this key was built for `spec`'s kind. The queue refuses a key
+    /// built for another kind, which is what keeps the namespaces apart.
+    pub fn belongs_to(&self, spec: &TaskSpec) -> bool {
+        self.namespace == Self::namespace_of(spec)
+    }
+
+    fn namespace_of(spec: &TaskSpec) -> String {
+        match spec {
+            TaskSpec::Custom { kind, .. } => {
+                format!("{}/{}", spec.kind().as_str(), escape_part(kind))
+            }
+            _ => spec.kind().as_str().to_string(),
+        }
+    }
+}
+
+/// `%`, `:` and `/` percent-encoded, so a part never reads as a separator.
+fn escape_part(part: &str) -> String {
+    part.replace('%', "%25")
+        .replace(':', "%3A")
+        .replace('/', "%2F")
+}
+
+/// What an enqueue with a [`DedupeKey`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[must_use]
+pub enum Enqueued {
+    /// This call queued the task.
+    Queued,
+    /// A live task already held the key; nothing was queued. The caller drops
+    /// whatever it wrote for its own task (its run row) and may follow this
+    /// one instead.
+    Joined { task_id: String, run_id: String },
+}
+
 /// A queue row, as much of it as a caller outside the queue reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct QueueEntry {
@@ -191,6 +271,19 @@ pub trait TaskQueue<Db: Sync>: Send + Sync {
     /// Put `task` on the queue. Nothing is visible until `Db` commits, when it
     /// is a transaction.
     async fn enqueue(&self, db: &Db, task: NewTask<'_>) -> Result<(), QueueError>;
+
+    /// Put `task` on the queue unless a live task already holds `key`, in
+    /// which case nothing is queued and that task is named
+    /// ([`Enqueued::Joined`]). The check holds across processes: two
+    /// concurrent calls with one key queue one task. A key built for another
+    /// kind than `task.spec`'s is refused. No default: one that ignored the
+    /// key would run the work twice.
+    async fn enqueue_once(
+        &self,
+        db: &Db,
+        task: NewTask<'_>,
+        key: &DedupeKey,
+    ) -> Result<Enqueued, QueueError>;
 
     /// The task's queue row, if it has one.
     async fn entry(&self, db: &Db, task_id: &str) -> Result<Option<QueueEntry>, QueueError>;

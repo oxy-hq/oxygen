@@ -215,6 +215,21 @@ const DECLARED: &[(&str, &str, Why)] = &[
         },
     ),
     (
+        "runtime",
+        "m20261216_000001_add_task_queue_dedupe_key",
+        Why::Phase2 {
+            after: "nothing before it: the index covers only `dedupe_key IS NOT NULL`, and \
+                    this same migration adds the column. The previous deploy never names \
+                    dedupe_key, so every row it inserts or re-enqueues through its own \
+                    enqueue is NULL and outside the index; its INSERTs and its ON CONFLICT \
+                    (task_id) upserts cannot hit it. The one reach: after a revert, its \
+                    dead-letter revive or run retry could requeue a keyed dead row this \
+                    deploy wrote while another row with that key is live. The index refuses \
+                    that, as intended: the previous deploy answers a 500 there, not a \
+                    duplicate run",
+        },
+    ),
+    (
         "central",
         "m20261118_000100_workspaces_one_per_org",
         Why::Phase2 {

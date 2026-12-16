@@ -12,12 +12,12 @@
 
 use agentic_core::airconductor::{TaskScope, TerminalWrite};
 use agentic_core::task_queue::{
-    ChildOutcome, NewTask, OutcomeRecord, OutcomeStatus, OwnedTerminal, QueueEntry, QueueError,
-    QueueStatus, TaskQueue, TaskStore,
+    ChildOutcome, DedupeKey, Enqueued, MAX_DEDUPE_KEY_LEN, NewTask, OutcomeRecord, OutcomeStatus,
+    OwnedTerminal, QueueEntry, QueueError, QueueStatus, TaskQueue, TaskStore,
 };
 use sea_orm::{ConnectionTrait, DbErr};
 
-use super::crud::{outcomes, queue};
+use super::crud::{enqueue, outcomes, queue};
 use super::entity::{task_outcome, task_queue};
 
 /// The queue over Postgres.
@@ -42,6 +42,24 @@ fn scope_of(scope_owned: bool) -> TaskScope {
     } else {
         TaskScope::Global
     }
+}
+
+/// A key the queue refuses before writing: one built for another kind (it
+/// would share that kind's namespace), or one past the length cap.
+fn check_key(task: &NewTask<'_>, key: &DedupeKey) -> Result<(), QueueError> {
+    if !key.belongs_to(task.spec) {
+        return Err(QueueError::new(
+            task.task_id,
+            format!("dedupe key {:?} was built for another kind", key.as_str()),
+        ));
+    }
+    if key.as_str().len() > MAX_DEDUPE_KEY_LEN {
+        return Err(QueueError::new(
+            task.task_id,
+            format!("dedupe key longer than {MAX_DEDUPE_KEY_LEN} bytes"),
+        ));
+    }
+    Ok(())
 }
 
 fn queue_entry(row: task_queue::Model) -> Result<QueueEntry, QueueError> {
@@ -91,6 +109,22 @@ impl<C: ConnectionTrait + Sync> TaskQueue<C> for DurableTaskQueue {
             }
         };
         write.map_err(fail(task_id))
+    }
+
+    async fn enqueue_once(
+        &self,
+        db: &C,
+        task: NewTask<'_>,
+        key: &DedupeKey,
+    ) -> Result<Enqueued, QueueError> {
+        check_key(&task, key)?;
+        let write = enqueue::enqueue_task_once(db, &task, key.as_str())
+            .await
+            .map_err(fail(task.task_id))?;
+        Ok(match write {
+            enqueue::KeyedEnqueue::Inserted => Enqueued::Queued,
+            enqueue::KeyedEnqueue::Held { task_id, run_id } => Enqueued::Joined { task_id, run_id },
+        })
     }
 
     async fn entry(&self, db: &C, task_id: &str) -> Result<Option<QueueEntry>, QueueError> {
@@ -188,6 +222,49 @@ impl<C: ConnectionTrait + Sync> TaskStore<C> for DurableTaskQueue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn custom(kind: &str) -> agentic_core::delegation::TaskSpec {
+        agentic_core::delegation::TaskSpec::Custom {
+            kind: kind.into(),
+            payload: serde_json::Value::Null,
+        }
+    }
+
+    fn task(spec: &agentic_core::delegation::TaskSpec) -> NewTask<'_> {
+        NewTask {
+            task_id: "t",
+            run_id: "t",
+            parent_task_id: None,
+            spec,
+            policy: None,
+            scope: TaskScope::Global,
+            available_at: None,
+        }
+    }
+
+    /// A key built for the task's own kind passes; one built for another kind
+    /// is refused before anything is written.
+    #[test]
+    fn a_key_for_another_kind_is_refused() {
+        let spec = custom("react_memory_merge");
+        let own = DedupeKey::for_spec(&spec, &["ws", "user"]);
+        assert!(check_key(&task(&spec), &own).is_ok());
+        let other = DedupeKey::for_spec(&custom("quiet_summary"), &["ws", "user"]);
+        let err = check_key(&task(&spec), &other).unwrap_err();
+        assert!(err.to_string().contains("another kind"), "{err}");
+    }
+
+    /// The cap is on the stored key, the namespace included.
+    #[test]
+    fn a_key_past_the_cap_is_refused() {
+        let spec = custom("k");
+        let prefix = "custom/k:".len();
+        let at_cap = "x".repeat(MAX_DEDUPE_KEY_LEN - prefix);
+        assert!(check_key(&task(&spec), &DedupeKey::for_spec(&spec, &[&at_cap])).is_ok());
+        let over = format!("{at_cap}x");
+        let err = check_key(&task(&spec), &DedupeKey::for_spec(&spec, &[&over])).unwrap_err();
+        assert!(err.to_string().contains("longer than"), "{err}");
+    }
 
     /// `scope_owned` and the kernel's scope map to each other both ways.
     #[test]

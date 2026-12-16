@@ -183,6 +183,7 @@ fn a_dead_queue_entry_projects_the_claims_and_the_timestamps() {
         available_at: queued,
         first_deferred_at: None,
         retry_attempt: 0,
+        dedupe_key: None,
         created_at: queued,
         updated_at: reaped,
     };

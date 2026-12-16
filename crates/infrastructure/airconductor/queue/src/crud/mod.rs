@@ -8,6 +8,7 @@
 
 pub mod adopt;
 pub mod dead_letter;
+pub mod enqueue;
 pub mod outcomes;
 pub mod queue;
 pub mod reap;
@@ -18,6 +19,10 @@ pub use adopt::adopt_queued_task;
 pub use dead_letter::{
     DeadLetterPorts, DeadLetterRun, deferral_dead_letter_message, fail_dead_lettered_run,
     reaper_dead_letter_message,
+};
+pub use enqueue::{
+    DEDUPE_KEY_INDEX, KeyHeld, KeyedEnqueue, enqueue_task_once, is_dedupe_key_conflict,
+    key_held_against,
 };
 pub use outcomes::{get_outcomes_for_parent, insert_task_outcome};
 pub use queue::{

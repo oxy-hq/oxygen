@@ -334,6 +334,15 @@ impl TaskQueue<DatabaseTransaction> for NoQueue {
         unreachable!("no tick here enqueues {}", task.task_id)
     }
 
+    async fn enqueue_once(
+        &self,
+        _: &DatabaseTransaction,
+        task: agentic_core::task_queue::NewTask<'_>,
+        _: &agentic_core::task_queue::DedupeKey,
+    ) -> Result<agentic_core::task_queue::Enqueued, agentic_core::task_queue::QueueError> {
+        unreachable!("no tick here enqueues {}", task.task_id)
+    }
+
     async fn entry(
         &self,
         _: &DatabaseTransaction,

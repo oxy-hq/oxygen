@@ -51,6 +51,8 @@ fn only_queued_and_claimed_are_live() {
 struct Rows {
     tasks: Mutex<HashMap<String, QueueEntry>>,
     outcomes: Mutex<HashMap<String, OutcomeRecord>>,
+    /// Dedupe key -> the task that last took it.
+    keys: Mutex<HashMap<String, String>>,
 }
 
 struct InMemory;
@@ -71,6 +73,35 @@ impl TaskQueue<Rows> for InMemory {
             },
         );
         Ok(())
+    }
+
+    async fn enqueue_once(
+        &self,
+        db: &Rows,
+        task: NewTask<'_>,
+        key: &DedupeKey,
+    ) -> Result<Enqueued, QueueError> {
+        if !key.belongs_to(task.spec) {
+            return Err(QueueError::new(task.task_id, "key of another kind"));
+        }
+        let holder = db.keys.lock().unwrap().get(key.as_str()).cloned();
+        if let Some(holder) = holder
+            && let Some(live) = self
+                .entry(db, &holder)
+                .await?
+                .filter(|e| e.status.is_live())
+        {
+            return Ok(Enqueued::Joined {
+                task_id: live.task_id,
+                run_id: live.run_id,
+            });
+        }
+        self.enqueue(db, task).await?;
+        db.keys
+            .lock()
+            .unwrap()
+            .insert(key.as_str().to_string(), task.task_id.to_string());
+        Ok(Enqueued::Queued)
     }
 
     async fn entry(&self, db: &Rows, task_id: &str) -> Result<Option<QueueEntry>, QueueError> {
@@ -215,4 +246,100 @@ async fn an_outcome_is_recorded_once_and_read_back_for_its_parent() {
         store.set_terminal_status_owned(&db, unowned).await.unwrap(),
         TerminalWrite::NoRow
     );
+}
+
+fn custom(kind: &str) -> TaskSpec {
+    TaskSpec::Custom {
+        kind: kind.into(),
+        payload: serde_json::Value::Null,
+    }
+}
+
+/// The kind leads the key, then each part in order.
+#[test]
+fn a_dedupe_key_is_the_kind_then_the_parts() {
+    let key = DedupeKey::for_spec(&custom("react_memory_merge"), &["ws", "user"]);
+    assert_eq!(key.as_str(), "custom/react_memory_merge:ws:user");
+    let compile = TaskSpec::Compile {
+        workspace_id: uuid::Uuid::nil(),
+        git_sha: None,
+        branch: None,
+        promote: false,
+        kind: None,
+        owner_user_id: None,
+        from_git: true,
+    };
+    assert_eq!(DedupeKey::for_spec(&compile, &[]).as_str(), "compile");
+}
+
+/// Separators inside a part are escaped, so parts cannot run into each other
+/// and a part cannot forge another kind's namespace.
+#[test]
+fn a_separator_inside_a_part_does_not_make_two_keys_equal() {
+    let spec = custom("k");
+    let a = DedupeKey::for_spec(&spec, &["a:b", "c"]);
+    let b = DedupeKey::for_spec(&spec, &["a", "b:c"]);
+    assert_ne!(a, b);
+    assert_eq!(a.as_str(), "custom/k:a%3Ab:c");
+    // The escape character itself is escaped, so `%3A` spelled out is not `:`.
+    let spelled = DedupeKey::for_spec(&spec, &["a%3Ab", "c"]);
+    assert_ne!(spelled, a);
+    assert_eq!(spelled.as_str(), "custom/k:a%253Ab:c");
+    // A custom kind holding a separator stays inside its own namespace.
+    let forged = DedupeKey::for_spec(&custom("k:x"), &[]);
+    assert_ne!(forged, DedupeKey::for_spec(&spec, &["x"]));
+    let slashed = DedupeKey::for_spec(&custom("k/x"), &[]);
+    assert_eq!(slashed.as_str(), "custom/k%2Fx");
+}
+
+/// Two kinds with the same parts never share a key, and a key knows the kind
+/// it was built for.
+#[test]
+fn a_dedupe_key_belongs_to_its_own_kind_only() {
+    let merge = custom("react_memory_merge");
+    let other = custom("quiet_summary");
+    let a = DedupeKey::for_spec(&merge, &["ws"]);
+    let b = DedupeKey::for_spec(&other, &["ws"]);
+    assert_ne!(a.as_str(), b.as_str());
+    assert!(a.belongs_to(&merge));
+    assert!(!a.belongs_to(&other));
+    assert!(!a.belongs_to(&spec()));
+}
+
+/// Through the trait object: a second enqueue with a live key joins the
+/// first, and a finished task frees the key.
+#[tokio::test]
+async fn a_live_key_joins_and_a_finished_one_queues_again() {
+    let queue: Arc<dyn TaskQueue<Rows>> = Arc::new(InMemory);
+    let db = Rows::default();
+    let spec = custom("m");
+    let key = DedupeKey::for_spec(&spec, &["ws"]);
+    let task = |id: &'static str| NewTask {
+        task_id: id,
+        run_id: id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    assert_eq!(
+        queue.enqueue_once(&db, task("a"), &key).await.unwrap(),
+        Enqueued::Queued
+    );
+    assert_eq!(
+        queue.enqueue_once(&db, task("b"), &key).await.unwrap(),
+        Enqueued::Joined {
+            task_id: "a".into(),
+            run_id: "a".into()
+        }
+    );
+    assert!(queue.entry(&db, "b").await.unwrap().is_none());
+    queue.cancel_for_run(&db, "a").await.unwrap();
+    assert_eq!(
+        queue.enqueue_once(&db, task("c"), &key).await.unwrap(),
+        Enqueued::Queued
+    );
+    let wrong = DedupeKey::for_spec(&custom("other"), &["ws"]);
+    assert!(queue.enqueue_once(&db, task("d"), &wrong).await.is_err());
 }

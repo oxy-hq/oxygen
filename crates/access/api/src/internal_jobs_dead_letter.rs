@@ -189,8 +189,18 @@ pub async fn reenqueue_dead(
                      WHERE task_id = $1 AND queue_status = 'dead'",
                     [task_id.clone().into()],
                 ))
-                .await
-                .map_err(db_err)?;
+                .await;
+            // A keyed task whose key a newer live task holds stays dead:
+            // reviving it would run the same work twice (the unique index
+            // refuses it). Say which task holds the key, as `not_dead` says
+            // why it refused.
+            let result = match result {
+                Ok(result) => result,
+                Err(e) if oxy_airconductor::crud::is_dedupe_key_conflict(&e) => {
+                    return Err(key_held_conflict(&db, &task_id).await);
+                }
+                Err(e) => return Err(db_err(e)),
+            };
 
             if result.rows_affected() == 0 {
                 return Err(error_body(
@@ -223,6 +233,21 @@ pub async fn reenqueue_dead(
             )),
         )),
     }
+}
+
+/// The 409 for a dead task whose dedupe key a live task holds, naming it.
+async fn key_held_conflict(db: &DatabaseConnection, task_id: &str) -> Response {
+    let detail = match oxy_airconductor::crud::key_held_against(db, task_id).await {
+        Ok(Some(held)) => format!(
+            "Task '{task_id}' was not re-enqueued: live task '{}' (run '{}') holds its \
+             dedupe key {:?}, so the same work is already queued or running.",
+            held.holder_task_id, held.holder_run_id, held.dedupe_key
+        ),
+        _ => {
+            format!("Task '{task_id}' was not re-enqueued: another live task holds its dedupe key.")
+        }
+    };
+    error_body(StatusCode::CONFLICT, "dedupe_key_held", Some(detail))
 }
 
 pub async fn delete_dead(

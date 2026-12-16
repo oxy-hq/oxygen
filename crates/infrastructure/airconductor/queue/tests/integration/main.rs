@@ -13,6 +13,7 @@
 
 mod adopt_queued_task_test;
 mod concurrent_claim_test;
+mod dedupe_key_test;
 mod eviction_safety_test;
 mod orphaned_chat_selection_test;
 mod outcome_status_skip_test;
