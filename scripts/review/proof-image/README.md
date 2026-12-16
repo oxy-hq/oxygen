@@ -10,6 +10,9 @@ takes minutes. This image is that tree.
 
 - The ARC runner image (`RUNNER_IMAGE`, no default), so the toolchain is the one CI uses: Rust at
   the `rust-toolchain.toml` channel, nextest, Node 26, rsync, `timeout`. User `runner`, uid 1001.
+- mold as `/usr/bin/ld`, re-linked as CI's `setup-mold` step does (the runner image ships mold but
+  leaves GNU ld in place). GNU ld cannot link `oxy-server`'s arm64 test binary: it is past the reach
+  of a direct call (`R_AARCH64_CALL26`).
 - `/work-seed`: a tree of `main` built at `/work/src`, with `target/` holding the **unit-test
   binaries** (`cargo nextest run --no-run --lib -p <crate>`) of `PROOF_WARM_CRATES` (default
   `oxy-server oxy-authz oxy-access oxy-custom-apps-host oxy-config-loader agentic-runtime`; one that

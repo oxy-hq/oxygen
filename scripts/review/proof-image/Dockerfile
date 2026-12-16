@@ -40,6 +40,13 @@ RUN set -eu; node_bin="$(ls -d /opt/hostedtoolcache/node/26.*/*/bin | head -1)";
     for b in node npm npx corepack; do ln -sf "$node_bin/$b" "/usr/local/bin/$b"; done; \
     node --version
 
+# mold as the system linker, as CI's setup-mold step makes it: the runner image ships mold in
+# /usr/local and leaves /usr/bin/ld as GNU ld for that step to re-link. GNU ld cannot link
+# oxy-server's test binary on arm64 (past the +-128 MiB reach of a direct call: "relocation
+# truncated to fit: R_AARCH64_CALL26"); mold adds the range thunks. Both stages need it: the seed
+# links the warm crates, and a pod links its proof's test binary.
+RUN set -eu; mold --version; ln -sf "$(command -v mold)" /usr/bin/ld; ld --version | head -1
+
 USER runner
 WORKDIR /work/src
 
@@ -129,6 +136,8 @@ RUN mkdir -p /work/src /work/incoming && chown runner:runner /work /work/src /wo
     && echo "$SEED_SHA" > /work/.seed-sha
 RUN set -eu; node_bin="$(ls -d /opt/hostedtoolcache/node/26.*/*/bin | head -1)"; \
     for b in node npm npx corepack; do ln -sf "$node_bin/$b" "/usr/local/bin/$b"; done
+# mold as the linker, as in the seed stage.
+RUN set -eu; mold --version; ln -sf "$(command -v mold)" /usr/bin/ld; ld --version | head -1
 # The tree carries its own CARGO_HOME (.cargo-home: the registry and git checkouts), see the seed
 # stage's ENV.
 COPY --from=seed --chown=runner:runner /work/src /work-seed
