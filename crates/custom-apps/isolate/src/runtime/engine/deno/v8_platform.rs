@@ -21,7 +21,8 @@ use deno_core::JsRuntime;
 /// near-heap-limit callback ever lands. Without the flag the isolate thread is
 /// abandoned spinning a core after `Timeout`, and with unbounded memory V8 then
 /// aborts the whole process on a fatal OOM — one tenant's function takes down
-/// `oxy serve`. Present on V8 15.0 (deno_core 0.412/0.413) and 15.2.
+/// `oxy serve`. Present on V8 15.0 (deno_core 0.412/0.413) and 15.2; the flag
+/// is still recognised on 15.8 (deno_core 0.414) and stays set there.
 ///
 /// Measured cost: none on typical or numeric functions. `--no-turbofan` closes
 /// the gap too, at up to +46% on numeric code. Pinned by

@@ -5,7 +5,7 @@
 //! backing store (every typed array's) is allocated outside it, through the
 //! isolate's `ArrayBuffer::Allocator`, so `new Float64Array(64 << 20)` in a
 //! loop would grow the process past any heap ceiling. This allocator
-//! (`v8::new_rust_allocator`, v8 150 without the sandbox) counts the bytes it
+//! (`v8::new_rust_allocator`, v8 without the sandbox) counts the bytes it
 //! has handed out and refuses — returns null — past the budget; V8 then throws
 //! `RangeError: Array buffer allocation failed` into the module.
 //!
@@ -60,6 +60,11 @@ static VTABLE: v8::RustAllocatorVtable<BufferBudget> = v8::RustAllocatorVtable {
     allocate_uninitialized,
     free,
     drop,
+    // v8 158 added this hook (an override of V8's per-buffer size cap). `None`
+    // keeps V8's own default, `ArrayBuffer::MAX_BYTE_LENGTH`, as on v8 150:
+    // the budget above is the cap that matters, and a single buffer past it
+    // is already refused by `reserve`.
+    max_allocation_size: None,
 };
 
 /// A zero-length buffer needs a non-null pointer that is never dereferenced.
