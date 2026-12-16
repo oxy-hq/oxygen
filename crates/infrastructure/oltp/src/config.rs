@@ -18,11 +18,15 @@ pub const OLTP_ADMIN_URL_VAR: &str = "OXY_OLTP_ADMIN_URL";
 /// than one Oxy subsystem's, and did not turn up in a `OXY_OLTP` grep.
 pub const NEON_API_KEY_VAR: &str = "OXY_OLTP_NEON_API_KEY";
 pub const NEON_ORG_ID_VAR: &str = "OXY_OLTP_NEON_ORG_ID";
-/// Provider region id, e.g. `aws-us-east-2`.
+/// Provider region id, e.g. `aws-us-west-2`. Required with the `neon`
+/// provider: a default would put a new region's tenant databases wherever the
+/// default points (internal-docs/multi-region.md, A1).
 pub const OLTP_REGION_VAR: &str = "OXY_OLTP_REGION";
 /// Major Postgres version for newly provisioned projects.
 pub const OLTP_PG_VERSION_VAR: &str = "OXY_OLTP_PG_VERSION";
 
+/// The region the `mock` and `local` providers report. Neither provisions
+/// anything in a cloud region, so it is a label only; `neon` never uses it.
 const DEFAULT_REGION: &str = "aws-us-east-2";
 /// Matches the `postgres:18-alpine` the rest of the repo runs — docker-compose,
 /// `oxy start`, CI's services — so a tenant is not a major version behind the
@@ -147,6 +151,7 @@ impl OltpConfig {
             "neon" => {
                 let api_key = get(NEON_API_KEY_VAR);
                 let org_id = get(NEON_ORG_ID_VAR);
+                let region = get(OLTP_REGION_VAR);
                 let mut missing = Vec::new();
                 if api_key.is_none() {
                     missing.push(NEON_API_KEY_VAR);
@@ -154,8 +159,13 @@ impl OltpConfig {
                 if org_id.is_none() {
                     missing.push(NEON_ORG_ID_VAR);
                 }
-                match (api_key, org_id) {
-                    (Some(api_key), Some(org_id)) => ProviderKind::Neon { api_key, org_id },
+                if region.is_none() {
+                    missing.push(OLTP_REGION_VAR);
+                }
+                match (api_key, org_id, region) {
+                    (Some(api_key), Some(org_id), Some(_)) => {
+                        ProviderKind::Neon { api_key, org_id }
+                    }
                     _ => return Self::Misconfigured(MisconfigReason::MissingVars(missing)),
                 }
             }
@@ -277,14 +287,30 @@ mod tests {
     }
 
     #[test]
-    fn neon_without_credentials_is_misconfigured_and_names_both_vars() {
+    fn neon_without_credentials_is_misconfigured_and_names_every_var() {
         let cfg = OltpConfig::from_lookup(lookup(&[(OLTP_PROVIDER_VAR, "neon")]));
         assert_eq!(
             cfg,
             OltpConfig::Misconfigured(MisconfigReason::MissingVars(vec![
                 NEON_API_KEY_VAR,
-                NEON_ORG_ID_VAR
+                NEON_ORG_ID_VAR,
+                OLTP_REGION_VAR
             ]))
+        );
+    }
+
+    /// It used to default to `aws-us-east-2`, wherever the fleet ran.
+    #[test]
+    fn neon_without_a_region_is_misconfigured() {
+        let cfg = OltpConfig::from_lookup(lookup(&[
+            (OLTP_PROVIDER_VAR, "neon"),
+            (NEON_API_KEY_VAR, "key"),
+            (NEON_ORG_ID_VAR, "org"),
+            (OLTP_REGION_VAR, "  "),
+        ]));
+        assert_eq!(
+            cfg,
+            OltpConfig::Misconfigured(MisconfigReason::MissingVars(vec![OLTP_REGION_VAR]))
         );
     }
 
@@ -293,6 +319,7 @@ mod tests {
         let cfg = OltpConfig::from_lookup(lookup(&[
             (OLTP_PROVIDER_VAR, "neon"),
             (NEON_API_KEY_VAR, "key"),
+            (OLTP_REGION_VAR, "aws-us-west-2"),
         ]));
         assert_eq!(
             cfg,

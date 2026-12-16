@@ -95,26 +95,38 @@ impl S3Config {
     /// Resolve from env. `None` when `OXY_CAMERAS_CLIPS_S3_BUCKET` is unset —
     /// the deployment hasn't opted into clip archival.
     pub fn from_env() -> Option<Self> {
-        let bucket = std::env::var("OXY_CAMERAS_CLIPS_S3_BUCKET")
-            .ok()?
-            .trim()
-            .to_string();
-        if bucket.is_empty() {
+        Self::from_lookup(|name| std::env::var(name).ok())
+    }
+
+    /// [`Self::from_env`] over any lookup, so tests need not touch the
+    /// process environment (`AWS_REGION` is set on CI runners and pods).
+    ///
+    /// The region is `OXY_CAMERAS_CLIPS_S3_REGION`, else the region the
+    /// process runs in (`AWS_REGION`, then `AWS_DEFAULT_REGION`). With none
+    /// of them, archival is off rather than pointed at a region nobody chose:
+    /// a stack in a new region that forgot the variable would otherwise sign
+    /// every clip URL for the wrong region (internal-docs/multi-region.md, A1).
+    fn from_lookup(get: impl Fn(&str) -> Option<String>) -> Option<Self> {
+        let env_var = |name: &str| {
+            get(name)
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty())
+        };
+        let bucket = env_var("OXY_CAMERAS_CLIPS_S3_BUCKET")?;
+        let Some(region) = env_var("OXY_CAMERAS_CLIPS_S3_REGION")
+            .or_else(|| env_var("AWS_REGION"))
+            .or_else(|| env_var("AWS_DEFAULT_REGION"))
+        else {
+            tracing::warn!(
+                "OXY_CAMERAS_CLIPS_S3_BUCKET is set but no region is \
+                 (OXY_CAMERAS_CLIPS_S3_REGION, AWS_REGION); clip archival is off"
+            );
             return None;
-        }
-        let region = std::env::var("OXY_CAMERAS_CLIPS_S3_REGION")
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "us-east-1".to_string());
-        let key_prefix = std::env::var("OXY_CAMERAS_CLIPS_S3_KEY_PREFIX")
-            .ok()
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "compliance".to_string());
-        let presign_ttl = std::env::var("OXY_CAMERAS_CLIPS_S3_PRESIGN_TTL_SECONDS")
-            .ok()
-            .and_then(|s| s.trim().parse::<u64>().ok())
+        };
+        let key_prefix =
+            env_var("OXY_CAMERAS_CLIPS_S3_KEY_PREFIX").unwrap_or_else(|| "compliance".to_string());
+        let presign_ttl = env_var("OXY_CAMERAS_CLIPS_S3_PRESIGN_TTL_SECONDS")
+            .and_then(|s| s.parse::<u64>().ok())
             .map(Duration::from_secs)
             .unwrap_or_else(|| Duration::from_secs(300));
         Some(Self {
@@ -143,14 +155,11 @@ pub fn config() -> Option<&'static S3Config> {
     CONFIG_CACHE.get_or_init(S3Config::from_env).as_ref()
 }
 
-async fn client() -> ServiceResult<&'static Client> {
+async fn client(cfg: &S3Config) -> ServiceResult<&'static Client> {
     CLIENT_CACHE
         .get_or_init(|| async {
-            let region = config()
-                .map(|c| c.region.clone())
-                .unwrap_or_else(|| "us-east-1".to_string());
             let shared = aws_config::defaults(aws_config::BehaviorVersion::latest())
-                .region(aws_config::Region::new(region))
+                .region(aws_config::Region::new(cfg.region.clone()))
                 .load()
                 .await;
             Client::new(&shared)
@@ -185,7 +194,7 @@ pub fn build_key(cfg: &S3Config, workspace_id: Uuid, report_id: Uuid, ts: DateTi
 /// the window.
 pub async fn mint_put_url(input: MintPutInput) -> ServiceResult<MintPutOutput> {
     let cfg = config().ok_or(ServiceError::Unavailable(
-        "OXY_CAMERAS_CLIPS_S3_BUCKET is not configured; clip archival disabled",
+        "OXY_CAMERAS_CLIPS_S3_BUCKET, or its region, is not configured; clip archival disabled",
     ))?;
     if input.content_length <= 0 {
         return Err(ServiceError::InvalidInput(
@@ -203,7 +212,7 @@ pub async fn mint_put_url(input: MintPutInput) -> ServiceResult<MintPutOutput> {
             format!("invalid presign config: {e}").into_boxed_str(),
         ))
     })?;
-    let c = client().await?;
+    let c = client(cfg).await?;
     let req = c
         .put_object()
         .bucket(&cfg.bucket)
@@ -235,7 +244,7 @@ pub async fn mint_put_url(input: MintPutInput) -> ServiceResult<MintPutOutput> {
 /// us a foreign key.
 pub async fn mint_get_url(workspace_id: Uuid, key: &str) -> ServiceResult<MintGetOutput> {
     let cfg = config().ok_or(ServiceError::Unavailable(
-        "OXY_CAMERAS_CLIPS_S3_BUCKET is not configured; clip playback disabled",
+        "OXY_CAMERAS_CLIPS_S3_BUCKET, or its region, is not configured; clip playback disabled",
     ))?;
     let expected_prefix = format!("{}/{}/", cfg.key_prefix, workspace_id);
     if !key.starts_with(&expected_prefix) {
@@ -255,7 +264,7 @@ pub async fn mint_get_url(workspace_id: Uuid, key: &str) -> ServiceResult<MintGe
             format!("invalid presign config: {e}").into_boxed_str(),
         ))
     })?;
-    let c = client().await?;
+    let c = client(cfg).await?;
     let req = c
         .get_object()
         .bucket(&cfg.bucket)
@@ -333,5 +342,50 @@ mod tests {
             std::env::remove_var("OXY_CAMERAS_CLIPS_S3_KEY_PREFIX");
             std::env::remove_var("OXY_CAMERAS_CLIPS_S3_PRESIGN_TTL_SECONDS");
         }
+    }
+
+    fn lookup(pairs: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
+        move |name| {
+            pairs
+                .iter()
+                .find(|(k, _)| *k == name)
+                .map(|(_, v)| (*v).to_string())
+        }
+    }
+
+    #[test]
+    fn the_clip_region_wins_over_the_process_region() {
+        let cfg = S3Config::from_lookup(lookup(&[
+            ("OXY_CAMERAS_CLIPS_S3_BUCKET", "b"),
+            ("OXY_CAMERAS_CLIPS_S3_REGION", "us-west-2"),
+            ("AWS_REGION", "us-east-2"),
+        ]))
+        .expect("bucket and region set");
+        assert_eq!(cfg.region, "us-west-2");
+    }
+
+    #[test]
+    fn without_a_clip_region_the_process_region_is_used() {
+        let cfg = S3Config::from_lookup(lookup(&[
+            ("OXY_CAMERAS_CLIPS_S3_BUCKET", "b"),
+            ("AWS_REGION", "us-east-2"),
+            ("AWS_DEFAULT_REGION", "us-west-1"),
+        ]))
+        .expect("AWS_REGION set");
+        assert_eq!(cfg.region, "us-east-2");
+
+        let cfg = S3Config::from_lookup(lookup(&[
+            ("OXY_CAMERAS_CLIPS_S3_BUCKET", "b"),
+            ("OXY_CAMERAS_CLIPS_S3_REGION", "  "),
+            ("AWS_DEFAULT_REGION", "us-west-1"),
+        ]))
+        .expect("AWS_DEFAULT_REGION set");
+        assert_eq!(cfg.region, "us-west-1");
+    }
+
+    /// The old default was `us-east-1` whatever region the stack ran in.
+    #[test]
+    fn with_no_region_anywhere_archival_is_off() {
+        assert!(S3Config::from_lookup(lookup(&[("OXY_CAMERAS_CLIPS_S3_BUCKET", "b")])).is_none());
     }
 }
