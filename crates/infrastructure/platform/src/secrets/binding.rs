@@ -30,7 +30,12 @@
 //! image must still read what the new one wrote. It is on from the release
 //! after. Do not revert the image past that first reading release once bound
 //! values have been written: an older binary cannot open them. A value already
-//! stored stays unbound until it is next written.
+//! stored stays unbound until it is next written, or until `oxy
+//! reseal-secrets` ([`super::reseal`], step three) binds it. That job is off
+//! by default and run only when asked, because it narrows the revert floor
+//! exactly as [`WRITE_BOUND`] did: once it has run, every value it reached is
+//! bound, so an image older than that first reading release cannot open them.
+//! Refusing unbound values (step four) comes after a pass has left none.
 
 use base64::{Engine as _, engine::general_purpose};
 use oxy_shared::errors::OxyError;
@@ -43,7 +48,7 @@ use super::envelope;
 pub(crate) const WRITE_BOUND: bool = true;
 
 /// What begins a bound `secrets.encrypted_value`.
-const WORKSPACE_BOUND_PREFIX: &str = "v2:";
+pub(super) const WORKSPACE_BOUND_PREFIX: &str = "v2:";
 const WORKSPACE_DOMAIN: &[u8] = b"oxy/secrets/v2\0";
 const ORG_DOMAIN: &[u8] = b"oxy/org_secrets/v2\0";
 

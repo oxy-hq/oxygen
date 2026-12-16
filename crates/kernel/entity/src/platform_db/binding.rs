@@ -63,8 +63,13 @@
 //! on since the next release (step two), so an image older than #5388 cannot
 //! open a value this one writes: a revert stops at #5388's release. A value
 //! already stored stays unbound until it is next written (a rotation, a
-//! re-mint, a re-cut) or re-sealed. Refusing unbound values is a later step
-//! still, after a re-seal of every row.
+//! re-mint, a re-cut), or until `oxy reseal-secrets`
+//! (`oxy_platform::secrets::reseal`, step three) seals it again bound to its
+//! row, compare-and-swap on the old ciphertext so a concurrent rotation wins.
+//! That job is off by default and run only when asked: like turning
+//! [`WRITE_BOUND`] on, it narrows the revert floor, since an image older than
+//! #5388 cannot open what it wrote. Refusing unbound values is a later step
+//! still (step four), after a re-seal pass has left none.
 //!
 //! [oxy-hq/oxygen-internal#5388]: https://github.com/oxy-hq/oxygen-internal/pull/5388
 

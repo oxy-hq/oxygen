@@ -125,6 +125,7 @@ mod preagg_promote_nudge;
 mod revision_miss_not_from_disk;
 mod rollout_gates;
 mod run_routes_workspace_scope;
+mod secret_reseal;
 mod semantic_scan_from_memory;
 mod worker_ctx_follows_promote;
 mod workspace_repo_facts;

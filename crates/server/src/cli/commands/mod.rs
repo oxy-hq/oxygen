@@ -5,6 +5,7 @@ mod compile;
 pub mod dev;
 pub(crate) mod migrate;
 mod migrate_agents;
+mod reseal_secrets;
 
 /// The compile `oxy dev seed` runs on each seeded workspace
 /// (`crate::dev::seed::seed_compile`), the same entry point as `oxy compile`.
@@ -13,6 +14,7 @@ pub use compile::{CompileArgs, run_compile};
 
 use crate::cli::commands::migrate::migrate;
 use crate::cli::commands::migrate_agents::{MigrateAgentsArgs, migrate_agents};
+use crate::cli::commands::reseal_secrets::{ResealSecretsArgs, reseal_secrets};
 use ::oxy_config_loader::config::*;
 use ::oxy_config_loader::theme::StyledText;
 use ::oxy_telemetry::sentry_config;
@@ -50,6 +52,16 @@ pub enum SubCommand {
     /// in place and reported, unless `--force` drops the field. Never
     /// overwrites; collisions are reported. Run `--dry-run --json` first.
     MigrateAgents(MigrateAgentsArgs),
+    /// Bind every stored secret to its row, sealing each unbound one again
+    ///
+    /// Walks the workspace and org secrets, Airhouse bearers, OLTP passwords
+    /// and camera device secrets in pages, and re-seals each unbound value
+    /// bound to its row (review gap G16). A row written meanwhile keeps the
+    /// writer's value; a value that does not open is reported by row id and
+    /// left alone. Safe to run again. Once it has written, the image must not
+    /// be reverted past the release that first read bound values. Run
+    /// `--dry-run` first.
+    ResealSecrets(ResealSecretsArgs),
 }
 
 /// The committed JSON Schemas, and the Rust types they are generated from.
@@ -248,6 +260,23 @@ pub async fn run(
                 exit(1);
             }
         }
+        SubCommand::ResealSecrets(args) => match reseal_secrets(args).await {
+            Ok(report) => {
+                print!("{report}");
+                if report.has_failures() {
+                    eprintln!(
+                        "{}",
+                        "Some sealed values open neither unbound nor bound to their row; \
+                         they were left as they are (row ids above and in the log)."
+                            .warning()
+                    );
+                }
+            }
+            Err(e) => {
+                eprintln!("{}", format!("Re-seal failed: {e}").error());
+                exit(1);
+            }
+        },
     }
 
     Ok(())
