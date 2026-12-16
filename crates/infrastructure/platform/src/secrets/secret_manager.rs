@@ -1,18 +1,14 @@
 //! The database-backed workspace secret store: [`SecretManagerService`]
 //! encrypts each value under the platform encryption key and keeps it in the
 //! `secrets` table, scoped to one project (the tenant-isolation invariant:
-//! every query filters by `project_id`).
+//! every query filters by `project_id`). A value sealed bound to its project
+//! and name (`secrets::binding`) also opens only for that project's service.
 //!
 //! Moved here from `oxy::service::secret_manager` in depth G0c (wave G,
 //! G-DESIGN F4), beside the platform's other secrets (`OrgSecretsService`, the
 //! master key and envelope), because the crates that resolve secrets sit below
 //! `oxy`. `oxy` re-exports it at the old path for one release.
 
-use aes_gcm::{
-    Aes256Gcm, Key, Nonce,
-    aead::{Aead, Generate, KeyInit, Nonce as AeadNonce},
-};
-use base64::{Engine as _, engine::general_purpose};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseBackend, EntityTrait, QueryFilter,
     QueryOrder, Set, Statement, TransactionTrait,
@@ -25,7 +21,10 @@ use uuid::Uuid;
 use entity::secrets::{self, ActiveModel as SecretActiveModel, Entity as Secret};
 use oxy_shared::errors::OxyError;
 
-use crate::{db::establish_connection, secrets::get_encryption_key};
+use crate::{
+    db::establish_connection,
+    secrets::{binding, get_encryption_key},
+};
 
 /// What an app-secret write did: stored a key the app did not have, or replaced
 /// the value of one it did. The write is an upsert, and only the caller can say
@@ -87,55 +86,19 @@ impl SecretManagerService {
         }
     }
 
-    fn encrypt_value(&self, value: &str) -> Result<String, OxyError> {
-        let cipher = Aes256Gcm::new(&Key::<Aes256Gcm>::from(self.encryption_key));
-        let nonce = AeadNonce::<Aes256Gcm>::generate();
-
-        let ciphertext = cipher
-            .encrypt(&nonce, value.as_bytes())
-            .map_err(|e| OxyError::SecretManager(format!("Encryption failed: {e}")))?;
-
-        // Combine nonce and ciphertext, then base64 encode
-        let mut combined = nonce.to_vec();
-        combined.extend_from_slice(&ciphertext);
-
-        Ok(general_purpose::STANDARD.encode(&combined))
+    /// Seal `value` for this project's row `name`
+    /// (`binding::seal_workspace_secret`).
+    fn encrypt_value(&self, name: &str, value: &str) -> Result<String, OxyError> {
+        binding::seal_workspace_secret(&self.encryption_key, self.project_id, name, value)
     }
 
-    // TODO(secrets): no golden vector pins backward compatibility here. The
-    // aes-gcm 0.10 -> 0.11 bump changed only key/nonce *generation* (the removed
-    // `aead::OsRng` -> crypto-common's `Generate`), leaving the cipher, the
-    // 12-byte nonce, and the `nonce || ciphertext` framing untouched, so secrets
-    // sealed by a pre-0.11 binary still open. The round-trip tests cannot show
-    // that: they seal and open with the same build, which proves
-    // self-consistency and would keep passing even if the format had silently
-    // moved. A real vector has to be captured from a pre-0.11 binary and checked
-    // in as bytes. Until then, treat any change to the framing below as
-    // unverifiable from the test suite. (This note was on
-    // `oxy::utils::decrypt_value`, an unused copy deleted in domain S7.)
-    fn decrypt_value(&self, encrypted_value: &str) -> Result<String, OxyError> {
-        let combined = general_purpose::STANDARD
-            .decode(encrypted_value)
-            .map_err(|e| OxyError::SecretManager(format!("Invalid encrypted value format: {e}")))?;
-
-        if combined.len() < 12 {
-            return Err(OxyError::SecretManager(
-                "Invalid encrypted value: too short".to_string(),
-            ));
-        }
-
-        let (nonce_bytes, ciphertext) = combined.split_at(12);
-        let nonce = <&Nonce<_>>::try_from(nonce_bytes).map_err(|_| {
-            OxyError::SecretManager("Invalid encrypted value: bad nonce".to_string())
-        })?;
-
-        let cipher = Aes256Gcm::new(&Key::<Aes256Gcm>::from(self.encryption_key));
-        let plaintext = cipher
-            .decrypt(nonce, ciphertext)
-            .map_err(|e| OxyError::SecretManager(format!("Decryption failed: {e}")))?;
-
-        String::from_utf8(plaintext)
-            .map_err(|e| OxyError::SecretManager(format!("Invalid UTF-8 in decrypted value: {e}")))
+    /// Open the value of the row `name`, read for this service's project: a
+    /// value bound to another project or name does not open.
+    // No golden vector pins the unbound framing (`base64(nonce || ct)`) against
+    // a pre-aes-gcm-0.11 binary; that bump changed only key and nonce
+    // generation, so values sealed before it still open.
+    fn decrypt_value(&self, name: &str, encrypted_value: &str) -> Result<String, OxyError> {
+        binding::open_workspace_secret(&self.encryption_key, self.project_id, name, encrypted_value)
     }
 
     /// A caller-chosen secret name: 1–255 of alphanumerics, `_`, `-` and `.`
@@ -221,7 +184,7 @@ impl SecretManagerService {
             )));
         }
 
-        let encrypted_value = self.encrypt_value(&sanitized_value)?;
+        let encrypted_value = self.encrypt_value(&params.name, &sanitized_value)?;
         let now = chrono::Utc::now();
 
         let secret_model = SecretActiveModel {
@@ -307,7 +270,7 @@ impl SecretManagerService {
         let Some(secret) = secret else {
             return Ok(None);
         };
-        match self.decrypt_value(&secret.encrypted_value) {
+        match self.decrypt_value(&secret.name, &secret.encrypted_value) {
             Ok(value) => {
                 self.cache_value(&secret.name, &value).await;
                 Ok(Some(value))
@@ -352,7 +315,7 @@ impl SecretManagerService {
         };
 
         if let Some(secret) = secret {
-            let decrypted_value = self.decrypt_value(&secret.encrypted_value);
+            let decrypted_value = self.decrypt_value(&secret.name, &secret.encrypted_value);
             match decrypted_value {
                 Ok(value) => {
                     self.cache_value(name, &value).await;
@@ -422,7 +385,7 @@ impl SecretManagerService {
 
         if let Some(new_value) = params.value {
             let sanitized_value = Self::sanitize_secret_value(&new_value)?;
-            let encrypted_value = self.encrypt_value(&sanitized_value)?;
+            let encrypted_value = self.encrypt_value(name, &sanitized_value)?;
             secret_model.encrypted_value = Set(encrypted_value);
         }
 
@@ -506,7 +469,7 @@ impl SecretManagerService {
         }
         let sanitized = Self::sanitize_secret_value(value)?;
         let name = Self::app_secret_name(app_id, environment, key);
-        let encrypted = self.encrypt_value(&sanitized)?;
+        let encrypted = self.encrypt_value(&name, &sanitized)?;
         let now = chrono::Utc::now();
 
         // Serialize concurrent writers for the SAME (project, name). The table

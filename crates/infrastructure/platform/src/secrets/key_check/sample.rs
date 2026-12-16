@@ -1,11 +1,11 @@
 //! The sealed values already in the database, tried on a key: what the first
 //! boot looks at before it records a check value.
 
-use base64::{Engine as _, engine::general_purpose};
-use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
+use sea_orm::{ConnectionTrait, DatabaseBackend, QueryResult, Statement};
+use uuid::Uuid;
 
 use super::db_error;
-use crate::secrets::envelope;
+use crate::secrets::{binding, envelope};
 
 /// How many values of each kind the first boot tries, newest first. Opening one
 /// is microseconds; the tables are small.
@@ -18,8 +18,14 @@ const FAILED_IDS_KEPT: usize = 20;
 pub(super) enum Encoding {
     /// `nonce || ciphertext` as `BYTEA` ([`envelope::seal`]).
     Envelope,
-    /// The same bytes, base64, as `TEXT` (the legacy `_var` secret manager).
-    Base64Envelope,
+    /// A workspace secret, `TEXT`: the envelope in base64, bound to its
+    /// project and name when it starts `v2:` (`binding`). The row also
+    /// selects `scope` (the project id) and `name`.
+    WorkspaceSecret,
+    /// An org secret, `BYTEA`: the envelope, bound to its org and name when its
+    /// `key_version` is 2 (`binding`). The row also selects `key_version`,
+    /// `scope` (the org id) and `name`.
+    OrgSecret,
     /// One version byte (`0x01`), then the envelope (`oxy_cameras::secrets`).
     VersionedEnvelope,
 }
@@ -41,16 +47,16 @@ const SOURCES: &[Source] = &[
     Source {
         what: "org secrets (org_secrets.ciphertext)",
         table: "org_secrets",
-        sql: "SELECT id::text AS id, ciphertext AS v FROM org_secrets WHERE key_version = 1 \
-              ORDER BY updated_at DESC LIMIT",
-        encoding: Encoding::Envelope,
+        sql: "SELECT id::text AS id, ciphertext AS v, key_version, org_id::text AS scope, name \
+              FROM org_secrets ORDER BY updated_at DESC LIMIT",
+        encoding: Encoding::OrgSecret,
     },
     Source {
         what: "workspace secrets (secrets.encrypted_value)",
         table: "secrets",
-        sql: "SELECT id::text AS id, encrypted_value AS v FROM secrets \
-              ORDER BY updated_at DESC LIMIT",
-        encoding: Encoding::Base64Envelope,
+        sql: "SELECT id::text AS id, encrypted_value AS v, project_id::text AS scope, name \
+              FROM secrets ORDER BY updated_at DESC LIMIT",
+        encoding: Encoding::WorkspaceSecret,
     },
     Source {
         what: "Airhouse service-account bearers (airhouse_tenants.bearer_ciphertext)",
@@ -89,19 +95,58 @@ pub struct Sample {
     pub failed_ids: Vec<String>,
 }
 
-pub(super) fn opens(key: &[u8; 32], encoding: Encoding, value: &[u8]) -> bool {
-    let blob = match encoding {
-        Encoding::Envelope => value.to_vec(),
-        Encoding::Base64Envelope => match general_purpose::STANDARD.decode(value) {
-            Ok(bytes) => bytes,
-            Err(_) => return false,
-        },
+/// One sealed value as its row stores it, with what a bound value is bound to.
+#[derive(Clone, Debug, Default)]
+pub(super) struct Sealed {
+    pub value: Vec<u8>,
+    /// The tenant the row belongs to (a project or an org), for a bound value.
+    pub scope: Option<Uuid>,
+    pub name: Option<String>,
+    /// `org_secrets.key_version`.
+    pub version: Option<i16>,
+}
+
+pub(super) fn opens(key: &[u8; 32], encoding: Encoding, sealed: &Sealed) -> bool {
+    let value = &sealed.value;
+    let scope = sealed.scope.unwrap_or_default();
+    let name = sealed.name.as_deref().unwrap_or_default();
+    match encoding {
+        Encoding::Envelope => envelope::open_with_key(key, value).is_ok(),
+        Encoding::WorkspaceSecret => std::str::from_utf8(value)
+            .is_ok_and(|text| binding::open_workspace_secret(key, scope, name, text).is_ok()),
+        Encoding::OrgSecret => sealed.version.is_some_and(|version| {
+            binding::open_org_secret(key, version, scope, name, value).is_ok()
+        }),
         Encoding::VersionedEnvelope => match value.split_first() {
-            Some((1, rest)) => rest.to_vec(),
-            _ => return false,
+            Some((1, rest)) => envelope::open_with_key(key, rest).is_ok(),
+            _ => false,
         },
+    }
+}
+
+/// Reads one row of a [`Source`] query into what [`opens`] takes.
+fn read_row(row: &QueryResult, encoding: Encoding) -> Result<Sealed, sea_orm::DbErr> {
+    let value = match encoding {
+        Encoding::WorkspaceSecret => row.try_get::<String>("", "v")?.into_bytes(),
+        _ => row.try_get::<Vec<u8>>("", "v")?,
     };
-    envelope::open_with_key(key, &blob).is_ok()
+    let bound = matches!(encoding, Encoding::WorkspaceSecret | Encoding::OrgSecret);
+    if !bound {
+        return Ok(Sealed {
+            value,
+            ..Sealed::default()
+        });
+    }
+    let scope: String = row.try_get("", "scope")?;
+    Ok(Sealed {
+        value,
+        scope: Uuid::parse_str(&scope).ok(),
+        name: Some(row.try_get("", "name")?),
+        version: match encoding {
+            Encoding::OrgSecret => Some(row.try_get("", "key_version")?),
+            _ => None,
+        },
+    })
 }
 
 async fn table_exists<C: ConnectionTrait>(db: &C, table: &str) -> Result<bool, String> {
@@ -143,13 +188,9 @@ async fn sample_one<C: ConnectionTrait>(
         let id: String = row
             .try_get("", "id")
             .map_err(|e| db_error(source.table, e))?;
-        let value = match source.encoding {
-            Encoding::Base64Envelope => row.try_get::<String>("", "v").map(String::into_bytes),
-            _ => row.try_get::<Vec<u8>>("", "v"),
-        }
-        .map_err(|e| db_error(source.table, e))?;
+        let sealed = read_row(&row, source.encoding).map_err(|e| db_error(source.table, e))?;
         sample.tried += 1;
-        if opens(key, source.encoding, &value) {
+        if opens(key, source.encoding, &sealed) {
             sample.opened += 1;
         } else if sample.failed_ids.len() < FAILED_IDS_KEPT {
             sample.failed_ids.push(id);
@@ -180,6 +221,14 @@ pub async fn sample_existing<C: ConnectionTrait>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use base64::{Engine as _, engine::general_purpose};
+
+    fn plain(value: Vec<u8>) -> Sealed {
+        Sealed {
+            value,
+            ..Sealed::default()
+        }
+    }
 
     #[test]
     fn each_encoding_opens_only_under_its_own_key() {
@@ -188,16 +237,56 @@ mod tests {
         let b64 = general_purpose::STANDARD.encode(&blob).into_bytes();
         let mut versioned = vec![1u8];
         versioned.extend_from_slice(&blob);
-        for (encoding, value) in [
-            (Encoding::Envelope, &blob),
-            (Encoding::Base64Envelope, &b64),
-            (Encoding::VersionedEnvelope, &versioned),
+        let org_v1 = Sealed {
+            version: Some(1),
+            ..plain(blob.clone())
+        };
+        for (encoding, sealed) in [
+            (Encoding::Envelope, plain(blob.clone())),
+            (Encoding::WorkspaceSecret, plain(b64)),
+            (Encoding::VersionedEnvelope, plain(versioned)),
+            (Encoding::OrgSecret, org_v1),
         ] {
-            assert!(opens(&key, encoding, value), "{encoding:?}");
-            assert!(!opens(&other, encoding, value), "{encoding:?}");
+            assert!(opens(&key, encoding, &sealed), "{encoding:?}");
+            assert!(!opens(&other, encoding, &sealed), "{encoding:?}");
         }
         // Not base64, and not the version byte: not a value that opens.
-        assert!(!opens(&key, Encoding::Base64Envelope, b"not base64!!"));
-        assert!(!opens(&key, Encoding::VersionedEnvelope, &blob));
+        let not_base64 = plain(b"not base64!!".to_vec());
+        assert!(!opens(&key, Encoding::WorkspaceSecret, &not_base64));
+        assert!(!opens(&key, Encoding::VersionedEnvelope, &plain(blob)));
+    }
+
+    /// A bound value is tried as its own row: under the right key it opens,
+    /// so the first boot counts it rather than refusing over it.
+    #[test]
+    fn a_bound_value_opens_under_its_key_as_its_own_row() {
+        let (key, other) = ([7u8; 32], [8u8; 32]);
+        let tenant = Uuid::from_u128(9);
+        let text = binding::seal_workspace_secret_as(true, &key, tenant, "apps/x/K", "v").unwrap();
+        let (blob, version) = binding::seal_org_secret_as(true, &key, tenant, "n", b"v").unwrap();
+        let workspace = Sealed {
+            value: text.into_bytes(),
+            scope: Some(tenant),
+            name: Some("apps/x/K".into()),
+            version: None,
+        };
+        let org = Sealed {
+            value: blob,
+            scope: Some(tenant),
+            name: Some("n".into()),
+            version: Some(version),
+        };
+        for (encoding, sealed) in [
+            (Encoding::WorkspaceSecret, workspace),
+            (Encoding::OrgSecret, org),
+        ] {
+            assert!(opens(&key, encoding, &sealed), "{encoding:?}");
+            assert!(!opens(&other, encoding, &sealed), "{encoding:?}");
+            let elsewhere = Sealed {
+                scope: Some(Uuid::from_u128(10)),
+                ..sealed
+            };
+            assert!(!opens(&key, encoding, &elsewhere), "{encoding:?}");
+        }
     }
 }

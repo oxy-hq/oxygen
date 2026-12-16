@@ -8,6 +8,7 @@
 //! values were sealed with. [`master_key`] keeps the master key in Postgres,
 //! sealed by KMS, in a Kubernetes namespace that has the KMS alias for it.
 
+mod binding;
 mod encryption;
 pub mod envelope;
 pub mod key_check;
