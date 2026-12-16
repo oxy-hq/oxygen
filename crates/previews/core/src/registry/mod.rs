@@ -48,10 +48,20 @@
 //!
 //! **Lock order.** Anything that locks these rows in one transaction takes
 //! registry rows (`workspace_preview_schemas`, in `schema_name` order) before
-//! shadow-map rows (`workspace_preview_tables`). The drop locks its claimed
-//! rows across its DDL (up to 30s a statement), so a write to that key can
-//! wait on it. [`ensure_schema`] holds no row lock across Airhouse: each of
-//! its statements commits on its own ([`claim`]).
+//! shadow-map rows (`workspace_preview_tables`). [`ensure_schema`] holds no
+//! row lock across Airhouse: each of its statements commits on its own
+//! ([`claim`]).
+//!
+//! **The key lock keeps writes out of a running drop.** The TTL drop
+//! (`oxy_api_previews::drop`) holds the advisory lock [`key_lock`] names, as a
+//! session lock with no transaction open, from reading its claim until it has
+//! recorded what its DDL did. The two writes that let a drop's claim go,
+//! [`touch_key`] and [`ensure_schema`]'s re-arm, take the same key as a
+//! transaction lock first, so a write to that key waits for a running drop
+//! and then finds its rows dropped (and starts them over), or gets in before
+//! it and makes it skip them. Without that, a write could release the claim
+//! mid-drop, record and create relations in a schema the drop is emptying,
+//! and have them dropped, deleted from the shadow map or the schema refused.
 //!
 //! **A schema the preview created but had not recorded** (its `CREATE SCHEMA`
 //! response was lost, or the creator was cut off) is not refused: the row's
@@ -61,7 +71,10 @@
 use std::time::Duration;
 
 use oxy_sql_rules::preview_sql::{PreviewNamespace, Refused};
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};
+use sea_orm::{
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionSession,
+    TransactionTrait,
+};
 use uuid::Uuid;
 
 // The shadow map (`load_shadow`, `upsert_shadow`, `record_step`, …) is
@@ -71,6 +84,8 @@ use uuid::Uuid;
 use super::ddl::{PreviewDdlError, SchemaCreator, well_formed};
 
 mod claim;
+
+pub use claim::CLAIM_HELD;
 
 pub const TTL_ENV: &str = "OXY_PREVIEW_SCHEMA_TTL_HOURS";
 const DEFAULT_TTL_HOURS: u64 = 72;
@@ -99,6 +114,33 @@ pub enum RegistryError {
     /// The row is written; creating the schema failed. Retrying is safe.
     #[error("creating the preview schema: {0}")]
     Ddl(PreviewDdlError),
+}
+
+/// The advisory-lock text that keeps one preview key's writes out of a drop of
+/// its schemas (the module docs, "The key lock"). Hashed by Postgres as
+/// `hashtextextended(text, 0)`, the key `oxy_platform::db::AdvisoryKey::Text`
+/// takes, so the drop's session lock and [`KEY_LOCK_SQL`] are the same lock.
+pub fn key_lock(workspace_id: Uuid, preview_key: &str) -> String {
+    format!("preview-schemas:{workspace_id}:{preview_key}")
+}
+
+/// A writer's side of [`key_lock`]: held to the end of its transaction, and
+/// waits while a drop of the key holds it.
+const KEY_LOCK_SQL: &str = "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))";
+
+/// Take [`key_lock`] for the rest of `txn`'s transaction.
+async fn hold_key_lock<C: ConnectionTrait>(
+    txn: &C,
+    workspace_id: Uuid,
+    preview_key: &str,
+) -> Result<(), DbErr> {
+    exec(
+        txn,
+        KEY_LOCK_SQL,
+        vec![key_lock(workspace_id, preview_key).into()],
+    )
+    .await
+    .map(|_| ())
 }
 
 /// Register `ns`'s stand-in for `live_schema`, or re-arm its row: expiry
@@ -157,7 +199,8 @@ pub async fn ensure_schema(
     Ok(schema)
 }
 
-/// [`ARM_SQL`]: `true` when the preview already created the schema.
+/// [`ARM_SQL`], under [`key_lock`] (it lets a drop's claim go): `true` when
+/// the preview already created the schema.
 async fn arm_row(
     db: &DatabaseConnection,
     workspace_id: Uuid,
@@ -167,7 +210,9 @@ async fn arm_row(
     run_id: &str,
     ttl: Duration,
 ) -> Result<bool, RegistryError> {
-    let row = db
+    let txn = db.begin().await?;
+    hold_key_lock(&txn, workspace_id, ns.key()).await?;
+    let row = txn
         .query_one_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
             ARM_SQL,
@@ -181,6 +226,7 @@ async fn arm_row(
             ],
         ))
         .await?;
+    txn.commit().await?;
     match row {
         Some(row) => Ok(row.try_get::<bool>("", "created")?),
         None => Err(Refused(refusal(db, workspace_id, schema).await?).into()),
@@ -234,18 +280,23 @@ pub async fn refuse<C: ConnectionTrait>(
 
 /// The preview wrote (or a run started or finished): push every live schema of
 /// the key `ttl` into the future, and release a drop that was claimed but has
-/// not reached the schema yet (`previews::drop` re-checks its claim under a
-/// row lock, so it then skips the schema). Returns the rows touched.
-pub async fn touch_key<C: ConnectionTrait>(
+/// not started (the drop reads its claim under [`key_lock`], so it then skips
+/// the schema). Under [`key_lock`], so a touch while a drop of the key runs
+/// waits for it, then touches only what the drop left live. In a transaction
+/// of its own, or a savepoint of the caller's (whose transaction then keeps
+/// the lock to its end). Returns the rows touched.
+pub async fn touch_key<C: ConnectionTrait + TransactionTrait>(
     db: &C,
     workspace_id: Uuid,
     preview_key: &str,
     ttl: Duration,
 ) -> Result<u64, DbErr> {
+    let txn = db.begin().await?;
+    hold_key_lock(&txn, workspace_id, preview_key).await?;
     // Rows locked in `schema_name` order (the registry's lock order), so a
-    // touch never deadlocks against a claim or a drop of the same key.
-    exec(
-        db,
+    // touch never deadlocks against a claim of the same key.
+    let touched = exec(
+        &txn,
         "UPDATE workspace_preview_schemas t \
          SET last_written_at = now(), expires_at = now() + ($3::bigint * interval '1 second'), \
              drop_run_id = NULL, drop_claimed_at = NULL \
@@ -260,7 +311,9 @@ pub async fn touch_key<C: ConnectionTrait>(
             ttl_secs(ttl).into(),
         ],
     )
-    .await
+    .await?;
+    txn.commit().await?;
+    Ok(touched)
 }
 
 /// The preview was deleted: its schemas are due now, and the next sweep
@@ -301,6 +354,18 @@ async fn exec<C: ConnectionTrait>(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One lock per preview key: another key, or the same key in another
+    /// workspace, never waits on it.
+    #[test]
+    fn the_key_lock_names_one_key_of_one_workspace() {
+        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+        let lock = key_lock(a, "feat_je_v2_92a1b7");
+        assert_eq!(lock, key_lock(a, "feat_je_v2_92a1b7"));
+        assert_ne!(lock, key_lock(a, "feat_je_v3_000000"));
+        assert_ne!(lock, key_lock(b, "feat_je_v2_92a1b7"));
+        assert!(KEY_LOCK_SQL.contains("pg_advisory_xact_lock(hashtextextended($1, 0))"));
+    }
 
     #[test]
     #[serial_test::serial]

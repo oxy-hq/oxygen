@@ -4,9 +4,10 @@
 //! A schema is touched only when all of these hold, checked here and not
 //! trusted from the payload:
 //! 1. its registry row exists, is neither dropped nor refused, and is still
-//!    claimed by **this** drop run — read under a row lock, so a preview that
-//!    writes again (and re-arms or touches the row) either waits for the drop
-//!    to finish or makes the drop skip the schema;
+//!    claimed by **this** drop run — read under the preview key's advisory
+//!    lock (`oxy_previews::registry::key_lock`), which the writes that re-arm
+//!    or touch a row take too, so a preview that writes again either waits
+//!    for the drop to finish or makes the drop skip the schema;
 //! 2. the name is well formed for the key's namespace
 //!    (`^preview_[a-z0-9_]{1,24}_[0-9a-f]{6}__[a-z0-9_]+$`, and
 //!    `PreviewNamespace::owns_schema`);
@@ -21,10 +22,11 @@
 //! record, it is left in place, its row refused (never claimed again) and a
 //! warning logged: something other than the preview wrote there.
 //!
-//! Postgres cleanup follows in the same transaction ([`claimed`]). A drop that
-//! fails leaves its rows undropped; its run ends failed, and the next sweep
-//! releases the claim and queues it again, up to
-//! `maintenance::MAX_DROP_ATTEMPTS` times.
+//! Postgres cleanup follows in one short transaction once the DDL is done; no
+//! transaction is open while Airhouse runs it, and the key's lock is a session
+//! lock that no session timeout ends ([`claimed`]). A drop that fails leaves
+//! its rows undropped; its run ends failed, and the next sweep releases the
+//! claim and queues it again, up to `maintenance::MAX_DROP_ATTEMPTS` times.
 
 mod claimed;
 mod pass;

@@ -14,7 +14,9 @@
 //! below the previews surface with the rest of the queue: the driver and
 //! `oxy-api-custom-apps`' tests of the preview-mode automation run call it.
 
-use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};
+use sea_orm::{
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement, TransactionTrait,
+};
 use uuid::Uuid;
 
 use super::ceiling::{max_minutes, retire_overdue};
@@ -26,7 +28,9 @@ use super::run::{advance, runs_enabled};
 /// ([`TERMINAL_RUN_STATUSES`], the one list the TTL sweep also reads), and
 /// restart each one's schema clock (run finish, `registry::touch_key`).
 /// Returns the workspaces that freed a slot.
-pub async fn mark_finished<C: ConnectionTrait>(db: &C) -> Result<Vec<Uuid>, DbErr> {
+pub async fn mark_finished<C: ConnectionTrait + TransactionTrait>(
+    db: &C,
+) -> Result<Vec<Uuid>, DbErr> {
     let sql = format!(
         "UPDATE workspace_preview_runs p SET state = 'finished', finished_at = now() \
          FROM agentic_runs r \

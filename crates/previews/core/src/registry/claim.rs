@@ -60,6 +60,11 @@ macro_rules! claim_held {
     };
 }
 
+/// [`claim_held!`] for SQL built elsewhere: the TTL drop counts a row whose
+/// create is claimed as created, and closes a row it found uncreated only
+/// while no claim is held.
+pub const CLAIM_HELD: &str = claim_held!();
+
 /// The live row, read without a lock.
 const READ_SQL: &str = concat!(
     "SELECT (schema_created_at IS NOT NULL) AS created, (refused_at IS NOT NULL) AS refused, ",

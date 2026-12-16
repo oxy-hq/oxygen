@@ -58,9 +58,10 @@ const KEYS_PER_PASS: i64 = 50;
 pub const MAX_DROP_ATTEMPTS: i32 = 5;
 /// A claim older than this is released even if its run looks alive: a drop
 /// takes seconds, so one this old is lost (a task that never got a worker).
-/// Releasing is safe while it runs: the drop holds its rows locked, the
-/// release skips locked rows, and a drop whose claim was released skips the
-/// schema.
+/// Releasing is safe while it runs: the drop reads its claim once, under the
+/// key's lock, and then records what its DDL did whatever the claim says; a
+/// drop queued again under a new claim waits for that lock, and then finds the
+/// rows closed.
 pub const STALE_CLAIM: Duration = Duration::from_secs(6 * 3600);
 
 #[derive(Clone, Copy, Debug)]
@@ -144,7 +145,7 @@ pub async fn sweep_expired(
 
 /// Claims whose drop will not finish: the run failed, was cancelled, timed out
 /// or is gone; the queue dead-lettered its task; or the claim is older than
-/// `$1` seconds. Rows a running drop holds locked are skipped, not waited on.
+/// `$1` seconds. Rows a writer holds locked are skipped, not waited on.
 const RELEASE_SQL: &str = "\
     UPDATE workspace_preview_schemas s SET drop_run_id = NULL, drop_claimed_at = NULL \
     WHERE (s.workspace_id, s.schema_name) IN ( \

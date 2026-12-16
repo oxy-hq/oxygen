@@ -14,6 +14,7 @@
 
 mod claims;
 mod doubles;
+mod drop_lock;
 mod fixture;
 mod registry_first;
 mod shadow_first;
