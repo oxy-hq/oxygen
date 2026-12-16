@@ -438,6 +438,30 @@ const ALLOWED: &[(&str, &str)] = &[
          sender and ends the invocation when the isolate thread ends",
     ),
     (
+        "@ca/runtime/sandbox.rs",
+        "per-invocation plumbing of a function's sandbox child: the reader and writer of \
+         one child's socket, which end when the socket closes, and the child is killed \
+         when the run ends (`launch::ChildEnd`); bound to the request's Sentry hub",
+    ),
+    (
+        "@ca/runtime/sandbox/parent.rs",
+        "per-invocation plumbing of a function's sandbox child: the session relaying one \
+         child's frames to the broker, and the wait for one host call's reply; each ends \
+         with the child, which the run kills or reaps. Bound to the request's Sentry hub",
+    ),
+    (
+        "@ca/runtime/sandbox/pool.rs",
+        "the sandbox pool's refill task, started once on the first sandboxed run: it only \
+         starts idle children ahead of demand and persists nothing, as the warm pool's \
+         refill thread does for in-process isolates",
+    ),
+    (
+        "@ca/runtime/sandbox/process.rs",
+        "the reaper of one sandbox child process, on the long-lived spawner thread's own \
+         runtime, not the request's: it holds the child until it exits, killing it when \
+         the run no longer wants it, so no child is ever left running",
+    ),
+    (
         "@ca/runtime/host_call_task.rs",
         "one host call dispatched off the isolate thread, for the invocation that made \
          it; ends when the call answers",

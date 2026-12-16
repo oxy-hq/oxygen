@@ -42,8 +42,7 @@ pub(super) const BOOTSTRAP_NAME: &str = "oxy:bootstrap";
 /// One bootstrap script per process: the second caller gets the first
 /// caller's snapshot whatever it passes, which is correct only because
 /// `IsolateConfig::bootstrap` is a constant.
-pub(super) fn bootstrap_snapshot(bootstrap: &'static str) -> Option<&'static [u8]> {
-    static SNAPSHOT: OnceLock<Option<&'static [u8]>> = OnceLock::new();
+pub(in crate::runtime) fn bootstrap_snapshot(bootstrap: &'static str) -> Option<&'static [u8]> {
     *SNAPSHOT.get_or_init(|| {
         let started = std::time::Instant::now();
         let built = std::panic::catch_unwind(|| build(bootstrap))
@@ -70,6 +69,18 @@ pub(super) fn bootstrap_snapshot(bootstrap: &'static str) -> Option<&'static [u8
             }
         }
     })
+}
+
+/// The process's bootstrap snapshot, once built or installed.
+static SNAPSHOT: OnceLock<Option<&'static [u8]>> = OnceLock::new();
+
+/// Use `bytes`, a snapshot the sandbox parent built with this same binary,
+/// instead of building one here: a sandbox child starts from its parent's
+/// (`runtime::sandbox::child_main`). `false` when this process already has
+/// one. V8 checks the bytes against its own build when an isolate starts from
+/// them, and a mismatch fails that start rather than running on a bad heap.
+pub(in crate::runtime) fn install_bootstrap_snapshot(bytes: &'static [u8]) -> bool {
+    SNAPSHOT.set(Some(bytes)).is_ok()
 }
 
 fn build(bootstrap: &'static str) -> Result<Box<[u8]>, String> {

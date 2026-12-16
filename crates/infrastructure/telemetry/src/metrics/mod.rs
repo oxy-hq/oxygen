@@ -52,6 +52,7 @@ pub mod instruments;
 mod read_plane_instruments;
 pub mod record;
 mod relay_instruments;
+mod sandbox_instruments;
 pub mod sources;
 
 pub use instruments::Instruments;

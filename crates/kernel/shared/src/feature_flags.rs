@@ -95,3 +95,10 @@ pub const PROMOTE_CHECKS_GATE: &str = "promote_checks_gate";
 /// cache). Only a function that declares `reactive` is looked up at all. Read
 /// as a variant with the app's org.
 pub const FN_READ_PLANE: &str = "fn_read_plane";
+
+/// Oxy Functions in a sandboxed child process, per org
+/// (`internal-docs/custom-app-function-sandbox.md` §6): `off` runs an
+/// invocation on an isolate thread of the admitting process, as before; `on`
+/// runs it in a child process of its own. Read with the app's org by the
+/// routing isolate engine. Its kill switch returns every org to `off`.
+pub const FN_SANDBOX: &str = "fn_sandbox";

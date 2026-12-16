@@ -50,7 +50,7 @@ use oxy_api_custom_apps_functions::custom_apps_functions::run_hosts::Hosts;
 use oxy_compile_runtime::reconcile::env_pinner::EnvPinner;
 use oxy_custom_apps::{tracking as custom_apps_tracking, usage_queue as custom_apps_usage_queue};
 use oxy_custom_apps_host::host::factory::ProjectFunctionHostFactory;
-use oxy_custom_apps_isolate::runtime::WarmPoolIsolateEngine;
+use oxy_custom_apps_isolate::runtime::RoutingIsolateEngine;
 use oxy_surface_core::function_seam::{FunctionQueryExecutor, FunctionRuntime};
 use oxy_surface_core::preagg_cache_ctx::PreaggCacheCtx;
 use oxy_surface_core::semantic_pin_seam::SemanticPinner;
@@ -626,7 +626,9 @@ pub fn custom_apps_function_invoker(
 /// `FunctionHostFactory` (`ProjectFunctionHostFactory`), over `query_exec`,
 /// this binary's host ports and `preagg`, the Layer-1 preagg cache a run's
 /// `ctx.semantic` resolves rollups through; the one `IsolateEngine`
-/// (`WarmPoolIsolateEngine`) it runs on; and the sandbox branch homes a run's
+/// (`RoutingIsolateEngine`: a sandbox child for an org the `fn_sandbox` flag
+/// serves `on`, this process's warm pool otherwise) it runs on; and the
+/// sandbox branch homes a run's
 /// policy is decided against (custom-apps functions split F3, F3b).
 pub fn custom_apps_function_hosts(
     query_exec: Arc<dyn FunctionQueryExecutor>,
@@ -634,7 +636,7 @@ pub fn custom_apps_function_hosts(
 ) -> Hosts {
     Hosts {
         factory: ProjectFunctionHostFactory::port(query_exec, custom_apps_host_ports(), preagg),
-        engine: WarmPoolIsolateEngine::port(),
+        engine: RoutingIsolateEngine::port(crate::workspace_ports::feature_flags()),
         env_homes: custom_apps_env_branch_homes(),
     }
 }

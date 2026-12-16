@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::{mpsc, oneshot};
 
 use super::BOOTSTRAP_JS;
-use super::cpu_time::ThreadCpu;
+use super::cpu_time::CpuClock;
 use super::engine::{ActiveEngine, IsolateConfig, JsEngine};
 use super::host_call::HostCall;
 use super::ops::{FunctionLogs, OpContext};
@@ -16,7 +16,6 @@ use super::warm_pool::Job;
 use oxy_custom_apps_runtime::call_trace::InvocationMeters;
 use oxy_custom_apps_runtime::function_ctx::FnRequest;
 use oxy_custom_apps_runtime::function_ctx::FnResponse;
-use oxy_custom_apps_runtime::function_ctx::InvocationCtx;
 use oxy_custom_apps_runtime::function_ctx::RuntimeError;
 use oxy_custom_apps_runtime::isolate_heap::heap_limit_bytes;
 use oxy_custom_apps_runtime::log_line::LogLine;
@@ -96,7 +95,10 @@ pub(super) fn spawn_cold(job: Job) -> std::io::Result<()> {
 /// What one isolate needs from [`run`], moved onto the isolate thread.
 pub(super) struct IsolateRun {
     pub(super) artifact_js: String,
-    pub(super) ctx: InvocationCtx,
+    /// `ctx`, serialized by the caller (`ctx_json`): the isolate splices it
+    /// into the invoke script as it is, so a sandboxed child
+    /// (`runtime::sandbox`) passes the parent's text through without parsing it.
+    pub(super) ctx_json: String,
     pub(super) req: FnRequest,
     pub(super) call_tx: mpsc::UnboundedSender<HostCall>,
     pub(super) cancelled: Arc<AtomicBool>,
@@ -104,7 +106,7 @@ pub(super) struct IsolateRun {
     pub(super) meters: InvocationMeters,
     /// Where the isolate thread hands its CPU clock to the broker, which
     /// enforces the CPU-time limit with it (`cpu_time`). `None`: not wanted.
-    pub(super) cpu_tx: Option<oneshot::Sender<ThreadCpu>>,
+    pub(super) cpu_tx: Option<oneshot::Sender<CpuClock>>,
 }
 
 /// Body that runs on the isolate thread.
@@ -135,7 +137,7 @@ pub(super) async fn execute_on_engine<E: JsEngine>(
     // Read here, on the thread the run is about to use, and before the
     // terminate handle the broker waits for: whatever the thread spent before
     // this point (a warm isolate's creation) is not the run's.
-    if let (Some(cpu_tx), Some(cpu)) = (run.cpu_tx.take(), ThreadCpu::current()) {
+    if let (Some(cpu_tx), Some(cpu)) = (run.cpu_tx.take(), CpuClock::current()) {
         let _ = cpu_tx.send(cpu);
     }
     let oom = engine.oom_flag();
@@ -155,6 +157,15 @@ pub(super) async fn execute_on_engine<E: JsEngine>(
 /// it by this name.
 const FUNCTION_MODULE: &str = "oxy:function";
 
+/// `ctx` as the invoke script reads it. `Internal("ctx serialize failed: …")`
+/// when it will not serialize.
+pub(super) fn ctx_json(
+    ctx: &oxy_custom_apps_runtime::function_ctx::InvocationCtx,
+) -> Result<String, RuntimeError> {
+    serde_json::to_string(ctx)
+        .map_err(|e| RuntimeError::Internal(format!("ctx serialize failed: {e}")))
+}
+
 /// Loads + evaluates the module, calls the default export, and returns the
 /// parsed `FnResponse`.
 async fn execute_isolate_inner<E: JsEngine>(
@@ -163,7 +174,7 @@ async fn execute_isolate_inner<E: JsEngine>(
 ) -> Result<FnResponse, RuntimeError> {
     let IsolateRun {
         artifact_js,
-        ctx,
+        ctx_json,
         req,
         call_tx,
         cancelled,
@@ -179,8 +190,6 @@ async fn execute_isolate_inner<E: JsEngine>(
         logs: FunctionLogs(logs),
     });
 
-    let ctx_json = serde_json::to_string(&ctx)
-        .map_err(|e| RuntimeError::Internal(format!("ctx serialize failed: {e}")))?;
     let FnRequest {
         method,
         headers,

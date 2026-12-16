@@ -234,7 +234,22 @@ impl InvocationMeters {
     /// Only the isolate calls this; a run that never reaches that boundary
     /// leaves the meters at their zero values.
     pub fn mark_tenant_code_entered(&self) {
-        let ms = self.started.elapsed().as_millis().min(u32::MAX as u128) as u32;
+        self.mark_tenant_code_entered_at(std::time::Instant::now());
+    }
+
+    /// [`Self::mark_tenant_code_entered`] for a boundary crossed elsewhere and
+    /// reported afterwards: a sandboxed child's isolate measures its own setup
+    /// and says so in its last frame (`runtime::sandbox`, in the isolate crate),
+    /// so its parent places the boundary at `at` on this clock.
+    ///
+    /// Under a millisecond reads as 1, never 0: 0 is the "never reached"
+    /// sentinel, and an isolate built ahead of the run (a warm sandbox child)
+    /// reaches tenant code that fast.
+    pub fn mark_tenant_code_entered_at(&self, at: std::time::Instant) {
+        let ms = at
+            .saturating_duration_since(self.started)
+            .as_millis()
+            .clamp(1, u32::MAX as u128) as u32;
         self.init_ms.store(ms, Ordering::Relaxed);
     }
 

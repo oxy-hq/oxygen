@@ -397,7 +397,7 @@ async fn invoke(
 ) -> Result<FnResponse, RuntimeError> {
     let (_cancel_tx, cancel_rx) = oneshot::channel::<()>();
     run_in(
-        pool,
+        super::launch::Launch::Pool(pool),
         artifact.to_string(),
         org,
         test_ctx(),

@@ -118,3 +118,30 @@ fn a_string_converts_without_changing_a_byte() {
         assert_eq!(HostError::from(text.to_string()).as_str(), text);
     }
 }
+
+/// A sandbox child's end reads back as its own kind from the text a run row
+/// stores, and records as its own `error.type`, not as `internal`.
+#[test]
+fn a_sandbox_crash_and_a_protocol_break_are_their_own_kinds() {
+    use crate::failure_signal::label_of_kind;
+    use crate::function_ctx::RuntimeError;
+    for (error, kind, label) in [
+        (
+            RuntimeError::SandboxCrashed("killed by signal 11".into()),
+            HostErrorKind::SandboxCrashed,
+            "sandbox_crashed",
+        ),
+        (
+            RuntimeError::SandboxProtocol("an unknown call id".into()),
+            HostErrorKind::SandboxProtocol,
+            "sandbox_protocol",
+        ),
+    ] {
+        let parsed = HostError::from(error.to_string()).kind;
+        assert_eq!(parsed, kind, "{error}");
+        assert_eq!(label_of_kind(parsed), label);
+        let failure =
+            crate::failure_signal::seeded_error_kind("error", 0, Some(&error.to_string()));
+        assert_eq!(failure, Some(label), "{error}");
+    }
+}

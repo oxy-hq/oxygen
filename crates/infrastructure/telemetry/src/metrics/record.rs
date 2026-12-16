@@ -447,6 +447,53 @@ pub fn read_plane_viewer_facts(seconds: f64) {
     with_instruments(|i| i.read_plane.viewer_facts_duration.record(seconds, &[]));
 }
 
+/// One sandbox child the parent tried to start: `result` is `ok`, `failed`
+/// or `warm` (taken ready from the pool).
+pub fn sandbox_spawn(result: &'static str) {
+    with_instruments(|i| {
+        i.sandbox
+            .spawns
+            .add(1, &[KeyValue::new("oxy.result", result)]);
+    });
+}
+
+/// One sandboxed run that ran on an isolate thread instead: `reason` is
+/// `capacity` (the host was out of processes or memory) or `error`.
+pub fn sandbox_fallback(reason: &'static str) {
+    with_instruments(|i| {
+        i.sandbox.fallbacks.add(1, &[KeyValue::new(REASON, reason)]);
+    });
+}
+
+/// One sandbox child that died without reporting: `signal` is the signal's
+/// name (`SIGSEGV`), or `exit` when it exited with no result.
+pub fn sandbox_crash(signal: &'static str) {
+    with_instruments(|i| {
+        i.sandbox
+            .crashes
+            .add(1, &[KeyValue::new("oxy.signal", signal)]);
+    });
+}
+
+/// One sandbox child ended for breaking the protocol.
+pub fn sandbox_protocol_violation() {
+    with_instruments(|i| i.sandbox.protocol_violations.add(1, &[]));
+}
+
+/// What one sandbox child reported it applied: seccomp on or off, and the
+/// Landlock ABI (`off` without one). Both closed sets.
+pub fn sandbox_child(seccomp: bool, landlock: &'static str) {
+    with_instruments(|i| {
+        i.sandbox.children.add(
+            1,
+            &[
+                KeyValue::new("oxy.seccomp", if seccomp { "on" } else { "off" }),
+                KeyValue::new("oxy.landlock", landlock),
+            ],
+        );
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -475,5 +522,10 @@ mod tests {
         read_plane_uncacheable("too_large");
         read_plane_invalidation("someone else", "project");
         read_plane_viewer_facts(0.002);
+        sandbox_spawn("ok");
+        sandbox_fallback("capacity");
+        sandbox_crash("SIGSEGV");
+        sandbox_protocol_violation();
+        sandbox_child(true, "6");
     }
 }

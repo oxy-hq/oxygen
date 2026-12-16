@@ -251,6 +251,25 @@ pub static FLAGS: &[FlagDef] = &[
         sunset: Some("2027-06-30"),
     },
     FlagDef {
+        key: super::FN_SANDBOX,
+        description: "Oxy Functions in a sandboxed child process for an org. off: an \
+                      invocation runs on an isolate thread of the process that admitted it, \
+                      as before. on: it runs in a child process of its own, under seccomp, \
+                      Landlock where the kernel has it and its own uid, and every ctx.* call \
+                      is still served by the parent. A child that cannot be started falls \
+                      back to the isolate thread and is counted. Turn the switch off to send \
+                      every org back to the isolate thread within the flag refresh \
+                      (internal-docs/custom-app-function-sandbox.md).",
+        default_enabled: false,
+        variants: &["off", "on"],
+        unit: Unit::Org,
+        // Read with the app's org (`enabled`, through the port).
+        per_org: true,
+        client: false,
+        kind: FlagKind::Rollout,
+        sunset: Some("2027-09-30"),
+    },
+    FlagDef {
         key: super::PAUSE_APP_FUNCTIONS,
         description: "Kill switch: stop an org's Oxy Functions. On (an org override to on, \
                       or everyone) refuses every invocation of that org's functions at \
@@ -454,6 +473,19 @@ mod tests {
         assert!(flag.per_org, "read with the app's org");
         assert!(!flag.client, "server-only");
         assert!(matches!(flag.kind, FlagKind::Rollout));
+    }
+
+    #[test]
+    fn fn_sandbox_flag_is_a_per_org_rollout_gate_that_starts_off() {
+        let flag = get(super::super::FN_SANDBOX).expect("fn_sandbox is declared");
+        assert_eq!(flag.key, "fn_sandbox");
+        assert_eq!(flag.variants, ["off", "on"]);
+        assert_eq!(flag.off(), "off");
+        assert!(!flag.default_enabled, "off until an org is opted in");
+        assert!(flag.per_org, "read with the app's org");
+        assert!(!flag.client, "server-only");
+        assert!(matches!(flag.kind, FlagKind::Rollout));
+        assert!(flag.sunset.is_some(), "a rollout gate names its end");
     }
 
     #[test]

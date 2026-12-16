@@ -101,16 +101,13 @@ async fn delivering_the_request_body_costs_the_heap_one_copy_of_it() {
 /// "instant" and hide exactly the case worth seeing.
 #[test]
 fn init_ms_is_absent_until_tenant_code_is_reached_not_zero() {
+    let before = std::time::Instant::now();
     let meters = InvocationMeters::start();
     assert_eq!(meters.init_ms(), None, "unmarked must be absent, not 0");
 
-    meters.mark_tenant_code_entered();
-    // Elapsed can legitimately round to 0 ms on a fast machine; what this
-    // pins is that the *stored* value is no longer the sentinel.
-    meters
-        .init_ms
-        .fetch_max(1, std::sync::atomic::Ordering::Relaxed);
-    assert!(meters.init_ms().is_some(), "marked must be present");
+    // No time at all after the start: still present, as 1.
+    meters.mark_tenant_code_entered_at(before);
+    assert_eq!(meters.init_ms(), Some(1), "marked must be present");
 }
 
 /// The counter is a shared handle precisely because the isolate thread can

@@ -377,6 +377,12 @@ pub fn label_of_kind(kind: HostErrorKind) -> &'static str {
         // the handler, this is the app holding more live objects than an
         // isolate may.
         HostErrorKind::MemoryLimit => "exceeded_memory",
+        // The platform's sandbox, not the app's code: each its own value, so a
+        // crash (which may be an escape attempt) and a protocol break are
+        // countable and alertable apart from `internal`
+        // (`internal-docs/custom-app-function-sandbox.md` §5).
+        HostErrorKind::SandboxCrashed => "sandbox_crashed",
+        HostErrorKind::SandboxProtocol => "sandbox_protocol",
         HostErrorKind::CapabilityMissing { .. }
         | HostErrorKind::Held
         | HostErrorKind::Refused
@@ -388,9 +394,16 @@ pub fn label_of_kind(kind: HostErrorKind) -> &'static str {
 /// label outside this list is not one this build can have written for an
 /// `error`, so it is not trusted and the text is read instead.
 fn stored_error_kind(label: &str) -> Option<&'static str> {
-    ["threw", "internal", "exceeded_memory", "platform"]
-        .into_iter()
-        .find(|known| *known == label)
+    [
+        "threw",
+        "internal",
+        "exceeded_memory",
+        "platform",
+        "sandbox_crashed",
+        "sandbox_protocol",
+    ]
+    .into_iter()
+    .find(|known| *known == label)
 }
 
 /// The same decision for a message that arrives as text — the stored

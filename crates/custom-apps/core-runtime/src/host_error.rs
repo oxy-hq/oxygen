@@ -40,6 +40,13 @@ pub const HOST_ERROR_NAME: &str = "HostError";
 const INTERNAL_HEAD: &str = "internal runtime error";
 /// The whole text of a heap-ceiling breach (`RuntimeError::OutOfMemory`).
 const MEMORY_LIMIT_TEXT: &str = "function exceeded its memory limit";
+/// What the end of a function's sandbox child says first when it died without
+/// reporting (`RuntimeError::SandboxCrashed`,
+/// `internal-docs/custom-app-function-sandbox.md` §5).
+pub const SANDBOX_CRASHED_HEAD: &str = "the function's sandbox crashed";
+/// What a sandbox child that broke the protocol says first
+/// (`RuntimeError::SandboxProtocol`).
+pub const SANDBOX_PROTOCOL_HEAD: &str = "the function's sandbox broke the protocol";
 /// The tail of every `<Area>CapabilityMissing` label.
 const CAPABILITY_MISSING_SUFFIX: &str = "CapabilityMissing";
 /// How `ctx.secrets.set`'s refusal begins: the one gate that carries no label.
@@ -130,6 +137,12 @@ pub enum HostErrorKind {
     Internal,
     /// The isolate breached its heap ceiling.
     MemoryLimit,
+    /// The sandbox child the function ran in died without reporting a result
+    /// (a signal, a V8 `CHECK`, a panic). Any crash may be an escape attempt.
+    SandboxCrashed,
+    /// The sandbox child sent the parent a frame the protocol does not allow.
+    /// A correct child never does.
+    SandboxProtocol,
 }
 
 /// A failed host call or invocation: its kind, and the exact text the isolate,
@@ -221,6 +234,12 @@ fn kind_of_text(message: &str) -> HostErrorKind {
     }
     if message.starts_with(MEMORY_LIMIT_TEXT) {
         return HostErrorKind::MemoryLimit;
+    }
+    if message.starts_with(SANDBOX_CRASHED_HEAD) {
+        return HostErrorKind::SandboxCrashed;
+    }
+    if message.starts_with(SANDBOX_PROTOCOL_HEAD) {
+        return HostErrorKind::SandboxProtocol;
     }
     if message.starts_with(SECRETS_GATE) {
         return HostErrorKind::CapabilityMissing {

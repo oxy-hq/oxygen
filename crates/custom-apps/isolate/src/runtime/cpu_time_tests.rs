@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::ThreadCpu;
+use super::CpuClock;
 
 /// The clock is the thread's own, read from another thread: time the thread
 /// spends running counts, time it sleeps does not. Each phase ends on what the
@@ -12,7 +12,7 @@ fn another_thread_reads_what_the_thread_spent_running_not_waiting() {
     let (tx, rx) = std::sync::mpsc::channel();
     let (go_tx, go_rx) = std::sync::mpsc::channel::<()>();
     let worker = std::thread::spawn(move || {
-        let cpu = ThreadCpu::current().expect("a Linux thread has a CPU clock");
+        let cpu = CpuClock::current().expect("a Linux thread has a CPU clock");
         tx.send(Some(cpu)).unwrap();
         std::thread::sleep(Duration::from_millis(200));
         tx.send(None).unwrap();
@@ -44,5 +44,5 @@ fn another_thread_reads_what_the_thread_spent_running_not_waiting() {
 #[cfg(not(target_os = "linux"))]
 #[test]
 fn elsewhere_there_is_no_clock() {
-    assert!(ThreadCpu::current().is_none());
+    assert!(CpuClock::current().is_none());
 }

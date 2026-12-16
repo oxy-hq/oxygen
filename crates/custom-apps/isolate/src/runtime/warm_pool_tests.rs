@@ -16,7 +16,7 @@ const TRIVIAL: &str = "export default async () => Response.json({ ok: true });";
 async fn invoke(pool: &Arc<WarmPool>, artifact: &str) -> Result<FnResponse, RuntimeError> {
     let (_cancel_tx, cancel_rx) = oneshot::channel::<()>();
     run_in(
-        pool,
+        super::launch::Launch::Pool(pool),
         artifact.to_string(),
         uuid::Uuid::new_v4(),
         test_ctx(),
@@ -56,7 +56,7 @@ async fn time_to_ready(pool: &Arc<WarmPool>) -> f64 {
     let job = Job {
         run: IsolateRun {
             artifact_js: TRIVIAL.to_string(),
-            ctx: test_ctx(),
+            ctx_json: super::isolate_thread::ctx_json(&test_ctx()).unwrap(),
             req: FnRequest::from_body(b"{}".to_vec()),
             call_tx,
             cancelled: Arc::new(AtomicBool::new(false)),

@@ -115,6 +115,8 @@ fn error_kind_of(error: &RuntimeError) -> Option<HostErrorKind> {
         RuntimeError::Js(_) => Some(HostErrorKind::Threw),
         RuntimeError::Internal(_) => Some(HostErrorKind::Internal),
         RuntimeError::OutOfMemory => Some(HostErrorKind::MemoryLimit),
+        RuntimeError::SandboxCrashed(_) => Some(HostErrorKind::SandboxCrashed),
+        RuntimeError::SandboxProtocol(_) => Some(HostErrorKind::SandboxProtocol),
         RuntimeError::Cancelled
         | RuntimeError::Timeout
         | RuntimeError::CpuLimit { .. }

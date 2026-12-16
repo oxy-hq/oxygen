@@ -59,22 +59,33 @@ impl TimeLimits {
     }
 }
 
-/// The CPU clock of the thread that made it, and its reading then.
+/// A CPU clock and its reading when it was taken: the clock of the isolate
+/// thread that made it ([`CpuClock::current`]), or of a sandbox child process
+/// ([`CpuClock::of_process`]), whose clock also counts V8's background
+/// threads, so the limit is stricter there.
 #[derive(Debug, Clone, Copy)]
-pub(super) struct ThreadCpu {
+pub(super) struct CpuClock {
     #[cfg(target_os = "linux")]
     clock: libc::clockid_t,
     start: Duration,
 }
 
-impl ThreadCpu {
+impl CpuClock {
     /// The calling thread's clock. `None` where it cannot be read (not Linux).
     pub(super) fn current() -> Option<Self> {
         imp::current()
     }
 
-    /// CPU time the thread has used since [`ThreadCpu::current`]. `None` once
-    /// the clock can no longer be read (the thread has exited).
+    /// The clock of process `pid` (`clock_getcpuclockid`), read from now on.
+    /// `None` where it cannot be read (not Linux, or the process is gone).
+    #[cfg_attr(not(unix), allow(dead_code))]
+    pub(super) fn of_process(pid: u32) -> Option<Self> {
+        imp::of_process(pid)
+    }
+
+    /// CPU time the thread or process has used since the clock was taken.
+    /// `None` once it can no longer be read (the thread has exited, the
+    /// process has been reaped).
     pub(super) fn used(&self) -> Option<Duration> {
         imp::read(self).map(|now| now.saturating_sub(self.start))
     }
@@ -84,9 +95,9 @@ impl ThreadCpu {
 mod imp {
     use std::time::Duration;
 
-    use super::ThreadCpu;
+    use super::CpuClock;
 
-    pub(super) fn current() -> Option<ThreadCpu> {
+    pub(super) fn current() -> Option<CpuClock> {
         let mut clock: libc::clockid_t = 0;
         // SAFETY: `pthread_self` is always a valid handle for the calling
         // thread, and `clock` is a valid place to write the id to.
@@ -94,10 +105,22 @@ mod imp {
             return None;
         }
         let start = read_clock(clock)?;
-        Some(ThreadCpu { clock, start })
+        Some(CpuClock { clock, start })
     }
 
-    pub(super) fn read(cpu: &ThreadCpu) -> Option<Duration> {
+    pub(super) fn of_process(pid: u32) -> Option<CpuClock> {
+        let pid = libc::pid_t::try_from(pid).ok()?;
+        let mut clock: libc::clockid_t = 0;
+        // SAFETY: `clock` is a valid place to write the id to; an unknown pid
+        // is refused with `ESRCH`, not undefined.
+        if unsafe { libc::clock_getcpuclockid(pid, &mut clock) } != 0 {
+            return None;
+        }
+        let start = read_clock(clock)?;
+        Some(CpuClock { clock, start })
+    }
+
+    pub(super) fn read(cpu: &CpuClock) -> Option<Duration> {
         read_clock(cpu.clock)
     }
 
@@ -122,13 +145,17 @@ mod imp {
 mod imp {
     use std::time::Duration;
 
-    use super::ThreadCpu;
+    use super::CpuClock;
 
-    pub(super) fn current() -> Option<ThreadCpu> {
+    pub(super) fn current() -> Option<CpuClock> {
         None
     }
 
-    pub(super) fn read(_: &ThreadCpu) -> Option<Duration> {
+    pub(super) fn of_process(_: u32) -> Option<CpuClock> {
+        None
+    }
+
+    pub(super) fn read(_: &CpuClock) -> Option<Duration> {
         None
     }
 }

@@ -20,6 +20,10 @@ mod v8_platform;
 
 /// The decision isolate's ops (`crate::decision`).
 pub(crate) use decision_ops::{DecisionCtx, oxy_decision_ext};
+/// The bootstrap snapshot, as a sandbox parent hands it to its children and a
+/// child installs it (`runtime::sandbox`).
+#[cfg(unix)]
+pub(in crate::runtime) use snapshot::{bootstrap_snapshot, install_bootstrap_snapshot};
 
 /// How much headroom the near-limit callback grants so V8 can finish unwinding.
 ///

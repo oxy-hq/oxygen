@@ -8,13 +8,12 @@ use std::time::Duration;
 
 use tokio::sync::{mpsc, oneshot};
 
-use super::cpu_time::{CPU_POLL, ThreadCpu, TimeLimits};
-use super::engine::{ActiveEngine, JsEngine, TerminateHandle};
+use super::cpu_time::{CPU_POLL, CpuClock, TimeLimits};
+use super::engine::TerminateHandle;
 use super::host_call::HostCall;
 use super::host_call_task;
 use super::isolate_limits::TIMEOUT_GRACE;
-use super::isolate_thread::IsolateRun;
-use super::warm_pool::{self, Job};
+use super::launch::{Invocation, Launch, Started};
 use oxy_custom_apps_runtime::call_trace::InvocationMeters;
 use oxy_custom_apps_runtime::function_ctx::FnRequest;
 use oxy_custom_apps_runtime::function_ctx::FnResponse;
@@ -23,10 +22,11 @@ use oxy_custom_apps_runtime::function_ctx::RuntimeError;
 use oxy_custom_apps_runtime::function_host::FunctionHost;
 use oxy_custom_apps_runtime::log_line::LogLine;
 
-/// [`run`] on an explicit warm pool, so a test can pick the pool's size.
+/// [`run`] started by `launch`: on an explicit warm pool, so a test can pick
+/// the pool's size, or — tests only — behind the sandbox wire.
 #[allow(clippy::too_many_arguments)]
 pub(super) async fn run_in(
-    pool: &Arc<warm_pool::WarmPool>,
+    launch: Launch<'_>,
     artifact_js: String,
     // Whose invocation this is, for the per-org concurrency ceiling. Not part
     // of `InvocationCtx` on purpose: that struct is serialized into the isolate
@@ -97,52 +97,42 @@ pub(super) async fn run_in(
         }
     };
 
-    let (call_tx, call_rx) = mpsc::unbounded_channel::<HostCall>();
-    let (done_tx, done_rx) = oneshot::channel::<Result<FnResponse, RuntimeError>>();
-    let (handle_tx, handle_rx) = oneshot::channel::<<ActiveEngine as JsEngine>::Terminate>();
-    let (cpu_tx, cpu_rx) = oneshot::channel::<ThreadCpu>();
     let cancelled = Arc::new(AtomicBool::new(false));
-
-    // Sentry hubs are per thread: the job carries this invocation's hub onto
-    // the isolate thread (see `spawn_cold`). The thread comes from the warm
-    // pool when one is ready, and is built here otherwise.
-    warm_pool::start_isolate(
-        pool,
-        Job {
-            run: IsolateRun {
-                artifact_js,
-                ctx,
-                req,
-                call_tx,
-                cancelled: cancelled.clone(),
-                logs,
-                meters: meters.clone(),
-                cpu_tx: limits.cpu.is_some().then_some(cpu_tx),
-            },
-            handle_tx,
-            done_tx,
-            hub: sentry::Hub::current(),
+    let started = launch
+        .start(Invocation {
+            artifact_js,
+            ctx_json: super::isolate_thread::ctx_json(&ctx)?,
+            req,
+            logs,
+            meters: meters.clone(),
+            cpu_wanted: limits.cpu.is_some(),
             span: isolate_span,
-        },
-    )?;
+            cancelled: cancelled.clone(),
+        })
+        .await?;
+    let Started {
+        call_rx,
+        done_rx,
+        handle,
+        cpu,
+        child,
+    } = started;
 
-    // Grab the isolate handle so cancellation can terminate execution even
-    // when the isolate is stuck in a compute-only loop (design doc §11.4).
-    // Held in a guard: if this future is dropped (a route caller hung up and
-    // axum dropped the handler), nothing below runs, so the isolate would
-    // otherwise run on to completion with its admission permit already gone.
+    // Held in a guard so cancellation can terminate execution even when the
+    // isolate is stuck in a compute-only loop (design doc §11.4): if this
+    // future is dropped (a route caller hung up and axum dropped the handler),
+    // nothing below runs, so the isolate would otherwise run on to completion
+    // with its admission permit already gone.
     let isolate_handle = TerminateOnDrop {
-        handle: handle_rx.await.ok(),
-        cancelled: cancelled.clone(),
+        handle,
+        child,
+        cancelled,
         finished: false,
     };
-    // The isolate thread sends its CPU clock before its terminate handle, so
-    // this is already here; an `Err` is a platform with no clock, or an
-    // isolate that failed to start.
-    let cpu = match limits.cpu {
-        Some(limit) => cpu_rx.await.ok().map(|cpu| CpuWatch { cpu, limit }),
-        None => None,
-    };
+    let cpu = limits
+        .cpu
+        .zip(cpu)
+        .map(|(limit, cpu)| CpuWatch { cpu, limit });
 
     Supervision {
         call_rx,
@@ -158,7 +148,7 @@ pub(super) async fn run_in(
 
 /// A CPU clock and the limit it is held to.
 struct CpuWatch {
-    cpu: ThreadCpu,
+    cpu: CpuClock,
     limit: Duration,
 }
 
@@ -261,6 +251,11 @@ impl Supervision {
                 // host op completes — its `done_tx`/`call_tx` sends then no-op
                 // against our dropped ends.
                 _ = &mut grace, if self.stopped.is_some() => {
+                    // A child process is killed, never left: dropping the
+                    // guard on return does it.
+                    if self.isolate_handle.child.is_some() {
+                        return Err(self.stopped.map_or(RuntimeError::Timeout, Stop::error));
+                    }
                     // Deliberate, and worth counting: see `abandoned_isolates`.
                     let abandoned_total = oxy_telemetry::metrics::sources::isolate_abandoned();
                     tracing::warn!(
@@ -312,9 +307,11 @@ impl Supervision {
 
 /// The isolate's terminate handle, fired on drop unless the isolate reported
 /// back. Isolates are single-use (`warm_pool`), so a late terminate can only
-/// ever reach the isolate this run started.
+/// ever reach the isolate this run started. A child process the isolate runs
+/// in is killed with it, or, once it reported, left to exit (`ChildEnd`).
 struct TerminateOnDrop {
-    handle: Option<<ActiveEngine as JsEngine>::Terminate>,
+    handle: Option<Box<dyn TerminateHandle>>,
+    child: Option<Box<dyn super::launch::ChildEnd>>,
     cancelled: Arc<AtomicBool>,
     finished: bool,
 }
@@ -333,5 +330,14 @@ impl Drop for TerminateOnDrop {
         if !self.finished {
             self.terminate();
         }
+        match (&self.child, self.finished) {
+            (Some(child), true) => child.reported(),
+            (Some(child), false) => child.kill(),
+            (None, _) => {}
+        }
     }
 }
+
+#[cfg(test)]
+#[path = "broker_tests.rs"]
+mod tests;

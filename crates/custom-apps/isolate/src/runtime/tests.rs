@@ -417,57 +417,84 @@ pub(super) fn test_ctx() -> InvocationCtx {
     }
 }
 
-/// Run `artifact` against a fresh `MockHost` and hand back both, so a test
-/// can assert on the response *and* on what reached the host.
-async fn run_with_mock(artifact: &str) -> (Result<FnResponse, RuntimeError>, Arc<MockHost>) {
-    run_with_mock_ctx(artifact, test_ctx()).await
+/// The helpers the topic tests run through, over whichever `run` is in scope
+/// where this expands: here `runtime::run`, and in [`via_loopback`] the same
+/// run behind the sandbox wire. A macro rather than functions so the one
+/// suite runs both ways without a copy of either.
+macro_rules! run_helpers {
+    () => {
+        /// Run `artifact` against a fresh `MockHost` and hand back both, so a test
+        /// can assert on the response *and* on what reached the host.
+        async fn run_with_mock(
+            artifact: &str,
+        ) -> (Result<FnResponse, RuntimeError>, Arc<MockHost>) {
+            run_with_mock_ctx(artifact, test_ctx()).await
+        }
+
+        /// [`run_with_mock`] with a caller-supplied identity, for asserting what the
+        /// isolate actually sees on `ctx.user`.
+        async fn run_with_mock_ctx(
+            artifact: &str,
+            ctx: InvocationCtx,
+        ) -> (Result<FnResponse, RuntimeError>, Arc<MockHost>) {
+            let host = Arc::new(MockHost::default());
+            (run_on(artifact, ctx, host.clone()).await, host)
+        }
+
+        /// Run `artifact` against a caller-built `host`, for a test that needs the
+        /// host to fail in a particular way.
+        async fn run_on(
+            artifact: &str,
+            ctx: InvocationCtx,
+            host: Arc<MockHost>,
+        ) -> Result<FnResponse, RuntimeError> {
+            run_request(artifact, ctx, host, FnRequest::from_body(b"{}".to_vec())).await
+        }
+
+        /// [`run_on`] with a caller-supplied request, for a test about how the
+        /// request reaches the handler or what it costs to deliver.
+        async fn run_request(
+            artifact: &str,
+            ctx: InvocationCtx,
+            host: Arc<MockHost>,
+            req: FnRequest,
+        ) -> Result<FnResponse, RuntimeError> {
+            let (_cancel_tx, cancel_rx) = tokio::sync::oneshot::channel::<()>();
+            run(
+                artifact.to_string(),
+                // A fresh org per helper call, so concurrent tests never contend on
+                // one org's admission semaphore and time each other out.
+                uuid::Uuid::new_v4(),
+                ctx,
+                req,
+                host,
+                cancel_rx,
+                std::time::Duration::from_secs(10),
+                Arc::new(std::sync::Mutex::new(Vec::new())),
+                InvocationMeters::start(),
+                tracing::Span::none(),
+            )
+            .await
+        }
+    };
 }
 
-/// [`run_with_mock`] with a caller-supplied identity, for asserting what the
-/// isolate actually sees on `ctx.user`.
-async fn run_with_mock_ctx(
-    artifact: &str,
-    ctx: InvocationCtx,
-) -> (Result<FnResponse, RuntimeError>, Arc<MockHost>) {
-    let host = Arc::new(MockHost::default());
-    (run_on(artifact, ctx, host.clone()).await, host)
+run_helpers!();
+
+/// How this copy of the suite starts an isolate: on the warm pool, as
+/// production does. [`via_loopback`] has its own.
+fn launch() -> super::launch::Launch<'static> {
+    super::launch::Launch::Pool(super::warm_pool::global())
 }
 
-/// Run `artifact` against a caller-built `host`, for a test that needs the
-/// host to fail in a particular way.
-async fn run_on(
-    artifact: &str,
-    ctx: InvocationCtx,
-    host: Arc<MockHost>,
-) -> Result<FnResponse, RuntimeError> {
-    run_request(artifact, ctx, host, FnRequest::from_body(b"{}".to_vec())).await
-}
+/// The topic tests again, each isolate started behind the sandbox wire
+/// (`runtime::sandbox`) on a child that is a thread of this process.
+#[cfg(unix)]
+mod via_loopback;
 
-/// [`run_on`] with a caller-supplied request, for a test about how the
-/// request reaches the handler or what it costs to deliver.
-async fn run_request(
-    artifact: &str,
-    ctx: InvocationCtx,
-    host: Arc<MockHost>,
-    req: FnRequest,
-) -> Result<FnResponse, RuntimeError> {
-    let (_cancel_tx, cancel_rx) = tokio::sync::oneshot::channel::<()>();
-    run(
-        artifact.to_string(),
-        // A fresh org per helper call, so concurrent tests never contend on
-        // one org's admission semaphore and time each other out.
-        uuid::Uuid::new_v4(),
-        ctx,
-        req,
-        host,
-        cancel_rx,
-        std::time::Duration::from_secs(10),
-        Arc::new(std::sync::Mutex::new(Vec::new())),
-        InvocationMeters::start(),
-        tracing::Span::none(),
-    )
-    .await
-}
+/// The topic tests again, each isolate started in a sandbox child process.
+#[cfg(target_os = "linux")]
+mod via_process;
 
 /// A handler that makes one call and answers what it threw, or what it got.
 fn attempt(call: &str) -> String {

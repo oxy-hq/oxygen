@@ -134,6 +134,11 @@ pub use oxy_shared::feature_flags::REACT_MEMORY;
 /// [`is_enabled_for`]: `observe` and `serve` are both "on".
 pub use oxy_shared::feature_flags::FN_READ_PLANE;
 
+/// Oxy Functions in a sandboxed child process, per org: `off` or `on`
+/// (`internal-docs/custom-app-function-sandbox.md` §6). A rollout gate read
+/// through the port with the app's org (`RoutingIsolateEngine`).
+pub use oxy_shared::feature_flags::FN_SANDBOX;
+
 /// Ask Oxygen in the custom-app shell, per org: where this serves `on`, the
 /// shell-context answer carries `ask_enabled: true`, and `OxyShell` (SDK 2.37.0
 /// on) draws the top bar's Ask Oxygen button, binds ⌘K / Ctrl+K and mounts the

@@ -36,9 +36,11 @@ tracing = { workspace = true }
 uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
-# A function's CPU-time limit reads its isolate thread's CPU clock
-# (`pthread_getcpuclockid`), which only Linux has (`runtime/cpu_time.rs`).
-[target.'cfg(target_os = "linux")'.dependencies]
+# A function's CPU-time limit reads its isolate thread's or sandbox child's
+# CPU clock (`runtime/cpu_time.rs`, Linux only), and the sandbox child process
+# is started, placed and confined through libc (`runtime/sandbox/process.rs`,
+# `os_sandbox.rs`; Unix, with the OS sandbox on Linux).
+[target.'cfg(unix)'.dependencies]
 libc = { workspace = true }
 
 [dev-dependencies]
@@ -49,6 +51,9 @@ libc = { workspace = true }
 oxy-custom-apps-host = { path = "../host", features = ["test-fixtures"] }
 # `decision::seed`'s unit tests check the isolate's stream against the engine's.
 oxy-decision = { path = "../../decision/core" }
+# The sandbox wire's property tests: every frame round-trips, and oversized,
+# truncated and malformed frames are refused (`runtime/sandbox/wire_tests.rs`).
+proptest = { workspace = true }
 tempfile = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 tracing-subscriber = { workspace = true, features = ["env-filter", "fmt", "json"] }

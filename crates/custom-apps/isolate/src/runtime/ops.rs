@@ -75,6 +75,24 @@ pub(super) fn log_action(buffered: usize) -> LogAction {
 pub(super) struct FunctionLogs(pub Arc<std::sync::Mutex<Vec<LogLine>>>);
 pub(super) const MAX_CAPTURED_LOGS: usize = 500;
 
+/// One line a function logged, as the event the observability layer keeps
+/// (`OpContext::log`), under whatever span is current. A sandbox parent
+/// re-emits a child's lines through this under the isolate span, since the
+/// child exports nothing (`runtime::sandbox::parent`).
+pub(super) fn emit_function_log(level: &str, message: &str) {
+    match level {
+        "warn" => {
+            tracing::warn!(target: "custom_app_function", name = "function_log", log_level = "warn", "{message}")
+        }
+        "error" => {
+            tracing::error!(target: "custom_app_function", name = "function_log", log_level = "error", "{message}")
+        }
+        _ => {
+            tracing::info!(target: "custom_app_function", name = "function_log", log_level = "info", "{message}")
+        }
+    }
+}
+
 impl OpContext {
     /// `ctx.log` / `console.*` — `op_ctx_log`.
     pub fn log(&self, level: &str, message: &str) {
@@ -137,17 +155,7 @@ impl OpContext {
             return;
         }
 
-        match level {
-            "warn" => {
-                tracing::warn!(target: "custom_app_function", name = "function_log", log_level = "warn", "{message}")
-            }
-            "error" => {
-                tracing::error!(target: "custom_app_function", name = "function_log", log_level = "error", "{message}")
-            }
-            _ => {
-                tracing::info!(target: "custom_app_function", name = "function_log", log_level = "info", "{message}")
-            }
-        }
+        emit_function_log(level, message);
         if let Ok(mut v) = buf.lock() {
             v.push(LogLine {
                 level: level.to_string(),

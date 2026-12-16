@@ -349,6 +349,18 @@ pub enum RuntimeError {
     Overloaded,
     #[error("internal runtime error: {0}")]
     Internal(String),
+    /// The sandbox child the function ran in died without reporting a result:
+    /// a signal the parent did not send, or an exit with no `Done`. Recorded
+    /// as `error` with `error.type = sandbox_crashed`
+    /// (`internal-docs/custom-app-function-sandbox.md` §5). The text says how
+    /// it died; the head is `host_error::SANDBOX_CRASHED_HEAD`.
+    #[error("the function's sandbox crashed: {0}")]
+    SandboxCrashed(String),
+    /// The sandbox child broke the protocol and was ended: recorded as `error`
+    /// with `error.type = sandbox_protocol`. The head is
+    /// `host_error::SANDBOX_PROTOCOL_HEAD`.
+    #[error("the function's sandbox broke the protocol: {0}")]
+    SandboxProtocol(String),
 }
 
 /// Function-scoped row cap for `ctx.query` (design doc §11.5): 10x the UI

@@ -104,8 +104,22 @@ fn prepare_process(command: Option<&str>, role: Option<&str>) {
     oxy_server::db_session::install(command, role);
 }
 
-fn main() {
+/// The first thing `main` does. A function's sandbox child
+/// (`oxy function-sandbox`) runs here and exits: it reads no `.env`, starts no
+/// Sentry client and no runtime, and its environment is empty by design
+/// (`oxy_custom_apps_isolate`'s `runtime::sandbox`); never a command a person
+/// runs. Any other command goes on with its `.env` loaded.
+fn run_sandbox_child_or_load_env() {
+    if env::args().nth(1).as_deref()
+        == Some(oxy_custom_apps_isolate::runtime::FUNCTION_SANDBOX_SUBCOMMAND)
+    {
+        std::process::exit(oxy_custom_apps_isolate::runtime::function_sandbox_main());
+    }
     dotenv().ok();
+}
+
+fn main() {
+    run_sandbox_child_or_load_env();
     let _sentry_guard = sentry_config::init_sentry(oxy_server::BUILD_SHA);
     if _sentry_guard.is_none() {
         setup_panic!(

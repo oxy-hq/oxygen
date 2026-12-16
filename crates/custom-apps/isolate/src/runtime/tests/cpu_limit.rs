@@ -10,8 +10,8 @@ const CPU: std::time::Duration = std::time::Duration::from_millis(200);
 
 async fn run_limited(artifact: &str, host: Arc<MockHost>) -> Result<FnResponse, RuntimeError> {
     let (_cancel_tx, cancel_rx) = tokio::sync::oneshot::channel::<()>();
-    super::super::broker::run_in(
-        super::super::warm_pool::global(),
+    run_in(
+        launch(),
         artifact.to_string(),
         uuid::Uuid::new_v4(),
         test_ctx(),

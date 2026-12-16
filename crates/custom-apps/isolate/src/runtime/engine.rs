@@ -75,6 +75,10 @@ pub(super) mod deno;
 /// What the decision isolate borrows from the deno engine: its ops extension
 /// and the near-heap-limit termination.
 pub(crate) use deno::{DecisionCtx, oxy_decision_ext, terminate_near_heap_limit};
+/// The bootstrap snapshot a sandbox parent hands its children
+/// (`runtime::sandbox`).
+#[cfg(unix)]
+pub(super) use deno::{bootstrap_snapshot, install_bootstrap_snapshot};
 
 /// The engine every isolate runs on.
 pub(super) type ActiveEngine = deno::DenoEngine;

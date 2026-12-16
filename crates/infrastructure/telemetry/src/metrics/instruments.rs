@@ -269,6 +269,10 @@ pub struct Instruments {
     /// ([`super::read_plane_instruments`]).
     pub read_plane: super::read_plane_instruments::ReadPlaneInstruments,
 
+    /// The Oxy Function sandbox's instruments
+    /// ([`super::sandbox_instruments`]).
+    pub sandbox: super::sandbox_instruments::SandboxInstruments,
+
     /// Observable handles. Never read; held so their callbacks stay registered.
     _observables: Vec<ObservableHandle>,
 }
@@ -420,6 +424,7 @@ impl Instruments {
                 "{request}",
             ),
             read_plane: super::read_plane_instruments::ReadPlaneInstruments::new(meter),
+            sandbox: super::sandbox_instruments::SandboxInstruments::new(meter),
 
             _observables: all_observables(meter),
         }

@@ -60,8 +60,17 @@ mod host_call_span;
 mod host_call_task;
 mod isolate_limits;
 mod isolate_thread;
+mod launch;
 mod ops;
 mod read_only;
+/// Running each function in a sandboxed child process
+/// (`internal-docs/custom-app-function-sandbox.md`), behind the `fn_sandbox`
+/// flag ([`RoutingIsolateEngine`]).
+#[cfg(unix)]
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+mod sandbox;
+/// The engines that run a function in a sandbox child, or choose per org.
+mod sandbox_engine;
 #[cfg(test)]
 mod snapshot_tests;
 #[cfg(test)]
@@ -92,7 +101,29 @@ pub use isolate_limits::abandoned_isolates;
 use isolate_thread::{IsolateRun, execute_on_engine, spawn_cold};
 use oxy_custom_apps_runtime::function_ctx::{FnRequest, FnResponse, InvocationCtx, RuntimeError};
 use oxy_custom_apps_runtime::function_host::FunctionHost;
+pub use sandbox_engine::{RoutingIsolateEngine, SandboxIsolateEngine};
 pub use warm_pool_engine::WarmPoolIsolateEngine;
+
+/// The subcommand of `oxy` that runs [`function_sandbox_main`].
+#[cfg(unix)]
+pub use sandbox::process::SUBCOMMAND as FUNCTION_SANDBOX_SUBCOMMAND;
+#[cfg(not(unix))]
+pub const FUNCTION_SANDBOX_SUBCOMMAND: &str = "function-sandbox";
+
+/// The entry of a sandbox child process, `oxy function-sandbox`: serves one
+/// invocation over the socket its parent placed at fd 3, and returns the
+/// process's exit status. `crates/server/src/main.rs` calls it before
+/// anything else in `main`. Off Unix there are no children; it refuses.
+pub fn function_sandbox_main() -> i32 {
+    #[cfg(unix)]
+    {
+        sandbox::child_main::main_with(std::env::args().skip(2))
+    }
+    #[cfg(not(unix))]
+    {
+        64
+    }
+}
 
 /// Bootstrap script: polyfills the minimal `Response` the function author's
 /// code expects, and assembles `globalThis.__buildCtx` from the host ops.
@@ -134,7 +165,7 @@ async fn run(
     isolate_span: tracing::Span,
 ) -> Result<FnResponse, RuntimeError> {
     run_in(
-        warm_pool::global(),
+        launch::Launch::Pool(warm_pool::global()),
         artifact_js,
         org_id,
         ctx,

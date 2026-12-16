@@ -35,6 +35,7 @@ pub mod decision_retention;
 pub mod decision_runs;
 pub mod duckdb;
 pub mod function_cpu_limit;
+pub mod function_sandbox;
 pub mod metering;
 pub mod migration_session;
 pub mod notification_delivery_retention;
@@ -54,6 +55,7 @@ pub use database_direct::DatabaseDirectConfig;
 pub use decision_retention::DecisionRetentionConfig;
 pub use decision_runs::DecisionRunsConfig;
 pub use duckdb::DuckDbConfig;
+pub use function_sandbox::FunctionSandboxConfig;
 pub use metering::MeteringConfig;
 pub use ops_slack::OpsSlackConfig;
 pub use retention::RunRetentionSetting;
@@ -122,6 +124,11 @@ pub struct BootConfig {
     /// use before its isolate is terminated. `None` when turned off with `0`.
     /// Lenient: a value it cannot read is the default (`function_cpu_limit`).
     pub function_cpu_limit_ms: Option<u64>,
+    /// `OXY_FUNCTION_WARM_SANDBOXES` and `OXY_FUNCTION_SANDBOX_FAIL_CLOSED`:
+    /// how many sandbox children a process keeps ready, and whether one that
+    /// cannot be started sheds or fails the run instead of falling back.
+    /// Permissive (`function_sandbox`).
+    pub function_sandbox: FunctionSandboxConfig,
     /// What the Airhouse connection pool may hold open. Permissive: an
     /// unconfigured deployment gets a conservative ceiling rather than none.
     pub airhouse_pool: AirhousePoolConfig,
@@ -190,6 +197,7 @@ impl BootConfig {
             notification_retention_days: notification_retention::parse(var),
             anomaly_retention_days: anomaly_retention::parse(var),
             function_cpu_limit_ms: function_cpu_limit::parse(var),
+            function_sandbox: FunctionSandboxConfig::parse(var),
             airhouse_pool: airhouse_pool::parse(var),
             app_checks: AppChecksConfig::parse(var),
             duckdb: duckdb::parse(var),

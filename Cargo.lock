@@ -9734,6 +9734,7 @@ dependencies = [
  "oxy-shared",
  "oxy-surface-core",
  "oxy-telemetry",
+ "proptest",
  "sentry",
  "serde",
  "serde_json",
