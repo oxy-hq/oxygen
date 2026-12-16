@@ -37,6 +37,7 @@ pub mod function_cpu_limit;
 pub mod metering;
 pub mod migration_session;
 pub mod notification_delivery_retention;
+pub mod ops_slack;
 pub mod preagg;
 pub mod retention;
 pub mod role;
@@ -52,6 +53,7 @@ pub use decision_retention::DecisionRetentionConfig;
 pub use decision_runs::DecisionRunsConfig;
 pub use duckdb::DuckDbConfig;
 pub use metering::MeteringConfig;
+pub use ops_slack::OpsSlackConfig;
 pub use retention::RunRetentionSetting;
 pub use role::RoleSetting;
 
@@ -149,6 +151,9 @@ pub struct BootConfig {
     /// then applies (`oxy_workspace_runtime::result_cache`, which `oxy-server`
     /// hands this to at boot).
     pub result_cache_max_mb: Option<usize>,
+    /// The ops Slack channel: the bot token, the paging channel, and where the
+    /// weekly statement report goes (`ops_slack`). Permissive.
+    pub ops_slack: OpsSlackConfig,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
@@ -184,6 +189,7 @@ impl BootConfig {
             result_cache_max_mb: var("OXY_RESULT_CACHE_MAX_MB")
                 .and_then(|v| v.trim().parse::<usize>().ok())
                 .filter(|mb| *mb > 0),
+            ops_slack: OpsSlackConfig::parse(var),
         }
     }
 
@@ -259,6 +265,7 @@ mod tests {
         assert_eq!(cfg.documents_bucket, None);
         assert_eq!(cfg.result_cache_max_mb, None);
         assert_eq!(cfg.migration_lock_timeout_secs, Some(5));
+        assert_eq!(cfg.ops_slack.db_report_target(), None);
         assert_eq!(cfg.validate(), Ok(()));
     }
 

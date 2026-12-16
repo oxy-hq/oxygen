@@ -10360,6 +10360,7 @@ dependencies = [
  "oxy-route-catalog",
  "oxy-semantic",
  "oxy-shared",
+ "oxy-slack-client",
  "oxy-slack-contracts",
  "oxy-surface-core",
  "oxy-telemetry",

@@ -14,7 +14,8 @@
 //!   `workspace_periodic_ticks` and drives each one; `periodic::metrics` is what
 //!   the worker's `GET /metrics` appends.
 //! - [`fleet_jobs`]: the once-per-interval jobs, with the audit anchor
-//!   (`audit_anchor`) as the binary's own.
+//!   (`audit_anchor`) and the weekly Postgres statement report
+//!   (`statement_report`) as the binary's own.
 //! - [`token_usage_flush`]: this process's per-token usage counters, written
 //!   once a minute and on shutdown.
 //!
@@ -30,6 +31,7 @@ pub(crate) mod driver_tasks;
 pub(crate) mod fleet_jobs;
 pub(crate) mod periodic;
 pub(crate) mod recovery;
+mod statement_report;
 #[cfg(test)]
 mod test_support;
 pub(crate) mod token_usage_flush;

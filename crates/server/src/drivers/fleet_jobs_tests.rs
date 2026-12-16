@@ -67,7 +67,7 @@ fn custom_app_jobs() -> Vec<FleetJobSeam> {
 }
 
 /// The worker's half of the bug: a process that runs singleton work starts
-/// every job it is handed, plus the audit anchor, and a serve replica starts
+/// every job it is handed, plus its own two, and a serve replica starts
 /// none. One test so the shared `STARTED` list is not raced.
 #[tokio::test]
 async fn a_singleton_process_starts_every_fleet_job_and_a_serve_replica_none() {
@@ -93,6 +93,7 @@ async fn a_singleton_process_starts_every_fleet_job_and_a_serve_replica_none() {
         started,
         [
             "audit_chain_anchor",
+            "db_statement_report",
             "custom_app_asset_lifecycle_verify",
             "custom_app_storage_sweeper",
             "custom_app_usage_backfill_sweep",

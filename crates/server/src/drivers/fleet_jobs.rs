@@ -18,15 +18,27 @@
 // module, which starts `oxy-app`'s own audit anchor, is not base.
 use oxy_surface_core::seams::{FleetJobDeps, FleetJobSeam};
 
-/// `oxy-app`'s own fleet job: the hourly audit chain-head anchor (a no-op
-/// without `OXY_AUDIT_ANCHOR_S3_BUCKET`).
-const OWN_FLEET_JOBS: [FleetJobSeam; 1] = [FleetJobSeam {
-    name: "audit_chain_anchor",
-    start: start_audit_anchor,
-}];
+/// The binary's own fleet jobs: the hourly audit chain-head anchor (a no-op
+/// without `OXY_AUDIT_ANCHOR_S3_BUCKET`), and the weekly control-plane Postgres
+/// statement report (`statement_report`; logs only without an ops Slack
+/// channel, one notice a week without `pg_stat_statements`).
+const OWN_FLEET_JOBS: [FleetJobSeam; 2] = [
+    FleetJobSeam {
+        name: "audit_chain_anchor",
+        start: start_audit_anchor,
+    },
+    FleetJobSeam {
+        name: super::statement_report::JOB,
+        start: start_statement_report,
+    },
+];
 
 fn start_audit_anchor(deps: &FleetJobDeps<'_>) {
     super::audit_anchor::spawn_audit_anchor_loop(deps.db.clone(), deps.shutdown.clone())
+}
+
+fn start_statement_report(deps: &FleetJobDeps<'_>) {
+    super::statement_report::spawn(deps.db.clone(), deps.shutdown.clone())
 }
 
 /// Start `oxy-app`'s fleet jobs and the surfaces' when this process runs

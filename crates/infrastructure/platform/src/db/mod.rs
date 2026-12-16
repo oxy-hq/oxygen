@@ -20,6 +20,8 @@ mod pool_metrics;
 mod pool_probe;
 mod session_name;
 mod session_timeouts;
+pub mod statement_report;
+mod statement_text;
 
 pub use auth_mode::{DatabaseAuthMode, IamConfig, SslMode};
 pub use client::establish_connection;
