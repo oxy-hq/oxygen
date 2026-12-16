@@ -868,7 +868,6 @@ const TABLES: &[(&str, Placement)] = &[
         "staff_notification_preferences",
         Control("which platform emails a staff member opted out of"),
     ),
-    ("stripe_webhook_events", Control("Stripe webhook ledger")),
     (
         "threads",
         Backlog {

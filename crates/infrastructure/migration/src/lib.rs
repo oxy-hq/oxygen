@@ -305,6 +305,7 @@ mod m20261213_000003_notification_delivery_attempted_at_index;
 mod m20261215_000001_app_functions_paused;
 mod m20261215_000002_org_kiosk_device_apps;
 mod m20261215_000003_org_kiosk_device_key_and_nonces;
+mod m20261216_000300_drop_stripe_webhook_events;
 
 mod exported_sql;
 pub use exported_sql::*;
@@ -623,6 +624,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261215_000001_app_functions_paused::Migration),
             Box::new(m20261215_000002_org_kiosk_device_apps::Migration),
             Box::new(m20261215_000003_org_kiosk_device_key_and_nonces::Migration),
+            Box::new(m20261216_000300_drop_stripe_webhook_events::Migration),
         ]
     }
 

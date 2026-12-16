@@ -169,6 +169,17 @@ const DECLARED: &[(&str, &str, Why)] = &[
     ),
     (
         "central",
+        "m20261216_000300_drop_stripe_webhook_events",
+        Why::Phase2 {
+            after: "#4718 (6d72bb728, 2026-12-01): billing's removal deleted the Stripe \
+                    webhook, its writer webhook_apply and the entity module, the table's \
+                    only users (nothing ever read it). First released in 0.5.163; neither \
+                    0.5.163 nor 0.5.164 names the table outside its create migration, so \
+                    the previous deploy never touches it",
+        },
+    ),
+    (
+        "central",
         "m20260928_000001_drop_app_preflight_tables",
         Why::Phase2 {
             after: "#3362: the preflight went report-only and stopped using both tables; \
