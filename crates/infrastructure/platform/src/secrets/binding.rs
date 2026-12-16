@@ -24,12 +24,13 @@
 //!
 //! ## Rollout: read first, write in the next release
 //!
-//! Both framings are always read. Writing bound values waits on
-//! [`WRITE_BOUND`], which is off in the release that first reads them: during a
-//! rolling deploy the old pods still serve, and a reverted image must still
-//! read what the new one wrote. Turning it on, once this release is deployed
-//! everywhere, is a one-line change. A value already stored stays unbound until
-//! it is next written.
+//! Both framings are always read. Writing bound values is [`WRITE_BOUND`]. It
+//! was off in the release that first read them (oxy-hq/oxygen-internal#5378),
+//! because during a rolling deploy the old pods still serve, and a reverted
+//! image must still read what the new one wrote. It is on from the release
+//! after. Do not revert the image past that first reading release once bound
+//! values have been written: an older binary cannot open them. A value already
+//! stored stays unbound until it is next written.
 
 use base64::{Engine as _, engine::general_purpose};
 use oxy_shared::errors::OxyError;
@@ -37,9 +38,9 @@ use uuid::Uuid;
 
 use super::envelope;
 
-/// Whether new values are sealed bound. Off until the release that reads the
-/// bound framing has replaced every older pod; see the module docs.
-pub(crate) const WRITE_BOUND: bool = false;
+/// Whether new values are sealed bound. On since the release after the one
+/// that first read the bound framing; see the module docs.
+pub(crate) const WRITE_BOUND: bool = true;
 
 /// What begins a bound `secrets.encrypted_value`.
 const WORKSPACE_BOUND_PREFIX: &str = "v2:";

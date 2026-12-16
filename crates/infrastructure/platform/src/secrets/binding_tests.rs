@@ -74,15 +74,21 @@ fn an_unbound_org_secret_opens_and_an_unknown_version_is_refused() {
     );
 }
 
-/// The rollout's first step: this release reads bound values and writes none.
-/// The release that turns [`WRITE_BOUND`] on changes this test with it.
+/// The rollout's second step: new values are written bound, and the services
+/// write through these.
 #[test]
-fn this_release_still_writes_unbound_values() {
+fn new_values_are_written_bound() {
     let (tenant, _) = ids();
     let stored = seal_workspace_secret(&KEY, tenant, "N", "v").unwrap();
-    assert!(!stored.starts_with(WORKSPACE_BOUND_PREFIX));
+    assert!(stored.starts_with(WORKSPACE_BOUND_PREFIX), "{stored}");
     assert_eq!(
-        seal_org_secret(&KEY, tenant, "n", b"v").unwrap().1,
-        ORG_UNBOUND_VERSION
+        open_workspace_secret(&KEY, tenant, "N", &stored).unwrap(),
+        "v"
+    );
+    let (blob, version) = seal_org_secret(&KEY, tenant, "n", b"v").unwrap();
+    assert_eq!(version, ORG_BOUND_VERSION);
+    assert_eq!(
+        open_org_secret(&KEY, version, tenant, "n", &blob).unwrap(),
+        b"v"
     );
 }
