@@ -5,7 +5,8 @@
 //! server session of its choosing, so it takes away what needs one session for
 //! longer: `LISTEN` (the task router's, chat delivery's, the custom-app tail's
 //! and the function read plane's), the migration run's session-level advisory
-//! lock, and the migration sessions' startup options. Those connect here, and
+//! lock, the migration sessions' startup options, and the session-level locks
+//! held across work on another store (`oxy_platform::db::SessionLock`). Those connect here, and
 //! the pool, whose work is one transaction at a time, can go through a pooler.
 //! `internal-docs/scalability.md`, "Connections, and why there is no pooler".
 //!

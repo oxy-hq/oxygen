@@ -29,6 +29,7 @@
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+use std::time::Duration;
 
 use uuid::Uuid;
 
@@ -86,10 +87,48 @@ pub async fn invoke_all(workspace_id: Uuid) {
     }
 }
 
+/// The most [`invoke_all_within_deadline`] lets the hooks run. They run while
+/// the provision holds its workspace's lock, a transaction left idle
+/// meanwhile, and their own work (DDL on the new tenant) has no bound of its
+/// own: a hung hook held the lock, and kept the transaction idle, for as long
+/// as it hung. The Airhouse calls around them are each bounded by the shared
+/// HTTP client's request timeout. A hook stopped here is one that failed,
+/// which is harmless by design (the failure posture above).
+pub const DEADLINE: Duration = Duration::from_secs(120);
+
+/// [`invoke_all`], stopped once [`DEADLINE`] passes. Whether every hook
+/// finished; a stop is logged.
+pub async fn invoke_all_within_deadline(workspace_id: Uuid) -> bool {
+    let finished = finished_within(DEADLINE, invoke_all(workspace_id)).await;
+    if !finished {
+        tracing::warn!(
+            workspace_id = %workspace_id,
+            deadline_secs = DEADLINE.as_secs(),
+            "post-provision hooks passed their deadline and were stopped (each domain sets \
+             itself up lazily on first use)"
+        );
+    }
+    finished
+}
+
+/// Whether `hooks` finished within `deadline`.
+async fn finished_within(deadline: Duration, hooks: impl Future<Output = ()>) -> bool {
+    tokio::time::timeout(deadline, hooks).await.is_ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Hooks that outlive their deadline are stopped, so the provision lets
+    /// its lock go instead of holding it for as long as a hook hangs.
+    #[tokio::test]
+    async fn hung_hooks_are_stopped_at_their_deadline() {
+        let deadline = Duration::from_millis(20);
+        assert!(!finished_within(deadline, std::future::pending::<()>()).await);
+        assert!(finished_within(DEADLINE, async {}).await);
+    }
 
     #[tokio::test]
     async fn hook_invoked_with_workspace_id() {

@@ -209,9 +209,31 @@ pub async fn run_with(
         let busy = "another teardown or migration of it is still running";
         return Err(not_torn_down(task, "busy", busy.to_string()));
     };
-    let outcome = tear_down((db, publisher), task, &environment).await;
+    // Boxed: the whole teardown is one large future, and held inline beside the
+    // lock's and the deadline's state it overflowed a 2 MiB test-thread stack.
+    let work = Box::pin(tear_down((db, publisher), task, &environment));
+    let outcome = within_deadline(task, TEARDOWN_DEADLINE, work).await;
     lock.release().await;
     outcome
+}
+
+/// The most one run spends under the sandbox's lock. A run cut off here is
+/// one that failed part-way: every step is idempotent and the row goes last,
+/// so the row stays `deleting` and the next run (a second `DELETE`, or the
+/// maintenance loop) finishes what is left. Without it a run hung on a store
+/// held the sandbox, and its name, for as long as its worker lived.
+pub const TEARDOWN_DEADLINE: Duration = Duration::from_secs(30 * 60);
+
+/// `work`'s outcome, or a failure naming the deadline once `deadline` passes.
+async fn within_deadline(
+    task: &SandboxTeardownTask,
+    deadline: Duration,
+    work: impl std::future::Future<Output = Result<String, String>>,
+) -> Result<String, String> {
+    bounded(deadline, work).await.unwrap_or_else(|| {
+        let why = format!("it passed its {}s deadline", deadline.as_secs());
+        Err(not_torn_down(task, "deadline", why))
+    })
 }
 
 fn not_torn_down(task: &SandboxTeardownTask, step: &str, why: String) -> String {

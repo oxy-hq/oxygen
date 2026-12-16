@@ -13,6 +13,9 @@
 //!   released on one held connection, and the migration sessions' startup
 //!   options (`lock_timeout`, and the `SET` around `CREATE INDEX
 //!   CONCURRENTLY`). All of them run on [`super::open_migration_pool`].
+//! * **The long-held advisory locks** ([`super::SessionLock`]): a sandbox's,
+//!   an Airhouse apply's, an overlay copy's. Session-level so that no
+//!   transaction sits idle while their work runs elsewhere.
 //!
 //! Every other control-plane advisory lock is transaction-scoped
 //! (`pg_advisory_xact_lock`), which a pooler keeps.
@@ -26,8 +29,11 @@
 //! module checks them against the auth mode, which only it reads.
 
 use oxy_shared::errors::OxyError;
+use sqlx::postgres::PgConnectOptions;
 
 use super::auth_mode::{DatabaseAuthMode, IamConfig};
+use super::client::build_pg_connect_options;
+use super::iam::generate_auth_token;
 
 /// The direct endpoint as configured. Default: none, the pool's endpoint.
 #[derive(Clone, Default, PartialEq, Eq)]
@@ -99,6 +105,28 @@ impl DirectEndpoint {
                  set OXY_DATABASE_DIRECT_HOST (and OXY_DATABASE_DIRECT_PORT if it differs)"
                     .to_string(),
             )),
+        }
+    }
+}
+
+/// Where a session that must outlive one transaction connects under `direct`:
+/// `None` when that is where the pool connects (no endpoint set), else that
+/// endpoint's options. An IAM endpoint gets a token minted for its own host,
+/// since a token is signed for one host and port. The error is an endpoint
+/// this process cannot use, or a token it could not mint for one.
+pub(crate) async fn direct_connect_options(
+    direct: &DirectEndpoint,
+) -> Result<Option<PgConnectOptions>, OxyError> {
+    let mode = DatabaseAuthMode::from_env()?;
+    match direct.resolve(mode)? {
+        Direct::Pool => Ok(None),
+        Direct::Url(url) => url.parse::<PgConnectOptions>().map(Some).map_err(|e| {
+            OxyError::Database(format!("OXY_DATABASE_DIRECT_URL is not a usable DSN: {e}"))
+        }),
+        Direct::Host { host, port } => {
+            let config = iam_at(&IamConfig::from_env()?, &host, port);
+            let token = generate_auth_token(&config).await?;
+            Ok(Some(build_pg_connect_options(&config, &token)))
         }
     }
 }

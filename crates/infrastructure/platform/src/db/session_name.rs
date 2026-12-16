@@ -54,6 +54,13 @@ pub(super) fn apply_pool_name(options: PgConnectOptions) -> PgConnectOptions {
     }
 }
 
+/// The name a session holding a long advisory lock carries
+/// (`super::session_lock`), if this process has one: `oxy-worker-lock` reads
+/// as "a lock held, no transaction open" in `pg_stat_activity`.
+pub(super) fn lock_application_name() -> Option<String> {
+    configured().map(|name| sanitize(&format!("{name}-lock")))
+}
+
 /// The name a dedicated `LISTEN` connection carries, if this process has one.
 /// Read per connect: a listener factory can be built before `main` names the
 /// process.

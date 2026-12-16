@@ -35,10 +35,7 @@ use oxy_shared::errors::OxyError;
 use sea_orm::{DatabaseConnection, SqlxPostgresConnector};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 
-use super::auth_mode::{DatabaseAuthMode, IamConfig};
-use super::client::build_pg_connect_options;
-use super::direct::{Direct, DirectEndpoint, iam_at};
-use super::iam::generate_auth_token;
+use super::direct::{DirectEndpoint, direct_connect_options};
 use super::session_name::MIGRATION_APPLICATION_NAME;
 
 /// Enough for the advisory-lock holder, the migrator's own transaction and one
@@ -110,17 +107,9 @@ pub async fn open_migration_pool(
     settings: MigrationSessionSettings,
     direct: &DirectEndpoint,
 ) -> Result<DatabaseConnection, OxyError> {
-    let mode = DatabaseAuthMode::from_env()?;
-    let options = match direct.resolve(mode)? {
-        Direct::Pool => (*app.get_postgres_connection_pool().connect_options()).clone(),
-        Direct::Url(url) => url.parse::<PgConnectOptions>().map_err(|e| {
-            OxyError::Database(format!("OXY_DATABASE_DIRECT_URL is not a usable DSN: {e}"))
-        })?,
-        Direct::Host { host, port } => {
-            let config = iam_at(&IamConfig::from_env()?, &host, port);
-            let token = generate_auth_token(&config).await?;
-            build_pg_connect_options(&config, &token)
-        }
+    let options = match direct_connect_options(direct).await? {
+        Some(options) => options,
+        None => (*app.get_postgres_connection_pool().connect_options()).clone(),
     };
     Ok(pool_with(settings.apply(options)))
 }

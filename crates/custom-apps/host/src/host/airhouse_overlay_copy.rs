@@ -9,6 +9,12 @@
 //! table: two functions racing on one environment's first write do not both
 //! copy, and the loser sees the winner's shadow row and writes.
 //!
+//! The lock is a session lock with no transaction open
+//! (`oxy_platform::db::SessionLock`), not a transaction left idle while the
+//! copy runs on Airhouse: an idle-in-transaction timeout shorter than the
+//! copy would end it and let a second copier in. A waiter polls for it for at
+//! most one host DB-op ceiling, then fails the write, which a retry repeats.
+//!
 //! **The shadow row is recorded after the copy, never before.** A crash
 //! between the two leaves a copied table the registry does not mention, so
 //! reads stay on production and the next write copies again. That is safe
@@ -21,9 +27,9 @@
 
 use agentic_core::result::CellValue;
 use airhouse::preview_sql::{CopyPlan, Prelude, ShadowState, cow_max_rows, registry};
-use sea_orm::{ConnectionTrait, DatabaseBackend, Statement, TransactionTrait};
+use oxy_platform::db::{AdvisoryKey, SessionLock};
 
-use super::{ProjectFunctionHost, with_db_timeout};
+use super::{HOST_DB_OP_TIMEOUT, ProjectFunctionHost, with_db_timeout};
 use agentic_connector::DatabaseConnector;
 use uuid::Uuid;
 
@@ -64,45 +70,69 @@ impl ProjectFunctionHost {
         prelude: &Prelude,
         live: &(String, String),
     ) -> Result<(), String> {
+        let lock_key = AdvisoryKey::Text(copy_lock_key(workspace, key, live));
+        let Some(lock) = SessionLock::acquire(&self.db, lock_key, HOST_DB_OP_TIMEOUT)
+            .await
+            .map_err(|e| format!("Airhouse overlay registry: {e}"))?
+        else {
+            return Err(format!(
+                "another write is still copying {}.{} into this environment's overlay; retry \
+                 the write",
+                live.0, live.1
+            ));
+        };
+        let outcome = self
+            .copy_holding_lock(workspace, key, connector, prelude, live)
+            .await;
+        lock.release().await;
+        outcome
+    }
+
+    /// [`copy_once`](Self::copy_once), with the table's lock held: read the
+    /// registry, copy unless it holds a copy, and record the copy after it.
+    async fn copy_holding_lock(
+        &self,
+        workspace: Uuid,
+        key: &str,
+        connector: &dyn DatabaseConnector,
+        prelude: &Prelude,
+        live: &(String, String),
+    ) -> Result<(), String> {
         let registry_err = |e: sea_orm::DbErr| format!("Airhouse overlay registry: {e}");
-        let txn = self.db.begin().await.map_err(registry_err)?;
-        txn.query_one_raw(Statement::from_sql_and_values(
-            DatabaseBackend::Postgres,
-            "SELECT pg_advisory_xact_lock(hashtextextended($1, 0))",
-            [copy_lock_key(workspace, key, live).into()],
-        ))
-        .await
-        .map_err(registry_err)?;
-        let held = registry::load_shadow(&txn, workspace, key)
+        let held = registry::load_shadow(&self.db, workspace, key)
             .await
             .map_err(registry_err)?;
         let already = held
             .state(live)
             .is_some_and(|state| state != ShadowState::Dropped);
-        if !already && let Some(plans) = plan_copy(connector, prelude).await? {
-            for plan in &plans {
-                with_db_timeout("airhouse copy", async {
-                    connector
-                        .execute_statement(&plan.statement)
-                        .await
-                        .map_err(|e| format!("copying {}.{} failed: {e}", live.0, live.1))
-                })
-                .await?;
-            }
-            if let Some(last) = plans.last() {
-                let run_id = self.identity.invocation_id.to_string();
-                registry::upsert_shadow(
-                    &txn,
-                    workspace,
-                    key,
-                    &run_id,
-                    &[(live.clone(), last.state)],
-                )
-                .await
-                .map_err(registry_err)?;
-            }
+        if already {
+            return Ok(());
         }
-        txn.commit().await.map_err(registry_err)
+        let Some(plans) = plan_copy(connector, prelude).await? else {
+            return Ok(());
+        };
+        for plan in &plans {
+            with_db_timeout("airhouse copy", async {
+                connector
+                    .execute_statement(&plan.statement)
+                    .await
+                    .map_err(|e| format!("copying {}.{} failed: {e}", live.0, live.1))
+            })
+            .await?;
+        }
+        if let Some(last) = plans.last() {
+            let run_id = self.identity.invocation_id.to_string();
+            registry::upsert_shadow(
+                &self.db,
+                workspace,
+                key,
+                &run_id,
+                &[(live.clone(), last.state)],
+            )
+            .await
+            .map_err(registry_err)?;
+        }
+        Ok(())
     }
 }
 

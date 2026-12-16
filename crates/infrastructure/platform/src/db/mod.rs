@@ -18,6 +18,7 @@ mod listener;
 mod migration_session;
 mod pool_metrics;
 mod pool_probe;
+mod session_lock;
 mod session_name;
 mod session_timeouts;
 pub mod statement_report;
@@ -34,5 +35,6 @@ pub use listener::{
     ListenerConnectFactory, listener_factory, listener_factory_from_env, listener_ssl_mode_from_env,
 };
 pub use migration_session::{MigrationSessionSettings, close_migration_pool, open_migration_pool};
+pub use session_lock::{AdvisoryKey, SessionLock, configure_lock_sessions};
 pub use session_name::{MIGRATION_APPLICATION_NAME, configure_application_name};
 pub use session_timeouts::{SessionTimeouts, configure_session_timeouts};

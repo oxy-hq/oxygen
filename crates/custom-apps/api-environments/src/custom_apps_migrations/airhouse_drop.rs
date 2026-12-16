@@ -39,6 +39,7 @@
 //! that can never complete. It is reported as `schema_dropped: false`.
 
 use entity::custom_app_migrations;
+use oxy_platform::db::{AdvisoryKey, SessionLock};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter};
 use tokio_postgres::SimpleQueryMessage;
@@ -106,25 +107,19 @@ pub(crate) async fn drop_environment_schema(
 
     // The apply's own lock for this target, so a drop never interleaves with
     // a queued apply of the same sandbox's migrations.
-    let pool = db.get_postgres_connection_pool();
-    let mut lock = pool
-        .begin()
+    // A session lock with no transaction open, as the apply holds it.
+    let key = AdvisoryKey::Id(airhouse_lock_key(run.app_id, home.target()));
+    let Some(lock) = SessionLock::try_acquire(db, key)
         .await
-        .map_err(|e| MigrationError::Db(format!("open the drop lock: {e}")))?;
-    let got: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock($1)")
-        .bind(airhouse_lock_key(run.app_id, home.target()))
-        .fetch_one(&mut *lock)
-        .await
-        .map_err(|e| MigrationError::Db(format!("acquire the drop lock: {e}")))?;
-    if !got {
+        .map_err(|e| MigrationError::Db(format!("acquire the drop lock: {e}")))?
+    else {
         return Err(MigrationError::Busy);
-    }
+    };
     let outcome = match connect_as_app(run.workspace_id, run.app_slug, home.schema()).await {
         Ok(client) => drop_environment_schema_over(db, run, environment, &client).await,
         Err(e) => Err(e),
     };
-    // Ending the transaction releases the lock; a failed rollback is moot.
-    let _ = lock.rollback().await;
+    lock.release().await;
     outcome
 }
 

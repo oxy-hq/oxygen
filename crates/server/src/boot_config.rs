@@ -24,6 +24,7 @@ pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
     service_tokens(&config).map_err(|e| e.to_string())?;
     hosts::install(validated(hosts::from_env())?);
     install_database_session_timeouts(&config);
+    install_lock_sessions(&config)?;
     log_direct_endpoint(&config);
     // The result cache's byte budget: `oxy-workspace-runtime` names nothing of
     // the config module, so the value crosses here. A second caller in one
@@ -52,8 +53,20 @@ fn install_database_session_timeouts(config: &BootConfig) {
     }
 }
 
+/// Tell `oxy_platform::db::SessionLock` where its sessions connect: the direct
+/// endpoint, like `LISTEN`, so a long advisory lock never goes through a
+/// transaction-mode pooler that would leave it on a server session of its
+/// choosing.
+fn install_lock_sessions(config: &BootConfig) -> Result<(), String> {
+    let direct = direct_endpoint(config).map_err(|e| e.to_string())?;
+    if !oxy_platform::db::configure_lock_sessions(direct) {
+        tracing::debug!("advisory-lock sessions were already configured; keeping the first");
+    }
+    Ok(())
+}
+
 /// Where the control-plane sessions that must outlive one transaction connect
-/// (`LISTEN`, the migration lock): `oxy_platform::db::DirectEndpoint`, built
+/// (`LISTEN`, the migration lock, the long advisory locks): `oxy_platform::db::DirectEndpoint`, built
 /// from the deployment's `OXY_DATABASE_DIRECT_*`. Validated here as well as at
 /// boot because `oxy migrate` reads the configuration without `init`: a value
 /// the boot would refuse is refused there too, never read as "unset".
@@ -77,13 +90,13 @@ fn log_direct_endpoint(config: &BootConfig) {
     let direct = &config.database_direct;
     if direct.url.is_some() {
         tracing::info!(
-            "LISTEN and migration-lock sessions connect to OXY_DATABASE_DIRECT_URL, not the pool's endpoint"
+            "LISTEN, migration-lock and advisory-lock sessions connect to OXY_DATABASE_DIRECT_URL, not the pool's endpoint"
         );
     } else if let Some(host) = &direct.host {
         tracing::info!(
             host = %host,
             port = direct.port(),
-            "LISTEN and migration-lock sessions connect to OXY_DATABASE_DIRECT_HOST, not the pool's endpoint"
+            "LISTEN, migration-lock and advisory-lock sessions connect to OXY_DATABASE_DIRECT_HOST, not the pool's endpoint"
         );
     }
 }

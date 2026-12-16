@@ -11,10 +11,12 @@
 //!   OLTP path; nothing in DuckDB does.
 //! - **Statements run one at a time** inside `BEGIN`/`COMMIT`, because a scoped
 //!   credential refuses a multi-statement string.
-//! - **The lock lives in Oxy's own Postgres**, as a transaction-scoped advisory
-//!   lock held for the whole apply. DuckDB has no advisory locks, and a
-//!   transaction-scoped one cannot outlive a cancelled publish on a pooled
-//!   connection the way a session lock would.
+//! - **The lock lives in Oxy's own Postgres**, as an advisory lock held for the
+//!   whole apply. DuckDB has no advisory locks. It is a session lock on a
+//!   connection that is closed on release or drop, never returned to the pool
+//!   (`oxy_platform::db::SessionLock`), so a cancelled publish cannot leave it
+//!   held; and no transaction is open while the files run, so a session
+//!   idle-in-transaction timeout cannot end it mid-apply.
 //!
 //! The credential is minted for the app. When Airhouse scopes it, a scoped
 //! Writer may run DDL inside its schema. When Airhouse predates scoping, an
@@ -29,6 +31,7 @@
 
 use chrono::Utc;
 use entity::custom_app_migrations;
+use oxy_platform::db::{AdvisoryKey, SessionLock};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ActiveModelTrait, ActiveValue::Set, DatabaseConnection};
 use tokio::time::Instant;
@@ -168,19 +171,13 @@ async fn apply_airhouse(
         });
     }
 
-    let pool = db.get_postgres_connection_pool();
-    let mut lock = pool
-        .begin()
+    let key = AdvisoryKey::Id(airhouse_lock_key(app_id, home.target()));
+    let Some(lock) = SessionLock::try_acquire(db, key)
         .await
-        .map_err(|e| MigrationError::Db(format!("open the apply lock: {e}")))?;
-    let got: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock($1)")
-        .bind(airhouse_lock_key(app_id, home.target()))
-        .fetch_one(&mut *lock)
-        .await
-        .map_err(|e| MigrationError::Db(format!("acquire the apply lock: {e}")))?;
-    if !got {
+        .map_err(|e| MigrationError::Db(format!("acquire the apply lock: {e}")))?
+    else {
         return Err(MigrationError::Busy);
-    }
+    };
 
     let outcome = match connect_as_app(run.workspace_id, run.app_slug, home.schema()).await {
         Ok(client) => {
@@ -190,9 +187,7 @@ async fn apply_airhouse(
         }
         Err(e) => Err(e),
     };
-    // Ending the transaction is what releases the lock. A failed rollback is
-    // moot: the dropped connection ends the transaction too.
-    let _ = lock.rollback().await;
+    lock.release().await;
     outcome
 }
 

@@ -88,3 +88,22 @@ fn the_run_id_names_the_app_the_sandbox_and_when_it_was_marked() {
     again.marked_at_micros += 1;
     assert_ne!(first.run_id(), again.run_id());
 }
+
+/// A run that passes its deadline fails as any part-way run does: the row
+/// stays `deleting`, and the message says the next run finishes it.
+#[tokio::test(start_paused = true)]
+async fn a_run_past_its_deadline_fails_and_stays_retryable() {
+    let hung = std::future::pending::<Result<String, String>>();
+    let why = within_deadline(&task(), TEARDOWN_DEADLINE, hung)
+        .await
+        .expect_err("a hung run is cut off");
+    assert!(why.contains("deadline"), "{why}");
+    assert!(why.contains("1800s"), "{why}");
+    assert!(why.contains("stays deleting"), "{why}");
+
+    let done = async { Ok::<_, String>("torn down".to_string()) };
+    assert_eq!(
+        within_deadline(&task(), TEARDOWN_DEADLINE, done).await,
+        Ok("torn down".to_string())
+    );
+}

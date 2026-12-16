@@ -8,20 +8,30 @@
 //! for their whole run and read the row **under** it: whoever comes second
 //! sees what the first left, never a state it is still changing.
 //!
-//! A Postgres transaction-scoped advisory lock on a pooled connection of its
-//! own, as an Airhouse apply holds (`custom_apps_migrations::airhouse`):
-//! ending the transaction releases it, and so does a dropped connection, so a
-//! worker that dies mid-run never leaves a sandbox locked.
+//! A Postgres session-level advisory lock on a connection of its own, with no
+//! transaction open (`oxy_platform::db::SessionLock`). A run holds it for as
+//! long as its work on other stores takes (the 2026-12-13 audit found about
+//! 985 s for an app's OLTP migrations, and a teardown had no bound at all), so
+//! it must not be a transaction left idle: a session
+//! `idle_in_transaction_session_timeout` shorter than the run would end it and
+//! release the lock mid-run, silently. A session lock has no transaction for
+//! that timeout to end. Closing the connection releases it, and the
+//! connection is closed on release or drop, never returned to the pool, so a
+//! worker that dies or a run that is cancelled mid-way never leaves a sandbox
+//! locked. The key space is the one the sandbox's transaction locks use
+//! (`oxy_custom_apps_data::sandbox_lock`), and the two scopes exclude each
+//! other.
 
 use std::time::Duration;
 
 use oxy_custom_apps_data::sandbox_lock::lock_key;
+use oxy_platform::db::{AdvisoryKey, SessionLock};
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
 /// The lock of one sandbox, held until [`release`](Self::release) or drop.
 pub struct SandboxLock {
-    txn: sqlx::Transaction<'static, sqlx::Postgres>,
+    held: SessionLock,
 }
 
 impl SandboxLock {
@@ -31,18 +41,11 @@ impl SandboxLock {
         app_id: Uuid,
         environment: &str,
     ) -> Result<Option<Self>, DbErr> {
-        let failed = |step: &str, e: sqlx::Error| DbErr::Custom(format!("{step}: {e}"));
-        let mut txn = db
-            .get_postgres_connection_pool()
-            .begin()
+        let key = AdvisoryKey::Id(lock_key(app_id, environment));
+        SessionLock::try_acquire(db, key)
             .await
-            .map_err(|e| failed("open the sandbox lock", e))?;
-        let got: bool = sqlx::query_scalar("SELECT pg_try_advisory_xact_lock($1)")
-            .bind(lock_key(app_id, environment))
-            .fetch_one(&mut *txn)
-            .await
-            .map_err(|e| failed("take the sandbox lock", e))?;
-        Ok(got.then_some(Self { txn }))
+            .map(|held| held.map(|held| Self { held }))
+            .map_err(|e| DbErr::Custom(format!("take the sandbox lock: {e}")))
     }
 
     /// [`try_acquire`](Self::try_acquire), again after each of `waits` while
@@ -62,9 +65,9 @@ impl SandboxLock {
         Self::try_acquire(db, app_id, environment).await
     }
 
-    /// Let the lock go. A failed rollback is moot: the connection closing
-    /// ends the transaction too.
+    /// Let the lock go. A failed unlock is moot: the session closing
+    /// releases it too.
     pub async fn release(self) {
-        let _ = self.txn.rollback().await;
+        self.held.release().await;
     }
 }

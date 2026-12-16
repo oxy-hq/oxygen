@@ -190,7 +190,9 @@ impl TenantProvisioner {
         // fallback (see `oxy_cameras::airhouse::connect_and_ensure`).
         // Hooks run AFTER the SA exists because most of them need to
         // mint credentials against the new tenant.
-        crate::post_provision::invoke_all(workspace_id).await;
+        // Bounded: they run while this provision holds its lock, a transaction
+        // left idle meanwhile (`post_provision::DEADLINE`).
+        crate::post_provision::invoke_all_within_deadline(workspace_id).await;
 
         Ok(remote)
     }

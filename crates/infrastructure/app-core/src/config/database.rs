@@ -10,14 +10,18 @@
 //! pool has no timeout of either kind today, so each of these ends something
 //! that currently runs to completion:
 //!
-//! * A session **idle inside a transaction** is not always a leak here. Many
-//!   paths take a transaction-scoped advisory lock (`pg_advisory_xact_lock`)
-//!   as a mutex and hold it while they work on another store: applying a
-//!   custom app's migrations to its OLTP or Airhouse plane, provisioning a
-//!   tenant, seeding a sandbox. The holding session is idle in its transaction
-//!   for as long as that work takes. A timeout shorter than the longest such
-//!   hold ends the session, which releases the lock while the work is still
-//!   running. Choose a value above that, not above a typical request.
+//! * A session **idle inside a transaction** is not always a leak here. Some
+//!   paths hold a transaction open while they work on another store: an
+//!   Airhouse tenant provision holds its transaction-scoped advisory lock
+//!   across Airhouse's calls (bounded, about 4.5 minutes at worst), and a
+//!   preview schema's first create holds a row lock across `CREATE SCHEMA`.
+//!   A timeout shorter than such a hold ends the session and releases the
+//!   lock while the work still runs. The long holds (a sandbox's teardown and
+//!   migrations, an app's Airhouse migrations, an overlay copy) hold a session
+//!   lock with no transaction open since 2026-12-16
+//!   (`oxy_platform::db::SessionLock`), so this timeout cannot reach them.
+//!   Choose a value above the longest hold left, not above a typical request:
+//!   `internal-docs/postgres-session-limits.md` lists them, and the value.
 //! * A **statement** timeout also ends a session waiting on one of those
 //!   locks, and the pool runs retention deletes, which are long on purpose.
 //!   It suits a serve replica, so it is set per role.
