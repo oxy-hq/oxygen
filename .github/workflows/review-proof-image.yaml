@@ -6,10 +6,11 @@ name: Review proof image
 # `review-proof:<sha>`. The pool's SandboxTemplate (infrastructure repo, terraform-arc/review-proof.tf)
 # names `:main`.
 #
-# Weekdays at 00:30 UTC, half an hour before the pool's warm window opens (01:00, as
-# warm-runners.tf), so a pod claimed in the morning starts on yesterday's main, and on demand.
-# Not on every push: the image is a cache, a day-old one costs a PR a few more crates to compile,
-# and a build is tens of minutes of cargo.
+# On demand only. It ran weekdays at 00:30 UTC while proof runs were tried; they are an experiment,
+# switched off (the design doc's "Outcome"), so nothing builds an image nobody claims. To turn them
+# back on, restore `schedule: - cron: "30 0 * * 1-5"`, half an hour before the pool's warm window
+# (01:00, as warm-runners.tf). Not on every push: the image is a cache, a day-old one costs a PR a
+# few more crates to compile, and a build is tens of minutes of cargo.
 #
 # Runner: WarpBuild arm64 8x, not ARC, by the rule in internal-docs/ci-runners.md ("Publishes,
 # signs, or holds an environment secret"): this job assumes an AWS role that can push to the
@@ -24,15 +25,12 @@ name: Review proof image
 #     one RUN and never part of the image (the Dockerfile's `cargo fetch`).
 #
 # Variables a person sets once the infrastructure is applied; until all three are set the job does
-# not start (its `if`), so the schedule costs nothing, and a dispatch that starts it anyway stops
-# at the first step with a notice:
+# not start (its `if`), and a dispatch that starts it anyway stops at the first step with a notice:
 #   REVIEW_PROOF_IMAGE_ROLE_ARN  the push role
 #   REVIEW_PROOF_ECR_REPO        the repository URI, <account>.dkr.ecr.<region>.amazonaws.com/review-proof
 #   REVIEW_PROOF_BASE_IMAGE      the ARC runner image to build FROM, a full reference with tag
 #   (ARGO_APP_CLIENT_ID and ARGO_APP_PRIVATE_KEY are the App credentials the other workflows use.)
 on:
-  schedule:
-    - cron: "30 0 * * 1-5"
   workflow_dispatch:
 
 permissions:

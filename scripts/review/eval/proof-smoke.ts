@@ -152,12 +152,16 @@ async function report(base: Spawner, argv: readonly string[], r: ProcResult, t: 
   } else if (r.code !== 0) say(`      exit ${r.code}: ${first}`);
 }
 
-/** The pods at the moment the claim is Ready, so the demo shows the sandbox behind it. */
+/**
+ * The claims at the moment this one is Ready, so the demo shows what the run holds. Claims, not
+ * pods: the claimer role may list claims but not pods, and the smoke runs with that role.
+ */
 async function livePods(base: Spawner, waitArgv: readonly string[], t: Trace): Promise<void> {
   const ns = waitArgv[waitArgv.indexOf("-n") + 1] ?? "default";
-  const pods = await base.run([waitArgv[0] ?? "kubectl", "-n", ns, "get", "pods", "-o", "wide"]);
-  say(`      pods while the claim is live (${t.label} not yet staged):`);
-  say(indent(pods.output.trim()));
+  const kubectl = waitArgv[0] ?? "kubectl";
+  const claims = await base.run([kubectl, "-n", ns, "get", CLAIM_RESOURCE, "-o", "wide"]);
+  say(`      claims while this one is live (${t.label} not yet staged):`);
+  say(indent(claims.output.trim()));
 }
 
 /** The real spawner, with each kubectl and git call it makes printed and its result summarised. */

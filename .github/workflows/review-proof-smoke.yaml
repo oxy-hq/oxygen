@@ -87,8 +87,11 @@ jobs:
       - name: Check the pool is reachable
         run: |
           set -euo pipefail
-          if ! kubectl -n review-proof get sandboxwarmpools.extensions.agents.x-k8s.io review-proof; then
-            echo "::error::cannot read the review-proof warm pool: this runner has no kubeconfig for oxy-ci, or the pool is not applied. Set REVIEW_RUNNER to the arc-review-2x scale set, or apply terraform-arc/review-proof.tf."
+          # Only what the review job itself may do: the claimer role creates and reads claims and
+          # nothing else in the namespace, so it cannot read the warm pool. A pool that is missing
+          # or empty shows as a claim that never turns Ready, which the smoke reports.
+          if ! kubectl -n review-proof get sandboxclaims.extensions.agents.x-k8s.io -o name; then
+            echo "::error::cannot reach the review-proof namespace: this runner has no kubeconfig for oxy-ci, or the pool is not applied. Set REVIEW_RUNNER to the arc-review-2x scale set, or apply terraform-arc/review-proof.tf."
             exit 1
           fi
           if ! kubectl -n review-proof auth can-i create sandboxclaims.extensions.agents.x-k8s.io; then
