@@ -143,8 +143,8 @@ pub async fn start_argv(target: &Target, run: Run) -> Result<IsolatedProcess, ku
     };
     let exit = finish(
         Held {
-            attached,
-            guard: run.guard,
+            _attached: attached,
+            _guard: run.guard,
         },
         status,
         run.timeout,
@@ -167,9 +167,10 @@ pub async fn start_argv(target: &Target, run: Run) -> Result<IsolatedProcess, ku
 /// are separate halves the caller holds; they end when the socket does.)
 /// What one exec holds until its status is in: the websocket (dropping it
 /// closes the socket) and its place in the idle clock.
+/// Held for their `Drop` only, so never read.
 struct Held {
-    attached: kube::api::AttachedProcess,
-    guard: Option<ExecGuard>,
+    _attached: kube::api::AttachedProcess,
+    _guard: Option<ExecGuard>,
 }
 
 async fn finish(

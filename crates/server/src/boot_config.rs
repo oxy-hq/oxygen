@@ -35,7 +35,7 @@ pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
     // The isolation port (`OXY_ISOLATION_BACKEND`): a value this process
     // cannot use refuses the boot rather than leaving isolated work nowhere to
     // run.
-    crate::isolation_port::install()?;
+    crate::isolation_port::install(&config.isolation)?;
     Ok(config)
 }
 

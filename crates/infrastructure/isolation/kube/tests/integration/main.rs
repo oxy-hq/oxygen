@@ -12,7 +12,15 @@ mod contract {
     /// The live harness: the current kubeconfig context, the `probe` profile
     /// from `OXY_ISOLATION_NAMESPACE` / `OXY_ISOLATION_PROFILES`.
     async fn build() -> Harness {
-        let config = KubeConfig::from_env().expect("the isolation config env");
+        // What `oxy-server`'s `main` does first: the workspace enables both
+        // rustls providers, so the process must name one.
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+        let var = |name: &str| std::env::var(name).ok();
+        let config = KubeConfig::from_values(
+            var("OXY_ISOLATION_NAMESPACE").as_deref(),
+            var("OXY_ISOLATION_PROFILES").as_deref(),
+        )
+        .expect("the isolation config env");
         let probe = config
             .profiles
             .get("probe")

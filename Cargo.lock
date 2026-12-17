@@ -10189,6 +10189,7 @@ dependencies = [
  "kube",
  "oxy-isolation",
  "oxy-isolation-contract",
+ "rustls 0.23.46",
  "serde",
  "serde_json",
  "thiserror 2.0.21",

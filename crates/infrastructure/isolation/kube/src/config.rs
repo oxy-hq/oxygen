@@ -81,15 +81,10 @@ impl KubeConfig {
         }
     }
 
-    /// From `OXY_ISOLATION_NAMESPACE` and `OXY_ISOLATION_PROFILES`.
-    pub fn from_env() -> Result<Self, ConfigError> {
-        Self::from_values(
-            std::env::var(NAMESPACE_VAR).ok().as_deref(),
-            std::env::var(PROFILES_VAR).ok().as_deref(),
-        )
-    }
-
-    pub(crate) fn from_values(
+    /// From the values of `OXY_ISOLATION_NAMESPACE` and
+    /// `OXY_ISOLATION_PROFILES`, which `oxy-server` reads through its boot
+    /// config (`oxy_surface_core::config::IsolationConfig`).
+    pub fn from_values(
         namespace: Option<&str>,
         profiles: Option<&str>,
     ) -> Result<Self, ConfigError> {

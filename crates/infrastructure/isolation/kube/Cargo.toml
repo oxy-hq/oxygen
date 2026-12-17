@@ -25,6 +25,7 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../../workspace-hack" }
 
 [dev-dependencies]
+rustls = { workspace = true }
 kube = { workspace = true }
 oxy-isolation-contract = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

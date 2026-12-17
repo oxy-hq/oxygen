@@ -36,6 +36,7 @@ pub mod decision_runs;
 pub mod duckdb;
 pub mod function_cpu_limit;
 pub mod function_sandbox;
+pub mod isolation;
 pub mod metering;
 pub mod migration_session;
 pub mod notification_delivery_retention;
@@ -56,6 +57,7 @@ pub use decision_retention::DecisionRetentionConfig;
 pub use decision_runs::DecisionRunsConfig;
 pub use duckdb::DuckDbConfig;
 pub use function_sandbox::FunctionSandboxConfig;
+pub use isolation::IsolationConfig;
 pub use metering::MeteringConfig;
 pub use ops_slack::OpsSlackConfig;
 pub use retention::RunRetentionSetting;
@@ -187,6 +189,10 @@ pub struct BootConfig {
     /// hands it to `agentic_airway::egress` at boot, which refuses the boot on
     /// an entry it cannot use.
     pub airway_egress_allow_hosts: Vec<String>,
+    /// `OXY_ISOLATION_*`: which isolation port `oxy-server` installs, as
+    /// written; it parses them and refuses the boot on a bad one
+    /// ([`isolation`]).
+    pub isolation: IsolationConfig,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
@@ -241,6 +247,7 @@ impl BootConfig {
             airway_egress_allow_hosts: var("OXY_AIRWAY_EGRESS_ALLOW_HOSTS")
                 .map(|v| comma_list(&v))
                 .unwrap_or_default(),
+            isolation: IsolationConfig::parse(var),
         }
     }
 

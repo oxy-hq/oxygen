@@ -19,13 +19,14 @@
 use std::sync::{Arc, OnceLock};
 
 use oxy_isolation::{Isolation, Metered, UnconfiguredIsolation, UsageEvent, UsageSink};
+use oxy_surface_core::config::IsolationConfig;
 
 static PORT: OnceLock<Arc<dyn Isolation>> = OnceLock::new();
 
-/// Build the port from the environment and keep it, at boot
-/// (`boot_config::init`). A second call keeps the first port.
-pub(crate) fn install() -> Result<(), String> {
-    let port = metered(from_env(&|key| std::env::var(key).ok())?);
+/// Build the port from the boot config's `OXY_ISOLATION_*` and keep it, at
+/// boot (`boot_config::init`). A second call keeps the first port.
+pub(crate) fn install(config: &IsolationConfig) -> Result<(), String> {
+    let port = metered(from_config(config)?);
     let backend = port.backend();
     if PORT.set(port).is_ok() {
         tracing::info!(
@@ -120,20 +121,22 @@ impl UsageSink for TracingUsage {
     }
 }
 
-/// The port the environment `var` describes.
-fn from_env(var: &dyn Fn(&str) -> Option<String>) -> Result<Arc<dyn Isolation>, String> {
-    let backend = var("OXY_ISOLATION_BACKEND").unwrap_or_default();
-    match backend.trim() {
+/// The port `config` describes.
+fn from_config(config: &IsolationConfig) -> Result<Arc<dyn Isolation>, String> {
+    match config.backend.as_deref().map(str::trim).unwrap_or("") {
         "" | "none" => Ok(Arc::new(UnconfiguredIsolation)),
         "kubernetes" => {
-            let config = oxy_isolation_kube::KubeConfig::from_env()
-                .map_err(|e| format!("OXY_ISOLATION_BACKEND=kubernetes: {e}"))?;
+            let config = oxy_isolation_kube::KubeConfig::from_values(
+                config.namespace.as_deref(),
+                config.profiles.as_deref(),
+            )
+            .map_err(|e| format!("OXY_ISOLATION_BACKEND=kubernetes: {e}"))?;
             Ok(Arc::new(oxy_isolation_kube::KubeIsolation::in_cluster(
                 config,
             )))
         }
         "local" => {
-            if var("OXY_ISOLATION_ALLOW_LOCAL").as_deref() != Some("1") {
+            if !config.allow_local {
                 return Err(
                     "OXY_ISOLATION_BACKEND=\"local\": runs isolated work as child \
                             processes of this node, which isolates nothing; set \
@@ -154,7 +157,15 @@ fn from_env(var: &dyn Fn(&str) -> Option<String>) -> Result<Arc<dyn Isolation>, 
 
 #[cfg(test)]
 mod tests {
-    use super::from_env;
+    use oxy_surface_core::config::IsolationConfig;
+
+    use super::from_config;
+
+    fn from_env(
+        var: &dyn Fn(&str) -> Option<String>,
+    ) -> Result<std::sync::Arc<dyn oxy_isolation::Isolation>, String> {
+        from_config(&IsolationConfig::parse(var))
+    }
 
     fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
         move |key| {
