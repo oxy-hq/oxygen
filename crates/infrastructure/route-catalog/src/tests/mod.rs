@@ -111,6 +111,7 @@ const REQUIRED_GROUPS: &[&str] = &[
     "/api/admin/compiles",
     "/api/admin/internal-jobs",
     "/api/admin/isolation-probe",
+    "/api/admin/isolation-agent",
     // `oxy-api-admin`'s feature-flag console, a section on the admin seam
     // since 2026-11-21 (the head of `admin::router`'s `staff_surface` chain
     // until then), and the org member's read beside it on the api seam.
@@ -225,6 +226,12 @@ const REQUIRED_GROUPS: &[&str] = &[
 /// [`every_route_tree_is_scanned`] instead of silently going unlisted —
 /// which is how a whole sibling API crate would otherwise disappear.
 const UNSCANNED_ROUTE_FILES: &[&str] = &[
+    // The isolated agent's model proxy: `POST /v1/messages` on its own listener
+    // (`OXY_ISOLATION_PROXY_PORT`), reached by an isolated environment with a
+    // run token, never by the API's callers. Not an `/api` route, so not in
+    // the catalog; its tests mount it the same way.
+    "crates/server/src/isolation_agent/proxy.rs",
+    "crates/server/src/isolation_agent/tests.rs",
     // The walker itself: `.route(` appears as a string literal.
     "crates/infrastructure/route-catalog/build_route_catalog.rs",
     // A test-only fixture router mirroring the `/customer-apps` serve mount,

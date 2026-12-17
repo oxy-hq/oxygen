@@ -42,6 +42,8 @@ mod db_session_names;
 mod console_test_notification;
 // The model-call gate over Postgres: where each caller's record lives.
 mod llm_call_gate;
+// The isolated agent's run tokens over Postgres: one token, any worker.
+mod isolation_run_tokens;
 // The operating graph's `ctx.org` directory and `ctx.user.reach` cases: they
 // read two surfaces (depth D5).
 mod operating_graph_surfaces;

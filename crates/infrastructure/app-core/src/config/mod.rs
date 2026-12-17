@@ -37,6 +37,7 @@ pub mod duckdb;
 pub mod function_cpu_limit;
 pub mod function_sandbox;
 pub mod isolation;
+pub mod isolation_proxy;
 pub mod metering;
 pub mod migration_session;
 pub mod notification_delivery_retention;
@@ -59,6 +60,7 @@ pub use decision_runs::DecisionRunsConfig;
 pub use duckdb::DuckDbConfig;
 pub use function_sandbox::FunctionSandboxConfig;
 pub use isolation::IsolationConfig;
+pub use isolation_proxy::IsolationProxyConfig;
 pub use metering::MeteringConfig;
 pub use ops_slack::OpsSlackConfig;
 pub use retention::RunRetentionSetting;
@@ -195,6 +197,9 @@ pub struct BootConfig {
     /// written; it parses them and refuses the boot on a bad one
     /// ([`isolation`]).
     pub isolation: IsolationConfig,
+    /// `OXY_ISOLATION_PROXY_*`: where the model proxy listens and what a guest
+    /// calls ([`isolation_proxy`]).
+    pub isolation_proxy: IsolationProxyConfig,
     /// `OXY_WORKER_POOL` and `OXY_AIRWAY_POOL`: whether this process is the
     /// airway pool, and whether airway runs have one. Strict on spelling
     /// ([`worker_pool`]); what they mean per role is `oxy-commands`'
@@ -255,6 +260,7 @@ impl BootConfig {
                 .map(|v| comma_list(&v))
                 .unwrap_or_default(),
             isolation: IsolationConfig::parse(var),
+            isolation_proxy: IsolationProxyConfig::parse(var),
             worker_pools: WorkerPoolConfig::parse(var),
         }
     }

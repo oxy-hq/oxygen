@@ -110,3 +110,12 @@ pub const FN_SANDBOX: &str = "fn_sandbox";
 /// the timings. Read with the workspace's org (`FlagScope::Org`) by the staff
 /// route and again by the executor.
 pub const ISOLATION_PROBE: &str = "isolation_probe";
+
+/// The isolated agent task, per org (`internal-docs/isolation-port.md`, "The
+/// model proxy"): `off` refuses staff's request to queue one for that org's
+/// workspaces and the executor refuses a queued one; `on` lets a queued
+/// `isolation_agent` task run the Claude CLI in an isolated environment that
+/// reaches a model only through the platform's model proxy. Read with the
+/// workspace's org (`FlagScope::Org`) by the staff route and again by the
+/// executor.
+pub const ISOLATION_AGENT: &str = "isolation_agent";

@@ -54,6 +54,7 @@ mod internal_jobs_failure_groups;
 mod internal_jobs_fleet;
 mod internal_jobs_reach;
 mod internal_jobs_rows;
+pub mod isolation_agent;
 pub mod isolation_probe;
 pub mod routing;
 
@@ -147,11 +148,22 @@ pub fn admin_nests(
             capability: Action::PlatformOperate,
             reach: oxy_surface_core::seams::SectionReach::PerOrg,
             routes: isolation_probe::router().with_state(isolation_probe::ProbeState {
-                queue: run_queue,
+                queue: run_queue.clone(),
                 flags,
             }),
             role: RouteRole::FleetOk,
             why: "staff isolation probe: queues a task, reads its run row",
+        },
+        AdminNest {
+            prefix: "/isolation-agent",
+            capability: Action::PlatformOperate,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
+            routes: isolation_agent::router().with_state(isolation_probe::ProbeState {
+                queue: run_queue,
+                flags,
+            }),
+            role: RouteRole::FleetOk,
+            why: "staff isolated agent: queues a task, reads its run row",
         },
     ]
 }

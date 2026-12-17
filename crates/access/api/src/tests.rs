@@ -44,6 +44,12 @@ fn the_nest_is_the_one_oxy_app_mounted() {
                 RouteRole::FleetOk,
                 "staff isolation probe: queues a task, reads its run row"
             ),
+            (
+                "/isolation-agent",
+                Action::PlatformOperate,
+                RouteRole::FleetOk,
+                "staff isolated agent: queues a task, reads its run row"
+            ),
         ]
     );
 }

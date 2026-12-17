@@ -36,6 +36,8 @@ pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
     // cannot use refuses the boot rather than leaving isolated work nowhere to
     // run.
     crate::isolation_port::install(&config.isolation)?;
+    // The model proxy an isolated agent calls (`OXY_ISOLATION_PROXY_*`).
+    crate::isolation_agent::install(&config.isolation_proxy)?;
     // Airway runs for an org with `airway_sandbox` on go through that port
     // (`airway_isolation`); with the flag off they stay in the worker.
     crate::airway_isolation::install(crate::isolation_port::port());

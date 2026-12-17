@@ -138,6 +138,7 @@ pub use oxy_shared::feature_flags::FN_READ_PLANE;
 /// (`internal-docs/custom-app-function-sandbox.md` §6). A rollout gate read
 /// through the port with the app's org (`RoutingIsolateEngine`).
 pub use oxy_shared::feature_flags::FN_SANDBOX;
+pub use oxy_shared::feature_flags::ISOLATION_AGENT;
 pub use oxy_shared::feature_flags::ISOLATION_PROBE;
 
 /// Airway runs in an isolated environment, per org

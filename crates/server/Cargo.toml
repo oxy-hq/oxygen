@@ -202,6 +202,7 @@ oxy-compile = { workspace = true }
 migration = { workspace = true }
 sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
 rand = { workspace = true }
+sha2 = { workspace = true }
 serde_yaml = { workspace = true }
 glob = { workspace = true }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }

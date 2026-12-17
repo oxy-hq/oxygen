@@ -209,10 +209,12 @@ pub mod ide_forwarder;
 /// The relay to the Factory (`OXY_IDE_UPSTREAM`), out of `oxy-surface-core`'s
 /// `pods` (domain S2-j).
 pub mod ide_proxy;
+mod isolation_agent;
 mod isolation_port;
 mod isolation_probe;
 #[cfg(test)]
 mod isolation_probe_tests;
+pub mod isolation_run_tokens;
 pub(crate) mod listener;
 pub mod llm_call_gate;
 mod logging;

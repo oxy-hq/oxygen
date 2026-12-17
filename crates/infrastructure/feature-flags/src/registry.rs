@@ -286,6 +286,21 @@ pub static FLAGS: &[FlagDef] = &[
         sunset: Some("2027-06-30"),
     },
     FlagDef {
+        key: super::ISOLATION_AGENT,
+        description: "The isolated agent task for an org's workspaces. on: staff can queue \
+                      a task that runs the Claude CLI in an isolated environment whose only \
+                      route out is the platform's model proxy (no model key in the guest). \
+                      off: it is refused for that org (internal-docs/isolation-port.md).",
+        default_enabled: false,
+        variants: &["off", "on"],
+        unit: Unit::Org,
+        // Read with the workspace's org (`enabled`, through the port).
+        per_org: true,
+        client: false,
+        kind: FlagKind::Rollout,
+        sunset: Some("2027-06-30"),
+    },
+    FlagDef {
         key: super::AIRWAY_SANDBOX,
         description: "Airway runs in an isolated environment for an org's workspaces. on: \
                       the airway worker runs each pipeline in `oxy airway-runner` inside an \
@@ -532,6 +547,17 @@ mod tests {
         assert!(!flag.client, "server-only");
         assert!(matches!(flag.kind, FlagKind::Rollout));
         assert!(flag.sunset.is_some(), "a rollout gate names its end");
+    }
+
+    #[test]
+    fn isolation_agent_flag_is_a_per_org_rollout_gate_that_starts_off() {
+        let flag = get(super::super::ISOLATION_AGENT).expect("isolation_agent is declared");
+        assert_eq!(flag.key, "isolation_agent");
+        assert_eq!(flag.variants, ["off", "on"]);
+        assert!(!flag.default_enabled, "off until an org is opted in");
+        assert!(flag.per_org, "read with the workspace's org");
+        assert!(!flag.client, "server-only");
+        assert!(matches!(flag.kind, FlagKind::Rollout));
     }
 
     #[test]

@@ -186,6 +186,13 @@ const SEEDS: &[Seed] = &[
         "oxy_api_admin::isolation_probe",
         "router",
     ),
+    // The staff isolated agent, `oxy-api-admin`'s third nest.
+    seed(
+        "org",
+        "/api/admin/isolation-agent",
+        "oxy_api_admin::isolation_agent",
+        "router",
+    ),
     // The compile console, `oxy-api-previews`' (`SurfaceSeams::admin_nests`)
     // since the same PR.
     seed(

@@ -52,6 +52,7 @@ pub(crate) fn root_kinds() -> impl Iterator<Item = &'static str> {
     KINDS.into_iter().chain([
         PREAGG_CYCLE_KIND,
         crate::isolation_probe::ISOLATION_PROBE_KIND,
+        crate::isolation_agent::ISOLATION_AGENT_KIND,
     ])
 }
 

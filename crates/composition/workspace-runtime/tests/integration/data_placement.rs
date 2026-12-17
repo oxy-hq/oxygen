@@ -581,6 +581,13 @@ const TABLES: &[(&str, Placement)] = &[
         ),
     ),
     (
+        "isolation_run_tokens",
+        Control(
+            "the isolated agent's run tokens: the SHA-256 of each token, its run, org and workspace, expiry, \
+             end time and the run's call counts; ids, a hash and counts, pruned a day after expiry, no content",
+        ),
+    ),
+    (
         "location_external_ids",
         Control(
             "what each integration calls a place; the semantic binding and reach read it. Judgement call — review with the operating graph",

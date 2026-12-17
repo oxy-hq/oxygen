@@ -254,6 +254,34 @@ pub(super) fn build_custom_task_registry(
             flags: oxy_feature_flags::port(),
         }),
     );
+    // The isolated agent task (`isolation_agent`): the Claude CLI in an isolated
+    // environment, reaching a model only through this process's model proxy.
+    let isolation_credentials: Arc<dyn crate::isolation_agent::credential::ModelCredentials> =
+        Arc::new(
+            crate::isolation_agent::credential::WorkspaceSecretCredentials {
+                db: db.clone(),
+                host: crate::runtime_host::runtime_host(),
+            },
+        );
+    // The proxy serves any run's token, so it resolves keys itself, through a
+    // short cache, and listens now rather than at this worker's first
+    // isolation task: the guest's calls arrive through a Service that picks
+    // any worker.
+    let isolation_proxy = Arc::new(crate::isolation_agent::ProcessProxy {
+        credentials: Arc::new(crate::isolation_agent::credential::CachedCredentials::new(
+            isolation_credentials.clone(),
+        )),
+    });
+    isolation_proxy.bind_at_boot();
+    reg.register(
+        crate::isolation_agent::ISOLATION_AGENT_KIND,
+        Arc::new(crate::isolation_agent::IsolationAgentExecutor {
+            isolation: crate::isolation_port::port(),
+            flags: oxy_feature_flags::port(),
+            proxy: isolation_proxy,
+            credentials: isolation_credentials,
+        }),
+    );
     // Workspace previews' TTL drop is `oxy-api-previews`' since 2026-11-14,
     // handed in with the surfaces' kinds below (`PREVIEW_TASK_KINDS`); its
     // Airway sample runs on the airway driver port (B4), and its change check
