@@ -180,6 +180,13 @@ pub struct BootConfig {
     /// `oxy-server` hands it to `agentic_airway::ambient_read` at boot, which
     /// refuses the boot on an entry it cannot use.
     pub airway_ambient_read_prefixes: Vec<String>,
+    /// `OXY_AIRWAY_EGRESS_ALLOW_HOSTS`: the hosts (`host`, `host:port`), IP
+    /// addresses and CIDR ranges an Airway source may make the server connect
+    /// to beyond the public internet, comma-separated and as written (blank
+    /// entries dropped). Empty when unset: only public addresses. `oxy-server`
+    /// hands it to `agentic_airway::egress` at boot, which refuses the boot on
+    /// an entry it cannot use.
+    pub airway_egress_allow_hosts: Vec<String>,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
@@ -229,6 +236,9 @@ impl BootConfig {
                 .filter(|mb| *mb > 0),
             ops_slack: OpsSlackConfig::parse(var),
             airway_ambient_read_prefixes: var("OXY_AIRWAY_AMBIENT_READ_PREFIXES")
+                .map(|v| comma_list(&v))
+                .unwrap_or_default(),
+            airway_egress_allow_hosts: var("OXY_AIRWAY_EGRESS_ALLOW_HOSTS")
                 .map(|v| comma_list(&v))
                 .unwrap_or_default(),
         }
@@ -310,6 +320,7 @@ mod tests {
         assert_eq!(cfg.migration_lock_timeout_secs, Some(5));
         assert_eq!(cfg.ops_slack.db_report_target(), None);
         assert!(cfg.airway_ambient_read_prefixes.is_empty());
+        assert!(cfg.airway_egress_allow_hosts.is_empty());
         assert_eq!(cfg.validate(), Ok(()));
     }
 
@@ -332,6 +343,24 @@ mod tests {
             parse(&[("OXY_AIRWAY_AMBIENT_READ_PREFIXES", " , ")])
                 .airway_ambient_read_prefixes
                 .is_empty()
+        );
+    }
+
+    /// Same shape as the ambient-read prefixes: `agentic_airway::egress`
+    /// judges each entry at boot.
+    #[test]
+    fn the_airway_egress_allow_hosts_are_a_comma_list() {
+        let cfg = parse(&[(
+            "OXY_AIRWAY_EGRESS_ALLOW_HOSTS",
+            " localhost , db.example.com:5432,,10.20.0.0/16 ",
+        )]);
+        assert_eq!(
+            cfg.airway_egress_allow_hosts,
+            vec![
+                "localhost".to_string(),
+                "db.example.com:5432".to_string(),
+                "10.20.0.0/16".to_string()
+            ]
         );
     }
 

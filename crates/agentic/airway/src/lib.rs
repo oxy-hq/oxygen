@@ -16,6 +16,7 @@ pub mod config;
 pub mod contract;
 pub mod deployment_config;
 pub mod destination_factory;
+pub mod egress;
 pub mod error;
 pub mod events;
 pub mod extension;
@@ -25,6 +26,7 @@ pub mod read_plane;
 pub mod report_validation;
 pub mod reset;
 pub mod schema_compat;
+pub mod source_access;
 pub mod source_factory;
 pub mod state_store;
 pub mod task_spec;
@@ -44,9 +46,11 @@ pub use contract::{ContractMutability, ResourceContract, project_contracts};
 /// and this crate is the boundary every other oxy crate enters airway through.
 pub use deployment_config::{DeploymentValues, drift as deployment_drift, installed_values};
 pub use destination_factory::build_destination;
+pub use egress::EgressScope;
 pub use error::AirwayError;
 pub use events::AirwayEvent;
 pub use extension::AirwayMigrator;
+pub use source_access::SourceAccess;
 pub use source_factory::{
     DiscoveredColumn, DiscoveredTable, build_source_connector, discover_source_tables,
 };

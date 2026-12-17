@@ -86,6 +86,23 @@ Migrator: `AirwayMigrator`, tracking table `seaql_migrations_airway`.
   `SourceConnector` out. A new kind whose config names a path the engine reads
   ambiently goes in `AMBIENT_PATH_KINDS`.
 
+- **A source reaches only the public internet unless the operator allows the
+  host.** `build_source_connector` takes a `SourceAccess` (required; the
+  ambient-read scope and an `EgressScope`) and is async: before building, it
+  refuses any host the config names that is a non-public IP literal, a plainly
+  internal name (`oxy_http::public_only::is_internal_name`), resolves to a
+  non-public address (`is_public_ip`), does not resolve, or is a Postgres Unix
+  socket, unless `OXY_AIRWAY_EGRESS_ALLOW_HOSTS` (installed by `oxy-server` at
+  boot) lists it (`egress`). Hosts are extracted per kind in
+  `source_factory_egress.rs`, through the factory's own `Params` structs and
+  the engine's own parsers (`tokio_postgres::Config`, `SftpLocation`, the
+  NetSuite URL builders); a kind with no arm there is refused at admission, and
+  `every_factory_kind_has_an_egress_decision` fails when the factory gains one.
+  A new kind gets an arm, an explicit empty list if it names no host. Not
+  closed here: the engine resolves again at connect time and follows redirects
+  with its own clients, so DNS rebinding, redirects and response-supplied URLs
+  remain until the engine takes a resolver and a redirect policy.
+
 ## Testing
 
 - Unit tests: `cargo nextest run -p agentic-airway`

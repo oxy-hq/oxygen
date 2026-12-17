@@ -31,6 +31,7 @@ pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
     // process keeps the first, like the timeouts above.
     oxy_workspace_runtime::result_cache::configure_budget_mb(config.result_cache_max_mb);
     install_airway_ambient_reads(&config)?;
+    install_airway_egress(&config)?;
     // The isolation port (`OXY_ISOLATION_BACKEND`): a value this process
     // cannot use refuses the boot rather than leaving isolated work nowhere to
     // run.
@@ -48,6 +49,18 @@ fn install_airway_ambient_reads(config: &BootConfig) -> Result<(), String> {
         agentic_airway::ambient_read::install_extra_prefixes(&config.airway_ambient_read_prefixes)?;
     if !first {
         tracing::debug!("airway ambient-read prefixes were already installed; keeping the first");
+    }
+    Ok(())
+}
+
+/// Hand Airway the hosts and ranges the operator lets a source reach beyond
+/// the public internet (`OXY_AIRWAY_EGRESS_ALLOW_HOSTS`), on every role, before
+/// any run, as the ambient-read prefixes above. An unusable entry refuses the
+/// boot, naming it.
+fn install_airway_egress(config: &BootConfig) -> Result<(), String> {
+    let first = agentic_airway::egress::install_allowed_hosts(&config.airway_egress_allow_hosts)?;
+    if !first {
+        tracing::debug!("airway egress allowed hosts were already installed; keeping the first");
     }
     Ok(())
 }

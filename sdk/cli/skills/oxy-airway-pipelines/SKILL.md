@@ -85,6 +85,27 @@ check runs after `base_path_var` resolves. For an uploadable source the fix is
 to **omit `base_path`**: the run derives the zone the reports are uploaded to.
 `sftp://` logs in with its own credential and is not affected.
 
+**A source may reach only the public internet.** Every host a source config
+names (a `rest_api` `base_url`, an absolute endpoint `path` or OAuth
+`token_url`, an `http_file` `url`, a `base_url` override on `toast`,
+`quickbooks`, `weather`, `besttime`, `overpass` or `overture`, a database
+`connection_string`, a `clickhouse` `host`, an `sftp://` `base_path`, a
+`google_sheets` key's `token_uri`) is checked before the run connects. A
+private or link-local IP, `localhost`, a cluster or cloud-internal name
+(`*.svc`, `*.cluster.local`, `*.internal`, `*.local`), a name that resolves to
+such an address, a name that does not resolve, or a Postgres Unix socket is
+refused ("…source host `…` (from `…`) refused…"), on runs, backfills, retries,
+automation steps and preview samples alike. A customer database reached over
+VPC peering or PrivateLink has a private address, so it runs only once the
+deployment's operator allows that host; changing the pipeline cannot. The
+refusal names the host and port, never the credential around it.
+
+An `overture` source is held to two shapes as well: `release` must be an
+Overture release name (`2026-05-21.0`, `YYYY-MM-DD.N`), and a `base_url`, when
+set, must be an `s3://` or `https://` URL with no `'`, `\` or control
+character. A local path or `http://` mirror is refused. The error names the
+field.
+
 **Destinations** are `airhouse` (production — where every real pipeline lands)
 and `postgres`; a `memory` destination exists for tests only.
 

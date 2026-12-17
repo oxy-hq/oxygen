@@ -291,6 +291,10 @@ jobs:
       # `flow@oxy.local` staff too, and the SPA bounces staff off every tenant
       # workspace into `/admin`.
       OXY_DEV_LOGIN_EMAILS: flow@oxy.local,global-admin@oxy.local,app-operator@oxy.local,maya.nguyen@acme.test
+      # An Airway source may make the server connect only to the public
+      # internet unless the host is allowed here: `airway-pipeline-run` reads
+      # the runner's loopback fixture (runner/fixture-server.ts).
+      OXY_AIRWAY_EGRESS_ALLOW_HOSTS: 127.0.0.1:18744
       # Where `goto:` paths land (runner/backend.ts `applyPathPrefix`). Empty for most
       # buckets: the runner then defaults it to the Demo workspace. A bucket that signs
       # in as an org's own member sets `path_prefix` to that org (`/acme`), so `goto:/threads`

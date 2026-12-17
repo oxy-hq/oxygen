@@ -2,6 +2,7 @@ import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, openSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FIXTURE_HOST, FIXTURE_PORT } from "./fixture-server";
 import { flowEmail } from "./session";
 import type { BackendMode } from "./types";
 
@@ -231,7 +232,11 @@ export function enterpriseServerEnv(env: NodeJS.ProcessEnv = process.env): NodeJ
   return {
     ...env,
     OXY_DEV_LOGIN_EMAILS: loginList.join(","),
-    OXY_GLOBAL_ADMINS: admins.join(",")
+    OXY_GLOBAL_ADMINS: admins.join(","),
+    // An Airway source may reach only the public internet unless the server
+    // allows the host; `weather_fixture.airway.yml` reads the loopback fixture.
+    OXY_AIRWAY_EGRESS_ALLOW_HOSTS:
+      env.OXY_AIRWAY_EGRESS_ALLOW_HOSTS || `${FIXTURE_HOST}:${FIXTURE_PORT}`
   };
 }
 

@@ -427,7 +427,7 @@ export const ABSENT_GLOBALS = [
 export const FETCH_RULES = {
   scheme: "https",
   literalHosts: ["localhost", "ip6-localhost", "ip6-loopback"],
-  internalSuffixes: [".internal", ".local", ".localdomain", ".svc", ".cluster.local"]
+  internalSuffixes: [".localhost", ".internal", ".local", ".localdomain", ".svc", ".cluster.local"]
 } as const;
 
 /** The default `ctx.fetch` response ceiling, in bytes. Generated, from `HOST_LIMITS`. */

@@ -211,6 +211,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "oxy-config",
+ "oxy-http",
  "oxy-migration-tolerance",
  "oxy-test-utils",
  "sea-orm",
@@ -220,8 +221,10 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-postgres",
  "tokio-util",
  "tracing",
+ "url",
  "uuid",
  "workspace-hack",
 ]

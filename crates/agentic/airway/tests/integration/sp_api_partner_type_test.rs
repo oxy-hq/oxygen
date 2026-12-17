@@ -41,7 +41,7 @@
 //! The alternative was to add two more tests to the broken set in the lib
 //! binary and call the wiring covered, which it would not have been.
 
-use agentic_airway::AmbientReadScope;
+use agentic_airway::SourceAccess;
 use agentic_airway::config::SourceConfig;
 use agentic_airway::source_factory::build_source_connector;
 use airway::connector::Environment;
@@ -69,18 +69,30 @@ fn sp_api_config(partner_type: Option<&str>) -> SourceConfig {
     }
 }
 
+/// The source as a run builds it, under the strictest access: sp_api names no
+/// host of its own, so egress admission resolves nothing.
+fn build(
+    config: &SourceConfig,
+) -> Result<Box<dyn agentic_airway::SourceConnector>, agentic_airway::AirwayError> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .expect("runtime")
+        .block_on(build_source_connector(
+            config,
+            None,
+            Environment::Production,
+            &SourceAccess::default(),
+        ))
+}
+
 fn resource_names(partner_type: Option<&str>) -> Vec<String> {
-    build_source_connector(
-        &sp_api_config(partner_type),
-        None,
-        Environment::Production,
-        &AmbientReadScope::default(),
-    )
-    .expect("sp_api config builds")
-    .resources()
-    .into_iter()
-    .map(|r| r.name)
-    .collect()
+    build(&sp_api_config(partner_type))
+        .expect("sp_api config builds")
+        .resources()
+        .into_iter()
+        .map(|r| r.name)
+        .collect()
 }
 
 /// An absent `partner_type` is the seller roster, unchanged.
@@ -123,14 +135,9 @@ fn an_absent_partner_type_pulls_the_seller_reports() {
 /// destination looks up, and the document spells it `order-item-id`.
 #[test]
 fn the_seller_roster_carries_the_0_1_48_resources_with_their_dispositions() {
-    let resources = build_source_connector(
-        &sp_api_config(None),
-        None,
-        Environment::Production,
-        &AmbientReadScope::default(),
-    )
-    .expect("sp_api config builds")
-    .resources();
+    let resources = build(&sp_api_config(None))
+        .expect("sp_api config builds")
+        .resources();
 
     for expected in ["orders", "merchant_listings"] {
         assert!(
@@ -215,12 +222,7 @@ fn a_vendor_status_purchase_order_list_reaches_the_source() {
             .as_object_mut()
             .expect("object")
             .insert("vendor_status_purchase_orders".to_string(), numbers);
-        build_source_connector(
-            &cfg,
-            None,
-            Environment::Production,
-            &AmbientReadScope::default(),
-        )
+        build(&cfg)
     };
     let built = with(json!(["5V6ZC6WB", "3GT3NDBA"])).expect("a valid list builds");
     assert!(

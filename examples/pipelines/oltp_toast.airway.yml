@@ -21,6 +21,8 @@ source:
   config:
     # Any source Airway supports. Reading from the control-plane database keeps
     # the example self-contained — swap for the real Toast connector.
+    # A source reaches only the public internet unless the server allows the
+    # host: local dev sets OXY_AIRWAY_EGRESS_ALLOW_HOSTS=localhost (.env.example).
     connection_string: postgresql://postgres:postgres@localhost:15432/oxy
     backend: postgres
     tables:

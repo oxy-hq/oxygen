@@ -23,6 +23,13 @@ sea-orm-migration = { workspace = true }
 # Leaf crate: sea-orm + sea-orm-migration + tracing only. Not a platform crate,
 # so this does not breach the "no platform deps" rule above.
 oxy-migration-tolerance = { workspace = true }
+# Kernel leaf: `public_only::{is_public_ip, is_internal_name}`, the classifiers
+# `egress` admits a source's hosts with.
+oxy-http = { workspace = true }
+# `egress` reads a Postgres DSN's hosts with the parser the engine connects
+# with, and every other URL with the `url` crate the engine uses.
+tokio-postgres = { workspace = true }
+url = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 
 # Standard cohort

@@ -17,6 +17,11 @@
 //! `302` to an internal address cannot launder past either layer on a later
 //! hop (reqwest gives no per-hop validation hook). The caller names its
 //! [`Deadline`](super::Deadline), as for [`super::builder`].
+//!
+//! Airway's source egress admission (`agentic_airway::egress`) uses the two
+//! classifiers, [`is_public_ip`] and [`is_internal_name`], without the client:
+//! its hosts are databases and SFTP servers as well as HTTP APIs, and the
+//! engine builds its own connections.
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -47,21 +52,33 @@ pub fn is_safe_outbound(url: &reqwest::Url) -> bool {
     if let Ok(ip) = host_for_ip.parse::<IpAddr>() {
         return is_public_ip(&ip);
     }
-    let lower = host.to_ascii_lowercase();
+    !is_internal_name(host)
+}
+
+/// Whether a host *name* is plainly internal by its spelling alone: the
+/// loopback names, and the suffixes cluster and cloud DNS answer for
+/// (`.svc`, `.cluster.local`, `.internal`, …). Case-insensitive, and a
+/// trailing root dot (`localhost.`) is ignored. Says nothing about where a
+/// name resolves: a public-looking name can still point inward, which is the
+/// resolver's half ([`PublicOnlyDnsResolver`], or a caller that resolves
+/// itself and checks each address with [`is_public_ip`]).
+pub fn is_internal_name(host: &str) -> bool {
+    let lower = host.trim_end_matches('.').to_ascii_lowercase();
     if matches!(
         lower.as_str(),
         "localhost" | "ip6-localhost" | "ip6-loopback"
     ) {
-        return false;
+        return true;
     }
     const INTERNAL_SUFFIXES: &[&str] = &[
+        ".localhost",
         ".internal",
         ".local",
         ".localdomain",
         ".svc",
         ".cluster.local",
     ];
-    !INTERNAL_SUFFIXES.iter().any(|s| lower.ends_with(s))
+    INTERNAL_SUFFIXES.iter().any(|s| lower.ends_with(s))
 }
 
 pub fn is_public_ip(ip: &IpAddr) -> bool {
@@ -309,6 +326,28 @@ mod tests {
         assert!(!is_safe_outbound(&url("https://db.svc/")));
         assert!(!is_safe_outbound(&url("https://app.cluster.local/")));
         assert!(!is_safe_outbound(&url("https://box.localdomain/")));
+    }
+
+    /// The name half on its own, for callers that do not speak HTTPS (an
+    /// Airway database or SFTP host): case and a trailing root dot do not
+    /// hide a name, and `*.localhost` is loopback by RFC 6761.
+    #[test]
+    fn internal_names_are_named_by_spelling() {
+        for internal in [
+            "localhost",
+            "LOCALHOST.",
+            "ip6-loopback",
+            "api.localhost",
+            "db.svc",
+            "pg.ns.svc.cluster.local",
+            "metadata.google.internal",
+            "printer.local",
+        ] {
+            assert!(is_internal_name(internal), "{internal} is internal");
+        }
+        for public in ["example.com", "localhost.example.com", "svc.example.com"] {
+            assert!(!is_internal_name(public), "{public} is not internal");
+        }
     }
 
     #[test]

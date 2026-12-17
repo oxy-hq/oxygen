@@ -2,6 +2,8 @@ name: clickhouse_ingest
 source:
   kind: clickhouse
   config:
+    # A source reaches only the public internet unless the server allows the
+    # host: local dev sets OXY_AIRWAY_EGRESS_ALLOW_HOSTS=localhost (.env.example).
     host: localhost
     port: 18123
     database: restaurant_analytics

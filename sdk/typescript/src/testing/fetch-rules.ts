@@ -22,7 +22,8 @@ export function isSafeOutbound(url: URL): boolean {
   const forIp = host.startsWith("[") && host.endsWith("]") ? host.slice(1, -1) : host;
   const ip = parseIp(forIp);
   if (ip) return isPublicIp(ip);
-  const lower = host.toLowerCase();
+  // A fully qualified `localhost.` is the same name; the host trims the dot too.
+  const lower = host.replace(/\.+$/, "").toLowerCase();
   if ((FETCH_RULES.literalHosts as readonly string[]).includes(lower)) return false;
   return !FETCH_RULES.internalSuffixes.some((suffix) => lower.endsWith(suffix));
 }

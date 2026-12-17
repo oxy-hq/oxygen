@@ -97,7 +97,10 @@ describe("isSafeOutbound", () => {
       "box.localdomain",
       "api.svc",
       "api.default.svc.cluster.local",
-      "Api.Internal"
+      "Api.Internal",
+      "app.localhost",
+      "localhost.",
+      "db.internal."
     ]) {
       expect(safe(`https://${host}/`), host).toBe(false);
     }

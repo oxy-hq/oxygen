@@ -2,6 +2,8 @@ name: sql_ingest
 source:
   kind: sql_database
   config:
+    # A source reaches only the public internet unless the server allows the
+    # host: local dev sets OXY_AIRWAY_EGRESS_ALLOW_HOSTS=localhost (.env.example).
     connection_string: postgresql://postgres:postgres@localhost:15432/oxy
     backend: postgres # postgres | mysql | sqlite | mssql | oracle | custom
     tables:

@@ -347,19 +347,20 @@ async fn drive(
 }
 
 /// The run's source connector, admitted against what the run may read with the
-/// server's own credentials: its workspace's upload zone and the operator's
-/// prefixes, never a path the pipeline merely names (`crate::ambient_read`).
-/// Called after the executor resolved `base_path_var` into `base_path`, so the
-/// value admitted is the value read; every run and every preview sample
-/// passes here.
-fn run_source(
+/// server's own credentials (its workspace's upload zone and the operator's
+/// prefixes, `crate::ambient_read`) and the hosts it may make the server dial
+/// (the public internet and the operator's allowed hosts, `crate::egress`),
+/// never what the pipeline merely names. Called after the executor resolved
+/// every `*_var` into the config, so the value admitted is the value used;
+/// every run, backfill, retry, automation step and preview sample passes here.
+async fn run_source(
     source: &crate::SourceConfig,
     tokens: Option<crate::QuickBooksTokens>,
     environment: airway::connector::Environment,
     workspace_id: Uuid,
 ) -> Result<Box<dyn airway::connector::SourceConnector>, AirwayError> {
-    let reads = crate::ambient_read::AmbientReadScope::for_workspace(workspace_id);
-    build_source_connector(source, tokens, environment, &reads)
+    let access = crate::SourceAccess::for_workspace(workspace_id);
+    build_source_connector(source, tokens, environment, &access).await
 }
 
 /// Build the airway [`Pipeline`] from a spec and drive it to
@@ -413,7 +414,7 @@ async fn run_pipeline(
     crate::deployment_config::install_once(db.as_ref()).await?;
 
     // ── Build pluggable parts ──────────────────────────────────────────────
-    let connector = run_source(&spec.source, tokens, admission.environment, workspace_id)?;
+    let connector = run_source(&spec.source, tokens, admission.environment, workspace_id).await?;
     // Read the **declared** contract map here, while the concrete connector is
     // still in hand, so the run's `pipeline_plan` can tell the operator how
     // each resource behaves. `contracts()`, not `contract_for()`: the latter

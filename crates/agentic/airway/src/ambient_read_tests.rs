@@ -226,11 +226,14 @@ fn unusable_operator_prefixes_are_refused() {
 /// builds, so another workspace's zone, another bucket and the pod's own
 /// filesystem never become a connector, while the run's own zone and an
 /// operator prefix do.
-#[test]
-fn the_factory_refuses_ambient_reads_outside_the_scope() {
+#[tokio::test]
+async fn the_factory_refuses_ambient_reads_outside_the_scope() {
     const ZONE: &str = "s3://oxy-dev-source-uploads/7067a766-a618-4aad-9104-46b24f35a47a";
-    let scope = AmbientReadScope::from_parts(Some(ZONE), &["/data/dev".into()]).unwrap();
-    let built = |kind: &str, base_path: &str| {
+    let access = crate::SourceAccess {
+        reads: AmbientReadScope::from_parts(Some(ZONE), &["/data/dev".into()]).unwrap(),
+        ..Default::default()
+    };
+    let built = async |kind: &str, base_path: &str| {
         let mut config = json!({ "base_path": base_path });
         if kind == "filesystem" {
             config["pattern"] = json!("*.csv");
@@ -243,8 +246,9 @@ fn the_factory_refuses_ambient_reads_outside_the_scope() {
             },
             None,
             airway::connector::Environment::Production,
-            &scope,
+            &access,
         )
+        .await
         .map(|_| ())
     };
     for kind in ["filesystem", "ubereats"] {
@@ -253,25 +257,31 @@ fn the_factory_refuses_ambient_reads_outside_the_scope() {
             "s3://oxy-dev-customer-apps/some-app",
             "/proc/self",
         ] {
-            let err = built(kind, refused).expect_err(refused).to_string();
+            let err = built(kind, refused).await.expect_err(refused).to_string();
             assert!(
                 err.contains("server's own credentials"),
                 "{kind} {refused}: {err}"
             );
         }
-        built(kind, &format!("{ZONE}/ubereats/pipelines__ue")).expect("the derived zone");
-        built(kind, "/data/dev/ue").expect("an operator prefix");
+        built(kind, &format!("{ZONE}/ubereats/pipelines__ue"))
+            .await
+            .expect("the derived zone");
+        built(kind, "/data/dev/ue")
+            .await
+            .expect("an operator prefix");
     }
-    // A kind that reads no ambient path builds whatever its config says.
+    // A kind that reads no ambient path builds whatever its config says (a
+    // public address, so egress admission resolves nothing).
     crate::build_source_connector(
         &SourceConfig {
             kind: "rest_api".into(),
-            config: json!({ "base_url": "https://example.com", "endpoints": [] }),
+            config: json!({ "base_url": "https://93.184.216.34", "endpoints": [] }),
         },
         None,
         airway::connector::Environment::Production,
-        &AmbientReadScope::default(),
+        &crate::SourceAccess::default(),
     )
+    .await
     .map(|_| ())
     .unwrap_or_else(|e| assert!(!e.to_string().contains("server's own credentials"), "{e}"));
 }

@@ -160,21 +160,26 @@ impl airway::connector::sources::quickbooks::AccessTokenSource for AirwayAccessT
 /// today — every other arm ignores it, since QuickBooks is the only
 /// connector currently declaring a sandbox host.
 ///
-/// `reads` is what this run may read with the **server's own** credentials
-/// ([`crate::ambient_read`]): a `filesystem` / `ubereats` `base_path` outside
-/// it is refused here, before anything that could read exists. Required, so
-/// a caller cannot build a reading connector without deciding the scope; the
-/// offline builds, which never read, go through
-/// [`crate::placeholder::offline_source_connector`] instead.
-pub fn build_source_connector(
+/// `access` is what this run may reach ([`crate::SourceAccess`]): a path read
+/// with the **server's own** credentials outside its scope
+/// ([`crate::ambient_read`]), or a host that is not on the public internet or
+/// operator-allowed ([`crate::egress`]), is refused here, before anything that
+/// could read or connect exists. Required, so a caller cannot build a reading
+/// connector without deciding both; the offline builds, which never read, go
+/// through [`crate::placeholder::offline_source_connector`] instead.
+pub async fn build_source_connector(
     config: &SourceConfig,
     tokens: Option<QuickBooksTokens>,
     environment: airway::connector::Environment,
-    reads: &crate::ambient_read::AmbientReadScope,
+    access: &crate::SourceAccess,
 ) -> Result<Box<dyn SourceConnector>, AirwayError> {
-    reads.admit(config)?;
+    access.reads.admit(config)?;
+    access.egress.admit(config).await?;
     build_unadmitted(config, tokens, environment)
 }
+
+#[path = "source_factory_egress.rs"]
+pub(crate) mod egress_targets;
 
 /// [`build_source_connector`] without the ambient-read admission: for the
 /// offline builds only ([`crate::placeholder::offline_source_connector`]),
@@ -916,10 +921,13 @@ fn build_clickhouse(raw: &Value) -> Result<Box<dyn SourceConnector>, AirwayError
 ///
 /// Only sources that support live introspection are wired; today that's
 /// `clickhouse`. Other kinds return an error rather than silently
-/// yielding nothing.
+/// yielding nothing. It dials a caller-supplied host, so `egress` admits it
+/// first, as a run's source is ([`crate::egress`]).
 pub async fn discover_source_tables(
     config: &SourceConfig,
+    egress: &crate::egress::EgressScope,
 ) -> Result<Vec<DiscoveredTable>, AirwayError> {
+    egress.admit(config).await?;
     match config.kind.as_str() {
         "clickhouse" => discover_clickhouse_tables(&config.config).await,
         other => Err(AirwayError::Other(format!(

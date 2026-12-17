@@ -409,7 +409,15 @@ fn the_sdk_absent_globals_are_the_clis() {
 #[test]
 fn the_sdk_fetch_rules_are_is_safe_outbounds() {
     let ts = strip_comments(CONTRACT_TS);
-    let body = fn_body(PUBLIC_ONLY_RS, "pub fn is_safe_outbound(");
+    // `is_safe_outbound` holds the scheme; the literal hosts and INTERNAL_SUFFIXES
+    // live in `is_internal_name`, which it calls and the Airway egress check shares.
+    let body = fn_body(PUBLIC_ONLY_RS, "pub fn is_safe_outbound(")
+        + "\n"
+        + &fn_body(PUBLIC_ONLY_RS, "pub fn is_internal_name(");
+    assert!(
+        body.contains("is_internal_name(host)"),
+        "`is_safe_outbound` no longer calls `is_internal_name`: read its rules from where they moved"
+    );
     let host_rules: BTreeSet<String> = body.lines().flat_map(quoted).collect();
     let sdk_rules: BTreeSet<String> = block(&ts, "export const FETCH_RULES", "} as const;")
         .lines()
@@ -417,13 +425,13 @@ fn the_sdk_fetch_rules_are_is_safe_outbounds() {
         .collect();
     assert!(
         host_rules.len() >= 8,
-        "parsed only {host_rules:?} from `is_safe_outbound` — the scan broke"
+        "parsed only {host_rules:?} from `is_safe_outbound` and `is_internal_name` — the scan broke"
     );
     assert_eq!(
         sdk_rules, host_rules,
-        "FETCH_RULES in host-contract.ts differs from `is_safe_outbound` in \
-         crates/kernel/http/src/public_only.rs (the \
-         scheme, the literal hosts and INTERNAL_SUFFIXES). Change both in one PR."
+        "FETCH_RULES in host-contract.ts differs from `is_safe_outbound` and `is_internal_name` \
+         in crates/kernel/http/src/public_only.rs (the scheme, the literal hosts and \
+         INTERNAL_SUFFIXES). Change both in one PR."
     );
 }
 

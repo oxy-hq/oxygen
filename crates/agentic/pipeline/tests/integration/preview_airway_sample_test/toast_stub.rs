@@ -10,7 +10,11 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
 /// Serve on an ephemeral local port; the base URL to point a Toast source at.
+/// A source may reach loopback only when the server allows it, so this process
+/// allows `127.0.0.1`, as `OXY_AIRWAY_EGRESS_ALLOW_HOSTS` does in a deployment.
 pub(super) async fn serve() -> String {
+    agentic_airway::egress::install_allowed_hosts(&["127.0.0.1".to_string()])
+        .expect("loopback is a usable entry");
     let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
     let base = format!("http://{}", listener.local_addr().unwrap());
     let served = Arc::new(AtomicBool::new(false));

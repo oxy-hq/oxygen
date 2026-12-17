@@ -1248,6 +1248,26 @@ impl PipelineTaskExecutor {
     }
 }
 
+/// The key's token endpoint, admitted as a source host is: the key is
+/// workspace-supplied, so its `token_uri` is a host the server would POST to
+/// (`agentic_airway::egress`).
+async fn admitted_token_uri(key: &serde_json::Value) -> Result<&str, String> {
+    // Present in every key Google issues; defaulted so a hand-trimmed key
+    // still works rather than failing on a field nobody edits on purpose.
+    let token_uri = key["token_uri"]
+        .as_str()
+        .unwrap_or("https://oauth2.googleapis.com/token");
+    agentic_airway::EgressScope::for_server()
+        .admit_url(
+            "google_sheets",
+            "service-account key `token_uri`",
+            token_uri,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(token_uri)
+}
+
 /// Exchange a Google service-account key for a one-hour access token.
 ///
 /// The RS256 JWT-bearer flow Google's service-account keys use (the same flow
@@ -1267,11 +1287,7 @@ async fn mint_google_access_token(
     let private_key_pem = key["private_key"]
         .as_str()
         .ok_or("google service-account key is missing `private_key`")?;
-    // Present in every key Google issues; defaulted so a hand-trimmed key
-    // still works rather than failing on a field nobody edits on purpose.
-    let token_uri = key["token_uri"]
-        .as_str()
-        .unwrap_or("https://oauth2.googleapis.com/token");
+    let token_uri = admitted_token_uri(&key).await?;
 
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1824,6 +1840,24 @@ mod backfill_window_tests {
 
 #[cfg(test)]
 mod tests {
+    /// A workspace's key names the token endpoint, so one on a private address
+    /// is refused before the JWT is signed or anything is sent.
+    #[tokio::test]
+    async fn a_service_account_key_pointing_inward_is_refused() {
+        let key = serde_json::json!({
+            "client_email": "sa@example.iam.gserviceaccount.com",
+            "private_key": "not a key",
+            "token_uri": "http://169.254.169.254/token",
+        });
+        let err = super::mint_google_access_token(&key.to_string(), "s", uuid::Uuid::nil())
+            .await
+            .unwrap_err();
+        assert!(
+            err.contains("`169.254.169.254:80`") && err.contains("refused"),
+            "{err}"
+        );
+    }
+
     fn cfg(v: serde_json::Value) -> serde_json::Map<String, serde_json::Value> {
         match serde_json::json!({ "base_path": v }) {
             serde_json::Value::Object(m) => m,

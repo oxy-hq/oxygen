@@ -206,7 +206,8 @@ serde_yaml = { workspace = true }
 glob = { workspace = true }
 schemars = { workspace = true, features = ["derive", "impl_json_schema"] }
 agentic-analytics = { workspace = true }
-# `boot_config` installs the operator's ambient-read prefixes (`agentic_airway::ambient_read`).
+# `boot_config` installs the operator's ambient-read prefixes (`agentic_airway::ambient_read`)
+# and egress allowed hosts (`agentic_airway::egress`).
 agentic-airway = { workspace = true }
 oxy-semantic = { workspace = true }
 oxy-api-airway = { path = "../agentic/airway-api" }
