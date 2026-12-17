@@ -64,7 +64,21 @@ pub async fn files_round_trip(h: &Harness) {
     let got = within("get_file", env.get_file(&path, MAX_FILE_BYTES))
         .await
         .expect("get_file");
-    assert!(got == body, "the file came back unchanged");
+    if got != body {
+        let seen = run(
+            env.as_ref(),
+            Command::new(["wc", "-c", &path], Duration::from_secs(60)),
+            b"",
+        )
+        .await;
+        let first = got.iter().zip(&body).position(|(a, b)| a != b);
+        panic!(
+            "the file came back changed: put {} bytes, got {} back, first differing byte {first:?}; in the environment: {}",
+            body.len(),
+            got.len(),
+            String::from_utf8_lossy(&seen.stdout).trim(),
+        );
+    }
     let listed = within("list", env.list(&out)).await.expect("list");
     let names: Vec<(&str, bool)> = listed.iter().map(|e| (e.name.as_str(), e.is_dir)).collect();
     assert_eq!(names, [(".hidden", false), ("nested", true)]);

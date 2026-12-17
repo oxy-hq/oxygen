@@ -18,7 +18,7 @@ use std::time::Duration;
 use crate::IsolatedEnv;
 use crate::error::{IsolationError, Refused};
 use crate::grant::Grant;
-use crate::io::collect;
+use crate::io::{collect, collect_holding_stdin};
 use crate::process::Command;
 
 /// The largest file `put_file` takes or `get_file` returns: 64 MiB. A bigger
@@ -78,7 +78,11 @@ pub fn check_path<'a>(grant: &Grant, path: &'a str) -> Result<&'a str, Isolation
     Ok(path)
 }
 
-/// The default `put_file`: `cat` over stdin, creating parent directories.
+/// The default `put_file`: exactly `bytes.len()` bytes over stdin, creating
+/// parent directories, and an error unless that many landed. The program
+/// reads a length rather than to end of input, and stdin stays open until it
+/// exits ([`collect_holding_stdin`]): over Kubernetes exec, end of input can
+/// arrive before the last of the input does.
 pub async fn put_file_over_exec<E: IsolatedEnv + ?Sized>(
     env: &E,
     path: &str,
@@ -94,10 +98,14 @@ pub async fn put_file_over_exec<E: IsolatedEnv + ?Sized>(
             ),
         ));
     }
-    let script = r#"mkdir -p "$(dirname "$1")" && cat > "$1""#;
-    let command = Command::new(["sh", "-c", script, "sh", path], FILE_OP_TIMEOUT);
+    let script = r#"mkdir -p "$(dirname "$1")" || exit 1
+head -c "$2" > "$1" || exit 1
+n=$(wc -c < "$1") || exit 1
+[ $n -eq "$2" ] || { echo "received $n of $2 bytes" >&2; exit 1; }"#;
+    let len = bytes.len().to_string();
+    let command = Command::new(["sh", "-c", script, "sh", path, &len], FILE_OP_TIMEOUT);
     let process = env.exec(command).await?;
-    let done = collect(process, bytes, 0).await?;
+    let done = collect_holding_stdin(process, bytes, 0).await?;
     if !done.status.success() {
         return Err(failed("put_file", path, &done.stderr, done.status));
     }

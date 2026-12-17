@@ -200,4 +200,6 @@ pub trait IsolatedEnv: Send + Sync {
 }
 
 #[cfg(test)]
+mod io_tests;
+#[cfg(test)]
 mod request_tests;

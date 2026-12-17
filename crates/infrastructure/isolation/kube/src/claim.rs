@@ -166,14 +166,22 @@ pub fn owner_labels(owner: &Owner) -> BTreeMap<&'static str, String> {
 
 /// The SandboxClaim to create. The claim's only link to a pool is
 /// `spec.warmPoolRef.name`; the controller deletes it at `shutdownTime`.
+///
+/// The idle timeout counts from the end of `wait`, the longest acquire waits
+/// for a pod: a claim made with `now + idle` is reaped before it binds when the
+/// pool is empty and the wait outlasts a short idle timeout (seen on oxy-dev,
+/// 2026-12-17). Acquire restarts the idle clock once the claim is ready.
 pub fn claim_manifest(
     profile_name: &str,
     profile: &KubeProfile,
     request: &AcquireRequest,
     now: DateTime<Utc>,
+    wait: Duration,
 ) -> Value {
     let deadline = expires_at(now, request.ttl);
-    let shutdown = shutdown_time(now, deadline, request.idle_timeout);
+    let wait_secs = wait.as_secs() + u64::from(wait.subsec_nanos() > 0);
+    let waited = now + chrono::Duration::seconds(wait_secs as i64);
+    let shutdown = shutdown_time(waited, deadline, request.idle_timeout);
     let mut labels = serde_json::Map::new();
     labels.insert(LABEL_PROFILE.into(), json!(profile_name));
     for (k, v) in owner_labels(&request.owner) {

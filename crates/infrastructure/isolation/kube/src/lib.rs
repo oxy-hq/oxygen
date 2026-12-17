@@ -102,7 +102,13 @@ impl Isolation for KubeIsolation {
         let client = self.client().await?.clone();
         let cluster = Cluster::new(client, &self.config.namespace);
         let now = Utc::now();
-        let manifest = claim::claim_manifest(request.profile.as_str(), profile, &request, now);
+        let manifest = claim::claim_manifest(
+            request.profile.as_str(),
+            profile,
+            &request,
+            now,
+            self.config.claim_wait,
+        );
         let id = cluster.create_claim(manifest).await?;
         // From here the claim exists: any failure gives it back.
         let pod = match self.bind(&cluster, &id).await {

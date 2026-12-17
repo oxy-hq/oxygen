@@ -32,6 +32,38 @@ pub async fn collect(
     input: &[u8],
     stdout_cap: usize,
 ) -> Result<Collected, IsolationError> {
+    gather(process, input, stdout_cap, StdinEnd::AtEndOfInput).await
+}
+
+/// [`collect`] for a program that reads a length it was told (`head -c N`):
+/// stdin stays open until the program exits, so nothing depends on end of
+/// input reaching it. Over Kubernetes exec it may not: closing stdin can
+/// overtake input still in flight between the API server and the kubelet,
+/// so a fast writer loses the tail. In-cluster on oxy-dev (EKS 1.36,
+/// 2026-12-17), 3 MiB through `cat` arrived as 729 KiB to 790 KiB.
+pub async fn collect_holding_stdin(
+    process: IsolatedProcess,
+    input: &[u8],
+    stdout_cap: usize,
+) -> Result<Collected, IsolationError> {
+    gather(process, input, stdout_cap, StdinEnd::AfterExit).await
+}
+
+/// When [`gather`] closes stdin.
+#[derive(Clone, Copy)]
+enum StdinEnd {
+    /// Once `input` is written: the program reads to end of input.
+    AtEndOfInput,
+    /// Once the program has exited.
+    AfterExit,
+}
+
+async fn gather(
+    process: IsolatedProcess,
+    input: &[u8],
+    stdout_cap: usize,
+    end: StdinEnd,
+) -> Result<Collected, IsolationError> {
     let IsolatedProcess {
         mut stdin,
         mut stdout,
@@ -39,17 +71,36 @@ pub async fn collect(
         exit,
         kill: _,
     } = process;
-    // Owns stdin and drops it once written: some writers (tokio's
-    // `ChildStdin`) only close the pipe on drop, so a shutdown alone would
-    // leave `cat` waiting for more.
+    // Writing stops at the exit: a program that never reads its input would
+    // otherwise hold a writer whose pipe nobody drains (Kubernetes exec's
+    // in-memory pipe stays open after the process ends).
+    let (exited, exited_rx) = futures::channel::oneshot::channel::<()>();
+    let exit = async move {
+        let status = exit.await;
+        let _ = exited.send(());
+        status
+    };
     let feed = async move {
-        let _ = write_all(stdin.as_mut(), input).await;
-        let _ = poll_fn(|cx| stdin.as_mut().poll_shutdown(cx)).await;
-        drop(stdin);
+        {
+            let write = write_all(stdin.as_mut(), input);
+            futures::pin_mut!(write);
+            let _ = futures::future::select(write, exited_rx).await;
+        }
+        match end {
+            // Owns stdin and drops it once written: some writers (tokio's
+            // `ChildStdin`) only close the pipe on drop, so a shutdown alone
+            // would leave `cat` waiting for more.
+            StdinEnd::AtEndOfInput => {
+                let _ = poll_fn(|cx| stdin.as_mut().poll_shutdown(cx)).await;
+                None
+            }
+            StdinEnd::AfterExit => Some(stdin),
+        }
     };
     let out = read_capped(stdout.as_mut(), stdout_cap);
     let err = read_capped(stderr.as_mut(), STDERR_CAP);
-    let ((), out, err, status) = futures::join!(feed, out, err, exit);
+    let (held, out, err, status) = futures::join!(feed, out, err, exit);
+    drop(held);
     let (stdout, stdout_truncated) = out;
     let (stderr, _) = err;
     Ok(Collected {

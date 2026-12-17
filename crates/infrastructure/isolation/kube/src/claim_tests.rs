@@ -33,13 +33,22 @@ fn request(owner: Owner) -> AcquireRequest {
     }
 }
 
+/// How long acquire waits for a pod, as the default config has it.
+const WAIT: Duration = Duration::from_secs(60);
+
 fn now() -> DateTime<Utc> {
     "2026-12-17T10:00:00Z".parse().unwrap()
 }
 
 fn manifest(owner: Owner) -> Value {
     let cfg = config();
-    claim_manifest("probe", &cfg.profiles["probe"], &request(owner), now())
+    claim_manifest(
+        "probe",
+        &cfg.profiles["probe"],
+        &request(owner),
+        now(),
+        WAIT,
+    )
 }
 
 #[test]
@@ -96,7 +105,7 @@ fn subsecond_ttl_rounds_down_and_the_grant_says_so() {
     let mut r = request(Owner::Platform);
     r.ttl = Duration::from_millis(600_900);
     let cfg = config();
-    let m = claim_manifest("probe", &cfg.profiles["probe"], &r, now());
+    let m = claim_manifest("probe", &cfg.profiles["probe"], &r, now(), WAIT);
     assert_eq!(
         m["spec"]["lifecycle"]["shutdownTime"],
         "2026-12-17T10:10:00Z"
@@ -236,11 +245,31 @@ fn an_idle_claim_records_its_deadlines() {
     let cfg = config();
     let mut r = request(Owner::Platform);
     r.idle_timeout = Some(Duration::from_secs(30));
-    let m = claim_manifest("probe", &cfg.profiles["probe"], &r, now());
+    let m = claim_manifest("probe", &cfg.profiles["probe"], &r, now(), WAIT);
+    // The idle timeout counts from the end of the wait for a pod, so a claim
+    // that waits all of it for an empty pool is not reaped before it binds.
     assert_eq!(
         m["spec"]["lifecycle"]["shutdownTime"],
-        "2026-12-17T10:00:30Z"
+        "2026-12-17T10:01:30Z"
     );
+    let short = claim_manifest(
+        "probe",
+        &cfg.profiles["probe"],
+        &r,
+        now(),
+        Duration::from_millis(1),
+    );
+    assert_eq!(
+        short["spec"]["lifecycle"]["shutdownTime"], "2026-12-17T10:00:31Z",
+        "a part second of wait counts as a whole one"
+    );
+    r.ttl = Duration::from_secs(45);
+    let capped = claim_manifest("probe", &cfg.profiles["probe"], &r, now(), WAIT);
+    assert_eq!(
+        capped["spec"]["lifecycle"]["shutdownTime"], "2026-12-17T10:00:45Z",
+        "never past the TTL deadline"
+    );
+    r.ttl = Duration::from_secs(600);
     assert_eq!(
         m["metadata"]["annotations"]["oxy.tech/expires-at"],
         "2026-12-17T10:10:00Z"
@@ -319,7 +348,7 @@ fn attach_reads_the_grant_back_and_refuses_the_expired_and_the_unlabelled() {
     let mut r = request(Owner::Platform);
     r.idle_timeout = Some(Duration::from_secs(30));
     let cfg = config();
-    let m = claim_manifest("probe", &cfg.profiles["probe"], &r, now());
+    let m = claim_manifest("probe", &cfg.profiles["probe"], &r, now(), WAIT);
     let found = attachable(&m, &Owner::Platform, now()).expect("attachable");
     assert_eq!(found.profile, "probe");
     assert_eq!(
