@@ -108,6 +108,17 @@ Migrator: `AirwayMigrator`, tracking table `seaql_migrations_airway`.
   and when bumping airway, re-read `airway::egress`'s roster of what it does not
   reach (`egress.rs`, "What neither closes").
 
+- **One composition, two places to run it.** `compose::run_engine` builds the
+  connector, destination, admission, event bridge and pipeline for both the
+  in-process `AirwayWorker` and `oxy airway-runner` (`runner`, the sandbox
+  design's step 3, not dispatched yet). A change to how a run is composed goes
+  there, never into one of the two callers. The runner's state store, DSN and
+  events are frames its parent answers (`runner::parent::serve`); a new engine
+  input the worker supplies needs a `WireCall` (or a `RunSettings` field), and a
+  source kind that needs a host port without one is refused in
+  `runner/child.rs` (`quickbooks` today). The frame codec mirrors the function
+  sandbox's `wire.rs` by hand: keep the header in step.
+
 ## Testing
 
 - Unit tests: `cargo nextest run -p agentic-airway`

@@ -15,8 +15,7 @@ use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::TaskOutcome;
 use agentic_core::hub_task::spawn_with_hub;
 use agentic_core::run_observers::LakeWriteObserver;
-use airway::Pipeline;
-use airway::airstack::{AirappEventHandler, EventBus, PipelineEvent};
+use airway::airstack::{AirappEventHandler, PipelineEvent};
 use airway::connector::SourceContract;
 use airway::state::StateStore;
 use async_trait::async_trait;
@@ -28,12 +27,9 @@ use tokio_util::sync::CancellationToken;
 use tracing::warn;
 use uuid::Uuid;
 
-use crate::boxed::{BoxedDestination, BoxedSourceConnector};
 use crate::config::AirwayPipelineSpec;
-use crate::destination_factory::build_destination;
 use crate::error::AirwayError;
 use crate::events::AirwayEvent;
-use crate::source_factory::build_source_connector;
 use crate::state_store::{AirwayPgStateStore, AirwayRunScopedStateStore};
 
 /// Buffer for engine→runtime event forwarding. Sized so a burst of
@@ -346,26 +342,9 @@ async fn drive(
     let _ = outcome_tx.send(outcome).await;
 }
 
-/// The run's source connector, admitted against what the run may read with the
-/// server's own credentials (its workspace's upload zone and the operator's
-/// prefixes, `crate::ambient_read`) and the hosts it may make the server dial
-/// (the public internet and the operator's allowed hosts, `crate::egress`),
-/// never what the pipeline merely names. Called after the executor resolved
-/// every `*_var` into the config, so the value admitted is the value used;
-/// every run, backfill, retry, automation step and preview sample passes here.
-async fn run_source(
-    source: &crate::SourceConfig,
-    tokens: Option<crate::QuickBooksTokens>,
-    environment: airway::connector::Environment,
-    workspace_id: Uuid,
-) -> Result<Box<dyn airway::connector::SourceConnector>, AirwayError> {
-    let access = crate::SourceAccess::for_workspace(workspace_id);
-    build_source_connector(source, tokens, environment, &access).await
-}
-
-/// Build the airway [`Pipeline`] from a spec and drive it to
-/// completion. Pure airway-side; the runtime bridge lives in
-/// [`AirwayWorker::execute`].
+/// Install the deployment tier, build the run's state store, and drive the
+/// spec through [`crate::compose::run_engine`]. Pure airway-side; the runtime
+/// bridge lives in [`AirwayWorker::execute`].
 async fn run_pipeline(
     spec: AirwayPipelineSpec,
     resume_run_id: Option<String>,
@@ -413,33 +392,6 @@ async fn run_pipeline(
     // run after the first.
     crate::deployment_config::install_once(db.as_ref()).await?;
 
-    // ── Build pluggable parts ──────────────────────────────────────────────
-    let connector = run_source(&spec.source, tokens, admission.environment, workspace_id).await?;
-    // Read the **declared** contract map here, while the concrete connector is
-    // still in hand, so the run's `pipeline_plan` can tell the operator how
-    // each resource behaves. `contracts()`, not `contract_for()`: the latter
-    // substitutes `SourceContract::default()` (= opaque) for anything
-    // undeclared, which would report a gap as a checked vendor fact. Purely
-    // observational — nothing here feeds admission, extraction, or writes.
-    let declared_contracts = connector.contracts();
-    let destination = build_destination(spec.destination.as_inline()?, credential_provider)?;
-
-    // Admission runs **before** the source exists: `try_from_connector_with`
-    // checks the contract policy and the environment and refuses rather than
-    // handing back a usable handle to a source the deployment declined.
-    // `from_connector` — the previous call — is `-> Self` and therefore has no
-    // channel to refuse at all, which is why both policies were dark on oxy's
-    // path regardless of what was configured.
-    let mut source = airway::Source::try_from_connector_with(
-        BoxedSourceConnector(connector),
-        admission.contract_policy,
-        admission.environment,
-    )?;
-    if !spec.resources.is_empty() {
-        let names: Vec<&str> = spec.resources.iter().map(String::as_str).collect();
-        source = source.with_resources(&names);
-    }
-
     let state_store: Arc<dyn StateStore> = match resume_run_id {
         // Resumable backfill: run-scoped store — cursor → `resume_state` keyed by
         // run_id, schema + audit delegated to the pipeline-global row, live
@@ -452,37 +404,22 @@ async fn run_pipeline(
         )),
         None => Arc::new(AirwayPgStateStore::new(db, workspace_id, spec.name.clone())),
     };
-
-    // ── Event bridge ──────────────────────────────────────────────────────
-    let mut bus = EventBus::new();
-    bus.subscribe(EventForwarder {
+    let inputs = crate::compose::EngineInputs {
+        access: crate::SourceAccess::for_workspace(workspace_id),
+        tokens,
+        credential_provider,
+        admission,
+        state_store,
+        cancel,
+    };
+    // The composition `oxy airway-runner` shares (`crate::compose`): connector,
+    // destination, admission, event bridge, pipeline.
+    crate::compose::run_engine(spec, inputs, |declared_contracts| EventForwarder {
         tx: event_tx,
         saw_error,
         declared_contracts,
-    });
-    let bus = Arc::new(bus);
-
-    // ── Compose pipeline ──────────────────────────────────────────────────
-    //
-    // `spec.concurrency` is threaded via `with_extract_workers`: airway
-    // extracts resources sequentially when it's 1 and via
-    // `buffer_unordered` otherwise (see `airway::Pipeline::extract_source`).
-    let mut pipeline = Pipeline::new(spec.name.clone(), BoxedDestination(destination))
-        .with_state_store(state_store)
-        .with_event_bus(bus)
-        .with_cancellation_token(cancel)
-        .with_extract_workers(spec.concurrency)
-        .with_streaming(spec.streaming);
-    if let Some(cap) = spec.channel_capacity {
-        pipeline = pipeline.with_channel_capacity(cap);
-    }
-
-    // Returned rather than discarded: `drive` stamps `load_id` onto the run
-    // extension (documented as worker-filled, previously left NULL forever)
-    // and carries it out as task metadata. `?` keeps the engine-error →
-    // crate-error conversion that the previous `Ok(())` relied on.
-    let info = pipeline.run_source(source).await?;
-    Ok(info)
+    })
+    .await
 }
 
 /// Subscriber on airway's `EventBus` that forwards every
@@ -541,11 +478,12 @@ impl AirappEventHandler for EventForwarder {
 ///
 /// Every event this worker puts on the stream goes through here: the engine's,
 /// via [`EventForwarder`], and the `pipeline_error` [`drive`] sends itself (see
-/// [`fallback_pipeline_error`]). It's persisted in the event payload, so replay
+/// [`fallback_pipeline_error`]), and an `oxy airway-runner`'s, which its parent
+/// stamps on arrival (`crate::runner::parent`). It's persisted in the event payload, so replay
 /// returns the same value — the frontend reducer stays pure/idempotent and can
 /// build a real time-axis run timeline. Injected at the envelope level so all
 /// variants get it without touching every `AirwayEvent` struct.
-fn stamp_emit_time(value: &mut Value) {
+pub(crate) fn stamp_emit_time(value: &mut Value) {
     if let Value::Object(map) = value {
         map.insert("ts".into(), Value::String(Utc::now().to_rfc3339()));
     } else {

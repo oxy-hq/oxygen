@@ -108,14 +108,46 @@ fn prepare_process(command: Option<&str>, role: Option<&str>) {
 /// (`oxy function-sandbox`) runs here and exits: it reads no `.env`, starts no
 /// Sentry client and no runtime, and its environment is empty by design
 /// (`oxy_custom_apps_isolate`'s `runtime::sandbox`); never a command a person
-/// runs. Any other command goes on with its `.env` loaded.
+/// runs. So does an Airway run's runner (`oxy airway-runner`, below). Any
+/// other command goes on with its `.env` loaded.
 fn run_sandbox_child_or_load_env() {
     if env::args().nth(1).as_deref()
         == Some(oxy_custom_apps_isolate::runtime::FUNCTION_SANDBOX_SUBCOMMAND)
     {
         std::process::exit(oxy_custom_apps_isolate::runtime::function_sandbox_main());
     }
+    if env::args().nth(1).as_deref() == Some(agentic_airway::runner::SUBCOMMAND) {
+        std::process::exit(run_airway_runner());
+    }
     dotenv().ok();
+}
+
+/// `oxy airway-runner`: one Airway run over stdin and stdout
+/// (`agentic_airway::runner`), started by a worker, never by hand. Like the
+/// function sandbox it reads no `.env` and starts no Sentry client and no
+/// telemetry: what the run needs arrives in its `Start` frame, and its stdout
+/// carries frames only. Not dispatched by any worker yet (sandbox design step
+/// 4, behind `airway_sandbox`).
+fn run_airway_runner() -> i32 {
+    // The engine's TLS clients need the process-wide provider `main` installs.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+    let mut runtime = tokio::runtime::Builder::new_multi_thread();
+    runtime.enable_all();
+    // As `main`: a debug build's poll frames outgrow the default worker stack.
+    #[cfg(debug_assertions)]
+    runtime.thread_stack_size(8 * 1024 * 1024);
+    match runtime.build() {
+        Ok(runtime) => {
+            let code = runtime.block_on(agentic_airway::runner::serve_stdio());
+            // Tokio reads stdin on a blocking thread a dropped read cannot
+            // cancel, and dropping the runtime waits for it: without this the
+            // runner would outlive its `Done` until the parent closed stdin.
+            runtime.shutdown_background();
+            code
+        }
+        // EX_OSERR: no runtime, so no run and no frame to say why.
+        Err(_) => 71,
+    }
 }
 
 fn main() {

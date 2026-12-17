@@ -214,6 +214,7 @@ dependencies = [
  "oxy-http",
  "oxy-migration-tolerance",
  "oxy-test-utils",
+ "proptest",
  "sea-orm",
  "sea-orm-migration",
  "serde",

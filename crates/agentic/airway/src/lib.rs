@@ -12,6 +12,7 @@
 pub mod admission;
 pub mod ambient_read;
 pub mod boxed;
+mod compose;
 pub mod config;
 pub mod contract;
 pub mod deployment_config;
@@ -25,6 +26,7 @@ pub mod preview;
 pub mod read_plane;
 pub mod report_validation;
 pub mod reset;
+pub mod runner;
 pub mod schema_compat;
 pub mod source_access;
 pub mod source_factory;

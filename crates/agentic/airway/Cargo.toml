@@ -57,6 +57,8 @@ sea-orm-migration = { workspace = true }
 # oxy-test-utils::migration for the rationale). This is a dev-dependency
 # only — src/ still never depends on a platform crate.
 oxy-test-utils = { workspace = true }
+# The runner's wire round-trip properties (`runner::wire_tests`).
+proptest = { workspace = true }
 serde_json = { workspace = true }
 tempfile = { workspace = true }
 uuid = { workspace = true, features = ["v4"] }

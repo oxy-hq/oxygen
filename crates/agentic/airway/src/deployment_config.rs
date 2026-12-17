@@ -572,6 +572,24 @@ pub async fn install_once(db: &DatabaseConnection) -> Result<(), AirwayError> {
         .map(|_: &()| ())
 }
 
+/// Install `values` for this process, with the egress policy over the
+/// installed allow-list: [`install_once`] for a process with no database,
+/// `oxy airway-runner`, whose parent read the row and sent it
+/// (`crate::runner`).
+///
+/// Unlike [`install_once`], a second installer is an error, not a warning: a
+/// runner installs once, before its one run, so anything that installed first
+/// means the values the run was sent are not the ones in force.
+pub fn install_values(values: &DeploymentValues) -> Result<(), AirwayError> {
+    let config = process_global(values)?;
+    global::install(config).map_err(AirwayError::Engine)?;
+    tracing::info!(
+        configured = *values != DeploymentValues::default(),
+        "installed airway deployment config for this runner, egress public-only"
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "deployment_config_tests.rs"]
 mod tests;
