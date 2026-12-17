@@ -45,6 +45,7 @@ pub mod isolated;
 #[cfg(test)]
 mod loopback;
 pub mod parent;
+mod pinned_host;
 mod redact;
 pub mod wire;
 

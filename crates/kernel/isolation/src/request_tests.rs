@@ -76,6 +76,10 @@ fn malformed_requests_are_refused_with_a_reason() {
             Box::new(|r| r.network = Network::Platform(vec![])),
         ),
         (
+            "empty public-and",
+            Box::new(|r| r.network = Network::PublicAnd(vec![])),
+        ),
+        (
             "zero idle",
             Box::new(|r| r.idle_timeout = Some(Duration::ZERO)),
         ),
@@ -144,6 +148,24 @@ fn a_stricter_network_does_not_honour_a_public_request() {
     let a = Network::AllowList(vec!["b.example.com".into(), "a.example.com".into()]);
     let b = Network::AllowList(vec!["a.example.com".into(), "b.example.com".into()]);
     assert!(a.honours(&b), "an allow-list is a set");
+}
+
+#[test]
+fn public_and_is_honoured_only_by_exactly_those_endpoints() {
+    use crate::PlatformEndpoint::{Airhouse, ModelProxy};
+    let ask = Network::PublicAnd(vec![Airhouse]);
+    assert!(ask.honours(&Network::PublicAnd(vec![Airhouse, Airhouse])));
+    // Not by the public internet alone, not by the same endpoints without the
+    // internet, not by a different or larger set, and not the reverse.
+    assert!(!Network::PublicOnly.honours(&ask));
+    assert!(!ask.honours(&Network::PublicOnly));
+    assert!(!Network::Platform(vec![Airhouse]).honours(&ask));
+    assert!(!ask.honours(&Network::Platform(vec![Airhouse])));
+    assert!(!Network::PublicAnd(vec![ModelProxy]).honours(&ask));
+    assert!(!Network::PublicAnd(vec![Airhouse, ModelProxy]).honours(&ask));
+    assert!(!ask.honours(&Network::PublicAnd(vec![Airhouse, ModelProxy])));
+    let both = Network::PublicAnd(vec![ModelProxy, Airhouse]);
+    assert!(both.honours(&Network::PublicAnd(vec![Airhouse, ModelProxy])));
 }
 
 #[test]

@@ -20,6 +20,8 @@ fn harness() -> Harness {
         short_ttl: Some(Duration::from_secs(3)),
         // Local cannot block egress, so there is nothing to probe.
         egress_probe: None,
+        public_profile: None,
+        blocked_endpoints: Vec::new(),
         short_idle: Some(Duration::from_secs(2)),
         acquire_bar: Some(Duration::from_secs(1)),
     }

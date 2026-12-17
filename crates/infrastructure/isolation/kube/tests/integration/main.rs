@@ -10,7 +10,8 @@ mod contract {
     use oxy_isolation_kube::{KubeConfig, KubeIsolation};
 
     /// The live harness: the current kubeconfig context, the `probe` profile
-    /// from `OXY_ISOLATION_NAMESPACE` / `OXY_ISOLATION_PROFILES`.
+    /// from `OXY_ISOLATION_NAMESPACE` / `OXY_ISOLATION_PROFILES`, and
+    /// optionally the profile that grants `PublicOnly`.
     async fn build() -> Harness {
         // What `oxy-server`'s `main` does first: the workspace enables both
         // rustls providers, so the process must name one.
@@ -33,6 +34,21 @@ mod contract {
             resources: probe.resources,
             network: probe.network,
             short_ttl: Some(Duration::from_secs(60)),
+            // `OXY_ISOLATION_KUBE_PUBLIC_PROFILE` names a configured profile
+            // whose template carries the guest firewall; without it the
+            // `PublicOnly` case skips (the `probe` profile refuses it).
+            public_profile: var("OXY_ISOLATION_KUBE_PUBLIC_PROFILE").map(Profile::new),
+            // Comma-separated `host:port`s only the cluster can name (cluster
+            // DNS, the kube API service), which `PublicOnly` must not reach.
+            blocked_endpoints: var("OXY_ISOLATION_KUBE_BLOCKED")
+                .map(|v| {
+                    v.split(',')
+                        .map(str::trim)
+                        .filter(|e| !e.is_empty())
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or_default(),
             short_idle: Some(Duration::from_secs(30)),
             acquire_bar: Some(Duration::from_secs(1)),
             egress_probe: Some(

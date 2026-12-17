@@ -16,7 +16,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use oxy_isolation::{
     AcquireRequest, Capabilities, Command, ExitStatus, Grant, IsolatedEnv, IsolatedProcess,
-    Isolation, IsolationError, Kill, Level, Network, Owner, Refused,
+    Isolation, IsolationError, Kill, Level, Network, Owner, PlatformEndpoint, Refused,
 };
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
@@ -366,7 +366,10 @@ async fn a_run_goes_through_the_runner_in_an_environment_it_releases() {
         let asked = &seen.asked[0];
         assert_eq!(asked.profile.as_str(), "airway");
         assert_eq!(asked.resources.memory_mib, 1024);
-        assert_eq!(asked.network, Network::PublicOnly);
+        assert_eq!(
+            asked.network,
+            Network::PublicAnd(vec![PlatformEndpoint::Airhouse])
+        );
         assert_eq!(asked.min_level, Level::MicroVm);
         assert!(asked.needs.stream_stdin, "frames need a live stdin");
         assert_eq!(

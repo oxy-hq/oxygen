@@ -7,7 +7,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use oxy_isolation::{Network, Resources};
+use oxy_isolation::{Network, PlatformEndpoint, Resources};
 
 /// Environment variable naming the namespace the claims live in.
 pub const NAMESPACE_VAR: &str = "OXY_ISOLATION_NAMESPACE";
@@ -101,7 +101,13 @@ impl KubeConfig {
 }
 
 /// `name=pool[,name=pool...]`, each entry optionally
-/// `name=pool:cpu_millis:memory_mib:scratch_mib:network` (`none` or `public`).
+/// `name=pool:cpu_millis:memory_mib:scratch_mib:network`, where `network` is what
+/// the pool's template really enforces: `none` (no network device),
+/// `public` (a guest firewall that leaves only public addresses),
+/// `public+airhouse` (that, plus exactly one `ip:port`: the platform's Airhouse
+/// wire endpoint), or `model-proxy` (a guest firewall that leaves exactly one
+/// `ip:port`: the model proxy's Service). The backend trusts it, so never name a
+/// pool whose template lacks the matching firewall as any of the last three.
 pub fn parse_profiles(spec: &str) -> Result<HashMap<String, KubeProfile>, ConfigError> {
     let mut out = HashMap::new();
     for entry in spec.split(',').map(str::trim).filter(|e| !e.is_empty()) {
@@ -152,7 +158,13 @@ fn parse_pool(rest: &str) -> Result<KubeProfile, String> {
             let network = match parts[4] {
                 "none" => Network::None,
                 "public" => Network::PublicOnly,
-                other => return Err(format!("network {other:?} is none or public")),
+                "public+airhouse" => Network::PublicAnd(vec![PlatformEndpoint::Airhouse]),
+                "model-proxy" => Network::Platform(vec![PlatformEndpoint::ModelProxy]),
+                other => {
+                    return Err(format!(
+                        "network {other:?} is none, public, public+airhouse or model-proxy"
+                    ));
+                }
             };
             Ok(KubeProfile::with(
                 pool,

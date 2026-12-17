@@ -5,7 +5,7 @@
 //!
 //! ```text
 //! worker (this module)                         isolated environment (`airway` profile)
-//! acquire(airway, PublicOnly, 1 or 3 GiB) ───▶ a claimed pod, warm
+//! acquire(airway, PublicAnd[Airhouse], 1 or 3 GiB) ───▶ a claimed pod, warm
 //! exec `oxy airway-runner` ──────────────────▶ the runner (`super::child`)
 //! parent::serve over the exec's stdin/stdout ◀▶ frames (`super::wire`)
 //! release ───────────────────────────────────▶ the claim is deleted; a pod is never reused
@@ -29,7 +29,7 @@ use std::time::Duration;
 
 use oxy_isolation::{
     AcquireRequest, Capabilities, Command, ExitStatus, IsolatedEnv, IsolatedProcess, Isolation,
-    IsolationError, Level, MAX_TTL, Network, Owner, Profile, Resources,
+    IsolationError, Level, MAX_TTL, Network, Owner, PlatformEndpoint, Profile, Resources,
 };
 use sea_orm::DatabaseConnection;
 use tokio::io::{AsyncRead, AsyncWrite};
@@ -150,8 +150,9 @@ pub(crate) struct IsolatedRun<'a> {
 }
 
 /// The acquire for `run`: the profile and memory its source kind needs, the
-/// public internet only, the task lease's lifetime, a microVM, and stdin as a
-/// live stream (the frames).
+/// public internet plus the Airhouse wire endpoint and nothing else private,
+/// the task lease's lifetime, a microVM, and stdin as a live stream (the
+/// frames).
 pub(crate) fn acquire_request(run: &IsolatedRun<'_>) -> AcquireRequest {
     let large = LARGE_KINDS.contains(&run.source_kind);
     let (profile, memory_mib) = if large {
@@ -168,7 +169,7 @@ pub(crate) fn acquire_request(run: &IsolatedRun<'_>) -> AcquireRequest {
             memory_mib,
             scratch_mib: SCRATCH_MIB,
         },
-        network: Network::PublicOnly,
+        network: Network::PublicAnd(vec![PlatformEndpoint::Airhouse]),
         ttl: MAX_TTL,
         idle_timeout: None,
         owner: Owner::Workspace {
@@ -407,6 +408,9 @@ pub(crate) async fn run_pipeline(
             settings: process_settings(admission, workspace_id, deployment),
         })
     };
+    // The environment cannot resolve the cluster's DNS: dial the address.
+    let credential_provider = credential_provider
+        .map(|p| Arc::new(super::pinned_host::PinnedHost(p)) as Arc<dyn crate::CredentialProvider>);
     let ports = ParentPorts {
         state_store,
         credential_provider,

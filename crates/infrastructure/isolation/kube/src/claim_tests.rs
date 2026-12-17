@@ -198,6 +198,72 @@ fn requests_the_config_cannot_serve_are_refused_with_their_kind() {
     }
 }
 
+fn config_with(network: &str) -> KubeConfig {
+    let profiles = crate::config::parse_profiles(&format!(
+        "probe=oxy-runner-isolated,egress=oxy-runner-public:1000:1024:256:{network}"
+    ))
+    .unwrap();
+    KubeConfig::new("oxy-dev-sandbox", profiles)
+}
+
+fn asking(profile: &str, network: Network) -> AcquireRequest {
+    let mut r = request(Owner::Platform);
+    r.profile = Profile::new(profile);
+    r.network = network;
+    r
+}
+
+#[test]
+fn public_only_is_served_by_a_profile_whose_template_carries_the_firewall() {
+    let cfg = config_with("public");
+    let public = asking("egress", Network::PublicOnly);
+    let profile = check_request(&cfg, &public).expect("a public profile serves PublicOnly");
+    let g = grant_for(profile, &public);
+    assert_eq!(g.network, Network::PublicOnly);
+    assert!(g.network_enforced && g.satisfies(&public).is_ok());
+    // It never serves a stricter or different intent, and the network-isolated
+    // profile in the same config still refuses PublicOnly.
+    for other in [
+        Network::None,
+        Network::AllowList(vec!["a.example.com".into()]),
+        Network::Platform(vec![PlatformEndpoint::ModelProxy]),
+        Network::PublicAnd(vec![PlatformEndpoint::Airhouse]),
+    ] {
+        assert_eq!(
+            check_request(&cfg, &asking("egress", other.clone()))
+                .err()
+                .and_then(|e| e.refusal()),
+            Some(Refused::Network),
+            "{other:?}"
+        );
+    }
+    assert_eq!(
+        check_request(&cfg, &asking("probe", Network::PublicOnly))
+            .err()
+            .and_then(|e| e.refusal()),
+        Some(Refused::Network)
+    );
+}
+
+#[test]
+fn the_model_proxy_is_served_only_by_a_profile_configured_for_it() {
+    let proxy = Network::Platform(vec![PlatformEndpoint::ModelProxy]);
+    let cfg = config_with("model-proxy");
+    assert!(check_request(&cfg, &asking("egress", proxy.clone())).is_ok());
+    assert_eq!(
+        check_request(&cfg, &asking("egress", Network::PublicOnly))
+            .err()
+            .and_then(|e| e.refusal()),
+        Some(Refused::Network)
+    );
+    assert_eq!(
+        check_request(&config_with("public"), &asking("egress", proxy))
+            .err()
+            .and_then(|e| e.refusal()),
+        Some(Refused::Network)
+    );
+}
+
 #[test]
 fn the_backends_own_capabilities_are_accepted() {
     let cfg = config();
@@ -429,4 +495,50 @@ fn pod_name_prefers_the_annotation() {
     assert_eq!(pod_name("sb", Some("warm-pod")), "warm-pod");
     assert_eq!(pod_name("sb", Some("")), "sb");
     assert_eq!(pod_name("sb", None), "sb");
+}
+
+#[test]
+fn public_and_airhouse_is_served_only_by_a_profile_configured_for_it() {
+    let ask = Network::PublicAnd(vec![PlatformEndpoint::Airhouse]);
+    let cfg = config_with("public+airhouse");
+    let request = asking("egress", ask.clone());
+    let profile = check_request(&cfg, &request).expect("a public+airhouse profile serves it");
+    let g = grant_for(profile, &request);
+    assert_eq!(g.network, ask);
+    assert!(g.network_enforced && g.satisfies(&request).is_ok());
+    // It serves nothing narrower, wider or different.
+    for other in [
+        Network::PublicOnly,
+        Network::None,
+        Network::Platform(vec![PlatformEndpoint::Airhouse]),
+        Network::Platform(vec![PlatformEndpoint::ModelProxy]),
+        Network::PublicAnd(vec![
+            PlatformEndpoint::Airhouse,
+            PlatformEndpoint::ModelProxy,
+        ]),
+    ] {
+        assert_eq!(
+            check_request(&cfg, &asking("egress", other.clone()))
+                .err()
+                .and_then(|e| e.refusal()),
+            Some(Refused::Network),
+            "{other:?}"
+        );
+    }
+    // A plain public profile, and the network-isolated one, refuse it.
+    for word in ["public", "model-proxy"] {
+        assert_eq!(
+            check_request(&config_with(word), &asking("egress", ask.clone()))
+                .err()
+                .and_then(|e| e.refusal()),
+            Some(Refused::Network),
+            "{word}"
+        );
+    }
+    assert_eq!(
+        check_request(&cfg, &asking("probe", ask))
+            .err()
+            .and_then(|e| e.refusal()),
+        Some(Refused::Network)
+    );
 }

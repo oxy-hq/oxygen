@@ -41,7 +41,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use oxy_isolation::{
     AcquireRequest, BackendInfo, Capabilities, Grant, IsolatedEnv, Isolation, IsolationError,
-    Level, Owner, Profile, Refused, Resources,
+    Level, Network, Owner, Profile, Refused, Resources,
 };
 
 use env::Registry;
@@ -124,6 +124,15 @@ impl LocalIsolation {
                     Level::Process,
                     request.min_level
                 ),
+            ));
+        }
+        if matches!(
+            request.network,
+            Network::Platform(_) | Network::PublicAnd(_)
+        ) {
+            return Err(IsolationError::refused(
+                Refused::Network,
+                "the local backend reaches no platform endpoint: it has no firewall to name one",
             ));
         }
         let Some(profile) = self.config.profiles.get(request.profile.as_str()) else {

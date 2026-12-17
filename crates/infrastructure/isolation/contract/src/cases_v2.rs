@@ -256,6 +256,7 @@ pub async fn refuses_a_network_it_cannot_hold(h: &Harness) {
         Network::PublicOnly,
         Network::AllowList(vec!["example.com".to_string()]),
         Network::Platform(vec![PlatformEndpoint::ModelProxy]),
+        Network::PublicAnd(vec![PlatformEndpoint::Airhouse]),
     ];
     for network in asks {
         let mut request = h.request();

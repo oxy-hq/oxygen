@@ -8,7 +8,7 @@
 //!
 //! The environment a profile under test gives must have a POSIX shell and the
 //! usual coreutils on its `PATH` (`sh`, `cat`, `printf`, `sleep`, `ls`, `head`):
-//! busybox is enough.
+//! busybox is enough. A profile that grants `PublicOnly` also needs `nc`.
 //!
 //! Waits are on conditions with a generous outer bound ([`BOUND`]), never on a
 //! measured duration: a slow backend passes, a hung one fails.
@@ -23,8 +23,10 @@ use oxy_isolation::{
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 mod cases;
+mod cases_network;
 mod cases_v2;
 pub use cases::*;
+pub use cases_network::*;
 pub use cases_v2::*;
 
 /// The longest any single case waits on a condition before it fails.
@@ -47,6 +49,14 @@ pub struct Harness {
     /// where the grant enforces `Network::None`, it must fail. `None` skips
     /// the egress case.
     pub egress_probe: Option<Vec<String>>,
+    /// A profile whose template enforces `Network::PublicOnly`, if the backend
+    /// has one; the `PublicOnly` case acquires it. `None` runs that case on
+    /// `profile`, which skips it where `profile` refuses `PublicOnly`.
+    pub public_profile: Option<Profile>,
+    /// Addresses (`host:port`) a `PublicOnly` environment must not reach, beyond
+    /// the private ranges and metadata the suite always checks: the cluster's
+    /// DNS and API server, which only the backend can name.
+    pub blocked_endpoints: Vec<String>,
     /// An idle timeout short enough to watch end an environment, or `None` to
     /// skip the idle case.
     pub short_idle: Option<Duration>,
@@ -202,6 +212,7 @@ macro_rules! contract_tests {
             release_ends_running_processes,
             the_ttl_ends_an_unreleased_environment,
             no_network_means_no_egress,
+            public_only_reaches_public_not_private_or_metadata,
             kill_ends_a_running_command,
             files_round_trip,
             files_are_bounded,

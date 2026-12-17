@@ -65,6 +65,18 @@ async fn refusals_are_typed_and_say_why() {
 }
 
 #[tokio::test]
+async fn platform_endpoints_are_refused_as_a_network() {
+    use oxy_isolation::PlatformEndpoint::{Airhouse, ModelProxy};
+    for network in [
+        Network::Platform(vec![ModelProxy]),
+        Network::PublicAnd(vec![Airhouse]),
+    ] {
+        let (what, _) = refusal(|r| r.network = network.clone()).await;
+        assert_eq!(what, Refused::Network, "{network:?}");
+    }
+}
+
+#[tokio::test]
 async fn a_program_that_cannot_be_found_is_a_request_refusal() {
     let env = local().acquire(request()).await.expect("acquire");
     let got = env

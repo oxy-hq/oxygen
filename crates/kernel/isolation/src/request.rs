@@ -74,6 +74,11 @@ pub enum Network {
     /// Public internet addresses only: no private, link-local, loopback or
     /// cluster address, and no cloud metadata service.
     PublicOnly,
+    /// The public internet as in [`Network::PublicOnly`], plus exactly these
+    /// endpoints of Oxy's and nothing else private. What an Airway run needs:
+    /// its source on the internet and the workspace's Airhouse. A grant of
+    /// `PublicOnly` does not honour it, nor the reverse.
+    PublicAnd(Vec<PlatformEndpoint>),
     /// Only these hosts (exact DNS names, lower case), on any port.
     AllowList(Vec<String>),
     /// Only these endpoints of Oxy's own, which the backend knows how to
@@ -89,6 +94,10 @@ pub enum PlatformEndpoint {
     /// the workspace's own key and spend record behind it
     /// (`internal-docs/isolation-port.md`, "The model proxy").
     ModelProxy,
+    /// The platform's Airhouse wire endpoint (Postgres protocol): the one
+    /// address and port the workspace's warehouse is served on. Reaching it is
+    /// not reaching any other private address.
+    Airhouse,
 }
 
 impl Network {
@@ -105,7 +114,8 @@ impl Network {
                 w.sort();
                 g == w
             }
-            (Network::Platform(granted), Network::Platform(wanted)) => {
+            (Network::Platform(granted), Network::Platform(wanted))
+            | (Network::PublicAnd(granted), Network::PublicAnd(wanted)) => {
                 let mut g = granted.clone();
                 let mut w = wanted.clone();
                 g.sort();
@@ -220,6 +230,9 @@ fn check_network(network: &Network) -> Result<(), String> {
     match network {
         Network::Platform(endpoints) if endpoints.is_empty() => {
             Err("a platform network names at least one endpoint".to_string())
+        }
+        Network::PublicAnd(endpoints) if endpoints.is_empty() => {
+            Err("public-and names at least one endpoint; use PublicOnly for none".to_string())
         }
         Network::AllowList(hosts) if hosts.is_empty() => {
             Err("an allow-list names at least one host".to_string())

@@ -29,6 +29,35 @@ fn a_full_entry_sets_every_field() {
 }
 
 #[test]
+fn a_model_proxy_network_is_one_platform_endpoint() {
+    let p = parse_profiles("agent=pool-c:1000:1024:256:model-proxy").unwrap();
+    assert_eq!(
+        p["agent"].network,
+        Network::Platform(vec![PlatformEndpoint::ModelProxy])
+    );
+}
+
+#[test]
+fn public_airhouse_is_public_plus_exactly_the_airhouse_endpoint() {
+    let p = parse_profiles("airway=pool-d:1000:1024:256:public+airhouse").unwrap();
+    assert_eq!(
+        p["airway"].network,
+        Network::PublicAnd(vec![PlatformEndpoint::Airhouse])
+    );
+    for bad in [
+        "public+",
+        "public+model-proxy",
+        "airhouse",
+        "public+airhouse+x",
+    ] {
+        assert!(
+            parse_profiles(&format!("a=p:1:2:3:{bad}")).is_err(),
+            "{bad:?}"
+        );
+    }
+}
+
+#[test]
 fn malformed_input_is_refused_with_the_entry() {
     for bad in [
         "",
