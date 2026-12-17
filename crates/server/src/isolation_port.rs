@@ -6,6 +6,7 @@
 //! | --- | --- |
 //! | unset, empty or `none` | [`UnconfiguredIsolation`]: every acquire is refused |
 //! | `kubernetes` | `KubeIsolation` over the pod's own ServiceAccount, `OXY_ISOLATION_NAMESPACE` and `OXY_ISOLATION_PROFILES` |
+//! | `agentcore` | `AgentCoreIsolation`: Amazon Bedrock AgentCore Code Interpreter sessions (a trial), `OXY_ISOLATION_PROFILES` as `name=interpreter:network`, `OXY_ISOLATION_AGENTCORE_REGION` |
 //! | `local` | `LocalIsolation`: child processes on this node. Refused unless `OXY_ISOLATION_ALLOW_LOCAL=1`, because it isolates nothing |
 //!
 //! A value the process cannot use refuses the boot, naming it: a worker that
@@ -135,6 +136,16 @@ fn from_config(config: &IsolationConfig) -> Result<Arc<dyn Isolation>, String> {
                 config,
             )))
         }
+        "agentcore" => {
+            let config = oxy_isolation_agentcore::AgentCoreConfig::from_values(
+                config.agentcore_region.as_deref(),
+                config.profiles.as_deref(),
+            )
+            .map_err(|e| format!("OXY_ISOLATION_BACKEND=agentcore: {e}"))?;
+            Ok(Arc::new(oxy_isolation_agentcore::AgentCoreIsolation::new(
+                config,
+            )))
+        }
         "local" => {
             if !config.allow_local {
                 return Err(
@@ -150,7 +161,7 @@ fn from_config(config: &IsolationConfig) -> Result<Arc<dyn Isolation>, String> {
             )))
         }
         other => Err(format!(
-            "OXY_ISOLATION_BACKEND=\"{other}\": expected none, kubernetes or local"
+            "OXY_ISOLATION_BACKEND=\"{other}\": expected none, kubernetes, agentcore or local"
         )),
     }
 }
@@ -197,13 +208,27 @@ mod tests {
     }
 
     #[test]
+    fn agentcore_needs_profiles_that_state_their_mode() {
+        let boot = |profiles: Option<&str>| {
+            let mut pairs = vec![("OXY_ISOLATION_BACKEND", "agentcore")];
+            if let Some(p) = profiles {
+                pairs.push(("OXY_ISOLATION_PROFILES", p));
+            }
+            from_env(&env(&pairs)).err()
+        };
+        assert!(boot(None).unwrap().contains("OXY_ISOLATION_PROFILES"));
+        assert!(boot(Some("probe=x-1:none")).is_some());
+        assert!(boot(Some("probe=x-1:sandbox")).is_none());
+    }
+
+    #[test]
     fn an_unknown_backend_refuses_the_boot() {
         let refused = from_env(&env(&[("OXY_ISOLATION_BACKEND", "firecracker")]));
         assert!(
             refused
                 .err()
                 .unwrap()
-                .contains("expected none, kubernetes or local")
+                .contains("expected none, kubernetes, agentcore or local")
         );
     }
 }

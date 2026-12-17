@@ -114,6 +114,7 @@ members = [
   "crates/kernel/duckdb-limits",
   "crates/kernel/http",
   "crates/kernel/isolation",
+  "crates/infrastructure/isolation/agentcore",
   "crates/infrastructure/isolation/contract",
   "crates/infrastructure/isolation/kube",
   "crates/infrastructure/isolation/local",
@@ -188,6 +189,7 @@ oxy-cameras = { path = "crates/cameras/core" }
 oxy-duckdb-limits = { path = "crates/kernel/duckdb-limits" }
 oxy-http = { path = "crates/kernel/http" }
 oxy-isolation = { path = "crates/kernel/isolation" }
+oxy-isolation-agentcore = { path = "crates/infrastructure/isolation/agentcore" }
 oxy-isolation-contract = { path = "crates/infrastructure/isolation/contract" }
 oxy-isolation-kube = { path = "crates/infrastructure/isolation/kube" }
 oxy-isolation-local = { path = "crates/infrastructure/isolation/local" }
@@ -890,6 +892,7 @@ async-trait = "0.1.92"
 aws-config = "1"
 aws-credential-types = "1"
 aws-lc-rs = "1"
+aws-sdk-bedrockagentcore = "1.95"
 aws-sdk-kms = "1"
 aws-sdk-s3 = "1"
 aws-sdk-sesv2 = "1"

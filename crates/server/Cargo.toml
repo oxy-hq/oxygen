@@ -179,6 +179,7 @@ oxy-access = { workspace = true }
 # The isolation port (`isolation_port`): the kernel port, and the two backends
 # this root chooses between at boot.
 oxy-isolation = { workspace = true }
+oxy-isolation-agentcore = { workspace = true }
 oxy-isolation-kube = { workspace = true }
 oxy-isolation-local = { workspace = true }
 async-trait = { workspace = true }
