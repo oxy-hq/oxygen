@@ -179,6 +179,13 @@ const SEEDS: &[Seed] = &[
         "oxy_api_admin::internal_jobs",
         "router",
     ),
+    // The staff isolation probe, `oxy-api-admin`'s second nest.
+    seed(
+        "org",
+        "/api/admin/isolation-probe",
+        "oxy_api_admin::isolation_probe",
+        "router",
+    ),
     // The compile console, `oxy-api-previews`' (`SurfaceSeams::admin_nests`)
     // since the same PR.
     seed(

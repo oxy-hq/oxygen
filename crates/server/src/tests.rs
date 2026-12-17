@@ -66,7 +66,11 @@ fn the_seams_compose_without_conflict() {
             public: public_seam_routes().merge(built.public),
             external: external_seam_routes(),
             admin: Vec::new(),
-            admin_nests: oxy_api_admin::admin_nests(crate::runtime_host::run_observers()),
+            admin_nests: oxy_api_admin::admin_nests(
+                crate::runtime_host::run_observers(),
+                crate::runtime_host::run_queue(),
+                oxy_feature_flags::port(),
+            ),
         },
     );
     let _ = composed;

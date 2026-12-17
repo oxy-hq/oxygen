@@ -1,0 +1,28 @@
+[package]
+name = "oxy-isolation"
+version.workspace = true
+authors.workspace = true
+description = "The isolation port: acquire an isolated environment (a microVM, a hosted sandbox, a local process for dev), exec in it with a byte stream, release it. Vocabulary only: no backend, no I/O, no internal crate"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# A kernel crate (T0, scripts/ci/crate-layers.toml): a driven port several
+# domains share with one shape (Airway runs, decision runs, Oxy Functions,
+# agents' code tools), so it lives here and names no internal crate. Its
+# backends are T1 infrastructure: `oxy-isolation-local` and
+# `oxy-isolation-kube`. Only `[kernel] base` libraries, no exceptions.
+[dependencies]
+# `Isolation` and `IsolatedEnv` are async traits behind `Arc<dyn _>`.
+async-trait = { workspace = true }
+# `IsolatedProcess::exit` is a boxed future.
+futures = { workspace = true }
+thiserror = { workspace = true }
+# The stream halves are tokio's `AsyncRead`/`AsyncWrite` traits, which need no
+# tokio feature; base allows `sync` and `rt` only, so features stay off.
+tokio = { version = "1.53", default-features = false }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[lints]
+workspace = true

@@ -25,6 +25,7 @@ oxy-authz = { workspace = true }        # PlatformRole, Scope, may_delegate (the
 oxy-feature-flags = { workspace = true } # the flag runtime the feature-flag routes read and write (registry, store, cache, evaluate)
 oxy-shared = { workspace = true }       # fleet_role: the org flag read's FleetOk row
 serde_with = { workspace = true }       # double_option: a PATCH's absent vs null targeting
+agentic-core = { workspace = true }     # TaskSpec and the RunQueue port the isolation probe queues its run through; the cases enqueue it too
 agentic-runtime = { workspace = true }  # RunObservers and DurableRunLedger, the dead-letter ports the reaper ends a run through
 oxy-airconductor = { workspace = true }  # the internal-jobs console: RetentionConfig, DurableTransport, DeadLetterPorts (reaper, retention; AC1)
 axum = { workspace = true }
@@ -71,7 +72,6 @@ oxy-cameras = { workspace = true }
 tempfile = { workspace = true }
 url = { workspace = true }
 oxy-test-utils = { workspace = true }   # the harness takes its Postgres from here
-agentic-core = { workspace = true }     # the TaskSpec the cases enqueue
 tokio = { workspace = true, features = ["test-util"] }
 tower = { workspace = true, features = ["util"] }
 

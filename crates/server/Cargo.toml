@@ -176,6 +176,11 @@ oxy-feature-flags = { workspace = true }
 # (`async-trait`).
 oxy-oltp = { workspace = true }
 oxy-access = { workspace = true }
+# The isolation port (`isolation_port`): the kernel port, and the two backends
+# this root chooses between at boot.
+oxy-isolation = { workspace = true }
+oxy-isolation-kube = { workspace = true }
+oxy-isolation-local = { workspace = true }
 async-trait = { workspace = true }
 oxy-route-catalog = { path = "../infrastructure/route-catalog" }
 # The bodies of the long-running work that need no `AppState` (domain

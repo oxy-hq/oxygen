@@ -113,6 +113,14 @@ fn the_kinds_that_need_the_drivers_are_registered_without_a_seam() {
     }
 }
 
+/// The staff isolation probe runs through the isolation port this binary
+/// holds, so the root registers it itself: present with no seam at all, and a
+/// seam that hands it in is refused (`root_kinds`).
+#[test]
+fn the_isolation_probe_is_registered_without_a_seam() {
+    assert!(registry(&[]).get("isolation_probe").is_some());
+}
+
 /// Insights delivery is `oxy-api-metric-monitoring`'s since 2026-11-21: absent
 /// without the seam, present once it is handed in. Registering it in-tree as
 /// well would let a composition that forgot the seam pass every check here

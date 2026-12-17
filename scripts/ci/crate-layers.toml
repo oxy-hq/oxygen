@@ -116,6 +116,12 @@ t0 = [
   # delivery reach the org's Slack without the Slack core. Base libraries only,
   # no exceptions.
   "oxy-slack-contracts",
+  # oxy-isolation (2026-12-17): the isolation port, a driven port several
+  # domains share with one shape (Airway runs, decision runs, Oxy Functions,
+  # agents' code tools), so kernel vocabulary per backend-architecture.md
+  # ("Ports"). Base libraries only; tokio with no features, for the
+  # AsyncRead/AsyncWrite traits. Its backends are the T1 oxy-isolation-*.
+  "oxy-isolation",
   # oxy-sql-rules came in with domain A1 (user decision 2026-12-02): the SQL
   # rules contract (`sql_parse`, `sql_rules`, `sql_retarget`, `preview_sql`
   # but its registry, and `app_schema`), down from `airhouse` and
@@ -154,6 +160,11 @@ t1 = [
   # Airconductor's worker (AC1 PR 2): the coordinator and the worker pool, the
   # rest of agentic-runtime's orchestrator. It names agentic-core only too.
   "oxy-airconductor-worker",
+  # The isolation port's backends and its contract suite (2026-12-17): the
+  # Kubernetes Agent Sandbox client (kube-rs), the local child-process backend
+  # for dev and tests, and the suite every backend runs. Each names the kernel
+  # port only; oxy-server wires one.
+  "oxy-isolation-contract", "oxy-isolation-kube", "oxy-isolation-local",
   # Domain cores, one per domain. A domain depends on neither another domain
   # nor infrastructure (both same-tier): it calls another domain through that
   # domain's driver port (T0) or a queued task (no event bus), and owns its
@@ -622,6 +633,7 @@ infrastructure = [
   "oxy-slack-client", "oxy-telemetry",
   "oxy-unifi", "oxy-workspace-request",
   "oxy-airconductor", "oxy-airconductor-worker",
+  "oxy-isolation-contract", "oxy-isolation-kube", "oxy-isolation-local",
 ]
 
 [[rules]]

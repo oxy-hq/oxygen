@@ -7,22 +7,44 @@ use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use tower::ServiceExt;
 
+fn test_run_observers() -> agentic_runtime::state::RunObservers {
+    agentic_runtime::state::RunObservers::none()
+}
+
+/// A queue that is never asked: these tests mount routes, they send nothing.
+fn test_queue()
+-> std::sync::Arc<dyn agentic_core::run_queue::RunQueue<sea_orm::DatabaseTransaction>> {
+    std::sync::Arc::new(crate::isolation_probe::tests::UnusedQueue::default())
+}
+
 /// The nest `oxy-app`'s `admin::nests` built before the move: the same
 /// prefix, capability, placement and reason.
 #[test]
 fn the_nest_is_the_one_oxy_app_mounted() {
-    let nests: Vec<_> = admin_nests(agentic_runtime::state::RunObservers::none())
-        .iter()
-        .map(|n| (n.prefix, n.capability, n.role, n.why))
-        .collect();
+    let nests: Vec<_> = admin_nests(
+        test_run_observers(),
+        test_queue(),
+        oxy_feature_flags::port(),
+    )
+    .iter()
+    .map(|n| (n.prefix, n.capability, n.role, n.why))
+    .collect();
     assert_eq!(
         nests,
-        vec![(
-            "/internal-jobs",
-            Action::PlatformOperate,
-            RouteRole::FleetOk,
-            "job admin reads the task queue tables"
-        )]
+        vec![
+            (
+                "/internal-jobs",
+                Action::PlatformOperate,
+                RouteRole::FleetOk,
+                "job admin reads the task queue tables"
+            ),
+            (
+                "/isolation-probe",
+                Action::PlatformOperate,
+                RouteRole::FleetOk,
+                "staff isolation probe: queues a task, reads its run row"
+            ),
+        ]
     );
 }
 
@@ -294,25 +316,38 @@ async fn every_assume_route_is_mounted() {
 #[tokio::test]
 async fn assume_role_is_never_behind_the_staff_door() {
     let trees = admin_sections().into_iter().map(|s| s.routes).chain(
-        admin_nests(agentic_runtime::state::RunObservers::none())
-            .into_iter()
-            .map(|n| n.routes),
+        admin_nests(
+            test_run_observers(),
+            test_queue(),
+            oxy_feature_flags::port(),
+        )
+        .into_iter()
+        .map(|n| n.routes),
     );
+    // A nest may hold a bare `/{id}` route (the isolation probe's `/{run_id}`),
+    // which answers any one-segment path, so a tree mounts nothing for
+    // assume-role when the path answers exactly as an unmounted sibling does.
+    async fn trace(tree: &Router, uri: &str) -> StatusCode {
+        tree.clone()
+            .oneshot(
+                Request::builder()
+                    .method(Method::TRACE)
+                    .uri(uri)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+            .status()
+    }
     for tree in trees {
         for uri in ["/assume", "/assume/current", "/assume/history"] {
-            let got = tree
-                .clone()
-                .oneshot(
-                    Request::builder()
-                        .method(Method::TRACE)
-                        .uri(uri)
-                        .body(Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap()
-                .status();
-            assert_eq!(got, StatusCode::NOT_FOUND, "{uri} on a staff tree");
+            let control = format!("/nothing-mounts-this{}", &uri["/assume".len()..]);
+            assert_eq!(
+                trace(&tree, uri).await,
+                trace(&tree, &control).await,
+                "{uri} on a staff tree"
+            );
         }
     }
 }

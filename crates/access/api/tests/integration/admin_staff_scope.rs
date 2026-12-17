@@ -20,3 +20,4 @@ mod fixture;
 mod assume;
 mod audit;
 mod internal_jobs;
+mod isolation_probe;

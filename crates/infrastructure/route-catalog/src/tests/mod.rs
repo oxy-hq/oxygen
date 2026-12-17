@@ -110,6 +110,7 @@ const REQUIRED_GROUPS: &[&str] = &[
     "/api/webhooks/toast/orders",
     "/api/admin/compiles",
     "/api/admin/internal-jobs",
+    "/api/admin/isolation-probe",
     // `oxy-api-admin`'s feature-flag console, a section on the admin seam
     // since 2026-11-21 (the head of `admin::router`'s `staff_surface` chain
     // until then), and the org member's read beside it on the api seam.

@@ -113,7 +113,9 @@ pub fn customer_run_sql(alias: &str) -> String {
 /// says so on the build.
 /// Nor `react_memory_merge`, the platform shortening a user's agent notes
 /// after their chat. Nor `custom_app_replay_forget`, the platform finishing an
-/// app admin's delete of one person's session recordings.
+/// app admin's delete of one person's session recordings. Nor `isolation_probe`,
+/// staff measuring the platform's isolation backend through a workspace: a
+/// failure is the backend's, not the workspace's.
 const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "health_eval_workspace",
     "preagg_cycle",
@@ -136,6 +138,7 @@ const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "custom_app_production_check_failed",
     "custom_app_build_checks_ai",
     "react_memory_merge",
+    "isolation_probe",
 ];
 
 /// SQL predicate excluding `NON_WORKSPACE_RUN_SOURCES`, for a table aliased

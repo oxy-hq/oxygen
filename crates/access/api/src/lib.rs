@@ -54,6 +54,7 @@ mod internal_jobs_failure_groups;
 mod internal_jobs_fleet;
 mod internal_jobs_reach;
 mod internal_jobs_rows;
+pub mod isolation_probe;
 pub mod routing;
 
 use axum::Router;
@@ -124,16 +125,35 @@ const ROUTE_ROLES: &[RouteRoleDecl] = &[RouteRoleDecl {
 /// guards; this crate only names the capability.
 ///
 /// `run_observers` is who the staff reaper's failed runs are told to (domain
-/// AC0b): oxy-server passes its own.
-pub fn admin_nests(run_observers: agentic_runtime::state::RunObservers) -> Vec<AdminNest> {
-    vec![AdminNest {
-        prefix: "/internal-jobs",
-        capability: Action::PlatformOperate,
-        reach: oxy_surface_core::seams::SectionReach::PerOrg,
-        routes: internal_jobs::router().with_state(run_observers),
-        role: RouteRole::FleetOk,
-        why: "job admin reads the task queue tables",
-    }]
+/// AC0b): oxy-server passes its own. `run_queue` and `flags` are the isolation
+/// probe's: the port its run is queued through and the reader of its
+/// per-org `isolation_probe` flag.
+pub fn admin_nests(
+    run_observers: agentic_runtime::state::RunObservers,
+    run_queue: std::sync::Arc<dyn agentic_core::run_queue::RunQueue<sea_orm::DatabaseTransaction>>,
+    flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
+) -> Vec<AdminNest> {
+    vec![
+        AdminNest {
+            prefix: "/internal-jobs",
+            capability: Action::PlatformOperate,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
+            routes: internal_jobs::router().with_state(run_observers),
+            role: RouteRole::FleetOk,
+            why: "job admin reads the task queue tables",
+        },
+        AdminNest {
+            prefix: "/isolation-probe",
+            capability: Action::PlatformOperate,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
+            routes: isolation_probe::router().with_state(isolation_probe::ProbeState {
+                queue: run_queue,
+                flags,
+            }),
+            role: RouteRole::FleetOk,
+            why: "staff isolation probe: queues a task, reads its run row",
+        },
+    ]
 }
 
 /// The staff console's sections this crate hands `oxy-app`, merged inside

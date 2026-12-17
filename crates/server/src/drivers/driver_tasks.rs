@@ -45,9 +45,14 @@ pub(crate) const KINDS: [&str; 10] = [
 /// itself (`PreaggTaskExecutor`).
 pub(crate) const PREAGG_CYCLE_KIND: &str = "preagg_cycle";
 
-/// Every kind this root registers itself, whatever the seams hand in.
+/// Every kind this root registers itself, whatever the seams hand in: the
+/// rollup cycle's, and the isolation probe's (`crate::isolation_probe`, built
+/// over the isolation port this binary holds).
 pub(crate) fn root_kinds() -> impl Iterator<Item = &'static str> {
-    KINDS.into_iter().chain([PREAGG_CYCLE_KIND])
+    KINDS.into_iter().chain([
+        PREAGG_CYCLE_KIND,
+        crate::isolation_probe::ISOLATION_PROBE_KIND,
+    ])
 }
 
 /// The startup check on the seams' task kinds, run by `oxy worker` and (through

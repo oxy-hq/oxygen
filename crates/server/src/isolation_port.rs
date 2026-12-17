@@ -1,0 +1,198 @@
+//! The isolation port this process hands its isolated work: one
+//! `Arc<dyn oxy_isolation::Isolation>`, chosen once at boot from the
+//! environment (`internal-docs/isolation-port.md`).
+//!
+//! | `OXY_ISOLATION_BACKEND` | Port |
+//! | --- | --- |
+//! | unset, empty or `none` | [`UnconfiguredIsolation`]: every acquire is refused |
+//! | `kubernetes` | `KubeIsolation` over the pod's own ServiceAccount, `OXY_ISOLATION_NAMESPACE` and `OXY_ISOLATION_PROFILES` |
+//! | `local` | `LocalIsolation`: child processes on this node. Refused unless `OXY_ISOLATION_ALLOW_LOCAL=1`, because it isolates nothing |
+//!
+//! A value the process cannot use refuses the boot, naming it: a worker that
+//! was meant to isolate work never starts without the means to. The port is
+//! never an `Option`, and nothing falls back to running the work in process.
+//!
+//! Whatever the backend, the port is wrapped in [`Metered`], so every acquire,
+//! refusal, exec and release is a `tracing` event (target `isolation_usage`)
+//! with its owner: the audit and usage record until an audit table takes it.
+
+use std::sync::{Arc, OnceLock};
+
+use oxy_isolation::{Isolation, Metered, UnconfiguredIsolation, UsageEvent, UsageSink};
+
+static PORT: OnceLock<Arc<dyn Isolation>> = OnceLock::new();
+
+/// Build the port from the environment and keep it, at boot
+/// (`boot_config::init`). A second call keeps the first port.
+pub(crate) fn install() -> Result<(), String> {
+    let port = metered(from_env(&|key| std::env::var(key).ok())?);
+    let backend = port.backend();
+    if PORT.set(port).is_ok() {
+        tracing::info!(
+            backend = backend.name,
+            level = ?backend.level,
+            "isolation port installed"
+        );
+    }
+    Ok(())
+}
+
+/// The port. A process that never ran [`install`] (a test, a one-shot
+/// command) gets the unconfigured one, which refuses every acquire.
+pub(crate) fn port() -> Arc<dyn Isolation> {
+    PORT.get_or_init(|| metered(Arc::new(UnconfiguredIsolation)))
+        .clone()
+}
+
+fn metered(port: Arc<dyn Isolation>) -> Arc<dyn Isolation> {
+    Arc::new(Metered::new(port, Arc::new(TracingUsage)))
+}
+
+/// The usage record as `tracing` events. Logs the program and the size of
+/// its arguments, never the arguments themselves: code or a tenant's values
+/// may be in them.
+struct TracingUsage;
+
+impl UsageSink for TracingUsage {
+    fn record(&self, event: UsageEvent) {
+        match event {
+            UsageEvent::Acquired {
+                env_id,
+                backend,
+                level,
+                owner,
+                profile,
+                purpose,
+                waited,
+                reattached,
+            } => tracing::info!(
+                target: "isolation_usage",
+                event = "acquired",
+                %env_id, backend, ?level, ?owner, %profile, %purpose,
+                waited_ms = waited.as_millis() as u64, reattached,
+            ),
+            UsageEvent::Refused {
+                backend,
+                owner,
+                profile,
+                purpose,
+                error,
+            } => tracing::warn!(
+                target: "isolation_usage",
+                event = "refused",
+                backend, ?owner, %profile, %purpose, %error,
+            ),
+            UsageEvent::Exec {
+                env_id,
+                owner,
+                argv,
+                status,
+                took,
+                stdin_bytes,
+                stdout_bytes,
+                stderr_bytes,
+            } => tracing::info!(
+                target: "isolation_usage",
+                event = "exec",
+                %env_id, ?owner,
+                program = argv.first().map(String::as_str).unwrap_or(""),
+                args = argv.len().saturating_sub(1),
+                arg_bytes = argv.iter().skip(1).map(String::len).sum::<usize>(),
+                status = ?status,
+                took_ms = took.as_millis() as u64,
+                stdin_bytes, stdout_bytes, stderr_bytes,
+            ),
+            UsageEvent::Released {
+                env_id,
+                owner,
+                held,
+                cpu_seconds,
+                peak_memory_mib,
+            } => tracing::info!(
+                target: "isolation_usage",
+                event = "released",
+                %env_id, ?owner,
+                held_ms = held.as_millis() as u64,
+                cpu_seconds = ?cpu_seconds,
+                peak_memory_mib = ?peak_memory_mib,
+            ),
+        }
+    }
+}
+
+/// The port the environment `var` describes.
+fn from_env(var: &dyn Fn(&str) -> Option<String>) -> Result<Arc<dyn Isolation>, String> {
+    let backend = var("OXY_ISOLATION_BACKEND").unwrap_or_default();
+    match backend.trim() {
+        "" | "none" => Ok(Arc::new(UnconfiguredIsolation)),
+        "kubernetes" => {
+            let config = oxy_isolation_kube::KubeConfig::from_env()
+                .map_err(|e| format!("OXY_ISOLATION_BACKEND=kubernetes: {e}"))?;
+            Ok(Arc::new(oxy_isolation_kube::KubeIsolation::in_cluster(
+                config,
+            )))
+        }
+        "local" => {
+            if var("OXY_ISOLATION_ALLOW_LOCAL").as_deref() != Some("1") {
+                return Err(
+                    "OXY_ISOLATION_BACKEND=\"local\": runs isolated work as child \
+                            processes of this node, which isolates nothing; set \
+                            OXY_ISOLATION_ALLOW_LOCAL=1 on a dev box to allow it"
+                        .to_string(),
+                );
+            }
+            tracing::warn!("isolation backend is local: isolated work runs as child processes");
+            Ok(Arc::new(oxy_isolation_local::LocalIsolation::new(
+                oxy_isolation_local::LocalConfig::with_defaults(),
+            )))
+        }
+        other => Err(format!(
+            "OXY_ISOLATION_BACKEND=\"{other}\": expected none, kubernetes or local"
+        )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::from_env;
+
+    fn env<'a>(pairs: &'a [(&'a str, &'a str)]) -> impl Fn(&str) -> Option<String> + 'a {
+        move |key| {
+            pairs
+                .iter()
+                .find(|(k, _)| *k == key)
+                .map(|(_, v)| (*v).to_string())
+        }
+    }
+
+    #[test]
+    fn no_backend_is_the_unconfigured_port() {
+        for pairs in [&[][..], &[("OXY_ISOLATION_BACKEND", "none")][..]] {
+            let port = from_env(&env(pairs)).expect("boots");
+            assert_eq!(port.backend().name, "unconfigured");
+        }
+    }
+
+    #[test]
+    fn local_needs_the_explicit_allow() {
+        let refused = from_env(&env(&[("OXY_ISOLATION_BACKEND", "local")]));
+        assert!(refused.err().unwrap().contains("OXY_ISOLATION_ALLOW_LOCAL"));
+        let allowed = from_env(&env(&[
+            ("OXY_ISOLATION_BACKEND", "local"),
+            ("OXY_ISOLATION_ALLOW_LOCAL", "1"),
+        ]))
+        .expect("boots");
+        assert_eq!(allowed.backend().name, "local");
+    }
+
+    #[test]
+    fn an_unknown_backend_refuses_the_boot() {
+        let refused = from_env(&env(&[("OXY_ISOLATION_BACKEND", "firecracker")]));
+        assert!(
+            refused
+                .err()
+                .unwrap()
+                .contains("expected none, kubernetes or local")
+        );
+    }
+}

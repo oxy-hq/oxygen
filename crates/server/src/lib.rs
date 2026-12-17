@@ -208,6 +208,10 @@ pub mod ide_forwarder;
 /// The relay to the Factory (`OXY_IDE_UPSTREAM`), out of `oxy-surface-core`'s
 /// `pods` (domain S2-j).
 pub mod ide_proxy;
+mod isolation_port;
+mod isolation_probe;
+#[cfg(test)]
+mod isolation_probe_tests;
 pub(crate) mod listener;
 pub mod llm_call_gate;
 mod logging;
@@ -685,7 +689,11 @@ pub fn surface_seams() -> SurfaceSeams {
         // (`/admin/internal-jobs`, `oxy-api-admin`'s), then the compile
         // console (`/admin/compiles`, `oxy-api-previews`'), which is built
         // over the state and appended after these (`state_seams`).
-        admin_nests: oxy_api_admin::admin_nests(crate::runtime_host::run_observers()),
+        admin_nests: oxy_api_admin::admin_nests(
+            crate::runtime_host::run_observers(),
+            crate::runtime_host::run_queue(),
+            oxy_feature_flags::port(),
+        ),
         // Operations the surfaces document, merged into the served OpenAPI
         // document (`oxyc schema` reads it).
         openapi: vec![

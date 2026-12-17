@@ -2879,7 +2879,8 @@ async fn the_admin_nests_answer_what_main_did_behind_the_staff_layers() {
 
 /// The composition hands `SurfaceSeams::admin_nests` exactly the task
 /// fleet's console (`oxy-api-admin`, admin split PR 7) under
-/// `/internal-jobs` and then the compile console (`oxy-api-previews`, PR 6)
+/// `/internal-jobs`, the staff isolation probe beside it under
+/// `/isolation-probe`, and then the compile console (`oxy-api-previews`, PR 6)
 /// under `/compiles`, each behind `PlatformOperate` and FleetOk — the
 /// capability and placement `oxy-app` gave its `nest_all` before the moves.
 /// In that order: `global.rs` folds the nests as handed in, so the order is
@@ -2902,6 +2903,11 @@ fn the_composition_carries_the_compile_console_nest() {
         vec![
             (
                 "/internal-jobs",
+                Action::PlatformOperate,
+                RouteRole::FleetOk
+            ),
+            (
+                "/isolation-probe",
                 Action::PlatformOperate,
                 RouteRole::FleetOk
             ),

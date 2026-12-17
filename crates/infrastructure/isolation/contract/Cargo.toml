@@ -1,0 +1,19 @@
+[package]
+name = "oxy-isolation-contract"
+version.workspace = true
+authors.workspace = true
+description = "The one contract suite every oxy-isolation backend runs: what makes swapping a backend safe"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# T1 infrastructure (scripts/ci/crate-layers.toml). Test support: every backend
+# takes it as a dev-dependency and runs `contract_tests!` against itself.
+[dependencies]
+futures = { workspace = true }
+oxy-isolation = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "time"] }
+workspace-hack = { version = "0.1", path = "../../../workspace-hack" }
+
+[lints]
+workspace = true

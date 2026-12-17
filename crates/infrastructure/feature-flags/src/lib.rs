@@ -138,6 +138,7 @@ pub use oxy_shared::feature_flags::FN_READ_PLANE;
 /// (`internal-docs/custom-app-function-sandbox.md` §6). A rollout gate read
 /// through the port with the app's org (`RoutingIsolateEngine`).
 pub use oxy_shared::feature_flags::FN_SANDBOX;
+pub use oxy_shared::feature_flags::ISOLATION_PROBE;
 
 /// Ask Oxygen in the custom-app shell, per org: where this serves `on`, the
 /// shell-context answer carries `ask_enabled: true`, and `OxyShell` (SDK 2.37.0

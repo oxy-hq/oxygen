@@ -229,6 +229,16 @@ pub(super) fn build_custom_task_registry(
             ),
         }),
     );
+    // The staff isolation probe (`isolation_probe`) runs through the isolation
+    // port this binary holds, so it is registered here, not through a seam
+    // (`driver_tasks::root_kinds`).
+    reg.register(
+        crate::isolation_probe::ISOLATION_PROBE_KIND,
+        Arc::new(crate::isolation_probe::IsolationProbeExecutor {
+            isolation: crate::isolation_port::port(),
+            flags: oxy_feature_flags::port(),
+        }),
+    );
     // Workspace previews' TTL drop is `oxy-api-previews`' since 2026-11-14,
     // handed in with the surfaces' kinds below (`PREVIEW_TASK_KINDS`); its
     // Airway sample runs on the airway driver port (B4), and its change check

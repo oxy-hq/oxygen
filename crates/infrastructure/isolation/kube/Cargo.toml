@@ -1,0 +1,33 @@
+[package]
+name = "oxy-isolation-kube"
+version.workspace = true
+authors.workspace = true
+description = "The isolation port's Kubernetes backend: a SandboxClaim from an Agent Sandbox warm pool per environment, exec over the API server. Level::MicroVm on a Nitro Sandboxes runtime class"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# T1 infrastructure (scripts/ci/crate-layers.toml): implements the kernel port
+# oxy_isolation::Isolation with kube-rs. The only crate that names kube.
+[dependencies]
+async-trait = { workspace = true }
+chrono = { workspace = true }
+futures = { workspace = true }
+k8s-openapi = { workspace = true }
+kube = { workspace = true }
+oxy-isolation = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time"] }
+tracing = { workspace = true }
+uuid = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../../workspace-hack" }
+
+[dev-dependencies]
+kube = { workspace = true }
+oxy-isolation-contract = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

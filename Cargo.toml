@@ -113,6 +113,10 @@ members = [
   "crates/workspace-hack",
   "crates/kernel/duckdb-limits",
   "crates/kernel/http",
+  "crates/kernel/isolation",
+  "crates/infrastructure/isolation/contract",
+  "crates/infrastructure/isolation/kube",
+  "crates/infrastructure/isolation/local",
   "web-app",
 ]
 
@@ -183,6 +187,10 @@ oxy-access = { path = "crates/access/core" }
 oxy-cameras = { path = "crates/cameras/core" }
 oxy-duckdb-limits = { path = "crates/kernel/duckdb-limits" }
 oxy-http = { path = "crates/kernel/http" }
+oxy-isolation = { path = "crates/kernel/isolation" }
+oxy-isolation-contract = { path = "crates/infrastructure/isolation/contract" }
+oxy-isolation-kube = { path = "crates/infrastructure/isolation/kube" }
+oxy-isolation-local = { path = "crates/infrastructure/isolation/local" }
 oxy-compile = { path = "crates/infrastructure/oxy-compile" }
 oxy-experiment = { path = "crates/experiment/core" }
 oxy-git = { path = "crates/infrastructure/git" }
@@ -942,6 +950,14 @@ itertools = "0.15.0"
 # enable remote and file `$ref` resolution, and schema validation must never reach the network.
 jsonschema = { version = "0.63", default-features = false }
 jsonwebtoken = "11"
+# The Kubernetes client of the isolation port's Agent Sandbox backend
+# (oxy-isolation-kube), and nothing else: SandboxClaims through the API server
+# and exec over its WebSocket. Latest on crates.io, checked 2026-12-17 (kube
+# 5.3.0, k8s-openapi 0.29.0). No default features: rustls on ring like the rest
+# of the tree, `ws` for exec. k8s-openapi's `v1_36` matches the clusters
+# (EKS 1.36).
+k8s-openapi = { version = "0.29.0", default-features = false, features = ["v1_36"] }
+kube = { version = "5.3.0", default-features = false, features = ["client", "rustls-tls", "ring", "ws"] }
 lazy_static = "1.5.0"
 # MIME assembly only — no transport. Oxy hands the composed message to SES v2
 # as `Content.Raw`, so every SMTP/TLS/pool feature is dead weight here.

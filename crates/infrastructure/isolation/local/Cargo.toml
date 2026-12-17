@@ -1,0 +1,28 @@
+[package]
+name = "oxy-isolation-local"
+version.workspace = true
+authors.workspace = true
+description = "The isolation port's local backend: a child process per command, in a fresh scratch directory per environment. Dev and tests only; Level::Process"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+# T1 infrastructure (scripts/ci/crate-layers.toml): implements the kernel port
+# oxy_isolation::Isolation. Never wired in a deployment (oxy-server refuses
+# OXY_ISOLATION_BACKEND=local unless OXY_ISOLATION_ALLOW_LOCAL is set).
+[dependencies]
+async-trait = { workspace = true }
+futures = { workspace = true }
+libc = { workspace = true }
+oxy-isolation = { workspace = true }
+tempfile = { workspace = true }
+tokio = { workspace = true, features = ["io-util", "process", "rt", "sync", "time"] }
+tracing = { workspace = true }
+workspace-hack = { version = "0.1", path = "../../../workspace-hack" }
+
+[dev-dependencies]
+oxy-isolation-contract = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+
+[lints]
+workspace = true

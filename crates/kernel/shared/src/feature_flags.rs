@@ -102,3 +102,11 @@ pub const FN_READ_PLANE: &str = "fn_read_plane";
 /// runs it in a child process of its own. Read with the app's org by the
 /// routing isolate engine. Its kill switch returns every org to `off`.
 pub const FN_SANDBOX: &str = "fn_sandbox";
+
+/// The isolation probe, per org (`internal-docs/isolation-port.md`):
+/// `off` refuses staff's request to run it for that org's workspaces; `on` lets
+/// staff queue an `isolation_probe` task, which acquires an isolated
+/// environment through the isolation port, runs a command in it and records
+/// the timings. Read with the workspace's org (`FlagScope::Org`) by the staff
+/// route and again by the executor.
+pub const ISOLATION_PROBE: &str = "isolation_probe";
