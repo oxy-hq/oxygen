@@ -139,6 +139,9 @@ pub async fn start_server_and_web_app(
     // rather than boot onto this node's disk. Same reason for sign-in: a fleet
     // process with no provider would serve every request as the guest user.
     host.check_process_env(role)?;
+    // The airway-pool settings that could only strand work: a pool flag off a
+    // worker, or `dedicated` on the single process.
+    crate::drivers::drive_policy::refuse_stranding_pools(role)?;
 
     // Before anything is built: a composition that dropped a custom-app task
     // kind or background job would otherwise boot and fail later, as tasks

@@ -26,7 +26,7 @@ use agentic_core::task_executor::TaskExecutor;
 use oxy_workspace_runtime::driver_ctx::build_cloud_project_ctx_inner;
 use sea_orm::{ActiveModelTrait, ActiveValue, TransactionTrait};
 
-use super::super::drive_policy::{IdeDeferral, drive_policy, drive_policy_for};
+use super::super::drive_policy::{IdeDeferral, Pools, drive_policy, drive_policy_for};
 use super::*;
 use oxy_surface_core::pods::role_manifest::{Role, current_process_role};
 use oxy_surface_core::seams::CUSTOM_APP_TASK_KINDS;
@@ -63,7 +63,7 @@ fn drives(role: Role, defer: IdeDeferral, unclaimed_secs: u64) -> bool {
     may_drive(
         Some(PROCEDURE_RUN_KIND),
         unclaimed_secs,
-        drive_policy_for(role, defer),
+        drive_policy_for(role, defer, Pools::SHARED),
     )
 }
 

@@ -176,8 +176,20 @@ fn the_worker_requires_and_starts_the_fleet_jobs() {
         "`run_worker` must refuse a composition without the fleet jobs before it starts"
     );
     assert!(
-        at(".start_runtime(") < at("host.start_fleet_jobs("),
+        at(".start_runtime(") < at("start_fleet_jobs(host.as_ref(),"),
         "`run_worker` must start the fleet jobs once the runtime's DB handle exists"
+    );
+    // Through `oxy-commands`' gate, which leaves them out on the airway pool
+    // only: it must call the host's `start_fleet_jobs`, and decide by
+    // `duties_for` alone, whose `fleet_jobs` is true on every node but the
+    // pool (`every_other_node_keeps_every_duty`, oxy-commands).
+    let gate = fn_body(WORKER_BODY, "\nfn start_fleet_jobs(")
+        .expect("oxy-commands' worker.rs has no `fn start_fleet_jobs` gate");
+    assert!(
+        gate.contains("if duties_for(role, Pools::current()).fleet_jobs {")
+            && gate.contains("host.start_fleet_jobs(runtime, shutdown);"),
+        "the fleet-jobs gate must start the host's fleet jobs unless `duties_for` says \
+         this worker is the airway pool"
     );
     let dispatch = fn_body(include_str!("mod.rs"), "pub async fn run(")
         .expect("mod.rs has no `pub async fn run(`");

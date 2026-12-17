@@ -250,7 +250,9 @@ pub async fn run_worker(
     // `init_config_and_role` (`oxy-server`'s `commands/worker.rs`).
     let role = host.init_config_and_role()?;
 
-    require_database_url()?;
+    // The database URL, and the airway-pool settings that could only strand
+    // work (`OXY_WORKER_POOL` / `OXY_AIRWAY_POOL`; `drivers::drive_policy`).
+    check_worker_boot(role)?;
     // A worker is never the single process unless OXY_ROLE=all says so; its
     // secrets and custom-app files must come from state every node can read.
     // And it is never the guest-mode single process either: refuse without a
@@ -399,8 +401,9 @@ pub async fn run_worker(
     // `ide` pod, which prod scaled to zero; every worker replica starts them
     // now, and each claims its interval in `fleet_job_claims`, so the fleet runs
     // each once per interval. Same gate as the run drivers above, so
-    // `OXY_INPROC_GLOBAL_WORKER=0` stops both.
-    host.start_fleet_jobs(runtime.as_ref(), &shutdown);
+    // `OXY_INPROC_GLOBAL_WORKER=0` stops both. The airway pool starts none:
+    // they are not airway work, and its role has no S3-wide access.
+    start_fleet_jobs(host.as_ref(), runtime.as_ref(), &shutdown);
 
     // Optional health probe + Prometheus metrics server (off unless
     // --health-port / OXY_WORKER_HEALTH_PORT is set). Metrics share the
@@ -734,6 +737,31 @@ async fn tick_once(
             target: "worker.recovery",
             count = reaped,
             "reaper pre-pass: freed stale queue entries"
+        );
+    }
+}
+
+/// [`require_database_url`], then the airway-pool settings that can only
+/// strand work (`drivers::drive_policy::check_pools`).
+fn check_worker_boot(role: oxy_shared::fleet_role::Role) -> Result<(), OxyError> {
+    require_database_url()?;
+    crate::drivers::drive_policy::refuse_stranding_pools(role)
+}
+
+/// The fleet jobs, unless this worker is the airway pool
+/// (`drivers::drive_policy::Duties::fleet_jobs`).
+fn start_fleet_jobs(
+    host: &dyn WorkerHost,
+    runtime: &dyn RuntimeHandles,
+    shutdown: &CancellationToken,
+) {
+    use crate::drivers::drive_policy::{Pools, duties_for};
+    let role = oxy_shared::fleet_role::current_process_role();
+    if duties_for(role, Pools::current()).fleet_jobs {
+        host.start_fleet_jobs(runtime, shutdown);
+    } else {
+        tracing::info!(
+            "worker: airway pool (OXY_WORKER_POOL=airway) — fleet jobs are left to the general workers"
         );
     }
 }

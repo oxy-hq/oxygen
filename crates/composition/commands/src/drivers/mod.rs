@@ -15,6 +15,7 @@
 //! they stay in `oxy-server`.
 
 pub mod drive_policy;
+mod global_loop;
 pub mod host;
 mod preview_tick;
 pub mod recovery;

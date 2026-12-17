@@ -168,6 +168,21 @@ impl DriverHost for ServerDriverHost {
         .await
     }
 
+    async fn drive_stranded_runs(&self, args: RecoverArgs<'_>) -> usize {
+        let db = args.db;
+        agentic_pipeline::recovery::recover_stranded_runs(
+            db.clone(),
+            args.runtime,
+            args.ctx.platform,
+            super::run_resolver(db),
+            args.router,
+            args.workspace_id,
+            build_custom_task_registry(db, args.preagg, &self.custom_tasks),
+            args.policy,
+        )
+        .await
+    }
+
     async fn tick_health_schedules(&self, db: &sea_orm::DatabaseConnection) -> usize {
         agentic_pipeline::scheduler::tick_health_schedules(db).await
     }

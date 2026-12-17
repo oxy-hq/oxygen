@@ -1,16 +1,23 @@
 //! Which Global-queue runs THIS process drives.
 //!
-//! One pure decision ([`drive_policy_for`]) over the process role and two
-//! opt-in env gates, read in one place ([`IdeDeferral::from_env`]). The latency
+//! One pure decision ([`drive_policy_for`]) over the process role, the two
+//! opt-in `ide` gates, read in one place ([`IdeDeferral::from_env`]), and the
+//! two pool settings ([`Pools`], `OXY_WORKER_POOL` / `OXY_AIRWAY_POOL`, parsed
+//! by `BootConfig`). The combinations that can only strand work are refused at
+//! boot by [`check_pools`], and what an airway-pool process starts besides its
+//! run selection is [`duties_for`]. The latency
 //! worker reads the result once, at spawn, and hands the same value to its
 //! probe and to the gate in front of the driver lease on every tick, so the
 //! two cannot filter on different rules. The predicate itself is
 //! `agentic_pipeline::recovery::may_drive`.
 
+use agentic_core::preview_sample::PREVIEW_AIRWAY_SAMPLE;
 use agentic_core::task_kind::{AIRWAY_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
 use agentic_runtime::drive_policy::{DrivePolicy, STRANDED_GRACE_SECS};
 
+use oxy_surface_core::config::BootConfig;
+use oxy_surface_core::config::worker_pool::{AirwayPool, WorkerPool};
 use oxy_surface_core::pods::role_manifest::{Role, current_process_role};
 
 /// Opt-in: make the `ide` singleton hand **airway** runs to the worker fleet
@@ -81,6 +88,173 @@ const IDE_DEFER_QUEUE_WORK_ENV: &str = "OXY_IDE_DEFER_QUEUE_WORK";
 /// affected automations from the rest anyway.
 const FACTORY_ONLY_KINDS: &[&str] = &[COMPILE_SOURCE_TYPE];
 
+/// The airway kinds: a pipeline run; the chunked backfill's outer task, which
+/// drives every chunk in the process that claims it, so it goes where the
+/// runs it seeds go; and a workspace preview's Airway sample
+/// (`preview_airway_sample`), which runs the same connector code on a preview
+/// branch's configuration, the least-trusted input of the three.
+///
+/// Exactly the `heavy` lane of `internal-docs/airconductor-workloads.md` §6
+/// (D2), so `OXY_WORKER_POOL=airway` is `OXY_WORKER_LANES=heavy` and
+/// `OXY_AIRWAY_POOL=dedicated` is a lane list without `heavy`.
+pub const AIRWAY_KINDS: &[&str] = &[
+    AIRWAY_SOURCE_TYPE,
+    AIRWAY_BACKFILL_RANGE_KIND,
+    PREVIEW_AIRWAY_SAMPLE,
+];
+
+/// What `OXY_IDE_DEFER_AIRWAY` defers: the pipeline kinds it always named.
+/// Kept apart from [`AIRWAY_KINDS`] so adding the preview sample to the pool
+/// does not change what an existing deferral gate does.
+const IDE_DEFERRED_AIRWAY: &[&str] = &[AIRWAY_SOURCE_TYPE, AIRWAY_BACKFILL_RANGE_KIND];
+
+/// What a general worker (and a `serve` whose driver was forced on) declines
+/// when airway runs have a dedicated pool: the working-copy compile it cannot
+/// run, and the airway kinds it must not.
+const COMPILE_AND_AIRWAY: &[&str] = &[
+    COMPILE_SOURCE_TYPE,
+    AIRWAY_SOURCE_TYPE,
+    AIRWAY_BACKFILL_RANGE_KIND,
+    PREVIEW_AIRWAY_SAMPLE,
+];
+
+/// The two pool settings, as this process reads them (`OXY_WORKER_POOL`,
+/// `OXY_AIRWAY_POOL`; `oxy_surface_core::config::worker_pool`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Pools {
+    /// `OXY_WORKER_POOL`: `airway` makes an `oxy worker` the airway pool.
+    pub worker: WorkerPool,
+    /// `OXY_AIRWAY_POOL`: `dedicated` keeps every other node off airway runs.
+    pub airway: AirwayPool,
+}
+
+impl Pools {
+    /// Neither set: every deployment before the airway pool existed.
+    pub const SHARED: Pools = Pools {
+        worker: WorkerPool::General,
+        airway: AirwayPool::Shared,
+    };
+
+    /// This process's settings, from the boot configuration.
+    pub fn current() -> Self {
+        let config = BootConfig::current();
+        Self {
+            worker: config.worker_pools.worker_pool,
+            airway: config.worker_pools.airway_pool,
+        }
+    }
+
+    fn dedicated(self) -> bool {
+        self.airway == AirwayPool::Dedicated
+    }
+}
+
+/// Is a process with this role and these settings the airway pool?
+pub fn is_airway_pool(role: Role, pools: Pools) -> bool {
+    role == Role::Worker && pools.worker == WorkerPool::Airway
+}
+
+/// Refuse, at boot, the pool settings that can only strand work or break the
+/// isolation the dedicated pool exists for. `Err` names the variables and the
+/// fix. Called by `oxy worker` and `oxy serve` once the role is known.
+///
+/// - **`OXY_WORKER_POOL=airway` on any role but `worker`.** The pool is an
+///   `oxy worker` Deployment. An `ide` or `all` limited to airway would never
+///   compile, and on `serve` (no driver) the setting would mean nothing while
+///   looking like it did something.
+/// - **`OXY_WORKER_POOL=airway` with `OXY_AIRWAY_POOL=dedicated`.** The first
+///   says "drive only airway", the second "never drive airway": the process
+///   would drive nothing. Most likely a chart that set the dedicated flag on
+///   every worker Deployment, the pool's included.
+/// - **`OXY_AIRWAY_POOL=dedicated` on `OXY_ROLE=all`.** `all` is the single
+///   process: it never defers, because nothing else exists to take what it
+///   leaves. Ignoring the setting would quietly run pipelines on the node the
+///   operator asked to keep them off; honouring it would leave them queued
+///   unless an airway pool runs beside it. A deployment that has a pool is a
+///   split one, so give this process a fleet role instead.
+///
+/// Everything else is allowed. In particular an airway pool beside nodes
+/// still `shared` is valid: it is the first step of the rollout (deploy the
+/// pool, then set `dedicated` on the others), and the pool simply races them.
+pub fn check_pools(role: Role, pools: Pools) -> Result<(), String> {
+    if pools.worker == WorkerPool::Airway && role != Role::Worker {
+        return Err(format!(
+            "OXY_WORKER_POOL=airway is for an `oxy worker` (OXY_ROLE=worker), and this \
+             process is OXY_ROLE={}. Unset OXY_WORKER_POOL here; the airway pool is its \
+             own worker Deployment (internal-docs/worker-fleet.md, \"An airway-only \
+             worker pool\").",
+            role.as_str()
+        ));
+    }
+    if pools.worker == WorkerPool::Airway && pools.dedicated() {
+        return Err(
+            "OXY_WORKER_POOL=airway and OXY_AIRWAY_POOL=dedicated are both set: this \
+             worker would drive only airway runs and also never drive one, so nothing at \
+             all. Set OXY_AIRWAY_POOL=dedicated on every node EXCEPT the airway pool."
+                .to_string(),
+        );
+    }
+    if pools.dedicated() && role == Role::All {
+        return Err(
+            "OXY_AIRWAY_POOL=dedicated on OXY_ROLE=all: the single process drives \
+             everything, so it cannot leave airway runs to a pool. Unset it, or run a \
+             split fleet (ide/serve/worker) with an airway-pool worker beside it."
+                .to_string(),
+        );
+    }
+    Ok(())
+}
+
+/// [`check_pools`] over this process's settings, as a boot error. Called by
+/// `oxy worker` and `oxy serve` right after the role is resolved.
+pub fn refuse_stranding_pools(role: Role) -> Result<(), oxy_shared::errors::OxyError> {
+    check_pools(role, Pools::current()).map_err(oxy_shared::errors::OxyError::ConfigurationError)
+}
+
+/// What a driving process starts besides its Global-run selection (the
+/// latency worker, which every driver runs). Each field is one background
+/// job; `true` means this process starts it.
+///
+/// The airway pool starts none of them. Each is either work for every kind
+/// (so not airway's), or needs AWS access its minimal role (the upload bucket
+/// and the master key, nothing else) does not have, and every one already
+/// runs on the general workers and the `ide`, which keep them unchanged.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Duties {
+    /// The fleet jobs (`SurfaceSeams::fleet_jobs`): the custom-app storage
+    /// sweeper (an S3 LIST per app silo), the usage-backfill sweep, the
+    /// asset-bucket lifecycle check (S3 `GetLifecycleConfiguration`) and the
+    /// audit chain-head anchor.
+    pub fleet_jobs: bool,
+    /// The Airhouse tenant sweeper: drops the tenants deleted workspaces left.
+    pub airhouse_tenant_sweeper: bool,
+    /// Run retention: deletes finished runs past `OXY_RUN_RETENTION_DAYS`.
+    pub run_retention: bool,
+    /// The claimed periodic tick (`DriverHost::periodic_tick`): per claimed
+    /// workspace, stranded runs, cron schedules, the schedule reconcile and
+    /// monitor scans, then the global ticks (health evals, pre-aggregation,
+    /// experiments, the compile reconcile). When off, the process runs the
+    /// stranded-run pass alone instead, for the kinds it drives
+    /// (`DriverHost::drive_stranded_runs`): its schedules and the rest are
+    /// fired by the nodes whose ticks claim the workspace.
+    pub periodic_tick: bool,
+    /// The held workspace-preview step and the surfaces' every-loop ticks
+    /// (the weekly custom-app usage report, which emails staff through SES).
+    pub loop_ticks: bool,
+}
+
+/// The [`Duties`] of a process with this role and these settings.
+pub fn duties_for(role: Role, pools: Pools) -> Duties {
+    let all = !is_airway_pool(role, pools);
+    Duties {
+        fleet_jobs: all,
+        airhouse_tenant_sweeper: all,
+        run_retention: all,
+        periodic_tick: all,
+        loop_ticks: all,
+    }
+}
+
 /// The two `ide` deferral gates, as set for this process.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct IdeDeferral {
@@ -119,7 +293,11 @@ impl IdeDeferral {
 /// work the gate would have driven, and nothing fails — it just silently stops
 /// running.
 pub fn drive_policy() -> DrivePolicy {
-    drive_policy_for(current_process_role(), IdeDeferral::from_env())
+    drive_policy_for(
+        current_process_role(),
+        IdeDeferral::from_env(),
+        Pools::current(),
+    )
 }
 
 /// The decision behind [`drive_policy`], as a pure function.
@@ -178,22 +356,62 @@ pub fn drive_policy() -> DrivePolicy {
 /// a fallback — *nobody took this for thirty seconds* — so either gate on a
 /// deployment whose worker fleet is missing or wedged degrades to slower
 /// placement, not a stall.
-pub fn drive_policy_for(role: Role, defer: IdeDeferral) -> DrivePolicy {
-    // The chunked backfill's outer task drives every chunk in the process
-    // that claims it, so the airway gate defers it with the runs it seeds.
-    const AIRWAY_ONLY: &[&str] = &[AIRWAY_SOURCE_TYPE, AIRWAY_BACKFILL_RANGE_KIND];
-    const COMPILE_ONLY: &[&str] = &[COMPILE_SOURCE_TYPE];
-
+///
+/// **The pools add a fourth reason, and it is absolute.** With
+/// `OXY_AIRWAY_POOL=dedicated`, every node but the airway pool declines the
+/// airway kinds ([`AIRWAY_KINDS`]) at any age: [`DrivePolicy::Except`], or
+/// [`DrivePolicy::OnlyExcept`] for an `ide` deferring queue work. No fallback,
+/// on purpose: the pool exists to keep pipelines away from the broad
+/// credentials those nodes hold, and a fallback would run one there exactly
+/// when the pool is missing. So a missing pool means airway runs wait
+/// `queued` (the boot log says so; worker-fleet.md, "An airway-only worker
+/// pool", has the query that shows it). **Dedicated wins over both `ide` gates** for the
+/// airway kinds, for the same reason; for every other kind the gates keep
+/// their meaning. The airway pool itself (`OXY_WORKER_POOL=airway`, `worker`
+/// only) drives [`AIRWAY_KINDS`] and never anything else:
+/// [`DrivePolicy::Exactly`]. Every other role ignores `OXY_WORKER_POOL`, and
+/// `all` ignores `OXY_AIRWAY_POOL`; [`check_pools`] refuses those at boot, so
+/// the ignored rows are unreachable in a running process.
+pub fn drive_policy_for(role: Role, defer: IdeDeferral, pools: Pools) -> DrivePolicy {
     match role {
-        // The broader gate wins: airway is among the kinds it defers.
-        Role::Ide if defer.queue_work => DrivePolicy::Only(FACTORY_ONLY_KINDS),
-        Role::Ide if defer.airway => DrivePolicy::Defer(AIRWAY_ONLY),
-        Role::Ide | Role::All => DrivePolicy::ALL,
         // `Serve` reaches here only if something turned its driver on
         // explicitly (`role_runs_inprocess_workers` is false for it); the
         // compile exclusion is right for it either way, since it owns no
         // working copy.
-        Role::Worker | Role::Serve => DrivePolicy::Except(COMPILE_ONLY),
+        Role::Worker | Role::Serve => fleet_policy(role, pools),
+        Role::Ide => ide_policy(defer, pools),
+        Role::All => DrivePolicy::ALL,
+    }
+}
+
+/// [`drive_policy_for`] on a `worker` or `serve`.
+fn fleet_policy(role: Role, pools: Pools) -> DrivePolicy {
+    const COMPILE_ONLY: &[&str] = &[COMPILE_SOURCE_TYPE];
+    match (is_airway_pool(role, pools), pools.dedicated()) {
+        // The pool and the dedicated flag together drive nothing; refused at
+        // boot by `check_pools`, and inert here if it were not.
+        (true, true) => DrivePolicy::Exactly(&[]),
+        (true, false) => DrivePolicy::Exactly(AIRWAY_KINDS),
+        (false, true) => DrivePolicy::Except(COMPILE_AND_AIRWAY),
+        (false, false) => DrivePolicy::Except(COMPILE_ONLY),
+    }
+}
+
+/// [`drive_policy_for`] on an `ide`.
+fn ide_policy(defer: IdeDeferral, pools: Pools) -> DrivePolicy {
+    match (pools.dedicated(), defer.queue_work, defer.airway) {
+        // The isolation wins over the preference for the airway kinds; the
+        // queue-work gate keeps its fallback for everything else.
+        (true, true, _) => DrivePolicy::OnlyExcept {
+            only: FACTORY_ONLY_KINDS,
+            never: AIRWAY_KINDS,
+        },
+        // `OXY_IDE_DEFER_AIRWAY` only deferred what this now never takes.
+        (true, false, _) => DrivePolicy::Except(AIRWAY_KINDS),
+        // The broader gate wins: airway is among the kinds it defers.
+        (false, true, _) => DrivePolicy::Only(FACTORY_ONLY_KINDS),
+        (false, false, true) => DrivePolicy::Defer(IDE_DEFERRED_AIRWAY),
+        (false, false, false) => DrivePolicy::ALL,
     }
 }
 
@@ -204,7 +422,7 @@ pub fn drive_policy_for(role: Role, defer: IdeDeferral) -> DrivePolicy {
 /// deferral gates have a deployment prerequisite (a worker fleet should
 /// exist), so an operator who set one on a fleetless install needs to be able
 /// to find this in the boot log.
-pub fn announce(policy: DrivePolicy) {
+pub fn announce(policy: DrivePolicy, pools: Pools) {
     let role = current_process_role().as_str();
     match policy {
         DrivePolicy::Except([]) => {}
@@ -232,12 +450,48 @@ pub fn announce(policy: DrivePolicy) {
              kind is left for the worker fleet, and driven here only once it \
              has gone unclaimed for the grace"
         ),
+        DrivePolicy::OnlyExcept { only, never } => tracing::info!(
+            target: "recovery",
+            role,
+            only = ?only,
+            never = ?never,
+            grace_secs = STRANDED_GRACE_SECS,
+            "this node drives only the `only` run kinds at selection and never the \
+             `never` kinds, however long they wait; every other kind is left for \
+             the worker fleet, and driven here only once it has gone unclaimed for \
+             the grace"
+        ),
         DrivePolicy::Exactly(only) => tracing::info!(
             target: "recovery",
             role,
             only = ?only,
             "this node drives only these run kinds, and never any other"
         ),
+    }
+    announce_pools(role, pools);
+}
+
+/// The pool half of [`announce`]: say which pool this is, and, on a node
+/// that leaves airway to a dedicated pool, what happens when there is none.
+fn announce_pools(role: &str, pools: Pools) {
+    if pools.worker == WorkerPool::Airway {
+        tracing::info!(
+            target: "recovery",
+            role,
+            worker_pool = "airway",
+            "this node is the airway pool (OXY_WORKER_POOL=airway): it drives airway \
+             runs and nothing else, and starts no fleet jobs, sweepers, schedule \
+             ticks or run retention"
+        );
+    } else if pools.dedicated() {
+        tracing::info!(
+            target: "recovery",
+            role,
+            airway_pool = "dedicated",
+            "airway runs belong to a dedicated pool (OXY_AIRWAY_POOL=dedicated): this \
+             node never drives one, at any age. With no airway-pool worker running \
+             (OXY_WORKER_POOL=airway), they stay queued"
+        );
     }
 }
 

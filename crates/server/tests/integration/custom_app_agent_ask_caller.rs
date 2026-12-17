@@ -230,7 +230,9 @@ async fn a_platform_the_inner_resolver_substitutes_is_kept() {
 /// entry points only through `oxy-server`'s `DriverHost` in `recovery.rs`. The
 /// startup pass's two call sites (local and per-workspace) became the one
 /// `resume_active_runs`, so every entry point a driver can reach is still in
-/// these two files, each handed the resolver.
+/// these two files, each handed the resolver. Four again since the airway
+/// pool: its stranded-only pass (`DriverHost::drive_stranded_runs`, which
+/// replaces the periodic tick there) calls `recover_stranded_runs` directly.
 #[test]
 fn every_recovery_entry_point_is_handed_the_caller_resolver() {
     let code: String = [
@@ -249,7 +251,7 @@ fn every_recovery_entry_point_is_handed_the_caller_resolver() {
         + code.matches("recover_stranded_runs(").count()
         + code.matches("recover_pending_global_runs(").count();
     assert_eq!(
-        entry_points, 3,
+        entry_points, 4,
         "recovery.rs / periodic/mod.rs call a recovery entry point somewhere this test does not know about"
     );
     // The loops themselves (`oxy-commands`) reach the entry points only through

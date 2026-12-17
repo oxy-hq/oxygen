@@ -45,6 +45,7 @@ pub mod ops_slack;
 pub mod preagg;
 pub mod retention;
 pub mod role;
+pub mod worker_pool;
 
 use std::sync::{Arc, OnceLock};
 
@@ -62,6 +63,7 @@ pub use metering::MeteringConfig;
 pub use ops_slack::OpsSlackConfig;
 pub use retention::RunRetentionSetting;
 pub use role::RoleSetting;
+pub use worker_pool::WorkerPoolConfig;
 
 /// A value the deployment set that the process cannot use. The message names
 /// the variable, its value and what was expected, so the fix is one line.
@@ -193,6 +195,11 @@ pub struct BootConfig {
     /// written; it parses them and refuses the boot on a bad one
     /// ([`isolation`]).
     pub isolation: IsolationConfig,
+    /// `OXY_WORKER_POOL` and `OXY_AIRWAY_POOL`: whether this process is the
+    /// airway pool, and whether airway runs have one. Strict on spelling
+    /// ([`worker_pool`]); what they mean per role is `oxy-commands`'
+    /// `drivers::drive_policy`.
+    pub worker_pools: WorkerPoolConfig,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
@@ -248,6 +255,7 @@ impl BootConfig {
                 .map(|v| comma_list(&v))
                 .unwrap_or_default(),
             isolation: IsolationConfig::parse(var),
+            worker_pools: WorkerPoolConfig::parse(var),
         }
     }
 
@@ -260,6 +268,7 @@ impl BootConfig {
     pub fn validate(&self) -> Result<(), ConfigError> {
         self.role.validate()?;
         self.run_retention.validate()?;
+        self.worker_pools.validate()?;
         self.database_direct.validate()
     }
 
@@ -328,6 +337,7 @@ mod tests {
         assert_eq!(cfg.ops_slack.db_report_target(), None);
         assert!(cfg.airway_ambient_read_prefixes.is_empty());
         assert!(cfg.airway_egress_allow_hosts.is_empty());
+        assert_eq!(cfg.worker_pools, WorkerPoolConfig::default());
         assert_eq!(cfg.validate(), Ok(()));
     }
 

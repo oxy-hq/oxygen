@@ -75,6 +75,24 @@ pub enum DrivePolicy {
     /// select — it is the pass that reaps a dead worker's claim, and it must not
     /// then drive what it freed on a node that defers it.
     Only(&'static [&'static str]),
+    /// [`DrivePolicy::Only`] with an absolute exclusion beside it: drive
+    /// `only` straight away, **never** drive a kind in `never` however long it
+    /// waits, and take every other kind once it has gone unclaimed for
+    /// [`STRANDED_GRACE_SECS`].
+    ///
+    /// The one node that needs both: an `ide` deferring queue work
+    /// (`OXY_IDE_DEFER_QUEUE_WORK`) in a deployment whose airway runs belong to
+    /// a dedicated pool (`OXY_AIRWAY_POOL=dedicated`). The preference keeps its
+    /// fallback for everything else; the isolation has none, because a fallback
+    /// would run a pipeline on the node the pool exists to keep it off. A kind
+    /// in both lists is never driven: the exclusion wins.
+    ///
+    /// As lanes (`internal-docs/airconductor-workloads.md` §1.3): the `only`
+    /// lanes plain, the `never` lanes undeclared, every other lane `@30s`.
+    OnlyExcept {
+        only: &'static [&'static str],
+        never: &'static [&'static str],
+    },
     /// Drive **only** these kinds, and never any other, however long it waits.
     ///
     /// The absolute allow-list, [`DrivePolicy::Except`] turned around. For a
@@ -112,6 +130,7 @@ pub fn may_drive(source_type: Option<&str>, unclaimed_secs: u64, policy: DrivePo
         DrivePolicy::Except(kinds) => !listed(kinds),
         DrivePolicy::Defer(kinds) => !listed(kinds) || waited,
         DrivePolicy::Only(kinds) => listed(kinds) || waited,
+        DrivePolicy::OnlyExcept { only, never } => !listed(never) && (listed(only) || waited),
         DrivePolicy::Exactly(kinds) => listed(kinds),
     }
 }
@@ -186,7 +205,8 @@ pub fn report_fallback_takes<'a>(
 #[cfg(test)]
 mod tests {
     use super::{
-        DrivePolicy, STRANDED_GRACE_SECS, may_drive, partition_drivable, report_fallback_takes,
+        DrivePolicy, STRANDED_GRACE_SECS, drives_on_fallback, may_drive, partition_drivable,
+        report_fallback_takes,
     };
     use agentic_core::airconductor::StuckRun;
 
@@ -257,6 +277,36 @@ mod tests {
             ANCIENT,
             DrivePolicy::Exactly(&[])
         ));
+    }
+
+    /// The allow-list with an absolute exclusion: its own kinds at once, the
+    /// excluded ones never, everything else only after the grace. The
+    /// exclusion wins over the list and over age, which is the whole point:
+    /// a dedicated airway pool must not get a fallback onto this node.
+    #[test]
+    fn an_allow_list_with_an_exclusion_never_takes_the_excluded_kinds() {
+        let p = DrivePolicy::OnlyExcept {
+            only: &["compile", "airway"],
+            never: &["airway", "airway_backfill_range"],
+        };
+        assert!(may_drive(Some("compile"), FRESH, p));
+        for kind in ["airway", "airway_backfill_range"] {
+            for age in [FRESH, AGED, ANCIENT] {
+                assert!(!may_drive(Some(kind), age, p), "{kind} at {age}s");
+            }
+        }
+        for kind in [Some("workflow"), Some("a_kind_added_next_year"), None] {
+            assert!(!may_drive(kind, FRESH, p), "{kind:?} while fresh");
+            assert!(
+                !may_drive(kind, STRANDED_GRACE_SECS - 1, p),
+                "{kind:?} inside the grace"
+            );
+            assert!(may_drive(kind, AGED, p), "{kind:?} after the grace");
+        }
+        // A fallback take is reported for the preference, never for the
+        // exclusion.
+        assert!(drives_on_fallback(Some("workflow"), AGED, p));
+        assert!(!drives_on_fallback(Some("airway"), ANCIENT, p));
     }
 
     /// The deny form of the preference carries the same fallback as the allow

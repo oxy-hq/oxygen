@@ -116,6 +116,13 @@ pub trait DriverHost: Send + Sync {
     /// `agentic_pipeline::recovery::recover_pending_global_runs`).
     async fn drive_pending_runs(&self, args: RecoverArgs<'_>) -> usize;
 
+    /// The stranded-run recovery alone, for one workspace
+    /// (`agentic_pipeline::recovery::recover_stranded_runs`: reaper pre-pass,
+    /// `find_stuck_runs`, the policy before the lease). The airway pool's
+    /// periodic pass (`super::global_loop::stranded_pass`); every other driver
+    /// reaches the same call through [`DriverHost::periodic_tick`].
+    async fn drive_stranded_runs(&self, args: RecoverArgs<'_>) -> usize;
+
     /// Fire the due workspace-health rows
     /// (`agentic_pipeline::scheduler::tick_health_schedules`).
     async fn tick_health_schedules(&self, db: &DatabaseConnection) -> usize;

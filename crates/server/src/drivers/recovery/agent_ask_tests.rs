@@ -9,7 +9,7 @@
 
 use agentic_pipeline::recovery::{STRANDED_GRACE_SECS, may_drive};
 
-use super::super::drive_policy::{IdeDeferral, drive_policy_for};
+use super::super::drive_policy::{IdeDeferral, Pools, drive_policy_for};
 use super::*;
 use oxy_surface_core::pods::role_manifest::Role;
 
@@ -42,7 +42,7 @@ fn drives(role: Role, defer: IdeDeferral, unclaimed_secs: u64) -> bool {
     may_drive(
         Some(ASK_SOURCE_TYPE),
         unclaimed_secs,
-        drive_policy_for(role, defer),
+        drive_policy_for(role, defer, Pools::SHARED),
     )
 }
 

@@ -398,6 +398,12 @@ pub fn spawn_recovery(
     // each re-queues a dead worker's claim and then selects the run it freed,
     // so a gate that skipped either would hand that worker's run to this node.
     let policy = super::drive_policy::drive_policy();
+    // What else it starts: everything, unless it is the airway pool.
+    let pools = super::drive_policy::Pools::current();
+    let duties = super::drive_policy::duties_for(
+        oxy_surface_core::pods::role_manifest::current_process_role(),
+        pools,
+    );
 
     // §12 FU4c latency worker.
     // Drains `queued scope_owned=false` rows at sub-second latency
@@ -407,10 +413,8 @@ pub fn spawn_recovery(
     // right cached `PlatformContext` via the host's context cache; no need for one
     // worker per workspace.
     if inproc_global_worker_enabled() {
-        super::drive_policy::announce(policy);
-        host.announce_reconcile();
-        spawn_airhouse_tenant_sweeper(db.clone(), shutdown.clone());
-        super::run_retention::spawn(db.clone(), shutdown.clone());
+        super::drive_policy::announce(policy, pools);
+        spawn_housekeeping(&db, &shutdown, host.as_ref(), duties);
         spawn_latency_worker(
             db.clone(),
             runtime.clone(),
@@ -500,73 +504,38 @@ pub fn spawn_recovery(
         if !inproc_global_worker_enabled() {
             return;
         }
-        let interval = inproc_global_worker_interval();
-        tracing::info!(
-            target: "recovery",
-            interval_secs = interval.as_secs(),
-            mode = "cloud",
-            "in-process global driver loop enabled (OXY_INPROC_GLOBAL_WORKER)"
-        );
-        // The preview step's run ports, built once for the loop's life.
-        let preview_runs = host.preview_runs();
-        // The queue the every-loop ticks enqueue through (`TickDeps`, ac1f-5):
-        // the durable task queue, which this composition names.
-        let task_queue: std::sync::Arc<
-            dyn agentic_core::task_queue::TaskQueue<sea_orm::DatabaseTransaction>,
-        > = std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue);
-        loop {
-            tokio::select! {
-                _ = shutdown.cancelled() => {
-                    tracing::info!(target: "recovery", "global driver loop: shutdown");
-                    break;
-                }
-                _ = tokio::time::sleep(interval) => {
-                    // Every eligible node drives this tick — no leader election
-                    // needed. The work it fans out is already exactly-once across
-                    // replicas: `tick_schedules` / `tick_monitor_schedules`
-                    // CAS-advance `next_run_at` (only the replica whose UPDATE
-                    // hits one row fires — see agentic-pipeline::scheduler), and
-                    // stranded-run recovery is driver-lease-gated (F1). So N
-                    // concurrent drivers self-dedupe, which is strictly better
-                    // HA than a single leader: instant failover, no lease, no
-                    // SPOF. The only cost is a little redundant polling, which is
-                    // a cheap indexed query.
-                    let n = run_recovery(
-                        &db,
-                        runtime.clone(),
-                        router.clone(),
-                        true, // periodic tick: stranded runs only (never poach a live interactive run)
-                        preagg.clone(),
-                        host.clone(),
-                        policy,
-                    )
-                    .await;
-                    if n > 0 {
-                        tracing::info!(
-                            target: "recovery",
-                            picked_up = n,
-                            "global driver loop: drove scope_owned=false runs"
-                        );
-                    }
-                    // Held workspace-preview runs, and the custom-app runs they ran.
-                    super::preview_tick::run(&db, &preview_runs).await;
-                    // Token hygiene (spent OIDC jtis, long-expired `ci`
-                    // tokens, expiry notices, unused tokens) is
-                    // `oxy-api-identity`'s tick, run with the other surfaces'
-                    // through `SurfaceSeams::global_ticks`.
-                    // The surfaces' every-loop ticks (`GlobalTickSeam`s at
-                    // `TickPass::EveryLoop`), last, on every pass of this loop
-                    // whatever this node claimed: today the weekly custom-app
-                    // usage report (`oxy-api-billing`), written once a week and
-                    // emailed to the staff who want it. Claimed by a unique row
-                    // per week and per address, throttled per process, so every
-                    // driver running it writes and sends once between them.
-                    oxy_surface_core::seams::run_loop_ticks(&db, &task_queue, chrono::Utc::now())
-                        .await;
-                }
-            }
-        }
+        super::global_loop::run(super::global_loop::LoopDeps {
+            db,
+            runtime,
+            router,
+            preagg,
+            host,
+            shutdown,
+            policy,
+            duties,
+        })
+        .await;
     });
+}
+
+/// The background jobs a driving process starts beside its loops, each only
+/// where [`Duties`](super::drive_policy::Duties) says so: none on the airway
+/// pool. The compile reconcile is announced where it runs (the periodic tick).
+fn spawn_housekeeping(
+    db: &DatabaseConnection,
+    shutdown: &tokio_util::sync::CancellationToken,
+    host: &dyn DriverHost,
+    duties: super::drive_policy::Duties,
+) {
+    if duties.periodic_tick {
+        host.announce_reconcile();
+    }
+    if duties.airhouse_tenant_sweeper {
+        spawn_airhouse_tenant_sweeper(db.clone(), shutdown.clone());
+    }
+    if duties.run_retention {
+        super::run_retention::spawn(db.clone(), shutdown.clone());
+    }
 }
 
 /// Pure async recovery entry point — separated from [`spawn_recovery`] so
@@ -1136,22 +1105,42 @@ mod experiment_tick_wiring_tests {
     /// `job::tick` was called inline before it left `oxy-app` — not inside
     /// the pass, whose cloud half ticks only on a node that claimed a
     /// workspace. An ABSENCE again: drop the call and no report is written.
+    /// The loop is `global_loop::run` since the airway pool, which
+    /// `spawn_recovery` spawns; the ticks are gated on `Duties::loop_ticks`,
+    /// false on the airway pool only (`every_other_node_keeps_every_duty`).
     #[test]
     fn the_driver_loop_runs_the_every_loop_ticks() {
         let s = src();
-        let driver_loop = between(
+        let spawner = between(
             s,
             "pub fn spawn_recovery(",
             "pub(super) async fn run_recovery(",
         );
-        let after_pass = driver_loop
-            .split("periodic tick: stranded runs only")
-            .nth(1)
-            .expect("the loop's periodic `run_recovery` call");
         assert!(
-            after_pass.contains("oxy_surface_core::seams::run_loop_ticks(&db,"),
+            spawner.contains("super::global_loop::run(super::global_loop::LoopDeps {"),
+            "`spawn_recovery` must run the global driver loop"
+        );
+        let global_loop = include_str!("global_loop.rs");
+        let driver_loop = between(global_loop, "pub(super) async fn run(", "\n}\n");
+        let after_pass = driver_loop
+            .split("let n = pass(&deps).await;")
+            .nth(1)
+            .expect("the loop's periodic pass");
+        let ticks = after_pass
+            .split("if deps.duties.loop_ticks {")
+            .nth(1)
+            .expect("the every-loop ticks, gated on the loop-ticks duty alone");
+        assert!(
+            ticks.contains(
+                "oxy_surface_core::seams::run_loop_ticks(\n                        &deps.db,"
+            ),
             "the global driver's loop must run the every-loop ticks after its pass \
              (the weekly usage report among them)"
+        );
+        assert!(
+            between(global_loop, "async fn pass(", "\n}\n")
+                .contains("periodic tick: stranded runs only"),
+            "the pass must still be the periodic `run_recovery` call"
         );
         let passes = [
             between(
@@ -1160,6 +1149,8 @@ mod experiment_tick_wiring_tests {
                 "fn spawn_airhouse_tenant_sweeper(",
             ),
             include_str!("../../../../server/src/drivers/periodic/mod.rs"),
+            between(global_loop, "async fn pass(", "\n}\n"),
+            between(global_loop, "pub(super) async fn stranded_pass(", "\n}\n"),
         ];
         for body in passes {
             assert!(
