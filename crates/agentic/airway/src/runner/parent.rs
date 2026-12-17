@@ -55,7 +55,7 @@ pub struct RunnerOutcome {
 }
 
 impl RunnerOutcome {
-    fn failed(error: impl Into<String>, reported_error: bool) -> Self {
+    pub(crate) fn failed(error: impl Into<String>, reported_error: bool) -> Self {
         Self {
             result: Err(error.into()),
             reported_error,

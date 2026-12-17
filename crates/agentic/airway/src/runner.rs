@@ -29,8 +29,10 @@
 //! and installs the engine's own egress policy over the same allowed hosts
 //! before the source is built (`engine::install_tier`).
 //!
-//! **Not dispatched yet.** Nothing in the worker calls this: step 4 starts it
-//! behind the `airway_sandbox` flag. The in-process path is unchanged.
+//! **Dispatched behind `airway_sandbox`** (step 4): where the per-org flag is
+//! on, `AirwayWorker` acquires an isolated environment through the isolation
+//! port and runs `oxy airway-runner` there (`isolated`); off, the in-process
+//! path is unchanged.
 //!
 //! The transport is the process's stdin and stdout, so it works over a pod's
 //! exec stream whether or not the pod has a network. Nothing in the runner
@@ -39,6 +41,7 @@
 mod calls;
 mod child;
 mod engine;
+pub mod isolated;
 #[cfg(test)]
 mod loopback;
 pub mod parent;

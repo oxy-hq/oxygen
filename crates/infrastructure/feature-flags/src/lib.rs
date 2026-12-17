@@ -140,6 +140,16 @@ pub use oxy_shared::feature_flags::FN_READ_PLANE;
 pub use oxy_shared::feature_flags::FN_SANDBOX;
 pub use oxy_shared::feature_flags::ISOLATION_PROBE;
 
+/// Airway runs in an isolated environment, per org
+/// (`internal-docs/2026-12-16-agent-sandbox-workloads-design.md`, step 4):
+/// where this serves `on` for a workspace's org, the airway worker runs that
+/// workspace's pipelines in `oxy airway-runner` inside an environment the
+/// isolation port grants, and a run that cannot get one fails, retryable,
+/// rather than run in the worker's process. Off (the default), runs stay in
+/// process. Read with the workspace's org by `oxy-server`'s airway gate alone,
+/// so the key lives here rather than in `oxy_shared::feature_flags`.
+pub const AIRWAY_SANDBOX: &str = "airway_sandbox";
+
 /// Ask Oxygen in the custom-app shell, per org: where this serves `on`, the
 /// shell-context answer carries `ask_enabled: true`, and `OxyShell` (SDK 2.37.0
 /// on) draws the top bar's Ask Oxygen button, binds ⌘K / Ctrl+K and mounts the

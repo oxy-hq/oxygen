@@ -54,6 +54,22 @@ impl AirwayAdmission {
             environment,
         })
     }
+
+    /// Both policies in the wire spellings [`Self::from_strings`] reads, so an
+    /// `oxy airway-runner` is admitted under exactly this
+    /// (`runner::wire::RunSettings`). The engine's enums have no `Display`.
+    pub fn to_strings(&self) -> (String, String) {
+        let policy = match self.contract_policy {
+            ContractPolicy::Permissive => "permissive",
+            ContractPolicy::RequireDeclared => "require_declared",
+            ContractPolicy::ForbidOpaque => "forbid_opaque",
+        };
+        let environment = match self.environment {
+            Environment::Production => "production",
+            Environment::Sandbox => "sandbox",
+        };
+        (policy.to_string(), environment.to_string())
+    }
 }
 
 #[cfg(test)]
@@ -111,5 +127,27 @@ mod tests {
             msg.contains("sandbox"),
             "must name the valid spellings: {msg}"
         );
+    }
+
+    /// What a runner is sent parses back into the same admission, for every
+    /// pair: a spelling that drifted would admit a sandboxed run under
+    /// another policy than the in-process one.
+    #[test]
+    fn to_strings_round_trips_through_from_strings() {
+        for policy in [
+            ContractPolicy::Permissive,
+            ContractPolicy::RequireDeclared,
+            ContractPolicy::ForbidOpaque,
+        ] {
+            for environment in [Environment::Production, Environment::Sandbox] {
+                let admission = AirwayAdmission {
+                    contract_policy: policy,
+                    environment,
+                };
+                let (p, e) = admission.to_strings();
+                let back = AirwayAdmission::from_strings(Some(&p), Some(&e)).expect("parses");
+                assert_eq!(back, admission, "{p} / {e}");
+            }
+        }
     }
 }

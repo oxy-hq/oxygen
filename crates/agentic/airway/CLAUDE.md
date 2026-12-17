@@ -111,13 +111,22 @@ Migrator: `AirwayMigrator`, tracking table `seaql_migrations_airway`.
 - **One composition, two places to run it.** `compose::run_engine` builds the
   connector, destination, admission, event bridge and pipeline for both the
   in-process `AirwayWorker` and `oxy airway-runner` (`runner`, the sandbox
-  design's step 3, not dispatched yet). A change to how a run is composed goes
+  design's step 3; dispatched by the worker in an isolated environment where the
+  per-org `airway_sandbox` flag is on, `runner::isolated`, step 4). A change to how a run is composed goes
   there, never into one of the two callers. The runner's state store, DSN and
   events are frames its parent answers (`runner::parent::serve`); a new engine
   input the worker supplies needs a `WireCall` (or a `RunSettings` field), and a
   source kind that needs a host port without one is refused in
   `runner/child.rs` (`quickbooks` today). The frame codec mirrors the function
   sandbox's `wire.rs` by hand: keep the header in step.
+- **An isolated run never falls back to the worker's process.** With the flag on,
+  a claim that fails, a gate that cannot read the workspace, or a QuickBooks
+  source fails the run; `runner::isolated` never calls the in-process path. Where
+  a run goes is asked through the driven port `ports::IsolatedRunGate`
+  (`oxy-server`'s `airway_isolation`), installed at boot with the isolation port
+  (`runner::isolated::install`); this crate names no flag vocabulary and no
+  backend. A new process-local input the engine reads goes in `RunSettings`
+  (`isolated::process_settings`), or the sandboxed run silently lacks it.
 
 ## Testing
 

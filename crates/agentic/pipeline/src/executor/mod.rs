@@ -727,8 +727,13 @@ impl PipelineTaskExecutor {
         // prefix such as `/data/ubereats`) is decided once `base_path_var` has
         // resolved, by the worker's `agentic_airway::ambient_read` admission.
         self.fill_upload_zone(&mut spec, pipeline_ref)?;
+        // What resolution adds is this run's secrets, which a runner in an
+        // isolated environment (`airway_sandbox`) scrubs from what it sends back.
+        let unresolved = spec_json(&spec);
         self.resolve_airway_source_secrets(&mut spec).await?;
         let airhouse_db = self.resolve_airway_destination(&mut spec).await?;
+        let secrets =
+            agentic_airway::runner::isolated::resolved_secrets(&unresolved, &spec_json(&spec));
 
         let mut worker = airway_worker(
             &self.platform,
@@ -736,7 +741,8 @@ impl PipelineTaskExecutor {
             qb_tokens,
             admission,
             self.lake_writes.clone(),
-        );
+        )
+        .with_run_secrets(secrets);
         // Airhouse destinations hold/cycle one pgwire connection for the whole
         // load; attach a provider so each (re)connect re-mints a fresh
         // (non-expired) ephemeral credential instead of reusing the static DSN.
@@ -1416,6 +1422,12 @@ impl agentic_airway::RefreshTokenSink for PlatformRefreshTokenSink {
             .persist_secret(&self.var_name, refresh_token)
             .await
     }
+}
+
+/// The spec as JSON, to compare before and after secret resolution. A spec
+/// that cannot serialize compares as `null`, so it yields no secrets.
+fn spec_json(spec: &agentic_airway::AirwayPipelineSpec) -> serde_json::Value {
+    serde_json::to_value(spec).unwrap_or_default()
 }
 
 /// Treat a resolved-but-empty secret as unset.

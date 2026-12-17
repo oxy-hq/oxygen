@@ -36,6 +36,9 @@ pub(crate) fn init() -> Result<Arc<BootConfig>, String> {
     // cannot use refuses the boot rather than leaving isolated work nowhere to
     // run.
     crate::isolation_port::install(&config.isolation)?;
+    // Airway runs for an org with `airway_sandbox` on go through that port
+    // (`airway_isolation`); with the flag off they stay in the worker.
+    crate::airway_isolation::install(crate::isolation_port::port());
     Ok(config)
 }
 

@@ -223,8 +223,9 @@ fn parse_prefix(raw: &str) -> Result<Location, String> {
     }
 }
 
-/// The extra prefixes [`install_extra_prefixes`] stored for this process.
-static EXTRA: OnceLock<Vec<Location>> = OnceLock::new();
+/// The extra prefixes [`install_extra_prefixes`] stored for this process: as
+/// the operator wrote them, and parsed.
+static EXTRA: OnceLock<(Vec<String>, Vec<Location>)> = OnceLock::new();
 
 /// Install the operator's [`PREFIXES_VAR`] for this process. Called once at
 /// boot by `oxy-server`, on every role, before any run; a process that never
@@ -237,11 +238,27 @@ pub fn install_extra_prefixes(prefixes: &[String]) -> Result<bool, String> {
         .filter(|p| !p.trim().is_empty())
         .map(|p| parse_prefix(p).map_err(|why| format!("{PREFIXES_VAR} entry `{p}`: {why}")))
         .collect::<Result<Vec<_>, _>>()?;
-    Ok(EXTRA.set(parsed).is_ok())
+    let raw = prefixes
+        .iter()
+        .filter(|p| !p.trim().is_empty())
+        .cloned()
+        .collect();
+    Ok(EXTRA.set((raw, parsed)).is_ok())
 }
 
 fn installed_extras() -> &'static [Location] {
-    EXTRA.get().map(Vec::as_slice).unwrap_or(&[])
+    EXTRA
+        .get()
+        .map(|(_, parsed)| parsed.as_slice())
+        .unwrap_or(&[])
+}
+
+/// The installed prefixes as the operator wrote them, for the `RunSettings`
+/// an `oxy airway-runner` is started with (`crate::runner`): the runner has no
+/// environment, so the parent hands it the prefixes it installed, and the
+/// runner parses them as this process did. Empty when none were installed.
+pub fn installed_prefixes() -> Vec<String> {
+    EXTRA.get().map(|(raw, _)| raw.clone()).unwrap_or_default()
 }
 
 /// What one run may read with ambient credentials. [`Default`] admits nothing.

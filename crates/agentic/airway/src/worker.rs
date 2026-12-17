@@ -70,6 +70,13 @@ pub struct AirwayWorker {
     /// is: a worker built without it would leave every function result over
     /// those tables stale until the next lake sweep.
     lake_writes: Arc<dyn LakeWriteObserver>,
+    /// Where a run of an org with `airway_sandbox` on executes
+    /// (`crate::runner::isolated`): this process's installed port and gate.
+    /// `None` (nothing installed) runs every run in process.
+    isolated: Option<crate::runner::isolated::IsolatedRuns>,
+    /// This run's resolved secrets, which an isolated runner scrubs from what
+    /// it sends back ([`Self::with_run_secrets`]).
+    secrets: crate::runner::wire::Secrets,
 }
 
 impl AirwayWorker {
@@ -91,7 +98,27 @@ impl AirwayWorker {
             credential_provider: None,
             admission,
             lake_writes,
+            isolated: crate::runner::isolated::installed(),
+            secrets: crate::runner::wire::Secrets::default(),
         }
+    }
+
+    /// The values the executor resolved into the spec from the secret store,
+    /// by name: an isolated run's runner scrubs them from every event, log and
+    /// error it sends back. Unused in process.
+    pub fn with_run_secrets(mut self, secrets: crate::runner::wire::Secrets) -> Self {
+        self.secrets = secrets;
+        self
+    }
+
+    /// Place this worker's runs with `isolated` rather than the installed one.
+    #[cfg(test)]
+    pub(crate) fn with_isolated_runs(
+        mut self,
+        isolated: Option<crate::runner::isolated::IsolatedRuns>,
+    ) -> Self {
+        self.isolated = isolated;
+        self
     }
 
     /// Construct a worker that hands `sink` to the source factory so a
@@ -261,6 +288,8 @@ async fn drive(
         credential_provider,
         admission,
         lake_writes,
+        isolated,
+        secrets,
     } = worker;
     let pipeline_name = spec.name.clone();
     // Set by the event forwarder once the engine emits its own
@@ -272,19 +301,45 @@ async fn drive(
     let saw_error = Arc::new(AtomicBool::new(false));
     let db_for_extension = db.clone();
     let lake = crate::read_plane::LakeTarget::of_spec(&spec);
-    let result = run_pipeline(
-        spec,
-        resume_run_id,
-        workspace_id,
-        db,
-        tokens,
-        credential_provider,
-        admission,
-        event_tx.clone(),
-        cancel,
-        saw_error.clone(),
-    )
-    .await;
+    // `airway_sandbox` on for the org: the runner in an isolated environment,
+    // and never this process instead (`crate::runner::isolated`).
+    use crate::runner::isolated::{self, Placement};
+    let result = match isolated::placement(isolated.as_ref(), &db, workspace_id).await {
+        Placement::InProcess => {
+            run_pipeline(
+                spec,
+                resume_run_id,
+                workspace_id,
+                db,
+                tokens,
+                credential_provider,
+                admission,
+                event_tx.clone(),
+                cancel,
+                saw_error.clone(),
+            )
+            .await
+        }
+        Placement::Isolated { isolation, org } => {
+            let state_store = state_store_for(db.clone(), resume_run_id, workspace_id, &spec.name);
+            let pipeline = isolated::IsolatedPipeline {
+                spec,
+                run_id: run_id.clone(),
+                workspace_id,
+                org,
+                db,
+                state_store,
+                credential_provider,
+                admission,
+                secrets,
+                events: event_tx.clone(),
+                cancel,
+                saw_error: saw_error.clone(),
+            };
+            isolated::run_pipeline(isolation.as_ref(), pipeline).await
+        }
+        Placement::Unknown(why) => Err(AirwayError::Other(why)),
+    };
     // What the run wrote reaches every process's result cache once the load
     // committed; a failed run announces what it may have written.
     crate::read_plane::announce(lake_writes.as_ref(), workspace_id, lake, &result).await;
@@ -392,18 +447,7 @@ async fn run_pipeline(
     // run after the first.
     crate::deployment_config::install_once(db.as_ref()).await?;
 
-    let state_store: Arc<dyn StateStore> = match resume_run_id {
-        // Resumable backfill: run-scoped store — cursor → `resume_state` keyed by
-        // run_id, schema + audit delegated to the pipeline-global row, live
-        // cursor never touched.
-        Some(run_id) => Arc::new(AirwayRunScopedStateStore::new(
-            db,
-            run_id,
-            workspace_id,
-            spec.name.clone(),
-        )),
-        None => Arc::new(AirwayPgStateStore::new(db, workspace_id, spec.name.clone())),
-    };
+    let state_store = state_store_for(db, resume_run_id, workspace_id, &spec.name);
     let inputs = crate::compose::EngineInputs {
         access: crate::SourceAccess::for_workspace(workspace_id),
         tokens,
@@ -420,6 +464,32 @@ async fn run_pipeline(
         declared_contracts,
     })
     .await
+}
+
+/// The run's state store, in process or answering an isolated runner's
+/// frames.
+fn state_store_for(
+    db: Arc<DatabaseConnection>,
+    resume_run_id: Option<String>,
+    workspace_id: Uuid,
+    pipeline: &str,
+) -> Arc<dyn StateStore> {
+    match resume_run_id {
+        // Resumable backfill: run-scoped store — cursor → `resume_state` keyed by
+        // run_id, schema + audit delegated to the pipeline-global row, live
+        // cursor never touched.
+        Some(run_id) => Arc::new(AirwayRunScopedStateStore::new(
+            db,
+            run_id,
+            workspace_id,
+            pipeline.to_string(),
+        )),
+        None => Arc::new(AirwayPgStateStore::new(
+            db,
+            workspace_id,
+            pipeline.to_string(),
+        )),
+    }
 }
 
 /// Subscriber on airway's `EventBus` that forwards every

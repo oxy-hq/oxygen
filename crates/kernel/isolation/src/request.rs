@@ -22,7 +22,7 @@ pub struct Profile(String);
 impl Profile {
     /// The isolation probe: a shell and coreutils, no network.
     pub const PROBE: &'static str = "probe";
-    /// One Airway run (not built).
+    /// One Airway run (`agentic_airway::runner::isolated`, behind `airway_sandbox`).
     pub const AIRWAY: &'static str = "airway";
     /// One decision run (not built).
     pub const DECISION: &'static str = "decision";

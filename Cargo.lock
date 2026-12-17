@@ -212,6 +212,7 @@ dependencies = [
  "chrono",
  "oxy-config",
  "oxy-http",
+ "oxy-isolation",
  "oxy-migration-tolerance",
  "oxy-test-utils",
  "proptest",

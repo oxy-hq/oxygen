@@ -392,8 +392,17 @@ fn parse_list(entries: &[String]) -> Result<Vec<Allowed>, String> {
         .collect()
 }
 
-/// The list [`install_allowed_hosts`] stored for this process.
-static INSTALLED: OnceLock<Vec<Allowed>> = OnceLock::new();
+/// The list [`install_allowed_hosts`] stored for this process: the entries as
+/// the operator wrote them, and parsed.
+static INSTALLED: OnceLock<Installed> = OnceLock::new();
+
+#[derive(Default)]
+struct Installed {
+    /// The non-blank entries, as written: what an `oxy airway-runner` is sent
+    /// ([`installed_allow_hosts`]), so it parses exactly what this process did.
+    raw: Vec<String>,
+    parsed: Vec<Allowed>,
+}
 
 /// Install the operator's [`ALLOW_HOSTS_VAR`] for this process. Called once at
 /// boot by `oxy-server`, on every role, before any run; a process that never
@@ -401,7 +410,22 @@ static INSTALLED: OnceLock<Vec<Allowed>> = OnceLock::new();
 /// whether this was it. An entry that cannot be used is an error naming it, so
 /// the boot refuses rather than silently allowing less (or more).
 pub fn install_allowed_hosts(entries: &[String]) -> Result<bool, String> {
-    Ok(INSTALLED.set(parse_list(entries)?).is_ok())
+    let parsed = parse_list(entries)?;
+    let raw = entries
+        .iter()
+        .filter(|e| !e.trim().is_empty())
+        .cloned()
+        .collect();
+    Ok(INSTALLED.set(Installed { raw, parsed }).is_ok())
+}
+
+/// The installed list as the operator wrote it, for the `RunSettings` an
+/// `oxy airway-runner` is started with (`crate::runner`): the runner has no
+/// environment, so the parent hands it the entries it installed. Reading it
+/// seals the list, as [`engine_allow_hosts`] does, so what a runner is sent
+/// is what this process enforces.
+pub fn installed_allow_hosts() -> Vec<String> {
+    INSTALLED.get_or_init(Installed::default).raw.clone()
 }
 
 /// The installed list in the Airway engine's form, for the deployment egress
@@ -415,7 +439,8 @@ pub fn install_allowed_hosts(entries: &[String]) -> Result<bool, String> {
 /// diverged after boot; it is raised, never dropped.
 pub fn engine_allow_hosts() -> Result<Vec<AllowHost>, String> {
     INSTALLED
-        .get_or_init(Vec::new)
+        .get_or_init(Installed::default)
+        .parsed
         .iter()
         .map(|allowed| {
             allowed
@@ -481,7 +506,10 @@ impl EgressScope {
     /// system resolver.
     pub fn for_server() -> Self {
         Self {
-            allowed: INSTALLED.get().cloned().unwrap_or_default(),
+            allowed: INSTALLED
+                .get()
+                .map(|installed| installed.parsed.clone())
+                .unwrap_or_default(),
             resolver: Arc::new(SystemResolver),
         }
     }

@@ -23,6 +23,7 @@ mod admission;
 // custom-app and experiment suites).
 pub mod admin;
 pub mod agentic_surface;
+mod airway_isolation;
 mod app_platform;
 pub mod app_state;
 pub mod auth_provider_check;
