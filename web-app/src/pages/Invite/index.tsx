@@ -11,9 +11,7 @@ import type { InviteStatus } from "./types";
 import { useAcceptInviteFlow } from "./useAcceptInviteFlow";
 
 type InviteState =
-  | { kind: "pending" }
-  | { kind: "error"; status: InviteStatus }
-  | { kind: "success"; slug: string };
+  { kind: "pending" } | { kind: "error"; status: InviteStatus } | { kind: "success"; slug: string };
 
 export default function InvitePage() {
   const { token } = useParams<{ token: string }>();

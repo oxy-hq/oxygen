@@ -13,8 +13,7 @@ export const REACH_END_PX = 320;
 
 /** What a column draws, in order: its rows, with a heading before each new group. */
 export type ColumnItem =
-  | { kind: "heading"; key: string; label: string }
-  | { kind: "row"; key: string; index: number };
+  { kind: "heading"; key: string; label: string } | { kind: "row"; key: string; index: number };
 
 export function columnItems(rows: readonly { id: string; group?: string }[]): ColumnItem[] {
   const items: ColumnItem[] = [];

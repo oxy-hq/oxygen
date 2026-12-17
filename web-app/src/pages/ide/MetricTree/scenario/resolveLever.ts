@@ -9,8 +9,7 @@ export interface LeverInput {
 export type LeverError = "not_a_number" | "no_baseline" | "zero_baseline" | "no_change";
 
 export type ResolvedLever =
-  | { nodeId: string; delta: number }
-  | { nodeId: string; error: LeverError };
+  { nodeId: string; delta: number } | { nodeId: string; error: LeverError };
 
 /**
  * Turn what the analyst typed into a delta the engine can propagate.

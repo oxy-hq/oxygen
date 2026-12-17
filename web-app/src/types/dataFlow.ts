@@ -6,24 +6,14 @@
  */
 
 export type DataFlowNodeType =
-  | "source"
-  | "pipeline"
-  | "store"
-  | "schema"
-  | "table"
-  | "app"
-  | "function";
+  "source" | "pipeline" | "store" | "schema" | "table" | "app" | "function";
 
 /** Which way the data moves along an edge, and who moves it. */
 export type DataFlowEdgeKind = "reads" | "writes" | "triggers" | "ships" | "calls" | "publishes";
 
 /** Why the platform would refuse what an edge declares. */
 export type DataFlowEdgeProblem =
-  | "app_not_found"
-  | "function_not_found"
-  | "not_callable"
-  | "not_in_catalog"
-  | "never_published";
+  "app_not_found" | "function_not_found" | "not_callable" | "not_in_catalog" | "never_published";
 
 export type DataFlowLevel = "schema" | "table";
 
@@ -36,13 +26,7 @@ export type DataFlowLevel = "schema" | "table";
  * `waiting`, `idle`.
  */
 export type DataFlowSyncState =
-  | "notLive"
-  | "off"
-  | "held"
-  | "failing"
-  | "stale"
-  | "waiting"
-  | "idle";
+  "notLive" | "off" | "held" | "failing" | "stale" | "waiting" | "idle";
 
 /** A hold on what a `ships` edge carries; `table` is null for the writer's whole stream. */
 export interface DataFlowSyncHold {

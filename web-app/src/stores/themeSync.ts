@@ -51,9 +51,7 @@ export function localChoice(storage: ReadableStorage | null): ThemeMode | null {
 
 /** What one read of the server's copy leads to. */
 export type SyncStep =
-  | { kind: "adopt"; mode: ThemeMode }
-  | { kind: "upload"; mode: ThemeMode }
-  | { kind: "none" };
+  { kind: "adopt"; mode: ThemeMode } | { kind: "upload"; mode: ThemeMode } | { kind: "none" };
 
 /**
  * Pure: the server's mode wins when it has one. When it has none, this

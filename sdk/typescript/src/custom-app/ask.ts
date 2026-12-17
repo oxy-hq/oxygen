@@ -25,12 +25,7 @@ export const MAX_ASK_WAIT_SECONDS = 45;
  * question — answer it with a new ask on the same `threadId`.
  */
 export type AskStatus =
-  | "done"
-  | "failed"
-  | "timed_out"
-  | "cancelled"
-  | "awaiting_input"
-  | "running";
+  "done" | "failed" | "timed_out" | "cancelled" | "awaiting_input" | "running";
 
 export interface AskResult {
   runId: string;

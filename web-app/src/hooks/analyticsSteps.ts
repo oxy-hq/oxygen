@@ -74,12 +74,7 @@ export type BuilderDelegationItem = {
 };
 
 export type TraceItem =
-  | ThinkingItem
-  | ArtifactItem
-  | SqlItem
-  | TextItem
-  | AutomationItem
-  | BuilderDelegationItem;
+  ThinkingItem | ArtifactItem | SqlItem | TextItem | AutomationItem | BuilderDelegationItem;
 
 export type SelectableItem = ArtifactItem | SqlItem | AutomationItem | BuilderDelegationItem;
 

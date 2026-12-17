@@ -81,13 +81,7 @@ export interface EltTableNode {
 }
 
 export type EltTableStatus =
-  | "loaded"
-  | "failed"
-  | "loading"
-  | "normalizing"
-  | "extracting"
-  | "extracted"
-  | "pending";
+  "loaded" | "failed" | "loading" | "normalizing" | "extracting" | "extracted" | "pending";
 
 export interface PhaseSpan {
   /** Where this phase started: wall-clock ms when the events carry `created_at`,

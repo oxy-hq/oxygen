@@ -12,8 +12,7 @@ export type DurationValue = (typeof DURATION_VALUES)[number];
 
 /** Either a rolling preset window or an absolute range (epoch seconds). */
 export type TimeRange =
-  | { kind: "preset"; value: DurationValue }
-  | { kind: "custom"; from: number; to: number };
+  { kind: "preset"; value: DurationValue } | { kind: "custom"; from: number; to: number };
 
 /** UI status → the `status_code` value the backend filters on (undefined = no filter). */
 export function statusFilterToApi(status: StatusFilter): string | undefined {

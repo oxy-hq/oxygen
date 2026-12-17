@@ -98,10 +98,15 @@ Migrator: `AirwayMigrator`, tracking table `seaql_migrations_airway`.
   the engine's own parsers (`tokio_postgres::Config`, `SftpLocation`, the
   NetSuite URL builders); a kind with no arm there is refused at admission, and
   `every_factory_kind_has_an_egress_decision` fails when the factory gains one.
-  A new kind gets an arm, an explicit empty list if it names no host. Not
-  closed here: the engine resolves again at connect time and follows redirects
-  with its own clients, so DNS rebinding, redirects and response-supplied URLs
-  remain until the engine takes a resolver and a redirect policy.
+  A new kind gets an arm, an explicit empty list if it names no host. The
+  engine enforces the same list again at connect time:
+  `deployment_config::install_once` installs airway's egress policy
+  (`deployment_global`: `GlobalConfig::egress`, public-only, the list converted
+  by `egress::engine_allow_hosts`), which closes DNS rebinding, redirects and
+  response-supplied URLs. Keep the two in step: admission must never admit what
+  the engine then refuses (`admission_and_the_engine_agree_on_the_same_list`),
+  and when bumping airway, re-read `airway::egress`'s roster of what it does not
+  reach (`egress.rs`, "What neither closes").
 
 ## Testing
 

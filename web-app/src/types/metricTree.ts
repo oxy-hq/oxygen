@@ -551,8 +551,7 @@ export interface OpportunityResult {
 /** Mirrors `airlayer::engine::metric_tree_ops::CandidateKind` — externally
  *  tagged (no serde attrs): the variant name is the sole object key. */
 export type CandidateKind =
-  | { Component: { measure: string } }
-  | { Dimension: { dimension: string; value: string } };
+  { Component: { measure: string } } | { Dimension: { dimension: string; value: string } };
 
 /** Mirrors `airlayer::engine::metric_tree_ops::StopReason` — a unit-variant
  *  enum, so serde emits it as a bare string. */

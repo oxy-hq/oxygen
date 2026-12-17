@@ -158,11 +158,20 @@ fn the_column_roster_is_exactly_what_the_lookup_answers() {
     );
 
     let declined: Vec<&String> = asked.iter().filter(|k| full.lookup(k).is_none()).collect();
+    // The two policy-tier keys, and the two egress keys: the egress policy is
+    // set on the struct by `deployment_global`, from the server setting, not
+    // from a row column.
     assert_eq!(
         declined,
-        vec!["contract_policy", "environment"],
-        "the operational tier must decline exactly the two policy-tier keys — a new \
-         declined key is a setting airway offers and this table silently drops"
+        vec![
+            "contract_policy",
+            global::EGRESS_ALLOW_HOSTS,
+            global::EGRESS_PUBLIC_ONLY,
+            "environment"
+        ],
+        "the operational tier must decline exactly the two policy-tier keys and the two \
+         egress keys — a new declined key is a setting airway offers and this table \
+         silently drops"
     );
 }
 
@@ -398,11 +407,73 @@ fn installed_values_report_what_this_process_installed() {
         "nothing may have installed before this test — see the doc comment"
     );
     let values = fully_configured();
-    global::install(values.to_global().expect("valid")).expect("first install in this process");
+    let config = deployment_global(&values, Vec::new()).expect("valid");
+    global::install(config).expect("first install in this process");
 
     assert_eq!(
         installed_values(),
         Some(values),
-        "the installed tier must read back as the values that were installed"
+        "the installed tier must read back as the values that were installed — the egress \
+         policy is not a row setting, so it must not show up as one"
     );
+    assert!(
+        airway::egress::installed_policy().is_some(),
+        "the engine must see the egress policy oxy installed"
+    );
+}
+
+/// The config oxy installs turns the engine's egress policy on, public-only,
+/// with the allow-list it is given, and leaves every row setting as the row
+/// alone would have it.
+#[test]
+fn the_installed_config_turns_the_egress_policy_on() {
+    let allow = vec![
+        AllowHost::parse("10.20.0.0/16").unwrap(),
+        AllowHost::parse("db.example.com:5432").unwrap(),
+    ];
+    for values in [DeploymentValues::default(), fully_configured()] {
+        let config = deployment_global(&values, allow.clone()).expect("valid");
+        assert_eq!(
+            config.egress,
+            Some(EgressPolicy {
+                public_only: true,
+                allow_hosts: allow.clone(),
+            })
+        );
+        assert_eq!(
+            DeploymentValues::from_global(&config),
+            values.effective().unwrap()
+        );
+        let policy = config.egress.as_ref().unwrap();
+        policy
+            .check_host("10.20.3.4", Some(80))
+            .expect("in the listed range");
+        policy
+            .check_host("db.example.com", Some(5432))
+            .expect("listed name and port");
+        assert!(policy.check_host("10.21.0.1", Some(80)).is_err());
+        assert!(policy.check_host("169.254.169.254", Some(80)).is_err());
+    }
+}
+
+/// What `install_once` installs carries the list `oxy-server` installed at
+/// boot, converted to the engine's spelling. Touches the process-wide list,
+/// so (like the test above) it relies on nextest's process per test.
+#[test]
+fn the_process_config_carries_the_boot_allow_list() {
+    crate::egress::install_allowed_hosts(&["10.20.0.0/16".into(), "[fd00::1]:5432".into()])
+        .expect("usable entries");
+    let config = process_global(&DeploymentValues::default()).expect("valid");
+    let policy = config.egress.expect("policy on");
+    assert!(policy.public_only);
+    let listed: Vec<String> = policy.allow_hosts.iter().map(ToString::to_string).collect();
+    assert_eq!(listed, ["10.20.0.0/16", "[fd00::1]:5432"]);
+}
+
+/// With no list installed (a process with no boot seam), the policy is still
+/// on: public-only with no exceptions, as oxy's own admission is.
+#[test]
+fn the_process_config_is_public_only_without_a_boot_list() {
+    let config = process_global(&DeploymentValues::default()).expect("valid");
+    assert_eq!(config.egress, Some(EgressPolicy::public_only(Vec::new())));
 }

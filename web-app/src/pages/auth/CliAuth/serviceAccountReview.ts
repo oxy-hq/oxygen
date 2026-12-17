@@ -11,8 +11,7 @@ import type { ServiceAccountAsk } from "./cliAuthRequest";
  * is the server's to say, and the page shows its answer (`useServiceAccountPreview`).
  */
 export type ServiceAccountMint =
-  | { mint: CliServiceAccountMintRequest }
-  | { problem: string; command: string };
+  { mint: CliServiceAccountMintRequest } | { problem: string; command: string };
 
 const ROLES: CliServiceAccountRole[] = ["member", "admin"];
 

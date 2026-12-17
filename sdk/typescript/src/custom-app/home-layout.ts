@@ -67,9 +67,7 @@ export interface HomeLayoutInsightsSection {
  * times as there are groups; a kind left out is not drawn.
  */
 export type HomeLayoutSection =
-  | HomeLayoutWidgetsSection
-  | HomeLayoutAppsSection
-  | HomeLayoutInsightsSection;
+  HomeLayoutWidgetsSection | HomeLayoutAppsSection | HomeLayoutInsightsSection;
 
 /** The layout document. */
 export interface HomeLayout {

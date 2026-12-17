@@ -494,22 +494,22 @@ body.is-acting [data-slot="sidebar-wrapper"] {
 
   @layer base {
     :is(
-        input:not(
-          [type="checkbox"],
-          [type="radio"],
-          [type="range"],
-          [type="color"],
-          [type="file"],
-          [type="button"],
-          [type="submit"],
-          [type="reset"],
-          [type="image"],
-          [type="hidden"]
-        ),
-        select,
-        textarea,
-        [data-slot="highlight-overlay"]
-      ) {
+      input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="color"],
+        [type="file"],
+        [type="button"],
+        [type="submit"],
+        [type="reset"],
+        [type="image"],
+        [type="hidden"]
+      ),
+      select,
+      textarea,
+      [data-slot="highlight-overlay"]
+    ) {
       font-size: max(1em, 16px);
     }
   }

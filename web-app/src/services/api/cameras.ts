@@ -31,11 +31,7 @@ export type Site = {
  *   - `ambiguous_name`→ camera_name + error
  */
 type BulkRewriteOutcome =
-  | "rewritten"
-  | "no_match"
-  | "parse_error"
-  | "invalid_url"
-  | "ambiguous_name";
+  "rewritten" | "no_match" | "parse_error" | "invalid_url" | "ambiguous_name";
 
 export type BulkRewriteItem = {
   line: string;

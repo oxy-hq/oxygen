@@ -366,8 +366,7 @@ function check(
  * invalid JSON may not, since there is nothing to send.
  */
 export type RunInputCheck =
-  | { ok: true; input: unknown }
-  | { ok: false; errors: SchemaError[]; bySchema: boolean };
+  { ok: true; input: unknown } | { ok: false; errors: SchemaError[]; bySchema: boolean };
 
 /**
  * The params box, parsed and checked against the input schema.

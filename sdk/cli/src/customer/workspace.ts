@@ -61,9 +61,7 @@ const SKIP_DIRS = new Set([
 
 /** The three outcomes of reading `.oxyc.json`. */
 type Override =
-  | { kind: "none" }
-  | { kind: "workspace"; path: string }
-  | { kind: "invalid"; why: string };
+  { kind: "none" } | { kind: "workspace"; path: string } | { kind: "invalid"; why: string };
 
 /**
  * The workspace this repo declares for itself.

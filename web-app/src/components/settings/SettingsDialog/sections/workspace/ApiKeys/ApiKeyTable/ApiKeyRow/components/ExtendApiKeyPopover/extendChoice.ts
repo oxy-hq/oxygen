@@ -3,9 +3,7 @@ import type { ExtendApiKeyRequest } from "@/types/apiKey";
 
 /** What the person picked in the Extend popover. */
 export type ExtendChoice =
-  | { kind: "days"; days: number }
-  | { kind: "date"; date?: Date }
-  | { kind: "never" };
+  { kind: "days"; days: number } | { kind: "date"; date?: Date } | { kind: "never" };
 
 /** The relative options, in the order shown. "1 year" is 365 days, as the server counts it. */
 export const EXTEND_PRESETS = [

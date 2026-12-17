@@ -11,13 +11,7 @@ import type { Page } from "@playwright/test";
  * covered; they are no longer the centre.
  */
 export type FlowTarget =
-  | "custom-app"
-  | "pipeline"
-  | "chat"
-  | "ide"
-  | "threads"
-  | "onboarding"
-  | "any";
+  "custom-app" | "pipeline" | "chat" | "ide" | "threads" | "onboarding" | "any";
 
 /**
  * Which oxy backend mode the flow exercises.

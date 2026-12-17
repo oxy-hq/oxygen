@@ -7,13 +7,7 @@
  *  Jobs list like any other schedule, so the type has to admit them. See
  *  `SYSTEM_MANAGED_TARGET_KINDS` for what the UI does differently with them. */
 export type ScheduleTargetKind =
-  | "workflow"
-  | "airway"
-  | "agent"
-  | "monitor_scan"
-  | "health_eval"
-  | "preagg_cycle"
-  | "function";
+  "workflow" | "airway" | "agent" | "monitor_scan" | "health_eval" | "preagg_cycle" | "function";
 
 export interface Schedule {
   id: string;

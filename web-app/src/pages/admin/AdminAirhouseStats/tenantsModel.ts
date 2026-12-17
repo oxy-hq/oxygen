@@ -14,15 +14,7 @@ export function parseSort(value: string | null): SortKey | null {
 }
 
 export type TenantColumnId =
-  | "tenant"
-  | "attention"
-  | "stored"
-  | "waiting"
-  | "merge"
-  | "queries"
-  | "failed"
-  | "p95"
-  | "writes";
+  "tenant" | "attention" | "stored" | "waiting" | "merge" | "queries" | "failed" | "p95" | "writes";
 
 export interface TenantColumn {
   id: TenantColumnId;

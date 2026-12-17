@@ -68,6 +68,12 @@
 //! | any connector site added later inside an oxy-app process | yes, by construction | only if it extracts |
 //! | a process with no database (`oxy run`, which falls back to no-op storage) | no, and correctly: there is no row to read, so airway's own compiled-in settings stay in force | n/a |
 //!
+//! **The install also turns on airway's deployment egress policy**
+//! ([`deployment_global`]): public-only, with `OXY_AIRWAY_EGRESS_ALLOW_HOSTS`
+//! as its exceptions, so the engine enforces at connect time the list oxy's
+//! admission ([`crate::egress`]) checks up front. It is not a row setting, so
+//! the drift comparison below does not carry it.
+//!
 //! One place the floor deliberately does **not** show up: [`crate::contract`]'s
 //! `ResourceContract`, the per-resource projection the run UI renders. That
 //! reports the *declared* contract — a vendor claim — and the floor is a
@@ -105,6 +111,7 @@
 use std::time::Duration;
 
 use airway::config::global::{self, GlobalConfig};
+use airway::egress::{AllowHost, EgressPolicy};
 use sea_orm::{ConnectionTrait, DatabaseConnection, Statement};
 use serde::{Deserialize, Serialize};
 use tokio::sync::OnceCell;
@@ -218,7 +225,8 @@ impl DeploymentValues {
     /// keys stay out: [`GlobalConfig::from_lookup`] asks for `environment` and
     /// `contract_policy` too, and answering them here would install a
     /// process-wide policy that outranks nothing visibly and confuses the
-    /// per-run one.
+    /// per-run one. The two egress keys stay out too: the egress policy is
+    /// not a row setting, and [`deployment_global`] sets it on the struct.
     fn lookup(&self, key: &str) -> Option<String> {
         match key {
             global::TIMEOUT_SECS => self.timeout_secs.map(|v| v.to_string()),
@@ -384,6 +392,42 @@ pub fn installed_values() -> Option<DeploymentValues> {
     global::installed().map(DeploymentValues::from_global)
 }
 
+/// The [`GlobalConfig`] this process installs: the row's settings, with the
+/// engine's deployment egress policy **on**, public-only, excepting
+/// `allow_hosts` (the converted `OXY_AIRWAY_EGRESS_ALLOW_HOSTS`, from
+/// [`crate::egress::engine_allow_hosts`]).
+///
+/// The policy is not a row column and not operator-optional: oxy's own
+/// admission ([`crate::egress`]) already refuses every non-public host not on
+/// that list, so the engine's connect-time checks (resolver, redirect hops,
+/// Postgres `hostaddr`, SFTP) enforce the same rule where admission cannot
+/// see. That is also why [`DeploymentValues`], [`DeploymentValues::from_global`]
+/// and [`drift`] do not carry it: they compare the row with what was
+/// installed, and the row has nothing to say about it.
+///
+/// Validated by airway (which refuses an allow-list without `public_only`), so
+/// a value this returns is one `global::install` accepts.
+pub fn deployment_global(
+    values: &DeploymentValues,
+    allow_hosts: Vec<AllowHost>,
+) -> Result<GlobalConfig, AirwayError> {
+    let mut config = values.to_global()?;
+    config.egress = Some(EgressPolicy::public_only(allow_hosts));
+    // Belt and braces, for the reason airway gives at its own
+    // `install_from_environment`: it makes "the install was refused" in
+    // [`install_once`] mean exactly one thing.
+    config.validate().map_err(AirwayError::Engine)?;
+    Ok(config)
+}
+
+/// [`deployment_global`] with this process's installed allow-list — what
+/// [`install_once`] installs. Reading the list seals it
+/// ([`crate::egress::engine_allow_hosts`]).
+fn process_global(values: &DeploymentValues) -> Result<GlobalConfig, AirwayError> {
+    let allow_hosts = crate::egress::engine_allow_hosts().map_err(AirwayError::Other)?;
+    deployment_global(values, allow_hosts)
+}
+
 /// Read the singleton row. `Ok(None)` = no row, i.e. airway's defaults.
 ///
 /// A hand-written `SELECT` because this crate may not depend on `entity`; see
@@ -507,20 +551,19 @@ pub async fn install_once(db: &DatabaseConnection) -> Result<(), AirwayError> {
     INSTALLED
         .get_or_try_init(|| async {
             let values = load(db).await?.unwrap_or_default();
-            let config = values.to_global()?;
-            // Belt and braces, for the reason airway gives at its own
-            // `install_from_environment`: it makes "the install was refused"
-            // mean exactly one thing below.
-            config.validate().map_err(AirwayError::Engine)?;
+            let config = process_global(&values)?;
+            let allowed = config.egress.as_ref().map_or(0, |e| e.allow_hosts.len());
             if global::install(config).is_err() {
                 tracing::warn!(
                     "airway deployment config was already installed in this process — the \
-                     `{TABLE}` values did NOT take effect and will not until a restart"
+                     `{TABLE}` values and oxy's egress policy did NOT take effect and will not \
+                     until a restart"
                 );
             } else {
                 tracing::info!(
                     configured = values != DeploymentValues::default(),
-                    "installed airway deployment config for this process"
+                    egress_allow_hosts = allowed,
+                    "installed airway deployment config for this process, egress public-only"
                 );
             }
             Ok(())

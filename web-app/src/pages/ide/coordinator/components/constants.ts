@@ -29,14 +29,7 @@ import type React from "react";
 // ── Run status ──────────────────────────────────────────────────────────────
 
 export type RunStatus =
-  | "running"
-  | "suspended"
-  | "done"
-  | "failed"
-  | "cancelled"
-  | "queued"
-  | "skipped"
-  | "missing";
+  "running" | "suspended" | "done" | "failed" | "cancelled" | "queued" | "skipped" | "missing";
 
 interface StatusMeta {
   label: string;

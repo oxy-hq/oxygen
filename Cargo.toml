@@ -1429,7 +1429,35 @@ xxhash-rust = "0.8"
 # it), and EVERY NetSuite pipeline's `transactions` query now names
 # `otherrefnum`, so an account where SuiteQL rejected it would fail
 # `transactions` outright.
-airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.72", default-features = false, features = [
+#
+# 0.1.73 carries two changes. airway-internal#277: a deployment egress policy,
+# `GlobalConfig::egress` (`airway::egress`), off by default; with `public_only`
+# on, every engine-built reqwest client resolves through a resolver that drops
+# non-public addresses, every redirect hop and config-derived URL is checked,
+# Postgres is pinned to a vetted address with `hostaddr`, SFTP connects to a
+# vetted address, and `http_file` downloads through the engine's client (capped
+# at 2 GiB) instead of DuckDB's httpfs. airway-internal#278: `overture` quotes
+# its parquet glob and validates `release` (`YYYY-MM-DD.N` only) and `base_url`
+# (`s3://` or `https://`, no quote or glob character); with the egress policy
+# on, a `base_url` that is not `s3://` is refused. `git diff --name-only 0.1.72
+# 0.1.73` is `config/{global, mod}.rs`, the new `egress/{mod, classify,
+# resolver, pg, tests}.rs`, `connector/{auth, http, sftp}.rs`,
+# `connector/sources/{besttime, http_file, netsuite, overpass, overture,
+# postgres_cdc, quickbooks, sql_database, toast}.rs`, `destination/retry.rs`,
+# `lib.rs`, `main.rs` and `docs/plans/global-source-config.md`, CHANGELOG and
+# the version lines: no trait change, no new dependency; the ONE NEW CONFIG
+# FIELD is `GlobalConfig::egress` (keys `egress_public_only`,
+# `egress_allow_hosts`). WHO IT MOVES: oxy turns the policy on in every process
+# that runs a pipeline
+# (`agentic_airway::deployment_config::deployment_global`), with
+# `OXY_AIRWAY_EGRESS_ALLOW_HOSTS` as its exceptions, so EVERY source now also
+# fails at connect on a name that resolves private, a redirect to an internal
+# address, or an `http_file` over 2 GiB (now downloaded to the worker's temp
+# dir first), and an `overture` `https://` base_url is refused (oxy's admission
+# now refuses it too). #278's `release` shape was already oxy's admission rule,
+# so no oxy pipeline newly fails on it. A Postgres source host is pinned to its
+# first allowed address, so it no longer fails over across its A records.
+airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.73", default-features = false, features = [
   "duckdb",
   "postgres",
 ] }

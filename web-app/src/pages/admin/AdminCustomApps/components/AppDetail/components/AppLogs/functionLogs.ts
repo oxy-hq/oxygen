@@ -29,9 +29,7 @@ const UUID = /^[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}$
 
 /** What the request-id box holds, read the way the route will read it. */
 export type RequestFilter =
-  | { kind: "none" }
-  | { kind: "id"; requestId: string }
-  | { kind: "invalid" };
+  { kind: "none" } | { kind: "id"; requestId: string } | { kind: "invalid" };
 
 /**
  * An `x-oxy-request-id` is a UUID, and the route refuses anything else with a

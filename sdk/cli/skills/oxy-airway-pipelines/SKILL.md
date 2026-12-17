@@ -100,10 +100,17 @@ VPC peering or PrivateLink has a private address, so it runs only once the
 deployment's operator allows that host; changing the pipeline cannot. The
 refusal names the host and port, never the credential around it.
 
+The engine applies the same rule again **when it connects**, so a run that
+passed that check can still fail with `egress refused: …` (never retried): a
+name that resolves to a private address by then, a redirect (or a pagination
+`next` link) to one, or an `http_file` larger than 2 GiB (it is downloaded
+before it is read). A Postgres source connects to its host's first allowed
+address only, with no failover across its other addresses.
+
 An `overture` source is held to two shapes as well: `release` must be an
 Overture release name (`2026-05-21.0`, `YYYY-MM-DD.N`), and a `base_url`, when
-set, must be an `s3://` or `https://` URL with no `'`, `\` or control
-character. A local path or `http://` mirror is refused. The error names the
+set, must be an `s3://` URL with no `'`, `\` or control character. A local
+path, an `http://` or an `https://` mirror is refused. The error names the
 field.
 
 **Destinations** are `airhouse` (production — where every real pipeline lands)

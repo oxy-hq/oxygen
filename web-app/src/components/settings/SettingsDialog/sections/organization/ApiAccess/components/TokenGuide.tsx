@@ -6,8 +6,7 @@ import { useCanOpenSection } from "../../../../useVisibleNavGroups";
 
 /** Where one answer leads: a tab of this page, or another section. */
 type Destination =
-  | { kind: "tab"; tab: ApiTokensTab }
-  | { kind: "section"; section: SettingsSection; tab?: string };
+  { kind: "tab"; tab: ApiTokensTab } | { kind: "section"; section: SettingsSection; tab?: string };
 
 interface Row {
   need: string;

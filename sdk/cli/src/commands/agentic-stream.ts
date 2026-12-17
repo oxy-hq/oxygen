@@ -78,8 +78,7 @@ export function isFailureEvent(event: string): boolean {
 
 /** How following a run ended. */
 export type StreamEnd =
-  | { kind: "terminal"; event: string; events: number }
-  | { kind: "suspended"; events: number };
+  { kind: "terminal"; event: string; events: number } | { kind: "suspended"; events: number };
 
 export interface StreamOptions {
   json: boolean;

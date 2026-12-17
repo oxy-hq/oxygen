@@ -16,26 +16,65 @@
 //!   installed at boot by `oxy-server` through [`install_allowed_hosts`];
 //!   never pipeline configuration), as `host` or `host:port`; or
 //! - it is not a plainly internal name (`localhost`, `*.svc`,
-//!   `*.cluster.local`, `*.internal`, … — [`oxy_http::public_only::is_internal_name`])
-//!   and it is, or **resolves** to, only addresses on the public internet
+//!   `*.cluster.local`, `*.internal`, … — [`oxy_http::public_only::is_internal_name`]),
+//!   is not listed by name only for other ports, and it is, or **resolves**
+//!   to, only addresses on the public internet
 //!   ([`oxy_http::public_only::is_public_ip`], which folds v4-mapped IPv6), or
-//!   inside a range the operator lists in the same setting.
+//!   inside a range the operator lists in the same setting. An IP literal may
+//!   match an address entry with a port (`10.0.0.5:5432`); an address a name
+//!   resolves to matches only an entry without one, as in the engine.
 //!
 //! Unlike `ctx.fetch`'s `is_safe_outbound`, HTTPS is not required: database
 //! and SFTP hosts are not HTTP. A name that cannot be resolved is refused, as
 //! is a Postgres Unix socket. Nothing listed admits nothing private.
 //!
-//! # What this does not close
+//! # The engine enforces the same list at connect time
 //!
-//! The check resolves at admission; the engine resolves again when it
-//! connects, and follows HTTP redirects with its own clients (airway's
-//! `src/connector/http.rs` `ApiClient::new`, `src/config/global.rs`
-//! `client_builder`, DuckDB's `httpfs` for `http_file` / `overture`). So a
-//! name that answers a public address now and a private one a second later
-//! (DNS rebinding), a `302` to an internal address, and a URL taken from a
-//! response (a pagination `next` link, a parent record's value in a child
-//! path) are not caught here. Closing them needs the engine to take a
-//! resolver and a redirect policy from oxy.
+//! This check resolves at admission; the engine resolves again when it
+//! connects, and follows HTTP redirects with its own clients. So a name that
+//! answers a public address now and a private one a second later (DNS
+//! rebinding), a `302` to an internal address, and a URL taken from a response
+//! (a pagination `next` link, a parent record's value in a child path) are
+//! invisible here. The engine closes them: `crate::deployment_config`
+//! installs airway's deployment egress policy (`airway::egress`,
+//! `GlobalConfig::egress`) in every process that runs a pipeline, public-only,
+//! with **this same list** converted entry by entry ([`engine_allow_hosts`]).
+//! With it on, the engine:
+//!
+//! - resolves every client it builds (`ApiClient`, `client_builder`,
+//!   `egress::client()`) through a resolver that drops non-public addresses,
+//!   so a rebinding name fails at connect;
+//! - checks every redirect hop, and every config-derived URL before it sends
+//!   (base URLs, pagination next-URLs, the OAuth `token_url`);
+//! - pins a Postgres host (`sql_database`, `postgres_cdc`) to one vetted
+//!   address with `hostaddr`, and connects SFTP to a vetted address;
+//! - downloads an `http_file` through its own client (at most 2 GiB) instead
+//!   of DuckDB's `httpfs`, and refuses an `overture` `base_url` that is not
+//!   `s3://`, since `httpfs` resolves and redirects on its own.
+//!
+//! A refusal there is an `airway::AirwayError::Config`, never retried.
+//!
+//! The two grammars are not the same code, so the conversion is checked: an
+//! entry the engine would read differently refuses the boot here, and
+//! [`EgressScope::admit`] never admits what the engine would then refuse at
+//! connect (a name listed only as `host:port` on another port; a name whose
+//! address only a port-qualified address entry covers).
+//!
+//! # What neither closes
+//!
+//! - **`sp_api` and `amazon_ads`**: fixed vendor hosts, and presigned report
+//!   URLs the vendor hands back, get the engine's resolver and redirect check
+//!   but no initial-URL check.
+//! - **`filesystem` over `s3://` / `gs://` / `az://`**: `object_store` builds
+//!   its own clients, and its endpoint comes from the process environment,
+//!   not from source config. (The ambient-read scope governs the path.)
+//! - **Behind `HTTPS_PROXY` / `HTTP_PROXY`**: the proxy resolves a proxied
+//!   request's target, so the engine's resolver sees only the proxy's name;
+//!   the initial-URL and redirect checks still apply. A deployment that
+//!   egresses through a proxy relies on the proxy for rebinding.
+//! - A name with some public and some private addresses: refused here, but
+//!   the engine keeps the public ones and connects, so only admission stops
+//!   it.
 //!
 //! # Where it is checked
 //!
@@ -51,6 +90,7 @@ use std::net::IpAddr;
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
+use airway::egress::AllowHost;
 use async_trait::async_trait;
 use oxy_http::public_only::{is_internal_name, is_public_ip};
 
@@ -189,6 +229,58 @@ impl Allowed {
         matches!(self, Allowed::Name { name: n, port: p } if n == name && port_ok(*p, port))
     }
 
+    /// Whether this entry names `name` on any port.
+    fn names_any_port(&self, name: &str) -> bool {
+        matches!(self, Allowed::Name { name: n, .. } if n == name)
+    }
+
+    /// Whether this entry admits `ip` as an address a name resolved to. Only
+    /// a range (or bare address) with no port does: the engine's resolver does
+    /// not know the port it resolves for, so it honours no other, and an entry
+    /// admitted here but refused at connect would only move the failure.
+    fn covers_resolved(&self, ip: IpAddr) -> bool {
+        matches!(self, Allowed::Net { port: None, .. }) && self.covers(ip, None)
+    }
+
+    /// This entry in the Airway engine's own spelling (`airway::egress::AllowHost`
+    /// reads `host`, `host:port`, an IP, `[v6]:port` and `net/prefix`).
+    fn engine_spelling(&self) -> Result<String, String> {
+        Ok(match self {
+            Allowed::Name { name, port: None } => name.clone(),
+            Allowed::Name {
+                name,
+                port: Some(port),
+            } => format!("{name}:{port}"),
+            Allowed::Net { addr, prefix, port } => {
+                let full = if addr.is_ipv4() { 32 } else { 128 };
+                match (port, addr) {
+                    (None, _) if *prefix == full => addr.to_string(),
+                    (None, _) => format!("{addr}/{prefix}"),
+                    (Some(port), IpAddr::V6(v6)) if *prefix == full => format!("[{v6}]:{port}"),
+                    (Some(port), _) if *prefix == full => format!("{addr}:{port}"),
+                    (Some(_), _) => return Err("a range cannot carry a port".into()),
+                }
+            }
+        })
+    }
+
+    /// This entry as the engine's deployment egress policy reads it. An entry
+    /// the engine refuses, or reads back as anything but what this module
+    /// meant, is an error: the two checks must hold the same list, or the
+    /// engine would refuse at connect what admission let through.
+    fn to_engine(&self) -> Result<AllowHost, String> {
+        let spelled = self.engine_spelling()?;
+        let engine = AllowHost::parse(&spelled)
+            .map_err(|why| format!("the Airway engine cannot use it: it {why}"))?;
+        let read = engine.to_string();
+        if read != spelled {
+            return Err(format!(
+                "the Airway engine reads it as `{read}`, not `{spelled}`"
+            ));
+        }
+        Ok(engine)
+    }
+
     fn covers(&self, ip: IpAddr, port: Option<u16>) -> bool {
         let Allowed::Net {
             addr,
@@ -224,8 +316,19 @@ fn parse_ip(raw: &str) -> Option<IpAddr> {
         .ok()
 }
 
+/// An address entry, IPv4-mapped IPv6 (`::ffff:10.0.0.5`) folded to IPv4 as
+/// the classifier and the engine fold it, so its prefix is the IPv4 one.
+fn single_address(addr: IpAddr, port: Option<u16>) -> Allowed {
+    let addr = addr.to_canonical();
+    let prefix = if addr.is_ipv4() { 32 } else { 128 };
+    Allowed::Net { addr, prefix, port }
+}
+
 fn parse_net(addr: &str, prefix: &str) -> Result<Allowed, String> {
     let addr = parse_ip(addr).ok_or("a range must start with an IP address")?;
+    if addr.to_canonical() != addr {
+        return Err("write a range of IPv4-mapped addresses as the IPv4 range".into());
+    }
     let max = if addr.is_ipv4() { 32 } else { 128 };
     let prefix: u8 = prefix
         .parse()
@@ -248,25 +351,21 @@ fn parse_allowed(raw: &str) -> Result<Allowed, String> {
         return parse_net(addr, prefix);
     }
     if let Some(addr) = parse_ip(raw) {
-        let prefix = if addr.is_ipv4() { 32 } else { 128 };
-        return Ok(Allowed::Net {
-            addr,
-            prefix,
-            port: None,
-        });
+        return Ok(single_address(addr, None));
     }
     let (host, port) = match raw.rsplit_once(':') {
         Some((host, port)) => {
             let port = port
                 .parse::<u16>()
-                .map_err(|_| "a port must be a number from 0 to 65535")?;
+                .ok()
+                .filter(|p| *p != 0)
+                .ok_or("a port must be a number from 1 to 65535")?;
             (host, Some(port))
         }
         None => (raw, None),
     };
     if let Some(addr) = parse_ip(host) {
-        let prefix = if addr.is_ipv4() { 32 } else { 128 };
-        return Ok(Allowed::Net { addr, prefix, port });
+        return Ok(single_address(addr, port));
     }
     let name = host.trim_end_matches('.').to_ascii_lowercase();
     if name.contains('*') {
@@ -279,11 +378,17 @@ fn parse_allowed(raw: &str) -> Result<Allowed, String> {
     Ok(Allowed::Name { name, port })
 }
 
+/// Parse the list, refusing an entry this module or the engine cannot use, so
+/// a bad entry stops the boot rather than the first run.
 fn parse_list(entries: &[String]) -> Result<Vec<Allowed>, String> {
     entries
         .iter()
         .filter(|e| !e.trim().is_empty())
-        .map(|e| parse_allowed(e).map_err(|why| format!("{ALLOW_HOSTS_VAR} entry `{e}`: {why}")))
+        .map(|e| {
+            parse_allowed(e)
+                .and_then(|allowed| allowed.to_engine().map(|_| allowed))
+                .map_err(|why| format!("{ALLOW_HOSTS_VAR} entry `{e}`: {why}"))
+        })
         .collect()
 }
 
@@ -299,11 +404,33 @@ pub fn install_allowed_hosts(entries: &[String]) -> Result<bool, String> {
     Ok(INSTALLED.set(parse_list(entries)?).is_ok())
 }
 
+/// The installed list in the Airway engine's form, for the deployment egress
+/// policy `crate::deployment_config` installs (`EgressPolicy::public_only`).
+///
+/// **Reading it seals the list.** A process that never called
+/// [`install_allowed_hosts`] gets the empty list here, and a later install
+/// keeps it (returning `false`), so admission ([`EgressScope::for_server`])
+/// and the engine can never hold different lists. Every entry was converted
+/// once already when it was installed, so an error here means the two grammars
+/// diverged after boot; it is raised, never dropped.
+pub fn engine_allow_hosts() -> Result<Vec<AllowHost>, String> {
+    INSTALLED
+        .get_or_init(Vec::new)
+        .iter()
+        .map(|allowed| {
+            allowed
+                .to_engine()
+                .map_err(|why| format!("{ALLOW_HOSTS_VAR}: {why}"))
+        })
+        .collect()
+}
+
 /// Why a target was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Refusal {
     LiteralNotPublic,
     InternalName,
+    ListedForOtherPorts,
     ResolvesNotPublic,
     Unresolved,
     UnixSocket,
@@ -316,6 +443,7 @@ impl Refusal {
             Refusal::InternalName => {
                 "it is an internal name (loopback, cluster or cloud-internal DNS)"
             }
+            Refusal::ListedForOtherPorts => "the host is allowed only on other ports",
             Refusal::ResolvesNotPublic => "it resolves to an address outside the public internet",
             Refusal::Unresolved => "it does not resolve, so where it leads cannot be checked",
             Refusal::UnixSocket => "a Unix socket reaches the server itself",
@@ -421,6 +549,11 @@ impl EgressScope {
         if is_internal_name(name) {
             return Some(Refusal::InternalName);
         }
+        // The engine refuses a name listed only for other ports, even a public
+        // one, so admitting it here would only move the refusal to connect.
+        if self.allowed.iter().any(|a| a.names_any_port(name)) {
+            return Some(Refusal::ListedForOtherPorts);
+        }
         let lookup = self.resolver.resolve(name, port.unwrap_or(0));
         let addrs = match tokio::time::timeout(RESOLVE_TIMEOUT, lookup).await {
             Ok(Ok(addrs)) if !addrs.is_empty() => addrs,
@@ -428,7 +561,7 @@ impl EgressScope {
         };
         let inward: Vec<&IpAddr> = addrs
             .iter()
-            .filter(|ip| !self.net_allows(**ip, port))
+            .filter(|ip| !is_public_ip(ip) && !self.allowed.iter().any(|a| a.covers_resolved(**ip)))
             .collect();
         if inward.is_empty() {
             return None;

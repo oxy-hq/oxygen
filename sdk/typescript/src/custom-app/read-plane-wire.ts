@@ -76,8 +76,7 @@ export type FnCacheStatus = (typeof FN_CACHE_STATUSES)[number];
  * its reason, as `uncacheable;reason=too_large`.
  */
 export type FnCacheHeader =
-  | Exclude<FnCacheStatus, "uncacheable">
-  | `uncacheable;reason=${FnUncacheableReason}`;
+  Exclude<FnCacheStatus, "uncacheable"> | `uncacheable;reason=${FnUncacheableReason}`;
 
 /** The data of an {@link FN_EVENT_INVALIDATE} event. */
 export interface FnInvalidateEvent {

@@ -13,12 +13,7 @@ import { type FailedTable, FailedTableTracker } from "./airwayFailedTables";
 export type PhaseState = "pending" | "active" | "done";
 
 export type ResourceStatus =
-  | "pending"
-  | "extracting"
-  | "normalizing"
-  | "loading"
-  | "done"
-  | "error";
+  "pending" | "extracting" | "normalizing" | "loading" | "done" | "error";
 
 export type ResourceRow = {
   table: string;

@@ -375,13 +375,7 @@ export interface OxyAppFunctionManifest {
 
 /** A JSON Schema type name. */
 export type OxyAppJsonSchemaType =
-  | "object"
-  | "array"
-  | "string"
-  | "number"
-  | "integer"
-  | "boolean"
-  | "null";
+  "object" | "array" | "string" | "number" | "integer" | "boolean" | "null";
 
 /**
  * A function's `inputSchema` / `outputSchema`: the subset of JSON Schema draft

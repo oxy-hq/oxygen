@@ -149,16 +149,18 @@ fn weather(raw: &Value) -> Targets {
     Ok(targets)
 }
 
-/// DuckDB reads `base_url` through `httpfs`: an `https://` mirror is a host,
-/// `s3://` the provider's endpoint.
+/// DuckDB reads `base_url` through `httpfs`; `s3://` is the provider's
+/// endpoint. Under oxy's egress policy the engine reads only `s3://` (see
+/// below), so that is all this admits, and it names no host.
 ///
-/// The engine also formats `base_url` and `release` into
-/// `read_parquet('{base}/{release}/…')` unescaped (airway 0.1.72
-/// `overture.rs`, `s3_glob`), so a quote in either would end the string and
-/// run SQL in the source's DuckDB. Until the engine escapes them, both are
-/// held to shapes that cannot: an Overture release (`2026-05-21.0`), and an
-/// `s3://` or `https://` URL with no `'`, `\` or control character. That also
-/// keeps a local path, which DuckDB would read off the pod, out of `base_url`.
+/// Airway 0.1.72 formatted `base_url` and `release` into
+/// `read_parquet('{base}/{release}/…')` unescaped, so a quote in either would
+/// end the string and run SQL in the source's DuckDB. airway-internal#278
+/// quotes the glob and validates both; the shapes are kept here too, so the
+/// refusal names the field at admission: an Overture release
+/// (`2026-05-21.0`), and an `s3://` URL with no `'`, `\` or control
+/// character. That also keeps a local path, which DuckDB would read off the
+/// pod, out of `base_url`.
 fn overture(raw: &Value) -> Targets {
     let config: OvertureConfig = params("overture", raw)?;
     if !is_overture_release(&config.release) {
@@ -184,10 +186,16 @@ fn overture(raw: &Value) -> Targets {
     if base.starts_with("s3://") {
         return Ok(Vec::new());
     }
-    if base.starts_with("https://") {
-        return Ok(vec![Target::url("base_url", &base)?]);
-    }
-    Err("`base_url` must be an `s3://` or `https://` URL".into())
+    // The engine reads `https://` too, but not under the egress policy oxy
+    // installs (`deployment_config::deployment_global`): DuckDB's `httpfs`
+    // resolves and follows redirects where the policy cannot see, so the
+    // engine refuses any other scheme at extract. Refused here, it fails at
+    // admission with the field named rather than mid-run.
+    Err(
+        "`base_url` must be an `s3://` URL: an `https://` mirror is read through DuckDB's \
+         httpfs, which the engine's egress policy cannot check"
+            .into(),
+    )
 }
 
 /// `YYYY-MM-DD.N`, the shape of every Overture release name.

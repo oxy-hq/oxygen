@@ -92,8 +92,7 @@ export type NotificationsScope = "app" | "all";
  * connection).
  */
 export type InboxOutcome<T> =
-  | { ok: true; value: T }
-  | { ok: false; unavailable: boolean; error: Error; status?: number };
+  { ok: true; value: T } | { ok: false; unavailable: boolean; error: Error; status?: number };
 
 /**
  * The status a staging or `dev-*` app host answers both writes with

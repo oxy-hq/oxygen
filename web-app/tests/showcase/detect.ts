@@ -9,8 +9,7 @@ export interface PrFacts {
 }
 
 export type Detection =
-  | { candidate: true; type: "feat" | "fix"; hint?: string }
-  | { candidate: false; reason: string };
+  { candidate: true; type: "feat" | "fix"; hint?: string } | { candidate: false; reason: string };
 
 const SKIP_LABEL = "no-showcase";
 

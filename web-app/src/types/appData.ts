@@ -29,8 +29,7 @@ export interface AppDataTable {
 
 /** Where the environment's data is, or why it has none. */
 export type AppDataStore =
-  | { state: "ready"; schema: string }
-  | { state: "absent"; code: string; reason: string };
+  { state: "ready"; schema: string } | { state: "absent"; code: string; reason: string };
 
 /** The caps every read is made under. */
 interface AppDataCaps {

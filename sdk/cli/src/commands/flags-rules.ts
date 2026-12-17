@@ -17,8 +17,7 @@ export const TOTAL_WEIGHT = 10_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type Fallthrough =
-  | { type: "variant"; variant: string }
-  | { type: "split"; weights: Record<string, number> };
+  { type: "variant"; variant: string } | { type: "split"; weights: Record<string, number> };
 
 export interface Targeting {
   users: Record<string, string>;

@@ -49,9 +49,7 @@ const warning = (file: string, path: string, message: string): PlacementIssue =>
 
 /** The writer the platform will derive from the slug, or why it cannot. */
 type Writer =
-  | { kind: "derived"; schema: string }
-  | { kind: "underivable"; why: string }
-  | { kind: "unknown" };
+  { kind: "derived"; schema: string } | { kind: "underivable"; why: string } | { kind: "unknown" };
 
 function writerFor(slug: string | undefined): Writer {
   if (slug === undefined) return { kind: "unknown" };

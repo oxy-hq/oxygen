@@ -130,9 +130,7 @@ type ResetCursorsRefused = {
  * 409"`, and the careful reasons would never be seen.
  */
 export type ResetCursorsOutcome =
-  | ResetCursorsCleared
-  | ResetCursorsRefused
-  | ResetCursorsPipelineRunning;
+  ResetCursorsCleared | ResetCursorsRefused | ResetCursorsPipelineRunning;
 
 /**
  * `409` with `error: "pipeline_running"` — something holds the pipeline's

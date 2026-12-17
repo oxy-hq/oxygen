@@ -97,13 +97,7 @@ interface ReleaseRollback {
 }
 
 export type ReleaseStartedBy =
-  | "promote"
-  | "publish"
-  | "rollback"
-  | "made_live"
-  | "history_start"
-  | "unpublish"
-  | "other";
+  "promote" | "publish" | "rollback" | "made_live" | "history_start" | "unpublish" | "other";
 
 export interface Release {
   index: number;

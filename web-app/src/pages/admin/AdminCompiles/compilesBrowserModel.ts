@@ -15,9 +15,7 @@ import { compileState } from "./compileState";
 
 /** What a column row ends with: a toned word when something is wrong, else quiet text. */
 export type RowSignal =
-  | { kind: "problem"; problem: AdminProblem }
-  | { kind: "quiet"; text: string }
-  | null;
+  { kind: "problem"; problem: AdminProblem } | { kind: "quiet"; text: string } | null;
 
 /**
  * A workspace's one trailing signal. Failing and behind are the two states that need a

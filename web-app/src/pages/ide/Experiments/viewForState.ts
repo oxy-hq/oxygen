@@ -2,12 +2,7 @@ import type { ExperimentStatus } from "@/types/experiment";
 
 /** Which body the detail page renders. `unknown` is version skew, never a result. */
 export type DetailView =
-  | "pricing"
-  | "registrable"
-  | "operations"
-  | "report"
-  | "refused"
-  | "unknown";
+  "pricing" | "registrable" | "operations" | "report" | "refused" | "unknown";
 
 /** The one place a status becomes a view. */
 export function viewForState(status: string): DetailView {

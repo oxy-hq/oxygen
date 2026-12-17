@@ -9,9 +9,7 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** What the person picked for a new token's lifetime. */
 export type ExpiryChoice =
-  | { kind: "days"; days: number }
-  | { kind: "date"; date?: Date }
-  | { kind: "never" };
+  { kind: "days"; days: number } | { kind: "date"; date?: Date } | { kind: "never" };
 
 /** The relative options, in the order shown. "1 year" is 365 days, as the server counts it. */
 export const EXPIRY_PRESETS = [

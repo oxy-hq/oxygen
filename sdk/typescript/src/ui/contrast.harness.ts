@@ -18,12 +18,7 @@ import { THEMES } from "../theme/themes.gen";
  *  indicator and a control's edge (3); `inactive` is a disabled control, which 1.4.3 exempts, held
  *  to a floor that keeps it visible as a word (2). */
 export type UiContrastKind =
-  | "text"
-  | "large-text"
-  | "non-text"
-  | "focus"
-  | "control-border"
-  | "inactive";
+  "text" | "large-text" | "non-text" | "focus" | "control-border" | "inactive";
 
 export type UiMode = "light" | "dark";
 

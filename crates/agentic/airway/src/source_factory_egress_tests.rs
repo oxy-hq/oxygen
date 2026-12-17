@@ -118,10 +118,6 @@ fn overture_and_google_sheets_name_a_host_only_when_one_replaces_the_vendors() {
     };
     assert!(overture(None).is_empty());
     assert!(overture(Some("s3://my-mirror/overture")).is_empty());
-    assert_eq!(
-        overture(Some("https://127.0.0.1/o")),
-        vec![t("base_url", ip("127.0.0.1"), 443)]
-    );
     let sheets = |id: &str| targets("google_sheets", json!({"spreadsheet_id": id}));
     assert!(sheets("1AbCdEf").is_empty());
     assert_eq!(
@@ -162,6 +158,9 @@ fn overture_refuses_values_the_engine_would_splice_into_sql() {
         "s3://b/x\\'",
         "s3://b/x\n",
         "http://mirror.example.com/o",
+        // The engine refuses it at extract under the egress policy.
+        "https://mirror.example.com/o",
+        "https://127.0.0.1/o",
         "/etc",
         "gs://b/o",
         "S3://b/o",

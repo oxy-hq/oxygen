@@ -10,11 +10,7 @@
 // - agent_tool: agent tool defined as an asset/artifact in the agent
 
 export type ExecutionType =
-  | "semantic_query"
-  | "omni_query"
-  | "sql_generated"
-  | "workflow"
-  | "agent_tool";
+  "semantic_query" | "omni_query" | "sql_generated" | "workflow" | "agent_tool";
 
 type ExecutionCategory = "verified" | "generated";
 

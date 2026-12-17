@@ -679,9 +679,7 @@ export interface OxyAirwayApi {
  * comes back in {@link NotifyResult.skipped} rather than failing the call.
  */
 export type NotifyTarget =
-  | { userId: string }
-  | { role: string; location?: string }
-  | { team: string };
+  { userId: string } | { role: string; location?: string } | { team: string };
 
 /** Input to `ctx.notify`. */
 export interface NotifyInput {

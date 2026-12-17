@@ -121,10 +121,7 @@ type TrustPolicyMintRequest = Extract<CliAuthRequest, { kind: "trust_policy_mint
 export type LegacyRequest = Extract<CliAuthRequest, { kind: "legacy" }>;
 /** Any token request: they share the session check, the handoff and the sheet. */
 export type TokenRequest =
-  | MintRequest
-  | AgentMintRequest
-  | ServiceAccountMintRequest
-  | TrustPolicyMintRequest;
+  MintRequest | AgentMintRequest | ServiceAccountMintRequest | TrustPolicyMintRequest;
 
 const INVALID_HANDOFF = "Invalid CLI login request (missing or malformed port/state).";
 const INVALID_PKCE = "This login link is incomplete. Run `oxyc login` again to get a new one.";

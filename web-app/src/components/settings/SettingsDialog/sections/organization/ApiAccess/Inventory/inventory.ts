@@ -27,9 +27,7 @@ export function splitInventory<T extends Pick<InventoryToken, "kind">>(
  *   removal already ended.
  */
 export type InventoryRevoke =
-  | { kind: "revoke_grant" }
-  | { kind: "service_account"; accountId: string }
-  | { kind: "none" };
+  { kind: "revoke_grant" } | { kind: "service_account"; accountId: string } | { kind: "none" };
 
 type RevokeFields = Pick<
   InventoryToken,

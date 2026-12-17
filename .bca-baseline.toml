@@ -14390,7 +14390,7 @@ value = 41.0
 
 [[entry]]
 path = "web-app/src/pages/ide/coordinator/Runs/RunDetail/components/Elt/model.ts"
-qualified = "buildEltModel::<anon@L352>"
+qualified = "buildEltModel::<anon@L346>"
 metric = "cyclomatic"
 value = 25.0
 
