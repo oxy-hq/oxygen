@@ -7,7 +7,7 @@
 
 use crate::run_retire::queue_db_err;
 use crate::schedules::{ScheduleError, stamp_trigger_metadata};
-use agentic_core::task_queue::{NewTask, TaskQueue};
+use agentic_core::task_queue::{DedupeKey, Enqueued, NewTask, TaskQueue};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DatabaseTransaction, TransactionTrait};
 
 /// One custom-app function run to queue outside any schedule
@@ -136,12 +136,76 @@ pub async fn enqueue_app_function_task_at<C: ConnectionTrait + Sync>(
     seed_app_function_task(db, queue, seed, Some(available_at)).await
 }
 
+/// What [`enqueue_app_function_task_once`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SeededOnce {
+    /// This call queued a run; its id.
+    Queued(String),
+    /// A live task of the same function, environment and key was already
+    /// queued or running; nothing was written. Its run's id.
+    Joined(String),
+}
+
+/// The key a function task is deduplicated on: the app, the environment
+/// (`production` when the task names none), the function and the caller's
+/// key, in that order. Unique over live tasks only (`DedupeKey`): once the
+/// task holding it finishes, the same key queues new work.
+pub fn app_function_task_key(
+    spec: &agentic_core::delegation::TaskSpec,
+    task: &crate::app_function_task::AppFunctionTask,
+    key: &str,
+) -> DedupeKey {
+    let environment = task.environment.as_deref().unwrap_or("production");
+    DedupeKey::for_spec(spec, &[&task.app_id, environment, &task.function_name, key])
+}
+
+/// [`enqueue_app_function_task_at`] unless a live task of the same app,
+/// environment and function already holds `key` ([`app_function_task_key`]):
+/// then nothing is written and that task's run is named. The run row and its
+/// queue row are written on one transaction, rolled back on a join, so a
+/// joined call leaves no run behind.
+pub async fn enqueue_app_function_task_once(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    seed: AppFunctionSeed,
+    available_at: Option<sea_orm::prelude::DateTimeWithTimeZone>,
+    key: &str,
+) -> Result<SeededOnce, ScheduleError> {
+    let txn = db.begin().await.map_err(ScheduleError::Db)?;
+    let (run_id, seeded) =
+        seed_app_function_task_keyed(&txn, queue, seed, available_at, Some(key)).await?;
+    match seeded {
+        Enqueued::Queued => {
+            txn.commit().await.map_err(ScheduleError::Db)?;
+            Ok(SeededOnce::Queued(run_id))
+        }
+        Enqueued::Joined { run_id, .. } => {
+            txn.rollback().await.map_err(ScheduleError::Db)?;
+            Ok(SeededOnce::Joined(run_id))
+        }
+    }
+}
+
 async fn seed_app_function_task<C: ConnectionTrait + Sync>(
     db: &C,
     queue: &dyn TaskQueue<C>,
     seed: AppFunctionSeed,
     available_at: Option<sea_orm::prelude::DateTimeWithTimeZone>,
 ) -> Result<String, ScheduleError> {
+    let (run_id, _) = seed_app_function_task_keyed(db, queue, seed, available_at, None).await?;
+    Ok(run_id)
+}
+
+/// Seed the run and queue its task: with `key`, through `enqueue_once` on
+/// [`app_function_task_key`], so a live task holding the key is joined
+/// instead ([`Enqueued::Joined`]; the caller rolls its run row back).
+async fn seed_app_function_task_keyed<C: ConnectionTrait + Sync>(
+    db: &C,
+    queue: &dyn TaskQueue<C>,
+    seed: AppFunctionSeed,
+    available_at: Option<sea_orm::prelude::DateTimeWithTimeZone>,
+    key: Option<&str>,
+) -> Result<(String, Enqueued), ScheduleError> {
     let AppFunctionSeed {
         workspace_id,
         policy,
@@ -177,9 +241,13 @@ async fn seed_app_function_task<C: ConnectionTrait + Sync>(
         scope: agentic_core::airconductor::TaskScope::Global,
         available_at,
     };
-    queue
-        .enqueue(db, new_task)
-        .await
-        .map_err(|e| ScheduleError::Db(queue_db_err(e)))?;
-    Ok(run_id)
+    let enqueued = match key {
+        None => queue.enqueue(db, new_task).await.map(|()| Enqueued::Queued),
+        Some(key) => {
+            let key = app_function_task_key(&spec, &task, key);
+            queue.enqueue_once(db, new_task, &key).await
+        }
+    }
+    .map_err(|e| ScheduleError::Db(queue_db_err(e)))?;
+    Ok((run_id, enqueued))
 }

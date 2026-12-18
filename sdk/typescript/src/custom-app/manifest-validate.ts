@@ -172,7 +172,7 @@ function dedupe(issues: ManifestIssue[]): ManifestIssue[] {
 }
 
 /**
- * At least one of `route` / `schedule` / `airwayStep` / `webhook` / `on` / `callable` must be active
+ * At least one of `route` / `schedule` / `airwayStep` / `webhook` / `on` / `callable` / `task` must be active
  * — `route` defaults to true only when no other surface is declared. A function
  * nothing can invoke is a bundle entry the author forgot to wire.
  */
@@ -186,7 +186,8 @@ function surfaceRule(raw: Record<string, unknown>): ManifestIssue[] {
       fn.airwayStep !== undefined ||
       fn.webhook !== undefined ||
       fn.on !== undefined ||
-      fn.callable === true;
+      fn.callable === true ||
+      fn.task === true;
     const route = typeof fn.route === "boolean" ? fn.route : !other;
     if (!route && !other) {
       out.push({

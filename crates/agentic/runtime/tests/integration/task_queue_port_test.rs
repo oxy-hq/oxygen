@@ -17,7 +17,7 @@ use agentic_core::task_queue::{
 use agentic_runtime::crud;
 use oxy_airconductor::crud as queue_crud;
 use oxy_airconductor::task_queue::DurableTaskQueue;
-use sea_orm::{DatabaseConnection, TransactionTrait};
+use sea_orm::{ConnectionTrait, DatabaseConnection, TransactionTrait};
 
 use crate::queue_support::test_db;
 
@@ -228,6 +228,92 @@ async fn an_app_function_task_queues_the_same_row_now_and_delayed() {
         assert_eq!(port_row, direct_row, "delayed: {delayed:?}");
         assert_eq!(port_row.5.is_some(), delayed.is_some(), "the delay is kept");
     }
+}
+
+/// A keyed app-function task queues once while one is live: a second enqueue
+/// of the same app, environment, function and key joins the first and leaves
+/// no run row behind; another key, function or environment queues its own;
+/// and once the first task is finished the same key queues new work.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_keyed_app_function_task_queues_once_while_live() {
+    use agentic_runtime::app_function_queue::{
+        AppFunctionSeed, SeededOnce, enqueue_app_function_task_once,
+    };
+    use agentic_runtime::app_function_task::AppFunctionTask;
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let app = uuid::Uuid::new_v4().to_string();
+    let seed = |function: &str, environment: Option<&str>| {
+        let mut task = AppFunctionTask::new(app.clone(), function);
+        task.trigger = Some("task".into());
+        task.environment = environment.map(str::to_string);
+        AppFunctionSeed {
+            workspace_id: uuid::Uuid::new_v4(),
+            policy: None,
+            task,
+        }
+    };
+    let once = |seed, key: &'static str| {
+        let db = db.clone();
+        async move {
+            enqueue_app_function_task_once(&db, &DurableTaskQueue, seed, None, key)
+                .await
+                .expect("keyed enqueue")
+        }
+    };
+
+    let SeededOnce::Queued(first) = once(seed("run-pipeline", None), "wake:1").await else {
+        panic!("the first enqueue queues");
+    };
+    assert_eq!(
+        once(seed("run-pipeline", None), "wake:1").await,
+        SeededOnce::Joined(first.clone()),
+        "a live task holding the key is joined"
+    );
+    for (function, environment, key, what) in [
+        ("run-pipeline", None, "wake:2", "another key"),
+        ("other-fn", None, "wake:1", "another function"),
+        (
+            "run-pipeline",
+            Some("dev-a1"),
+            "wake:1",
+            "another environment",
+        ),
+    ] {
+        let other = once(seed(function, environment), key).await;
+        assert!(
+            matches!(other, SeededOnce::Queued(_)),
+            "{what} queues its own"
+        );
+    }
+
+    // A joined enqueue rolled its run row back: only the queued ones exist.
+    let runs = db
+        .query_one_raw(sea_orm::Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            "SELECT count(*)::bigint AS n FROM agentic_runs WHERE question = $1",
+            [format!("fn:{app}/run-pipeline").into()],
+        ))
+        .await
+        .unwrap()
+        .expect("a count")
+        .try_get::<i64>("", "n")
+        .unwrap();
+    assert_eq!(runs, 3, "the joined call left no run behind");
+
+    // Once the first task is finished, its key is free again.
+    queue_crud::queue::set_queue_status_unowned(&db, &first, "completed")
+        .await
+        .unwrap();
+    assert!(
+        matches!(
+            once(seed("run-pipeline", None), "wake:1").await,
+            SeededOnce::Queued(id) if id != first
+        ),
+        "a finished task frees its key"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

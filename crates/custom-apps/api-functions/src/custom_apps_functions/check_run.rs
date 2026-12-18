@@ -186,13 +186,14 @@ fn refused(why: QueuedRefusal, function: &str, environment: &AppEnvironment) -> 
             environment,
         },
         // A check is the rule for a manual run; the others need the
-        // environment's state (or an event, which no request queues), which a
-        // request-time decision never reads.
+        // environment's state (or an event, a call or a task, which no request
+        // queues), which a request-time decision never reads.
         QueuedRefusal::NotACheck
         | QueuedRefusal::SchedulesOff
         | QueuedRefusal::EventsOff
         | QueuedRefusal::NoOn
         | QueuedRefusal::NotCallable
+        | QueuedRefusal::NotATask
         | QueuedRefusal::UnknownTrigger
         | QueuedRefusal::Expired => TriggerError::NotACheck {
             function,

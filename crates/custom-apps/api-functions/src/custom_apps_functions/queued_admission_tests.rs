@@ -18,6 +18,7 @@ fn declared(check: bool, schedule: bool, webhook: bool) -> Declared {
         webhook,
         on: false,
         callable: false,
+        task: false,
     }
 }
 
@@ -337,6 +338,7 @@ fn every_refusal_names_its_environment() {
         QueuedRefusal::Expired,
         QueuedRefusal::EventsOff,
         QueuedRefusal::NoOn,
+        QueuedRefusal::NotATask,
     ] {
         let refused = QueuedRefused {
             environment: AppEnvironment::Dev {
@@ -395,4 +397,57 @@ fn an_unknown_trigger_is_never_admitted() {
             Err(QueuedRefusal::UnknownTrigger)
         );
     }
+}
+
+fn taskable() -> Declared {
+    Declared {
+        task: true,
+        ..Declared::default()
+    }
+}
+
+/// A task needs the function to say `"task": true`, in every environment,
+/// production included; being callable, scheduled or listening is not enough.
+#[test]
+fn a_task_runs_only_a_function_that_opts_in_everywhere() {
+    let other = Declared {
+        callable: true,
+        schedule: true,
+        on: true,
+        ..Declared::default()
+    };
+    for production in [true, false] {
+        assert_eq!(
+            decide(QueuedTrigger::Task, other, production, None),
+            Err(QueuedRefusal::NotATask),
+            "production={production}"
+        );
+        assert_eq!(
+            decide(QueuedTrigger::Task, taskable(), production, None),
+            Ok(()),
+            "production={production}"
+        );
+    }
+}
+
+/// A task outside production asks no switch, only a sandbox's expiry: the
+/// schedules and events switches being off does not hold it.
+#[test]
+fn a_task_ignores_the_switches_and_is_refused_by_an_expired_sandbox() {
+    assert_eq!(
+        decide(QueuedTrigger::Task, taskable(), false, state(false, false)),
+        Ok(())
+    );
+    assert_eq!(
+        decide(QueuedTrigger::Task, taskable(), false, state(false, true)),
+        Err(QueuedRefusal::Expired)
+    );
+}
+
+/// `"task"` is read as a boolean; anything else declares nothing.
+#[test]
+fn task_is_read_from_the_manifest_as_a_boolean() {
+    assert!(Declared::of(Some(&json!({ "task": true }))).task);
+    assert!(!Declared::of(Some(&json!({ "task": "yes" }))).task);
+    assert!(!Declared::of(Some(&json!({}))).task);
 }

@@ -46,6 +46,11 @@ pub enum FunctionJobTrigger {
     /// An event another app published, delivered to a function that declares
     /// it listens (`on`) in its manifest. Its invocation `mode` is `event`.
     Event,
+    /// A task the app queued for one of its own functions (`ctx.tasks.enqueue`,
+    /// app function tasks design §2): a wake-up, run as the system, in the
+    /// queuing run's environment, for a function that declares `"task": true`.
+    /// Its invocation `mode` is `task`.
+    Task,
 }
 
 impl FunctionJobTrigger {
@@ -55,6 +60,7 @@ impl FunctionJobTrigger {
             Self::Webhook => "webhook",
             Self::ScheduleNow => "schedule_now",
             Self::Event => "event",
+            Self::Task => "task",
         }
     }
 
@@ -65,6 +71,7 @@ impl FunctionJobTrigger {
             Self::Webhook => QueuedTrigger::Webhook,
             Self::ScheduleNow => QueuedTrigger::ScheduleNow,
             Self::Event => QueuedTrigger::Event,
+            Self::Task => QueuedTrigger::Task,
         }
     }
 }
@@ -85,6 +92,8 @@ pub enum QueuedTrigger {
     Event,
     /// Another app's `ctx.apps.call`, or a `ctx.apps.send` delivered (`call`).
     Call,
+    /// A task the app queued for its own function (`task`).
+    Task,
     /// A label this release does not know: queued by a newer one. Never run
     /// (`app_function_executor::read_task` refuses it) — an unknown label used
     /// to read as a cron fire, which ran a function under rules it was not
@@ -103,6 +112,7 @@ impl QueuedTrigger {
             Some("webhook") => Self::Webhook,
             Some("event") => Self::Event,
             Some("call") => Self::Call,
+            Some("task") => Self::Task,
             None | Some("scheduled") => Self::Cron,
             Some(_) => Self::Unknown,
         }
@@ -195,6 +205,8 @@ mod tests {
     fn event_trigger_round_trips_its_label() {
         assert_eq!(FunctionJobTrigger::Event.as_str(), "event");
         assert_eq!(FunctionJobTrigger::Event.queued(), QueuedTrigger::Event);
+        assert_eq!(FunctionJobTrigger::Task.as_str(), "task");
+        assert_eq!(FunctionJobTrigger::Task.queued(), QueuedTrigger::Task);
         assert_eq!(
             QueuedTrigger::from_label(Some("event")),
             QueuedTrigger::Event
@@ -204,6 +216,7 @@ mod tests {
     #[test]
     fn call_is_known_and_a_label_nobody_knows_fails_closed() {
         assert_eq!(QueuedTrigger::from_label(Some("call")), QueuedTrigger::Call);
+        assert_eq!(QueuedTrigger::from_label(Some("task")), QueuedTrigger::Task);
         assert_eq!(QueuedTrigger::from_label(None), QueuedTrigger::Cron);
         assert_eq!(
             QueuedTrigger::from_label(Some("scheduled")),

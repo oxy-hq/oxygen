@@ -82,6 +82,7 @@ fn every_trigger_label_maps_to_its_own_mode() {
         (FunctionJobTrigger::Webhook, "webhook"),
         (FunctionJobTrigger::ScheduleNow, "manual"),
         (FunctionJobTrigger::Event, "event"),
+        (FunctionJobTrigger::Task, "task"),
     ] {
         let label = trigger.as_str();
         assert_eq!(

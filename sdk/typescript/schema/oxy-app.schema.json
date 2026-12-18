@@ -252,6 +252,10 @@
           "type": "boolean",
           "description": "Let other apps call this function (`ctx.apps.call` / `ctx.apps.send`). The caller must also name it under its own top-level `calls`. Default false. Nothing else about the function changes: it is an ordinary function."
         },
+        "task": {
+          "type": "boolean",
+          "description": "Let this app queue the function as a task (`ctx.tasks.enqueue`): a wake-up that runs it as the system, in the queuing run's environment, with its `retries` policy. Default false. Counts as an invocation surface."
+        },
         "events": {
           "$ref": "#/definitions/OxyAppFunctionEventsManifest",
           "description": "App events this function may publish (`ctx.events.publish`)."

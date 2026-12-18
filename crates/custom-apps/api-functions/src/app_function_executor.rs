@@ -382,6 +382,9 @@ fn invocation_mode(trigger: Option<&str>) -> String {
         // Another app's `ctx.apps.call`, or a `ctx.apps.send` delivered: the
         // function is called, not listening or scheduled.
         Some("call") => "call",
+        // A task the app queued for its own function: a wake-up, not a cron
+        // fire, so a function can tell the two apart.
+        Some("task") => "task",
         _ => "schedule",
     }
     .to_string()

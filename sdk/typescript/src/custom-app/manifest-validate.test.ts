@@ -294,6 +294,18 @@ describe("validateOxyAppManifest", () => {
     });
   });
 
+  describe("app function tasks", () => {
+    const base = { schemaVersion: 2, slug: "x" };
+
+    it("accepts a function whose only surface is task", () => {
+      expect(messages({ ...base, functions: { f: { route: false, task: true } } })).toEqual([]);
+    });
+
+    it("refuses a non-boolean task", () => {
+      expect(errors({ ...base, functions: { f: { task: "yes" } } })).not.toHaveLength(0);
+    });
+  });
+
   // The cases and sentences of the server's publish-time `oltpChanges` reader
   // tests, under the same names.
   describe("oltpChanges", () => {

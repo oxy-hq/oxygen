@@ -113,6 +113,12 @@ export interface OxyAppFunctionManifest {
    * Nothing else about the function changes: it is an ordinary function.
    */
   callable?: boolean;
+  /**
+   * Let this app queue the function as a task (`ctx.tasks.enqueue`): a wake-up
+   * that runs it as the system, in the queuing run's environment, with its
+   * `retries` policy. Default false. Counts as an invocation surface.
+   */
+  task?: boolean;
   /** App events this function may publish (`ctx.events.publish`). */
   events?: OxyAppFunctionEventsManifest;
   /**

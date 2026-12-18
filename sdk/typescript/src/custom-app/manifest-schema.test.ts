@@ -128,7 +128,8 @@ describe("oxy-app.schema.json", () => {
       "webhook",
       "on",
       "events",
-      "callable"
+      "callable",
+      "task"
     ]) {
       expect(fn[field], field).toBeDefined();
     }

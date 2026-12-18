@@ -12,6 +12,7 @@
 //! | **scheduled** (a cron fire) | it declares a `schedule`, the environment's schedules switch is on, and a sandbox is not past its idle expiry |
 //! | **webhook** | it declares a `webhook` block, and a sandbox is not past its idle expiry |
 //! | **event** (a published event) | it declares a non-empty `on`, the environment's events switch is on, and a sandbox is not past its idle expiry |
+//! | **task** (the app's own `ctx.tasks.enqueue`) | it declares `"task": true` (production included), and a sandbox is not past its idle expiry |
 //! | **call** (another app's `ctx.apps.call`) | it declares `"callable": true` (production included), and a sandbox is not past its idle expiry |
 //! | **unknown** (a label this release does not know) | never |
 //!
@@ -42,6 +43,8 @@ pub(crate) struct Declared {
     pub on: bool,
     /// `"callable": true`: other apps may call the function.
     pub callable: bool,
+    /// `"task": true`: the app may queue the function as a task.
+    pub task: bool,
 }
 
 impl Declared {
@@ -57,6 +60,10 @@ impl Declared {
             on: manifest.is_some_and(declares_on),
             callable: manifest
                 .and_then(|m| m.get("callable"))
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false),
+            task: manifest
+                .and_then(|m| m.get("task"))
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false),
         }
@@ -96,6 +103,7 @@ pub(crate) enum QueuedRefusal {
     EventsOff,
     NoOn,
     NotCallable,
+    NotATask,
     UnknownTrigger,
     Expired,
 }
@@ -141,6 +149,10 @@ impl QueuedRefused {
                 "the function is not marked `\"callable\": true` in the build the {env} environment \
                  serves"
             ),
+            QueuedRefusal::NotATask => format!(
+                "the function is not marked `\"task\": true` in the build the {env} environment \
+                 serves, so it does not run as a task there"
+            ),
             QueuedRefusal::UnknownTrigger => {
                 "this release does not know what queued the run".to_string()
             }
@@ -170,6 +182,12 @@ pub(crate) fn decide(
         // expiry is read from the environment.
         QueuedTrigger::Call => {
             refuse_unless(declared.callable, QueuedRefusal::NotCallable)?;
+            refuse_unless(production || !state.expired, QueuedRefusal::Expired)
+        }
+        // A task, like a call, is asked for by a run in this environment: the
+        // function's opt-in everywhere, and a sandbox's expiry; no switch.
+        QueuedTrigger::Task => {
+            refuse_unless(declared.task, QueuedRefusal::NotATask)?;
             refuse_unless(production || !state.expired, QueuedRefusal::Expired)
         }
         _ if production => Ok(()),
@@ -207,6 +225,7 @@ pub(crate) async fn environment_state<C: ConnectionTrait>(
                 | QueuedTrigger::Webhook
                 | QueuedTrigger::Event
                 | QueuedTrigger::Call
+                | QueuedTrigger::Task
         )
     {
         return Ok(None);
