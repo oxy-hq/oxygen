@@ -21,7 +21,7 @@ use oxy_oltp::schema::MAX_NAME_LEN;
 use super::host::FETCH_MAX_BYTES;
 use super::host::tasks_op::{
     MAX_LIVE_TASKS, MAX_TASK_DELAY_SECS, MAX_TASK_ENQUEUES_PER_INVOCATION, MAX_TASK_KEY_CHARS,
-    MAX_TASK_REF_CHARS,
+    MAX_TASK_REF_CHARS, MIN_TASK_RUN_ENQUEUE_DELAY_SECS,
 };
 use super::tx::MAX_OPEN;
 use oxy_custom_apps_runtime::env_policy::HostOp;
@@ -134,7 +134,11 @@ fn render_limits() -> String {
         out,
         "  maxTaskEnqueuesPerInvocation: {MAX_TASK_ENQUEUES_PER_INVOCATION},"
     );
-    let _ = writeln!(out, "  maxLiveTasks: {MAX_LIVE_TASKS}");
+    let _ = writeln!(out, "  maxLiveTasks: {MAX_LIVE_TASKS},");
+    let _ = writeln!(
+        out,
+        "  minTaskRunEnqueueDelaySeconds: {MIN_TASK_RUN_ENQUEUE_DELAY_SECS}"
+    );
     out.push_str("} as const;\n");
     out
 }

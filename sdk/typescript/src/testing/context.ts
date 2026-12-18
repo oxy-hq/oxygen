@@ -899,7 +899,7 @@ export function createTestContext(
           return options.llm(a as unknown as LlmCompleteRequest);
         })) as OxyFunctionContext["llm"]["complete"]
     },
-    tasks: fakeTasks({ op, tasks: state.tasks, manifest, environment: () => ctx.environment }),
+    tasks: fakeTasks({ op, tasks: state.tasks, manifest, run: () => ctx }),
     math: fakeMath({ op, gates, decisions: state.decisions, app: manifestSlug }),
     oxygen: { frontline: frontlineApi(), sourceUploads: sourceUploadsApi() },
     storage: storageApi(),

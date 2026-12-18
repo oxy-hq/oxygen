@@ -4,11 +4,16 @@
 //! function in the caller's environment, carrying its wake and no body; a
 //! second enqueue with the key while the first is live joins it; a target the
 //! environment's build lacks, or does not mark `"task": true` there, is
-//! refused before anything is queued; a read-only host queues nothing.
+//! refused before anything is queued; a read-only host queues nothing; an
+//! app's environment holds at most `MAX_LIVE_TASKS` live tasks; any task a
+//! task's run queues waits at least `MIN_TASK_RUN_ENQUEUE_DELAY_SECS`.
 
 use std::sync::Arc;
 
 use entity::{app_functions, apps};
+use oxy_custom_apps_host::host::tasks_op::{
+    MAX_LIVE_TASKS, MAX_TASK_ENQUEUES_PER_INVOCATION, MIN_TASK_RUN_ENQUEUE_DELAY_SECS,
+};
 use oxy_custom_apps_host::host::{FunctionCapabilities, ProjectFunctionHost, into_arc};
 use oxy_custom_apps_runtime::env_policy::EnvPolicy;
 use oxy_custom_apps_runtime::function_ctx::InvocationIdentity;
@@ -84,6 +89,17 @@ impl Fixture {
         invocation_id: Uuid,
         read_only: bool,
     ) -> Arc<dyn FunctionHost> {
+        self.host_of(policy, invocation_id, read_only, ("seal", "route"))
+    }
+
+    /// A host running `function` in invocation `mode`.
+    fn host_of(
+        &self,
+        policy: EnvPolicy,
+        invocation_id: Uuid,
+        read_only: bool,
+        (function, mode): (&str, &str),
+    ) -> Arc<dyn FunctionHost> {
         let app = &self.app;
         into_arc(ProjectFunctionHost::new(
             self.ws.ctx(),
@@ -103,8 +119,8 @@ impl Fixture {
             Reach::nowhere(),
             InvocationIdentity {
                 invocation_id,
-                function_name: "seal".into(),
-                mode: "route".into(),
+                function_name: function.into(),
+                mode: mode.into(),
                 request_id: None,
                 app_slug: app.slug.clone(),
                 user_id: None,
@@ -242,7 +258,10 @@ async fn an_enqueue_queues_a_task_run_in_the_callers_environment_and_a_live_key_
         .tasks_enqueue(json!({ "function": "run-pipeline", "key": "wake:2026-12-18" }))
         .await
         .expect("a live key joins");
-    assert_eq!(again, json!({ "taskId": task_id, "deduped": true }));
+    assert_eq!(
+        again,
+        json!({ "taskId": task_id, "deduped": true, "delaySeconds": 0 })
+    );
 
     // Another key is another task.
     let other = staged
@@ -252,6 +271,7 @@ async fn an_enqueue_queues_a_task_run_in_the_callers_environment_and_a_live_key_
         .await
         .expect("another key");
     assert_eq!(other["deduped"], false);
+    assert_eq!(other["delaySeconds"], 60, "a route's delay is its own");
     assert_ne!(other["taskId"], task_id.as_str());
 
     refusals_queue_nothing(&fx, &staged).await;
@@ -262,9 +282,8 @@ async fn an_enqueue_queues_a_task_run_in_the_callers_environment_and_a_live_key_
     );
 }
 
-/// The twenty-first enqueue of one invocation is refused, the twentieth not.
-#[tokio::test]
-async fn an_invocation_queues_at_most_twenty() {
+/// Production serves one build whose `run-pipeline` declares `"task": true`.
+async fn production_with_a_task_function() -> Fixture {
     let fx = Fixture::new().await;
     let build = seed_build(&fx.db, fx.app.id, "b1").await;
     seed_function(
@@ -276,12 +295,119 @@ async fn an_invocation_queues_at_most_twenty() {
     )
     .await;
     set_pointer(&fx.db, fx.app.id, &AppEnvironment::Production, Some(build)).await;
+    fx
+}
+
+/// The ninth enqueue of one invocation is refused, the eighth not. A join
+/// counts: the keys repeat.
+#[tokio::test]
+async fn an_invocation_queues_at_most_eight() {
+    assert_eq!(MAX_TASK_ENQUEUES_PER_INVOCATION, 8);
+    let fx = production_with_a_task_function().await;
     let run = fx.host(production(&[]), Uuid::new_v4(), false);
-    for i in 0..20 {
-        run.tasks_enqueue(json!({ "function": "run-pipeline", "key": format!("k{i}") }))
+    for i in 0..MAX_TASK_ENQUEUES_PER_INVOCATION {
+        run.tasks_enqueue(json!({ "function": "run-pipeline", "key": format!("k{}", i % 4) }))
             .await
             .unwrap_or_else(|e| panic!("enqueue {i}: {}", e.message));
     }
-    let over = refusal(&run, json!({ "function": "run-pipeline", "key": "k20" })).await;
-    assert!(over.starts_with("TaskEnqueueLimit: "), "{over}");
+    let over = refusal(&run, json!({ "function": "run-pipeline", "key": "k0" })).await;
+    assert!(
+        over.starts_with("TaskEnqueueLimit: ") && over.contains("8-enqueue limit"),
+        "{over}"
+    );
+    assert_eq!(fx.tasks_on_queue().await, 4);
+}
+
+/// The app's environment holds at most `MAX_LIVE_TASKS` live tasks, from any
+/// number of runs: one more key is `TaskQueueFull` and queues nothing; a held
+/// key still joins.
+#[tokio::test]
+async fn an_environment_holds_at_most_sixteen_live_tasks() {
+    assert_eq!(MAX_LIVE_TASKS, 16);
+    let fx = production_with_a_task_function().await;
+    for i in 0..MAX_LIVE_TASKS {
+        fx.host(production(&[]), Uuid::new_v4(), false)
+            .tasks_enqueue(json!({ "function": "run-pipeline", "key": format!("k{i}") }))
+            .await
+            .unwrap_or_else(|e| panic!("enqueue {i}: {}", e.message));
+    }
+    let run = fx.host(production(&[]), Uuid::new_v4(), false);
+    let full = refusal(&run, json!({ "function": "run-pipeline", "key": "k16" })).await;
+    assert!(
+        full.starts_with(
+            "TaskQueueFull: this app already has 16 live tasks in the production environment"
+        ),
+        "{full}"
+    );
+    let held = run
+        .tasks_enqueue(json!({ "function": "run-pipeline", "key": "k3" }))
+        .await
+        .expect("a held key joins past the cap");
+    assert_eq!(held["deduped"], true);
+    assert_eq!(fx.tasks_on_queue().await, 16);
+}
+
+/// When the task becomes claimable, in seconds from now.
+async fn starts_in(db: &DatabaseConnection, task_id: &str) -> i64 {
+    let row = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT EXTRACT(EPOCH FROM (available_at - now()))::bigint AS s \
+             FROM agentic_task_queue WHERE task_id = $1",
+            [task_id.into()],
+        ))
+        .await
+        .expect("read the queue")
+        .expect("the task is queued");
+    row.try_get("", "s").expect("s")
+}
+
+/// A task's run queueing a task with no delay waits the floor, whether it
+/// names its own function or another; the same enqueue from a route does not.
+#[tokio::test]
+async fn a_task_runs_enqueue_waits_five_seconds() {
+    let fx = production_with_a_task_function().await;
+    let looping = fx
+        .host_of(
+            production(&[]),
+            Uuid::new_v4(),
+            false,
+            ("run-pipeline", "task"),
+        )
+        .tasks_enqueue(json!({ "function": "run-pipeline", "key": "again" }))
+        .await
+        .expect("a self-enqueue is queued, later");
+    assert_eq!(looping["delaySeconds"], MIN_TASK_RUN_ENQUEUE_DELAY_SECS);
+    let id = looping["taskId"].as_str().expect("a task id");
+    let ahead = starts_in(&fx.db, id).await;
+    assert!((3..=5).contains(&ahead), "starts in {ahead}s");
+
+    // A task's run of `seal` naming `run-pipeline`: the floor holds too, so
+    // two functions queueing each other do not loop either.
+    let other = fx
+        .host_of(production(&[]), Uuid::new_v4(), false, ("seal", "task"))
+        .tasks_enqueue(json!({ "function": "run-pipeline", "key": "other", "delaySeconds": 2 }))
+        .await
+        .expect("another target, later");
+    assert_eq!(other["delaySeconds"], MIN_TASK_RUN_ENQUEUE_DELAY_SECS);
+    let longer = fx
+        .host_of(production(&[]), Uuid::new_v4(), false, ("seal", "task"))
+        .tasks_enqueue(json!({ "function": "run-pipeline", "key": "later", "delaySeconds": 60 }))
+        .await
+        .expect("a longer delay");
+    assert_eq!(longer["delaySeconds"], 60, "a longer delay stands");
+
+    let route = fx
+        .host_of(
+            production(&[]),
+            Uuid::new_v4(),
+            false,
+            ("run-pipeline", "route"),
+        )
+        .tasks_enqueue(json!({ "function": "run-pipeline", "key": "now" }))
+        .await
+        .expect("a route's enqueue");
+    assert_eq!(route["delaySeconds"], 0);
+    let id = route["taskId"].as_str().expect("a task id");
+    assert!(starts_in(&fx.db, id).await <= 0, "claimable now");
 }

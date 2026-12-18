@@ -78,7 +78,76 @@ fn caller(environment: AppEnvironment) -> TaskCaller {
         environment,
         function: "seal".into(),
         invocation_id: Uuid::from_u128(3),
+        task_run: false,
     }
+}
+
+/// A run that a task started.
+fn task_run() -> TaskCaller {
+    TaskCaller {
+        task_run: true,
+        ..caller(AppEnvironment::Production)
+    }
+}
+
+fn asking(function: &str, delay_secs: u64) -> TaskRequest {
+    TaskRequest {
+        function: function.into(),
+        ..request("k", delay_secs)
+    }
+}
+
+/// Any task a task's run queues, its own function or another (A queues B, B
+/// queues A), waits at least the floor: no delay, or a shorter one, is raised
+/// to it, not refused. A longer delay stands.
+#[test]
+fn a_task_run_enqueue_waits_the_floor_whatever_it_targets() {
+    assert_eq!(MIN_TASK_RUN_ENQUEUE_DELAY_SECS, 5);
+    let run = task_run();
+    for target in ["seal", "run-pipeline"] {
+        for asked in [0, 1, MIN_TASK_RUN_ENQUEUE_DELAY_SECS - 1] {
+            assert_eq!(
+                delay_for(&run, &asking(target, asked)),
+                MIN_TASK_RUN_ENQUEUE_DELAY_SECS,
+                "{target} {asked}"
+            );
+        }
+        for asked in [MIN_TASK_RUN_ENQUEUE_DELAY_SECS, 60, MAX_TASK_DELAY_SECS] {
+            assert_eq!(
+                delay_for(&run, &asking(target, asked)),
+                asked,
+                "a longer delay stands"
+            );
+        }
+    }
+}
+
+/// A run no task started (a route, a schedule, an event) keeps its delay.
+#[test]
+fn a_run_no_task_started_keeps_the_delay_asked() {
+    let route = caller(AppEnvironment::Production);
+    for target in ["seal", "run-pipeline"] {
+        assert_eq!(delay_for(&route, &asking(target, 0)), 0);
+        assert_eq!(delay_for(&route, &asking(target, 2)), 2);
+    }
+}
+
+/// One invocation cannot fill the app's live cap alone.
+#[test]
+fn an_invocation_queues_fewer_than_the_live_cap() {
+    assert_eq!(MAX_TASK_ENQUEUES_PER_INVOCATION, 8);
+    assert!((MAX_TASK_ENQUEUES_PER_INVOCATION as u64) < MAX_LIVE_TASKS);
+}
+
+/// One app's live tasks stay well under the org's isolate cap.
+#[test]
+fn the_live_cap_is_a_third_of_the_org_isolates() {
+    assert_eq!(MAX_LIVE_TASKS, 16);
+    let org = oxy_custom_apps_runtime::function_limits::DEFAULT_MAX_ORG_CONCURRENCY as u64;
+    assert!(
+        MAX_LIVE_TASKS * 3 <= org,
+        "{MAX_LIVE_TASKS} live tasks of {org} isolates"
+    );
 }
 
 fn request(key: &str, delay_secs: u64) -> TaskRequest {

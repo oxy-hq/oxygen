@@ -5,9 +5,11 @@
 // arguments, then the target — a function of this manifest that declares
 // `"task": true`. A queued task with the same function and key absorbs the
 // enqueue (`deduped: true`), as a live one does on the queue; remove it from
-// `queued` to model its run finishing. Past the live cap, `TaskQueueFull`.
+// `queued` to model its run finishing. Past the live cap, `TaskQueueFull`. In
+// a task's run (`createTestContext({ task })`), every enqueue waits at least
+// `TASK_LIMITS.taskRunDelaySeconds`, as on the host.
 
-import type { OxyTaskInfo, OxyTasksApi } from "../custom-app/tasks-api";
+import type { OxyTaskEnqueued, OxyTaskInfo, OxyTasksApi } from "../custom-app/tasks-api";
 import type { HostOpImpl } from "./context";
 import type { ManifestLike } from "./gates";
 import { type HostOp, REFUSALS, SURFACES, TASK_LIMITS } from "./host-contract";
@@ -119,6 +121,12 @@ function readRequest(a: Record<string, unknown>): Omit<QueuedTask, "taskId"> {
   return { function: fn, key, ref, delaySeconds };
 }
 
+/** The run that enqueues: its `ctx.environment`, and `ctx.task` when a task started it. */
+export interface TaskRun {
+  environment: string;
+  task?: OxyTaskInfo;
+}
+
 /**
  * The `tasks.enqueue` op body. `count` is this invocation's enqueues so far,
  * including this one.
@@ -126,16 +134,21 @@ function readRequest(a: Record<string, unknown>): Omit<QueuedTask, "taskId"> {
 export function enqueueTask(
   tasks: TestTasks,
   manifest: ManifestLike,
-  environment: string,
+  run: TaskRun,
   count: number,
   a: Record<string, unknown>
-): { taskId: string; deduped: boolean } {
+): Required<OxyTaskEnqueued> {
+  const { environment } = run;
   if (count > TASK_LIMITS.perInvocation) {
     throw refuse(SURFACES.tasks, REFUSALS.taskEnqueueLimit, {
       MAX_TASK_ENQUEUES_PER_INVOCATION: TASK_LIMITS.perInvocation
     });
   }
   const request = readRequest(a);
+  if (run.task) {
+    request.delaySeconds = Math.max(request.delaySeconds, TASK_LIMITS.taskRunDelaySeconds);
+  }
+  const { delaySeconds } = request;
   const entry = manifest.functions?.[request.function];
   if (!entry) {
     throw refused(REFUSALS.taskNoFunction, { name: request.function, environment });
@@ -144,7 +157,7 @@ export function enqueueTask(
     throw refused(REFUSALS.taskNotMarked, { name: request.function, environment });
   }
   const live = tasks.queued.find((t) => t.function === request.function && t.key === request.key);
-  if (live) return { taskId: live.taskId, deduped: true };
+  if (live) return { taskId: live.taskId, deduped: true, delaySeconds };
   if (tasks.queued.length >= TASK_LIMITS.live) {
     throw refuse(SURFACES.tasks, REFUSALS.taskQueueFull, {
       MAX_LIVE_TASKS: TASK_LIMITS.live,
@@ -155,15 +168,15 @@ export function enqueueTask(
   issued.set(tasks, n);
   const taskId = `task-${n}`;
   tasks.queued.push({ taskId, ...request });
-  return { taskId, deduped: false };
+  return { taskId, deduped: false, delaySeconds };
 }
 
 export interface TasksDeps {
   op: (name: HostOp, args: Record<string, unknown>, impl: HostOpImpl) => Promise<unknown>;
   tasks: TestTasks;
   manifest: ManifestLike;
-  /** `ctx.environment`, read at each enqueue. */
-  environment: () => string;
+  /** The context's `environment` and `task`, read at each enqueue. */
+  run: () => TaskRun;
 }
 
 /** `ctx.tasks` for one test context, counting its enqueues for the per-invocation cap. */
@@ -176,8 +189,8 @@ export function fakeTasks(deps: TasksDeps): OxyTasksApi {
         { function: fn, key: opts?.key, delaySeconds: opts?.delaySeconds, ref: opts?.ref },
         (a) => {
           enqueues += 1;
-          return enqueueTask(deps.tasks, deps.manifest, deps.environment(), enqueues, a);
+          return enqueueTask(deps.tasks, deps.manifest, deps.run(), enqueues, a);
         }
-      ) as Promise<{ taskId: string; deduped: boolean }>
+      ) as Promise<OxyTaskEnqueued>
   };
 }

@@ -25,6 +25,11 @@
 //! holding the key absorbs the enqueue (`deduped: true`), and refused with
 //! `TaskQueueFull` past [`MAX_LIVE_TASKS`] live keyed tasks in the app's
 //! environment. The retry policy is the target's `retries`, as for a cron fire.
+//!
+//! **A task's run waits.** Any task a task's run queues, whatever function it
+//! names, starts no sooner than [`MIN_TASK_RUN_ENQUEUE_DELAY_SECS`] from now: a
+//! smaller `delaySeconds` is raised to it, not refused. The answer's
+//! `delaySeconds` is the delay the enqueue used.
 
 use std::sync::atomic::Ordering;
 
@@ -47,11 +52,21 @@ pub const MAX_TASK_KEY_CHARS: usize = 200;
 pub const MAX_TASK_REF_CHARS: usize = 200;
 /// The longest `delaySeconds`: a day, as for a published event.
 pub const MAX_TASK_DELAY_SECS: u64 = 86_400;
-/// Enqueues one invocation may make; a wider fan-out is a design smell.
-pub const MAX_TASK_ENQUEUES_PER_INVOCATION: usize = 20;
+/// Enqueues one invocation may make; a wider fan-out is a design smell. Half
+/// of [`MAX_LIVE_TASKS`], so one invocation cannot fill the app's live cap
+/// alone.
+pub const MAX_TASK_ENQUEUES_PER_INVOCATION: usize = 8;
 /// Live (queued or running) tasks one app may hold in one environment: what
-/// stops a function that queues itself with a fresh key on every run.
-pub const MAX_LIVE_TASKS: u64 = 200;
+/// stops a function that queues itself with a fresh key on every run. A third
+/// of the org's isolate cap (`DEFAULT_MAX_ORG_CONCURRENCY`, 48, in
+/// `core-runtime/src/function_limits.rs`), so one app's tasks cannot hold all
+/// of the org's isolates and starve its other functions.
+pub const MAX_LIVE_TASKS: u64 = 16;
+/// The shortest delay of any task a task's run queues: a task that enqueues
+/// itself with no delay is a busy loop, and so are two that enqueue each other
+/// (A's run queues B, B's run queues A), so the floor holds whatever function
+/// the task names. A smaller `delaySeconds` is raised to this, not refused.
+pub const MIN_TASK_RUN_ENQUEUE_DELAY_SECS: u64 = 5;
 
 fn bad(why: impl std::fmt::Display) -> HostError {
     HostError::backend(format!("TaskBadRequest: {why}"))
@@ -142,16 +157,31 @@ pub struct TaskCaller {
     /// The calling function and its invocation, for `ctx.task.enqueuedBy`.
     pub function: String,
     pub invocation_id: Uuid,
+    /// The calling invocation is itself a task's run (mode `task`).
+    pub task_run: bool,
+}
+
+/// The delay the enqueue uses: the one asked, raised to
+/// [`MIN_TASK_RUN_ENQUEUE_DELAY_SECS`] when a task's run queues it.
+pub fn delay_for(caller: &TaskCaller, request: &TaskRequest) -> u64 {
+    if caller.task_run {
+        request.delay_secs.max(MIN_TASK_RUN_ENQUEUE_DELAY_SECS)
+    } else {
+        request.delay_secs
+    }
 }
 
 /// Check the target and queue the task through `ctx`'s seam; answers
-/// `{ taskId, deduped }`.
+/// `{ taskId, deduped, delaySeconds }`, `delaySeconds` the delay used (see
+/// [`delay_for`]). A join keeps the live task's own start.
 pub async fn enqueue(
     db: &DatabaseConnection,
     ctx: &dyn FunctionProjectContext,
     caller: &TaskCaller,
-    request: TaskRequest,
+    mut request: TaskRequest,
 ) -> Result<Value, HostError> {
+    request.delay_secs = delay_for(caller, &request);
+    let delay = request.delay_secs;
     let environment = caller.environment.name();
     let app = entity::apps::Entity::find_by_id(caller.app_id)
         .one(db)
@@ -192,14 +222,30 @@ pub async fn enqueue(
         >(m)
     });
     let start = task_start(caller, request, policy)?;
-    match ctx.enqueue_app_function(db, start).await {
-        Ok(AppFunctionTaskQueued::Queued(id)) => Ok(json!({ "taskId": id, "deduped": false })),
-        Ok(AppFunctionTaskQueued::Joined(id)) => Ok(json!({ "taskId": id, "deduped": true })),
-        Err(AppFunctionTaskError::Full { .. }) => Err(HostError::backend(format!(
-            "TaskQueueFull: this app already has {MAX_LIVE_TASKS} live tasks in the {environment} environment, the limit; let some finish, or reuse a key"
-        ))),
-        Err(AppFunctionTaskError::Internal(cause)) => Err(unavailable(cause)),
-    }
+    answer(
+        ctx.enqueue_app_function(db, start).await,
+        delay,
+        &environment,
+    )
+}
+
+/// The app's answer to an enqueue the queue took or refused.
+fn answer(
+    queued: Result<AppFunctionTaskQueued, AppFunctionTaskError>,
+    delay: u64,
+    environment: &str,
+) -> Result<Value, HostError> {
+    let (id, deduped) = match queued {
+        Ok(AppFunctionTaskQueued::Queued(id)) => (id, false),
+        Ok(AppFunctionTaskQueued::Joined(id)) => (id, true),
+        Err(AppFunctionTaskError::Full { .. }) => {
+            return Err(HostError::backend(format!(
+                "TaskQueueFull: this app already has {MAX_LIVE_TASKS} live tasks in the {environment} environment, the limit; let some finish, or reuse a key"
+            )));
+        }
+        Err(AppFunctionTaskError::Internal(cause)) => return Err(unavailable(cause)),
+    };
+    Ok(json!({ "taskId": id, "deduped": deduped, "delaySeconds": delay }))
 }
 
 /// The task to queue: trigger `task`, the caller's environment (none for
@@ -314,6 +360,8 @@ impl ProjectFunctionHost {
             environment: self.policy.environment().clone(),
             function: self.identity.function_name.clone(),
             invocation_id: self.identity.invocation_id,
+            task_run: self.identity.mode
+                == oxy_custom_apps_runtime::function_trigger::FunctionJobTrigger::Task.as_str(),
         };
         enqueue(&self.db, self.proj_ctx.as_ref(), &caller, request).await
     }

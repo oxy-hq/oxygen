@@ -27,7 +27,7 @@ describe("ctx.tasks.enqueue", () => {
     const first = await t.ctx.tasks.enqueue("run-pipeline", { key: "wake:1", ref: "2026-12-18" });
     expect(first.deduped).toBe(false);
     const again = await t.ctx.tasks.enqueue("run-pipeline", { key: "wake:1" });
-    expect(again).toEqual({ taskId: first.taskId, deduped: true });
+    expect(again).toEqual({ taskId: first.taskId, deduped: true, delaySeconds: 0 });
     expect(t.state.tasks.queued).toEqual([
       {
         taskId: first.taskId,
@@ -87,14 +87,16 @@ describe("ctx.tasks.enqueue", () => {
     });
   });
 
-  it("caps one invocation at twenty enqueues", async () => {
+  it("caps one invocation at eight enqueues, below the live cap", async () => {
+    expect(TASK_LIMITS.perInvocation).toBe(8);
+    expect(TASK_LIMITS.perInvocation).toBeLessThan(TASK_LIMITS.live);
     const t = createTestContext(manifest, { function: "seal" });
     for (let i = 0; i < TASK_LIMITS.perInvocation; i++) {
       await t.ctx.tasks.enqueue("run-pipeline", { key: `k${i}` });
     }
-    const over = await refusal(() => t.ctx.tasks.enqueue("run-pipeline", { key: "k20" }));
+    const over = await refusal(() => t.ctx.tasks.enqueue("run-pipeline", { key: "k8" }));
     expect(over.message).toBe(
-      "ctx.tasks.enqueue: TaskEnqueueLimit: this invocation exceeded the 20-enqueue limit of ctx.tasks.enqueue"
+      "ctx.tasks.enqueue: TaskEnqueueLimit: this invocation exceeded the 8-enqueue limit of ctx.tasks.enqueue"
     );
   });
 
@@ -110,9 +112,39 @@ describe("ctx.tasks.enqueue", () => {
       });
     }
     const full = await refusal(() => t.ctx.tasks.enqueue("run-pipeline", { key: "new" }));
-    expect(full.message).toContain("TaskQueueFull: this app already has 200 live tasks");
+    expect(TASK_LIMITS.live).toBe(16);
+    expect(full.message).toContain("TaskQueueFull: this app already has 16 live tasks");
     const held = await t.ctx.tasks.enqueue("run-pipeline", { key: "k7" });
-    expect(held).toEqual({ taskId: "seeded-7", deduped: true });
+    expect(held).toEqual({ taskId: "seeded-7", deduped: true, delaySeconds: 0 });
+  });
+
+  it("raises any delay under 5 s from a task's run, whatever it targets", async () => {
+    expect(TASK_LIMITS.taskRunDelaySeconds).toBe(5);
+    const manifest2 = {
+      ...manifest,
+      functions: { ...manifest.functions, seal: { route: true, task: true } }
+    };
+    const task = {
+      key: "wake",
+      attempt: 1,
+      enqueuedBy: { function: "seal", invocationId: "i1" }
+    };
+    const t = createTestContext(manifest2, { function: "seal", task });
+    const self = await t.ctx.tasks.enqueue("seal", { key: "again" });
+    expect(self.delaySeconds).toBe(5);
+    const other = await t.ctx.tasks.enqueue("run-pipeline", { key: "b", delaySeconds: 2 });
+    expect(other.delaySeconds).toBe(5);
+    const longer = await t.ctx.tasks.enqueue("run-pipeline", { key: "c", delaySeconds: 60 });
+    expect(longer.delaySeconds).toBe(60);
+    expect(t.state.tasks.queued.map((q) => q.delaySeconds)).toEqual([5, 5, 60]);
+  });
+
+  it("keeps the delay asked outside a task's run", async () => {
+    const t = createTestContext(manifest, { function: "seal" });
+    const now = await t.ctx.tasks.enqueue("run-pipeline", { key: "a" });
+    expect(now.delaySeconds).toBe(0);
+    const soon = await t.ctx.tasks.enqueue("run-pipeline", { key: "b", delaySeconds: 2 });
+    expect(soon.delaySeconds).toBe(2);
   });
 });
 

@@ -500,13 +500,14 @@ export const RESERVED_NOTIFY_KIND_PREFIX = HOST_LIMITS.reservedNotifyKindPrefix;
 /** The longest `ctx.notify` `thread`. Generated, from `HOST_LIMITS`. */
 export const MAX_NOTIFY_THREAD_CHARS = HOST_LIMITS.maxNotifyThreadChars;
 
-/** `ctx.tasks.enqueue`'s limits: key and ref characters, delay, per invocation, live per app environment. Generated, from `HOST_LIMITS`. */
+/** `ctx.tasks.enqueue`'s limits: key and ref characters, delay, per invocation, live per app environment, and the shortest delay of an enqueue from a task's run. Generated, from `HOST_LIMITS`. */
 export const TASK_LIMITS = {
   keyChars: HOST_LIMITS.maxTaskKeyChars,
   refChars: HOST_LIMITS.maxTaskRefChars,
   delaySeconds: HOST_LIMITS.maxTaskDelaySeconds,
   perInvocation: HOST_LIMITS.maxTaskEnqueuesPerInvocation,
-  live: HOST_LIMITS.maxLiveTasks
+  live: HOST_LIMITS.maxLiveTasks,
+  taskRunDelaySeconds: HOST_LIMITS.minTaskRunEnqueueDelaySeconds
 } as const;
 
 /**

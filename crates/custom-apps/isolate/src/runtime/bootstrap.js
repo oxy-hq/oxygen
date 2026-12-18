@@ -592,9 +592,10 @@ globalThis.__buildCtx = (ctxData) => ({
     // enqueue(fn, { key, delaySeconds?, ref? }) — queue a task for one of this
     // app's own functions, in this run's environment, run as the system; the
     // function must declare `"task": true`. A live task with the same key
-    // absorbs the enqueue: resolves { taskId, deduped }. No body: `ref` (at
-    // most 200 characters) reaches the run as ctx.task.ref. At most 20 per
-    // invocation.
+    // absorbs the enqueue: resolves { taskId, deduped, delaySeconds }. No
+    // body: `ref` (at most 200 characters) reaches the run as ctx.task.ref. At
+    // most 8 per invocation; from a task's run, a delay under 5 s is raised
+    // to 5.
     enqueue: (fn, opts) =>
       __wrapOp("op_ctx_tasks_enqueue")({
         function: fn,

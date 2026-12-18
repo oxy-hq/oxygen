@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the target declares `"task": true`. A live task with the same key absorbs a repeat
   (`deduped: true`). The run reads `ctx.task` (key, ref, attempt, who queued it).
   `createTestContext` fakes it with the host's checks and records `state.tasks.queued`.
+  Limits: 8 enqueues per invocation, 16 live tasks per app and environment. Every enqueue
+  from a task's run waits at least 5 s (a smaller `delaySeconds` is raised, not refused);
+  the answer's `delaySeconds` (`OxyTaskEnqueued`) is the delay used.
 
 ## [2.38.0] - 2026-12-15
 

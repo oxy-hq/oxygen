@@ -91,8 +91,9 @@ export const HOST_LIMITS = {
   maxTaskKeyChars: 200,
   maxTaskRefChars: 200,
   maxTaskDelaySeconds: 86400,
-  maxTaskEnqueuesPerInvocation: 20,
-  maxLiveTasks: 200
+  maxTaskEnqueuesPerInvocation: 8,
+  maxLiveTasks: 16,
+  minTaskRunEnqueueDelaySeconds: 5
 } as const;
 
 /** How each engine a test database can be names itself, and whether it parses `ON CONFLICT`. */

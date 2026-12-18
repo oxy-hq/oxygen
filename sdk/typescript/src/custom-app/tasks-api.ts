@@ -14,17 +14,36 @@
  * retried by the target's `retries`; it reads `ctx.task`.
  *
  * Limits: `key` 1 to 200 characters, `delaySeconds` a whole number from 0 to
- * 86,400 (`TaskBadRequest` otherwise); 20 enqueues per invocation
- * (`TaskEnqueueLimit`); 200 live tasks per app and environment
+ * 86,400 (`TaskBadRequest` otherwise); 8 enqueues per invocation
+ * (`TaskEnqueueLimit`); 16 live tasks per app and environment
  * (`TaskQueueFull`; a held key still joins). A read-only function cannot
  * enqueue. `TaskUnavailable` is the platform's failure: retry.
+ *
+ * Every task a task's run queues, whatever function it names, waits at least
+ * 5 seconds: a smaller `delaySeconds` is raised to 5, not refused (a task that
+ * queues itself, or two that queue each other, with no delay is a busy loop).
+ * The answer's `delaySeconds` is the delay the enqueue used; on
+ * `deduped: true` the live task keeps its own start.
  * A server older than December 2026 does not bind `ctx.tasks`.
  */
 export interface OxyTasksApi {
   enqueue(
     fn: string,
     opts: { key: string; delaySeconds?: number; ref?: string }
-  ): Promise<{ taskId: string; deduped: boolean }>;
+  ): Promise<OxyTaskEnqueued>;
+}
+
+/** What `ctx.tasks.enqueue` answers. */
+export interface OxyTaskEnqueued {
+  /** The task queued, or the live one with the same key that absorbed the enqueue. */
+  taskId: string;
+  /** `true` when a live task with the same key absorbed the enqueue. */
+  deduped: boolean;
+  /**
+   * The delay the enqueue used, in seconds: the one asked, or 5 when a task's
+   * run asked for less. Optional: a server before this field does not send it.
+   */
+  delaySeconds?: number;
 }
 
 /** `ctx.task`: what started this run, when the app's own `ctx.tasks.enqueue` did. */
