@@ -51,6 +51,9 @@ pub(super) struct DayModelRow {
     pub(super) cache_creation: i64,
     pub(super) cache_read: i64,
     pub(super) run_count: i64,
+    /// Calls from the platform meters (`platform_usage_rollup`); zero for a
+    /// run row, and never part of `run_count`.
+    pub(super) platform_calls: i64,
 }
 
 #[derive(Debug, FromQueryResult)]
@@ -64,6 +67,9 @@ pub(super) struct OrgModelRow {
     pub(super) cache_creation: i64,
     pub(super) cache_read: i64,
     pub(super) run_count: i64,
+    /// Calls from the platform meters (`platform_usage_rollup`); zero for a
+    /// run row, and never part of `run_count`.
+    pub(super) platform_calls: i64,
 }
 
 pub(super) async fn fetch_day_model_rows(
@@ -81,7 +87,8 @@ pub(super) async fn fetch_day_model_rows(
                 SUM(output_tokens)::bigint AS output_tokens, \
                 SUM(cache_creation)::bigint AS cache_creation, \
                 SUM(cache_read)::bigint AS cache_read, \
-                COUNT(*)::bigint AS run_count \
+                COUNT(*)::bigint AS run_count, \
+                0::bigint AS platform_calls \
          FROM run_usage GROUP BY 1, 2 ORDER BY 1"
     );
     DayModelRow::find_by_statement(Statement::from_sql_and_values(
@@ -107,7 +114,8 @@ pub(super) async fn fetch_org_model_rows(
                 SUM(ru.output_tokens)::bigint AS output_tokens, \
                 SUM(ru.cache_creation)::bigint AS cache_creation, \
                 SUM(ru.cache_read)::bigint AS cache_read, \
-                COUNT(*)::bigint AS run_count \
+                COUNT(*)::bigint AS run_count, \
+                0::bigint AS platform_calls \
          FROM run_usage ru \
          JOIN workspaces w ON ru.workspace_id = w.id \
          JOIN organizations o ON w.org_id = o.id \
@@ -148,7 +156,8 @@ pub(super) async fn fetch_org_usage_day_rows(
                SUM(output_tokens)::bigint AS output_tokens, \
                SUM(cache_creation)::bigint AS cache_creation, \
                SUM(cache_read)::bigint AS cache_read, \
-               COUNT(*)::bigint AS run_count \
+               COUNT(*)::bigint AS run_count, \
+               0::bigint AS platform_calls \
         FROM run_usage GROUP BY 1, 2 ORDER BY 1"
     );
     DayModelRow::find_by_statement(Statement::from_sql_and_values(

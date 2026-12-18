@@ -2,6 +2,7 @@ import { ArrowUpRightIcon, CurrencyDollarIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import ROUTES from "@/libs/utils/routes";
 import type { OrgUsageDetail } from "@/services/api/adminMetrics";
+import { usageLabel } from "../../../AdminObservability/format";
 import { AdminSectionLabel } from "../../../components/AdminSectionLabel";
 import { AdminTrendBars } from "../../../components/AdminTrendBars";
 import { compactInt, usd } from "../format";
@@ -44,7 +45,7 @@ export const OrgCostCard = ({
     <div className=' border border-border/60 bg-card p-5'>
       {isLoading ? (
         <div className='h-28 animate-pulse bg-muted/40' />
-      ) : !usage || usage.total.run_count === 0 ? (
+      ) : !usage || (usage.total.run_count === 0 && !usage.total.platform_calls) ? (
         <p className='text-muted-foreground text-xs'>No LLM activity in this window.</p>
       ) : (
         <div className='space-y-4'>
@@ -60,7 +61,7 @@ export const OrgCostCard = ({
             points={usage.by_day.map((d) => ({
               day: d.day,
               value: d.cost_usd,
-              detail: `${usd(d.cost_usd)} · ${d.run_count} run${d.run_count === 1 ? "" : "s"}`
+              detail: `${usd(d.cost_usd)} · ${usageLabel(d.run_count, d.platform_calls)}`
             }))}
           />
           <dl className='grid grid-cols-3 gap-2 text-xs'>

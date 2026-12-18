@@ -18,6 +18,9 @@ interface UsageTotals {
   cache_read_tokens: number;
   run_count: number;
   priced_run_count: number;
+  /** Model calls from the sandbox and custom apps; calls, not runs. */
+  platform_calls?: number;
+  unpriced_platform_calls?: number;
 }
 
 interface DayCost {
@@ -26,6 +29,7 @@ interface DayCost {
   input_tokens: number;
   output_tokens: number;
   run_count: number;
+  platform_calls?: number;
 }
 
 /**

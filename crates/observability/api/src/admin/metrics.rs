@@ -1,5 +1,5 @@
 //! `/admin/metrics/*` — cross-tenant operator metrics for the admin
-//! dashboard. The headline is **LLM cost**: token usage is persisted in
+//! dashboard. The headline is **LLM cost**: a run's token usage is persisted in
 //! `agentic_run_events` (JSONB payloads on `llm_start`/`llm_end`), but dollar
 //! cost is *computed at read time* from per-model rates
 //! (`agentic_llm::pricing`). So this module sums tokens in SQL, then prices
@@ -15,6 +15,11 @@
 //! Split by responsibility across sibling modules: `metrics_rollup` holds the SQL
 //! (the run-usage CTE and the token rollups), `metrics_pricing` prices and folds the
 //! rows in Rust. This file keeps the routes, the response shapes and the handlers.
+//!
+//! Spend recorded outside a run is added to every figure here: the sandbox's model
+//! proxy and custom apps' `ctx.llm.complete` calls, read by `platform_usage_rollup`
+//! from `workspace_llm_usage_daily` and `app_llm_usage_daily`, priced with the same
+//! rate table. They count in `platform_calls`, never `run_count`.
 
 use axum::Json;
 use axum::Router;
@@ -27,6 +32,7 @@ use uuid::Uuid;
 
 use super::metrics_pricing::{build_org_detail, build_overview};
 use super::metrics_rollup::{fetch_day_model_rows, fetch_org_model_rows, fetch_org_usage_day_rows};
+use super::platform_usage_rollup::{self as platform, Window};
 use crate::ObservabilityState;
 use oxy_surface_core::admin_db::{connect, db_err};
 
@@ -48,6 +54,12 @@ pub struct UsageTotals {
     pub run_count: i64,
     /// Runs whose model is in the pricing table (i.e. contribute to `cost_usd`).
     pub priced_run_count: i64,
+    /// Model calls recorded outside a run: the Claude CLI sandbox's proxy and
+    /// custom apps' `ctx.llm.complete` (`platform_usage_rollup`). Calls, not
+    /// runs, so never part of `run_count`; their dollars are in `cost_usd`.
+    pub platform_calls: i64,
+    /// `platform_calls` on a model with no rate: tokens counted, no dollars.
+    pub unpriced_platform_calls: i64,
 }
 
 #[derive(Serialize, Debug)]
@@ -57,6 +69,7 @@ pub struct DayCost {
     pub input_tokens: i64,
     pub output_tokens: i64,
     pub run_count: i64,
+    pub platform_calls: i64,
 }
 
 #[derive(Serialize, Debug)]
@@ -70,6 +83,7 @@ pub struct ModelCost {
     pub cache_creation_tokens: i64,
     pub cache_read_tokens: i64,
     pub run_count: i64,
+    pub platform_calls: i64,
 }
 
 #[derive(Serialize, Debug)]
@@ -81,6 +95,7 @@ pub struct OrgCost {
     pub input_tokens: i64,
     pub output_tokens: i64,
     pub run_count: i64,
+    pub platform_calls: i64,
 }
 
 #[derive(Serialize, Debug)]
@@ -117,12 +132,22 @@ pub async fn llm_usage(
     let days = q.days.unwrap_or(30).clamp(1, 365);
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
 
-    let day_rows = fetch_day_model_rows(&db, days, scope.orgs())
+    let mut day_rows = fetch_day_model_rows(&db, days, scope.orgs())
         .await
         .map_err(db_err)?;
-    let org_rows = fetch_org_model_rows(&db, days, scope.orgs())
+    day_rows.extend(
+        platform::fetch_scoped_days(&db, days, scope.orgs())
+            .await
+            .map_err(db_err)?,
+    );
+    let mut org_rows = fetch_org_model_rows(&db, days, scope.orgs())
         .await
         .map_err(db_err)?;
+    org_rows.extend(
+        platform::fetch_scoped_orgs(&db, days, scope.orgs())
+            .await
+            .map_err(db_err)?,
+    );
 
     Ok(Json(build_overview(days, day_rows, org_rows)))
 }
@@ -141,9 +166,14 @@ async fn org_llm_usage(
     scope
         .require(org_id)
         .map_err(axum::response::IntoResponse::into_response)?;
-    let day_rows = fetch_org_usage_day_rows(&db, days, org_id)
+    let mut day_rows = fetch_org_usage_day_rows(&db, days, org_id)
         .await
         .map_err(db_err)?;
+    day_rows.extend(
+        platform::fetch_org_days(&db, days, org_id, Window::Current)
+            .await
+            .map_err(db_err)?,
+    );
     Ok(Json(build_org_detail(days, day_rows)))
 }
 

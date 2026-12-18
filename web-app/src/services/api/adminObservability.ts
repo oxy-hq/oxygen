@@ -25,6 +25,12 @@ interface CostTotals {
   run_count: number;
   /** Runs on a model with no known rate: tokens counted, dollars excluded. */
   unpriced_runs: number;
+  /** Model calls from the sandbox and custom apps. Calls, not runs: not in `run_count`. */
+  platform_calls?: number;
+  /** `platform_calls` on a model with no known rate: tokens counted, dollars excluded. */
+  unpriced_platform_calls?: number;
+  /** The part of `cost_usd` those calls account for. */
+  platform_cost_usd?: number;
 }
 
 export interface CostDay {
@@ -33,6 +39,7 @@ export interface CostDay {
   input_tokens: number;
   output_tokens: number;
   run_count: number;
+  platform_calls?: number;
 }
 
 /** One value of a dimension — a model, a workspace, a surface, an attendance class. */
@@ -45,6 +52,7 @@ export interface CostBucket {
   input_tokens: number;
   output_tokens: number;
   run_count: number;
+  platform_calls?: number;
   /** Fraction of the window's priced cost, or `null` when nothing was priced. */
   share: number | null;
 }

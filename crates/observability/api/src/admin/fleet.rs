@@ -50,6 +50,9 @@ pub struct FleetRow {
     /// Priced LLM spend over the window.
     pub cost_usd: f64,
     pub run_count: i64,
+    /// Model calls from the sandbox and custom apps (`platform_usage_rollup`).
+    /// Calls, not runs; their dollars are in `cost_usd`.
+    pub platform_calls: i64,
     pub unpriced_runs: i64,
     pub input_tokens: i64,
     pub output_tokens: i64,
@@ -404,6 +407,9 @@ pub(super) fn fold_fleet(f: FleetFold<'_>) -> FleetRows {
             let cost_usd = acc.map(|a| a.cost_usd).unwrap_or(0.0);
             let run_count = acc.map(|a| a.run_count).unwrap_or(0);
             let unpriced_runs = acc.map(|a| a.unpriced_runs).unwrap_or(0);
+            // `$/run` is about runs: the sandbox's and the apps' dollars are
+            // in `cost_usd` but are not divided by a run count.
+            let run_cost = cost_usd - acc.map(|a| a.platform_cost_usd).unwrap_or(0.0);
             let t = w.traffic.get(&o.id.to_string());
             let storage = w.storage.get(&o.id);
             let serve = cost_to_serve(cost_usd, storage, t, &w.basis);
@@ -414,6 +420,7 @@ pub(super) fn fold_fleet(f: FleetFold<'_>) -> FleetRows {
                 org_slug: o.slug,
                 cost_usd,
                 run_count,
+                platform_calls: acc.map(|a| a.platform_calls).unwrap_or(0),
                 unpriced_runs,
                 input_tokens: acc.map(|a| a.input_tokens).unwrap_or(0),
                 output_tokens: acc.map(|a| a.output_tokens).unwrap_or(0),
@@ -421,7 +428,7 @@ pub(super) fn fold_fleet(f: FleetFold<'_>) -> FleetRows {
                 // unpriced ones, so counting them in the denominator reports
                 // an org on an unknown model as cheaper per run than it is.
                 cost_per_run_usd: super::derive::per_unit(
-                    cost_usd,
+                    run_cost,
                     (run_count - unpriced_runs).max(0) as u64,
                 ),
                 monthly_run_rate_usd: super::derive::monthly_run_rate(

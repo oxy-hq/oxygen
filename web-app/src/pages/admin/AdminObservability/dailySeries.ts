@@ -5,6 +5,7 @@ export interface AlignedDay {
   day: string;
   cost_usd: number;
   run_count: number;
+  platform_calls: number;
   /** `null` when the prior window was not read. */
   prior_cost_usd: number | null;
 }
@@ -46,6 +47,7 @@ export function alignWindow(
       day,
       cost_usd: d?.cost_usd ?? 0,
       run_count: d?.run_count ?? 0,
+      platform_calls: d?.platform_calls ?? 0,
       prior_cost_usd: priorByDay ? (priorByDay.get(isoDay(t - days * DAY_MS))?.cost_usd ?? 0) : null
     });
   }

@@ -1,3 +1,5 @@
+import { countOf } from "../utils";
+
 /**
  * How Admin → Observability renders its numbers.
  *
@@ -100,7 +102,12 @@ const SURFACE_LABELS: Record<string, string> = {
   analytics: "Chat",
   workflow: "Automations",
   airway: "Airway ELT",
-  builder: "Builder"
+  builder: "Builder",
+  // The call meters (`workspace_llm_usage_daily`, `app_llm_usage_daily`): the
+  // keys are the tables' `source` values, and `custom_app` is the app meter.
+  isolation_agent: "Sandbox",
+  world_model_proxy: "World model",
+  custom_app: "Custom apps"
 };
 
 export function surfaceLabel(key: string): string {
@@ -195,4 +202,10 @@ export function priorAmount(prior: number): string {
   if (prior <= 0) return "nothing";
   if (prior < BASELINE_FLOOR_USD) return "under $0.01";
   return money(prior);
+}
+
+/** "3 runs", plus " · 5 calls" when the sandbox or an app spent here too. */
+export function usageLabel(runs: number, platformCalls = 0): string {
+  const base = countOf(runs, "run");
+  return platformCalls > 0 ? `${base} · ${countOf(platformCalls, "call")}` : base;
 }

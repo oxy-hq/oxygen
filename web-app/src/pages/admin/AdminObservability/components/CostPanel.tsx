@@ -8,10 +8,19 @@ import {
 import type { CostBucket, OrgCost } from "@/services/api/adminObservability";
 import { AdminSectionLabel } from "../../components/AdminSectionLabel";
 import { AdminTrendBars } from "../../components/AdminTrendBars";
-import { formatCount } from "../../utils";
 import { alignWindow } from "../dailySeries";
-import { compact, pct, shortModel, surfaceLabel, usd, versusPrior, versusShort } from "../format";
+import {
+  compact,
+  pct,
+  shortModel,
+  surfaceLabel,
+  usageLabel,
+  usd,
+  versusPrior,
+  versusShort
+} from "../format";
 import { BreakdownBars, type BreakdownItem } from "./BreakdownBars";
+import { PlatformCallsToken, UnpricedNotes } from "./CostUnpricedNotes";
 
 /**
  * What this org costs us, and why.
@@ -71,7 +80,7 @@ export const CostPanel = ({ cost }: { cost: OrgCost }) => {
                 icon={RepeatIcon}
                 label='Unattended'
                 value={pct(derived.unattended_share)}
-                hint='Share of priced cost from runs a schedule started'
+                hint='Share of run cost from runs a schedule started (sandbox and app calls excluded)'
               />
               <Figure
                 icon={DatabaseIcon}
@@ -93,31 +102,20 @@ export const CostPanel = ({ cost }: { cost: OrgCost }) => {
                     day: d.day,
                     value: d.cost_usd,
                     baseline: d.prior_cost_usd ?? undefined,
-                    detail: `${usd(d.cost_usd)} · ${formatCount(d.run_count)} run${d.run_count === 1 ? "" : "s"}${d.prior_cost_usd != null ? ` · ${usd(d.prior_cost_usd)} ${cost.window_days}d earlier` : ""}`
+                    detail: `${usd(d.cost_usd)} · ${usageLabel(d.run_count, d.platform_calls)}${d.prior_cost_usd != null ? ` · ${usd(d.prior_cost_usd)} ${cost.window_days}d earlier` : ""}`
                   }))
             }
           />
 
           <dl className='grid grid-cols-2 gap-3 text-xs sm:grid-cols-4'>
             <Token label='Runs' value={compact(total.run_count)} />
+            <PlatformCallsToken total={total} />
             <Token label='Tokens in' value={compact(total.input_tokens)} />
             <Token label='Tokens out' value={compact(total.output_tokens)} />
             <Token label='Cache read' value={compact(total.cache_read_tokens)} />
           </dl>
 
-          {total.unpriced_runs > 0 ? (
-            // Named rather than folded into the total: the dollar figure above
-            // excludes these runs, and an operator comparing windows needs to
-            // know when part of one could not be priced.
-            <p
-              className='text-xs text-muted-foreground'
-              data-testid='admin-observability-cost-unpriced'
-            >
-              {formatCount(total.unpriced_runs)} run
-              {total.unpriced_runs === 1 ? "" : "s"} used a model with no known price — tokens
-              counted, dollars excluded.
-            </p>
-          ) : null}
+          <UnpricedNotes total={total} />
         </div>
 
         <div className='space-y-5 border border-border/60 bg-card p-4'>
@@ -166,6 +164,7 @@ function toItems(buckets: CostBucket[], label: (bucket: CostBucket) => string): 
     label: label(b),
     cost_usd: b.cost_usd,
     run_count: b.run_count,
+    platform_calls: b.platform_calls,
     share: b.share
   }));
 }

@@ -14,3 +14,6 @@ mod common;
 // Rehomed from `oxy-app`'s `platform` group with Admin → Metrics (admin split,
 // PR 1). Its own database per test.
 mod admin_staff_scope_llm_usage;
+
+// The sandbox's and custom apps' model spend, per org.
+mod admin_platform_llm_usage;

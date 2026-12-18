@@ -15,6 +15,7 @@ fn day_row(day: &str, model: Option<&str>, input: i64, output: i64, runs: i64) -
         cache_creation: 0,
         cache_read: 0,
         run_count: runs,
+        platform_calls: 0,
     }
 }
 
@@ -89,6 +90,7 @@ fn by_org_is_sorted_desc_and_capped() {
             cache_creation: 0,
             cache_read: 0,
             run_count: 1,
+            platform_calls: 0,
         })
         .collect();
     let out = build_overview(30, vec![], org_rows);
@@ -100,4 +102,71 @@ fn by_org_is_sorted_desc_and_capped() {
     }
     // Highest spender (i=14) is first.
     assert_eq!(out.by_org[0].org_name, "org14");
+}
+
+fn platform_row(
+    day: &str,
+    model: Option<&str>,
+    input: i64,
+    output: i64,
+    calls: i64,
+) -> DayModelRow {
+    DayModelRow {
+        platform_calls: calls,
+        ..day_row(day, model, input, output, 0)
+    }
+}
+
+/// A sandbox row's dollars are in the total, the day and the model split,
+/// priced by the shared table; its calls are not runs.
+#[test]
+fn platform_dollars_land_in_totals_daily_and_by_model() {
+    let rows = vec![
+        day_row("2026-06-02", Some("claude-sonnet-4-6"), 1_000_000, 0, 1),
+        platform_row(
+            "2026-06-01",
+            Some("claude-sonnet-4-6"),
+            1_000_000,
+            1_000_000,
+            5,
+        ),
+    ];
+    let out = build_overview(30, rows, vec![]);
+    // Run $3; sandbox $3 in + $15 out.
+    assert!((out.total.cost_usd - 21.0).abs() < 1e-9, "{:?}", out.total);
+    assert_eq!(out.total.run_count, 1);
+    assert_eq!(out.total.priced_run_count, 1);
+    assert_eq!(out.total.platform_calls, 5);
+    let days: Vec<&str> = out.by_day.iter().map(|d| d.day.as_str()).collect();
+    assert_eq!(
+        days,
+        ["2026-06-01", "2026-06-02"],
+        "interleaved in day order"
+    );
+    assert!((out.by_day[0].cost_usd - 18.0).abs() < 1e-9);
+    assert_eq!(out.by_day[0].platform_calls, 5);
+    assert_eq!(out.by_model.len(), 1);
+    assert!((out.by_model[0].cost_usd.unwrap() - 21.0).abs() < 1e-9);
+    assert_eq!(out.by_model[0].platform_calls, 5);
+}
+
+/// An unknown model on a platform row counts tokens and calls, not dollars.
+#[test]
+fn an_unpriced_platform_row_counts_tokens_not_dollars() {
+    let out = build_overview(
+        7,
+        vec![platform_row(
+            "2026-06-01",
+            Some("some-future-model"),
+            100,
+            100,
+            3,
+        )],
+        vec![],
+    );
+    assert_eq!(out.total.input_tokens, 100);
+    assert_eq!(out.total.platform_calls, 3);
+    assert_eq!(out.total.unpriced_platform_calls, 3);
+    assert_eq!(out.total.cost_usd, 0.0);
+    assert_eq!(out.by_model[0].cost_usd, None);
 }

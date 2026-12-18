@@ -1,4 +1,5 @@
-//! Prices the token rollups from `metrics_rollup` and folds them into the response
+//! Prices the token rollups from `metrics_rollup` (and the platform meters'
+//! rows from `platform_usage_rollup`, which share its row shapes) and folds them into the response
 //! shapes `metrics.rs` returns. Dollar cost is computed at read time from per-model
 //! rates (`agentic_llm::pricing`), never stored.
 //!
@@ -34,9 +35,13 @@ fn fold_days(day_rows: &[DayModelRow]) -> (UsageTotals, Vec<DayCost>) {
         total.cache_creation_tokens += r.cache_creation;
         total.cache_read_tokens += r.cache_read;
         total.run_count += r.run_count;
-        if let Some(c) = cost {
-            total.cost_usd += c;
-            total.priced_run_count += r.run_count;
+        total.platform_calls += r.platform_calls;
+        match cost {
+            Some(c) => {
+                total.cost_usd += c;
+                total.priced_run_count += r.run_count;
+            }
+            None => total.unpriced_platform_calls += r.platform_calls,
         }
 
         let idx = *day_index.entry(r.day.clone()).or_insert_with(|| {
@@ -46,6 +51,7 @@ fn fold_days(day_rows: &[DayModelRow]) -> (UsageTotals, Vec<DayCost>) {
                 input_tokens: 0,
                 output_tokens: 0,
                 run_count: 0,
+                platform_calls: 0,
             });
             by_day.len() - 1
         });
@@ -54,12 +60,21 @@ fn fold_days(day_rows: &[DayModelRow]) -> (UsageTotals, Vec<DayCost>) {
         d.input_tokens += r.input_tokens;
         d.output_tokens += r.output_tokens;
         d.run_count += r.run_count;
+        d.platform_calls += r.platform_calls;
     }
 
     (total, by_day)
 }
 
+/// Run rows and platform rows arrive concatenated; the day series is in day
+/// order. The sort is stable and `YYYY-MM-DD` orders lexically.
+fn sorted_by_day(mut rows: Vec<DayModelRow>) -> Vec<DayModelRow> {
+    rows.sort_by(|a, b| a.day.cmp(&b.day));
+    rows
+}
+
 pub(super) fn build_org_detail(days: i32, day_rows: Vec<DayModelRow>) -> OrgUsageDetail {
+    let day_rows = sorted_by_day(day_rows);
     let (total, by_day) = fold_days(&day_rows);
     OrgUsageDetail {
         window_days: days,
@@ -73,6 +88,7 @@ pub(super) fn build_overview(
     day_rows: Vec<DayModelRow>,
     org_rows: Vec<OrgModelRow>,
 ) -> LlmUsageOverview {
+    let day_rows = sorted_by_day(day_rows);
     let (total, by_day) = fold_days(&day_rows);
 
     // by_model — fold the same day rows by model and price each bucket.
@@ -94,12 +110,14 @@ pub(super) fn build_overview(
             cache_creation_tokens: 0,
             cache_read_tokens: 0,
             run_count: 0,
+            platform_calls: 0,
         });
         m.input_tokens += r.input_tokens;
         m.output_tokens += r.output_tokens;
         m.cache_creation_tokens += r.cache_creation;
         m.cache_read_tokens += r.cache_read;
         m.run_count += r.run_count;
+        m.platform_calls += r.platform_calls;
         if let Some(c) = cost {
             m.cost_usd = Some(m.cost_usd.unwrap_or(0.0) + c);
         }
@@ -124,11 +142,13 @@ pub(super) fn build_overview(
             input_tokens: 0,
             output_tokens: 0,
             run_count: 0,
+            platform_calls: 0,
         });
         entry.cost_usd += cost;
         entry.input_tokens += r.input_tokens;
         entry.output_tokens += r.output_tokens;
         entry.run_count += r.run_count;
+        entry.platform_calls += r.platform_calls;
     }
     let mut by_org: Vec<OrgCost> = org_map.into_values().collect();
     by_org.sort_by(|a, b| {

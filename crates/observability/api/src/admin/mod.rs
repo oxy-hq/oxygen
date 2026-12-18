@@ -50,6 +50,7 @@ mod meters;
 pub mod metrics;
 mod metrics_pricing;
 mod metrics_rollup;
+mod platform_usage_rollup;
 mod rates;
 mod resources;
 mod storage_rollup;

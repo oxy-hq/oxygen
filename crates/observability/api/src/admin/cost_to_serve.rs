@@ -111,6 +111,9 @@ pub(super) struct Acc {
     pub(super) output_tokens: i64,
     pub(super) cache_creation: i64,
     pub(super) cache_read: i64,
+    /// Sandbox and app calls (not runs), and the part of `cost_usd` they are.
+    pub(super) platform_calls: i64,
+    pub(super) platform_cost_usd: f64,
 }
 
 /// Fold the per-(org, model) cost rows into one accumulator per org.
@@ -129,9 +132,15 @@ pub(super) fn accumulate_cost(rows: &[cost_rollup::FleetOrgRow]) -> BTreeMap<Uui
             r.cache_creation,
             r.cache_read,
         ) {
-            Some(c) => acc.cost_usd += c,
+            Some(c) => {
+                acc.cost_usd += c;
+                if r.platform_calls > 0 {
+                    acc.platform_cost_usd += c;
+                }
+            }
             None => acc.unpriced_runs += r.run_count,
         }
+        acc.platform_calls += r.platform_calls;
         acc.run_count += r.run_count;
         acc.unattended_runs += r.unattended_runs;
         acc.input_tokens += r.input_tokens;

@@ -6,6 +6,16 @@
 //! with `/admin/metrics` and `ctx.platform.facts()` so three surfaces cannot
 //! price one run three ways.
 //!
+//! **Spend that is not a run.** The run rollup is `agentic_runs` ×
+//! `agentic_run_events`. Two daily meters record model calls outside a run:
+//! `workspace_llm_usage_daily` (the Claude CLI sandbox's model proxy and
+//! `world_model_proxy`) and `app_llm_usage_daily` (a custom app's
+//! `ctx.llm.complete`). [`super::platform_usage_rollup`] reads them, and this
+//! module folds them into the same totals, daily series, and model, workspace
+//! and surface splits, priced by the same table. They are **calls, not runs**:
+//! they add to `platform_calls`, never `run_count`, and join neither attendance
+//! bucket because a daily rollup cannot say who was at the keyboard.
+//!
 //! **What this does not report.** Storage, egress, function compute and OLTP
 //! are deliberately absent as *dollars*: nearly all of the platform's ~$4.4k/mo
 //! is shared across every org (one fleet, one control-plane Postgres, one
@@ -29,6 +39,7 @@ use std::collections::BTreeMap;
 use uuid::Uuid;
 
 use super::cost_rollup::{self, BucketModelRow, DayModelRow};
+use super::platform_usage_rollup::{self as platform, Dimension, Window};
 use super::{WindowQuery, cost_to_serve};
 
 /// Window totals. Tokens are always real; `cost_usd` covers only the runs
@@ -45,6 +56,15 @@ pub struct CostTotals {
     /// Runs on a model with no known rate: counted in tokens, excluded from
     /// dollars, and stated on the page.
     pub unpriced_runs: i64,
+    /// Model calls from the sandbox and custom apps, which are not runs and
+    /// are not in `run_count`.
+    pub platform_calls: i64,
+    /// `platform_calls` on a model with no known rate: tokens counted, no
+    /// dollars.
+    pub unpriced_platform_calls: i64,
+    /// The part of `cost_usd` those calls account for; `cost_usd` minus this
+    /// is what the runs cost.
+    pub platform_cost_usd: f64,
 }
 
 /// One day of the window.
@@ -55,6 +75,7 @@ pub struct CostDay {
     pub input_tokens: i64,
     pub output_tokens: i64,
     pub run_count: i64,
+    pub platform_calls: i64,
 }
 
 /// One value of a dimension — a model, a workspace, a surface, an attendance
@@ -72,6 +93,7 @@ pub struct CostBucket {
     pub input_tokens: i64,
     pub output_tokens: i64,
     pub run_count: i64,
+    pub platform_calls: i64,
     pub share: Option<f64>,
 }
 
@@ -141,41 +163,17 @@ async fn org_cost(
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let org = load_identity(&db, org_id).await.map_err(db_err)?;
 
-    let day_rows = cost_rollup::fetch_days(&db, days, org_id)
-        .await
-        .map_err(db_err)?;
-    let (total, by_day) = fold_days(&day_rows);
+    let day_rows = read_days(&db, days, org_id).await.map_err(db_err)?;
+    let (total, by_day) = fold_days(&sorted_by_day(day_rows));
 
     let prior = read_prior(&db, days, org_id).await;
     let prior_cost_usd = prior.as_ref().map(|(t, _)| t.cost_usd);
     let prior_by_day = prior.map(|(_, d)| d);
 
-    let by_model = fold_buckets(
-        &cost_rollup::fetch_by_model(&db, days, org_id)
-            .await
-            .map_err(db_err)?,
-        total.cost_usd,
-    );
-    let by_workspace = fold_buckets(
-        &cost_rollup::fetch_by_workspace(&db, days, org_id)
-            .await
-            .map_err(db_err)?,
-        total.cost_usd,
-    );
-    let by_surface = fold_buckets(
-        &cost_rollup::fetch_by_surface(&db, days, org_id)
-            .await
-            .map_err(db_err)?,
-        total.cost_usd,
-    );
-    let by_attendance = fold_buckets(
-        &cost_rollup::fetch_by_attendance(&db, days, org_id)
-            .await
-            .map_err(db_err)?,
-        total.cost_usd,
-    );
-
-    let derived = derive_from(&total, days, &by_attendance);
+    let splits = read_splits(&db, days, org_id, &total)
+        .await
+        .map_err(db_err)?;
+    let derived = derive_from(&total, days, &splits.by_attendance);
 
     Ok(Json(OrgCost {
         window_days: days as u32,
@@ -185,10 +183,10 @@ async fn org_cost(
         by_day,
         prior_by_day,
         prior_cost_usd,
-        by_model,
-        by_workspace,
-        by_surface,
-        by_attendance,
+        by_model: splits.by_model,
+        by_workspace: splits.by_workspace,
+        by_surface: splits.by_surface,
+        by_attendance: splits.by_attendance,
     }))
 }
 
@@ -208,13 +206,91 @@ async fn read_prior(
     if !cost_to_serve::prior_retained(days.max(0) as u32, horizon) {
         return None;
     }
-    match cost_rollup::fetch_prior_days(db, days, org_id).await {
-        Ok(rows) => Some(fold_days(&rows)),
+    match prior_rows(db, days, org_id).await {
+        Ok(rows) => Some(fold_days(&sorted_by_day(rows))),
         Err(e) => {
             tracing::warn!(error = %e, %org_id, "prior-window daily cost read failed");
             None
         }
     }
+}
+
+/// The four breakdowns of one window.
+struct Splits {
+    by_model: Vec<CostBucket>,
+    by_workspace: Vec<CostBucket>,
+    by_surface: Vec<CostBucket>,
+    by_attendance: Vec<CostBucket>,
+}
+
+/// Read and fold the four breakdowns against the window's priced total.
+///
+/// Attendance is a property of runs only (see the module docs), so its shares
+/// are of what the runs cost, not of the total the sandbox's dollars are in.
+async fn read_splits(
+    db: &sea_orm::DatabaseConnection,
+    days: i32,
+    org_id: Uuid,
+    total: &CostTotals,
+) -> Result<Splits, sea_orm::DbErr> {
+    let run_cost = total.cost_usd - total.platform_cost_usd;
+    let split = |rows: Vec<BucketModelRow>| fold_buckets(&rows, total.cost_usd);
+    Ok(Splits {
+        by_model: split(read_buckets(db, days, org_id, Dimension::Model).await?),
+        by_workspace: split(read_buckets(db, days, org_id, Dimension::Workspace).await?),
+        by_surface: split(read_buckets(db, days, org_id, Dimension::Surface).await?),
+        by_attendance: fold_buckets(
+            &cost_rollup::fetch_by_attendance(db, days, org_id).await?,
+            run_cost,
+        ),
+    })
+}
+
+/// The window's runs and platform calls, read together.
+async fn read_days(
+    db: &sea_orm::DatabaseConnection,
+    days: i32,
+    org_id: Uuid,
+) -> Result<Vec<DayModelRow>, sea_orm::DbErr> {
+    let mut rows = cost_rollup::fetch_days(db, days, org_id).await?;
+    rows.extend(platform::fetch_org_days(db, days, org_id, Window::Current).await?);
+    Ok(rows)
+}
+
+/// One grouping's run buckets and platform buckets, concatenated: the fold
+/// merges a bucket of the same key (a model, a workspace) across both.
+async fn read_buckets(
+    db: &sea_orm::DatabaseConnection,
+    days: i32,
+    org_id: Uuid,
+    dimension: Dimension,
+) -> Result<Vec<BucketModelRow>, sea_orm::DbErr> {
+    let mut rows = match dimension {
+        Dimension::Model => cost_rollup::fetch_by_model(db, days, org_id).await?,
+        Dimension::Workspace => cost_rollup::fetch_by_workspace(db, days, org_id).await?,
+        Dimension::Surface => cost_rollup::fetch_by_surface(db, days, org_id).await?,
+    };
+    rows.extend(platform::fetch_org_buckets(db, days, org_id, dimension).await?);
+    Ok(rows)
+}
+
+/// The prior window's runs and platform calls, read together: a prior window
+/// that dropped one half would compare a full window against a partial one.
+async fn prior_rows(
+    db: &sea_orm::DatabaseConnection,
+    days: i32,
+    org_id: Uuid,
+) -> Result<Vec<DayModelRow>, sea_orm::DbErr> {
+    let mut rows = cost_rollup::fetch_prior_days(db, days, org_id).await?;
+    rows.extend(platform::fetch_org_days(db, days, org_id, Window::Prior).await?);
+    Ok(rows)
+}
+
+/// Run rows then platform rows, ordered by day. The sort is stable, so a day's
+/// rows keep their relative order, and `YYYY-MM-DD` orders lexically.
+fn sorted_by_day(mut rows: Vec<DayModelRow>) -> Vec<DayModelRow> {
+    rows.sort_by(|a, b| a.day.cmp(&b.day));
+    rows
 }
 
 /// The org's name and slug.
@@ -284,10 +360,19 @@ fn fold_days(rows: &[DayModelRow]) -> (CostTotals, Vec<CostDay>) {
         total.cache_creation_tokens += r.cache_creation;
         total.cache_read_tokens += r.cache_read;
         total.run_count += r.run_count;
+        total.platform_calls += r.platform_calls;
         match cost {
-            Some(c) => total.cost_usd += c,
+            Some(c) => {
+                total.cost_usd += c;
+                if r.platform_calls > 0 {
+                    total.platform_cost_usd += c;
+                }
+            }
             // Tokens counted, dollars not knowable. Named, not dropped.
-            None => total.unpriced_runs += r.run_count,
+            None => {
+                total.unpriced_runs += r.run_count;
+                total.unpriced_platform_calls += r.platform_calls;
+            }
         }
 
         let at = *index.entry(r.day.as_str()).or_insert_with(|| {
@@ -297,6 +382,7 @@ fn fold_days(rows: &[DayModelRow]) -> (CostTotals, Vec<CostDay>) {
                 input_tokens: 0,
                 output_tokens: 0,
                 run_count: 0,
+                platform_calls: 0,
             });
             by_day.len() - 1
         });
@@ -305,6 +391,7 @@ fn fold_days(rows: &[DayModelRow]) -> (CostTotals, Vec<CostDay>) {
         day.input_tokens += r.input_tokens;
         day.output_tokens += r.output_tokens;
         day.run_count += r.run_count;
+        day.platform_calls += r.platform_calls;
     }
 
     (total, by_day)
@@ -333,12 +420,14 @@ fn fold_buckets(rows: &[BucketModelRow], window_cost: f64) -> Vec<CostBucket> {
                 input_tokens: 0,
                 output_tokens: 0,
                 run_count: 0,
+                platform_calls: 0,
                 share: None,
             });
         bucket.cost_usd += cost;
         bucket.input_tokens += r.input_tokens;
         bucket.output_tokens += r.output_tokens;
         bucket.run_count += r.run_count;
+        bucket.platform_calls += r.platform_calls;
     }
 
     let mut out: Vec<CostBucket> = by_key.into_values().collect();
@@ -361,6 +450,9 @@ fn fold_buckets(rows: &[BucketModelRow], window_cost: f64) -> Vec<CostBucket> {
 /// `unattended_share` is read off the attendance buckets rather than
 /// recomputed, so the headline share and the bar beneath it cannot disagree.
 fn derive_from(total: &CostTotals, days: i32, attendance: &[CostBucket]) -> CostDerived {
+    // Attendance and `$/run` are about runs; the sandbox's and the apps' dollars
+    // are in `cost_usd` but are not runs, so they come out of both ratios.
+    let run_cost = total.cost_usd - total.platform_cost_usd;
     let scheduled = attendance
         .iter()
         .find(|b| b.key == "scheduled")
@@ -373,13 +465,13 @@ fn derive_from(total: &CostTotals, days: i32, attendance: &[CostBucket]) -> Cost
     let priced_runs = (total.run_count - total.unpriced_runs).max(0) as u64;
     CostDerived {
         monthly_run_rate_usd: super::derive::monthly_run_rate(total.cost_usd, days.max(0) as u32),
-        cost_per_run_usd: super::derive::per_unit(total.cost_usd, priced_runs),
+        cost_per_run_usd: super::derive::per_unit(run_cost, priced_runs),
         cache_hit_share: super::derive::cache_hit_share(
             total.input_tokens,
             total.cache_creation_tokens,
             total.cache_read_tokens,
         ),
-        unattended_share: super::derive::share(scheduled, total.cost_usd),
+        unattended_share: super::derive::share(scheduled, run_cost),
     }
 }
 
@@ -396,6 +488,7 @@ mod tests {
             cache_creation: 0,
             cache_read: 0,
             run_count: runs,
+            platform_calls: 0,
         }
     }
 
@@ -415,6 +508,7 @@ mod tests {
             cache_creation: 0,
             cache_read: 0,
             run_count: runs,
+            platform_calls: 0,
         }
     }
 
@@ -535,6 +629,7 @@ mod tests {
                 input_tokens: 0,
                 output_tokens: 0,
                 run_count: 7,
+                platform_calls: 0,
                 share: Some(0.75),
             },
             CostBucket {
@@ -544,6 +639,7 @@ mod tests {
                 input_tokens: 0,
                 output_tokens: 0,
                 run_count: 3,
+                platform_calls: 0,
                 share: Some(0.25),
             },
         ];
@@ -610,3 +706,7 @@ mod tests {
         assert_eq!(d.monthly_run_rate_usd, Some(0.0), "a real zero run-rate");
     }
 }
+
+#[cfg(test)]
+#[path = "cost_platform_tests.rs"]
+mod platform_tests;

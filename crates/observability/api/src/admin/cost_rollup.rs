@@ -34,6 +34,7 @@
 //! each run collapses to one row — are checked against the SQL that actually
 //! runs rather than a restatement of it.
 
+use super::platform_usage_rollup::{self as platform, Window};
 use sea_orm::{DatabaseBackend, DbErr, FromQueryResult, Statement};
 use uuid::Uuid;
 
@@ -90,7 +91,8 @@ const TOKEN_SUMS: &str = "SUM(input_tokens)::bigint AS input_tokens, \
      SUM(output_tokens)::bigint AS output_tokens, \
      SUM(cache_creation)::bigint AS cache_creation, \
      SUM(cache_read)::bigint AS cache_read, \
-     COUNT(*)::bigint AS run_count";
+     COUNT(*)::bigint AS run_count, \
+     0::bigint AS platform_calls";
 
 // ── Statements ────────────────────────────────────────────────────────────
 
@@ -135,7 +137,8 @@ fn by_workspace_sql() -> String {
          SUM(ru.output_tokens)::bigint AS output_tokens, \
          SUM(ru.cache_creation)::bigint AS cache_creation, \
          SUM(ru.cache_read)::bigint AS cache_read, \
-         COUNT(*)::bigint AS run_count \
+         COUNT(*)::bigint AS run_count, \
+         0::bigint AS platform_calls \
          FROM run_usage ru JOIN workspaces w ON ru.workspace_id = w.id \
          GROUP BY bucket, label, model",
         cte = org_run_usage_cte(),
@@ -234,7 +237,8 @@ fn fleet_sql(scope: Option<&[Uuid]>, values: &mut Vec<sea_orm::Value>, period: P
                SUM(ru.cache_creation)::bigint AS cache_creation, \
                SUM(ru.cache_read)::bigint AS cache_read, \
                COUNT(*)::bigint AS run_count, \
-               COUNT(*) FILTER (WHERE ru.unattended)::bigint AS unattended_runs \
+               COUNT(*) FILTER (WHERE ru.unattended)::bigint AS unattended_runs, \
+               0::bigint AS platform_calls \
         FROM run_usage ru \
         GROUP BY ru.org_id, ru.model",
         window = period.created_at(),
@@ -257,6 +261,9 @@ pub(super) struct DayModelRow {
     pub(super) cache_creation: i64,
     pub(super) cache_read: i64,
     pub(super) run_count: i64,
+    /// Calls the platform meters recorded (`platform_usage_rollup`); zero for
+    /// a run row. Never part of `run_count`.
+    pub(super) platform_calls: i64,
 }
 
 /// A (dimension value, model) bucket. One shape for all four breakdowns —
@@ -277,6 +284,8 @@ pub(super) struct BucketModelRow {
     pub(super) cache_creation: i64,
     pub(super) cache_read: i64,
     pub(super) run_count: i64,
+    /// As on [`DayModelRow`]: calls, not runs; zero for a run row.
+    pub(super) platform_calls: i64,
 }
 
 /// One org's priced tokens over the window, for the fleet list.
@@ -295,6 +304,9 @@ pub(super) struct FleetOrgRow {
     pub(super) run_count: i64,
     /// Runs a schedule seeded — the unattended share, per org.
     pub(super) unattended_runs: i64,
+    /// Calls from the platform meters (`platform_usage_rollup`); zero for a
+    /// run row.
+    pub(super) platform_calls: i64,
 }
 
 // ── Reads ─────────────────────────────────────────────────────────────────
@@ -383,13 +395,21 @@ pub(super) async fn fetch_fleet(
 ) -> Result<Vec<FleetOrgRow>, DbErr> {
     let mut values: Vec<sea_orm::Value> = vec![days.into()];
     let sql = fleet_sql(scope, &mut values, period);
-    FleetOrgRow::find_by_statement(Statement::from_sql_and_values(
+    let mut rows = FleetOrgRow::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         sql,
         values,
     ))
     .all(db)
-    .await
+    .await?;
+    // The sandbox's and apps' spend belongs to the org's row here as on its own
+    // Cost panel, or the list and the panel would price one org two ways.
+    let window = match period {
+        Period::Current => Window::Current,
+        Period::Prior => Window::Prior,
+    };
+    rows.extend(platform::fetch_fleet(db, days, scope, window).await?);
+    Ok(rows)
 }
 
 #[cfg(test)]
