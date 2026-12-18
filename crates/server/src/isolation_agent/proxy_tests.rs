@@ -269,3 +269,19 @@ async fn only_the_messages_route_exists() {
         .unwrap();
     assert_eq!(res.status(), 401);
 }
+
+#[test]
+fn a_provider_refusal_is_named_by_its_type_and_capped_message() {
+    use crate::isolation_agent::proxy::provider_error;
+    let body = br#"{"type":"error","error":{"type":"authentication_error","message":"invalid x-api-key"}}"#;
+    assert_eq!(
+        provider_error(body),
+        ("authentication_error".into(), "invalid x-api-key".into())
+    );
+    let long = format!(
+        r#"{{"error":{{"type":"x","message":"{}"}}}}"#,
+        "m".repeat(500)
+    );
+    assert_eq!(provider_error(long.as_bytes()).1.len(), 200);
+    assert_eq!(provider_error(b"not json"), (String::new(), String::new()));
+}

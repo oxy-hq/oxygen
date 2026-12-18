@@ -8,7 +8,8 @@
 //!
 //! * `POST /isolation-agent` queues it, when the `isolation_agent` flag is on
 //!   for the workspace's org (`409 flag_off` otherwise).
-//! * `GET /isolation-agent/{run_id}` reads the run row back.
+//! * `GET /isolation-agent/{run_id}` reads the run row back, with the
+//!   executor's `report` (environment, timings, model calls).
 //!
 //! No authorization by hand: the nest's capability gate (`PlatformOperate`)
 //! admits staff and [`AdminScope`] narrows to the orgs the grant names, so an
@@ -162,6 +163,10 @@ pub async fn read(scope: AdminScope, Path(run_id): Path<String>) -> Result<Json<
         "status": run.task_status,
         "answer": run.answer,
         "metadata": run.metadata,
+        // What the executor reported when the run ended: backend, env_id,
+        // acquire_ms, release_ms, exit, output sizes and model_calls (the
+        // coordinator keeps a task's outcome metadata in `task_metadata`).
+        "report": run.task_metadata,
         "error_message": run.error_message,
         "created_at": run.created_at,
         "updated_at": run.updated_at,

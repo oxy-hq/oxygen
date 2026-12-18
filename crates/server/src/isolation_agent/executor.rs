@@ -46,7 +46,9 @@ const ANSWER_CAP: usize = 4 * 1024;
 /// Reads the token (first line of stdin) and the prompt (the rest), exports
 /// the token for the CLI, and replaces itself with the CLI. The token is never
 /// in argv or in the environment the backend was handed; the prompt is argv
-/// inside the guest only.
+/// inside the guest only. The CLI runs every tool without asking
+/// (`bypassPermissions`): headless, an ask is a refusal, and the boundary is
+/// the environment, its firewall and the proxy, not the CLI's prompts.
 pub(super) const WRAPPER: &str = r#"set -eu
 IFS= read -r OXY_TOKEN
 ANTHROPIC_AUTH_TOKEN="$OXY_TOKEN"
@@ -54,9 +56,9 @@ export ANTHROPIC_AUTH_TOKEN
 unset OXY_TOKEN
 prompt="$(cat)"
 if [ -n "${AGENT_MODEL:-}" ]; then
-  exec claude -p "$prompt" --output-format json --model "$AGENT_MODEL"
+  exec claude -p "$prompt" --output-format json --permission-mode bypassPermissions --model "$AGENT_MODEL"
 fi
-exec claude -p "$prompt" --output-format json
+exec claude -p "$prompt" --output-format json --permission-mode bypassPermissions
 "#;
 
 pub struct IsolationAgentExecutor {

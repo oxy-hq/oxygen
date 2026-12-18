@@ -321,6 +321,16 @@ async fn whole_back(sink: Sink, call: Call, upstream: reqwest::Response) -> Resp
             );
         }
     };
+    if !status.is_success() {
+        let (kind, message) = provider_error(&body);
+        tracing::warn!(
+            run_id = %call.scope.run_id,
+            status = status.as_u16(),
+            kind,
+            message,
+            "isolation agent: the model provider refused a call"
+        );
+    }
     let tap = UsageTap::from_body(&body);
     sink.record(&call, tap.into_usage(&call.asked, !status.is_success()))
         .await;
@@ -328,6 +338,25 @@ async fn whole_back(sink: Sink, call: Call, upstream: reqwest::Response) -> Resp
     *response.status_mut() = status;
     *response.headers_mut() = headers;
     response
+}
+
+/// The provider's error envelope (`{"error": {"type", "message"}}`), which
+/// names what went wrong and never echoes the request. The message is capped.
+pub(super) fn provider_error(body: &[u8]) -> (String, String) {
+    let error = serde_json::from_slice::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v.get("error").cloned());
+    let field = |name: &str| {
+        error
+            .as_ref()
+            .and_then(|e| e.get(name))
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .chars()
+            .take(200)
+            .collect::<String>()
+    };
+    (field("type"), field("message"))
 }
 
 /// A streaming reply: bytes go to the guest as they arrive, the tap reads the
