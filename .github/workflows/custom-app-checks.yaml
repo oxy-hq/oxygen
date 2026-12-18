@@ -781,7 +781,7 @@ jobs:
       # here can see. Mint one from the org GitHub App promote.yaml uses, scoped
       # to that repository, on exactly the runs that write to the PR (the
       # record step's condition), and `always()` for the same reason it has it.
-      - uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1 # v3
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3
         name: Token for oxy-hq/infrastructure
         id: infra-token
         if: ${{ always() && matrix.environment == 'staging' && github.event_name == 'workflow_dispatch' && (inputs.expect_version != '' || inputs.expect_sha != '') }}
