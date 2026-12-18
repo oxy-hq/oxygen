@@ -435,7 +435,7 @@ test("the gate reads a release bump from the API listing, and only a whole one",
 test("high-risk-approval is posted as a recommendation, never a failure", () => {
   const input = { reviews: [], author: "zed", rules: parseCodeowners(""), highRisk: HIGH_RISK };
   const unapproved = evaluateRisk({ ...input, files: ["crates/kernel/authz/src/lib.rs"] });
-  assert.equal(unapproved.state, "failure", "the strict rule, which the merge train reads");
+  assert.equal(unapproved.state, "failure", "the strict rule underneath");
   const posted = advisoryRisk(unapproved);
   assert.equal(posted.state, "success");
   assert.match(posted.description, /^Recommended, not required: authz/);

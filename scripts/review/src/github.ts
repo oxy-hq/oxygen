@@ -119,8 +119,8 @@ export interface ApiOptions {
   idempotent?: boolean;
 }
 
-/** One REST call. Exported for the merge train (`../merge-train.ts`), which writes with PUT and DELETE. */
-export async function api<T>(
+/** One REST call. */
+async function api<T>(
   path: string,
   { method = "GET", body, paginate = false, idempotent = false }: ApiOptions = {}
 ): Promise<T> {

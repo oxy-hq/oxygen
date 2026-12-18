@@ -325,13 +325,11 @@ export const HIGH_RISK: readonly RiskArea[] = [
     reason: "a PR would grade its own review",
     paths: ["scripts/review/**", "scripts/roadmap/**"]
   },
-  // What the merge train trusts: who owns what (whose approval counts) and which checks
-  // must be green. The train reads both from the default branch; changing either is a
-  // person's call. (Its scripts are under scripts/review, above.)
+  // Who owns what, and so whose approval counts: changing it is a person's call.
   {
     id: "merge-trust",
-    reason: "decides who approves and what merges",
-    paths: [".github/CODEOWNERS", ".github/merge-train.yml"]
+    reason: "decides who approves",
+    paths: [".github/CODEOWNERS"]
   }
 ];
 
