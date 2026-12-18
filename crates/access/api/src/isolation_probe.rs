@@ -7,7 +7,8 @@
 //!
 //! * `POST /isolation-probe` queues it, when the `isolation_probe` flag is on
 //!   for the workspace's org (`409 flag_off` otherwise).
-//! * `GET /isolation-probe/{run_id}` reads the run row back.
+//! * `GET /isolation-probe/{run_id}` reads the run row back, with the
+//!   executor's `report` (the timings).
 //!
 //! No authorization by hand: the nest's capability gate (`PlatformOperate`,
 //! [`crate::admin_nests`]) admits staff, and [`AdminScope`] narrows to the
@@ -220,6 +221,9 @@ pub async fn read(scope: AdminScope, Path(run_id): Path<String>) -> Result<Json<
         "status": run.task_status,
         "answer": run.answer,
         "metadata": run.metadata,
+        // The executor's report (the timings): the coordinator keeps a task's
+        // outcome metadata in `task_metadata`, not `metadata`.
+        "report": run.task_metadata,
         "error_message": run.error_message,
         "created_at": run.created_at,
         "updated_at": run.updated_at,
