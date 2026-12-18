@@ -96,6 +96,7 @@ export type HostOp =
   | "org.assignments"
   | "platform.facts"
   | "llm.complete"
+  | "tasks.enqueue"
   | "math.simulate"
   | "math.optimize"
   | "math.run"

@@ -144,6 +144,10 @@ pub enum SeededOnce {
     /// A live task of the same function, environment and key was already
     /// queued or running; nothing was written. Its run's id.
     Joined(String),
+    /// The app's environment already had as many live keyed tasks as the
+    /// cap allows ([`enqueue_app_function_task_capped`]); nothing was
+    /// written. How many it had, this one included.
+    Full(u64),
 }
 
 /// The key a function task is deduplicated on: the app, the environment
@@ -171,11 +175,77 @@ pub async fn enqueue_app_function_task_once(
     available_at: Option<sea_orm::prelude::DateTimeWithTimeZone>,
     key: &str,
 ) -> Result<SeededOnce, ScheduleError> {
+    let keyed = KeyedEnqueue {
+        available_at,
+        key,
+        live_cap: None,
+    };
+    enqueue_app_function_task_capped(db, queue, seed, keyed).await
+}
+
+/// How [`enqueue_app_function_task_capped`] queues its task: when it becomes
+/// available (`None`: now), the key it is deduplicated on, and the live cap of
+/// the app's environment (`None`: no cap).
+#[derive(Debug, Clone, Copy)]
+pub struct KeyedEnqueue<'a> {
+    pub available_at: Option<sea_orm::prelude::DateTimeWithTimeZone>,
+    pub key: &'a str,
+    pub live_cap: Option<u64>,
+}
+
+/// The scope every task key of one app's environment is under
+/// ([`app_function_task_key`] without its function and key): what its live
+/// tasks are counted by.
+pub fn app_function_task_scope(
+    spec: &agentic_core::delegation::TaskSpec,
+    task: &crate::app_function_task::AppFunctionTask,
+) -> DedupeKey {
+    let environment = task.environment.as_deref().unwrap_or("production");
+    DedupeKey::for_spec(spec, &[&task.app_id, environment])
+}
+
+/// [`enqueue_app_function_task_once`], refused with [`SeededOnce::Full`] when
+/// the task would make the app's environment hold more than `keyed.live_cap` live
+/// keyed tasks. A key already held still joins its task, cap or no cap: that
+/// adds nothing to the queue.
+///
+/// The count is read in the enqueue's own transaction, after the insert, so
+/// it sees this task; two enqueues racing past the cap on separate replicas
+/// can each see the other's row uncommitted as absent, so the cap is a bound
+/// on a runaway loop, not an exact one.
+pub async fn enqueue_app_function_task_capped(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    seed: AppFunctionSeed,
+    keyed: KeyedEnqueue<'_>,
+) -> Result<SeededOnce, ScheduleError> {
+    let KeyedEnqueue {
+        available_at,
+        key,
+        live_cap,
+    } = keyed;
+    let scope = live_cap.map(|cap| {
+        let spec = agentic_core::delegation::TaskSpec::Custom {
+            kind: crate::app_function_task::APP_FUNCTION_KIND.into(),
+            payload: serde_json::Value::Null,
+        };
+        (app_function_task_scope(&spec, &seed.task), cap)
+    });
     let txn = db.begin().await.map_err(ScheduleError::Db)?;
     let (run_id, seeded) =
         seed_app_function_task_keyed(&txn, queue, seed, available_at, Some(key)).await?;
     match seeded {
         Enqueued::Queued => {
+            if let Some((scope, cap)) = scope {
+                let live = queue
+                    .count_live_under(&txn, &scope)
+                    .await
+                    .map_err(|e| ScheduleError::Db(queue_db_err(e)))?;
+                if live > cap {
+                    txn.rollback().await.map_err(ScheduleError::Db)?;
+                    return Ok(SeededOnce::Full(live));
+                }
+            }
             txn.commit().await.map_err(ScheduleError::Db)?;
             Ok(SeededOnce::Queued(run_id))
         }

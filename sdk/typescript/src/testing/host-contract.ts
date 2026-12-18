@@ -72,6 +72,7 @@ export const SURFACES = {
   orgAssignments: "ctx.org.assignments",
   platformFacts: "ctx.platform.facts",
   llm: "ctx.llm.complete",
+  tasks: "ctx.tasks.enqueue",
   math: "ctx.math",
   oxygen: "ctx.oxygen",
   semanticQuery: "ctx.semantic.query",
@@ -181,6 +182,60 @@ export const REFUSALS = {
     source: "host/llm_op.rs",
     refusal:
       'LlmCapabilityMissing: this function has not declared the `llm` capability (add "llm": { "enabled": true } to its oxy-app.json entry).'
+  },
+  // `ctx.tasks.enqueue`: `bad()` and `refused()` prefix a reason, rendered
+  // into `{why}` from the templates after each.
+  taskBadRequest: {
+    source: "host/tasks_op.rs",
+    refusal: "TaskBadRequest: {why}"
+  },
+  taskMemberType: {
+    source: "host/tasks_op.rs",
+    refusal: "`{key}` must be a string"
+  },
+  taskFunctionMissing: {
+    source: "host/tasks_op.rs",
+    refusal: "the first argument must name one of this app's functions"
+  },
+  taskKeyRequired: {
+    source: "host/tasks_op.rs",
+    refusal: "`key` is required: a live task with the same key absorbs the enqueue"
+  },
+  taskKeyLength: {
+    source: "host/tasks_op.rs",
+    refusal: "`key` is {chars} characters; the limit is {MAX_TASK_KEY_CHARS}"
+  },
+  taskRefLength: {
+    source: "host/tasks_op.rs",
+    refusal:
+      "`ref` is {chars} characters; the limit is {MAX_TASK_REF_CHARS}. A task carries an id, not data: keep the data in the app's own store"
+  },
+  taskDelay: {
+    source: "host/tasks_op.rs",
+    refusal: "`delaySeconds` must be a whole number from 0 to {MAX_TASK_DELAY_SECS}"
+  },
+  taskRefused: {
+    source: "host/tasks_op.rs",
+    refusal: "TaskRefused: {why}"
+  },
+  taskNoFunction: {
+    source: "host/tasks_op.rs",
+    refusal: "this app has no function `{name}` in the build the {environment} environment serves"
+  },
+  taskNotMarked: {
+    source: "host/tasks_op.rs",
+    refusal:
+      'function `{name}` is not marked `"task": true` in the build the {environment} environment serves (add it to its oxy-app.json entry)'
+  },
+  taskEnqueueLimit: {
+    source: "host/tasks_op.rs",
+    refusal:
+      "TaskEnqueueLimit: this invocation exceeded the {MAX_TASK_ENQUEUES_PER_INVOCATION}-enqueue limit of ctx.tasks.enqueue"
+  },
+  taskQueueFull: {
+    source: "host/tasks_op.rs",
+    refusal:
+      "TaskQueueFull: this app already has {MAX_LIVE_TASKS} live tasks in the {environment} environment, the limit; let some finish, or reuse a key"
   },
   decisions: {
     source: "host/math_op.rs",
@@ -444,6 +499,15 @@ export const RESERVED_NOTIFY_KIND_PREFIX = HOST_LIMITS.reservedNotifyKindPrefix;
 
 /** The longest `ctx.notify` `thread`. Generated, from `HOST_LIMITS`. */
 export const MAX_NOTIFY_THREAD_CHARS = HOST_LIMITS.maxNotifyThreadChars;
+
+/** `ctx.tasks.enqueue`'s limits: key and ref characters, delay, per invocation, live per app environment. Generated, from `HOST_LIMITS`. */
+export const TASK_LIMITS = {
+  keyChars: HOST_LIMITS.maxTaskKeyChars,
+  refChars: HOST_LIMITS.maxTaskRefChars,
+  delaySeconds: HOST_LIMITS.maxTaskDelaySeconds,
+  perInvocation: HOST_LIMITS.maxTaskEnqueuesPerInvocation,
+  live: HOST_LIMITS.maxLiveTasks
+} as const;
 
 /**
  * How each dialect names itself in a refusal, and whether it parses

@@ -21,6 +21,7 @@
 import type { OxyEmailApi } from "./email-api";
 import type { OxyFunctionDevice } from "./function-device";
 import type { OxyMathApi } from "./math-api";
+import type { OxyFunctionTaskMembers } from "./tasks-api";
 
 export type { EmailAttachment, EmailSendInput, EmailSendResult, OxyEmailApi } from "./email-api";
 
@@ -1293,7 +1294,7 @@ export interface OxyFunctionApp {
  * every member is a host-provided async function bridged to a Rust backend,
  * except `crypto`, which is synchronous (pure CPU inside the isolate).
  */
-export interface OxyFunctionContext {
+export interface OxyFunctionContext extends OxyFunctionTaskMembers {
   /** Invoking user (route) or system identity (schedule/airway). */
   user: OxyFunctionUser;
   /**

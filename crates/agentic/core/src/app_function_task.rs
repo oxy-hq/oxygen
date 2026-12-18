@@ -62,6 +62,28 @@ pub struct AppFunctionTask {
     /// means; nothing here reads it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub event_delivery_id: Option<String>,
+    /// What the app queued with a task for its own function
+    /// (`ctx.tasks.enqueue`, `trigger: "task"`): its key, its ref and the run
+    /// that queued it, which the run sees as `ctx.task`. `None` for every
+    /// other task. A worker one release behind ignores it and runs the task
+    /// without `ctx.task`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wake: Option<AppFunctionWake>,
+}
+
+/// The app's own words on a task it queued for one of its functions: ids, not
+/// data (a task row lives in Oxy's Postgres, and org data does not).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AppFunctionWake {
+    /// The key the task was queued under (1–200 characters).
+    pub key: String,
+    /// What the enqueue handed over beside the key, at most 200 characters.
+    #[serde(default, rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+    /// The function of the same app that queued it.
+    pub enqueued_by_function: String,
+    /// That run's invocation id, as a string.
+    pub enqueued_by_invocation: String,
 }
 
 impl AppFunctionTask {
@@ -76,6 +98,7 @@ impl AppFunctionTask {
             environment: None,
             credential_token_id: None,
             event_delivery_id: None,
+            wake: None,
         }
     }
 
@@ -134,6 +157,29 @@ mod tests {
         }))
         .expect("parses");
         assert_eq!(task.environment.as_deref(), Some("staging"));
+    }
+
+    /// A task's wake rides the payload under `wake`, its ref as `ref`, and a
+    /// payload without one reads as no wake.
+    #[test]
+    fn a_wake_round_trips_and_is_absent_elsewhere() {
+        let mut task = AppFunctionTask::new("a1", "run-pipeline");
+        task.trigger = Some("task".into());
+        task.wake = Some(AppFunctionWake {
+            key: "wake:2026-12-18".into(),
+            reference: Some("2026-12-18".into()),
+            enqueued_by_function: "seal".into(),
+            enqueued_by_invocation: "i1".into(),
+        });
+        let payload = task.to_payload();
+        assert_eq!(payload["wake"]["ref"], "2026-12-18");
+        assert_eq!(AppFunctionTask::from_payload(&payload).unwrap(), task);
+        let plain = AppFunctionTask::from_payload(&json!({
+            "app_id": "a1",
+            "function_name": "refresh",
+        }))
+        .unwrap();
+        assert_eq!(plain.wake, None);
     }
 
     /// An old reader looks fields up by name and treats a missing one as

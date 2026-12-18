@@ -84,6 +84,12 @@ pub(super) enum HostCall {
         request: serde_json::Value,
         reply: HostReply,
     },
+    /// `ctx.tasks.enqueue(fn, opts)` — a task for one of the app's own
+    /// functions; the app and environment are the host's, never the function's.
+    TasksEnqueue {
+        payload: serde_json::Value,
+        reply: HostReply,
+    },
     /// `ctx.oxygen.*` — the platform actions an org admin approved for the
     /// app. `op` names the operation; the org and whatever the operation acts
     /// on are the host's to resolve, never the function's to name freely.
@@ -153,6 +159,7 @@ impl HostCall {
             | HostCall::OrgAssignments { .. } => Family::Org,
             HostCall::PlatformFacts { .. } => Family::Platform,
             HostCall::LlmComplete { .. } => Family::Llm,
+            HostCall::TasksEnqueue { .. } => Family::Tasks,
             HostCall::AppAction { .. } => Family::Oxygen,
             HostCall::Tx { .. } => Family::Tx,
             HostCall::Oltp { .. } => Family::Oltp,
@@ -187,6 +194,7 @@ impl HostCall {
             HostCall::OrgAssignments { .. } => Some("assignments"),
             HostCall::PlatformFacts { .. } => Some("facts"),
             HostCall::LlmComplete { .. } => Some("complete"),
+            HostCall::TasksEnqueue { .. } => Some("enqueue"),
             HostCall::Query { .. }
             | HostCall::QueryStream { .. }
             | HostCall::Fetch { .. }
@@ -238,6 +246,7 @@ impl HostCall {
             | HostCall::OrgAssignments { reply }
             | HostCall::PlatformFacts { reply, .. }
             | HostCall::LlmComplete { reply, .. }
+            | HostCall::TasksEnqueue { reply, .. }
             | HostCall::Tx { reply, .. }
             | HostCall::Oltp { reply, .. }
             | HostCall::Airhouse { reply, .. }
@@ -345,28 +354,48 @@ pub(super) async fn dispatch_host_call(
         HostCall::WarehouseWrite { payload, reply, .. } => {
             (reply, warehouse(host.as_ref(), op, payload).await)
         }
-        HostCall::Tx { payload, reply, .. } => (reply, host.tx(sub_op_name(op), payload).await),
-        HostCall::Oltp { payload, reply, .. } => (reply, host.oltp(sub_op_name(op), payload).await),
-        HostCall::Airhouse { payload, reply, .. } => {
-            (reply, host.airhouse(sub_op_name(op), payload).await)
-        }
-        HostCall::Events { payload, reply, .. } => {
-            (reply, host.events(sub_op_name(op), payload).await)
-        }
-        HostCall::Apps { payload, reply, .. } => (reply, host.apps(sub_op_name(op), payload).await),
+        call @ (HostCall::Tx { .. }
+        | HostCall::Oltp { .. }
+        | HostCall::Airhouse { .. }
+        | HostCall::Events { .. }
+        | HostCall::Apps { .. }
+        | HostCall::Storage { .. }
+        | HostCall::Math { .. }) => dispatch_sub_op_call(call, op, host.as_ref()).await,
         HostCall::SecretsSet { key, value, reply } => (reply, host.secrets_set(key, value).await),
         HostCall::SendEmail { input, reply } => (reply, host.send_email(input).await),
         HostCall::Notify { input, reply } => (reply, host.notify(input).await),
-        HostCall::Storage { payload, reply, .. } => {
-            (reply, host.storage(sub_op_name(op), payload).await)
-        }
         HostCall::OrgPeople { reply } => (reply, host.org_people().await),
         HostCall::OrgPlaces { reply } => (reply, host.org_places().await),
         HostCall::OrgAssignments { reply } => (reply, host.org_assignments().await),
         HostCall::PlatformFacts { opts, reply } => (reply, host.platform_facts(opts).await),
         HostCall::LlmComplete { request, reply } => (reply, host.llm_complete(request).await),
-        HostCall::Math { payload, reply, .. } => (reply, host.math(sub_op_name(op), payload).await),
+        HostCall::TasksEnqueue { payload, reply } => (reply, host.tasks_enqueue(payload).await),
         HostCall::AppAction { payload, reply, .. } => (reply, host.app_action(op, payload).await),
+    }
+}
+
+/// The families [`dispatch_host_call`] hands on whole, each answered by the
+/// host method of its family with the sub-op's name and the payload.
+async fn dispatch_sub_op_call(
+    call: HostCall,
+    op: HostOp,
+    host: &dyn FunctionHost,
+) -> (HostReply, Result<serde_json::Value, HostError>) {
+    let name = sub_op_name(op);
+    match call {
+        HostCall::Tx { payload, reply, .. } => (reply, host.tx(name, payload).await),
+        HostCall::Oltp { payload, reply, .. } => (reply, host.oltp(name, payload).await),
+        HostCall::Airhouse { payload, reply, .. } => (reply, host.airhouse(name, payload).await),
+        HostCall::Events { payload, reply, .. } => (reply, host.events(name, payload).await),
+        HostCall::Apps { payload, reply, .. } => (reply, host.apps(name, payload).await),
+        HostCall::Storage { payload, reply, .. } => (reply, host.storage(name, payload).await),
+        HostCall::Math { payload, reply, .. } => (reply, host.math(name, payload).await),
+        // `dispatch_host_call` routes only the families above here.
+        other => {
+            let family = other.family().other_name();
+            let message = format!("{family}: not a sub-op family call");
+            (other.into_reply(), Err(HostError::backend(message)))
+        }
     }
 }
 

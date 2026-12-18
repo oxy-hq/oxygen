@@ -391,6 +391,12 @@ globalThis.__buildCtx = (ctxData) => ({
   // The host's facts, frozen. Attribution only: `ctx.user` is the system
   // identity on such a run, never the caller's user.
   caller: ctxData.caller ? Object.freeze({ ...ctxData.caller }) : null,
+  // The task that started this run — { key, ref, attempt, enqueuedBy:
+  // { function, invocationId } } — when the app queued it with
+  // ctx.tasks.enqueue, else undefined. The host's facts, frozen.
+  task: ctxData.task
+    ? Object.freeze({ ...ctxData.task, enqueuedBy: Object.freeze({ ...ctxData.task.enqueuedBy }) })
+    : undefined,
   log: (...args) => Deno.core.ops.op_ctx_log("info", args.map(String).join(" ")),
   // Synchronous — pure CPU, so these skip the host-call channel entirely.
   //
@@ -581,6 +587,21 @@ globalThis.__buildCtx = (ctxData) => ({
     // orgs (OXY_INTERNAL_ORGS). Never an email, a message or a row of customer
     // data.
     facts: (opts) => __wrapOp("op_ctx_platform_facts")(opts || {}),
+  },
+  tasks: {
+    // enqueue(fn, { key, delaySeconds?, ref? }) — queue a task for one of this
+    // app's own functions, in this run's environment, run as the system; the
+    // function must declare `"task": true`. A live task with the same key
+    // absorbs the enqueue: resolves { taskId, deduped }. No body: `ref` (at
+    // most 200 characters) reaches the run as ctx.task.ref. At most 20 per
+    // invocation.
+    enqueue: (fn, opts) =>
+      __wrapOp("op_ctx_tasks_enqueue")({
+        function: fn,
+        key: opts?.key,
+        delaySeconds: opts?.delaySeconds,
+        ref: opts?.ref,
+      }),
   },
   llm: {
     // complete({ model?, system?, content, schema?, maxTokens? }) — one call on

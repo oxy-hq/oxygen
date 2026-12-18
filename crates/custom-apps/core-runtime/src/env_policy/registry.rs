@@ -366,6 +366,14 @@ host_ops! {
         family: Llm("complete"), capability: Llm, staging: ALLOW,
         holds: by_not_running("llm", "COMPLETE"),
     },
+    /// A task for one of the app's own functions, queued in the calling run's
+    /// environment (`host/tasks_op.rs`). It writes no app state: the task runs
+    /// later under that environment's own policy, as a call does, so every
+    /// environment allows it.
+    TasksEnqueue = "tasks.enqueue" {
+        family: Tasks("enqueue"), capability: None, staging: ALLOW,
+        holds: by_not_running("tasks", "ENQUEUE"),
+    },
 }
 
 /// A `ctx.storage` op is logged under the sub-op it named.

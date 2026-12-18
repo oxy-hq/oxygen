@@ -114,6 +114,13 @@ const EXEMPT: &[(&str, &str)] = &[
          by a workspace model the canary may spend on, and a step that asks it one fixed \
          question with a small `maxTokens`.",
     ),
+    (
+        "tasks.enqueue",
+        "queues a run of one of the canary's own functions, which needs a function marked \
+         `\"task\": true` and leaves a run behind every five minutes. Unblocked by a canary \
+         function that declares it and answers at once, and a step that enqueues it twice \
+         with one run-tagged key to see the second deduped.",
+    ),
     ("math.simulate", DECISIONS),
     ("math.optimize", DECISIONS),
     ("math.run", DECISIONS),

@@ -211,6 +211,9 @@ pub(crate) struct QueuedBy<'a> {
     /// What queued the run: the rule [`admit_queued`] applies to it.
     pub trigger: QueuedTrigger,
     pub credential_token_id: Option<Uuid>,
+    /// `ctx.task`, for a task the app queued for its own function; `None`
+    /// for every other run.
+    pub task: Option<&'a oxy_custom_apps_runtime::function_ctx::CtxTask>,
 }
 
 /// Queue a one-off run of `function_name` of app `app_id`, as `asked`.

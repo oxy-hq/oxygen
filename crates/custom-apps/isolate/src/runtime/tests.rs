@@ -18,6 +18,7 @@ mod read_only;
 mod request;
 mod span_targets;
 mod stores;
+mod tasks;
 
 use super::ops::reply_json;
 use super::*;
@@ -51,6 +52,8 @@ pub(super) struct MockHost {
     published: std::sync::Mutex<Vec<(&'static str, serde_json::Value)>>,
     /// Every `(op, payload)` `ctx.apps.call` / `ctx.apps.send` handed the host.
     apps_calls: std::sync::Mutex<Vec<(String, serde_json::Value)>>,
+    /// Every `ctx.tasks.enqueue` payload that reached the host, in order.
+    enqueued: std::sync::Mutex<Vec<serde_json::Value>>,
     /// When set, `ctx.query` fails with this message instead of answering.
     query_error: Option<String>,
     /// With `query_error`: only the first `ctx.query` fails; later ones
@@ -93,6 +96,9 @@ impl MockHost {
     }
     fn apps_calls(&self) -> Vec<(String, serde_json::Value)> {
         self.apps_calls.lock().unwrap().clone()
+    }
+    fn enqueued(&self) -> Vec<serde_json::Value> {
+        self.enqueued.lock().unwrap().clone()
     }
 
     fn published(&self) -> Vec<(&'static str, serde_json::Value)> {
@@ -354,6 +360,13 @@ impl FunctionHost for MockHost {
         self.published.lock().unwrap().push(("events", payload));
         Ok(serde_json::json!({ "eventId": "evt-1" }))
     }
+    async fn tasks_enqueue(
+        &self,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        self.enqueued.lock().unwrap().push(payload);
+        Ok(serde_json::json!({ "taskId": "task-1", "deduped": false }))
+    }
     async fn apps(
         &self,
         op: String,
@@ -413,6 +426,7 @@ pub(super) fn test_ctx() -> InvocationCtx {
         event: None,
         delivery: None,
         caller: None,
+        task: None,
         nested: false,
     }
 }

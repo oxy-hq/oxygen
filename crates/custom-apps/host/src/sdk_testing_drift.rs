@@ -56,6 +56,7 @@ const SOURCES: &[(&str, &str)] = &[
     ("host/events_op.rs", include_str!("host/events_op.rs")),
     ("host/apps_op.rs", include_str!("host/apps_op.rs")),
     ("host/llm_op.rs", include_str!("host/llm_op.rs")),
+    ("host/tasks_op.rs", include_str!("host/tasks_op.rs")),
     (
         "notifications/input.rs",
         include_str!("../../../notifications/contracts/src/input.rs"),

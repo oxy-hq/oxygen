@@ -37,6 +37,7 @@ import type {
   OxyUploadedReport
 } from "../custom-app/function-context";
 import { checkNotifications } from "../custom-app/notification-catalog";
+import type { OxyTaskInfo, OxyTasksApi } from "../custom-app/tasks-api";
 import {
   callerFrom,
   checkAppCall,
@@ -66,6 +67,7 @@ export type { DecisionStart, DecisionsState } from "./math";
 
 import { runWithoutIsolateGlobals } from "./run";
 import { FetchStore, type StoredObject, TableStore, ZooRefusalError } from "./stores";
+import { createTestTasks, fakeTasks, type TestTasks, taskFrom } from "./tasks";
 import type { RowSource } from "./zoo";
 
 // Captured at load: the stores are "the host", so they keep Node's facilities
@@ -151,6 +153,8 @@ export interface TestContextOptions {
   apps?: Record<string, TestAppHandler>;
   /** `ctx.caller`; `null` (not called by another app) when omitted. */
   caller?: OxyCallerInfo | null;
+  /** `ctx.task`, for a run a task started; absent when omitted. */
+  task?: OxyTaskInfo | null;
   /**
    * What `ctx.tables.changes(event)` answers, by event id: the rows that
    * event's snapshot changed. An event with no entry has no rows.
@@ -217,6 +221,8 @@ export interface TestState {
   readonly events: TestEvents;
   /** Every `ctx.apps.send` that took effect (recorded, never delivered). */
   readonly apps: TestApps;
+  /** The live tasks `ctx.tasks.enqueue` queued (recorded, never run). */
+  readonly tasks: TestTasks;
   readonly airway: { runs: { pipelineRef: string; variables: unknown }[] };
   /** The org's kiosk devices, as `ctx.oxygen.frontline.devices.*` reads and changes them. */
   readonly kiosks: OxyKioskDevice[];
@@ -242,6 +248,7 @@ export type TestFunctionContext = OxyFunctionContext & {
   platform: OxyPlatformApi;
   math: OxyMathApi;
   oxygen: OxyOxygenApi;
+  tasks: OxyTasksApi;
   app: OxyFunctionApp;
 };
 
@@ -330,6 +337,7 @@ export function createTestContext(
     decisions: emptyDecisions(),
     events: options.events ?? createTestEvents(),
     apps: createTestApps(),
+    tasks: createTestTasks(),
     kiosks: [],
     uploads: []
   };
@@ -798,6 +806,7 @@ export function createTestContext(
         ) as Promise<{ eventId: string }>
     },
     caller: callerFrom(options.caller),
+    task: taskFrom(options.task),
     tables: {
       changes: (event, opts) =>
         op(
@@ -890,6 +899,7 @@ export function createTestContext(
           return options.llm(a as unknown as LlmCompleteRequest);
         })) as OxyFunctionContext["llm"]["complete"]
     },
+    tasks: fakeTasks({ op, tasks: state.tasks, manifest, environment: () => ctx.environment }),
     math: fakeMath({ op, gates, decisions: state.decisions, app: manifestSlug }),
     oxygen: { frontline: frontlineApi(), sourceUploads: sourceUploadsApi() },
     storage: storageApi(),

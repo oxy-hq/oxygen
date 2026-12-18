@@ -57,7 +57,8 @@ export const HOST_OPS = [
   "apps.call",
   "apps.send",
   "events.changes",
-  "llm.complete"
+  "llm.complete",
+  "tasks.enqueue"
 ] as const;
 
 /** Each `FunctionCapabilities` gate field and the ops the broker refuses without it. */
@@ -86,7 +87,12 @@ export const HOST_LIMITS = {
   maxOpenTransactions: 4,
   reservedNotifyKindPrefix: "oxy.",
   maxNotifyThreadChars: 128,
-  maxSchemaNameLen: 56
+  maxSchemaNameLen: 56,
+  maxTaskKeyChars: 200,
+  maxTaskRefChars: 200,
+  maxTaskDelaySeconds: 86400,
+  maxTaskEnqueuesPerInvocation: 20,
+  maxLiveTasks: 200
 } as const;
 
 /** How each engine a test database can be names itself, and whether it parses `ON CONFLICT`. */

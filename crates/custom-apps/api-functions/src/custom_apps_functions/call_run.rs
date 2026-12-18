@@ -186,6 +186,7 @@ pub(crate) async fn run_call(
         mode: "call",
         trigger: QueuedTrigger::Call,
         credential_token_id: None,
+        task: None,
     };
     let invocation_id = super::insert_queued_invocation(
         db,

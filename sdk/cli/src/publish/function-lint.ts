@@ -79,6 +79,8 @@ export interface CtxCall {
   database?: string;
   /** `ctx.apps.call` / `send`: the app and function when both arguments are string literals. */
   appTarget?: { app: string; fn: string };
+  /** `ctx.tasks.enqueue`: the target function when the first argument is a string literal. */
+  taskTarget?: string;
   /**
    * Set on the staging twin of a write whose database `nonProduction.destinations`
    * maps: the database the call names, while `database` is the one staging
@@ -293,6 +295,34 @@ const CTX_CALL =
 const HANDLE_EVENTS_PUBLISH =
   /(?<![\w$])(?!ctx\b)([A-Za-z_$][\w$]*)\s*\??\.\s*events\s*\??\.\s*publish\s*\(/g;
 
+/**
+ * The string-literal arguments a later rule reads off a call: the database of a
+ * write, the app and function of `ctx.apps.call`/`send`, the function of
+ * `ctx.tasks.enqueue`. `argsAt` is where the call's argument list starts.
+ */
+function readLiteralTargets(call: CtxCall, file: SourceFile, masked: string, argsAt: number): void {
+  // Split only for a member read here: a scan of the rest of the file.
+  let args: ReturnType<typeof splitArgs> | null = null;
+  const literalAt = (i: number): string | undefined => {
+    args ??= splitArgs(masked, argsAt);
+    const arg = args?.[i];
+    return arg ? literalString(file.source.slice(arg.start, arg.end).trim()) : undefined;
+  };
+  const { member } = call;
+  if (WRITE_OPS.includes(member)) {
+    const database = literalAt(0);
+    if (database !== undefined) call.database = database;
+  }
+  if (member === "apps.call" || member === "apps.send") {
+    const [app, name] = [literalAt(0), literalAt(1)];
+    if (app !== undefined && name !== undefined) call.appTarget = { app, fn: name };
+  }
+  if (member === "tasks.enqueue") {
+    const target = literalAt(0);
+    if (target !== undefined && target !== "") call.taskTarget = target;
+  }
+}
+
 function ctxCalls(fn: string, file: SourceFile, masked: string): CtxCall[] {
   const calls: CtxCall[] = [];
   for (const m of masked.matchAll(HANDLE_EVENTS_PUBLISH)) {
@@ -314,21 +344,7 @@ function ctxCalls(fn: string, file: SourceFile, masked: string): CtxCall[] {
       member,
       call: `ctx.${member}(`
     };
-    if (WRITE_OPS.includes(member)) {
-      const first = splitArgs(masked, at + m[0].length)?.[0];
-      if (first) {
-        const database = literalString(file.source.slice(first.start, first.end).trim());
-        if (database !== undefined) call.database = database;
-      }
-    }
-    if (member === "apps.call" || member === "apps.send") {
-      const args = splitArgs(masked, at + m[0].length);
-      const [app, name] = [0, 1].map((i) => {
-        const arg = args?.[i];
-        return arg ? literalString(file.source.slice(arg.start, arg.end).trim()) : undefined;
-      });
-      if (app !== undefined && name !== undefined) call.appTarget = { app, fn: name };
-    }
+    readLiteralTargets(call, file, masked, at + m[0].length);
     calls.push(call);
   }
   return calls;
@@ -484,6 +500,31 @@ function undeclaredCall(manifest: Record<string, unknown>, call: CtxCall): Funct
 }
 
 /**
+ * A `ctx.tasks.enqueue("fn", …)` naming a function this manifest lacks, or one
+ * not marked `"task": true`: the host refuses both (`TaskRefused`).
+ */
+function undeclaredTask(manifest: Record<string, unknown>, call: CtxCall): FunctionLintIssue[] {
+  const target = call.taskTarget;
+  if (target === undefined) return [];
+  const functions = isObject(manifest.functions) ? manifest.functions : {};
+  const spec = functions[target];
+  if (isObject(spec) && spec.task === true) return [];
+  const why = isObject(spec)
+    ? `${target} is not marked "task": true — add it to functions.${target} in ${MANIFEST}`
+    : `${MANIFEST} has no function ${target}`;
+  return [
+    {
+      rule: "capability",
+      fn: call.fn,
+      level: "error",
+      file: call.file,
+      path: `line ${call.line}`,
+      message: `\`${call.call}${JSON.stringify(target)}, …\` queues ${target}, which the host refuses (TaskRefused): ${why}`
+    }
+  ];
+}
+
+/**
  * The allowlist half of `check_write_destination`: a write needs the database
  * in `destinations`, and an empty allowlist denies every database. The kind of
  * store, and the engine, wait for the server.
@@ -630,7 +671,8 @@ export function lintAppFunctions(
       for (const call of ctxCalls(fn, file, masked)) {
         result.issues.push(
           ...capabilityIssues(spec, call, manifest),
-          ...undeclaredCall(manifest, call)
+          ...undeclaredCall(manifest, call),
+          ...undeclaredTask(manifest, call)
         );
         const destination = destinationIssue(spec, call);
         if (destination) {

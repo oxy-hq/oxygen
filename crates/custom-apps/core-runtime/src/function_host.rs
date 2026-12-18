@@ -302,4 +302,16 @@ pub trait FunctionHost: MathHost + ReadPlaneHost + Send + Sync {
         op: String,
         payload: serde_json::Value,
     ) -> Result<serde_json::Value, HostError>;
+    /// `ctx.tasks.enqueue(fn, opts)` — queue a task for one of the app's own
+    /// functions, in this run's environment. `payload` carries
+    /// `{ function, key, delaySeconds?, ref? }`. The same fail-closed default
+    /// as `org_people`.
+    async fn tasks_enqueue(
+        &self,
+        _payload: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        Err(HostError::backend(
+            "ctx.tasks.enqueue is not available in this host",
+        ))
+    }
 }

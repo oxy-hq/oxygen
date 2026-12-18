@@ -213,6 +213,24 @@ pub trait FunctionProjectContext: Send + Sync {
         ))
     }
 
+    /// Queue a task for one of the app's own functions (`ctx.tasks.enqueue`),
+    /// keyed so a live task holding `start.key` absorbs it, and refused when
+    /// the app's environment already holds `start.live_cap` live tasks. The
+    /// host has checked the target and built the task; the production impl
+    /// puts it on the task queue (`agentic_runtime::app_function_queue::
+    /// enqueue_app_function_task_capped`). A context that cannot queue one
+    /// refuses.
+    async fn enqueue_app_function(
+        &self,
+        db: &sea_orm::DatabaseConnection,
+        start: AppFunctionTaskStart,
+    ) -> Result<AppFunctionTaskQueued, AppFunctionTaskError> {
+        let _ = (db, start);
+        Err(AppFunctionTaskError::Internal(
+            "this context cannot queue a task".into(),
+        ))
+    }
+
     /// A decision run of `workspace_id` that belongs to the app `app_slug`, as
     /// the poll route renders it (`ctx.math.run`); `None` for a run that is not
     /// there or is another app's. A context that cannot read one refuses.
@@ -338,6 +356,40 @@ pub trait DecisionRuns: Send + Sync {
         target: DecisionLiveTarget,
         body: serde_json::Value,
     ) -> Result<serde_json::Value, DecisionRunError>;
+}
+
+/// What `ctx.tasks.enqueue` asks the queue for, built by the host: the task
+/// (its app, function, environment, trigger `task` and wake), the workspace
+/// its run belongs to, the target's retry policy, the key, when it may start
+/// and the cap on the environment's live tasks.
+#[derive(Debug, Clone)]
+pub struct AppFunctionTaskStart {
+    pub workspace_id: uuid::Uuid,
+    pub policy: Option<agentic_core::delegation::TaskPolicy>,
+    pub task: agentic_core::app_function_task::AppFunctionTask,
+    pub key: String,
+    /// `None`: claimable now.
+    pub available_at: Option<chrono::DateTime<chrono::FixedOffset>>,
+    pub live_cap: u64,
+}
+
+/// What an enqueue did: queued a task, or joined the live one holding its key.
+/// Each names the task's run (its task id too).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AppFunctionTaskQueued {
+    Queued(String),
+    Joined(String),
+}
+
+/// Why a task was not queued.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum AppFunctionTaskError {
+    /// The app's environment holds this many live tasks, at or past the cap.
+    #[error("{live} live tasks")]
+    Full { live: u64 },
+    /// The platform failed. The text is for the logs, not the app.
+    #[error("{0}")]
+    Internal(String),
 }
 
 /// `ctx.math.latestRun(name, { mode })`: the app and workspace are the host's, the

@@ -162,6 +162,13 @@ impl DedupeKey {
         &self.stored
     }
 
+    /// What every key built with this key's parts and at least one more
+    /// starts with: the stored key and the separator. Parts are escaped, so
+    /// no key with other parts can start with it.
+    pub fn child_prefix(&self) -> String {
+        format!("{}:", self.stored)
+    }
+
     /// Whether this key was built for `spec`'s kind. The queue refuses a key
     /// built for another kind, which is what keeps the namespaces apart.
     pub fn belongs_to(&self, spec: &TaskSpec) -> bool {
@@ -284,6 +291,14 @@ pub trait TaskQueue<Db: Sync>: Send + Sync {
         task: NewTask<'_>,
         key: &DedupeKey,
     ) -> Result<Enqueued, QueueError>;
+
+    /// How many live (`queued` or `claimed`) tasks hold a key that `scope`
+    /// is a prefix of, by whole parts: built with `scope`'s parts and more
+    /// (`DedupeKey::for_spec(spec, &[a, b])` is under `[a]`, not `["a:b"]`'s
+    /// parent, since parts are escaped). What a caller caps its own live work
+    /// with (the app function tasks' per-environment cap). No default: one
+    /// that answered 0 would lift the cap unseen.
+    async fn count_live_under(&self, db: &Db, scope: &DedupeKey) -> Result<u64, QueueError>;
 
     /// The task's queue row, if it has one.
     async fn entry(&self, db: &Db, task_id: &str) -> Result<Option<QueueEntry>, QueueError>;

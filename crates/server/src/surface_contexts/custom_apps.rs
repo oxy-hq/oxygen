@@ -35,8 +35,9 @@ use oxy_custom_apps::read_only_sql::{is_read_only_sql, wrap_with_limit};
 use oxy_shared::errors::OxyError;
 use oxy_surface_core::function_seam::FunctionQueryExecutor;
 use oxy_surface_core::function_seam::{
-    DecisionDetailQuery, DecisionLatestRun, DecisionLiveTarget, DecisionRunError, DecisionRunStart,
-    DecisionRuns, FunctionProjectContext,
+    AppFunctionTaskError, AppFunctionTaskQueued, AppFunctionTaskStart, DecisionDetailQuery,
+    DecisionLatestRun, DecisionLiveTarget, DecisionRunError, DecisionRunStart, DecisionRuns,
+    FunctionProjectContext,
 };
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
 use sea_orm::DatabaseConnection;
@@ -138,6 +139,17 @@ impl FunctionProjectContext for OxyFunctionContext {
             })
             .await
             .map_err(|e| format!("failed to start airway run: {e}"))
+    }
+
+    /// `ctx.tasks.enqueue`: the task the host built, on this binary's task
+    /// queue (`runtime_host::task_queue`), keyed and capped.
+    async fn enqueue_app_function(
+        &self,
+        db: &DatabaseConnection,
+        start: AppFunctionTaskStart,
+    ) -> Result<AppFunctionTaskQueued, AppFunctionTaskError> {
+        let queue = crate::runtime_host::task_queue();
+        oxy_custom_apps_host::host::tasks_op::queue_task(db, queue.as_ref(), start).await
     }
 
     /// `ctx.math.simulate` / `optimize`: the public route's start, as the app, through the

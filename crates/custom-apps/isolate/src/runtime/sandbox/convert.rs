@@ -19,7 +19,7 @@ use oxy_custom_apps_runtime::host_error::{CapabilityArea, HostError, HostErrorKi
 
 /// Each family's name on this wire. Its own table, not `Family::wire`: the
 /// protocol changes only when this does.
-pub(super) const FAMILIES: [(Family, &str); 20] = [
+pub(super) const FAMILIES: [(Family, &str); 21] = [
     (Family::Query, "query"),
     (Family::QueryStream, "query_stream"),
     (Family::Fetch, "fetch"),
@@ -40,6 +40,7 @@ pub(super) const FAMILIES: [(Family, &str); 20] = [
     (Family::Apps, "apps"),
     (Family::Oxygen, "oxygen"),
     (Family::Llm, "llm"),
+    (Family::Tasks, "tasks"),
 ];
 
 pub(super) fn family_name(family: Family) -> &'static str {
@@ -131,6 +132,10 @@ impl WireCall {
             | HostCall::PlatformFacts { opts: value, reply }
             | HostCall::LlmComplete {
                 request: value,
+                reply,
+            }
+            | HostCall::TasksEnqueue {
+                payload: value,
                 reply,
             } => (value, reply),
             HostCall::OrgPeople { reply }
@@ -293,6 +298,10 @@ fn value_call(
         Family::Platform => HostCall::PlatformFacts { opts: value, reply },
         Family::Llm => HostCall::LlmComplete {
             request: value,
+            reply,
+        },
+        Family::Tasks => HostCall::TasksEnqueue {
+            payload: value,
             reply,
         },
         _ => return Err(malformed("not a single-value family")),

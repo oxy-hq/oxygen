@@ -117,6 +117,32 @@ const LIVE_HOLDER_OF_KEY_SQL: &str = "SELECT task_id, run_id FROM agentic_task_q
        AND queue_status IN ('queued', 'claimed') \
      LIMIT 1";
 
+/// How many live tasks hold a key starting with a prefix. The predicate
+/// spells `idx_task_queue_dedupe_key_live`'s as literals, so the count reads
+/// that partial index (live keyed rows only, a small set) rather than the
+/// table. `starts_with`, not `LIKE`: a key part may hold `_` or `%`.
+const LIVE_UNDER_PREFIX_SQL: &str = "SELECT count(*) AS live FROM agentic_task_queue \
+     WHERE dedupe_key IS NOT NULL \
+       AND queue_status IN ('queued', 'claimed') \
+       AND starts_with(dedupe_key, $1)";
+
+/// The live tasks whose dedupe key starts with `prefix`
+/// (`DedupeKey::child_prefix`).
+pub async fn count_live_under(db: &impl ConnectionTrait, prefix: &str) -> Result<u64, DbErr> {
+    let row = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            LIVE_UNDER_PREFIX_SQL,
+            [prefix.into()],
+        ))
+        .await?;
+    let live: i64 = match row {
+        Some(row) => row.try_get("", "live")?,
+        None => 0,
+    };
+    Ok(u64::try_from(live).unwrap_or(0))
+}
+
 /// What [`enqueue_task_once`] did.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyedEnqueue {

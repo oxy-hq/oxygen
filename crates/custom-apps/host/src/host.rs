@@ -69,6 +69,7 @@ mod semantic_op;
 mod sql_build;
 mod table_loop_guard;
 mod table_ops;
+pub mod tasks_op;
 mod tx_ops;
 mod uploads;
 mod warehouse_home;
@@ -145,6 +146,8 @@ pub struct ProjectFunctionHost {
     /// Per-invocation `ctx.notify` counter, bounding how many sends one run
     /// makes (each send can name many people).
     notify_count: std::sync::atomic::AtomicUsize,
+    /// Per-invocation `ctx.tasks.enqueue` counter (`tasks_op`).
+    tasks_enqueued: std::sync::atomic::AtomicUsize,
     /// Transactions `ctx.tx()` has open. Per-invocation like the counter above,
     /// which is what makes cleanup automatic — see `tx`'s module docs.
     transactions: super::tx::TxRegistry,
@@ -631,6 +634,7 @@ impl ProjectFunctionHost {
             reach,
             email_send_count: std::sync::atomic::AtomicUsize::new(0),
             notify_count: std::sync::atomic::AtomicUsize::new(0),
+            tasks_enqueued: std::sync::atomic::AtomicUsize::new(0),
             transactions: super::tx::TxRegistry::default(),
             connectors: Default::default(),
             oltp_conn: tokio::sync::Mutex::new(None),
@@ -1546,6 +1550,15 @@ impl FunctionHost for ProjectFunctionHost {
         request: serde_json::Value,
     ) -> Result<serde_json::Value, HostError> {
         self.serve_llm_complete(request).await
+    }
+
+    /// `ctx.tasks.enqueue(fn, opts)` — a task for one of the app's own
+    /// functions, in this run's environment (`host/tasks_op`).
+    async fn tasks_enqueue(
+        &self,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        self.serve_tasks_enqueue(payload).await
     }
 
     /// `ctx.oxygen.*` — a platform action an org

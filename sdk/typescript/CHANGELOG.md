@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`ctx.tasks.enqueue(fn, { key, delaySeconds?, ref? })` and `ctx.task`.** A function
+  queues a run of one of its own app's functions, in the same environment, and returns;
+  the target declares `"task": true`. A live task with the same key absorbs a repeat
+  (`deduped: true`). The run reads `ctx.task` (key, ref, attempt, who queued it).
+  `createTestContext` fakes it with the host's checks and records `state.tasks.queued`.
+
 ## [2.38.0] - 2026-12-15
 
 Everything since 2.37.0 on main: an app's session tags and the `insights` block of

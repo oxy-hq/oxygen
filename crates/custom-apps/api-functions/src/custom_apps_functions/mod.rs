@@ -944,6 +944,7 @@ async fn isolate_route(
         event: None,
         delivery: None,
         called_by: None,
+        task: None,
         chain: None,
         nested: false,
         relayed_session: false,
@@ -1153,10 +1154,13 @@ pub(crate) async fn run_scheduled_function(
     .await
     .map_err(|e| e.into_message(function_name))?;
     let owner_id = oxy_custom_apps::org_owner::org_owner(db, app.org_id).await?;
+    // The invocation whose call or send started this run, or whose
+    // `ctx.tasks.enqueue` queued it.
     let parent = event_run
         .as_ref()
         .and_then(|e| e.caller.as_ref())
-        .map(|c| c.invocation_id);
+        .map(|c| c.invocation_id)
+        .or_else(|| queued.task.map(|t| t.enqueued_by.invocation_id));
     let user_id = event_run
         .as_ref()
         .and_then(|e| e.person.as_ref())
@@ -1423,6 +1427,7 @@ fn system_run_args<'a>(
         cancel: run.cancel,
         policy: prepared.policy,
         called_by: caller,
+        task: run.queued.task.cloned(),
         chain,
         nested,
         relayed_session,
@@ -1580,6 +1585,8 @@ struct RunArgs<'a> {
     delivery: Option<oxy_custom_apps_data::event_store::deliveries::DeliveryInfo>,
     /// `ctx.caller`: set when another app's call or send started this run.
     called_by: Option<oxy_custom_apps_runtime::function_ctx::CtxCaller>,
+    /// `ctx.task`: set when the app's own `ctx.tasks.enqueue` queued this run.
+    task: Option<oxy_custom_apps_runtime::function_ctx::CtxTask>,
     /// Where a call put this run in its chain (`call_run`); an event run's
     /// position is its event's.
     chain: Option<call_run::ChainStart>,
@@ -1858,6 +1865,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         event: args.event,
         delivery: args.delivery.map(ctx_shapes::ctx_delivery),
         caller: args.called_by,
+        task: args.task,
         nested: args.nested,
     };
 

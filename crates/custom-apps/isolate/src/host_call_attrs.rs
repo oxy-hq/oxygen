@@ -365,6 +365,18 @@ const CALLER_ERROR_LABELS: &[&str] = &[
     // The org's own model call failed (its key, its quota, its provider); the
     // message carries the failure class only. The org's to fix, never a page.
     "LlmFailed",
+    // `ctx.tasks.enqueue`'s arguments malformed or over a documented limit
+    // (`host/tasks_op.rs`): refused from the payload alone, before anything
+    // is queued.
+    "TaskBadRequest",
+    // The target is not a function of this app's build in the environment,
+    // or does not declare `"task": true` there: the app's own manifest.
+    "TaskRefused",
+    // The app's own enqueue loop against the per-invocation cap, which it can see.
+    "TaskEnqueueLimit",
+    // The app's environment holds as many live tasks as the cap allows: its
+    // own queue, which it can drain or key.
+    "TaskQueueFull",
 ];
 
 /// The typed labels the host writes for a condition that is not the app's
@@ -443,6 +455,10 @@ const PLATFORM_ERROR_LABELS: &[&str] = &[
     // platform actions installed (`oxy_surface_core::app_platform_seam`): ours.
     "AppActionUnavailable",
     "AppAccessUnavailable",
+    // `ctx.tasks.enqueue` could not read the app's build or write the queue
+    // (`host/tasks_op.rs`): the platform's database. The cause is logged,
+    // never handed to the app.
+    "TaskUnavailable",
 ];
 
 /// `label` is the lowercased head of the message, up to its first `: `.

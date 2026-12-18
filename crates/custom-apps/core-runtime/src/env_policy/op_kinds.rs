@@ -37,11 +37,13 @@ pub enum Family {
     Oxygen,
     /// `ctx.llm.*` — one model call on the workspace's own model.
     Llm,
+    /// `ctx.tasks.*` — a task for one of the app's own functions, queued.
+    Tasks,
 }
 
 /// Each family's wire name, in the enum's declaration order (indexed by its discriminant;
 /// `wire_names_follow_the_declaration_order` holds the two together).
-const FAMILY_WIRE: [&str; 20] = [
+const FAMILY_WIRE: [&str; 21] = [
     "query",
     "query_stream",
     "fetch",
@@ -62,6 +64,7 @@ const FAMILY_WIRE: [&str; 20] = [
     "apps",
     "oxygen",
     "llm",
+    "tasks",
 ];
 
 impl Family {
@@ -87,6 +90,7 @@ impl Family {
         Family::Apps,
         Family::Oxygen,
         Family::Llm,
+        Family::Tasks,
     ];
 
     /// The family's wire name: the head of each of its ops' names.
@@ -111,6 +115,7 @@ impl Family {
             Family::Math => "math.other",
             Family::Events => "events.other",
             Family::Apps => "apps.other",
+            Family::Tasks => "tasks.other",
             _ => "other",
         }
     }

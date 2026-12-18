@@ -100,7 +100,10 @@ pub const fn read_class(op: HostOp) -> ReadClass {
         | HostOp::AppsSend
         // Spends the org's key on every call, so a cached result must never
         // replay it or skip it.
-        | HostOp::LlmComplete => SideEffect,
+        | HostOp::LlmComplete
+        // Queues a run of the app's function: a result replayed from a cache
+        // would skip it.
+        | HostOp::TasksEnqueue => SideEffect,
     }
 }
 

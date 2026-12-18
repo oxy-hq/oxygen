@@ -127,6 +127,13 @@ impl<C: ConnectionTrait + Sync> TaskQueue<C> for DurableTaskQueue {
         })
     }
 
+    async fn count_live_under(&self, db: &C, scope: &DedupeKey) -> Result<u64, QueueError> {
+        let prefix = scope.child_prefix();
+        enqueue::count_live_under(db, &prefix)
+            .await
+            .map_err(fail(scope.as_str()))
+    }
+
     async fn entry(&self, db: &C, task_id: &str) -> Result<Option<QueueEntry>, QueueError> {
         let row = queue::get_queue_entry(db, task_id)
             .await

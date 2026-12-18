@@ -45,6 +45,32 @@ struct JobRequest {
     /// The `app_event_deliveries` row an event run answers for. Always set
     /// for the `event` trigger, never read for another.
     event_delivery_id: Option<uuid::Uuid>,
+    /// What the app queued a `task` run with; its `ctx.task` once the claim
+    /// is known ([`task_ctx`]). Always set for the `task` trigger.
+    wake: Option<agentic_runtime::app_function_task::AppFunctionWake>,
+}
+
+/// `ctx.task` for a task's run: its wake, and which claim of the task this
+/// is. Every claim bumps the task's claim epoch, a policy retry and a re-run
+/// after a lost worker alike (the app function executor never defers), so
+/// the epoch counts the runs; a transport with no claim identity reports 1.
+fn task_ctx(
+    wake: agentic_runtime::app_function_task::AppFunctionWake,
+    claim_epoch: agentic_core::delegation::ClaimEpoch,
+) -> Result<oxy_custom_apps_runtime::function_ctx::CtxTask, String> {
+    let invocation_id = wake
+        .enqueued_by_invocation
+        .parse()
+        .map_err(|e| format!("bad enqueued_by_invocation: {e}"))?;
+    Ok(oxy_custom_apps_runtime::function_ctx::CtxTask {
+        key: wake.key,
+        reference: wake.reference,
+        attempt: claim_epoch.max(1),
+        enqueued_by: oxy_custom_apps_runtime::function_ctx::CtxTaskEnqueuer {
+            function: wake.enqueued_by_function,
+            invocation_id,
+        },
+    })
 }
 
 /// Read an `app_function` task.
@@ -114,6 +140,10 @@ fn read_task(spec: &TaskSpec) -> Result<JobRequest, String> {
         ),
         _ => None,
     };
+    // A task's run is a wake-up: without its key there is no `ctx.task`.
+    if trigger == QueuedTrigger::Task && task.wake.is_none() {
+        return Err("a task names no wake (`wake`)".to_string());
+    }
     Ok(JobRequest {
         app_id,
         mode: invocation_mode(task.trigger.as_deref()),
@@ -124,6 +154,7 @@ fn read_task(spec: &TaskSpec) -> Result<JobRequest, String> {
         environment,
         credential_token_id,
         event_delivery_id,
+        wake: task.wake,
     })
 }
 
@@ -141,7 +172,12 @@ pub struct AppFunctionTaskExecutor {
 #[async_trait]
 impl TaskExecutor for AppFunctionTaskExecutor {
     async fn execute(&self, assignment: TaskAssignment) -> Result<ExecutingTask, String> {
-        let request = read_task(&assignment.spec)?;
+        let mut request = read_task(&assignment.spec)?;
+        let task = request
+            .wake
+            .take()
+            .map(|wake| task_ctx(wake, assignment.claim_epoch))
+            .transpose()?;
         let job_span = job_span(&request);
 
         let (event_tx, event_rx) = mpsc::channel(16);
@@ -150,7 +186,8 @@ impl TaskExecutor for AppFunctionTaskExecutor {
         // The runtime trips `cancel` (returned in ExecutingTask) to stop this
         // task; hand a clone to the run so the isolate actually terminates
         // mid-flight instead of running to its timeout.
-        let job = self.job(request, cancel.clone(), event_tx, outcome_tx);
+        let mut job = self.job(request, cancel.clone(), event_tx, outcome_tx);
+        job.task = task;
         // A job has no request hub. Give it one tagged as a custom-app surface;
         // the isolate thread and host calls inherit it (`middlewares::sentry_surface`).
         tokio::spawn(
@@ -188,6 +225,7 @@ impl AppFunctionTaskExecutor {
             environment,
             credential_token_id,
             event_delivery_id,
+            wake: _,
         } = request;
         JobArgs {
             db: self.db.clone(),
@@ -201,6 +239,7 @@ impl AppFunctionTaskExecutor {
             trigger,
             input,
             event_delivery_id,
+            task: None,
             cancel,
             event_tx,
             outcome_tx,
@@ -252,6 +291,8 @@ struct JobArgs {
     trigger: QueuedTrigger,
     input: Vec<u8>,
     event_delivery_id: Option<uuid::Uuid>,
+    /// `ctx.task`, for a task's run.
+    task: Option<oxy_custom_apps_runtime::function_ctx::CtxTask>,
     cancel: CancellationToken,
     event_tx: mpsc::Sender<(String, serde_json::Value)>,
     outcome_tx: mpsc::Sender<TaskOutcome>,
@@ -335,6 +376,7 @@ async fn run_function(
             mode: &job.mode,
             trigger: job.trigger,
             credential_token_id: job.credential_token_id,
+            task: job.task.as_ref(),
         },
         event,
         input,

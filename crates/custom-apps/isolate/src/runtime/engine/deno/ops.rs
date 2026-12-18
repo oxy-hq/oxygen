@@ -341,6 +341,25 @@ async fn op_ctx_llm_complete(
         .await?)
 }
 
+/// `ctx.tasks.enqueue(fn, opts)` — bridge to `FunctionHost::tasks_enqueue`.
+/// `payload_json` (JSON-stringified by `__wrapOp`) is `{ function, key,
+/// delaySeconds?, ref? }`; the app and environment are the host's.
+#[op2]
+#[string]
+async fn op_ctx_tasks_enqueue(
+    state: Rc<RefCell<OpState>>,
+    #[string] payload_json: String,
+) -> Result<String, JsErrorBox> {
+    let host = host_sender(&state)?;
+    let payload = neutral::parse_payload(&payload_json);
+    Ok(host
+        .call("ctx.tasks.enqueue", |reply| HostCall::TasksEnqueue {
+            payload,
+            reply,
+        })
+        .await?)
+}
+
 /// `ctx.math.*` — bridge to `FunctionHost::math`. `op` is `simulate` /
 /// `optimize` / `run`, `payload` its arguments (JSON-stringified by
 /// `__wrapOp`); the app a run belongs to is the host's.
@@ -476,6 +495,7 @@ deno_core::extension!(
         op_ctx_org_assignments,
         op_ctx_platform_facts,
         op_ctx_llm_complete,
+        op_ctx_tasks_enqueue,
         op_ctx_math,
         op_ctx_oxygen,
         op_ctx_tx,

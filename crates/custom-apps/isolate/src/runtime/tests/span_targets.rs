@@ -72,6 +72,10 @@ fn every_host_call_span_carries_the_platform_only_target() {
             request: json.clone(),
             reply: reply(),
         },
+        HostCall::TasksEnqueue {
+            payload: json.clone(),
+            reply: reply(),
+        },
         HostCall::Tx {
             op: "begin".into(),
             payload: json.clone(),
@@ -126,6 +130,7 @@ fn every_host_call_span_carries_the_platform_only_target() {
             | HostCall::OrgAssignments { .. }
             | HostCall::PlatformFacts { .. }
             | HostCall::LlmComplete { .. }
+            | HostCall::TasksEnqueue { .. }
             | HostCall::Tx { .. }
             | HostCall::Oltp { .. }
             | HostCall::Airhouse { .. }

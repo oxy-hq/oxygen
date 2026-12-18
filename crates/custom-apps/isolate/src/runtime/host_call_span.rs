@@ -105,6 +105,9 @@ pub(super) fn span_for(call: &HostCall) -> Span {
         HostCall::PlatformFacts { .. } => plain_span!("oxy.platform.facts"),
         // Nothing of the request: the prompt is the app's data.
         HostCall::LlmComplete { .. } => plain_span!("oxy.llm.complete"),
+        // Nothing of the payload: the function is the app's own, the key and
+        // ref the app's identifiers.
+        HostCall::TasksEnqueue { .. } => plain_span!("oxy.tasks.enqueue"),
         // The sub-op only: a decision's name and a run id are the app's values.
         HostCall::Math { op, .. } => tracing::info_span!(target: HOST_CALL_TARGET,
             "oxy.math",

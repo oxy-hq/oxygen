@@ -104,6 +104,19 @@ impl TaskQueue<Rows> for InMemory {
         Ok(Enqueued::Queued)
     }
 
+    async fn count_live_under(&self, db: &Rows, scope: &DedupeKey) -> Result<u64, QueueError> {
+        let prefix = scope.child_prefix();
+        let holders: Vec<String> = (db.keys.lock().unwrap().iter())
+            .filter(|(key, _)| key.starts_with(&prefix))
+            .map(|(_, task)| task.clone())
+            .collect();
+        let tasks = db.tasks.lock().unwrap();
+        Ok(holders
+            .iter()
+            .filter(|t| tasks.get(*t).is_some_and(|e| e.status.is_live()))
+            .count() as u64)
+    }
+
     async fn entry(&self, db: &Rows, task_id: &str) -> Result<Option<QueueEntry>, QueueError> {
         Ok(db.tasks.lock().unwrap().get(task_id).cloned())
     }
@@ -342,4 +355,61 @@ async fn a_live_key_joins_and_a_finished_one_queues_again() {
     );
     let wrong = DedupeKey::for_spec(&custom("other"), &["ws"]);
     assert!(queue.enqueue_once(&db, task("d"), &wrong).await.is_err());
+}
+
+/// A scope's prefix ends at a whole part: `["ws"]` is not a prefix of
+/// `["ws2", …]`, and an escaped `:` inside a part never reads as a separator.
+#[test]
+fn a_child_prefix_ends_at_a_whole_part() {
+    let spec = custom("m");
+    let scope = DedupeKey::for_spec(&spec, &["ws"]);
+    let prefix = scope.child_prefix();
+    assert!(
+        DedupeKey::for_spec(&spec, &["ws", "k"])
+            .as_str()
+            .starts_with(&prefix)
+    );
+    assert!(
+        !DedupeKey::for_spec(&spec, &["ws2", "k"])
+            .as_str()
+            .starts_with(&prefix)
+    );
+    assert!(
+        !DedupeKey::for_spec(&spec, &["ws:k"])
+            .as_str()
+            .starts_with(&prefix)
+    );
+    assert!(
+        !scope.as_str().starts_with(&prefix),
+        "the scope itself is not under it"
+    );
+}
+
+/// Only live tasks under the scope count; a finished one frees its place.
+#[tokio::test]
+async fn live_tasks_under_a_scope_are_counted() {
+    let queue: Arc<dyn TaskQueue<Rows>> = Arc::new(InMemory);
+    let db = Rows::default();
+    let spec = custom("m");
+    let task = |id: &'static str| NewTask {
+        task_id: id,
+        run_id: id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: None,
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    for (id, parts) in [
+        ("a", ["ws", "1"]),
+        ("b", ["ws", "2"]),
+        ("c", ["other", "1"]),
+    ] {
+        let key = DedupeKey::for_spec(&spec, &parts);
+        let _ = queue.enqueue_once(&db, task(id), &key).await.unwrap();
+    }
+    let scope = DedupeKey::for_spec(&spec, &["ws"]);
+    assert_eq!(queue.count_live_under(&db, &scope).await.unwrap(), 2);
+    queue.cancel_for_run(&db, "a").await.unwrap();
+    assert_eq!(queue.count_live_under(&db, &scope).await.unwrap(), 1);
 }

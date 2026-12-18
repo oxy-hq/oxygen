@@ -343,6 +343,14 @@ impl TaskQueue<DatabaseTransaction> for NoQueue {
         unreachable!("no tick here enqueues {}", task.task_id)
     }
 
+    async fn count_live_under(
+        &self,
+        _: &DatabaseTransaction,
+        scope: &agentic_core::task_queue::DedupeKey,
+    ) -> Result<u64, agentic_core::task_queue::QueueError> {
+        unreachable!("no tick here counts {}", scope.as_str())
+    }
+
     async fn entry(
         &self,
         _: &DatabaseTransaction,

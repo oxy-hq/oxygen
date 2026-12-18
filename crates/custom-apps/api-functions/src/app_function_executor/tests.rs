@@ -1,4 +1,6 @@
-use super::{APP_FUNCTION_KIND, AppEnvironment, invocation_mode, read_task};
+use super::{
+    APP_FUNCTION_KIND, AppEnvironment, QueuedTrigger, invocation_mode, read_task, task_ctx,
+};
 use agentic_core::delegation::TaskSpec;
 use oxy_custom_apps_runtime::function_trigger::FunctionJobTrigger;
 use serde_json::json;
@@ -182,4 +184,55 @@ fn a_call_task_reports_mode_call_and_carries_its_delivery() {
     assert_eq!(job.mode, "call");
     assert_eq!(job.trigger, super::QueuedTrigger::Call);
     assert!(job.event_delivery_id.is_some());
+}
+
+/// A task the app queued reports mode `task` and carries its wake, with an
+/// empty body; without a wake it is refused.
+#[test]
+fn a_task_carries_its_wake_and_no_body() {
+    let invocation = uuid::Uuid::from_u128(5);
+    let job = read_task(&spec(json!({
+        "app_id": APP, "function_name": "run-pipeline", "trigger": "task",
+        "environment": "dev-a1",
+        "wake": { "key": "wake:1", "ref": "2026-12-18",
+                  "enqueued_by_function": "seal", "enqueued_by_invocation": invocation.to_string() },
+    })))
+    .expect("a task reads");
+    assert_eq!(job.mode, "task");
+    assert_eq!(job.trigger, QueuedTrigger::Task);
+    assert!(job.input.is_empty(), "a task carries no body");
+    let ctx = task_ctx(job.wake.expect("the wake rides along"), 3).unwrap();
+    assert_eq!(ctx.key, "wake:1");
+    assert_eq!(ctx.reference.as_deref(), Some("2026-12-18"));
+    assert_eq!(ctx.attempt, 3, "the claim epoch counts the runs");
+    assert_eq!(ctx.enqueued_by.function, "seal");
+    assert_eq!(ctx.enqueued_by.invocation_id, invocation);
+
+    let err = read_task(&spec(json!({
+        "app_id": APP, "function_name": "run-pipeline", "trigger": "task",
+    })))
+    .expect_err("no wake");
+    assert!(err.contains("wake"), "{err}");
+}
+
+/// A transport with no claim identity (`NO_CLAIM`) still reports a first run.
+#[test]
+fn a_task_with_no_claim_identity_is_attempt_one() {
+    let wake = agentic_runtime::app_function_task::AppFunctionWake {
+        key: "k".into(),
+        reference: None,
+        enqueued_by_function: "f".into(),
+        enqueued_by_invocation: uuid::Uuid::nil().to_string(),
+    };
+    assert_eq!(
+        task_ctx(wake.clone(), agentic_core::delegation::NO_CLAIM)
+            .unwrap()
+            .attempt,
+        1
+    );
+    let bad = agentic_runtime::app_function_task::AppFunctionWake {
+        enqueued_by_invocation: "nope".into(),
+        ..wake
+    };
+    assert!(task_ctx(bad, 1).is_err());
 }

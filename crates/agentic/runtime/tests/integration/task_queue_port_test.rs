@@ -316,6 +316,95 @@ async fn a_keyed_app_function_task_queues_once_while_live() {
     );
 }
 
+/// The live cap counts one app environment's keyed tasks: past it an enqueue
+/// is refused and leaves nothing behind, a key already held still joins, the
+/// app's other environment and another app are not counted, and a finished
+/// task frees its place.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_live_cap_counts_one_app_environment() {
+    use agentic_runtime::app_function_queue::{
+        AppFunctionSeed, KeyedEnqueue, SeededOnce, enqueue_app_function_task_capped,
+    };
+    use agentic_runtime::app_function_task::AppFunctionTask;
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let app = uuid::Uuid::new_v4().to_string();
+    let seed = |app: &str, environment: Option<&str>| {
+        let mut task = AppFunctionTask::new(app.to_string(), "step");
+        task.trigger = Some("task".into());
+        task.environment = environment.map(str::to_string);
+        AppFunctionSeed {
+            workspace_id: uuid::Uuid::new_v4(),
+            policy: None,
+            task,
+        }
+    };
+    let capped = |seed, key: &'static str| {
+        let db = db.clone();
+        async move {
+            let keyed = KeyedEnqueue {
+                available_at: None,
+                key,
+                live_cap: Some(2),
+            };
+            enqueue_app_function_task_capped(&db, &DurableTaskQueue, seed, keyed)
+                .await
+                .expect("capped enqueue")
+        }
+    };
+
+    let SeededOnce::Queued(first) = capped(seed(&app, None), "k1").await else {
+        panic!("under the cap");
+    };
+    assert!(matches!(
+        capped(seed(&app, None), "k2").await,
+        SeededOnce::Queued(_)
+    ));
+    assert_eq!(capped(seed(&app, None), "k3").await, SeededOnce::Full(3));
+    assert_eq!(
+        capped(seed(&app, None), "k1").await,
+        SeededOnce::Joined(first.clone()),
+        "a held key joins at the cap"
+    );
+    assert!(
+        matches!(
+            capped(seed(&app, Some("dev-a1")), "k3").await,
+            SeededOnce::Queued(_)
+        ),
+        "another environment has its own count"
+    );
+    let other_app = uuid::Uuid::new_v4().to_string();
+    assert!(matches!(
+        capped(seed(&other_app, None), "k3").await,
+        SeededOnce::Queued(_)
+    ));
+    let refused = db
+        .query_one_raw(sea_orm::Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            "SELECT count(*)::bigint AS n FROM agentic_runs WHERE question = $1",
+            [format!("fn:{app}/step").into()],
+        ))
+        .await
+        .unwrap()
+        .expect("a count")
+        .try_get::<i64>("", "n")
+        .unwrap();
+    assert_eq!(
+        refused, 3,
+        "k1, k2 and the sandbox's k3; the refused one left nothing"
+    );
+
+    queue_crud::queue::set_queue_status_unowned(&db, &first, "completed")
+        .await
+        .unwrap();
+    assert!(
+        matches!(capped(seed(&app, None), "k3").await, SeededOnce::Queued(_)),
+        "a finished task frees its place"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancel_and_an_unowned_terminal_write_answer_the_same_either_way() {
     let Some(db) = test_db().await else {

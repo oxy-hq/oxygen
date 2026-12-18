@@ -47,6 +47,11 @@ pub struct InvocationCtx {
     /// `ctx.apps.send` started this invocation. `None` (`null` in the isolate)
     /// for every other trigger. The host's alone; attribution, never authority.
     pub caller: Option<CtxCaller>,
+    /// `ctx.task`: the task the app queued for this function
+    /// (`ctx.tasks.enqueue`) that started this invocation. Absent, so
+    /// `undefined` in the isolate, for every other trigger.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub task: Option<CtxTask>,
     /// Whether this invocation is a callee, which runs on its root's admission
     /// and holds a nested permit its caller took (`limits::try_nested`)
     /// instead of taking an org and a global one (`runtime::run_in`). Never
@@ -65,6 +70,35 @@ pub struct CtxCaller {
     #[serde(rename = "invocationId")]
     pub invocation_id: uuid::Uuid,
     pub actor: Option<String>,
+}
+
+/// `ctx.task`: the task that started an invocation, as the app queued it
+/// (`ctx.tasks.enqueue`, app function tasks design §2.1). The key and ref are
+/// the app's own identifiers; `attempt` is the queue's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CtxTask {
+    /// The key the task was queued under: a live task holding it absorbed any
+    /// other enqueue with it.
+    pub key: String,
+    /// What the enqueue handed over beside the key, if anything.
+    /// Absent from `ctx.task` when the enqueue gave none.
+    #[serde(rename = "ref", skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
+    /// Which run of the task this is, 1 for the first: every claim of the task
+    /// counts, a retry its `retries` policy made and a re-run after a worker
+    /// was lost alike, so a handler sees each time it runs.
+    pub attempt: i64,
+    /// The run that queued it.
+    pub enqueued_by: CtxTaskEnqueuer,
+}
+
+/// The run that queued a task: the app's own function and its invocation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CtxTaskEnqueuer {
+    pub function: String,
+    pub invocation_id: uuid::Uuid,
 }
 
 /// The event an invocation handles, as a publish from it chains from it (app
