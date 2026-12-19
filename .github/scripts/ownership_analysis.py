@@ -488,6 +488,11 @@ AREAS = [
     ("crates/tenancy/api-workspaces",                             "Workspaces API"),
     # Pre-extraction path (2026-11-16) — without it the extraction reads as authorship.
     ("crates/app/src/server/api/workspaces",              "Workspaces API"),
+    # Crabbox remote build boxes (new 2026-11-30, #4641): config, scripts, skill, doc.
+    (".crabbox.yaml",                                     "Crabbox remote build"),
+    ("scripts/crabbox",                                   "Crabbox remote build"),
+    (".claude/skills/crabbox-remote-build",               "Crabbox remote build"),
+    ("internal-docs/crabbox-control-plane.md",            "Crabbox remote build"),
 ]
 
 NOISE = re.compile(r"(^|/)(Cargo\.lock|pnpm-lock\.yaml|package-lock\.json|yarn\.lock)$"

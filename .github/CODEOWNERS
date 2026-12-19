@@ -338,6 +338,14 @@ internal-docs/deploy-pipeline.md                   @luong-komorebi @nresh
 # instance's boot path.
 crates/kernel/migration-tolerance/                        @luong-komorebi @NTtanh
 internal-docs/revert-safe-migrations.md            @luong-komorebi @NTtanh
+# Crabbox remote build boxes (new 2026-11-30, #4641) — leased EC2 build/run boxes,
+# their S3 build cache, the coordinator and the agent skill. Luong started it and
+# leads (35 commits); Tay backs up: the shared box, rjust and seed warming are his
+# (#4805, #4913, #4976).
+/.crabbox.yaml                                     @luong-komorebi @hotay
+scripts/crabbox/                                   @luong-komorebi @hotay
+.claude/skills/crabbox-remote-build/               @luong-komorebi @hotay
+internal-docs/crabbox-control-plane.md             @luong-komorebi @hotay
 
 # Apps-first web shell — the home (pages/launcher) and the top bar, rail and nav
 # sheet (components/Shell, uncovered until 2026-11-02). Moved from Nick 2026-11-02:
@@ -417,7 +425,8 @@ web-app/src/pages/ide/Experiments/                 @haitrr @luong-komorebi
 internal-docs/experiments*.md                      @haitrr @luong-komorebi
 
 # Decision (crates/decision/{wire,core,api}, moved in #5303) had no owner line;
-# Hai chosen by the user.
+# Hai chosen by the user, and the history agrees: the engine (#4039) and every
+# feature and fix since (#5189 → #5253) are his.
 crates/decision/                                   @haitrr @hotay
 
 
