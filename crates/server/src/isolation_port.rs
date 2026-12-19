@@ -72,6 +72,7 @@ impl UsageSink for TracingUsage {
                     &profile.to_string(),
                     Some(waited),
                 );
+                oxy_telemetry::metrics::record::isolation_env_held(&profile.to_string(), 1);
                 tracing::info!(
                     target: "isolation_usage",
                     event = "acquired",
@@ -116,17 +117,21 @@ impl UsageSink for TracingUsage {
             UsageEvent::Released {
                 env_id,
                 owner,
+                profile,
                 held,
                 cpu_seconds,
                 peak_memory_mib,
-            } => tracing::info!(
+            } => {
+                oxy_telemetry::metrics::record::isolation_env_held(&profile.to_string(), -1);
+                tracing::info!(
                 target: "isolation_usage",
                 event = "released",
-                %env_id, ?owner,
+                %env_id, ?owner, %profile,
                 held_ms = held.as_millis() as u64,
                 cpu_seconds = ?cpu_seconds,
                 peak_memory_mib = ?peak_memory_mib,
-            ),
+                )
+            }
         }
     }
 }

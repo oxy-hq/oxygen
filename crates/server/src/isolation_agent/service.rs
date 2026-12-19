@@ -38,6 +38,7 @@ struct Settings {
     port: u16,
     host: String,
     upstream: String,
+    max_in_flight: usize,
 }
 
 static SETTINGS: OnceLock<Option<Settings>> = OnceLock::new();
@@ -61,6 +62,7 @@ pub(crate) fn install(config: &IsolationProxyConfig) -> Result<(), String> {
                 .unwrap_or_else(|| DEFAULT_UPSTREAM.to_string())
                 .trim_end_matches('/')
                 .to_string(),
+            max_in_flight: max_in_flight(config.max_in_flight.as_deref())?,
         }),
         _ => {
             return Err(
@@ -71,6 +73,24 @@ pub(crate) fn install(config: &IsolationProxyConfig) -> Result<(), String> {
     };
     let _ = SETTINGS.set(settings);
     Ok(())
+}
+
+/// `OXY_ISOLATION_PROXY_MAX_IN_FLIGHT`, or the default: a positive count no
+/// larger than [`proxy::MAX_IN_FLIGHT_CEILING`], else the boot is refused.
+fn max_in_flight(value: Option<&str>) -> Result<usize, String> {
+    let Some(value) = value else {
+        return Ok(proxy::DEFAULT_MAX_IN_FLIGHT);
+    };
+    value
+        .parse::<usize>()
+        .ok()
+        .filter(|n| (1..=proxy::MAX_IN_FLIGHT_CEILING).contains(n))
+        .ok_or_else(|| {
+            format!(
+                "OXY_ISOLATION_PROXY_MAX_IN_FLIGHT={value:?} is not a count from 1 to {}",
+                proxy::MAX_IN_FLIGHT_CEILING
+            )
+        })
 }
 
 /// The process's proxy: bound at boot (or on first use), on every interface of the pod
@@ -124,13 +144,16 @@ async fn bind(
     let client = oxy_http::builder(oxy_http::Deadline::BetweenReads(PROVIDER_READ_TIMEOUT))
         .build()
         .map_err(|e| format!("the model proxy's client: {e}"))?;
-    let router = proxy::router(ProxyState::new(
-        tokens.clone(),
-        credentials,
-        crate::llm_call_gate::PgLlmCallGate::process_pool(),
-        client,
-        settings.upstream.clone(),
-    ));
+    let router = proxy::router(
+        ProxyState::new(
+            tokens.clone(),
+            credentials,
+            crate::llm_call_gate::PgLlmCallGate::process_pool(),
+            client,
+            settings.upstream.clone(),
+        )
+        .with_max_in_flight(settings.max_in_flight),
+    );
     agentic_core::hub_task::spawn_with_hub(async move {
         if let Err(e) = axum::serve(listener, router).await {
             tracing::error!(error = %e, "the model proxy stopped");
@@ -152,6 +175,17 @@ mod tests {
             port: port.map(Into::into),
             host: host.map(Into::into),
             upstream: None,
+            max_in_flight: None,
+        }
+    }
+
+    #[test]
+    fn max_in_flight_is_the_default_or_a_count_in_range() {
+        assert_eq!(max_in_flight(None), Ok(proxy::DEFAULT_MAX_IN_FLIGHT));
+        assert_eq!(max_in_flight(Some("64")), Ok(64));
+        assert_eq!(max_in_flight(Some("128")), Ok(128));
+        for bad in ["0", "129", "-1", "many"] {
+            assert!(max_in_flight(Some(bad)).is_err(), "{bad}");
         }
     }
 

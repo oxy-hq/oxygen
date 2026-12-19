@@ -8,7 +8,7 @@
 //! `OXY_ISOLATION_PROFILES`) and closed result sets, never an org or a run.
 //! Recorded only through the `isolation_*` functions in [`super::record`].
 
-use opentelemetry::metrics::{Counter, Histogram, Meter};
+use opentelemetry::metrics::{Counter, Histogram, Meter, UpDownCounter};
 
 use super::instruments::counter;
 
@@ -29,6 +29,14 @@ pub struct IsolationInstruments {
     /// `oxy.result` (`ok`, `refused`: the provider answered non-2xx). A run of
     /// refusals is a bad key or a provider outage.
     pub proxy_calls: Counter<u64>,
+    /// `oxy.isolation.proxy.busy` — requests the proxy turned away with a 429
+    /// because every slot (`OXY_ISOLATION_PROXY_MAX_IN_FLIGHT`) was taken.
+    /// Any is a sign to raise the setting or add workers.
+    pub proxy_busy: Counter<u64>,
+    /// `oxy.isolation.envs.held` — isolated environments this process holds
+    /// now, by `oxy.profile`. Summed over the workers, it is the sandboxes in
+    /// use: what to compare with the namespace quota and the warm pools.
+    pub envs_held: UpDownCounter<i64>,
 }
 
 impl IsolationInstruments {
@@ -53,6 +61,18 @@ impl IsolationInstruments {
                  provider answered non-2xx).",
                 "{call}",
             ),
+            proxy_busy: counter(
+                meter,
+                "oxy.isolation.proxy.busy",
+                "Requests the isolation model proxy turned away because every in-flight slot \
+                 was taken.",
+                "{request}",
+            ),
+            envs_held: meter
+                .i64_up_down_counter("oxy.isolation.envs.held")
+                .with_description("Isolated environments this process holds now, by profile.")
+                .with_unit("{environment}")
+                .build(),
         }
     }
 }

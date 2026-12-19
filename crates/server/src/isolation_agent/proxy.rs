@@ -39,9 +39,14 @@ pub const SOURCE: &str = "isolation_agent";
 /// The largest request body: a long agent conversation, not a file upload.
 const MAX_BODY_BYTES: usize = 32 * 1024 * 1024;
 const DEFAULT_VERSION: &str = "2023-06-01";
-/// How many requests the listener works on at once, all runs together: each
-/// holds up to [`MAX_BODY_BYTES`] while it is read.
-pub const MAX_IN_FLIGHT: usize = 16;
+/// How many requests the listener works on at once, all runs together, unless
+/// `OXY_ISOLATION_PROXY_MAX_IN_FLIGHT` says otherwise. A slot is held while
+/// the body is read and until the provider's headers arrive (a stream's body
+/// is sent after the slot is given back), so each holds up to
+/// [`MAX_BODY_BYTES`]: 16 slots bound that at 512 MiB.
+pub const DEFAULT_MAX_IN_FLIGHT: usize = 16;
+/// The most slots the setting may ask for: 128 bodies is 4 GiB.
+pub const MAX_IN_FLIGHT_CEILING: usize = 128;
 /// `anthropic-beta` values that switch on a tool the provider runs on its own
 /// servers or a connector it opens itself. Dropped before forwarding; the
 /// body check ([`super::scan::refusal`]) is what holds the line.
@@ -65,7 +70,7 @@ pub struct ProxyState {
     pub client: reqwest::Client,
     /// The provider's base URL, without a trailing slash.
     pub upstream: String,
-    /// Bounds the requests in flight: see [`MAX_IN_FLIGHT`].
+    /// Bounds the requests in flight: see [`DEFAULT_MAX_IN_FLIGHT`].
     pub in_flight: Arc<Semaphore>,
 }
 
@@ -83,7 +88,15 @@ impl ProxyState {
             gate,
             client,
             upstream,
-            in_flight: Arc::new(Semaphore::new(MAX_IN_FLIGHT)),
+            in_flight: Arc::new(Semaphore::new(DEFAULT_MAX_IN_FLIGHT)),
+        }
+    }
+
+    /// The same state with `slots` requests in flight at most.
+    pub fn with_max_in_flight(self, slots: usize) -> Self {
+        Self {
+            in_flight: Arc::new(Semaphore::new(slots)),
+            ..self
         }
     }
 }
@@ -143,6 +156,7 @@ async fn authenticate(
             Err(_) => return refuse(StatusCode::UNAUTHORIZED, "unauthorized"),
         };
     let Ok(_slot) = state.in_flight.clone().try_acquire_owned() else {
+        oxy_telemetry::metrics::record::isolation_proxy_busy();
         return refuse(StatusCode::TOO_MANY_REQUESTS, "too many requests in flight");
     };
     request

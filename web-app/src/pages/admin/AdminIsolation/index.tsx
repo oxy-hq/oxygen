@@ -38,8 +38,9 @@ export default function AdminIsolation() {
           Claude CLI and probe runs, from their run rows. Sandbox, exit and acquire come from each
           run's report, failed runs included; a run that never got a sandbox has none. Model calls
           are the proxy's own tally. Acquire is how long a run waited for its sandbox; a warm pool
-          answers in about 100 ms. A refused acquire fails its run. Warm-pool readiness lives in
-          Kubernetes: the <code>OxySandboxWarmPoolEmpty</code> alert watches it.
+          answers in about 100 ms. A Claude CLI run that finds no sandbox waits and retries for up
+          to 10 minutes; a probe that finds none fails. Warm-pool readiness lives in Kubernetes: the{" "}
+          <code>OxySandboxWarmPoolEmpty</code> alert watches it.
         </>
       }
       data-testid='admin-isolation'

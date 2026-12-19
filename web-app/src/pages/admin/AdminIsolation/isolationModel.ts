@@ -75,7 +75,7 @@ export function summaryKpis(s: IsolationSummary): AdminKpi[] {
       caption: s.runs > 0 ? `${Math.round((s.failed / s.runs) * 100)}% of runs` : window,
       tone: s.failed > 0 ? "danger" : undefined,
       quiet: s.failed === 0,
-      info: "Runs that ended failed. A refused acquire fails its run, so refusals are here, with the refusal as the run's error."
+      info: "Runs that ended failed. A Claude CLI run that finds no sandbox retries for up to 10 minutes before it fails; a refused probe fails at once, with the refusal as its error."
     },
     {
       id: "acquire-p50",

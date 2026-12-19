@@ -60,6 +60,8 @@ pub enum UsageEvent {
     Released {
         env_id: String,
         owner: Owner,
+        /// The profile it was acquired for (`reattach` for a re-attach).
+        profile: Profile,
         /// From acquire (or re-attach) to release, as this process saw it.
         held: Duration,
         cpu_seconds: Option<f64>,
@@ -100,7 +102,7 @@ impl Metered {
                     backend,
                     level: env.grant().level,
                     owner,
-                    profile,
+                    profile: profile.clone(),
                     purpose,
                     waited: started.elapsed(),
                     reattached,
@@ -108,6 +110,7 @@ impl Metered {
                 Ok(Box::new(MeteredEnv {
                     inner: Some(env),
                     owner,
+                    profile,
                     sink: self.sink.clone(),
                     since: Instant::now(),
                 }))
@@ -162,6 +165,7 @@ struct MeteredEnv {
     /// `None` only after release, which consumes it.
     inner: Option<Box<dyn IsolatedEnv>>,
     owner: Owner,
+    profile: Profile,
     sink: Arc<dyn UsageSink>,
     since: Instant,
 }
@@ -266,6 +270,7 @@ impl IsolatedEnv for MeteredEnv {
         self.sink.record(UsageEvent::Released {
             env_id,
             owner: self.owner,
+            profile: self.profile.clone(),
             held: self.since.elapsed(),
             cpu_seconds: None,
             peak_memory_mib: None,
@@ -282,6 +287,7 @@ impl Drop for MeteredEnv {
             self.sink.record(UsageEvent::Released {
                 env_id: env.id().to_string(),
                 owner: self.owner,
+                profile: self.profile.clone(),
                 held: self.since.elapsed(),
                 cpu_seconds: None,
                 peak_memory_mib: None,

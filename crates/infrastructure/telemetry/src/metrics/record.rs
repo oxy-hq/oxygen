@@ -553,6 +553,21 @@ pub fn isolation_acquire(profile: &str, waited: Option<Duration>) {
     });
 }
 
+/// One request the isolation proxy turned away: every in-flight slot taken.
+pub fn isolation_proxy_busy() {
+    with_instruments(|i| i.isolation.proxy_busy.add(1, &[]));
+}
+
+/// An isolated environment for `profile` taken (`+1`) or given up (`-1`) by
+/// this process.
+pub fn isolation_env_held(profile: &str, delta: i64) {
+    with_instruments(|i| {
+        i.isolation
+            .envs_held
+            .add(delta, &[KeyValue::new("oxy.profile", profile.to_string())]);
+    });
+}
+
 /// One model call the isolation proxy forwarded: `ok` when the provider
 /// answered 2xx, else refused.
 pub fn isolation_proxy_call(ok: bool) {

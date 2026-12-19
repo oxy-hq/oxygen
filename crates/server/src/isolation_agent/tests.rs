@@ -73,6 +73,18 @@ struct MemoryTokens {
     rows: Mutex<HashMap<[u8; 32], (StoredToken, RunTally)>>,
 }
 
+impl MemoryTokens {
+    /// `run` minted a token, and every one it minted is revoked.
+    fn all_revoked(&self, run: &str) -> bool {
+        let rows = self.rows.lock().unwrap();
+        let mine: Vec<_> = rows
+            .values()
+            .filter(|(r, _)| r.scope.run_id == run)
+            .collect();
+        !mine.is_empty() && mine.iter().all(|(r, _)| r.revoked_at.is_some())
+    }
+}
+
 #[async_trait]
 impl RunTokenStore for MemoryTokens {
     async fn insert(
@@ -288,6 +300,8 @@ struct Seen {
 struct FakeIsolation {
     seen: Arc<Mutex<Seen>>,
     tokens: Arc<MemoryTokens>,
+    /// What acquire answers instead of an environment, when set.
+    refuse: Option<IsolationError>,
     network: Network,
     exit: ExitStatus,
     stdout: Vec<u8>,
@@ -304,6 +318,9 @@ impl Isolation for FakeIsolation {
     }
     async fn acquire(&self, r: AcquireRequest) -> Result<Box<dyn IsolatedEnv>, IsolationError> {
         self.seen.lock().unwrap().acquires.push(r.clone());
+        if let Some(e) = &self.refuse {
+            return Err(e.clone());
+        }
         let grant = Grant {
             level: Level::MicroVm,
             network: self.network.clone(),
@@ -402,6 +419,7 @@ struct Setup {
     flags: &'static Flags,
     proxy: bool,
     creds: bool,
+    refuse: Option<IsolationError>,
     network: Network,
     exit: ExitStatus,
     stdout: &'static str,
@@ -413,6 +431,7 @@ impl Default for Setup {
             flags: &ON,
             proxy: true,
             creds: true,
+            refuse: None,
             network: Network::Platform(vec![PlatformEndpoint::ModelProxy]),
             exit: ExitStatus::Exited(0),
             stdout: r#"{"type":"result","result":"hi there"}"#,
@@ -432,6 +451,7 @@ async fn run(s: Setup) -> Exec {
         isolation: Arc::new(FakeIsolation {
             seen: seen.clone(),
             tokens: tokens.clone(),
+            refuse: s.refuse,
             network: s.network,
             exit: s.exit,
             stdout: s.stdout.as_bytes().to_vec(),
@@ -629,3 +649,6 @@ async fn a_timed_out_cli_is_a_failure_not_an_answer() {
     assert_eq!(kept_report(&e)["exit"], json!({ "kind": "timed_out" }));
     assert!(failed(e.outcome).contains("timed_out"));
 }
+
+/// An acquire that finds no environment.
+mod no_env;

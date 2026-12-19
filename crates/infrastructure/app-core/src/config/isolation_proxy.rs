@@ -23,6 +23,9 @@ pub struct IsolationProxyConfig {
     pub port: Option<String>,
     pub host: Option<String>,
     pub upstream: Option<String>,
+    /// `OXY_ISOLATION_PROXY_MAX_IN_FLIGHT`: how many requests the proxy works
+    /// on at once, all runs together. Unset is the proxy's default.
+    pub max_in_flight: Option<String>,
 }
 
 impl IsolationProxyConfig {
@@ -37,6 +40,7 @@ impl IsolationProxyConfig {
             port: set("OXY_ISOLATION_PROXY_PORT"),
             host: set("OXY_ISOLATION_PROXY_HOST"),
             upstream: set("OXY_ISOLATION_PROXY_UPSTREAM"),
+            max_in_flight: set("OXY_ISOLATION_PROXY_MAX_IN_FLIGHT"),
         }
     }
 }

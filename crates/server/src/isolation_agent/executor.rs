@@ -43,6 +43,13 @@ const STDOUT_CAP: usize = 64 * 1024;
 const STDERR_TAIL: usize = 4 * 1024;
 /// The answer kept on the run row.
 const ANSWER_CAP: usize = 4 * 1024;
+/// A run that found no environment (every sandbox in use, the quota full, the
+/// backend's API away) goes back on the queue for this long, instead of
+/// failing: a burst past the warm pools waits for one to free up.
+const NO_ENV_RETRY: Duration = Duration::from_secs(30);
+/// How long a run may keep waiting for an environment, across retries,
+/// before the queue gives up on it (dead-letters it, which fails the run).
+const NO_ENV_MAX_WAIT: Duration = Duration::from_secs(10 * 60);
 
 /// Reads the token (first line of stdin) and the prompt (the rest), exports
 /// the token for the CLI, and replaces itself with the CLI. The token is never
@@ -194,6 +201,7 @@ impl Run {
         let started = Instant::now();
         let env = match self.isolation.acquire(request.clone()).await {
             Ok(env) => env,
+            Err(e) if e.retryable() => return no_env_yet(&self.run_id, &e),
             Err(e) => return TaskOutcome::Failed(acquire_failure(&e)),
         };
         let acquire_ms = ms(started.elapsed());
@@ -361,13 +369,23 @@ pub(super) fn acquire_request(task: &IsolationAgentTask, run_id: &str) -> Acquir
     }
 }
 
+/// Hand the run back to the queue: nothing ran, nothing is recorded on the
+/// run, and its token is revoked on the way out like any other ending (the
+/// next claim mints another).
+fn no_env_yet(run_id: &str, error: &IsolationError) -> TaskOutcome {
+    tracing::info!(%run_id, %error, "isolation agent: no environment yet, retrying later");
+    TaskOutcome::Deferred {
+        delay_secs: NO_ENV_RETRY.as_secs(),
+        max_wait_secs: NO_ENV_MAX_WAIT.as_secs(),
+        reason: format!("no isolated environment yet: {error}"),
+    }
+}
+
 fn acquire_failure(error: &IsolationError) -> String {
-    let advice = if error.retryable() {
-        "retryable: try again later"
-    } else {
-        "not retryable: the same request fails the same way"
-    };
-    format!("could not acquire an isolated environment: {error} ({advice})")
+    format!(
+        "could not acquire an isolated environment: {error} (not retryable: the same request \
+         fails the same way)"
+    )
 }
 
 fn ms(d: Duration) -> f64 {

@@ -19,9 +19,9 @@
 //! the runs: 90 days), so the failed runs' calls, refused ones included, are
 //! counted. `idx_agentic_runs_isolated`
 //! (agentic-runtime's `AddIsolatedRunsIndex`) keeps both reads off the rest of
-//! the table. An acquire the
-//! backend refused fails its run, so refusals are among the failed runs, with
-//! the refusal as the run's error. Pool health (warm sandboxes ready) lives in
+//! the table. An agent run that finds no environment goes back on the queue
+//! (30 s at a time, up to 10 minutes) before the queue fails it; a probe's
+//! refused acquire fails it at once, with the refusal as the run's error. Pool health (warm sandboxes ready) lives in
 //! Kubernetes, which the serve pods cannot read; it is alerted on instead.
 //!
 //! **Narrowed by the caller's grant scope, in the query**, as the Explorer is:
