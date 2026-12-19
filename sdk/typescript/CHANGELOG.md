@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.39.0] - 2026-12-19
+
+Everything since 2.38.0 on main: app function tasks (`ctx.tasks.enqueue`, `ctx.task`;
+#5436, #5438, #5439), a frontline device's read of its own store through `ctx.org` (#5363),
+and the fixes below.
+
 ### Added
 
 - **`ctx.tasks.enqueue(fn, { key, delaySeconds?, ref? })` and `ctx.task`.** A function
@@ -17,6 +23,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Limits: 8 enqueues per invocation, 16 live tasks per app and environment. Every enqueue
   from a task's run waits at least 5 s (a smaller `delaySeconds` is raised, not refused);
   the answer's `delaySeconds` (`OxyTaskEnqueued`) is the delay used.
+
+- **A frontline device's call may read `ctx.org` for its own location.** On a device's call
+  (`ctx.user.kind === "device"`), `places()` answers the device's place and its ancestors and
+  `assignments()` the people rostered there; `people()` is refused, and so is a device with no
+  location. `OxyFunctionDevice` moved to its own module and is still exported from the same
+  place. (#5363)
+
+### Changed
+
+- **`ctx.notify`'s `idempotencyKey` holds for 30 days.** The doc comment now says how long a
+  repeat with the same key is absorbed. (#5404)
+
+### Fixed
+
+- **The test context's fetch rules treat `localhost.` as `localhost`.** A fully qualified host
+  with a trailing dot is refused the same way the host refuses it. (#5417)
 
 ## [2.38.0] - 2026-12-15
 
