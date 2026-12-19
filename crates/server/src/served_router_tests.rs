@@ -2916,6 +2916,7 @@ fn the_composition_carries_the_compile_console_nest() {
                 Action::PlatformOperate,
                 RouteRole::FleetOk
             ),
+            ("/isolation", Action::PlatformOperate, RouteRole::FleetOk),
             ("/compiles", Action::PlatformOperate, RouteRole::FleetOk),
         ]
     );

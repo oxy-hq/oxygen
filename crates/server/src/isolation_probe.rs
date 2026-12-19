@@ -40,6 +40,7 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use self::exec::{ExecReport, ExecSpec, TAIL_BYTES, ms, plan, run_one};
+use crate::isolation_reports::RunReports;
 
 /// How long the probe's environment may live: the backend ends it after this
 /// even if the worker dies mid-run.
@@ -49,6 +50,8 @@ pub struct IsolationProbeExecutor {
     /// The port this process hands isolated work (`isolation_port::port()`).
     pub isolation: Arc<dyn Isolation>,
     pub flags: &'static dyn FeatureFlags,
+    /// Where a probe that broke in its sandbox keeps its report.
+    pub reports: Arc<dyn RunReports>,
 }
 
 #[async_trait]
@@ -74,6 +77,7 @@ impl TaskExecutor for IsolationProbeExecutor {
         let probe = Probe {
             isolation: self.isolation.clone(),
             flags: self.flags,
+            reports: self.reports.clone(),
             task,
             run_id: assignment.run_id,
             events,
@@ -94,6 +98,7 @@ impl TaskExecutor for IsolationProbeExecutor {
 struct Probe {
     isolation: Arc<dyn Isolation>,
     flags: &'static dyn FeatureFlags,
+    reports: Arc<dyn RunReports>,
     task: IsolationProbeTask,
     run_id: String,
     events: mpsc::Sender<(String, Value)>,
@@ -113,6 +118,9 @@ struct Report {
     execs: Vec<ExecReport>,
     stderr_tail: Option<String>,
     dd_summary: Option<String>,
+    /// Why a probe that broke in its sandbox stopped; absent on a finished one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -183,28 +191,48 @@ impl Probe {
         }
         let release_error = release.err().map(|e| e.to_string());
 
+        let timings = (acquire_ms, release_ms, release_error);
+        self.ended(ran, (env_id, &grant), timings).await
+    }
+
+    /// The outcome of how the commands ended, with its report.
+    async fn ended(
+        &self,
+        ran: Ran,
+        (env_id, grant): (String, &Grant),
+        timings: (f64, f64, Option<String>),
+    ) -> TaskOutcome {
+        let backend = self.isolation.backend().name;
         match ran {
             Ran::Cancelled => TaskOutcome::Cancelled,
-            Ran::Broke(reports, e) => TaskOutcome::Failed(format!(
-                "after {} of {} commands: {e} (retryable: {})",
-                reports.len(),
-                self.task.execs,
-                e.retryable()
-            )),
+            Ran::Broke(execs, e) => {
+                let done = execs.len();
+                let report = build_report(backend, env_id, grant, timings, execs);
+                self.broke(report, done, e).await
+            }
             Ran::Finished(execs) => {
-                let report = build_report(
-                    self.isolation.backend().name,
-                    env_id,
-                    &grant,
-                    (acquire_ms, release_ms, release_error),
-                    execs,
-                );
+                let report = build_report(backend, env_id, grant, timings, execs);
                 TaskOutcome::Done {
                     answer: summary(&report),
                     metadata: serde_json::to_value(&report).ok(),
                 }
             }
         }
+    }
+
+    /// A probe that broke in its sandbox fails, and keeps the report of the
+    /// commands before the break, with the error ([`RunReports`]).
+    async fn broke(&self, mut report: Report, done: usize, e: IsolationError) -> TaskOutcome {
+        let message = format!(
+            "after {done} of {} commands: {e} (retryable: {})",
+            self.task.execs,
+            e.retryable()
+        );
+        report.error = Some(e.to_string());
+        if let Ok(report) = serde_json::to_value(&report) {
+            self.reports.record_failed(&self.run_id, report).await;
+        }
+        TaskOutcome::Failed(message)
     }
 
     /// Run the planned commands in order, in the one environment, until
@@ -318,6 +346,7 @@ fn build_report(
         execs,
         stderr_tail,
         dd_summary,
+        error: None,
     }
 }
 

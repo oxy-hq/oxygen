@@ -301,6 +301,26 @@ pub async fn merge_run_metadata(
     Ok(())
 }
 
+/// Merges the keys of `patch` (an object) into the run's `task_metadata`,
+/// keeping the others and the status; a run with none (or a non-object) gets
+/// `patch`. One statement, like [`merge_run_metadata`]. An executor whose run
+/// fails records its report this way before it answers: `TaskOutcome::Failed`
+/// is a message, and [`update_run_failed`] leaves `task_metadata` as it is.
+pub async fn merge_task_metadata(
+    db: &DatabaseConnection,
+    run_id: &str,
+    patch: Value,
+) -> Result<(), DbErr> {
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "UPDATE agentic_runs SET task_metadata = (CASE WHEN jsonb_typeof(task_metadata) = 'object' \
+         THEN task_metadata ELSE '{}'::jsonb END) || $1::jsonb WHERE id = $2",
+        [patch.into(), run_id.into()],
+    ))
+    .await?;
+    Ok(())
+}
+
 pub async fn update_run_failed(
     db: &DatabaseConnection,
     run_id: &str,

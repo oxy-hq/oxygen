@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::isolation_probe::IsolationProbeExecutor;
+use crate::isolation_reports::RecordedReports;
 
 struct Flags(bool);
 
@@ -66,7 +67,21 @@ async fn run(
     flags: &'static dyn FeatureFlags,
     task: &IsolationProbeTask,
 ) -> (TaskOutcome, Vec<(String, Value)>) {
-    let executor = IsolationProbeExecutor { isolation, flags };
+    run_recording(isolation, flags, task, Arc::default()).await
+}
+
+/// [`run`], keeping in `reports` what a failed probe recorded.
+async fn run_recording(
+    isolation: Arc<dyn Isolation>,
+    flags: &'static dyn FeatureFlags,
+    task: &IsolationProbeTask,
+    reports: Arc<RecordedReports>,
+) -> (TaskOutcome, Vec<(String, Value)>) {
+    let executor = IsolationProbeExecutor {
+        isolation,
+        flags,
+        reports,
+    };
     let ExecutingTask {
         mut events,
         mut outcomes,
@@ -196,6 +211,7 @@ async fn a_payload_outside_its_bounds_is_refused_before_it_runs() {
     let executor = IsolationProbeExecutor {
         isolation: local(),
         flags: &ON,
+        reports: Arc::new(RecordedReports::default()),
     };
     let err = executor
         .execute(assignment(&t))
@@ -275,10 +291,27 @@ async fn an_environment_that_breaks_is_still_released_and_the_run_says_so() {
         released: released.clone(),
     });
     let t = task(MinLevel::Microvm);
-    let (outcome, _) = run(backend.clone(), &ON, &t).await;
+    let reports = Arc::new(RecordedReports::default());
+    let (outcome, _) = run_recording(backend.clone(), &ON, &t, reports.clone()).await;
     let why = failed(outcome);
     assert!(why.contains("after 0 of 3 commands"), "{why}");
     assert!(why.contains("the node was lost"), "{why}");
+
+    // The failed run keeps its report: the sandbox, its timings and the error.
+    let kept = reports.taken();
+    assert_eq!(kept.len(), 1, "{kept:?}");
+    let (run_id, report) = &kept[0];
+    assert_eq!(run_id, "run-1");
+    assert_eq!(report["env_id"], "broken-1");
+    assert!(report["acquire_ms"].is_number(), "{report}");
+    assert!(report["release_ms"].is_number(), "{report}");
+    assert!(
+        report["error"]
+            .as_str()
+            .unwrap()
+            .contains("the node was lost"),
+        "{report}"
+    );
     assert!(
         released.load(Ordering::SeqCst),
         "the environment was not released"
@@ -396,6 +429,7 @@ async fn a_run_cancelled_mid_command_kills_the_command_and_releases() {
     let executor = IsolationProbeExecutor {
         isolation: Arc::new(backend),
         flags: &ON,
+        reports: Arc::new(RecordedReports::default()),
     };
     let ExecutingTask {
         mut outcomes,

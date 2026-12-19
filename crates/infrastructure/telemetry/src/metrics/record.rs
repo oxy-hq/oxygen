@@ -10,6 +10,8 @@
 //! that wants to record something. `oxy-app` records custom-app timings and has
 //! no OTel dependency; it calls these functions instead.
 
+use std::time::Duration;
+
 use opentelemetry::KeyValue;
 
 use super::Instruments;
@@ -528,4 +530,36 @@ mod tests {
         sandbox_protocol_violation();
         sandbox_child(true, "6");
     }
+}
+
+/// One isolated environment acquire for `profile`: granted after `waited`, or
+/// refused (`waited` is `None`).
+pub fn isolation_acquire(profile: &str, waited: Option<Duration>) {
+    with_instruments(|i| {
+        let profile = KeyValue::new("oxy.profile", profile.to_string());
+        let result = if waited.is_some() {
+            "granted"
+        } else {
+            "refused"
+        };
+        i.isolation
+            .acquires
+            .add(1, &[profile.clone(), KeyValue::new("oxy.result", result)]);
+        if let Some(waited) = waited {
+            i.isolation
+                .acquire_duration
+                .record(waited.as_secs_f64(), &[profile]);
+        }
+    });
+}
+
+/// One model call the isolation proxy forwarded: `ok` when the provider
+/// answered 2xx, else refused.
+pub fn isolation_proxy_call(ok: bool) {
+    with_instruments(|i| {
+        let result = if ok { "ok" } else { "refused" };
+        i.isolation
+            .proxy_calls
+            .add(1, &[KeyValue::new("oxy.result", result)]);
+    });
 }

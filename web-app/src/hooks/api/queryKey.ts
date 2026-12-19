@@ -853,6 +853,13 @@ const adminExplorerKeys = {
   runs: () => [...adminExplorerKeys.all, "runs"] as const
 };
 
+const adminIsolationKeys = {
+  all: ["admin", "isolation"] as const,
+  // `useAdminList` appends the filters, so a new filter is a new list.
+  runs: () => [...adminIsolationKeys.all, "runs"] as const,
+  summary: (days: number) => [...adminIsolationKeys.all, "summary", days] as const
+};
+
 const adminUsersKeys = {
   all: ["admin", "users"] as const,
   // `role` is part of the key: without it, switching the role filter serves the
@@ -1242,6 +1249,7 @@ const queryKeys = {
   adminMetrics: adminMetricsKeys,
   adminObservability: adminObservabilityKeys,
   adminExplorer: adminExplorerKeys,
+  adminIsolation: adminIsolationKeys,
   adminUsers: adminUsersKeys,
   adminWorkspaces: adminWorkspacesKeys,
   authConfig: authConfigKeys,

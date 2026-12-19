@@ -135,6 +135,7 @@ const PartnerActivity = React.lazy(() => import("./pages/partners/PartnerActivit
 const AdminFeatureFlags = React.lazy(() => import("./pages/admin/AdminFeatureFlags"));
 const AdminCatalog = React.lazy(() => import("./pages/admin/AdminCatalog"));
 const AdminInternalJobs = React.lazy(() => import("./pages/admin/AdminInternalJobs"));
+const AdminIsolation = React.lazy(() => import("./pages/admin/AdminIsolation"));
 const AdminCompiles = React.lazy(() => import("./pages/admin/AdminCompiles"));
 const AdminExplorer = React.lazy(() => import("./pages/admin/AdminExplorer"));
 const AdminAudit = React.lazy(() => import("./pages/admin/AdminAudit"));
@@ -508,6 +509,7 @@ export const WorkspaceLayout = React.memo(function WorkspaceLayout({
 });
 
 const getCloudRouter = (authConfig: AuthConfigResponse) =>
+  // bca: suppress(abc) -- the route table: one <Route> per page, flat, no logic to hold
   createBrowserRouter(
     createRoutesFromElements(
       <Route errorElement={<RouteErrorBoundary />}>
@@ -621,6 +623,8 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
             {/* ROUTES.ADMIN.CATALOG — built-in apps and their installs. */}
             <Route path='admin/catalog' element={<AdminCatalog />} />
             <Route path='admin/internal-jobs' element={<AdminInternalJobs />} />
+            {/* ROUTES.ADMIN.ISOLATION */}
+            <Route path='admin/isolation' element={<AdminIsolation />} />
             <Route path='admin/compiles' element={<AdminCompiles />} />
             {/* ROUTES.ADMIN.INTERNAL_JOBS */}
             <Route path='admin/explorer' element={<AdminExplorer />} />

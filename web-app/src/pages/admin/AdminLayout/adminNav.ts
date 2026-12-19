@@ -11,6 +11,7 @@ import {
   BinocularsIcon,
   BuildingsIcon,
   ChartLineIcon,
+  CubeIcon,
   DatabaseIcon,
   FileTextIcon,
   FlagIcon,
@@ -91,6 +92,15 @@ export const ADMIN_NAV: AdminNavItem[] = [
     to: ROUTES.ADMIN.INTERNAL_JOBS,
     label: "Internal jobs",
     icon: PulseIcon,
+    capability: "operate_platform",
+    group: "health"
+  },
+  // The isolated runs and what each sandbox reported. The server mounts it under
+  // `Action::PlatformOperate` (`oxy-api-admin`'s `/isolation` nest), as Internal jobs.
+  {
+    to: ROUTES.ADMIN.ISOLATION,
+    label: "Sandboxes",
+    icon: CubeIcon,
     capability: "operate_platform",
     group: "health"
   },

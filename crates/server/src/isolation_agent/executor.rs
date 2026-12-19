@@ -32,6 +32,7 @@ use tokio_util::sync::CancellationToken;
 use super::ISOLATION_AGENT_KIND;
 use super::credential::ModelCredentials;
 use super::service::{ModelProxy, ProxySource};
+use crate::isolation_reports::RunReports;
 use crate::isolation_run_tokens::{self, RunScope};
 
 /// How long the environment may live: the backend ends it after this even if
@@ -66,6 +67,8 @@ pub struct IsolationAgentExecutor {
     pub flags: &'static dyn FeatureFlags,
     pub proxy: Arc<dyn ProxySource>,
     pub credentials: Arc<dyn ModelCredentials>,
+    /// Where a run that reached a sandbox and failed keeps its report.
+    pub reports: Arc<dyn RunReports>,
 }
 
 #[async_trait]
@@ -93,6 +96,7 @@ impl TaskExecutor for IsolationAgentExecutor {
             flags: self.flags,
             proxy: self.proxy.clone(),
             credentials: self.credentials.clone(),
+            reports: self.reports.clone(),
             task,
             run_id: assignment.run_id,
             cancel: cancel.clone(),
@@ -114,6 +118,7 @@ struct Run {
     flags: &'static dyn FeatureFlags,
     proxy: Arc<dyn ProxySource>,
     credentials: Arc<dyn ModelCredentials>,
+    reports: Arc<dyn RunReports>,
     task: IsolationAgentTask,
     run_id: String,
     cancel: CancellationToken,
@@ -209,21 +214,26 @@ impl Run {
             Ok(tally) => tally.to_json(),
             Err(e) => json!({ "error": format!("the run's tally could not be read: {e}") }),
         };
-        match ran {
-            Err(None) => TaskOutcome::Cancelled,
-            Err(Some(e)) => TaskOutcome::Failed(format!("{e} (retryable: {})", e.retryable())),
-            Ok(done) => finish(
-                done,
-                Report {
-                    backend: self.isolation.backend().name,
-                    env_id,
-                    acquire_ms,
-                    release_ms,
-                    release_error: release.err().map(|e| e.to_string()),
-                    model_calls,
-                },
+        let report = Report {
+            backend: self.isolation.backend().name,
+            env_id,
+            acquire_ms,
+            release_ms,
+            release_error: release.err().map(|e| e.to_string()),
+            model_calls,
+        };
+        let (outcome, failed_report) = match ran {
+            Err(None) => (TaskOutcome::Cancelled, None),
+            Err(Some(e)) => (
+                TaskOutcome::Failed(format!("{e} (retryable: {})", e.retryable())),
+                Some(broke_report(&report, &e)),
             ),
+            Ok(done) => finish(done, report),
+        };
+        if let Some(report) = failed_report {
+            self.reports.record_failed(&self.run_id, report).await;
         }
+        outcome
     }
 
     /// Start the CLI, feed it the token and the prompt, drain its output.
@@ -391,7 +401,23 @@ fn answer_of(stdout: &[u8]) -> String {
     answer.chars().take(ANSWER_CAP).collect()
 }
 
-fn finish(done: Finished, report: Report) -> TaskOutcome {
+/// What a run that broke in its sandbox (an exec or grant error, no exit)
+/// keeps: the sandbox, its timings and calls, and the error.
+fn broke_report(report: &Report, error: &IsolationError) -> Value {
+    json!({
+        "backend": report.backend,
+        "env_id": report.env_id,
+        "acquire_ms": report.acquire_ms,
+        "release_ms": report.release_ms,
+        "release_error": report.release_error,
+        "model_calls": report.model_calls,
+        "error": error.to_string(),
+    })
+}
+
+/// The run's outcome, and, when it failed, the report to keep for it
+/// ([`RunReports`]): a `Done` carries its own.
+fn finish(done: Finished, report: Report) -> (TaskOutcome, Option<Value>) {
     let stderr = String::from_utf8_lossy(&done.stderr_tail).into_owned();
     let metadata = json!({
         "backend": report.backend,
@@ -406,17 +432,19 @@ fn finish(done: Finished, report: Report) -> TaskOutcome {
         "model_calls": report.model_calls,
     });
     if done.exit.success() {
-        return TaskOutcome::Done {
+        let outcome = TaskOutcome::Done {
             answer: answer_of(&done.stdout),
             metadata: Some(metadata),
         };
+        return (outcome, None);
     }
     let tail: Vec<char> = stderr.chars().collect();
     let tail: String = tail[tail.len().saturating_sub(500)..].iter().collect();
-    TaskOutcome::Failed(format!(
+    let outcome = TaskOutcome::Failed(format!(
         "the agent did not exit 0 ({}) in {} after {}: {tail}",
         exit_json(done.exit),
         report.env_id,
         report.model_calls
-    ))
+    ));
+    (outcome, Some(metadata))
 }

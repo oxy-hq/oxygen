@@ -173,8 +173,12 @@ pub struct PgRunTokens {
     db: Option<DatabaseConnection>,
 }
 
-/// Rows are pruned this long after they expire, so a run's tally outlives it.
-const RETENTION_DAYS: i64 = 1;
+/// Rows are pruned this long after they expire. A row is a run's model-call
+/// tally as well as its token, and the staff console's Sandboxes page
+/// (`oxy-api-admin`'s `isolation_runs`) reads the tally for as long as the run
+/// itself is kept: `OXY_RUN_RETENTION_DAYS`' default, 90. An expired row
+/// authenticates nothing, so keeping it costs only its row.
+const RETENTION_DAYS: i64 = 90;
 
 impl PgRunTokens {
     /// The store over the process's connection pool.

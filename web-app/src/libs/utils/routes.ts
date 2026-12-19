@@ -138,6 +138,8 @@ const ROUTES = {
     ROOT: "/admin",
     FEATURE_FLAGS: "/admin/feature-flags",
     INTERNAL_JOBS: "/admin/internal-jobs",
+    /** Runs in isolated sandboxes (the Claude CLI task, the probe) and their reports. */
+    ISOLATION: "/admin/isolation",
     COMPILES: "/admin/compiles",
     EXPLORER: "/admin/explorer",
     AUDIT: "/admin/audit",

@@ -214,6 +214,7 @@ mod isolation_port;
 mod isolation_probe;
 #[cfg(test)]
 mod isolation_probe_tests;
+mod isolation_reports;
 pub mod isolation_run_tokens;
 pub(crate) mod listener;
 pub mod llm_call_gate;

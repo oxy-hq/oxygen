@@ -56,6 +56,7 @@ mod internal_jobs_reach;
 mod internal_jobs_rows;
 pub mod isolation_agent;
 pub mod isolation_probe;
+pub mod isolation_runs;
 pub mod routing;
 
 use axum::Router;
@@ -164,6 +165,14 @@ pub fn admin_nests(
             }),
             role: RouteRole::FleetOk,
             why: "staff isolated agent: queues a task, reads its run row",
+        },
+        AdminNest {
+            prefix: "/isolation",
+            capability: Action::PlatformOperate,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
+            routes: isolation_runs::router(),
+            role: RouteRole::FleetOk,
+            why: "staff isolation monitoring: reads the isolated runs' rows",
         },
     ]
 }

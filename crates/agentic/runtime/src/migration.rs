@@ -8,6 +8,7 @@ use sea_orm_migration::prelude::*;
 
 mod agent_memory_notes;
 mod compile_task_backoff_index;
+mod run_isolated_index;
 mod run_notify_requested;
 mod run_retention_indexes;
 mod run_source_file_index;
@@ -20,6 +21,9 @@ mod task_queue_root_task_id;
 mod task_queue_run_id_index;
 pub use agent_memory_notes::CreateAgentMemoryNotes;
 pub use compile_task_backoff_index::AddCompileTaskBackoffIndex;
+pub use run_isolated_index::{
+    AddIsolatedRunsIndex, ISOLATED_RUNS_INDEX_SQL, ISOLATED_RUNS_PREDICATE,
+};
 pub use run_notify_requested::AddRunNotifyRequested;
 pub use run_retention_indexes::{
     AddRunRetentionIndexes, RUN_RETENTION_INDEX_SQL, RUN_THREAD_INDEX_SQL,
@@ -74,6 +78,7 @@ impl MigratorTrait for RuntimeMigrator {
             Box::new(CreateAgentMemoryNotes),
             Box::new(AddTaskQueueLiveStatusIndex),
             Box::new(AddTaskQueueDedupeKey),
+            Box::new(AddIsolatedRunsIndex),
         ]
     }
 

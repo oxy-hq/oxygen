@@ -273,6 +273,10 @@ pub struct Instruments {
     /// ([`super::sandbox_instruments`]).
     pub sandbox: super::sandbox_instruments::SandboxInstruments,
 
+    /// The isolation port's instruments
+    /// ([`super::isolation_instruments`]).
+    pub isolation: super::isolation_instruments::IsolationInstruments,
+
     /// Observable handles. Never read; held so their callbacks stay registered.
     _observables: Vec<ObservableHandle>,
 }
@@ -425,6 +429,7 @@ impl Instruments {
             ),
             read_plane: super::read_plane_instruments::ReadPlaneInstruments::new(meter),
             sandbox: super::sandbox_instruments::SandboxInstruments::new(meter),
+            isolation: super::isolation_instruments::IsolationInstruments::new(meter),
 
             _observables: all_observables(meter),
         }

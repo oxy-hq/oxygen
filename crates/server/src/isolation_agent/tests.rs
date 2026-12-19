@@ -33,6 +33,7 @@ use super::credential::{ApiKey, CredentialError, ModelCredentials};
 use super::executor::IsolationAgentExecutor;
 use super::proxy::{self, ProxyState};
 use super::service::{ModelProxy, ProxySource};
+use crate::isolation_reports::RecordedReports;
 use crate::isolation_run_tokens::{
     self, RunScope, RunTally, RunTokenStore, StoredToken, TokenError,
 };
@@ -393,6 +394,8 @@ struct Exec {
     outcome: TaskOutcome,
     seen: Arc<Mutex<Seen>>,
     tokens: Arc<MemoryTokens>,
+    /// What the run recorded as a failed run's report.
+    reports: Arc<RecordedReports>,
 }
 
 struct Setup {
@@ -420,6 +423,7 @@ impl Default for Setup {
 async fn run(s: Setup) -> Exec {
     let tokens = Arc::new(MemoryTokens::default());
     let seen = Arc::new(Mutex::new(Seen::default()));
+    let reports = Arc::new(RecordedReports::default());
     let proxy = ModelProxy {
         tokens: tokens.clone(),
         base_url: "http://10.0.0.5:8089".into(),
@@ -435,6 +439,7 @@ async fn run(s: Setup) -> Exec {
         flags: s.flags,
         proxy: Arc::new(FixedProxy(s.proxy.then(|| Arc::new(proxy)))),
         credentials: Arc::new(Creds(s.creds)),
+        reports: reports.clone(),
     };
     let assignment = TaskAssignment {
         task_id: "run-1".into(),
@@ -453,7 +458,17 @@ async fn run(s: Setup) -> Exec {
         outcome,
         seen,
         tokens,
+        reports,
     }
+}
+
+/// The one report a failed run kept, for `run-1`.
+fn kept_report(e: &Exec) -> Value {
+    let mut kept = e.reports.taken();
+    assert_eq!(kept.len(), 1, "one report: {kept:?}");
+    let (run, report) = kept.remove(0);
+    assert_eq!(run, "run-1");
+    report
 }
 
 fn failed(o: TaskOutcome) -> String {
@@ -466,6 +481,10 @@ fn failed(o: TaskOutcome) -> String {
 #[tokio::test]
 async fn the_cli_gets_the_token_on_stdin_only_and_the_proxy_as_its_one_way_out() {
     let e = run(Setup::default()).await;
+    assert!(
+        e.reports.taken().is_empty(),
+        "a done run carries its own report"
+    );
     let TaskOutcome::Done { answer, metadata } = e.outcome else {
         panic!("{:?}", e.outcome)
     };
@@ -520,6 +539,10 @@ async fn a_flag_that_is_off_acquires_nothing() {
         ..Setup::default()
     })
     .await;
+    assert!(
+        e.reports.taken().is_empty(),
+        "no sandbox, nothing to report"
+    );
     assert!(failed(e.outcome).contains("off for this org"));
     assert!(e.seen.lock().unwrap().acquires.is_empty());
 }
@@ -550,6 +573,15 @@ async fn a_grant_with_more_network_than_asked_ends_the_run_before_the_cli_starts
         ..Setup::default()
     })
     .await;
+    let report = kept_report(&e);
+    assert_eq!(report["env_id"], "env-1");
+    assert!(report["acquire_ms"].is_number(), "{report}");
+    assert!(
+        report["error"]
+            .as_str()
+            .unwrap()
+            .contains("does not honour")
+    );
     assert!(failed(e.outcome).contains("does not honour"));
     let s = e.seen.lock().unwrap();
     assert!(s.commands.is_empty(), "the CLI never started");
@@ -564,6 +596,11 @@ async fn a_cli_that_fails_fails_the_run_and_still_releases_and_revokes() {
         ..Setup::default()
     })
     .await;
+    let report = kept_report(&e);
+    assert_eq!(report["exit"], json!({ "kind": "exited", "code": 2 }));
+    assert_eq!(report["env_id"], "env-1");
+    assert!(report["acquire_ms"].is_number(), "{report}");
+    assert!(report["stderr_tail"].as_str().unwrap().contains("boom"));
     let why = failed(e.outcome);
     assert!(
         why.contains("did not exit 0") && why.contains("boom"),
@@ -589,5 +626,6 @@ async fn a_timed_out_cli_is_a_failure_not_an_answer() {
         ..Setup::default()
     })
     .await;
+    assert_eq!(kept_report(&e)["exit"], json!({ "kind": "timed_out" }));
     assert!(failed(e.outcome).contains("timed_out"));
 }

@@ -242,8 +242,11 @@ struct Sink {
 }
 
 impl Sink {
-    /// A record that fails is logged, the call already ran.
+    /// A record that fails is logged, the call already ran. Every forwarded
+    /// call ends here once, so it is also where the call is counted for the
+    /// refusal alert (`oxy_isolation_proxy_calls_total`).
     async fn record(&self, call: &Call, usage: agentic_core::llm::LlmCallUsage) {
+        oxy_telemetry::metrics::record::isolation_proxy_call(!usage.failed);
         if let Err(e) = self.tokens.add_usage(&call.token_hash, &usage).await {
             tracing::warn!(run_id = %call.scope.run_id, error = %e, "isolation agent: run tally not updated");
         }

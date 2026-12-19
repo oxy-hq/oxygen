@@ -67,23 +67,32 @@ impl UsageSink for TracingUsage {
                 purpose,
                 waited,
                 reattached,
-            } => tracing::info!(
-                target: "isolation_usage",
-                event = "acquired",
-                %env_id, backend, ?level, ?owner, %profile, %purpose,
-                waited_ms = waited.as_millis() as u64, reattached,
-            ),
+            } => {
+                oxy_telemetry::metrics::record::isolation_acquire(
+                    &profile.to_string(),
+                    Some(waited),
+                );
+                tracing::info!(
+                    target: "isolation_usage",
+                    event = "acquired",
+                    %env_id, backend, ?level, ?owner, %profile, %purpose,
+                    waited_ms = waited.as_millis() as u64, reattached,
+                )
+            }
             UsageEvent::Refused {
                 backend,
                 owner,
                 profile,
                 purpose,
                 error,
-            } => tracing::warn!(
-                target: "isolation_usage",
-                event = "refused",
-                backend, ?owner, %profile, %purpose, %error,
-            ),
+            } => {
+                oxy_telemetry::metrics::record::isolation_acquire(&profile.to_string(), None);
+                tracing::warn!(
+                    target: "isolation_usage",
+                    event = "refused",
+                    backend, ?owner, %profile, %purpose, %error,
+                )
+            }
             UsageEvent::Exec {
                 env_id,
                 owner,

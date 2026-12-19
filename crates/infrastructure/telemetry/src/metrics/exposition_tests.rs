@@ -294,6 +294,9 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
     i.sandbox.crashes.add(1, &[]);
     i.sandbox.protocol_violations.add(1, &[]);
     i.sandbox.children.add(1, &[]);
+    i.isolation.acquires.add(1, &[]);
+    i.isolation.acquire_duration.record(0.1, &[]);
+    i.isolation.proxy_calls.add(1, &[]);
     i.custom_app_admission_wait.record(0.001, &[]);
     i.custom_app_admission_shed.add(1, &[]);
     i.custom_app_bundle_cache_evictions.add(1, &[]);
@@ -337,6 +340,10 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
             "counter",
         ),
         ("oxy_custom_app_sandbox_children_total", "counter"),
+        // The isolation alerts (infrastructure, `oxy-sandbox-alerts`) name these.
+        ("oxy_isolation_acquires_total", "counter"),
+        ("oxy_isolation_acquire_duration_seconds", "histogram"),
+        ("oxy_isolation_proxy_calls_total", "counter"),
         ("oxy_custom_app_admission_in_use", "gauge"),
         ("oxy_custom_app_admission_limit", "gauge"),
         ("oxy_custom_app_admission_queued", "gauge"),
