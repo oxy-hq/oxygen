@@ -2,7 +2,9 @@
 //! phase 1b. [`run_world`] is a straight line of calls into the layer modules:
 //!
 //! 1. `ledger.claim` (`Busy` is retryable); `definitions.load` at the claim's revision (`None`
-//!    is `NotCompiled`, a build compiled against another `schema_hash` is `BuildMismatch`);
+//!    is `NotCompiled`). A module world needs the claim's build (none is `NoBuild`, not
+//!    retryable; one compiled against another `schema_hash` is `BuildMismatch`); an
+//!    `observe: exact` world runs the [`BuiltinModule`] and never needs one (§9.3);
 //! 2. [`window`] (pure; a mixed-grain world is refused here), then
 //!    [`score_written_at`]: the run's one write time, recorded before any row is written. A
 //!    `LeaseLost` stamp stops the run before it reads or appends anything;
@@ -35,10 +37,11 @@ use crate::batch::{
 };
 use crate::error::{KResult, KernelError};
 use crate::grain::{Grain, grain_of, step_start_utc_us, steps_ceil, to_step};
-use crate::observation::{L1Call, L1Out, observe};
+use crate::observation::{BuiltinModule, L1Call, L1Out, observe};
 use crate::ports::Ports;
 use crate::ports::control::{
-    AdvanceOutcome, Claim, ClaimOutcome, CompiledWorld, ScoreJob, StampOutcome, score_written_at,
+    AdvanceOutcome, Claim, ClaimOutcome, CompiledWorld, ModuleBuild, ScoreJob, StampOutcome,
+    score_written_at,
 };
 use crate::ports::store::{CommitInfo, Prior, ReadScope, RunKind, RunRef, Window};
 use crate::prediction::{L2Out, PullCall, pull};
@@ -141,7 +144,10 @@ fn read_scope(r: &Run<'_>) -> ReadScope {
 }
 
 /// Step 1: the claim and the compiled world it names.
-async fn resolve(p: &Ports, job: &ScoreJob) -> Result<(Claim, CompiledWorld), RunError> {
+async fn resolve(
+    p: &Ports,
+    job: &ScoreJob,
+) -> Result<(Claim, CompiledWorld, ModuleBuild), RunError> {
     let claim = match p.ledger.claim(job).await? {
         ClaimOutcome::Claimed(c) => c,
         ClaimOutcome::Busy { retry_after_us } => return Err(RunError::Busy { retry_after_us }),
@@ -153,14 +159,27 @@ async fn resolve(p: &Ports, job: &ScoreJob) -> Result<(Claim, CompiledWorld), Ru
         .ok_or_else(|| RunError::NotCompiled {
             revision: claim.revision.clone(),
         })?;
-    if world.schema_hash != claim.build.schema_hash {
+    let build = build_of(job, &claim, &world)?;
+    Ok((claim, world, build))
+}
+
+/// The build the run scores with: the built-in one for an `observe: exact` world, else the
+/// claim's, which must match the compiled schema.
+fn build_of(job: &ScoreJob, claim: &Claim, world: &CompiledWorld) -> Result<ModuleBuild, RunError> {
+    if world.def.observe.is_some() {
+        return Ok(ModuleBuild::builtin(world.schema_hash));
+    }
+    let build = claim.build.clone().ok_or_else(|| RunError::NoBuild {
+        world: job.world.clone(),
+    })?;
+    if world.schema_hash != build.schema_hash {
         return Err(RunError::BuildMismatch {
-            build: claim.build.id.clone(),
+            build: build.id,
             expected: world.schema_hash,
-            got: claim.build.schema_hash,
+            got: build.schema_hash,
         });
     }
-    Ok((claim, world))
+    Ok(build)
 }
 
 /// The run's write time, under the claim; `LeaseLost` stops the run before any write.
@@ -176,6 +195,7 @@ struct Run<'a> {
     job: &'a ScoreJob,
     claim: &'a Claim,
     world: &'a CompiledWorld,
+    build: &'a ModuleBuild,
     grain: Grain,
     window: Window,
     now_us: i64,
@@ -199,7 +219,7 @@ async fn layers(p: &Ports, r: &Run<'_>) -> Result<Layers, RunError> {
         &L1Call {
             workspace_id: r.job.workspace_id,
             world: r.world,
-            build: &r.claim.build,
+            build: r.build,
             window: &r.window,
             prior: &prior,
             now_us: r.now_us,
@@ -210,7 +230,7 @@ async fn layers(p: &Ports, r: &Run<'_>) -> Result<Layers, RunError> {
         workspace_id: r.job.workspace_id,
         world: r.world,
         world_kind: r.job.world_kind,
-        build: &r.claim.build,
+        build: r.build,
         window: &r.window,
         l1_state: &l1.state,
         now_us: r.now_us,
@@ -309,14 +329,24 @@ async fn write(p: &Ports, r: &Run<'_>, l: Layers) -> Result<(), RunError> {
 /// One score run of `job`'s world (module doc). Returns the run's stamp: (revision, build id,
 /// [`KERNEL_VERSION`], `world_kind`).
 pub async fn run_world(p: &Ports, job: &ScoreJob) -> Result<RunStamp, RunError> {
-    let (claim, world) = resolve(p, job).await?;
+    let (claim, world, build) = resolve(p, job).await?;
+    let exact_ports;
+    let p = if world.def.observe.is_some() {
+        exact_ports = Ports {
+            module: Arc::new(BuiltinModule),
+            ..p.clone()
+        };
+        &exact_ports
+    } else {
+        p
+    };
     let now_us = p.clock.now_us();
     let grain = world_grain(&world.def)?;
     let window = window_in(&grain, &world.def, claim.watermark, job.force_from, now_us);
     let written_at_us = written_at(p, job, &claim).await?;
     let stamp = RunStamp {
         revision: claim.revision.to_string(),
-        module_build: claim.build.id.to_string(),
+        module_build: build.id.to_string(),
         kernel: Arc::from(KERNEL_VERSION),
         world_kind: job.world_kind,
     };
@@ -324,6 +354,7 @@ pub async fn run_world(p: &Ports, job: &ScoreJob) -> Result<RunStamp, RunError> 
         job,
         claim: &claim,
         world: &world,
+        build: &build,
         grain,
         window,
         now_us,

@@ -1,14 +1,11 @@
 //! The port contract over the in-memory fakes, the fakes' own rules, and `RunError`'s retry
 //! classes.
 
-pub(crate) mod contract;
-
 use crate::fakes::{
     FakeClock, FakeDefinitions, FakeEffects, FakeLedger, FakeModule, FakeRegistry, FakeSemantic,
     FakeStore,
 };
-use contract::reads::{self, StoreProbe};
-use contract::{LedgerProbe, WORLD, WS};
+use contract as reads;
 use oxy_airdynamic::batch::{KeyedEffect, TargetId};
 use oxy_airdynamic::error::KernelError;
 use oxy_airdynamic::ports::PortError;
@@ -22,6 +19,7 @@ use oxy_airdynamic::ports::store::{AirhouseStore, RunKind, RunRef, SupportBins};
 use oxy_airdynamic::rows::{CheckSummary, Finding, FindingBatch, RunRows, ScoreLevels};
 use oxy_airdynamic::run_error::RunError;
 use oxy_airdynamic::support::{SupportParams, SupportSummary};
+use oxy_airdynamic::testkit::{self as contract, LedgerProbe, StoreProbe, WORLD, WS};
 use oxy_airdynamic_wire::codes::{CensorKind, CheckCode};
 use oxy_airdynamic_wire::world::{GrainDef, Step, WorldDef, parse_world};
 use std::collections::BTreeMap;
@@ -36,7 +34,7 @@ fn build() -> ModuleBuild {
 }
 
 fn ledger(clock: &Arc<FakeClock>) -> Arc<FakeLedger> {
-    Arc::new(FakeLedger::new(clock.clone(), "rev-1", build()))
+    Arc::new(FakeLedger::new(clock.clone(), "rev-1", Some(build())))
 }
 
 #[async_trait::async_trait]
@@ -129,6 +127,16 @@ async fn support_newest_per_model_version() {
 async fn claim_is_busy_until_the_lease_expires() {
     let l = ledger(&Arc::new(FakeClock::at(1_000)));
     contract::contract_claim_is_busy_until_the_lease_expires(l.clone(), &*l, WS).await;
+}
+
+#[tokio::test]
+async fn values_round_trip_bit_exact() {
+    contract::contract_values_round_trip_bit_exact(Arc::new(FakeStore::new()), WS).await;
+}
+
+#[tokio::test]
+async fn every_batch_round_trips() {
+    contract::contract_every_batch_round_trips(Arc::new(FakeStore::new()), WS).await;
 }
 
 #[tokio::test]
@@ -233,7 +241,7 @@ async fn lease_expires_with_the_clock() {
     };
     assert_eq!(&*next.run_id, "run-0002");
     assert_eq!(next.revision.as_ref(), "rev-1");
-    assert_eq!(next.build, build());
+    assert_eq!(next.build, Some(build()));
 }
 
 #[test]

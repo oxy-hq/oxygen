@@ -312,6 +312,7 @@ mod m20261216_000710_notification_notices_told;
 mod m20261216_000720_notification_retention_indexes;
 mod m20261216_000930_metric_anomalies_closed_updated_at_index;
 mod m20261217_000100_isolation_run_tokens;
+mod m20261218_000001_airdynamic_definitions;
 
 mod exported_sql;
 pub use exported_sql::*;
@@ -637,6 +638,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261216_000720_notification_retention_indexes::Migration),
             Box::new(m20261216_000930_metric_anomalies_closed_updated_at_index::Migration),
             Box::new(m20261217_000100_isolation_run_tokens::Migration),
+            Box::new(m20261218_000001_airdynamic_definitions::Migration),
         ]
     }
 

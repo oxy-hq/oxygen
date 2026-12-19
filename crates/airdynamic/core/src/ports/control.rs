@@ -1,5 +1,5 @@
 //! The control plane: the clock, compiled definitions, the run ledger, effects and the model
-//! registry. Plan 3 implements these over Oxy's Postgres, on the domain-owned entities in
+//! registry. `oxy-api-airdynamic` implements these (`Postgres*`) over Oxy's Postgres, on the domain-owned entities in
 //! `oxy_airdynamic::entities` (design §10.2, Call 55). None of them carries an org fact (no entity key, no
 //! measured value): those are the [`super::store::AirhouseStore`]'s.
 
@@ -38,14 +38,26 @@ pub struct ModuleBuild {
     pub schema_hash: [u8; 16],
 }
 
+impl ModuleBuild {
+    /// The build of an `observe: exact` world: nothing is published, so its `schema_hash` is
+    /// the compiled world's own and it can never mismatch.
+    pub fn builtin(schema_hash: [u8; 16]) -> Self {
+        Self {
+            id: Arc::from("builtin"),
+            schema_hash,
+        }
+    }
+}
+
 /// A held lease on the watermark row, and what the run resolves from it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Claim {
     pub run_id: Arc<str>,
     /// The promoted compiled revision.
     pub revision: Arc<str>,
-    /// The production build (`airdynamic_environments`).
-    pub build: ModuleBuild,
+    /// The production build (`airdynamic_environments`); `None` before one is published, which
+    /// only an `observe: exact` world runs without.
+    pub build: Option<ModuleBuild>,
     /// The live watermark, in grain steps; `None` before the first run.
     pub watermark: Option<i64>,
     /// UTC micros the lease expires.
@@ -79,7 +91,7 @@ pub enum StampOutcome {
 
 /// The run ledger: the single-flight lease, the watermark and the per-run check summaries.
 ///
-/// Plan 3 implements it over the domain-owned entities for `airdynamic_watermarks` (the lease
+/// `PostgresRunLedger` (`oxy-api-airdynamic`) implements it over the domain-owned entities for `airdynamic_watermarks` (the lease
 /// columns `run_id`, `lease_owner`, `lease_until`, beside `live_watermark`) and
 /// `airdynamic_check_summaries`, in `oxy_airdynamic::entities`. The claim's revision is
 /// the promoted compiled revision, and its build is the production row of
@@ -113,7 +125,7 @@ pub trait RunLedger: Send + Sync {
     /// whether or not the run later advances, so a run that commits and then loses its lease
     /// still raises the floor. A claim that no longer holds the lease gets `LeaseLost` and
     /// changes nothing. `now_us` is the engine's `Clock`: the ledger reads none of its own for
-    /// this. Plan 3 stores the stamp beside `live_watermark` on the `airdynamic_watermarks` row.
+    /// this. `PostgresRunLedger` stores the stamp beside `live_watermark` on the `airdynamic_watermarks` row.
     ///
     /// **Atomic.** The lease check, the read of the last stamp and the write are one statement,
     /// or run under a row lock, never read-then-write: two runs racing a stale read would get
@@ -166,8 +178,8 @@ pub struct CompiledWorld {
     pub schema_hash: [u8; 16],
 }
 
-/// Compiled world definitions. Plan 3 reads one `airdynamic_definitions` row (a domain
-/// entity) by (workspace, revision, world). `None` means not compiled at that revision yet,
+/// Compiled world definitions. `PostgresDefinitionStore` reads one `airdynamic_definitions` row (in the central
+/// `entity` crate) by (workspace, revision, world). `None` means not compiled at that revision yet,
 /// which the run answers with the retryable `RunError::NotCompiled`.
 #[async_trait::async_trait]
 pub trait DefinitionStore: Send + Sync {
@@ -202,7 +214,7 @@ pub struct ModelIdentity {
     pub config_hash: Arc<str>,
 }
 
-/// The model registry. Plan 3 upserts `airdynamic_models` (a domain entity) on first sight.
+/// The model registry. `PostgresModelRegistry` upserts `airdynamic_models` on first sight.
 /// The registry carries identity only, never an org fact.
 #[async_trait::async_trait]
 pub trait ModelRegistry: Send + Sync {

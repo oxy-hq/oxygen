@@ -33,6 +33,8 @@ const AIRHOUSE_DDL: &[&str] = &[
     "infrastructure/airhouse/src/import.rs",
     // Decision runs' per-quantile detail.
     "decision/api/src/decision/detail_airhouse.rs",
+    // Airdynamic's world-model facts: predictions, observations, scores, checks.
+    "airdynamic/api/src/store/ddl.rs",
     // The app event log's Airhouse mirror.
     "custom-apps/api-data/src/events/app_events/mirror.rs",
     // The OLTP-change relay's change and baseline tables.

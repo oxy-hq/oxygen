@@ -13,6 +13,7 @@ mod fakes;
 mod grain;
 mod group;
 mod lag1;
+mod migration;
 mod normal;
 mod observation;
 mod ports;

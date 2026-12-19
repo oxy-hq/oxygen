@@ -57,6 +57,7 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
+oxy-airdynamic = { workspace = true }
 # Tests only, since domain S7-3b(vi): the crate's own code holds the
 # `oxy_config` `WorkspaceOpener` port, which oxy-server wires. The unit tests'
 # renderer and translator and the `#[path]`-included `workspace_ports.rs`

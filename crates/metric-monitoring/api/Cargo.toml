@@ -79,6 +79,7 @@ oxy-compile-runtime = { workspace = true }
 migration = { workspace = true }
 agentic-pipeline = { workspace = true }  # the harness runs its migrators
 oxy-cameras = { workspace = true }       # ...and the cameras migrator
+oxy-airdynamic = { workspace = true }
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-test-utils = { workspace = true }

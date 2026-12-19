@@ -1,4 +1,4 @@
-# The hand-checked `toy` world (plan 2, Task 11): every expected score in `world_run.rs` is
+# The hand-checked `toy` world: every expected score in `world_run.rs` is
 # derived by hand from design §8.2–§8.3. UTC, so the numbers are calendar-free.
 name: toy
 module: ./toy.world.ts

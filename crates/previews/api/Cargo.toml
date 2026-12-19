@@ -107,6 +107,7 @@ oxy-airlayer-compat = { workspace = true }
 # stand-in for Airhouse, a `wiremock` GitHub, the router.
 migration = { workspace = true }
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 serial_test = { workspace = true }
 oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
 oxy-test-utils = { workspace = true }

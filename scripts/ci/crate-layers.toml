@@ -292,7 +292,7 @@ t2 = [
   # operator logs, cut out of oxy-api-custom-apps. Its console routes are handed
   # into that crate's guard stack by oxy-server, so it names no other adapter.
   "oxy-api-custom-apps-operate",
-  "oxy-api-data-plane", "oxy-api-decision",
+  "oxy-api-airdynamic", "oxy-api-data-plane", "oxy-api-decision",
   "oxy-api-documents", "oxy-api-eval",
   "oxy-api-experiment", "oxy-api-frontline", "oxy-api-github",
   "oxy-api-identity", "oxy-api-metric-monitoring", "oxy-api-notifications",
@@ -354,6 +354,7 @@ allowed = []
 # the check fails: a new crate cannot sit outside it. The names `shared`, `exempt`
 # and `backlog` are tables, not domains.
 access        = ["oxy-access", "oxy-api-admin"]
+airdynamic    = ["oxy-airdynamic", "oxy-api-airdynamic"]
 airway        = ["agentic-airway", "oxy-api-airway"]
 analytics     = ["agentic-analytics", "oxy-api-eval"]
 automation    = ["agentic-automation", "oxy-api-automations"]

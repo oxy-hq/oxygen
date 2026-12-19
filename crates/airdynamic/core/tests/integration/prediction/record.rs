@@ -50,7 +50,7 @@ fn stack(now_us: i64) -> Stack {
     let clock = Arc::new(FakeClock::at(now_us));
     Stack {
         store: Arc::new(FakeStore::new()),
-        ledger: Arc::new(FakeLedger::new(clock.clone(), "rev-1", build())),
+        ledger: Arc::new(FakeLedger::new(clock.clone(), "rev-1", Some(build()))),
         registry: Arc::new(FakeRegistry::default()),
         clock,
         semantic: Arc::new(FakeSemantic::default()),

@@ -31,6 +31,7 @@ compiled = [
   "decision_definitions", "eval_test_definitions", "simulation_definitions",
   "schema_migration_definitions", "semantic_views", "semantic_topics", "verified_queries",
   "monitor_configs", "reconcile_configs", "world_model_configs", "airway_pipelines",
+  "airdynamic_definitions",
 ]
 # Runtime rows that other domains read today; the writers outside the runtime should
 # become runtime driver-port calls, so a write stays reported.
@@ -67,6 +68,7 @@ crates = ["oxy-compile-runtime", "oxy-config-loader", "agentic-http", "oxy-route
 access = ["oxy-authz"]
 slack = ["oxy-slack-client"]
 decision = ["oxy-decision-wire"]
+airdynamic = ["oxy-airdynamic-wire"]
 compile = ["oxy-compile", "oxy-compile-runtime", "oxy-config-loader"]
 runtime = ["agentic-runtime", "agentic-http", "oxy-airconductor", "oxy-airconductor-worker"]
 github = ["oxy-git"]
@@ -97,6 +99,7 @@ custom_app_usage_reports = "billing"
 staff_notification_preferences = "billing"
 # --- compile
 agent_definitions = "compile"
+airdynamic_definitions = "compile"
 automation_definitions = "compile"
 compiled_references = "compile"
 compiled_sources = "compile"

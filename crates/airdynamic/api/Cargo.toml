@@ -1,0 +1,44 @@
+[package]
+name = "oxy-api-airdynamic"
+version.workspace = true
+authors.workspace = true
+description = "Airdynamic's adapters: the Postgres control plane (run ledger and lease, compiled definitions, model registry, effects, clock) and the workspace Airhouse store the engine's ports run on"
+documentation.workspace = true
+publish.workspace = true
+edition.workspace = true
+
+[dependencies]
+oxy-airdynamic = { workspace = true }       # the engine and the ports these adapters implement
+oxy-airdynamic-wire = { workspace = true }  # parse_world, schema_hash, the persisted codes
+oxy-compile = { workspace = true }          # promoted_revision: the revision a claim runs at
+airhouse = { workspace = true, features = ["tenant"] }  # the workspace Airhouse: tenant clients
+oxy-shared = { workspace = true }           # ducklake_sql: string literal escaping
+async-trait = { workspace = true }
+chrono = { workspace = true }
+hex = { workspace = true }
+sea-orm = { workspace = true }
+tokio-postgres = { workspace = true }       # simple_query rows from Airhouse
+tracing = { workspace = true }
+uuid = { workspace = true, features = ["v7"] }
+workspace-hack = { version = "0.1", path = "../../workspace-hack" }
+
+[dev-dependencies]
+# The port contract suite, run against these adapters.
+oxy-airdynamic = { workspace = true, features = ["testkit"] }
+migration = { workspace = true }
+oxy-test-utils = { workspace = true }
+# The live store suite installs the platform port the Airhouse token broker forwards to.
+oxy-platform = { workspace = true }
+# The in-process DuckDB the store tests stand in for Airhouse with.
+duckdb = { workspace = true }
+proptest = { workspace = true }
+sea-orm-migration = { workspace = true }
+tokio = { workspace = true }
+
+# One integration target, modules inside.
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+
+[lints]
+workspace = true

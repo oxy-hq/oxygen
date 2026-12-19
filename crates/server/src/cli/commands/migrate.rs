@@ -1,6 +1,7 @@
 use agentic_pipeline::{AirwayMigrator, AnalyticsMigrator, AutomationMigrator};
 use agentic_runtime::migration::RuntimeMigrator;
 use migration::{Migrator, MigratorTrait};
+use oxy_airdynamic::AirdynamicMigrator;
 use oxy_cameras::CamerasMigrator;
 use oxy_platform::db::{
     MigrationSessionSettings, close_migration_pool, establish_connection, open_migration_pool,
@@ -14,7 +15,7 @@ use std::time::{Duration, Instant};
 ///
 /// Delegates to [`run_database_migrations`], which
 /// runs every domain migrator (core SeaORM + runtime + analytics + workflow +
-/// airway + airhouse + cameras) under a process-serialising Postgres advisory
+/// airway + airhouse + cameras + airdynamic) under a process-serialising Postgres advisory
 /// lock — the SAME complete set `oxy serve` runs. The previous implementation
 /// ran only the core `Migrator`, so a `migrate`-as-Job left the domain tables
 /// uncreated.
@@ -345,6 +346,13 @@ async fn run_all_migrators(db: &sea_orm::DatabaseConnection) -> Result<(), OxyEr
         .await
         .map_err(|e| OxyError::RuntimeError(format!("cameras migrations failed: {}", e)))?;
     println!("migrations: cameras migrations complete");
+
+    // Airdynamic control-plane tables (separate tracking table). No FK into
+    // another domain's tables; its definitions table is the central migrator's.
+    AirdynamicMigrator::up(db, None)
+        .await
+        .map_err(|e| OxyError::RuntimeError(format!("airdynamic migrations failed: {}", e)))?;
+    println!("migrations: airdynamic migrations complete");
 
     // Observability schema (DuckDB / Postgres / ClickHouse) is initialized by
     // the backend itself during `*Storage::open()` in `main.rs`, so no separate

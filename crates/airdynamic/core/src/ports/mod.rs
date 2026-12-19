@@ -7,7 +7,7 @@
 //!   [`module`]: the world's TypeScript module. [`control`]: the clock, definitions, the run
 //!   ledger, effects and the model registry (Oxy's Postgres, no org facts).
 //!
-//! Plan 3 writes one production implementation per port, named after the port; the
+//! `oxy-api-airdynamic` holds one production implementation per port, named after the port; the
 //! in-memory fakes under `tests/integration/fakes/` state each contract executably.
 
 pub mod control;

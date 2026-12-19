@@ -83,6 +83,7 @@ migration = { workspace = true }
 airhouse = { workspace = true, features = ["credentials"] }
 oxy-oltp = { workspace = true }
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 url = { workspace = true }
 tempfile = { workspace = true }
 oxy-test-utils = { workspace = true }

@@ -128,7 +128,7 @@ fn ports_over(
         semantic,
         module,
         definitions: Arc::new(FakeDefinitions::default()),
-        ledger: Arc::new(FakeLedger::new(clock.clone(), "rev-1", build())),
+        ledger: Arc::new(FakeLedger::new(clock.clone(), "rev-1", Some(build()))),
         effects: Arc::new(FakeEffects::default()),
         registry: Arc::new(FakeRegistry::default()),
         clock,

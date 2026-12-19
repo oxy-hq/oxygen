@@ -197,6 +197,8 @@ tokio = { workspace = true, features = ["test-util"] }
 # route-catalog and oxy-server), so there is no cycle.
 migration = { workspace = true }
 oxy-cameras = { workspace = true }
+# The harness and the rollback tests run its migrator; nothing ships it from here.
+oxy-airdynamic = { workspace = true }
 # The harness's OLTP admin URL rewrite (`url::Url`).
 url = { workspace = true }
 # R-b..R-d add the dev-dependencies their moved tests name, in the PR that

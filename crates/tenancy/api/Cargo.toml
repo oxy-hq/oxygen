@@ -99,6 +99,7 @@ tower = { workspace = true, features = ["util"] }
 # needs every migrator `Schema::All` can apply — same list as oxy-api-frontline.
 migration = { workspace = true }
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 url = { workspace = true }
 # In-process stand-in for the tenant in `onboarding/airhouse_tests.rs`.
 duckdb = { workspace = true }

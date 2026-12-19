@@ -33,6 +33,7 @@ use std::collections::BTreeSet;
 use agentic_pipeline::{AirwayMigrator, AnalyticsMigrator, AutomationMigrator};
 use agentic_runtime::migration::RuntimeMigrator;
 use migration::{Migrator, MigratorTrait};
+use oxy_airdynamic::AirdynamicMigrator;
 use oxy_cameras::CamerasMigrator;
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbErr, Statement};
 
@@ -42,7 +43,7 @@ const AHEAD_VERSION: &str = "m29991231_000001_from_the_future";
 
 /// Every ledger `run_all_migrators` touches, in the same order.
 ///
-/// Eight, not seven. `seaql_migrations_oltp` was the one this test did not
+/// Nine, not seven. `seaql_migrations_oltp` was the one this test did not
 /// know about, and `OltpMigrator` was correspondingly the one migrator nobody
 /// had wired tolerance into — the test's blind spot and the gap were the same
 /// omission, which is why `tolerance_is_wired_into_every_migrator` now exists
@@ -56,6 +57,7 @@ const LEDGERS: &[&str] = &[
     "seaql_migrations_airhouse",
     "seaql_migrations_oltp",
     "seaql_migrations_cameras",
+    "seaql_migrations_airdynamic",
 ];
 
 /// Mirrors `run_all_migrators` in `cli/commands/migrate.rs` — same migrators, same
@@ -76,6 +78,7 @@ async fn run_all_migrators(db: &DatabaseConnection) -> Result<(), DbErr> {
     airhouse::migration::up(db).await?;
     oxy_oltp::migration::up(db).await?;
     CamerasMigrator::up(db, None).await?;
+    AirdynamicMigrator::up(db, None).await?;
     Ok(())
 }
 

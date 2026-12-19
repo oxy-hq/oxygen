@@ -14,9 +14,21 @@ async-trait = { workspace = true }
 uuid = { workspace = true }
 chrono = { workspace = true }
 chrono-tz = { workspace = true }
+sea-orm = { workspace = true }
+sea-orm-migration = { workspace = true }
+oxy-migration-tolerance = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
+[features]
+# The port contract suite, public so each adapter crate can run it against its backend.
+testkit = []
+
 [dev-dependencies]
+# The tests turn the testkit on for themselves.
+oxy-airdynamic = { path = ".", features = ["testkit"] }
+# The migration test runs the central migrator, then this one, on a fresh database.
+migration = { workspace = true }
+oxy-test-utils = { workspace = true }
 proptest = { workspace = true }
 rand = { workspace = true }
 # The fakes' tests only: the engine itself names no runtime.

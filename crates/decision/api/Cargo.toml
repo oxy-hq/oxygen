@@ -82,6 +82,7 @@ oxy-compile-runtime = { workspace = true }  # `no_runtime`: the compile ports a 
 # `oxy-server`'s port modules (`#[path]`) name the config adapter; dev-only.
 oxy-config-loader = { workspace = true }
 oxy-cameras = { workspace = true }          # the shared harness names it
+oxy-airdynamic = { workspace = true }
 serial_test = { workspace = true }
 oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
 tower = { workspace = true, features = ["util"] }

@@ -2,6 +2,7 @@
 //! step order, the retryable refusals, the lease lost at the stamp or after the commit, the
 //! empty window, and P12's window.
 
+mod builtin;
 mod traced;
 mod warehouse;
 
@@ -109,7 +110,7 @@ impl Stack {
     fn new(schema_hash: Option<[u8; 16]>) -> Self {
         let trace = Arc::new(Trace::default());
         let clock = Arc::new(FakeClock::at(NOW));
-        let ledger = Arc::new(FakeLedger::new(clock.clone(), "rev-1", build()));
+        let ledger = Arc::new(FakeLedger::new(clock.clone(), "rev-1", Some(build())));
         let definitions = Arc::new(FakeDefinitions::default());
         if let Some(h) = schema_hash {
             definitions.insert(WS, world(h));

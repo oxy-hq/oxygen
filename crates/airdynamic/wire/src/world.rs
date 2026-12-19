@@ -250,6 +250,14 @@ pub struct DetectorDefs {
     pub support: Option<SupportDetectorDef>,
 }
 
+/// How a world without a module observes its targets. `exact` is the only mode: the actual
+/// is the value, to the bound, and a null is `missing`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ObserveMode {
+    Exact,
+}
+
 /// A parsed world file. `revision` and the stored `schema_hash` are the caller's to set.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -257,7 +265,13 @@ pub struct WorldDef {
     pub name: String,
     #[serde(default)]
     pub description: String,
-    pub module: String,
+    /// The world's TypeScript module; exactly one of `module` and `observe` is set.
+    #[serde(default)]
+    pub module: Option<String>,
+    /// `exact`: no module, the built-in `observe` scores the world (design §9.3). Neither
+    /// this nor `module` enters `schema_hash`.
+    #[serde(default)]
+    pub observe: Option<ObserveMode>,
     #[serde(default)]
     pub params: BTreeMap<String, serde_yaml::Value>,
     pub stages: Vec<StageDef>,

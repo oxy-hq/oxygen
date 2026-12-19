@@ -80,7 +80,7 @@ async fn retraction_and_restore_win_at_a_frozen_clock() {
         id: Arc::from("build-1"),
         schema_hash: [0; 16],
     };
-    let ledger = FakeLedger::new(clock.clone(), "rev-1", build).descending_run_ids();
+    let ledger = FakeLedger::new(clock.clone(), "rev-1", Some(build)).descending_run_ids();
     let store = FakeStore::new();
     let id = pid("pusher", "size", "A", 101);
     let [first, second, third] = flip_runs();

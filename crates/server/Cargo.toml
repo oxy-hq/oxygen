@@ -143,6 +143,8 @@ oxy-workspace-runtime = { workspace = true }
 # `serve`'s boot jobs (`commands::serve_background`): the camera-fleet loops and
 # compile-boundary maintenance, started by `serve` since decompose BL-W.
 oxy-cameras = { workspace = true }
+# `AirdynamicMigrator`, which `migrate::run_all_migrators` runs with the other domains'.
+oxy-airdynamic = { workspace = true }
 # The live feed's write half, which `camera_live_feed` publishes camera events
 # onto (it left oxy-api-world-model with the domain backlog cut).
 oxy-world-model = { workspace = true }

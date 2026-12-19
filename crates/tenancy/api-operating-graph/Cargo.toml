@@ -43,6 +43,7 @@ agentic-runtime = { workspace = true }
 agentic-pipeline = { workspace = true }      # the harness
 oxy-airlayer-compat = { workspace = true }   # operating_graph: the same fixture's schema types
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 tempfile = { workspace = true }
 url = { workspace = true }
 oxy-test-utils = { workspace = true }      # the harness takes its Postgres from here

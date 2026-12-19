@@ -53,8 +53,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod builtin;
 mod decisions;
 
+pub use builtin::BuiltinModule;
 use decisions::fetch_decisions;
 
 /// The decision source L1 reads itself; any other is recorded through the writer.

@@ -15,6 +15,7 @@ pub(super) fn refuse(path: impl Into<String>, reason: impl Into<String>) -> Wire
 
 /// Every check, in the order a refusal is reported.
 pub(super) fn world(w: &WorldDef) -> Result<(), WireError> {
+    check_observe(w)?;
     check_unique_names(w)?;
     check_targets(w)?;
     check_producers(w)?;
@@ -22,6 +23,48 @@ pub(super) fn world(w: &WorldDef) -> Result<(), WireError> {
     check_scoring(&w.scoring)?;
     check_references(w)?;
     check_detectors(&w.detectors)?;
+    Ok(())
+}
+
+/// A world declares a module or `observe: exact`, never both and never neither; an `exact`
+/// world has nothing for a module to do, so it refuses the features that need one.
+fn check_observe(w: &WorldDef) -> Result<(), WireError> {
+    match (&w.module, &w.observe) {
+        (None, None) => Err(refuse(
+            "module",
+            "world declares neither module nor observe: exact",
+        )),
+        (Some(_), Some(_)) => Err(refuse(
+            "observe",
+            "world declares both module and observe: exact",
+        )),
+        (Some(_), None) => Ok(()),
+        (None, Some(_)) => check_exact(w),
+    }
+}
+
+fn check_exact(w: &WorldDef) -> Result<(), WireError> {
+    const WHY: &str = "an observe: exact world has no module";
+    for (i, s) in w.stages.iter().enumerate() {
+        for (field, set) in [
+            ("derived", !s.derived.is_empty()),
+            ("auxiliary", !s.auxiliary.is_empty()),
+        ] {
+            if set {
+                return Err(refuse(format!("stages[{i}].{field}"), WHY));
+            }
+        }
+    }
+    if !w.events.is_empty() {
+        return Err(refuse("events[0]", WHY));
+    }
+    if let Some(i) = w
+        .producers
+        .iter()
+        .position(|p| p.source == ProducerSource::Warehouse)
+    {
+        return Err(refuse(format!("producers[{i}].source"), WHY));
+    }
     Ok(())
 }
 

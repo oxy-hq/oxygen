@@ -97,6 +97,7 @@ migration = { workspace = true }
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 agentic-runtime = { workspace = true }
 agentic-pipeline = { workspace = true }
 url = { workspace = true }

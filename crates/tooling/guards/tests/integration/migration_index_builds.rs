@@ -83,6 +83,11 @@ const PLAIN_INDEX_ALLOWED: &[(&str, &str, &str)] = &[
     // ("infrastructure/migration/src/m20270104_000001_org_kiosk_labels.rs",
     //  "idx_org_kiosk_labels_org",
     //  "org_kiosk_labels is created by this migration, through a helper the scan cannot read"),
+    (
+        "airdynamic/core/src/migration.rs",
+        "ux_airdynamic_models_identity",
+        "airdynamic_models is created by this migration, through a helper the scan cannot read",
+    ),
 ];
 
 static MIGRATION_NAME: LazyLock<Regex> =

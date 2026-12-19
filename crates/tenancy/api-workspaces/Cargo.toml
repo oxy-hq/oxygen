@@ -73,6 +73,7 @@ oxy-compile-runtime = { workspace = true }
 migration = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 async-trait = { workspace = true }
 url = { workspace = true }
 tempfile = { workspace = true }

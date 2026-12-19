@@ -139,6 +139,7 @@ oxy-compile-runtime = { workspace = true }
 # The shared test harness (`#[path]`-included from crates/tooling/test-utils/harness) runs
 # the cameras migrator on each fresh database.
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 # The tests' driver ports over the pipeline (`PipelineDrivers`), as `oxy-server`
 # builds them. Dev-only since depth agentic-4 B4b: an Oxy Function's
 # `ctx.airway` seeds through `AirwayRuns::start`.

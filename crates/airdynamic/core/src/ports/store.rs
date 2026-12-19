@@ -152,7 +152,7 @@ pub struct DecisionKey {
     pub action: FeatureId,
 }
 
-/// The storage contract plan 3's adapter must meet (design §10.2).
+/// The storage contract its adapter (`LiveAirhouseStore` in `oxy-api-airdynamic`) must meet (design §10.2).
 ///
 /// **Where.** All of it sits in the workspace's Airhouse, schema `oxy_airdynamic`; none of it
 /// ever goes to Oxy's Postgres. Tables are keyless, long and narrow, and every row carries

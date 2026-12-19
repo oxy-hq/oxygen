@@ -2,26 +2,20 @@
 //! `entity_first_t`, the `scored` range, warehouse predictions outside the window, `world_kind`
 //! isolation and the support bins.
 
-use super::{
-    Owned, PRED, WORLD, append, commit, one_prediction, one_score, run_at, scope, series, stamp,
+use super::fixtures::{
+    Owned, PRED, WORLD, append, commit, one_decision, one_prediction, one_score, run_at, scope,
+    series, stamp,
 };
-use oxy_airdynamic::batch::{FeatureId, ObservationBatch, SeriesKey, StateBatch, TargetId};
-use oxy_airdynamic::ports::store::{
+use super::store::StoreProbe;
+use crate::batch::{FeatureId, ObservationBatch, SeriesKey, StateBatch, TargetId};
+use crate::ports::store::{
     AirhouseStore, ReadScope, RunRef, ScoredVersion, StateQuery, SupportBins,
 };
-use oxy_airdynamic::support::{SupportParams, SupportSummary};
+use crate::support::{SupportParams, SupportSummary};
 use oxy_airdynamic_wire::codes::{CensorKind, PredictionSource, WorldKind};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use uuid::Uuid;
-
-/// What a store backend exposes to the contract beyond [`AirhouseStore`]: the support task's
-/// write, which no engine port makes.
-#[async_trait::async_trait]
-pub(crate) trait StoreProbe: Send + Sync {
-    /// Writes `bins` as the support task does, fitted and written after every earlier put.
-    async fn put_support(&self, ws: Uuid, world: &str, bins: SupportBins);
-}
 
 fn state_rows(rows: &[(&SeriesKey, i64, &str, f64, i64)]) -> StateBatch {
     let mut s = StateBatch::default();
@@ -35,7 +29,7 @@ fn state_rows(rows: &[(&SeriesKey, i64, &str, f64, i64)]) -> StateBatch {
     s
 }
 
-/// Appends `owned` as run `name` written at `at`, and commits it.
+/// Appends `owned` under `run` and commits it at the run's `written_at_us`.
 async fn landed(store: &dyn AirhouseStore, run: RunRef, owned: Owned) {
     append(store, &run, &owned).await;
     commit(store, &run, run.written_at_us).await;
@@ -45,7 +39,7 @@ async fn landed(store: &dyn AirhouseStore, run: RunRef, owned: Owned) {
 /// feature: a later step that became available earlier beats an earlier step that became
 /// available later. A feature with nothing available is absent, and only the listed features
 /// are read.
-pub(crate) async fn contract_state_at_reads_as_of(store: Arc<dyn AirhouseStore>, ws: Uuid) {
+pub async fn contract_state_at_reads_as_of(store: Arc<dyn AirhouseStore>, ws: Uuid) {
     let (a, b) = (series(), SeriesKey::new(WORLD, "units", "B"));
     let owned = Owned {
         state: state_rows(&[
@@ -120,7 +114,7 @@ fn obs_at(entity: &str, t: i64) -> ObservationBatch {
 /// compare with the window's `from`: the exact first `t` when it is at or after `from`, and any
 /// `t` before `from` when the series has one there (an adapter may stop at the first such row).
 /// A series with no committed observation is absent.
-pub(crate) async fn contract_entity_first_t(store: Arc<dyn AirhouseStore>, ws: Uuid) {
+pub async fn contract_entity_first_t(store: Arc<dyn AirhouseStore>, ws: Uuid) {
     for (n, (entity, t)) in [("A", 3), ("A", 12), ("B", 11), ("B", 14)]
         .iter()
         .enumerate()
@@ -167,7 +161,7 @@ fn score_of(id: [u8; 16], t: i64, kind: CensorKind, obs: (u8, i64), pred_at: i64
 /// reference's id is a score row like any other's), each id's winner by the score dedupe with
 /// its `obs_version` and `pred_recorded_at`; a winner of kind `closed` (a retraction) stays in
 /// it, since the engine must know the id was scored to re-score it on a restore.
-pub(crate) async fn contract_scored_range_and_retractions(store: Arc<dyn AirhouseStore>, ws: Uuid) {
+pub async fn contract_scored_range_and_retractions(store: Arc<dyn AirhouseStore>, ws: Uuid) {
     let (reference, early, retracted, late) = ([8; 16], [9; 16], [10; 16], [11; 16]);
     let rows = [
         (PRED, 10, CensorKind::Exact, (2, 100), 6),
@@ -208,7 +202,7 @@ pub(crate) async fn contract_scored_range_and_retractions(store: Arc<dyn Airhous
 /// `committed().predictions` adds a warehouse producer's prediction issued in the warehouse
 /// issue range whatever its `t`; a push source's prediction outside the window is not read,
 /// nor a warehouse one issued outside the range.
-pub(crate) async fn contract_warehouse_predictions_outside_window(
+pub async fn contract_warehouse_predictions_outside_window(
     store: Arc<dyn AirhouseStore>,
     ws: Uuid,
 ) {
@@ -249,7 +243,7 @@ pub(crate) async fn contract_warehouse_predictions_outside_window(
 
 /// A `sim` run's rows are invisible to a `real` read, and the other way round: `world_kind`
 /// is part of every logical key (design §10.2).
-pub(crate) async fn contract_world_kind_isolation(store: Arc<dyn AirhouseStore>, ws: Uuid) {
+pub async fn contract_world_kind_isolation(store: Arc<dyn AirhouseStore>, ws: Uuid) {
     let mut sim_stamp = stamp();
     sim_stamp.world_kind = WorldKind::Sim;
     let sim = RunRef {
@@ -259,7 +253,7 @@ pub(crate) async fn contract_world_kind_isolation(store: Arc<dyn AirhouseStore>,
     let owned = Owned {
         obs: obs_at("A", 10),
         state: state_rows(&[(&series(), 10, "stock", 1.0, 5)]),
-        decisions: super::one_decision(),
+        decisions: one_decision(),
         predictions: vec![one_prediction()],
         scores: Some(one_score([2; 16], 100)),
         ..Owned::default()
@@ -305,7 +299,7 @@ fn bins(producer: &str, version: &str, n_min: u64) -> SupportBins {
 /// producers (by `fitted_at`, then `written_at`, then `run_id`): a newer fit of one version
 /// replaces it, and another version of the producer is kept beside it. `committed().support`
 /// is the same for every producer.
-pub(crate) async fn contract_support_newest_per_model_version(
+pub async fn contract_support_newest_per_model_version(
     store: Arc<dyn AirhouseStore>,
     probe: &dyn StoreProbe,
     ws: Uuid,

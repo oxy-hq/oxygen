@@ -38,7 +38,7 @@ struct Inner {
 pub(crate) struct FakeLedger {
     clock: Arc<FakeClock>,
     revision: Arc<str>,
-    build: ModuleBuild,
+    build: Option<ModuleBuild>,
     lease_us: i64,
     descending: bool,
     inner: Mutex<Inner>,
@@ -49,7 +49,7 @@ fn row_key(job: &ScoreJob) -> RowKey {
 }
 
 impl FakeLedger {
-    pub(crate) fn new(clock: Arc<FakeClock>, revision: &str, build: ModuleBuild) -> Self {
+    pub(crate) fn new(clock: Arc<FakeClock>, revision: &str, build: Option<ModuleBuild>) -> Self {
         Self {
             clock,
             revision: Arc::from(revision),

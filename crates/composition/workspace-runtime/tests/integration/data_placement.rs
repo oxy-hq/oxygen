@@ -101,6 +101,31 @@ const TABLES: &[(&str, Placement)] = &[
             belongs: "results → org OLTP; the checkpoint stays",
         },
     ),
+    ("airdynamic_builds", Control("airdynamic module builds")),
+    (
+        "airdynamic_check_summaries",
+        Control("airdynamic per-run check counts, no entity key or value"),
+    ),
+    (
+        "airdynamic_definitions",
+        Control("compiled airdynamic worlds"),
+    ),
+    (
+        "airdynamic_effect_keys",
+        Control("airdynamic effect idempotency keys"),
+    ),
+    (
+        "airdynamic_environments",
+        Control("airdynamic build pointers"),
+    ),
+    (
+        "airdynamic_models",
+        Control("airdynamic model registry, identity only"),
+    ),
+    (
+        "airdynamic_watermarks",
+        Control("airdynamic run ledger and lease"),
+    ),
     (
         "airhouse_tenant_deletions",
         Control("Airhouse tenants of deleted workspaces, still to be removed"),
@@ -820,6 +845,7 @@ const TABLES: &[(&str, Placement)] = &[
         Control("compiled schemas/*.sql"),
     ),
     ("seaql_migrations", Control("migration ledger")),
+    ("seaql_migrations_airdynamic", Control("migration ledger")),
     ("seaql_migrations_airhouse", Control("migration ledger")),
     ("seaql_migrations_airway", Control("migration ledger")),
     ("seaql_migrations_analytics", Control("migration ledger")),

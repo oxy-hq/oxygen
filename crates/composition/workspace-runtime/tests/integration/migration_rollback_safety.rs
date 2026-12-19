@@ -619,6 +619,14 @@ async fn migrations_are_rollback_safe() {
         .await;
     walk::<oxy_cameras::CamerasMigrator>(&db, "cameras", &mut baseline, &mut found, &mut seen)
         .await;
+    walk::<oxy_airdynamic::AirdynamicMigrator>(
+        &db,
+        "airdynamic",
+        &mut baseline,
+        &mut found,
+        &mut seen,
+    )
+    .await;
 
     let declared: BTreeSet<(&str, &str)> = DECLARED.iter().map(|(c, m, _)| (*c, *m)).collect();
     let undeclared: Vec<&Loss> = found

@@ -36,6 +36,10 @@ pub enum RunError {
         expected: [u8; 16],
         got: [u8; 16],
     },
+    /// A module world has no production build; a publish fixes it, so the task fails rather
+    /// than waits.
+    #[error("world {world} has no production build: publish one with `oxyc airdynamic publish`")]
+    NoBuild { world: Arc<str> },
     /// Another run holds the lease.
     #[error("another run holds the lease; retry in {retry_after_us}us")]
     Busy { retry_after_us: i64 },
@@ -46,7 +50,9 @@ pub enum RunError {
 
 impl RunError {
     /// Worth re-queueing: not compiled yet, a build mismatch (a publish fixes it), a busy
-    /// lease, or an unavailable port. Everything else fails the task.
+    /// lease, or an unavailable port. Everything else fails the task. `NoBuild` is
+    /// deliberately not retryable: a retry reads the same absent build, and the fix is
+    /// `oxyc airdynamic publish`, not time.
     pub fn retryable(&self) -> bool {
         matches!(
             self,

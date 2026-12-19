@@ -89,6 +89,7 @@ wiremock = { workspace = true }
 oxy-server = { path = "../../server", default-features = false, features = ["dev-tools"] }
 oxy-test-utils = { workspace = true }
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 oxy-compile-runtime = { workspace = true }
 oxy-config-loader = { workspace = true }
 oxy-workspace-runtime = { workspace = true }

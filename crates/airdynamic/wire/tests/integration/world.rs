@@ -1,6 +1,6 @@
 use oxy_airdynamic_wire::WireError;
 use oxy_airdynamic_wire::world::{
-    ProducerSource, ReferenceKind, Step, TargetKind, parse_world, schema_hash,
+    ObserveMode, ProducerSource, ReferenceKind, Step, TargetKind, parse_world, schema_hash,
 };
 use std::time::Duration;
 
@@ -437,4 +437,90 @@ scoring:
 "#;
     let w = parse_world(yaml).unwrap();
     assert!(w.producers.is_empty());
+}
+
+const EXACT: &str = r#"
+name: exact_toy
+observe: exact
+stages:
+  - name: daily
+    grain: { entity: stores.store, time: sales.day, step: day }
+targets:
+  - { name: units, stage: daily, actual: sales.units, support: [0, .inf] }
+producers:
+  - { name: pusher, source: push, targets: [units] }
+scoring:
+  schedule: "0 5 * * *"
+  observation_lag: 1d
+  settle_after: 2d
+  horizons: [1]
+  coverage: [0.8]
+"#;
+
+#[test]
+fn exact_world_parses_and_hashes() {
+    let w = parse_world(EXACT).unwrap();
+    assert_eq!(w.module, None);
+    assert_eq!(w.observe, Some(ObserveMode::Exact));
+    let m = parse_world(&EXACT.replace("observe: exact", "module: ./x.ts")).unwrap();
+    assert_eq!(m.module.as_deref(), Some("./x.ts"));
+    assert_eq!(schema_hash(&w), schema_hash(&m));
+}
+
+#[test]
+fn world_without_module_or_observe_is_refused() {
+    let neither = EXACT.replace("observe: exact\n", "");
+    match parse_world(&neither) {
+        Err(WireError::Definition { path, reason }) => {
+            assert_eq!(path, "module");
+            assert_eq!(reason, "world declares neither module nor observe: exact");
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    let both = EXACT.replace("observe: exact", "observe: exact\nmodule: ./x.ts");
+    match parse_world(&both) {
+        Err(WireError::Definition { path, reason }) => {
+            assert_eq!(path, "observe");
+            assert_eq!(reason, "world declares both module and observe: exact");
+        }
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+#[test]
+fn observe_value_other_than_exact_is_refused() {
+    let y = EXACT.replace("observe: exact", "observe: censored");
+    assert_eq!(refused_path(&y), "<root>");
+}
+
+#[test]
+fn exact_world_refuses_module_features() {
+    let stage = "grain: { entity: stores.store, time: sales.day, step: day }";
+    let cases = [
+        (
+            EXACT.replace(stage, &format!("{stage}\n    derived: [x]")),
+            "stages[0].derived",
+        ),
+        (
+            EXACT.replace(stage, &format!("{stage}\n    auxiliary: [x]")),
+            "stages[0].auxiliary",
+        ),
+        (
+            EXACT.replace(
+                "scoring:",
+                "events:\n  - { name: e, target: units, lead_time: 1d, foresight_threshold: 0.5 }\nscoring:",
+            ),
+            "events[0]",
+        ),
+        (
+            EXACT.replace(
+                "{ name: pusher, source: push, targets: [units] }",
+                "{ name: w, source: warehouse, target: units, rows: [a.b], issued_at: a.i, model_version: a.m }",
+            ),
+            "producers[0].source",
+        ),
+    ];
+    for (y, path) in &cases {
+        assert_eq!(refused_path(y), *path, "{y}");
+    }
 }

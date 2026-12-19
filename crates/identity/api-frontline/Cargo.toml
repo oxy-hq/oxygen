@@ -81,6 +81,7 @@ oxy-oltp = { workspace = true }
 agentic-runtime = { workspace = true }
 agentic-pipeline = { workspace = true }
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 tempfile = { workspace = true }
 url = { workspace = true }
 oxy-test-utils = { workspace = true }      # the harness takes its Postgres from here

@@ -88,6 +88,7 @@ agentic-pipeline = { workspace = true }
 # so it needs that harness's dependencies too. Dev-only: nothing here ships.
 migration = { workspace = true }
 oxy-cameras = { workspace = true }  # the harness runs the cameras migrator; the shipped crate names no cameras crate
+oxy-airdynamic = { workspace = true }
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 url = { workspace = true }

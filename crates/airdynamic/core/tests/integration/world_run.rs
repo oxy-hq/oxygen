@@ -149,8 +149,8 @@ impl World {
         definitions.insert(WS, world.clone());
         Self {
             ledger: Arc::new(match descending {
-                false => FakeLedger::new(clock.clone(), "rev-1", build),
-                true => FakeLedger::new(clock.clone(), "rev-1", build).descending_run_ids(),
+                false => FakeLedger::new(clock.clone(), "rev-1", Some(build)),
+                true => FakeLedger::new(clock.clone(), "rev-1", Some(build)).descending_run_ids(),
             }),
             store: Arc::new(FakeStore::new()),
             semantic: Arc::new(FakeSemantic::default()),

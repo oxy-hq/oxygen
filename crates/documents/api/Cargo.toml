@@ -51,6 +51,7 @@ migration = { workspace = true }
 # switched it on until this crate stopped depending on it.
 airhouse = { workspace = true, features = ["credentials"] }
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 oxy-oltp = { workspace = true }
 reqwest = { workspace = true }             # document_storage: PUT/GET the presigned URLs
 tempfile = { workspace = true }

@@ -71,6 +71,7 @@ migration = { workspace = true }
 airhouse = { workspace = true }
 oxy-oltp = { workspace = true }
 oxy-cameras = { workspace = true }
+oxy-airdynamic = { workspace = true }
 oxy-workspace-runtime = { workspace = true }  # the tests' `OxyProjectContext` and `RuntimeHost`
 oxy-authz = { workspace = true }
 entity = { workspace = true }

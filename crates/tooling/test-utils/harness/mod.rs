@@ -192,6 +192,9 @@ async fn migrate_domains(db: &DatabaseConnection) {
     oxy_cameras::CamerasMigrator::up(db, None)
         .await
         .expect("run cameras migrations");
+    oxy_airdynamic::AirdynamicMigrator::up(db, None)
+        .await
+        .expect("run airdynamic migrations");
 }
 
 /// The admin (`postgres`) connection URL: CI's service container when
