@@ -85,9 +85,17 @@ fn class() -> impl Strategy<Value = ErrorClass> {
     ]
 }
 
+/// A snapshot's schema: airway's `Schema` serialized, so never `null`. The
+/// parent sends `None` for no schema (`parent.rs`), and `Option<Value>` reads a
+/// `null` back as `None`, so `Some(Null)` is not a reply and would not round
+/// trip; generating it failed `every_frame_round_trips` on any seed that drew it.
+fn schema() -> impl Strategy<Value = Value> {
+    json().prop_filter("a schema is never null", |v| !v.is_null())
+}
+
 fn reply() -> impl Strategy<Value = WireReply> {
     prop_oneof![
-        (json(), proptest::option::of(json()), any::<i64>()).prop_map(
+        (json(), proptest::option::of(schema()), any::<i64>()).prop_map(
             |(state, schema, version)| WireReply::Snapshot {
                 state,
                 schema,
