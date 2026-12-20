@@ -12,7 +12,11 @@
 //! gets none. The Insights Inbox flow asserts one of them by name.
 //!
 //! Rows are keyed by a derived id, so they are written once and then re-dated;
-//! a row someone acknowledged or dismissed keeps its status.
+//! a row someone acknowledged or dismissed keeps its status. Re-dating parks
+//! every seeded row on a day of its own first: moved one at a time, a row could
+//! land on the day another seeded row of the same measure still holds (a re-run
+//! 9 days later moves `revenue-drop` onto `revenue-dip`'s day) and the
+//! one-anomaly-per-period index refuses it.
 
 use std::path::Path;
 
@@ -21,8 +25,8 @@ use entity::metric_anomalies;
 use oxy_shared::errors::OxyError;
 use oxy_shared::theme::StyledText;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait,
-    IntoActiveModel, QueryFilter,
+    ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseConnection,
+    EntityTrait, IntoActiveModel, QueryFilter, TransactionTrait,
 };
 use uuid::Uuid;
 
@@ -176,35 +180,80 @@ fn new_row(
     }
 }
 
+/// Where a seeded row waits while the others move: a day in 1970 of its own
+/// (`index` days past the epoch), which no scan writes and no target is.
+fn parking(index: usize) -> (DateTime<Utc>, DateTime<Utc>) {
+    let start = DateTime::<Utc>::UNIX_EPOCH + Duration::days(index as i64);
+    (start, start + Duration::days(1))
+}
+
 pub(super) async fn seed_at(
     conn: &DatabaseConnection,
     workspace_id: Uuid,
     now: DateTime<Utc>,
 ) -> Result<(), OxyError> {
     let db = |e: sea_orm::DbErr| OxyError::DBError(format!("seed anomalies: {e}"));
+    let txn = conn.begin().await.map_err(db)?;
+    let existing = park_existing(&txn, workspace_id).await.map_err(db)?;
     for spec in SPECS {
-        let id = anomaly_id(workspace_id, spec.key);
-        let (start, end) = bucket(now, spec.days_ago);
-        let detected = (end + Duration::hours(6)).min(now);
-        if let Some(existing) = metric_anomalies::Entity::find_by_id(id)
-            .one(conn)
-            .await
-            .map_err(db)?
-        {
-            let mut row = existing.into_active_model();
-            row.period_start = Set(start.fixed_offset());
-            row.period_end = Set(end.fixed_offset());
-            row.detected_at = Set(detected.fixed_offset());
-            row.updated_at = Set(now.fixed_offset());
-            row.update(conn).await.map_err(db)?;
-            continue;
-        }
-        new_row(spec, workspace_id, id, (start, end), (detected, now))
-            .insert(conn)
+        let row = existing
+            .iter()
+            .find(|(key, _)| *key == spec.key)
+            .map(|(_, row)| row.clone());
+        place(&txn, spec, workspace_id, row, now)
             .await
             .map_err(db)?;
     }
-    Ok(())
+    txn.commit().await.map_err(db)
+}
+
+/// Move every seeded row that exists onto its [`parking`] day, and return them as they were.
+async fn park_existing(
+    conn: &impl ConnectionTrait,
+    workspace_id: Uuid,
+) -> Result<Vec<(&'static str, metric_anomalies::Model)>, sea_orm::DbErr> {
+    let mut existing = Vec::new();
+    for (index, spec) in SPECS.iter().enumerate() {
+        let id = anomaly_id(workspace_id, spec.key);
+        if let Some(row) = metric_anomalies::Entity::find_by_id(id).one(conn).await? {
+            set_period(row.clone().into_active_model(), parking(index), conn).await?;
+            existing.push((spec.key, row));
+        }
+    }
+    Ok(existing)
+}
+
+/// Re-date `existing` (parked) to the spec's day as of `now`, or write the row when there is none.
+async fn place(
+    conn: &impl ConnectionTrait,
+    spec: &Spec,
+    workspace_id: Uuid,
+    existing: Option<metric_anomalies::Model>,
+    now: DateTime<Utc>,
+) -> Result<(), sea_orm::DbErr> {
+    let (start, end) = bucket(now, spec.days_ago);
+    let detected = (end + Duration::hours(6)).min(now);
+    let Some(row) = existing else {
+        let id = anomaly_id(workspace_id, spec.key);
+        new_row(spec, workspace_id, id, (start, end), (detected, now))
+            .insert(conn)
+            .await?;
+        return Ok(());
+    };
+    let mut row = row.into_active_model();
+    row.detected_at = Set(detected.fixed_offset());
+    row.updated_at = Set(now.fixed_offset());
+    set_period(row, (start, end), conn).await
+}
+
+async fn set_period(
+    mut row: metric_anomalies::ActiveModel,
+    (start, end): (DateTime<Utc>, DateTime<Utc>),
+    conn: &impl ConnectionTrait,
+) -> Result<(), sea_orm::DbErr> {
+    row.period_start = Set(start.fixed_offset());
+    row.period_end = Set(end.fixed_offset());
+    row.update(conn).await.map(|_| ())
 }
 
 #[cfg(test)]
@@ -248,6 +297,16 @@ mod tests {
             let (start, end) = bucket(now, s.days_ago);
             assert_eq!(end - start, Duration::days(1));
             assert!(end <= now, "{} ends in the future", s.key);
+        }
+    }
+
+    #[test]
+    fn parking_days_are_distinct_and_never_a_target() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 20, 3, 0, 0).unwrap();
+        let parked: std::collections::HashSet<_> = (0..SPECS.len()).map(parking).collect();
+        assert_eq!(parked.len(), SPECS.len());
+        for s in SPECS {
+            assert!(!parked.contains(&bucket(now, s.days_ago)), "{}", s.key);
         }
     }
 

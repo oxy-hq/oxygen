@@ -757,6 +757,39 @@ async fn reseeding_three_days_later_moves_seeded_rows_and_leaves_the_users() {
     }
 }
 
+/// A reseed may land a seeded anomaly on the day another seeded anomaly of the same measure
+/// still holds: `revenue-drop` (2 days back) and `revenue-dip` (11) are 9 days apart, the order
+/// pair (5 and 17) 12. Rows moved one at a time hit the one-anomaly-per-period index; this was
+/// the case above failing on main once the real "now" was 9 days past its fixed `t0`.
+#[tokio::test]
+async fn reseeding_onto_another_seeded_anomalys_day_succeeds() {
+    use chrono::TimeZone;
+    use oxy_server::dev::seed::reseed_threads_and_anomalies_at;
+
+    let db = seeded().await;
+    let ws = demo_workspace_id();
+    let t0 = Utc.with_ymd_and_hms(2026, 12, 11, 12, 0, 0).unwrap();
+    let ids = |s: &ReseedSnapshot| s.anomaly_ids();
+    reseed_threads_and_anomalies_at(&db, ws, t0)
+        .await
+        .expect("reseed at t0");
+    let first = ids(&reseed_snapshot(&db).await);
+    for (label, at) in [
+        ("9 days on", t0 + Duration::days(9)),
+        ("12 more days on", t0 + Duration::days(21)),
+        ("21 days back", t0),
+    ] {
+        reseed_threads_and_anomalies_at(&db, ws, at)
+            .await
+            .unwrap_or_else(|e| panic!("reseed {label}: {e:?}"));
+        assert_eq!(
+            ids(&reseed_snapshot(&db).await),
+            first,
+            "{label}: no anomaly added or lost"
+        );
+    }
+}
+
 type Stamp = chrono::DateTime<chrono::FixedOffset>;
 
 /// Every thread's `created_at` and every anomaly's `(period_start, detected_at)`, by id.
