@@ -3,10 +3,11 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { cellSummary } from "@/components/roleMap/roleMapModel";
 import { TooltipProvider } from "@/components/ui/shadcn/tooltip";
-import type { AdminOrgDetail, OrgRoleMap } from "@/services/api/adminTenants";
+import type { AdminOrgDetail } from "@/services/api/adminTenants";
+import type { OrgRoleMap } from "@/types/accessControl";
 import { OrgRolesPage } from ".";
-import { cellSummary } from "./roleMapModel";
 
 const roles = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 
@@ -15,13 +16,13 @@ vi.mock("@/hooks/api/adminTenants/useAdminOrgs", () => ({
 }));
 
 // The real model, with a counter on the one function every cell calls when it renders.
-vi.mock("./roleMapModel", async (original) => {
-  const model = await original<typeof import("./roleMapModel")>();
+vi.mock("@/components/roleMap/roleMapModel", async (original) => {
+  const model = await original<typeof import("@/components/roleMap/roleMapModel")>();
   return { ...model, cellSummary: vi.fn(model.cellSummary) };
 });
 
 const MAP: OrgRoleMap = {
-  counts: { owners: 1, admins: 0, members: 2, crew: 4, teams: 1, apps: 2 },
+  counts: { owners: 1, admins: 0, members: 2, crew: 4, teams: 1, apps: 2, restricted_apps: 1 },
   workspaces: [{ id: "w1", name: "Main" }],
   teams: [{ id: "t1", name: "Ops", members: 1 }],
   apps: [
@@ -114,6 +115,18 @@ describe("OrgRolesPage", () => {
     expect(strip.getByText("1 restricted")).toBeTruthy();
   });
 
+  it("counts restricted apps over every app, not only the ones listed", () => {
+    roles.current = loaded({
+      ...MAP,
+      apps_total: 2130,
+      counts: { ...MAP.counts, apps: 2130, restricted_apps: 1020 }
+    });
+    renderPage();
+    const strip = within(screen.getByTestId("admin-org-roles-kpis"));
+    expect(strip.getByText("2,130")).toBeTruthy();
+    expect(strip.getByText("1,020 restricted")).toBeTruthy();
+  });
+
   it("states every cell: the role, and why", () => {
     roles.current = loaded(MAP);
     renderPage();
@@ -158,6 +171,9 @@ describe("OrgRolesPage", () => {
     expect(dana.getByLabelText("Raised on the workspace")).toBeTruthy();
     expect(dana.getByTitle("Ops")).toBeTruthy();
     expect(dana.getByRole("link").getAttribute("href")).toBe("/people/u-dana");
+    // The console's own badge for an org role, not the bare word.
+    const owner = within(screen.getByTestId("admin-org-roles-row-u-owner"));
+    expect(owner.getByText("Org Owner")).toBeTruthy();
     const crew = within(screen.getByTestId("admin-org-roles-row-u-crew"));
     expect(crew.getAllByText("Crew").length).toBe(2);
   });

@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=../../../../json-schemas/flow-test.json
+#
+# Settings, People, Roles: an org's owner sees everyone's roles on one grid.
+#
+# Runs in the `chat-acme` bucket, the one that signs in as Acme's own Owner
+# (maya.nguyen@acme.test) and lands `goto:` paths under `/acme`. The page is
+# gated on org owner or admin (`GET /api/orgs/{id}/role-map`, as App access is),
+# so a plain member's bucket would get the "you need to be an owner or admin"
+# line and no grid.
+#
+# The seed gives Acme members and no promise of custom apps, so the case reads
+# the grid and does not open an app's access from it: that click is covered by
+# the section's Vitest test.
+#
+# What proves it: the summary line and the grid, both of which draw only from
+# a loaded read.
+
+name: settings org roles
+target: any
+
+settings:
+  runs: 1
+  trace: on-failure
+  cache_actions: true
+  backend_mode: cloud
+  # one navigation, waits and a judge. No act.
+  max_steps: 10
+
+setup:
+  - "goto:/settings/organization/roles"
+
+cases:
+  - name: an owner sees who holds what in their organization
+    tags: [settings, roles, regression, "org:acme"]
+    steps:
+      - wait_for: "selector:[data-testid=org-roles];timeout_ms=30000"
+      - wait_for: "selector:[data-testid=org-roles-matrix]"
+
+    expect:
+      - assert: selector [data-testid=org-roles-summary] is visible
+      - assert: selector [data-testid=org-roles-matrix] is visible
+      - assert: selector [data-testid=org-roles-search] is visible
+      - judge: |
+          The settings page is titled "Roles". It shows one line of counts
+          (owners, members and so on), a "Find a person" search box, a legend
+          for Admin, Member and No access, and a table with one row per person
+          whose columns start Person, Org, Data access and Teams. At least one
+          row shows the org role "Owner". No error message and no blank white
+          screen.

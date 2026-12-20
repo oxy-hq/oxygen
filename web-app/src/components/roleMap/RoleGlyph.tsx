@@ -42,10 +42,10 @@ const LEGEND: { label: string; held: RoleCell["role"]; granted: boolean }[] = [
 ];
 
 /** What the marks mean, beside the table that uses them. */
-export const RoleLegend = () => (
+export const RoleLegend = ({ "data-testid": testId }: { "data-testid"?: string }) => (
   <div
     className='flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground text-xs'
-    data-testid='admin-org-roles-legend'
+    data-testid={testId}
   >
     {LEGEND.map((entry) => (
       <span key={entry.label} className='inline-flex items-center gap-1.5'>

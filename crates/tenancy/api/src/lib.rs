@@ -164,7 +164,8 @@ fn org_routes() -> Router<PlatformDatabase> {
         )
 }
 
-/// Who can open an org's apps: the list, the grants, the resolved audience.
+/// Who can open an org's apps: the list, the grants, the resolved audience,
+/// and the whole org's roles in one read.
 fn app_routes() -> Router<PlatformDatabase> {
     Router::new()
         .route("/apps", get(org_teams::app_access::list_org_apps))
@@ -176,6 +177,7 @@ fn app_routes() -> Router<PlatformDatabase> {
             "/apps/{app_id}/audience",
             get(org_teams::app_access::get_app_audience),
         )
+        .route("/role-map", get(org_teams::app_access::get_org_role_map))
 }
 
 const fn fleet(path: &'static str) -> RouteRoleDecl {

@@ -224,6 +224,17 @@
   flows:
     - settings-org-api-access
 
+# The grid both Roles pages draw: the org's own (Settings) and the staff console's.
+- surface: org-roles
+  paths:
+    - "src/components/roleMap/"
+    - "src/components/settings/SettingsDialog/sections/organization/Roles/"
+    - "src/pages/admin/AdminOrgs/AdminOrgDetail/components/OrgRoles/"
+    - "src/hooks/api/appAccess/useOrgRoleMap.ts"
+  flows:
+    - settings-org-roles
+    - admin-tenants-cockpit
+
 - surface: airway-pipelines
   paths:
     - "src/pages/airway/"

@@ -6,6 +6,7 @@ import {
   DatabaseIcon,
   EyeIcon,
   GearIcon,
+  GridNineIcon,
   HardHatIcon,
   KeyIcon,
   MapPinIcon,
@@ -176,8 +177,8 @@ export const CLOUD_NAV: NavGroup[] = [
   },
   {
     label: "People",
-    // Members, then the override, then the groups, then what those groups reach: the order an
-    // admin actually works in.
+    // Members, then the override, then the groups, then what those groups reach, then all of
+    // it on one page: the order an admin actually works in.
     items: [
       {
         value: "organization.members",
@@ -213,6 +214,17 @@ export const CLOUD_NAV: NavGroup[] = [
         icon: ShieldCheckIcon,
         description: "Which people and teams can open each of your apps.",
         keywords: ["grant", "permission", "share", "apps", "restrict", "custom app"],
+        requires: "orgAdmin",
+        needsOrg: true
+      },
+      {
+        // Reads what the four pages above write, on one page. Gated as App access is: the
+        // server answers it to whoever may manage that, and it names the same people.
+        value: "organization.roles",
+        label: "Roles",
+        icon: GridNineIcon,
+        description: "Everyone's role in the organization and on each app, on one page.",
+        keywords: ["who can", "matrix", "overview", "audit", "permission", "access", "admin"],
         requires: "orgAdmin",
         needsOrg: true
       }

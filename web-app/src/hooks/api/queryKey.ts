@@ -401,7 +401,10 @@ const appAccessKeys = {
     [...appAccessKeys.all, "people", scope, key] as const,
   /** Prefix — invalidate to refresh every org's app list at once. */
   orgAppsAll: () => [...appAccessKeys.all, "org-apps"] as const,
-  orgApps: (orgId: string) => [...appAccessKeys.orgAppsAll(), orgId] as const
+  orgApps: (orgId: string) => [...appAccessKeys.orgAppsAll(), orgId] as const,
+  /** Prefix — invalidate when a grant changes: the map shows every app's grants. */
+  roleMapAll: () => [...appAccessKeys.all, "role-map"] as const,
+  roleMap: (orgId: string) => [...appAccessKeys.roleMapAll(), orgId] as const
 };
 
 const githubKeys = {

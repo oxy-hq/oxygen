@@ -95,6 +95,8 @@ export const useSetAppAccess = (scope: AccessScope) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.customApps.all() });
       // Who can open it changed with the grants; the list under them is the saved copy.
       queryClient.invalidateQueries({ queryKey: APP_AUDIENCE_KEY });
+      // And the org's Roles page draws every app's grants at once.
+      queryClient.invalidateQueries({ queryKey: queryKeys.appAccess.roleMapAll() });
     }
   });
 };

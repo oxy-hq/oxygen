@@ -5,10 +5,8 @@ import { Link } from "react-router-dom";
 import { identityText } from "@/components/appAccess/audience";
 import { card, eyebrow } from "@/components/ui/reference/tokens";
 import { cn } from "@/libs/shadcn/utils";
-import ROUTES from "@/libs/utils/routes";
-import type { OrgRoleMap, OrgRoleMapApp, OrgRoleMapPerson } from "@/services/api/adminTenants";
-import { AdminCount } from "../../../../components/AdminCount";
-import { orgRoleKind, RoleBadge } from "../../../../components/RoleBadge";
+import { formatCount } from "@/libs/utils/count";
+import type { OrgRoleMap, OrgRoleMapApp, OrgRoleMapPerson } from "@/types/accessControl";
 import { RoleGlyph } from "./RoleGlyph";
 import {
   cellOf,
@@ -18,6 +16,31 @@ import {
   teamNames,
   workspaceRole
 } from "./roleMapModel";
+
+type OrgRole = NonNullable<OrgRoleMapPerson["org_role"]>;
+
+/**
+ * What differs between the doors that show the map: the staff console and the org's own
+ * settings. One object, so a row is drawn again only when the door itself changes: build
+ * it once (a module constant, or `useMemo`).
+ */
+export interface RoleMapDoor {
+  /** The prefix of every `data-testid` on the map. */
+  testId: string;
+  /** Where a person's name goes. Left out, the name is plain text. */
+  personHref?: (userId: string) => string;
+  /** Where an app's name goes. */
+  appHref?: (app: OrgRoleMapApp) => string;
+  /** What choosing an app's name does, where it opens something in place of a page. */
+  onAppChosen?: (app: OrgRoleMapApp) => void;
+  /** How an org role is drawn. Left out, it is the word. */
+  orgRole?: (role: OrgRole) => ReactNode;
+  /** The heading of the workspace role column, and what its raised mark says. */
+  workspaceHeading?: string;
+  raisedNote?: string;
+}
+
+const ORG_WORD: Record<OrgRole, string> = { owner: "Owner", admin: "Admin", member: "Member" };
 
 /** The cell under the pointer, and where its card hangs. */
 interface Hovered {
@@ -62,25 +85,23 @@ const sameSpot = (a: Hovered | null, b: Hovered | null): boolean =>
 export const RoleMatrix = ({
   map,
   people,
-  orgSlug,
-  memberHref
+  door
 }: {
   map: OrgRoleMap;
   people: OrgRoleMapPerson[];
-  orgSlug: string;
-  memberHref: (userId: string) => string;
+  door: RoleMapDoor;
 }) => (
-  <HoverLayer map={map}>
+  <HoverLayer map={map} testId={door.testId}>
     <table
       aria-label='Roles by person and app'
       className='w-max min-w-full border-separate border-spacing-0 text-xs'
     >
       <thead>
-        <HeaderRow apps={map.apps} orgSlug={orgSlug} />
+        <HeaderRow apps={map.apps} door={door} />
       </thead>
       <tbody>
         {people.map((person) => (
-          <PersonRow key={person.user_id} person={person} map={map} memberHref={memberHref} />
+          <PersonRow key={person.user_id} person={person} map={map} door={door} />
         ))}
       </tbody>
     </table>
@@ -95,7 +116,15 @@ export const RoleMatrix = ({
  * React skips it. `mouseover` fires for every element the pointer enters, several per
  * cell, so an event that names the cell already shown changes nothing.
  */
-const HoverLayer = ({ map, children }: { map: OrgRoleMap; children: ReactNode }) => {
+const HoverLayer = ({
+  map,
+  testId,
+  children
+}: {
+  map: OrgRoleMap;
+  testId: string;
+  children: ReactNode;
+}) => {
   const [hovered, setHovered] = useState<Hovered | null>(null);
   const show = (next: Hovered | null) => setHovered((prev) => (sameSpot(prev, next) ? prev : next));
 
@@ -125,15 +154,51 @@ const HoverLayer = ({ map, children }: { map: OrgRoleMap; children: ReactNode })
       onMouseLeave={hide}
       onFocus={reveal}
       onBlur={hide}
-      data-testid='admin-org-roles-matrix'
+      data-testid={`${testId}-matrix`}
     >
       {children}
-      <HoverCard hovered={hovered} map={map} />
+      <HoverCard hovered={hovered} map={map} testId={testId} />
     </div>
   );
 };
 
-const HeaderRow = memo(({ apps, orgSlug }: { apps: OrgRoleMapApp[]; orgSlug: string }) => (
+const APP_NAME =
+  "max-h-36 rotate-180 truncate font-medium text-foreground normal-case tracking-normal";
+
+/** An app's name up the side of its column: a link, a button, or the name alone. */
+const AppName = ({ app, door }: { app: OrgRoleMapApp; door: RoleMapDoor }) => {
+  const shared = {
+    title: `${app.name} · ${app.visibility === "members" ? "restricted" : "everyone in the org"}`,
+    style: { writingMode: "vertical-rl" } as const,
+    "data-testid": `${door.testId}-app-${app.slug}`
+  };
+  if (door.appHref) {
+    return (
+      <Link to={door.appHref(app)} className={cn(APP_NAME, "hover:underline")} {...shared}>
+        {app.name}
+      </Link>
+    );
+  }
+  if (door.onAppChosen) {
+    return (
+      <button
+        type='button'
+        onClick={() => door.onAppChosen?.(app)}
+        className={cn(APP_NAME, "cursor-pointer hover:underline")}
+        {...shared}
+      >
+        {app.name}
+      </button>
+    );
+  }
+  return (
+    <span className={APP_NAME} {...shared}>
+      {app.name}
+    </span>
+  );
+};
+
+const HeaderRow = memo(({ apps, door }: { apps: OrgRoleMapApp[]; door: RoleMapDoor }) => (
   <tr>
     <th scope='col' className={cn(HEAD, PINNED, "z-30 w-56 min-w-48 align-bottom")}>
       Person
@@ -141,8 +206,8 @@ const HeaderRow = memo(({ apps, orgSlug }: { apps: OrgRoleMapApp[]; orgSlug: str
     <th scope='col' className={cn(HEAD, "w-28 align-bottom")}>
       Org
     </th>
-    <th scope='col' className={cn(HEAD, "w-24 align-bottom")}>
-      Workspace
+    <th scope='col' className={cn(HEAD, "w-24 whitespace-nowrap align-bottom")}>
+      {door.workspaceHeading ?? "Workspace"}
     </th>
     <th scope='col' className={cn(HEAD, "w-16 align-bottom")}>
       Teams
@@ -150,15 +215,7 @@ const HeaderRow = memo(({ apps, orgSlug }: { apps: OrgRoleMapApp[]; orgSlug: str
     {apps.map((app) => (
       <th key={app.id} scope='col' className={cn(HEAD, "w-9 min-w-9 px-0 align-bottom")}>
         <span className='flex flex-col items-center justify-end gap-1 pt-2'>
-          <Link
-            to={`${ROUTES.ADMIN.CUSTOMER_APPS}/${orgSlug}/${app.slug}`}
-            title={`${app.name} · ${app.visibility === "members" ? "restricted" : "everyone in the org"}`}
-            className='max-h-36 rotate-180 truncate font-medium text-foreground normal-case tracking-normal hover:underline'
-            style={{ writingMode: "vertical-rl" }}
-            data-testid={`admin-org-roles-app-${app.slug}`}
-          >
-            {app.name}
-          </Link>
+          <AppName app={app} door={door} />
           {app.visibility === "members" ? (
             <LockIcon className='size-3 shrink-0' aria-label='Restricted' />
           ) : (
@@ -173,29 +230,44 @@ const HeaderRow = memo(({ apps, orgSlug }: { apps: OrgRoleMapApp[]; orgSlug: str
 ));
 HeaderRow.displayName = "HeaderRow";
 
-/** Memoised: a row is drawn again only when its person, the map or the link changes. */
+/** A person's name and how they sign in: a link where the door has a page for them. */
+const PersonName = ({ person, door }: { person: OrgRoleMapPerson; door: RoleMapDoor }) => {
+  const lines = (
+    <>
+      <span className='block truncate font-medium text-foreground'>{person.name}</span>
+      <span className='block truncate text-subtle-foreground'>{identityText(person)}</span>
+    </>
+  );
+  return door.personHref ? (
+    <Link to={door.personHref(person.user_id)} className='block min-w-0 hover:underline'>
+      {lines}
+    </Link>
+  ) : (
+    <span className='block min-w-0'>{lines}</span>
+  );
+};
+
+/** Memoised: a row is drawn again only when its person, the map or the door changes. */
 const PersonRow = memo(function PersonRow({
   person,
   map,
-  memberHref
+  door
 }: {
   person: OrgRoleMapPerson;
   map: OrgRoleMap;
-  memberHref: (userId: string) => string;
+  door: RoleMapDoor;
 }) {
   const workspace = workspaceRole(person);
   const teams = teamNames(person, map.teams);
+  const raised = door.raisedNote ?? "Raised on the workspace";
   return (
-    <tr data-testid={`admin-org-roles-row-${person.user_id}`}>
+    <tr data-testid={`${door.testId}-row-${person.user_id}`}>
       <th scope='row' className={cn(CELL, PINNED, "max-w-64")}>
-        <Link to={memberHref(person.user_id)} className='block min-w-0 hover:underline'>
-          <span className='block truncate font-medium text-foreground'>{person.name}</span>
-          <span className='block truncate text-subtle-foreground'>{identityText(person)}</span>
-        </Link>
+        <PersonName person={person} door={door} />
       </th>
       <td className={CELL}>
         {person.org_role ? (
-          <RoleBadge kind={orgRoleKind(person.org_role)} />
+          (door.orgRole?.(person.org_role) ?? ORG_WORD[person.org_role])
         ) : (
           <span className='text-subtle-foreground'>Crew</span>
         )}
@@ -205,8 +277,8 @@ const PersonRow = memo(function PersonRow({
           <span className='inline-flex items-center gap-1'>
             {workspace.label}
             {workspace.raised ? (
-              <span title='Raised on the workspace'>
-                <ArrowUpIcon className='size-3' aria-label='Raised on the workspace' />
+              <span title={raised}>
+                <ArrowUpIcon className='size-3' aria-label={raised} />
               </span>
             ) : null}
           </span>
@@ -215,7 +287,14 @@ const PersonRow = memo(function PersonRow({
         )}
       </td>
       <td className={CELL} title={teams.join(", ") || undefined}>
-        <AdminCount value={teams.length} />
+        <span
+          className={cn(
+            "tabular-nums",
+            teams.length === 0 ? "text-subtle-foreground" : "font-medium text-foreground"
+          )}
+        >
+          {formatCount(teams.length)}
+        </span>
       </td>
       {map.apps.map((app) => {
         const cell = cellOf(person, app);
@@ -225,7 +304,7 @@ const PersonRow = memo(function PersonRow({
             aria-label={cellSummary(person, app, cell)}
             data-person={person.user_id}
             data-app={app.id}
-            data-testid={`admin-org-roles-cell-${person.user_id}-${app.slug}`}
+            data-testid={`${door.testId}-cell-${person.user_id}-${app.slug}`}
             className={cn(CELL, "px-0 hover:bg-row-hover")}
           >
             <span className='flex items-center justify-center'>
@@ -240,7 +319,15 @@ const PersonRow = memo(function PersonRow({
 });
 
 /** The one card: who, which app, the role, and every reason. */
-const HoverCard = ({ hovered, map }: { hovered: Hovered | null; map: OrgRoleMap }) => {
+const HoverCard = ({
+  hovered,
+  map,
+  testId
+}: {
+  hovered: Hovered | null;
+  map: OrgRoleMap;
+  testId: string;
+}) => {
   if (!hovered) return null;
   const person = map.people.find((p) => p.user_id === hovered.person);
   const app = map.apps.find((a) => a.id === hovered.app);
@@ -250,7 +337,7 @@ const HoverCard = ({ hovered, map }: { hovered: Hovered | null; map: OrgRoleMap 
   return createPortal(
     <div
       role='tooltip'
-      data-testid='admin-org-roles-card'
+      data-testid={`${testId}-card`}
       className={cn(
         card,
         "-translate-x-1/2 pointer-events-none fixed z-50 max-w-xs px-3 py-2 text-xs shadow-md",

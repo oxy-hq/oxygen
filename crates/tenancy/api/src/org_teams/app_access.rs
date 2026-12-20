@@ -17,6 +17,7 @@ use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 
 use oxy_tenancy::org_teams::audience::{AudienceDto, read_audience};
+use oxy_tenancy::org_teams::role_map::{RoleMapDto, read_role_map};
 
 use super::audit;
 use super::dto::{AppAccessDto, AppAccessSummaryDto, SetAppAccessRequest};
@@ -62,6 +63,20 @@ pub async fn get_app_audience(
     enforce_team_manage(&db, &crate::caller_of(&actor), ctx.org.id).await?;
     let app = service::load_app_in_org(&db, ctx.org.id, app_id).await?;
     Ok(Json(read_audience(&db, &app).await?))
+}
+
+/// `GET /orgs/{org_id}/role-map`: every person's org role, workspace role, teams
+/// and role on each app, with the reason for each. (`/roles` is taken: the
+/// operating graph's positions answer there.) It names the people and
+/// grants the access routes above name, for all the org's apps at once, so it
+/// is gated as they are. The org is the context's, never the path's.
+pub async fn get_org_role_map(
+    OrgAdmin(ctx): OrgAdmin,
+    actor: oxy_surface_core::audit::RequestActor,
+) -> Result<Json<RoleMapDto>, StatusCode> {
+    let db = establish_connection().await.map_err(service::db_err)?;
+    enforce_team_manage(&db, &crate::caller_of(&actor), ctx.org.id).await?;
+    Ok(Json(read_role_map(&db, ctx.org.id).await?))
 }
 
 /// `PUT /orgs/{org_id}/apps/{app_id}/access`

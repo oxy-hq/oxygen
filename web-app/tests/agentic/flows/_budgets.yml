@@ -103,6 +103,12 @@
   cold_usd: 0.25
   warm_usd: 0.005
 
+- flow: settings-org-roles
+  # One navigation as Acme's owner, selector waits and one judge call. No act
+  # and no model run.
+  cold_usd: 0.25
+  warm_usd: 0.005
+
 - flow: metric-tree
   # Local-mode: click the Semantic Layer rail icon, then the Metric Tree tab
   # (there is no /ide/metric-tree route — the page is /ide/semantic with

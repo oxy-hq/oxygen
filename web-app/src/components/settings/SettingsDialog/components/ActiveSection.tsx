@@ -11,6 +11,7 @@ import Integration from "../sections/organization/Integration";
 import OrgLocations from "../sections/organization/Locations";
 import OrgMembers from "../sections/organization/Members";
 import OrgPositions from "../sections/organization/Positions";
+import OrgRoles from "../sections/organization/Roles";
 import Secrets from "../sections/organization/Secrets";
 import OrgTeams from "../sections/organization/Teams";
 import Appearance from "../sections/preferences/Appearance";
@@ -64,6 +65,9 @@ export function ActiveSection({ activeSection, org, role, workspace, close }: Ac
       )}
       {org && role && activeSection === "organization.app_access" && (
         <OrgAppAccess org={org} viewerRole={role} />
+      )}
+      {org && role && activeSection === "organization.roles" && (
+        <OrgRoles org={org} viewerRole={role} />
       )}
       {org && role && activeSection === "organization.crew" && (
         <OrgCrew org={org} viewerRole={role} />

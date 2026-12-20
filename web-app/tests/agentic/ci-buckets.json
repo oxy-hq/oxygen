@@ -37,7 +37,7 @@
   },
   {
     "name": "chat-acme",
-    "flows": "chat-acme-threads.flow.test.yml",
+    "flows": "chat-acme-threads.flow.test.yml settings-org-roles.flow.test.yml",
     "mode": "cloud",
     "port": 3000,
     "seed_path": "examples",

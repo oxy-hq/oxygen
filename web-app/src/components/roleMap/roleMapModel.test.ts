@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OrgRoleMapApp, OrgRoleMapPerson } from "@/services/api/adminTenants";
+import type { OrgRoleMapApp, OrgRoleMapPerson } from "@/types/accessControl";
 import {
   cellOf,
   cellSummary,

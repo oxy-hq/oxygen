@@ -1,7 +1,11 @@
 import { viaLabel } from "@/components/appAccess/audience";
-import type { OrgRoleMap, OrgRoleMapApp, OrgRoleMapPerson } from "@/services/api/adminTenants";
-import type { AudienceVia } from "@/types/accessControl";
-import { formatCount } from "../../../../utils";
+import { formatCount } from "@/libs/utils/count";
+import type {
+  AudienceVia,
+  OrgRoleMap,
+  OrgRoleMapApp,
+  OrgRoleMapPerson
+} from "@/types/accessControl";
 
 /**
  * The org role map, read for the page: one person and one app make a cell.

@@ -11,6 +11,7 @@ export type SettingsSection =
   | "organization.members"
   | "organization.teams"
   | "organization.app_access"
+  | "organization.roles"
   | "organization.crew"
   | "organization.locations"
   | "organization.positions"

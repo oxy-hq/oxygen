@@ -3,6 +3,7 @@ import type {
   AppAudience,
   ExplainRequest,
   ExplainResult,
+  OrgRoleMap,
   UserAccess
 } from "@/types/accessControl";
 import { apiClient } from "./axios";
@@ -30,6 +31,12 @@ export const AccessControlService = {
   /** Who can open an app: the tenant door. */
   async orgAudience(orgId: string, appId: string): Promise<AppAudience> {
     const { data } = await apiClient.get<AppAudience>(`/orgs/${orgId}/apps/${appId}/audience`);
+    return data;
+  },
+
+  /** Every role the org hands out: the tenant door (the staff one is `AdminOrgsService.roles`). */
+  async orgRoleMap(orgId: string): Promise<OrgRoleMap> {
+    const { data } = await apiClient.get<OrgRoleMap>(`/orgs/${orgId}/role-map`);
     return data;
   },
 

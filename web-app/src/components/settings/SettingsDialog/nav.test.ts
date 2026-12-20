@@ -167,6 +167,7 @@ describe("visibleNavGroups", () => {
         "workspace.members",
         "organization.teams",
         "organization.app_access",
+        "organization.roles",
         "organization.crew",
         "organization.locations",
         "organization.positions",
@@ -193,6 +194,7 @@ describe("visibleNavGroups", () => {
       const sections = sectionsFor({ isOrgAdmin: true });
       expect(sections).toContain("organization.general");
       expect(sections).toContain("organization.teams");
+      expect(sections).toContain("organization.roles");
       expect(sections).toContain("organization.crew");
       expect(sections).toContain("organization.locations");
       expect(sections).toContain("organization.positions");

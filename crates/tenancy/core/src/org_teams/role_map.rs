@@ -66,6 +66,9 @@ pub struct RoleCounts {
     pub crew: u64,
     pub teams: u64,
     pub apps: u64,
+    /// Apps only chosen people can open. Counted over every app, as `apps` is:
+    /// the list below stops at [`MAX_MAP_APPS`], so a reader cannot count it.
+    pub restricted_apps: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, ToSchema)]
@@ -246,13 +249,26 @@ async fn load_rosters(
     Ok(out)
 }
 
+/// How many apps the org has, and how many of them are restricted.
+#[derive(Clone, Copy)]
+struct AppTotals {
+    all: u64,
+    restricted: u64,
+}
+
 /// The org's apps by name, at most [`MAX_MAP_APPS`], and how many there are.
 async fn load_apps(
     db: &DatabaseConnection,
     org_id: Uuid,
-) -> Result<(Vec<apps::Model>, u64), StatusCode> {
-    let total = Apps::find()
+) -> Result<(Vec<apps::Model>, AppTotals), StatusCode> {
+    let all = Apps::find()
         .filter(apps::Column::OrgId.eq(org_id))
+        .count(db)
+        .await
+        .map_err(db_err)?;
+    let restricted = Apps::find()
+        .filter(apps::Column::OrgId.eq(org_id))
+        .filter(apps::Column::Visibility.eq(VISIBILITY_MEMBERS))
         .count(db)
         .await
         .map_err(db_err)?;
@@ -264,7 +280,7 @@ async fn load_apps(
         .all(db)
         .await
         .map_err(db_err)?;
-    Ok((page, total))
+    Ok((page, AppTotals { all, restricted }))
 }
 
 /// The org's teams and who is on each.
@@ -498,7 +514,7 @@ async fn read_counts(
     db: &DatabaseConnection,
     org_id: Uuid,
     teams: u64,
-    apps: u64,
+    apps: AppTotals,
 ) -> Result<RoleCounts, StatusCode> {
     use org_members::OrgRole;
     Ok(RoleCounts {
@@ -507,7 +523,8 @@ async fn read_counts(
         members: count_members(db, org_id, OrgRole::Member).await?,
         crew: count_crew(db, org_id).await?,
         teams,
-        apps,
+        apps: apps.all,
+        restricted_apps: apps.restricted,
     })
 }
 
@@ -520,7 +537,7 @@ pub async fn read_role_map(
     let rows = load_teams(db, org_id).await?;
     let rosters = load_rosters(db, &rows).await?;
     let teams = Teams { rows, rosters };
-    let (apps, apps_total) = load_apps(db, org_id).await?;
+    let (apps, app_totals) = load_apps(db, org_id).await?;
     let grants = load_grants(db, &apps, &teams).await?;
     let members = member_page(db, org_id).await?;
     let workspaces = load_workspaces(db, org_id).await?;
@@ -533,7 +550,7 @@ pub async fn read_role_map(
         overrides,
     };
 
-    let counts = read_counts(db, org_id, reads.teams.rows.len() as u64, apps_total).await?;
+    let counts = read_counts(db, org_id, reads.teams.rows.len() as u64, app_totals).await?;
     let mut crew = crew_among(db, org_id, &reads.holders()).await?;
     crew.sort_by_key(sort_key);
 
@@ -553,7 +570,7 @@ pub async fn read_role_map(
             .collect(),
         teams: reads.map_teams(),
         apps: reads.map_apps(),
-        apps_total,
+        apps_total: app_totals.all,
         people,
         people_total: member_total + crew.len() as u64,
     })
