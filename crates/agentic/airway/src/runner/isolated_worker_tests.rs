@@ -64,6 +64,165 @@ async fn flag_on_with_no_claim_fails_without_running_in_process() {
     port.seen(|seen| assert_eq!(seen.asked.len(), 1));
 }
 
+// ── Placed before the run starts (`runner::placement`) ─────────────────────
+
+use crate::runner::placement::{self, Placed, Prepared, RunToPlace};
+
+async fn prepared(runs: &IsolatedRuns, kind: &str) -> Prepared {
+    let run = RunToPlace {
+        run_id: "run-1",
+        workspace_id: WORKSPACE,
+        source_kind: kind,
+    };
+    placement::prepare(Some(runs), &DatabaseConnection::default(), run).await
+}
+
+fn runs_with(port: &Arc<FakeIsolation>, org: Option<Uuid>) -> IsolatedRuns {
+    IsolatedRuns {
+        isolation: port.clone(),
+        gate: Arc::new(Gate(Ok(org))),
+    }
+}
+
+/// No environment free: the run waits, and nothing was started or held.
+#[tokio::test]
+async fn no_free_environment_is_a_wait_not_a_failure() {
+    let port = FakeIsolation::new(
+        Acquire::Fails(IsolationError::Capacity("the pool is empty".into())),
+        loads(),
+    );
+
+    let outcome = prepared(&runs_with(&port, Some(ORG)), "rest_api").await;
+
+    let Prepared::Wait(reason) = outcome else {
+        panic!("expected a wait");
+    };
+    assert!(reason.contains("the pool is empty"), "{reason}");
+    port.seen(|seen| {
+        assert_eq!(seen.asked.len(), 1);
+        assert_eq!(seen.released, 0, "nothing was held");
+    });
+}
+
+/// A refusal is not waited on: the same request is refused the same way.
+#[tokio::test]
+async fn a_refused_environment_fails_the_run() {
+    let refused = IsolationError::refused(Refused::Network, "no public_only");
+    let port = FakeIsolation::new(Acquire::Fails(refused), loads());
+
+    let outcome = prepared(&runs_with(&port, Some(ORG)), "rest_api").await;
+
+    let Prepared::Ready(Placed::Refused(error)) = outcome else {
+        panic!("expected a refusal");
+    };
+    assert!(
+        error.starts_with("the isolated environment was refused"),
+        "{error}"
+    );
+}
+
+/// Flag off: in process, and nothing acquired.
+#[tokio::test]
+async fn flag_off_is_placed_in_process() {
+    let port = FakeIsolation::new(Acquire::Grants, loads());
+
+    let outcome = prepared(&runs_with(&port, None), "rest_api").await;
+
+    assert!(matches!(outcome, Prepared::Ready(Placed::InProcess)));
+    port.seen(|seen| assert!(seen.asked.is_empty()));
+}
+
+/// QuickBooks with the flag on is refused before anything is acquired.
+#[tokio::test]
+async fn quickbooks_is_refused_before_acquiring() {
+    let port = FakeIsolation::new(Acquire::Grants, loads());
+
+    let outcome = prepared(&runs_with(&port, Some(ORG)), "quickbooks").await;
+
+    let Prepared::Ready(Placed::Refused(error)) = outcome else {
+        panic!("expected a refusal");
+    };
+    assert_eq!(error, QUICKBOOKS_REFUSED);
+    port.seen(|seen| assert!(seen.asked.is_empty()));
+}
+
+/// The environment the executor acquired is the one the run uses and
+/// releases: nothing more is acquired.
+#[tokio::test]
+async fn a_placed_environment_is_the_one_the_run_uses_and_releases() {
+    let port = FakeIsolation::new(Acquire::Grants, loads());
+    let Prepared::Ready(Placed::Isolated { env, org }) =
+        prepared(&runs_with(&port, Some(ORG)), "rest_api").await
+    else {
+        panic!("expected an environment");
+    };
+    assert_eq!(org, ORG);
+    let p = parent();
+
+    let request = acquire_request(&target("rest_api"));
+    let outcome = run_held(env, &request, async { Ok(start()) }, p.ports).await;
+
+    assert_eq!(outcome.result.expect("loaded").load_id, "load-1");
+    port.seen(|seen| {
+        assert_eq!(seen.asked.len(), 1, "only the executor's acquire");
+        assert_eq!(seen.execs.len(), 1);
+        assert_eq!(seen.released, 1, "the run released it");
+    });
+}
+
+/// The worker with `placed`, the gate saying isolated, driving a spec of
+/// `kind`.
+async fn placed_outcome(
+    port: &Arc<FakeIsolation>,
+    placed: Placed,
+    kind: &str,
+) -> agentic_core::delegation::TaskOutcome {
+    let worker = crate::AirwayWorker::new(
+        Arc::new(DatabaseConnection::default()),
+        crate::AirwayAdmission::default(),
+        agentic_core::run_observers::RunObservers::none().lake_writes(),
+    )
+    .with_isolated_runs(Some(runs_with(port, Some(ORG))))
+    .with_placement(placed);
+    let spec = crate::AirwayPipelineSpec::from_yaml_str(&format!(
+        "name: orders_sync\nsource:\n  kind: {kind}\n  config: {{}}\ndestination:\n  kind: memory\n"
+    ))
+    .expect("spec");
+    let mut task = worker.execute(spec, None, "run-1".into(), WORKSPACE);
+    task.outcomes.recv().await.expect("an outcome")
+}
+
+/// Placed in process, the worker runs in process even with the gate on now:
+/// the executor's decision stands, and nothing is acquired.
+#[tokio::test]
+async fn the_worker_keeps_an_in_process_placement() {
+    let port = FakeIsolation::new(Acquire::Grants, loads());
+
+    let outcome = placed_outcome(&port, Placed::InProcess, "no_such_kind").await;
+
+    let agentic_core::delegation::TaskOutcome::Failed(error) = outcome else {
+        panic!("expected the in-process run to fail: {outcome:?}");
+    };
+    assert!(!error.contains("isolated"), "{error}");
+    port.seen(|seen| assert!(seen.asked.is_empty(), "nothing acquired"));
+}
+
+/// A refused placement fails the run with its reason, and nothing is
+/// acquired.
+#[tokio::test]
+async fn the_worker_fails_a_refused_placement_with_its_reason() {
+    let port = FakeIsolation::new(Acquire::Grants, loads());
+    let placed = Placed::Refused("the reason it went nowhere".into());
+
+    let outcome = placed_outcome(&port, placed, "rest_api").await;
+
+    let agentic_core::delegation::TaskOutcome::Failed(error) = outcome else {
+        panic!("expected a failed run: {outcome:?}");
+    };
+    assert!(error.contains("the reason it went nowhere"), "{error}");
+    port.seen(|seen| assert!(seen.asked.is_empty(), "nothing acquired"));
+}
+
 // ── The run's secrets ───────────────────────────────────────────────────────
 
 /// What resolution added is a secret (and a DSN's password on its own);
@@ -166,4 +325,35 @@ fn a_line_cut_by_the_cap_is_dropped() {
     let tail = stderr_tail(stderr.as_bytes(), true, &redactor());
 
     assert_eq!(tail, "panicked at main");
+}
+
+/// Until `holds` is true of what the port saw, or 5 s pass.
+async fn until_seen(port: &Arc<FakeIsolation>, holds: impl Fn(&Seen) -> bool) {
+    tokio::time::timeout(std::time::Duration::from_secs(5), async {
+        while !port.seen(&holds) {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .expect("the port never saw it");
+}
+
+/// A Stop while the executor waits for an environment drops `prepare`. The
+/// acquire still finishes, and the environment it got is dropped (released),
+/// not left holding a sandbox and a slot of the org's cap until its TTL.
+#[tokio::test]
+async fn a_dropped_placement_still_finishes_its_acquire_and_lets_the_environment_go() {
+    let go = Arc::new(tokio::sync::Notify::new());
+    let port = FakeIsolation::new(Acquire::GrantsWhen(go.clone()), loads());
+    let runs = runs_with(&port, Some(ORG));
+    let placing = tokio::spawn(async move {
+        let _ = prepared(&runs, "rest_api").await;
+    });
+    until_seen(&port, |seen| seen.asked.len() == 1).await;
+
+    placing.abort();
+    assert!(placing.await.expect_err("aborted").is_cancelled());
+    go.notify_one();
+
+    until_seen(&port, |seen| seen.dropped == 1).await;
 }

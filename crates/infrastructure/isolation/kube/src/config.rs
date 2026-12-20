@@ -13,6 +13,8 @@ use oxy_isolation::{Network, PlatformEndpoint, Resources};
 pub const NAMESPACE_VAR: &str = "OXY_ISOLATION_NAMESPACE";
 /// Environment variable holding the profile list (see [`parse_profiles`]).
 pub const PROFILES_VAR: &str = "OXY_ISOLATION_PROFILES";
+/// Environment variable holding the per-org cap (see [`KubeConfig::per_org_cap`]).
+pub const PER_ORG_CAP_VAR: &str = "OXY_ISOLATION_PER_ORG_CAP";
 
 /// Why a configuration was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -21,6 +23,8 @@ pub enum ConfigError {
     Missing(&'static str),
     #[error("invalid isolation profile {entry:?}: {reason}")]
     Profile { entry: String, reason: String },
+    #[error("{PER_ORG_CAP_VAR}={0:?} is not a whole number of at least 1")]
+    PerOrgCap(String),
 }
 
 /// One profile: the pool that serves it and what its template gives.
@@ -69,6 +73,9 @@ pub struct KubeConfig {
     pub claim_wait: Duration,
     /// The container exec runs in.
     pub container: String,
+    /// At most this many live claims per org (`crate::org_cap`); `None`, no
+    /// cap. Platform claims are never counted.
+    pub per_org_cap: Option<u32>,
 }
 
 impl KubeConfig {
@@ -78,6 +85,7 @@ impl KubeConfig {
             profiles,
             claim_wait: Duration::from_secs(60),
             container: "runner".to_string(),
+            per_org_cap: None,
         }
     }
 
@@ -97,6 +105,19 @@ impl KubeConfig {
             .filter(|s| !s.is_empty())
             .ok_or(ConfigError::Missing(PROFILES_VAR))?;
         Ok(Self::new(namespace, parse_profiles(profiles)?))
+    }
+
+    /// With the per-org cap `value` (`OXY_ISOLATION_PER_ORG_CAP`) states:
+    /// unset or blank, no cap; otherwise a whole number of at least 1.
+    pub fn with_per_org_cap(mut self, value: Option<&str>) -> Result<Self, ConfigError> {
+        self.per_org_cap = match value.map(str::trim).filter(|v| !v.is_empty()) {
+            None => None,
+            Some(v) => match v.parse::<u32>() {
+                Ok(cap) if cap >= 1 => Some(cap),
+                _ => return Err(ConfigError::PerOrgCap(v.to_string())),
+            },
+        };
+        Ok(self)
     }
 }
 

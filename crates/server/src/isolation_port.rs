@@ -145,6 +145,7 @@ fn from_config(config: &IsolationConfig) -> Result<Arc<dyn Isolation>, String> {
                 config.namespace.as_deref(),
                 config.profiles.as_deref(),
             )
+            .and_then(|kube| kube.with_per_org_cap(config.per_org_cap.as_deref()))
             .map_err(|e| format!("OXY_ISOLATION_BACKEND=kubernetes: {e}"))?;
             Ok(Arc::new(oxy_isolation_kube::KubeIsolation::in_cluster(
                 config,

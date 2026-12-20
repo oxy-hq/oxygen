@@ -325,9 +325,25 @@ where
     let request = acquire_request(&run);
     let env = match acquire(isolation, &request).await {
         Ok(env) => env,
-        Err(why) => return RunnerOutcome::failed(why, false),
+        Err(e) => return RunnerOutcome::failed(claim_failure(&e), false),
     };
-    let outcome = match env.grant().satisfies(&request) {
+    run_held(env, &request, start, ports).await
+}
+
+/// Run in `env`, already acquired for `request`: check its grant, build
+/// `start`, exec the runner, serve its frames, release. The second half of
+/// [`run`], and all of a run whose environment the executor acquired before
+/// it started (`super::placement`).
+pub(crate) async fn run_held<F>(
+    env: Box<dyn IsolatedEnv>,
+    request: &AcquireRequest,
+    start: F,
+    ports: ParentPorts,
+) -> RunnerOutcome
+where
+    F: Future<Output = Result<Start, String>>,
+{
+    let outcome = match env.grant().satisfies(request) {
         Err(why) => RunnerOutcome::failed(
             format!("the isolated environment does not honour the request: {why}"),
             false,
@@ -373,10 +389,17 @@ pub(crate) struct IsolatedPipeline {
     pub(crate) saw_error: Arc<std::sync::atomic::AtomicBool>,
 }
 
-/// Run `pipeline` in an environment from `isolation`, with the result the
+/// Where an isolated run gets its environment: acquired here, or held
+/// already (the executor acquired it before the run started).
+pub(crate) enum EnvSource {
+    Acquire(Arc<dyn Isolation>),
+    Held(Box<dyn IsolatedEnv>),
+}
+
+/// Run `pipeline` in an environment from `source`, with the result the
 /// in-process path gives.
 pub(crate) async fn run_pipeline(
-    isolation: &dyn Isolation,
+    source: EnvSource,
     pipeline: IsolatedPipeline,
 ) -> Result<airway::destination::LoadInfo, crate::AirwayError> {
     let IsolatedPipeline {
@@ -423,7 +446,10 @@ pub(crate) async fn run_pipeline(
         workspace_id,
         source_kind: &source_kind,
     };
-    let outcome = run(isolation, target, start, ports).await;
+    let outcome = match source {
+        EnvSource::Acquire(isolation) => run(isolation.as_ref(), target, start, ports).await,
+        EnvSource::Held(env) => run_held(env, &acquire_request(&target), start, ports).await,
+    };
     if outcome.reported_error {
         saw_error.store(true, std::sync::atomic::Ordering::Relaxed);
     }
@@ -436,22 +462,21 @@ pub(crate) async fn run_pipeline(
 /// Acquire, bounded by [`CLAIM_WAIT`]. Not abandoned on a cancel: a claim
 /// the backend is still waiting on would outlive the run, so a cancel is
 /// seen once the acquire answers, and that environment released.
-async fn acquire(
+pub(crate) async fn acquire(
     isolation: &dyn Isolation,
     request: &AcquireRequest,
-) -> Result<Box<dyn IsolatedEnv>, String> {
+) -> Result<Box<dyn IsolatedEnv>, IsolationError> {
     match tokio::time::timeout(
         CLAIM_WAIT + CLAIM_WAIT_MARGIN,
         isolation.acquire(request.clone()),
     )
     .await
     {
-        Ok(Ok(env)) => Ok(env),
-        Ok(Err(e)) => Err(claim_failure(&e)),
-        Err(_) => Err(claim_failure(&IsolationError::Capacity(format!(
+        Ok(result) => result,
+        Err(_) => Err(IsolationError::Capacity(format!(
             "none within {} s",
             CLAIM_WAIT.as_secs()
-        )))),
+        ))),
     }
 }
 

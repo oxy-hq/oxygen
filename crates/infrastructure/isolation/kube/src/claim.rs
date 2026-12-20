@@ -146,6 +146,11 @@ pub fn grant_for(profile: &KubeProfile, request: &AcquireRequest) -> Grant {
     )
 }
 
+/// The label selector of `org`'s claims.
+pub fn org_selector(org: uuid::Uuid) -> String {
+    format!("{LABEL_ORG}={org}")
+}
+
 /// The labels that say whose a claim is: exactly these, per owner.
 pub fn owner_labels(owner: &Owner) -> BTreeMap<&'static str, String> {
     let mut labels = BTreeMap::new();

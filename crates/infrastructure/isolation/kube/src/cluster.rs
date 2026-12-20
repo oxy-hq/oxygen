@@ -7,8 +7,8 @@ use futures::{StreamExt, TryStreamExt};
 use k8s_openapi::api::core::v1::Pod;
 use kube::Client;
 use kube::api::{
-    Api, DeleteParams, DynamicObject, Patch, PatchParams, PostParams, PropagationPolicy,
-    WatchEvent, WatchParams,
+    Api, DeleteParams, DynamicObject, ListParams, Patch, PatchParams, PostParams,
+    PropagationPolicy, WatchEvent, WatchParams,
 };
 use kube::core::{ApiResource, GroupVersionKind};
 use oxy_isolation::IsolationError;
@@ -156,6 +156,31 @@ impl Cluster {
             Err(kube::Error::Api(status)) if status.code == 404 => Ok(false),
             Err(e) => Err(api_err(&e, "patch a SandboxClaim")),
         }
+    }
+
+    /// The live claims labelled `selector` (the org's, for the cap): each
+    /// one's creation time and name. A claim already being deleted is not
+    /// live. Needs `list` on `sandboxclaims`.
+    pub async fn live_claims(
+        &self,
+        selector: &str,
+    ) -> Result<Vec<crate::org_cap::OrgClaim>, IsolationError> {
+        let list = self
+            .claims
+            .list(&ListParams::default().labels(selector))
+            .await
+            .map_err(|e| api_err(&e, "list SandboxClaims"))?;
+        Ok(list
+            .items
+            .into_iter()
+            .filter(|c| c.metadata.deletion_timestamp.is_none())
+            .filter_map(|c| {
+                Some(crate::org_cap::OrgClaim {
+                    created: c.metadata.creation_timestamp.map(|t| t.0.as_second()),
+                    name: c.metadata.name?,
+                })
+            })
+            .collect())
     }
 
     /// Whether the claim still exists.

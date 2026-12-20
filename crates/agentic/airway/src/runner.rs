@@ -46,6 +46,7 @@ pub mod isolated;
 mod loopback;
 pub mod parent;
 mod pinned_host;
+pub mod placement;
 mod redact;
 pub mod wire;
 

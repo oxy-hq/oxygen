@@ -21,6 +21,9 @@ pub struct IsolationConfig {
     pub namespace: Option<String>,
     pub profiles: Option<String>,
     pub agentcore_region: Option<String>,
+    /// `OXY_ISOLATION_PER_ORG_CAP`, as written: the Kubernetes backend's
+    /// per-org limit on live environments.
+    pub per_org_cap: Option<String>,
 }
 
 impl IsolationConfig {
@@ -33,6 +36,7 @@ impl IsolationConfig {
             namespace: set("OXY_ISOLATION_NAMESPACE"),
             profiles: set("OXY_ISOLATION_PROFILES"),
             agentcore_region: set("OXY_ISOLATION_AGENTCORE_REGION"),
+            per_org_cap: set("OXY_ISOLATION_PER_ORG_CAP"),
         }
     }
 }

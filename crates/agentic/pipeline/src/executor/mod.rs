@@ -186,6 +186,38 @@ fn action_for_load_failure(e: crate::pipeline_ref::PipelineRefError) -> LoadFail
     }
 }
 
+/// Last, once nothing else can fail: where an Airway run goes, and with
+/// `airway_sandbox` on its environment (`agentic_airway::runner::placement`).
+/// None free is a wait, not a failure: nothing has started, so the
+/// single-flight lease goes back and the task returns to the queue (`Err`, the
+/// deferral), as on a contended lease.
+async fn place_airway_run(
+    db: &sea_orm::DatabaseConnection,
+    worker: agentic_airway::AirwayWorker,
+    run_id: &str,
+    workspace_id: uuid::Uuid,
+    spec: &agentic_airway::AirwayPipelineSpec,
+) -> Result<agentic_airway::AirwayWorker, ExecutingTask> {
+    use agentic_airway::runner::placement::{self, Prepared, RunToPlace};
+    let place = RunToPlace {
+        run_id,
+        workspace_id,
+        source_kind: &spec.source.kind,
+    };
+    let installed = agentic_airway::runner::isolated::installed();
+    match placement::prepare(installed.as_ref(), db, place).await {
+        Prepared::Ready(placed) => Ok(worker.with_placement(placed)),
+        Prepared::Wait(reason) => {
+            crate::airway_run::release_airway_lease(db, run_id).await;
+            Err(deferred_task(
+                placement::NO_ENV_RETRY.as_secs(),
+                placement::NO_ENV_MAX_WAIT.as_secs(),
+                reason,
+            ))
+        }
+    }
+}
+
 /// Build an [`ExecutingTask`] that immediately reports [`TaskOutcome::Deferred`].
 ///
 /// The executor's contract is to return a HANDLE, not an outcome, so a
@@ -759,7 +791,12 @@ impl PipelineTaskExecutor {
         // (cursor → resume_state); everything else uses the pipeline-global store.
         // A preview sample never does (`resume_run_id_for`).
         let resume_run_id = preview_sample::resume_run_id_for(mode, resumable_backfill, run_id);
-        Ok(worker.execute(spec, resume_run_id, run_id.to_string(), workspace_id))
+        Ok(
+            match place_airway_run(&self.db, worker, run_id, workspace_id, &spec).await {
+                Ok(worker) => worker.execute(spec, resume_run_id, run_id.to_string(), workspace_id),
+                Err(deferred) => deferred,
+            },
+        )
     }
 
     /// Reset a pipeline's provisioned schema: drop its destination tables and

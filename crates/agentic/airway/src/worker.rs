@@ -77,6 +77,10 @@ pub struct AirwayWorker {
     /// This run's resolved secrets, which an isolated runner scrubs from what
     /// it sends back ([`Self::with_run_secrets`]).
     secrets: crate::runner::wire::Secrets,
+    /// Where the executor already placed the run, with its environment when
+    /// isolated ([`Self::with_placement`]). Taken once by the run; `None`
+    /// asks the gate and acquires inside the run, as before.
+    placed: Arc<std::sync::Mutex<Option<crate::runner::placement::Placed>>>,
 }
 
 impl AirwayWorker {
@@ -100,7 +104,18 @@ impl AirwayWorker {
             lake_writes,
             isolated: crate::runner::isolated::installed(),
             secrets: crate::runner::wire::Secrets::default(),
+            placed: Arc::default(),
         }
+    }
+
+    /// Run where the executor already placed this run
+    /// (`runner::placement::prepare`): in process, or in the environment it
+    /// acquired, which the run then releases. Without it the run asks the gate
+    /// and acquires itself, and a run that finds no environment fails instead
+    /// of waiting.
+    pub fn with_placement(mut self, placed: crate::runner::placement::Placed) -> Self {
+        self.placed = Arc::new(std::sync::Mutex::new(Some(placed)));
+        self
     }
 
     /// The values the executor resolved into the spec from the secret store,
@@ -290,6 +305,7 @@ async fn drive(
         lake_writes,
         isolated,
         secrets,
+        placed,
     } = worker;
     let pipeline_name = spec.name.clone();
     // Set by the event forwarder once the engine emits its own
@@ -303,9 +319,9 @@ async fn drive(
     let lake = crate::read_plane::LakeTarget::of_spec(&spec);
     // `airway_sandbox` on for the org: the runner in an isolated environment,
     // and never this process instead (`crate::runner::isolated`).
-    use crate::runner::isolated::{self, Placement};
-    let result = match isolated::placement(isolated.as_ref(), &db, workspace_id).await {
-        Placement::InProcess => {
+    let place = resolve_place(placed, isolated.as_ref(), &db, workspace_id).await;
+    let result = match place {
+        Ok(None) => {
             run_pipeline(
                 spec,
                 resume_run_id,
@@ -320,9 +336,9 @@ async fn drive(
             )
             .await
         }
-        Placement::Isolated { isolation, org } => {
+        Ok(Some((source, org))) => {
             let state_store = state_store_for(db.clone(), resume_run_id, workspace_id, &spec.name);
-            let pipeline = isolated::IsolatedPipeline {
+            let pipeline = crate::runner::isolated::IsolatedPipeline {
                 spec,
                 run_id: run_id.clone(),
                 workspace_id,
@@ -336,9 +352,9 @@ async fn drive(
                 cancel,
                 saw_error: saw_error.clone(),
             };
-            isolated::run_pipeline(isolation.as_ref(), pipeline).await
+            crate::runner::isolated::run_pipeline(source, pipeline).await
         }
-        Placement::Unknown(why) => Err(AirwayError::Other(why)),
+        Err(why) => Err(AirwayError::Other(why)),
     };
     // What the run wrote reaches every process's result cache once the load
     // committed; a failed run announces what it may have written.
@@ -395,6 +411,33 @@ async fn drive(
     }
 
     let _ = outcome_tx.send(outcome).await;
+}
+
+/// Where the run executes: where the executor placed it
+/// (`runner::placement`), or, when it did not, the gate's answer now, the
+/// environment then acquired inside the run. `None` is this process; `Err`
+/// fails the run with the reason.
+async fn resolve_place(
+    placed: Arc<std::sync::Mutex<Option<crate::runner::placement::Placed>>>,
+    isolated: Option<&crate::runner::isolated::IsolatedRuns>,
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+) -> Result<Option<(crate::runner::isolated::EnvSource, Uuid)>, String> {
+    use crate::runner::isolated::{self, EnvSource, Placement};
+    use crate::runner::placement::Placed;
+    let placed = placed.lock().ok().and_then(|mut placed| placed.take());
+    match placed {
+        Some(Placed::InProcess) => Ok(None),
+        Some(Placed::Isolated { env, org }) => Ok(Some((EnvSource::Held(env), org))),
+        Some(Placed::Refused(why)) => Err(why),
+        None => match isolated::placement(isolated, db, workspace_id).await {
+            Placement::InProcess => Ok(None),
+            Placement::Isolated { isolation, org } => {
+                Ok(Some((EnvSource::Acquire(isolation), org)))
+            }
+            Placement::Unknown(why) => Err(why),
+        },
+    }
 }
 
 /// Install the deployment tier, build the run's state store, and drive the

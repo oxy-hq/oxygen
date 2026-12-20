@@ -94,3 +94,24 @@ fn both_variables_are_required() {
     assert_eq!(c.claim_wait, Duration::from_secs(60));
     assert_eq!(c.container, "runner");
 }
+
+#[test]
+fn the_per_org_cap_is_off_unless_set_and_must_be_positive() {
+    let base = || KubeConfig::new("ns", HashMap::new());
+
+    assert_eq!(base().with_per_org_cap(None).unwrap().per_org_cap, None);
+    assert_eq!(
+        base().with_per_org_cap(Some("  ")).unwrap().per_org_cap,
+        None
+    );
+    assert_eq!(
+        base().with_per_org_cap(Some("4")).unwrap().per_org_cap,
+        Some(4)
+    );
+    for bad in ["0", "-1", "four"] {
+        assert_eq!(
+            base().with_per_org_cap(Some(bad)).unwrap_err(),
+            ConfigError::PerOrgCap(bad.to_string())
+        );
+    }
+}

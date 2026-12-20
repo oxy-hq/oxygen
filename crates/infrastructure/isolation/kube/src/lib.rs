@@ -22,6 +22,7 @@ mod env;
 mod exec;
 mod idle;
 mod kill;
+mod org_cap;
 
 use async_trait::async_trait;
 use chrono::Utc;
@@ -36,7 +37,7 @@ use crate::env::KubeEnv;
 use crate::exec::Target;
 use crate::idle::Idle;
 
-pub use config::{ConfigError, KubeConfig, KubeProfile, parse_profiles};
+pub use config::{ConfigError, KubeConfig, KubeProfile, PER_ORG_CAP_VAR, parse_profiles};
 
 pub struct KubeIsolation {
     config: KubeConfig,
@@ -70,6 +71,28 @@ impl KubeIsolation {
                     .map_err(|e| IsolationError::Backend(format!("no Kubernetes client: {e}")))
             })
             .await
+    }
+
+    /// The claim `id` is made: refuse it, retryably, when it ranks past the
+    /// per-org cap among `owner`'s org's live claims (`crate::org_cap`).
+    async fn within_org_cap(
+        &self,
+        cluster: &Cluster,
+        id: &str,
+        owner: &Owner,
+    ) -> Result<(), IsolationError> {
+        let (Some(cap), Some(org)) = (self.config.per_org_cap, org_cap::org_of(owner)) else {
+            return Ok(());
+        };
+        // Every claim that can rank ahead of this one is stamped in this
+        // claim's second at the latest; list once that second has passed.
+        tokio::time::sleep(org_cap::SETTLE).await;
+        let claims = cluster.live_claims(&claim::org_selector(org)).await?;
+        if org_cap::over_cap(claims, id, cap) {
+            tracing::info!(claim = %id, %org, cap, "isolation: the org is at its cap; refusing the claim");
+            return Err(org_cap::refusal(cap));
+        }
+        Ok(())
     }
 
     /// The claim is made; wait for it and find its pod.
@@ -111,7 +134,25 @@ impl Isolation for KubeIsolation {
         );
         let id = cluster.create_claim(manifest).await?;
         // From here the claim exists: any failure gives it back.
-        let pod = match self.bind(&cluster, &id).await {
+        // The cap's check waits out the claim's creation second, so it runs
+        // beside the bind rather than before it. Either failing ends both:
+        // neither has a side effect to finish.
+        let bound = {
+            let capped = self.within_org_cap(&cluster, &id, &request.owner);
+            let binding = self.bind(&cluster, &id);
+            tokio::pin!(capped, binding);
+            tokio::select! {
+                c = &mut capped => match c {
+                    Ok(()) => binding.await,
+                    Err(error) => Err(error),
+                },
+                b = &mut binding => match b {
+                    Ok(pod) => capped.await.map(|()| pod),
+                    Err(error) => Err(error),
+                },
+            }
+        };
+        let pod = match bound {
             Ok(pod) => pod,
             Err(error) => {
                 if let Err(e) = cluster.delete_claim(&id).await {

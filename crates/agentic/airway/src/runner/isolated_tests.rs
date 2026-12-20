@@ -49,6 +49,8 @@ enum Acquire {
     Fails(IsolationError),
     /// Never answers.
     Hangs,
+    /// Grants once the test lets it.
+    GrantsWhen(Arc<tokio::sync::Notify>),
 }
 
 #[derive(Default)]
@@ -57,6 +59,8 @@ struct Seen {
     execs: Vec<Command>,
     released: usize,
     killed: usize,
+    /// Environments dropped, released or not.
+    dropped: usize,
 }
 
 struct FakeIsolation {
@@ -105,6 +109,14 @@ impl Isolation for FakeIsolation {
             })),
             Acquire::Fails(e) => Err(e.clone()),
             Acquire::Hangs => std::future::pending().await,
+            Acquire::GrantsWhen(go) => {
+                go.notified().await;
+                Ok(Box::new(FakeEnv {
+                    grant: grant_for(&request),
+                    runner: self.runner.clone(),
+                    seen: self.seen.clone(),
+                }))
+            }
         }
     }
 }
@@ -128,6 +140,12 @@ struct FakeEnv {
     grant: Grant,
     runner: Runner,
     seen: Arc<Mutex<Seen>>,
+}
+
+impl Drop for FakeEnv {
+    fn drop(&mut self) {
+        self.seen.lock().unwrap().dropped += 1;
+    }
 }
 
 #[async_trait]
