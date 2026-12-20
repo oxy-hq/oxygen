@@ -349,6 +349,17 @@ describe("apps failures", () => {
     expect(io.stderr()).toContain("TRUNCATED");
   });
 
+  it("counts one failure as one failure", async () => {
+    const one = { ...body, groups: [{ ...body.groups[0], failures: 1 }], total_failures: 1 };
+    stubFetch(
+      routes({ [`GET ${SUMMARY}?since=${SINCE_DEFAULT}`]: () => ({ status: 200, body: one }) }),
+      calls
+    );
+    const io = capture();
+    await runAppsFailures(fakeContext(), {});
+    expect(io.stderr()).toContain("1 failure across 1 function since");
+  });
+
   it("--app sends app_id and --since is subtracted from the pinned clock", async () => {
     const since = encodeURIComponent("2026-12-20T04:00:00.000Z");
     stubFetch(

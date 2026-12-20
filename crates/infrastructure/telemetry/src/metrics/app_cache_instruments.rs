@@ -21,6 +21,10 @@ pub enum BroadcastOutcome {
     Dropped,
     /// Another server's drop arrived and was applied here.
     Received,
+    /// This process heard its own drop back and applied nothing: the round
+    /// trip through Postgres works. A server whose `echoed` falls behind its
+    /// `sent` is not hearing the channel.
+    Echoed,
 }
 
 impl BroadcastOutcome {
@@ -31,6 +35,7 @@ impl BroadcastOutcome {
             Self::Failed => "failed",
             Self::Dropped => "dropped",
             Self::Received => "received",
+            Self::Echoed => "echoed",
         }
     }
 }
@@ -48,7 +53,7 @@ impl AppCacheInstruments {
                 meter,
                 "oxy.custom_app.cache.broadcast",
                 "Custom-app resolution cache drops sent to or received from the other \
-                 servers, by outcome (sent, failed, dropped, received).",
+                 servers, by outcome (sent, failed, dropped, received, echoed).",
                 "{drop}",
             ),
         }
@@ -76,6 +81,7 @@ mod tests {
             BroadcastOutcome::Failed,
             BroadcastOutcome::Dropped,
             BroadcastOutcome::Received,
+            BroadcastOutcome::Echoed,
         ] {
             record_cache_broadcast(outcome);
         }
@@ -89,9 +95,10 @@ mod tests {
             BroadcastOutcome::Failed,
             BroadcastOutcome::Dropped,
             BroadcastOutcome::Received,
+            BroadcastOutcome::Echoed,
         ]
         .map(BroadcastOutcome::label)
         .to_vec();
-        assert_eq!(labels, ["sent", "failed", "dropped", "received"]);
+        assert_eq!(labels, ["sent", "failed", "dropped", "received", "echoed"]);
     }
 }

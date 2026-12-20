@@ -18,6 +18,12 @@
 //!   which reaches the `cache::drop_local_*` functions and nothing that
 //!   announces. If it announced, two servers would send each other's drops
 //!   back and forth for ever.
+//! - **A server knows its own drop.** Postgres delivers a `NOTIFY` to every
+//!   listener, the sender's included, and the sender has already dropped what
+//!   it announced. Each payload names its sender ([`this_server`]), so the
+//!   sender's listener applies nothing and counts an echo: on a healthy server
+//!   echoes keep up with what it sent, and what it *received* is other
+//!   servers' drops only.
 //! - **Never the whole map.** `cache::invalidate_app_resolution_cache` drops
 //!   everything on its own server and announces nothing: most publish and
 //!   promote paths call it, and sent on, each would make every server
@@ -38,6 +44,14 @@ pub const NOTIFY_CHANNEL: &str = "oxy_app_cache";
 /// The payload version this build writes. A reader that finds another drops
 /// everything rather than guess what it means.
 pub const WIRE_VERSION: u8 = 1;
+
+/// This server, as the others see it in a payload's `from`: one random id per
+/// process, made on first use. Not a pod name: it only has to differ between
+/// two processes that are both alive.
+pub fn this_server() -> Uuid {
+    static ID: OnceLock<Uuid> = OnceLock::new();
+    *ID.get_or_init(Uuid::new_v4)
+}
 
 /// Announcements that can wait for the sender at once. A burst past this is
 /// dropped, and the TTL covers the rest.
@@ -83,8 +97,16 @@ enum Body {
 #[derive(Serialize)]
 struct Envelope<'a> {
     v: u8,
+    from: Uuid,
     #[serde(flatten)]
     body: &'a Body,
+}
+
+/// A payload's sender. A build from before payloads named one wrote none.
+#[derive(Deserialize)]
+struct Sender {
+    #[serde(default)]
+    from: Option<Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -118,12 +140,20 @@ impl From<Body> for CacheDrop {
 }
 
 impl CacheDrop {
-    /// The `NOTIFY` payload: `{"v":1,"drop":"org","org":"acme"}`. One too long
-    /// for Postgres is [`CacheDrop::All`].
+    /// The `NOTIFY` payload this server sends:
+    /// `{"v":1,"from":"<this server>","drop":"org","org":"acme"}`. One too
+    /// long for Postgres is [`CacheDrop::All`].
     pub fn payload(&self) -> String {
+        self.payload_from(this_server())
+    }
+
+    /// [`Self::payload`] as `from` would send it. `from` is a field a reader
+    /// may ignore, so a build that knows no senders still reads the drop.
+    pub fn payload_from(&self, from: Uuid) -> String {
         let write = |drop: &CacheDrop| {
             serde_json::to_string(&Envelope {
                 v: WIRE_VERSION,
+                from,
                 body: &Body::from(drop),
             })
             .unwrap_or_default()
@@ -145,6 +175,12 @@ impl CacheDrop {
         serde_json::from_str::<Body>(payload)
             .map(CacheDrop::from)
             .map_err(|_| ParseError::Unreadable)
+    }
+
+    /// Did `server` send `payload`? Never for one that names no sender or
+    /// cannot be read: those are applied, since nothing says they were.
+    pub fn sent_by(payload: &str, server: Uuid) -> bool {
+        serde_json::from_str::<Sender>(payload).is_ok_and(|s| s.from == Some(server))
     }
 
     /// What to apply for a payload read off the channel: the drop it names, or
@@ -258,10 +294,35 @@ mod tests {
                 "{drop:?}"
             );
         }
+        let from = Uuid::from_u128(7);
         assert_eq!(
-            CacheDrop::Org("acme".into()).payload(),
-            r#"{"v":1,"drop":"org","org":"acme"}"#
+            CacheDrop::Org("acme".into()).payload_from(from),
+            r#"{"v":1,"from":"00000000-0000-0000-0000-000000000007","drop":"org","org":"acme"}"#
         );
+    }
+
+    /// A payload says who sent it, and only that server reads it as its own. One
+    /// from a build that named no sender, or one nobody can read, is nobody's:
+    /// it is applied.
+    #[test]
+    fn a_payload_is_its_senders_and_nobody_elses() {
+        let (me, other) = (this_server(), Uuid::new_v4());
+        assert_eq!(this_server(), me, "one id for the life of the process");
+        for drop in variants() {
+            let mine = drop.payload();
+            assert!(CacheDrop::sent_by(&mine, me), "{mine}");
+            assert!(!CacheDrop::sent_by(&mine, other), "{mine}");
+            assert!(!CacheDrop::sent_by(&drop.payload_from(other), me));
+        }
+        let unsigned = r#"{"v":1,"drop":"org","org":"acme"}"#;
+        assert_eq!(
+            CacheDrop::parse(unsigned),
+            Ok(CacheDrop::Org("acme".into())),
+            "a payload with no sender still reads"
+        );
+        for payload in [unsigned, "", "nope", r#"{"v":1,"from":"me","drop":"all"}"#] {
+            assert!(!CacheDrop::sent_by(payload, me), "{payload}");
+        }
     }
 
     #[test]

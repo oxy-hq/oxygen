@@ -318,8 +318,9 @@ function printFailures(summary: Partial<FailureSummary>, groups: FailureGroup[],
       { header: "SAMPLE ERROR", value: (g) => firstLine(g.sample_error) }
     ])}\n`
   );
+  const plural = (n: number, noun: string) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   log.info(
-    `${total} failures across ${groups.length} function${groups.length === 1 ? "" : "s"} since ${when(summary.since)}`
+    `${plural(total, "failure")} across ${plural(groups.length, "function")} since ${when(summary.since)}`
   );
   if (summary.truncated) {
     log.warn("more than 200 groups exist — the list is TRUNCATED; narrow it with --org or --app");

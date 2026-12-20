@@ -61,6 +61,9 @@ pub enum Signal {
     /// Another server dropped part of its app resolution cache (an
     /// unreadable payload on that channel arrives as [`CacheDrop::All`]).
     AppCache(CacheDrop),
+    /// This server's own drop, heard back: it already dropped what it
+    /// announced, so there is nothing to apply.
+    AppCacheEcho,
 }
 
 /// Where a listener's signals go.
@@ -166,6 +169,7 @@ fn process_sink(cache: &dyn ReadPlaneCache, signal: Signal) {
             cache_broadcast::apply(&drop);
             record_cache_broadcast(BroadcastOutcome::Received);
         }
+        Signal::AppCacheEcho => record_cache_broadcast(BroadcastOutcome::Echoed),
     }
 }
 
@@ -186,10 +190,30 @@ pub fn spawn(
     shutdown: CancellationToken,
     sink: Sink,
 ) -> JoinHandle<()> {
-    tokio::spawn(run(factory, verification, shutdown, sink))
+    spawn_as(
+        cache_broadcast::this_server(),
+        factory,
+        verification,
+        shutdown,
+        sink,
+    )
+}
+
+/// [`spawn`] for the server `me`: an app cache drop `me` sent arrives as
+/// [`Signal::AppCacheEcho`]. A process is one server, so only a test that
+/// stands several listeners in for several servers names another.
+pub fn spawn_as(
+    me: Uuid,
+    factory: ListenerConfigFactory,
+    verification: TlsVerification,
+    shutdown: CancellationToken,
+    sink: Sink,
+) -> JoinHandle<()> {
+    tokio::spawn(run(me, factory, verification, shutdown, sink))
 }
 
 async fn run(
+    me: Uuid,
     factory: ListenerConfigFactory,
     verification: TlsVerification,
     shutdown: CancellationToken,
@@ -197,7 +221,7 @@ async fn run(
 ) {
     let mut delay = RETRY_FIRST;
     loop {
-        let ended = listen(&factory, verification, &shutdown, &sink).await;
+        let ended = listen(me, &factory, verification, &shutdown, &sink).await;
         // Said before anything else, so nothing is served from the cache
         // while an invalidation could be missed.
         sink(Signal::Detached);
@@ -236,6 +260,7 @@ enum Ended {
 
 /// One connection's life: `LISTEN`, say so, deliver until it drops.
 async fn listen(
+    me: Uuid,
     factory: &ListenerConfigFactory,
     verification: TlsVerification,
     shutdown: &CancellationToken,
@@ -260,7 +285,7 @@ async fn listen(
         tokio::select! {
             _ = shutdown.cancelled() => return Ended::Shutdown,
             heard = rx.recv() => match heard {
-                Some(heard) => sink(dispatch(&heard.channel, &heard.payload)),
+                Some(heard) => sink(dispatch(me, &heard.channel, &heard.payload)),
                 None => return Ended::Dropped {
                     attached: true,
                     error: "listener connection closed".into(),
@@ -276,13 +301,17 @@ struct Heard {
     payload: String,
 }
 
-/// What a notification on `channel` says: the app cache's own channel is a
-/// [`CacheDrop`], any other is the read plane's ([`read`]).
-fn dispatch(channel: &str, payload: &str) -> Signal {
-    if channel == cache_broadcast::NOTIFY_CHANNEL {
-        return Signal::AppCache(CacheDrop::from_payload_or_all(payload));
+/// What a notification on `channel` says to the server `me`: the app cache's
+/// own channel is a [`CacheDrop`] (an echo when `me` sent it), any other is the
+/// read plane's ([`read`]).
+fn dispatch(me: Uuid, channel: &str, payload: &str) -> Signal {
+    if channel != cache_broadcast::NOTIFY_CHANNEL {
+        return read(payload);
     }
-    read(payload)
+    if CacheDrop::sent_by(payload, me) {
+        return Signal::AppCacheEcho;
+    }
+    Signal::AppCache(CacheDrop::from_payload_or_all(payload))
 }
 
 /// Connect and `LISTEN`: the client, and the notifications as they arrive.
@@ -444,15 +473,46 @@ mod tests {
     #[test]
     fn each_channel_reads_as_its_own_signal() {
         let i = relations(Uuid::new_v4());
+        let (me, other) = (Uuid::new_v4(), Uuid::new_v4());
         assert_eq!(
-            dispatch(NOTIFY_CHANNEL, &i.notify_payload()),
+            dispatch(me, NOTIFY_CHANNEL, &i.notify_payload()),
             Signal::Invalidation(i)
         );
         let drop = CacheDrop::Org("acme".into());
         assert_eq!(
-            dispatch(cache_broadcast::NOTIFY_CHANNEL, &drop.payload()),
+            dispatch(
+                me,
+                cache_broadcast::NOTIFY_CHANNEL,
+                &drop.payload_from(other)
+            ),
             Signal::AppCache(drop)
         );
+    }
+
+    /// A server's own drop comes back as an echo; another server's, and one
+    /// from a build that named no sender, as the drop.
+    #[test]
+    fn a_servers_own_drop_is_an_echo_and_any_other_is_the_drop() {
+        let (me, other) = (Uuid::new_v4(), Uuid::new_v4());
+        let drop = CacheDrop::Org("acme".into());
+        let hear = |payload: &str| dispatch(me, cache_broadcast::NOTIFY_CHANNEL, payload);
+        assert_eq!(hear(&drop.payload_from(me)), Signal::AppCacheEcho);
+        assert_eq!(
+            hear(&drop.payload_from(other)),
+            Signal::AppCache(drop.clone())
+        );
+        assert_eq!(
+            hear(r#"{"v":1,"drop":"org","org":"acme"}"#),
+            Signal::AppCache(drop)
+        );
+    }
+
+    /// An echo applies nothing: what this server cached since its own drop stays.
+    #[test]
+    fn an_echo_leaves_the_cache_alone() {
+        let id = cached_org_named(&format!("acme-{}", Uuid::new_v4()));
+        process_sink(&NoCache, Signal::AppCacheEcho);
+        assert!(oxy_custom_apps::cache::cached_org(id).is_some());
     }
 
     /// A payload on the app cache channel that cannot be read drops
@@ -461,7 +521,7 @@ mod tests {
     fn an_unreadable_app_cache_payload_is_all() {
         for payload in ["", "nope", r#"{"v":9,"drop":"all"}"#] {
             assert_eq!(
-                dispatch(cache_broadcast::NOTIFY_CHANNEL, payload),
+                dispatch(Uuid::new_v4(), cache_broadcast::NOTIFY_CHANNEL, payload),
                 Signal::AppCache(CacheDrop::All),
                 "{payload}"
             );

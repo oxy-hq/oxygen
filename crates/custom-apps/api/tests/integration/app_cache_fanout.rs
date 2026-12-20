@@ -4,9 +4,11 @@
 //! `cache::invalidate_*` call reaches every server through the queue and the
 //! sender without any server announcing what it only heard.
 //!
-//! A server is a listener here: `listener::spawn` runs one with a sink of the
-//! test's own, as another replica would. Waits are on a signal arriving, never
-//! on a duration.
+//! A server is a listener here: `listener::spawn_as` runs one under a server id
+//! of its own, with a sink of the test's own, as another replica would. The
+//! process itself is one more server (`Server::this_process`): the one whose
+//! sender announces, and which hears its own drops back as echoes. Waits are on
+//! a signal arriving, never on a duration.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -44,10 +46,21 @@ struct Server {
 }
 
 impl Server {
+    /// Another replica: every drop this process sends is somebody else's.
     async fn start(apply: bool) -> Self {
+        Self::start_as(Uuid::new_v4(), apply).await
+    }
+
+    /// The listener of the process whose sender announces.
+    async fn this_process() -> Self {
+        Self::start_as(cache_broadcast::this_server(), true).await
+    }
+
+    async fn start_as(me: Uuid, apply: bool) -> Self {
         let (tx, rx) = mpsc::unbounded_channel();
         let shutdown = CancellationToken::new();
-        listener::spawn(
+        listener::spawn_as(
+            me,
             listener_factory_from_env().expect("the listener's connection factory"),
             verification(),
             shutdown.clone(),
@@ -140,16 +153,19 @@ async fn send_garbage(db: &sea_orm::DatabaseConnection) {
     .expect("send garbage");
 }
 
-/// A mutation here: the entry is gone here at once, both servers hear exactly
-/// the drop it made, and neither's applying it announces anything back. The
-/// second drop is sent after the first has been heard and applied, so an echo
-/// of the first, queued while it was applied, would arrive before it.
+/// A mutation here: the entry is gone here at once, both other servers hear
+/// exactly the drop it made, and neither's applying it announces anything back.
+/// The second drop is sent after the first has been heard and applied, so a
+/// re-announcement of the first, queued while it was applied, would arrive
+/// before it. This process's own listener hears each drop back as an echo and
+/// applies nothing: what it cached again since the drop is still there.
 #[tokio::test]
 async fn a_mutation_reaches_every_server_and_nothing_echoes() {
     let db = test_db().await;
     let rx = cache_broadcast::install().expect("the first install in this process");
     app_cache_notify::spawn(db, CancellationToken::new(), rx);
     let (mut a, mut b) = (Server::start(true).await, Server::start(true).await);
+    let mut me = Server::this_process().await;
 
     let (first, second) = (
         format!("acme-{}", Uuid::new_v4()),
@@ -164,6 +180,7 @@ async fn a_mutation_reaches_every_server_and_nothing_echoes() {
             Signal::AppCache(CacheDrop::Org(first.clone()))
         );
     }
+    assert_eq!(me.next().await, Signal::AppCacheEcho);
 
     invalidate_app_resolution_cache_for_org(&second);
     for server in [&mut a, &mut b] {
@@ -173,4 +190,45 @@ async fn a_mutation_reaches_every_server_and_nothing_echoes() {
             "a heard drop was announced again"
         );
     }
+    assert_eq!(me.next().await, Signal::AppCacheEcho);
+}
+
+/// A server hears its own drop back as an echo and applies nothing, so what it
+/// cached again since the drop stays; the same drop from another server is
+/// applied. The other replica here only records what it hears: every listener
+/// in this process shares one cache.
+#[tokio::test]
+async fn a_servers_own_drop_comes_back_as_an_echo_and_drops_nothing() {
+    use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
+
+    let db = test_db().await;
+    let mut other = Server::start(false).await;
+    let mut me = Server::this_process().await;
+    let slug = format!("acme-{}", Uuid::new_v4());
+    let drop = CacheDrop::Org(slug.clone());
+    // What this server resolved again after dropping it and before the notice
+    // came back.
+    let cached = cache_org(&slug);
+
+    app_cache_notify::send(&db, &drop).await.expect("send");
+    assert_eq!(other.next().await, Signal::AppCache(drop.clone()));
+    assert_eq!(me.next().await, Signal::AppCacheEcho);
+    assert!(cached_org(cached).is_some(), "an echo dropped the entry");
+
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "SELECT pg_notify($1, $2)",
+        [
+            cache_broadcast::NOTIFY_CHANNEL.into(),
+            drop.payload_from(Uuid::new_v4()).into(),
+        ],
+    ))
+    .await
+    .expect("another server's send");
+    assert_eq!(me.next().await, Signal::AppCache(drop.clone()));
+    assert!(
+        cached_org(cached).is_none(),
+        "another server's drop applies"
+    );
+    assert_eq!(other.next().await, Signal::AppCache(drop));
 }
