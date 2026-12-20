@@ -14,6 +14,8 @@ use crate::entity::tenants::{self as airhouse_tenants, TenantStatus};
 use crate::platform::SharedPlatformDb;
 
 mod service_account;
+#[cfg(test)]
+mod step_tests;
 
 /// Default `max_role` and `max_ttl_secs` for SAs minted on tenant
 /// provisioning. The TTL matches the airhouse system cap
@@ -188,12 +190,15 @@ impl TenantProvisioner {
             .one(&self.db)
             .await?;
 
-        let remote = match existing_local {
-            Some(local) if local.status == TenantStatus::PendingDelete => {
+        let remote = match (
+            provision_step(existing_local.as_ref().map(|l| &l.status)),
+            existing_local,
+        ) {
+            (ProvisionStep::Refuse, _) => {
                 return Err(ProvisionerError::TenantPendingDelete(workspace_id));
             }
-            Some(local) => self.reconcile_existing(&local).await?,
-            None => self.create_or_adopt(workspace_id, tenant_name).await?,
+            (ProvisionStep::Reconcile, Some(local)) => self.reconcile_existing(&local).await?,
+            _ => self.create_or_adopt(workspace_id, tenant_name).await?,
         };
 
         self.ensure_service_account_for_workspace(workspace_id)
@@ -548,6 +553,27 @@ impl TenantProvisioner {
             ..Default::default()
         };
         row.insert(&self.db).await.map(|_| ())
+    }
+}
+
+/// What a provision does about the row it finds for the workspace.
+///
+/// The one place the status decides: a `pending_delete` row is **refused**, never
+/// reconciled, because reconciling writes `active` over it and a tenant being
+/// deleted would come back to life. Any other row is reconciled with Airhouse,
+/// and no row is created.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProvisionStep {
+    Refuse,
+    Reconcile,
+    Create,
+}
+
+pub(crate) fn provision_step(local: Option<&TenantStatus>) -> ProvisionStep {
+    match local {
+        Some(TenantStatus::PendingDelete) => ProvisionStep::Refuse,
+        Some(_) => ProvisionStep::Reconcile,
+        None => ProvisionStep::Create,
     }
 }
 

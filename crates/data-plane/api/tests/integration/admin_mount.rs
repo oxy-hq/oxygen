@@ -131,6 +131,7 @@ async fn airhouse_admin_routes_are_mounted_on_the_real_router() {
         ("GET", "/admin/airhouse/monitor/maintenance".to_string()),
         ("POST", format!("/admin/workspaces/{ws}/airhouse/provision")),
         ("POST", format!("/admin/workspaces/{ws}/airhouse/rotate-sa")),
+        ("POST", "/admin/airhouse/activity/q-1/cancel".to_string()),
     ] {
         let req = Request::builder()
             .method(method)
@@ -175,4 +176,41 @@ fn the_data_plane_sections_take_their_own_capabilities() {
         assert_eq!(found.len(), 1, "sections behind {capability:?}");
         assert!(found[0].decls.is_empty(), "{capability:?} declares nothing");
     }
+}
+
+/// The cancel route answers nobody who has not signed in. Every extractor of
+/// the handler sits before its body, so no pod is called and nothing is
+/// audited: the answer is the authentication extractor's, never a 200 or a
+/// 404, which would mean the route is open or unmounted.
+#[tokio::test]
+async fn cancel_refuses_a_caller_who_is_not_signed_in() {
+    let req = Request::builder()
+        .method("POST")
+        .uri("/admin/airhouse/activity/q-1/cancel")
+        .header("content-type", "application/json")
+        .body(Body::from(
+            r#"{"tenant":"pokehouse","pod":"10.0.0.7:8080"}"#,
+        ))
+        .unwrap();
+    let resp = admin_tree().oneshot(req).await.unwrap();
+    assert!(
+        matches!(
+            resp.status(),
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        ),
+        "an anonymous cancel must be refused, got {}",
+        resp.status()
+    );
+}
+
+/// A GET to the cancel path is not the cancel: only POST is routed.
+#[tokio::test]
+async fn cancel_is_a_post_only_route() {
+    let req = Request::builder()
+        .method("GET")
+        .uri("/admin/airhouse/activity/q-1/cancel")
+        .body(Body::empty())
+        .unwrap();
+    let resp = admin_tree().oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::METHOD_NOT_ALLOWED);
 }

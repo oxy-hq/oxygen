@@ -297,6 +297,11 @@ export interface Statement {
   op: string | null;
   statement: string | null;
   pod: string;
+  /**
+   * The pod's `ip:port`, which a cancel names so it reaches the pod that runs
+   * the statement. Absent when the server did not send one.
+   */
+  pod_address?: string;
 }
 
 /** A finished statement. */

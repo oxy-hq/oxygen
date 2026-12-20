@@ -57,6 +57,10 @@ pub(super) struct Named<T> {
 #[derive(Debug, Clone, Serialize)]
 pub(super) struct OnPod<T> {
     pub pod: String,
+    /// The pod's `ip:port`, which a cancel names so it reaches this pod and
+    /// not another. Only rows a cancel applies to carry one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pod_address: Option<String>,
     #[serde(flatten)]
     pub item: T,
 }

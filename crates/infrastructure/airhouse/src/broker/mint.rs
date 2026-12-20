@@ -82,6 +82,7 @@ impl AirhouseTokenBroker {
                         delay_ms = delay.as_millis() as u64,
                         "airhouse mint rate-limited; backing off"
                     );
+                    crate::metrics::broker_rate_limit_backoff();
                     tokio::time::sleep(delay).await;
                     attempt += 1;
                 }

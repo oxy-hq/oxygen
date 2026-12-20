@@ -58,6 +58,17 @@ pub(super) fn is_backpressure(err: &str) -> bool {
     err.contains("[SQLSTATE 53300]") || err.contains("[53300]") || at_capacity_phrase(err)
 }
 
+/// How a failed connect is counted: `timeout` when the error says it timed out,
+/// `error` otherwise. A closed set, so the metric's label never carries text.
+pub(super) fn outcome_of(err: &str) -> ::airhouse::metrics::Outcome {
+    let lower = err.to_ascii_lowercase();
+    if lower.contains("timed out") || lower.contains("timeout") {
+        ::airhouse::metrics::Outcome::Timeout
+    } else {
+        ::airhouse::metrics::Outcome::Error
+    }
+}
+
 /// Airhouse's own wording for the same condition, for the paths that report the
 /// message without a SQLSTATE frame.
 fn at_capacity_phrase(err: &str) -> bool {
@@ -67,7 +78,8 @@ fn at_capacity_phrase(err: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{BACKOFFS, is_backpressure, max_attempts, retry_delay};
+    use super::{BACKOFFS, is_backpressure, max_attempts, outcome_of, retry_delay};
+    use ::airhouse::metrics::Outcome;
 
     #[test]
     fn the_sqlstate_is_recognised_in_both_framings() {
@@ -133,6 +145,24 @@ mod tests {
             total < std::time::Duration::from_secs(5),
             "local backoff {total:?} should stay a small share of a request's budget"
         );
+    }
+
+    #[test]
+    fn a_failed_connect_is_counted_as_a_timeout_or_an_error_and_nothing_else() {
+        for text in [
+            "connection timed out",
+            "Connect Timeout expired",
+            "error connecting: deadline has elapsed: timeout",
+        ] {
+            assert_eq!(outcome_of(text), Outcome::Timeout, "{text}");
+        }
+        for text in [
+            "[SQLSTATE 28000] password authentication failed",
+            "connection refused",
+            "",
+        ] {
+            assert_eq!(outcome_of(text), Outcome::Error, "{text}");
+        }
     }
 
     #[test]

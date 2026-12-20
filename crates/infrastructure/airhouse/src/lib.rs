@@ -72,6 +72,9 @@ pub mod admin;
 pub mod broker;
 
 #[cfg(feature = "admin")]
+pub mod metrics;
+
+#[cfg(feature = "admin")]
 pub mod config;
 
 #[cfg(feature = "admin")]

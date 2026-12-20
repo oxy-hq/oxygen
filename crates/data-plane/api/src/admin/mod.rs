@@ -17,6 +17,7 @@
 //!   - GET    /admin/airhouse/monitor/activity
 //!   - GET    /admin/airhouse/monitor/pods
 //!   - GET    /admin/airhouse/monitor/maintenance
+//!   - POST   /admin/airhouse/activity/{query_id}/cancel
 //!   - POST   /admin/workspaces/{workspace_id}/airhouse/provision
 //!   - POST   /admin/workspaces/{workspace_id}/airhouse/rotate-sa
 //!   - GET    /admin/oltp

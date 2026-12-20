@@ -42,6 +42,8 @@ use agentic_connector::AirhouseConnector;
 use oxy_shared::errors::OxyError;
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+use ::airhouse::metrics::{Outcome, ceiling_wait, pool_backpressure_retry, pool_connect};
+
 use super::backpressure;
 
 /// The default process-wide ceiling, defined with the setting itself in
@@ -120,15 +122,22 @@ where
     let mut attempt = 0usize;
     loop {
         match open().await {
-            Ok(conn) => return Ok(conn.holding_budget_permit(permit)),
+            Ok(conn) => {
+                pool_connect(Outcome::Ok);
+                return Ok(conn.holding_budget_permit(permit));
+            }
             Err(e) => {
-                if !backpressure::is_backpressure(&e.to_string()) {
+                // A connect that is retried is counted once, by how it ends.
+                let text = e.to_string();
+                if !backpressure::is_backpressure(&text) {
                     // Not "not now" — an auth failure, a missing database, a
                     // misconfiguration. Retrying only delays the same answer.
+                    pool_connect(backpressure::outcome_of(&text));
                     return Err(e);
                 }
                 match backpressure::retry_delay(attempt) {
                     Some(delay) => {
+                        pool_backpressure_retry();
                         tracing::info!(
                             pool_key = %pool_key,
                             attempt = attempt + 1,
@@ -141,7 +150,10 @@ where
                     }
                     // Out of attempts: the data plane is not transiently busy
                     // but genuinely full. The caller gets airhouse's own error.
-                    None => return Err(e),
+                    None => {
+                        pool_connect(backpressure::outcome_of(&text));
+                        return Err(e);
+                    }
                 }
             }
         }
@@ -158,11 +170,33 @@ where
 /// the caller would wait out [`PERMIT_WAIT`] and be refused while every
 /// connection sat idle. Ticking also covers tokio's FIFO-fair semaphore handing
 /// a permit freed by a rebuild to an already-queued waiter.
-async fn acquire(pool_key: &str, ceiling: PoolCeiling) -> Result<OwnedSemaphorePermit, OxyError> {
+pub(super) async fn acquire(
+    pool_key: &str,
+    ceiling: PoolCeiling,
+) -> Result<OwnedSemaphorePermit, OxyError> {
     let sem = Arc::clone(permits(ceiling));
     if let Ok(permit) = sem.clone().try_acquire_owned() {
         return Ok(permit);
     }
+    // Only a connect that had to wait is a wait: the histogram's count is the
+    // number of times the process sat at its ceiling, and its sum their time.
+    let started = tokio::time::Instant::now();
+    let result = wait_for_permit(pool_key, ceiling, sem).await;
+    let outcome = if result.is_ok() {
+        Outcome::Ok
+    } else {
+        Outcome::Refused
+    };
+    ceiling_wait(started.elapsed(), outcome);
+    result
+}
+
+/// [`acquire`]'s slow path: the process is at its ceiling.
+async fn wait_for_permit(
+    pool_key: &str,
+    ceiling: PoolCeiling,
+    sem: Arc<Semaphore>,
+) -> Result<OwnedSemaphorePermit, OxyError> {
     tracing::info!(
         pool_key = %pool_key,
         ceiling = ceiling.get(),

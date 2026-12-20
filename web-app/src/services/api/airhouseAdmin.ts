@@ -44,9 +44,37 @@ export interface AirhouseFleetRow {
   bearer_max_ttl_secs: number | null;
 }
 
+/** A tenant of a deleted workspace that Airhouse still holds, waiting to be removed. */
+export interface PendingRemoval {
+  tenant_id: string;
+  /** The deleted workspace. It has no row any more, so no name and no org. */
+  workspace_id: string;
+  has_service_account: boolean;
+  /** When the workspace was deleted. */
+  waiting_since: string;
+  /** Removals tried so far. A row being removed now already counts its try. */
+  attempts: number;
+  /** When the sweeper next takes it. In the past, it is due. */
+  next_attempt_at: string;
+  /** Why the last try failed. */
+  last_error: string | null;
+}
+
+/** The oldest waiting removals, and how many wait in all. */
+export interface RemovalBacklog {
+  rows: PendingRemoval[];
+  total: number;
+}
+
 /** The fleet, and whether the server had to cut it short. */
 export interface AirhouseFleet {
   rows: AirhouseFleetRow[];
+  /**
+   * Tenants of deleted workspaces still to be removed. `null` for a grant bounded to some
+   * orgs (a deleted workspace has none) and when the read failed (`removals_error`).
+   */
+  removals?: RemovalBacklog | null;
+  removals_error?: string | null;
   /**
    * Which halves are incomplete, by cause. The read is capped and ordered in
    * SQL, so a truncated page is a defined prefix rather than an arbitrary
@@ -95,4 +123,31 @@ export async function rotateAirhouseServiceAccount(
 ): Promise<RotatedServiceAccount> {
   const response = await apiClient.post(`/admin/workspaces/${workspaceId}/airhouse/rotate-sa`);
   return response.data as RotatedServiceAccount;
+}
+
+/** What a cancel names: the statement's tenant and the pod that runs it. */
+export interface CancelStatementRequest {
+  tenant: string;
+  /** The running row's `pod_address`. */
+  pod: string;
+}
+
+/** What a delivered cancel answers. A statement that finished first completes normally. */
+export interface CancelledStatement {
+  query_id: string;
+  tenant: string;
+  pod: string;
+  /** The statement's state when the pod delivered the signal. */
+  state: string;
+}
+
+export async function cancelAirhouseStatement(
+  queryId: string,
+  request: CancelStatementRequest
+): Promise<CancelledStatement> {
+  const response = await apiClient.post(
+    `/admin/airhouse/activity/${encodeURIComponent(queryId)}/cancel`,
+    request
+  );
+  return response.data as CancelledStatement;
 }

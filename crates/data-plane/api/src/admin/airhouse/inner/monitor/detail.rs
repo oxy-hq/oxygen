@@ -180,6 +180,7 @@ pub(super) fn running(pods: &PodsRead<PodDetail>, tenant: &str) -> Vec<OnPod<Run
                 .filter(move |s| s.tenant == tenant)
                 .map(move |s| OnPod {
                     pod: pod.clone(),
+                    pod_address: Some(addr.to_string()),
                     item: s.clone(),
                 })
         })
@@ -201,6 +202,7 @@ pub(super) fn slow(pods: &PodsRead<PodDetail>, tenant: &str) -> Vec<OnPod<Finish
                 .filter(move |q| q.tenant == tenant)
                 .map(move |q| OnPod {
                     pod: pod.clone(),
+                    pod_address: None,
                     item: q.clone(),
                 })
         })

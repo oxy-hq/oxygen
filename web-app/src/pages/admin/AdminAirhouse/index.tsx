@@ -9,6 +9,7 @@ import { AdminAsync } from "../components/AdminAsync";
 import { AdminPageBar } from "../components/AdminPageBar";
 import { fleetSummary } from "./airhouseBrowserModel";
 import { AirhouseBrowser } from "./components/AirhouseBrowser";
+import { DeletionBacklog } from "./components/DeletionBacklog";
 import { useAirhouseSelection } from "./useAirhouseSelection";
 
 /**
@@ -115,7 +116,12 @@ const AdminAirhouse = () => {
         // row bars would mis-promise it.
         skeleton={<Skeleton className='m-6 h-64' />}
       >
-        {(loaded) => <AirhouseBrowser fleet={loaded} summary={summary} selection={selection} />}
+        {(loaded) => (
+          <>
+            <DeletionBacklog fleet={loaded} now={new Date()} />
+            <AirhouseBrowser fleet={loaded} summary={summary} selection={selection} />
+          </>
+        )}
       </AdminAsync>
     </div>
   );

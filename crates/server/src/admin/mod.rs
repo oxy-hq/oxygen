@@ -105,6 +105,7 @@ use oxy_surface_core::seams::SectionReach;
 ///   - PUT    /admin/airway/deployment-config
 ///   - DELETE /admin/airway/deployment-config
 ///   - GET    /admin/airhouse
+///   - POST   /admin/airhouse/activity/{query_id}/cancel
 ///   - POST   /admin/workspaces/{workspace_id}/airhouse/provision
 ///   - POST   /admin/workspaces/{workspace_id}/airhouse/rotate-sa
 ///   - GET    /admin/oltp

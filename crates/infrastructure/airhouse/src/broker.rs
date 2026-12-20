@@ -802,6 +802,10 @@ use cache::sweep_expired;
 use mint::jittered;
 
 #[cfg(test)]
+mod interleaving_tests;
+#[cfg(test)]
+mod metrics_tests;
+#[cfg(test)]
 mod single_flight_tests;
 #[cfg(test)]
 mod tests;

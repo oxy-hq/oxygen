@@ -31,6 +31,7 @@ impl AirhouseTokenBroker {
     {
         // Fast path: cache hit.
         if let Some(cred) = self.fresh_cached(&key).await {
+            crate::metrics::broker_cache_hit();
             return Ok(cred);
         }
 
@@ -38,13 +39,16 @@ impl AirhouseTokenBroker {
         // the cache while we waited.
         let _flight = self.flights.enter(&key).await;
         if let Some(cred) = self.fresh_cached(&key).await {
+            crate::metrics::broker_singleflight_wait();
             return Ok(cred);
         }
 
-        let cred = mint().await?;
+        let minted = mint().await;
+        crate::metrics::broker_mint(minted.is_ok());
+        let cred = minted?;
         let mut cache = self.cache.write().await;
         cache.insert(key, CacheEntry { cred: cred.clone() });
-        sweep_expired(&mut cache, Utc::now());
+        crate::metrics::broker_sweep_removed(sweep_expired(&mut cache, Utc::now()));
         Ok(cred)
     }
 }

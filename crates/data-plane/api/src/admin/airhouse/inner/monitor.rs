@@ -18,6 +18,7 @@
 //! place, [`common::Scope`].
 
 mod activity;
+mod cancel;
 mod common;
 mod detail;
 mod findings;
@@ -53,6 +54,9 @@ use self::common::{Ctx, Scope};
 use super::stats::{Owner, owners};
 
 pub use activity::ActivityPage;
+pub use cancel::{
+    CancelError, CancelRequest, Cancelled, TenantOwner, cancel_statement, tenant_owner,
+};
 pub use detail::TenantPage;
 pub use maintenance::MaintenancePage;
 pub use overview::OverviewPage;

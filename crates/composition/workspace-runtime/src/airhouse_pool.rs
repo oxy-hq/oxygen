@@ -597,4 +597,6 @@ mod pick;
 mod backpressure;
 
 #[cfg(test)]
+mod ceiling_metrics_tests;
+#[cfg(test)]
 mod tests;

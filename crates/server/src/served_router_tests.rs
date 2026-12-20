@@ -1526,6 +1526,10 @@ const ADMIN_SPLIT_PR4_ROUTES: &[(&str, &str, Option<u16>)] = &[
         "/admin/workspaces/{w}/airhouse/rotate-sa",
         Some(404),
     ),
+    // The Activity page's cancel. The `{}` this table sends names no tenant, so
+    // the owner gets the JSON extractor's 422 before any fence or pod is read;
+    // the tenant fence and each engine answer are `oxy-api-data-plane`'s tests.
+    ("POST", "/admin/airhouse/activity/q-1/cancel", Some(422)),
 ];
 
 /// What a `global_admin` bounded to another org gets on each route, for an org
@@ -1538,7 +1542,7 @@ const ADMIN_SPLIT_PR4_ROUTES: &[(&str, &str, Option<u16>)] = &[
 /// (`admin_scope::fence_path_ids`) now answers an out-of-scope `{org_id}` with
 /// its 404 before the body is read, so those three are 404 too.
 const ADMIN_SPLIT_PR4_OUT_OF_SCOPE: &[u16] = &[
-    200, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 200, 404, 404,
+    200, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 200, 404, 404, 422,
 ];
 
 /// What an App Operator bounded to another org gets on each route, for the same
@@ -1547,7 +1551,7 @@ const ADMIN_SPLIT_PR4_OUT_OF_SCOPE: &[u16] = &[
 /// `PlatformAirhouse`. Every route naming org B or its workspace is the path
 /// fence's 404, which runs before the capability guard on the console (#5026).
 const ADMIN_SPLIT_PR4_OPERATOR_OUT_OF_SCOPE: &[u16] = &[
-    403, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 403, 404, 404,
+    403, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 403, 404, 404, 403,
 ];
 
 /// Assert a bounded caller's answers about another org against the table for its

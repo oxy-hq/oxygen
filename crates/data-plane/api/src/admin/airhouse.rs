@@ -47,6 +47,10 @@ where
         .route("/airhouse/monitor/pods", get(monitor_pods))
         .route("/airhouse/monitor/maintenance", get(monitor_maintenance))
         .route(
+            "/airhouse/activity/{query_id}/cancel",
+            post(cancel_statement),
+        )
+        .route(
             "/workspaces/{workspace_id}/airhouse/provision",
             post(provision),
         )
@@ -257,6 +261,55 @@ pub async fn rotate_sa(
     audit::record_best_effort(&db, entry).await;
 
     out
+}
+
+/// Cancel one running statement, on the pod that runs it.
+///
+/// Fenced on the tenant's org, as [`rotate_sa`] is on the workspace's: a tenant
+/// Oxy has no row for is reached only by an unbounded grant, and an operator
+/// with no reach gets the same 404 an unknown statement would. Audited either
+/// way. A cancel that failed is the row an operator needs, because the next
+/// question is whether the statement is still running.
+pub async fn cancel_statement(
+    user: oxy_surface_core::audit::RequestActor,
+    scope: AdminScope,
+    Path(query_id): Path<String>,
+    Json(req): Json<inner::CancelRequest>,
+) -> Result<Json<inner::Cancelled>, (StatusCode, String)> {
+    let owner = inner::tenant_owner(&req.tenant).await?;
+    scope
+        .require_opt(owner.and_then(|o| o.org_id))
+        .map_err(msg)?;
+
+    let out = inner::cancel_statement(&query_id, &req).await;
+    let entry = audit::AuditEntry::for_request(&user, "airhouse.statement_cancelled")
+        .target("airhouse_statement", query_id.clone(), req.tenant.clone())
+        .metadata(serde_json::json!({ "tenant": req.tenant, "pod": req.pod }));
+    let entry = match out.as_ref() {
+        Ok(done) => entry.metadata(serde_json::json!({
+            "tenant": done.tenant,
+            "pod": done.pod,
+            "state": done.state,
+        })),
+        Err((status, why)) => entry.failure(format!("{status}: {why}")),
+    };
+    let entry = match owner {
+        Some(o) => {
+            let entry = entry.workspace(o.workspace_id);
+            match o.org_id {
+                Some(org) => entry.org(org),
+                None => entry,
+            }
+        }
+        None => entry,
+    };
+    // Best-effort, as for provision: an audit write never turns a delivered
+    // cancel into a 500.
+    match conn().await {
+        Ok(db) => audit::record_best_effort(&db, entry).await,
+        Err(_) => tracing::error!("airhouse cancel: no database to audit on"),
+    }
+    out.map(Json)
 }
 
 /// 404 is the fence's deliberate answer — an operator with no reach must not

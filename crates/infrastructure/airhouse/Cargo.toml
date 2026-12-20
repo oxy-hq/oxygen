@@ -40,6 +40,7 @@ admin = [
     "dep:chrono",
     "dep:serde",
     "dep:serde_json",
+    "dep:opentelemetry",
 ]
 # The system-purpose tenant client (`tenant`): broker-minted pgwire clients to
 # one workspace's tenant, persistent or one-shot, plus the SQL-literal helpers
@@ -121,6 +122,7 @@ tokio = { workspace = true, optional = true }
 uuid = { workspace = true, optional = true }
 chrono = { workspace = true, optional = true }
 tracing = { workspace = true, optional = true }
+opentelemetry = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
@@ -131,6 +133,10 @@ tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 # against every other test in the binary that touches the env.
 serial_test = { workspace = true }
 wiremock = { workspace = true }
+proptest = { workspace = true }
+# `metrics`' test installs the real metrics provider and renders it.
+oxy-telemetry = { workspace = true }
+opentelemetry_sdk = { workspace = true }
 # In-process stand-in for Airhouse in `tests/integration/preview_sql_duckdb.rs`
 # and `src/import_tests.rs`.
 duckdb = { workspace = true }

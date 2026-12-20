@@ -89,6 +89,7 @@ where
         for item in scope.keep(items.to_vec(), tenant_of) {
             out.push(OnPod {
                 pod: pod.clone(),
+                pod_address: Some(addr.to_string()),
                 item: Named {
                     names: scope.names(tenant_of(&item)),
                     item,

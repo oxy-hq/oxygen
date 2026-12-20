@@ -39,3 +39,7 @@ pub fn install_route_declarations_for_tests_with(extra: Vec<(&'static str, Strin
 #[cfg(test)]
 #[path = "role_manifest_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "role_manifest_airhouse_cancel_tests.rs"]
+mod airhouse_cancel_tests;

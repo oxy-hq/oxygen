@@ -120,6 +120,8 @@ workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 # and records its metrics.
 oxy-http = { workspace = true }
 oxy-telemetry = { workspace = true }
+# `airhouse_pool::ceiling_metrics_tests` installs the real metrics provider.
+opentelemetry_sdk = { workspace = true }
 reqwest = { workspace = true, features = ["stream"] }
 # Tests only (domain S3 B1): `metric_sink` hands a run's metric usage to the
 # host's kernel `MetricUsage` port; the `#[path]`-included workspace ports wire

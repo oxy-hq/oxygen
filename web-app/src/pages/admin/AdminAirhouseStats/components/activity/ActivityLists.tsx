@@ -8,7 +8,7 @@ import { TopTable } from "./TopTable";
 export const ActivityList = ({ view, data }: { view: ActivityView; data: MonitorActivity }) => {
   switch (view) {
     case "running":
-      return <RunningTable rows={data.running} showTenant />;
+      return <RunningTable rows={data.running} showTenant cancellable />;
     case "slow":
       return (
         <FinishedTable

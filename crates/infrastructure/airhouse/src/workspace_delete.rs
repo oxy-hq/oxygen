@@ -22,6 +22,9 @@
 //! ([`TenantRemoval::KeptForWorkspace`]); it drops the record and leaves the
 //! tenant to that workspace.
 
+mod backlog;
+pub use backlog::{BACKLOG_LIMIT, PendingRemoval, RemovalBacklog, read as backlog};
+
 use std::time::Duration;
 
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};

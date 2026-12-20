@@ -46,12 +46,17 @@ impl<K: Hash + Eq + Clone> Flights<K> {
         };
         // The clone above is taken under the map lock, so `Flight::drop` can
         // tell from the reference count whether anyone is still waiting.
-        let guard = gate.lock_owned().await;
-        Flight {
-            guard: Some(guard),
+        //
+        // The `Flight` exists before the gate is held, so a caller cancelled
+        // while it waits also runs the cleanup: its clone was the last
+        // reference the holder's `drop` saw as "someone is waiting".
+        let mut flight = Flight {
+            guard: None,
             key: key.clone(),
             gates: Arc::clone(&self.gates),
-        }
+        };
+        flight.guard = Some(gate.lock_owned().await);
+        flight
     }
 
     #[cfg(test)]

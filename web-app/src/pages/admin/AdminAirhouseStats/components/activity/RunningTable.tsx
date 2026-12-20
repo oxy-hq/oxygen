@@ -1,13 +1,16 @@
 import { PulseIcon } from "@phosphor-icons/react";
+import { useState } from "react";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "@/components/ui/shadcn/table";
 import type { Statement, TenantNames } from "@/services/api/airhouseMonitor";
 import { AdminEmptyState } from "../../../components/AdminEmptyState";
 import { ADMIN_HEADER_ROW_CLASS, AdminTh } from "../../../components/AdminTable";
 import { AdminToneTag } from "../../../components/AdminToneTag";
 import { STATE_LABEL } from "../../activityModel";
+import { cancelTargetOf } from "../../cancelModel";
 import { formatDuration } from "../../format";
 import { MonitorTableBox } from "../MonitorSection";
 import { TenantCell, TenantHeader } from "../TenantCells";
+import { CancelStatementButton } from "./CancelStatementButton";
 import { StatementCell } from "./StatementCell";
 
 const State = ({ state }: { state: Statement["state"] }) =>
@@ -19,15 +22,22 @@ const State = ({ state }: { state: Statement["state"] }) =>
     </span>
   );
 
-/** Statements running now, longest first. */
+/**
+ * Statements running now, longest first. With `cancellable`, each row that can
+ * be cancelled has a Cancel control; once one try says the deployment cannot
+ * cancel, every control is disabled with the server's reason.
+ */
 export const RunningTable = ({
   rows,
-  showTenant
+  showTenant,
+  cancellable = false
 }: {
   rows: (Statement | (Statement & TenantNames))[];
   showTenant: boolean;
-}) =>
-  rows.length === 0 ? (
+  cancellable?: boolean;
+}) => {
+  const [off, setOff] = useState<string | null>(null);
+  return rows.length === 0 ? (
     <AdminEmptyState
       size='inline'
       icon={PulseIcon}
@@ -47,6 +57,11 @@ export const RunningTable = ({
             <AdminTh>Op</AdminTh>
             <AdminTh>Statement</AdminTh>
             <AdminTh>Pod</AdminTh>
+            {cancellable && (
+              <AdminTh>
+                <span className='sr-only'>Actions</span>
+              </AdminTh>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -71,9 +86,28 @@ export const RunningTable = ({
               </TableCell>
               <StatementCell text={row.statement} />
               <TableCell className='align-top font-mono text-muted-foreground'>{row.pod}</TableCell>
+              {cancellable && (
+                <TableCell className='align-top'>
+                  <RowCancel row={row} off={off} onOff={setOff} />
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>
       </Table>
     </MonitorTableBox>
   );
+};
+
+const RowCancel = ({
+  row,
+  off,
+  onOff
+}: {
+  row: Statement | (Statement & TenantNames);
+  off: string | null;
+  onOff: (reason: string) => void;
+}) => {
+  const target = cancelTargetOf(row);
+  return target ? <CancelStatementButton target={target} off={off} onOff={onOff} /> : null;
+};

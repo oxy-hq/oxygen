@@ -123,8 +123,19 @@ impl StatsEndpoint {
         timeout: Duration,
         bearer: Option<&str>,
     ) -> Result<reqwest::Response, StatsError> {
+        self.send_as(reqwest::Method::GET, path, timeout, bearer)
+            .await
+    }
+
+    async fn send_as(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        timeout: Duration,
+        bearer: Option<&str>,
+    ) -> Result<reqwest::Response, StatsError> {
         let url = format!("{}{path}", self.base_url);
-        let mut request = self.client.get(url).timeout(timeout);
+        let mut request = self.client.request(method, url).timeout(timeout);
         if let Some(token) = bearer {
             request = request.bearer_auth(token);
         }

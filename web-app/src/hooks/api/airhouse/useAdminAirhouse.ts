@@ -2,6 +2,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import queryKeys from "@/hooks/api/queryKey";
 import {
+  type CancelStatementRequest,
+  cancelAirhouseStatement,
   listAirhouseFleet,
   provisionAirhouseTenant,
   rotateAirhouseServiceAccount
@@ -64,4 +66,23 @@ export function useRotateAirhouseServiceAccount(workspaceId: string) {
       void qc.invalidateQueries({ queryKey: fleetKey() });
     }
   });
+}
+
+/**
+ * Cancel one running statement. The caller owns the toast. The Activity list is
+ * read again on success, so the row is gone (or shows what it became) at once.
+ */
+export function useCancelAirhouseStatement(queryId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (request: CancelStatementRequest) => cancelAirhouseStatement(queryId, request),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.airhouse.adminMonitor("activity") });
+    }
+  });
+}
+
+/** The HTTP status of a failed request, when it had one. */
+export function airhouseErrorStatus(err: unknown): number | undefined {
+  return isAxiosError(err) ? err.response?.status : undefined;
 }

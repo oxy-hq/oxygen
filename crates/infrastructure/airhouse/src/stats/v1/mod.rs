@@ -13,6 +13,7 @@
 //! without it. Oxy sends the token it has under the same name; an Airhouse that
 //! sets none ignores the header, so Oxy can be given the token first.
 
+pub mod cancel;
 pub mod fleet;
 pub mod pod;
 
@@ -20,6 +21,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+pub use cancel::*;
 pub use fleet::*;
 pub use pod::*;
 

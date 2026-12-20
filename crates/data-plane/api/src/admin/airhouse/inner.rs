@@ -46,9 +46,10 @@ pub use stats::{AirhouseStats, stats};
 /// the console.
 mod monitor;
 pub use monitor::{
-    ActivityPage, MaintenancePage, OverviewPage, OverviewPart, PodsPage, TenantPage, TenantsPage,
+    ActivityPage, CancelError, CancelRequest, Cancelled, MaintenancePage, OverviewPage,
+    OverviewPart, PodsPage, TenantOwner, TenantPage, TenantsPage, cancel_statement,
     monitor_activity, monitor_maintenance, monitor_overview, monitor_pods, monitor_tenant,
-    monitor_tenants,
+    monitor_tenants, tenant_owner,
 };
 
 /// Ceiling on one fleet read. Large enough that no real deployment notices,
@@ -170,6 +171,71 @@ pub struct AirhouseFleet {
     /// presenting a partial fleet as a complete one, and the two causes need
     /// different words.
     pub truncated: FleetTruncation,
+    /// Tenants of deleted workspaces still waiting to be removed from Airhouse,
+    /// oldest first. A deleted workspace has no org, so only an unbounded grant
+    /// is shown the backlog: `None` for a bounded one, and when it could not be
+    /// read (then `removals_error` says why).
+    pub removals: Option<::airhouse::workspace_delete::RemovalBacklog>,
+    pub removals_error: Option<String>,
+}
+
+/// The names of the orgs `workspaces` belong to. Keyed to the workspaces
+/// actually returned, so the lookup does not scan past the page.
+async fn org_names(
+    db: &sea_orm::DatabaseConnection,
+    workspaces: &[entity::workspaces::Model],
+) -> Result<std::collections::HashMap<Uuid, String>, StatusCode> {
+    let org_ids: Vec<Uuid> = workspaces.iter().filter_map(|w| w.org_id).collect();
+    Ok(entity::prelude::Organizations::find()
+        .filter(entity::organizations::Column::Id.is_in(org_ids))
+        .all(db)
+        .await
+        .map_err(internal("list orgs"))?
+        .into_iter()
+        .map(|o| (o.id, o.name))
+        .collect())
+}
+
+impl AirhouseFleet {
+    /// The fleet with the removal backlog beside it, when `scope` may see it.
+    async fn with_backlog(
+        rows: Vec<AirhouseFleetRow>,
+        truncated: FleetTruncation,
+        db: &sea_orm::DatabaseConnection,
+        scope: Option<&[Uuid]>,
+    ) -> Self {
+        let (removals, removals_error) = removal_backlog(db, scope).await;
+        Self {
+            rows,
+            truncated,
+            removals,
+            removals_error,
+        }
+    }
+}
+
+/// The backlog, for a caller who may see it. `None` is not shown (a bounded
+/// grant), and an error is a read that failed: never an empty backlog.
+async fn removal_backlog(
+    db: &sea_orm::DatabaseConnection,
+    scope: Option<&[Uuid]>,
+) -> (
+    Option<::airhouse::workspace_delete::RemovalBacklog>,
+    Option<String>,
+) {
+    if scope.is_some() {
+        return (None, None);
+    }
+    match ::airhouse::workspace_delete::backlog(db).await {
+        Ok(backlog) => (Some(backlog), None),
+        Err(e) => {
+            error!("airhouse admin: read the tenant removal backlog: {e}");
+            (
+                None,
+                Some("Could not read the deletion backlog.".to_string()),
+            )
+        }
+    }
 }
 
 /// One workspace's row. Shared so the list and the post-provision read-back
@@ -329,17 +395,7 @@ pub async fn list_fleet(
     let workspaces: Vec<entity::workspaces::Model> =
         provisioned.into_iter().chain(unprovisioned).collect();
 
-    // Keyed to the workspaces actually returned, so the lookup does not scan
-    // past the page.
-    let org_ids: Vec<Uuid> = workspaces.iter().filter_map(|w| w.org_id).collect();
-    let orgs: HashMap<Uuid, String> = entity::prelude::Organizations::find()
-        .filter(entity::organizations::Column::Id.is_in(org_ids))
-        .all(&db)
-        .await
-        .map_err(internal("list orgs"))?
-        .into_iter()
-        .map(|o| (o.id, o.name))
-        .collect();
+    let orgs = org_names(&db, &workspaces).await?;
 
     let mut rows: Vec<AirhouseFleetRow> = workspaces
         .iter()
@@ -360,7 +416,9 @@ pub async fn list_fleet(
             .cmp(&(b.status == "none"))
             .then(a.workspace_name.cmp(&b.workspace_name))
     });
-    Ok(Json(AirhouseFleet { rows, truncated }))
+    Ok(Json(
+        AirhouseFleet::with_backlog(rows, truncated, &db, scope).await,
+    ))
 }
 
 /// Provision (or reconcile) one workspace's Airhouse tenant.
