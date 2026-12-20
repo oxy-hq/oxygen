@@ -215,6 +215,7 @@ mod env_schedules;
 mod env_webhooks;
 mod environment_scoped_keys;
 mod example_app_serving;
+mod function_access_gate;
 mod function_env_rotation;
 mod function_failure_alerts;
 mod function_read_plane_host;

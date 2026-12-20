@@ -17,7 +17,7 @@
 // list, so the scope lives in the WHERE — before the LIMIT, so a page is a
 // page of the right set.
 
-import type { OxyReach } from "../custom-app/function-context";
+import type { OxyPosition, OxyReach } from "../custom-app/function-context";
 
 /** What `ctx.user.reach` carries — one shape, declared once on the context type. */
 export type Reach = OxyReach;
@@ -110,4 +110,46 @@ export function adminOnly(what: string): Response {
     { error: `${what} needs app-admin standing`, code: "AdminOnly" },
     { status: 403 }
   );
+}
+
+/** The slice of `ctx.user` {@link holdsPosition} reads. */
+export interface PositionsUser {
+  /** Absent on a server older than the field: nobody holds a position there. */
+  positions?: OxyPosition[] | null;
+}
+
+/**
+ * Whether the caller holds the org position called `name` — "is this person a
+ * Shift lead" — read off `ctx.user.positions`, which the platform resolved on
+ * the server before the function ran.
+ *
+ * - `{ at: locationId }` asks "there": a position held at that place, or one
+ *   held across the org (`scope: "franchisor"`, which is held everywhere).
+ *   Without it, any holding of that name answers `true`.
+ * - Names are the org's data and can be renamed in Settings, so match the
+ *   name the org uses today, and keep the strings in one place in your app.
+ *   The comparison ignores case and surrounding spaces.
+ * - A fact about the caller, not a platform gate: it can only narrow what
+ *   `appRole` already lets through, and an absent or empty list is `false`
+ *   (an older server, a schedule, a device), never an error.
+ *
+ * ```ts
+ * if (!isAdmin(ctx) && !holdsPosition(ctx.user, "Shift lead", { at: storeId })) {
+ *   return adminOnly("closing the till");
+ * }
+ * ```
+ */
+export function holdsPosition(
+  user: PositionsUser,
+  name: string,
+  options: { at?: string } = {}
+): boolean {
+  const positions = user.positions;
+  if (!Array.isArray(positions)) return false;
+  const want = name.trim().toLowerCase();
+  return positions.some((p) => {
+    if (typeof p?.name !== "string" || p.name.trim().toLowerCase() !== want) return false;
+    if (options.at === undefined) return true;
+    return p.scope === "franchisor" || p.locationId === options.at;
+  });
 }

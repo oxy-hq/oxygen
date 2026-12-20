@@ -1328,12 +1328,17 @@ function buildProgram(): Command {
       .command("call <app> <function>")
       .description("POST .../fn/<function> (SSE) and print its result")
       .option("--app-env <environment>", "call it in this environment instead of production")
+      .option(
+        "--as <role>",
+        "try the call as a member (`--as member`): lowers ctx.user.appRole and the function's `access` gate; a dev-<handle> sandbox only"
+      )
       .option("--data <json|@file|->", 'the request body (default "{}")')
       .option("--timeout <seconds>", "client-side timeout", "60")
       .option("--json", "emit the result as JSON")
   ).action(async (app: string, fnName: string, opts: Record<string, unknown>) => {
     await runFnCall(createContext(globals(opts)), app, fnName, {
       appEnv: opts.appEnv as string | undefined,
+      as: opts.as as string | undefined,
       data: opts.data as string | undefined,
       json: Boolean(opts.json),
       timeoutSeconds: Number(opts.timeout)

@@ -1,6 +1,6 @@
 use oxy_custom_apps::auth::OrgTeamRef;
 use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
-use oxy_surface_core::operating_graph::reach::Reach;
+use oxy_surface_core::operating_graph::reach::{Position, Reach};
 use uuid::Uuid;
 
 use super::*;
@@ -23,7 +23,19 @@ fn facts() -> ViewerFacts {
             },
         ],
         reach: Reach::nowhere(),
+        positions: vec![shift_lead(1), shift_lead(2)],
         kind: CtxIdentityKind::User,
+    }
+}
+
+/// A "Shift lead" held at place `place`.
+fn shift_lead(place: u128) -> Position {
+    Position {
+        id: Uuid::from_u128(100),
+        name: "Shift lead".into(),
+        scope: "location".into(),
+        location_id: Some(Uuid::from_u128(place)),
+        org_wide: false,
     }
 }
 
@@ -50,6 +62,13 @@ fn the_same_facts_give_the_same_digest_whatever_the_team_order() {
 
 /// Every fact a run sees moves the digest: a role, team, reach, secret,
 /// display, credential or request change is another viewer (rule 2).
+#[test]
+fn the_same_positions_give_the_same_digest_whatever_the_order() {
+    let mut reordered = facts();
+    reordered.positions.reverse();
+    assert_eq!(facts().digest(&who()), reordered.digest(&who()));
+}
+
 #[test]
 fn every_fact_a_run_sees_moves_the_digest() {
     let base = facts().digest(&who());
@@ -79,6 +98,33 @@ fn every_fact_a_run_sees_moves_the_digest() {
             "reach",
             ViewerFacts {
                 reach: Reach::everywhere("member", vec![Uuid::from_u128(3)]),
+                ..facts()
+            },
+        ),
+        (
+            "positions",
+            ViewerFacts {
+                positions: Vec::new(),
+                ..facts()
+            },
+        ),
+        (
+            "a position's place",
+            ViewerFacts {
+                positions: vec![shift_lead(1), shift_lead(3)],
+                ..facts()
+            },
+        ),
+        (
+            "a position's name",
+            ViewerFacts {
+                positions: vec![
+                    Position {
+                        name: "Cashier".into(),
+                        ..shift_lead(1)
+                    },
+                    shift_lead(2),
+                ],
                 ..facts()
             },
         ),

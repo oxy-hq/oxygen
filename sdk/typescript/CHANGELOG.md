@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **`ctx.user.positions`.** The org positions the caller holds,
+  `[{ id, name, scope, locationId }]`, resolved by the same read as `reach` (no extra query
+  per request). `[]` for a device, a schedule, an event, a task, a webhook run and a caller
+  who holds none; an absent field (an older server) reads as `[]`. `holdsPosition(ctx.user,
+  name, { at? })` in `@oxy-hq/sdk/ops` tests it, and `createTestContext` takes `positions`.
+- **A function's `access`.** `"access": "admin"` on a function in `oxy-app.json` refuses
+  anyone who is not an app admin on the function's route with `403 FunctionAccessDenied`,
+  before the isolate starts. The one value; any other fails `oxyc validate` and publish, and
+  `access` beside `webhook` or `callable: true` is refused (a call from another app runs as
+  the person behind it). **Rolling out in two server releases:** the first enforces a
+  stored `access` and still refuses it at publish (`function_access_not_accepted_yet`), so
+  no older server can serve the build ungated; the next accepts it. Until publish takes
+  it, keep the `ctx.user.appRole` check in the function. Schedules and other queued runs pass (they run as
+  the org owner or the system). The JSON schema carries the field.
+- **Try a call as a member.** On a `dev-<handle>` sandbox, the `x-oxy-fn-as-role: member`
+  header (`oxyc fn call … --app-env dev-<handle> --as member`) lowers that call's
+  `ctx.user.appRole` and `access` gate to `member`. It only lowers, is refused (`403
+  AsRoleNotAllowed`) on production and staging, and a value other than `member` is `400
+  AsRoleInvalid`.
+
 ## [2.39.0] - 2026-12-19
 
 Everything since 2.38.0 on main: app function tasks (`ctx.tasks.enqueue`, `ctx.task`;

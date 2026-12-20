@@ -276,7 +276,8 @@ const DEFAULT_USER: OxyFunctionUser = {
   orgRole: "member",
   teams: [],
   kind: "user",
-  reach: { everywhere: true, via: "org-member", locations: [] }
+  reach: { everywhere: true, via: "org-member", locations: [] },
+  positions: []
 };
 
 /**

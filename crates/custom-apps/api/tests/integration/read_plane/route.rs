@@ -138,6 +138,7 @@ async fn key_of(t: &Tenant, live: &FnCall) -> FnCacheKey {
             method: "POST",
             content_type: Some("application/json"),
         },
+        false,
     )
     .await;
     let build = header(live, "x-oxy-live-build").expect("every answer names its build");

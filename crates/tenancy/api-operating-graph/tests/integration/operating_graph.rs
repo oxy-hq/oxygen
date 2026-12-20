@@ -497,6 +497,71 @@ async fn reach_follows_the_assignments_and_the_standing() {
     );
 }
 
+/// `ctx.user.positions` comes from the read reach is decided from: the
+/// positions a person holds, named as the org names them, name-sorted, this
+/// org's only. A rename is read on the next call (it is the org's data), and
+/// someone assigned nowhere holds none.
+#[tokio::test]
+async fn positions_held_names_what_the_caller_holds_in_this_org_only() {
+    use oxy_surface_core::operating_graph::reach::{held_by, positions_held};
+    let (db, _url) = fresh_db(Schema::Central).await;
+    let fx = seed(&db).await;
+    let boss = member(&db, fx.org, "Boss").await;
+    let nobody = member(&db, fx.org, "Nobody").await;
+    assert!(
+        positions_held(&db, fx.org, nobody)
+            .await
+            .expect("read")
+            .is_empty()
+    );
+
+    assignments::assign(&db, fx.org, boss, &at(fx.shift_lead, Some(fx.store)))
+        .await
+        .expect("rostered");
+    assignments::assign(&db, fx.org, boss, &at(fx.area_manager, None))
+        .await
+        .expect("org-wide");
+    let held = positions_held(&db, fx.org, boss).await.expect("read");
+    let names: Vec<_> = held.iter().map(|p| p.name.as_str()).collect();
+    assert_eq!(names, ["Area Manager", "Shift Lead"], "name-sorted");
+    let area = &held[0];
+    assert_eq!(
+        (area.scope.as_str(), area.location_id),
+        ("franchisor", None)
+    );
+    assert_eq!(area.id, fx.area_manager);
+    let lead = &held[1];
+    assert_eq!(lead.scope, "location");
+    assert_eq!(lead.location_id, Some(fx.store));
+    // Someone else's assignments are not theirs.
+    assert!(
+        positions_held(&db, fx.org, nobody)
+            .await
+            .expect("read")
+            .is_empty()
+    );
+    // The same read decides reach: `held_by` is these positions, as the rule
+    // wants them.
+    assert_eq!(
+        held_by(&db, fx.org, boss).await.expect("read"),
+        held.iter().map(|p| p.held()).collect::<Vec<_>>()
+    );
+
+    // Another org's roster is not this org's positions.
+    assert!(
+        positions_held(&db, fx.other_org, boss)
+            .await
+            .expect("read")
+            .is_empty()
+    );
+    // A rename is the org's data and is read as it stands.
+    positions::rename_role(&db, fx.org, fx.shift_lead, "Duty Lead")
+        .await
+        .expect("renamed");
+    let renamed = positions_held(&db, fx.org, boss).await.expect("read");
+    assert_eq!(renamed[1].name, "Duty Lead");
+}
+
 #[tokio::test]
 async fn a_bound_view_resolves_keys_to_places_and_scopes_a_query_to_reach() {
     use oxy_surface_core::operating_graph::binding::{

@@ -22,6 +22,7 @@
 // Nothing past ES2020.
 
 import { checkFunctionSchemas } from "./function-schema";
+import { accessRule } from "./manifest-access-rule";
 import { readPlaneRule } from "./manifest-read-plane-rule";
 import {
   CALLS_MAX_PAIRS,
@@ -122,6 +123,7 @@ export function validateOxyAppManifest(raw: unknown): ManifestIssue[] {
 
   issues.push(
     ...surfaceRule(raw),
+    ...accessRule(raw),
     ...eventsRule(raw),
     ...callsRule(raw),
     ...oltpChangesRule(raw),

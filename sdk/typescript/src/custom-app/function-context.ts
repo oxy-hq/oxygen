@@ -20,12 +20,14 @@
 
 import type { OxyEmailApi } from "./email-api";
 import type { OxyFunctionDevice } from "./function-device";
+import type { OxyPosition } from "./function-position";
 import type { OxyMathApi } from "./math-api";
 import type { OxyFunctionTaskMembers } from "./tasks-api";
 
 export type { EmailAttachment, EmailSendInput, EmailSendResult, OxyEmailApi } from "./email-api";
 
 export type { OxyFunctionDevice } from "./function-device";
+export type { OxyPosition } from "./function-position";
 export type { OxyMathApi } from "./math-api";
 
 // ── Request ──────────────────────────────────────────────────────────────────
@@ -209,6 +211,13 @@ export interface OxyFunctionUser {
    * needs to, never widen it. A lookup failure lands on nowhere.
    */
   reach: OxyReach;
+  /**
+   * The org positions the caller holds, name-sorted, from the same read as
+   * {@link reach}; `[]` for none, a system run and a device. Optional: a
+   * server older than the field omits it. Test it with `holdsPosition`
+   * (`@oxy-hq/sdk/ops`). See {@link OxyPosition}.
+   */
+  positions?: OxyPosition[];
 }
 
 /** `ctx.user.reach` — see {@link OxyFunctionUser.reach}. */

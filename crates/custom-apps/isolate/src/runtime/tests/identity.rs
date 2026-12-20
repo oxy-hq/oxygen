@@ -22,6 +22,12 @@ fn full_identity() -> CtxUser {
             via: Some("app-admin"),
             locations: Vec::new(),
         },
+        positions: vec![CtxPosition {
+            id: "66666666-6666-6666-6666-666666666666".into(),
+            name: "Shift lead".into(),
+            scope: "location".into(),
+            location_id: Some("55555555-5555-5555-5555-555555555555".into()),
+        }],
     }
 }
 
@@ -67,6 +73,7 @@ fn a_frontline_user_serializes_email_as_null_not_absent_and_not_empty() {
             via: None,
             locations: Vec::new(),
         },
+        positions: Vec::new(),
     })
     .unwrap();
     assert_eq!(
@@ -126,6 +133,7 @@ fn a_device_identity_is_a_device_and_never_a_person_or_an_admin() {
                 0x55555555_5555_5555_5555_555555555555,
             )],
         },
+        positions: Vec::new(),
     })
     .unwrap();
     assert_eq!(
@@ -146,9 +154,43 @@ fn a_device_identity_is_a_device_and_never_a_person_or_an_admin() {
                 "everywhere": false,
                 "via": null,
                 "locations": ["55555555-5555-5555-5555-555555555555"]
-            }
+            },
+            "positions": []
         })
     );
+}
+
+/// `ctx.user.positions`: always present, `locationId` a string for a position
+/// held at a place and `null` for one held across the org, and a system run's
+/// is the empty list (not absent), so `ctx.user.positions.some(..)` never
+/// throws.
+#[test]
+fn positions_are_always_present_with_the_documented_keys() {
+    let json = serde_json::to_value(full_identity()).unwrap();
+    assert_eq!(
+        json["positions"],
+        serde_json::json!([{
+            "id": "66666666-6666-6666-6666-666666666666",
+            "name": "Shift lead",
+            "scope": "location",
+            "locationId": "55555555-5555-5555-5555-555555555555"
+        }])
+    );
+    let org_wide = serde_json::to_value(CtxPosition {
+        id: "77777777-7777-7777-7777-777777777777".into(),
+        name: "Area Manager".into(),
+        scope: "franchisor".into(),
+        location_id: None,
+    })
+    .unwrap();
+    assert_eq!(org_wide["locationId"], serde_json::Value::Null);
+    let system = serde_json::to_value(CtxUser {
+        kind: CtxIdentityKind::System,
+        positions: Vec::new(),
+        ..full_identity()
+    })
+    .unwrap();
+    assert_eq!(system["positions"], serde_json::json!([]));
 }
 
 /// Every non-device identity leaves `device` out, so `ctx.user.device` is
@@ -173,6 +215,8 @@ async fn isolate_sees_camel_case_identity_and_the_legacy_org_id_alias() {
                 orgRole: ctx.user.orgRole,
                 team: ctx.user.teams[0].name,
                 kind: ctx.user.kind,
+                position: ctx.user.positions[0].name,
+                placed: ctx.user.positions[0].locationId,
             });
         "#,
         InvocationCtx {
@@ -192,6 +236,8 @@ async fn isolate_sees_camel_case_identity_and_the_legacy_org_id_alias() {
 
     let body = result.expect("function must resolve").body;
     let parsed: serde_json::Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(parsed["position"], "Shift lead");
+    assert_eq!(parsed["placed"], "55555555-5555-5555-5555-555555555555");
     assert_eq!(parsed["orgId"], "22222222-2222-2222-2222-222222222222");
     assert_eq!(
         parsed["legacy"], parsed["orgId"],

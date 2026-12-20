@@ -215,7 +215,8 @@ async fn a_device_runs_an_opted_in_function_and_is_told_it_is_a_device() {
             "teams": [],
             "kind": "device",
             "device": { "id": d, "locationId": l, "orgId": o, "name": "Front till" },
-            "reach": { "everywhere": false, "via": null, "locations": [l] }
+            "reach": { "everywhere": false, "via": null, "locations": [l] },
+            "positions": []
         }),
         "stream: {}",
         call.raw

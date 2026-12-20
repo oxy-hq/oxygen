@@ -1,6 +1,6 @@
 //! Who is asking, as a function run sees them: `ctx.env` and the identity
 //! facts `ctx.user` carries beside the request's own (`app_role`,
-//! `org_role`, `teams`, `reach`). Resolved once per run, and for a query-mode
+//! `org_role`, `teams`, `reach`, `positions`). Resolved once per run, and for a query-mode
 //! call before its lookup, so the run that follows a miss reuses them rather
 //! than reading them again (H4).
 //!
@@ -30,7 +30,7 @@ use std::time::Instant;
 
 use oxy_custom_apps::auth::OrgTeamRef;
 use oxy_custom_apps_runtime::function_ctx::CtxIdentityKind;
-use oxy_surface_core::operating_graph::reach::{Caller, Reach, reach_of};
+use oxy_surface_core::operating_graph::reach::{Caller, Position, Reach, positions_held, reach_of};
 use sea_orm::DatabaseConnection;
 use sha2::{Digest, Sha256};
 use tracing::error;
@@ -40,7 +40,7 @@ use super::super::env_cache::{self, ResolvedEnv};
 use oxy_custom_apps_runtime::env_policy::EnvPolicy;
 
 /// What a digest starts with: a new encoding gets a new version.
-const DIGEST_DOMAIN: &[u8] = b"oxy-fn-read-plane-viewer:v2\0";
+const DIGEST_DOMAIN: &[u8] = b"oxy-fn-read-plane-viewer:v3\0";
 
 /// What the facts are resolved for.
 pub struct Asking<'a> {
@@ -61,6 +61,9 @@ pub struct Asking<'a> {
     /// The device's location, for a [`CtxIdentityKind::Device`] run: its
     /// whole reach. `None` for everyone else, and for a device placed nowhere.
     pub device_location: Option<Uuid>,
+    /// The request asked to be tried as a member (`x-oxy-fn-as-role`, honoured
+    /// on a dev sandbox only): `app_role` is lowered, and `reach` follows it.
+    pub as_member: bool,
 }
 
 /// `ctx.env` and the identity facts of one run. Not `Debug`: `env` holds
@@ -72,6 +75,10 @@ pub struct ViewerFacts {
     pub org_role: Option<String>,
     pub teams: Vec<OrgTeamRef>,
     pub reach: Reach,
+    /// The positions the caller holds (`ctx.user.positions`), from the read
+    /// that decided `reach`. Empty for the system, a device, and a lookup that
+    /// failed — it never claims a position it did not read.
+    pub positions: Vec<Position>,
     /// Whose facts these are ([`Asking::kind`]).
     pub kind: CtxIdentityKind,
 }
@@ -103,6 +110,55 @@ pub struct Sent<'a> {
     pub content_type: Option<&'a str>,
 }
 
+/// The caller's app role, as `ctx.user.appRole` carries it and as a function's
+/// `access` gate reads it: one resolution, so the two cannot disagree.
+///
+/// Asked for the environment the run was admitted to: a sandbox agent token
+/// is the app's admin on a sandbox it created, and nowhere else. For every
+/// other caller this is `resolve_app_role`, unchanged. A device holds no role
+/// in the app and is not asked for one: its caller has no standing, and the
+/// answer must not depend on that staying true.
+///
+/// `as_member` is `x-oxy-fn-as-role: member` on a sandbox ([`super::as_role`]):
+/// it lowers an admin to a member and changes nothing else, so it can never
+/// give a role the caller did not resolve to (`None` stays `None`).
+pub(in crate::custom_apps_functions) async fn app_role_of(
+    db: &DatabaseConnection,
+    caller: &oxy_authz::Caller,
+    app: &entity::apps::Model,
+    environment: &oxy_surface_core::custom_app_environment::AppEnvironment,
+    ask: RoleAsk,
+) -> Result<Option<&'static str>, sea_orm::DbErr> {
+    let role = match ask.kind {
+        CtxIdentityKind::User | CtxIdentityKind::System => {
+            oxy_custom_apps::agent::resolve_app_role_in(db, caller, app, environment).await?
+        }
+        CtxIdentityKind::Device => None,
+    };
+    Ok(lowered(role, ask.as_member))
+}
+
+/// Who is asking for a role, and whether the call asked to be a member.
+#[derive(Clone, Copy)]
+pub(in crate::custom_apps_functions) struct RoleAsk {
+    pub kind: CtxIdentityKind,
+    pub as_member: bool,
+}
+
+/// `role`, lowered to a member when asked: the one place a role is made
+/// smaller. An admin becomes a member; a member and no role stay as they are.
+pub(in crate::custom_apps_functions) fn lowered(
+    role: Option<&'static str>,
+    as_member: bool,
+) -> Option<&'static str> {
+    match (role, as_member) {
+        (Some(role), true) if role == oxy_custom_apps::function_access::ADMIN => {
+            Some(entity::app_members::ROLE_MEMBER)
+        }
+        (role, _) => role,
+    }
+}
+
 /// Resolve every fact at once; a lookup that fails is logged and yields the
 /// fact's closed value.
 pub async fn resolve(asking: Asking<'_>) -> ViewerFacts {
@@ -110,27 +166,16 @@ pub async fn resolve(asking: Asking<'_>) -> ViewerFacts {
     let human = a.kind == CtxIdentityKind::User;
     let (env, app_role, org_standing, held) = tokio::join!(
         env_cache::resolve(a.db, a.app.project_id, a.app.id, a.policy),
-        async {
-            match a.kind {
-                // Asked for the environment the run was admitted to: a sandbox
-                // agent token is the app's admin on a sandbox it created, and
-                // nowhere else. For every other caller this is
-                // `resolve_app_role`, unchanged.
-                CtxIdentityKind::User | CtxIdentityKind::System => {
-                    oxy_custom_apps::agent::resolve_app_role_in(
-                        a.db,
-                        a.caller,
-                        a.app,
-                        a.policy.environment(),
-                    )
-                    .await
-                }
-                // A device holds no role in the app, and is not asked for one:
-                // its caller has no standing, and the answer must not depend
-                // on that staying true.
-                CtxIdentityKind::Device => Ok(None),
-            }
-        },
+        app_role_of(
+            a.db,
+            a.caller,
+            a.app,
+            a.policy.environment(),
+            RoleAsk {
+                kind: a.kind,
+                as_member: a.as_member,
+            },
+        ),
         async {
             if human {
                 // One membership read covers both the role and the teams gate.
@@ -140,10 +185,11 @@ pub async fn resolve(asking: Asking<'_>) -> ViewerFacts {
             }
         },
         async {
-            // The caller's positions, what reach is decided from. A schedule
+            // The caller's positions: what reach is decided from, and what
+            // `ctx.user.positions` names. One read serves both. A schedule
             // has none to read: it reaches everywhere as the system.
             if human {
-                oxy_surface_core::operating_graph::reach::held_by(a.db, a.org_id, a.user_id).await
+                positions_held(a.db, a.org_id, a.user_id).await
             } else {
                 Ok(Vec::new())
             }
@@ -162,28 +208,35 @@ pub async fn resolve(asking: Asking<'_>) -> ViewerFacts {
     });
     // Reach: the rule over the facts above. Fail-closed like its siblings: a
     // positions read that errored yields nowhere, never everywhere.
-    let reach = match a.kind {
+    let (reach, positions) = match a.kind {
         CtxIdentityKind::User | CtxIdentityKind::System => {
             let caller = Caller {
                 system: a.kind == CtxIdentityKind::System,
                 app_admin: app_role.as_deref() == Some("admin"),
                 member: org_role.is_some(),
             };
-            held.map_or_else(
-                |e| {
+            match held {
+                Ok(positions) => {
+                    let held: Vec<_> = positions.iter().map(Position::held).collect();
+                    (reach_of(caller, &held), positions)
+                }
+                Err(e) => {
                     error!("reach lookup failed for app {app_id}: {e}");
-                    Reach::nowhere()
-                },
-                |held| reach_of(caller, &held),
-            )
+                    (Reach::nowhere(), Vec::new())
+                }
+            }
         }
         // A device reaches where it stands, and nowhere when it stands
         // nowhere — never the system's everywhere.
-        CtxIdentityKind::Device => Reach {
-            everywhere: false,
-            via: None,
-            locations: a.device_location.into_iter().collect(),
-        },
+        // It holds no position either: it stands somewhere, it is not rostered.
+        CtxIdentityKind::Device => (
+            Reach {
+                everywhere: false,
+                via: None,
+                locations: a.device_location.into_iter().collect(),
+            },
+            Vec::new(),
+        ),
     };
     ViewerFacts {
         env,
@@ -191,6 +244,7 @@ pub async fn resolve(asking: Asking<'_>) -> ViewerFacts {
         org_role: org_role.map(str::to_string),
         teams,
         reach,
+        positions,
         kind: a.kind,
     }
 }
@@ -202,6 +256,7 @@ pub async fn of_route_caller(
     outcome: &oxy_custom_apps::authenticate::AuthOutcome,
     policy: &EnvPolicy,
     sent: Sent<'_>,
+    as_member: bool,
 ) -> (ViewerFacts, [u8; 32]) {
     let started = Instant::now();
     let facts = resolve(Asking {
@@ -217,6 +272,7 @@ pub async fn of_route_caller(
             CtxIdentityKind::User
         },
         device_location: outcome.device.as_ref().and_then(|d| d.location_id),
+        as_member,
     })
     .await;
     let digest = facts.digest(&Who {
@@ -273,11 +329,27 @@ impl ViewerFacts {
         for location in &self.reach.locations {
             field(&mut d, location.as_bytes());
         }
+        self.digest_positions(&mut d);
         // The workspace role: a read-only function declares no write
         // destination, so its run never resolves one (`should_resolve_role`).
         optional(&mut d, None);
         self.digest_env(&mut d);
         d.finalize().into()
+    }
+
+    /// The positions a function can read off `ctx.user`: one result is never
+    /// shared by callers who hold different ones. Sorted, so the same set
+    /// digests the same whatever order it was resolved in.
+    fn digest_positions(&self, d: &mut Sha256) {
+        let mut positions: Vec<&Position> = self.positions.iter().collect();
+        positions.sort_by_key(|p| (p.id, p.location_id));
+        count(d, positions.len());
+        for p in positions {
+            field(d, p.id.as_bytes());
+            field(d, p.name.as_bytes());
+            field(d, p.scope.as_bytes());
+            optional(d, p.location_id.map(|l| l.to_string()).as_deref());
+        }
     }
 
     fn digest_env(&self, d: &mut Sha256) {
@@ -307,6 +379,7 @@ impl<'a> Asking<'a> {
             org_id: args.org_id,
             kind: args.identity_kind,
             device_location: args.device_location,
+            as_member: args.as_member,
         }
     }
 }

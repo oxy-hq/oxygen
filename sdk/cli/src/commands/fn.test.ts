@@ -254,6 +254,50 @@ describe("runFnCall", () => {
     expect(prodCall?.headers["x-oxy-app-env"]).toBeUndefined();
   });
 
+  it("--as member sends x-oxy-fn-as-role on a sandbox, and nowhere else", async () => {
+    stubFetch(
+      {
+        "POST /customer-apps/acme/store/fn/submit-order": () => ({
+          status: 200,
+          body: sse(["done", { status: 200 }])
+        })
+      },
+      calls
+    );
+    const base = { json: true, timeoutSeconds: 5 };
+    await runFnCall(fakeContext({ bearer: "tok" }), "acme/store", "submit-order", {
+      ...base,
+      appEnv: "dev-a1",
+      as: "member"
+    });
+    expect(calls.find((c) => c.url.includes("/fn/"))?.headers["x-oxy-fn-as-role"]).toBe("member");
+
+    // Production, staging and no environment are refused before any request;
+    // so is any value but `member` (the flag never raises).
+    calls = [];
+    for (const opts of [
+      { as: "member" },
+      { as: "member", appEnv: "production" },
+      { as: "member", appEnv: "staging" },
+      { as: "admin", appEnv: "dev-a1" }
+    ]) {
+      await expect(
+        runFnCall(fakeContext({ bearer: "tok" }), "acme/store", "submit-order", {
+          ...base,
+          ...opts
+        })
+      ).rejects.toMatchObject({ code: ExitCode.USAGE });
+    }
+    expect(calls).toEqual([]);
+
+    // Without the flag the header is never sent.
+    await runFnCall(fakeContext({ bearer: "tok" }), "acme/store", "submit-order", {
+      ...base,
+      appEnv: "dev-a1"
+    });
+    expect(calls.find((c) => c.url.includes("/fn/"))?.headers["x-oxy-fn-as-role"]).toBeUndefined();
+  });
+
   it("a UUID <app> resolves org/app through GET /api/customer-apps/{id} first", async () => {
     stubFetch(
       {

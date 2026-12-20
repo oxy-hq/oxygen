@@ -235,3 +235,44 @@ async fn a_republish_missing_one_artifact_is_refused_and_leaves_the_live_app_alo
         "refused publish stored bytes"
     );
 }
+
+/// A function's `access` is checked at publish, before anything is stored. In
+/// the release that first enforces it publish accepts no `access` at all
+/// (`function_access::PUBLISH_ACCEPTS`): an older server would serve the build
+/// ungated. A function without it publishes as before.
+#[tokio::test]
+async fn a_function_access_the_platform_would_not_enforce_is_refused_at_publish() {
+    let db = test_db().await;
+    let t = seed_tenant(&db).await;
+    let bundle_with = |function: &str| {
+        let manifest = format!(
+            r#"{{ "schemaVersion": 2, "slug": "fn-app", "functions": {{ "roster": {function} }} }}"#
+        );
+        tar_gz(&[
+            ("index.html", INDEX_HTML),
+            ("oxy-app.json", manifest.as_bytes()),
+            ("functions/roster.js", FUNCTION_JS),
+        ])
+    };
+
+    for (n, function) in [
+        r#"{ "route": true, "access": "member" }"#,
+        r#"{ "route": true, "access": true }"#,
+        r#"{ "access": "admin", "webhook": { "secretVar": "K", "signatureHeader": "x-sig" } }"#,
+        r#"{ "route": true, "access": "admin" }"#,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let err = publish(input(&t, &format!("bad-{n}"), bundle_with(function)))
+            .await
+            .expect_err(function);
+        assert!(
+            matches!(err, PublishError::Invalid(_)),
+            "{function}: {err:?}"
+        );
+    }
+    publish(input(&t, "good", bundle_with(r#"{ "route": true }"#)))
+        .await
+        .expect("a function without access publishes");
+}

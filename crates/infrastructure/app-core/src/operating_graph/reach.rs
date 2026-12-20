@@ -101,14 +101,61 @@ pub fn reach_of(caller: Caller, held: &[Held]) -> Reach {
     Reach::nowhere()
 }
 
-/// The caller's positions in this org, as the decision wants them. One
-/// bounded read; the join to `org_roles` is what says whether a position is
-/// org-wide, and a position whose role row is gone counts as nothing.
+/// One position a caller holds, as `ctx.user.positions` carries it: the
+/// org's own name for it (`org_roles`), whether it is held at one place or
+/// across the org, and where. The read that decides reach hands these out
+/// beside it, so the two cannot disagree about what the caller holds.
+///
+/// A *fact*, like [`Reach::locations`]: it names a position and decides
+/// nothing. Position names are the org's data and can be renamed, which is
+/// why the platform never gates on one (a function's `access` in
+/// `oxy-app.json` is `"admin"` or nothing); an app reads them from
+/// `ctx.user.positions` in its own code.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Position {
+    /// `org_roles.id`.
+    pub id: Uuid,
+    pub name: String,
+    /// `location` (held at one place) or `franchisor` (held across the org).
+    pub scope: String,
+    /// Where it is held; `None` for an org-wide position.
+    #[serde(rename = "locationId")]
+    pub location_id: Option<Uuid>,
+    /// Whether the role is held across the org: the rule's input, which
+    /// `scope` says in words. Not on the wire.
+    #[serde(skip)]
+    pub org_wide: bool,
+}
+
+impl Position {
+    /// The rule's view of this position.
+    pub fn held(&self) -> Held {
+        Held {
+            location_id: self.location_id,
+            org_wide: self.org_wide,
+        }
+    }
+}
+
+/// The caller's positions in this org, as the decision wants them.
 pub async fn held_by(
     db: &DatabaseConnection,
     org_id: Uuid,
     user_id: Uuid,
 ) -> Result<Vec<Held>, DbErr> {
+    let positions = positions_held(db, org_id, user_id).await?;
+    Ok(positions.iter().map(Position::held).collect())
+}
+
+/// The caller's positions in this org, name-sorted (then by place). One
+/// bounded read of two tables, however many positions they hold; the join to
+/// `org_roles` is what says whether a position is org-wide, and a position
+/// whose role row is gone counts as nothing.
+pub async fn positions_held(
+    db: &DatabaseConnection,
+    org_id: Uuid,
+    user_id: Uuid,
+) -> Result<Vec<Position>, DbErr> {
     let rows = org_role_members::Entity::find()
         .filter(org_role_members::Column::OrgId.eq(org_id))
         .filter(org_role_members::Column::UserId.eq(user_id))
@@ -123,16 +170,21 @@ pub async fn held_by(
         .filter(org_roles::Column::Id.is_in(role_ids))
         .all(db)
         .await?;
-    Ok(rows
+    let mut held: Vec<Position> = rows
         .into_iter()
         .filter_map(|r| {
             let role = roles.iter().find(|x| x.id == r.role_id)?;
-            Some(Held {
+            Some(Position {
+                id: role.id,
+                name: role.name.clone(),
+                scope: role.scope.clone(),
                 location_id: r.location_id,
                 org_wide: !role.is_location_scoped(),
             })
         })
-        .collect())
+        .collect();
+    held.sort_by_key(|p| (p.name.clone(), p.location_id, p.id));
+    Ok(held)
 }
 
 /// Reach for a real caller: the positions read, then the rule.
@@ -229,6 +281,39 @@ mod tests {
         );
         assert_eq!(reach_of(WORKER, &[]), Reach::nowhere());
         assert!(!Reach::nowhere().reaches(Uuid::from_u128(1)));
+    }
+
+    #[test]
+    fn a_position_serialises_as_the_sdk_reads_it_and_feeds_the_rule() {
+        let lead = Position {
+            id: Uuid::from_u128(5),
+            name: "Shift lead".into(),
+            scope: "location".into(),
+            location_id: Some(Uuid::from_u128(1)),
+            org_wide: false,
+        };
+        let json = serde_json::to_value(&lead).unwrap();
+        assert_eq!(
+            json,
+            serde_json::json!({
+                "id": Uuid::from_u128(5).to_string(),
+                "name": "Shift lead",
+                "scope": "location",
+                "locationId": Uuid::from_u128(1).to_string(),
+            })
+        );
+        assert_eq!(lead.held(), at(1));
+        let area = Position {
+            scope: "franchisor".into(),
+            location_id: None,
+            org_wide: true,
+            ..lead
+        };
+        assert_eq!(
+            serde_json::to_value(&area).unwrap()["locationId"],
+            serde_json::Value::Null
+        );
+        assert_eq!(area.held(), ORG_WIDE);
     }
 
     #[test]

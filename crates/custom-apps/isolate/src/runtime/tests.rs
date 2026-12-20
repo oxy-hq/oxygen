@@ -23,7 +23,7 @@ mod tasks;
 use super::ops::reply_json;
 use super::*;
 use oxy_custom_apps_runtime::function_ctx::{
-    CtxCaller, CtxIdentityKind, CtxTeam, CtxUser, FnRequest, InvocationCtx, ReadFlags,
+    CtxCaller, CtxIdentityKind, CtxPosition, CtxTeam, CtxUser, FnRequest, InvocationCtx, ReadFlags,
 };
 use oxy_custom_apps_runtime::host_error::HostError;
 use oxy_custom_apps_runtime::isolate_heap::{HEAP_LIMIT_MB_ENV, heap_limit_bytes};
@@ -418,6 +418,7 @@ pub(super) fn test_ctx() -> InvocationCtx {
                 via: None,
                 locations: Vec::new(),
             },
+            positions: Vec::new(),
         },
         env: Default::default(),
         airhouse_schema: None,

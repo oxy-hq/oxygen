@@ -162,6 +162,12 @@ pub(crate) async fn run_call(
     let admitted = pipeline::admit(db, app, environment, function, door)
         .await
         .map_err(|e| failure_of(e, app, function))?;
+    // The callee runs as the chain's person, so its route gate is asked here too.
+    if let Some(why) =
+        super::access_gate::person_run_refusal(&admitted, call.person.is_some(), function)
+    {
+        return Err(CallFailure::of(CallErrorKind::Refused, why));
+    }
     let own = super::resolve_timeout(&admitted.manifest);
     call.budget = callee_budget(call.asked, own, call.remaining).ok_or_else(|| {
         CallFailure::of(

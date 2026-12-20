@@ -5,8 +5,8 @@
 //! field for field.
 
 use oxy_custom_apps_data::event_store::deliveries::DeliveryInfo;
-use oxy_custom_apps_runtime::function_ctx::{CtxDelivery, CtxReach};
-use oxy_surface_core::operating_graph::reach::Reach;
+use oxy_custom_apps_runtime::function_ctx::{CtxDelivery, CtxPosition, CtxReach};
+use oxy_surface_core::operating_graph::reach::{Position, Reach};
 
 /// `ctx.user.reach` from the operating graph's [`Reach`].
 pub(crate) fn ctx_reach(reach: Reach) -> CtxReach {
@@ -20,6 +20,19 @@ pub(crate) fn ctx_reach(reach: Reach) -> CtxReach {
         via,
         locations,
     }
+}
+
+/// `ctx.user.positions` from the operating graph's [`Position`]s.
+pub(crate) fn ctx_positions(positions: Vec<Position>) -> Vec<CtxPosition> {
+    positions
+        .into_iter()
+        .map(|p| CtxPosition {
+            id: p.id.to_string(),
+            name: p.name,
+            scope: p.scope,
+            location_id: p.location_id.map(|l| l.to_string()),
+        })
+        .collect()
 }
 
 /// `ctx.delivery` from the event store's [`DeliveryInfo`].
@@ -56,6 +69,35 @@ mod tests {
             let want = serde_json::to_string(&reach).unwrap();
             assert_eq!(serde_json::to_string(&ctx_reach(reach)).unwrap(), want);
         }
+    }
+
+    /// The isolate sees the positions as the operating graph serializes them.
+    #[test]
+    fn ctx_positions_serialize_as_positions() {
+        let positions = vec![
+            Position {
+                id: Uuid::from_u128(1),
+                name: "Shift lead".into(),
+                scope: "location".into(),
+                location_id: Some(Uuid::from_u128(7)),
+                org_wide: false,
+            },
+            Position {
+                id: Uuid::from_u128(2),
+                name: "Area Manager".into(),
+                scope: "franchisor".into(),
+                location_id: None,
+                org_wide: true,
+            },
+        ];
+        let want = serde_json::to_value(&positions).unwrap();
+        assert_eq!(
+            serde_json::to_value(ctx_positions(positions)).unwrap(),
+            want
+        );
+        assert_eq!(want[0]["locationId"], Uuid::from_u128(7).to_string());
+        assert_eq!(want[1]["locationId"], serde_json::Value::Null);
+        assert!(want[0].get("org_wide").is_none());
     }
 
     /// The isolate sees exactly what it saw when the ctx held a `DeliveryInfo`.

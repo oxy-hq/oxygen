@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   adminOnly,
+  holdsPosition,
   isAdmin,
   predicate,
   type Reach,
@@ -119,5 +120,41 @@ describe("isAdmin / adminOnly", () => {
       error: "editing the roster needs app-admin standing",
       code: "AdminOnly"
     });
+  });
+});
+
+describe("holdsPosition", () => {
+  const lead = (locationId: string) => ({
+    id: "role-lead",
+    name: "Shift lead",
+    scope: "location" as const,
+    locationId
+  });
+  const area = {
+    id: "role-area",
+    name: "Area Manager",
+    scope: "franchisor" as const,
+    locationId: null
+  };
+
+  it("answers by the org's own name, ignoring case and padding", () => {
+    const user = { positions: [lead("clovis")] };
+    expect(holdsPosition(user, "Shift lead")).toBe(true);
+    expect(holdsPosition(user, "  shift LEAD ")).toBe(true);
+    expect(holdsPosition(user, "Cashier")).toBe(false);
+  });
+
+  it("`at` asks there: the place itself, or a position held across the org", () => {
+    const user = { positions: [lead("clovis"), area] };
+    expect(holdsPosition(user, "Shift lead", { at: "clovis" })).toBe(true);
+    expect(holdsPosition(user, "Shift lead", { at: "fresno" })).toBe(false);
+    // Held across the org, so held at every place.
+    expect(holdsPosition(user, "Area Manager", { at: "fresno" })).toBe(true);
+  });
+
+  it("is false, never a throw, where there is no list to read", () => {
+    expect(holdsPosition({}, "Shift lead")).toBe(false);
+    expect(holdsPosition({ positions: null }, "Shift lead")).toBe(false);
+    expect(holdsPosition({ positions: [] }, "Shift lead", { at: "clovis" })).toBe(false);
   });
 });

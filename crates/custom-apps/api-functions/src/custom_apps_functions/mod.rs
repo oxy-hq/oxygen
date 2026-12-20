@@ -16,10 +16,14 @@
 //! call is an invocation only — no durable run, not in the coordinator. A job
 //! runs the SAME isolate, wrapped in the queue/monitoring/trigger machinery.
 
+/// A function's `access` at the route door: refused before anything runs.
+mod access_gate;
 /// A sandbox agent token at the function gate: its entrance, and its id.
 mod agent_gate;
 /// Whether a person may open an app, as `ctx.apps.call` and a send's delivery ask it.
 pub(crate) mod app_call_access;
+/// `x-oxy-fn-as-role: member`: a dev sandbox's way to try a function as a member.
+mod as_role;
 /// `x-oxy-live-build` on every `/fn` answer, and `409 ClientBuildStale` for a
 /// stale page's call to a function the live build lacks.
 mod build_handshake;
@@ -689,6 +693,9 @@ struct RouteCall<'a> {
     request_hash: i64,
     cache_ttl: Option<Duration>,
     body: &'a axum::body::Bytes,
+    /// The sandbox call asked to be tried as a member (`as_role`): the run's
+    /// `appRole` is lowered, and nothing it answers is kept for another caller.
+    as_member: bool,
 }
 
 /// The route-only gates between admission and preparation, in the order they
@@ -729,6 +736,11 @@ async fn admit_route_call<'a>(
             ),
         ));
     }
+    // Who may call, decided before anything is spent on the call: the sandbox's
+    // ask to be a member first (a refusal there is about the header), then the
+    // function's own `access` over the role that call would run with.
+    let as_member = as_role::requested(request.headers, &admitted.resolved.environment)?;
+    access_gate::gate(db, outcome, admitted, function_name, as_member).await?;
     let idempotency_key = scoped_idempotency_key(db, outcome, &admitted.resolved, request).await?;
     let scope = call_scope::CallScope {
         app_id: outcome.app.id,
@@ -742,7 +754,9 @@ async fn admit_route_call<'a>(
     // endpoint). Side-effectful functions don't declare a cache and never reach
     // this. Keyed per (environment, build, function, user, body), so it can't
     // leak across users or environments or survive a redeploy.
-    let cache_ttl = manifest.cache_ttl();
+    // A call tried as a member neither reads nor leaves a cached answer: the
+    // cache is keyed by user, and the admin's result is not the member view.
+    let cache_ttl = manifest.cache_ttl().filter(|_| !as_member);
     if cache_ttl.is_some()
         && !wants_refresh(request.uri)
         && let Some(cached) = result_cache::get(&scope, admitted.build_id, request.body)
@@ -763,9 +777,12 @@ async fn admit_route_call<'a>(
     Ok(RouteCall {
         scope,
         idempotency_key,
-        request_hash: request_body_hash(request.body),
+        // The same key and body tried as a member is another request, so an
+        // admin's stored answer is not replayed as the member view.
+        request_hash: request_body_hash(request.body) ^ i64::from(as_member),
         cache_ttl,
         body: request.body,
+        as_member,
     })
 }
 
@@ -949,6 +966,7 @@ async fn isolate_route(
         nested: false,
         relayed_session: false,
         facts: run.query.and_then(|q| q.facts),
+        as_member: run.call.as_member,
     };
     run_stage(args).await
 }
@@ -1143,6 +1161,12 @@ pub(crate) async fn run_scheduled_function(
     )
     .await
     .map_err(|e| e.into_message(function_name))?;
+    // A send delivered as the person who sent it runs as them: the route gate
+    // is asked here too (`access_gate::person_run_refusal`).
+    let for_a_person = event_run.as_ref().is_some_and(|e| e.person.is_some());
+    if let Some(why) = access_gate::person_run_refusal(&admitted, for_a_person, function_name) {
+        return Err(why);
+    }
     let admission = admitted.admission.clone();
     let prepared = pipeline::prepare(
         (db, &hosts.env_homes),
@@ -1432,6 +1456,8 @@ fn system_run_args<'a>(
         nested,
         relayed_session,
         facts: None,
+        // Only a sandbox's route call asks to be tried as a member.
+        as_member: false,
         // An event's delivery: what a publish from it chains from, and the
         // attempt `ctx.delivery` reports. `None` for every other queued run.
         event,
@@ -1598,6 +1624,9 @@ struct RunArgs<'a> {
     /// `ctx.env` and the identity facts, when a query-mode lookup resolved
     /// them already; `None` resolves them in the run (H4).
     facts: Option<read_plane::viewer_facts::ViewerFacts>,
+    /// The route call asked to be tried as a member (`as_role`): `appRole`
+    /// is lowered. Never set for a queued run, which has no request.
+    as_member: bool,
 }
 
 /// The span the isolate thread runs under — see the call site in
@@ -1805,6 +1834,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         org_role,
         teams,
         reach,
+        positions,
         kind: _,
     } = facts;
     let teams = teams
@@ -1816,6 +1846,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         .collect();
 
     let reach = ctx_shapes::ctx_reach(reach);
+    let positions = ctx_shapes::ctx_positions(positions);
     let opened = draft.finish(oxy_custom_apps_runtime::function_host_factory::HostRun {
         // The same reach `ctx.user` carries, so `ctx.semantic.query({ scope:
         // "reach" })` pins to what the function itself was told.
@@ -1859,6 +1890,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
             kind: args.identity_kind,
             device: args.device,
             reach,
+            positions,
         },
         env: env.values,
         airhouse_schema: opened.airhouse_schema,

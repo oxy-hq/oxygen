@@ -182,6 +182,18 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    `ctx.fetch` (SSRF-allowlisted, 60 s a call; after 5 calls in a row to one
    host get no answer, the app's calls to that host fail at once for 30 s with
    "… paused … (circuit breaker)"), `ctx.env`, `ctx.user`, `ctx.log`.
+   `ctx.user.appRole` is the one field to gate on, and the declarative form is a
+   function's `"access": "admin"` in `oxy-app.json`: the route refuses anyone who is
+   not an app admin with `403 FunctionAccessDenied` before it runs (schedules and
+   other queued runs pass, and it is refused beside a `webhook` or `callable: true`, since
+   a call from another app runs as the person behind it). If publish answers
+   `function_access_not_accepted_yet`, the server enforces `access` but does not take
+   it yet: delete it and keep the `ctx.user.appRole` check in code until it does. A rule over the
+   org's positions stays in code: `ctx.user.positions` is `[{ id, name, scope,
+   locationId }]` (empty for a device, a schedule or a worker with none) and
+   `holdsPosition(ctx.user, "Shift lead", { at: locationId })` from `@oxy-hq/sdk/ops`
+   tests it. Try a member's view on a sandbox with `oxyc fn call <app> <fn>
+   --app-env dev-x --as member` (a lowering only, refused on production and staging).
    `ctx.math` runs the workspace's decision models (`decisions/*.decision.yml`)
    that the app lists in `oxy-app.json`'s top-level `"decisions": { "<name>":
    { "levers": [...] } }` block (`levers` = the parameters whose live values

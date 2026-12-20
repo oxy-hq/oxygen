@@ -281,6 +281,31 @@ pub struct CtxUser {
     /// lookup failure reaches nowhere, so a blip cannot widen anything.
     /// `internal-docs/operating-graph.md` §3.3.
     pub reach: CtxReach,
+    /// The positions the caller holds in the org (Shift lead, Area Manager),
+    /// as the operating graph names them: the org's own words for who this is,
+    /// resolved by the read that decided [`Self::reach`]. Name-sorted, always
+    /// present. Empty for a system invocation (a schedule, a webhook, an
+    /// Airway step: nobody is rostered), a frontline device, and a lookup that
+    /// failed. A frontline worker's are their roster assignments.
+    ///
+    /// A fact to read in code, never a platform gate: position names are the
+    /// org's to rename.
+    pub positions: Vec<CtxPosition>,
+}
+
+/// One entry of `ctx.user.positions`: the fields and serialized shape of
+/// `oxy_surface_core::operating_graph::reach::Position`, which the runtime
+/// cannot name; the surface converts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CtxPosition {
+    /// `org_roles.id`.
+    pub id: String,
+    pub name: String,
+    /// `"location"` (held at one place) or `"franchisor"` (across the org).
+    pub scope: String,
+    /// Where it is held; `null` for an org-wide position.
+    #[serde(rename = "locationId")]
+    pub location_id: Option<String>,
 }
 
 /// `ctx.user.reach`: where the caller may act, as the operating graph decided

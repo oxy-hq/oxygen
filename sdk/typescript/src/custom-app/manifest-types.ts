@@ -96,6 +96,26 @@ export interface OxyAppFunctionManifest {
    * which. Treat the body as a webhook's: whoever holds the device can send it.
    */
   devices?: boolean;
+  /**
+   * Who may call this function's route: `"admin"` admits only an app admin
+   * (`ctx.user.appRole === "admin"`); anyone else, a member included, is
+   * refused `403 FunctionAccessDenied` before the isolate starts. Default:
+   * none — every caller who can open the app, as before. `"admin"` is the only
+   * value: a rule over positions or teams stays in the function, over
+   * `ctx.user.positions` (`holdsPosition` in `@oxy-hq/sdk/ops`).
+   *
+   * Only the route is gated. A schedule runs as the org owner (`appRole:
+   * "admin"`), so it passes; events and tasks run as the system and pass too.
+   * Not allowed beside `webhook` (a provider has no role) or `callable: true`
+   * (a call from another app runs as the person behind it, with their own role).
+   * On a `dev-<handle>` sandbox, `oxyc fn call --as member` tries the gate as a member.
+   *
+   * Rolling out: the first server release that enforces `access` still refuses
+   * it at publish (`function_access_not_accepted_yet`), so no older server can
+   * serve the build ungated; the release after accepts it. Until publish takes
+   * it, keep the `ctx.user.appRole` check in the function.
+   */
+  access?: "admin";
   /** Wire the function in as an Airway pipeline transform step. */
   airwayStep?: OxyAppAirwayStepManifest;
   /**

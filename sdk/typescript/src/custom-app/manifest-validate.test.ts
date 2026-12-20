@@ -177,6 +177,33 @@ describe("validateOxyAppManifest", () => {
     expect(fns({ sync: { devices: "yes" } }).length).toBeGreaterThan(0);
   });
 
+  it("takes `access: admin` only, never beside a webhook", () => {
+    const fns = (functions: Record<string, unknown>) =>
+      messages({ schemaVersion: 2, slug: "x", functions });
+    expect(fns({ roster: { access: "admin" } })).toEqual([]);
+    expect(fns({ roster: { route: true, access: "admin", schedule: "* * * * *" } })).toEqual([]);
+    for (const bad of ["member", "Admin", "", true, ["admin"]]) {
+      expect(fns({ roster: { access: bad } }).length, JSON.stringify(bad)).toBeGreaterThan(0);
+    }
+    expect(
+      fns({
+        ingest: { access: "admin", webhook: { secretVar: "K", signatureHeader: "x-sig" } }
+      })
+    ).toEqual([
+      'function "ingest" declares `access` and a `webhook`: a provider has no app role, so the pair is refused; move the webhook to its own function'
+    ]);
+  });
+
+  it("refuses `access` beside `callable`, which runs as the person behind the call", () => {
+    const fns = (functions: Record<string, unknown>) =>
+      messages({ schemaVersion: 2, slug: "x", functions });
+    expect(fns({ roster: { access: "admin", callable: true } })).toEqual([
+      'function "roster" declares `access` and `callable`: a call from another app runs it as the person behind the call, so the pair is refused; check ctx.user.appRole in the function, or move what other apps call to its own function'
+    ]);
+    expect(fns({ roster: { access: "admin", callable: false } })).toEqual([]);
+    expect(fns({ roster: { callable: true } })).toEqual([]);
+  });
+
   describe("app events", () => {
     const base = { schemaVersion: 2, slug: "x" };
 

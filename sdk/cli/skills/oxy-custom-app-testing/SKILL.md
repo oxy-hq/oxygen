@@ -123,6 +123,7 @@ Assert the verdict the platform gives, not the one you hoped for:
 | `ctx.airway.run` | **refused** | never outside production: assert the refusal |
 | an automation or agent ask from the page | **held** | `workspace-actions=preview` runs an automation as a dry run |
 | schedules | off | `oxyc fn run … --as-schedule` runs it once; turning them on is a staff step |
+| a function's `access: "admin"`, or any role-dependent branch | your sandbox caller is an admin, so it passes | `oxyc fn call <app> <fn> --app-env dev-x --as member` runs that one call as a member (**refused** with `403 FunctionAccessDenied` for a gated function, or `ctx.user.appRole === "member"` in the run); assert both the admin and the member answer. Only `dev-<handle>` honours it, and it only lowers |
 | a webhook | reaches the sandbox on its own route | set the sandbox's own `secretVar` value with `env secret set`, then send to `/api/webhooks/apps-env/dev-x/<org>/<app>/<fn>` |
 
 A held call throws in the function. A step that writes and then reads back

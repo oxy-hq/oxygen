@@ -22,6 +22,8 @@ pub mod build_store;
 pub mod bundle_validation;
 /// The per-build preferences for the browser-side runtime, from `oxy-app.json`.
 pub mod client_prefs;
+/// A function's `access`: who may call its route, and what publish refuses.
+pub mod function_access;
 /// A function's `readOnly` and `reactive`: what publish refuses.
 pub mod function_read_plane;
 pub mod function_schema;

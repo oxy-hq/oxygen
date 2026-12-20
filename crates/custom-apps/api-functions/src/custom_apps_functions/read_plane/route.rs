@@ -212,7 +212,11 @@ pub(in crate::custom_apps_functions) async fn open(
     if flagged == ReadPlaneMode::Off {
         return Ok(Some(QueryRun::plain(Some(flagged), CacheStatus::Off)));
     }
-    let (facts, viewer) = viewer_facts::of_route_caller(db, outcome, policy, sent(request)).await;
+    // The route admitted the header (`as_role::requested`) before this runs, so
+    // a refusal cannot reach here; read it the same way rather than carry a flag.
+    let as_member = super::super::as_role::requested(request.headers, environment).unwrap_or(false);
+    let (facts, viewer) =
+        viewer_facts::of_route_caller(db, outcome, policy, sent(request), as_member).await;
     let key = FnCacheKey {
         project_id: outcome.app.project_id,
         app_id: outcome.app.id,

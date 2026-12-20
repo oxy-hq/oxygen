@@ -213,6 +213,34 @@ function fnRefused(response: Response, text: string, url: string, creds: FnCreds
   });
 }
 
+/** The header that tries a call as a member (sandbox only; the server refuses it elsewhere). */
+export const AS_ROLE_HEADER = "x-oxy-fn-as-role";
+
+/**
+ * `--as member`: the one value, and only against a `dev-<handle>` sandbox. The
+ * server refuses the header anywhere else, and any value that is not `member`;
+ * refusing here first costs no request and names the fix.
+ */
+export function parseAsRole(
+  value: string | undefined,
+  appEnv: string | undefined
+): string | undefined {
+  if (value === undefined) return undefined;
+  if (value !== "member") {
+    throw usageError(
+      `--as ${JSON.stringify(value)} is not a role you can try`,
+      "--as only lowers the caller: its one value is `member`"
+    );
+  }
+  if (appEnv === undefined || !appEnv.startsWith("dev-")) {
+    throw usageError(
+      "--as member needs a sandbox",
+      "add --app-env dev-<handle>: production and staging refuse the header, so a function's `access` can be tried as a member only on a sandbox"
+    );
+  }
+  return value;
+}
+
 /**
  * POST the function and parse its SSE stream into a result — no printing, and
  * no throw for a function-level failure (`result.ok === false`): that
@@ -224,9 +252,10 @@ export async function fnCall(
   ctx: Context,
   app: string,
   fn: string,
-  opts: { appEnv?: string; data?: string; timeoutSeconds: number }
+  opts: { appEnv?: string; as?: string; data?: string; timeoutSeconds: number }
 ): Promise<FnCallResult> {
   const appEnv = opts.appEnv !== undefined ? parseAppEnv(opts.appEnv) : undefined;
+  const asRole = parseAsRole(opts.as, appEnv);
   const creds = fnCredential(ctx);
   if (creds.bearer?.startsWith(PUBLISH_TOKEN_PREFIX) && !isProduction(appEnv)) {
     throw usageError(
@@ -243,6 +272,7 @@ export async function fnCall(
   Object.assign(headers, bearerHeader(creds.bearer));
   if (creds.apiKey) headers["x-api-key"] = creds.apiKey;
   if (!isProduction(appEnv)) headers[APP_ENV_HEADER] = appEnv as string;
+  if (asRole) headers[AS_ROLE_HEADER] = asRole;
 
   let response: Response;
   try {
@@ -271,7 +301,7 @@ export async function runFnCall(
   ctx: Context,
   app: string,
   fn: string,
-  opts: { appEnv?: string; data?: string; json: boolean; timeoutSeconds: number }
+  opts: { appEnv?: string; as?: string; data?: string; json: boolean; timeoutSeconds: number }
 ): Promise<void> {
   const result = await fnCall(ctx, app, fn, opts);
 

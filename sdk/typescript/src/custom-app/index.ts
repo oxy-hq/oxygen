@@ -76,6 +76,7 @@ export type {
   OxyPlatformFacts,
   OxyPlatformOrg,
   OxyPlatformWeek,
+  OxyPosition,
   OxyReach,
   OxySecretsApi,
   OxySemanticApi,
