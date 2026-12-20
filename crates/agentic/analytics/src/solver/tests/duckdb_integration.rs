@@ -1,70 +1,16 @@
+//! DuckDB binder-error back-edge regression: SQL the engine rejects must come
+//! back from `execute` as a `SyntaxError`, and the executing handler must turn
+//! that into a retry through Solving instead of a fatal error.
+//!
+//! Runs on the production `DuckDbConnector`, so the error is the one a served
+//! run sees. `agentic-connector` is a dev-dependency here, never a normal one.
+
 use super::*;
-use agentic_core::back_target::BackTarget;
-use agentic_core::connector::ResultSummary;
-use agentic_core::state::ProblemState;
+use agentic_connector::{DuckDbConnection, DuckDbConnector};
 use agentic_core::{RunContext, SessionMemory};
-use duckdb::Connection;
 
-struct RawDuckDbConnector(std::sync::Mutex<Connection>);
-
-#[async_trait]
-impl DatabaseConnector for RawDuckDbConnector {
-    async fn execute_query(
-        &self,
-        sql: &str,
-        limit: u64,
-    ) -> Result<ExecutionResult, ConnectorError> {
-        let conn = self.0.lock().unwrap();
-        conn.execute_batch(&format!(
-            "CREATE OR REPLACE TEMP TABLE _agentic_tmp AS ({sql})"
-        ))
-        .map_err(|e| ConnectorError::query_failed(sql.to_string(), e.to_string()))?;
-
-        let total: u64 = conn
-            .query_row("SELECT COUNT(*) FROM _agentic_tmp", [], |r| r.get(0))
-            .map_err(|e| ConnectorError::Other(e.to_string()))?;
-
-        let mut stmt = conn
-            .prepare(&format!("SELECT * FROM _agentic_tmp LIMIT {limit}"))
-            .map_err(|e| ConnectorError::Other(e.to_string()))?;
-
-        let col_names: Vec<String> = stmt.column_names();
-        let n_cols = col_names.len();
-        let rows: Vec<agentic_core::result::QueryRow> = stmt
-            .query_map([], |row: &duckdb::Row<'_>| {
-                let cells = (0..n_cols)
-                    .map(
-                        |i| -> Result<agentic_core::result::CellValue, duckdb::Error> {
-                            let v: duckdb::types::Value = row.get(i)?;
-                            Ok(agentic_core::result::CellValue::Text(format!("{v:?}")))
-                        },
-                    )
-                    .collect::<Result<Vec<_>, _>>()?;
-                Ok(agentic_core::result::QueryRow(cells))
-            })
-            .map_err(|e| ConnectorError::Other(e.to_string()))?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|e| ConnectorError::Other(e.to_string()))?;
-
-        let _ = conn.execute_batch("DROP TABLE IF EXISTS _agentic_tmp");
-
-        Ok(ExecutionResult {
-            result: agentic_core::result::QueryResult {
-                columns: col_names,
-                rows,
-                total_row_count: total,
-                truncated: total > limit,
-            },
-            summary: ResultSummary {
-                row_count: total,
-                columns: vec![],
-            },
-        })
-    }
-}
-
-fn make_duckdb_connector() -> RawDuckDbConnector {
-    let conn = Connection::open_in_memory().unwrap();
+fn make_duckdb_connector() -> DuckDbConnector {
+    let conn = DuckDbConnection::open_in_memory().unwrap();
     conn.execute_batch(
         r#"
             CREATE TABLE strength (
@@ -79,7 +25,7 @@ fn make_duckdb_connector() -> RawDuckDbConnector {
             "#,
     )
     .unwrap();
-    RawDuckDbConnector(std::sync::Mutex::new(conn))
+    DuckDbConnector::new(conn)
 }
 
 const BINDER_ERROR_SQL: &str = r#"
@@ -109,7 +55,9 @@ async fn execute_method_returns_syntax_error_with_execute_back_target() {
         connector_name: "default".to_string(),
         semantic_query: None,
     };
-    let result = solver.execute(solution).await;
+    let result = solver
+        .execute(solution, &make_run_ctx(), &SessionMemory::new(0))
+        .await;
     assert!(
         matches!(
             result,
@@ -141,7 +89,7 @@ async fn execute_handler_routes_binder_error_to_solving_not_fatal() {
         let h = handlers
             .get("executing")
             .expect("executing handler must exist");
-        Arc::clone(&h.execute)
+        std::sync::Arc::clone(&h.execute)
     };
     let run_ctx = RunContext {
         intent: Some(make_intent()),

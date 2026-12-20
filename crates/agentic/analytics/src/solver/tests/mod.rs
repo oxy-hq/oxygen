@@ -15,6 +15,7 @@ use async_trait::async_trait;
 mod automation_path;
 mod connector_routing;
 mod diagnose_routing;
+mod duckdb_integration;
 mod prompt_builders;
 mod sql_file;
 mod sql_generation_mode;
@@ -378,11 +379,6 @@ fn chunks_tool_call(id: &str, name: &str) -> Vec<crate::llm::Chunk> {
         }),
     ]
 }
-
-// ── DuckDB binder-error back-edge regression ──────────────────────────────
-
-#[cfg(feature = "duckdb-test")]
-mod duckdb_integration;
 
 // ── VendorEngine routing tests ────────────────────────────────────────────
 
