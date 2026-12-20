@@ -73,6 +73,27 @@ pub fn dead_letter_ports() -> oxy_airconductor::crud::DeadLetterPorts {
     agentic_pipeline::drivers::dead_letter_ports(&run_observers())
 }
 
+/// What this process tells the queue's worker registry about itself
+/// (`agentic_workers`, read by the staff console's Workers tab): its role, this
+/// binary's version and commit, and its in-flight cap for queue work.
+///
+/// `registers_idle`: `true` from `oxy worker`, which exists to drain the queue
+/// and should be visible while idle; `false` from `oxy serve`, which registers
+/// once it has first driven queue work (see `FleetMember::registers_idle`).
+pub fn fleet_member(registers_idle: bool) -> oxy_airconductor::background::FleetMember {
+    let caps = crate::worker_metrics::ConcurrencyCaps::from_env();
+    oxy_airconductor::background::FleetMember {
+        role: oxy_shared::fleet_role::current_process_role()
+            .as_str()
+            .to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        // Read at build time, as `oxy worker`'s banner reads it.
+        commit_sha: option_env!("GITHUB_SHA").map(str::to_string),
+        max_inflight: i32::try_from(caps.other).unwrap_or(i32::MAX),
+        registers_idle,
+    }
+}
+
 /// The preview queue's two run ports (domain R7), for the driver's preview
 /// tick (`oxy_previews::queue::sweep`): [`run_queue`] for the runs it starts
 /// and compares it queues, and the runtime's `RunControl` adapter for the

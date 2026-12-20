@@ -65,6 +65,14 @@ const TABLES: &[(&str, Placement)] = &[
         },
     ),
     (
+        "agentic_queue_clock",
+        Control("when the task queue's database last came back from an outage"),
+    ),
+    (
+        "agentic_queue_pauses",
+        Control("operator pauses of the task queue"),
+    ),
+    (
         "agentic_run_events",
         Backlog {
             holds: "run event log with payloads: LLM output, tool and SQL results",
@@ -94,6 +102,17 @@ const TABLES: &[(&str, Placement)] = &[
         },
     ),
     ("agentic_task_queue", Control("durable task queue")),
+    (
+        "agentic_task_transitions",
+        Backlog {
+            holds: "queue state history; `detail` is a retried attempt's error text",
+            belongs: "error text → org OLTP with agentic_runs' error; the history stays",
+        },
+    ),
+    (
+        "agentic_workers",
+        Control("worker registry: the processes driving queue work"),
+    ),
     (
         "agentic_workflow_state",
         Backlog {

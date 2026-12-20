@@ -235,6 +235,7 @@ mod observability_boot;
 mod outer_service;
 /// The workspace runtime's `PlatformPublisher` port (depth E6).
 pub mod platform_publisher;
+mod queue_wait_metrics;
 #[cfg(test)]
 mod recursion_limit_guard;
 pub mod role_manifest;

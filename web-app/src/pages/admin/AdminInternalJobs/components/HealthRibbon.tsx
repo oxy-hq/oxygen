@@ -1,8 +1,13 @@
 import { cn } from "@/libs/utils/cn";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
-import type { QueueStatsResponse, QueueStatusCounts } from "@/services/api/internalJobs";
+import type {
+  LatencyResponse,
+  QueueStatsResponse,
+  QueueStatusCounts
+} from "@/services/api/internalJobs";
 import type { HistorySample } from "../useInternalJobsHistory";
 import { throughputSeries } from "../useInternalJobsHistory";
+import { LatencyCells } from "./LatencyCells";
 import { Sparkline } from "./Sparkline";
 
 /**
@@ -20,10 +25,13 @@ import { Sparkline } from "./Sparkline";
  */
 export const HealthRibbon = ({
   stats,
-  history
+  history,
+  latency
 }: {
   stats: QueueStatsResponse;
   history: HistorySample[];
+  /** The 24 h latency reading; `null` while it has not answered, drawn as dashes. */
+  latency: LatencyResponse | null;
 }) => {
   const throughput = throughputSeries(history);
   const completedSeries = throughput.map((p) => p.completed);
@@ -44,6 +52,7 @@ export const HealthRibbon = ({
           emphasize={c.emphasize}
         />
       ))}
+      <LatencyCells latency={latency} />
       <div className='flex flex-1 items-center justify-between gap-4 bg-card px-4 py-2'>
         <div className='flex flex-col'>
           <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>

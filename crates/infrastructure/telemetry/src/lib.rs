@@ -46,6 +46,7 @@
 //!
 //! The full operator guide is `internal-docs/platform-telemetry.md`.
 
+pub mod fresh_verdict;
 pub mod http_metrics;
 pub mod http_trace;
 pub mod image_tag;
@@ -298,8 +299,14 @@ pub fn directives_for_level(level: &str) -> String {
 /// filter here rather than with `EnvFilter::new`; `oxy-guards`'
 /// `sink_filters_keep_the_sentry_report_out` fails on a sink built any other
 /// way.
-pub fn sink_filter(directives: &str) -> tracing_subscriber::EnvFilter {
-    without_sentry_report(tracing_subscriber::EnvFilter::new(directives))
+///
+/// The filter is asked again for every event and span
+/// ([`fresh_verdict::FreshVerdict`]): without that, a `warn!` or `error!`
+/// logged straight after a database statement reached no sink at all.
+pub fn sink_filter(directives: &str) -> fresh_verdict::FreshVerdict<tracing_subscriber::EnvFilter> {
+    fresh_verdict::FreshVerdict::new(without_sentry_report(tracing_subscriber::EnvFilter::new(
+        directives,
+    )))
 }
 
 /// `filter`, with the `OxyError` Sentry report

@@ -20,6 +20,8 @@ function queueStatusTone(status: string): AdminTone | null {
       return "danger";
     case "failed":
       return "warn";
+    // Waiting and running are ordinary: ink, not a signal colour.
+    case "queued":
     case "claimed":
       return "info";
     case "completed":

@@ -548,6 +548,44 @@ fn with_driver_routes(
     }
 }
 
+/// Process-level background jobs (reaper today; matcher health
+/// probe later). Tied to the same shutdown token as the rest of
+/// the agentic state so the loop exits on Ctrl-C / SIGTERM with
+/// everything else.
+///
+/// "Process-level" overstates it: both callers of `new_agentic_state`
+/// reach here, and a single `oxy serve` builds both routers — the
+/// public one always, the internal one unless `internal_port=0`
+/// (default 3001). So a default serve process runs *two* of these
+/// loops, i.e. two reapers, two health probes, two retention sweeps.
+/// Benign — a reap claims its rows with an `UPDATE`, so the second
+/// loop finds nothing rather than double-dead-lettering, and both
+/// increment the same in-process counters — but note the asymmetry
+/// with `internal_api_router`'s call site above: there, startup
+/// cleanup and recovery are deliberately skipped on the internal
+/// router to avoid exactly this kind of duplication, and these loops
+/// are not. That looks unintended rather than decided; collapsing
+/// them wants its own change (and a test), not a rider on a doc pass.
+fn start_queue_background(
+    db: &sea_orm::DatabaseConnection,
+    router: &Arc<dyn agentic_core::task_router::TaskRouter>,
+    shutdown_token: &CancellationToken,
+) {
+    let bg_cancel = oxy_airconductor::background::start(
+        db.clone(),
+        router.clone(),
+        crate::runtime_host::dead_letter_ports(),
+        // Registered once this process first claims queue work; both loops
+        // of one `oxy serve` beat the same row.
+        crate::runtime_host::fleet_member(false),
+    );
+    let shutdown_for_bg = shutdown_token.clone();
+    tokio::spawn(async move {
+        shutdown_for_bg.cancelled().await;
+        bg_cancel.cancel();
+    });
+}
+
 async fn new_agentic_state(
     shutdown_token: CancellationToken,
     run_cleanup: bool,
@@ -615,34 +653,7 @@ async fn new_agentic_state(
         "task router: PostgresTaskRouter (LISTEN/NOTIFY)"
     );
 
-    // Process-level background jobs (reaper today; matcher health
-    // probe later). Tied to the same shutdown token as the rest of
-    // the agentic state so the loop exits on Ctrl-C / SIGTERM with
-    // everything else.
-    //
-    // "Process-level" overstates it: both callers of `new_agentic_state`
-    // reach here, and a single `oxy serve` builds both routers — the
-    // public one always, the internal one unless `internal_port=0`
-    // (default 3001). So a default serve process runs *two* of these
-    // loops, i.e. two reapers, two health probes, two retention sweeps.
-    // Benign — a reap claims its rows with an `UPDATE`, so the second
-    // loop finds nothing rather than double-dead-lettering, and both
-    // increment the same in-process counters — but note the asymmetry
-    // with `internal_api_router`'s call site above: there, startup
-    // cleanup and recovery are deliberately skipped on the internal
-    // router to avoid exactly this kind of duplication, and these loops
-    // are not. That looks unintended rather than decided; collapsing
-    // them wants its own change (and a test), not a rider on a doc pass.
-    let bg_cancel = oxy_airconductor::background::start(
-        db.clone(),
-        router.clone(),
-        crate::runtime_host::dead_letter_ports(),
-    );
-    let shutdown_for_bg = shutdown_token.clone();
-    tokio::spawn(async move {
-        shutdown_for_bg.cancelled().await;
-        bg_cancel.cancel();
-    });
+    start_queue_background(&db, &router, &shutdown_token);
 
     let state = Arc::new(
         agentic_pipeline::state::new_agentic_state(

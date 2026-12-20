@@ -31,6 +31,21 @@
 //!    squared) lines per interval and landed in a store that carries no
 //!    alerts — see `PROBES_RECEIVED` for the measurements.
 //!
+//! 3. **Retention.** Hourly: old terminal queue rows, then what the staff
+//!    console's tables would otherwise keep for ever (task history, expired
+//!    pauses, rows of workers long gone).
+//!
+//! 4. **Worker registry beat.** Every 15s a process that drives queue work
+//!    refreshes its row in `agentic_workers` ([`crate::crud::workers`]), and
+//!    stamps it stopped when this loop is cancelled. A view for operators,
+//!    never a gate: see that module.
+//!
+//! 5. **Availability probe.** Every 5s, one round trip to the database, from
+//!    a task of its own (the loop's jobs wait on the pool while the database
+//!    is away). A process that sees an outage end reports it, and every
+//!    claim's silence is counted from that moment: see
+//!    [`crate::crud::availability`].
+//!
 //! ## Why one task, not three
 //!
 //! All cadences are slow (reaper ~30s, probe ~60s) and none are
@@ -67,6 +82,47 @@ pub const REAPER_INTERVAL: Duration = Duration::from_secs(30);
 /// minute-long blip during failover doesn't page anyone.
 pub const HEALTH_PROBE_INTERVAL: Duration = Duration::from_secs(60);
 
+/// How often a process refreshes its row in the worker registry.
+pub const WORKER_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(crud::WORKER_HEARTBEAT_SECS);
+
+/// What this process tells the worker registry about itself. Its id is not
+/// here: it is the one its claims carry (`transport::process_worker_id`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FleetMember {
+    /// The fleet role (`worker`, `serve`, `ide`, `all`).
+    pub role: String,
+    pub version: String,
+    pub commit_sha: Option<String>,
+    /// The process's in-flight cap for queue-claimed work.
+    pub max_inflight: i32,
+    /// `true` for a process whose job is the queue (`oxy worker`): it
+    /// registers at once, so an idle fleet is visible. `false` for a process
+    /// that only sometimes drives queue work (`oxy serve`): it registers once
+    /// it has first claimed something, and until then mints no worker id, so
+    /// its shutdown still skips the claim release a process without one has
+    /// no use for (`process_worker_id_if_initialized`).
+    pub registers_idle: bool,
+}
+
+impl FleetMember {
+    /// This process's registry row, or `None` while it has none to write.
+    fn registration(&self) -> Option<crud::WorkerRegistration> {
+        let worker_id = if self.registers_idle {
+            crate::transport::process_worker_id()
+        } else {
+            crate::transport::process_worker_id_if_initialized()?
+        };
+        Some(crud::WorkerRegistration {
+            worker_id: worker_id.to_string(),
+            role: self.role.clone(),
+            host: crud::host_of_worker_id(worker_id).to_string(),
+            version: self.version.clone(),
+            commit_sha: self.commit_sha.clone(),
+            max_inflight: self.max_inflight,
+        })
+    }
+}
+
 /// Tunables for [`start_with_options`]. Production uses [`Default`];
 /// tests shrink the intervals so probe / reap behaviour can be
 /// exercised inside a fast suite.
@@ -74,6 +130,13 @@ pub const HEALTH_PROBE_INTERVAL: Duration = Duration::from_secs(60);
 pub struct BackgroundJobsOptions {
     pub reaper_interval: Duration,
     pub health_probe_interval: Duration,
+    pub worker_heartbeat_interval: Duration,
+    /// How often this process checks that it can reach the database
+    /// (`crud::availability`).
+    pub availability_probe_interval: Duration,
+    /// `None` keeps this process out of the worker registry (tests, and any
+    /// host that has not said what it is).
+    pub member: Option<FleetMember>,
 }
 
 impl Default for BackgroundJobsOptions {
@@ -81,6 +144,9 @@ impl Default for BackgroundJobsOptions {
         Self {
             reaper_interval: REAPER_INTERVAL,
             health_probe_interval: HEALTH_PROBE_INTERVAL,
+            worker_heartbeat_interval: WORKER_HEARTBEAT_INTERVAL,
+            availability_probe_interval: crud::availability::PROBE_INTERVAL,
+            member: None,
         }
     }
 }
@@ -170,13 +236,19 @@ fn ttl_days_from_env(var: &str, default: Option<Duration>) -> Option<Duration> {
 /// the returned [`CancellationToken`] for the lifetime of the
 /// process; cancel it on shutdown to stop the loop cleanly.
 /// A reaper dead letter ends its run through `dead_letter`, whose observers
-/// are told of each root run it fails.
+/// are told of each root run it fails. `member` is what this process tells
+/// the worker registry about itself.
 pub fn start(
     db: DatabaseConnection,
     router: Arc<dyn TaskRouter>,
     dead_letter: crud::DeadLetterPorts,
+    member: FleetMember,
 ) -> CancellationToken {
-    start_with_options(db, router, BackgroundJobsOptions::default(), dead_letter)
+    let options = BackgroundJobsOptions {
+        member: Some(member),
+        ..BackgroundJobsOptions::default()
+    };
+    start_with_options(db, router, options, dead_letter)
 }
 
 /// Like [`start`] but with configurable intervals. Test-facing.
@@ -193,7 +265,13 @@ pub fn start_with_options(
         target: "background",
         reaper_interval_secs = options.reaper_interval.as_secs(),
         health_probe_interval_secs = options.health_probe_interval.as_secs(),
-        "background jobs started: reaper + health probe"
+        "background jobs started: reaper + health probe + retention + worker registry"
+    );
+
+    spawn_availability_watch(
+        db.clone(),
+        options.availability_probe_interval,
+        cancel.clone(),
     );
 
     tokio::spawn(async move {
@@ -212,24 +290,33 @@ pub fn start_with_options(
         probe_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         probe_tick.tick().await;
 
-        // Retention prune — only scheduled when at least one class has a
-        // finite window. Drain the immediate first tick so we don't sweep
-        // during the startup storm.
+        // Retention prune. Always scheduled: with both queue classes kept
+        // for ever (`RetentionConfig::enabled` false) the queue prune deletes
+        // nothing, and the operator tables are then bounded by this sweep
+        // alone. Drain the immediate first tick so we don't sweep during the
+        // startup storm.
         let retention = RetentionConfig::from_env();
-        let mut retention_tick = retention.enabled().then(|| {
-            let mut t = tokio::time::interval(retention.interval);
-            t.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-            t
-        });
-        if let Some(t) = retention_tick.as_mut() {
-            t.tick().await;
-        }
+        let mut retention_tick = tokio::time::interval(retention.interval);
+        retention_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        retention_tick.tick().await;
+
+        // The registry beat. Its first tick is immediate, so a worker shows
+        // up as soon as it boots; `Skip`, because a beat says "alive now" and
+        // two in a row say nothing more.
+        let member = options.member;
+        let mut worker_tick = tokio::time::interval(options.worker_heartbeat_interval);
+        worker_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
         loop {
             tokio::select! {
                 _ = task_cancel.cancelled() => {
                     tracing::debug!(target: "background", "background jobs cancelled");
+                    mark_stopped(&db, member.as_ref()).await;
                     return;
+                }
+                // Parked for ever in a process that is no fleet member.
+                _ = worker_tick.tick(), if member.is_some() => {
+                    beat(&db, member.as_ref()).await;
                 }
                 _ = reaper_tick.tick() => {
                     run_reaper_cycle(&db, &dead_letter).await;
@@ -237,14 +324,7 @@ pub fn start_with_options(
                 _ = probe_tick.tick() => {
                     router.emit_health_probe().await;
                 }
-                // A `None` tick parks forever, so this arm is inert when
-                // retention is disabled.
-                _ = async {
-                    match retention_tick.as_mut() {
-                        Some(t) => { t.tick().await; }
-                        None => std::future::pending::<()>().await,
-                    }
-                } => {
+                _ = retention_tick.tick() => {
                     run_retention_cycle(&db, &retention).await;
                 }
             }
@@ -252,6 +332,94 @@ pub fn start_with_options(
     });
 
     cancel
+}
+
+/// The availability probe, as a task of its own.
+///
+/// Not an arm of the loop above. Every job there waits on the pool, for up to
+/// its acquire timeout while the database is away, and a probe that waits its
+/// turn behind one of them is not taken: as an arm, a 25 s stop of Postgres
+/// under a running server went unreported.
+fn spawn_availability_watch(db: DatabaseConnection, interval: Duration, cancel: CancellationToken) {
+    tokio::spawn(async move {
+        let mut watch = crud::availability::AvailabilityWatch::default();
+        let mut tick = tokio::time::interval(interval);
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            tokio::select! {
+                _ = cancel.cancelled() => return,
+                _ = tick.tick() => watch_availability(&db, &mut watch).await,
+            }
+        }
+    });
+}
+
+/// One availability probe, and the report when it ends an outage.
+///
+/// The report gives every claim in the fleet its visibility timeout again, so
+/// it is logged as a warning: it is the one line that says why nothing was
+/// reaped for a minute after a failover.
+async fn watch_availability(
+    db: &DatabaseConnection,
+    watch: &mut crud::availability::AvailabilityWatch,
+) {
+    use crud::availability::{PROBE_TIMEOUT, Verdict, mark_recovered, probe};
+
+    let reachable = matches!(
+        tokio::time::timeout(PROBE_TIMEOUT, probe(db)).await,
+        Ok(Ok(()))
+    );
+    let Verdict::Recovered { down_for } = watch.observe(reachable, std::time::Instant::now())
+    else {
+        return;
+    };
+    // A report that does not land leaves the recovery pending: the database
+    // is not back, and the next probe tries again.
+    if matches!(
+        tokio::time::timeout(PROBE_TIMEOUT, mark_recovered(db)).await,
+        Ok(Ok(()))
+    ) {
+        watch.reported();
+        tracing::warn!(
+            target: "background",
+            down_for_secs = down_for.as_secs(),
+            "the database is reachable again; every claim's silence counts from now"
+        );
+    }
+}
+
+/// How long a clean exit waits to record itself. The database may be the
+/// thing that is going away (Ctrl-C on a dev box stops both at once), and a
+/// row left without `stopped_at` only reads as lost, 45 seconds later.
+const MARK_STOPPED_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// One registry beat. A failure is a debug line, not a warning: the next beat
+/// is 15 seconds away, and a database that refuses this write is already
+/// failing louder things.
+async fn beat(db: &DatabaseConnection, member: Option<&FleetMember>) {
+    let Some(registration) = member.and_then(FleetMember::registration) else {
+        return;
+    };
+    if let Err(e) = crud::heartbeat_worker(db, &registration).await {
+        tracing::debug!(target: "background", error = %e, "worker registry beat failed");
+    }
+}
+
+/// Record this process's clean exit, if it ever registered.
+async fn mark_stopped(db: &DatabaseConnection, member: Option<&FleetMember>) {
+    let Some(registration) = member.and_then(FleetMember::registration) else {
+        return;
+    };
+    let stop = crud::mark_worker_stopped(db, &registration.worker_id);
+    match tokio::time::timeout(MARK_STOPPED_TIMEOUT, stop).await {
+        Ok(Ok(_)) => {}
+        Ok(Err(e)) => {
+            tracing::debug!(target: "background", error = %e, "worker registry stop not recorded");
+        }
+        Err(_) => {
+            tracing::debug!(target: "background", "worker registry stop timed out");
+        }
+    }
 }
 
 /// One reaper pass, as its own root span.
@@ -329,6 +497,33 @@ async fn run_retention_cycle(db: &DatabaseConnection, cfg: &RetentionConfig) {
                 error = %e,
                 "retention cycle failed; will retry on next interval"
             );
+        }
+    }
+    prune_operator_tables(db).await;
+}
+
+/// The staff console's tables, bounded: task history past its window, pauses
+/// long expired, workers long gone. Each is independent of the others and of
+/// the queue prune above, so one failing does not skip the rest.
+async fn prune_operator_tables(db: &DatabaseConnection) {
+    let sweeps = [
+        (
+            "task history",
+            crud::purge_old_transitions(db, crud::TRANSITION_RETENTION).await,
+        ),
+        ("expired pauses", crud::purge_expired_pauses(db).await),
+        ("stopped workers", crud::purge_old_workers(db).await),
+    ];
+    for (what, result) in sweeps {
+        match result {
+            Ok(0) => {}
+            Ok(count) => {
+                tracing::info!(target: "background", what, count, "retention cycle: pruned");
+            }
+            Err(e) => {
+                tracing::warn!(target: "background", what, error = %e,
+                    "retention cycle: prune failed; will retry on next interval");
+            }
         }
     }
 }

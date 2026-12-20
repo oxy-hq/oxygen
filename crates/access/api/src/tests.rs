@@ -394,6 +394,18 @@ async fn every_internal_jobs_route_is_mounted() {
         ("/scheduled".to_string(), StatusCode::METHOD_NOT_ALLOWED),
         ("/run-reaper".to_string(), StatusCode::METHOD_NOT_ALLOWED),
         ("/run-retention".to_string(), StatusCode::METHOD_NOT_ALLOWED),
+        ("/tasks".to_string(), StatusCode::METHOD_NOT_ALLOWED),
+        (format!("/tasks/{task}"), StatusCode::METHOD_NOT_ALLOWED),
+        (
+            format!("/tasks/{task}/cancel"),
+            StatusCode::METHOD_NOT_ALLOWED,
+        ),
+        ("/pauses".to_string(), StatusCode::METHOD_NOT_ALLOWED),
+        (
+            "/pauses/pause-0".to_string(),
+            StatusCode::METHOD_NOT_ALLOWED,
+        ),
+        ("/latency".to_string(), StatusCode::METHOD_NOT_ALLOWED),
         ("/nothing-mounts-this".to_string(), StatusCode::NOT_FOUND),
     ] {
         let got = router

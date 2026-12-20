@@ -12,6 +12,8 @@
 //! | `oxy_queue_depth_queued` | gauge | `task_kind` | `agentic_task_queue` GROUP BY |
 //! | `oxy_queue_depth_claimed` | gauge | `task_kind` | same |
 //! | `oxy_queue_depth_dead` | gauge | `task_kind` | same |
+//! | `oxy_queue_oldest_queued_age_seconds` | gauge | `task_kind` | `queue_wait_metrics`: oldest claimable `queued` row |
+//! | `oxy_queue_pauses_active` | gauge | (none) | `queue_wait_metrics`: unexpired `agentic_queue_pauses` rows |
 //! | `oxy_worker_capacity` | gauge | `task_kind` | one global env cap, per label |
 //! | `oxy_worker_info` | gauge=1 | `worker_id`, `version` | identity |
 //! | `oxy_compile_stuck_compiling` | gauge | (none) | `revisions` compile-health query |
@@ -165,6 +167,10 @@ impl ConcurrencyCaps {
         let global = std::env::var("OXY_WORKER_MAX_INFLIGHT")
             .ok()
             .and_then(|v| v.parse().ok())
+            // The same rule the pool is sized with (`read_max_inflight`): zero is not a
+            // cap, the pool falls back to the default. Without it the gauge said 0
+            // while the worker ran 32, and an autoscaler dividing by it saw no fleet.
+            .filter(|&n: &u32| n > 0)
             .unwrap_or(32);
         Self {
             compile: global,
@@ -174,27 +180,42 @@ impl ConcurrencyCaps {
     }
 }
 
+/// How long one scrape may spend on its database reads, all of them together.
+/// Half the 10s `scrape_timeout` the fleet's scrape config uses, so the rest
+/// of the request and the network have the other half.
+pub(crate) const SCRAPE_DB_BUDGET: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// `read`, or an error once `deadline` has passed. The reads of one scrape
+/// share a deadline, so a slow first read leaves the later ones what is left.
+pub(crate) async fn within<T>(
+    deadline: tokio::time::Instant,
+    read: impl std::future::Future<Output = Result<T, sea_orm::DbErr>>,
+) -> Result<T, sea_orm::DbErr> {
+    match tokio::time::timeout_at(deadline, read).await {
+        Ok(result) => result,
+        Err(_) => Err(sea_orm::DbErr::Custom(
+            "the scrape's database budget ran out".into(),
+        )),
+    }
+}
+
 /// Hand-rolled Prometheus exposition. Quick path that doesn't need a
 /// metrics client crate; the module header table is the list of what
 /// this emits.
 ///
-/// UNBOUNDED, and that is the thing to know before changing it. Nothing
-/// caps how long this runs: `oxy_commands::worker::health::spawn` merges plain `Router`s
-/// with no `TimeoutLayer`, and there is no `tokio::time::timeout` around
-/// the two DB reads below — each can park on the pool waiter queue for
-/// `ACQUIRE_TIMEOUT` (30s). Against a starved pool the client abandons the
-/// scrape at `scrape_timeout` and the WHOLE series set vanishes rather
-/// than reporting `oxy_metrics_scrape_db_ok 0`, which is what turns one
-/// starved replica into a silently under-counted HPA denominator. If you
-/// add the timeout, bound it against `scrape_timeout` (not the interval)
-/// with headroom — the reads are only part of the request — and use ONE
-/// timeout around the pair, not one each: the reads are sequential, so
-/// two at `scrape_timeout / 2` costs the whole budget and loses the same
-/// race. The floor discussion in `internal-docs/worker-fleet.md` has the
-/// full argument.
+/// The database reads share ONE budget ([`SCRAPE_DB_BUDGET`]). Nothing else
+/// caps how long this runs: `oxy_commands::worker::health::spawn` merges plain
+/// `Router`s with no `TimeoutLayer`, and each read can park on the pool's
+/// waiter queue for `ACQUIRE_TIMEOUT` (30s). Unbounded, a starved pool had the
+/// client abandon the scrape at its `scrape_timeout` and the WHOLE series set
+/// vanish, which turns one starved replica into a silently under-counted HPA
+/// denominator. Bounded, the scrape answers inside the client's timeout with
+/// `oxy_metrics_scrape_db_ok 0` and every in-process series. One deadline for
+/// the three reads, not a timeout each: they are sequential, so three shares
+/// of the budget would spend all of it and lose the same race. The floor
+/// discussion in `internal-docs/worker-fleet.md` has the full argument.
 ///
-/// UNBOUNDED does NOT mean shutdown can hang on it — but it is not free
-/// either. `axum::serve(...).with_graceful_shutdown(...)` waits for
+/// A scrape cannot hang shutdown, but it is not free either. `axum::serve(...).with_graceful_shutdown(...)` waits for
 /// in-flight connections, so a parked scrape keeps the health task alive
 /// until `drain_background` gives up on it; that join is bounded at 5s and
 /// then abandoned (`oxy-server`'s `commands/worker.rs`). Since `release_queue_claims`
@@ -219,8 +240,9 @@ pub async fn metrics(State(state): State<MetricsState>) -> Response {
     // Two queries, two round trips per scrape. A failure in either is
     // reported through `oxy_metrics_scrape_db_ok` rather than an error
     // status, so the in-process counters below still get exported.
-    let queue_rows = read_queue_depth(&state.db).await;
-    let compile_health = read_compile_health(&state.db).await;
+    let deadline = tokio::time::Instant::now() + SCRAPE_DB_BUDGET;
+    let queue_rows = within(deadline, read_queue_depth(&state.db)).await;
+    let compile_health = within(deadline, read_compile_health(&state.db)).await;
     let db_error = queue_rows.is_err() || compile_health.is_err();
     if let Err(err) = &queue_rows {
         tracing::warn!(?err, "metrics: queue-depth read failed");
@@ -234,6 +256,10 @@ pub async fn metrics(State(state): State<MetricsState>) -> Response {
         &fold_queue_depth(&queue_rows.unwrap_or_default()),
     );
     push_compile_health(&mut body, &compile_health.unwrap_or_default());
+    // How long ready work has waited, and whether an operator is holding it.
+    // Its own read and its own failure: the series go absent, and
+    // `oxy_metrics_scrape_db_ok` keeps meaning the two reads its HELP names.
+    crate::queue_wait_metrics::push(&mut body, &state.db, deadline).await;
     push_reap_counters(&mut body);
     push_abandoned_isolates(&mut body);
     // The periodic driver's claim counters: process-local like the reap
@@ -566,33 +592,39 @@ struct QueueDepthRow {
 
 impl QueueDepthRow {
     fn task_kind_label(&self) -> &'static str {
-        // Two separate constraints here, with separate strengths:
-        //
-        //   CLOSED set (strong) — unrecognised kinds fold into `other`.
-        //     Series-cardinality control (see below), plus the per-kind
-        //     ALERTING queries in internal-docs/compile-boundary.md,
-        //     which select `compile` by name.
-        //   Closed to CAPACITY's set specifically (weak) — it only buys
-        //     depth and capacity sharing one dashboard axis. The HPA does
-        //     NOT join on `task_kind`: it sums the numerator across kinds
-        //     and pins one label on the denominator, so an unpaired
-        //     queue-depth label would add to the sum, not break anything.
-        //
-        // So a new label is a cardinality and alerting question first; the
-        // capacity coupling alone is not grounds to refuse one. Airway and
-        // automation tasks share the generic worker capacity pool and
-        // therefore collapse into `other` rather than getting their own
-        // label. Unrecognised spec types also fold into `other` so
-        // `Custom` tasks with arbitrary `kind` strings don't explode the
-        // metric series count.
-        match self.spec_type.as_deref() {
-            Some("compile") => "compile",
-            // A `resume` task re-drives a suspended agent run; the
-            // coordinator's `source_type_for_spec` stamps it `analytics`,
-            // so it belongs in the same bucket as a fresh agent task.
-            Some("agent") | Some("resume") => "agent",
-            _ => "other",
-        }
+        task_kind_of(self.spec_type.as_deref())
+    }
+}
+
+/// The `task_kind` label of a spec's `type` tag: the one closed set every
+/// per-kind queue gauge shares, here and in [`crate::queue_wait_metrics`].
+pub(crate) fn task_kind_of(spec_type: Option<&str>) -> &'static str {
+    // Two separate constraints here, with separate strengths:
+    //
+    //   CLOSED set (strong) — unrecognised kinds fold into `other`.
+    //     Series-cardinality control (see below), plus the per-kind
+    //     ALERTING queries in internal-docs/compile-boundary.md,
+    //     which select `compile` by name.
+    //   Closed to CAPACITY's set specifically (weak) — it only buys
+    //     depth and capacity sharing one dashboard axis. The HPA does
+    //     NOT join on `task_kind`: it sums the numerator across kinds
+    //     and pins one label on the denominator, so an unpaired
+    //     queue-depth label would add to the sum, not break anything.
+    //
+    // So a new label is a cardinality and alerting question first; the
+    // capacity coupling alone is not grounds to refuse one. Airway and
+    // automation tasks share the generic worker capacity pool and
+    // therefore collapse into `other` rather than getting their own
+    // label. Unrecognised spec types also fold into `other` so
+    // `Custom` tasks with arbitrary `kind` strings don't explode the
+    // metric series count.
+    match spec_type {
+        Some("compile") => "compile",
+        // A `resume` task re-drives a suspended agent run; the
+        // coordinator's `source_type_for_spec` stamps it `analytics`,
+        // so it belongs in the same bucket as a fresh agent task.
+        Some("agent") | Some("resume") => "agent",
+        _ => "other",
     }
 }
 
@@ -745,6 +777,11 @@ mod tests {
         assert_eq!(caps.compile, 16);
         assert_eq!(caps.agent, 16);
         assert_eq!(caps.other, 16);
+        // Zero is not a cap: the pool falls back to its default, and so does the gauge.
+        unsafe {
+            std::env::set_var("OXY_WORKER_MAX_INFLIGHT", "0");
+        }
+        assert_eq!(ConcurrencyCaps::from_env().other, 32);
         unsafe {
             std::env::remove_var("OXY_WORKER_MAX_INFLIGHT");
         }

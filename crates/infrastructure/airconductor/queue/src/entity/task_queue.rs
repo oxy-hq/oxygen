@@ -63,6 +63,13 @@ pub struct Model {
     /// execution in flight is attempt `retry_attempt + 1`. Bumped only by
     /// `crud::requeue_failed_attempt`; reset by a fresh enqueue.
     pub retry_attempt: i32,
+    /// The error of the attempt the last retry replaced, truncated. Written
+    /// only by `crud::requeue_failed_attempt`, and meaningful only while
+    /// `retry_attempt > 0`: a fresh enqueue resets the count and leaves this
+    /// as it was, so a reader selects it under that condition. A final
+    /// failure is the run's error, not this. The transition trigger copies it
+    /// into the task's history (`agentic_task_transitions.detail`).
+    pub last_error: Option<String>,
     /// The [`agentic_core::task_queue::DedupeKey`] this task was queued
     /// under; NULL for an unkeyed enqueue. Unique over live (`queued`,
     /// `claimed`) rows (`idx_task_queue_dedupe_key_live`, runtime migration

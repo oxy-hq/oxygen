@@ -1479,6 +1479,14 @@ fn every_agentic_spawn_carries_a_hub() {
                   own queue upkeep failing — a platform bug, which is what Sentry is for.",
         },
         Unhubbed {
+            file: "infrastructure/airconductor/queue/src/background.rs",
+            site: "spawn_availability_watch",
+            why: "the database-reachability probe `start_with_options` spawns beside that \
+                  loop at boot, on a task of its own so a job waiting on the pool cannot \
+                  delay it: no request hub exists, and it runs `SELECT 1` and one upsert \
+                  of Oxy's own, never tenant work.",
+        },
+        Unhubbed {
             file: "infrastructure/airconductor/queue/src/router/postgres.rs",
             site: "start_with_options",
             why: "the LISTEN/NOTIFY listener loop the task router starts at boot.",

@@ -18,6 +18,7 @@ mod event_registry_test;
 mod llm_usage_test;
 mod memory_store_test;
 mod orchestrator_run_columns_test;
+mod queue_availability_test;
 mod queue_reads_test;
 mod queue_support;
 mod queued_run_queue_port_test;

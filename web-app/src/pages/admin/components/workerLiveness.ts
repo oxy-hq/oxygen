@@ -74,6 +74,36 @@ function podOf(workerId: string): { deployment: string; generation: string } | n
  * never retired, and a Deployment with no live pod retires nothing by silence.
  */
 export function fleetLiveness(workers: WorkerDto[], now = Date.now()): Map<string, WorkerLiveness> {
+  const inferred = inferredLiveness(workers, now);
+  return new Map(
+    workers.map((w) => [
+      w.worker_id,
+      registryLiveness(w, now) ?? inferred.get(w.worker_id) ?? "stale"
+    ])
+  );
+}
+
+/**
+ * What the worker registry says, when it says anything. A worker that heartbeats is alive
+ * whether or not it claimed lately (a quiet queue leaves it idle, not stale); one that
+ * stopped heartbeating without a clean shutdown is down; one that shut down cleanly is
+ * retired. `unregistered` and an absent `state` (a worker that predates the registry) say
+ * nothing: the claim-age inference below is only their fallback.
+ */
+function registryLiveness(w: WorkerDto, now: number): WorkerLiveness | null {
+  switch (w.state) {
+    case "live":
+      return workerLiveness(w.last_claim_at, now) === "active" ? "active" : "idle";
+    case "lost":
+      return "stale";
+    case "stopped":
+      return "retired";
+    default:
+      return null;
+  }
+}
+
+function inferredLiveness(workers: WorkerDto[], now: number): Map<string, WorkerLiveness> {
   const base = new Map(workers.map((w) => [w.worker_id, workerLiveness(w.last_claim_at, now)]));
   const live = workers.filter((w) => base.get(w.worker_id) !== "stale");
   const liveGeneration = newestLiveGeneration(live);

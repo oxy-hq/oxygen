@@ -257,8 +257,15 @@ where
     // Spans at the configured verbosity; events only when they mark a
     // failure. The logs (stdout or OTLP) already carry the rest.
     let verbosity = crate::sink_filter(&config.filter);
+    // The hint is stated because `and` takes "no hint" from either side as
+    // "everything": without it this layer raised the whole process to `trace`,
+    // so the `log` bridge asked every filter about each `log::trace!` in a
+    // dependency (mio's, once per poll) and sqlx logged every statement for
+    // no sink. A span of any level passes this half, so its hint is `trace`,
+    // and the pair's is the verbosity's.
     let spans_and_failures =
-        filter_fn(|meta| meta.is_span() || *meta.level() <= tracing::Level::WARN);
+        filter_fn(|meta| meta.is_span() || *meta.level() <= tracing::Level::WARN)
+            .with_max_level_hint(tracing::level_filters::LevelFilter::TRACE);
     Box::new(layer.with_filter(verbosity.and(spans_and_failures)))
 }
 
@@ -288,6 +295,18 @@ pub fn shutdown() -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The process's level is the highest any layer asks for, and it decides
+    /// whether `log::trace!` in a dependency reaches the filters at all.
+    #[test]
+    fn the_trace_layer_asks_for_nothing_below_its_filter() {
+        let provider = SdkTracerProvider::builder().build();
+        let layer = trace_layer::<tracing_subscriber::Registry>(&provider, &config(None, None));
+        assert_eq!(
+            layer.max_level_hint(),
+            Some(tracing::level_filters::LevelFilter::INFO)
+        );
+    }
 
     fn config(traces_endpoint: Option<&str>, logs_endpoint: Option<&str>) -> OtelConfig {
         OtelConfig {

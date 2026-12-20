@@ -59,12 +59,14 @@ export const LiveIndicator = ({
           />
         </span>
         <span className='font-medium text-2xs text-muted-foreground tabular-nums'>
-          {paused ? "Paused" : ageLabel}
+          {paused ? "Updates paused" : ageLabel}
         </span>
       </div>
       <Button variant='outline' size='sm' onClick={onTogglePaused} className='h-8 gap-1.5 px-2.5'>
         {paused ? <PlayIcon className='size-3.5' /> : <PauseIcon className='size-3.5' />}
-        <span className='hidden text-xs sm:inline'>{paused ? "Resume" : "Pause"}</span>
+        <span className='hidden text-xs sm:inline'>
+          {paused ? "Resume updates" : "Pause updates"}
+        </span>
       </Button>
       <Button
         variant='outline'

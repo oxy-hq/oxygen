@@ -16,10 +16,12 @@ use sea_orm::{
 use serde::Deserialize;
 
 use super::internal_jobs::not_found_row;
+use super::internal_jobs_audit::{TASK_DELETED, TASK_REENQUEUED, task_entry, task_tenant};
 use super::internal_jobs_reach::{deny_out_of_scope_task, run_scope_clause};
 use super::internal_jobs_rows::{ENRICHED_SELECT, EnrichedQueueRowRaw, QueueRowDto, QueueRowRaw};
 use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::admin_db::{connect, db_err, error_body};
+use oxy_surface_core::audit::{RequestActor, record_best_effort};
 use oxy_surface_core::pagination::{self, Paged};
 
 // Recent failures
@@ -148,10 +150,12 @@ async fn current_status(db: &DatabaseConnection, task_id: &str) -> Result<Option
 
 pub async fn reenqueue_dead(
     scope: AdminScope,
+    actor: RequestActor,
     Path(task_id): Path<String>,
 ) -> Result<Json<QueueRowDto>, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_task(&db, &scope, &task_id).await?;
+    let tenant = task_tenant(&db, &task_id).await;
     let status = current_status(&db, &task_id).await.map_err(db_err)?;
     match status.as_deref() {
         None => Err(not_found_row()),
@@ -213,6 +217,8 @@ pub async fn reenqueue_dead(
                 ));
             }
 
+            record_best_effort(&db, task_entry(&actor, TASK_REENQUEUED, &task_id, &tenant)).await;
+
             let row = QueueRowRaw::find_by_statement(Statement::from_sql_and_values(
                 DatabaseBackend::Postgres,
                 "SELECT task_id, run_id, queue_status, worker_id, claim_count, max_claims, \
@@ -252,10 +258,12 @@ async fn key_held_conflict(db: &DatabaseConnection, task_id: &str) -> Response {
 
 pub async fn delete_dead(
     scope: AdminScope,
+    actor: RequestActor,
     Path(task_id): Path<String>,
 ) -> Result<StatusCode, Response> {
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     deny_out_of_scope_task(&db, &scope, &task_id).await?;
+    let tenant = task_tenant(&db, &task_id).await;
     let status = current_status(&db, &task_id).await.map_err(db_err)?;
     match status.as_deref() {
         None => Err(not_found_row()),
@@ -280,6 +288,8 @@ pub async fn delete_dead(
                     )),
                 ));
             }
+
+            record_best_effort(&db, task_entry(&actor, TASK_DELETED, &task_id, &tenant)).await;
 
             Ok(StatusCode::NO_CONTENT)
         }

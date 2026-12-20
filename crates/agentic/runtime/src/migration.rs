@@ -8,6 +8,8 @@ use sea_orm_migration::prelude::*;
 
 mod agent_memory_notes;
 mod compile_task_backoff_index;
+mod queue_availability_clock;
+mod queue_operator_tables;
 mod run_isolated_index;
 mod run_notify_requested;
 mod run_retention_indexes;
@@ -19,8 +21,11 @@ mod task_queue_notify_payload;
 mod task_queue_retry_attempt;
 mod task_queue_root_task_id;
 mod task_queue_run_id_index;
+mod task_queue_scaling_indexes;
 pub use agent_memory_notes::CreateAgentMemoryNotes;
 pub use compile_task_backoff_index::AddCompileTaskBackoffIndex;
+pub use queue_availability_clock::AddQueueAvailabilityClock;
+pub use queue_operator_tables::{AddQueueOperatorTables, TRANSITION_WHEN_SQL};
 pub use run_isolated_index::{
     AddIsolatedRunsIndex, ISOLATED_RUNS_INDEX_SQL, ISOLATED_RUNS_PREDICATE,
 };
@@ -36,6 +41,9 @@ pub use task_queue_notify_payload::{AddTaskQueueNotifyPayload, MAX_TASK_ID_IN_PA
 pub use task_queue_retry_attempt::AddTaskQueueRetryAttempt;
 pub use task_queue_root_task_id::{AddTaskQueueRootTaskId, ROOT_INDEX_SQL, ROOT_OF_FN_SQL};
 pub use task_queue_run_id_index::{AddTaskQueueRunIdIndex, RUN_ID_INDEX_SQL};
+pub use task_queue_scaling_indexes::{
+    AddTaskQueueScalingIndexes, ROOT_QUEUED_INDEX_SQL, TERMINAL_UPDATED_INDEX_SQL,
+};
 
 pub struct RuntimeMigrator;
 
@@ -79,6 +87,9 @@ impl MigratorTrait for RuntimeMigrator {
             Box::new(AddTaskQueueLiveStatusIndex),
             Box::new(AddTaskQueueDedupeKey),
             Box::new(AddIsolatedRunsIndex),
+            Box::new(AddQueueOperatorTables),
+            Box::new(AddTaskQueueScalingIndexes),
+            Box::new(AddQueueAvailabilityClock),
         ]
     }
 

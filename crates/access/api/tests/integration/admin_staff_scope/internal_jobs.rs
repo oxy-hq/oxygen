@@ -7,13 +7,26 @@ use agentic_core::delegation::TaskSpec;
 use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use oxy_api_admin::internal_jobs::{
-    DeadLetterQuery, LimitQuery, delete_dead, list_dead_letter, list_workers, queue_stats,
-    recent_failures, reenqueue_dead, run_reaper, run_retention,
+    DeadLetterQuery, LatencyQuery, LimitQuery, PauseBody, TasksQuery, cancel_task, create_pause,
+    delete_dead, delete_pause, get_task, latency, list_dead_letter, list_pauses, list_tasks,
+    list_workers, queue_stats, recent_failures, reenqueue_dead, run_reaper, run_retention,
 };
+use oxy_authz::AuthenticatedUser;
+use oxy_surface_core::audit::RequestActor;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, FromQueryResult, Statement};
 use uuid::Uuid;
 
 use super::fixture::{World, reply, scope_of, world};
+
+/// The audit actor of a staff session: what the router's extractor hands the writes.
+pub(super) fn staff(user: &AuthenticatedUser) -> RequestActor {
+    RequestActor::session(user.clone())
+}
+
+/// The URI the tasks list builds its `Link` from.
+fn tasks_uri() -> OriginalUri {
+    OriginalUri("/api/admin/internal-jobs/tasks".parse().unwrap())
+}
 
 /// The URI the dead-letter list builds its `Link` from, as the router hands it.
 fn dead_letter_uri() -> OriginalUri {
@@ -21,7 +34,7 @@ fn dead_letter_uri() -> OriginalUri {
 }
 
 /// A task on the queue in `status`, belonging (through its run) to `workspace`.
-async fn task(
+pub(super) async fn task(
     db: &DatabaseConnection,
     workspace: Uuid,
     status: &str,
@@ -217,6 +230,7 @@ async fn a_bounded_grant_cannot_reenqueue_or_delete_another_orgs_dead_task() {
     let missing = reply(
         reenqueue_dead(
             scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
             Path("task-does-not-exist".into()),
         )
         .await,
@@ -225,15 +239,29 @@ async fn a_bounded_grant_cannot_reenqueue_or_delete_another_orgs_dead_task() {
     assert_eq!(missing.status, StatusCode::NOT_FOUND);
 
     for id in [&dead.b, &dead.orphan, &dead.system] {
-        let revived =
-            reply(reenqueue_dead(scope_of(&w.db, &w.bounded).await, Path(id.clone())).await).await;
+        let revived = reply(
+            reenqueue_dead(
+                scope_of(&w.db, &w.bounded).await,
+                staff(&w.bounded),
+                Path(id.clone()),
+            )
+            .await,
+        )
+        .await;
         assert_eq!(revived.status, StatusCode::NOT_FOUND, "re-enqueued {id}");
         assert_eq!(
             revived.body, missing.body,
             "an out-of-scope task must be indistinguishable from a missing one"
         );
-        let deleted =
-            reply(delete_dead(scope_of(&w.db, &w.bounded).await, Path(id.clone())).await).await;
+        let deleted = reply(
+            delete_dead(
+                scope_of(&w.db, &w.bounded).await,
+                staff(&w.bounded),
+                Path(id.clone()),
+            )
+            .await,
+        )
+        .await;
         assert_eq!(deleted.status, StatusCode::NOT_FOUND, "deleted {id}");
         assert_eq!(
             status_of(&w.db, id).await.as_deref(),
@@ -243,8 +271,15 @@ async fn a_bounded_grant_cannot_reenqueue_or_delete_another_orgs_dead_task() {
     }
 
     // Its own org's task is still its to act on.
-    let revived =
-        reply(reenqueue_dead(scope_of(&w.db, &w.bounded).await, Path(dead.a.clone())).await).await;
+    let revived = reply(
+        reenqueue_dead(
+            scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
+            Path(dead.a.clone()),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(revived.status, StatusCode::OK, "{}", revived.body);
     assert_eq!(status_of(&w.db, &dead.a).await.as_deref(), Some("queued"));
 }
@@ -258,12 +293,14 @@ async fn a_bounded_grant_cannot_run_the_fleet_wide_reaper_or_retention_sweep() {
         run_reaper(
             axum::extract::State(agentic_runtime::state::RunObservers::none()),
             scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
         )
         .await,
     )
     .await;
     assert_eq!(reaper.status, StatusCode::NOT_FOUND);
-    let retention = reply(run_retention(scope_of(&w.db, &w.bounded).await).await).await;
+    let retention =
+        reply(run_retention(scope_of(&w.db, &w.bounded).await, staff(&w.bounded)).await).await;
     assert_eq!(retention.status, StatusCode::NOT_FOUND);
 
     for (who, actor) in w.everything_readers() {
@@ -271,7 +308,8 @@ async fn a_bounded_grant_cannot_run_the_fleet_wide_reaper_or_retention_sweep() {
             reply(
                 run_reaper(
                     axum::extract::State(agentic_runtime::state::RunObservers::none()),
-                    scope_of(&w.db, actor).await
+                    scope_of(&w.db, actor).await,
+                    staff(actor)
                 )
                 .await
             )
@@ -281,7 +319,7 @@ async fn a_bounded_grant_cannot_run_the_fleet_wide_reaper_or_retention_sweep() {
             "{who}"
         );
         assert_eq!(
-            reply(run_retention(scope_of(&w.db, actor).await).await)
+            reply(run_retention(scope_of(&w.db, actor).await, staff(actor)).await)
                 .await
                 .status,
             StatusCode::OK,
@@ -340,12 +378,770 @@ async fn unbounded_staff_see_and_act_on_every_task_including_platform_level() {
         page.link
     );
 
-    let revived =
-        reply(reenqueue_dead(scope_of(&w.db, &w.unbounded).await, Path(dead.b.clone())).await)
-            .await;
+    let revived = reply(
+        reenqueue_dead(
+            scope_of(&w.db, &w.unbounded).await,
+            staff(&w.unbounded),
+            Path(dead.b.clone()),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(revived.status, StatusCode::OK, "{}", revived.body);
-    let deleted =
-        reply(delete_dead(scope_of(&w.db, &w.owner).await, Path(dead.system.clone())).await).await;
+    let deleted = reply(
+        delete_dead(
+            scope_of(&w.db, &w.owner).await,
+            staff(&w.owner),
+            Path(dead.system.clone()),
+        )
+        .await,
+    )
+    .await;
     assert_eq!(deleted.status, StatusCode::NO_CONTENT);
     assert_eq!(status_of(&w.db, &dead.system).await, None);
+}
+
+// The task browser, the debug panel, cancel, pauses, latency and the worker registry.
+
+#[derive(FromQueryResult)]
+struct CountRow {
+    cnt: i64,
+}
+
+/// How many audit rows carry `action`.
+async fn audit_count(db: &DatabaseConnection, action: &str) -> i64 {
+    CountRow::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "SELECT COUNT(*) AS cnt FROM audit_events WHERE action = $1",
+        [action.into()],
+    ))
+    .one(db)
+    .await
+    .expect("count audit rows")
+    .map(|r| r.cnt)
+    .unwrap_or(0)
+}
+
+#[derive(FromQueryResult)]
+struct CancelFlagRow {
+    flagged: bool,
+}
+
+/// Whether a cancel has been requested on the run.
+async fn cancel_requested(db: &DatabaseConnection, run_id: &str) -> bool {
+    CancelFlagRow::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "SELECT cancel_requested_at IS NOT NULL AS flagged FROM agentic_runs WHERE id = $1",
+        [run_id.into()],
+    ))
+    .one(db)
+    .await
+    .expect("read cancel flag")
+    .map(|r| r.flagged)
+    .unwrap_or(false)
+}
+
+pub(super) fn sorted(mut ids: Vec<String>) -> Vec<String> {
+    ids.sort();
+    ids
+}
+
+pub(super) async fn list(
+    w: &World,
+    user: &AuthenticatedUser,
+    q: TasksQuery,
+) -> super::fixture::Reply {
+    reply(list_tasks(scope_of(&w.db, user).await, tasks_uri(), Query(q)).await).await
+}
+
+pub(super) fn only_status(status: &str) -> TasksQuery {
+    TasksQuery {
+        status: Some(status.into()),
+        ..Default::default()
+    }
+}
+
+/// One task per owner and state: two of org A's, one of org B's, an org-less one and
+/// a system job.
+struct Mix {
+    a_queued: String,
+    a_failed: String,
+    b_queued: String,
+    orphan: String,
+    system: String,
+}
+
+async fn seed_mix(w: &World) -> Mix {
+    Mix {
+        a_queued: task(&w.db, w.ws_a, "queued", None).await,
+        a_failed: task(&w.db, w.ws_a, "failed", None).await,
+        b_queued: task(&w.db, w.ws_b, "queued", None).await,
+        orphan: task(&w.db, w.ws_orphan, "failed", None).await,
+        system: task(&w.db, Uuid::new_v4(), "dead", None).await,
+    }
+}
+
+#[tokio::test]
+async fn a_bounded_grants_task_list_and_its_total_cover_only_its_own_orgs() {
+    let w = world().await;
+    let m = seed_mix(&w).await;
+    let extra = task(&w.db, w.ws_a, "queued", None).await;
+
+    // No status is the live class: org A's two queued tasks, none of the others.
+    let own = list(&w, &w.bounded, TasksQuery::default()).await;
+    assert_eq!(own.status, StatusCode::OK, "{}", own.body);
+    assert_eq!(
+        sorted(own.column(None, "task_id")),
+        sorted(vec![m.a_queued.clone(), extra.clone()]),
+        "another tenant's, an org-less or a system task leaked"
+    );
+    assert_eq!(own.total, Some(2), "the total counted other tenants' tasks");
+
+    let finished = list(&w, &w.bounded, only_status("failed,dead")).await;
+    assert_eq!(finished.column(None, "task_id"), vec![m.a_failed.clone()]);
+    assert_eq!(finished.total, Some(1));
+
+    // The page is narrowed ahead of LIMIT, and the next link follows the narrowed rows.
+    let first = list(
+        &w,
+        &w.bounded,
+        TasksQuery {
+            limit: Some(1),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(first.column(None, "task_id").len(), 1);
+    assert_eq!(first.total, Some(2));
+    assert!(
+        first.has_next() && first.link.contains("after_id="),
+        "{}",
+        first.link
+    );
+
+    // Another org's filter narrows further, it never widens.
+    let other = list(
+        &w,
+        &w.bounded,
+        TasksQuery {
+            org: Some(w.org_b.to_string()),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert!(other.column(None, "task_id").is_empty());
+    assert_eq!(other.total, Some(0));
+
+    for (who, actor) in w.everything_readers() {
+        let live = list(&w, actor, TasksQuery::default()).await;
+        assert_eq!(live.total, Some(3), "{who}");
+        let done = list(&w, actor, only_status("completed,failed,cancelled,dead")).await;
+        assert_eq!(done.total, Some(3), "{who}");
+        let b = list(
+            &w,
+            actor,
+            TasksQuery {
+                org: Some(w.org_b.to_string()),
+                ..Default::default()
+            },
+        )
+        .await;
+        assert_eq!(b.column(None, "task_id"), vec![m.b_queued.clone()], "{who}");
+    }
+}
+
+#[tokio::test]
+async fn the_task_list_filters_by_status_kind_worker_and_text() {
+    let w = world().await;
+    let m = seed_mix(&w).await;
+    let claimed = task(&w.db, w.ws_a, "claimed", Some("worker-x")).await;
+
+    let failed = list(&w, &w.unbounded, only_status("failed")).await;
+    assert_eq!(
+        sorted(failed.column(None, "task_id")),
+        sorted(vec![m.a_failed.clone(), m.orphan.clone()])
+    );
+    let two = list(&w, &w.unbounded, only_status("dead,failed")).await;
+    assert_eq!(two.total, Some(3), "{}", two.body);
+    let mixed = list(&w, &w.unbounded, only_status("dead,queued")).await;
+    assert_eq!(mixed.status, StatusCode::BAD_REQUEST);
+    assert_eq!(mixed.body["code"], "mixed_statuses", "{}", mixed.body);
+
+    let bad = list(&w, &w.unbounded, only_status("running")).await;
+    assert_eq!(bad.status, StatusCode::BAD_REQUEST);
+    assert_eq!(bad.body["code"], "invalid_status");
+
+    let kind = |k: &str| TasksQuery {
+        kind: Some(k.into()),
+        ..Default::default()
+    };
+    // The live class: both queued tasks and the claimed one.
+    assert_eq!(list(&w, &w.unbounded, kind("compile")).await.total, Some(3));
+    assert_eq!(list(&w, &w.unbounded, kind("agent")).await.total, Some(0));
+
+    let by_worker = list(
+        &w,
+        &w.unbounded,
+        TasksQuery {
+            worker: Some("worker-x".into()),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(by_worker.column(None, "task_id"), vec![claimed.clone()]);
+
+    // Substring, case-insensitive, over the task id.
+    let needle = claimed[claimed.len() - 12..].to_uppercase();
+    let by_text = list(
+        &w,
+        &w.unbounded,
+        TasksQuery {
+            q: Some(needle),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(by_text.column(None, "task_id"), vec![claimed]);
+
+    // `%` is a character to find, not a wildcard.
+    let wildcard = list(
+        &w,
+        &w.unbounded,
+        TasksQuery {
+            q: Some("%".into()),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(wildcard.total, Some(0), "{}", wildcard.body);
+}
+
+#[tokio::test]
+async fn a_queued_task_under_a_pause_reads_paused_in_the_list() {
+    let w = world().await;
+    let m = seed_mix(&w).await;
+
+    let before = list(&w, &w.unbounded, only_status("queued")).await;
+    assert!(
+        before
+            .body
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["paused"] == false),
+        "{}",
+        before.body
+    );
+
+    let made = reply(
+        create_pause(
+            scope_of(&w.db, &w.unbounded).await,
+            staff(&w.unbounded),
+            axum::Json(PauseBody {
+                scope: "source_type".into(),
+                target: Some("compile".into()),
+                reason: "holding compiles".into(),
+                expires_in_secs: None,
+            }),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(made.status, StatusCode::OK, "{}", made.body);
+    assert_eq!(made.body["held_runs"], 2, "{}", made.body);
+
+    let after = list(&w, &w.unbounded, TasksQuery::default()).await;
+    assert_eq!(after.body.as_array().unwrap().len(), 2, "{}", after.body);
+    for row in after.body.as_array().unwrap() {
+        assert_eq!(row["paused"], true, "{row}");
+    }
+    let finished = list(&w, &w.unbounded, only_status("dead")).await;
+    assert!(finished.column(None, "task_id").contains(&m.system));
+}
+
+#[tokio::test]
+async fn a_task_outside_the_grant_is_not_found_by_id_and_cannot_be_cancelled() {
+    let w = world().await;
+    let m = seed_mix(&w).await;
+
+    let missing = reply(
+        get_task(
+            scope_of(&w.db, &w.bounded).await,
+            Path("task-does-not-exist".into()),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(missing.status, StatusCode::NOT_FOUND);
+    assert_eq!(missing.body["code"], "task_not_found");
+
+    for id in [&m.b_queued, &m.orphan, &m.system] {
+        let read = reply(get_task(scope_of(&w.db, &w.bounded).await, Path(id.clone())).await).await;
+        assert_eq!(read.status, StatusCode::NOT_FOUND, "read {id}");
+        assert_eq!(read.body, missing.body, "{id} must look missing");
+        let cancel = reply(
+            cancel_task(
+                scope_of(&w.db, &w.bounded).await,
+                staff(&w.bounded),
+                Path(id.clone()),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(cancel.status, StatusCode::NOT_FOUND, "cancelled {id}");
+        assert_eq!(cancel.body, missing.body);
+        assert!(!cancel_requested(&w.db, id).await, "{id} was flagged");
+    }
+    assert_eq!(audit_count(&w.db, "queue.task.cancel_requested").await, 0);
+}
+
+#[tokio::test]
+async fn the_debug_panel_returns_the_row_its_transitions_and_its_tree() {
+    let w = world().await;
+    let id = task(&w.db, w.ws_a, "claimed", Some("worker-a")).await;
+
+    let read = reply(get_task(scope_of(&w.db, &w.bounded).await, Path(id.clone())).await).await;
+    assert_eq!(read.status, StatusCode::OK, "{}", read.body);
+    assert_eq!(read.body["task"]["task_id"], id.as_str());
+    assert_eq!(read.body["task"]["root_task_id"], id.as_str());
+    assert_eq!(read.body["task"]["queue_status"], "claimed");
+    assert_eq!(read.body["task"]["paused"], false);
+    assert_eq!(read.body["task"]["source_type"], "compile");
+
+    let events: Vec<&str> = read.body["transitions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["event"].as_str().unwrap())
+        .collect();
+    assert_eq!(events.first(), Some(&"enqueued"), "{}", read.body);
+    assert_eq!(events.last(), Some(&"claimed"), "{}", read.body);
+
+    let tree = read.body["tree"].as_array().unwrap();
+    assert_eq!(tree.len(), 1, "{}", read.body);
+    assert_eq!(tree[0]["task_id"], id.as_str());
+    assert_eq!(tree[0]["task_type"], "compile");
+}
+
+#[tokio::test]
+async fn cancel_flags_the_root_run_and_audits_it_and_refuses_a_task_that_is_not_live() {
+    let w = world().await;
+    let live = task(&w.db, w.ws_a, "queued", None).await;
+    let done = task(&w.db, w.ws_a, "completed", None).await;
+
+    let cancelled = reply(
+        cancel_task(
+            scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
+            Path(live.clone()),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(cancelled.status, StatusCode::OK, "{}", cancelled.body);
+    assert_eq!(cancelled.body["run_id"], live.as_str());
+    // A queued root is live: its driver closes it, so nothing was closed here.
+    assert_eq!(cancelled.body["closed"], false);
+    assert!(cancel_requested(&w.db, &live).await);
+    assert_eq!(audit_count(&w.db, "queue.task.cancel_requested").await, 1);
+
+    let refused = reply(
+        cancel_task(
+            scope_of(&w.db, &w.unbounded).await,
+            staff(&w.unbounded),
+            Path(done.clone()),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(refused.status, StatusCode::CONFLICT);
+    assert_eq!(refused.body["code"], "not_live");
+    assert!(!cancel_requested(&w.db, &done).await);
+    assert_eq!(audit_count(&w.db, "queue.task.cancel_requested").await, 1);
+}
+
+#[tokio::test]
+async fn a_bounded_grant_cannot_read_or_change_the_pauses() {
+    let w = world().await;
+    let body = || PauseBody {
+        scope: "all".into(),
+        target: None,
+        reason: "incident".into(),
+        expires_in_secs: None,
+    };
+
+    let read = reply(list_pauses(scope_of(&w.db, &w.bounded).await).await).await;
+    assert_eq!(read.status, StatusCode::NOT_FOUND);
+    let made = reply(
+        create_pause(
+            scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
+            axum::Json(body()),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(made.status, StatusCode::NOT_FOUND);
+    assert_eq!(audit_count(&w.db, "queue.paused").await, 0);
+
+    // A real pause an unbounded grant made is not the bounded one's to lift either.
+    let real = reply(
+        create_pause(
+            scope_of(&w.db, &w.unbounded).await,
+            staff(&w.unbounded),
+            axum::Json(body()),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(real.status, StatusCode::OK, "{}", real.body);
+    let id: Uuid = real.body["id"].as_str().unwrap().parse().unwrap();
+    let lifted = reply(
+        delete_pause(
+            scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
+            Path(id),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(lifted.status, StatusCode::NOT_FOUND);
+    let still = reply(list_pauses(scope_of(&w.db, &w.unbounded).await).await).await;
+    assert_eq!(still.body["pauses"].as_array().unwrap().len(), 1);
+}
+
+fn pause_body(
+    scope: &str,
+    target: Option<String>,
+    reason: &str,
+    expires: Option<u64>,
+) -> PauseBody {
+    PauseBody {
+        scope: scope.into(),
+        target,
+        reason: reason.into(),
+        expires_in_secs: expires,
+    }
+}
+
+/// `body` created by `actor`, as the router would hand it.
+async fn pause_as(w: &World, actor: &AuthenticatedUser, body: PauseBody) -> super::fixture::Reply {
+    reply(create_pause(scope_of(&w.db, actor).await, staff(actor), axum::Json(body)).await).await
+}
+
+async fn lift_as(w: &World, actor: &AuthenticatedUser, id: Uuid) -> super::fixture::Reply {
+    reply(delete_pause(scope_of(&w.db, actor).await, staff(actor), Path(id)).await).await
+}
+
+#[tokio::test]
+async fn an_unbounded_grant_pauses_and_sees_what_is_held() {
+    let w = world().await;
+    task(&w.db, w.ws_a, "queued", None).await;
+    task(&w.db, w.ws_b, "queued", None).await;
+    task(&w.db, w.ws_b, "claimed", Some("worker-b")).await;
+
+    let for_a = pause_as(
+        &w,
+        &w.unbounded,
+        pause_body(
+            "workspace",
+            Some(w.ws_a.to_string()),
+            "  org A is migrating  ",
+            Some(3600),
+        ),
+    )
+    .await;
+    assert_eq!(for_a.status, StatusCode::OK, "{}", for_a.body);
+    assert_eq!(for_a.body["scope"], "workspace");
+    assert_eq!(for_a.body["target"], w.ws_a.to_string());
+    assert_eq!(for_a.body["target_label"], "ws-a");
+    assert_eq!(for_a.body["reason"], "org A is migrating");
+    assert_eq!(for_a.body["paused_by"], "unbounded@staff-scope.test");
+    assert_eq!(
+        for_a.body["held_runs"], 1,
+        "only A's queued root: {}",
+        for_a.body
+    );
+    assert!(for_a.body["expires_at"].is_string());
+
+    let everything = pause_as(&w, &w.owner, pause_body("all", None, "full stop", None)).await;
+    assert_eq!(everything.status, StatusCode::OK, "{}", everything.body);
+    assert_eq!(everything.body["held_runs"], 2, "{}", everything.body);
+
+    let again = pause_as(
+        &w,
+        &w.unbounded,
+        pause_body("all", None, "full stop again", None),
+    )
+    .await;
+    assert_eq!(again.status, StatusCode::CONFLICT);
+    assert_eq!(again.body["code"], "already_paused");
+
+    let listed = reply(list_pauses(scope_of(&w.db, &w.unbounded).await).await).await;
+    let pauses = listed.body["pauses"].as_array().unwrap();
+    assert_eq!(pauses.len(), 2, "{}", listed.body);
+    assert_eq!(pauses[0]["scope"], "all", "newest first");
+    assert_eq!(audit_count(&w.db, "queue.paused").await, 2);
+}
+
+#[tokio::test]
+async fn a_malformed_pause_is_refused_and_leaves_nothing() {
+    let w = world().await;
+    for (scope, target) in [
+        ("galaxy", None),
+        ("all", Some("x".to_string())),
+        ("source_type", Some("Not Snake".to_string())),
+        ("workspace", Some(Uuid::new_v4().to_string())),
+    ] {
+        let bad = pause_as(
+            &w,
+            &w.unbounded,
+            pause_body(scope, target.clone(), "a reason", None),
+        )
+        .await;
+        assert_eq!(bad.status, StatusCode::BAD_REQUEST, "{scope} {target:?}");
+        assert_eq!(bad.body["code"], "invalid_pause");
+    }
+    let listed = reply(list_pauses(scope_of(&w.db, &w.unbounded).await).await).await;
+    assert!(listed.body["pauses"].as_array().unwrap().is_empty());
+    assert_eq!(audit_count(&w.db, "queue.paused").await, 0);
+}
+
+#[tokio::test]
+async fn a_pause_is_lifted_once_and_the_resume_is_audited() {
+    let w = world().await;
+    let made = pause_as(
+        &w,
+        &w.unbounded,
+        pause_body("workspace", Some(w.ws_a.to_string()), "org A", Some(3600)),
+    )
+    .await;
+    assert_eq!(made.status, StatusCode::OK, "{}", made.body);
+    let id: Uuid = made.body["id"].as_str().unwrap().parse().unwrap();
+
+    assert_eq!(
+        lift_as(&w, &w.unbounded, id).await.status,
+        StatusCode::NO_CONTENT
+    );
+    let gone = lift_as(&w, &w.unbounded, id).await;
+    assert_eq!(gone.status, StatusCode::NOT_FOUND);
+    assert_eq!(gone.body["code"], "pause_not_found");
+    assert_eq!(audit_count(&w.db, "queue.resumed").await, 1);
+}
+
+#[tokio::test]
+async fn an_expired_pause_neither_lists_nor_blocks_a_new_one() {
+    let w = world().await;
+    w.db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "INSERT INTO agentic_queue_pauses (id, scope, target, reason, paused_by, paused_at, expires_at) \
+         VALUES ($1, 'all', '', 'old incident', 'someone', now() - interval '2 hours', \
+                 now() - interval '1 hour')",
+        [Uuid::new_v4().into()],
+    ))
+    .await
+    .expect("seed an expired pause");
+
+    let listed = reply(list_pauses(scope_of(&w.db, &w.unbounded).await).await).await;
+    assert!(listed.body["pauses"].as_array().unwrap().is_empty());
+
+    let made = reply(
+        create_pause(
+            scope_of(&w.db, &w.unbounded).await,
+            staff(&w.unbounded),
+            axum::Json(PauseBody {
+                scope: "all".into(),
+                target: None,
+                reason: "new incident".into(),
+                expires_in_secs: Some(600),
+            }),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(made.status, StatusCode::OK, "{}", made.body);
+}
+
+#[tokio::test]
+async fn latency_counts_only_the_grants_own_orgs_and_clamps_its_window() {
+    let w = world().await;
+    task(&w.db, w.ws_a, "queued", None).await;
+    task(&w.db, w.ws_a, "claimed", Some("worker-a")).await;
+    task(&w.db, w.ws_b, "queued", None).await;
+    task(&w.db, w.ws_b, "queued", None).await;
+    task(&w.db, w.ws_b, "claimed", Some("worker-b")).await;
+
+    let kind_of = |body: &serde_json::Value, kind: &str| {
+        body["kinds"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|k| k["kind"] == kind)
+            .cloned()
+            .unwrap_or_else(|| panic!("no {kind} kind in {body}"))
+    };
+
+    let own = reply(
+        latency(
+            scope_of(&w.db, &w.bounded).await,
+            Query(LatencyQuery { hours: Some(1_000) }),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(own.status, StatusCode::OK, "{}", own.body);
+    assert_eq!(own.body["hours"], 168, "the window clamps to a week");
+    let compile = kind_of(&own.body, "compile");
+    assert_eq!(compile["queued"], 1, "{}", own.body);
+    assert_eq!(compile["running"], 1, "{}", own.body);
+    assert_eq!(compile["started"], 1, "{}", own.body);
+
+    for (who, actor) in w.everything_readers() {
+        let all = reply(
+            latency(
+                scope_of(&w.db, actor).await,
+                Query(LatencyQuery { hours: Some(0) }),
+            )
+            .await,
+        )
+        .await;
+        assert_eq!(all.body["hours"], 1, "{who}");
+        let compile = kind_of(&all.body, "compile");
+        assert_eq!(compile["queued"], 3, "{who}");
+        assert_eq!(compile["running"], 2, "{who}");
+        assert_eq!(compile["started"], 2, "{who}");
+    }
+}
+
+/// A registry row for `worker`, last seen `seen_secs_ago` seconds ago.
+async fn register_worker(db: &DatabaseConnection, worker: &str, seen_secs_ago: i64, stopped: bool) {
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "INSERT INTO agentic_workers \
+            (worker_id, role, host, version, max_inflight, started_at, last_seen_at, stopped_at) \
+         VALUES ($1, 'worker', 'host-1', '1.2.3', 4, now() - interval '1 day', \
+                 now() - make_interval(secs => $2::bigint), \
+                 CASE WHEN $3 THEN now() ELSE NULL END)",
+        [worker.into(), seen_secs_ago.into(), stopped.into()],
+    ))
+    .await
+    .expect("register worker");
+}
+
+#[tokio::test]
+async fn the_fleet_lists_idle_lost_stopped_and_unregistered_workers_to_an_unbounded_grant_only() {
+    let w = world().await;
+    register_worker(&w.db, "w-live", 5, false).await;
+    register_worker(&w.db, "w-lost", 600, false).await;
+    register_worker(&w.db, "w-stopped", 10, true).await;
+    task(&w.db, w.ws_a, "claimed", Some("w-live")).await;
+    task(&w.db, w.ws_b, "claimed", Some("w-ghost")).await;
+
+    let state_of = |body: &serde_json::Value, id: &str| {
+        body["workers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|k| k["worker_id"] == id)
+            .map(|k| k["state"].as_str().unwrap().to_string())
+    };
+
+    for (who, actor) in w.everything_readers() {
+        let fleet = reply(list_workers(scope_of(&w.db, actor).await).await).await;
+        assert_eq!(
+            state_of(&fleet.body, "w-live").as_deref(),
+            Some("live"),
+            "{who}"
+        );
+        assert_eq!(
+            state_of(&fleet.body, "w-lost").as_deref(),
+            Some("lost"),
+            "{who}"
+        );
+        assert_eq!(
+            state_of(&fleet.body, "w-stopped").as_deref(),
+            Some("stopped"),
+            "{who}"
+        );
+        assert_eq!(
+            state_of(&fleet.body, "w-ghost").as_deref(),
+            Some("unregistered"),
+            "{who}"
+        );
+        let ids = fleet.column(Some("workers"), "worker_id");
+        assert_eq!(
+            &ids[..2],
+            ["w-live", "w-lost"],
+            "live and lost first: {ids:?}"
+        );
+        let live = &fleet.body["workers"][0];
+        assert_eq!(live["host"], "host-1");
+        assert_eq!(live["max_inflight"], 4);
+        assert_eq!(live["inflight_count"], 1);
+    }
+
+    // A bounded grant keeps its reach: only workers that touched its orgs' tasks,
+    // with the registry's fields beside them.
+    let own = reply(list_workers(scope_of(&w.db, &w.bounded).await).await).await;
+    assert_eq!(
+        own.column(Some("workers"), "worker_id"),
+        vec!["w-live".to_string()]
+    );
+    assert_eq!(own.body["workers"][0]["state"], "live");
+    assert_eq!(own.body["workers"][0]["version"], "1.2.3");
+}
+
+#[tokio::test]
+async fn every_write_on_the_console_leaves_an_audit_row() {
+    let w = world().await;
+    let dead = task(&w.db, w.ws_a, "dead", None).await;
+    let gone = task(&w.db, w.ws_a, "dead", None).await;
+
+    reply(
+        reenqueue_dead(
+            scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
+            Path(dead),
+        )
+        .await,
+    )
+    .await;
+    reply(
+        delete_dead(
+            scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
+            Path(gone),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(audit_count(&w.db, "queue.task.reenqueued").await, 1);
+    assert_eq!(audit_count(&w.db, "queue.task.deleted").await, 1);
+
+    // A refused fleet-wide action is no action: no row.
+    reply(
+        run_reaper(
+            axum::extract::State(agentic_runtime::state::RunObservers::none()),
+            scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
+        )
+        .await,
+    )
+    .await;
+    reply(run_retention(scope_of(&w.db, &w.bounded).await, staff(&w.bounded)).await).await;
+    assert_eq!(audit_count(&w.db, "queue.reaper.run").await, 0);
+    assert_eq!(audit_count(&w.db, "queue.retention.run").await, 0);
+
+    reply(
+        run_reaper(
+            axum::extract::State(agentic_runtime::state::RunObservers::none()),
+            scope_of(&w.db, &w.unbounded).await,
+            staff(&w.unbounded),
+        )
+        .await,
+    )
+    .await;
+    reply(run_retention(scope_of(&w.db, &w.unbounded).await, staff(&w.unbounded)).await).await;
+    assert_eq!(audit_count(&w.db, "queue.reaper.run").await, 1);
+    assert_eq!(audit_count(&w.db, "queue.retention.run").await, 1);
 }

@@ -189,6 +189,7 @@ mod tests {
             available_at: now,
             first_deferred_at: None,
             retry_attempt: 0,
+            last_error: None,
             dedupe_key: None,
             created_at: now,
             updated_at: now,

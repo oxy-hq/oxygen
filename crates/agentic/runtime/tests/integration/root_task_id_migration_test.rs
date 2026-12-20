@@ -38,12 +38,12 @@ fn spec() -> TaskSpec {
     }
 }
 
-async fn exec(db: &DatabaseConnection, sql: &str) {
+pub(crate) async fn exec(db: &DatabaseConnection, sql: &str) {
     db.execute_unprepared(sql).await.unwrap();
 }
 
 /// A fresh database next to the shared one; returns its name and URL.
-async fn scratch_db(admin: &DatabaseConnection, url: &str) -> (String, String) {
+pub(crate) async fn scratch_db(admin: &DatabaseConnection, url: &str) -> (String, String) {
     let name = format!("rtq_{}", Uuid::new_v4().simple());
     exec(admin, &format!("CREATE DATABASE \"{name}\"")).await;
     let base = url.rsplit_once('/').expect("a database URL has a path").0;

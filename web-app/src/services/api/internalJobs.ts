@@ -39,10 +39,23 @@ export interface QueueRow {
   originating_user_email: string | null;
 }
 
+/** What the worker registry says a worker is doing; `unregistered` predates the registry. */
+export type WorkerState = "live" | "lost" | "stopped" | "unregistered";
+
 export interface WorkerDto {
   worker_id: string;
   last_claim_at: string | null;
   inflight_count: number;
+  /** Registry fields. Null/absent for a worker that predates the registry. */
+  state?: WorkerState;
+  role?: string | null;
+  host?: string | null;
+  version?: string | null;
+  commit_sha?: string | null;
+  max_inflight?: number | null;
+  started_at?: string | null;
+  last_seen_at?: string | null;
+  stopped_at?: string | null;
 }
 
 export interface WorkersResponse {
@@ -84,11 +97,153 @@ export interface FailureGroupsResponse {
   groups: FailureGroup[];
 }
 
+/** One queue row of the all-tasks list (`GET /tasks`), with its retry and pause context. */
+export interface TaskRow extends QueueRow {
+  /** The run's kind: "airway", "workflow", "analytics", "app_function", "compile_git", … */
+  source_type: string | null;
+  /** Earliest claimable time; a retry backoff or a deferral puts it in the future. */
+  available_at: string;
+  /** Declared retries already spent. */
+  retry_attempt: number;
+  root_task_id: string;
+  parent_task_id: string | null;
+  /** Error of the last failed attempt that was retried. */
+  last_error: string | null;
+  /** Queued, and an active pause is holding its run. */
+  paused: boolean;
+}
+
+export type TaskEvent =
+  | "enqueued"
+  | "claimed"
+  | "completed"
+  | "failed"
+  | "cancelled"
+  | "dead_lettered"
+  | "retry_scheduled"
+  | "lost_claim"
+  | "released"
+  | "deferred"
+  | "revived"
+  | "requeued"
+  | "adopted"
+  | "other";
+
+export interface TaskTransition {
+  id: number;
+  at: string;
+  from_status: string | null;
+  to_status: string;
+  /** Server-classified. */
+  event: TaskEvent;
+  worker_id: string | null;
+  claim_count: number;
+  retry_attempt: number;
+  /** On "claimed": how long it waited; on leaving a claim: how long it ran. */
+  elapsed_ms: number | null;
+  /** The attempt's error, on retry_scheduled. */
+  detail: string | null;
+}
+
+export interface TaskTreeNode {
+  task_id: string;
+  parent_task_id: string | null;
+  queue_status: string;
+  task_type: string | null;
+  updated_at: string;
+}
+
+export interface TaskDetail {
+  task: TaskRow;
+  /** Oldest first, at most 200. */
+  transitions: TaskTransition[];
+  /** Every task in the same tree, root first; includes this task. */
+  tree: TaskTreeNode[];
+}
+
+/** The filters of the all-tasks list; each is sent only when set. */
+export interface TasksParams {
+  /** Comma list of queue statuses, all live or all finished; omitted = live (queued, claimed). */
+  status?: string;
+  /** Window of a finished view: `1h`, `24h` (default), `7d`, `30d`. Ignored for live views. */
+  since?: "1h" | "24h" | "7d" | "30d";
+  kind?: string;
+  org?: string;
+  worker?: string;
+  q?: string;
+}
+
+export interface CancelTaskResponse {
+  run_id: string;
+  /** Nothing was driving the run, so it was ended at once. */
+  closed: boolean;
+}
+
+export interface QueuePause {
+  id: string;
+  scope: "all" | "source_type" | "workspace";
+  /** "" for all; the kind; or the workspace uuid. */
+  target: string;
+  /** Workspace name when scope = workspace. */
+  target_label: string | null;
+  reason: string;
+  /** Email. */
+  paused_by: string;
+  paused_at: string;
+  /** Null = until resumed. */
+  expires_at: string | null;
+  /** Runs waiting behind this pause right now. */
+  held_runs: number;
+}
+
+export interface PausesResponse {
+  pauses: QueuePause[];
+}
+
+export interface CreatePauseBody {
+  scope: QueuePause["scope"];
+  target?: string;
+  reason: string;
+  expires_in_secs?: number;
+}
+
+export interface KindLatency {
+  kind: string;
+  /** Claimable now. */
+  queued: number;
+  running: number;
+  oldest_queued_secs: number | null;
+  /** Claims in the window. */
+  started: number;
+  wait_p50_ms: number | null;
+  wait_p95_ms: number | null;
+  /** Claims that ended in the window, any outcome. */
+  finished: number;
+  /** Of those, failed or dead-lettered. */
+  failed: number;
+  run_p50_ms: number | null;
+  run_p95_ms: number | null;
+}
+
+export interface LatencyResponse {
+  hours: number;
+  oldest_queued_secs: number | null;
+  wait_p95_ms: number | null;
+  kinds: KindLatency[];
+  /** The kinds a pause can hold: root-run source types with live work. */
+  pause_kinds: string[];
+}
+
 export interface RunReaperResponse {
   rows_affected: number;
 }
 
 const BASE = "/admin/internal-jobs";
+
+/** The all-tasks list path, paged on the console's one contract (`services/api/adminList.ts`). */
+export const INTERNAL_JOBS_PATHS = {
+  tasks: `${BASE}/tasks`
+} as const;
 
 export const InternalJobsService = {
   async queueStats(): Promise<QueueStatsResponse> {
@@ -118,6 +273,41 @@ export const InternalJobsService = {
 
   async deleteDead(taskId: string): Promise<void> {
     await apiClient.delete(`${BASE}/dead-letter/${encodeURIComponent(taskId)}`);
+  },
+
+  async taskDetail(taskId: string): Promise<TaskDetail> {
+    const response = await apiClient.get<TaskDetail>(`${BASE}/tasks/${encodeURIComponent(taskId)}`);
+    return response.data;
+  },
+
+  /** Asks the task's run to stop. 409 `{error: "not_live"}` when the task already ended. */
+  async cancelTask(taskId: string): Promise<CancelTaskResponse> {
+    const response = await apiClient.post<CancelTaskResponse>(
+      `${BASE}/tasks/${encodeURIComponent(taskId)}/cancel`
+    );
+    return response.data;
+  },
+
+  /** Platform-wide staff only: a bounded grant gets 404. */
+  async pauses(): Promise<PausesResponse> {
+    const response = await apiClient.get<PausesResponse>(`${BASE}/pauses`);
+    return response.data;
+  },
+
+  async createPause(body: CreatePauseBody): Promise<QueuePause> {
+    const response = await apiClient.post<QueuePause>(`${BASE}/pauses`, body);
+    return response.data;
+  },
+
+  async deletePause(id: string): Promise<void> {
+    await apiClient.delete(`${BASE}/pauses/${encodeURIComponent(id)}`);
+  },
+
+  async latency(hours: number): Promise<LatencyResponse> {
+    const response = await apiClient.get<LatencyResponse>(`${BASE}/latency`, {
+      params: { hours }
+    });
+    return response.data;
   },
 
   async workers(): Promise<WorkersResponse> {

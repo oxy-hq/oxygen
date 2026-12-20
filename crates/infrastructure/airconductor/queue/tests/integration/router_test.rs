@@ -352,6 +352,7 @@ async fn background_task_fires_probes_on_interval() {
             // value that won't fire during the window.
             reaper_interval: Duration::from_secs(60),
             health_probe_interval: Duration::from_millis(150),
+            ..background::BackgroundJobsOptions::default()
         },
         crate::dead_letter_ports(),
     );

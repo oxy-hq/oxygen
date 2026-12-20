@@ -40,6 +40,36 @@ impl RetryState {
     }
 }
 
+/// The share of a backoff a retry may be late by: a tenth.
+const JITTER_DIVISOR: u128 = 10;
+
+/// The longest error text kept on the row for a retried attempt.
+pub const MAX_LAST_ERROR_CHARS: usize = 2000;
+
+/// `delay`, plus up to a tenth of it, picked by the task and the attempt.
+///
+/// Tasks that fail together (a provider outage, a database failover) carry
+/// the same policy, so without this they all become claimable in the same
+/// instant and fail together again. Never earlier than `delay`: the policy's
+/// backoff is a floor its author declared, and only the excess is spread.
+///
+/// A hash, not a random number: the same attempt always waits the same time,
+/// so a test can state it and a log line can be checked against the row.
+pub fn jittered(delay: Duration, task_id: &str, attempt: u32) -> Duration {
+    let span_ms = u64::try_from(delay.as_millis() / JITTER_DIVISOR).unwrap_or(u64::MAX);
+    if span_ms == 0 {
+        return delay;
+    }
+    // FNV-1a over the task id and the attempt.
+    let hash = task_id
+        .bytes()
+        .chain(attempt.to_le_bytes())
+        .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0000_0100_0000_01b3)
+        });
+    delay + Duration::from_millis(hash % (span_ms + 1))
+}
+
 /// The failure a task reports once it will not be retried: unchanged after a
 /// single attempt, and naming the attempt count after more than one.
 pub fn final_failure_message(attempts: u32, error: &str) -> String {
@@ -81,19 +111,46 @@ pub async fn retry_state(
     }))
 }
 
+/// The failed attempt a retry replaces: the claim that ran it and the retry
+/// count that claim read. The requeue lands only while both still describe
+/// the row.
+#[derive(Debug, Clone, Copy)]
+pub struct FailedAttempt<'a> {
+    pub task_id: &'a str,
+    pub worker_id: &'a str,
+    /// `None` for an unfenced claim (`NO_CLAIM`).
+    pub claim_epoch: Option<i64>,
+    /// Retries spent when the attempt started.
+    pub spent: u32,
+}
+
+/// An error as `last_error` can hold it. Postgres `text` refuses a NUL byte,
+/// and the text is whatever a function threw or a subprocess printed: bound
+/// as it came, one NUL would fail the requeue and with it the retry the task
+/// was owed.
+fn storable_error(error: &str) -> std::borrow::Cow<'_, str> {
+    if error.contains('\0') {
+        std::borrow::Cow::Owned(error.replace('\0', "\u{FFFD}"))
+    } else {
+        std::borrow::Cow::Borrowed(error)
+    }
+}
+
 /// Put a failed claim back as `queued`, claimable after `delay`, with one
 /// more retry spent. `false` when the claim, or the attempt it read, no
 /// longer holds the row — nothing was written.
 ///
 /// A fresh attempt gets a fresh crash budget: `claim_count` restarts at 0, as
 /// it does on every enqueue.
+///
+/// `error` is the failed attempt's, kept on the row (`last_error`, the first
+/// [`MAX_LAST_ERROR_CHARS`] characters) so the attempt leaves more than a log
+/// line: the transition trigger copies it into the task's history.
 pub async fn requeue_failed_attempt(
     db: &impl ConnectionTrait,
-    task_id: &str,
-    worker_id: &str,
-    claim_epoch: Option<i64>,
-    spent: u32,
+    attempt: FailedAttempt<'_>,
     delay: Duration,
+    error: &str,
 ) -> Result<bool, DbErr> {
     let res = db
         .execute_raw(Statement::from_sql_and_values(
@@ -106,17 +163,20 @@ pub async fn requeue_failed_attempt(
                  claim_count = 0, \
                  retry_attempt = retry_attempt + 1, \
                  first_deferred_at = NULL, \
+                 last_error = left($6, $7), \
                  available_at = now() + make_interval(secs => $5), \
                  updated_at = now() \
              WHERE task_id = $1 AND worker_id = $2 AND queue_status = 'claimed' \
                AND ($3::bigint IS NULL OR claim_epoch = $3) \
                AND retry_attempt = $4",
             [
-                task_id.into(),
-                worker_id.into(),
-                claim_epoch.into(),
-                (spent as i32).into(),
+                attempt.task_id.into(),
+                attempt.worker_id.into(),
+                attempt.claim_epoch.into(),
+                (attempt.spent as i32).into(),
                 delay.as_secs_f64().into(),
+                storable_error(error).as_ref().into(),
+                (MAX_LAST_ERROR_CHARS as i32).into(),
             ],
         ))
         .await?;
@@ -172,6 +232,34 @@ mod tests {
             Some(Duration::from_secs(3))
         );
         assert_eq!(state(3, 3, &[]).next_delay("x"), None);
+    }
+
+    #[test]
+    fn jitter_only_ever_adds_and_at_most_a_tenth() {
+        let delay = Duration::from_secs(10);
+        let mut seen = std::collections::BTreeSet::new();
+        for task in 0..200 {
+            let got = jittered(delay, &format!("run-{task}"), 0);
+            assert!(got >= delay, "{got:?} is earlier than the declared backoff");
+            assert!(got <= delay + Duration::from_secs(1), "{got:?}");
+            seen.insert(got);
+        }
+        // Tasks that failed together no longer retry together.
+        assert!(seen.len() > 100, "only {} distinct delays", seen.len());
+    }
+
+    #[test]
+    fn jitter_is_stable_per_attempt_and_differs_between_attempts() {
+        let delay = Duration::from_secs(60);
+        assert_eq!(jittered(delay, "run-1", 2), jittered(delay, "run-1", 2));
+        assert_ne!(jittered(delay, "run-1", 1), jittered(delay, "run-1", 2));
+    }
+
+    #[test]
+    fn a_backoff_too_short_to_spread_is_left_alone() {
+        let delay = Duration::from_millis(9);
+        assert_eq!(jittered(delay, "run-1", 0), delay);
+        assert_eq!(jittered(Duration::ZERO, "run-1", 0), Duration::ZERO);
     }
 
     #[test]

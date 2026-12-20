@@ -1,0 +1,445 @@
+//! `/admin/internal-jobs/pauses` — hold queued work back without losing it.
+//!
+//! A pause names a scope: everything (`all`), one run `source_type`, or one workspace.
+//! While it stands (`expires_at` unset or in the future) the claim path leaves the
+//! matching roots' queued tasks alone (`oxy_airconductor::crud::run_is_paused_sql`);
+//! lifting it lets them run. A pause is a fleet-wide act on every tenant at once, so
+//! all three routes refuse a bounded grant with the `404` a fleet-wide action gets.
+
+use axum::Json;
+use axum::extract::Path;
+use axum::http::StatusCode;
+use axum::response::Response;
+use chrono::{DateTime, FixedOffset};
+use sea_orm::{
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement,
+    TransactionTrait,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use uuid::Uuid;
+
+use super::internal_jobs_audit::{QUEUE_PAUSED, QUEUE_RESUMED};
+use super::internal_jobs_reach::deny_out_of_scope_fleet;
+use oxy_access::staff::admin_scope::AdminScope;
+use oxy_surface_core::admin_db::{connect, db_err, error_body};
+use oxy_surface_core::audit::{AuditEntry, RequestActor, record_best_effort};
+
+const MIN_REASON: usize = 3;
+const MAX_REASON: usize = 500;
+const MIN_EXPIRY_SECS: u64 = 60;
+/// A week.
+const MAX_EXPIRY_SECS: u64 = 604_800;
+const MAX_SOURCE_TYPE: usize = 64;
+
+// The row
+
+/// A pause, with how many root runs it is holding right now.
+#[derive(Debug, Serialize, FromQueryResult)]
+pub struct PauseDto {
+    pub id: Uuid,
+    pub scope: String,
+    /// `''` for `all`; the run source type; or the workspace id.
+    pub target: String,
+    /// The workspace's name, for a workspace pause.
+    pub target_label: Option<String>,
+    pub reason: String,
+    pub paused_by: String,
+    pub paused_at: DateTime<FixedOffset>,
+    pub expires_at: Option<DateTime<FixedOffset>>,
+    /// Root runs with a queued, non-scope-owned task that this pause matches.
+    pub held_runs: i64,
+}
+
+#[derive(Debug, Serialize)]
+pub struct PausesResponse {
+    pub pauses: Vec<PauseDto>,
+}
+
+/// The pause SELECT: every column of [`PauseDto`], over alias `p`.
+const PAUSE_SELECT: &str = "\
+    SELECT p.id, p.scope, p.target, w.name AS target_label, p.reason, p.paused_by, \
+           p.paused_at, p.expires_at, \
+           (SELECT COUNT(*) FROM agentic_runs r \
+             WHERE r.parent_run_id IS NULL \
+               AND (p.scope = 'all' \
+                    OR (p.scope = 'source_type' AND p.target = r.source_type) \
+                    OR (p.scope = 'workspace' AND p.target = r.workspace_id::text)) \
+               AND EXISTS (SELECT 1 FROM agentic_task_queue q \
+                            WHERE q.root_task_id = r.id \
+                              AND q.queue_status = 'queued' \
+                              AND q.scope_owned = FALSE)) AS held_runs \
+    FROM agentic_queue_pauses p \
+    LEFT JOIN workspaces w ON p.scope = 'workspace' AND w.id::text = p.target ";
+
+async fn fetch_pause(db: &DatabaseConnection, id: Uuid) -> Result<Option<PauseDto>, DbErr> {
+    PauseDto::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        format!("{PAUSE_SELECT} WHERE p.id = $1"),
+        [id.into()],
+    ))
+    .one(db)
+    .await
+}
+
+// GET /pauses
+
+/// The unexpired pauses, newest first.
+pub async fn list_pauses(scope: AdminScope) -> Result<Json<PausesResponse>, Response> {
+    deny_out_of_scope_fleet(&scope)?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
+    let pauses = PauseDto::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        format!(
+            "{PAUSE_SELECT} \
+             WHERE p.expires_at IS NULL OR p.expires_at > now() \
+             ORDER BY p.paused_at DESC, p.id"
+        ),
+        Vec::<sea_orm::Value>::new(),
+    ))
+    .all(&db)
+    .await
+    .map_err(db_err)?;
+    Ok(Json(PausesResponse { pauses }))
+}
+
+// POST /pauses
+
+#[derive(Debug, Deserialize)]
+pub struct PauseBody {
+    pub scope: String,
+    pub target: Option<String>,
+    pub reason: String,
+    pub expires_in_secs: Option<u64>,
+}
+
+/// A request that passed every check that needs no database.
+#[derive(Debug, PartialEq)]
+pub(super) struct ValidPause {
+    pub scope: &'static str,
+    /// Normalised: empty for `all`, a hyphenated lower-case uuid for a workspace.
+    pub target: String,
+    pub reason: String,
+    pub expires_in_secs: Option<i64>,
+}
+
+fn scope_name(raw: &str) -> Option<&'static str> {
+    match raw {
+        "all" => Some("all"),
+        "source_type" => Some("source_type"),
+        "workspace" => Some("workspace"),
+        _ => None,
+    }
+}
+
+fn valid_source_type(target: &str) -> bool {
+    !target.is_empty()
+        && target.len() <= MAX_SOURCE_TYPE
+        && target
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+}
+
+/// The scope's target, checked against the scope and normalised.
+fn validate_target(scope: &str, target: &str) -> Result<String, String> {
+    match scope {
+        "all" if target.is_empty() => Ok(String::new()),
+        "all" => Err("an 'all' pause takes no target".into()),
+        "source_type" if valid_source_type(target) => Ok(target.to_string()),
+        "source_type" => Err(
+            "a 'source_type' pause needs a target of 1 to 64 characters from a-z, 0-9 and _".into(),
+        ),
+        _ => Uuid::parse_str(target)
+            .map(|id| id.to_string())
+            .map_err(|_| "a 'workspace' pause needs a workspace id as its target".to_string()),
+    }
+}
+
+fn validate_reason(raw: &str) -> Result<String, String> {
+    let reason = raw.trim();
+    let len = reason.chars().count();
+    if (MIN_REASON..=MAX_REASON).contains(&len) {
+        Ok(reason.to_string())
+    } else {
+        Err(format!(
+            "reason must be {MIN_REASON} to {MAX_REASON} characters"
+        ))
+    }
+}
+
+fn validate_expiry(secs: Option<u64>) -> Result<Option<i64>, String> {
+    match secs {
+        None => Ok(None),
+        Some(s) if (MIN_EXPIRY_SECS..=MAX_EXPIRY_SECS).contains(&s) => Ok(Some(s as i64)),
+        Some(_) => Err(format!(
+            "expires_in_secs must be {MIN_EXPIRY_SECS} to {MAX_EXPIRY_SECS} (a minute to a week)"
+        )),
+    }
+}
+
+/// Every check that needs no database. `Err` is the message of the `400`.
+pub(super) fn validate_pause(body: &PauseBody) -> Result<ValidPause, String> {
+    let scope = scope_name(body.scope.trim())
+        .ok_or_else(|| "scope must be one of: all, source_type, workspace".to_string())?;
+    let target = validate_target(scope, body.target.as_deref().unwrap_or_default().trim())?;
+    Ok(ValidPause {
+        scope,
+        target,
+        reason: validate_reason(&body.reason)?,
+        expires_in_secs: validate_expiry(body.expires_in_secs)?,
+    })
+}
+
+fn invalid_pause(message: String) -> Response {
+    error_body(StatusCode::BAD_REQUEST, "invalid_pause", Some(message))
+}
+
+#[derive(Debug, FromQueryResult)]
+struct ExistsRow {
+    found: bool,
+}
+
+/// A workspace pause must name a workspace that exists.
+async fn require_workspace(db: &DatabaseConnection, target: &str) -> Result<(), Response> {
+    let id = Uuid::parse_str(target).map_err(|_| invalid_pause("invalid workspace id".into()))?;
+    let found = ExistsRow::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "SELECT EXISTS (SELECT 1 FROM workspaces WHERE id = $1) AS found",
+        [id.into()],
+    ))
+    .one(db)
+    .await
+    .map_err(db_err)?
+    .is_some_and(|r| r.found);
+    if found {
+        Ok(())
+    } else {
+        Err(invalid_pause(format!("workspace {id} does not exist")))
+    }
+}
+
+fn is_unique_violation(err: &DbErr) -> bool {
+    matches!(
+        err.sql_err(),
+        Some(sea_orm::SqlErr::UniqueConstraintViolation(_))
+    )
+}
+
+/// Insert the pause, first sweeping an EXPIRED one on the same (scope, target) in the
+/// same transaction so a lapsed pause never blocks a new one. A live one still does:
+/// that is the unique violation the caller answers `already_paused`.
+async fn insert_pause(
+    db: &DatabaseConnection,
+    id: Uuid,
+    pause: &ValidPause,
+    paused_by: &str,
+) -> Result<(), DbErr> {
+    let txn = db.begin().await?;
+    txn.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "DELETE FROM agentic_queue_pauses \
+         WHERE scope = $1 AND target = $2 AND expires_at IS NOT NULL AND expires_at <= now()",
+        [pause.scope.into(), pause.target.clone().into()],
+    ))
+    .await?;
+    txn.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "INSERT INTO agentic_queue_pauses (id, scope, target, reason, paused_by, expires_at) \
+         VALUES ($1, $2, $3, $4, $5, \
+                 CASE WHEN $6::bigint IS NULL THEN NULL \
+                      ELSE now() + make_interval(secs => $6::bigint) END)",
+        [
+            id.into(),
+            pause.scope.into(),
+            pause.target.clone().into(),
+            pause.reason.clone().into(),
+            paused_by.into(),
+            pause.expires_in_secs.into(),
+        ],
+    ))
+    .await?;
+    txn.commit().await
+}
+
+fn already_paused(pause: &ValidPause) -> Response {
+    error_body(
+        StatusCode::CONFLICT,
+        "already_paused",
+        Some(format!(
+            "'{}' is already paused{}; resume it first to change the pause.",
+            pause.scope,
+            if pause.target.is_empty() {
+                String::new()
+            } else {
+                format!(" for '{}'", pause.target)
+            }
+        )),
+    )
+}
+
+pub async fn create_pause(
+    scope: AdminScope,
+    actor: RequestActor,
+    Json(body): Json<PauseBody>,
+) -> Result<Json<PauseDto>, Response> {
+    deny_out_of_scope_fleet(&scope)?;
+    let pause = validate_pause(&body).map_err(invalid_pause)?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
+    if pause.scope == "workspace" {
+        require_workspace(&db, &pause.target).await?;
+    }
+    let id = Uuid::new_v4();
+    match insert_pause(&db, id, &pause, actor.label()).await {
+        Ok(()) => {}
+        Err(e) if is_unique_violation(&e) => return Err(already_paused(&pause)),
+        Err(e) => return Err(db_err(e)),
+    }
+
+    let entry = AuditEntry::for_request(&actor, QUEUE_PAUSED)
+        .target("queue_pause", id.to_string(), pause.scope)
+        .reason(pause.reason.clone())
+        .metadata(json!({
+            "scope": pause.scope,
+            "target": pause.target,
+            "expires_in_secs": pause.expires_in_secs,
+        }));
+    record_best_effort(&db, entry).await;
+
+    let dto = fetch_pause(&db, id).await.map_err(db_err)?;
+    dto.map(Json).ok_or_else(|| {
+        error_body(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "db_error",
+            Some("the pause was written but could not be read back".into()),
+        )
+    })
+}
+
+// DELETE /pauses/{id}
+
+#[derive(Debug, FromQueryResult)]
+struct LiftedPause {
+    scope: String,
+    target: String,
+    reason: String,
+}
+
+pub async fn delete_pause(
+    scope: AdminScope,
+    actor: RequestActor,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, Response> {
+    deny_out_of_scope_fleet(&scope)?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
+    let lifted = LiftedPause::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "DELETE FROM agentic_queue_pauses WHERE id = $1 RETURNING scope, target, reason",
+        [id.into()],
+    ))
+    .one(&db)
+    .await
+    .map_err(db_err)?
+    .ok_or_else(|| error_body(StatusCode::NOT_FOUND, "pause_not_found", None))?;
+
+    let entry = AuditEntry::for_request(&actor, QUEUE_RESUMED)
+        .target("queue_pause", id.to_string(), lifted.scope.clone())
+        .metadata(json!({
+            "scope": lifted.scope,
+            "target": lifted.target,
+            "reason": lifted.reason,
+        }));
+    record_best_effort(&db, entry).await;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn body(scope: &str, target: Option<&str>, reason: &str, expires: Option<u64>) -> PauseBody {
+        PauseBody {
+            scope: scope.into(),
+            target: target.map(str::to_string),
+            reason: reason.into(),
+            expires_in_secs: expires,
+        }
+    }
+
+    #[test]
+    fn an_all_pause_takes_no_target() {
+        assert_eq!(
+            validate_pause(&body("all", None, "  incident 42  ", None)),
+            Ok(ValidPause {
+                scope: "all",
+                target: String::new(),
+                reason: "incident 42".into(),
+                expires_in_secs: None,
+            })
+        );
+        // A blank target is no target.
+        assert!(validate_pause(&body("all", Some("  "), "incident", None)).is_ok());
+        assert!(validate_pause(&body("all", Some("compile"), "incident", None)).is_err());
+    }
+
+    #[test]
+    fn an_unknown_scope_is_refused_and_the_message_lists_the_three() {
+        let err = validate_pause(&body("org", None, "incident", None)).unwrap_err();
+        assert!(err.contains("all, source_type, workspace"), "{err}");
+        assert!(validate_pause(&body("", None, "incident", None)).is_err());
+        assert!(validate_pause(&body("ALL", None, "incident", None)).is_err());
+    }
+
+    #[test]
+    fn a_source_type_pause_needs_a_snake_case_target() {
+        let ok = validate_pause(&body("source_type", Some("analytics_2"), "incident", None));
+        assert_eq!(ok.unwrap().target, "analytics_2");
+        for bad in [None, Some(""), Some("Analytics"), Some("a-b"), Some("a b")] {
+            assert!(
+                validate_pause(&body("source_type", bad, "incident", None)).is_err(),
+                "{bad:?}"
+            );
+        }
+        let longest = "a".repeat(64);
+        assert!(validate_pause(&body("source_type", Some(&longest), "incident", None)).is_ok());
+        let too_long = "a".repeat(65);
+        assert!(validate_pause(&body("source_type", Some(&too_long), "incident", None)).is_err());
+    }
+
+    #[test]
+    fn a_workspace_pause_needs_a_uuid_and_normalises_it() {
+        let id = Uuid::new_v4();
+        let upper = id.to_string().to_uppercase();
+        let ok = validate_pause(&body("workspace", Some(&upper), "incident", None)).unwrap();
+        assert_eq!(ok.target, id.to_string());
+        assert!(validate_pause(&body("workspace", Some("not-a-uuid"), "incident", None)).is_err());
+        assert!(validate_pause(&body("workspace", None, "incident", None)).is_err());
+    }
+
+    #[test]
+    fn the_reason_is_trimmed_and_bounded() {
+        assert!(validate_pause(&body("all", None, "ab", None)).is_err());
+        assert!(validate_pause(&body("all", None, "  ab  ", None)).is_err());
+        assert!(validate_pause(&body("all", None, "abc", None)).is_ok());
+        assert!(validate_pause(&body("all", None, &"x".repeat(500), None)).is_ok());
+        assert!(validate_pause(&body("all", None, &"x".repeat(501), None)).is_err());
+    }
+
+    #[test]
+    fn the_expiry_is_a_minute_to_a_week() {
+        for (secs, ok) in [
+            (59, false),
+            (60, true),
+            (3_600, true),
+            (604_800, true),
+            (604_801, false),
+        ] {
+            assert_eq!(
+                validate_pause(&body("all", None, "incident", Some(secs))).is_ok(),
+                ok,
+                "{secs}"
+            );
+        }
+        let kept = validate_pause(&body("all", None, "incident", Some(120))).unwrap();
+        assert_eq!(kept.expires_in_secs, Some(120));
+    }
+}

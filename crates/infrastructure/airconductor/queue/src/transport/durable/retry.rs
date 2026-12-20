@@ -79,12 +79,19 @@ impl DurableTransport {
         let Some(delay) = state.next_delay(error) else {
             return Some(final_error);
         };
+        // Spread, so tasks that failed together do not retry together.
+        let delay = crud::jittered(delay, task_id, state.spent);
         // The row goes back to the queue, so this process stops owning the
         // claim — stop proving otherwise before the write, as a deferral does.
         self.retire_heartbeat(task_id, claim, "task failed; retry queued");
-        match crud::requeue_failed_attempt(&self.db, task_id, w, fence(claim), state.spent, delay)
-            .await
-        {
+        let attempt = crud::FailedAttempt {
+            task_id,
+            worker_id: w,
+            claim_epoch: fence(claim),
+            spent: state.spent,
+        };
+        let requeued = crud::requeue_failed_attempt(&self.db, attempt, delay, error).await;
+        match requeued {
             Ok(true) => {
                 tracing::warn!(target: "transport", %task_id, attempt = state.attempts(),
                     delay_ms = delay.as_millis() as u64, %error,

@@ -23,6 +23,11 @@
 //!   actions (re-enqueue, delete);
 //! * `internal_jobs_fleet` — workers, the scheduled-jobs registry, and the manual
 //!   reaper / retention runs;
+//! * `internal_jobs_tasks`, `internal_jobs_transitions` — the browsable queue, one
+//!   task's debug panel (row, transitions, tree) and the cancel of a live task;
+//! * `internal_jobs_pauses` — holding queued work back by scope;
+//! * `internal_jobs_latency` — waits and run times by kind;
+//! * `internal_jobs_audit` — the audit row every write here records;
 //! * `internal_jobs_reach` — grant scope for all of the above.
 //!
 //! This file keeps the router and the queue stats. The connection and error helpers
@@ -51,8 +56,17 @@ pub use super::internal_jobs_fleet::{
     RunReaperResponse, RunRetentionResponse, ScheduledJobDto, WorkerDto, WorkersResponse,
     list_workers, run_reaper, run_retention,
 };
+pub use super::internal_jobs_latency::latency;
+pub use super::internal_jobs_latency::{KindLatencyDto, LatencyQuery, LatencyResponse};
+pub use super::internal_jobs_pauses::{PauseBody, PauseDto, PausesResponse};
+pub use super::internal_jobs_pauses::{create_pause, delete_pause, list_pauses};
 use super::internal_jobs_reach::run_scope_clause;
 pub use super::internal_jobs_rows::QueueRowDto;
+pub use super::internal_jobs_tasks::{
+    CancelTaskResponse, TaskDetailResponse, TaskRowDto, TasksQuery, TreeNodeDto,
+};
+pub use super::internal_jobs_tasks::{cancel_task, get_task, list_tasks};
+pub use super::internal_jobs_transitions::TransitionDto;
 use oxy_surface_core::admin_db::{connect, db_err, error_body};
 
 /// The internal-jobs routes, relative to `/admin/internal-jobs`. They are
@@ -70,6 +84,12 @@ pub fn router() -> Router<agentic_runtime::state::RunObservers> {
         .route("/dead-letter", get(list_dead_letter))
         .route("/dead-letter/{task_id}/reenqueue", post(reenqueue_dead))
         .route("/dead-letter/{task_id}", delete(delete_dead))
+        .route("/tasks", get(list_tasks))
+        .route("/tasks/{task_id}", get(get_task))
+        .route("/tasks/{task_id}/cancel", post(cancel_task))
+        .route("/pauses", get(list_pauses).post(create_pause))
+        .route("/pauses/{id}", delete(delete_pause))
+        .route("/latency", get(latency))
         .route("/workers", get(list_workers))
         .route("/scheduled", get(list_scheduled))
         .route("/run-reaper", post(run_reaper))

@@ -90,12 +90,15 @@ impl WorkerRuntime {
             "task router: PostgresTaskRouter (LISTEN/NOTIFY)"
         );
 
-        // Reaper (~30s) + matcher health probe (~60s). Tied to its own cancel
+        // Reaper (~30s), matcher health probe (~60s), retention (hourly) and the
+        // worker registry beat (~15s). Tied to its own cancel
         // token so we can stop it cleanly without dropping the router yet.
         let background_cancel = background::start(
             db.clone(),
             router.clone(),
             crate::runtime_host::dead_letter_ports(),
+            // A worker is in the registry from boot, idle or not.
+            crate::runtime_host::fleet_member(true),
         );
 
         // Cascade umbrella cancellation to both subsystems.

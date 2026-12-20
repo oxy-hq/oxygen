@@ -2396,6 +2396,59 @@ const ADMIN_NEST_ROUTES: &[(&str, &str, Option<&str>, [u16; 8], [u16; 8])] = &[
     ),
     (
         "GET",
+        "/admin/internal-jobs/tasks",
+        None,
+        [403, 200, 403, 403, 403, 200, 403, 200],
+        [403, 405, 403, 403, 403, 405, 403, 405],
+    ),
+    (
+        "GET",
+        "/admin/internal-jobs/tasks/{t}",
+        None,
+        [403, 404, 403, 403, 403, 404, 403, 404],
+        [403, 405, 403, 403, 403, 405, 403, 405],
+    ),
+    (
+        "POST",
+        "/admin/internal-jobs/tasks/{t}/cancel",
+        None,
+        [403, 404, 403, 403, 403, 404, 0, 0],
+        [403, 405, 403, 403, 403, 405, 403, 405],
+    ),
+    (
+        "GET",
+        "/admin/internal-jobs/pauses",
+        None,
+        // Platform-wide, as the schedule list: a pause holds every tenant's
+        // work, so a bounded grant does not reach it.
+        [403, 200, 403, 403, 403, 404, 403, 404],
+        [403, 405, 403, 403, 403, 405, 403, 405],
+    ),
+    (
+        "POST",
+        "/admin/internal-jobs/pauses",
+        None,
+        // Only the refusals: an admitted caller's pause would hold the shared
+        // test database's queue. Its cases are `oxy-api-admin`'s, a database each.
+        [403, 0, 403, 403, 403, 0, 0, 0],
+        [0, 0, 0, 0, 0, 0, 0, 0],
+    ),
+    (
+        "DELETE",
+        "/admin/internal-jobs/pauses/{t}",
+        None,
+        [403, 404, 403, 403, 403, 404, 0, 0],
+        [403, 405, 403, 403, 403, 405, 403, 405],
+    ),
+    (
+        "GET",
+        "/admin/internal-jobs/latency",
+        None,
+        [403, 200, 403, 403, 403, 200, 403, 200],
+        [403, 405, 403, 403, 403, 405, 403, 405],
+    ),
+    (
+        "GET",
         "/admin/internal-jobs/nothing-here",
         None,
         [404, 404, 404, 404, 404, 404, 404, 404],

@@ -108,6 +108,10 @@ async fn enqueue_task_inner(
 /// for the full context — without this, workers spawned per HTTP request
 /// race for queued tasks across runs and the wrong coordinator silently
 /// drops the outcome.
+///
+/// One descent of `idx_task_queue_root_queued` (`(root_task_id, created_at)`, partial on
+/// `queued`): keep `queue_status = 'queued'` a literal, or the planner cannot use it and
+/// a claim goes back to reading every tenant's backlog.
 pub async fn claim_task_under_root(
     db: &DatabaseConnection,
     worker_id: &str,
@@ -917,55 +921,5 @@ pub async fn drain_claims_for_worker(
             }
         }
     }
-    Ok(total)
-}
-
-/// Delete terminal task-queue rows older than their retention window, so the
-/// queue doesn't grow unbounded with the history of every job ever run.
-///
-/// Two windows on purpose: `completed_ttl` covers the bulk happy-path rows
-/// (`completed`, `cancelled`), `dead_ttl` covers `failed`/`dead` rows which
-/// stay longer because they're the dead-letter triage surface. A `None` window
-/// disables pruning for that class (keep forever). Only ever touches TERMINAL
-/// rows — never `queued`/`claimed` — so an in-flight task can't be deleted out
-/// from under a worker. FK-safe: `agentic_task_outcomes` references
-/// `agentic_runs`, not this table.
-pub async fn purge_old_terminal_tasks(
-    db: &DatabaseConnection,
-    completed_ttl: Option<std::time::Duration>,
-    dead_ttl: Option<std::time::Duration>,
-) -> Result<u64, DbErr> {
-    use sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
-
-    let mut total = 0u64;
-
-    if let Some(ttl) = completed_ttl {
-        let secs = ttl.as_secs() as i64;
-        let res = db
-            .execute_raw(Statement::from_sql_and_values(
-                DatabaseBackend::Postgres,
-                "DELETE FROM agentic_task_queue \
-                 WHERE queue_status IN ('completed', 'cancelled') \
-                   AND updated_at < now() - ($1 * interval '1 second')",
-                [secs.into()],
-            ))
-            .await?;
-        total += res.rows_affected();
-    }
-
-    if let Some(ttl) = dead_ttl {
-        let secs = ttl.as_secs() as i64;
-        let res = db
-            .execute_raw(Statement::from_sql_and_values(
-                DatabaseBackend::Postgres,
-                "DELETE FROM agentic_task_queue \
-                 WHERE queue_status IN ('failed', 'dead') \
-                   AND updated_at < now() - ($1 * interval '1 second')",
-                [secs.into()],
-            ))
-            .await?;
-        total += res.rows_affected();
-    }
-
     Ok(total)
 }

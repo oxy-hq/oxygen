@@ -10,6 +10,8 @@ export interface AdminListOptions {
   /** The filters, sent on the first page; the server carries them into `rel="next"`. */
   params?: object;
   enabled?: boolean;
+  /** Poll every this many ms (`false`/absent: never). A poll refetches every loaded page. */
+  refetchInterval?: number | false;
 }
 
 /**
@@ -22,9 +24,16 @@ export interface AdminListOptions {
  * `total` (`x-total-count`, `null` when the server does not count). Render
  * `AdminLoadMore` under the rows to fetch the next page.
  */
-export function useAdminList<T>({ queryKey, path, params, enabled = true }: AdminListOptions) {
+export function useAdminList<T>({
+  queryKey,
+  path,
+  params,
+  enabled = true,
+  refetchInterval = false
+}: AdminListOptions) {
   const query = useInfiniteQuery({
     enabled,
+    refetchInterval,
     queryKey: [...queryKey, params ?? {}],
     queryFn: ({ pageParam }): Promise<AdminListPage<T>> =>
       fetchAdminPage<T>(pageParam ?? { path, params }),

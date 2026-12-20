@@ -120,6 +120,14 @@ pub const LEASE_LIVENESS_SOURCE_TYPES: [&str; 1] = ["analytics"];
 /// process restart kills every in-flight coordinator, so everything
 /// resumable is genuinely orphaned.
 ///
+/// **A lease's TTL counts from when the database last came back**
+/// ([`super::availability`]): after an outage every lease has lapsed, on
+/// drivers that are alive and could not renew.
+///
+/// **A paused run is not selected** ([`super::pauses`]): an operator's pause
+/// holds what is not yet being driven, here and in
+/// [`find_pending_global_runs`], and the run is selected again once it lifts.
+///
 /// `workspace_id` — when `Some`, only return runs owned by that workspace.
 /// `None` returns every workspace's stranded runs. The recovery loop in
 /// cloud mode passes the per-iteration workspace_id so it doesn't try to
@@ -167,6 +175,11 @@ pub async fn find_stuck_runs(
     let unclaimed_secs = unclaimed_secs_sql("g", "$2");
     let kinds = sql_list(&STRANDED_SOURCE_TYPES);
     let lease_kinds = sql_list(&LEASE_LIVENESS_SOURCE_TYPES);
+    let paused = super::pauses::run_is_paused_sql("r");
+    // A lease that lapsed while no driver could renew it is not a dead
+    // driver's: its TTL counts from when the database last came back
+    // (`super::availability`).
+    let since = super::availability::available_since_sql();
     // `GROUP BY r.id` alone is enough for the other `r.*` columns: `id` is the
     // table's primary key, so Postgres treats them as functionally dependent.
     let sql = format!(
@@ -184,8 +197,10 @@ pub async fn find_stuck_runs(
           AND r.updated_at < now() - make_interval(secs => $1) \
           AND (r.driver_id IS NULL \
                OR r.driver_heartbeat_at IS NULL \
-               OR r.driver_heartbeat_at < now() - make_interval(secs => $2)) \
+               OR (r.driver_heartbeat_at < now() - make_interval(secs => $2) \
+                   AND {since} < now() - make_interval(secs => $2))) \
           {workspace_clause} \
+          AND NOT {paused} \
           AND NOT EXISTS ( \
               SELECT 1 FROM agentic_task_queue q \
               WHERE {held_by_a_live_coordinator} \
@@ -230,6 +245,10 @@ pub async fn find_stuck_runs(
 /// This is intentionally narrower than `find_stuck_runs`: it picks up
 /// freshly-seeded Global runs at claim-time (cron / `run-now`) so the
 /// periodic loop's grace window doesn't gate them.
+///
+/// **A paused run is not selected** ([`super::pauses`]). Its `unclaimed_secs`
+/// keeps counting while it is held, so once the pause lifts the placement
+/// gate sees a run that has waited and lets any process take it.
 ///
 /// **Source-type policy:** this query is type-agnostic on purpose. The
 /// "freshly seeded, never claimed" precondition (`queue_status='queued'`
@@ -286,6 +305,9 @@ pub async fn find_pending_global_runs(
     let statuses = pending_global_status_sql();
     let queued_global = queue_rows_of_root("q");
     let unclaimed_secs = unclaimed_secs_sql("q", "$1");
+    let paused = super::pauses::run_is_paused_sql("r");
+    // As in `find_stuck_runs`: a lease nobody could renew is not a lapsed one.
+    let since = super::availability::available_since_sql();
     // `GROUP BY r.id` alone is enough for the other `r.*` columns: `id` is the
     // table's primary key, so Postgres treats them as functionally dependent.
     let sql = format!(
@@ -301,8 +323,10 @@ pub async fn find_pending_global_runs(
           AND r.task_status IN ({statuses}) \
           AND (r.driver_id IS NULL \
                OR r.driver_heartbeat_at IS NULL \
-               OR r.driver_heartbeat_at < now() - make_interval(secs => $1)) \
+               OR (r.driver_heartbeat_at < now() - make_interval(secs => $1) \
+                   AND {since} < now() - make_interval(secs => $1))) \
           {workspace_clause} \
+          AND NOT {paused} \
         GROUP BY r.id"
     );
 

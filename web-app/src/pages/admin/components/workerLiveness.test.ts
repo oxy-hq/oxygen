@@ -93,3 +93,40 @@ describe("fleetLiveness", () => {
     expect([...live.values()]).toEqual(["active", "idle"]);
   });
 });
+
+describe("fleetLiveness with the worker registry", () => {
+  const reg = (
+    id: string,
+    state: WorkerDto["state"],
+    last: number | null,
+    inflight = 0
+  ): WorkerDto => ({ ...w(id, last, inflight), state });
+
+  it("calls a heartbeating worker alive however long it has gone without claiming", () => {
+    // Silent for a day, but the registry hears it: idle, not stale.
+    const live = fleetLiveness([reg("a", "live", 86_400), reg("b", "live", 10)], NOW);
+    expect(live.get("a")).toBe("idle");
+    expect(live.get("b")).toBe("active");
+  });
+
+  it("calls a worker that stopped heartbeating stale, even one that claimed a second ago", () => {
+    expect(fleetLiveness([reg("a", "lost", 1)], NOW).get("a")).toBe("stale");
+  });
+
+  it("retires a worker that shut down cleanly, even one still holding work on paper", () => {
+    expect(fleetLiveness([reg("a", "stopped", 30, 2)], NOW).get("a")).toBe("retired");
+  });
+
+  it("falls back to the claim-age rule only for unregistered workers", () => {
+    const live = fleetLiveness(
+      [
+        reg("old", "unregistered", 10_800),
+        reg(pod("6c87bd6bd7", "nxhhg"), "unregistered", 20),
+        reg(pod("69759f9bdb", "mhsjb"), "unregistered", 10_800)
+      ],
+      NOW
+    );
+    expect(live.get("old")).toBe("stale");
+    expect(live.get(pod("69759f9bdb", "mhsjb"))).toBe("retired");
+  });
+});

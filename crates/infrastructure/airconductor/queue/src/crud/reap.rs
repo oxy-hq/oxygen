@@ -74,11 +74,25 @@ pub static TASKS_DEAD_LETTERED: AtomicU64 = AtomicU64::new(0);
 /// visibility timeout. Tasks that have exceeded `max_claims` are
 /// dead-lettered instead of re-queued; each dead letter ends its run through
 /// `ports`, whose observers are told of each root run it fails.
+///
+/// A claim's silence counts from when the database last came back from an
+/// outage ([`super::availability`]): one that went silent because nobody
+/// could write a heartbeat is not a dead worker's.
 pub async fn reap_stale_tasks(
     db: &DatabaseConnection,
     ports: &super::dead_letter::DeadLetterPorts,
 ) -> Result<ReapOutcome, DbErr> {
     use sea_orm::{ConnectionTrait, DatabaseBackend, FromQueryResult, Statement, TransactionTrait};
+
+    // Silence is evidence of a dead worker only while the database was there
+    // to hear a beat. While this process cannot reach it nothing is reaped,
+    // and a claim's silence counts from when the database last came back
+    // (`since`, in both statements): see `super::availability`. The plain
+    // `last_heartbeat` predicate stays beside it, for `idx_task_queue_reap`.
+    if super::availability::locally_unreachable() {
+        return Ok(ReapOutcome::default());
+    }
+    let since = super::availability::available_since_sql();
 
     // Both statements run in one transaction so a failure of either leaves
     // *neither* applied. Without it, a dead-letter UPDATE that autocommits
@@ -111,20 +125,22 @@ pub async fn reap_stale_tasks(
 
     let dead_rows = DeadRow::find_by_statement(Statement::from_string(
         DatabaseBackend::Postgres,
-        "WITH dying AS ( \
-             SELECT task_id, run_id, worker_id, claim_count \
-             FROM agentic_task_queue \
-             WHERE queue_status = 'claimed' \
-               AND claim_count >= max_claims \
-               AND last_heartbeat < now() - (visibility_timeout_secs || ' seconds')::interval \
-             FOR UPDATE \
-         ) \
-         UPDATE agentic_task_queue q \
-         SET queue_status = 'dead', worker_id = NULL, claimed_at = NULL, updated_at = now() \
-         FROM dying d \
-         WHERE q.task_id = d.task_id \
-         RETURNING d.task_id, d.run_id, d.worker_id, d.claim_count"
-            .to_string(),
+        format!(
+            "WITH dying AS ( \
+                 SELECT task_id, run_id, worker_id, claim_count \
+                 FROM agentic_task_queue \
+                 WHERE queue_status = 'claimed' \
+                   AND claim_count >= max_claims \
+                   AND last_heartbeat < now() - (visibility_timeout_secs || ' seconds')::interval \
+                   AND {since} < now() - (visibility_timeout_secs || ' seconds')::interval \
+                 FOR UPDATE \
+             ) \
+             UPDATE agentic_task_queue q \
+             SET queue_status = 'dead', worker_id = NULL, claimed_at = NULL, updated_at = now() \
+             FROM dying d \
+             WHERE q.task_id = d.task_id \
+             RETURNING d.task_id, d.run_id, d.worker_id, d.claim_count"
+        ),
     ))
     .all(&txn)
     .await?;
@@ -137,13 +153,15 @@ pub async fn reap_stale_tasks(
     let requeued = txn
         .execute_raw(Statement::from_string(
             DatabaseBackend::Postgres,
-            "UPDATE agentic_task_queue \
-             SET queue_status = 'queued', worker_id = NULL, claimed_at = NULL, \
-                 last_heartbeat = NULL, updated_at = now() \
-             WHERE queue_status = 'claimed' \
-               AND claim_count < max_claims \
-               AND last_heartbeat < now() - (visibility_timeout_secs || ' seconds')::interval"
-                .to_string(),
+            format!(
+                "UPDATE agentic_task_queue \
+                 SET queue_status = 'queued', worker_id = NULL, claimed_at = NULL, \
+                     last_heartbeat = NULL, updated_at = now() \
+                 WHERE queue_status = 'claimed' \
+                   AND claim_count < max_claims \
+                   AND last_heartbeat < now() - (visibility_timeout_secs || ' seconds')::interval \
+                   AND {since} < now() - (visibility_timeout_secs || ' seconds')::interval"
+            ),
         ))
         .await?;
 
