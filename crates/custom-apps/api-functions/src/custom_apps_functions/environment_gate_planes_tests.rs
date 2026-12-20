@@ -165,6 +165,7 @@ async fn production_asks_the_database_nothing() {
         promotion_checks: None,
         llm_paused: false,
         functions_paused: false,
+        function_pauses: serde_json::json!({}),
         created_at: Utc::now().fixed_offset(),
         updated_at: Utc::now().fixed_offset(),
     };

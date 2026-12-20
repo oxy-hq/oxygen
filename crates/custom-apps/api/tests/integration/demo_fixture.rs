@@ -790,6 +790,45 @@ async fn reseeding_onto_another_seeded_anomalys_day_succeeds() {
     }
 }
 
+/// Re-dating by any whole number of days, either way, lands every seeded anomaly on its new day.
+/// The case above moves forward only, and in the seed's order a forward move never collided:
+/// what did was a move *back* by the gap between two seeded anomalies of one measure (9 days,
+/// or 12), which is the shape of the failure on main (seeded at the real date, re-dated to an
+/// earlier fixed one). This case goes back and forward by every gap up to 20 days.
+#[tokio::test]
+async fn redating_by_the_gap_between_two_seeded_anomalies_collides_with_nothing() {
+    use chrono::TimeZone;
+    use oxy_server::dev::seed::reseed_threads_and_anomalies_at;
+
+    let db = seeded().await;
+    let ws = demo_workspace_id();
+    let t0 = Utc.with_ymd_and_hms(2026, 12, 11, 12, 0, 0).unwrap();
+    reseed_threads_and_anomalies_at(&db, ws, t0)
+        .await
+        .expect("the seed at a fixed date");
+    let home = reseed_snapshot(&db).await;
+    assert!(home.anomalies.len() > 1, "the seed wrote anomalies");
+
+    for days in (1..=20).flat_map(|d| [d, -d]) {
+        let by = Duration::days(days);
+        reseed_threads_and_anomalies_at(&db, ws, t0 + by)
+            .await
+            .unwrap_or_else(|e| panic!("re-dated by {days} days: {e:?}"));
+        let moved = reseed_snapshot(&db).await;
+        for (id, (start, _)) in &home.anomalies {
+            assert_eq!(
+                moved.anomalies[id].0,
+                *start + by,
+                "anomaly {id}, {days} days"
+            );
+        }
+        reseed_threads_and_anomalies_at(&db, ws, t0)
+            .await
+            .unwrap_or_else(|e| panic!("back from {days} days: {e:?}"));
+    }
+    assert_eq!(reseed_snapshot(&db).await.anomalies, home.anomalies);
+}
+
 type Stamp = chrono::DateTime<chrono::FixedOffset>;
 
 /// Every thread's `created_at` and every anomaly's `(period_start, detected_at)`, by id.

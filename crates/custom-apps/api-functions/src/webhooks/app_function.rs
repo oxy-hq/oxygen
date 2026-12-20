@@ -221,6 +221,7 @@ async fn resolve_webhook_target(
         .await
         .ok_or_else(not_found)?;
     let contract = function_webhook_contract(&manifest).ok_or_else(not_found)?;
+    super::refuse_while_function_paused(&app, function_name)?;
     Ok((app, contract))
 }
 

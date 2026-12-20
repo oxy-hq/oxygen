@@ -23,6 +23,9 @@
 //!   host, the environment schedules and the app events read it, and the
 //!   retry policy and webhook contract it resolves to (custom-apps split
 //!   C6-prep).
+//! - [`function_pauses`]: an operator's pauses on one app's functions (the stored
+//!   map, what still holds at an instant, set and clear), which the console's
+//!   route writes and the admission stage and the webhook intake read.
 //! - [`oltp_state`]: a sandbox's own OLTP schema as its row records it, and
 //!   the `ctx.oltp` home that makes (custom-apps split C6-prep).
 //! - [`read_plane`]: the read plane's mode, wire contract and the
@@ -60,6 +63,7 @@ pub mod function_host;
 pub mod function_host_factory;
 pub mod function_limits;
 pub mod function_manifest;
+pub mod function_pauses;
 pub mod function_runs;
 pub mod function_trigger;
 pub mod host_error;

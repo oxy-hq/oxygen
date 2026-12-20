@@ -37,7 +37,9 @@ export const FleetRow = ({
   const verdict = lifecycleVerdict({
     published: !!app.published_at,
     verdict: app.verdict,
-    health: health?.health
+    health: health?.health,
+    // Staff switched the app's functions off: the row says so, below a down or degraded one.
+    paused: app.functions_paused
   });
 
   const data = { app, verdict, health, storage };

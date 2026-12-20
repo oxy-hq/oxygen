@@ -187,6 +187,7 @@ async fn stamp_published(
     })?;
     // The serve path caches the `apps` row itself (`published_at`).
     oxy_custom_apps::cache::invalidate_app_resolution_cache();
+    oxy_custom_apps::cache::announce_app_changed(id);
     Ok(updated)
 }
 

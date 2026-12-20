@@ -1,14 +1,16 @@
 import { PRODUCTION } from "@/types/appEnvironments";
+import type { FunctionPause, ScheduleHealth } from "@/types/appPauses";
 import type { AppFunctionSummary, FunctionInvocation } from "@/types/apps";
 
 /**
  * The pure half of the Schedules panel: which functions are on a timer, whether
  * the environment fires them, and the last time one fired.
  *
- * There is no per-schedule pause anywhere in the platform. A schedule fires when
- * its function declares it in the build the environment serves, and — outside
- * production — when that environment's switch (`app_environments.schedules_enabled`)
- * is on. Production has no switch: its schedules always run.
+ * A schedule fires when its function declares it in the build the environment serves,
+ * and — outside production — when that environment's switch
+ * (`app_environments.schedules_enabled`) is on. Production has no switch: its schedules
+ * always run. Independently of both, staff can hold one: a function's pause (every way it
+ * starts, or only its cron fires) and the app's pause both refuse a fire.
  */
 
 /** The timezone a schedule row gets when the manifest names none
@@ -23,6 +25,10 @@ export interface ScheduledFunction {
   timezoneDeclared: boolean;
   /** The server's reading of the cron: the next fire after now, or null. */
   nextRunAt: string | null;
+  /** The function's own pause, when one holds. */
+  pause: FunctionPause | null;
+  /** The last fires' outcome, from the function list. */
+  health: ScheduleHealth | null;
 }
 
 /** The functions that declare a schedule, soonest next run first; one the
@@ -35,7 +41,9 @@ export function scheduledFunctions(fns: readonly AppFunctionSummary[]): Schedule
       cron: fn.schedule,
       timezone: fn.timezone ?? DEFAULT_TIMEZONE,
       timezoneDeclared: !!fn.timezone,
-      nextRunAt: fn.next_run_at ?? null
+      nextRunAt: fn.next_run_at ?? null,
+      pause: fn.pause ?? null,
+      health: fn.schedule_health ?? null
     }))
     .sort((a, b) => {
       if (a.nextRunAt && b.nextRunAt && a.nextRunAt !== b.nextRunAt) {
@@ -133,4 +141,43 @@ export function formatInZone(iso: string, timeZone: string): string {
     // a stray instant still renders.
     return at.toISOString();
   }
+}
+
+/** How many fires the server reads for a schedule's health (`schedule_health.checked` caps here). */
+export const HEALTH_WINDOW = 20;
+
+/** A run of failures at which the schedule is in trouble, not just unlucky. */
+export const FAILING_AT = 3;
+
+export interface FailureRun {
+  count: number;
+  /** Every fire read failed and the read was the full window: the run is at least this long. */
+  atLeast: boolean;
+  label: string;
+  tone: "warn" | "danger";
+}
+
+/**
+ * "failed N in a row", or null when the newest fire did not fail (or there is nothing to
+ * say). `N+` when every one of a full window of fires failed, because the run began before
+ * the window. Danger from three; one or two failures are a warning, not an alarm.
+ */
+export function failureRun(health: ScheduleHealth | null | undefined): FailureRun | null {
+  if (!health || health.consecutive_failures < 1) return null;
+  const count = health.consecutive_failures;
+  const atLeast = count === health.checked && health.checked >= HEALTH_WINDOW;
+  return {
+    count,
+    atLeast,
+    label: `failed ${count}${atLeast ? "+" : ""} in a row`,
+    tone: count >= FAILING_AT ? "danger" : "warn"
+  };
+}
+
+/** The last fire's status and time, or null when the schedule has not fired in this environment. */
+export function lastFire(
+  health: ScheduleHealth | null | undefined
+): { status: string; at: string } | null {
+  if (!health?.last_at || !health.last_status) return null;
+  return { status: health.last_status, at: health.last_at };
 }

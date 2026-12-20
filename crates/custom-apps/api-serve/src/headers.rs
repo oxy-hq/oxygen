@@ -328,6 +328,25 @@ pub(super) fn requested_build_version(query: Option<&str>) -> Option<&str> {
     query?.split('&').find_map(|kv| kv.strip_prefix("v="))
 }
 
+/// A content-hashed bundle asset: the one rule behind the `immutable` policy in
+/// [`cache_control_for`] and behind the skew fallback (`skew.rs`), which serves
+/// only paths that pass it. Never HTML, never a platform-reserved object, and
+/// only under a directory bundlers fingerprint (`assets/` for Vite, Astro,
+/// Rsbuild and SvelteKit, `_next/static/` for Next).
+pub(super) fn is_hashed_asset(request_path: &str, file_path: &StdPath) -> bool {
+    if matches!(
+        file_path.extension().and_then(|e| e.to_str()),
+        Some("html" | "htm")
+    ) {
+        return false;
+    }
+    let trimmed = request_path.trim_start_matches('/');
+    if oxy_custom_apps::asset_manifest::is_reserved_platform_path(trimmed) {
+        return false;
+    }
+    trimmed.starts_with("_next/static/") || trimmed.starts_with("assets/")
+}
+
 /// Pick a `Cache-Control` policy for a bundle response.
 ///
 /// Content-hashed asset dirs are safe to cache forever and `immutable`: the
@@ -431,7 +450,7 @@ pub(super) fn cache_control_for(
     if oxy_custom_apps::asset_manifest::is_reserved_platform_path(trimmed) {
         return "private, no-cache";
     }
-    if trimmed.starts_with("_next/static/") || trimmed.starts_with("assets/") {
+    if is_hashed_asset(request_path, file_path) {
         return "public, max-age=31536000, immutable";
     }
     // Equality with the SERVED build, not just a well-formed `v` — see the

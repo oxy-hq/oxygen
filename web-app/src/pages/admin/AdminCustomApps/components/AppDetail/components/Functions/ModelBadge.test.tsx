@@ -10,6 +10,9 @@ let fns: AppFunctionSummary[] = [];
 vi.mock("@/hooks/api/customApps/useAppFunctions", () => ({
   useAppFunctions: () => ({ isPending: false, isError: false, data: fns })
 }));
+vi.mock("@/hooks/api/customApps/useFunctionPauses", () => ({
+  useSetFunctionAccess: () => ({ mutate: vi.fn(), isPending: false, error: null, reset: vi.fn() })
+}));
 vi.mock("./FunctionDetail", () => ({ FunctionDetail: () => null }));
 
 const fn = (name: string, llm?: boolean): AppFunctionSummary => ({

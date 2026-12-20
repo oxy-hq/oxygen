@@ -3328,7 +3328,7 @@ value = 1681.0
 path = "crates/custom-apps/api-publish/src/custom_apps_publish.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 2389.0
+value = 2390.0
 
 [[entry]]
 path = "crates/custom-apps/api-publish/src/custom_apps_publish.rs"
@@ -3574,7 +3574,7 @@ value = 1413.0
 path = "crates/custom-apps/api-serve/src/sources.rs"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 777.0
+value = 778.0
 
 [[entry]]
 path = "crates/custom-apps/api-serve/src/sources.rs"
@@ -10726,19 +10726,19 @@ value = 19.0
 path = "sdk/cli/src/main.ts"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 2120.0
+value = 2129.0
 
 [[entry]]
 path = "sdk/cli/src/main.ts"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 2414.0
+value = 2445.0
 
 [[entry]]
 path = "sdk/cli/src/main.ts"
 qualified = "buildProgram"
 metric = "abc"
-value = 702.0
+value = 727.0
 
 [[entry]]
 path = "sdk/cli/src/publish/event-schemas.ts"

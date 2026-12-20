@@ -76,5 +76,6 @@ pub async fn unpublish_audited(
     // The serve path caches the `apps` row itself (pointers, `published_at`):
     // without this the unpublish takes up to the cache TTL to appear.
     custom_apps_cache::invalidate_app_resolution_cache();
+    custom_apps_cache::announce_app_changed(updated.id);
     Ok(updated)
 }

@@ -51,3 +51,18 @@ describe("fleetSections", () => {
     expect(sections[1].apps.map((a) => a.id)).toEqual(["b"]);
   });
 });
+
+describe("fleetSections with a paused app", () => {
+  it("files a paused app under what wants a look, not under everything else", () => {
+    const rows = [{ ...app("p"), functions_paused: true } as CustomApp, app("b"), app("c")];
+    const h = health([
+      ["p", "operational"],
+      ["b", "operational"],
+      ["c", "operational"]
+    ]);
+    expect(fleetSections(rows, h).map((s) => [s.id, s.apps.map((a) => a.id)])).toEqual([
+      ["attention", ["p"]],
+      ["rest", ["b", "c"]]
+    ]);
+  });
+});

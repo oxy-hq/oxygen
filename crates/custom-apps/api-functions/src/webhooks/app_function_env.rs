@@ -134,6 +134,7 @@ async fn resolve_endpoint(
         .await
         .ok_or_else(no_such_webhook)?;
     let contract = function_webhook_contract(&manifest).ok_or_else(no_such_webhook)?;
+    super::refuse_while_function_paused(&app, function)?;
     Ok(Endpoint {
         app,
         environment,

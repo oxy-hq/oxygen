@@ -1,4 +1,5 @@
 import type { AppVisibility } from "./appAccess";
+import type { FunctionPause, InvocationCaller, ScheduleHealth } from "./appPauses";
 
 /**
  * Tagged source spec — matches the backend `SourceSpec` enum. The build store
@@ -8,6 +9,11 @@ type CustomAppSource = { type: "s3" };
 
 export interface CustomApp {
   id: string;
+  /** Every function of the app is held (the effective app-level pause). Absent from a
+   *  server predating the field, which reads as running. */
+  functions_paused?: boolean;
+  /** How many per-function pauses still hold. */
+  paused_functions?: number;
   /** URL slug, unique within org. Auto-derived from name on create. */
   slug: string;
   name: string;
@@ -286,6 +292,10 @@ export interface AppFunctionSummary {
   /** The manifest's `webhook:` block: reachable by a signed POST from a third
    *  party. Names only. Absent from servers older than the field. */
   webhook?: { signature_header: string | null; secret_var: string | null } | null;
+  /** The function's own pause, when one holds. Absent from a server predating it. */
+  pause?: FunctionPause | null;
+  /** Its schedule's recent fires; null for a function with no schedule. */
+  schedule_health?: ScheduleHealth | null;
 }
 
 /** Where a secret's declaration came from. `undeclared` means it is stored but
@@ -390,6 +400,10 @@ export interface FunctionInvocation {
   environment?: string;
   /** The publish's build id of the build that ran. */
   build_id?: string | null;
+  /** `threw` | `internal` | `timeout` | `http_5xx` | `host_call` | …; null if it did not fail. */
+  error_kind?: string | null;
+  /** Who made it; null when the row records nothing, absent from an older server. */
+  caller?: InvocationCaller | null;
 }
 
 /** One row of the app-wide listing (`GET /customer-apps/{id}/invocations`). */

@@ -5,6 +5,7 @@ import {
   useAppInvocationsMany,
   useEnvironmentSchedules
 } from "@/hooks/api/customApps/useAppInvocations";
+import { useFunctionsAccess } from "@/hooks/api/customApps/useFunctionPauses";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminInfo } from "@/pages/admin/components/AdminInfo";
@@ -20,14 +21,15 @@ import {
   scheduledFunctions,
   scheduleSwitch
 } from "./schedules";
+import { switchCopy } from "./switchCopy";
 
 /**
  * The console environment's scheduled functions: each one's cron and zone, when it
  * fires next, its last cron fire, and Run now as the schedule.
  *
  * Above them, whether the environment fires schedules at all. That switch is per
- * environment and is the only one there is: nothing pauses one schedule. It is
- * shown, not flipped, here.
+ * environment, and is shown, not flipped, here. Each row can also be held on its own
+ * ("Pause schedule…"), which the row states; the whole app's pause holds every row.
  */
 export const SchedulesPanel = ({
   app,
@@ -40,6 +42,8 @@ export const SchedulesPanel = ({
 }) => {
   const functions = useAppFunctions(app.id, environment);
   const switchRead = useEnvironmentSchedules(app.id, environment);
+  const access = useFunctionsAccess(app.id);
+  const appPaused = access.data?.paused ?? app.functions_paused ?? false;
   const schedules = scheduledFunctions(functions.data ?? []);
   // `next_run_at` is the server's reading at the moment it answered, and nothing
   // else refetches the list. Read it again just after the soonest one passes, so
@@ -73,7 +77,7 @@ export const SchedulesPanel = ({
     <ConsolePanel
       id='schedules'
       title='Schedules'
-      info="Functions that run on a timer in this environment's build, each with its next and last run. Whether they fire is the environment's schedules switch: production always fires; other environments are off until staff turn the switch on."
+      info="Functions that run on a timer in this environment's build, each with its next and last run. Whether they fire is the environment's schedules switch: production always fires; other environments are off until staff turn the switch on. Staff can also pause one schedule, or the whole app, which holds it whatever the switch says."
       scope={scope}
     >
       <AdminAsync
@@ -102,6 +106,7 @@ export const SchedulesPanel = ({
                     fires={fired.state === "always" || fired.state === "on"}
                     last={last?.data ? lastScheduledRun(last.data.invocations) : null}
                     lastPending={!!last?.isPending}
+                    appPaused={appPaused}
                   />
                 );
               })}
@@ -118,42 +123,7 @@ export const SchedulesPanel = ({
  * sentence behind an ⓘ. It used to be two sentences above the list on every visit.
  */
 const SwitchNote = ({ fired, label }: { fired: ScheduleSwitch; label: string }) => {
-  const where = label.toLowerCase();
-  const { short, tone, sentence } = (() => {
-    switch (fired.state) {
-      case "always":
-        return {
-          short: "Every schedule fires",
-          tone: "ok" as const,
-          sentence: "Production has no schedules switch: every schedule below fires."
-        };
-      case "on":
-        return {
-          short: "Switch on · schedules fire",
-          tone: "ok" as const,
-          sentence: `Schedules are on in ${where}: every schedule below fires, against ${where}'s data.`
-        };
-      case "off":
-        return {
-          short: "Switch off · nothing fires",
-          tone: "muted" as const,
-          sentence: `Schedules are off in ${where} (the default): none below fires until staff turn the environment's switch on. Run now still runs one.`
-        };
-      default:
-        return {
-          short: fired.why === "loading" ? "Reading the switch…" : "Switch unknown",
-          tone: "muted" as const,
-          sentence:
-            fired.why === "forbidden"
-              ? `You may not read ${where}'s schedules switch.`
-              : fired.why === "missing"
-                ? `${label} has no environment row yet, so it has no switch to read.`
-                : fired.why === "loading"
-                  ? "Reading the schedules switch…"
-                  : "Couldn't read the schedules switch."
-        };
-    }
-  })();
+  const { short, tone, sentence } = switchCopy(fired, label);
   return (
     <p
       className='flex items-center gap-1.5 text-muted-foreground text-xs'
@@ -163,7 +133,8 @@ const SwitchNote = ({ fired, label }: { fired: ScheduleSwitch; label: string }) 
       <span className={cn("size-1.5 shrink-0 rounded-full", ADMIN_TONE[tone].dot)} />
       <span>{short}</span>
       <AdminInfo>
-        {sentence} The switch is per environment; no single schedule can be paused.
+        {sentence} The switch is per environment. A single schedule is held from its row with "Pause
+        schedule…", and a paused app fires none.
       </AdminInfo>
     </p>
   );

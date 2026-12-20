@@ -94,6 +94,40 @@ pub(crate) fn listener_seam() -> BackgroundSeam {
     }
 }
 
+/// The sending half of the app resolution cache's fan-out
+/// (`oxy_custom_apps::cache_broadcast`): the one task that turns the drops this
+/// process's mutations queue into `NOTIFY`s. Every serve process runs it, since
+/// any of them can handle a publish, a pause or a rename. The hearing half is
+/// the listener above, on the same connection. A worker pod starts no
+/// background seams, so a drop one makes (the catalog install sweep is the one
+/// job there that can) is dropped and counted, and the other servers wait out
+/// the 60 s TTL for it; it is not an operator's control.
+pub(crate) fn app_cache_broadcast_seam() -> BackgroundSeam {
+    BackgroundSeam {
+        name: "custom_app_cache_broadcast",
+        start: |deps| {
+            oxy_custom_apps::cache_broadcast::set_observer(count_broadcast);
+            let rx = oxy_custom_apps::cache_broadcast::install()?;
+            Some(oxy_custom_apps::planes::app_cache_notify::spawn(
+                deps.db.clone(),
+                deps.shutdown.clone(),
+                rx,
+            ))
+        },
+    }
+}
+
+/// Count one announcement's outcome (`oxy.custom_app.cache.broadcast`).
+fn count_broadcast(outcome: oxy_custom_apps::cache_broadcast::Outcome) {
+    use oxy_custom_apps::cache_broadcast::Outcome;
+    use oxy_telemetry::metrics::app_cache_instruments::{BroadcastOutcome, record_cache_broadcast};
+    record_cache_broadcast(match outcome {
+        Outcome::Sent => BroadcastOutcome::Sent,
+        Outcome::Failed => BroadcastOutcome::Failed,
+        Outcome::Dropped => BroadcastOutcome::Dropped,
+    });
+}
+
 /// Tell every process which lake tables a write no function made changed
 /// (pipelines, rollups, SQL), for the projects with a `reactive` function in
 /// an org the `fn_read_plane` flag serves. Claimed per interval.

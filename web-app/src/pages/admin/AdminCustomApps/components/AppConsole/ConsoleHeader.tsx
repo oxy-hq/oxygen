@@ -5,6 +5,7 @@ import type { CustomApp } from "@/types/apps";
 import type { LifecycleVerdict } from "../../appStatus";
 import { AppIdentity } from "../AppIdentity";
 import { LifecycleVerdictPill } from "../AppLifecycle";
+import { AppFunctionsState } from "./Pauses/AppFunctionsState";
 
 /**
  * Which app this is, how it is, and the way out to the running thing.
@@ -34,6 +35,7 @@ export const ConsoleHeader = ({
         <LifecycleVerdictPill verdict={verdict} data-testid='apps-console-status' />
         <Since label='Published' at={app.published_at} />
         <Since label='Last active' at={app.last_active_at} />
+        <AppFunctionsState app={app} />
       </div>
     </div>
     <Button asChild variant='outline' size='sm' className='h-7 gap-1.5 text-xs'>

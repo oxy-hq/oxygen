@@ -29,6 +29,8 @@ use super::function_run;
 pub use super::function_run::{FunctionRunDetail, FunctionRunLogLine};
 pub use super::invocations::InvocationSummary;
 use super::invocations::{self, InvocationQuery};
+use super::schedule_health::{self, ScheduleHealth};
+use oxy_custom_apps_runtime::function_pauses::{FunctionPauses, Pause};
 
 // ── DTOs ─────────────────────────────────────────────────────────────────────
 
@@ -79,6 +81,13 @@ pub struct FunctionSummary {
     /// The `webhook:` block, when the function declares one: it is reachable by
     /// a signed POST from a third party. Names only, never a key's value.
     pub webhook: Option<WebhookSummary>,
+    /// The function's own operator pause, while it holds
+    /// (`apps.function_pauses`); `None` when it has none. The app-level
+    /// switch is the app's, not repeated here.
+    pub pause: Option<Pause>,
+    /// How its last scheduled fires went in the environment asked for
+    /// (`schedule_health`); `None` for a function with no schedule.
+    pub schedule_health: Option<ScheduleHealth>,
 }
 
 /// What a function's `webhook:` block names. Either field may be absent from
@@ -210,6 +219,8 @@ fn to_summary(name: String, manifest: Option<&serde_json::Value>) -> FunctionSum
             signature_header: w.signature_header,
             secret_var: w.secret_var,
         }),
+        pause: None,
+        schedule_health: None,
     }
 }
 
@@ -245,6 +256,30 @@ async fn environment_build(
             .await
             .map_err(|e| ScopeError::internal("environment lookup failed", e))?;
     Ok(resolved.build_id)
+}
+
+/// Fill in what the build's manifests do not say: each function's operator
+/// pause (from the app row already read) and, for the scheduled ones, how
+/// their last fires in `environment` went (one query for all of them).
+async fn annotate(
+    db: &DatabaseConnection,
+    app: &apps::Model,
+    environment: String,
+    out: &mut [FunctionSummary],
+) -> Result<(), ScopeError> {
+    let now = chrono::Utc::now();
+    let pauses = FunctionPauses::from_json(&app.function_pauses);
+    let scheduled: Vec<String> = out
+        .iter()
+        .filter(|f| f.schedule.is_some())
+        .map(|f| f.name.clone())
+        .collect();
+    let mut health = schedule_health::load(db, app.id, &environment, &scheduled, now).await?;
+    for function in out.iter_mut() {
+        function.pause = pauses.function_note(&function.name, now).cloned();
+        function.schedule_health = health.remove(&function.name);
+    }
+    Ok(())
 }
 
 /// `GET /admin/apps/{id}/functions` — the app's functions in its active build
@@ -288,20 +323,30 @@ pub async fn list_functions(
     let Some(build_id) = build_id else {
         return Ok(Json(vec![]));
     };
+    let mut out = summaries_of(&db, build_id).await?;
+    let environment = environment_scope::parse(q.environment.as_deref())?;
+    annotate(&db, &app, environment.name(), &mut out).await?;
+    Ok(Json(out))
+}
+
+/// The build's functions, by name, before any pause or schedule health.
+async fn summaries_of(
+    db: &DatabaseConnection,
+    build_id: Uuid,
+) -> Result<Vec<FunctionSummary>, StatusCode> {
     let rows = AppFunctions::find()
         .filter(app_functions::Column::BuildId.eq(build_id))
         .order_by_asc(app_functions::Column::Name)
-        .all(&db)
+        .all(db)
         .await
         .map_err(|e| {
             tracing::error!("list_functions query failed: {e}");
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
-    let out = rows
+    Ok(rows
         .into_iter()
         .map(|r| to_summary(r.name, r.manifest_json.as_ref()))
-        .collect();
-    Ok(Json(out))
+        .collect())
 }
 
 /// `GET /admin/apps/{id}/functions/{name}/invocations` — the most recent

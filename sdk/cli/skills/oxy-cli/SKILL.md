@@ -198,7 +198,7 @@ in the browser, and it is printed once and stored nowhere.
 
 ## Custom apps: what is live, healthy, used
 
-Read-only except `domains` (below) — every other request is a GET. `<app>` is `<org-slug>/<app-slug>` or an
+Read-only except `domains` and `pause`/`resume` (below) — every other request is a GET. `<app>` is `<org-slug>/<app-slug>` or an
 app UUID; each command takes `--json`.
 
     oxyc apps list [--org <slug>] [--published|--draft] [--builds]   # every app you can see
@@ -208,9 +208,14 @@ app UUID; each command takes `--json`.
     oxyc apps usage <app>          # views, visitors, tracked events over 7 days
     oxyc apps drift [<app>]        # commits in a LOCAL checkout after the live build's commit
     oxyc apps domains <app>        # custom domains: status, and the DNS records still to create
+    oxyc apps failures             # function failures across the fleet, grouped, worst first (--org, --app, --since)
+    oxyc apps pauses <app>         # what is paused: the app, and each function with its reason
 
-`oxyc apps domains add|verify|remove <app> <domain>` is the one part of `apps`
-that writes: it serves an app on a domain the customer owns (`app.acme.com`).
+`oxyc apps pause <app> --reason "…" [--function <name>] [--schedule-only] [--for 2h]` holds an
+app's functions (or one) with a 503 and `resume` releases them: use it to stop a function that is
+failing in a loop, not a delete.
+
+`oxyc apps domains add|verify|remove <app> <domain>` writes too: it serves an app on a domain the customer owns (`app.acme.com`).
 `add` prints the CNAME and TXT records to create; `verify` re-checks DNS and
 exits `1` while the domain is still `pending` (the checker's reason is printed)
 — retry it after the records propagate, do not treat it as a hard failure.

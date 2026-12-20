@@ -18,6 +18,13 @@
 //! and the shipped gate fresh on every request, so a revoked membership or
 //! a moved workspace is refused by the next data call on every replica.
 //!
+//! The `invalidate_app_resolution_cache_for*` hooks below also tell the other
+//! servers (`cache_broadcast`), so a rollback or a pause lands everywhere in
+//! about a second; the 60 s TTL is what covers a lost announcement. The
+//! wholesale `invalidate_app_resolution_cache` stays on this replica, and its
+//! callers name the app to the others with `announce_app_changed`. What the
+//! listener runs on receipt is the `drop_local_*` half, which announces nothing.
+//!
 //! A **miss is never cached** by any of them: a newly created app, user or
 //! workspace is reachable immediately.
 
@@ -27,6 +34,8 @@ use std::time::Duration;
 use oxy_authz::UserRow;
 use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use uuid::Uuid;
+
+use crate::cache_broadcast::{CacheDrop, announce};
 
 pub use oxy_shared::ttl_lru::TtlLru;
 
@@ -242,6 +251,15 @@ pub fn set_cached_app_resolution(org_slug: &str, app_slug: &str, resolved: Resol
 /// warm entry. A slug rename must pass the **old** slug: the key is what has
 /// to go, and the new slug was never cached (a miss is never cached).
 pub fn invalidate_app_resolution_cache_for(org_slug: &str, app_slug: &str) {
+    drop_local_app_slug(org_slug, app_slug);
+    announce(CacheDrop::AppSlug {
+        org: org_slug.to_string(),
+        app: app_slug.to_string(),
+    });
+}
+
+/// [`invalidate_app_resolution_cache_for`] on this replica only.
+pub(crate) fn drop_local_app_slug(org_slug: &str, app_slug: &str) {
     app_resolution_cache().remove(&(org_slug.to_string(), app_slug.to_string()));
     org_cache_remove_by_slug(org_slug);
 }
@@ -255,6 +273,12 @@ pub fn invalidate_app_resolution_cache_for(org_slug: &str, app_slug: &str) {
 ///
 /// Installs of the app, which serve its builds, are dropped with it.
 pub fn invalidate_app_resolution_cache_for_app(app_id: Uuid) {
+    drop_local_app(app_id);
+    announce(CacheDrop::App(app_id));
+}
+
+/// [`invalidate_app_resolution_cache_for_app`] on this replica only.
+pub(crate) fn drop_local_app(app_id: Uuid) {
     app_resolution_cache()
         .retain(|_, resolved| resolved.app.id != app_id && resolved.serving.app_id != app_id);
 }
@@ -264,6 +288,12 @@ pub fn invalidate_app_resolution_cache_for_app(app_id: Uuid) {
 /// For an org-level mutation — a rename (pass the old slug), a delete — where
 /// the org row inside every cached pair is what changed.
 pub fn invalidate_app_resolution_cache_for_org(org_slug: &str) {
+    drop_local_org(org_slug);
+    announce(CacheDrop::Org(org_slug.to_string()));
+}
+
+/// [`invalidate_app_resolution_cache_for_org`] on this replica only.
+pub(crate) fn drop_local_org(org_slug: &str) {
     app_resolution_cache().retain(|(org, _), _| org != org_slug);
     org_cache_remove_by_slug(org_slug);
 }
@@ -275,7 +305,24 @@ pub fn invalidate_app_resolution_cache_for_org(org_slug: &str) {
 /// [`invalidate_app_resolution_cache_for_org`]: mutations are rare but a
 /// replica serving many apps should not re-resolve all of them because one
 /// was published.
+///
+/// **This replica only**, unlike the three above: announced, it would make
+/// every server re-resolve every app each time anyone published one. A caller
+/// that knows which app moved also calls [`announce_app_changed`], so the
+/// other servers drop that app alone.
 pub fn invalidate_app_resolution_cache() {
+    drop_local_all();
+}
+
+/// Tell the other servers to drop `app_id`'s resolution, and its installs'.
+/// Drops nothing here: for a caller that has already dropped this replica's
+/// whole map with [`invalidate_app_resolution_cache`].
+pub fn announce_app_changed(app_id: Uuid) {
+    announce(CacheDrop::App(app_id));
+}
+
+/// [`invalidate_app_resolution_cache`] on this replica only.
+pub(crate) fn drop_local_all() {
     app_resolution_cache().clear();
     org_cache().clear();
 }
@@ -351,7 +398,7 @@ pub fn set_cached_build(build_pk: Uuid, build: entity::app_builds::Model) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn org(slug: &str) -> entity::organizations::Model {
@@ -395,12 +442,13 @@ mod tests {
             promotion_checks: None,
             llm_paused: false,
             functions_paused: false,
+            function_pauses: serde_json::json!({}),
             created_at: now,
             updated_at: now,
         }
     }
 
-    fn resolved(org_slug: &str) -> ResolvedApp {
+    pub(crate) fn resolved(org_slug: &str) -> ResolvedApp {
         let org = org(org_slug);
         let app = app(Uuid::new_v4(), org.id, Uuid::new_v4());
         ResolvedApp {

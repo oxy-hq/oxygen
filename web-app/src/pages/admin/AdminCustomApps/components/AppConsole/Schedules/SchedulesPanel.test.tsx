@@ -6,6 +6,8 @@ import type { AppFunctionSummary, CustomApp } from "@/types/apps";
 import { SchedulesPanel } from ".";
 
 const refetch = vi.fn();
+const setFunction = vi.fn();
+let access: { paused: boolean } | undefined;
 let functions: AppFunctionSummary[] = [];
 let dataUpdatedAt = 0;
 let errorUpdatedAt = 0;
@@ -31,6 +33,16 @@ vi.mock("@/hooks/api/customApps/useAppInvocations", () => ({
   useRunFunctionAsSchedule: () => ({ mutate: vi.fn(), isPending: false })
 }));
 
+vi.mock("@/hooks/api/customApps/useFunctionPauses", () => ({
+  useFunctionsAccess: () => ({ data: access }),
+  useSetFunctionAccess: () => ({
+    mutate: setFunction,
+    isPending: false,
+    error: null,
+    reset: vi.fn()
+  })
+}));
+
 const APP = { id: "app-1", org_slug: "poke-house", slug: "bookkeeping" } as CustomApp;
 const NOW = Date.parse("2026-11-17T09:18:00Z");
 
@@ -53,6 +65,7 @@ const panel = () =>
 beforeEach(() => {
   vi.useFakeTimers();
   vi.setSystemTime(NOW);
+  access = { paused: false };
 });
 
 afterEach(() => {
@@ -133,5 +146,90 @@ describe("SchedulesPanel next run", () => {
     expect(refetch).toHaveBeenCalledTimes(1);
     await act(() => vi.advanceTimersByTimeAsync(30_000));
     expect(refetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("SchedulesPanel pauses", () => {
+  const withHealth = (over: Partial<AppFunctionSummary>): AppFunctionSummary => ({
+    ...scheduled("2026-11-17T09:30:00Z"),
+    ...over
+  });
+  const failing = (n: number, checked = n) => ({
+    last_at: "2026-11-17T09:00:00Z",
+    last_status: "error",
+    consecutive_failures: n,
+    checked
+  });
+
+  it("states the run of failures with its tone, and the last status", () => {
+    functions = [withHealth({ schedule_health: failing(3, 6) })];
+    panel();
+    const run = screen.getByTestId("admin-app-schedule-sync-failing");
+    expect(run.textContent).toBe("failed 3 in a row");
+    expect(run.getAttribute("data-tone")).toBe("danger");
+    expect(screen.getByTestId("admin-app-schedule-sync-last-status").textContent).toMatch(
+      /^last error /
+    );
+  });
+
+  it("calls two failures a warning, and says nothing for none", () => {
+    functions = [withHealth({ schedule_health: failing(2, 6) })];
+    panel();
+    expect(screen.getByTestId("admin-app-schedule-sync-failing").getAttribute("data-tone")).toBe(
+      "warn"
+    );
+    cleanup();
+    functions = [withHealth({ schedule_health: failing(0, 6) })];
+    panel();
+    expect(screen.queryByTestId("admin-app-schedule-sync-failing")).toBeNull();
+  });
+
+  it("marks a held schedule and offers to resume it, not to pause it", () => {
+    functions = [
+      withHealth({
+        pause: {
+          scope: "schedule",
+          reason: "r",
+          by: "a@b.c",
+          at: "2026-11-17T08:00:00Z",
+          until: null
+        }
+      })
+    ];
+    panel();
+    expect(screen.getByTestId("admin-app-schedule-sync-paused").getAttribute("data-scope")).toBe(
+      "schedule"
+    );
+    expect(screen.getByTestId("admin-app-schedule-sync-pause").textContent).toBe(
+      "Resume schedule…"
+    );
+  });
+
+  it("offers Pause schedule… on a schedule nothing holds", () => {
+    functions = [withHealth({})];
+    panel();
+    expect(screen.queryByTestId("admin-app-schedule-sync-paused")).toBeNull();
+    expect(screen.getByTestId("admin-app-schedule-sync-pause").textContent).toBe("Pause schedule…");
+  });
+
+  it("leaves a function-wide pause to the function list: the schedule has no action of its own", () => {
+    functions = [
+      withHealth({
+        pause: { scope: "all", reason: "r", by: "a@b.c", at: "2026-11-17T08:00:00Z", until: null }
+      })
+    ];
+    panel();
+    expect(screen.getByTestId("admin-app-schedule-sync-paused").getAttribute("data-scope")).toBe(
+      "all"
+    );
+    expect(screen.queryByTestId("admin-app-schedule-sync-pause")).toBeNull();
+  });
+
+  it("says when the whole app is paused, and stops promising a next run", () => {
+    access = { paused: true };
+    functions = [withHealth({})];
+    panel();
+    expect(screen.getByTestId("admin-app-schedule-sync-app-paused")).toBeTruthy();
+    expect(screen.getByTestId("admin-app-schedule-next").textContent).toMatch(/^would be /);
   });
 });

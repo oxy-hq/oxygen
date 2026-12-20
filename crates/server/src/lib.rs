@@ -160,8 +160,9 @@ pub mod custom_apps_seed_door {
 /// the surface itself. A T3 re-export, which the re-export rule allows.
 pub mod custom_apps_operate_door {
     pub use oxy_api_custom_apps_operate::{
-        OperateState, environment_scope, function_failures, functions, held_writes,
-        invocation_calls, invocations, issues, logs, oltp_changes, releases, run, run_as_schedule,
+        OperateState, environment_scope, function_failures, function_failures_summary, functions,
+        held_writes, invocation_calls, invocations, issues, logs, oltp_changes, releases, run,
+        run_as_schedule,
     };
 }
 mod threads_seams;

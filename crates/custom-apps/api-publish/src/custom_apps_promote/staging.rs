@@ -70,6 +70,7 @@ pub async fn move_staging(
         .await
         .map_err(|e| PromoteError::internal("commit the move", e))?;
     custom_apps_cache::invalidate_app_resolution_cache();
+    custom_apps_cache::announce_app_changed(mv.app_id);
     Ok(row)
 }
 

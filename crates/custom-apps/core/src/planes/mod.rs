@@ -12,6 +12,9 @@
 //! environment's own storage silo.
 
 pub mod airhouse;
+/// The app resolution cache's fan-out, sending half: a cache drop, `NOTIFY`d
+/// to every server.
+pub mod app_cache_notify;
 mod environment;
 pub mod outbox;
 /// The read plane's fan-out: an invalidation, `NOTIFY`d to every process.

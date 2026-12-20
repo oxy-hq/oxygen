@@ -107,6 +107,14 @@ pub struct Model {
     #[sea_orm(default_value = false)]
     #[serde(default)]
     pub functions_paused: bool,
+    /// The operator's per-function pauses and the note behind the app-level
+    /// switch: `{ "<function>" | "*": { scope, reason, by, at, until } }`.
+    /// Read leniently (an unreadable value is "no pauses") by
+    /// `oxy_custom_apps_runtime::function_pauses`. `serde(default)` so a
+    /// payload from before the column still deserializes.
+    #[sea_orm(column_type = "JsonBinary")]
+    #[serde(default = "empty_pauses")]
+    pub function_pauses: Json,
     pub created_at: DateTimeWithTimeZone,
     pub updated_at: DateTimeWithTimeZone,
     #[sea_orm(
@@ -118,6 +126,10 @@ pub struct Model {
     )]
     #[serde(skip)]
     pub organizations: BelongsTo<super::organizations::Entity>,
+}
+
+fn empty_pauses() -> Json {
+    serde_json::json!({})
 }
 
 impl Model {
@@ -174,6 +186,7 @@ mod tests {
             promotion_checks: None,
             llm_paused: false,
             functions_paused: false,
+            function_pauses: serde_json::json!({}),
             created_at: Default::default(),
             updated_at: Default::default(),
         };

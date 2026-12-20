@@ -5,11 +5,14 @@ import { Button } from "@/components/ui/shadcn/button";
 import { useRunFunctionAsSchedule } from "@/hooks/api/customApps/useAppInvocations";
 import { errMessage } from "@/hooks/api/errMessage";
 import { timeAgo } from "@/libs/utils/date";
+import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import { describeCron } from "@/pages/ide/coordinator/components/utils";
 import type { AppInvocation, CustomApp } from "@/types/apps";
 import { InvocationRow } from "../../AppDetail/components/Functions/InvocationRow";
 import { RunPanel } from "../../AppDetail/components/Functions/RunPanel";
-import { formatInZone, isDue, type ScheduledFunction } from "./schedules";
+import { FunctionPauseAction } from "../Pauses/FunctionPauseAction";
+import { PausedMark } from "../Pauses/PausedMark";
+import { failureRun, formatInZone, isDue, lastFire, type ScheduledFunction } from "./schedules";
 
 /**
  * One scheduled function: its cron and zone, when it fires next, its last cron
@@ -21,7 +24,8 @@ export const ScheduleRow = ({
   schedule,
   fires,
   last,
-  lastPending
+  lastPending,
+  appPaused
 }: {
   app: CustomApp;
   environment: string;
@@ -30,6 +34,8 @@ export const ScheduleRow = ({
   fires: boolean;
   last: AppInvocation | null;
   lastPending: boolean;
+  /** The whole app is paused: no schedule fires, whatever its own state. */
+  appPaused: boolean;
 }) => {
   const run = useRunFunctionAsSchedule();
   const [runId, setRunId] = useState<string | null>(null);
@@ -59,8 +65,17 @@ export const ScheduleRow = ({
           {schedule.timezone}
           {schedule.timezoneDeclared ? "" : " (default)"}
         </span>
+        <ScheduleState schedule={schedule} appPaused={appPaused} />
         <span className='ml-auto flex items-center gap-2'>
-          <NextRun schedule={schedule} fires={fires} />
+          <NextRun schedule={schedule} fires={fires && !appPaused && !schedule.pause} />
+          <FunctionPauseAction
+            appId={app.id}
+            name={schedule.name}
+            hasSchedule
+            pause={schedule.pause}
+            only='schedule'
+            testId={`admin-app-schedule-${schedule.name}-pause`}
+          />
           <Button
             variant='outline'
             size='sm'
@@ -79,24 +94,62 @@ export const ScheduleRow = ({
           </Button>
         </span>
       </div>
-      {lastPending ? (
-        <p className='pl-1 text-muted-foreground text-xs'>Reading the last fire…</p>
-      ) : last ? (
-        <div className='flex flex-col'>
-          <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
-            Last scheduled run
-          </span>
-          <ul>
-            <InvocationRow appId={app.id} iv={last} appRef={app} />
-          </ul>
-        </div>
-      ) : (
-        <p className='text-muted-foreground text-xs' data-testid='admin-app-schedule-never'>
-          No scheduled run recorded here.
-        </p>
-      )}
+      <LastRun app={app} last={last} pending={lastPending} />
       {runId && <RunPanel key={runId} appId={app.id} runId={runId} />}
     </li>
+  );
+};
+
+/**
+ * What the row says about the schedule beyond its timing: whether it is held, how its last
+ * fire went, and how many in a row failed. Words with the tone, never the tone alone; the
+ * tones are the console's (`ADMIN_TONE`).
+ */
+const ScheduleState = ({
+  schedule,
+  appPaused
+}: {
+  schedule: ScheduledFunction;
+  appPaused: boolean;
+}) => {
+  const run = failureRun(schedule.health);
+  const fire = lastFire(schedule.health);
+  return (
+    <>
+      {schedule.pause ? (
+        <PausedMark
+          pause={schedule.pause}
+          data-testid={`admin-app-schedule-${schedule.name}-paused`}
+        />
+      ) : null}
+      {appPaused ? (
+        <span
+          className={`font-medium ${ADMIN_TONE.warn.text}`}
+          title="The app's functions are paused, which holds every schedule."
+          data-testid={`admin-app-schedule-${schedule.name}-app-paused`}
+        >
+          app paused
+        </span>
+      ) : null}
+      {fire ? (
+        <span
+          className='text-muted-foreground'
+          title={new Date(fire.at).toLocaleString()}
+          data-testid={`admin-app-schedule-${schedule.name}-last-status`}
+        >
+          last {fire.status} {timeAgo(fire.at)}
+        </span>
+      ) : null}
+      {run ? (
+        <span
+          className={`font-medium ${ADMIN_TONE[run.tone].text}`}
+          data-testid={`admin-app-schedule-${schedule.name}-failing`}
+          data-tone={run.tone}
+        >
+          {run.label}
+        </span>
+      ) : null}
+    </>
   );
 };
 
@@ -133,5 +186,35 @@ const NextRun = ({ schedule, fires }: { schedule: ScheduledFunction; fires: bool
         </>
       )}
     </span>
+  );
+};
+
+/** The schedule's last cron fire, as an invocation row; or why there is none to show. */
+const LastRun = ({
+  app,
+  last,
+  pending
+}: {
+  app: CustomApp;
+  last: AppInvocation | null;
+  pending: boolean;
+}) => {
+  if (pending) return <p className='pl-1 text-muted-foreground text-xs'>Reading the last fire…</p>;
+  if (!last) {
+    return (
+      <p className='text-muted-foreground text-xs' data-testid='admin-app-schedule-never'>
+        No scheduled run recorded here.
+      </p>
+    );
+  }
+  return (
+    <div className='flex flex-col'>
+      <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
+        Last scheduled run
+      </span>
+      <ul>
+        <InvocationRow appId={app.id} iv={last} appRef={app} />
+      </ul>
+    </div>
   );
 };

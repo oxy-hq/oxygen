@@ -219,9 +219,68 @@ describe("statusOf", () => {
   });
 });
 
+describe("a paused app", () => {
+  const paused = (over: Partial<CustomApp> = {}) =>
+    app({ id: "a", functions_paused: true, ...over });
+
+  it("reads as paused whatever else is true of it, unless it is failing", () => {
+    for (const h of ["operational", "quiet", "not_measured"] as const) {
+      expect(statusOf(paused(), health(["a", h]))).toBe("paused");
+    }
+    // Nothing measured it yet: still paused, because that fact is on the row itself.
+    expect(statusOf(paused(), undefined)).toBe("paused");
+  });
+
+  it("gives way to down and degraded, which say the app is failing on its own", () => {
+    expect(statusOf(paused(), health(["a", "down"]))).toBe("down");
+    expect(statusOf(paused(), health(["a", "degraded"]))).toBe("degraded");
+  });
+
+  it("is never paused when it is a draft: a draft serves nobody", () => {
+    expect(statusOf(paused({ published_at: null }), undefined)).toBe("draft");
+  });
+
+  it("an app that is not paused is unchanged", () => {
+    expect(statusOf(app({ id: "a", functions_paused: false }), health(["a", "operational"]))).toBe(
+      "operational"
+    );
+    expect(statusOf(app({ id: "a" }), health(["a", "operational"]))).toBe("operational");
+  });
+
+  it("sorts with the apps that need attention, below down and degraded", () => {
+    const apps = [
+      app({ id: "ok", name: "A ok" }),
+      paused({ id: "p", name: "B paused" }),
+      app({ id: "deg", name: "C deg" }),
+      app({ id: "dn", name: "D down" }),
+      app({ id: "nm", name: "E nm" })
+    ];
+    const h = health(
+      ["ok", "operational"],
+      ["p", "operational"],
+      ["deg", "degraded"],
+      ["dn", "down"],
+      ["nm", "not_measured"]
+    );
+    expect(byAttention(apps, h).map((a) => a.id)).toEqual(["dn", "deg", "p", "nm", "ok"]);
+  });
+
+  it("is the verdict in the fleet row, with its own tone, unless down or degraded", () => {
+    expect(lifecycleVerdict({ published: true, health: "operational", paused: true })).toEqual({
+      status: "paused",
+      tone: "warn",
+      label: "Paused",
+      source: "paused"
+    });
+    expect(lifecycleVerdict({ published: true, health: "down", paused: true }).status).toBe("down");
+    expect(lifecycleVerdict({ published: false, paused: true }).status).toBe("draft");
+    expect(lifecycleVerdict({ published: true, health: "operational" }).status).toBe("operational");
+  });
+});
+
 describe("needsAttention", () => {
-  it("wants a person for exactly the three verdicts the backend names", () => {
-    for (const s of ["down", "degraded", "not_measured"] as const) {
+  it("wants a person for the three verdicts the backend names, and for a paused app", () => {
+    for (const s of ["down", "degraded", "not_measured", "paused"] as const) {
       expect(ATTENTION.has(s)).toBe(true);
       expect(needsAttention(s)).toBe(true);
     }
@@ -248,7 +307,7 @@ describe("needsAttention", () => {
 describe("statusRank", () => {
   it("ranks worst first, with unknown between the verdicts and drafts", () => {
     const order = (
-      ["down", "degraded", "not_measured", "quiet", "operational", null, "draft"] as const
+      ["down", "degraded", "paused", "not_measured", "quiet", "operational", null, "draft"] as const
     ).map(statusRank);
     expect(order).toEqual([...order].sort((a, b) => a - b));
     expect(statusRank(null)).toBeGreaterThan(statusRank("operational"));

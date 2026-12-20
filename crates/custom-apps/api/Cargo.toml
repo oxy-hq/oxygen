@@ -30,6 +30,7 @@ oxy-notifications-contracts = { workspace = true }
 oxy-host-dispatch = { workspace = true }  # the console's hosts and the custom-app host dispatch
 oxy-feature-flags = { workspace = true }  # `ctx.events.publish` asks the org's `app_events` flag first
 oxy-custom-apps = { workspace = true }    # the serve resolver, build store, caches, usage queue
+oxy-custom-apps-runtime = { workspace = true }  # `FunctionPauses`, the stored map the functions-access routes write and the app rows count (it was a dev-dependency until the operator pauses)
 # The workspace ports (`FunctionProjectContext::workspace`, depth G4c).
 oxy-config = { workspace = true }
 oxy-authn = { workspace = true }           # credentials and the token kinds
@@ -100,7 +101,6 @@ oxy-airconductor = { workspace = true }
 # Used by the integration group only since the operate surface left
 # (custom-apps split C11b).
 oxy-custom-apps-data = { workspace = true }  # app events (envelope, catalogue, event store) and the OLTP change stream's provenance and marks (custom-apps split C2)
-oxy-custom-apps-runtime = { workspace = true }  # the environment policy, log line, live tail producer, FunctionRuns port and job triggers (custom-apps split C3)
 migration = { workspace = true }
 # What the functions host brought and only the tests still use since the host
 # left for oxy-api-custom-apps-functions (custom-apps split C8): the engines the

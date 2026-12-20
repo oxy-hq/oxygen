@@ -42,7 +42,7 @@ pub mod verdict;
 
 use axum::Router;
 use axum::middleware;
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 
 use oxy_access::PlatformDatabase;
 use oxy_access::app_scope_guard;
@@ -161,6 +161,12 @@ fn core_routes() -> Router<CustomAppsState> {
         .route(
             "/{id}/functions-access",
             get(functions_access::get_functions_access).put(functions_access::set_functions_access),
+        )
+        // One function's pause (scope, reason, until), keyed by name so it
+        // survives a promote or a rollback. Same refusals; FleetOk.
+        .route(
+            "/{id}/functions-access/{function}",
+            put(functions_access::set_function_access),
         )
         // Who may open the app. Staff-gated twin of the org's own
         // `/organizations/{id}/apps/{id}/access` — the org route needs an

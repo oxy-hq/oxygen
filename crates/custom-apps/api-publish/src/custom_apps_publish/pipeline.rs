@@ -464,7 +464,7 @@ async fn after(ctx: &Publishing<'_>, build_pk: Uuid, mut warnings: Vec<String>) 
         .await,
     );
     gc_builds(ctx.db, app_id, &[build_pk]).await;
-    drop_resolution_cache(ctx.target);
+    drop_resolution_cache(ctx.target, app_id);
     warm_cache(&*ctx.steps.bundle_seed, app_id, input, inflated);
     let built = StagingBuild {
         app_id,

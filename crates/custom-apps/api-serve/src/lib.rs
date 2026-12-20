@@ -73,6 +73,8 @@ mod reserved;
 use oxy_custom_apps::resolve;
 pub(crate) mod rewrite;
 mod runtime_prefs;
+#[doc(hidden)]
+pub mod skew;
 mod sources;
 
 // The rest of what serves an app: the routes and state oxy-server mounts

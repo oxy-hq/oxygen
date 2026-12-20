@@ -9,6 +9,8 @@ import { Badge } from "@/components/ui/shadcn/badge";
 import { useAppFunctions } from "@/hooks/api/customApps/useAppFunctions";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import type { AppFunctionSummary } from "@/types/apps";
+import { FunctionPauseAction } from "../../../AppConsole/Pauses/FunctionPauseAction";
+import { PausedMark } from "../../../AppConsole/Pauses/PausedMark";
 import { FunctionDetail } from "./FunctionDetail";
 import type { AppRef } from "./InvocationRow";
 
@@ -102,19 +104,32 @@ const FunctionRow = ({
   const Chevron = open ? CaretDownIcon : CaretRightIcon;
   return (
     <li className=' border border-border bg-card' data-testid={`admin-app-function-${fn.name}`}>
-      <button
-        type='button'
-        onClick={setOpen}
-        className='flex w-full items-center gap-2 px-3 py-2 text-left'
-        aria-expanded={open}
-      >
-        <Chevron className='size-3.5 shrink-0 text-muted-foreground' />
-        <CodeSimpleIcon className='size-3.5 shrink-0 text-vis-violet' />
-        <span className='truncate font-mono text-xs'>{fn.name}</span>
-        <div className='ml-auto flex shrink-0 items-center gap-1'>
-          <SurfaceBadges fn={fn} />
-        </div>
-      </button>
+      <div className='flex items-center gap-2 pr-3'>
+        <button
+          type='button'
+          onClick={setOpen}
+          className='flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left'
+          aria-expanded={open}
+        >
+          <Chevron className='size-3.5 shrink-0 text-muted-foreground' />
+          <CodeSimpleIcon className='size-3.5 shrink-0 text-vis-violet' />
+          <span className='truncate font-mono text-xs'>{fn.name}</span>
+          <div className='ml-auto flex shrink-0 items-center gap-1'>
+            <SurfaceBadges fn={fn} />
+          </div>
+        </button>
+        {/* Beside the toggle, not inside it: its ⓘ is a button of its own. */}
+        {fn.pause ? (
+          <PausedMark pause={fn.pause} data-testid={`admin-app-function-${fn.name}-paused`} />
+        ) : null}
+        <FunctionPauseAction
+          appId={appId}
+          name={fn.name}
+          hasSchedule={!!fn.schedule}
+          pause={fn.pause}
+          testId={`admin-app-function-${fn.name}-pause`}
+        />
+      </div>
       {open && (
         <FunctionDetail
           appId={appId}

@@ -1579,8 +1579,8 @@ break. Audited.
 
 ## Apps
 
-Read-only except `domains add | verify | remove`: every other request these make
-is a GET, against `/api/customer-apps/**` (the app-admin role). `<app>` is
+Read-only except `domains add | verify | remove` and `pause | resume`: every other
+request these make is a GET, against `/api/customer-apps/**` (the app-admin role). `<app>` is
 `<org-slug>/<app-slug>` or an app UUID.
 
 ```bash
@@ -1594,6 +1594,10 @@ oxyc apps domains [list] <app> [--json]
 oxyc apps domains add <app> <domain> [--json]
 oxyc apps domains verify <app> <domain> [--json]
 oxyc apps domains remove <app> <domain> [--json]
+oxyc apps pause <app> [--reason <text>] [--function <name> [--schedule-only]] [--for <duration>] [--json]
+oxyc apps resume <app> [--function <name>] [--json]
+oxyc apps pauses <app> [--json]
+oxyc apps failures [--org <slug>] [--app <app>] [--since <duration>] [--json]
 ```
 
 - **`list`** — every app you can see, across organizations, walking the paged
@@ -1622,6 +1626,21 @@ oxyc apps domains remove <app> <domain> [--json]
 - **`usage`** — the 7-day summary, the visitors, and the tracked events by name.
 - **`drift`** — see below.
 - **`domains`** — see [Custom domains](#custom-domains).
+- **`pause`** / **`resume`** — hold or release an app's Oxy Functions
+  (`PUT …/functions-access`, or `…/functions-access/<function>` with
+  `--function`). A held function answers `503 FunctionsPaused` and nothing runs.
+  `--reason` is required for a function and optional for the app (it goes to the
+  audit log). `--schedule-only` (needs `--function`) holds only the function's cron
+  fires; a person or a webhook can still run it. `--for 30m|2h|1d` sets an `until`
+  after which the pause lapses by itself. `resume` is the same route with
+  `paused: false`.
+- **`pauses`** — the app-level pause (with its note) and one line per paused
+  function: scope, reason, who, since, until.
+- **`failures`** — function failures across the fleet in one table, worst first:
+  failures, app, function, last failed, error kinds, a `PAUSED` mark and the
+  first line of a sample error, then a total line. `--since` is `30m`, `6h`,
+  `2d` … (default `24h`, at most `7d`); `--org` or `--app` narrows it. A note
+  says when the server capped the list at 200 groups.
 
 Times are UTC. `--json` prints one document on stdout; a table goes to stdout and
 the count line to stderr.

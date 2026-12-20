@@ -25,18 +25,18 @@
 //!    module reuses its output rather than re-deriving it, so a token can never
 //!    reach a label.
 //! 2. **Custom-app metrics label every app and function by default, inside a
-//!    fixed per-process budget.** At 44 apps across 6 orgs labelling all of
+//!    fixed per-process budget.** At 79 apps across 6 orgs labelling all of
 //!    them is cheap; the budget is what keeps the app and function axes from
 //!    growing with the estate. There is nothing to configure. See
 //!    [`app_label`]. It is not the only bound: the OpenTelemetry SDK caps every
-//!    instrument at 2,000 attribute sets and folds the rest into one
-//!    `otel.metric.overflow` series, which carries no org. The budget sits well
-//!    inside that, so the SDK's overflow is a backstop that should never fire —
-//!    and if it does, attribution is lost, not just detail.
+//!    instrument at a number of attribute sets and folds the rest into one
+//!    `otel.metric.overflow` series, which carries no org. The SDK's default of
+//!    2,000 is below what the budget now allows, so the `oxy.custom_app.*`
+//!    instruments get [`CUSTOM_APP_CARDINALITY_LIMIT`] (a view,
+//!    `super::label_budget::cardinality_view`) and the SDK's overflow stays a
+//!    backstop above our own budget — if it fires, attribution is lost, not just
+//!    detail.
 
-use std::borrow::Cow;
-use std::collections::BTreeSet;
-use std::sync::RwLock;
 use std::sync::atomic::Ordering;
 
 use opentelemetry::metrics::{Counter, Histogram, Meter, ObservableCounter, ObservableGauge};
@@ -45,44 +45,10 @@ use oxy_shared::db_pool_metrics;
 
 use super::sources;
 
-/// The label a custom-app series carries in place of an app or function
-/// identifier once this process has spent its label budget. Deliberately not
-/// empty: an empty label value is indistinguishable from an absent one in
-/// Prometheus, and "we folded this" should be visible rather than inferred.
-///
-/// In practice it should never appear. If it does, the estate has outgrown
-/// [`MAX_LABELLED_APPS`] or [`MAX_LABELLED_FUNCTIONS`] within one process
-/// lifetime, and that is the signal to revisit them.
-pub const APP_LABEL_OTHER: &str = "__other__";
-
-/// The most distinct apps one process labels by id; the rest fold to
-/// [`APP_LABEL_OTHER`].
-///
-/// A built-in default rather than a setting, deliberately. This replaced an
-/// `OXY_METRICS_APP_WATCHLIST` env var that had to hold a hand-maintained list
-/// of app UUIDs per environment — the kind of knob that makes operations hard
-/// and was unset everywhere, so in practice every app folded and the per-app
-/// and per-function panels were permanently empty.
-///
-/// First-come: an app is admitted the first time it records, and a process
-/// restarts on every deploy, so what the budget has to cover is the apps that
-/// see traffic within one process lifetime. Sized from prod, 2026-09-24: 36
-/// apps had any traffic over 7 days and 45 over 14, so 64 leaves headroom for
-/// a long-lived pod without letting the axis scale with the estate. Ids, not
-/// slugs, because that is what the recording sites hold. The worst case the two
-/// budgets allow is pinned by `the_label_budget_bounds_series_per_process`.
-pub const MAX_LABELLED_APPS: usize = 64;
-
-/// The most distinct `(app, function)` pairs one process labels by function
-/// name; past it the function axis folds to [`APP_LABEL_OTHER`] while the app
-/// keeps its id.
-///
-/// Budgeted per pair, not per name: two apps each exporting `handler` are two
-/// sets of series. Function names are author-chosen, which is why this axis —
-/// not the app axis — is the one that could otherwise run away. Sized from
-/// prod, 2026-09-24: 95 distinct pairs ran over 7 days, 60 of them in the two
-/// store-ops apps alone.
-pub const MAX_LABELLED_FUNCTIONS: usize = 128;
+pub use super::label_budget::{
+    APP_LABEL_OTHER, CUSTOM_APP_CARDINALITY_LIMIT, MAX_LABELLED_APPS, MAX_LABELLED_FUNCTIONS,
+    app_label, function_label,
+};
 
 /// Seconds buckets for inbound HTTP. The semconv-recommended set for
 /// `http.server.request.duration`, unchanged — a shared boundary set is what
@@ -269,6 +235,13 @@ pub struct Instruments {
     /// ([`super::read_plane_instruments`]).
     pub read_plane: super::read_plane_instruments::ReadPlaneInstruments,
 
+    /// The skew fallback's counter ([`super::skew_instruments`]).
+    pub skew: super::skew_instruments::SkewInstruments,
+
+    /// The resolution cache broadcast's counter
+    /// ([`super::app_cache_instruments`]).
+    pub app_cache: super::app_cache_instruments::AppCacheInstruments,
+
     /// The Oxy Function sandbox's instruments
     /// ([`super::sandbox_instruments`]).
     pub sandbox: super::sandbox_instruments::SandboxInstruments,
@@ -428,6 +401,8 @@ impl Instruments {
                 "{request}",
             ),
             read_plane: super::read_plane_instruments::ReadPlaneInstruments::new(meter),
+            skew: super::skew_instruments::SkewInstruments::new(meter),
+            app_cache: super::app_cache_instruments::AppCacheInstruments::new(meter),
             sandbox: super::sandbox_instruments::SandboxInstruments::new(meter),
             isolation: super::isolation_instruments::IsolationInstruments::new(meter),
 
@@ -443,6 +418,7 @@ fn all_observables(meter: &Meter) -> Vec<ObservableHandle> {
     let mut handles = observables(meter);
     handles.extend(super::relay_instruments::observables(meter));
     handles.extend(super::read_plane_instruments::observables(meter));
+    handles.extend(super::label_budget::observables(meter));
     handles
 }
 
@@ -659,146 +635,16 @@ fn kv(key: &'static str, value: &'static str) -> opentelemetry::KeyValue {
     opentelemetry::KeyValue::new(key, value)
 }
 
-/// A first-come, fixed-size set of label values.
-///
-/// Values already admitted are always admitted again, so a label never flips
-/// between its own value and [`APP_LABEL_OTHER`] within one process; only a
-/// value first seen after the budget is spent folds.
-struct LabelBudget {
-    cap: usize,
-    admitted: RwLock<BTreeSet<String>>,
-}
-
-impl LabelBudget {
-    const fn new(cap: usize) -> Self {
-        Self {
-            cap,
-            admitted: RwLock::new(BTreeSet::new()),
-        }
-    }
-
-    fn admit(&self, value: &str) -> bool {
-        // A poisoned lock only means another thread panicked mid-insert; the
-        // set is still a valid set, and a metric label is no reason to spread
-        // that panic into a request path.
-        {
-            let admitted = self.admitted.read().unwrap_or_else(|e| e.into_inner());
-            if admitted.contains(value) {
-                return true;
-            }
-            // Full: answer from the shared lock. Without this, every request
-            // for a folded app would take the exclusive lock just to be told
-            // no — and a waiting writer blocks new readers, so a folded app's
-            // asset burst would stall the admitted apps' requests too.
-            if admitted.len() >= self.cap {
-                return false;
-            }
-        }
-        let mut admitted = self.admitted.write().unwrap_or_else(|e| e.into_inner());
-        if admitted.contains(value) {
-            return true; // admitted by another thread between the two locks
-        }
-        if admitted.len() >= self.cap {
-            return false;
-        }
-        admitted.insert(value.to_owned());
-        true
-    }
-}
-
-static LABELLED_APPS: LabelBudget = LabelBudget::new(MAX_LABELLED_APPS);
-static LABELLED_FUNCTIONS: LabelBudget = LabelBudget::new(MAX_LABELLED_FUNCTIONS);
-
-/// The value a custom-app series carries for the app axis: the app's own
-/// **id**, until this process has labelled [`MAX_LABELLED_APPS`] distinct apps,
-/// and [`APP_LABEL_OTHER`] for any app first seen after that.
-///
-/// Within one process, serve-plane requests and function invocations share the
-/// one budget. That is a per-process property only: asset requests record on
-/// the serve fleet, route-mode invocations on the ide, and task-queued ones on
-/// whichever of the worker or the ide claimed them — each with its own budget. Below the cap — the normal state —
-/// every process labels every app, so the distinction only shows under
-/// overflow, when an app can be labelled on one pod and folded on another.
-pub fn app_label(app_id: &str) -> Cow<'static, str> {
-    if LABELLED_APPS.admit(app_id) {
-        Cow::Owned(app_id.to_owned())
-    } else {
-        Cow::Borrowed(APP_LABEL_OTHER)
-    }
-}
-
-/// The value a function series carries for the function axis, for an app that
-/// is itself labelled: the function's name, until this process has labelled
-/// [`MAX_LABELLED_FUNCTIONS`] distinct `(app, function)` pairs, and
-/// [`APP_LABEL_OTHER`] after that.
-pub fn function_label(app_id: &str, function: &str) -> Cow<'static, str> {
-    if LABELLED_FUNCTIONS.admit(&function_key(app_id, function)) {
-        Cow::Owned(function.to_owned())
-    } else {
-        Cow::Borrowed(APP_LABEL_OTHER)
-    }
-}
-
-/// The budget key for one `(app, function)` pair. The separator is a control
-/// character no app id or function name contains, so two different pairs can
-/// never produce the same key.
-fn function_key(app_id: &str, function: &str) -> String {
-    format!("{app_id}\u{1f}{function}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_label_budget_admits_up_to_its_cap_and_never_evicts() {
-        let budget = LabelBudget::new(2);
-        assert!(budget.admit("a"));
-        assert!(budget.admit("b"));
-        assert!(!budget.admit("c"), "past the cap a NEW value must fold");
-        // An admitted value stays admitted, so its series never flips between
-        // its own label and __other__ inside one process lifetime.
-        assert!(budget.admit("a"));
-        assert!(budget.admit("b"));
-        assert!(!budget.admit("c"), "and a folded value stays folded");
-    }
-
-    /// The whole point of replacing the watchlist: an app is labelled by its id
-    /// with nothing configured. The watchlist's default was "fold everything",
-    /// which left every per-app panel empty in every environment.
-    #[test]
-    fn apps_and_functions_are_labelled_by_default() {
-        let app = "0f8fad5b-d9cb-469f-a165-70867728950e";
-        assert_eq!(app_label(app), app);
-        assert_eq!(function_label(app, "handler"), "handler");
-    }
-
-    #[test]
-    fn the_function_budget_is_per_app_function_pair() {
-        // Two apps that both export `handler` are two sets of series, so they
-        // must cost two slots — and must not collide into one key.
-        assert_ne!(
-            function_key("app-a", "handler"),
-            function_key("app-b", "handler")
-        );
-        assert_ne!(function_key("ab", "c"), function_key("a", "bc"));
-    }
 
     /// The worst case the budgets allow, per process, must stay bounded — this
     /// is what the watchlist used to buy by folding everything. Raising a cap
     /// past this ceiling should be a decision, so it fails here first.
     #[test]
     fn the_label_budget_bounds_series_per_process() {
-        // `success | error | timeout | cancelled | shed` — every status a run
-        // records in custom_apps_functions (`shed` is an unadmitted run).
-        const FUNCTION_OUTCOMES: usize = 5;
-        // An allowance, not a count: prod showed ~4 statuses per (app, kind)
-        // over 14 days.
-        const REQUEST_STATUSES: usize = 8;
-        // Org is on every series and no budget bounds it. It does not multiply
-        // a labelled app (an app has one org), but a FOLDED app becomes
-        // `(org, __other__)`, so the fold bucket fans out per org. 6 today.
-        const ORGS: usize = 16;
+        use super::super::label_budget::{FUNCTION_OUTCOMES, ORGS, REQUEST_STATUSES};
 
         // A histogram exposes its buckets plus +Inf, _sum and _count.
         let hist = |b: &[f64]| b.len() + 3;
@@ -816,16 +662,20 @@ mod tests {
         let request_series =
             2 * REQUEST_STATUSES * hist(HTTP_DURATION_BUCKETS) * (MAX_LABELLED_APPS + ORGS);
 
-        // 220 x (128 + 64 + 16) + 272 x (64 + 16) = 45,760 + 21,760 = 67,520.
-        // A ceiling, not an expectation: a real week of prod is about 4k. The
-        // SDK's own 2,000-attribute-set cap per instrument is the absolute
-        // backstop above this (~120k across these five instruments).
+        // 220 x (512 + 256 + 16) + 272 x (256 + 16)
+        //   = 172,480 + 73,984 = 246,464.
+        // A ceiling, not an expectation (a decision, 2026-12-20: 256 apps and
+        // 512 functions, about 250k worst case per pod): the real figure
+        // follows the apps that see traffic, and was about 4k for a week of
+        // prod at 64. The SDK's cardinality limit per instrument
+        // (`CUSTOM_APP_CARDINALITY_LIMIT`, 4,352) sits above each instrument's
+        // own worst case, so the SDK never folds before this budget does.
         let worst = function_series + request_series;
         assert!(
-            worst <= 70_000,
+            worst <= 250_000,
             "the label budgets allow {worst} custom-app series per process \
              ({function_series} function + {request_series} request) — past the \
-             70k ceiling. That is per pod, across every pod that serves /metrics."
+             250k ceiling. That is per pod, across every pod that serves /metrics."
         );
     }
 

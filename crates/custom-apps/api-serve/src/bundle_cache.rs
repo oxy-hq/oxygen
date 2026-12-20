@@ -476,7 +476,7 @@ async fn follow(flight: &Flight) -> FlightOutcome {
 /// against a fake one. `fetch` runs at most once per key across every
 /// concurrent caller: followers take the leader's answer, error included,
 /// and the first request after the flight is released leads a fresh one.
-async fn get_or_fetch_with<F, Fut>(
+pub(crate) async fn get_or_fetch_with<F, Fut>(
     app_id: Uuid,
     build_id: &str,
     rel_path: &str,

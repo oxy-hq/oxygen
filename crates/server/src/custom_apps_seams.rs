@@ -806,6 +806,9 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
         },
         // The read plane's listener, opened at boot (rule 13).
         crate::custom_apps_read_plane::listener_seam(),
+        // The sending half of the app resolution cache's fan-out: a publish,
+        // pause or rename here reaches the other servers in about a second.
+        crate::custom_apps_read_plane::app_cache_broadcast_seam(),
         // The automation runs' TTL sweep: terminal rows out after a day, a
         // cross-replica cancel reconciled, a row its driver abandoned closed.
         // Every replica runs it, as it did inside `api_router` (idempotent

@@ -1165,6 +1165,7 @@ async fn upsert_app(
         promotion_checks: sea_orm::ActiveValue::NotSet,
         llm_paused: sea_orm::ActiveValue::NotSet,
         functions_paused: sea_orm::ActiveValue::NotSet,
+        function_pauses: sea_orm::ActiveValue::NotSet,
         id: ActiveValue::Set(id),
         slug: ActiveValue::Set(input.app_slug.clone()),
         name: ActiveValue::Set(name),
@@ -1807,11 +1808,11 @@ fn environment_schedules_warning(environment: &AppEnvironment, e: &sea_orm::DbEr
 /// Drop the app-resolution cache after a publish that moved a pointer it
 /// caches. A sandbox publish moved none — a sandbox's build is read from its
 /// row on every request — so it drops nothing.
-fn drop_resolution_cache(target: &PublishTarget) {
-    // A sandbox agent token's draft dropped it where its pointer moved
-    // (`agent_draft::move_draft_pointer`).
+fn drop_resolution_cache(target: &PublishTarget, app_id: Uuid) {
+    // A sandbox agent's draft dropped it already (`agent_draft::move_draft_pointer`).
     if matches!(target, PublishTarget::Channels) {
         oxy_custom_apps::cache::invalidate_app_resolution_cache();
+        oxy_custom_apps::cache::announce_app_changed(app_id);
     }
 }
 

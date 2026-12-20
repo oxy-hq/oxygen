@@ -31,11 +31,13 @@ pub mod data_flow;
 pub mod environment_scope;
 /// Failed production invocations across every app in scope, in a time window.
 pub mod function_failures;
+pub mod function_failures_summary;
 /// One function-job run read back; the promote checks poll theirs through it.
 pub(crate) mod function_run;
 pub mod functions;
 /// The held-write read-back of one non-production invocation.
 pub mod held_writes;
+pub mod invocation_caller;
 /// The call trace of one invocation: the console's waterfall.
 pub mod invocation_calls;
 /// The fences the per-invocation read-back routes share.
@@ -61,6 +63,7 @@ pub mod run;
 pub mod run_as_schedule;
 /// The audit row of "run now", for every credential.
 mod run_audit;
+pub mod schedule_health;
 // Source-map resolution for `/errors`, its only caller (custom-apps split
 // C7-prep; it sat in `serve` with the route that refuses to serve a map).
 pub mod sourcemap;
@@ -99,6 +102,11 @@ pub fn console_routes(state: OperateState) -> Router {
         .route(
             "/function-failures",
             get(function_failures::list_function_failures),
+        )
+        // The same failures grouped by app and function, worst first.
+        .route(
+            "/function-failures/summary",
+            get(function_failures_summary::summarize_function_failures),
         )
         // Oxy Functions management/debug surface for the AppDetail Functions
         // section: list the app's functions + config, one function's recent

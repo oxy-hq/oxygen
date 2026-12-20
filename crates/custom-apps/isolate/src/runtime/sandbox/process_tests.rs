@@ -167,17 +167,26 @@ async fn a_child_the_run_kills_is_reaped_as_killed() {
 
 /// Nothing holds a child it cannot see end: once every holder is gone before
 /// the child reported, the reaper kills it.
+///
+/// The socket stays open until the child is reaped. A child whose socket
+/// closes returns from `serve` and exits 0 by itself, and on a busy machine
+/// that exit can reach the reaper before the holders' going does: the test
+/// then saw `killed: false` with nothing wrong.
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_child_whose_holders_are_all_gone_is_killed() {
-    let child = within(sandboxes().take()).await.expect("a child");
-    let mut exit = child.process.exit_watch();
-    drop(child);
+    let super::super::pool::Child {
+        process, stream, ..
+    } = within(sandboxes().take()).await.expect("a child");
+    let mut exit = process.exit_watch();
+    drop(process);
     let ended = within(exit.wait_for(Option::is_some))
         .await
         .expect("reaped");
     let ended = ended.expect("an exit");
     assert!(ended.killed, "{ended:?}");
+    assert_eq!(ended.signal, Some(libc::SIGKILL), "{ended:?}");
+    drop(stream);
 }
 
 #[cfg(target_os = "linux")]

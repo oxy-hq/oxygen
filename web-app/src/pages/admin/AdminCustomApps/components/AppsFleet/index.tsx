@@ -24,6 +24,7 @@ import type { FleetPaging } from "./FleetPartial";
 import { gridTemplate } from "./FleetRow";
 import { FleetSections } from "./FleetSections";
 import { FleetToolbar } from "./FleetToolbar";
+import { FunctionFailures } from "./FunctionFailures";
 import { usePromoteLatest } from "./usePromoteLatest";
 
 /**
@@ -158,6 +159,11 @@ export const AppsFleet = ({
       />
 
       <div className='min-h-0 flex-1 overflow-auto'>
+        {/* What is failing, above what is out there: the question the fleet is opened for. */}
+        <div className='p-3'>
+          <FunctionFailures scopeOrg={scopeOrg} orgId={scopeOrg ? inScope[0]?.org_id : undefined} />
+        </div>
+
         {/* The one grid container. Tracks are declared here and inherited by the header
             and every row through `grid-cols-subgrid`, which is what actually makes a
             column a column — see the note on `gridTemplate`.

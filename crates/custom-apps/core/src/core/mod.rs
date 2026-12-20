@@ -23,6 +23,7 @@ pub mod automation_run;
 pub mod build_checks;
 pub mod build_state;
 pub mod cache;
+pub mod cache_broadcast;
 pub mod calls;
 pub mod catalog;
 pub mod custom_domains;

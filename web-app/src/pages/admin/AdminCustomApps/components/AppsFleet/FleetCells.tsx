@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/libs/shadcn/utils";
 import { AdminCount } from "@/pages/admin/components/AdminCount";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
+import { countOf } from "@/pages/admin/utils";
 import type { AppHealthRow, AppStorageUsageRow, CustomApp } from "@/types/apps";
 import type { LifecycleVerdict } from "../../appStatus";
 import type { FleetColumn } from "../../fleetColumns";
@@ -21,13 +22,20 @@ export interface FleetCellData {
 
 const Dash = () => <span className='text-subtle-foreground'>—</span>;
 
+const StatusCell = (data: FleetCellData) => (
+  <span className='flex items-center gap-2'>
+    <StatusVerdict {...data} />
+    <PausedCount app={data.app} />
+  </span>
+);
+
 /**
  * A healthy app says so with its dot alone; only a verdict that wants a person spends
  * words. When ninety rows all read "Operational" the one that reads "Down" has to be
  * found, and a column of the same word is what made the table feel like a wall. The word
  * is still there for assistive tech and on hover.
  */
-const StatusCell = ({ app, verdict }: FleetCellData) =>
+const StatusVerdict = ({ app, verdict }: FleetCellData) =>
   verdict.tone === "ok" ? (
     <span
       className='flex items-center'
@@ -45,6 +53,18 @@ const StatusCell = ({ app, verdict }: FleetCellData) =>
       data-testid={`admin-apps-fleet-verdict-${app.org_slug}-${app.slug}`}
     />
   );
+
+/** Functions paused one by one: a count beside the status, for an app that otherwise runs. */
+const PausedCount = ({ app }: { app: CustomApp }) =>
+  (app.paused_functions ?? 0) > 0 ? (
+    <span
+      className={cn("shrink-0 tabular-nums", ADMIN_TONE.warn.text)}
+      title={`${countOf(app.paused_functions ?? 0, "function")} paused one by one`}
+      data-testid={`admin-apps-fleet-paused-count-${app.org_slug}-${app.slug}`}
+    >
+      {app.paused_functions} paused
+    </span>
+  ) : null;
 
 const PublishedCell = ({ app }: FleetCellData) =>
   app.published_at ? (

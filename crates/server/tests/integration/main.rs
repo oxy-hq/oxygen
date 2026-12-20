@@ -96,6 +96,7 @@ mod custom_app_agent_ask_caller;
 mod custom_app_agent_ask_cancel;
 #[cfg(feature = "dev-tools")]
 mod custom_app_agent_ask_queue;
+// The skew fallback's candidate query: only builds the environment served.
 #[cfg(feature = "dev-tools")]
 mod custom_app_boot;
 #[cfg(feature = "dev-tools")]
@@ -104,6 +105,7 @@ mod custom_app_procedure_run_attempts;
 mod custom_app_procedure_run_queue;
 #[cfg(feature = "dev-tools")]
 mod custom_app_run_stream_scope;
+mod custom_app_skew_candidates;
 #[cfg(feature = "dev-tools")]
 mod custom_app_stream_wake;
 #[cfg(feature = "dev-tools")]

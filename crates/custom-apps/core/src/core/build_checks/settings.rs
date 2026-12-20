@@ -201,6 +201,7 @@ mod tests {
             promotion_checks: stored,
             llm_paused: false,
             functions_paused: false,
+            function_pauses: serde_json::json!({}),
             created_at: Default::default(),
             updated_at: Default::default(),
         }

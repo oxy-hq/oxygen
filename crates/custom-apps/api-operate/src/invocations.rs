@@ -51,6 +51,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 use super::environment_scope::{self, Caller, ScopeError};
+use super::invocation_caller::{self, InvocationCaller};
 use oxy_custom_apps::env_resolve::non_production_environment_serving;
 
 /// Rows returned when the caller names no `limit`.
@@ -137,6 +138,9 @@ pub struct InvocationSummary {
     /// for an invocation that did not fail, and for a failure recorded before
     /// the kind was stored, whose kind is only in the start of `error`.
     pub error_kind: Option<String>,
+    /// Who started it: the person, the API credential, or the system
+    /// ([`invocation_caller`]); `None` when the row records nothing.
+    pub caller: Option<InvocationCaller>,
     pub created_at: String,
     /// A stored response body is available (kept for keyed route calls).
     pub has_result: bool,
@@ -296,6 +300,7 @@ async fn build_labels(
 pub(crate) fn summary(
     row: app_function_invocations::Model,
     build_label: Option<String>,
+    caller: Option<InvocationCaller>,
 ) -> InvocationSummary {
     InvocationSummary {
         id: row.id,
@@ -311,6 +316,7 @@ pub(crate) fn summary(
         duration_ms: row.duration_ms,
         error: row.error,
         error_kind: row.error_kind,
+        caller,
         created_at: row.created_at.to_rfc3339(),
         has_result: row.result_body.is_some(),
     }
@@ -558,11 +564,13 @@ async fn fetch(
         .await
         .map_err(|e| ScopeError::internal("invocation query failed", e))?;
     let labels = build_labels(db, app_id, &rows).await?;
+    let callers = invocation_caller::labels(db, &rows).await?;
     Ok(rows
         .into_iter()
         .map(|row| {
             let label = labels.get(&row.build_id).cloned();
-            summary(row, label)
+            let caller = invocation_caller::caller_of(&row, &callers);
+            summary(row, label, caller)
         })
         .collect())
 }

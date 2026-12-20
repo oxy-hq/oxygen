@@ -117,6 +117,8 @@ pub async fn update_app(
     // KEY, as well as source/branch/project. Without this the old slug keeps
     // resolving (and the new one 404s) until the TTL expires.
     crate::custom_apps_cache::invalidate_app_resolution_cache();
+    // The others find the entry by the app's id, so the old slug goes there too.
+    crate::custom_apps_cache::announce_app_changed(id);
     // A custom domain's cached answer names the app by its slug.
     oxy_host_dispatch::custom_domain_host::invalidate_all();
 

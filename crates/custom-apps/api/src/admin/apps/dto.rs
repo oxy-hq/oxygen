@@ -12,6 +12,7 @@ use uuid::Uuid;
 use crate::custom_apps_source::SourceSpec;
 use oxy_custom_apps::build_checks::settings::{self as checks_settings, SettingsDto};
 use oxy_custom_apps::promotion::OverrideRequest;
+use oxy_custom_apps_runtime::function_pauses::FunctionPauses;
 
 use oxy_shared::utils::custom_app_url::build_pretty_url;
 
@@ -22,6 +23,10 @@ use oxy_shared::utils::custom_app_url::build_pretty_url;
 #[derive(Serialize, Debug)]
 pub struct ErrorBody {
     pub message: String,
+    /// A stable code a console can branch on, where a route defines one
+    /// (`functions_access`'s `reason_required`, …). Absent otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<&'static str>,
 }
 
 /// Tuple form axum recognises as a response: `(StatusCode, Json<body>)`.
@@ -235,6 +240,12 @@ pub struct AppResponse {
     /// (`custom_apps_build_checks::settings`). Set by `PUT
     /// /customer-apps/{id}/promotion-checks`; on every response.
     pub promotion_checks: SettingsDto,
+    /// The effective app-level pause of its functions: the switch, unless its
+    /// note has expired. Set by `PUT /customer-apps/{id}/functions-access`; on
+    /// every response.
+    pub functions_paused: bool,
+    /// How many per-function pauses still hold (`apps.function_pauses`).
+    pub paused_functions: usize,
 }
 
 impl AppResponse {
@@ -244,6 +255,12 @@ impl AppResponse {
             oxy_feature_flags::port(),
             m.org_id,
         ));
+        let (now, pauses) = (
+            chrono::Utc::now(),
+            FunctionPauses::from_json(&m.function_pauses),
+        );
+        let functions_paused = pauses.app_paused(m.functions_paused, now);
+        let paused_functions = pauses.live_function_count(now);
         // `subdomain_url_for` returns None when the cluster's admin host
         // doesn't fit the auto-derivation convention (local dev /
         // custom-branded host), which is the only case where the row
@@ -287,6 +304,8 @@ impl AppResponse {
             availability: None,
             require_second_person_to_promote: m.require_second_person_to_promote,
             promotion_checks,
+            functions_paused,
+            paused_functions,
         }
     }
 }

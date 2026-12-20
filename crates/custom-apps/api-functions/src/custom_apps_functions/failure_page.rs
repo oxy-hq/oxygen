@@ -403,6 +403,7 @@ mod tests {
             promotion_checks: None,
             llm_paused: false,
             functions_paused: false,
+            function_pauses: serde_json::json!({}),
             visibility: "org".into(),
             created_at: Utc::now().fixed_offset(),
             updated_at: Utc::now().fixed_offset(),

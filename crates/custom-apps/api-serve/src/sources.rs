@@ -353,7 +353,19 @@ pub(crate) async fn serve_from_s3_build(
             // not `about.html`. Deliberate: this is the hot navigation path,
             // and the extra rungs would add two store round-trips per cold
             // client route.
-            Ok(None) if !wants_html(headers) => return no_store_404(),
+            // Not in the live build: a hashed chunk an open tab still asks for
+            // may live in an earlier build this environment served (`skew`).
+            Ok(None) if !wants_html(headers) => {
+                return super::skew::serve_earlier_build(super::skew::SkewRequest {
+                    db,
+                    app_id,
+                    live: &build,
+                    environment: &runtime.environment,
+                    requested: &requested,
+                    headers,
+                })
+                .await;
+            }
             Ok(None) => {
                 match super::bundle_cache::get_or_fetch(app_id, &build.build_id, "index.html").await
                 {
@@ -679,7 +691,7 @@ async fn try_precompressed(
 /// `Vary: accept-encoding` goes on **both** forms: without it a shared cache
 /// could store the brotli body and hand it to a client that never asked for
 /// it. Load-bearing the moment anything caches upstream of us.
-fn asset_response(
+pub(super) fn asset_response(
     bytes: Bytes,
     mime: &str,
     cache: &str,

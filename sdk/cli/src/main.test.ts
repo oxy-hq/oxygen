@@ -304,10 +304,22 @@ describe("exit codes", () => {
 });
 
 describe("apps", () => {
-  it("is a command group with its seven subcommands", () => {
+  it("is a command group with its subcommands", () => {
     const r = oxyc("apps", "--help");
     expect(r.status).toBe(ExitCode.OK);
-    for (const sub of ["list", "show", "builds", "health", "usage", "drift", "domains"]) {
+    for (const sub of [
+      "list",
+      "show",
+      "builds",
+      "health",
+      "usage",
+      "drift",
+      "domains",
+      "pause",
+      "resume",
+      "pauses",
+      "failures"
+    ]) {
       expect(r.stdout, `apps --help never mentions ${sub}`).toMatch(
         new RegExp(`^  ${sub}\\b`, "m")
       );
@@ -342,6 +354,21 @@ describe("apps", () => {
       expect(r.stderr).toMatch(/does not name an app/);
     }
     expect(oxyc("apps", "domains").status).toBe(ExitCode.USAGE); // missing <app>
+  });
+
+  it("reports a wrong pause or failures invocation as USAGE before it asks for a credential", () => {
+    for (const sub of ["pause", "resume", "pauses"]) {
+      const r = oxyc("apps", sub, "not-an-app-reference");
+      expect(r.status, `apps ${sub}`).toBe(ExitCode.USAGE);
+      expect(r.stderr).toMatch(/does not name an app/);
+    }
+    expect(oxyc("apps", "failures", "--app", "not-an-app-reference").status).toBe(ExitCode.USAGE);
+    expect(oxyc("apps", "failures", "--since", "9d").status).toBe(ExitCode.USAGE);
+    expect(oxyc("apps", "pause", "acme/store", "--schedule-only").status).toBe(ExitCode.USAGE);
+    expect(oxyc("apps", "pause", "acme/store", "--function", "sync").status).toBe(ExitCode.USAGE);
+  });
+
+  it("reports a wrong domains add invocation as USAGE before it asks for a credential", () => {
     expect(oxyc("apps", "domains", "add", "acme/store").status).toBe(ExitCode.USAGE);
     expect(oxyc("apps", "domains", "add", "acme/store", "https://app.acme.com/").status).toBe(
       ExitCode.USAGE
@@ -357,7 +384,11 @@ describe("apps", () => {
       ["domains", "acme/store"],
       ["domains", "add", "acme/store", "app.acme.com"],
       ["domains", "verify", "acme/store", "app.acme.com"],
-      ["domains", "remove", "acme/store", "app.acme.com"]
+      ["domains", "remove", "acme/store", "app.acme.com"],
+      ["pause", "acme/store"],
+      ["resume", "acme/store"],
+      ["pauses", "acme/store"],
+      ["failures"]
     ]) {
       const r = oxyc("apps", ...args, "--env", "production");
       expect(r.status, `apps ${args.join(" ")}`).toBe(ExitCode.AUTH);

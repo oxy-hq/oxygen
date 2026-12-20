@@ -17,7 +17,7 @@ import type { AppAvailabilityReading, AppHealth, CustomApp } from "@/types/apps"
  * question — is this app OK? — so a published app reports its health verdict and an
  * unpublished one reports `draft`. A draft serves nobody, so it has no health to report.
  */
-export type AppStatus = AppHealth | "draft";
+export type AppStatus = AppHealth | "draft" | "paused";
 
 /**
  * Health rows by app id. Typed to the one field the model reads, so a test can pass
@@ -27,28 +27,33 @@ export type AppStatus = AppHealth | "draft";
 export type HealthIndex = ReadonlyMap<string, { health: AppHealth }>;
 
 /**
- * The verdicts that need a person — the same three the backend's
- * `AppHealth::needs_attention` names, so the two cannot disagree.
+ * The verdicts that need a person — the three the backend's `AppHealth::needs_attention`
+ * names, and `paused`, which is not a health verdict at all: someone on staff switched the
+ * app's functions off, and it stays that way until someone switches them back.
  */
 export const ATTENTION: ReadonlySet<AppStatus> = new Set<AppStatus>([
   "down",
   "degraded",
+  "paused",
   "not_measured"
 ]);
 
 /**
- * Worst first. An app whose health is not known yet ranks after every verdict and
- * before drafts: it may be fine, and a draft serves nobody.
+ * Worst first. A paused app sits with the apps that need a person, below a down or
+ * degraded one: those are failing on their own, this one was stopped on purpose. An app
+ * whose health is not known yet ranks after every verdict and before drafts: it may be
+ * fine, and a draft serves nobody.
  */
 const STATUS_RANK: Record<AppStatus, number> = {
   down: 0,
   degraded: 1,
-  not_measured: 2,
-  quiet: 3,
-  operational: 4,
-  draft: 6
+  paused: 2,
+  not_measured: 3,
+  quiet: 4,
+  operational: 5,
+  draft: 7
 };
-const UNKNOWN_RANK = 5;
+const UNKNOWN_RANK = 6;
 
 /**
  * An app's status, or `null` when its health is not known.
@@ -67,7 +72,22 @@ const UNKNOWN_RANK = 5;
  */
 export function statusOf(app: CustomApp, health: HealthIndex | undefined): AppStatus | null {
   if (!app.published_at) return "draft";
-  return health?.get(app.id)?.health ?? app.verdict ?? null;
+  const measured = health?.get(app.id)?.health ?? app.verdict ?? null;
+  return pausedStatus(measured, app.functions_paused);
+}
+
+/**
+ * A paused app reads as paused unless it is also down or degraded: those say the app is
+ * failing, which matters more to whoever reads the row than that its functions are held.
+ * Every other verdict, and no verdict at all, gives way — a paused app is not "operational"
+ * and not "quiet": its functions refuse everything, whatever its pages are doing.
+ */
+export function pausedStatus(
+  status: AppStatus | null,
+  paused: boolean | undefined
+): AppStatus | null {
+  if (!paused) return status;
+  return status === "down" || status === "degraded" ? status : "paused";
 }
 
 /** Sort key for "worst first". Unknown sits between the verdicts and drafts. */
@@ -88,7 +108,8 @@ export const STATUS_LABEL: Record<AppStatus, string> = {
   not_measured: "Not measured",
   quiet: "Quiet",
   operational: "Operational",
-  draft: "Draft"
+  draft: "Draft",
+  paused: "Paused"
 };
 
 /**
@@ -103,7 +124,8 @@ export const STATUS_TONE: Record<AppStatus, AdminTone> = {
   not_measured: "warn",
   quiet: "muted",
   operational: "ok",
-  draft: "muted"
+  draft: "muted",
+  paused: "warn"
 };
 
 export const statusTone = (s: AppStatus): AdminTone => STATUS_TONE[s];
@@ -167,7 +189,7 @@ export interface LifecycleVerdict {
   status: AppStatus | null;
   tone: AdminTone;
   label: string;
-  source: "draft" | "fleet" | "availability" | "none";
+  source: "draft" | "fleet" | "availability" | "paused" | "none";
 }
 
 export interface LifecycleVerdictInput {
@@ -184,6 +206,11 @@ export interface LifecycleVerdictInput {
   health?: AppHealth | null;
   /** The per-app availability read; `undefined`/`null` when unconfigured (501) or failed. */
   availability?: Pick<AppAvailabilityReading, "verdict" | "severity"> | null;
+  /**
+   * Staff paused the app's functions (`app.functions_paused`). A paused app reads as
+   * paused unless it is also down or degraded, and a draft is never paused: it serves nobody.
+   */
+  paused?: boolean;
 }
 
 function burningVerdict(
@@ -195,7 +222,19 @@ function burningVerdict(
     : { status: "degraded", tone: "warn", label: "Degraded", source: "availability" };
 }
 
-export function lifecycleVerdict({
+export function lifecycleVerdict(input: LifecycleVerdictInput): LifecycleVerdict {
+  const read = readVerdict(input);
+  if (!input.published || !input.paused) return read;
+  if (read.status === "down" || read.status === "degraded") return read;
+  return {
+    status: "paused",
+    tone: STATUS_TONE.paused,
+    label: STATUS_LABEL.paused,
+    source: "paused"
+  };
+}
+
+function readVerdict({
   published,
   verdict,
   health: fleetHealth,

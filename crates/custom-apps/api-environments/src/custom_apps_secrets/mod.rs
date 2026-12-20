@@ -462,6 +462,7 @@ mod tests {
             promotion_checks: None,
             llm_paused: false,
             functions_paused: false,
+            function_pauses: serde_json::json!({}),
             visibility: "org".to_string(),
             created_at: chrono::Utc::now().fixed_offset(),
             updated_at: chrono::Utc::now().fixed_offset(),

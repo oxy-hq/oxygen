@@ -36,6 +36,7 @@ pub(super) fn api_err(status: StatusCode, message: impl Into<String>) -> ApiErr 
         status,
         Json(ErrorBody {
             message: message.into(),
+            error: None,
         }),
     )
 }
@@ -407,6 +408,7 @@ pub(super) async fn delete_one(
     // A cached slug→row resolution would keep serving a deleted app until the
     // TTL expired. Drop it before returning.
     crate::custom_apps_cache::invalidate_app_resolution_cache();
+    crate::custom_apps_cache::announce_app_changed(row.id);
     Ok(row)
 }
 

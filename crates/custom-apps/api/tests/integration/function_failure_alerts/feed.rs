@@ -364,3 +364,249 @@ async fn the_unbounded_feed_query_can_use_the_failure_index() {
         );
     }
 }
+
+// ── The grouped summary (`GET /api/customer-apps/function-failures/summary`) ──
+
+use oxy_server::custom_apps_operate_door::function_failures_summary::{
+    FailureSummary, MAX_GROUPS, SAMPLE_CHARS, summary,
+};
+
+/// A production failure of `function` at `at`, with `kind`, `fingerprint` and
+/// `error` as finalization would have written them.
+async fn failed_fn(
+    db: &DatabaseConnection,
+    app: &App,
+    function: &str,
+    (kind, fingerprint, error): (&str, &str, &str),
+    at: DateTime<Utc>,
+) {
+    app_function_invocations::ActiveModel {
+        id: Set(Uuid::new_v4()),
+        app_id: Set(app.app_id),
+        build_id: Set(app.build_id),
+        function_name: Set(function.into()),
+        mode: Set("schedule".into()),
+        user_id: Set(None),
+        status: Set("error".into()),
+        duration_ms: Set(Some(40)),
+        error: Set(Some(error.into())),
+        cancel_requested_at: Set(None),
+        created_at: Set(at.into()),
+        idempotency_key: Set(None),
+        result_body: Set(None),
+        result_status: Set(None),
+        request_hash: Set(None),
+        failure_fingerprint: Set(Some(fingerprint.into())),
+        environment: Set("production".into()),
+        credential_token_id: Set(None),
+        parent_invocation_id: Set(None),
+        error_kind: Set(Some(kind.into())),
+    }
+    .insert(db)
+    .await
+    .expect("seed invocation");
+}
+
+async fn summarized(
+    db: &DatabaseConnection,
+    scope: Option<&[Uuid]>,
+    app: Option<Uuid>,
+) -> FailureSummary {
+    let mut request = last_hours(24);
+    request.app_id = app;
+    summary(db, scope, &request, Utc::now())
+        .await
+        .expect("summary")
+}
+
+#[tokio::test]
+async fn failures_group_by_function_worst_first_with_kinds_fingerprints_and_the_newest_error() {
+    let db = test_db().await;
+    let app = app_in_new_org(&db, "grouping", None).await;
+    let t = base();
+    // post-je: 3 failures, 2 kinds, 2 fingerprints; the newest error is the sample.
+    failed_fn(
+        &db,
+        &app,
+        "post-je",
+        ("host_call", "fp-a", "old text"),
+        t - Duration::minutes(20),
+    )
+    .await;
+    failed_fn(
+        &db,
+        &app,
+        "post-je",
+        ("timeout", "fp-b", "middle"),
+        t - Duration::minutes(10),
+    )
+    .await;
+    failed_fn(
+        &db,
+        &app,
+        "post-je",
+        ("host_call", "fp-a", "newest text"),
+        t,
+    )
+    .await;
+    // sync-menu: 1 failure.
+    failed_fn(
+        &db,
+        &app,
+        "sync-menu",
+        ("threw", "fp-c", "boom"),
+        t - Duration::minutes(5),
+    )
+    .await;
+    // Not counted: staging, and a plain success.
+    let staging = Row {
+        status: "error",
+        fingerprint: Some("fp-x"),
+        environment: "staging",
+        at: t,
+    };
+    invoked(&db, &app, staging).await;
+    let success = Row {
+        status: "success",
+        fingerprint: None,
+        environment: "production",
+        at: t,
+    };
+    invoked(&db, &app, success).await;
+
+    let out = summarized(&db, None, Some(app.app_id)).await;
+    assert_eq!(out.total_failures, 4);
+    assert!(!out.truncated);
+    let names: Vec<_> = out
+        .groups
+        .iter()
+        .map(|g| g.function_name.as_str())
+        .collect();
+    assert_eq!(names, ["post-je", "sync-menu"], "most failures first");
+    let g = &out.groups[0];
+    assert_eq!((g.failures, g.fingerprints), (3, 2));
+    assert_eq!(g.kinds, ["host_call", "timeout"]);
+    assert_eq!(g.sample_error.as_deref(), Some("newest text"));
+    assert_eq!(g.first_failed_at, (t - Duration::minutes(20)).to_rfc3339());
+    assert_eq!(g.last_failed_at, t.to_rfc3339());
+    assert_eq!((g.app_slug.as_str(), g.org_id), ("grouping", app.org_id));
+    assert!(!g.functions_paused && !g.function_paused);
+}
+
+#[tokio::test]
+async fn equal_counts_order_by_the_newest_failure_and_a_pause_is_reported() {
+    let db = test_db().await;
+    let app = app_in_new_org(&db, "ties", None).await;
+    let t = base();
+    failed_fn(
+        &db,
+        &app,
+        "older",
+        ("threw", "f1", "e"),
+        t - Duration::minutes(30),
+    )
+    .await;
+    failed_fn(
+        &db,
+        &app,
+        "newer",
+        ("threw", "f2", "e"),
+        t - Duration::minutes(1),
+    )
+    .await;
+    sea_orm::ConnectionTrait::execute_unprepared(
+        &db,
+        &format!(
+            "UPDATE apps SET function_pauses = '{{\"newer\": {{\"scope\": \"all\", \"reason\": \"r\", \
+             \"by\": \"a\", \"at\": \"2026-12-20T03:00:00Z\"}}}}'::jsonb WHERE id = '{}'",
+            app.app_id
+        ),
+    )
+    .await
+    .expect("pause a function");
+    let out = summarized(&db, None, Some(app.app_id)).await;
+    let rows: Vec<_> = out
+        .groups
+        .iter()
+        .map(|g| (g.function_name.as_str(), g.function_paused))
+        .collect();
+    assert_eq!(rows, [("newer", true), ("older", false)]);
+    assert!(out.groups.iter().all(|g| !g.functions_paused));
+
+    sea_orm::ConnectionTrait::execute_unprepared(
+        &db,
+        &format!(
+            "UPDATE apps SET functions_paused = true WHERE id = '{}'",
+            app.app_id
+        ),
+    )
+    .await
+    .expect("pause the app");
+    assert!(
+        summarized(&db, None, Some(app.app_id))
+            .await
+            .groups
+            .iter()
+            .all(|g| g.functions_paused)
+    );
+}
+
+#[tokio::test]
+async fn the_summary_caps_its_groups_counts_everything_and_cuts_the_sample() {
+    let db = test_db().await;
+    let app = app_in_new_org(&db, "capped", None).await;
+    let t = base();
+    let over = MAX_GROUPS + 3;
+    for i in 0..over {
+        let error = if i == 0 {
+            "x".repeat(SAMPLE_CHARS + 100)
+        } else {
+            "e".into()
+        };
+        failed_fn(
+            &db,
+            &app,
+            &format!("fn-{i:03}"),
+            ("threw", "fp", &error),
+            t - Duration::seconds(i as i64),
+        )
+        .await;
+    }
+    let out = summarized(&db, None, Some(app.app_id)).await;
+    assert_eq!(out.groups.len(), MAX_GROUPS);
+    assert!(out.truncated);
+    assert_eq!(
+        out.total_failures, over as u64,
+        "the total counts the groups cut off too"
+    );
+    // Equal counts: newest first, so fn-000 leads and its text is cut.
+    assert_eq!(out.groups[0].function_name, "fn-000");
+    assert_eq!(
+        out.groups[0].sample_error.as_ref().unwrap().chars().count(),
+        SAMPLE_CHARS
+    );
+}
+
+#[tokio::test]
+async fn a_bounded_caller_sees_only_their_orgs_failures_in_the_summary() {
+    let db = test_db().await;
+    let mine = app_in_new_org(&db, "sum-mine", None).await;
+    let theirs = app_in_new_org(&db, "sum-theirs", None).await;
+    let t = base();
+    failed_fn(&db, &mine, "a", ("threw", "f", "e"), t).await;
+    failed_fn(&db, &theirs, "b", ("threw", "f", "e"), t).await;
+    let scope = [mine.org_id];
+    let bounded = summarized(&db, Some(&scope), None).await;
+    let apps: Vec<_> = bounded.groups.iter().map(|g| g.app_id).collect();
+    assert_eq!(apps, [mine.app_id]);
+    assert_eq!(
+        bounded.total_failures, 1,
+        "the total is the scope's, not the fleet's"
+    );
+    let named = summarized(&db, Some(&scope), Some(theirs.app_id)).await;
+    assert!(
+        named.groups.is_empty() && named.total_failures == 0,
+        "out of scope is empty, not refused"
+    );
+    assert!(summarized(&db, Some(&[]), None).await.groups.is_empty());
+}

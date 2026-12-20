@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { AppFunctionSummary } from "@/types/apps";
 import {
+  failureRun,
   formatInZone,
   isDue,
+  lastFire,
   lastScheduledRun,
   NEXT_RUN_REFRESH_CEILING_MS,
   NEXT_RUN_REFRESH_FLOOR_MS,
@@ -131,5 +133,65 @@ describe("a next run that has passed", () => {
     expect(nextRunRefreshMs(["2026-12-31T00:00:00Z"], now)).toBe(NEXT_RUN_REFRESH_CEILING_MS);
     expect(nextRunRefreshMs([null, ""], now)).toBeNull();
     expect(nextRunRefreshMs([], now)).toBeNull();
+  });
+});
+
+const health = (consecutive_failures: number, checked: number) => ({
+  last_at: "2026-12-20T02:00:00Z",
+  last_status: "error",
+  consecutive_failures,
+  checked
+});
+
+describe("failureRun", () => {
+  it("says nothing when the newest fire did not fail, or nothing is known", () => {
+    expect(failureRun(health(0, 20))).toBeNull();
+    expect(failureRun(null)).toBeNull();
+    expect(failureRun(undefined)).toBeNull();
+  });
+
+  it("states the run, warning under three and danger from three", () => {
+    expect(failureRun(health(1, 5))).toMatchObject({ label: "failed 1 in a row", tone: "warn" });
+    expect(failureRun(health(2, 5))).toMatchObject({ label: "failed 2 in a row", tone: "warn" });
+    expect(failureRun(health(3, 5))).toMatchObject({ label: "failed 3 in a row", tone: "danger" });
+    expect(failureRun(health(7, 20))).toMatchObject({ label: "failed 7 in a row", tone: "danger" });
+  });
+
+  it("reads N+ when every fire of a full window failed: the run began before it", () => {
+    expect(failureRun(health(20, 20))).toMatchObject({
+      label: "failed 20+ in a row",
+      atLeast: true
+    });
+  });
+
+  it("does not read N+ when the schedule is simply young: five fires, all failed", () => {
+    expect(failureRun(health(5, 5))).toMatchObject({ label: "failed 5 in a row", atLeast: false });
+  });
+});
+
+describe("lastFire", () => {
+  it("is the last status and time, or null for a schedule that has not fired here", () => {
+    expect(lastFire(health(0, 3))).toEqual({ status: "error", at: "2026-12-20T02:00:00Z" });
+    expect(lastFire({ ...health(0, 0), last_at: null, last_status: null })).toBeNull();
+    expect(lastFire(null)).toBeNull();
+  });
+});
+
+describe("scheduledFunctions and pauses", () => {
+  it("carries each function's own pause and schedule health onto its row", () => {
+    const pause = {
+      scope: "schedule" as const,
+      reason: "r",
+      by: "a@b.c",
+      at: "2026-12-20T01:00:00Z",
+      until: null
+    };
+    const [row] = scheduledFunctions([
+      fn({ name: "nightly", schedule: "0 2 * * *", pause, schedule_health: health(3, 4) })
+    ]);
+    expect(row?.pause).toEqual(pause);
+    expect(row?.health).toEqual(health(3, 4));
+    const [bare] = scheduledFunctions([fn({ name: "x", schedule: "0 2 * * *" })]);
+    expect(bare).toMatchObject({ pause: null, health: null });
   });
 });

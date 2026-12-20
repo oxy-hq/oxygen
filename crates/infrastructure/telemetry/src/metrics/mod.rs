@@ -46,14 +46,17 @@ use opentelemetry_sdk::metrics::{
     InstrumentKind, ManualReader, PeriodicReader, SdkMeterProvider, Temporality,
 };
 
+pub mod app_cache_instruments;
 pub mod exposition;
 mod http_instruments;
 pub mod instruments;
 mod isolation_instruments;
+mod label_budget;
 mod read_plane_instruments;
 pub mod record;
 mod relay_instruments;
 mod sandbox_instruments;
+pub mod skew_instruments;
 pub mod sources;
 
 pub use instruments::Instruments;
@@ -215,9 +218,7 @@ pub fn init(config: &MetricsConfig, resource: Resource) -> Vec<String> {
     }
 
     let reader = SharedManualReader::new();
-    let mut builder = SdkMeterProvider::builder()
-        .with_resource(resource)
-        .with_reader(reader.clone());
+    let mut builder = provider_builder(resource).with_reader(reader.clone());
 
     if config.otlp_exported() {
         match build_otlp_reader(config) {
@@ -252,6 +253,18 @@ pub fn init(config: &MetricsConfig, resource: Resource) -> Vec<String> {
     with_instruments(record::seed_zero_series);
 
     problems
+}
+
+/// The provider every reader is added to: the resource, and the views.
+///
+/// The one view raises the SDK's cardinality limit for the `oxy.custom_app.*`
+/// instruments (`label_budget::CUSTOM_APP_CARDINALITY_LIMIT`), so the SDK
+/// never folds a labelled app into `otel.metric.overflow` before our own label
+/// budget has. Shared with the tests that must see the real setup.
+fn provider_builder(resource: Resource) -> opentelemetry_sdk::metrics::MeterProviderBuilder {
+    SdkMeterProvider::builder()
+        .with_resource(resource)
+        .with_view(label_budget::cardinality_view)
 }
 
 fn build_otlp_reader(

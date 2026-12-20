@@ -309,7 +309,7 @@ pub async fn failures(
 
 /// The ids of the apps whose failures `request` may list: `scope`'s orgs,
 /// narrowed by `org_id` / `app_id`. Ids only — the rows are not needed here.
-async fn app_ids_in_scope(
+pub(crate) async fn app_ids_in_scope(
     db: &DatabaseConnection,
     scope: Option<&[Uuid]>,
     request: &Request,
@@ -385,14 +385,7 @@ pub fn failed_rows_query(
     request: &Request,
 ) -> sea_orm::Select<AppFunctionInvocations> {
     use app_function_invocations::Column as C;
-    let mut find = AppFunctionInvocations::find()
-        .filter(C::Environment.eq("production"))
-        .filter(C::CreatedAt.gte(request.since))
-        .filter(C::CreatedAt.lt(request.until))
-        .filter(Expr::cust(FAILURE_PREDICATE));
-    if let Some(ids) = app_ids {
-        find = find.filter(C::AppId.is_in(ids));
-    }
+    let mut find = failed_in_window(app_ids, request);
     if let Some(after) = request.after {
         find = find.filter(
             Condition::any().add(C::CreatedAt.lt(after.created_at)).add(
@@ -407,15 +400,34 @@ pub fn failed_rows_query(
         .limit(request.limit + 1)
 }
 
+/// Every failed production invocation in `request`'s window, for `app_ids`
+/// (`None`: every app). The one place the feed and its grouped summary
+/// (`function_failures_summary`) state "a failure", so they cannot disagree.
+pub(crate) fn failed_in_window(
+    app_ids: Option<Vec<Uuid>>,
+    request: &Request,
+) -> sea_orm::Select<AppFunctionInvocations> {
+    use app_function_invocations::Column as C;
+    let mut find = AppFunctionInvocations::find()
+        .filter(C::Environment.eq("production"))
+        .filter(C::CreatedAt.gte(request.since))
+        .filter(C::CreatedAt.lt(request.until))
+        .filter(Expr::cust(FAILURE_PREDICATE));
+    if let Some(ids) = app_ids {
+        find = find.filter(C::AppId.is_in(ids));
+    }
+    find
+}
+
 /// What one org contributes to a row: slug, name, billing status.
 #[derive(Debug, Default, Clone)]
-struct OrgFacts {
-    slug: Option<String>,
-    name: Option<String>,
+pub(crate) struct OrgFacts {
+    pub(crate) slug: Option<String>,
+    pub(crate) name: Option<String>,
     billing_status: Option<String>,
 }
 
-async fn org_facts(
+pub(crate) async fn org_facts(
     db: &DatabaseConnection,
     ids: impl Iterator<Item = Uuid>,
 ) -> Result<HashMap<Uuid, OrgFacts>, ScopeError> {

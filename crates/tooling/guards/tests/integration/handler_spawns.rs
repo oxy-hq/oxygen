@@ -376,6 +376,13 @@ const ALLOWED: &[(&str, &str)] = &[
          feeds and sends read-plane invalidations; it is not on a request path",
     ),
     (
+        "@ca/planes/app_cache_notify.rs",
+        "the sender of the app resolution cache's fan-out, started once per process \
+         by the `custom_app_cache_broadcast` background seam: it drains the drops this \
+         process's mutations queued and `NOTIFY`s them. Per-process by nature (the \
+         queue is in this process's memory), a one-statement send, not queueable",
+    ),
+    (
         "@ca/fn_events/listener.rs",
         "process-wide read-plane LISTEN/NOTIFY listener, started once per process by \
          the `custom_app_fn_events_listener` background seam, plus the tokio_postgres \

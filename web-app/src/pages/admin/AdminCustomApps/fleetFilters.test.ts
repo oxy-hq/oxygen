@@ -119,3 +119,28 @@ describe("appliedStatus", () => {
     expect(appliedStatus(chosen, [chip("draft")])).toBe("draft");
   });
 });
+
+describe("the Paused chip", () => {
+  const paused = (id: string) => app(id, { functions_paused: true });
+
+  it("is offered when it selects a proper subset, ranked after down and degraded", () => {
+    const apps = [app("a"), paused("b"), app("c")];
+    const h = health(["a", "down"], ["b", "operational"], ["c", "operational"]);
+    expect(discriminatingFilters(apps, h).map((f) => [f.status, f.label, f.count])).toEqual([
+      ["down", "Down", 1],
+      ["paused", "Paused", 1],
+      ["operational", "Operational", 1]
+    ]);
+  });
+
+  it("is not offered when every app is paused: it would be the default by another name", () => {
+    const apps = [paused("a"), paused("b")];
+    expect(discriminatingFilters(apps, health(["a", "operational"], ["b", "quiet"]))).toEqual([]);
+  });
+
+  it("is not offered when none is", () => {
+    const apps = [app("a"), app("b")];
+    const filters = discriminatingFilters(apps, health(["a", "down"], ["b", "operational"]));
+    expect(filters.map((f) => f.status)).not.toContain("paused");
+  });
+});

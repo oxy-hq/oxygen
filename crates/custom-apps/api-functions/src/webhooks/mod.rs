@@ -8,6 +8,8 @@ mod strikes;
 
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use chrono::Utc;
+use oxy_custom_apps_runtime::function_pauses::{FunctionPauses, PauseTrigger};
 
 /// The org's webhook kill switch (`oxy_feature_flags::PAUSE_APP_WEBHOOKS`,
 /// [`crate::kill_switch`]) and the app's own functions switch
@@ -30,11 +32,35 @@ pub(crate) fn refuse_while_paused(
                 .to_string(),
         ));
     }
-    if app.functions_paused {
+    let pauses = FunctionPauses::from_json(&app.function_pauses);
+    if pauses.app_paused(app.functions_paused, Utc::now()) {
         tracing::warn!(app = %app.id, org = %app.org_id, "app webhook refused: the app's functions are paused");
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
             "this app's functions are paused by an Oxygen operator; retry later".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+/// One function's own pause (`apps.function_pauses`, scope `all`; a `schedule`
+/// scope holds only a cron fire, which a delivery is not), read once the
+/// delivery names a function the app has, so a `503` here tells a stranger
+/// nothing the `404` would not. Refused before anything is queued, as the
+/// app's switch is.
+pub(crate) fn refuse_while_function_paused(
+    app: &entity::apps::Model,
+    function: &str,
+) -> Result<(), (StatusCode, String)> {
+    let pauses = FunctionPauses::from_json(&app.function_pauses);
+    if pauses
+        .function_pause(function, PauseTrigger::Other, Utc::now())
+        .is_some()
+    {
+        tracing::warn!(app = %app.id, org = %app.org_id, function, "app webhook refused: the function is paused");
+        return Err((
+            StatusCode::SERVICE_UNAVAILABLE,
+            "this function is paused by an Oxygen operator; retry later".to_string(),
         ));
     }
     Ok(())
@@ -121,6 +147,46 @@ mod kill_switch_tests {
             refuse_while_paused(&nothing_stopped, &app_of(org)).is_ok(),
             "another app of the same org is taken"
         );
+    }
+
+    #[test]
+    fn a_paused_functions_delivery_is_a_503_but_a_schedule_only_pause_takes_it() {
+        use super::refuse_while_function_paused;
+        let mut app = app_of(Uuid::new_v4());
+        let lapsed = (chrono::Utc::now() - chrono::Duration::minutes(1)).to_rfc3339();
+        app.function_pauses = serde_json::json!({
+            "held": { "scope": "all", "reason": "r", "by": "a", "at": "2026-12-20T03:00:00Z" },
+            "cron-only": { "scope": "schedule", "reason": "r", "by": "a", "at": "2026-12-20T03:00:00Z" },
+            "lapsed": { "scope": "all", "reason": "r", "by": "a", "at": "2026-12-20T03:00:00Z",
+                        "until": lapsed },
+        });
+        let refused = refuse_while_function_paused(&app, "held").unwrap_err();
+        assert_eq!(refused.0, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(refused.1.contains("this function"), "{}", refused.1);
+        assert!(
+            answer(Err(refused))
+                .headers()
+                .contains_key(header::RETRY_AFTER)
+        );
+        assert!(refuse_while_function_paused(&app, "cron-only").is_ok());
+        assert!(refuse_while_function_paused(&app, "lapsed").is_ok());
+        assert!(refuse_while_function_paused(&app, "other").is_ok());
+    }
+
+    #[test]
+    fn an_expired_app_note_opens_the_apps_intake() {
+        let nothing_stopped = Stopped {
+            switch: PAUSE_APP_WEBHOOKS,
+            orgs: vec![],
+        };
+        let mut app = app_of(Uuid::new_v4());
+        app.functions_paused = true;
+        let lapsed = (chrono::Utc::now() - chrono::Duration::minutes(1)).to_rfc3339();
+        app.function_pauses = serde_json::json!({
+            "*": { "scope": "all", "reason": "r", "by": "a", "at": "2026-12-20T03:00:00Z",
+                   "until": lapsed },
+        });
+        assert!(refuse_while_paused(&nothing_stopped, &app).is_ok());
     }
 
     #[test]

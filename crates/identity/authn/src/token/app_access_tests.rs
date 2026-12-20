@@ -44,6 +44,7 @@ fn app(workspace: Uuid) -> apps::Model {
         promotion_checks: None,
         llm_paused: false,
         functions_paused: false,
+        function_pauses: serde_json::json!({}),
         created_at: now,
         updated_at: now,
     }

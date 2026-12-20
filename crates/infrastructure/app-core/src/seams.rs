@@ -694,7 +694,7 @@ pub const CHAT_BACKGROUND_JOBS: [&str; 1] = ["chat_delivery_listener"];
 /// sandbox expiry, retention). Without the usage drain, page views and events
 /// queue until the bounded queue sheds them. The storage measurement and the
 /// lifecycle check are fleet jobs ([`CUSTOM_APP_FLEET_JOBS`]).
-pub const CUSTOM_APP_BACKGROUND_JOBS: [&str; 7] = [
+pub const CUSTOM_APP_BACKGROUND_JOBS: [&str; 8] = [
     "custom_app_sandbox_maintenance",
     "custom_app_tracking_retention",
     "custom_app_usage_drain",
@@ -702,6 +702,9 @@ pub const CUSTOM_APP_BACKGROUND_JOBS: [&str; 7] = [
     // Without it, no process's function result cache is ever attached, and
     // no `__oxy/fn-events` stream opens.
     "custom_app_fn_events_listener",
+    // Without it a publish, pause or rename here reaches the other servers
+    // only when their 60 s resolution cache entry ends.
+    "custom_app_cache_broadcast",
     "custom_app_function_limits",
     "custom_app_automation_run_sweep",
 ];

@@ -3,6 +3,11 @@
 //! reaches this process's result cache and its `__oxy/fn-events` streams
 //! through it.
 //!
+//! The same connection also carries `LISTEN oxy_app_cache`: the app resolution
+//! cache drops the other servers announce
+//! (`oxy_custom_apps::planes::app_cache_notify`). One connection per process,
+//! because connections are scarce; the notification's channel says which is
+//! which ([`dispatch`]).
 //! Modelled on the log tail's (`custom_apps_tail::listener`), with two
 //! differences:
 //!
@@ -18,7 +23,9 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use oxy_airconductor::router::{ListenerConfigFactory, TlsVerification};
+use oxy_custom_apps::cache_broadcast::{self, CacheDrop};
 use oxy_shared::read_plane::{INVALIDATION_VERSION, Invalidation, NOTIFY_CHANNEL, Scope};
+use oxy_telemetry::metrics::app_cache_instruments::{BroadcastOutcome, record_cache_broadcast};
 use serde::Deserialize;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -51,6 +58,9 @@ pub enum Signal {
     Invalidation(Invalidation),
     /// A payload no project could be read from: anything may be stale.
     Unreadable,
+    /// Another server dropped part of its app resolution cache (an
+    /// unreadable payload on that channel arrives as [`CacheDrop::All`]).
+    AppCache(CacheDrop),
 }
 
 /// Where a listener's signals go.
@@ -127,6 +137,8 @@ fn process_sink(cache: &dyn ReadPlaneCache, signal: Signal) {
     match signal {
         Signal::Attached => {
             cache.reset();
+            // Anything the app cache was told while detached is lost.
+            cache_broadcast::apply(&CacheDrop::All);
             cache.set_listener_attached(true);
             link.send_modify(|l| {
                 l.attached = true;
@@ -148,6 +160,11 @@ fn process_sink(cache: &dyn ReadPlaneCache, signal: Signal) {
         Signal::Unreadable => {
             cache.reset();
             link.send_modify(|l| l.epoch += 1);
+        }
+        Signal::AppCache(drop) => {
+            // The local-only drop: never announced again (`cache_broadcast`).
+            cache_broadcast::apply(&drop);
+            record_cache_broadcast(BroadcastOutcome::Received);
         }
     }
 }
@@ -242,8 +259,8 @@ async fn listen(
     loop {
         tokio::select! {
             _ = shutdown.cancelled() => return Ended::Shutdown,
-            payload = rx.recv() => match payload {
-                Some(payload) => sink(read(&payload)),
+            heard = rx.recv() => match heard {
+                Some(heard) => sink(dispatch(&heard.channel, &heard.payload)),
                 None => return Ended::Dropped {
                     attached: true,
                     error: "listener connection closed".into(),
@@ -253,14 +270,29 @@ async fn listen(
     }
 }
 
-/// Connect and `LISTEN`: the client, and the payloads as they arrive.
+/// One notification, as it arrived.
+struct Heard {
+    channel: String,
+    payload: String,
+}
+
+/// What a notification on `channel` says: the app cache's own channel is a
+/// [`CacheDrop`], any other is the read plane's ([`read`]).
+fn dispatch(channel: &str, payload: &str) -> Signal {
+    if channel == cache_broadcast::NOTIFY_CHANNEL {
+        return Signal::AppCache(CacheDrop::from_payload_or_all(payload));
+    }
+    read(payload)
+}
+
+/// Connect and `LISTEN`: the client, and the notifications as they arrive.
 async fn attach(
     factory: &ListenerConfigFactory,
     verification: TlsVerification,
 ) -> Result<
     (
         tokio_postgres::Client,
-        tokio::sync::mpsc::UnboundedReceiver<String>,
+        tokio::sync::mpsc::UnboundedReceiver<Heard>,
     ),
     BoxError,
 > {
@@ -268,14 +300,18 @@ async fn attach(
         oxy_airconductor::router::connect_listener(factory, verification).await?;
     // Notifications surface through the connection future's `poll_message`,
     // so the connection is driven here rather than spawned and forgotten.
-    let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<String>();
+    let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<Heard>();
     tokio::spawn(async move {
         use futures::stream::StreamExt;
         let mut stream = futures::stream::poll_fn(move |cx| connection.poll_message(cx));
         while let Some(message) = stream.next().await {
             match message {
                 Ok(tokio_postgres::AsyncMessage::Notification(n)) => {
-                    if tx.send(n.payload().to_string()).is_err() {
+                    let heard = Heard {
+                        channel: n.channel().to_string(),
+                        payload: n.payload().to_string(),
+                    };
+                    if tx.send(heard).is_err() {
                         return;
                     }
                 }
@@ -287,6 +323,12 @@ async fn attach(
             }
         }
     });
+    // The read plane's `LISTEN` goes last: a connection that has attached shows
+    // as `LISTEN oxy_fn_read_plane` in `pg_stat_activity`, which the fan-out
+    // test finds it by.
+    client
+        .batch_execute(&format!("LISTEN {}", cache_broadcast::NOTIFY_CHANNEL))
+        .await?;
     client
         .batch_execute(&format!("LISTEN {NOTIFY_CHANNEL}"))
         .await?;
@@ -395,5 +437,85 @@ mod tests {
         for payload in ["", "{}", "not json", r#"{"project_id":"nope"}"#] {
             assert_eq!(read(payload), Signal::Unreadable, "{payload}");
         }
+    }
+
+    /// A read plane notification that never touches the app cache, and an app
+    /// cache one that never reaches the read plane's reader.
+    #[test]
+    fn each_channel_reads_as_its_own_signal() {
+        let i = relations(Uuid::new_v4());
+        assert_eq!(
+            dispatch(NOTIFY_CHANNEL, &i.notify_payload()),
+            Signal::Invalidation(i)
+        );
+        let drop = CacheDrop::Org("acme".into());
+        assert_eq!(
+            dispatch(cache_broadcast::NOTIFY_CHANNEL, &drop.payload()),
+            Signal::AppCache(drop)
+        );
+    }
+
+    /// A payload on the app cache channel that cannot be read drops
+    /// everything, as one on the read plane's does.
+    #[test]
+    fn an_unreadable_app_cache_payload_is_all() {
+        for payload in ["", "nope", r#"{"v":9,"drop":"all"}"#] {
+            assert_eq!(
+                dispatch(cache_broadcast::NOTIFY_CHANNEL, payload),
+                Signal::AppCache(CacheDrop::All),
+                "{payload}"
+            );
+        }
+    }
+
+    struct NoCache;
+
+    impl ReadPlaneCache for NoCache {
+        fn apply(&self, _: &Invalidation) {}
+        fn reset(&self) {}
+        fn set_listener_attached(&self, _: bool) {}
+    }
+
+    fn cached_org_named(slug: &str) -> Uuid {
+        let now = chrono::Utc::now().fixed_offset();
+        let org = entity::organizations::Model {
+            id: Uuid::new_v4(),
+            name: slug.into(),
+            slug: slug.into(),
+            logo: None,
+            logo_content_type: None,
+            created_at: now,
+            updated_at: now,
+        };
+        let id = org.id;
+        oxy_custom_apps::cache::set_cached_org(org);
+        id
+    }
+
+    /// A heard drop reaches the cache entry it names and no other; a read
+    /// plane invalidation leaves the app cache alone.
+    #[test]
+    fn a_heard_drop_reaches_its_entry_only() {
+        let (acme, globex) = (
+            format!("acme-{}", Uuid::new_v4()),
+            format!("globex-{}", Uuid::new_v4()),
+        );
+        let (acme_id, globex_id) = (cached_org_named(&acme), cached_org_named(&globex));
+        process_sink(&NoCache, Signal::Invalidation(relations(Uuid::new_v4())));
+        process_sink(&NoCache, Signal::Unreadable);
+        assert!(oxy_custom_apps::cache::cached_org(acme_id).is_some());
+        process_sink(&NoCache, Signal::AppCache(CacheDrop::Org(acme)));
+        assert!(oxy_custom_apps::cache::cached_org(acme_id).is_none());
+        assert!(oxy_custom_apps::cache::cached_org(globex_id).is_some());
+    }
+
+    /// Attaching drops everything: a drop sent while detached was missed.
+    #[test]
+    fn attaching_drops_the_whole_app_cache() {
+        let id = cached_org_named(&format!("acme-{}", Uuid::new_v4()));
+        process_sink(&NoCache, Signal::Detached);
+        assert!(oxy_custom_apps::cache::cached_org(id).is_some());
+        process_sink(&NoCache, Signal::Attached);
+        assert!(oxy_custom_apps::cache::cached_org(id).is_none());
     }
 }

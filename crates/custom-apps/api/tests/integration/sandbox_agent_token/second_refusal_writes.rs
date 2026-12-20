@@ -21,7 +21,9 @@ use axum::http::{Request, StatusCode, header};
 use axum::routing::{MethodRouter, delete, patch, post, put};
 use oxy_api_custom_apps::admin::app_publish_tokens as publish_tokens;
 use oxy_api_custom_apps::admin::apps::access::set_app_access;
-use oxy_api_custom_apps::admin::apps::functions_access::set_functions_access;
+use oxy_api_custom_apps::admin::apps::functions_access::{
+    set_function_access, set_functions_access,
+};
 use oxy_api_custom_apps::admin::apps::handlers as admin;
 use oxy_api_custom_apps::admin::apps::llm_usage::set_llm_access;
 use oxy_api_custom_apps::admin::apps::promotion_checks::set_promotion_checks;
@@ -125,6 +127,11 @@ fn fixed_state_writes() -> Vec<Write> {
             "PUT",
             "/customer-apps/{id}/functions-access",
             put(set_functions_access),
+        ),
+        write(
+            "PUT",
+            "/customer-apps/{id}/functions-access/{function}",
+            put(set_function_access),
         ),
         write(
             "PUT",
@@ -342,6 +349,9 @@ fn settings_body(path: &str) -> Option<Value> {
         "/customer-apps/{id}/promotion-checks" => json!({ "required": [] }),
         "/customer-apps/{id}/llm-access" => json!({ "paused": true }),
         "/customer-apps/{id}/functions-access" => json!({ "paused": true }),
+        "/customer-apps/{id}/functions-access/{function}" => {
+            json!({ "paused": true, "reason": "by token" })
+        }
         "/customer-apps/{id}/access" => json!({ "visibility": "restricted" }),
         "/customer-apps/{id}/notification-test" => json!({ "kind": "list_overdue" }),
         "/customer-apps/{id}/environments/{name}/schedules" => json!({ "enabled": true }),
@@ -378,6 +388,7 @@ fn request(
         .replace("{publisher_id}", &Uuid::new_v4().to_string())
         .replace("{build}", &Uuid::new_v4().to_string())
         .replace("{domain_id}", &Uuid::new_v4().to_string())
+        .replace("{function}", "sync-menu")
         .replace("{install_id}", &Uuid::new_v4().to_string());
     let request = Request::builder()
         .method(write.method)
