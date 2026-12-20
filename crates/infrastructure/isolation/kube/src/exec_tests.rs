@@ -151,3 +151,89 @@ fn a_kill_decides_how_the_command_ended() {
     let ok = status(serde_json::json!({"status": "Success"}));
     assert_eq!(resolve_exit(Some(&ok), true), Ok(ExitStatus::Exited(0)));
 }
+
+fn api_error(code: u16, message: &str) -> kube::Error {
+    kube::Error::Api(
+        kube::core::Status::failure(message, "")
+            .with_code(code)
+            .boxed(),
+    )
+}
+
+fn cold_node() -> kube::Error {
+    api_error(
+        500,
+        "error dialing backend: remote error: tls: internal error",
+    )
+}
+
+/// Runs [`retry_cold_node`] over `results` in order, recording each wait.
+async fn retried(
+    results: Vec<Result<u8, kube::Error>>,
+) -> (Result<u8, kube::Error>, usize, Vec<Duration>) {
+    let results = std::sync::Mutex::new(results.into_iter());
+    let calls = std::sync::atomic::AtomicUsize::new(0);
+    let waits = std::sync::Mutex::new(Vec::new());
+    let out = retry_cold_node(
+        || {
+            calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let next = results.lock().unwrap().next().expect("no attempt left");
+            async move { next }
+        },
+        |d| {
+            waits.lock().unwrap().push(d);
+            async {}
+        },
+    )
+    .await;
+    let calls = calls.into_inner();
+    (out, calls, waits.into_inner().unwrap())
+}
+
+#[test]
+fn only_a_kubelet_dial_failure_counts_as_a_cold_node() {
+    assert!(kubelet_unreachable(&cold_node()));
+    assert!(!kubelet_unreachable(&api_error(500, "container not found")));
+    assert!(!kubelet_unreachable(&api_error(
+        403,
+        "error dialing backend"
+    )));
+    assert!(!kubelet_unreachable(&api_error(
+        404,
+        "pods \"x\" not found"
+    )));
+}
+
+#[tokio::test]
+async fn an_exec_on_a_cold_node_is_tried_again_until_the_kubelet_answers() {
+    let (out, calls, waits) = retried(vec![Err(cold_node()), Err(cold_node()), Ok(7)]).await;
+    assert_eq!(out.unwrap(), 7);
+    assert_eq!(calls, 3);
+    assert_eq!(
+        waits,
+        vec![Duration::from_millis(250), Duration::from_millis(500)]
+    );
+}
+
+#[tokio::test]
+async fn any_other_error_is_returned_at_once() {
+    let (out, calls, waits) =
+        retried(vec![Err(api_error(500, "container not found")), Ok(7)]).await;
+    assert!(matches!(out, Err(kube::Error::Api(s)) if s.message == "container not found"));
+    assert_eq!(calls, 1);
+    assert!(waits.is_empty());
+}
+
+#[tokio::test]
+async fn the_retries_stop_within_the_budget() {
+    let (out, calls, waits) = retried((0..50).map(|_| Err(cold_node())).collect()).await;
+    assert!(out.as_ref().is_err_and(kubelet_unreachable));
+    let total: Duration = waits.iter().sum();
+    assert!(total <= COLD_NODE_BUDGET, "waited {total:?}");
+    assert!(
+        total >= COLD_NODE_BUDGET - COLD_NODE_MAX_WAIT,
+        "gave up early, after {total:?}"
+    );
+    assert!(waits.iter().all(|w| *w <= COLD_NODE_MAX_WAIT));
+    assert_eq!(calls, waits.len() + 1);
+}

@@ -25,6 +25,15 @@ const IN_POD_GRACE_SECS: u64 = 5;
 const KILL_SETTLE: Duration = Duration::from_secs(5);
 /// Pipe buffer per stream between the websocket task and the caller.
 const PIPE_BUF: usize = 64 * 1024;
+/// How long an exec keeps trying while the API server cannot dial the pod's
+/// kubelet. A pod on a node that has just joined is Ready a few seconds before
+/// the kubelet's serving certificate is issued, and until then every exec fails
+/// with `error dialing backend` (seen on oxy-prod, 2026-12-20: about 10 s). With
+/// the warm pools at 0 every first claim lands on such a node.
+const COLD_NODE_BUDGET: Duration = Duration::from_secs(30);
+/// The first wait between those tries; it doubles up to [`COLD_NODE_MAX_WAIT`].
+const COLD_NODE_FIRST_WAIT: Duration = Duration::from_millis(250);
+const COLD_NODE_MAX_WAIT: Duration = Duration::from_secs(4);
 
 /// Where a command runs.
 #[derive(Clone)]
@@ -127,10 +136,11 @@ pub async fn start_argv(target: &Target, run: Run) -> Result<IsolatedProcess, ku
         .max_stdin_buf_size(PIPE_BUF)
         .max_stdout_buf_size(PIPE_BUF)
         .max_stderr_buf_size(PIPE_BUF);
-    let mut attached = target
-        .pods
-        .exec(&target.pod, run.argv.clone(), &params)
-        .await?;
+    let mut attached = retry_cold_node(
+        || target.pods.exec(&target.pod, run.argv.clone(), &params),
+        tokio::time::sleep,
+    )
+    .await?;
     let missing = || kube::Error::Service("exec returned no stream".to_string().into());
     let stdin = attached.stdin().ok_or_else(missing)?;
     let stdout = attached.stdout().ok_or_else(missing)?;
@@ -159,6 +169,54 @@ pub async fn start_argv(target: &Target, run: Run) -> Result<IsolatedProcess, ku
         exit,
         kill,
     })
+}
+
+/// The API server could not reach the pod's kubelet, so the exec never
+/// started and trying again runs the command at most once.
+pub fn kubelet_unreachable(error: &kube::Error) -> bool {
+    matches!(error, kube::Error::Api(status)
+        if status.code == 500 && status.message.contains("error dialing backend"))
+}
+
+/// Run `attempt` until it does not fail with [`kubelet_unreachable`], waiting
+/// between tries (`sleep`, so a test needs no clock) for at most
+/// [`COLD_NODE_BUDGET`] in all. Any other result, and the last such error once
+/// the budget is spent, is returned as it is.
+pub async fn retry_cold_node<T, A, AF, S, SF>(
+    mut attempt: A,
+    mut sleep: S,
+) -> Result<T, kube::Error>
+where
+    A: FnMut() -> AF,
+    AF: std::future::Future<Output = Result<T, kube::Error>>,
+    S: FnMut(Duration) -> SF,
+    SF: std::future::Future<Output = ()>,
+{
+    let mut waited = Duration::ZERO;
+    let mut wait = COLD_NODE_FIRST_WAIT;
+    loop {
+        match attempt().await {
+            Err(error) if kubelet_unreachable(&error) && waited + wait <= COLD_NODE_BUDGET => {
+                tracing::debug!(error = %error, waited_ms = waited.as_millis() as u64, "the pod's kubelet cannot be dialed yet; trying the exec again");
+                sleep(wait).await;
+                waited += wait;
+                wait = (wait * 2).min(COLD_NODE_MAX_WAIT);
+            }
+            Err(error) if kubelet_unreachable(&error) => {
+                tracing::warn!(error = %error, waited_ms = waited.as_millis() as u64, "the pod's kubelet could not be dialed within the budget");
+                return Err(error);
+            }
+            other => {
+                if !waited.is_zero() && other.is_ok() {
+                    tracing::info!(
+                        waited_ms = waited.as_millis() as u64,
+                        "the exec started once the pod's kubelet could be dialed"
+                    );
+                }
+                return other;
+            }
+        }
+    }
 }
 
 /// Resolve the exit: the status, a kill, the client deadline, or the release.
