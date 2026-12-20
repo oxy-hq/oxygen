@@ -480,7 +480,7 @@ async fn a_failed_claim_fails_the_run_retryable_and_runs_nothing() {
     port.seen(|seen| assert!(seen.execs.is_empty()));
 }
 
-/// The 60 s bound holds whatever the backend does.
+/// The `CLAIM_WAIT` bound holds whatever the backend does.
 #[tokio::test(start_paused = true)]
 async fn a_claim_that_never_answers_fails_retryable_after_the_wait() {
     let port = FakeIsolation::new(Acquire::Hangs, loads());
@@ -495,7 +495,7 @@ async fn a_claim_that_never_answers_fails_retryable_after_the_wait() {
     .await;
 
     let error = failure(&outcome);
-    assert!(error.contains("none within 60 s"), "{error}");
+    assert!(error.contains("none within 90 s"), "{error}");
     assert!(error.contains("can be retried"), "{error}");
 }
 

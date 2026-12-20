@@ -83,7 +83,7 @@ impl KubeConfig {
         Self {
             namespace: namespace.into(),
             profiles,
-            claim_wait: Duration::from_secs(60),
+            claim_wait: Duration::from_secs(90),
             container: "runner".to_string(),
             per_org_cap: None,
         }

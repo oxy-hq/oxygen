@@ -61,7 +61,7 @@ const SCRATCH_MIB: u32 = 256;
 /// Kubernetes backend waits as long itself and deletes its claim on the way
 /// out; this bound, a little longer, holds any backend to it without
 /// abandoning a claim the backend is still waiting on.
-pub const CLAIM_WAIT: Duration = Duration::from_secs(60);
+pub const CLAIM_WAIT: Duration = Duration::from_secs(90);
 const CLAIM_WAIT_MARGIN: Duration = Duration::from_secs(5);
 /// How long a cancelled runner has to send `Done` before it is killed.
 pub const CANCEL_GRACE: Duration = Duration::from_secs(30);

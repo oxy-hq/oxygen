@@ -91,7 +91,7 @@ fn both_variables_are_required() {
     );
     let c = KubeConfig::from_values(Some("ns"), Some("p=a")).unwrap();
     assert_eq!(c.namespace, "ns");
-    assert_eq!(c.claim_wait, Duration::from_secs(60));
+    assert_eq!(c.claim_wait, Duration::from_secs(90));
     assert_eq!(c.container, "runner");
 }
 
