@@ -144,6 +144,14 @@ export const useAdminOrgDetail = (orgId: string | undefined) =>
     enabled: !!orgId
   });
 
+/** Every role one org hands out: org role, workspace role and each app, per person. */
+export const useAdminOrgRoles = (orgId: string | undefined) =>
+  useQuery({
+    queryKey: queryKeys.adminOrgs.roles(orgId ?? ""),
+    queryFn: () => AdminOrgsService.roles(orgId as string),
+    enabled: !!orgId
+  });
+
 export const useRenameAdminOrg = () => {
   const qc = useQueryClient();
   return useMutation({

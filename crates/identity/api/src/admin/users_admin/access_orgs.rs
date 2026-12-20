@@ -19,37 +19,6 @@ use uuid::Uuid;
 use super::access_apps::{AppReads, read_apps};
 use super::access_dto::{OrgAccess, PositionAccess, TeamRef, WorkspaceAccess};
 
-/// The workspace role an org role gives, down the org to workspace hierarchy.
-fn derived_role(role: &OrgRole) -> WorkspaceRole {
-    match role {
-        OrgRole::Owner => WorkspaceRole::Owner,
-        OrgRole::Admin => WorkspaceRole::Admin,
-        OrgRole::Member => WorkspaceRole::Member,
-    }
-}
-
-fn workspace_rank(role: &WorkspaceRole) -> u8 {
-    match role {
-        WorkspaceRole::Owner => 3,
-        WorkspaceRole::Admin => 2,
-        WorkspaceRole::Member => 1,
-        WorkspaceRole::Viewer => 0,
-    }
-}
-
-/// The role on a workspace, and where it comes from. A row on the workspace only
-/// ever raises the org's role, so it counts only when it is higher.
-fn workspace_role(
-    org_role: &OrgRole,
-    row: Option<&WorkspaceRole>,
-) -> (WorkspaceRole, &'static str) {
-    let derived = derived_role(org_role);
-    match row {
-        Some(r) if workspace_rank(r) > workspace_rank(&derived) => (r.clone(), "override"),
-        _ => (derived, "org"),
-    }
-}
-
 /// What the org-keyed reads return, before they are laid out per org.
 struct OrgReads {
     memberships: Vec<org_members::Model>,
@@ -247,7 +216,8 @@ fn lay_out_org(reads: &OrgReads, apps: &AppReads, m: &org_members::Model, name: 
         workspaces: in_org
             .iter()
             .map(|ws| {
-                let (role, source) = workspace_role(&m.role, reads.overrides.get(&ws.id));
+                let (role, source) =
+                    oxy_tenancy::workspace_role::effective(&m.role, reads.overrides.get(&ws.id));
                 WorkspaceAccess {
                     id: ws.id,
                     name: ws.name.clone(),
@@ -303,21 +273,4 @@ pub(super) async fn load_orgs(
     let team_ids: Vec<Uuid> = reads.teams.iter().map(|t| t.id).collect();
     let apps = read_apps(db, user_id, &app_orgs, &team_ids).await?;
     Ok((lay_out(&reads, &apps), apps))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_workspace_row_counts_only_when_it_raises_the_org_role() {
-        let (role, source) = workspace_role(&OrgRole::Member, Some(&WorkspaceRole::Admin));
-        assert_eq!((role.as_str(), source), ("admin", "override"));
-        let (role, source) = workspace_role(&OrgRole::Admin, Some(&WorkspaceRole::Member));
-        assert_eq!((role.as_str(), source), ("admin", "org"));
-        let (role, source) = workspace_role(&OrgRole::Owner, None);
-        assert_eq!((role.as_str(), source), ("owner", "org"));
-        let (role, source) = workspace_role(&OrgRole::Member, Some(&WorkspaceRole::Viewer));
-        assert_eq!((role.as_str(), source), ("member", "org"));
-    }
 }

@@ -87,3 +87,25 @@ cases:
           The page shows the tenants column browser on its Organizations tab,
           listing org rows that include "Northwind Traders" and "Vandelay
           Industries". No error banner and no blank white screen.
+
+  - name: an org's Roles page shows who holds what
+    tags: [admin, tenants, orgs, roles, regression]
+    steps:
+      - act: |
+          In the Organizations column click the row "Northwind Traders". Then in
+          the Pages column that appears click the row "Roles".
+
+      - wait_for: "selector:[data-testid=admin-org-page-roles]"
+
+      # The role map resolved: the count strip only draws from a loaded read.
+      - wait_for: "selector:[data-testid=admin-org-roles-kpis];timeout_ms=30000"
+
+    expect:
+      - assert: selector [data-testid=admin-org-page-roles] is visible
+      - assert: selector [data-testid=admin-org-roles-kpis] is visible
+      - assert: selector [data-testid=admin-async-error] is not visible
+      - judge: |
+          The pane shows the organization's Roles page: a strip of counts
+          labelled Owners, Admins, Members, Crew, Teams and Apps, and under it
+          either a grid with one row per person or the line "No members yet".
+          No error banner and no blank white screen.

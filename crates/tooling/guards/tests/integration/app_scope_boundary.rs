@@ -427,6 +427,7 @@ const DELEGATES: &[&str] = &[
     // The org section's handlers, beside its router in `admin/orgs.rs`.
     "crates/tenancy/api/src/admin/orgs/detail.rs",
     "crates/tenancy/api/src/admin/orgs/manage.rs",
+    "crates/tenancy/api/src/admin/orgs/roles.rs",
     // The user directory's membership writes, beside its router in
     // `admin/users_admin.rs`: `/users/{user_id}/org-memberships/{org_id}`.
     "crates/identity/api/src/admin/users_admin/memberships.rs",
@@ -665,6 +666,12 @@ fn scoped_admin_writes_fence_before_touching_the_database() {
         (
             "crates/tenancy/api/src/admin/orgs/detail.rs",
             &["get_org_detail"],
+        ),
+        (
+            // Every role the org hands out, person by person: a read as wide as
+            // the detail's, so fenced as the detail is.
+            "crates/tenancy/api/src/admin/orgs/roles.rs",
+            &["get_org_roles"],
         ),
         (
             "crates/tenancy/api/src/admin/workspaces.rs",

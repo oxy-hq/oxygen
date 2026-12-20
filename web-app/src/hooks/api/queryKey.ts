@@ -819,6 +819,7 @@ const adminOrgsKeys = {
   pages: (query: object) => [...adminOrgsKeys.all, "pages", query] as const,
   summary: (query: object) => [...adminOrgsKeys.all, "summary", query] as const,
   detail: (orgId: string) => [...adminOrgsKeys.all, "detail", orgId] as const,
+  roles: (orgId: string) => [...adminOrgsKeys.all, "roles", orgId] as const,
   subdomain: (orgId: string) => [...adminOrgsKeys.all, "subdomain", orgId] as const,
   logo: (orgId: string) => [...adminOrgsKeys.all, "logo", orgId] as const
 };

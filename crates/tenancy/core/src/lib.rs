@@ -8,9 +8,11 @@
 //! [`membership`] is the driven adapter behind the kernel's membership port
 //! (`oxy_shared::domain::tenancy`), which `oxy-server` wires. [`user_labels`]
 //! resolves the users a listing names to their display labels (from
-//! `oxy-identity`, custom-apps split C6-prep).
+//! `oxy-identity`, custom-apps split C6-prep). [`workspace_role`] is the role an org
+//! role gives on a workspace, raised by a row on it.
 
 pub mod membership;
 pub mod org_teams;
 pub mod removal;
 pub mod user_labels;
+pub mod workspace_role;

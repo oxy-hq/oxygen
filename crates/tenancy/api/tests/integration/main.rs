@@ -23,6 +23,7 @@ mod org_default_workspace;
 // use the harness: it calls `establish_connection()` on the SHARED database, so
 // `.config/nextest.toml` pins it into `serial-db`, out of `db-per-test`.
 mod org_invitations;
+mod org_role_map;
 mod workspace_repository_columns;
 
 #[path = "../../../../tooling/test-utils/harness/no_compiles.rs"]

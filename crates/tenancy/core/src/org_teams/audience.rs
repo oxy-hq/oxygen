@@ -88,11 +88,11 @@ pub struct AudienceDto {
     pub people: Vec<AudiencePerson>,
 }
 
-const ROLE_ADMIN: &str = app_members::ROLE_ADMIN;
-const ROLE_MEMBER: &str = app_members::ROLE_MEMBER;
+pub(super) const ROLE_ADMIN: &str = app_members::ROLE_ADMIN;
+pub(super) const ROLE_MEMBER: &str = app_members::ROLE_MEMBER;
 
 /// Rows are free text; only `admin` confers more.
-fn role_of(raw: &str) -> &'static str {
+pub(super) fn role_of(raw: &str) -> &'static str {
     if raw == ROLE_ADMIN {
         ROLE_ADMIN
     } else {
@@ -101,13 +101,13 @@ fn role_of(raw: &str) -> &'static str {
 }
 
 /// The app's grants and the rosters of the teams it grants.
-struct Grants {
+pub(super) struct Grants {
     /// `(user, role)` for each `app_members` row.
-    direct: Vec<(Uuid, &'static str)>,
+    pub(super) direct: Vec<(Uuid, &'static str)>,
     /// `(team id, team name, role)` for each `app_team_grants` row.
-    teams: Vec<(Uuid, String, &'static str)>,
+    pub(super) teams: Vec<(Uuid, String, &'static str)>,
     /// `(team id, user)` for every person on a granted team.
-    rosters: Vec<(Uuid, Uuid)>,
+    pub(super) rosters: Vec<(Uuid, Uuid)>,
 }
 
 async fn load_grants(db: &DatabaseConnection, app_id: Uuid) -> Result<Grants, StatusCode> {
@@ -150,7 +150,7 @@ async fn load_grants(db: &DatabaseConnection, app_id: Uuid) -> Result<Grants, St
 }
 
 /// Each person's grant-shaped reasons: the direct row, then each team.
-fn holder_vias(grants: &Grants) -> HashMap<Uuid, Vec<AudienceVia>> {
+pub(super) fn holder_vias(grants: &Grants) -> HashMap<Uuid, Vec<AudienceVia>> {
     let mut out: HashMap<Uuid, Vec<AudienceVia>> = HashMap::new();
     for (user, role) in &grants.direct {
         out.entry(*user).or_default().push(AudienceVia {
@@ -175,21 +175,21 @@ fn holder_vias(grants: &Grants) -> HashMap<Uuid, Vec<AudienceVia>> {
     out
 }
 
-fn is_officer(role: &org_members::OrgRole) -> bool {
+pub(super) fn is_officer(role: &org_members::OrgRole) -> bool {
     !matches!(role, org_members::OrgRole::Member)
 }
 
 /// The sort key the page query orders by too (`ORDER_BY_NAME`).
-fn sort_key(user: &users::Model) -> (String, Uuid) {
+pub(super) fn sort_key(user: &users::Model) -> (String, Uuid) {
     (display_name(user).to_lowercase(), user.id)
 }
 
 /// SQL twin of [`sort_key`]'s name: a blank name falls back to the address,
 /// compared bytewise so the database and Rust cut the same page.
-const ORDER_BY_NAME: &str = "lower(CASE WHEN btrim(\"users\".\"name\") = '' \
+pub(super) const ORDER_BY_NAME: &str = "lower(CASE WHEN btrim(\"users\".\"name\") = '' \
      THEN COALESCE(\"users\".\"email\", '') ELSE \"users\".\"name\" END) COLLATE \"C\"";
 
-type Member = (org_members::Model, users::Model);
+pub(super) type Member = (org_members::Model, users::Model);
 
 /// Officers, plus every holder who is a member: all a restricted app's org
 /// members can be.
@@ -293,7 +293,7 @@ async fn active_crew(
         .map_err(db_err)
 }
 
-fn strongest(via: &[AudienceVia]) -> &'static str {
+pub(super) fn strongest(via: &[AudienceVia]) -> &'static str {
     if via.iter().any(|v| v.role == ROLE_ADMIN) {
         ROLE_ADMIN
     } else {
@@ -330,27 +330,37 @@ fn member_via(
 ) -> Vec<AudienceVia> {
     let mut via = Vec::new();
     if is_officer(role) {
-        via.push(AudienceVia {
-            kind: "officer",
-            team_id: None,
-            team_name: None,
-            role: ROLE_ADMIN,
-        });
+        via.push(officer_via());
     }
     if open {
-        via.push(AudienceVia {
-            kind: "open",
-            team_id: None,
-            team_name: None,
-            role: ROLE_MEMBER,
-        });
+        via.push(open_via());
     }
     via.extend(holder.cloned().unwrap_or_default());
     via
 }
 
+/// An org owner or admin opens every app and administers it.
+pub(super) fn officer_via() -> AudienceVia {
+    AudienceVia {
+        kind: "officer",
+        team_id: None,
+        team_name: None,
+        role: ROLE_ADMIN,
+    }
+}
+
+/// Every org member opens an org-wide app.
+pub(super) fn open_via() -> AudienceVia {
+    AudienceVia {
+        kind: "open",
+        team_id: None,
+        team_name: None,
+        role: ROLE_MEMBER,
+    }
+}
+
 /// The active crew among the grant holders who hold no org membership.
-async fn crew_among(
+pub(super) async fn crew_among(
     db: &DatabaseConnection,
     org_id: Uuid,
     holders: &[Uuid],

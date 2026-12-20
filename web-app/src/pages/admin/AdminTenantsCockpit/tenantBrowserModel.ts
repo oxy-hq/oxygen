@@ -31,6 +31,7 @@ export const TENANT_TYPES: readonly { id: TenantType; label: string; noun: strin
 export const ORG_PAGES = [
   { id: "overview", label: "Overview" },
   { id: "members", label: "Members" },
+  { id: "roles", label: "Roles" },
   { id: "workspaces", label: "Workspaces" },
   { id: "activity", label: "Activity" },
   { id: "compiles", label: "Compiles" },

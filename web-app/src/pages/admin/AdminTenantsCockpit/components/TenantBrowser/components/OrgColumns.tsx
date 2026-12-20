@@ -5,6 +5,7 @@ import {
   FolderOpenIcon,
   GearSixIcon,
   type Icon,
+  ShieldCheckIcon,
   SquaresFourIcon,
   StackIcon,
   UsersIcon
@@ -29,6 +30,7 @@ import { TENANTS_TESTID } from "./EntityColumns";
 const PAGE_ICON: Record<OrgPageId, Icon> = {
   overview: SquaresFourIcon,
   members: UsersIcon,
+  roles: ShieldCheckIcon,
   workspaces: FolderOpenIcon,
   activity: ClockCounterClockwiseIcon,
   compiles: FileTextIcon,

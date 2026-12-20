@@ -31,12 +31,12 @@ use crate::access_fixture::{
 };
 use crate::common::test_db;
 
-struct World {
-    org_id: Uuid,
+pub(crate) struct World {
+    pub(crate) org_id: Uuid,
     /// Every user seeded, by the name the case gave them.
-    people: HashMap<&'static str, users::Model>,
-    restricted: entity::apps::Model,
-    open: entity::apps::Model,
+    pub(crate) people: HashMap<&'static str, users::Model>,
+    pub(crate) restricted: entity::apps::Model,
+    pub(crate) open: entity::apps::Model,
 }
 
 async fn suspended_crew(db: &DatabaseConnection, org_id: Uuid, user_id: Uuid) {
@@ -52,7 +52,7 @@ async fn suspended_crew(db: &DatabaseConnection, org_id: Uuid, user_id: Uuid) {
     .expect("seed suspended crew");
 }
 
-async fn world(db: &DatabaseConnection) -> World {
+pub(crate) async fn world(db: &DatabaseConnection) -> World {
     let org = seed_org(db).await;
     let ws = seed_workspace(db, org.id).await;
     let mut people = HashMap::new();

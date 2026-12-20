@@ -10,6 +10,8 @@
 //! - [`service`] — read/write access, list teams. Nothing here decides access:
 //!   callers gate first, then call.
 //! - [`audience`] — who can open one app, and through what, per person.
+//! - [`role_map`]: every role in one org at once: org role, workspace role
+//!   and the role on each app, per person.
 //! - [`audit`] — what the append-only row every write leaves in the org's log
 //!   records (its name, org and target); the surfaces write it.
 //! - [`change`] — an access write's before and after, read in its transaction,
@@ -21,4 +23,5 @@ pub mod audit;
 pub mod change;
 pub mod dto;
 mod grant_rows;
+pub mod role_map;
 pub mod service;

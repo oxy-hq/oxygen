@@ -13,8 +13,8 @@
 //!
 //! One file per concern: `dto` (wire types), `create` + `provision` (the handler and
 //! the non-HTTP provisioning it calls), `list`, `detail`, `manage` (rename, delete,
-//! transfer ownership) and `support`. The handlers and types the tests and the
-//! router name are re-exported here.
+//! transfer ownership), `roles` (the org's role map) and `support`. The handlers and
+//! types the tests and the router name are re-exported here.
 
 use axum::Router;
 use axum::routing::{get, patch, post};
@@ -25,6 +25,7 @@ mod dto;
 mod list;
 mod manage;
 mod provision;
+mod roles;
 mod support;
 
 pub use create::create_org;
@@ -35,6 +36,7 @@ pub use dto::{
 };
 pub use list::list_orgs_meta;
 pub use manage::{delete_org, rename_org, transfer_ownership};
+pub use roles::get_org_roles;
 
 pub(crate) fn router() -> Router {
     Router::new()
@@ -45,6 +47,7 @@ pub(crate) fn router() -> Router {
             get(super::directories::org_directory_summary),
         )
         .route("/orgs/{org_id}/detail", get(get_org_detail))
+        .route("/orgs/{org_id}/roles", get(get_org_roles))
         .route(
             "/orgs/{org_id}/logo",
             get(crate::org_logo::admin_get_org_logo)

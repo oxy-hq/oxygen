@@ -10,6 +10,7 @@ import { OrgCompilesTab } from "./components/OrgCompilesTab";
 import { OrgHeader } from "./components/OrgHeader";
 import { OrgMembersPage, OrgWorkspacesPage } from "./components/OrgListPages";
 import { OrgOverviewPage } from "./components/OrgOverviewPage";
+import { OrgRolesPage } from "./components/OrgRoles";
 import { OrgSettingsPage } from "./components/OrgSettingsPage";
 import type { OrgTabId } from "./tabs";
 
@@ -87,6 +88,8 @@ const OrgPageBody = ({
       return <OrgMembersPage detail={detail} itemHref={links.member} />;
     case "workspaces":
       return <OrgWorkspacesPage detail={detail} itemHref={links.workspace} />;
+    case "roles":
+      return <OrgRolesPage detail={detail} memberHref={links.member} />;
     case "activity":
       return (
         <section className='space-y-3' data-testid='admin-org-page-activity'>

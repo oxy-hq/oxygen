@@ -1,5 +1,6 @@
 import { isAxiosError } from "axios";
 import type { PlatformRoleId } from "@/types/access";
+import type { AudienceVia } from "@/types/accessControl";
 import { fetchAdminPage } from "./adminList";
 import { apiClient } from "./axios";
 
@@ -54,6 +55,58 @@ interface AdminOrgWorkspaceSummary {
   name: string;
   status: WorkspaceStatusId;
   created_at: string;
+}
+
+/** One workspace role a person holds, and whether a row on the workspace raised it. */
+export interface OrgRoleMapWorkspaceRole {
+  workspace_id: string;
+  role: "owner" | "admin" | "member" | "viewer";
+  source: "org" | "override";
+}
+
+export interface OrgRoleMapPerson {
+  user_id: string;
+  name: string;
+  email: string | null;
+  kind: "member" | "frontline";
+  org_role: "owner" | "admin" | "member" | null;
+  /** What the org role gives on every app: `admin` for an owner or admin. */
+  every_app_role: "admin" | "member" | null;
+  workspaces: OrgRoleMapWorkspaceRole[];
+  /** Ids into the map's `teams`. */
+  teams: string[];
+  /** The person's grant-shaped reasons, only for apps they hold a grant on. */
+  apps: { app_id: string; via: AudienceVia[] }[];
+}
+
+export interface OrgRoleMapApp {
+  id: string;
+  slug: string;
+  name: string;
+  visibility: "org" | "members";
+  /** What every org member holds with no grant: `member` on an org-wide app. */
+  member_role: "admin" | "member" | null;
+}
+
+/**
+ * `GET /admin/orgs/{id}/roles`: every role the org hands out. It states reasons, not
+ * cells: `roleMapModel.reasonsFor` puts them together for one person and one app.
+ */
+export interface OrgRoleMap {
+  counts: {
+    owners: number;
+    admins: number;
+    members: number;
+    crew: number;
+    teams: number;
+    apps: number;
+  };
+  workspaces: { id: string; name: string }[];
+  teams: { id: string; name: string; members: number }[];
+  apps: OrgRoleMapApp[];
+  apps_total: number;
+  people: OrgRoleMapPerson[];
+  people_total: number;
 }
 
 export interface ListOrgsMetaQuery {
@@ -148,6 +201,11 @@ export const AdminOrgsService = {
 
   async detail(orgId: string): Promise<AdminOrgDetail> {
     const res = await apiClient.get<AdminOrgDetail>(`/admin/orgs/${orgId}/detail`);
+    return res.data;
+  },
+
+  async roles(orgId: string): Promise<OrgRoleMap> {
+    const res = await apiClient.get<OrgRoleMap>(`/admin/orgs/${orgId}/roles`);
     return res.data;
   },
 
