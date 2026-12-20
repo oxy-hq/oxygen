@@ -505,19 +505,7 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "crates/agentic/analytics/src/solver/tests.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 1966.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/tests.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 2333.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/tests.rs"
+path = "crates/agentic/analytics/src/solver/tests/mod.rs"
 qualified = "ScriptedProvider::stream"
 metric = "nargs"
 value = 7.0
@@ -1453,49 +1441,37 @@ metric = "cyclomatic"
 value = 16.0
 
 [[entry]]
-path = "crates/agentic/llm/src/tests.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 2846.0
-
-[[entry]]
-path = "crates/agentic/llm/src/tests.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 3431.0
-
-[[entry]]
-path = "crates/agentic/llm/src/tests.rs"
+path = "crates/agentic/llm/src/tests/mod.rs"
 qualified = "AnthropicMockProvider::stream"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/agentic/llm/src/tests.rs"
+path = "crates/agentic/llm/src/tests/mod.rs"
 qualified = "MockProvider::stream"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/agentic/llm/src/tests.rs"
+path = "crates/agentic/llm/src/tests/mod.rs"
 qualified = "OpenAiMockProvider::stream"
 metric = "nargs"
 value = 7.0
 
 [[entry]]
-path = "crates/agentic/llm/src/tests.rs"
+path = "crates/agentic/llm/src/tests/mod.rs"
 qualified = "validate_anthropic_messages"
 metric = "abc"
 value = 50.049975024968795
 
 [[entry]]
-path = "crates/agentic/llm/src/tests.rs"
+path = "crates/agentic/llm/src/tests/mod.rs"
 qualified = "validate_anthropic_messages"
 metric = "cognitive"
 value = 41.0
 
 [[entry]]
-path = "crates/agentic/llm/src/tests.rs"
+path = "crates/agentic/llm/src/tests/mod.rs"
 qualified = "validate_anthropic_messages"
 metric = "cyclomatic"
 value = 17.0

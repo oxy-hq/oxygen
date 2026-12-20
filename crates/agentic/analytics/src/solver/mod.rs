@@ -64,7 +64,7 @@ pub fn build_analytics_handlers()
     map
 }
 
-// Tests (lifted into sibling file `solver/tests.rs`)
+// Tests (shared fixtures in `solver/tests/mod.rs`, one module per topic beside it)
 
 #[cfg(test)]
 mod tests;
