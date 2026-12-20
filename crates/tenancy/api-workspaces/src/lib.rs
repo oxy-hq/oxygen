@@ -35,6 +35,7 @@
 mod api_types;
 pub mod apps;
 mod authz;
+pub mod role_override_writes;
 pub mod workspace_members;
 pub mod workspace_oxy_access;
 pub mod workspaces;

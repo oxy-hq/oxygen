@@ -5,6 +5,8 @@ import {
   estimateReach,
   grantedKeys,
   grantKey,
+  hasUnsavedChanges,
+  reachLine,
   removeGrant,
   setGrantRole,
   toGrantRows
@@ -191,5 +193,61 @@ describe("estimateReach", () => {
     // The whole point of the figure: catching "I just handed 30 people the app's
     // privileged surface" before Save.
     expect(estimateReach([{ kind: "team", id: "t2", role: "admin" }], teams)).toBe(30);
+  });
+});
+
+describe("hasUnsavedChanges", () => {
+  const saved = {
+    visibility: "members" as const,
+    grants: [
+      { kind: "team" as const, id: "t1", role: "member" as const },
+      { kind: "user" as const, id: "u1", role: "admin" as const }
+    ]
+  };
+
+  it("is false for the saved state, in any order", () => {
+    expect(hasUnsavedChanges(saved, "members", [...saved.grants].reverse())).toBe(false);
+  });
+
+  it("is true for a changed visibility, a changed role, an added or a removed grant", () => {
+    expect(hasUnsavedChanges(saved, "org", saved.grants)).toBe(true);
+    expect(
+      hasUnsavedChanges(saved, "members", [
+        { kind: "team", id: "t1", role: "admin" },
+        saved.grants[1]
+      ])
+    ).toBe(true);
+    expect(
+      hasUnsavedChanges(saved, "members", [
+        ...saved.grants,
+        { kind: "user", id: "u2", role: "member" }
+      ])
+    ).toBe(true);
+    expect(hasUnsavedChanges(saved, "members", [saved.grants[0]])).toBe(true);
+  });
+
+  it("is false before anything has loaded", () => {
+    expect(hasUnsavedChanges(undefined, "members", [])).toBe(false);
+  });
+});
+
+describe("reachLine", () => {
+  it("prefers the audience's real total over the estimate", () => {
+    expect(reachLine({ total: 7, estimate: 99, dirty: false })).toBe("Reaches 7 people");
+    expect(reachLine({ total: 1, estimate: null, dirty: false })).toBe("Reaches 1 person");
+  });
+
+  it("says it is the saved headcount while the form has edits", () => {
+    expect(reachLine({ total: 7, estimate: 99, dirty: true })).toBe(
+      "Saved access reaches 7 people"
+    );
+  });
+
+  it("falls back to the estimate, marked approximate, when there is no audience", () => {
+    expect(reachLine({ total: undefined, estimate: 13, dirty: true })).toBe(
+      "Reaches about 13 people"
+    );
+    expect(reachLine({ total: undefined, estimate: 0, dirty: false })).toBeNull();
+    expect(reachLine({ total: undefined, estimate: null, dirty: false })).toBeNull();
   });
 });

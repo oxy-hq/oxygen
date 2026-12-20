@@ -18,6 +18,8 @@ use sea_orm::EntityTrait;
 use uuid::Uuid;
 
 use oxy_surface_core::audit::{self, AuditEntry};
+use oxy_tenancy::org_teams::audience::{AudienceDto, read_audience};
+use oxy_tenancy::org_teams::change::AccessChange;
 use oxy_tenancy::org_teams::dto::{AppAccessDto, OrgMemberOptionDto, SetAppAccessRequest, TeamDto};
 use oxy_tenancy::org_teams::service;
 
@@ -43,6 +45,15 @@ pub async fn get_app_access(Path(app_id): Path<Uuid>) -> Result<Json<AppAccessDt
     Ok(Json(service::read_access(&db, &app).await?))
 }
 
+/// `GET /admin/apps/{app_id}/audience` — who can open the app, and through
+/// what, gated as `/access` is.
+pub async fn get_app_audience(Path(app_id): Path<Uuid>) -> Result<Json<AudienceDto>, StatusCode> {
+    let db = establish_connection().await.map_err(service::db_err)?;
+    let org_id = app_org(&db, app_id).await?;
+    let app = service::load_app_in_org(&db, org_id, app_id).await?;
+    Ok(Json(read_audience(&db, &app).await?))
+}
+
 /// [`service::write_access`], flushing this process's custom-app access cache and
 /// app-resolution cache once it commits — without that, a revoke keeps working on
 /// this replica until the cache's TTL. (`oxy-app` wraps the same call for the
@@ -53,7 +64,19 @@ pub async fn write_access(
     actor_id: Uuid,
     req: &SetAppAccessRequest,
 ) -> Result<AppAccessDto, StatusCode> {
-    service::write_access(db, app, actor_id, req, &|| {
+    write_access_recording(db, app, actor_id, req)
+        .await
+        .map(|(access, _)| access)
+}
+
+/// [`write_access`], also returning what it changed, for the audit row.
+pub async fn write_access_recording(
+    db: &sea_orm::DatabaseConnection,
+    app: &entity::apps::Model,
+    actor_id: Uuid,
+    req: &SetAppAccessRequest,
+) -> Result<(AppAccessDto, AccessChange), StatusCode> {
+    service::write_access_recording(db, app, actor_id, req, &|| {
         crate::custom_apps_auth::invalidate_access_cache();
         crate::custom_apps_cache::invalidate_app_resolution_cache_for_app(app.id);
     })
@@ -73,7 +96,7 @@ pub async fn set_app_access(
     // Flushes this process's custom-app access and app-resolution caches once the
     // write commits; without that, a revoke keeps working on this replica until
     // the cache's TTL. (`oxy-app` wraps the same call for the org's own surface.)
-    let out = write_access(&db, &app, actor.id, &req).await?;
+    let (out, change) = write_access_recording(&db, &app, actor.id, &req).await?;
 
     // Into the ORG's append-only log, not just our own tracing. This is the one path
     // where Oxy staff reach into a tenant and change who may see the tenant's data —
@@ -90,6 +113,10 @@ pub async fn set_app_access(
                 "app",
                 app_id.to_string(),
                 format!("{} ({})", app.name, app.slug),
+            )
+            .change(
+                serde_json::to_value(&change.before).unwrap_or_default(),
+                serde_json::to_value(&change.after).unwrap_or_default(),
             ),
     )
     .await;

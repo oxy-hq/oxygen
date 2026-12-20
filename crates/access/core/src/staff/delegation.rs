@@ -20,11 +20,13 @@
 //! (`may_delegate`), map the answer to a response ([`refuse`]).
 
 use axum::http::StatusCode;
+use chrono::{DateTime, Utc};
 use oxy_authz::Principal;
 use oxy_authz::{DelegationDenial, PrincipalFacts};
 use sea_orm::DatabaseConnection;
 
 use crate::globals;
+use crate::staff::grant_expiry;
 
 /// The actor's platform standing, shaped for a delegation decision.
 ///
@@ -60,6 +62,36 @@ pub async fn actor_facts(
     })
 }
 
+/// When the actor's own grant ends, for the time half of the delegation bound
+/// (`oxy_authz::may_delegate_until`). `None` when it has no end, and for the Global
+/// Owner and a configured service, who hold no grant row.
+///
+/// Read from the table, not the cache: the cache holds a grant, not its end. Called
+/// beside [`actor_facts`], before a write opens its transaction, for the same reason:
+/// it borrows a pool connection.
+///
+/// **500 on an unreadable row**, as [`actor_facts`]: an end date that could not be read
+/// must not pass as "never ends".
+pub async fn actor_grant_end(
+    db: &DatabaseConnection,
+    actor: &impl Principal,
+) -> Result<Option<DateTime<Utc>>, StatusCode> {
+    let caller = crate::Caller::from_user(actor);
+    if globals::is_global_owner(&caller) || caller.service_standing().is_some() {
+        return Ok(None);
+    }
+    grant_expiry::expiry_of_email(db, caller.standing_email())
+        .await
+        .map_err(|e| {
+            tracing::error!(
+                target: "authz",
+                error = %e,
+                "the actor's grant end is unreadable on a grant-table decision, refusing"
+            );
+            StatusCode::INTERNAL_SERVER_ERROR
+        })
+}
+
 /// A refusal on this console: a status, and — when the delegation bound is what stopped
 /// the request — which bound it was.
 ///
@@ -75,6 +107,20 @@ pub async fn actor_facts(
 pub struct Refusal {
     status: StatusCode,
     denial: Option<DelegationDenial>,
+    /// A refusal that is not a delegation bound but has a stable id of its own, and a
+    /// sentence: a request the console can fix (an end date in the past).
+    coded: Option<(&'static str, &'static str)>,
+}
+
+impl Refusal {
+    /// A refusal with a stable `code` and the `message` an operator reads.
+    pub fn coded(status: StatusCode, code: &'static str, message: &'static str) -> Self {
+        Self {
+            status,
+            denial: None,
+            coded: Some((code, message)),
+        }
+    }
 }
 
 impl From<StatusCode> for Refusal {
@@ -82,6 +128,7 @@ impl From<StatusCode> for Refusal {
         Self {
             status,
             denial: None,
+            coded: None,
         }
     }
 }
@@ -103,6 +150,9 @@ fn denial_message(denial: DelegationDenial) -> &'static str {
         DelegationDenial::ScopeNotContained => {
             "You can only grant access to organizations your own grant reaches."
         }
+        DelegationDenial::ExpiryNotContained => {
+            "Your own grant has an end date, so a grant you write must end on or before it."
+        }
     }
 }
 
@@ -119,7 +169,14 @@ impl axum::response::IntoResponse for Refusal {
                 })),
             )
                 .into_response(),
-            None => self.status.into_response(),
+            None => match self.coded {
+                Some((code, message)) => (
+                    self.status,
+                    axum::Json(serde_json::json!({ "message": message, "code": code })),
+                )
+                    .into_response(),
+                None => self.status.into_response(),
+            },
         }
     }
 }
@@ -158,6 +215,7 @@ pub fn refuse(verdict: Result<(), DelegationDenial>, actor_email: &str) -> Resul
             Err(Refusal {
                 status: StatusCode::FORBIDDEN,
                 denial: Some(denial),
+                coded: None,
             })
         }
     }

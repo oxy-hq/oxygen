@@ -8,9 +8,10 @@ use axum::http::StatusCode;
 use chrono::Utc;
 use entity::org_invitations::InviteStatus;
 use entity::{app_admins, org_invitations, org_members, organizations, users, workspace_members};
+use oxy_access::staff::grant_expiry;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
-use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, QueryOrder};
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 use uuid::Uuid;
 
 use super::dto::{AdminUserDetail, UserInvitation, UserOrgMembership, UserWorkspaceMembership};
@@ -52,11 +53,18 @@ pub(super) async fn load_user_detail(
     // label falls back to the (non-unique) `name`, which would let a user be reported
     // as staff by being named after one.
     let address = user.email.as_deref().unwrap_or_default();
-    let is_app_admin = app_admins::Entity::find()
+    // An ended grant holds no standing, so it is not reported as staff here either.
+    let grant = app_admins::Entity::find()
         .filter(app_admins::Column::Email.eq(address.to_ascii_lowercase()))
-        .count(db)
-        .await?
-        > 0;
+        .one(db)
+        .await?;
+    let is_app_admin = match grant {
+        Some(row) => !grant_expiry::is_expired(
+            grant_expiry::expiry_of(db, row.id).await?,
+            chrono::Utc::now(),
+        ),
+        None => false,
+    };
     let org_memberships = load_user_org_memberships(db, user.id, reach).await?;
     let workspace_memberships = load_user_workspace_memberships(db, user.id, reach).await?;
     let invitations = load_user_invitations(db, address, reach).await?;

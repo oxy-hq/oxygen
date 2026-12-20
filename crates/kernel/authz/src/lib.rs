@@ -49,6 +49,9 @@ use uuid::Uuid;
 
 mod app_access;
 mod app_check;
+pub mod catalog;
+mod delegation;
+pub mod explain;
 pub mod factory;
 pub mod kiosk_device;
 pub mod port;
@@ -57,6 +60,9 @@ mod sandbox_agent;
 mod token;
 pub mod token_source;
 pub use app_access::{AppActionGrant, AppReach};
+pub use catalog::TargetKind;
+pub use delegation::{DelegationDenial, may_delegate, may_delegate_until};
+pub use explain::{Explanation, FactGroup, explain};
 pub use kiosk_device::KioskDeviceReach;
 pub use port::*;
 pub use principal::*;
@@ -1119,82 +1125,6 @@ impl PlatformStanding {
     pub fn grants(&self, cap: Cap, org_id: Uuid) -> bool {
         self.holds(cap) && self.scope.covers(org_id)
     }
-}
-
-/// Why a delegation was refused. Carried out to the API so the console can say which
-/// bound was hit — "you cannot issue a grant wider than your own" is actionable,
-/// "forbidden" sends the operator to ask someone why.
-#[derive(Copy, Clone, Debug, PartialEq, Eq)]
-pub enum DelegationDenial {
-    /// No platform standing at all — not staff.
-    NotStaff,
-    /// Staff, but this standing does not include [`Cap::ManagePlatformGrants`].
-    NoCapability,
-    /// The target's role is at or above the actor's own. **This is the arm that refuses
-    /// self-edits**, and it does so structurally rather than by comparing identities:
-    /// your own row necessarily carries your own role, which is never strictly below it.
-    RoleNotBelow,
-    /// The target reaches an org the actor's own grant does not.
-    ScopeNotContained,
-}
-
-impl DelegationDenial {
-    /// A stable id for the wire, and the string the console maps to its copy.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            DelegationDenial::NotStaff => "not_staff",
-            DelegationDenial::NoCapability => "no_capability",
-            DelegationDenial::RoleNotBelow => "role_not_below",
-            DelegationDenial::ScopeNotContained => "scope_not_contained",
-        }
-    }
-}
-
-/// **May this principal write a grant of `(target_role × target_scope)`?**
-///
-/// The delegation bound, and the reason [`Cap::ManagePlatformGrants`] is safe to hand to
-/// a Global Admin at all. One rule, stated once:
-///
-/// > A writable grant must be **strictly weaker** than the writer's own — lower role,
-/// > and a scope the writer's own scope wholly contains.
-///
-/// Three properties fall out of that single sentence rather than needing their own
-/// checks, which is why it is written as one:
-///
-/// * **No self-edit.** Your row carries your role, and a role is not strictly below
-///   itself. You cannot re-scope or re-role yourself, so the ceiling holds.
-/// * **No peer minting.** A Global Admin cannot create or delete another Global Admin.
-///   Who is staff *at the top tier* stays the Global Owner's decision, and a Global
-///   Admin cannot manufacture a colleague — or a sockpuppet — to act through.
-/// * **No lateral widening.** An operator bounded to Acme can issue App Operators over
-///   Acme and nothing else, so a bounded grant cannot launder itself into an unbounded
-///   one via a second account.
-///
-/// Applies identically to create, re-role, re-scope and revoke. **Revoke reads the row
-/// being deleted, not the caller's intent** — otherwise a Global Admin deletes a peer's
-/// grant, which is both a privilege play and a denial of service on an equal.
-///
-/// The Global Owner short-circuits: root holds no row, so there is no rank to compare,
-/// and a rank lookup for them would find nothing and refuse.
-pub fn may_delegate(
-    actor: &PrincipalFacts,
-    target_role: PlatformRole,
-    target_scope: &Scope,
-) -> Result<(), DelegationDenial> {
-    if actor.is_global_owner {
-        return Ok(());
-    }
-    let standing = actor.platform.as_ref().ok_or(DelegationDenial::NotStaff)?;
-    if !standing.holds(Cap::ManagePlatformGrants) {
-        return Err(DelegationDenial::NoCapability);
-    }
-    if target_role.rank() >= standing.role.rank() {
-        return Err(DelegationDenial::RoleNotBelow);
-    }
-    if !standing.scope.contains(target_scope) {
-        return Err(DelegationDenial::ScopeNotContained);
-    }
-    Ok(())
 }
 
 impl PrincipalFacts {

@@ -13,6 +13,7 @@
 mod fixture;
 
 mod directories;
+mod user_access;
 mod user_add_to_org;
 mod user_detail;
 mod user_directory;

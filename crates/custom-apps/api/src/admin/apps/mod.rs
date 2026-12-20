@@ -172,12 +172,13 @@ fn core_routes() -> Router<CustomAppsState> {
         // `/organizations/{id}/apps/{id}/access` — the org route needs an
         // assume-role session, which `block_admin_while_acting` makes mutually
         // exclusive with standing in this console. Same service, different gate.
-        // These three list people, so a publish token's read grant excludes them
+        // These four list people, so a publish token's read grant excludes them
         // (`app_publish_token_scope::is_allowed`).
         .route(
             "/{id}/access",
             get(access::get_app_access).put(access::set_app_access),
         )
+        .route("/{id}/audience", get(access::get_app_audience))
         .route("/{id}/teams", get(access::list_app_org_teams))
         // Customer-owned hostnames the app's production is also served at: add
         // one, prove it by DNS, remove it. Postgres plus one DNS-over-HTTPS read

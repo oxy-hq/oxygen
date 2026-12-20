@@ -177,3 +177,49 @@ fn manage_platform_grants_is_an_admin_capability_only() {
         "a non-staff principal must not reach the grant console"
     );
 }
+
+// The time bound. As above: each arm of `may_delegate_until` has an assertion that
+// reddens when it is deleted.
+
+#[test]
+fn a_grant_that_ends_writes_only_grants_that_end_no_later() {
+    use chrono::{Duration, Utc};
+    let admin = admin_over(Scope::All);
+    let mine = Utc::now() + Duration::days(7);
+
+    // No end of its own: any end, or none, is admissible.
+    assert_eq!(may_delegate_until(&admin, None, None), Ok(()));
+    assert_eq!(may_delegate_until(&admin, None, Some(mine)), Ok(()));
+
+    // An end of its own: the target must end, and no later.
+    assert_eq!(
+        may_delegate_until(&admin, Some(mine), None),
+        Err(DelegationDenial::ExpiryNotContained),
+        "a grant that ends issued one that never does"
+    );
+    assert_eq!(
+        may_delegate_until(&admin, Some(mine), Some(mine + Duration::seconds(1))),
+        Err(DelegationDenial::ExpiryNotContained)
+    );
+    assert_eq!(may_delegate_until(&admin, Some(mine), Some(mine)), Ok(()));
+    assert_eq!(
+        may_delegate_until(&admin, Some(mine), Some(mine - Duration::days(1))),
+        Ok(())
+    );
+    assert_eq!(
+        DelegationDenial::ExpiryNotContained.as_str(),
+        "expiry_not_contained"
+    );
+}
+
+#[test]
+fn the_owner_has_no_end_to_be_held_to() {
+    use chrono::{Duration, Utc};
+    let go = PrincipalFacts {
+        is_global_owner: true,
+        ..facts()
+    };
+    // Root holds no row. A stray dated row under an owner's address must not bound root.
+    let stray = Utc::now() + Duration::hours(1);
+    assert_eq!(may_delegate_until(&go, Some(stray), None), Ok(()));
+}

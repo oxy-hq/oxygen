@@ -46,15 +46,29 @@ export interface AppAdmin {
    * disable a control rather than offer one that 403s.
    */
   can_manage: boolean;
+  /**
+   * When the grant lapses (RFC 3339), or null when it never does. Absent from an older
+   * server, which means the same as null.
+   */
+  expires_at?: string | null;
+  /** The server has already stopped honouring it; the row stays for the record. */
+  expired?: boolean;
+  /** Last sign-in of the person this grant belongs to. Null: never signed in. */
+  last_login_at?: string | null;
+  /** Last console action recorded against them. Null: none. */
+  last_action_at?: string | null;
 }
 
-export type PlatformRoleId = "global_admin" | "app_operator";
+/** The ids are a wire contract; the labels and what each holds come from the access catalog. */
+export type PlatformRoleId = "global_admin" | "app_operator" | "app_checker";
 
 export interface CreateAppAdminInput {
   email: string;
   role: PlatformRoleId;
   /** Omit for an unbounded grant; a list bounds it to exactly those orgs. */
   scope_org_ids?: string[];
+  /** RFC 3339. `null` clears an expiry; omitted leaves it as it is. A past time is a 400. */
+  expires_at?: string | null;
 }
 
 /**

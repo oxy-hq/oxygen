@@ -14,8 +14,8 @@ use entity::prelude::*;
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_platform::db::establish_connection;
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, QueryOrder,
-    TransactionTrait,
+    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
+    QueryOrder, TransactionTrait,
 };
 use uuid::Uuid;
 
@@ -542,9 +542,57 @@ pub async fn list_my_invitations(
     Ok(Json(responses))
 }
 
+/// Create the membership, mark the invitation accepted and audit the join, in
+/// one transaction.
+async fn join_org(
+    db: &DatabaseConnection,
+    actor: &audit::RequestActor,
+    invitation: &org_invitations::Model,
+) -> Result<(), StatusCode> {
+    let txn = db.begin().await.map_err(|e| {
+        tracing::error!("Failed to begin transaction: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+
+    let now = Utc::now().fixed_offset();
+    let member = org_members::ActiveModel {
+        id: ActiveValue::Set(Uuid::new_v4()),
+        org_id: ActiveValue::Set(invitation.org_id),
+        user_id: ActiveValue::Set(actor.user.id),
+        role: ActiveValue::Set(invitation.role.clone()),
+        created_at: ActiveValue::Set(now),
+        updated_at: ActiveValue::Set(now),
+    };
+    member.insert(&txn).await.map_err(|e| {
+        tracing::error!("Failed to create membership: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+
+    let mut inv_active: org_invitations::ActiveModel = invitation.clone().into();
+    inv_active.status = ActiveValue::Set(InviteStatus::Accepted);
+    inv_active.update(&txn).await.map_err(|e| {
+        tracing::error!("Failed to update invitation status: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+
+    // Joining is as auditable as leaving: the row commits with the membership.
+    audit::record_in_txn(&txn, super::member_audit::member_added(actor, invitation))
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to audit org.member.added: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+
+    txn.commit().await.map_err(|e| {
+        tracing::error!("Failed to commit transaction: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
+    Ok(())
+}
+
 /// POST /invitations/:token/accept
 pub async fn accept_invitation(
-    AuthenticatedUserExtractor(user): AuthenticatedUserExtractor,
+    actor: audit::RequestActor,
     axum::Extension(caches): crate::Caches,
     Path(token): Path<String>,
 ) -> Result<Json<OrgResponse>, StatusCode> {
@@ -563,6 +611,7 @@ pub async fn accept_invitation(
         })?
         .ok_or(StatusCode::NOT_FOUND)?;
 
+    let user = &actor.user;
     // An invitation into an org the request's API token does not reach is not
     // there: a token an org has blocked does not act in that org, joining it
     // included.
@@ -601,37 +650,7 @@ pub async fn accept_invitation(
         return Err(StatusCode::CONFLICT);
     }
 
-    // Create membership and mark invitation as accepted atomically.
-    let txn = db.begin().await.map_err(|e| {
-        tracing::error!("Failed to begin transaction: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-
-    let now = Utc::now().fixed_offset();
-    let member = org_members::ActiveModel {
-        id: ActiveValue::Set(Uuid::new_v4()),
-        org_id: ActiveValue::Set(invitation.org_id),
-        user_id: ActiveValue::Set(user.id),
-        role: ActiveValue::Set(invitation.role.clone()),
-        created_at: ActiveValue::Set(now),
-        updated_at: ActiveValue::Set(now),
-    };
-    member.insert(&txn).await.map_err(|e| {
-        tracing::error!("Failed to create membership: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-
-    let mut inv_active: org_invitations::ActiveModel = invitation.clone().into();
-    inv_active.status = ActiveValue::Set(InviteStatus::Accepted);
-    inv_active.update(&txn).await.map_err(|e| {
-        tracing::error!("Failed to update invitation status: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
-
-    txn.commit().await.map_err(|e| {
-        tracing::error!("Failed to commit transaction: {e}");
-        StatusCode::INTERNAL_SERVER_ERROR
-    })?;
+    join_org(&db, &actor, &invitation).await?;
     // A role that can make the caller an app admin changed: drop the no-role memo.
     caches.access_changed();
 

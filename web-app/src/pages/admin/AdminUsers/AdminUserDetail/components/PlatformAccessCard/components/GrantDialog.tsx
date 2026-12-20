@@ -16,45 +16,50 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/shadcn/select";
-import { ROLE_LABELS } from "@/hooks/api/access/useAppAdmins";
+import { useRoleCopy } from "@/hooks/api/access/useAccessCatalog";
 import type { DelegationBound } from "@/hooks/api/access/useDelegationBound";
+import { ExpiryField } from "@/pages/admin/AdminAppAdmins/components/ExpiryField";
 import type { AppAdmin, PlatformRoleId } from "@/types/access";
 import { GrantDialogOrgScope } from "./GrantDialogOrgScope";
 import { type GrantDialogState, useGrantDialog } from "./useGrantDialog";
 
-const ROLE_BLURB: Record<PlatformRoleId, string> = {
-  global_admin: "Reaches the whole admin console — including deleting organizations.",
-  app_operator: "Ships and develops custom apps. No org deletion, members or settings."
-};
-
-const RoleField = ({ state, bound }: { state: GrantDialogState; bound: DelegationBound }) => (
-  <div>
-    <Label htmlFor='platform-grant-role' className='text-xs'>
-      Role
-    </Label>
-    <Select value={state.role} onValueChange={(v) => state.setRole(v as PlatformRoleId)}>
-      <SelectTrigger
-        id='platform-grant-role'
-        className='mt-1'
-        data-testid='admin-user-platform-role-select'
+const RoleField = ({ state, bound }: { state: GrantDialogState; bound: DelegationBound }) => {
+  const { label, summary } = useRoleCopy();
+  return (
+    <div>
+      <Label htmlFor='platform-grant-role' className='text-xs'>
+        Role
+      </Label>
+      <Select value={state.role} onValueChange={(v) => state.setRole(v as PlatformRoleId)}>
+        <SelectTrigger
+          id='platform-grant-role'
+          className='mt-1'
+          data-testid='admin-user-platform-role-select'
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {bound.issuableRoles.map((r) => (
+            <SelectItem key={r} value={r}>
+              {label(r)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <p
+        className='mt-1 text-muted-foreground text-xs'
+        data-testid='admin-user-platform-role-summary'
       >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {bound.issuableRoles.map((r) => (
-          <SelectItem key={r} value={r}>
-            {ROLE_LABELS[r]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-    <p className='mt-1 text-muted-foreground text-xs'>{ROLE_BLURB[state.role]}</p>
-  </div>
-);
+        {summary(state.role)}
+      </p>
+    </div>
+  );
+};
 
 /** Replacing is the destructive case and the one an operator can walk into
  *  without noticing — say what is there now, before the click. */
 const ReplacingNote = ({ existing }: { existing: AppAdmin | undefined }) => {
+  const { label } = useRoleCopy();
   if (!existing) return null;
   const orgCount = existing.scope_org_ids.length;
   return (
@@ -62,8 +67,7 @@ const ReplacingNote = ({ existing }: { existing: AppAdmin | undefined }) => {
       className=' border border-border bg-muted/40 p-2 text-xs'
       data-testid='admin-user-platform-replacing'
     >
-      Currently <span className='font-medium'>{ROLE_LABELS[existing.role] ?? existing.role}</span>{" "}
-      over{" "}
+      Currently <span className='font-medium'>{label(existing.role)}</span> over{" "}
       {existing.scope_all
         ? "all organizations"
         : `${orgCount} organization${orgCount === 1 ? "" : "s"}`}
@@ -130,6 +134,12 @@ export function GrantDialog({
           <RoleField state={state} bound={bound} />
           <ReplacingNote existing={existing} />
           <GrantDialogOrgScope state={state} bound={bound} />
+          <ExpiryField
+            idPrefix='platform-grant'
+            choice={state.expiry}
+            onChange={state.setExpiry}
+            disabled={create.isPending}
+          />
         </div>
 
         <DialogFooter>
@@ -138,7 +148,7 @@ export function GrantDialog({
           </Button>
           <Button
             onClick={state.submit}
-            disabled={create.isPending || bound.issuableRoles.length === 0}
+            disabled={create.isPending || bound.issuableRoles.length === 0 || state.expiryInvalid}
             data-testid='admin-user-platform-grant-submit'
           >
             <SubmitLabel pending={create.isPending} replacing={!!existing} />

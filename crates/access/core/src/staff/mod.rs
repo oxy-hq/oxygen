@@ -11,6 +11,7 @@
 //! - [`org_filter`]: the registry listings' older, lenient org filter.
 //! - [`delegation`]: may the caller write this grant? The transport half of
 //!   `oxy_authz::may_delegate`.
+//! - [`grant_expiry`]: a grant's end date, read and written beside the row.
 //! - [`stored_grant`]: a grant as stored, and the delegation bound over it.
 //!
 //! Down from `oxy-app`'s `server::api::admin` in the admin split's PR 3, so the
@@ -18,6 +19,7 @@
 
 pub mod admin_scope;
 pub mod delegation;
+pub mod grant_expiry;
 pub mod org_filter;
 pub mod scope;
 pub mod stored_grant;

@@ -11,6 +11,7 @@
 //! database cloned from the per-run template (`common::test_db`), so these run
 //! in nextest's `db-per-test` group, not `serial-db`.
 
+mod access_changed_listener;
 mod account_discovery;
 mod agent_token;
 mod agent_token_rules;

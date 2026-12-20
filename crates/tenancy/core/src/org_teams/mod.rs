@@ -9,10 +9,16 @@
 //!
 //! - [`service`] — read/write access, list teams. Nothing here decides access:
 //!   callers gate first, then call.
+//! - [`audience`] — who can open one app, and through what, per person.
 //! - [`audit`] — what the append-only row every write leaves in the org's log
 //!   records (its name, org and target); the surfaces write it.
+//! - [`change`] — an access write's before and after, read in its transaction,
+//!   for the audit row.
 //! - [`dto`] — the wire types, notably the `kind: "user" | "team"` grant union.
 
+pub mod audience;
 pub mod audit;
+pub mod change;
 pub mod dto;
+mod grant_rows;
 pub mod service;

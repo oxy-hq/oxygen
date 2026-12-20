@@ -2,6 +2,12 @@ import { useMemo, useState } from "react";
 import { useCreateAppAdmin } from "@/hooks/api/access/useAppAdmins";
 import type { DelegationBound } from "@/hooks/api/access/useDelegationBound";
 import { useDrainedAdminOrgs } from "@/hooks/api/adminTenants";
+import {
+  choiceFromExpiry,
+  type ExpiryChoice,
+  expiryError,
+  resolveExpiry
+} from "@/pages/admin/AdminAppAdmins/grantTiming";
 import type { AppAdmin, PlatformRoleId } from "@/types/access";
 
 /** The grant dialog's state, the orgs its scope picker may offer, and its one write. */
@@ -22,6 +28,7 @@ export const useGrantDialog = ({
   );
   const [bounded, setBounded] = useState(existing ? !existing.scope_all : false);
   const [orgIds, setOrgIds] = useState<string[]>(existing?.scope_org_ids ?? []);
+  const [expiry, setExpiry] = useState<ExpiryChoice>(() => choiceFromExpiry(existing?.expires_at));
 
   // Only once the operator chooses to bound the grant — most are unbounded, and opening
   // this dialog should not pull the org directory. Drained: a picker capped at 50
@@ -41,11 +48,19 @@ export const useGrantDialog = ({
     [allOrgs, bound.scopeAll, bound.scopeOrgIds]
   );
 
-  const submit = () =>
+  const expiryInvalid = expiryError(expiry, new Date()) !== null;
+  const submit = () => {
+    if (expiryInvalid) return;
     create.mutate(
-      { email: userEmail, role, ...(bounded ? { scope_org_ids: orgIds } : {}) },
+      {
+        email: userEmail,
+        role,
+        expires_at: resolveExpiry(expiry, new Date()),
+        ...(bounded ? { scope_org_ids: orgIds } : {})
+      },
       { onSuccess: onClose }
     );
+  };
 
   const toggleOrg = (id: string) =>
     setOrgIds((prev) => (prev.includes(id) ? prev.filter((o) => o !== id) : [...prev, id]));
@@ -57,6 +72,9 @@ export const useGrantDialog = ({
     bounded,
     setBounded,
     orgIds,
+    expiry,
+    setExpiry,
+    expiryInvalid,
     toggleOrg,
     orgs,
     orgsLoading: isLoading || isDraining,

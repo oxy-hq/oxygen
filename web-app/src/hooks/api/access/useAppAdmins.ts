@@ -2,18 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { toast } from "sonner";
 import { AppAdminsService } from "@/services/api/access";
-import type { CreateAppAdminInput, PlatformRoleId } from "@/types/access";
+import type { CreateAppAdminInput } from "@/types/access";
 import queryKeys from "../queryKey";
-
-/**
- * Display names for the platform roles. The ids are a wire contract shared with
- * `oxy_authz::PlatformRole::as_str` and persisted in the grant table; these labels are
- * only what a human reads.
- */
-export const ROLE_LABELS: Record<PlatformRoleId, string> = {
-  global_admin: "Global Admin",
-  app_operator: "App Operator"
-};
+import { roleLabelFromCache } from "./useAccessCatalog";
 
 /**
  * @param enabled Pass `false` where the caller may not hold `manage_platform_grants` —
@@ -40,7 +31,9 @@ export const useCreateAppAdmin = () => {
       const reach = grant.scope_all
         ? "all organizations"
         : `${grant.scope_org_ids.length} organization${grant.scope_org_ids.length === 1 ? "" : "s"}`;
-      toast.success(`${ROLE_LABELS[grant.role] ?? grant.role} saved — ${reach}`);
+      // The id is what the wire carries; the catalog's label is for the pages, which
+      // are mounted when a person is looking at a grant.
+      toast.success(`${roleLabelFromCache(qc, grant.role)} saved — ${reach}`);
     },
     onError: (err) => {
       const message = isAxiosError(err)

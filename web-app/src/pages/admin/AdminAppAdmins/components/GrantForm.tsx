@@ -8,26 +8,18 @@ import {
   SelectTrigger,
   SelectValue
 } from "@/components/ui/shadcn/select";
-import { ROLE_LABELS } from "@/hooks/api/access/useAppAdmins";
+import { useRoleCopy } from "@/hooks/api/access/useAccessCatalog";
 import type { DelegationBound } from "@/hooks/api/access/useDelegationBound";
 import { AdminInfo } from "@/pages/admin/components/AdminInfo";
 import type { AppAdmin, PlatformRoleId } from "@/types/access";
+import { ExpiryField } from "./ExpiryField";
 import { GrantFormFooter } from "./GrantFormFooter";
 import { GrantOrgScope } from "./GrantOrgScope";
 import { type GrantFormState, useGrantForm } from "./useGrantForm";
 
-/**
- * What each role buys, in the operator's words. Kept short on purpose — the
- * authoritative expansion is `PlatformRole::caps()` in `oxy-authz`, and the granted
- * row's real capability list is rendered from the server's response, not from here.
- */
-const ROLE_BLURB: Record<PlatformRoleId, string> = {
-  app_operator: "Ships and develops custom apps. No orgs, members, or infrastructure.",
-  global_admin: "The whole admin console except this page."
-};
-
 /** "Saving replaces it": what the typed email already holds, said before the write. */
 const ReplaceWarning = ({ replacing }: { replacing: AppAdmin | undefined }) => {
+  const { label } = useRoleCopy();
   if (!replacing) return null;
   const orgCount = replacing.scope_org_ids.length;
   return (
@@ -36,7 +28,7 @@ const ReplaceWarning = ({ replacing }: { replacing: AppAdmin | undefined }) => {
       data-testid='admin-app-admins-replace-warning'
     >
       <span className='font-medium'>{replacing.email}</span> already holds{" "}
-      <span className='font-medium'>{ROLE_LABELS[replacing.role] ?? replacing.role}</span> over{" "}
+      <span className='font-medium'>{label(replacing.role)}</span> over{" "}
       {replacing.scope_all
         ? "all organizations"
         : `${orgCount} organization${orgCount === 1 ? "" : "s"}`}
@@ -45,42 +37,54 @@ const ReplaceWarning = ({ replacing }: { replacing: AppAdmin | undefined }) => {
   );
 };
 
-const RoleSelect = ({ form, bound }: { form: GrantFormState; bound: DelegationBound }) => (
-  <div className='sm:w-56'>
-    <div className='flex items-center gap-1'>
-      <Label htmlFor='grant-role' className='text-xs'>
-        Role
-      </Label>
-      {/* Why Global Admin may be missing from the list: an explanation, so it
+const RoleSelect = ({ form, bound }: { form: GrantFormState; bound: DelegationBound }) => {
+  const { label } = useRoleCopy();
+  return (
+    <div className='sm:w-56'>
+      <div className='flex items-center gap-1'>
+        <Label htmlFor='grant-role' className='text-xs'>
+          Role
+        </Label>
+        {/* Why Global Admin may be missing from the list: an explanation, so it
           sits behind the ⓘ. What the chosen role grants is a consequence of
           pressing Grant, so it stays on the form, under the select. Owners can
           issue every role, so they get no ⓘ at all. */}
-      {!bound.issuableRoles.includes("global_admin") ? (
-        <AdminInfo data-testid='admin-app-admins-role-note'>
-          Only a Global Owner can grant Global Admin.
-        </AdminInfo>
-      ) : null}
-    </div>
-    <Select value={form.role} onValueChange={(v) => form.setRole(v as PlatformRoleId)}>
-      <SelectTrigger id='grant-role' className='mt-1' data-testid='admin-app-admins-role-select'>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {/* Only what this operator may issue. A Global Admin offered "Global
+        {!bound.issuableRoles.includes("global_admin") ? (
+          <AdminInfo data-testid='admin-app-admins-role-note'>
+            Only a Global Owner can grant Global Admin.
+          </AdminInfo>
+        ) : null}
+      </div>
+      <Select value={form.role} onValueChange={(v) => form.setRole(v as PlatformRoleId)}>
+        <SelectTrigger id='grant-role' className='mt-1' data-testid='admin-app-admins-role-select'>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {/* Only what this operator may issue. A Global Admin offered "Global
             Admin" here would be offered a 403 — the delegation bound admits a
             grant strictly weaker than their own, never an equal one. Rendering
             the option disabled was the alternative; a role you can never pick,
             on a form whose whole job is picking one, is worse than its absence
             once the note below says why. */}
-        {bound.issuableRoles.map((r) => (
-          <SelectItem key={r} value={r}>
-            {ROLE_LABELS[r]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  </div>
-);
+          {bound.issuableRoles.map((r) => (
+            <SelectItem key={r} value={r}>
+              {label(r)}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+};
+
+const RoleBlurb = ({ role }: { role: PlatformRoleId }) => {
+  const { summary } = useRoleCopy();
+  return (
+    <p className='text-muted-foreground text-xs' data-testid='admin-app-admins-role-blurb'>
+      {summary(role)}
+    </p>
+  );
+};
 
 const EmailField = ({ form }: { form: GrantFormState }) => (
   <div className='flex-1'>
@@ -146,13 +150,17 @@ export function GrantForm({
             <RoleSelect form={form} bound={bound} />
           </div>
 
-          <p className='text-muted-foreground text-xs' data-testid='admin-app-admins-role-blurb'>
-            {ROLE_BLURB[form.role]}
-          </p>
+          <RoleBlurb role={form.role} />
 
           <ReplaceWarning replacing={form.replacing} />
 
           <GrantOrgScope form={form} bound={bound} />
+
+          <ExpiryField
+            choice={form.expiry}
+            onChange={form.setExpiry}
+            disabled={form.create.isPending}
+          />
 
           <GrantFormFooter form={form} editing={!!editing} onCancel={onCancel} />
         </form>

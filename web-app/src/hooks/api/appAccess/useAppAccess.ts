@@ -3,6 +3,7 @@ import { AppAccessService, TeamService } from "@/services/api/appAccess";
 import { OrganizationService } from "@/services/api/organizations";
 import type { AppAccess, GrantablePerson, SetAppAccessRequest, Team } from "@/types/appAccess";
 import queryKeys from "../queryKey";
+import { APP_AUDIENCE_KEY } from "./useAppAudience";
 
 /**
  * Which surface is asking.
@@ -92,6 +93,8 @@ export const useSetAppAccess = (scope: AccessScope) => {
       queryClient.invalidateQueries({ queryKey: queryKeys.appAccess.orgAppsAll() });
       // Restricting an app changes which cards render on the launcher.
       queryClient.invalidateQueries({ queryKey: queryKeys.customApps.all() });
+      // Who can open it changed with the grants; the list under them is the saved copy.
+      queryClient.invalidateQueries({ queryKey: APP_AUDIENCE_KEY });
     }
   });
 };

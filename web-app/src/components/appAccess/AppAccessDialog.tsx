@@ -14,19 +14,24 @@ import {
 import { Separator } from "@/components/ui/shadcn/separator";
 import {
   type AccessScope,
+  hasAudience,
   useAppAccess,
+  useAppAudience,
   useGrantablePeople,
   useGrantableTeams,
   useSetAppAccess
 } from "@/hooks/api/appAccess";
 import { cn } from "@/libs/shadcn/utils";
 import type { AppVisibility, GranteeRef } from "@/types/appAccess";
+import { AudienceSection } from "./AudienceSection";
 import { GrantList } from "./GrantList";
 import { GrantPicker } from "./GrantPicker";
 import {
   addGrant,
   estimateReach,
   grantedKeys,
+  hasUnsavedChanges,
+  reachLine,
   removeGrant,
   setGrantRole,
   toGrantRows
@@ -67,6 +72,9 @@ function useAccessForm(open: boolean, scope: AccessScope, appId: string | null) 
   const { data: teams } = useGrantableTeams(scope, activeAppId);
   const { data: people, isError: peopleFailed } = useGrantablePeople(scope, activeAppId);
 
+  // The saved audience: not fetched for a door that has none (the partner console).
+  const audience = useAppAudience(scope, activeAppId);
+
   const [visibility, setVisibility] = useState<AppVisibility>("org");
   const [grants, setGrants] = useState<GranteeRef[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -105,10 +113,15 @@ function useAccessForm(open: boolean, scope: AccessScope, appId: string | null) 
   // grants) and wipe the app's real access list.
   const seeded = !!access && seededFor === access.app_id;
 
+  const dirty = seeded && hasUnsavedChanges(access, visibility, grants);
+
   return {
     access,
     isError,
     seeded,
+    audience,
+    showAudience: hasAudience(scope),
+    dirty,
     teams: teams ?? [],
     people: people ?? [],
     peopleFailed,
@@ -159,14 +172,21 @@ function GrantSection({ form }: { form: AccessForm }) {
     () => (restricted ? estimateReach(grants, teams) : null),
     [restricted, grants, teams]
   );
-  const showReach = restricted && reachCount !== null && grants.length > 0;
+  // The real saved headcount once the audience has loaded; the estimate only where the door
+  // has no audience (partner), and only for a restricted list.
+  const reach = reachLine({
+    total: form.audience.data?.total,
+    estimate: reachCount,
+    dirty: form.dirty
+  });
+  const showReach = reach !== null;
   return (
     <section className='flex flex-col gap-3'>
       <div className='flex items-baseline justify-between gap-3'>
         <h3 className={eyebrow}>{restricted ? "Access list" : "Roles"}</h3>
         {showReach && (
-          <p className={note}>
-            Reaches about {reachCount} {reachCount === 1 ? "person" : "people"}
+          <p className={note} data-testid='app-access-reach'>
+            {reach}
           </p>
         )}
       </div>
@@ -252,6 +272,16 @@ function AccessBody({ form }: { form: AccessForm }) {
         <>
           <Separator className='bg-border-subtle' />
           <GrantSection form={form} />
+        </>
+      )}
+      {form.showAudience && (
+        <>
+          <Separator className='bg-border-subtle' />
+          <AudienceSection
+            status={form.audience.status}
+            audience={form.audience.data}
+            dirty={form.dirty}
+          />
         </>
       )}
       {form.error && (

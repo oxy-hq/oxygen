@@ -16,6 +16,8 @@ use oxy_access::role_guards::OrgAdmin;
 use oxy_platform::db::establish_connection;
 use uuid::Uuid;
 
+use oxy_tenancy::org_teams::audience::{AudienceDto, read_audience};
+
 use super::audit;
 use super::dto::{AppAccessDto, AppAccessSummaryDto, SetAppAccessRequest};
 use super::handlers::enforce_team_manage;
@@ -49,6 +51,19 @@ pub async fn get_app_access(
     Ok(Json(service::read_access(&db, &app).await?))
 }
 
+/// `GET /orgs/{org_id}/apps/{app_id}/audience` — who can open the app, and
+/// through what. Gated as the grant list is: the people it names are the same.
+pub async fn get_app_audience(
+    OrgAdmin(ctx): OrgAdmin,
+    actor: oxy_surface_core::audit::RequestActor,
+    Path((_org_id, app_id)): Path<(Uuid, Uuid)>,
+) -> Result<Json<AudienceDto>, StatusCode> {
+    let db = establish_connection().await.map_err(service::db_err)?;
+    enforce_team_manage(&db, &crate::caller_of(&actor), ctx.org.id).await?;
+    let app = service::load_app_in_org(&db, ctx.org.id, app_id).await?;
+    Ok(Json(read_audience(&db, &app).await?))
+}
+
 /// `PUT /orgs/{org_id}/apps/{app_id}/access`
 pub async fn set_app_access(
     OrgAdmin(ctx): OrgAdmin,
@@ -61,20 +76,13 @@ pub async fn set_app_access(
     enforce_team_manage(&db, &crate::caller_of(&actor), ctx.org.id).await?;
     let app = service::load_app_in_org(&db, ctx.org.id, app_id).await?;
     let label = format!("{} ({})", app.name, app.slug);
-    let out = service::write_access(&db, &app, actor.id, &req, &*caches).await?;
+    let (out, change) = service::write_access(&db, &app, actor.id, &req, &*caches).await?;
 
     // Both other doors onto `write_access` record; this one is the door the
     // launcher's Access button opens, so it is the likeliest of the three — and it
     // is reachable by Oxy staff, whom `OrgAdmin` admits through a synthesized Owner
     // membership. `audit::record` reads that off the context and files the write
     // under the same `admin.` name the admin console uses.
-    audit::record(
-        &db,
-        &ctx,
-        &actor,
-        audit::APP_ACCESS_CHANGED,
-        ("app", app_id, label),
-    )
-    .await;
+    audit::record_app_access_change(&db, &ctx, &actor, ("app", app_id, label), &change).await;
     Ok(Json(out))
 }

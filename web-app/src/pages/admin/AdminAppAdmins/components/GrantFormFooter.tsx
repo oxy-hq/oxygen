@@ -67,7 +67,7 @@ export const GrantFormFooter = ({
         <Button
           type='submit'
           variant={replacing ? "destructive" : "default"}
-          disabled={create.isPending || trimmed.length === 0}
+          disabled={create.isPending || trimmed.length === 0 || form.expiryInvalid}
           data-testid='admin-app-admins-submit'
         >
           <SubmitLabel pending={create.isPending} replacing={!!replacing} />

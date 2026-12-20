@@ -22,6 +22,8 @@ mod common;
 // handler it drives (2026-11-16). No database; serialised on the probe's
 // process-global flag.
 mod meta_canary;
+// The role override writes' audit rows (access control plane, row 14).
+mod role_override_audit;
 // Rehomed from `oxy-app`'s `platform` group with the details builders it
 // drives (2026-11-16). No database.
 mod workspace_details_fields;

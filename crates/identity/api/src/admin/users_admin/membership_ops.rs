@@ -147,6 +147,8 @@ pub(super) async fn remove_membership(
         // DELETE. Treat as 404 for the caller.
         return Err(MemberError::NotFound);
     }
+    // Their team rows and app grants in this org end with the membership.
+    oxy_tenancy::removal::end_grants_on_removal(&tx, org_id, user_id).await?;
     let entry = AuditEntry::for_request(actor, "member.removed")
         .org(org_id)
         .target("user", user_id.to_string(), email)

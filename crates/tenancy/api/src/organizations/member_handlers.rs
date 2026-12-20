@@ -318,6 +318,14 @@ pub async fn remove_member(
         tracing::error!("Failed to remove member: {e}");
         StatusCode::INTERNAL_SERVER_ERROR
     })?;
+    // Their team rows and app grants in this org end with the membership, so
+    // inviting them back does not restore any of it.
+    oxy_tenancy::removal::end_grants_on_removal(&txn, ctx.org.id, target_user_id)
+        .await
+        .map_err(|e| {
+            tracing::error!("Failed to end the removed member's grants: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
 
     // Losing access is as auditable as gaining it — and the removal of an Owner or
     // Admin is precisely the event a compromised-account investigation starts from.

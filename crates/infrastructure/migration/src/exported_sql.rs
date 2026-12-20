@@ -16,3 +16,6 @@ pub use super::m20261019_000001_function_invocation_activity_index::ACTIVITY_PRE
 pub use super::m20261020_000001_drop_app_build_pointer_columns::BACKFILL_SQL as DROP_POINTER_COLUMNS_BACKFILL_SQL;
 pub use super::m20261020_000001_drop_app_build_pointer_columns::RESTORE_SQL as DROP_POINTER_COLUMNS_RESTORE_SQL;
 pub use super::m20261030_000001_function_invocation_failure_feed_index::FAILURE_PREDICATE as FUNCTION_INVOCATION_FAILURE_PREDICATE;
+pub use super::m20261220_000100_org_team_members_orphan_cleanup::BACKFILL_SQL as ORG_TEAM_ORPHAN_CLEANUP_SQL;
+pub use super::m20261220_000200_access_changed_notify::CHANNEL as ACCESS_CHANGED_CHANNEL;
+pub use super::m20261220_000200_access_changed_notify::TABLES as ACCESS_CHANGED_TABLES;

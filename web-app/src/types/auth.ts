@@ -116,6 +116,7 @@ export interface UserInfo {
 export type PlatformCapability =
   | "manage_members"
   | "manage_apps"
+  | "check_apps"
   | "develop_apps"
   | "view_audit"
   | "manage_billing"

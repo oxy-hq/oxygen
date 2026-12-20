@@ -183,6 +183,21 @@ describe("AuditTable", () => {
     });
   });
 
+  describe("a row that recorded a change", () => {
+    it("opens to what changed, even with no token, address or client", async () => {
+      const user = show([plainEvent({ before: { role: "member" }, after: { role: "admin" } })]);
+      await user.click(screen.getByTestId("admin-audit-toggle"));
+      expect(screen.getByTestId("admin-audit-detail-change")).toHaveTextContent(
+        "Changedrole: member to admin"
+      );
+    });
+
+    it("has nothing to open when both sides are null", () => {
+      show([plainEvent({ before: null, after: null })]);
+      expect(screen.queryByTestId("admin-audit-toggle")).not.toBeInTheDocument();
+    });
+  });
+
   it("names a row's org, and falls back to the start of its id when the name is gone", () => {
     show([
       plainEvent({ id: "named", org_name: "Poke House" }),

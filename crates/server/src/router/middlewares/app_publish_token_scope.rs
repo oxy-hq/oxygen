@@ -205,8 +205,8 @@ fn is_publish_route(path: &str) -> bool {
     }
 }
 
-/// `/customer-apps/{id}/access`, `/teams` and `/members`: who may open the app,
-/// and the owning org's teams and people. Staff reading an audience, not a
+/// `/customer-apps/{id}/access`, `/audience`, `/teams` and `/members`: who may
+/// open the app, and the owning org's teams and people. Staff reading an audience, not a
 /// build inspection — they were `/admin/apps` routes, outside every token's
 /// reach, until the admin handlers moved to one mount.
 fn is_people_route(path: &str) -> bool {
@@ -216,7 +216,7 @@ fn is_people_route(path: &str) -> bool {
     let mut segs = rest.split('/');
     matches!(
         (segs.next(), segs.next(), segs.next()),
-        (Some(id), Some("access" | "teams" | "members"), None) if !id.is_empty()
+        (Some(id), Some("access" | "audience" | "teams" | "members"), None) if !id.is_empty()
     )
 }
 
@@ -330,7 +330,7 @@ mod tests {
 
     #[test]
     fn refuses_the_routes_that_list_people() {
-        for tail in ["access", "teams", "members"] {
+        for tail in ["access", "audience", "teams", "members"] {
             let path = format!("/customer-apps/3f2504e0/{tail}");
             assert!(!is_allowed(&Method::GET, &path), "GET {path}");
             assert!(!is_allowed(&Method::HEAD, &path), "HEAD {path}");

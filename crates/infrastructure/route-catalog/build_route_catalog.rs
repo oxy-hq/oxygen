@@ -257,6 +257,20 @@ const SEEDS: &[Seed] = &[
     // the last route `crates/app/src/server/api` mounted, so that tree left
     // `SOURCE_DIRS` with it.
     seed("org", "/api/admin", "oxy_api_admin::routing", "router"),
+    // The access control plane, `oxy-api-admin`'s: the role catalog and Explain, two
+    // sections on `SurfaceSeams::admin`, inside `/api/admin`.
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_admin::access_catalog",
+        "router",
+    ),
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_admin::access_explain",
+        "router",
+    ),
     // Workspace previews (`oxy-api-previews`, `SurfaceSeams::previews`), mounted
     // beside the workspace tree, not in it (its own access middleware), so it is
     // not reached by the walk above.

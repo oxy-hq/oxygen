@@ -17,7 +17,8 @@ use entity::org_invitations::{self, InviteStatus};
 use entity::org_members::{self, OrgRole};
 use entity::prelude::{OrgMembers, Organizations, Users};
 use sea_orm::{
-    ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter, TransactionTrait,
+    ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter,
+    TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 use std::str::FromStr;
@@ -245,6 +246,39 @@ pub async fn update_member_role(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Delete the membership, end the person's grants in the org and audit it, in
+/// one transaction.
+async fn delete_member_audited(
+    db: &DatabaseConnection,
+    actor: &oxy_surface_core::audit::RequestActor,
+    partner_id: Uuid,
+    target: &org_members::Model,
+) -> Result<(), StatusCode> {
+    let (org_id, user_id) = (target.org_id, target.user_id);
+    // Same-transaction audit, matching the org-admin removal path: if the audit
+    // write fails, the removal rolls back rather than standing unaudited.
+    let txn = db.begin().await.map_err(internal("begin remove txn"))?;
+    OrgMembers::delete_by_id(target.id)
+        .exec(&txn)
+        .await
+        .map_err(internal("remove member"))?;
+    oxy_tenancy::removal::end_grants_on_removal(&txn, org_id, user_id)
+        .await
+        .map_err(internal("end removed member's grants"))?;
+    audit::record_in_txn(
+        &txn,
+        AuditEntry::for_request(actor, "partner.member.removed")
+            .acting_as(ActorType::PartnerAdmin)
+            .partner(partner_id)
+            .org(org_id)
+            .target("org_member", user_id.to_string(), String::new()),
+    )
+    .await
+    .map_err(internal("audit member removal"))?;
+    txn.commit().await.map_err(internal("commit remove txn"))?;
+    Ok(())
+}
+
 /// `DELETE .../members/{user_id}` — remove a member. Never removes an Owner
 /// (which also preserves the org's last-owner invariant).
 pub async fn remove_member(
@@ -267,23 +301,6 @@ pub async fn remove_member(
         return Err(StatusCode::FORBIDDEN);
     }
 
-    // Same-transaction audit, matching the org-admin removal path: if the audit
-    // write fails, the removal rolls back rather than standing unaudited.
-    let txn = db.begin().await.map_err(internal("begin remove txn"))?;
-    OrgMembers::delete_by_id(target.id)
-        .exec(&txn)
-        .await
-        .map_err(internal("remove member"))?;
-    audit::record_in_txn(
-        &txn,
-        AuditEntry::for_request(&actor, "partner.member.removed")
-            .acting_as(ActorType::PartnerAdmin)
-            .partner(scope.partner_id)
-            .org(org_id)
-            .target("org_member", user_id.to_string(), String::new()),
-    )
-    .await
-    .map_err(internal("audit member removal"))?;
-    txn.commit().await.map_err(internal("commit remove txn"))?;
+    delete_member_audited(&db, &actor, scope.partner_id, &target).await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -66,9 +66,7 @@ export function AuditRow({ event: e, onFilterToken }: Props) {
               onClick={() => setOpen((was) => !was)}
               aria-expanded={open}
               aria-controls={open ? detailId : undefined}
-              aria-label={
-                open ? "Hide the credential and client" : "Show the credential and client"
-              }
+              aria-label={open ? "Hide this row's details" : "Show this row's details"}
               data-testid='admin-audit-toggle'
             >
               <CaretRightIcon className={cn("size-3 transition-transform", open && "rotate-90")} />

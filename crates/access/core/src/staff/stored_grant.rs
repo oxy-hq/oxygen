@@ -90,6 +90,13 @@ pub async fn stored_grant_of<C: sea_orm::ConnectionTrait>(
     else {
         return Ok(None);
     };
+    // An ended grant holds no standing, so the bound has nothing to apply to.
+    if super::grant_expiry::is_expired(
+        super::grant_expiry::expiry_of(db, row.id).await?,
+        chrono::Utc::now(),
+    ) {
+        return Ok(None);
+    }
     let scope_org_ids = if row.scope_all {
         Vec::new()
     } else {

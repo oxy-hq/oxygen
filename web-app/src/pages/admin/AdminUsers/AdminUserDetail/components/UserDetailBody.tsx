@@ -2,6 +2,7 @@ import type { AdminUserDetail } from "@/services/api/adminTenants";
 import { AccessSection } from "./AccessSection";
 import { InvitationsSection } from "./InvitationsSection";
 import { OrgMembershipsSection } from "./OrgMembershipsSection";
+import { UserAccessSection } from "./UserAccess";
 import { UserDialogs } from "./UserDialogs";
 import { UserHeader } from "./UserHeader";
 import { UserStats } from "./UserStats";
@@ -26,6 +27,7 @@ export const UserDetailBody = ({
       <OrgMembershipsSection detail={detail} actions={actions} />
       <InvitationsSection detail={detail} actions={actions} />
       <WorkspaceMembershipsSection detail={detail} />
+      <UserAccessSection userId={detail.id} />
       <AccessSection detail={detail} actions={actions} />
       <UserDialogs detail={detail} actions={actions} />
     </div>

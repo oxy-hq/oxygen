@@ -10,8 +10,12 @@
 #[path = "../../../../tooling/test-utils/harness/mod.rs"]
 mod common;
 
+mod access_audit;
+mod access_fixture;
 mod admin_factory_access;
 mod admin_staff_scope_directories;
+mod app_audience_differential;
+mod member_removal;
 mod onboarding_write_guards;
 mod one_workspace_per_org;
 mod org_default_workspace;

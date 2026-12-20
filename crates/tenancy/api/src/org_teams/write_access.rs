@@ -19,6 +19,7 @@
 use axum::http::StatusCode;
 use entity::apps;
 use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
+use oxy_tenancy::org_teams::change::AccessChange;
 use oxy_tenancy::org_teams::dto::{AppAccessDto, SetAppAccessRequest};
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -26,15 +27,16 @@ use uuid::Uuid;
 /// [`oxy_tenancy::org_teams::service::write_access`], flushing the custom-app
 /// access cache and app-resolution cache once it commits. Without the flush, a
 /// revoke keeps working on this replica until the cache's TTL. Every door in
-/// this crate writes access through this wrapper.
+/// this crate writes access through this wrapper, and gets back what changed
+/// for its audit row.
 pub async fn write_access(
     db: &DatabaseConnection,
     app: &apps::Model,
     actor_id: Uuid,
     req: &SetAppAccessRequest,
     caches: &dyn AppCacheInvalidation,
-) -> Result<AppAccessDto, StatusCode> {
-    oxy_tenancy::org_teams::service::write_access(db, app, actor_id, req, &|| {
+) -> Result<(AppAccessDto, AccessChange), StatusCode> {
+    oxy_tenancy::org_teams::service::write_access_recording(db, app, actor_id, req, &|| {
         caches.access_changed();
         caches.app_changed(app.id);
     })

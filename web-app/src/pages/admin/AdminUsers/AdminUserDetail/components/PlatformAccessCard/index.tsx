@@ -11,17 +11,12 @@ import {
   AlertDialogTitle
 } from "@/components/ui/shadcn/alert-dialog";
 import { Button } from "@/components/ui/shadcn/button";
-import { ROLE_LABELS, useAppAdmins, useRemoveAppAdmin } from "@/hooks/api/access/useAppAdmins";
+import { useRoleCopy } from "@/hooks/api/access/useAccessCatalog";
+import { useAppAdmins, useRemoveAppAdmin } from "@/hooks/api/access/useAppAdmins";
 import { useDelegationBound } from "@/hooks/api/access/useDelegationBound";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { platformRoleKind, RoleBadge } from "@/pages/admin/components/RoleBadge";
 import { GrantDialog } from "./components/GrantDialog";
-
-/** What each role actually buys, in the operator's words rather than the model's. */
-const ROLE_BLURB: Record<string, string> = {
-  global_admin: "Reaches the whole admin console — including deleting organizations.",
-  app_operator: "Ships and develops custom apps. No org deletion, members or settings."
-};
 
 /**
  * Staff standing for the person on screen — grant, change, or revoke it here.
@@ -41,6 +36,7 @@ const ROLE_BLURB: Record<string, string> = {
  */
 export function PlatformAccessCard({ userEmail }: { userEmail: string }) {
   const bound = useDelegationBound();
+  const { label, summary } = useRoleCopy(bound.canGrant);
   // Gated on the capability: this query is the grant console's, and 403s for anyone else.
   // The whole query, not `data: admins = []`: that default made a failed fetch render
   // "No staff access." — the card asserting the opposite of what it knows, on the one
@@ -88,7 +84,7 @@ export function PlatformAccessCard({ userEmail }: { userEmail: string }) {
                     </span>
                   </div>
                   <p className='text-muted-foreground text-xs'>
-                    {ROLE_BLURB[grant.role] ?? "Capabilities are derived from the stored role."}
+                    {summary(grant.role) || "Capabilities are derived from the stored role."}
                   </p>
                 </div>
               ) : (
@@ -154,9 +150,8 @@ export function PlatformAccessCard({ userEmail }: { userEmail: string }) {
           <AlertDialogHeader>
             <AlertDialogTitle>Revoke staff access?</AlertDialogTitle>
             <AlertDialogDescription>
-              {userEmail} loses {grant ? (ROLE_LABELS[grant.role] ?? grant.role) : "their grant"}{" "}
-              and every organization it reached. Their org memberships are untouched. Recorded to
-              the audit log.
+              {userEmail} loses {grant ? label(grant.role) : "their grant"} and every organization
+              it reached. Their org memberships are untouched. Recorded to the audit log.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

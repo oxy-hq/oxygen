@@ -12,4 +12,5 @@
 
 pub mod membership;
 pub mod org_teams;
+pub mod removal;
 pub mod user_labels;

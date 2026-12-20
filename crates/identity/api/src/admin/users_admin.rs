@@ -19,6 +19,10 @@
 use axum::Router;
 use axum::routing::{delete, get, patch, post};
 
+mod access;
+mod access_apps;
+mod access_dto;
+mod access_orgs;
 mod detail;
 mod directory;
 mod dto;
@@ -29,6 +33,8 @@ mod page_lookups;
 mod status;
 mod support;
 
+pub use access::get_user_access;
+pub use access_dto::UserAccess;
 pub use detail::{get_user_detail, list_org_memberships};
 pub use dto::{
     AddToOrgBody, AdminUserDetail, AdminUserRow, ListUsersQuery, NO_ORG_FILTER, PlatformGrantRef,
@@ -43,6 +49,7 @@ pub(crate) fn router() -> Router {
     Router::new()
         .route("/users", get(list_users))
         .route("/users/{user_id}", get(get_user_detail))
+        .route("/users/{user_id}/access", get(get_user_access))
         .route("/users/{user_id}/status", patch(set_user_status))
         .route(
             "/users/{user_id}/org-memberships",

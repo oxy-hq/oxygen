@@ -2,16 +2,78 @@ import { PencilSimpleIcon, TrashIcon } from "@phosphor-icons/react";
 import { Badge } from "@/components/ui/shadcn/badge";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
-import { ROLE_LABELS } from "@/hooks/api/access/useAppAdmins";
+import { useRoleCopy } from "@/hooks/api/access/useAccessCatalog";
+import { cn } from "@/libs/shadcn/utils";
 import { timeAgo } from "@/libs/utils/date";
 import type { AppAdmin } from "@/types/access";
+import { ADMIN_TONE } from "../../components/adminTone";
 import { countOf } from "../../utils";
+import {
+  expiryLabel,
+  isStaleGrant,
+  lastSeenAt,
+  lastSeenLabel,
+  STALE_AFTER_DAYS
+} from "../grantTiming";
 
 /** "3d ago", with the exact time on hover: a full timestamp in two columns pushed the
  *  row's actions off the right edge. */
 const GrantedAt = ({ value }: { value: string }) => (
   <span title={new Date(value).toLocaleString()}>{timeAgo(value)}</span>
 );
+
+/** When the grant lapses: a dash, "in 12 days", or "Expired" in the warn tone. */
+const ExpiresCell = ({ admin, now }: { admin: AppAdmin; now: Date }) => {
+  const label = expiryLabel(admin.expires_at, admin.expired, now);
+  return (
+    <TableCell
+      className={cn(
+        "text-xs tabular-nums",
+        label.state === "expired" ? ADMIN_TONE.warn.text : "text-muted-foreground"
+      )}
+      title={admin.expires_at ? new Date(admin.expires_at).toLocaleString() : undefined}
+      data-testid='admin-app-admins-expires'
+    >
+      {label.text}
+    </TableCell>
+  );
+};
+
+/** The later of the last sign-in and the last console action; warn when idle for 90 days. */
+const LastSeenCell = ({ admin, now }: { admin: AppAdmin; now: Date }) => {
+  const stale = isStaleGrant(admin.last_login_at, admin.last_action_at, admin.created_at, now);
+  const seen = lastSeenAt(admin.last_login_at, admin.last_action_at);
+  return (
+    <TableCell
+      className={cn("text-xs tabular-nums", stale ? ADMIN_TONE.warn.text : "text-muted-foreground")}
+      title={
+        stale
+          ? `No sign-in or console action in ${STALE_AFTER_DAYS} days`
+          : seen
+            ? new Date(seen).toLocaleString()
+            : undefined
+      }
+      data-testid='admin-app-admins-last-seen'
+    >
+      {lastSeenLabel(admin.last_login_at, admin.last_action_at, now)}
+    </TableCell>
+  );
+};
+
+/** The role's label from the catalog, until it loads the id itself. */
+const RoleCell = ({ admin }: { admin: AppAdmin }) => {
+  const { label } = useRoleCopy();
+  return (
+    <TableCell>
+      <Badge
+        variant={admin.role === "global_admin" ? "default" : "outline"}
+        title={admin.capabilities.join(", ")}
+      >
+        {label(admin.role)}
+      </Badge>
+    </TableCell>
+  );
+};
 
 /**
  * One platform grant. A row the caller may edit ends in Edit and Remove; one they may not
@@ -20,11 +82,14 @@ const GrantedAt = ({ value }: { value: string }) => (
 export const AppAdminRow = ({
   admin,
   isYou,
+  now,
   onEdit,
   onRemove
 }: {
   admin: AppAdmin;
   isYou: boolean;
+  /** One clock for the table, so every row reads the same instant. */
+  now: Date;
   onEdit: () => void;
   onRemove: () => void;
 }) => (
@@ -35,14 +100,7 @@ export const AppAdminRow = ({
           row is the one they cannot touch. */}
       {isYou && <span className='ml-1.5 text-xs text-muted-foreground'>You</span>}
     </TableCell>
-    <TableCell>
-      <Badge
-        variant={admin.role === "global_admin" ? "default" : "outline"}
-        title={admin.capabilities.join(", ")}
-      >
-        {ROLE_LABELS[admin.role] ?? admin.role}
-      </Badge>
-    </TableCell>
+    <RoleCell admin={admin} />
     <TableCell className='text-xs'>
       {admin.scope_all ? (
         <span className='text-muted-foreground'>All organizations</span>
@@ -67,6 +125,8 @@ export const AppAdminRow = ({
           beside it unexplained. Em-dash when it has never changed. */}
       {admin.updated_at === admin.created_at ? "—" : <GrantedAt value={admin.updated_at} />}
     </TableCell>
+    <ExpiresCell admin={admin} now={now} />
+    <LastSeenCell admin={admin} now={now} />
     <TableCell>
       <GrantActions admin={admin} onEdit={onEdit} onRemove={onRemove} />
     </TableCell>

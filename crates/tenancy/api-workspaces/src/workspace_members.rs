@@ -3,14 +3,14 @@ use std::str::FromStr;
 use axum::extract::{Json, Path};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use chrono::Utc;
 use entity::org_members::OrgRole;
 use entity::prelude::{OrgMembers, Users, WorkspaceMembers};
 use entity::workspace_members::WorkspaceRole;
 use oxy_platform::db::establish_connection;
 
 use crate::authz;
-use sea_orm::{ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, QueryFilter};
+use crate::role_override_writes::RoleTarget;
+use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -205,39 +205,14 @@ pub async fn set_workspace_role_override(
     validate_role_override(&org_membership, &target_membership, &role)
         .map_err(|s| s.into_response())?;
 
-    // Check if override already exists
-    use entity::workspace_members::Column as WmCol;
-    let existing = WorkspaceMembers::find()
-        .filter(WmCol::WorkspaceId.eq(workspace.id))
-        .filter(WmCol::UserId.eq(user_id))
-        .one(&db)
+    let target = RoleTarget {
+        workspace_id: workspace.id,
+        org_id: target_membership.org_id,
+        user_id,
+    };
+    crate::role_override_writes::set_override(&db, &actor, target, role)
         .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())?;
-
-    if let Some(existing_member) = existing {
-        // Update existing override
-        let mut active: entity::workspace_members::ActiveModel = existing_member.into();
-        active.role = ActiveValue::Set(role);
-        active.updated_at = ActiveValue::Set(Utc::now().into());
-        active.update(&db).await.map_err(|e| {
-            tracing::error!("Failed to update workspace member override: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        })?;
-    } else {
-        // Insert new override
-        let new_member = entity::workspace_members::ActiveModel {
-            id: ActiveValue::Set(Uuid::new_v4()),
-            workspace_id: ActiveValue::Set(workspace.id),
-            user_id: ActiveValue::Set(user_id),
-            role: ActiveValue::Set(role),
-            created_at: ActiveValue::Set(Utc::now().into()),
-            updated_at: ActiveValue::Set(Utc::now().into()),
-        };
-        new_member.insert(&db).await.map_err(|e| {
-            tracing::error!("Failed to insert workspace member override: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        })?;
-    }
+        .map_err(|s| s.into_response())?;
 
     // Effective workspace role just changed for this user; their cached
     // airhouse credential carries the OLD role. Revoke it so the next mint
@@ -298,24 +273,12 @@ pub async fn remove_workspace_role_override(
         }
     }
 
-    use entity::workspace_members::Column as WmCol;
-    let existing = WorkspaceMembers::find()
-        .filter(WmCol::WorkspaceId.eq(workspace.id))
-        .filter(WmCol::UserId.eq(user_id))
-        .one(&db)
-        .await
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-
-    let removed = if let Some(member) = existing {
-        let active: entity::workspace_members::ActiveModel = member.into();
-        active.delete(&db).await.map_err(|e| {
-            tracing::error!("Failed to delete workspace member override: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
-        true
-    } else {
-        false
+    let target = RoleTarget {
+        workspace_id: workspace.id,
+        org_id: org_membership.org_id,
+        user_id,
     };
+    let removed = crate::role_override_writes::remove_override(&db, &actor, target).await?;
 
     // The user's effective workspace role just reverted to the org-derived
     // value, which may not equal whatever the override was. Revoke any

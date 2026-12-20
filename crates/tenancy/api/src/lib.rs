@@ -157,14 +157,24 @@ fn org_routes() -> Router<PlatformDatabase> {
             "/teams/{team_id}/members/{user_id}",
             delete(org_teams::handlers::remove_team_member),
         )
+        .merge(app_routes())
+        .route(
+            "/partner-publish-consent",
+            get(partner_publish_consent::get_consent).put(partner_publish_consent::set_consent),
+        )
+}
+
+/// Who can open an org's apps: the list, the grants, the resolved audience.
+fn app_routes() -> Router<PlatformDatabase> {
+    Router::new()
         .route("/apps", get(org_teams::app_access::list_org_apps))
         .route(
             "/apps/{app_id}/access",
             get(org_teams::app_access::get_app_access).put(org_teams::app_access::set_app_access),
         )
         .route(
-            "/partner-publish-consent",
-            get(partner_publish_consent::get_consent).put(partner_publish_consent::set_consent),
+            "/apps/{app_id}/audience",
+            get(org_teams::app_access::get_app_audience),
         )
 }
 

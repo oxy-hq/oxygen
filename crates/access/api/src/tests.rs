@@ -62,7 +62,8 @@ fn the_nest_is_the_one_oxy_app_mounted() {
 
 /// The sections `oxy-app`'s `admin::router` merged before the moves: the
 /// audit log behind `PlatformAudit`, the grant table behind
-/// `PlatformGrants`, the feature-flag console behind `PlatformOperate` and
+/// `PlatformGrants`, the access catalog behind the staff door and the explain
+/// route behind `PlatformUsers` (both new), the feature-flag console behind `PlatformOperate` and
 /// the route-role table behind `PlatformOperate` (its own `route_layer` there,
 /// so its own section here), each declaring nothing.
 #[test]
@@ -78,7 +79,9 @@ fn the_section_is_the_one_oxy_app_merged() {
             (Action::PlatformAudit, 0),
             (Action::PlatformGrants, 0),
             (Action::PlatformOperate, 0),
-            (Action::PlatformOperate, 0)
+            (Action::PlatformOperate, 0),
+            (Action::PlatformOps, 0),
+            (Action::PlatformUsers, 0)
         ]
     );
 }

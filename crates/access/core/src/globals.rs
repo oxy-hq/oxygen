@@ -38,6 +38,7 @@ use oxy_authz::{PlatformRole, PlatformStanding as Grant, Scope};
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 
 use crate::caller::Caller;
+use crate::staff::grant_expiry;
 
 // `PlatformFlags` and `Checked` are the enforcement port's vocabulary since C2, so a
 // domain that reads standing through `oxy_authz::AuthzEnforcer` names the same
@@ -76,6 +77,8 @@ const ADMIN_CACHE_TTL: Duration = Duration::from_secs(60);
 /// The cache holds the whole grant, not a bool, so the role and scope ride the same
 /// entry the membership check already paid for. A second cache keyed differently would
 /// be a way for "is staff" and "what may they do" to disagree for up to a TTL.
+/// Each entry carries the instant it stops being served: the TTL, or the grant's end
+/// time if that comes first.
 type GrantCache = RwLock<HashMap<String, (Option<Grant>, Instant)>>;
 
 fn admin_cache() -> &'static GrantCache {
@@ -85,15 +88,22 @@ fn admin_cache() -> &'static GrantCache {
 
 fn cached_admin(email: &str) -> Option<Option<Grant>> {
     let cache = admin_cache().read().ok()?;
-    let (value, at) = cache.get(email)?;
-    (at.elapsed() < ADMIN_CACHE_TTL).then(|| value.clone())
+    let (value, until) = cache.get(email)?;
+    (Instant::now() < *until).then(|| value.clone())
 }
 
 fn set_cached_admin(email: String, grant: Option<Grant>) {
+    set_cached_admin_for(email, grant, ADMIN_CACHE_TTL);
+}
+
+/// Cache a verdict for at most `lifetime`. A grant with an end date passes the time
+/// left to it, so the cache cannot serve it past that.
+fn set_cached_admin_for(email: String, grant: Option<Grant>, lifetime: Duration) {
     if let Ok(mut cache) = admin_cache().write() {
         // Sweep expired entries so churn of distinct emails can't grow the map unbounded.
-        cache.retain(|_, (_, at)| at.elapsed() < ADMIN_CACHE_TTL);
-        cache.insert(email, (grant, Instant::now()));
+        let now = Instant::now();
+        cache.retain(|_, (_, until)| now < *until);
+        cache.insert(email, (grant, now + lifetime));
     }
 }
 
@@ -204,6 +214,15 @@ async fn read_grant(db: &DatabaseConnection, key: String) -> Result<Option<Grant
         return Ok(None);
     };
 
+    // A grant past its end date is dropped whole, like an unnameable role: no standing,
+    // and the cache may not hold it past that instant.
+    let expires_at = grant_expiry::expiry_of(db, row.id).await?;
+    let now = chrono::Utc::now();
+    if grant_expiry::is_expired(expires_at, now) {
+        set_cached_admin(key, None);
+        return Ok(None);
+    }
+
     let scope = if row.scope_all {
         Scope::All
     } else {
@@ -219,7 +238,8 @@ async fn read_grant(db: &DatabaseConnection, key: String) -> Result<Option<Grant
     };
 
     let grant = Grant::from_role(role, scope);
-    set_cached_admin(key, Some(grant.clone()));
+    let lifetime = grant_expiry::cache_lifetime(expires_at, now, ADMIN_CACHE_TTL);
+    set_cached_admin_for(key, Some(grant.clone()), lifetime);
     Ok(Some(grant))
 }
 
@@ -247,7 +267,15 @@ pub async fn staff_holding(
     db: &DatabaseConnection,
     cap: oxy_authz::Cap,
 ) -> Result<Vec<StaffAddress>, DbErr> {
-    let rows = AppAdmins::find().all(db).await?;
+    let ends = grant_expiry::all_expiries(db).await?;
+    let now = chrono::Utc::now();
+    // An ended grant is not staff, and is not told anything.
+    let rows: Vec<_> = AppAdmins::find()
+        .all(db)
+        .await?
+        .into_iter()
+        .filter(|r| !grant_expiry::is_expired(ends.get(&r.id).copied(), now))
+        .collect();
     let bounded: Vec<uuid::Uuid> = rows.iter().filter(|r| !r.scope_all).map(|r| r.id).collect();
     let mut orgs_of: HashMap<uuid::Uuid, Vec<uuid::Uuid>> = HashMap::new();
     if !bounded.is_empty() {
@@ -702,6 +730,22 @@ mod tests {
             Some(Some(scoped)),
             "a warm cache returns the stored grant — role and scope included — not a re-query"
         );
+    }
+
+    /// A grant with an end date is cached only until then: an entry served past it would
+    /// keep an ended grant alive for up to the TTL on this replica.
+    #[test]
+    fn admin_cache_does_not_serve_a_grant_past_its_end() {
+        let email = "ending-grant-probe@oxy.tech";
+        let grant = Grant::from_role(PlatformRole::AppOperator, Scope::All);
+        set_cached_admin_for(email.to_string(), Some(grant.clone()), Duration::ZERO);
+        assert_eq!(cached_admin(email), None, "a zero lifetime is never a hit");
+        set_cached_admin_for(
+            email.to_string(),
+            Some(grant.clone()),
+            Duration::from_secs(30),
+        );
+        assert_eq!(cached_admin(email), Some(Some(grant)));
     }
 
     /// "Looked, and they are not staff" must cache as a hit, or every anonymous-ish

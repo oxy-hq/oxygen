@@ -260,6 +260,15 @@ to say so itself, since the model opens staging to such a token. A decision that
 and unchanged for everyone else — which is what lets a call site learn to say which
 environment it is about without moving any session's answer.
 
+## Explain and the catalog state no rule
+
+`explain(facts, action, resource)` (`src/explain.rs`) answers why a decision is what it
+is by asking `allows()` again with one group of facts cleared (`FactGroup`). `catalog.rs`
+lists roles, capabilities and each action's target kind off the enums. Neither may grow a
+rule of its own: a reason that is not derived from `allows()` will disagree with it. A
+new field on `PrincipalFacts` must be placed in a group in `held()`, which destructures
+the struct with no `..` and so fails the build until it is.
+
 ## Testing
 
 Validation here is **differential, not a shadow window**. At low traffic `disagree == 0`

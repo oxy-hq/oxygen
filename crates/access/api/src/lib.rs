@@ -43,6 +43,9 @@
 // `crates/server/src/recursion_limit_guard.rs`).
 #![recursion_limit = "256"]
 
+pub mod access_catalog;
+pub mod access_explain;
+mod app_admin_activity;
 mod app_admin_write;
 pub mod app_admins;
 pub mod assume;
@@ -244,6 +247,22 @@ pub fn admin_sections() -> Vec<AdminSection> {
             // Deployment-wide (ruled 2026-10-03): a bounded grant gets no access.
             reach: oxy_surface_core::seams::SectionReach::PlatformWide,
             routes: routing::router().with_state(()),
+            decls: Vec::new(),
+        },
+        // The access control plane: what each role and capability means (any staff:
+        // static data read off the model) and why a person may or may not do a thing
+        // (the user directory's door, with the target fenced as a by-id read is).
+        // Postgres reads only, so FleetOk by the console's wildcard.
+        AdminSection {
+            capability: Action::PlatformOps,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
+            routes: access_catalog::router().with_state(()),
+            decls: Vec::new(),
+        },
+        AdminSection {
+            capability: Action::PlatformUsers,
+            reach: oxy_surface_core::seams::SectionReach::PerOrg,
+            routes: access_explain::router().with_state(()),
             decls: Vec::new(),
         },
     ]

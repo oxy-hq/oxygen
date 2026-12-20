@@ -3,6 +3,7 @@ import { useAppAdmins, useCreateAppAdmin } from "@/hooks/api/access/useAppAdmins
 import type { DelegationBound } from "@/hooks/api/access/useDelegationBound";
 import { useDrainedAdminOrgs } from "@/hooks/api/adminTenants";
 import type { AppAdmin, PlatformRoleId } from "@/types/access";
+import { choiceFromExpiry, type ExpiryChoice, expiryError, resolveExpiry } from "../grantTiming";
 
 /**
  * The grant form's state and its one write.
@@ -33,6 +34,8 @@ export const useGrantForm = ({
   );
   const [bounded, setBounded] = useState(editing ? !editing.scope_all : false);
   const [orgIds, setOrgIds] = useState<string[]>(editing?.scope_org_ids ?? []);
+  // The whole stored state, so saving "None" over a grant that had an expiry clears it.
+  const [expiry, setExpiry] = useState<ExpiryChoice>(() => choiceFromExpiry(editing?.expires_at));
 
   // Only fetched once the operator actually chooses to bound the grant — most grants
   // are unbounded, and this page shouldn't pull the org directory to render a form.
@@ -64,9 +67,14 @@ export const useGrantForm = ({
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!trimmed) return;
+    if (!trimmed || expiryError(expiry, new Date())) return;
     create.mutate(
-      { email: trimmed, role, ...(bounded ? { scope_org_ids: orgIds } : {}) },
+      {
+        email: trimmed,
+        role,
+        expires_at: resolveExpiry(expiry, new Date()),
+        ...(bounded ? { scope_org_ids: orgIds } : {})
+      },
       {
         // Leaving edit mode remounts the form (the parent bumps its nonce), which IS
         // the reset — so there is no field-by-field clearing here to fall out of sync.
@@ -94,6 +102,9 @@ export const useGrantForm = ({
     bounded,
     setBounded,
     orgIds,
+    expiry,
+    setExpiry,
+    expiryInvalid: expiryError(expiry, new Date()) !== null,
     toggleOrg,
     orgs,
     // See AssignToOrgDialog: a scope picker that reports "No organizations found" mid-drain

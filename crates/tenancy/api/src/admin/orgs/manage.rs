@@ -12,6 +12,7 @@ use entity::{org_members, organizations, workspaces};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_custom_apps_contracts::caches::AppCacheInvalidation;
 use oxy_platform::db::establish_connection;
+use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter,
     QuerySelect, Set, TransactionTrait,
@@ -185,7 +186,7 @@ pub async fn delete_org(
 }
 
 pub async fn transfer_ownership(
-    AuthenticatedUserExtractor(actor): AuthenticatedUserExtractor,
+    actor: RequestActor,
     scope: AdminScope,
     axum::Extension(caches): crate::Caches,
     Path(org_id): Path<Uuid>,
@@ -200,7 +201,7 @@ pub async fn transfer_ownership(
         .map_err(internal)?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    promote_owner(&db, org_id, body.new_owner_user_id, &*caches).await?;
+    promote_owner(&db, &actor, (org_id, body.new_owner_user_id), &*caches).await?;
     tracing::info!(
         admin_email = %actor.label(),
         target_id = %org_id,
@@ -211,17 +212,38 @@ pub async fn transfer_ownership(
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Make `new_owner` the org's one Owner, in one transaction.
+/// Make `new_owner` the org's one Owner, in one transaction with its
+/// `org.ownership.transferred` audit row: a transfer that cannot be recorded
+/// must not commit.
 async fn promote_owner(
     db: &sea_orm::DatabaseConnection,
-    org_id: Uuid,
-    new_owner: Uuid,
+    actor: &RequestActor,
+    (org_id, new_owner): (Uuid, Uuid),
     caches: &dyn AppCacheInvalidation,
 ) -> Result<(), StatusCode> {
     let tx = db.begin().await.map_err(internal)?;
     let now = Utc::now().fixed_offset();
-    demote_other_owners(&tx, (org_id, new_owner), now).await?;
+    let previous_owners = demote_other_owners(&tx, (org_id, new_owner), now).await?;
     seat_owner(&tx, (org_id, new_owner), now).await?;
+    let label = entity::users::Entity::find_by_id(new_owner)
+        .one(&tx)
+        .await
+        .map_err(internal)?
+        .map(|u| u.label().to_string())
+        .unwrap_or_default();
+    let entry = AuditEntry::for_request(actor, "org.ownership.transferred")
+        .org(org_id)
+        .target("user", new_owner.to_string(), label)
+        .change(
+            serde_json::json!({ "owner_user_ids": previous_owners }),
+            serde_json::json!({ "owner_user_ids": [new_owner] }),
+        )
+        .metadata(serde_json::json!({
+            "surface": "admin",
+            "previous_owner_user_ids": previous_owners,
+            "new_owner_user_id": new_owner,
+        }));
+    audit::record_in_txn(&tx, entry).await.map_err(internal)?;
     tx.commit().await.map_err(internal)?;
     // A role that can make the caller an app admin changed: drop the no-role memo.
     caches.access_changed();
@@ -236,7 +258,7 @@ async fn demote_other_owners(
     tx: &sea_orm::DatabaseTransaction,
     (org_id, new_owner): (Uuid, Uuid),
     now: chrono::DateTime<chrono::FixedOffset>,
-) -> Result<(), StatusCode> {
+) -> Result<Vec<Uuid>, StatusCode> {
     let existing_owners = org_members::Entity::find()
         .filter(org_members::Column::OrgId.eq(org_id))
         .filter(org_members::Column::Role.eq(OrgRole::Owner))
@@ -244,13 +266,15 @@ async fn demote_other_owners(
         .all(tx)
         .await
         .map_err(internal)?;
+    let mut demoted = Vec::with_capacity(existing_owners.len());
     for prev in existing_owners {
+        demoted.push(prev.user_id);
         let mut active: org_members::ActiveModel = prev.into();
         active.role = Set(OrgRole::Admin);
         active.updated_at = Set(now);
         active.update(tx).await.map_err(internal)?;
     }
-    Ok(())
+    Ok(demoted)
 }
 
 /// Promote the new owner's membership to Owner, or insert one.

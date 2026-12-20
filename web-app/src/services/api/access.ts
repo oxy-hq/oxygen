@@ -22,7 +22,9 @@ export const AppAdminsService = {
     const response = await apiClient.post("/admin/app-admins", {
       email: input.email,
       role: input.role,
-      ...(input.scope_org_ids ? { scope_org_ids: input.scope_org_ids } : {})
+      ...(input.scope_org_ids ? { scope_org_ids: input.scope_org_ids } : {}),
+      // `null` clears an expiry, so only an omitted field leaves it alone.
+      ...(input.expires_at !== undefined ? { expires_at: input.expires_at } : {})
     });
     return response.data;
   },

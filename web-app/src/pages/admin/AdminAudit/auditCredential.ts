@@ -4,6 +4,7 @@ import {
 } from "@/components/settings/SettingsDialog/sections/account/PersonalTokens/accessSummary";
 import type { TokenKind } from "@/types/apiToken";
 import type { AuditEvent } from "@/types/audit";
+import { auditChange } from "./auditChange";
 
 /** The API key or token an audit row names, in the words the table shows. */
 export interface AuditCredential {
@@ -45,9 +46,12 @@ export const auditCredential = (event: AuditEvent): AuditCredential | null => {
   };
 };
 
-/** Whether a row has anything to open: a token, an address or a client. */
+/** Whether a row has anything to open: a token, an address, a client or a recorded change. */
 export const hasAuditDetail = (event: AuditEvent): boolean =>
-  auditCredential(event) !== null || !!event.ip || !!event.user_agent;
+  auditCredential(event) !== null ||
+  !!event.ip ||
+  !!event.user_agent ||
+  auditChange(event.before, event.after).length > 0;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

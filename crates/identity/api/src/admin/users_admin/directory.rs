@@ -11,6 +11,7 @@ use std::collections::HashMap;
 use entity::prelude::AppAdmins;
 use entity::users::UserStatus;
 use entity::{app_admin_scope_orgs, app_admins, org_members, users};
+use oxy_access::staff::grant_expiry;
 use oxy_surface_core::pagination::trim_overfetch;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, DbErr, EntityTrait, ExprTrait, FromQueryResult,
@@ -244,10 +245,14 @@ pub(super) async fn lookup_platform_grants_in(
     if emails.is_empty() {
         return Ok(HashMap::new());
     }
-    let grants = AppAdmins::find()
-        .filter(app_admins::Column::Email.is_in(emails.to_vec()))
-        .all(db)
-        .await?;
+    let grants = live_grants(
+        db,
+        AppAdmins::find()
+            .filter(app_admins::Column::Email.is_in(emails.to_vec()))
+            .all(db)
+            .await?,
+    )
+    .await?;
 
     // Count scope rows only for the bounded grants — usually none on a page.
     let bounded: Vec<Uuid> = grants
@@ -282,6 +287,20 @@ pub(super) async fn lookup_platform_grants_in(
         .collect())
 }
 
+/// Grants that have not reached their end date. An ended grant holds no standing
+/// (`oxy_access::globals` drops it), so the directory must not badge its holder as staff.
+async fn live_grants(
+    db: &sea_orm::DatabaseConnection,
+    grants: Vec<app_admins::Model>,
+) -> Result<Vec<app_admins::Model>, sea_orm::DbErr> {
+    let ends = grant_expiry::all_expiries(db).await?;
+    let now = chrono::Utc::now();
+    Ok(grants
+        .into_iter()
+        .filter(|g| !grant_expiry::is_expired(ends.get(&g.id).copied(), now))
+        .collect())
+}
+
 /// Emails holding a platform grant, for the `?role=` pre-pagination filter.
 ///
 /// Filtering must narrow the query BEFORE `offset`/`limit`, or pages come back
@@ -296,7 +315,7 @@ pub(super) async fn emails_with_platform_role(
     if let Some(role) = role {
         q = q.filter(app_admins::Column::Role.eq(role));
     }
-    Ok(q.all(db)
+    Ok(live_grants(db, q.all(db).await?)
         .await?
         .into_iter()
         .map(|g| g.email.to_ascii_lowercase())

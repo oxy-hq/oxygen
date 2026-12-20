@@ -21,4 +21,6 @@ export interface AssumeSession {
   started_at: string;
   expires_at: string;
   expires_in_seconds: number;
+  /** When the staff user ended it early. Null: still live or ran to its expiry. Absent on an older server. */
+  ended_at?: string | null;
 }

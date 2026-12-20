@@ -159,6 +159,9 @@ pub struct SessionDto {
     pub reason: String,
     pub started_at: String,
     pub expires_at: String,
+    /// When the session was ended before it ran out (`DELETE /assume`); `null` for one
+    /// still live or one that simply expired. This is what tells the two apart.
+    pub ended_at: Option<String>,
     /// Convenience for the banner countdown.
     pub expires_in_seconds: i64,
 }
@@ -193,6 +196,7 @@ fn to_dto(
         reason: m.reason,
         started_at: m.started_at.to_rfc3339(),
         expires_at: m.expires_at.to_rfc3339(),
+        ended_at: m.ended_at.map(|at| at.to_rfc3339()),
         expires_in_seconds,
     }
 }

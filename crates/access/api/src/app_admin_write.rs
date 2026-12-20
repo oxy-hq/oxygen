@@ -8,17 +8,42 @@
 //! those steps per function, so a step moved out of its function fails there.
 
 use axum::http::StatusCode;
+use chrono::{DateTime, Utc};
 use entity::prelude::AppAdmins;
 use entity::{app_admin_scope_orgs, app_admins};
 use oxy_access::staff::delegation::{self, Refusal};
+use oxy_access::staff::grant_expiry;
 use oxy_access::staff::stored_grant::delegatable;
-use oxy_authz::{PlatformRole, Scope, may_delegate};
+use oxy_authz::{PlatformRole, Scope, may_delegate, may_delegate_until};
 use oxy_surface_core::audit::{self, RequestActor};
 use sea_orm::{
     ActiveValue, ColumnTrait, DatabaseConnection, DatabaseTransaction, EntityTrait, QueryFilter,
     QuerySelect, TransactionTrait,
 };
 use uuid::Uuid;
+
+/// What a write does to the grant's end date.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExpiryChange {
+    /// The body said nothing: an upsert that re-roles a grant must not quietly end or
+    /// extend it.
+    Keep,
+    /// End at this time, which the transport checked is in the future.
+    Set(DateTime<Utc>),
+    /// `expires_at: null`: the grant no longer ends.
+    Clear,
+}
+
+impl ExpiryChange {
+    /// The end date the grant holds once this applies to `current`.
+    fn apply(self, current: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
+        match self {
+            ExpiryChange::Keep => current,
+            ExpiryChange::Set(at) => Some(at),
+            ExpiryChange::Clear => None,
+        }
+    }
+}
 
 /// What the caller asked to grant, after the transport validated the email and role.
 pub struct GrantRequest {
@@ -28,6 +53,7 @@ pub struct GrantRequest {
     /// `None` = every org (unbounded). `Some(vec![])` bounds the grant to nothing,
     /// which is valid and deliberately not promoted to unbounded.
     pub scope_org_ids: Option<Vec<Uuid>>,
+    pub expiry: ExpiryChange,
 }
 
 /// The committed grant row, and the scope it was written with.
@@ -35,6 +61,8 @@ pub struct GrantWritten {
     pub model: app_admins::Model,
     /// Empty when the grant is unbounded.
     pub scope_org_ids: Vec<Uuid>,
+    /// The end date the grant holds now.
+    pub expires_at: Option<DateTime<Utc>>,
 }
 
 /// Why a grant write stopped.
@@ -78,6 +106,7 @@ struct Existing {
     /// Orgs([globex]) writes an identical before/after shape, and re-scoping is the most
     /// likely edit this console sees.
     scope_orgs: Vec<Uuid>,
+    expires_at: Option<DateTime<Utc>>,
 }
 
 /// The `(role, scope)` pair a grant ends up with.
@@ -86,6 +115,7 @@ struct Written<'a> {
     role: PlatformRole,
     scope_all: bool,
     scope_org_ids: &'a [Uuid],
+    expires_at: Option<DateTime<Utc>>,
 }
 
 /// Authorize and write the grant, in one transaction. Returns after commit.
@@ -109,6 +139,7 @@ pub async fn write_grant(
         email,
         role,
         scope_org_ids,
+        expiry,
     } = request;
     let scope_all = scope_org_ids.is_none();
     let scope_org_ids = scope_org_ids.unwrap_or_default();
@@ -123,6 +154,11 @@ pub async fn write_grant(
         .await
         .map_err(Refusal::from)?;
     delegation::refuse(may_delegate(&facts, role, &scope), actor_email)?;
+    // The actor's own end date, for the time half of the bound. Read here, before the
+    // transaction, as the facts are: it borrows a pool connection.
+    let actor_ends = delegation::actor_grant_end(db, actor)
+        .await
+        .map_err(Refusal::from)?;
 
     // **Upsert, not create-or-ignore.** This used to return the existing row untouched,
     // which made a grant permanently unchangeable: with no PATCH on the router, there
@@ -133,20 +169,43 @@ pub async fn write_grant(
     // it lies.
     let txn = db.begin().await.map_err(failed("begin failed"))?;
     let existing = lock_and_authorize_existing(&txn, (&facts, actor_email), &email).await?;
+    let expires_at = expiry.apply(existing.as_ref().and_then(|e| e.expires_at));
+    // Decided on the end date the row will HOLD, so a kept date and a cleared one are
+    // judged as what they leave behind: a grant that ends cannot write one that outlasts it.
+    delegation::refuse(
+        may_delegate_until(&facts, actor_ends, expires_at),
+        actor_email,
+    )?;
     let written = Written {
         email: &email,
         role,
         scope_all,
         scope_org_ids: &scope_org_ids,
+        expires_at,
     };
-    let model = upsert_grant(&txn, actor.id, &written).await?;
-    replace_scope(&txn, actor.id, model.id, &written).await?;
-    record_change(&txn, actor, (&existing, &written), model.id).await?;
+    let model = store(&txn, actor, (&existing, &written)).await?;
     txn.commit().await.map_err(failed("commit failed"))?;
     Ok(GrantWritten {
         model,
         scope_org_ids,
+        expires_at,
     })
+}
+
+/// The writes of one authorized upsert, inside the transaction that holds the row lock:
+/// the row, its end date, its scope rows and the audit entry.
+async fn store(
+    txn: &DatabaseTransaction,
+    actor: &RequestActor,
+    (existing, written): (&Option<Existing>, &Written<'_>),
+) -> Result<app_admins::Model, GrantWriteError> {
+    let model = upsert_grant(txn, actor.id, written).await?;
+    grant_expiry::set_expiry(txn, model.id, written.expires_at)
+        .await
+        .map_err(failed("expiry write failed"))?;
+    replace_scope(txn, actor.id, model.id, written).await?;
+    record_change(txn, actor, (existing, written), model.id).await?;
+    Ok(model)
 }
 
 /// What is there now — the row this upsert would destroy, read INSIDE the transaction
@@ -188,7 +247,14 @@ async fn lock_and_authorize_existing(
         delegatable(facts, &row.role, row.scope_all, &scope_orgs),
         actor_email,
     )?;
-    Ok(Some(Existing { row, scope_orgs }))
+    let expires_at = grant_expiry::expiry_of(txn, row.id)
+        .await
+        .map_err(failed("existing-expiry read failed"))?;
+    Ok(Some(Existing {
+        row,
+        scope_orgs,
+        expires_at,
+    }))
 }
 
 async fn read_scope_orgs(
@@ -329,6 +395,7 @@ async fn record_change(
             "role": prev.row.role,
             "scope_all": prev.row.scope_all,
             "scope_org_ids": prev.scope_orgs,
+            "expires_at": prev.expires_at.map(|at| at.to_rfc3339()),
         }),
         None => serde_json::Value::Null,
     };
@@ -336,6 +403,7 @@ async fn record_change(
         "role": written.role.as_str(),
         "scope_all": written.scope_all,
         "scope_org_ids": written.scope_org_ids,
+        "expires_at": written.expires_at.map(|at| at.to_rfc3339()),
     });
     audit::record_in_txn(
         txn,

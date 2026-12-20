@@ -21,6 +21,7 @@ mod admission;
 // decompose LIFT (2026-11-23). Public, as they were there: tests outside this
 // crate build the real router (`token_auth`, the surfaces' route roles, the
 // custom-app and experiment suites).
+pub mod access_changed_listener;
 pub mod admin;
 pub mod agentic_surface;
 mod airway_isolation;
@@ -733,6 +734,7 @@ pub fn surface_seams() -> SurfaceSeams {
         background: threads_seams::background()
             .into_iter()
             .chain(custom_apps_seams::background())
+            .chain(access_changed_listener::background())
             // The camera bridge registers its sink before the feed's tailer
             // starts (it was one seam with it until the domain backlog cut).
             .chain(camera_live_feed::background())

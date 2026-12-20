@@ -204,6 +204,7 @@ oxy-commands = { path = "../composition/commands", default-features = false }
 oxy-compile = { workspace = true }
 migration = { workspace = true }
 sqlx = { workspace = true, features = ["runtime-tokio", "tls-rustls", "postgres"] }
+tokio-postgres = { workspace = true }  # the access change listener's LISTEN connection
 rand = { workspace = true }
 sha2 = { workspace = true }
 serde_yaml = { workspace = true }

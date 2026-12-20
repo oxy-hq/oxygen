@@ -17,12 +17,12 @@ use entity::{app_members, app_team_grants, apps, org_members, org_team_members, 
 use http::StatusCode;
 use sea_orm::sea_query::Expr;
 use sea_orm::{
-    ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder,
-    TransactionTrait,
+    ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, TransactionTrait,
 };
 use std::collections::HashMap;
 use uuid::Uuid;
 
+use super::change::{AccessChange, read_snapshot};
 use super::dto::{
     AppAccessDto, AppAccessSummaryDto, GrantDto, GranteeRef, OrgMemberOptionDto,
     SetAppAccessRequest, TeamDto,
@@ -296,6 +296,21 @@ pub async fn write_access(
     req: &SetAppAccessRequest,
     on_committed: &(dyn Fn() + Sync),
 ) -> Result<AppAccessDto, StatusCode> {
+    write_access_recording(db, app, actor_id, req, on_committed)
+        .await
+        .map(|(access, _)| access)
+}
+
+/// [`write_access`], also returning what it changed ([`AccessChange`]). The
+/// three doors call this one and attach the change to their audit row; the
+/// wrapper above is for callers with nothing to record.
+pub async fn write_access_recording(
+    db: &DatabaseConnection,
+    app: &apps::Model,
+    actor_id: Uuid,
+    req: &SetAppAccessRequest,
+    on_committed: &(dyn Fn() + Sync),
+) -> Result<(AppAccessDto, AccessChange), StatusCode> {
     let visibility = validate_grant_request(req)?;
 
     // Collapse repeats FIRST, and write from the collapsed list — not just from its
@@ -318,18 +333,17 @@ pub async fn write_access(
     validate_grantees_belong_to_org(db, app, &user_ids).await?;
     validate_teams_belong_to_org(db, app.org_id, &team_ids).await?;
 
-    replace_grants(db, app, actor_id, visibility, &grants).await?;
+    let change = replace_grants(db, app, actor_id, visibility, &grants).await?;
 
     // The `(user_id, app_id)` access cache has a TTL, so without this a revoke keeps
     // working for up to a minute on THIS replica.
     //
-    // The cache is per-process: on a multi-replica serve fleet only the replica that
-    // took the write drops it, so other replicas keep honoring a revoked grant until
-    // their own entry ages out (`CACHE_TTL`, 60s — see `custom_apps_cache`). That
-    // bound is accepted, not closed: a cross-replica invalidation would need a
-    // broadcast channel, and 60s of stale ALLOW on a revoke is within what the rest
-    // of the membership caches already permit. Say so plainly rather than implying
-    // the call below is a fleet-wide flush.
+    // The cache is per-process, so this clears the replica that took the write.
+    // The others are told by the database: a trigger on `app_members` and
+    // `app_team_grants` sends `oxy_access_changed` and each replica's listener
+    // clears its caches (`oxy-server`'s `access_changed_listener`). That is a
+    // signal, not a gate: a listener that is down leaves the old bound, the
+    // cache's 60s expiry.
     //
     // `visibility` lives on the `apps` row, which the serve path also caches, so
     // the caller's hook drops that cache too. Same per-process caveat.
@@ -361,6 +375,7 @@ pub async fn write_access(
             grants: vec![],
         }),
     }
+    .map(|access| (access, change))
 }
 
 /// Validate a set-access request without touching the DB: `visibility` must be
@@ -406,8 +421,11 @@ async fn replace_grants(
     actor_id: Uuid,
     visibility: &str,
     grants: &[GranteeRef],
-) -> Result<(), StatusCode> {
+) -> Result<AccessChange, StatusCode> {
     let txn = db.begin().await.map_err(db_err)?;
+    // The side being replaced, read in the write's own transaction so the audit
+    // row names what this write overwrote, not what a caller loaded earlier.
+    let before = read_snapshot(&txn, app.id).await.map_err(db_err)?;
     // Touch the row only when `visibility` ACTUALLY changed — but let POSTGRES make
     // that comparison, in the `WHERE`, not Rust against `app`.
     //
@@ -458,44 +476,10 @@ async fn replace_grants(
         .await
         .map_err(db_err)?;
 
-    // Two statements rather than up to 200 inside the transaction — the cap allows a
-    // 200-grant list, and a round trip each would hold the row locks that long.
-    let (user_rows, team_rows): (Vec<_>, Vec<_>) =
-        grants.iter().fold((vec![], vec![]), |mut acc, grant| {
-            match grant {
-                GranteeRef::User { id, role } => acc.0.push(app_members::ActiveModel {
-                    id: ActiveValue::Set(Uuid::new_v4()),
-                    app_id: ActiveValue::Set(app.id),
-                    user_id: ActiveValue::Set(*id),
-                    role: ActiveValue::Set(role.clone()),
-                    created_by: ActiveValue::Set(Some(actor_id)),
-                    created_at: ActiveValue::NotSet,
-                }),
-                GranteeRef::Team { id, role } => acc.1.push(app_team_grants::ActiveModel {
-                    id: ActiveValue::Set(Uuid::new_v4()),
-                    app_id: ActiveValue::Set(app.id),
-                    team_id: ActiveValue::Set(*id),
-                    role: ActiveValue::Set(role.clone()),
-                    created_by: ActiveValue::Set(Some(actor_id)),
-                    created_at: ActiveValue::NotSet,
-                }),
-            }
-            acc
-        });
-    if !user_rows.is_empty() {
-        AppMembers::insert_many(user_rows)
-            .exec(&txn)
-            .await
-            .map_err(db_err)?;
-    }
-    if !team_rows.is_empty() {
-        AppTeamGrants::insert_many(team_rows)
-            .exec(&txn)
-            .await
-            .map_err(db_err)?;
-    }
+    super::grant_rows::insert_grants(&txn, app.id, actor_id, grants).await?;
+    let after = read_snapshot(&txn, app.id).await.map_err(db_err)?;
     txn.commit().await.map_err(db_err)?;
-    Ok(())
+    Ok(AccessChange { before, after })
 }
 
 /// Collapse repeated grantees, **last mention wins**.

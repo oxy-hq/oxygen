@@ -25,6 +25,7 @@ fn caches()
 mod admin_membership_audit;
 mod admin_staff_scope;
 mod admin_users_mount;
+mod staff_removal_grants;
 
 #[path = "../../../../server/src/workspace_ports.rs"]
 // The real workspace ports (depth G5b): oxy-server's opener and DuckDB pool.

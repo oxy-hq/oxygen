@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { TableCell, TableRow } from "@/components/ui/shadcn/table";
 import type { AuditEvent } from "@/types/audit";
+import { auditChange } from "../auditChange";
 import type { AuditCredential } from "../auditCredential";
 
 const Line = ({
@@ -31,12 +32,13 @@ interface Props {
 }
 
 /**
- * What a row keeps out of its line: the token it names, the address the request came from and
- * the client that sent it. A user agent is long and is the text being looked for, so it wraps
- * here in full and the table never grows a column for it.
+ * What a row keeps out of its line: what the write changed, the token it names, the address
+ * the request came from and the client that sent it. A user agent is long and is the text
+ * being looked for, so it wraps here in full and the table never grows a column for it.
  */
 export function AuditDetail({ id, event, credential, columns, onFilterToken }: Props) {
   const tokenId = credential?.id;
+  const changes = auditChange(event.before, event.after);
   return (
     <TableRow
       id={id}
@@ -46,6 +48,18 @@ export function AuditDetail({ id, event, credential, columns, onFilterToken }: P
       <TableCell className='py-0' />
       <TableCell colSpan={columns - 1} className='whitespace-normal py-2'>
         <dl className='space-y-1'>
+          {changes.length > 0 && (
+            <Line label='Changed' testId='admin-audit-detail-change'>
+              <ul className='min-w-0 space-y-0.5'>
+                {changes.map((c) => (
+                  <li key={c.key} className='break-all font-mono'>
+                    {c.key && <span className='text-muted-foreground'>{c.key}: </span>}
+                    {c.before} <span className='text-muted-foreground'>to</span> {c.after}
+                  </li>
+                ))}
+              </ul>
+            </Line>
+          )}
           {credential && (
             <Line
               label={credential.role === "acted" ? "Acted with" : "About token"}

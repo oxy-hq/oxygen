@@ -2275,9 +2275,11 @@ async fn the_admin_seam_mounts_the_fifth_split_section_behind_the_staff_layers()
     }
 }
 
-/// The composition hands the admin seam the fifth split's section behind
-/// `PlatformUsers`, the capability `admin::router` gave it in `oxy-app`. It
-/// declares nothing (the console's `/{*rest}` FleetOk wildcard places it).
+/// The composition hands the admin seam two sections behind `PlatformUsers`: the fifth
+/// split's user directory, the capability `admin::router` gave it in `oxy-app`, and
+/// Explain (`/access/explain`, `oxy-api-admin`), which answers about a person and so
+/// takes the directory's door. Neither declares anything (the console's `/{*rest}`
+/// FleetOk wildcard places them).
 #[test]
 fn the_composition_carries_the_fifth_split_section() {
     use oxy_access::Action;
@@ -2287,9 +2289,9 @@ fn the_composition_carries_the_fifth_split_section() {
         .iter()
         .filter(|s| s.capability == Action::PlatformUsers)
         .collect();
-    assert_eq!(sections.len(), 1, "sections behind PlatformUsers");
+    assert_eq!(sections.len(), 2, "sections behind PlatformUsers");
     assert!(
-        sections[0].decls.is_empty(),
+        sections.iter().all(|s| s.decls.is_empty()),
         "PlatformUsers declares nothing"
     );
 }

@@ -55,7 +55,7 @@ export function useDelegationBound(enabled = true): DelegationBound {
       // Root: every role, every scope, no row.
       return {
         canGrant: true,
-        issuableRoles: ["app_operator", "global_admin"],
+        issuableRoles: GRANTABLE,
         scopeAll: true,
         scopeOrgIds: []
       };
@@ -72,9 +72,7 @@ export function useDelegationBound(enabled = true): DelegationBound {
       // carries this capability today, so this is `["app_operator"]` — written as a
       // filter rather than a constant so adding a middle tier does not silently make
       // it wrong.
-      issuableRoles: (["app_operator", "global_admin"] as PlatformRoleId[]).filter((r) =>
-        own ? RANK[r] < RANK[own.role] : false
-      ),
+      issuableRoles: GRANTABLE.filter((r) => (own ? RANK[r] < RANK[own.role] : false)),
       scopeAll: own?.scope_all ?? false,
       scopeOrgIds: own?.scope_org_ids ?? [],
       own
@@ -82,8 +80,15 @@ export function useDelegationBound(enabled = true): DelegationBound {
   }, [user, admins, canGrant]);
 }
 
+/**
+ * The roles a person can hold. `app_checker` is a service token's standing only
+ * (`PlatformRole::is_grantable`), so the form never offers it: the server refuses the write.
+ */
+const GRANTABLE: PlatformRoleId[] = ["app_operator", "global_admin"];
+
 /** Mirrors `PlatformRole::rank`. Higher out-ranks lower. */
 const RANK: Record<PlatformRoleId, number> = {
+  app_checker: 0,
   app_operator: 1,
   global_admin: 2
 };

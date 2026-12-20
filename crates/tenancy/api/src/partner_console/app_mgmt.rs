@@ -254,7 +254,7 @@ pub async fn set_app_access(
     let app = load_manageable_app(&db, &scope, &actor, app_id).await?;
     let (org_id, name, slug) = (app.org_id, app.name.clone(), app.slug.clone());
 
-    let out = write_access(&db, &app, actor.id, &req, &*caches).await?;
+    let (out, change) = write_access(&db, &app, actor.id, &req, &*caches).await?;
 
     // Every partner action lands in the client org's append-only log — this one
     // especially, since it changes who can see the client's data.
@@ -264,7 +264,11 @@ pub async fn set_app_access(
             .acting_as(ActorType::PartnerAdmin)
             .partner(scope.partner_id)
             .org(org_id)
-            .target("app", app_id.to_string(), format!("{name} ({slug})")),
+            .target("app", app_id.to_string(), format!("{name} ({slug})"))
+            .change(
+                serde_json::to_value(&change.before).unwrap_or_default(),
+                serde_json::to_value(&change.after).unwrap_or_default(),
+            ),
     )
     .await;
     Ok(Json(out))

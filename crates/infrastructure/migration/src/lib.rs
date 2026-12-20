@@ -314,6 +314,9 @@ mod m20261216_000930_metric_anomalies_closed_updated_at_index;
 mod m20261217_000100_isolation_run_tokens;
 mod m20261218_000001_airdynamic_definitions;
 mod m20261220_000001_app_function_pauses;
+mod m20261220_000050_app_admins_expires_at;
+mod m20261220_000100_org_team_members_orphan_cleanup;
+mod m20261220_000200_access_changed_notify;
 
 mod exported_sql;
 pub use exported_sql::*;
@@ -641,6 +644,9 @@ impl MigratorTrait for Migrator {
             Box::new(m20261217_000100_isolation_run_tokens::Migration),
             Box::new(m20261218_000001_airdynamic_definitions::Migration),
             Box::new(m20261220_000001_app_function_pauses::Migration),
+            Box::new(m20261220_000050_app_admins_expires_at::Migration),
+            Box::new(m20261220_000100_org_team_members_orphan_cleanup::Migration),
+            Box::new(m20261220_000200_access_changed_notify::Migration),
         ]
     }
 

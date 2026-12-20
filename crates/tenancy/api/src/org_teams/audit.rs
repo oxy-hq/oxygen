@@ -5,6 +5,7 @@
 use oxy_authz::org_context::OrgContext;
 use oxy_surface_core::audit::{self, AuditEntry, RequestActor};
 use oxy_tenancy::org_teams::audit::AuditActor;
+use oxy_tenancy::org_teams::change::AccessChange;
 use sea_orm::DatabaseConnection;
 
 pub(crate) use oxy_tenancy::org_teams::audit::{
@@ -35,6 +36,37 @@ pub async fn record(
         AuditEntry::for_request(actor, event.name)
             .org(event.org_id)
             .target(kind, id.to_string(), label),
+    )
+    .await;
+}
+
+/// [`record`] for an app-access write, with the visibility and grants it
+/// replaced and wrote (`before` and `after`), from the shared service.
+pub async fn record_app_access_change(
+    db: &DatabaseConnection,
+    ctx: &OrgContext,
+    actor: &RequestActor,
+    target: Target,
+    change: &AccessChange,
+) {
+    let event = oxy_tenancy::org_teams::audit::event(
+        AuditActor {
+            org_id: ctx.org.id,
+            is_global_override: ctx.is_global_override,
+        },
+        APP_ACCESS_CHANGED,
+        target,
+    );
+    let (kind, id, label) = event.target;
+    audit::record_best_effort(
+        db,
+        AuditEntry::for_request(actor, event.name)
+            .org(event.org_id)
+            .target(kind, id.to_string(), label)
+            .change(
+                serde_json::to_value(&change.before).unwrap_or_default(),
+                serde_json::to_value(&change.after).unwrap_or_default(),
+            ),
     )
     .await;
 }

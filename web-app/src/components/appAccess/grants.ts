@@ -1,4 +1,10 @@
-import type { GrantablePerson, GranteeRef, GrantRole, Team } from "@/types/appAccess";
+import type {
+  AppVisibility,
+  GrantablePerson,
+  GranteeRef,
+  GrantRole,
+  Team
+} from "@/types/appAccess";
 import type { GrantRow } from "./GrantList";
 
 /**
@@ -77,9 +83,9 @@ export const toGrantRows = (
 /**
  * Roughly how many people the current list reaches.
  *
- * Deliberately approximate: someone in two granted teams is counted twice. It
- * exists to catch "I just handed 40 people the admin surface", which it does
- * either way, and an exact figure would cost a round trip per edit.
+ * Deliberately approximate: someone in two granted teams is counted twice. Now only the
+ * fallback, for a door with no audience endpoint (the partner console): where the audience
+ * has loaded, the dialog shows its real `total` instead.
  */
 export const estimateReach = (grants: GranteeRef[], teams: Team[]): number => {
   const teamById = new Map(teams.map((t) => [t.id, t]));
@@ -87,4 +93,42 @@ export const estimateReach = (grants: GranteeRef[], teams: Team[]): number => {
     (sum, g) => sum + (g.kind === "team" ? (teamById.get(g.id)?.member_count ?? 0) : 1),
     0
   );
+};
+
+/**
+ * Whether the form differs from what is saved: the visibility, or the set of grants and
+ * their roles. Order does not count, so a list the server sorted differently is not an edit.
+ */
+export const hasUnsavedChanges = (
+  saved: { visibility: AppVisibility; grants: GranteeRef[] } | undefined,
+  visibility: AppVisibility,
+  grants: GranteeRef[]
+): boolean => {
+  if (!saved) return false;
+  if (saved.visibility !== visibility) return true;
+  const key = (g: GranteeRef) => `${g.kind}:${g.id}:${g.role}`;
+  const a = new Set(saved.grants.map(key));
+  const b = new Set(grants.map(key));
+  return a.size !== b.size || [...a].some((k) => !b.has(k));
+};
+
+/**
+ * The line under the access-list heading. The real saved headcount wins when the
+ * audience has loaded, and says it is the saved one while the form has edits; without it
+ * (the partner door has no audience) the old estimate stands, marked as one.
+ */
+export const reachLine = (opts: {
+  total: number | undefined;
+  estimate: number | null;
+  dirty: boolean;
+}): string | null => {
+  const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
+  if (opts.total !== undefined) {
+    return opts.dirty
+      ? `Saved access reaches ${people(opts.total)}`
+      : `Reaches ${people(opts.total)}`;
+  }
+  return opts.estimate !== null && opts.estimate > 0
+    ? `Reaches about ${people(opts.estimate)}`
+    : null;
 };

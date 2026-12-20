@@ -37,6 +37,8 @@
 
 use std::collections::HashMap;
 
+use chrono::{DateTime, SubsecRound, Utc};
+
 use axum::Json;
 use axum::Router;
 use axum::extract::Path;
@@ -47,15 +49,20 @@ use entity::{app_admin_scope_orgs, app_admins};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authz::PlatformRole;
 use oxy_platform::db::establish_connection;
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, TransactionTrait};
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect,
+    TransactionTrait,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use oxy_surface_core::audit;
 
-use crate::app_admin_write::{GrantRequest, write_grant};
+use crate::app_admin_activity::{Activity, activity_by_email};
+use crate::app_admin_write::{ExpiryChange, GrantRequest, write_grant};
 use oxy_access::globals::invalidate_admin_cache;
 use oxy_access::staff::delegation;
+use oxy_access::staff::grant_expiry;
 use oxy_access::staff::stored_grant::delegatable;
 
 pub fn router() -> Router {
@@ -94,6 +101,16 @@ pub struct AppAdminResponse {
     /// UX only. `create`/`delete` re-decide server-side; a client that ignores this
     /// gets a 403, not a write.
     pub can_manage: bool,
+    /// When the grant stops counting, RFC 3339; `null` never ends. An ended grant gives
+    /// no standing at all (`oxy_access::globals`) but stays listed, as evidence.
+    pub expires_at: Option<String>,
+    /// `expires_at` has passed. Derived from the clock at the time of the read.
+    pub expired: bool,
+    /// The grantee's last sign-in (`users.last_login_at`); `null` when no user row
+    /// carries the address yet.
+    pub last_login_at: Option<String>,
+    /// The newest audit row whose actor is the grantee; `null` when there is none.
+    pub last_action_at: Option<String>,
 }
 
 impl From<app_admins::Model> for AppAdminResponse {
@@ -115,8 +132,75 @@ impl From<app_admins::Model> for AppAdminResponse {
             // every construction site must set this deliberately — a forgotten one
             // renders a disabled control, never a permitted one.
             can_manage: false,
+            expires_at: None,
+            expired: false,
+            last_login_at: None,
+            last_action_at: None,
         }
     }
+}
+
+impl AppAdminResponse {
+    fn with_expiry(mut self, expires_at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Self {
+        self.expires_at = expires_at.map(|at| at.to_rfc3339());
+        self.expired = grant_expiry::is_expired(expires_at, now);
+        self
+    }
+
+    fn with_activity(mut self, activity: Option<&Activity>) -> Self {
+        self.last_login_at = activity
+            .and_then(|a| a.last_login_at)
+            .map(|at| at.to_rfc3339());
+        self.last_action_at = activity
+            .and_then(|a| a.last_action_at)
+            .map(|at| at.to_rfc3339());
+        self
+    }
+}
+
+/// Scope in ONE query for the whole page, grouped in memory. The console renders a
+/// grant's reach inline, so an N+1 here would be a query per staff member on every
+/// page load. Only bounded grants have rows, so this is usually empty.
+async fn scopes_by_grant<C: ConnectionTrait>(
+    db: &C,
+    rows: &[app_admins::Model],
+) -> Result<HashMap<Uuid, Vec<Uuid>>, StatusCode> {
+    let bounded: Vec<Uuid> = rows.iter().filter(|r| !r.scope_all).map(|r| r.id).collect();
+    let mut scopes: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+    if bounded.is_empty() {
+        return Ok(scopes);
+    }
+    let named = app_admin_scope_orgs::Entity::find()
+        .filter(app_admin_scope_orgs::Column::AppAdminId.is_in(bounded))
+        .all(db)
+        .await
+        .map_err(|e| {
+            tracing::error!("list_app_admins scope query failed: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    for s in named {
+        scopes.entry(s.app_admin_id).or_default().push(s.org_id);
+    }
+    Ok(scopes)
+}
+
+/// The orgs one grant names; empty for a grant over all orgs.
+async fn scope_orgs_of<C: ConnectionTrait>(
+    db: &C,
+    grant: &app_admins::Model,
+) -> Result<Vec<Uuid>, StatusCode> {
+    if grant.scope_all {
+        return Ok(Vec::new());
+    }
+    let named = app_admin_scope_orgs::Entity::find()
+        .filter(app_admin_scope_orgs::Column::AppAdminId.eq(grant.id))
+        .all(db)
+        .await
+        .map_err(|e| {
+            tracing::error!("delete_app_admin scope read failed: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR
+        })?;
+    Ok(named.into_iter().map(|r| r.org_id).collect())
 }
 
 pub async fn list_app_admins(
@@ -135,24 +219,22 @@ pub async fn list_app_admins(
             StatusCode::INTERNAL_SERVER_ERROR
         })?;
 
-    // Scope in ONE query for the whole page, grouped in memory. The console renders a
-    // grant's reach inline, so an N+1 here would be a query per staff member on every
-    // page load. Only bounded grants have rows, so this is usually empty.
-    let mut scopes: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
-    if rows.iter().any(|r| !r.scope_all) {
-        let bounded: Vec<Uuid> = rows.iter().filter(|r| !r.scope_all).map(|r| r.id).collect();
-        for s in app_admin_scope_orgs::Entity::find()
-            .filter(app_admin_scope_orgs::Column::AppAdminId.is_in(bounded))
-            .all(&db)
-            .await
-            .map_err(|e| {
-                tracing::error!("list_app_admins scope query failed: {e}");
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?
-        {
-            scopes.entry(s.app_admin_id).or_default().push(s.org_id);
+    let mut scopes = scopes_by_grant(&db, &rows).await?;
+
+    let internal = |what: &'static str| {
+        move |e: sea_orm::DbErr| {
+            tracing::error!("list_app_admins {what} failed: {e}");
+            StatusCode::INTERNAL_SERVER_ERROR
         }
-    }
+    };
+    let ends = grant_expiry::all_expiries(&db)
+        .await
+        .map_err(internal("expiry query"))?;
+    let emails: Vec<String> = rows.iter().map(|r| r.email.to_ascii_lowercase()).collect();
+    let activity = activity_by_email(&db, &emails)
+        .await
+        .map_err(internal("activity query"))?;
+    let now = Utc::now();
 
     // One grant read for the caller, then a pure decision per row. `may_delegate` does
     // no IO precisely so this cannot become a query per staff member.
@@ -168,7 +250,10 @@ pub async fn list_app_admins(
                 // Same helper the writes use, so a row can never render writable and
                 // then 403 — or render locked to the owner, who can in fact write it.
                 let can_manage = delegatable(&facts, &role, scope_all, &scope_org_ids).is_ok();
-                let mut r: AppAdminResponse = m.into();
+                let seen = activity.get(&m.email.to_ascii_lowercase());
+                let mut r: AppAdminResponse = AppAdminResponse::from(m)
+                    .with_expiry(ends.get(&id).copied(), now)
+                    .with_activity(seen);
                 r.scope_org_ids = scope_org_ids;
                 r.can_manage = can_manage;
                 r
@@ -191,6 +276,29 @@ pub struct CreateAppAdminBody {
     /// silently promoting it to unbounded.
     #[serde(default)]
     pub scope_org_ids: Option<Vec<Uuid>>,
+    /// When the grant ends, RFC 3339, and it must be in the future. Omitted keeps what
+    /// the grant already has (nothing, for a new one); `null` clears it.
+    #[serde(default, with = "::serde_with::rust::double_option")]
+    pub expires_at: Option<Option<DateTime<Utc>>>,
+}
+
+/// What the body says about the end date. A time that is not in the future is a 400
+/// with a stable code: a grant that is already over would be written and ignored.
+fn requested_expiry(
+    requested: Option<Option<DateTime<Utc>>>,
+    now: DateTime<Utc>,
+) -> Result<ExpiryChange, delegation::Refusal> {
+    match requested {
+        None => Ok(ExpiryChange::Keep),
+        Some(None) => Ok(ExpiryChange::Clear),
+        // Postgres keeps microseconds: store what the response will say.
+        Some(Some(at)) if at > now => Ok(ExpiryChange::Set(at.trunc_subsecs(6))),
+        Some(Some(_)) => Err(delegation::Refusal::coded(
+            StatusCode::BAD_REQUEST,
+            "expires_at_not_in_future",
+            "The end date must be in the future.",
+        )),
+    }
 }
 
 /// The role a create request names, `global_admin` when it names none.
@@ -229,17 +337,20 @@ pub async fn create_app_admin(
     })?;
 
     let role = requested_role(body.role.as_deref())?;
+    let expiry = requested_expiry(body.expires_at, Utc::now())?;
     let request = GrantRequest {
         email,
         role,
         scope_org_ids: body.scope_org_ids,
+        expiry,
     };
     let written = write_grant(&db, &actor, request).await?;
 
     // AFTER commit: invalidating earlier lets a concurrent read repopulate the cache
     // from the pre-commit snapshot and pin the stale grant for a full TTL.
     invalidate_admin_cache();
-    let mut response: AppAdminResponse = written.model.into();
+    let mut response =
+        AppAdminResponse::from(written.model).with_expiry(written.expires_at, Utc::now());
     // The response must describe what was just WRITTEN — `From<Model>` defaults
     // `scope_org_ids` to empty, which would render an unbounded-looking reach for a
     // grant that is in fact bounded. No branch on `scope_all` needed: it is exactly
@@ -306,26 +417,16 @@ pub async fn delete_app_admin(
         })?
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    let scope_org_ids: Vec<Uuid> = if target.scope_all {
-        Vec::new()
-    } else {
-        app_admin_scope_orgs::Entity::find()
-            .filter(app_admin_scope_orgs::Column::AppAdminId.eq(id))
-            .all(&txn)
-            .await
-            .map_err(|e| {
-                tracing::error!("delete_app_admin scope read failed: {e}");
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?
-            .into_iter()
-            .map(|r| r.org_id)
-            .collect()
-    };
+    let scope_org_ids = scope_orgs_of(&txn, &target).await?;
 
     delegation::refuse(
         delegatable(&facts, &target.role, target.scope_all, &scope_org_ids),
         actor.email.as_deref().unwrap_or(""),
     )?;
+    let ended_at = grant_expiry::expiry_of(&txn, id).await.map_err(|e| {
+        tracing::error!("delete_app_admin expiry read failed: {e}");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })?;
 
     let res = AppAdmins::delete_by_id(id).exec(&txn).await.map_err(|e| {
         tracing::error!("delete_app_admin failed: {e}");
@@ -347,6 +448,7 @@ pub async fn delete_app_admin(
                     "role": target.role,
                     "scope_all": target.scope_all,
                     "scope_org_ids": scope_org_ids,
+                    "expires_at": ended_at.map(|at| at.to_rfc3339()),
                 }),
                 serde_json::Value::Null,
             ),

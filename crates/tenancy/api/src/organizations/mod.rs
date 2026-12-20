@@ -10,6 +10,7 @@
 
 mod dto;
 mod invitation_handlers;
+mod member_audit;
 mod member_handlers;
 mod ops;
 mod org_handlers;

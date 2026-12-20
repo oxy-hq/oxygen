@@ -17,8 +17,10 @@
 #[allow(dead_code)]
 mod fixture;
 
+mod access_explain;
 mod assume;
 mod audit;
+mod grant_expiry;
 mod internal_jobs;
 mod internal_jobs_paging;
 mod isolation_probe;

@@ -37,6 +37,10 @@ export interface AuditEvent {
   user_agent?: string | null;
   /** The name of `org_id`'s org; `null` for a platform row or an org since deleted. */
   org_name?: string | null;
+  /** What the write replaced, as its writer recorded it. `null` when it recorded no change. */
+  before?: unknown;
+  /** What the write left in place. `null` beside a `before` is a removal. */
+  after?: unknown;
 }
 
 /** One page of the audit search, and whether an older one exists (`Link: rel="next"`). */

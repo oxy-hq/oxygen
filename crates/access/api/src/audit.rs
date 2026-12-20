@@ -138,6 +138,12 @@ pub struct StaffAuditEventDto {
     /// The name of `org_id`'s org, so the Scope column reads "Poke House" rather than
     /// a hash. `None` for a platform row and for an org since deleted.
     pub org_name: Option<String>,
+    /// What the write replaced, as its writer recorded it (a role, a scope, an
+    /// app's visibility and grants); `null` for a row that changed nothing or
+    /// recorded no change. Staff only: a writer curates these for an auditor.
+    pub before: Option<serde_json::Value>,
+    /// What the write left in place. `null` beside a `before` is a removal.
+    pub after: Option<serde_json::Value>,
 }
 
 impl From<entity::audit_events::Model> for StaffAuditEventDto {
@@ -160,6 +166,8 @@ impl From<entity::audit_events::Model> for StaffAuditEventDto {
             token_kind,
             token_prefix,
             org_name: None,
+            before: e.before.take(),
+            after: e.after.take(),
             event: e.into(),
         }
     }
@@ -356,12 +364,32 @@ mod tests {
         assert_eq!(out["via_global_override"], true);
     }
 
+    /// A recorded change is no use to an auditor who cannot read it: the staff
+    /// row carries both sides, and a removal keeps its `null` after.
+    #[test]
+    fn a_staff_row_carries_what_the_write_changed() {
+        let mut changed = row(json!({}));
+        changed.before = Some(json!({ "role": "member" }));
+        changed.after = Some(json!({ "role": "admin" }));
+        let out = serde_json::to_value(StaffAuditEventDto::from(changed)).unwrap();
+        assert_eq!(out["before"], json!({ "role": "member" }));
+        assert_eq!(out["after"], json!({ "role": "admin" }));
+
+        let mut removed = row(json!({}));
+        removed.before = Some(json!({ "role": "member" }));
+        let out = serde_json::to_value(StaffAuditEventDto::from(removed)).unwrap();
+        assert_eq!(out["before"], json!({ "role": "member" }));
+        assert_eq!(out["after"], Value::Null);
+    }
+
     /// A key's Activity flattens this shape for the key's owner and for an
     /// org's admins, who must not be handed a request's address or client.
     #[test]
     fn the_shared_row_shape_gains_none_of_the_staff_fields() {
-        let stamped = json!({ "token_id": Uuid::new_v4(), "token_name": "n" });
-        let out = serde_json::to_value(AuditEventDto::from(row(stamped))).unwrap();
+        let mut stamped = row(json!({ "token_id": Uuid::new_v4(), "token_name": "n" }));
+        stamped.before = Some(json!({ "role": "member" }));
+        stamped.after = Some(json!({ "role": "admin" }));
+        let out = serde_json::to_value(AuditEventDto::from(stamped)).unwrap();
         for key in [
             "ip",
             "user_agent",
@@ -369,6 +397,8 @@ mod tests {
             "token_name",
             "token_kind",
             "token_prefix",
+            "before",
+            "after",
         ] {
             assert!(out.get(key).is_none(), "{key} leaked into the shared shape");
         }
