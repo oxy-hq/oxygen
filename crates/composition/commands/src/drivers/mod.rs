@@ -17,6 +17,7 @@
 pub mod drive_policy;
 mod global_loop;
 pub mod host;
+pub mod lanes;
 mod preview_tick;
 pub mod recovery;
 mod run_retention;

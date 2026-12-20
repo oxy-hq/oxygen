@@ -5,6 +5,17 @@
 //! |---|---|---|---|
 //! | `oxy_queue_oldest_queued_age_seconds` | gauge | `task_kind` | the oldest claimable `queued` row per kind |
 //! | `oxy_queue_pauses_active` | gauge | (none) | unexpired rows of `agentic_queue_pauses` |
+//! | `oxy_lane_in_flight` | gauge | `lane` | root runs a live driver holds, per queue lane |
+//! | `oxy_lane_waiting` | gauge | `lane` | root runs with queued work nobody is driving, per lane |
+//! | `oxy_lane_oldest_wait_seconds` | gauge | `lane` | age of the oldest of those, per lane |
+//! | `oxy_lane_limit` | gauge | `lane` | the lane's `max_in_flight`; ABSENT for a lane with none |
+//!
+//! The lane series are one sample per lane of the process's lane map, zeros
+//! included, so a lane that reads 0 is measured and a missing one means the read
+//! failed. They come from `oxy_airconductor::crud::lanes` (`lane_stats` and
+//! `list_lane_limits`), are DB-sourced and identical on every replica: aggregate
+//! with `max`. Alert on `oxy_lane_waiting > 0` with `oxy_lane_in_flight` at
+//! `oxy_lane_limit` for long, which is a lane held full by design, not an outage.
 //!
 //! **Why age and not depth.** Depth says how much is waiting; it does not say
 //! whether anything is moving. Ten queued tasks that are each a second old is
@@ -28,6 +39,8 @@
 //! healthy state; `oxy_queue_pauses_active` is always emitted when the read
 //! succeeds, so its absence means the read failed.
 
+use agentic_core::lane::LaneMap;
+use oxy_airconductor::crud::lanes::{LaneLimitRow, LaneStat, lane_stats, list_lane_limits};
 use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement};
 
 use crate::worker_metrics::task_kind_of;
@@ -113,9 +126,61 @@ async fn read(db: &DatabaseConnection) -> Result<QueueWait, DbErr> {
     Ok(fold(&rows))
 }
 
-/// Append both gauges to a scrape. A failed read, or one the scrape's
+/// The lane series, one sample per lane of the map. `lane` is a name
+/// `LaneMap` accepted (lower-case snake case), so there is nothing to escape.
+fn render_lanes(body: &mut String, stats: &[LaneStat], limits: &[LaneLimitRow]) {
+    let series: [(&str, &str, fn(&LaneStat) -> String); 3] = [
+        (
+            "oxy_lane_in_flight",
+            "Root runs a live driver holds, per queue lane. DB-sourced: aggregate with max.",
+            |s| s.in_flight.to_string(),
+        ),
+        (
+            "oxy_lane_waiting",
+            "Root runs with queued work that nobody is driving, per queue lane. Includes runs held back by an operator limit. DB-sourced: aggregate with max.",
+            |s| s.waiting.to_string(),
+        ),
+        (
+            "oxy_lane_oldest_wait_seconds",
+            "Age of the oldest waiting run, per queue lane; 0 when none waits. DB-sourced: aggregate with max.",
+            |s| s.oldest_wait_secs.to_string(),
+        ),
+    ];
+    for (name, help, value) in series {
+        body.push_str(&format!("# HELP {name} {help}\n# TYPE {name} gauge\n"));
+        for stat in stats {
+            body.push_str(&format!(
+                "{name}{{lane=\"{}\"}} {}\n",
+                stat.lane,
+                value(stat)
+            ));
+        }
+    }
+    body.push_str(
+        "# HELP oxy_lane_limit Operator cap on runs in flight in a queue lane (max_in_flight). ABSENT for a lane with no cap. DB-sourced: aggregate with max.\n\
+         # TYPE oxy_lane_limit gauge\n",
+    );
+    for stat in stats {
+        let cap = limits
+            .iter()
+            .find(|r| r.lane == stat.lane)
+            .and_then(|r| r.max_in_flight);
+        if let Some(cap) = cap {
+            body.push_str(&format!("oxy_lane_limit{{lane=\"{}\"}} {cap}\n", stat.lane));
+        }
+    }
+}
+
+async fn read_lanes(
+    db: &DatabaseConnection,
+    lanes: &LaneMap,
+) -> Result<(Vec<LaneStat>, Vec<LaneLimitRow>), DbErr> {
+    Ok((lane_stats(db, lanes).await?, list_lane_limits(db).await?))
+}
+
+/// Append the gauges to a scrape. A failed read, or one the scrape's
 /// `deadline` cut short, appends nothing and logs: the series go absent
-/// rather than reading a zero nobody measured.
+/// rather than reading a zero nobody measured. The two reads fail apart.
 pub(crate) async fn push(
     body: &mut String,
     db: &DatabaseConnection,
@@ -124,6 +189,11 @@ pub(crate) async fn push(
     match crate::worker_metrics::within(deadline, read(db)).await {
         Ok(wait) => render(body, &wait),
         Err(err) => tracing::warn!(?err, "metrics: queue-wait read failed"),
+    }
+    let lanes = oxy_commands::drivers::lanes::lane_map();
+    match crate::worker_metrics::within(deadline, read_lanes(db, lanes)).await {
+        Ok((stats, limits)) => render_lanes(body, &stats, &limits),
+        Err(err) => tracing::warn!(?err, "metrics: lane read failed"),
     }
 }
 
@@ -186,5 +256,65 @@ mod tests {
     #[test]
     fn the_read_counts_only_rows_a_worker_could_claim_now() {
         assert!(QUEUE_WAIT_SQL.contains("queue_status = 'queued' AND available_at <= now()"));
+    }
+
+    /// `oxy_commands::drivers::lanes` writes the kinds out as literals (it sits
+    /// beside these surfaces, not above them), so this holds each to its constant.
+    #[test]
+    fn lanes_name_the_real_kinds() {
+        use oxy_api_admin::isolation_agent::ISOLATION_AGENT_KIND;
+        use oxy_api_admin::isolation_probe::ISOLATION_PROBE_KIND;
+        use oxy_api_custom_apps_agent::agent_ask::task::AGENT_ASK_KIND;
+        use oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND;
+
+        let lanes = oxy_commands::drivers::lanes::lane_map();
+        for kind in [ISOLATION_AGENT_KIND, ISOLATION_PROBE_KIND] {
+            assert_eq!(lanes.lane_of(Some(kind)), "sandbox", "{kind}");
+        }
+        for kind in [AGENT_ASK_KIND, PROCEDURE_RUN_KIND] {
+            assert_eq!(lanes.lane_of(Some(kind)), "interactive", "{kind}");
+        }
+    }
+
+    fn stat(lane: &str, in_flight: u32, waiting: u32, oldest_wait_secs: u64) -> LaneStat {
+        LaneStat {
+            lane: lane.into(),
+            in_flight,
+            waiting,
+            oldest_wait_secs,
+        }
+    }
+
+    fn limit_row(lane: &str, max_in_flight: Option<i32>) -> LaneLimitRow {
+        LaneLimitRow {
+            lane: lane.into(),
+            max_in_flight,
+            max_in_flight_per_workspace: Some(2),
+            reason: "test".into(),
+            updated_by: None,
+            updated_at: chrono::Utc::now(),
+        }
+    }
+
+    /// Every lane gets a sample, zeros included; only a lane with a
+    /// `max_in_flight` gets a limit sample (a per-workspace cap alone is none).
+    #[test]
+    fn every_lane_is_rendered_and_only_a_capped_lane_has_a_limit() {
+        let stats = [stat("default", 0, 0, 0), stat("sandbox", 3, 12, 84)];
+        let limits = [limit_row("sandbox", Some(12)), limit_row("default", None)];
+        let mut body = String::new();
+        render_lanes(&mut body, &stats, &limits);
+        for line in [
+            "oxy_lane_in_flight{lane=\"default\"} 0\n",
+            "oxy_lane_in_flight{lane=\"sandbox\"} 3\n",
+            "oxy_lane_waiting{lane=\"sandbox\"} 12\n",
+            "oxy_lane_oldest_wait_seconds{lane=\"sandbox\"} 84\n",
+            "oxy_lane_limit{lane=\"sandbox\"} 12\n",
+        ] {
+            assert!(body.contains(line), "{line} not in {body}");
+        }
+        assert!(!body.contains("oxy_lane_limit{lane=\"default\"}"), "{body}");
+        let samples = body.lines().filter(|l| l.starts_with("oxy_lane_")).count();
+        assert_eq!(samples, 7, "{body}");
     }
 }

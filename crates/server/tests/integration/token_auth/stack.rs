@@ -184,6 +184,7 @@ pub(crate) fn flat_api() -> Router {
             agentic_runtime::state::RunObservers::none(),
             crate::durable_run_queue::run_queue_arc(),
             oxy_feature_flags::port(),
+            std::sync::Arc::new(oxy_commands::drivers::lanes::lane_map().clone()),
         )
         .into_iter()
         // The compile console, over the compile ports its handlers take

@@ -11,6 +11,7 @@ pub mod availability;
 pub mod dead_letter;
 pub mod enqueue;
 pub mod history;
+pub mod lanes;
 pub mod outcomes;
 pub mod pauses;
 pub mod queue;

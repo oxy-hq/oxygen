@@ -26,6 +26,7 @@
 //! * `internal_jobs_tasks`, `internal_jobs_transitions` — the browsable queue, one
 //!   task's debug panel (row, transitions, tree) and the cancel of a live task;
 //! * `internal_jobs_pauses` — holding queued work back by scope;
+//! * `internal_jobs_lanes` — how full each queue lane is, and the caps on it;
 //! * `internal_jobs_latency` — waits and run times by kind;
 //! * `internal_jobs_audit` — the audit row every write here records;
 //! * `internal_jobs_reach` — grant scope for all of the above.
@@ -38,7 +39,7 @@ use axum::Json;
 use axum::Router;
 use axum::http::StatusCode;
 use axum::response::Response;
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, post, put};
 use oxy_access::staff::admin_scope::AdminScope;
 use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement};
 use serde::Serialize;
@@ -56,6 +57,8 @@ pub use super::internal_jobs_fleet::{
     RunReaperResponse, RunRetentionResponse, ScheduledJobDto, WorkerDto, WorkersResponse,
     list_workers, run_reaper, run_retention,
 };
+pub use super::internal_jobs_lanes::{LaneDto, LaneLimitBody, LanesResponse};
+pub use super::internal_jobs_lanes::{list_lanes, put_lane_limit};
 pub use super::internal_jobs_latency::latency;
 pub use super::internal_jobs_latency::{KindLatencyDto, LatencyQuery, LatencyResponse};
 pub use super::internal_jobs_pauses::{PauseBody, PauseDto, PausesResponse};
@@ -75,8 +78,11 @@ use oxy_surface_core::admin_db::{connect, db_err, error_body};
 /// `/admin/internal-jobs` behind the staff door, the refusal while acting
 /// and `PlatformOperate`, without bringing the rest of `/admin/*` along.
 /// `RunObservers` is the router's state: the reaper a staff member runs fails
-/// runs too, and their owners are told as the background reaper's are.
-pub fn router() -> Router<agentic_runtime::state::RunObservers> {
+/// runs too, and their owners are told as the background reaper's are. The lane map
+/// is layered on here, inside the router, so no caller can forget it.
+pub fn router(
+    lanes: std::sync::Arc<agentic_core::lane::LaneMap>,
+) -> Router<agentic_runtime::state::RunObservers> {
     Router::new()
         .route("/queue-stats", get(queue_stats))
         .route("/recent-failures", get(recent_failures))
@@ -89,11 +95,14 @@ pub fn router() -> Router<agentic_runtime::state::RunObservers> {
         .route("/tasks/{task_id}/cancel", post(cancel_task))
         .route("/pauses", get(list_pauses).post(create_pause))
         .route("/pauses/{id}", delete(delete_pause))
+        .route("/lanes", get(list_lanes))
+        .route("/lanes/{lane}", put(put_lane_limit))
         .route("/latency", get(latency))
         .route("/workers", get(list_workers))
         .route("/scheduled", get(list_scheduled))
         .route("/run-reaper", post(run_reaper))
         .route("/run-retention", post(run_retention))
+        .layer(axum::Extension(lanes))
 }
 
 // Queue stats

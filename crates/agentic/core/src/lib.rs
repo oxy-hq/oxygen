@@ -60,6 +60,9 @@ pub mod events;
 pub mod handle;
 pub mod hub_task;
 pub mod human_input;
+/// Lanes: which group of run kinds a run is in, and the room an operator's
+/// limits leave in each (`internal-docs/airconductor-workloads.md` §1).
+pub mod lane;
 pub mod llm;
 pub mod orchestrator;
 /// [`preagg_event::PreaggEvent`], the events a `preagg_cycle` task emits.

@@ -220,6 +220,9 @@ pub(super) fn build_custom_task_registry(
 ) -> Arc<agentic_core::task_executor::CustomTaskRegistry> {
     use oxy_api_semantic::preagg_executor::PreaggTaskExecutor;
     let mut reg = agentic_core::task_executor::CustomTaskRegistry::new();
+    // Every loop that leases a run reads its lane from the registry it is
+    // handed, so the lane limits an operator sets reach the lease.
+    reg.set_lanes(oxy_commands::drivers::lanes::lane_map().clone());
     // Insights delivery (`anomaly_notify`, queued after a monitor scan whose
     // `.monitor.yml` has a `notify:` block) is `oxy-api-metric-monitoring`'s
     // since 2026-11-21 and arrives through `tasks` below; a process whose seams

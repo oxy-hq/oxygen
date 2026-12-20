@@ -4,12 +4,14 @@
 
 use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::TaskSpec;
+use axum::Extension;
 use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use oxy_api_admin::internal_jobs::{
-    DeadLetterQuery, LatencyQuery, LimitQuery, PauseBody, TasksQuery, cancel_task, create_pause,
-    delete_dead, delete_pause, get_task, latency, list_dead_letter, list_pauses, list_tasks,
-    list_workers, queue_stats, recent_failures, reenqueue_dead, run_reaper, run_retention,
+    DeadLetterQuery, LaneLimitBody, LatencyQuery, LimitQuery, PauseBody, TasksQuery, cancel_task,
+    create_pause, delete_dead, delete_pause, get_task, latency, list_dead_letter, list_lanes,
+    list_pauses, list_tasks, list_workers, put_lane_limit, queue_stats, recent_failures,
+    reenqueue_dead, run_reaper, run_retention,
 };
 use oxy_authz::AuthenticatedUser;
 use oxy_surface_core::audit::RequestActor;
@@ -960,6 +962,214 @@ async fn an_expired_pause_neither_lists_nor_blocks_a_new_one() {
     )
     .await;
     assert_eq!(made.status, StatusCode::OK, "{}", made.body);
+}
+
+// Lanes
+
+fn lane_map() -> std::sync::Arc<agentic_core::lane::LaneMap> {
+    std::sync::Arc::new(agentic_core::lane::LaneMap::new(&[
+        ("heavy", &["airway"]),
+        ("sandbox", &["isolation_agent"]),
+    ]))
+}
+
+fn lane_body(max: Option<i64>, per_workspace: Option<i64>, reason: &str) -> LaneLimitBody {
+    LaneLimitBody {
+        max_in_flight: max,
+        max_in_flight_per_workspace: per_workspace,
+        reason: reason.into(),
+    }
+}
+
+async fn lanes_as(w: &World, actor: &AuthenticatedUser) -> super::fixture::Reply {
+    reply(list_lanes(scope_of(&w.db, actor).await, Extension(lane_map())).await).await
+}
+
+async fn limit_as(
+    w: &World,
+    actor: &AuthenticatedUser,
+    lane: &str,
+    body: LaneLimitBody,
+) -> super::fixture::Reply {
+    reply(
+        put_lane_limit(
+            scope_of(&w.db, actor).await,
+            staff(actor),
+            Extension(lane_map()),
+            Path(lane.to_string()),
+            axum::Json(body),
+        )
+        .await,
+    )
+    .await
+}
+
+fn lane_row<'a>(body: &'a serde_json::Value, lane: &str) -> &'a serde_json::Value {
+    body["lanes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|l| l["lane"] == lane)
+        .unwrap_or_else(|| panic!("no lane {lane} in {body}"))
+}
+
+#[tokio::test]
+async fn an_empty_queue_lists_every_lane_at_zero_with_no_limit() {
+    let w = world().await;
+    let listed = lanes_as(&w, &w.unbounded).await;
+    assert_eq!(listed.status, StatusCode::OK, "{}", listed.body);
+    let names: Vec<_> = listed.body["lanes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| l["lane"].as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(names, ["default", "heavy", "sandbox"]);
+    for lane in listed.body["lanes"].as_array().unwrap() {
+        assert_eq!(lane["in_flight"], 0, "{lane}");
+        assert_eq!(lane["waiting"], 0, "{lane}");
+        assert_eq!(lane["oldest_wait_secs"], 0, "{lane}");
+        assert!(lane["max_in_flight"].is_null(), "{lane}");
+        assert!(lane["max_in_flight_per_workspace"].is_null(), "{lane}");
+        assert_eq!(lane["reason"], "", "{lane}");
+        assert!(lane["updated_by"].is_null(), "{lane}");
+        assert!(lane["updated_at"].is_null(), "{lane}");
+    }
+    assert_eq!(
+        lane_row(&listed.body, "default")["kinds"],
+        serde_json::json!([])
+    );
+    assert_eq!(
+        lane_row(&listed.body, "sandbox")["kinds"],
+        serde_json::json!(["isolation_agent"])
+    );
+}
+
+#[tokio::test]
+async fn a_limit_is_set_listed_audited_and_lifted() {
+    let w = world().await;
+    let set = limit_as(
+        &w,
+        &w.unbounded,
+        "sandbox",
+        lane_body(Some(12), Some(4), "  pool holds 12 "),
+    )
+    .await;
+    assert_eq!(set.status, StatusCode::OK, "{}", set.body);
+    assert_eq!(set.body["lane"], "sandbox");
+    assert_eq!(set.body["max_in_flight"], 12);
+    assert_eq!(set.body["max_in_flight_per_workspace"], 4);
+
+    let listed = lanes_as(&w, &w.unbounded).await;
+    let sandbox = lane_row(&listed.body, "sandbox");
+    assert_eq!(sandbox["max_in_flight"], 12);
+    assert_eq!(sandbox["reason"], "pool holds 12");
+    assert_eq!(sandbox["updated_by"], "unbounded@staff-scope.test");
+    assert!(sandbox["updated_at"].is_string(), "{sandbox}");
+    assert!(lane_row(&listed.body, "heavy")["max_in_flight"].is_null());
+    assert_eq!(audit_count(&w.db, "queue.lane_limit_set").await, 1);
+
+    let meta = CancelMeta::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "SELECT metadata::text AS meta FROM audit_events WHERE action = $1",
+        ["queue.lane_limit_set".into()],
+    ))
+    .one(&w.db)
+    .await
+    .expect("read the audit row")
+    .expect("one audit row");
+    let meta: serde_json::Value = serde_json::from_str(&meta.meta).unwrap();
+    assert_eq!(meta["lane"], "sandbox");
+    assert!(meta["before"]["max_in_flight"].is_null(), "{meta}");
+    assert_eq!(meta["after"]["max_in_flight"], 12);
+    assert_eq!(meta["after"]["max_in_flight_per_workspace"], 4);
+    assert_eq!(meta["reason"], "pool holds 12");
+
+    let lifted = limit_as(
+        &w,
+        &w.unbounded,
+        "sandbox",
+        lane_body(None, None, "pool is back"),
+    )
+    .await;
+    assert_eq!(lifted.status, StatusCode::OK, "{}", lifted.body);
+    assert!(lifted.body["max_in_flight"].is_null());
+    assert!(lifted.body["max_in_flight_per_workspace"].is_null());
+    assert_eq!(lifted.body["reason"], "pool is back");
+    assert_eq!(audit_count(&w.db, "queue.lane_limit_set").await, 2);
+}
+
+#[derive(FromQueryResult)]
+struct CancelMeta {
+    meta: String,
+}
+
+#[tokio::test]
+async fn a_malformed_lane_limit_is_refused_with_its_own_code_and_leaves_nothing() {
+    let w = world().await;
+    for (lane, body, code) in [
+        (
+            "nowhere",
+            lane_body(Some(1), None, "a reason"),
+            "unknown_lane",
+        ),
+        (
+            "sandbox",
+            lane_body(Some(-1), None, "a reason"),
+            "invalid_max_in_flight",
+        ),
+        (
+            "sandbox",
+            lane_body(Some(100_001), None, "a reason"),
+            "invalid_max_in_flight",
+        ),
+        (
+            "sandbox",
+            lane_body(None, Some(0), "a reason"),
+            "invalid_max_in_flight_per_workspace",
+        ),
+        (
+            "sandbox",
+            lane_body(None, Some(100_001), "a reason"),
+            "invalid_max_in_flight_per_workspace",
+        ),
+        (
+            "sandbox",
+            lane_body(Some(1), None, "  ab  "),
+            "invalid_reason",
+        ),
+        ("sandbox", lane_body(None, None, ""), "invalid_reason"),
+        (
+            "sandbox",
+            lane_body(Some(1), None, &"x".repeat(501)),
+            "invalid_reason",
+        ),
+    ] {
+        let bad = limit_as(&w, &w.unbounded, lane, body).await;
+        assert_eq!(bad.status, StatusCode::BAD_REQUEST, "{code}: {}", bad.body);
+        assert_eq!(bad.body["code"], code);
+    }
+    let listed = lanes_as(&w, &w.unbounded).await;
+    assert!(lane_row(&listed.body, "sandbox")["max_in_flight"].is_null());
+    assert_eq!(audit_count(&w.db, "queue.lane_limit_set").await, 0);
+}
+
+#[tokio::test]
+async fn a_bounded_grant_cannot_read_or_change_the_lane_limits() {
+    let w = world().await;
+    let read = lanes_as(&w, &w.bounded).await;
+    assert_eq!(read.status, StatusCode::NOT_FOUND);
+    let made = limit_as(
+        &w,
+        &w.bounded,
+        "sandbox",
+        lane_body(Some(1), None, "incident"),
+    )
+    .await;
+    assert_eq!(made.status, StatusCode::NOT_FOUND);
+    assert_eq!(audit_count(&w.db, "queue.lane_limit_set").await, 0);
+    let listed = lanes_as(&w, &w.unbounded).await;
+    assert!(lane_row(&listed.body, "sandbox")["max_in_flight"].is_null());
 }
 
 #[tokio::test]

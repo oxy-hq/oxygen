@@ -207,6 +207,37 @@ export interface CreatePauseBody {
   expires_in_secs?: number;
 }
 
+/** One queue lane: a group of run kinds that need the same thing, with its limits and load. */
+export interface Lane {
+  /** "compile" | "default" | "heavy" | "interactive" | "js" | "sandbox"; open-ended. */
+  lane: string;
+  /** Run kinds in the lane; empty for "default" (every kind not listed elsewhere). */
+  kinds: string[];
+  /** Runs a live worker is driving now, fleet-wide. */
+  in_flight: number;
+  /** Runs queued that nobody is driving. */
+  waiting: number;
+  oldest_wait_secs: number;
+  /** Fleet-wide limit; null = none; 0 = lane closed. */
+  max_in_flight: number | null;
+  /** Per-workspace limit; null = none. */
+  max_in_flight_per_workspace: number | null;
+  /** Empty when never set. */
+  reason: string;
+  updated_by: string | null;
+  updated_at: string | null;
+}
+
+export interface LanesResponse {
+  lanes: Lane[];
+}
+
+export interface SetLaneLimitBody {
+  max_in_flight: number | null;
+  max_in_flight_per_workspace: number | null;
+  reason: string;
+}
+
 export interface KindLatency {
   kind: string;
   /** Claimable now. */
@@ -301,6 +332,16 @@ export const InternalJobsService = {
 
   async deletePause(id: string): Promise<void> {
     await apiClient.delete(`${BASE}/pauses/${encodeURIComponent(id)}`);
+  },
+
+  async lanes(): Promise<LanesResponse> {
+    const response = await apiClient.get<LanesResponse>(`${BASE}/lanes`);
+    return response.data;
+  },
+
+  async setLaneLimit(lane: string, body: SetLaneLimitBody): Promise<Lane> {
+    const response = await apiClient.put<Lane>(`${BASE}/lanes/${encodeURIComponent(lane)}`, body);
+    return response.data;
   },
 
   async latency(hours: number): Promise<LatencyResponse> {

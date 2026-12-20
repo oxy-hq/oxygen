@@ -69,6 +69,10 @@ const TABLES: &[(&str, Placement)] = &[
         Control("when the task queue's database last came back from an outage"),
     ),
     (
+        "agentic_queue_lane_limits",
+        Control("operator limits on how many runs of a task-queue lane are in flight"),
+    ),
+    (
         "agentic_queue_pauses",
         Control("operator pauses of the task queue"),
     ),

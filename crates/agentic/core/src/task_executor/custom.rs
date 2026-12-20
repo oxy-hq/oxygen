@@ -21,6 +21,10 @@ pub fn no_custom_executor(kind: &str) -> String {
 #[derive(Default, Clone)]
 pub struct CustomTaskRegistry {
     handlers: std::collections::HashMap<String, Arc<dyn TaskExecutor>>,
+    /// Which lane each run kind is in. Carried here because the registry is
+    /// what a host hands every loop that selects and leases runs, so the map
+    /// reaches the lease without a second argument beside it.
+    lanes: Arc<crate::lane::LaneMap>,
 }
 
 impl CustomTaskRegistry {
@@ -35,6 +39,18 @@ impl CustomTaskRegistry {
     /// choice rather than leaving a registry out: the field is required.
     pub fn without_host_kinds() -> Arc<Self> {
         Arc::new(Self::default())
+    }
+
+    /// Place the run kinds in lanes. A registry nobody gave a map has every
+    /// kind in the default lane, which is what a limit on that lane then
+    /// covers.
+    pub fn set_lanes(&mut self, lanes: crate::lane::LaneMap) {
+        self.lanes = Arc::new(lanes);
+    }
+
+    /// Which lane each run kind is in.
+    pub fn lanes(&self) -> &crate::lane::LaneMap {
+        &self.lanes
     }
 
     /// Register `exec` for `kind`.

@@ -775,7 +775,6 @@ async fn tick_cloud(
     host: &Arc<dyn DriverHost>,
     policy: DrivePolicy,
 ) -> usize {
-    use std::collections::HashSet;
     let pending = match oxy_airconductor::crud::find_pending_global_runs(db, None).await {
         Ok(p) => p,
         Err(e) => {
@@ -849,7 +848,9 @@ async fn tick_cloud(
     if pending.is_empty() {
         return 0;
     }
-    let workspaces: HashSet<uuid::Uuid> = pending.iter().map(|r| r.workspace_id).collect();
+    // A lane at its limit leaves its runs here, before any per-workspace work:
+    // a backlog that cannot start costs a tick one read, not a visit each.
+    let (pending, workspaces) = super::lanes::admit(db, pending).await;
 
     let mut total = 0usize;
     for ws_id in workspaces {

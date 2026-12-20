@@ -700,6 +700,7 @@ pub fn surface_seams() -> SurfaceSeams {
             crate::runtime_host::run_observers(),
             crate::runtime_host::run_queue(),
             oxy_feature_flags::port(),
+            std::sync::Arc::new(oxy_commands::drivers::lanes::lane_map().clone()),
         ),
         // Operations the surfaces document, merged into the served OpenAPI
         // document (`oxyc schema` reads it).

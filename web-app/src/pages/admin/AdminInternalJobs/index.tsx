@@ -9,6 +9,7 @@ import { HealthRibbon } from "./components/HealthRibbon";
 import { JobsConsole } from "./components/JobsConsole";
 import { KindLatencyPanel } from "./components/KindLatencyPanel";
 import { LiveIndicator } from "./components/LiveIndicator";
+import { QueueLanes } from "./components/QueueLanes";
 import { QueuePauses } from "./components/QueuePauses";
 import { ScheduledJobsPanel } from "./components/ScheduledJobsPanel";
 import { WorkerFleetPanel } from "./components/WorkerFleet";
@@ -20,7 +21,8 @@ import { useInternalJobsHistory } from "./useInternalJobsHistory";
  * NOT the customer-facing Orchestrator UI.
  *
  * Top to bottom: a health ribbon (counts, oldest waiting, wait p95, throughput); the queue
- * pauses (hold new runs, lift the hold; hidden from a bounded grant); "Failing now", the
+ * pauses (hold new runs, lift the hold; hidden from a bounded grant); the lanes (per-lane
+ * in-flight limits, same gate); "Failing now", the
  * failures by cause; the tasks console, every task in the queue filtered and paged on the
  * server, each row expanding into its history, with Stop for live tasks; work by kind,
  * where tasks wait and where they are slow; then the worker fleet (from the worker
@@ -73,6 +75,8 @@ function PageBody() {
       </AdminAsync>
 
       <QueuePauses />
+
+      <QueueLanes />
 
       {/* What is broken, by cause, before the job-by-job list: the question this page
           is opened with is "what broke and why". A column browser — cause, its jobs, the

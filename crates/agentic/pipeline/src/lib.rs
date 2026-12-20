@@ -29,6 +29,7 @@ pub mod executor;
 mod fsm_fallback;
 use agentic_runtime::function_schedule;
 mod headless;
+mod lane_lease;
 mod legacy_builder;
 pub mod pipeline_ref;
 pub mod platform;

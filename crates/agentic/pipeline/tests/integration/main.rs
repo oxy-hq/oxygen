@@ -27,6 +27,7 @@ mod drivers_port_test;
 mod function_retries_test;
 mod graceful_shutdown_relabel_test;
 mod integration_tests;
+mod lane_limit_test;
 mod memory_merge_task_test;
 mod orphaned_chat_recovery_test;
 mod preview_airway_sample_test;

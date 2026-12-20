@@ -70,6 +70,7 @@ fn the_seams_compose_without_conflict() {
                 crate::runtime_host::run_observers(),
                 crate::runtime_host::run_queue(),
                 oxy_feature_flags::port(),
+                std::sync::Arc::new(oxy_commands::drivers::lanes::lane_map().clone()),
             ),
         },
     );

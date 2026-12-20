@@ -24,6 +24,8 @@ pub(super) const TASK_DELETED: &str = "queue.task.deleted";
 pub(super) const QUEUE_PAUSED: &str = "queue.paused";
 /// Staff lifted a pause.
 pub(super) const QUEUE_RESUMED: &str = "queue.resumed";
+/// Staff set, changed or lifted the limit on a queue lane.
+pub(super) const QUEUE_LANE_LIMIT_SET: &str = "queue.lane_limit_set";
 /// Staff ran the reaper by hand.
 pub(super) const REAPER_RUN: &str = "queue.reaper.run";
 /// Staff ran the retention sweep by hand.

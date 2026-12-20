@@ -10,5 +10,6 @@ export const internalJobsTaskKeys = {
   tasks: () => [...ALL, "tasks"] as const,
   taskDetail: (taskId: string) => [...ALL, "task", taskId] as const,
   pauses: () => [...ALL, "pauses"] as const,
+  lanes: () => [...ALL, "lanes"] as const,
   latency: (hours: number) => [...ALL, "latency", hours] as const
 };

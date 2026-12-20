@@ -25,8 +25,12 @@ use super::{DRIVER_LEASE_TTL_SECS, now, transition_run};
 /// [`DRIVER_LEASE_TTL_SECS`]. Returns `true` if the lease is now held by
 /// `driver_id`, `false` if a different live driver owns it (caller must not
 /// drive the run — release any claimed queue task and skip).
+///
+/// Takes any connection so a caller that must decide and lease in one
+/// transaction can: a lane's limit is counted and the lease taken under the
+/// lane's lock (`agentic_pipeline`'s `lane_lease`).
 pub async fn try_acquire_driver(
-    db: &DatabaseConnection,
+    db: &impl ConnectionTrait,
     run_id: &str,
     driver_id: &str,
 ) -> Result<bool, DbErr> {

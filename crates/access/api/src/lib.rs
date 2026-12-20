@@ -56,6 +56,7 @@ mod internal_jobs_audit;
 mod internal_jobs_dead_letter;
 mod internal_jobs_failure_groups;
 mod internal_jobs_fleet;
+mod internal_jobs_lanes;
 mod internal_jobs_latency;
 mod internal_jobs_pauses;
 mod internal_jobs_reach;
@@ -138,18 +139,21 @@ const ROUTE_ROLES: &[RouteRoleDecl] = &[RouteRoleDecl {
 /// `run_observers` is who the staff reaper's failed runs are told to (domain
 /// AC0b): oxy-server passes its own. `run_queue` and `flags` are the isolation
 /// probe's: the port its run is queued through and the reader of its
-/// per-org `isolation_probe` flag.
+/// per-org `isolation_probe` flag. `lanes` is the process's lane map
+/// (`oxy_commands::drivers::lanes::lane_map`), which the lane console lists and
+/// validates a limit against.
 pub fn admin_nests(
     run_observers: agentic_runtime::state::RunObservers,
     run_queue: std::sync::Arc<dyn agentic_core::run_queue::RunQueue<sea_orm::DatabaseTransaction>>,
     flags: &'static dyn oxy_shared::feature_flags::FeatureFlags,
+    lanes: std::sync::Arc<agentic_core::lane::LaneMap>,
 ) -> Vec<AdminNest> {
     vec![
         AdminNest {
             prefix: "/internal-jobs",
             capability: Action::PlatformOperate,
             reach: oxy_surface_core::seams::SectionReach::PerOrg,
-            routes: internal_jobs::router().with_state(run_observers),
+            routes: internal_jobs::router(lanes).with_state(run_observers),
             role: RouteRole::FleetOk,
             why: "job admin reads the task queue tables",
         },

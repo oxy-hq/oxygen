@@ -21,6 +21,7 @@ use sea_orm::DatabaseConnection;
 
 use crate::drive_policy::report_fallback_takes;
 use crate::executor::PipelineTaskExecutor;
+use crate::lane_lease::Lease;
 use crate::platform::preview::platform_for_root;
 use crate::platform::{PlatformContext, RunPlatformResolver};
 
@@ -74,6 +75,9 @@ enum RecoveryOutcome {
     /// The run's work had already finished before the restart — only the
     /// terminal write was lost — so it was marked `done` without re-driving.
     Finished,
+    /// The run's lane is at its limit (`lane_lease`): left queued and unleased
+    /// for a later tick.
+    Held,
 }
 
 /// Has this run spent its recovery budget?
@@ -189,7 +193,7 @@ pub async fn recover_active_runs(
             // work getting done. Counting it would hide the one signal that
             // tells an operator this bound is active. A `Finished` run was not
             // driven either — its work was already done — and logs itself.
-            Ok(RecoveryOutcome::Retired | RecoveryOutcome::Finished) => {}
+            Ok(RecoveryOutcome::Retired | RecoveryOutcome::Finished | RecoveryOutcome::Held) => {}
             Err(e) => {
                 log_recovery_failure(&run_id, &e, "failed to recover run");
                 // `retire_run`, not `mark_recovery_failed`: failing the run
@@ -393,7 +397,7 @@ pub async fn recover_stranded_runs(
                 recovered += 1;
                 tracing::info!(target: "recovery", run_id = %s.run_id, "global loop: drove stranded run");
             }
-            Ok(RecoveryOutcome::Retired | RecoveryOutcome::Finished) => {}
+            Ok(RecoveryOutcome::Retired | RecoveryOutcome::Finished | RecoveryOutcome::Held) => {}
             Err(e) => {
                 log_recovery_failure(&s.run_id, &e, "global loop: failed to drive stranded run");
                 // See `recover_active_runs` — retire, don't merely fail, or the
@@ -479,6 +483,9 @@ pub async fn recover_pending_global_runs(
         );
     }
     report_fallback_takes(&pending, policy, "latency loop");
+    // After the policy, before any per-run work: a lane at its limit must cost
+    // this loop one read per tick, not one lease attempt per waiting run.
+    let pending = crate::lane_lease::admit(&db, pending, custom_executors.lanes()).await;
     if pending.is_empty() {
         return 0;
     }
@@ -512,7 +519,7 @@ pub async fn recover_pending_global_runs(
                 driven += 1;
                 tracing::debug!(target: "recovery", run_id = %s.run_id, "latency loop: drove Global run");
             }
-            Ok(RecoveryOutcome::Retired | RecoveryOutcome::Finished) => {}
+            Ok(RecoveryOutcome::Retired | RecoveryOutcome::Finished | RecoveryOutcome::Held) => {}
             Err(e) => {
                 log_recovery_failure(&s.run_id, &e, "latency loop: failed to drive Global run");
                 // See `recover_active_runs` — retire, don't merely fail, or the
@@ -544,35 +551,13 @@ async fn recover_single_run(
     // becomes resumable again. Heartbeating the lease while driving is the
     // periodic loop's job (Task 6).
     let driver_id = format!("recovery-{}", uuid::Uuid::new_v4());
-    match agentic_runtime::crud::try_acquire_driver(&db, &root.id, &driver_id).await {
-        Ok(true) => {
-            // We now own this run: clear any stale "server restarted: run
-            // will be resumed automatically" note `cleanup_stale_runs` left
-            // behind (or any other prior error) so the UI doesn't keep
-            // showing a red "Pipeline error" banner over a run that's
-            // actually being resumed. Best-effort — a failure here shouldn't
-            // block the resume itself, just leaves the stale note in place.
-            if let Err(e) = agentic_runtime::crud::clear_run_error(&db, &root.id).await {
-                tracing::warn!(
-                    target: "recovery",
-                    run_id = %root.id,
-                    error = %e,
-                    "failed to clear stale error_message on recovery claim"
-                );
-            }
-        }
-        Ok(false) => {
-            tracing::info!(
-                target: "recovery",
-                run_id = %root.id,
-                "skipping recovery: a live driver already holds the lease"
-            );
-            // Not a drive; the holder is doing the work. Reported as `Drove` so
-            // the counters keep their existing meaning ("this run is in hand"),
-            // which is what they meant before this enum existed.
-            return Ok(RecoveryOutcome::Drove);
-        }
-        Err(e) => return Err(format!("driver lease acquire failed: {e}")),
+    match crate::lane_lease::lease_run(&db, root, &driver_id, custom_executors.lanes()).await? {
+        Lease::Acquired => {}
+        // Not a drive; the holder is doing the work. Reported as `Drove` so
+        // the counters keep their existing meaning ("this run is in hand"),
+        // which is what they meant before this enum existed.
+        Lease::HeldByLiveDriver => return Ok(RecoveryOutcome::Drove),
+        Lease::NoRoom => return Ok(RecoveryOutcome::Held),
     }
 
     // A run started in a workspace preview is never recovered: its platform

@@ -2444,6 +2444,23 @@ const ADMIN_NEST_ROUTES: &[(&str, &str, Option<&str>, [u16; 8], [u16; 8])] = &[
     ),
     (
         "GET",
+        "/admin/internal-jobs/lanes",
+        None,
+        // Platform-wide like the pauses: a lane's load is every tenant's.
+        [403, 200, 403, 403, 403, 404, 403, 404],
+        [403, 405, 403, 403, 403, 405, 403, 405],
+    ),
+    (
+        "PUT",
+        "/admin/internal-jobs/lanes/heavy",
+        None,
+        // Only the refusals: an admitted caller's limit would hold the shared
+        // test database's queue. Its cases are `oxy-api-admin`'s, a database each.
+        [403, 0, 403, 403, 403, 0, 0, 0],
+        [403, 405, 403, 403, 403, 405, 403, 405],
+    ),
+    (
+        "GET",
         "/admin/internal-jobs/latency",
         None,
         [403, 200, 403, 403, 403, 200, 403, 200],

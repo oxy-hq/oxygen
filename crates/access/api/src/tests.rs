@@ -17,6 +17,13 @@ fn test_queue()
     std::sync::Arc::new(crate::isolation_probe::tests::UnusedQueue::default())
 }
 
+fn test_lanes() -> std::sync::Arc<agentic_core::lane::LaneMap> {
+    std::sync::Arc::new(agentic_core::lane::LaneMap::new(&[
+        ("heavy", &["airway"]),
+        ("sandbox", &["isolation_agent"]),
+    ]))
+}
+
 /// The nest `oxy-app`'s `admin::nests` built before the move: the same
 /// prefix, capability, placement and reason.
 #[test]
@@ -25,6 +32,7 @@ fn the_nest_is_the_one_oxy_app_mounted() {
         test_run_observers(),
         test_queue(),
         oxy_feature_flags::port(),
+        test_lanes(),
     )
     .iter()
     .map(|n| (n.prefix, n.capability, n.role, n.why))
@@ -335,6 +343,7 @@ async fn assume_role_is_never_behind_the_staff_door() {
             test_run_observers(),
             test_queue(),
             oxy_feature_flags::port(),
+            test_lanes(),
         )
         .into_iter()
         .map(|n| n.routes),
@@ -372,7 +381,8 @@ async fn assume_role_is_never_behind_the_staff_door() {
 /// an unmounted one, without running a handler or reaching a database.
 #[tokio::test]
 async fn every_internal_jobs_route_is_mounted() {
-    let router = internal_jobs::router().with_state(agentic_runtime::state::RunObservers::none());
+    let router = internal_jobs::router(test_lanes())
+        .with_state(agentic_runtime::state::RunObservers::none());
     let task = "task-0";
     for (uri, want) in [
         ("/queue-stats".to_string(), StatusCode::METHOD_NOT_ALLOWED),
@@ -408,6 +418,8 @@ async fn every_internal_jobs_route_is_mounted() {
             "/pauses/pause-0".to_string(),
             StatusCode::METHOD_NOT_ALLOWED,
         ),
+        ("/lanes".to_string(), StatusCode::METHOD_NOT_ALLOWED),
+        ("/lanes/heavy".to_string(), StatusCode::METHOD_NOT_ALLOWED),
         ("/latency".to_string(), StatusCode::METHOD_NOT_ALLOWED),
         ("/nothing-mounts-this".to_string(), StatusCode::NOT_FOUND),
     ] {
