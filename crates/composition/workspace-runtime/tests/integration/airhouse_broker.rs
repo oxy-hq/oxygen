@@ -424,3 +424,93 @@ async fn mint_for_system_uses_system_subject() {
         .await
         .expect("system mint");
 }
+
+/// Concurrent callers that all miss the cache for one key share one mint: the
+/// Admin API's mint endpoint is rate limited, so N misses must not be N mints.
+#[tokio::test]
+async fn concurrent_misses_for_one_key_mint_once() {
+    set_test_encryption_key();
+    let db = test_db().await;
+    let workspace_id = seed_workspace(&db, "broker-flight").await;
+    seed_tenant_with_sa(&db, workspace_id, "broker-flight").await;
+
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/admin/v1/tenants/broker-flight/tokens"))
+        .respond_with(move |req: &wiremock::Request| {
+            let body: Value = serde_json::from_slice(&req.body).unwrap();
+            let role = body["role"].as_str().unwrap();
+            // Slow enough that every caller is waiting behind the first.
+            ResponseTemplate::new(201)
+                .set_body_json(mint_response("broker-flight", role, 3600))
+                .set_delay(Duration::from_millis(300))
+        })
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let broker = std::sync::Arc::new(make_broker(&server));
+    let user_id = Uuid::new_v4();
+    let mut calls = tokio::task::JoinSet::new();
+    for _ in 0..12 {
+        let broker = broker.clone();
+        calls.spawn(async move {
+            broker
+                .mint_for_user(
+                    workspace_id,
+                    user_id,
+                    UserRole::Reader,
+                    Duration::from_secs(3600),
+                )
+                .await
+        });
+    }
+    let mut usernames = std::collections::HashSet::new();
+    while let Some(done) = calls.join_next().await {
+        usernames.insert(done.unwrap().expect("mint").username);
+    }
+    assert_eq!(usernames.len(), 1, "every caller got the one credential");
+}
+
+/// A failed mint is not cached: the next caller mints again, and that one is.
+#[tokio::test]
+async fn a_failed_mint_is_retried_by_the_next_caller() {
+    set_test_encryption_key();
+    let db = test_db().await;
+    let workspace_id = seed_workspace(&db, "broker-retry").await;
+    seed_tenant_with_sa(&db, workspace_id, "broker-retry").await;
+
+    let server = MockServer::start().await;
+    Mock::given(method("POST"))
+        .and(path("/admin/v1/tenants/broker-retry/tokens"))
+        .respond_with(ResponseTemplate::new(500).set_body_string("boom"))
+        .up_to_n_times(1)
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/admin/v1/tenants/broker-retry/tokens"))
+        .respond_with(move |req: &wiremock::Request| {
+            let body: Value = serde_json::from_slice(&req.body).unwrap();
+            let role = body["role"].as_str().unwrap();
+            ResponseTemplate::new(201).set_body_json(mint_response("broker-retry", role, 3600))
+        })
+        .expect(1)
+        .mount(&server)
+        .await;
+
+    let broker = make_broker(&server);
+    let user_id = Uuid::new_v4();
+    let mint = || {
+        broker.mint_for_user(
+            workspace_id,
+            user_id,
+            UserRole::Reader,
+            Duration::from_secs(3600),
+        )
+    };
+    mint().await.expect_err("the first mint fails");
+    let second = mint().await.expect("the next caller mints again");
+    let third = mint().await.expect("and that one is cached");
+    assert_eq!(second.username, third.username);
+}

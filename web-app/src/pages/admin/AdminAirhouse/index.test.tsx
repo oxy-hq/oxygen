@@ -10,6 +10,7 @@ const useAirhouseFleet = vi.fn();
 vi.mock("@/hooks/api/airhouse/useAdminAirhouse", () => ({
   useAirhouseFleet: () => useAirhouseFleet(),
   useProvisionAirhouseTenant: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRotateAirhouseServiceAccount: () => ({ mutateAsync: vi.fn(), isPending: false }),
   airhouseErrorMessage: (_e: unknown, f: string) => f
 }));
 
@@ -176,6 +177,12 @@ describe("AdminAirhouse — the browser's selection lives in the URL", () => {
     expect(detail.textContent).toContain("analytics");
     expect(detail.textContent).toContain("no service account");
     expect(screen.queryByTestId("admin-airhouse-overview")).toBeNull();
+  });
+
+  it("offers Repair, not Rotate, for a tenant with no service account", () => {
+    mount([tenant, ...unprovisioned(2)], "/admin/airhouse?org=org-a&ws=w-live");
+    expect(screen.getByTestId("admin-airhouse-repair")).toBeTruthy();
+    expect(screen.queryByTestId("admin-airhouse-rotate")).toBeNull();
   });
 
   it("offers Provision, not facts, for a workspace with no warehouse", () => {

@@ -81,3 +81,18 @@ export async function provisionAirhouseTenant(workspaceId: string): Promise<Airh
   const response = await apiClient.post(`/admin/workspaces/${workspaceId}/airhouse/provision`);
   return response.data as AirhouseFleetRow;
 }
+
+/** What a rotation answers: ids and a time, never a bearer. */
+export interface RotatedServiceAccount {
+  workspace_id: string;
+  old_sa_id: string;
+  new_sa_id: string;
+  rotated_at: string;
+}
+
+export async function rotateAirhouseServiceAccount(
+  workspaceId: string
+): Promise<RotatedServiceAccount> {
+  const response = await apiClient.post(`/admin/workspaces/${workspaceId}/airhouse/rotate-sa`);
+  return response.data as RotatedServiceAccount;
+}

@@ -183,7 +183,10 @@ const DEFAULT_MAX_RECONNECT_ATTEMPTS: u32 = 20;
 /// reconnect driver still reads as live, so every write fails with
 /// `connection closed` meanwhile (prod 2026-09-17, airhouse 0.1.50 rollout).
 /// Generous against a cold DuckDB session, and 120x shorter than that stall.
-/// Override with `OXY_CAMERAS_AIRHOUSE_CONNECT_TIMEOUT_SECS`.
+/// Override with `OXY_CAMERAS_AIRHOUSE_CONNECT_TIMEOUT_SECS`. The pgwire query
+/// connector (`agentic_connector::airhouse`) bounds its connect the same way and
+/// repeats this default (as a constant, without the env knob), because it may
+/// not depend on this crate: change both together.
 const DEFAULT_CONNECT_TIMEOUT_SECS: u64 = 30;
 
 /// Credential lifetime for the ingest / DDL path. Plenty of headroom for an

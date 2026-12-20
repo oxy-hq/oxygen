@@ -1,7 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import queryKeys from "@/hooks/api/queryKey";
-import { listAirhouseFleet, provisionAirhouseTenant } from "@/services/api/airhouseAdmin";
+import {
+  listAirhouseFleet,
+  provisionAirhouseTenant,
+  rotateAirhouseServiceAccount
+} from "@/services/api/airhouseAdmin";
 
 const fleetKey = queryKeys.airhouse.adminFleet;
 
@@ -45,6 +49,17 @@ export function useProvisionAirhouseTenant(workspaceId: string) {
     // toasting here too stacked two notifications on one click, and the pair
     // disagreed (this one names the derived tenant id, the dialog names the
     // workspace the operator actually clicked).
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: fleetKey() });
+    }
+  });
+}
+
+/** Replace a workspace's service account. The caller owns the toast, as with provisioning. */
+export function useRotateAirhouseServiceAccount(workspaceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => rotateAirhouseServiceAccount(workspaceId),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: fleetKey() });
     }

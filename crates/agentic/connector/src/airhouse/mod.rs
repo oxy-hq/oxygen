@@ -177,10 +177,47 @@ pub struct AirhouseConnector {
     _budget_permit: Option<tokio::sync::OwnedSemaphorePermit>,
 }
 
+/// The bound on one whole connect (TCP, startup and auth): the same 30 s the
+/// tenant client in the `airhouse` crate holds (`DEFAULT_CONNECT_TIMEOUT_SECS`
+/// there). That crate is a sibling infrastructure crate this one may not depend
+/// on, so the value is repeated: change both together. It is a constant here,
+/// not the tenant client's env knob, because an `OXY_*` read belongs in
+/// `oxy_surface_core::config`, which this crate sits below.
+/// `tokio_postgres::Config::connect_timeout` is not enough: it bounds only the
+/// TCP connect, which a proxy completes at once, so a startup it then holds
+/// half open stalled for an hour in production (2026-09-17).
+const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+type PgConnection =
+    tokio_postgres::Connection<tokio_postgres::Socket, tokio_postgres::tls::NoTlsStream>;
+
+/// One connect attempt, bounded end to end by `limit`. A timeout is a
+/// [`ConnectorError::ConnectionError`], the same class as a refused connect, and
+/// says so: nothing was lost and the next attempt may succeed.
+async fn connect_bounded(
+    config: &tokio_postgres::Config,
+    limit: std::time::Duration,
+) -> Result<(tokio_postgres::Client, PgConnection), ConnectorError> {
+    match tokio::time::timeout(limit, config.connect(NoTls)).await {
+        Ok(connected) => {
+            connected.map_err(|e| ConnectorError::ConnectionError(format_pg_error(&e)))
+        }
+        Err(_) => Err(ConnectorError::ConnectionError(format!(
+            "airhouse connect timed out after {}s (TCP, startup and auth); the server accepted \
+             or held the connection but did not answer. Retry; if it repeats, Airhouse or the \
+             proxy in front of it is unhealthy",
+            limit.as_secs()
+        ))),
+    }
+}
+
 impl AirhouseConnector {
     /// Connect to an Airhouse instance. The schema is not read here but on
     /// the first [`prepare_schema`](DatabaseConnector::prepare_schema), so a
     /// connection that only runs queries never pays for the catalog.
+    ///
+    /// The whole connect (TCP, startup and auth) is bounded by
+    /// `CONNECT_TIMEOUT` (30 s).
     pub async fn new(
         host: &str,
         port: u16,
@@ -194,11 +231,15 @@ impl AirhouseConnector {
         config.user(user);
         config.password(password);
         config.dbname(database);
+        Self::connect_with(&config, CONNECT_TIMEOUT).await
+    }
 
-        let (client, connection) = config
-            .connect(NoTls)
-            .await
-            .map_err(|e| ConnectorError::ConnectionError(format_pg_error(&e)))?;
+    /// Connect with `config`, giving up after `limit`.
+    async fn connect_with(
+        config: &tokio_postgres::Config,
+        limit: std::time::Duration,
+    ) -> Result<Self, ConnectorError> {
+        let (client, connection) = connect_bounded(config, limit).await?;
 
         let alive = Arc::new(AtomicBool::new(true));
         let alive_for_driver = Arc::clone(&alive);
@@ -901,7 +942,49 @@ fn typed_row_stream_from_messages(messages: &[SimpleQueryMessage]) -> TypedRowSt
 
 #[cfg(test)]
 mod tests {
-    use super::first_row_statement;
+    use super::{AirhouseConnector, first_row_statement};
+    use agentic_core::connector::ConnectorError;
+    use std::time::Duration;
+
+    /// A peer that accepts the TCP connection and never answers the startup
+    /// message (a proxy holding a half-open connection, 2026-09-17): the connect
+    /// ends at the limit, as a retryable connection error that names the cause.
+    #[tokio::test]
+    async fn a_connect_to_a_peer_that_never_answers_times_out() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let silent_peer = tokio::spawn(async move {
+            let (_socket, _) = listener.accept().await.unwrap();
+            std::future::pending::<()>().await;
+        });
+
+        let mut config = tokio_postgres::Config::new();
+        config.host("127.0.0.1").port(port).user("u").dbname("db");
+        // The limit is what ends the attempt, so it is the code under test,
+        // not a wait; the outer guard only keeps a regression from hanging.
+        let result = tokio::time::timeout(
+            Duration::from_secs(30),
+            AirhouseConnector::connect_with(&config, Duration::from_millis(200)),
+        )
+        .await
+        .expect("the connect must end at its own limit");
+
+        match result {
+            Err(ConnectorError::ConnectionError(msg)) => {
+                assert!(msg.contains("timed out"), "{msg}");
+                assert!(msg.contains("Retry"), "{msg}");
+            }
+            Ok(_) => panic!("connected to a peer that never answers"),
+            Err(other) => panic!("expected a ConnectionError, got {other:?}"),
+        }
+        silent_peer.abort();
+    }
+
+    /// The bound is the tenant client's 30 s.
+    #[test]
+    fn the_bound_is_thirty_seconds() {
+        assert_eq!(super::CONNECT_TIMEOUT, Duration::from_secs(30));
+    }
 
     #[test]
     fn first_row_probe_is_wrapped_limited_and_survives_a_trailing_comment() {

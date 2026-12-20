@@ -85,7 +85,8 @@ pub async fn rotate_service_account(
 fn status_for(e: &ProvisionerError) -> StatusCode {
     match e {
         ProvisionerError::WorkspaceNotFound(_) => StatusCode::NOT_FOUND,
-        ProvisionerError::TenantHasNoServiceAccount(_) => StatusCode::CONFLICT,
+        ProvisionerError::TenantHasNoServiceAccount(_)
+        | ProvisionerError::TenantPendingDelete(_) => StatusCode::CONFLICT,
         ProvisionerError::Airhouse(_) | ProvisionerError::AirhouseTimeout(_) => {
             StatusCode::BAD_GATEWAY
         }

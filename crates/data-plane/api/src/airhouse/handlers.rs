@@ -372,19 +372,15 @@ pub async fn provision(
     let tenant = tenant_prov
         .provision(query.workspace_id, body.tenant_name)
         .await
-        .map_err(|e| match e {
-            ProvisionerError::InvalidTenantName(_) => StatusCode::UNPROCESSABLE_ENTITY,
-            // Surface name collisions as a real 409 so the UI can ask the
-            // user for a different name without conflating it with
-            // upstream unavailability (which is 502 below).
-            ProvisionerError::TenantNameTaken(_) => StatusCode::CONFLICT,
-            other => {
+        .map_err(|e| {
+            let status = provision_status(&e);
+            if status == StatusCode::BAD_GATEWAY {
                 warn!(
                     workspace_id = %query.workspace_id,
-                    "tenant provisioning failed: {other}"
+                    "tenant provisioning failed: {e}"
                 );
-                StatusCode::BAD_GATEWAY
             }
+            status
         })?;
 
     Ok(Json(ConnectionInfoResponse {
@@ -394,6 +390,49 @@ pub async fn provision(
         role: airhouse_role.as_str().to_string(),
         is_provisioned: true,
     }))
+}
+
+/// The status a failed provision answers with. A name collision and a tenant
+/// being deleted are the caller's to resolve, so they are real 409s the UI can
+/// act on, not the 502 that means Airhouse itself is unavailable.
+fn provision_status(e: &ProvisionerError) -> StatusCode {
+    match e {
+        ProvisionerError::InvalidTenantName(_) => StatusCode::UNPROCESSABLE_ENTITY,
+        ProvisionerError::TenantNameTaken(_) | ProvisionerError::TenantPendingDelete(_) => {
+            StatusCode::CONFLICT
+        }
+        _ => StatusCode::BAD_GATEWAY,
+    }
+}
+
+#[cfg(test)]
+mod provision_status_tests {
+    use super::*;
+
+    #[test]
+    fn a_tenant_being_deleted_is_a_conflict_not_an_outage() {
+        let ws = Uuid::new_v4();
+        assert_eq!(
+            provision_status(&ProvisionerError::TenantPendingDelete(ws)),
+            StatusCode::CONFLICT
+        );
+    }
+
+    #[test]
+    fn the_other_provision_failures_keep_their_statuses() {
+        assert_eq!(
+            provision_status(&ProvisionerError::TenantNameTaken("t".into())),
+            StatusCode::CONFLICT
+        );
+        assert_eq!(
+            provision_status(&ProvisionerError::InvalidTenantName("t".into())),
+            StatusCode::UNPROCESSABLE_ENTITY
+        );
+        assert_eq!(
+            provision_status(&ProvisionerError::AirhouseTimeout(20)),
+            StatusCode::BAD_GATEWAY
+        );
+    }
 }
 
 #[derive(Deserialize)]

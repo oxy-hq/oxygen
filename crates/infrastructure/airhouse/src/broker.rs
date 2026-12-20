@@ -18,13 +18,18 @@
 //! per SA — the airhouse-side default 60/min cap is the relevant ceiling
 //! and is monitored by `airhouse_mints_rate_limited_total`.
 //!
-//! Two known cache rough edges, tracked as TODOs in the call sites:
-//! - Thundering herd: two concurrent calls for the same key both miss and
-//!   both mint. Per-key single-flight is the right fix; not yet
-//!   implemented.
-//! - Unbounded growth: entries are removed only on explicit eviction or
-//!   cache-key churn. There is no proactive sweep for expired or unused
-//!   keys.
+//! Concurrent misses for one key share one mint ([`flight`]): the first caller
+//! mints while the others wait for its gate, then they read what it stored. A
+//! failed mint is not stored, so the next caller in mints again, and a caller
+//! that is cancelled while it leads releases the gate for the next. Different
+//! keys mint in parallel. A caller that finds the cache still fresh never
+//! touches a gate.
+//!
+//! Every insert also drops the entries whose credential has expired (bounded by
+//! the size of the map, on the write lock the insert already holds), so the map
+//! holds live entries and at most the few that expired since the last mint. An
+//! entry that is merely inside [`CACHE_REFRESH_BUFFER`] is kept until it
+//! expires: it is replaced by the next mint for its key.
 //!
 //! # Auth-failure handling
 //!
@@ -45,20 +50,20 @@ use entity::platform_db::PlatformDb;
 use entity::platform_db::binding::{self, Binding};
 use entity::workspace_members::WorkspaceRole;
 use oxy_shared::errors::OxyError;
-use rand::RngExt;
 use sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use thiserror::Error;
 use tokio::sync::RwLock;
 use tracing::{info, instrument, warn};
 use uuid::Uuid;
 
-use crate::admin::{
-    AirhouseAdminClient, AirhouseError, EphemeralCredential, MintClaims, TokenAuth, UserRole,
-};
+use crate::admin::{AirhouseAdminClient, AirhouseError, EphemeralCredential, TokenAuth, UserRole};
 use crate::entity::Tenants as AirhouseTenants;
 use crate::entity::tenants::{self as airhouse_tenants};
 use crate::platform::SharedPlatformDb;
 
+mod cache;
+mod flight;
+mod mint;
 /// Workspace-preview credentials: [`BrokerSubject::Preview`] and
 /// [`AirhouseTokenBroker::mint_for_preview`].
 #[cfg(feature = "preview-sql")]
@@ -79,12 +84,6 @@ pub const DEFAULT_INTERNAL_TTL: Duration = Duration::from_secs(900);
 /// Default TTL for tokens shown to a user for paste-into-psql use. Capped
 /// by the airhouse system-wide 24h ceiling.
 pub const DEFAULT_EXTERNAL_TTL: Duration = Duration::from_secs(86_400);
-
-const RATE_LIMIT_BACKOFFS: &[Duration] = &[
-    Duration::from_millis(100),
-    Duration::from_millis(500),
-    Duration::from_secs(2),
-];
 
 #[derive(Debug, Error)]
 pub enum BrokerError {
@@ -484,6 +483,8 @@ pub struct AirhouseTokenBroker {
     /// Where the tenant row is read from and its bearer opened.
     platform: SharedPlatformDb,
     cache: SharedCache,
+    /// One mint at a time per cache key (`flight`).
+    flights: flight::Flights<CacheKey>,
     /// Whether this deployment's Airhouse scopes Writers (`preview`).
     #[cfg(feature = "preview-sql")]
     scoped_writers: preview::ScopedWriters,
@@ -500,6 +501,7 @@ impl AirhouseTokenBroker {
             client,
             platform,
             cache: Arc::new(RwLock::new(HashMap::new())),
+            flights: flight::Flights::new(),
             #[cfg(feature = "preview-sql")]
             scoped_writers: preview::ScopedWriters::default(),
             read_only_refused: read_only::ReadOnlyRefused::default(),
@@ -732,116 +734,28 @@ impl AirhouseTokenBroker {
         ttl: Duration,
     ) -> Result<EphemeralCredential, BrokerError> {
         let key = self.cache_key(workspace_id, subject, role);
+        self.cached_or_mint(key, || async {
+            // Load tenant + SA, mint.
+            let TenantSecret {
+                tenant_id,
+                sa_bearer,
+            } = self.load_tenant_secret(workspace_id).await?;
+            let cred = self
+                .mint_with_retry(&tenant_id, &sa_bearer, subject, role, ttl)
+                .await?;
 
-        // Fast path: cache hit.
-        {
-            let read = self.cache.read().await;
-            if let Some(entry) = read.get(&key)
-                && entry.is_fresh(Utc::now())
-            {
-                return Ok(entry.cred.clone());
-            }
-        }
-
-        // Slow path: load tenant + SA, mint, cache.
-        let TenantSecret {
-            tenant_id,
-            sa_bearer,
-        } = self.load_tenant_secret(workspace_id).await?;
-        let cred = self
-            .mint_with_retry(&tenant_id, &sa_bearer, subject, role, ttl)
-            .await?;
-
-        info!(
-            workspace_id = %workspace_id,
-            tenant_id = %tenant_id,
-            subject = %subject.audit_subject(),
-            role = %role.as_str(),
-            ttl_secs = ttl.as_secs(),
-            expires_at = %cred.expires_at,
-            "minted airhouse ephemeral credential"
-        );
-
-        self.cache
-            .write()
-            .await
-            .insert(key, CacheEntry { cred: cred.clone() });
-        Ok(cred)
-    }
-
-    async fn mint_with_retry(
-        &self,
-        tenant_id: &str,
-        sa_bearer: &str,
-        subject: &BrokerSubject,
-        role: UserRole,
-        ttl: Duration,
-    ) -> Result<EphemeralCredential, BrokerError> {
-        let ttl_secs = ttl.as_secs().min(i32::MAX as u64) as i32;
-        let subject_str = subject.audit_subject();
-        let write_schemas = subject.write_schemas(role);
-        let shared_session = subject.shared_session();
-        let uncached_reads = subject.uncached_reads();
-        let claims = MintClaims {
-            write_schemas: write_schemas.as_deref(),
-            shared_session,
-            uncached_reads,
-            read_only: subject.read_only(),
-        };
-
-        let mut attempt = 0;
-        loop {
-            match self
-                .client
-                .mint_token(tenant_id, sa_bearer, &subject_str, role, ttl_secs, claims)
-                .await
-            {
-                Ok(cred) => {
-                    // An Airhouse older than the claim ignores it and does not
-                    // echo it. The client-side check on the pooled connector
-                    // (`AirhouseConnector::shared_session`) still holds, so
-                    // this is worth knowing, not worth refusing.
-                    if shared_session && !cred.shared_session {
-                        warn!(
-                            tenant_id = %tenant_id,
-                            "airhouse ignored the shared_session claim; only the client-side \
-                             session-state check applies to this pooled credential"
-                        );
-                    }
-                    // Without it, a table watch still works, but a commit made
-                    // through another Airhouse pod can reach it up to that
-                    // pod's cache TTL late.
-                    if uncached_reads && !cred.uncached_reads {
-                        warn!(
-                            tenant_id = %tenant_id,
-                            "airhouse ignored the uncached_reads claim; this credential's reads \
-                             may be served from a pod's result cache"
-                        );
-                    }
-                    return Ok(cred);
-                }
-                Err(AirhouseError::RateLimited(msg)) => {
-                    if attempt >= RATE_LIMIT_BACKOFFS.len() {
-                        warn!(
-                            tenant_id = %tenant_id,
-                            attempts = attempt + 1,
-                            "airhouse mint hit rate-limit ceiling: {msg}"
-                        );
-                        return Err(BrokerError::RateLimitExceeded(attempt));
-                    }
-                    let delay = jittered(RATE_LIMIT_BACKOFFS[attempt]);
-                    warn!(
-                        tenant_id = %tenant_id,
-                        attempt = attempt + 1,
-                        delay_ms = delay.as_millis() as u64,
-                        "airhouse mint rate-limited; backing off"
-                    );
-                    tokio::time::sleep(delay).await;
-                    attempt += 1;
-                }
-                Err(e) => return Err(e.into()),
-            }
-        }
+            info!(
+                workspace_id = %workspace_id,
+                tenant_id = %tenant_id,
+                subject = %subject.audit_subject(),
+                role = %role.as_str(),
+                ttl_secs = ttl.as_secs(),
+                expires_at = %cred.expires_at,
+                "minted airhouse ephemeral credential"
+            );
+            Ok(cred)
+        })
+        .await
     }
 
     async fn load_tenant_secret(&self, workspace_id: Uuid) -> Result<TenantSecret, BrokerError> {
@@ -882,15 +796,12 @@ struct TenantSecret {
     sa_bearer: String,
 }
 
-/// Add ±20% jitter so retries from N parallel callers don't synchronise
-/// on the next allowed mint slot.
-fn jittered(base: Duration) -> Duration {
-    let base_ms = base.as_millis() as i64;
-    let jitter_range = (base_ms / 5).max(1);
-    let mut rng = rand::rng();
-    let delta: i64 = rng.random_range(-jitter_range..=jitter_range);
-    Duration::from_millis(((base_ms + delta).max(0)) as u64)
-}
+#[cfg(test)]
+use cache::sweep_expired;
+#[cfg(test)]
+use mint::jittered;
 
+#[cfg(test)]
+mod single_flight_tests;
 #[cfg(test)]
 mod tests;

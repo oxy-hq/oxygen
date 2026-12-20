@@ -402,6 +402,10 @@ pub async fn provision(
             ::airhouse::provisioner::ProvisionerError::InvalidTenantName(_) => {
                 (StatusCode::UNPROCESSABLE_ENTITY, e.to_string())
             }
+            // Being deleted: not for an operator to revive from here.
+            ::airhouse::provisioner::ProvisionerError::TenantPendingDelete(_) => {
+                (StatusCode::CONFLICT, e.to_string())
+            }
             other => (StatusCode::BAD_GATEWAY, other.to_string()),
         })?;
 

@@ -1236,3 +1236,185 @@ async fn rotate_returns_error_when_tenant_has_no_sa() {
     );
     // No SA mocks were registered — verifies Airhouse was never called.
 }
+
+/// Seed the row `insert_failed_local_row` leaves when the first create fails:
+/// failed, no bucket (the tenant never existed to ask), no service account.
+async fn seed_failed_placeholder(
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+    tenant: &str,
+) -> Uuid {
+    let id = Uuid::new_v4();
+    airhouse_tenants::ActiveModel {
+        id: ActiveValue::Set(id),
+        workspace_id: ActiveValue::Set(workspace_id),
+        airhouse_tenant_id: ActiveValue::Set(tenant.to_string()),
+        bucket: ActiveValue::Set(String::new()),
+        prefix: ActiveValue::Set(None),
+        status: ActiveValue::Set(TenantStatus::Failed),
+        created_at: ActiveValue::Set(Utc::now().fixed_offset()),
+        ..Default::default()
+    }
+    .insert(db)
+    .await
+    .expect("seed failed row");
+    id
+}
+
+/// The console's Repair button calls provision on a `failed` tenant. The row
+/// must come back active with the bucket and prefix Airhouse reports (the
+/// placeholder has none) and a service account, or the fleet row still reads
+/// broken and shows no bucket.
+#[tokio::test]
+async fn provision_repairs_a_failed_placeholder_row() {
+    set_test_encryption_key();
+    let db = test_db().await;
+    let server = MockServer::start().await;
+    let workspace_id = seed_workspace(&db, "repair-failed").await;
+    let row_id = seed_failed_placeholder(&db, workspace_id, "repair-failed").await;
+
+    Mock::given(method("GET"))
+        .and(path("/admin/v1/tenants/repair-failed"))
+        .respond_with(ResponseTemplate::new(404))
+        .mount(&server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/admin/v1/tenants"))
+        .respond_with(move |req: &wiremock::Request| {
+            let body: Value = serde_json::from_slice(&req.body).unwrap();
+            let id = body["id"].as_str().unwrap().to_string();
+            ResponseTemplate::new(201).set_body_json(tenant_body(&id, "tenants/repair-failed"))
+        })
+        .expect(1)
+        .mount(&server)
+        .await;
+    mount_default_sa_mocks(&server).await;
+
+    let prov = make_provisioner(db.clone(), &server);
+    prov.provision(workspace_id, "repair-failed".to_string())
+        .await
+        .expect("repair");
+
+    let row = AirhouseTenants::find_by_id(row_id)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.status, TenantStatus::Active);
+    assert_eq!(row.bucket, "test-bucket", "the placeholder's empty bucket");
+    assert_eq!(row.prefix.as_deref(), Some("tenants/repair-failed"));
+    assert!(row.service_account_id.is_some(), "a service account");
+    assert!(row.bearer_ciphertext.is_some(), "and its sealed bearer");
+}
+
+/// An active row with its bucket and prefix but no service account, as a
+/// provision that crashed after saving the tenant leaves it.
+async fn seed_active_without_service_account(
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+    tenant: &str,
+) {
+    airhouse_tenants::ActiveModel {
+        id: ActiveValue::Set(Uuid::new_v4()),
+        workspace_id: ActiveValue::Set(workspace_id),
+        airhouse_tenant_id: ActiveValue::Set(tenant.to_string()),
+        bucket: ActiveValue::Set("test-bucket".into()),
+        prefix: ActiveValue::Set(Some(format!("tenants/{tenant}"))),
+        status: ActiveValue::Set(TenantStatus::Active),
+        created_at: ActiveValue::Set(Utc::now().fixed_offset()),
+        ..Default::default()
+    }
+    .insert(db)
+    .await
+    .unwrap();
+}
+
+/// Airhouse answers `GET` for the tenant and fails any attempt to create one.
+async fn mount_existing_remote_tenant(server: &MockServer, tenant: &str) {
+    Mock::given(method("GET"))
+        .and(path(format!("/admin/v1/tenants/{tenant}")))
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_json(tenant_body(tenant, &format!("tenants/{tenant}"))),
+        )
+        .mount(server)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/admin/v1/tenants"))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
+        .mount(server)
+        .await;
+}
+
+async fn tenant_row(db: &DatabaseConnection, workspace_id: Uuid) -> airhouse_tenants::Model {
+    AirhouseTenants::find()
+        .filter(airhouse_tenants::Column::WorkspaceId.eq(workspace_id))
+        .one(db)
+        .await
+        .unwrap()
+        .unwrap()
+}
+
+/// An `active` tenant with no service account is "broken" on the console: the
+/// broker refuses to mint. Provision finds the remote tenant, creates nothing
+/// there, and mints the account.
+#[tokio::test]
+async fn provision_repairs_an_active_tenant_with_no_service_account() {
+    set_test_encryption_key();
+    let db = test_db().await;
+    let server = MockServer::start().await;
+    let workspace_id = seed_workspace(&db, "repair-nosa").await;
+    seed_active_without_service_account(&db, workspace_id, "repair-nosa").await;
+    mount_existing_remote_tenant(&server, "repair-nosa").await;
+    mount_default_sa_mocks(&server).await;
+
+    make_provisioner(db.clone(), &server)
+        .provision(workspace_id, "repair-nosa".to_string())
+        .await
+        .expect("repair");
+
+    let row = tenant_row(&db, workspace_id).await;
+    assert_eq!(row.status, TenantStatus::Active);
+    assert!(row.service_account_id.is_some() && row.bearer_ciphertext.is_some());
+}
+
+/// A tenant being deleted is not revived by provision, and Airhouse is not
+/// asked anything: reviving it would fight the delete.
+#[tokio::test]
+async fn provision_refuses_a_pending_delete_tenant() {
+    set_test_encryption_key();
+    let db = test_db().await;
+    let server = MockServer::start().await;
+    let workspace_id = seed_workspace(&db, "repair-pending").await;
+    let row_id = seed_failed_placeholder(&db, workspace_id, "repair-pending").await;
+    airhouse_tenants::ActiveModel {
+        id: ActiveValue::Set(row_id),
+        status: ActiveValue::Set(TenantStatus::PendingDelete),
+        ..Default::default()
+    }
+    .update(&db)
+    .await
+    .unwrap();
+
+    let prov = make_provisioner(db.clone(), &server);
+    let err = prov
+        .provision(workspace_id, "repair-pending".to_string())
+        .await
+        .expect_err("must refuse");
+    assert!(
+        matches!(&err, airhouse::ProvisionerError::TenantPendingDelete(w) if *w == workspace_id),
+        "{err:?}"
+    );
+
+    let row = AirhouseTenants::find_by_id(row_id)
+        .one(&db)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(row.status, TenantStatus::PendingDelete, "not revived");
+    assert!(
+        server.received_requests().await.unwrap().is_empty(),
+        "Airhouse was not called"
+    );
+}

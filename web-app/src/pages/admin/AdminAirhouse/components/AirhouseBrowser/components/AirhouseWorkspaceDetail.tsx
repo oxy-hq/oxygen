@@ -7,6 +7,7 @@ import type { AirhouseFleetRow } from "@/services/api/airhouseAdmin";
 import { isProvisioned } from "../../../airhouseBrowserModel";
 import { credentialAge } from "../../../credentialAge";
 import { AirhouseFacts } from "../../AirhouseFleetRowDetail";
+import { AirhouseTenantActions } from "../../AirhouseTenantActions";
 import { ProvisionConfirmDialog } from "../../ProvisionConfirmDialog";
 
 /**
@@ -81,6 +82,8 @@ export const AirhouseWorkspaceDetail = ({ row }: { row: AirhouseFleetRow }) => {
           </span>
         </span>
       </div>
+
+      <AirhouseTenantActions row={row} />
 
       <AirhouseFacts row={row} className='border-t pt-3 xl:grid-cols-3' />
     </div>

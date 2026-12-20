@@ -103,7 +103,7 @@ sea-orm = { workspace = true, optional = true }
 thiserror = { workspace = true, optional = true }
 async-stream = { workspace = true }
 async-trait = { workspace = true }
-tokio = { workspace = true, features = ["sync", "rt"] }
+tokio = { workspace = true, features = ["sync", "rt", "time"] }
 tracing = { workspace = true }
 
 # Arrow (feature-gated via `arrow`)

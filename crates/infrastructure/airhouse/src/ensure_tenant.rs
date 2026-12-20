@@ -38,7 +38,19 @@ pub enum EnsureTenantError {
     #[error("could not look up this workspace's Airhouse tenant: {0}")]
     Lookup(#[from] sea_orm::DbErr),
     #[error("this workspace has no Airhouse tenant, and provisioning one failed: {0}")]
-    Provision(#[from] ProvisionerError),
+    Provision(ProvisionerError),
+}
+
+impl From<ProvisionerError> for EnsureTenantError {
+    /// A delete that lands between the check above and the provision lock is
+    /// the same answer as one the check caught, so every caller maps one
+    /// variant, not two.
+    fn from(e: ProvisionerError) -> Self {
+        match e {
+            ProvisionerError::TenantPendingDelete(_) => Self::PendingDelete,
+            other => Self::Provision(other),
+        }
+    }
 }
 
 /// Make sure `workspace_id` has a usable Airhouse tenant (see [`is_usable`]),
@@ -105,6 +117,19 @@ mod tests {
             sa_created_at: None,
             sa_rotated_at: None,
         }
+    }
+
+    #[test]
+    fn a_delete_that_beats_the_provision_lock_is_pending_delete() {
+        let ws = Uuid::new_v4();
+        assert!(matches!(
+            EnsureTenantError::from(ProvisionerError::TenantPendingDelete(ws)),
+            EnsureTenantError::PendingDelete
+        ));
+        assert!(matches!(
+            EnsureTenantError::from(ProvisionerError::WorkspaceNotFound(ws)),
+            EnsureTenantError::Provision(ProvisionerError::WorkspaceNotFound(_))
+        ));
     }
 
     #[test]
