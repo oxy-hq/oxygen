@@ -110,6 +110,7 @@ async fn state_picks_the_newest_version_before_filtering_on_available_at() {
     for (n, (v, at)) in [(1.0, 100), (2.0, 300)].into_iter().enumerate() {
         let run = RunRef {
             written_at_us: 10 + n as i64,
+            grain: None,
             ..run_ref(testkit::WS, &format!("run-s{n}"), RunKind::Ingest)
         };
         let mut b = Batches::new();

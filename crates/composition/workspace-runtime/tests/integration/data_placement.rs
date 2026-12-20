@@ -146,6 +146,10 @@ const TABLES: &[(&str, Placement)] = &[
         Control("airdynamic model registry, identity only"),
     ),
     (
+        "airdynamic_schedules",
+        Control("airdynamic score schedules"),
+    ),
+    (
         "airdynamic_watermarks",
         Control("airdynamic run ledger and lease"),
     ),

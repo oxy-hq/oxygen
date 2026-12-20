@@ -15,6 +15,7 @@
 //! database, so `.config/nextest.toml` carves `route_roles::` out of this
 //! binary's `db-per-test` group, as the surfaces' own overrides did.
 
+mod airdynamic;
 mod airway;
 mod custom_apps;
 mod decision;

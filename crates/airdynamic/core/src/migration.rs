@@ -12,12 +12,17 @@
 
 use sea_orm_migration::prelude::*;
 
+mod m20261219_000001_create_airdynamic_schedules;
+
 pub struct AirdynamicMigrator;
 
 #[async_trait::async_trait]
 impl MigratorTrait for AirdynamicMigrator {
     fn migrations() -> Vec<Box<dyn MigrationTrait>> {
-        vec![Box::new(CreateAirdynamicTables)]
+        vec![
+            Box::new(CreateAirdynamicTables),
+            Box::new(m20261219_000001_create_airdynamic_schedules::Migration),
+        ]
     }
 
     fn migration_table_name() -> sea_orm::DynIden {

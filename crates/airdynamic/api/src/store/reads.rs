@@ -11,8 +11,8 @@ mod sql;
 mod state;
 mod support;
 
-pub(super) use cells::{Row, parse_all};
-pub(super) use sql::Scope;
+pub(crate) use cells::{Row, parse_all};
+pub(crate) use sql::{Keyed, SCORE_WINNER, Scope, in_list, txt, us};
 pub(super) use state::StateRows;
 
 use super::{AirhouseSql, CHUNK_ROWS};
@@ -21,7 +21,6 @@ use oxy_airdynamic::batch::{DecisionBatch, FeatureId, PredictionBatch, SeriesKey
 use oxy_airdynamic::ports::PortError;
 use oxy_airdynamic::ports::store::{DecisionKey, StateQuery, SupportBins};
 use oxy_airdynamic_wire::codes::PredictionSource;
-use sql::{Keyed, in_list, txt, us};
 use std::collections::BTreeSet;
 use std::sync::Arc;
 use uuid::Uuid;

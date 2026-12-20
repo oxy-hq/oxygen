@@ -87,7 +87,10 @@ impl Action {
             | Action::WorkspaceOxyAccess
             | Action::WorkspacePreview
             | Action::FactoryUse
-            | Action::CompileCheck => TargetKind::Workspace,
+            | Action::CompileCheck
+            | Action::AirdynamicRead
+            | Action::AirdynamicRecord
+            | Action::AirdynamicRescore => TargetKind::Workspace,
             Action::AppAccess
             | Action::AppCall
             | Action::AppAdmin

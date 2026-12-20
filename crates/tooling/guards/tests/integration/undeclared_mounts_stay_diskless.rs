@@ -277,6 +277,10 @@ fn the_crates_mounted_without_a_declaration_never_touch_the_working_copy() {
         // this scan is what is left. The one IdeOnly route (write-back apply) and
         // the two compile-boundary `ConfigManager` reads are exempted above.
         "../experiment/api/src",
+        // Airdynamic's HTTP producer and rescore (plan S15), merged inside the
+        // `/{workspace_id}` nest and undeclared, so FleetOk: Postgres, the workspace's
+        // Airhouse and an enqueue, never a working copy.
+        "../airdynamic/api/src",
         // Decision runs, moved out of oxy-app's public router: every read is a
         // compiled row (`resolve_decision_at`) or the run tables.
         "../decision/api/src",

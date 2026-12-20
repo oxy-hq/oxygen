@@ -17,7 +17,9 @@
 
 use std::path::PathBuf;
 
-use oxy_compile::{CompiledConfig, SemanticModelError, SemanticSource, merge_compiled_config};
+use oxy_compile::{
+    CompiledConfig, SemanticModelError, SemanticNames, SemanticSource, merge_compiled_config,
+};
 
 use oxy_config::model::Config;
 use oxy_config::semantic_files::{SemanticFile, reader_order, relative_scan_path};
@@ -48,6 +50,25 @@ pub fn check_compiled_semantic_model(
     };
     oxy_airlayer_compat::build_engine(layer, &databases).map_err(model_wide)?;
     Ok(())
+}
+
+/// Every `view.measure` and `view.dimension` the views define. A view that does not parse
+/// contributes nothing: [`check_compiled_semantic_model`] is what reports it.
+pub fn view_member_names(views: &[SemanticSource<'_>]) -> SemanticNames {
+    let mut names = SemanticNames::default();
+    for view in views
+        .iter()
+        .filter_map(|v| oxy_airlayer_compat::parse_view_yaml(v.text).ok())
+    {
+        let member = |n: &str| format!("{}.{n}", view.name);
+        names
+            .dimensions
+            .extend(view.dimensions.iter().map(|d| member(&d.name)));
+        names
+            .measures
+            .extend(view.measures.iter().flatten().map(|m| member(&m.name)));
+    }
+    names
 }
 
 /// The files as the scan would hand them to the parser.

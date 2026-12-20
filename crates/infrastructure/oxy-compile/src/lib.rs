@@ -58,6 +58,7 @@
 //! `agentic-pipeline`.
 
 mod agent_ref;
+mod airdynamic_check;
 mod automation_check;
 /// Retention: a revision's blobs, then its rows.
 pub mod blob_gc;
@@ -104,7 +105,7 @@ pub use errors::CompileError;
 pub use lazy_compile::{CompileHost, LAZY_COMPILE_BACKOFF_SECS, LazyCompile};
 pub use outcome::{CompileOutcome, FailureKind, FileFailure, Promotion, RevisionStatus};
 pub use request::CompileCommands;
-pub use semantic_gate::{SemanticModelError, SemanticSource};
+pub use semantic_gate::{SemanticModelError, SemanticNames, SemanticSource};
 // Apply-then-promote lives in `oxy-app`: this crate withholds promotion for a
 // revision carrying `schemas/*.sql` (see [`Promotion::Deferred`]) but cannot
 // apply the DDL itself — that is a network call to a tenant database, and

@@ -10,7 +10,7 @@ use crate::store::sql::str_lit;
 use oxy_airdynamic_wire::codes::WorldKind;
 
 /// Which rows a read may see: one world, and one world kind unless the read spans both.
-pub(in crate::store) struct Scope<'a> {
+pub(crate) struct Scope<'a> {
     pub world: &'a str,
     pub kind: Option<WorldKind>,
 }
@@ -31,7 +31,7 @@ impl Scope<'_> {
 }
 
 /// One logical key's rows of a table: `key` names its columns, `filter` keeps rows.
-pub(in crate::store) struct Keyed<'a> {
+pub(crate) struct Keyed<'a> {
     pub table: &'a str,
     pub key: &'a str,
     pub filter: String,
@@ -61,23 +61,33 @@ impl Keyed<'_> {
     }
 }
 
+/// The order that picks a prediction's winning score among its committed versions: the
+/// newest observation version, then the newest score, then `run_id`. A retraction (`closed`)
+/// can win; the store's `scored` read and the read routes agree on the winner through this.
+///
+/// `scored_at` sits in the plan's `written_at` tiebreak slot: a score row's `scored_at` is its
+/// run's write time (`RunRef::written_at_us`, the same instant `written_at` holds), stored as a
+/// `TIMESTAMPTZ`, and a score run's write time is strictly increasing per world (the ledger's
+/// stamp), so the later scoring of the same observation version wins.
+pub(crate) const SCORE_WINNER: &str = "obs_observed_at DESC, scored_at DESC, run_id DESC";
+
 /// `col` as text.
-pub(in crate::store) fn txt(col: &str) -> String {
+pub(crate) fn txt(col: &str) -> String {
     format!("CAST({col} AS VARCHAR)")
 }
 
 /// A `TIMESTAMPTZ` column as its UTC microseconds, as text.
-pub(in crate::store) fn us(col: &str) -> String {
+pub(crate) fn us(col: &str) -> String {
     format!("CAST(epoch_us({col}) AS VARCHAR)")
 }
 
 /// `col BETWEEN lo AND hi`, an inverted range matching nothing.
-pub(in crate::store) fn between(col: &str, lo: i64, hi: i64) -> String {
+pub(crate) fn between(col: &str, lo: i64, hi: i64) -> String {
     format!("{col} BETWEEN {lo} AND {hi}")
 }
 
 /// `col IN (…)` over quoted strings; never called with none.
-pub(in crate::store) fn in_list<'a>(col: &str, items: impl IntoIterator<Item = &'a str>) -> String {
+pub(crate) fn in_list<'a>(col: &str, items: impl IntoIterator<Item = &'a str>) -> String {
     let items: Vec<String> = items.into_iter().map(str_lit).collect();
     format!("{col} IN ({})", items.join(", "))
 }

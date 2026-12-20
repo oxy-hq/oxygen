@@ -106,7 +106,21 @@ pub struct SemanticModelError {
     pub message: String,
 }
 
-fn as_sources(files: &[(String, String)]) -> Vec<SemanticSource<'_>> {
+/// Every `view.member` a revision's semantic model offers, which a world's names resolve against
+/// ([`crate::airdynamic_check`]).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SemanticNames {
+    pub measures: std::collections::BTreeSet<String>,
+    pub dimensions: std::collections::BTreeSet<String>,
+}
+
+impl SemanticNames {
+    pub(crate) fn has(&self, name: &str) -> bool {
+        self.measures.contains(name) || self.dimensions.contains(name)
+    }
+}
+
+pub(crate) fn as_sources(files: &[(String, String)]) -> Vec<SemanticSource<'_>> {
     files
         .iter()
         .map(|(file_path, text)| SemanticSource { file_path, text })

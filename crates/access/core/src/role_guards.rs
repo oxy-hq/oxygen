@@ -18,8 +18,7 @@ use axum::extract::{FromRef, FromRequestParts};
 use axum::http::StatusCode;
 use axum::http::request::Parts;
 use entity::platform_db::PlatformDb;
-use oxy_authz::OrgRole;
-use oxy_authz::WorkspaceRole;
+use oxy_authz::{OrgRole, WorkspaceRole};
 use oxy_shared::errors::OxyError;
 use std::future::Future;
 use std::marker::PhantomData;
@@ -404,7 +403,7 @@ where
 /// workspace's org (from the Model the middleware attached) lets the
 /// org->workspace hierarchy resolve; with no org (single-workspace local mode)
 /// the org model doesn't apply and the legacy verdict stands.
-async fn admin_verdict(
+pub(crate) async fn admin_verdict(
     parts: &mut Parts,
     platform: &dyn PlatformDb<Error = OxyError>,
     label: &'static str,
@@ -465,7 +464,7 @@ pub fn ensure_org_admin_or_workspace_creator(
 /// The verdict every workspace-contributor guard shares: a workspace role above
 /// Viewer as the legacy term, the model's answer for `action` on top. The one
 /// place the shape lives, so a second guard cannot drift from `WorkspaceEditor`.
-async fn contributor_verdict(
+pub(crate) async fn contributor_verdict(
     parts: &mut Parts,
     platform: &dyn PlatformDb<Error = OxyError>,
     label: &'static str,
@@ -536,6 +535,8 @@ where
 // The compile check's guard lives in its own file (this one is long); it is a role
 // guard like the rest and is named from here.
 pub use crate::compile_check_guard::CompileChecker;
+// Airdynamic's three guards, beside it for the same reason.
+pub use crate::airdynamic_guards::{AirdynamicReader, AirdynamicRecorder, AirdynamicRescorer};
 
 /// Caller may price an experiment design. Same reach as [`WorkspaceEditor`],
 /// its own [`authz::Action`] so the audit trail and the differential say what

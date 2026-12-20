@@ -90,6 +90,7 @@ fn ingest_ref(c: &RecordCall<'_>, now_us: i64, payload: &[u8]) -> RunRef {
         },
         source: c.source,
         written_at_us: now_us,
+        grain: crate::run::world_grain(&c.world.def).ok(),
     }
 }
 

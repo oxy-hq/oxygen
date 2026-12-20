@@ -2,8 +2,10 @@
 //! time, and the `run_commits` marker.
 //!
 //! Every row starts with the run's columns (`world`, `world_kind`, `run_id`, `written_at`).
-//! `target_time` is written `NULL`: a step's local period start needs the world's grain and
-//! timezone, which a [`RunRef`] does not carry.
+//! A row with a `t` writes `target_time`, the step's local period start in the world's zone
+//! ([`RunRef::grain`]), as a plain `TIMESTAMP` literal: the wall-clock start, never an instant
+//! (a DST gap can skip it), so no session zone shifts it. It is `NULL` when the run has no grain
+//! (a world whose stages do not share one) or the start falls outside years 1 to 9999.
 
 mod scores;
 mod support;
@@ -14,10 +16,12 @@ use super::sql::{
     bool_lit, censor_name, f64_lit, hex_lit, opt_f64_lit, opt_i64_lit, opt_str_lit, run_kind_name,
     str_lit, ts_lit,
 };
+use chrono::Datelike;
 use oxy_airdynamic::batch::{
     DecisionBatch, ModelRef, ObservationBatch, PredictionBatch, StateBatch,
 };
 use oxy_airdynamic::error::KResult;
+use oxy_airdynamic::grain::{Grain, step_local_start};
 use oxy_airdynamic::ports::PortError;
 use oxy_airdynamic::ports::store::{CommitInfo, RunRef, SupportBins};
 use oxy_airdynamic::rows::{FindingBatch, RunRows};
@@ -93,6 +97,28 @@ impl<'a> Run<'a> {
     /// The run's write time as a `TIMESTAMPTZ`.
     pub fn at(&self) -> String {
         ts_lit(self.run.written_at_us)
+    }
+
+    /// Step `t`'s `target_time` (module doc).
+    pub fn target_time(&self, t: i64) -> String {
+        target_time_lit(self.run.grain.as_ref(), t)
+    }
+
+    /// [`Run::target_time`] of an optional step.
+    pub fn opt_target_time(&self, t: Option<i64>) -> String {
+        t.map_or_else(|| "NULL".to_string(), |t| self.target_time(t))
+    }
+}
+
+/// `TIMESTAMP '<local start>'`, or `NULL` without a grain or outside years 1 to 9999.
+pub(super) fn target_time_lit(grain: Option<&Grain>, t: i64) -> String {
+    let Some(g) = grain else {
+        return "NULL".to_string();
+    };
+    let start = step_local_start(g, t);
+    match (1..=9999).contains(&start.year()) {
+        true => format!("TIMESTAMP '{}'", start.format("%Y-%m-%d %H:%M:%S")),
+        false => "NULL".to_string(),
     }
 }
 
@@ -230,7 +256,7 @@ fn observations(r: &Run<'_>, o: &ObservationBatch) -> Vec<String> {
                 str_lit(&o.series[i].0),
                 str_lit(&o.target[i].0),
                 o.t[i].to_string(),
-                "NULL".to_string(),
+                r.target_time(o.t[i]),
                 f64_lit(o.lo[i]),
                 f64_lit(o.hi[i]),
                 str_lit(censor_name(o.kind[i])),
@@ -247,7 +273,7 @@ fn state(r: &Run<'_>, s: &StateBatch) -> Vec<String> {
             r.tuple(&[
                 str_lit(&s.series[i].0),
                 s.t[i].to_string(),
-                "NULL".to_string(),
+                r.target_time(s.t[i]),
                 str_lit(&s.feature[i].0),
                 f64_lit(s.value[i]),
                 ts_lit(s.available_at[i]),
@@ -263,7 +289,7 @@ fn decisions(r: &Run<'_>, d: &DecisionBatch) -> Vec<String> {
             r.tuple(&[
                 str_lit(&d.series[i].0),
                 d.t[i].to_string(),
-                "NULL".to_string(),
+                r.target_time(d.t[i]),
                 str_lit(&d.action[i].0),
                 opt_f64_lit(d.recommended[i]),
                 f64_lit(d.taken[i]),
@@ -289,7 +315,7 @@ fn predictions(r: &Run<'_>, p: &PredictionBatch) -> Vec<String> {
                 str_lit(&p.series[i].0),
                 str_lit(&p.target[i].0),
                 p.t[i].to_string(),
-                "NULL".to_string(),
+                r.target_time(p.t[i]),
                 ts_lit(p.issued_at[i]),
                 ts_lit(p.recorded_at[i]),
                 p.horizon[i].to_string(),
@@ -334,10 +360,68 @@ fn checks(r: &Run<'_>, f: &FindingBatch) -> Vec<String> {
                 opt_str_lit(f.producer[i].as_deref()),
                 opt_str_lit(f.series[i].as_ref().map(|s| &*s.0)),
                 opt_i64_lit(f.t[i]),
-                "NULL".to_string(),
+                r.opt_target_time(f.t[i]),
                 i64::try_from(f.count[i]).unwrap_or(i64::MAX).to_string(),
                 opt_f64_lit(f.value[i]),
             ])
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::target_time_lit;
+    use oxy_airdynamic::grain::{Grain, local_to_step};
+    use oxy_airdynamic_wire::world::Step;
+
+    fn grain(step: Step, tz: &str) -> Grain {
+        Grain {
+            step,
+            tz: tz.parse().unwrap(),
+        }
+    }
+
+    fn day(y: i32, m: u32, d: u32) -> chrono::NaiveDateTime {
+        chrono::NaiveDate::from_ymd_opt(y, m, d)
+            .unwrap()
+            .and_hms_opt(0, 0, 0)
+            .unwrap()
+    }
+
+    #[test]
+    fn target_time_is_the_local_period_start() {
+        let tokyo = grain(Step::Day, "Asia/Tokyo");
+        assert_eq!(
+            target_time_lit(Some(&tokyo), 101),
+            "TIMESTAMP '1970-04-12 00:00:00'"
+        );
+        // São Paulo skipped midnight on 2018-11-04: the day still starts at its wall-clock 00:00.
+        let sp = grain(Step::Day, "America/Sao_Paulo");
+        let t = local_to_step(&sp, day(2018, 11, 4));
+        assert_eq!(
+            target_time_lit(Some(&sp), t),
+            "TIMESTAMP '2018-11-04 00:00:00'"
+        );
+        let hourly = grain(Step::Hour, "America/New_York");
+        let t = local_to_step(&hourly, day(2026, 3, 8)) + 13;
+        assert_eq!(
+            target_time_lit(Some(&hourly), t),
+            "TIMESTAMP '2026-03-08 13:00:00'"
+        );
+        let weekly = grain(Step::Week, "UTC");
+        let t = local_to_step(&weekly, day(2026, 12, 17));
+        assert_eq!(
+            target_time_lit(Some(&weekly), t),
+            "TIMESTAMP '2026-12-14 00:00:00'",
+            "a week starts on Monday"
+        );
+    }
+
+    #[test]
+    fn no_grain_or_an_unwritable_start_is_null() {
+        assert_eq!(target_time_lit(None, 101), "NULL");
+        let utc = grain(Step::Day, "UTC");
+        assert_eq!(target_time_lit(Some(&utc), i64::MIN), "NULL");
+        assert_eq!(target_time_lit(Some(&utc), i64::MAX), "NULL");
+    }
 }

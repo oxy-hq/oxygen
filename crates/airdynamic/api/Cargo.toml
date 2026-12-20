@@ -2,6 +2,9 @@
 name = "oxy-api-airdynamic"
 version.workspace = true
 authors.workspace = true
+# Editing this crate re-runs oxy-route-catalog's build script (it watches this tree; see
+# crates/infrastructure/route-catalog/build_route_catalog.rs) and rebuilds only oxy-server,
+# which mounts it.
 description = "Airdynamic's adapters: the Postgres control plane (run ledger and lease, compiled definitions, model registry, effects, clock) and the workspace Airhouse store the engine's ports run on"
 documentation.workspace = true
 publish.workspace = true
@@ -13,11 +16,23 @@ oxy-airdynamic-wire = { workspace = true }  # parse_world, schema_hash, the pers
 oxy-compile = { workspace = true }          # promoted_revision: the revision a claim runs at
 airhouse = { workspace = true, features = ["tenant"] }  # the workspace Airhouse: tenant clients
 oxy-shared = { workspace = true }           # ducklake_sql: string literal escaping
+oxy-airlayer-compat = { workspace = true }  # the semantic model's query types and runner port
+oxy-surface-core = { workspace = true }     # WorkspaceSemantics: the workspace's system-mode runner
+agentic-core = { workspace = true }         # TaskSpec::Custom, TaskExecutor and the TaskQueue port
+agentic-runtime = { workspace = true }      # insert_run: the agentic_runs row a queued root needs
+oxy-access = { workspace = true }           # the Airdynamic* role guards and the platform database port
+oxy-host-dispatch = { workspace = true }    # err_with_code: the routes' error bodies
+axum = { workspace = true }
 async-trait = { workspace = true }
 chrono = { workspace = true }
+futures = { workspace = true }              # catch_unwind: a panicking run still ends its task
 hex = { workspace = true }
 sea-orm = { workspace = true }
+serde = { workspace = true }                # the score task's payload
+serde_json = { workspace = true }           # stage reads build their requests as decision's do
+tokio = { workspace = true }                # the score task's outcome channel and spawn
 tokio-postgres = { workspace = true }       # simple_query rows from Airhouse
+tokio-util = { workspace = true }           # the task's cancellation token
 tracing = { workspace = true }
 uuid = { workspace = true, features = ["v7"] }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
@@ -26,14 +41,20 @@ workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 # The port contract suite, run against these adapters.
 oxy-airdynamic = { workspace = true, features = ["testkit"] }
 migration = { workspace = true }
+# The real queue, for `enqueue_score` and the queue's retry rule.
+oxy-airconductor = { workspace = true }
 oxy-test-utils = { workspace = true }
 # The live store suite installs the platform port the Airhouse token broker forwards to.
 oxy-platform = { workspace = true }
 # The in-process DuckDB the store tests stand in for Airhouse with.
 duckdb = { workspace = true }
 proptest = { workspace = true }
+# The route tests: the guards' role extension, the platform database port they stand in, and
+# `oneshot` over the router.
+oxy-authz = { workspace = true }
+entity = { workspace = true }
+tower = { workspace = true, features = ["util"] }
 sea-orm-migration = { workspace = true }
-tokio = { workspace = true }
 
 # One integration target, modules inside.
 [[test]]

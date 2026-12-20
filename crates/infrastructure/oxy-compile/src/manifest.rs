@@ -76,6 +76,7 @@ pub fn kind_label(kind: FileKind) -> Option<&'static str> {
         FileKind::Simulation => "simulation",
         FileKind::ContextDocument => "context_document",
         FileKind::Decision => "decision",
+        FileKind::AirdynamicWorld => "airdynamic_world",
         FileKind::ControlSchema => "control_schema",
         FileKind::EvalTest => "eval_test",
         FileKind::RetiredAgent => return None,

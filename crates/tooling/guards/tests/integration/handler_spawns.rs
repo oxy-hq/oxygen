@@ -576,6 +576,12 @@ const ALLOWED: &[(&str, &str)] = &[
         "experiment/api/src/simulation/mod.rs",
         "a queue executor's own task: `SimulationTaskExecutor::execute`",
     ),
+    // ---- api-airdynamic ----
+    (
+        "airdynamic/api/src/score_task.rs",
+        "a queue executor's own task: `ScoreExecutor::execute` runs one score run under a \
+         spawn and reports through the task's channels",
+    ),
     // ---- api-decision ----
     (
         "decision/api/src/decision/executor.rs",

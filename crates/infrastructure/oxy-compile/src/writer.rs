@@ -664,6 +664,23 @@ where
     Ok(())
 }
 
+fn airdynamic_row(
+    ctx: &RevisionContext,
+    a: &crate::compile::CompiledAirdynamicWorld,
+) -> entity::airdynamic_definitions::ActiveModel {
+    entity::airdynamic_definitions::ActiveModel {
+        revision_id: Set(ctx.revision_id),
+        world: Set(a.world.clone()),
+        workspace_id: Set(ctx.workspace_id),
+        file_path: Set(a.file_path.clone()),
+        source: Set(a.source.clone()),
+        schema_hash: Set(hex::encode(a.schema_hash)),
+        schedule: Set(a.schedule.clone()),
+        timezone: Set(a.timezone.clone()),
+        compiled_at: Set(ctx.started_at.fixed_offset()),
+    }
+}
+
 async fn write_compiled_rows(
     txn: &impl ConnectionTrait,
     ctx: &RevisionContext,
@@ -686,6 +703,7 @@ async fn write_compiled_rows(
     let mut simulations = Vec::new();
     let mut decisions = Vec::new();
     let mut control_schemas = Vec::new();
+    let mut airdynamic_worlds = Vec::new();
     let mut context_documents = Vec::new();
     let mut eval_tests = Vec::new();
 
@@ -794,6 +812,7 @@ async fn write_compiled_rows(
                     definition: Set(c.definition.clone()),
                 })
             }
+            CompiledRow::AirdynamicWorld(a) => airdynamic_worlds.push(airdynamic_row(ctx, a)),
             CompiledRow::EvalTest(t) => {
                 eval_tests.push(entity::eval_test_definitions::ActiveModel {
                     revision_id: Set(revision_id),
@@ -850,6 +869,7 @@ async fn write_compiled_rows(
     insert_all::<entity::simulation_definitions::Entity, _>(txn, simulations).await?;
     insert_all::<entity::decision_definitions::Entity, _>(txn, decisions).await?;
     insert_all::<entity::decision_control_schemas::Entity, _>(txn, control_schemas).await?;
+    insert_all::<entity::airdynamic_definitions::Entity, _>(txn, airdynamic_worlds).await?;
     insert_all::<entity::eval_test_definitions::Entity, _>(txn, eval_tests).await?;
     insert_all::<entity::context_document_definitions::Entity, _>(txn, context_documents).await?;
     insert_all::<entity::compiled_references::Entity, _>(txn, references).await?;

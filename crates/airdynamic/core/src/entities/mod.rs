@@ -10,4 +10,5 @@ pub mod check_summaries;
 pub mod effect_keys;
 pub mod environments;
 pub mod models;
+pub mod schedules;
 pub mod watermarks;

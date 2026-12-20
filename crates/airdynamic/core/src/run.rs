@@ -56,7 +56,7 @@ use std::time::Duration;
 
 /// The world's one grain: every stage must share its step and timezone until the twin phase
 /// (design §15, Call 57), so a mixed-grain world, or one with no stage, is `Param`.
-fn world_grain(def: &WorldDef) -> KResult<Grain> {
+pub fn world_grain(def: &WorldDef) -> KResult<Grain> {
     let mut grains = def.stages.iter().map(|s| grain_of(&s.grain));
     let first = grains
         .next()
@@ -366,6 +366,7 @@ pub async fn run_world(p: &Ports, job: &ScoreJob) -> Result<RunStamp, RunError> 
             stamp: stamp.clone(),
             source: PredictionSource::Warehouse,
             written_at_us,
+            grain: Some(grain),
         },
     };
     let l = layers(p, &r).await?;

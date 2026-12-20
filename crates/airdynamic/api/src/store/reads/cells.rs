@@ -10,7 +10,7 @@ use std::str::FromStr;
 use uuid::Uuid;
 
 /// One row of a read named `what`.
-pub(in crate::store) struct Row<'a> {
+pub(crate) struct Row<'a> {
     pub what: &'static str,
     pub cells: &'a [Option<String>],
 }
@@ -100,7 +100,7 @@ impl<'a> Row<'a> {
 }
 
 /// `rows` as [`Row`]s of the read `what`, each parsed by `each`.
-pub(in crate::store) fn parse_all<T>(
+pub(crate) fn parse_all<T>(
     what: &'static str,
     rows: &[Vec<Option<String>>],
     each: impl Fn(&Row<'_>) -> Result<T, PortError>,

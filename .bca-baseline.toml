@@ -5932,25 +5932,25 @@ value = 2626.0
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 4307.0
+value = 4332.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "Action"
 metric = "wmc"
-value = 110.0
+value = 113.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "Action::as_str"
 metric = "abc"
-value = 64.0
+value = 67.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "Action::as_str"
 metric = "cyclomatic"
-value = 65.0
+value = 68.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
@@ -8978,7 +8978,7 @@ value = 9.0
 
 [[entry]]
 path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
-qualified = "build_drill_query_executor::<anon@L1015>"
+qualified = "build_drill_query_executor::<anon@L1025>"
 metric = "abc"
 value = 73.13685801290619
 
@@ -8990,7 +8990,7 @@ value = 8.0
 
 [[entry]]
 path = "crates/composition/workspace-runtime/src/metric_tree_runner.rs"
-qualified = "build_query_executor::<anon@L816>"
+qualified = "build_query_executor::<anon@L826>"
 metric = "abc"
 value = 65.89385403814228
 

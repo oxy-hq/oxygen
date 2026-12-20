@@ -141,6 +141,7 @@ pub mod driver_ctx;
 pub mod hold_session;
 pub mod metric_sink;
 pub mod metric_tree_exec;
+mod metric_tree_grouped;
 pub mod metric_tree_runner;
 pub mod monitor_timezone;
 pub mod preagg_context;

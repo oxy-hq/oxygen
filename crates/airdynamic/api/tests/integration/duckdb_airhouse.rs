@@ -80,11 +80,19 @@ impl AirhouseSql for DuckDbAirhouse {
         self.query_now(sql)
     }
 
+    /// As `LiveAirhouse`'s: a table (or the schema) not created yet reads as no rows.
     async fn query_routes(
         &self,
         _ws: Uuid,
         sql: &str,
     ) -> Result<Vec<Vec<Option<String>>>, StoreError> {
-        self.query_now(sql)
+        match self.query_now(sql) {
+            Err(StoreError::Failed(why))
+                if oxy_shared::ducklake_sql::is_missing_table(&why, "oxy_airdynamic") =>
+            {
+                Ok(vec![])
+            }
+            other => other,
+        }
     }
 }

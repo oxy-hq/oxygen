@@ -5,7 +5,7 @@
 //! first and then pick the newest; state picks the newest version of each key first and only
 //! then filters on `available_at`.
 
-use super::reads::{Reader, Row, Scope, StateRows, keyed, parse_all, warehouse};
+use super::reads::{Reader, Row, SCORE_WINNER, Scope, StateRows, keyed, parse_all, warehouse};
 use super::sql::{censor_from, str_lit};
 use oxy_airdynamic::batch::{ObservationBatch, PredictionBatch, SeriesKey, TargetId};
 use oxy_airdynamic::ports::PortError;
@@ -75,8 +75,7 @@ fn parse_first_t(rows: &Rows) -> Result<BTreeMap<(TargetId, SeriesKey), i64>, Po
 /// `obs_observed_at`, then `scored_at`, then `run_id`. A retraction stays a winner.
 fn scored_select(scope: &Scope<'_>, from: i64, to: i64) -> String {
     let filter = format!("t BETWEEN {from} AND {to}");
-    let rows = keyed("scores", "prediction_id", scope, &filter)
-        .ranked("obs_observed_at DESC, scored_at DESC, run_id DESC");
+    let rows = keyed("scores", "prediction_id", scope, &filter).ranked(SCORE_WINNER);
     format!(
         "SELECT CAST(prediction_id AS VARCHAR), CAST(obs_version AS VARCHAR), \
          CAST(epoch_us(pred_recorded_at) AS VARCHAR) FROM {rows} AS s ORDER BY prediction_id"

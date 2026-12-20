@@ -184,6 +184,35 @@ pub fn build_time_series_query_request(
     (request, trim_window)
 }
 
+/// Set `timezone` on a grouped `request` and, when it converts (not UTC), widen
+/// its first time dimension's `date_range` the way
+/// [`build_time_series_query_request`] does, for the same reason. Returns the
+/// caller's original window, to keep rows of with [`label_in_window`]; `None`
+/// when nothing was widened.
+pub fn pad_grouped_request(
+    request: &mut QueryRequest,
+    timezone: Option<String>,
+) -> Option<(NaiveDate, NaiveDate)> {
+    let range = (request.time_dimensions.first_mut()).and_then(|td| td.date_range.as_mut());
+    let window = match range {
+        Some(r) if r.len() == 2 => {
+            let period = (r[0].clone(), r[1].clone());
+            let (padded, window) = time_series_request(timezone.as_deref(), &period);
+            *r = vec![padded.0, padded.1];
+            window
+        }
+        _ => None,
+    };
+    request.timezone = timezone;
+    window
+}
+
+/// Whether the bucket `label` lies in `[start, end]`, inclusive. An unparseable
+/// label is kept, as [`trim_to_window`] keeps one.
+pub fn label_in_window(label: &str, (start, end): (NaiveDate, NaiveDate)) -> bool {
+    parse_flexible_date(label).is_none_or(|d| d >= start && d <= end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

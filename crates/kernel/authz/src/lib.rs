@@ -70,6 +70,8 @@ pub use sandbox_agent::{EnvFacet, SandboxAgent, SandboxAgentReach, SandboxApp};
 pub use token::{RoleCeiling, TokenGrant, TokenReach};
 
 #[cfg(test)]
+mod airdynamic_tests;
+#[cfg(test)]
 mod app_checker_tests;
 #[cfg(test)]
 mod compile_check_tests;
@@ -238,6 +240,21 @@ pub enum Action {
     /// staff with `ManageOrgSettings`. Deliberately NOT any member: a plain member
     /// may read the run but cannot end a pre-registered experiment.
     ExperimentAbort,
+    /// Read a workspace's Airdynamic operating model: its worlds, scores, recorded
+    /// events and outcomes (`AirdynamicReader`, the reads under the workspace's
+    /// Airdynamic routes). [`Self::OrgRead`]'s ring, asked of the workspace: a member
+    /// of its org, or staff with `ViewTenants`. A managing partner is not on that ring
+    /// (it does not read the org either), though the record and rescore rings admit one.
+    AirdynamicRead,
+    /// Record an event or an outcome into a workspace's Airdynamic model
+    /// (`AirdynamicRecorder`). Insert-only, no lever moved: the contributor act
+    /// [`Self::ExperimentPrice`] is, so the `WorkspaceEdit` ring. A Viewer does not.
+    AirdynamicRecord,
+    /// Rescore a workspace's Airdynamic worlds (`AirdynamicRescorer`): it recomputes
+    /// what every reader of the model sees, so it is gated like
+    /// [`Self::ExperimentAbort`], `WorkspaceAdmin`. A plain member may read and
+    /// record, never rescore.
+    AirdynamicRescore,
     /// Open a custom app, **by app id** (`user_can_access_app` — every surface that
     /// has the `apps` row in hand): a real member of the app's org, an Oxy global
     /// admin, or a partner operator whose ceiling grants `develop_apps`.
@@ -619,7 +636,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 64] = [
+    pub const ALL: [Action; 67] = [
         Action::OrgRead,
         Action::ManageLocations,
         Action::ManageOrgRoles,
@@ -645,6 +662,9 @@ impl Action {
         Action::ExperimentRegister,
         Action::ExperimentApplyWriteBack,
         Action::ExperimentAbort,
+        Action::AirdynamicRead,
+        Action::AirdynamicRecord,
+        Action::AirdynamicRescore,
         Action::AppAccess,
         Action::AppCall,
         Action::WorkspaceDataAccess,
@@ -716,6 +736,9 @@ impl Action {
             Action::ExperimentRegister => "experiment_register",
             Action::ExperimentApplyWriteBack => "experiment_apply_write_back",
             Action::ExperimentAbort => "experiment_abort",
+            Action::AirdynamicRead => "airdynamic_read",
+            Action::AirdynamicRecord => "airdynamic_record",
+            Action::AirdynamicRescore => "airdynamic_rescore",
             Action::AppAccess => "app_access",
             Action::AppCall => "app_call",
             Action::WorkspaceDataAccess => "workspace_data_access",
@@ -763,7 +786,7 @@ impl Action {
     /// Which authority ring the action requires.
     fn ring(self) -> Ring {
         match self {
-            Action::OrgRead => Ring::Read,
+            Action::OrgRead | Action::AirdynamicRead => Ring::Read,
             Action::KioskDeviceCall => Ring::KioskDevice,
             Action::MemberInvite | Action::MemberSetRole | Action::MemberRemove => Ring::OrgAdmin,
             Action::ManageLocations
@@ -779,14 +802,16 @@ impl Action {
             Action::OrgBilling => Ring::OrgAdminStrict,
             Action::OrgOwnerManage => Ring::OwnerOnly,
             Action::OrgReadStrict => Ring::MemberStrict,
-            Action::WorkspaceManage | Action::ExperimentAbort | Action::ExperimentRegister => {
-                Ring::WorkspaceAdmin
-            }
+            Action::WorkspaceManage
+            | Action::ExperimentAbort
+            | Action::ExperimentRegister
+            | Action::AirdynamicRescore => Ring::WorkspaceAdmin,
             Action::WorkspaceEdit
             | Action::SourceUploadReport
             | Action::ExperimentPrice
             | Action::ExperimentAuthor
-            | Action::ExperimentApplyWriteBack => Ring::WorkspaceEdit,
+            | Action::ExperimentApplyWriteBack
+            | Action::AirdynamicRecord => Ring::WorkspaceEdit,
             Action::AppAccess | Action::AppCall => Ring::AppAccess,
             Action::WorkspaceDataAccess => Ring::WorkspaceData,
             Action::AppAdmin => Ring::AppAdmin,

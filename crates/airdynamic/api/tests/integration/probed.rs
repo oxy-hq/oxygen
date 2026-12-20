@@ -40,6 +40,7 @@ impl StoreProbe for Probed {
         let run = RunRef {
             world: Arc::from(world),
             written_at_us: at,
+            grain: None,
             ..run_ref(ws, &format!("support-{at}-{ws}"), RunKind::Ingest)
         };
         self.store

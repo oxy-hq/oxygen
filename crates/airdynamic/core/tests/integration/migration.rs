@@ -51,7 +51,11 @@ async fn creates_every_table_and_reruns_cleanly() {
         tables(&db).await,
         "a second run changes nothing"
     );
-    assert_eq!(ledger_len(&db).await, 1);
+    assert_eq!(
+        ledger_len(&db).await,
+        AirdynamicMigrator::migrations().len(),
+        "one ledger row per migration"
+    );
 
     for table in [
         "airdynamic_builds",
@@ -60,6 +64,7 @@ async fn creates_every_table_and_reruns_cleanly() {
         "airdynamic_effect_keys",
         "airdynamic_environments",
         "airdynamic_models",
+        "airdynamic_schedules",
         "airdynamic_watermarks",
         "seaql_migrations_airdynamic",
     ] {

@@ -232,3 +232,18 @@ pub fn brier(prob: &[f64], occurred: &[bool]) -> KResult<Vec<f64>> {
         })
         .collect()
 }
+
+/// The Wilson score interval for `k` successes in `n` trials at normal quantile `z` (1.959964
+/// for 95%), clamped to `[0, 1]`. No trials is `(0.0, 1.0)`: nothing is known.
+pub fn wilson_interval(k: u64, n: u64, z: f64) -> (f64, f64) {
+    if n == 0 {
+        return (0.0, 1.0);
+    }
+    let p = k.min(n) as f64 / n as f64;
+    let n = n as f64;
+    let z2 = z * z;
+    let denom = 1.0 + z2 / n;
+    let center = (p + z2 / (2.0 * n)) / denom;
+    let half = z / denom * (p * (1.0 - p) / n + z2 / (4.0 * n * n)).sqrt();
+    ((center - half).max(0.0), (center + half).min(1.0))
+}

@@ -36,6 +36,7 @@ pub fn run_ref(ws: Uuid, run_id: &str, kind: RunKind) -> RunRef {
         stamp: stamp(),
         source: PredictionSource::Warehouse,
         written_at_us: 1,
+        grain: None,
     }
 }
 

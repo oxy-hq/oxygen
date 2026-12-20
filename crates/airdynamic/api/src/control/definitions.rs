@@ -10,7 +10,7 @@ use super::{db_error, hash16};
 use oxy_airdynamic::ports::PortError;
 use oxy_airdynamic::ports::control::{CompiledWorld, DefinitionStore};
 use oxy_airdynamic_wire::world::{parse_world, schema_hash};
-use sea_orm::{DatabaseConnection, DbBackend, FromQueryResult, Statement};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, FromQueryResult, Statement};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -23,6 +23,28 @@ pub struct PostgresDefinitionStore {
 impl PostgresDefinitionStore {
     pub fn new(db: DatabaseConnection) -> Self {
         Self { db }
+    }
+
+    /// Whether `world` has a row at `revision` at all, compiled for this binary or not: what
+    /// tells a world [`DefinitionStore::load`] answers `None` for because the row no longer
+    /// parses or its hash drifted (not compiled, retryable) from one the revision lacks.
+    pub async fn has_row(
+        &self,
+        workspace_id: Uuid,
+        revision: Uuid,
+        world: &str,
+    ) -> Result<bool, PortError> {
+        let row = self
+            .db
+            .query_one_raw(Statement::from_sql_and_values(
+                DbBackend::Postgres,
+                "SELECT 1 AS present FROM airdynamic_definitions \
+                 WHERE revision_id = $1 AND world = $2 AND workspace_id = $3",
+                [revision.into(), world.into(), workspace_id.into()],
+            ))
+            .await
+            .map_err(|e| db_error("look for the world definition", e))?;
+        Ok(row.is_some())
     }
 }
 

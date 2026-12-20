@@ -216,6 +216,13 @@ pub const FACTORY: &[(&str, &str)] = &[
     // ── Experiments: designed, priced, run and reported in the Factory (#3662) ─
     ("*", "/experiments"),
     ("*", "/experiments/{*rest}"),
+    // ── Airdynamic: ingest, rescore and the read routes (plan S15) ────────────
+    // The Factory's by the safe default: a producer posting forecasts and an admin
+    // rescoring operate the workspace's model, and the reads (`…/worlds`, `…/scores`,
+    // `…/coverage`, `…/checks`) are covered too, so a member without Factory access is
+    // refused them. A read a customer surface needs gets an exact `CUSTOMER` entry
+    // beneath this.
+    ("*", "/airdynamic/{*rest}"),
     // ── Pipelines, schedules and runs: management and operations ──────────────
     ("*", "/airway-pipelines/{*rest}"),
     ("*", "/agentic-airway/{*rest}"),

@@ -1242,3 +1242,7 @@ mod sandbox;
 // app covered and everything else as it was.
 #[path = "differential_sandbox_staging.rs"]
 mod sandbox_staging;
+
+// The Airdynamic actions against the guards in front of them.
+#[path = "differential_airdynamic.rs"]
+mod airdynamic;

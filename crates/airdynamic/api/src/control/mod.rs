@@ -27,7 +27,7 @@ use sea_orm::DbErr;
 /// A data exception or an integrity-constraint violation (SQLSTATE class 22 or 23) is
 /// `Refused`: the same write fails the same way on every retry. Everything else (a dropped
 /// connection, an exhausted pool, a timeout) is `Unavailable`, which the run retries.
-fn db_error(what: &str, e: DbErr) -> PortError {
+pub(crate) fn db_error(what: &str, e: DbErr) -> PortError {
     let code = sqlstate(&e);
     tracing::warn!(error = %e, sqlstate = ?code, "airdynamic control plane: {what}");
     match code {

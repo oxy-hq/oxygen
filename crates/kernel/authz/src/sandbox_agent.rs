@@ -169,6 +169,9 @@ pub(crate) fn covers(reach: &SandboxAgentReach, action: Action, resource: &Resou
         | Action::ExperimentRegister
         | Action::ExperimentApplyWriteBack
         | Action::ExperimentAbort
+        | Action::AirdynamicRead
+        | Action::AirdynamicRecord
+        | Action::AirdynamicRescore
         | Action::AppAccess
         | Action::AppCall
         | Action::WorkspaceDataAccess

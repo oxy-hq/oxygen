@@ -58,7 +58,7 @@ pub use authoring::{
 pub use engine_cache::{EngineKey, LayerSource, SemanticEngineCache, dialect_fingerprint};
 pub use layer_cache::{LayerKey, SemanticLayerCache};
 pub use lever_conflicts::{LeverConflict, lever_conflicts, reject_lever_conflicts};
-pub use metric_tree_runner::{MetricTreeRunner, MetricTreeRunnerError, load_tree};
+pub use metric_tree_runner::{GroupedRows, MetricTreeRunner, MetricTreeRunnerError, load_tree};
 pub use monitoring::MonitoringAdapters;
 pub use params::substitute_params;
 pub use predict_dialect::{predict_dialect, view_database};

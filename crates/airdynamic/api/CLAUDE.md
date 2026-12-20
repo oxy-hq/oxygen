@@ -1,0 +1,49 @@
+# oxy-api-airdynamic (T2)
+
+The adapters and routes for Airdynamic over the `oxy-airdynamic` engine (T1). Design:
+`internal-docs/2026-12-04-airdynamic-design.md`. The engine owns the ports; this crate is what sits
+behind them. Only `oxy-server` wires it.
+
+## What each adapter sits on
+
+| Piece | Sits on |
+| --- | --- |
+| `src/control/` | Postgres (Sea-ORM): definitions, registry, run ledger, effects, clock. Platform data, never org data |
+| `src/store/` | The workspace's Airhouse (DuckLake), schema `oxy_airdynamic`, behind the `AirhouseSql` seam: `LiveAirhouse` (pgwire, production) and `DuckDbAirhouse` (tests only, `tests/integration/duckdb_airhouse.rs`) |
+| `src/semantic.rs` | `SemanticStageReader`: `WorkspaceSemantics` + `MetricTreeRunner::run_query_grouped_checked`, system-mode, promoted revision. Refuses, never drops, a truncated read or ambiguous key |
+| `src/module.rs` | `HostModuleRunner`: a stub that refuses every export until module worlds run (plan 5) |
+| `src/score_task.rs` | `ScoreExecutor` (the `TaskSpec::Custom` executor), `enqueue_score`, and the retry policy. A retryable failure's text starts `airdynamic:retryable`; the pipeline's `retries_failed_root` opts this kind in, or the queue ignores a root task's policy |
+| `src/schedule.rs` | The global tick: reconcile `airdynamic_schedules` with the promoted revision's worlds, fire due rows by compare-and-set so one replica enqueues |
+| `src/api/` | Thin routes: worlds, predictions and decisions (record), rescore, scores, coverage, checks. Authz through `role_guards`, never by hand |
+| `src/read/` | Read models: SQL text and row mapping for worlds, scores, coverage, checks |
+
+## The dedupe rule (design §10.2)
+
+Appends are not idempotent, so every read dedupes (`src/store/reads/sql.rs`):
+
+1. keep committed runs only: `run_id IN (SELECT run_id FROM oxy_airdynamic.run_commits ...)`;
+2. collapse one run's repeats per logical key: `row_number() OVER (PARTITION BY <key>, run_id)`;
+3. for a newest read, newest wins: version column, then the run's write time (`written_at`; for the scores winner `scored_at`, the same instant), then `run_id`.
+
+Every final `ORDER BY` ends in the key. Airhouse reads over 1,000 rows need an `ORDER BY`, or paging
+drops and repeats rows. DuckLake has no indexes: no `CREATE INDEX`, `PRIMARY KEY`, `UNIQUE`.
+A statement is one plain SQL statement: Airhouse reads share a pool, so nothing that outlives a statement (`SET`, temp tables, open transactions).
+
+## Tests
+
+Integration tests are `mod`s of `tests/integration/main.rs`; add a case there, never a new
+`tests/*.rs`. Everything but the live suite runs on in-process DuckDB.
+
+The live-tenant suite (`tests/integration/store_live.rs`, `all_store_contracts_on_a_live_tenant`)
+is `#[ignore]`d: it runs the whole store contract against a real Airhouse tenant over pgwire.
+
+```bash
+set -a; . ./.env; set +a   # AIRHOUSE_BASE_URL, _ADMIN_TOKEN, _WIRE_HOST, _WIRE_PORT, OXY_DATABASE_URL
+export OXY_AIRHOUSE_OBS_INSECURE=1                 # a local Airhouse speaks no TLS
+export OXY_AIRDYNAMIC_LIVE_WORKSPACE=<workspace id with an Airhouse tenant>
+cargo nextest run -p oxy-api-airdynamic --test integration \
+  -E 'test(all_store_contracts_on_a_live_tenant)' --run-ignored only --no-capture
+```
+
+It leaves rows behind in `oxy_airdynamic` on that tenant (each call has a world of its own), so use
+a dev workspace. On a remote box, run it through `scripts/crabbox/cargo.sh`.

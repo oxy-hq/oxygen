@@ -52,7 +52,13 @@ fn utc_of(us: i64) -> DateTime<Utc> {
 
 /// The step holding the instant `utc_us`, in the grain's timezone.
 pub fn to_step(g: &Grain, utc_us: i64) -> i64 {
-    let local = utc_of(utc_us).with_timezone(&g.tz).naive_local();
+    local_to_step(g, utc_of(utc_us).with_timezone(&g.tz).naive_local())
+}
+
+/// The step holding the local wall-clock time `local`, in the grain's timezone: the arithmetic
+/// [`to_step`] does after converting. It needs no instant, so a local time inside a DST gap
+/// (a zone that skips midnight) still has the step of its day.
+pub fn local_to_step(g: &Grain, local: NaiveDateTime) -> i64 {
     let secs = local.signed_duration_since(epoch()).num_seconds();
     match g.step {
         Step::Hour => secs.div_euclid(SECS_PER_HOUR),
@@ -61,8 +67,9 @@ pub fn to_step(g: &Grain, utc_us: i64) -> i64 {
     }
 }
 
-/// The local wall-clock start of `step`, saturating outside the representable range.
-fn local_start(g: &Grain, step: i64) -> NaiveDateTime {
+/// The local wall-clock start of `step` (its period start in the grain's zone, which a DST gap
+/// may skip), saturating outside the representable range.
+pub fn step_local_start(g: &Grain, step: i64) -> NaiveDateTime {
     let (unit_s, offset_days) = match g.step {
         Step::Hour => (SECS_PER_HOUR, 0),
         Step::Day => (SECS_PER_DAY, 0),
@@ -91,7 +98,7 @@ fn resolve(tz: &Tz, naive: NaiveDateTime) -> Option<i64> {
 
 /// The first UTC instant of `step`: the earlier of a repeated hour, the first valid instant after a gap.
 pub fn step_start_utc_us(g: &Grain, step: i64) -> i64 {
-    let naive = local_start(g, step);
+    let naive = step_local_start(g, step);
     if let Some(t) = resolve(&g.tz, naive) {
         return t;
     }

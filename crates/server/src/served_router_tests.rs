@@ -202,6 +202,48 @@ async fn cloud_mode_mounts_the_notification_routes() {
     assert_cloud_mounts(notification_routes()).await;
 }
 
+/// `oxy-api-airdynamic`'s routes, merged inside the `/{workspace_id}` nest (plan S15).
+/// "Mounted" is read the same way as the org routes': with a workspace id nothing can parse,
+/// a mounted route is rejected (400) before anything is looked up, never the router's 404,
+/// which a sibling path under the same nest that nobody mounts gets. A well-formed id is
+/// no probe: the workspace middleware answers 404 for a workspace that does not exist.
+#[tokio::test]
+async fn cloud_mode_mounts_the_airdynamic_routes() {
+    if db_unavailable() {
+        return;
+    }
+    let router = served().await;
+    let ws = "not-a-uuid";
+    assert_eq!(
+        post_with(
+            &router,
+            &format!("/{ws}/airdynamic/nothing-mounts-this"),
+            &[],
+            "{}"
+        )
+        .await,
+        (StatusCode::NOT_FOUND, String::new()),
+        "control: an unmounted path under the nest must be the router's bodiless 404"
+    );
+    for leaf in ["predictions", "decisions", "rescore"] {
+        let path = format!("/{ws}/airdynamic/worlds/toy/{leaf}");
+        let (got, body) = post_with(&router, &path, &[], "{}").await;
+        assert!(
+            got != StatusCode::NOT_FOUND || !body.is_empty(),
+            "cloud mode must mount POST {path}, got the router's 404"
+        );
+    }
+    for leaf in ["", "/toy", "/toy/scores", "/toy/coverage", "/toy/checks"] {
+        let path = format!("/{ws}/airdynamic/worlds{leaf}");
+        let got = status(&router, &Method::GET, &path).await;
+        assert_ne!(
+            got,
+            StatusCode::NOT_FOUND,
+            "cloud mode must mount GET {path}"
+        );
+    }
+}
+
 /// The composition hands `serve` and `worker` everything the notifications
 /// surface needs to deliver, so neither refuses to boot: both queue kinds and
 /// the boot hooks.

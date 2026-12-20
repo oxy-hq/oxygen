@@ -16,6 +16,7 @@ mod account_discovery;
 mod agent_token;
 mod agent_token_rules;
 mod agent_token_standing;
+mod airdynamic_reads;
 mod app_admin_ceiling;
 mod assume_binding;
 mod audit_actions;

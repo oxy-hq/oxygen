@@ -1,6 +1,8 @@
 use oxy_airdynamic::dist::{Dists, DistsBuf, Intervals, Support};
 use oxy_airdynamic::error::KernelError;
-use oxy_airdynamic::score::{brier, coverage, interval_residual, log_score, pinball, pit};
+use oxy_airdynamic::score::{
+    brier, coverage, interval_residual, log_score, pinball, pit, wilson_interval,
+};
 use oxy_airdynamic_wire::codes::CoverState;
 use oxy_airdynamic_wire::hash::splitmix64;
 use proptest::prelude::*;
@@ -496,4 +498,20 @@ fn infinite_point_observations_are_refused() {
             Err(KernelError::InvalidRow { row: 1, .. })
         ));
     }
+}
+
+/// The 95% Wilson score interval: 8 of 10 is (0.4902, 0.9433) to four decimals, no trials is
+/// the whole unit interval, and the bounds stay inside it at the edges.
+#[test]
+fn wilson_known_values() {
+    let four = |v: f64| (v * 1e4).round() / 1e4;
+    let (lo, hi) = wilson_interval(8, 10, 1.959964);
+    assert_eq!((four(lo), four(hi)), (0.4902, 0.9433));
+    assert_eq!(wilson_interval(0, 0, 1.959964), (0.0, 1.0));
+    let (lo, hi) = wilson_interval(0, 5, 1.959964);
+    assert!(lo.abs() < 1e-12, "{lo}");
+    assert!(hi > 0.0 && hi < 1.0, "{hi}");
+    let (lo, hi) = wilson_interval(5, 5, 1.959964);
+    assert!(lo > 0.0 && lo < 1.0, "{lo}");
+    assert!((hi - 1.0).abs() < 1e-12, "{hi}");
 }

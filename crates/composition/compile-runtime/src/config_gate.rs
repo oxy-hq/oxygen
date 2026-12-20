@@ -83,6 +83,18 @@ impl ConfigGate for RuntimeConfigGate {
             config, views, topics,
         ))
     }
+
+    /// The `view.member` names of the pushed views, which airdynamic worlds resolve against.
+    /// Always `Some`: a revision with no views offers an empty set, so a world naming anything
+    /// is dropped with a problem that says so.
+    fn semantic_names(
+        &self,
+        _config: Option<&CompiledConfig>,
+        views: &[oxy_compile::SemanticSource<'_>],
+        _topics: &[oxy_compile::SemanticSource<'_>],
+    ) -> Option<oxy_compile::SemanticNames> {
+        Some(crate::semantic_check::view_member_names(views))
+    }
 }
 
 /// Whether the file-credential refusal is on: the
@@ -724,5 +736,20 @@ databases:
         gate()
             .check(&cfg)
             .expect("a config with nothing to declare must compile");
+    }
+
+    #[test]
+    fn runtime_gate_lists_view_members() {
+        let yaml = "name: sales\ntable: t\ndimensions:\n  - { name: date, type: date, expr: d }\nmeasures:\n  - { name: net_sales, type: sum, expr: n }\n";
+        let views = [oxy_compile::SemanticSource {
+            file_path: "views/sales.view.yml",
+            text: yaml,
+        }];
+        let names = gate()
+            .semantic_names(None, &views, &[])
+            .expect("the runtime gate always answers");
+        assert!(names.measures.contains("sales.net_sales"), "{names:?}");
+        assert!(names.dimensions.contains("sales.date"), "{names:?}");
+        assert!(!names.measures.contains("sales.date"));
     }
 }

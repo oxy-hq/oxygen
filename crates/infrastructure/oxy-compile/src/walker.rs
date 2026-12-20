@@ -71,6 +71,9 @@ pub enum FileKind {
     /// `*.decision.yml` — a decision model: a policy over seeded scenarios,
     /// bound to one custom app. Many per workspace.
     Decision,
+    /// `*.dynamic.yml` — an Airdynamic world. Compile parses it (`oxy-airdynamic-wire`) and
+    /// stores the source beside its schema hash; a bad one is a problem, not a failure.
+    AirdynamicWorld,
     /// A control schema a decision file's `parameters.schema:` may name: a lever
     /// file (`*.control-schema.yml`), compiled on its own whether or not a decision
     /// reads it, or the provisional `*.control.yml`, discovered only beside a
@@ -101,7 +104,10 @@ impl FileKind {
     /// else from promoting. The file gets no row (starting it answers not found) and the
     /// compile lists it in [`crate::outcome::CompileOutcome::problems`].
     pub fn fails_revision(&self) -> bool {
-        !matches!(self, FileKind::Decision | FileKind::ControlSchema)
+        !matches!(
+            self,
+            FileKind::Decision | FileKind::ControlSchema | FileKind::AirdynamicWorld
+        )
     }
 }
 
@@ -239,6 +245,7 @@ const NAMED_KINDS: &[(&str, FileKind)] = &[
     (".airway.yml", FileKind::AirwayPipeline),
     (".simulation.yml", FileKind::Simulation),
     (".decision.yml", FileKind::Decision),
+    (".dynamic.yml", FileKind::AirdynamicWorld),
     // Kept only beside a `.decision.yml` of the same stem (`retain_paired_controls`).
     (".control.yml", FileKind::ControlSchema),
     // A lever file: stands alone, never dropped by `retain_paired_controls`.

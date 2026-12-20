@@ -429,6 +429,14 @@ const SEEDS: &[Seed] = &[
         "oxy_api_experiment",
         "workspace_routes",
     ),
+    // `oxy-api-airdynamic`: the HTTP producer and the manual rescore, inside the
+    // `/{workspace_id}` tree like experiment's (plan S15).
+    seed(
+        "workspace",
+        "/api/{workspace_id}",
+        "oxy_api_airdynamic",
+        "workspace_routes",
+    ),
     // `oxy-api-decision`: decision runs, on the public seam beside the
     // custom-app reads (each handler authenticates inline).
     seed("public", "/api", "oxy_api_decision", "public_routes"),
@@ -605,7 +613,7 @@ fn splice(before: &[&'static str], after: &[&'static str], subdir: &str) -> Vec<
 /// `crates/documents/api/src`, `crates/identity/api-frontline/src`, `crates/identity/api/src`,
 /// `crates/tenancy/api-operating-graph/src`,
 /// `crates/custom-apps/api{,-agent,-build-checks,-publish}/src`, `crates/agentic/airway-api/src`,
-/// `crates/experiment/api/src`, `crates/decision/api/src`, `crates/notifications/api/src`,
+/// `crates/experiment/api/src`, `crates/airdynamic/api/src`, `crates/decision/api/src`, `crates/notifications/api/src`,
 /// `crates/workspace-health/api/src`, `crates/slack/api/src`,
 /// `crates/world-model/api/src`, `crates/previews/api/src`,
 /// `crates/metric-monitoring/api/src`, `crates/observability/api/src`,
@@ -648,6 +656,7 @@ const DOC_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
 const DOC_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/agentic/airway-api/src",
     "crates/experiment/api/src",
+    "crates/airdynamic/api/src",
     "crates/decision/api/src",
     "crates/notifications/api/src",
     "crates/workspace-health/api/src",
@@ -705,6 +714,7 @@ const SOURCE_DIRS_BEFORE_CUSTOM_APPS: &[&str] = &[
 const SOURCE_DIRS_AFTER_CUSTOM_APPS: &[&str] = &[
     "crates/agentic/airway-api/src",
     "crates/experiment/api/src",
+    "crates/airdynamic/api/src",
     "crates/decision/api/src",
     "crates/notifications/api/src",
     "crates/workspace-health/api/src",

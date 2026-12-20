@@ -123,6 +123,14 @@ pub const COMPILE_GIT_SOURCE_TYPE: &str = "compile_git";
 /// `agentic_airway::SOURCE_TYPE`, inlined to keep this crate a leaf.
 pub const AIRWAY_SOURCE_TYPE: &str = "airway";
 
+/// The `source_type` (and `Custom` kind) of an Airdynamic world's score run
+/// (`oxy_api_airdynamic::score_task`).
+///
+/// Spelled here so the pipeline's root-retry opt-in can name it without
+/// depending on the surface that queues it: a score run's policy retries a
+/// failure its text marks retryable (a busy lease, a world not compiled yet).
+pub const AIRDYNAMIC_SCORE_SOURCE_TYPE: &str = "airdynamic_score";
+
 /// The agent id the removed builder copilot ran under; its runs are stamped
 /// `builder` so recovery can refuse them by name.
 const BUILDER_AGENT_ID: &str = "__builder__";

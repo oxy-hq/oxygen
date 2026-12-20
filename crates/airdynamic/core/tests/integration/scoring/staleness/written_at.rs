@@ -42,6 +42,7 @@ async fn commit_run(ledger: &FakeLedger, clock: &FakeClock, store: &FakeStore, o
         stamp: stamp(),
         source: PredictionSource::Warehouse,
         written_at_us,
+        grain: None,
     };
     let (obs, state, dec) = Default::default();
     let (det, act, empty) = (

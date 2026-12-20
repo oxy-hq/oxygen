@@ -48,11 +48,13 @@ use uuid::Uuid;
 ///   ([`crate::eval_tests::SINCE_SCHEMA_VERSION`]).
 /// * `4` — plus `decision_definitions` and `decision_control_schemas`, so revisions
 ///   compiled before the decision and control-schema kinds are not reused.
+/// * `5` — plus `airdynamic_definitions` (`*.dynamic.yml`), so revisions compiled before the
+///   world kind are not reused. Every workspace recompiles on its next push or reconcile.
 ///
 /// Reuse is keyed on it too (`lookup_idempotent_revision`,
 /// `find_reusable_revision`), so a bump stops an older revision of the same
 /// SHA being handed back as if it carried the new kind.
-pub const CURRENT_SCHEMA_VERSION: i32 = 4;
+pub const CURRENT_SCHEMA_VERSION: i32 = 5;
 
 /// How recent a successful revision has to be for an idempotent
 /// re-compile to reuse it. Hardcoded to one hour; a same-SHA re-compile
@@ -81,6 +83,7 @@ pub enum CompiledRow {
     Simulation(CompiledSimulation),
     Decision(CompiledDecision),
     ControlSchema(CompiledControlSchema),
+    AirdynamicWorld(CompiledAirdynamicWorld),
     ContextDocument(CompiledContextDocument),
     EvalTest(CompiledEvalTest),
 }
@@ -130,6 +133,19 @@ pub struct CompiledDecision {
     pub file_path: String,
     pub file_sha256: String,
     pub definition: Value,
+}
+
+/// One `.dynamic.yml`: the file's text byte for byte (the engine re-parses it on load) and what
+/// compile lifted so a schedule reconcile needs no parse. `schema_hash` is the wire's
+/// `schema_hash` of the parsed world.
+#[derive(Debug, Clone)]
+pub struct CompiledAirdynamicWorld {
+    pub world: String,
+    pub file_path: String,
+    pub source: String,
+    pub schema_hash: [u8; 16],
+    pub schedule: Option<String>,
+    pub timezone: Option<String>,
 }
 
 /// One `.control.yml`, keyed by path: decisions name it by relative path.
@@ -267,6 +283,57 @@ pub trait ConfigGate: Send + Sync {
         _topics: &[crate::semantic_gate::SemanticSource<'_>],
     ) -> Option<Result<(), crate::semantic_gate::SemanticModelError>> {
         None
+    }
+
+    /// The `view.member` names the revision's semantic model offers, for the names a
+    /// `*.dynamic.yml` world uses ([`crate::airdynamic_check::resolve`]). `None`: there is no
+    /// semantic model to resolve against, so every world stays unresolved and is dropped.
+    /// No default: a gate that forgot this must not pass every world.
+    fn semantic_names(
+        &self,
+        config: Option<&CompiledConfig>,
+        views: &[crate::semantic_gate::SemanticSource<'_>],
+        topics: &[crate::semantic_gate::SemanticSource<'_>],
+    ) -> Option<crate::semantic_gate::SemanticNames>;
+}
+
+/// What the semantic-model checks decided: the ratchet's verdict and refusal
+/// ([`crate::semantic_gate::judge`]), and the problems of the airdynamic worlds dropped for
+/// naming something the model lacks ([`crate::airdynamic_check::resolve_worlds`]).
+struct SemanticChecks {
+    validated: Option<bool>,
+    refusal: Option<FileFailure>,
+    world_problems: Vec<FileFailure>,
+}
+
+impl SemanticChecks {
+    /// Files the refusal and the problems where they belong; returns the verdict to record.
+    fn apply(
+        self,
+        failures: &mut Vec<FileFailure>,
+        problems: &mut Vec<FileFailure>,
+    ) -> Option<bool> {
+        failures.extend(self.refusal);
+        problems.extend(self.world_problems);
+        self.validated
+    }
+}
+
+async fn check_semantics(
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+    gate: Option<&std::sync::Arc<dyn ConfigGate>>,
+    rows: &mut Vec<CompiledRow>,
+    sources: &[SourceEntry],
+) -> SemanticChecks {
+    let (validated, refusal) =
+        crate::semantic_gate::judge(db, workspace_id, gate, rows, sources).await;
+    let mut world_problems = Vec::new();
+    crate::airdynamic_check::resolve_worlds(gate, rows, sources, &mut world_problems).await;
+    SemanticChecks {
+        validated,
+        refusal,
+        world_problems,
     }
 }
 
@@ -659,7 +726,7 @@ async fn drive_compile(
     let CompileBatch {
         mut rows,
         mut failures,
-        problems,
+        mut problems,
         compiled,
         warnings: _,
         sources,
@@ -726,9 +793,10 @@ async fn drive_compile(
     // that breaks a model the served revision has working
     // ([`crate::semantic_gate`]). After every config transform, like the gate
     // above, because the dialect map comes from the compiled config.
-    let (semantic_validated, semantic_refusal) =
-        crate::semantic_gate::judge(db, ctx.workspace_id, config_gate, &rows, &sources).await;
-    failures.extend(semantic_refusal);
+    let semantic_validated =
+        check_semantics(db, ctx.workspace_id, config_gate, &mut rows, &sources)
+            .await
+            .apply(&mut failures, &mut problems);
     let fingerprints = crate::manifest::fingerprints(&sources, semantic_validated);
 
     let status = if failures.is_empty() {
@@ -932,6 +1000,7 @@ fn compile_content(
         ),
         FileKind::Decision => crate::decision_check::compile_decision(file, content, controls),
         FileKind::ControlSchema => crate::decision_check::compile_control_schema(file, content),
+        FileKind::AirdynamicWorld => crate::airdynamic_check::compile_world(file, content),
         FileKind::EvalTest => Ok(compile_eval_test(file, content)),
         FileKind::VerifiedQuery => compile_verified_query(file, &content),
         FileKind::ContextDocument => compile_context_document(file, &content),
@@ -1696,6 +1765,7 @@ pub fn derive_name_from_path(rel_path: &str) -> String {
         ".airway.yml",
         ".simulation.yml",
         ".decision.yml",
+        ".dynamic.yml",
         ".control.yml",
         ".control-schema.yml",
         ".yml",
@@ -1728,6 +1798,7 @@ fn row_dedupe_key(row: &CompiledRow, _kind: &FileKind) -> Option<String> {
         CompiledRow::Simulation(s) => Some(format!("simulation:{}", s.name)),
         CompiledRow::Decision(d) => Some(format!("decision:{}", d.name)),
         CompiledRow::ControlSchema(c) => Some(format!("control:{}", c.file_path)),
+        CompiledRow::AirdynamicWorld(w) => Some(format!("airdynamic:{}", w.world)),
         CompiledRow::ContextDocument(d) => Some(format!("doc:{}", d.file_path)),
         CompiledRow::EvalTest(t) => Some(format!("test:{}", t.file_path)),
     }
@@ -1881,6 +1952,9 @@ pub async fn find_reusable_revision(
         .map(|r| r.revision_id))
 }
 
+#[cfg(test)]
+#[path = "airdynamic_compile_tests.rs"]
+mod airdynamic_compile_tests;
 #[cfg(test)]
 #[path = "decision_compile_tests.rs"]
 mod decision_compile_tests;

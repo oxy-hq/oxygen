@@ -28,6 +28,7 @@ use crate::platform::{PlatformContext, RunPlatformResolver};
 mod children_done;
 mod parked;
 mod root_entry;
+mod root_retry;
 
 use root_entry::RootEntry;
 
@@ -770,18 +771,7 @@ async fn recover_single_run_owned(
     // LISTEN/NOTIFY-driven wake.
     let transport =
         crate::drivers::transport(db.clone(), router, Some(root.id.clone()), &state.observers);
-    // An Oxy Function's `retries` is the user's declared contract, carried as
-    // the root's queue-row policy (seeded with the kind as its source type).
-    // So is a commit compile's: its policy retries only a failure the task
-    // itself marks as passing (GitHub or Postgres briefly unavailable).
-    // Other roots carrying a policy keep their behaviour.
-    if matches!(
-        root.source_type.as_deref(),
-        Some(crate::app_function_task::APP_FUNCTION_KIND)
-            | Some(agentic_core::task_kind::COMPILE_GIT_SOURCE_TYPE)
-    ) {
-        transport.retry_failed_root();
-    }
+    root_retry::opt_in(&transport, root.source_type.as_deref());
     let executor = Arc::new(PipelineTaskExecutor {
         platform,
         db: db.clone(),

@@ -12,9 +12,12 @@ async-trait.workspace = true
 aws-config.workspace = true
 aws-sdk-s3.workspace = true
 chrono.workspace = true
+chrono-tz = { workspace = true }
+croner = { workspace = true }
 entity.workspace = true
 futures.workspace = true
 hex.workspace = true
+oxy-airdynamic-wire = { workspace = true }
 oxy-decision-wire = { path = "../../decision/wire" }
 # `request::Refusal::status`: the status code a route answers a refusal with.
 # The `http` types only, no web framework (moved from `oxy-compile-runtime`,

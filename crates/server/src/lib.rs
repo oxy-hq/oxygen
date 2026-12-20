@@ -404,6 +404,14 @@ fn workspace_seam_routes(platform: &oxy_access::PlatformDatabase) -> SeamRouter 
             )
             .with_state(()),
         )
+        // Airdynamic's HTTP producer and rescore (plan S15).
+        .merge(
+            oxy_api_airdynamic::workspace_routes(
+                platform.clone(),
+                crate::runtime_host::task_queue(),
+            )
+            .with_state(()),
+        )
         // Metric monitoring, the staging compile (`oxy-api-previews`), the
         // eval runs and the observability console are built over the state:
         // `state_seams`.
@@ -610,6 +618,7 @@ pub fn surface_seams() -> SurfaceSeams {
                 .chain(oxy_api_airway::route_roles())
                 .chain(custom_apps_seams::custom_apps_workspace_route_roles())
                 .chain(oxy_api_experiment::workspace_route_roles())
+                .chain(oxy_api_airdynamic::workspace_route_roles())
                 .chain(oxy_api_world_model::workspace_route_roles())
                 .chain(oxy_api_metric_monitoring::workspace_route_roles())
                 .chain(oxy_api_observability::workspace_route_roles())
@@ -722,13 +731,7 @@ pub fn surface_seams() -> SurfaceSeams {
         // missing here.
         tasks: custom_apps_seams::tasks()
             .into_iter()
-            .chain(experiment_seams::tasks())
-            .chain(oxy_api_notifications::tasks())
-            // Insights delivery, queued by a monitor scan's `notify:` block
-            // (in-tree in `oxy-app` until 2026-11-21).
-            .chain(oxy_api_metric_monitoring::tasks())
-            .chain(oxy_api_previews::tasks())
-            .chain(oxy_api_decision::tasks())
+            .chain(surface_tasks())
             .collect(),
         // Chat's delivery listener first: `new_agentic_state` started it
         // ahead of every other listener, before it moved (2026-11-16).
@@ -779,6 +782,22 @@ fn fleet_jobs() -> Vec<oxy_surface_core::seams::FleetJobSeam> {
         .collect()
 }
 
+/// The task kinds a worker runs after custom apps', in order. Its own list, so
+/// [`surface_seams`] stays a table of one line per seam.
+fn surface_tasks() -> Vec<oxy_surface_core::seams::TaskSeam> {
+    experiment_seams::tasks()
+        .into_iter()
+        .chain(oxy_api_notifications::tasks())
+        // Insights delivery, queued by a monitor scan's `notify:` block
+        // (in-tree in `oxy-app` until 2026-11-21).
+        .chain(oxy_api_metric_monitoring::tasks())
+        .chain(oxy_api_previews::tasks())
+        .chain(oxy_api_decision::tasks())
+        // An Airdynamic world's score run.
+        .chain(oxy_api_airdynamic::tasks())
+        .collect()
+}
+
 /// The ticks the global singleton driver runs each pass, in order. Its own list, so
 /// [`surface_seams`] stays a table of one line per seam.
 fn global_ticks() -> Vec<oxy_surface_core::seams::GlobalTickSeam> {
@@ -787,6 +806,8 @@ fn global_ticks() -> Vec<oxy_surface_core::seams::GlobalTickSeam> {
         .chain(oxy_api_identity::global_ticks())
         // Closes decision runs whose worker lost them, read or not (DE-11).
         .chain(oxy_api_decision::global_ticks())
+        // Airdynamic score schedules: reconciled from compiled worlds, fired once per slot.
+        .chain(oxy_api_airdynamic::global_ticks())
         // The weekly custom-app usage report, once per loop of the
         // driver (`TickPass::EveryLoop`), where `oxy-app` called it inline.
         .chain(custom_apps_seams::usage_report_ticks())

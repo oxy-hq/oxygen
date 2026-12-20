@@ -5,5 +5,9 @@
 mod control;
 mod duckdb_airhouse;
 mod probed;
+mod routes;
+mod schedule;
+mod score_run;
+mod semantic;
 mod store;
 mod store_live;

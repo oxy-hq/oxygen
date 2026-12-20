@@ -32,7 +32,8 @@
 //! `residual`, `pit_z`, `log_score`, `pit_u`, `point`, `value_weight` and `y_ref`. A reader
 //! maps them back to the batch's placeholders: `residual`, `point` and `y_ref` `0.0`,
 //! `informative` `false`, and the optional ones `None`. (No port read returns a score's
-//! metrics yet; the read routes will.)
+//! metrics; the read routes, `crate::read`, aggregate them and drop a prediction whose
+//! winning score is a retraction, so they never read those `NULL`s.)
 //!
 //! **Reads** (`reads`, `read_committed`) see committed runs only and dedupe per design §10.2,
 //! one or more `SELECT`s each, after `ensure`. A statement failing on its data (SQLSTATE class
@@ -43,6 +44,8 @@ mod live;
 mod read_committed;
 mod reads;
 pub mod sql;
+
+pub(crate) use reads::{Keyed, Row, SCORE_WINNER, Scope, in_list, parse_all, txt, us};
 mod write;
 
 pub use live::LiveAirhouse;

@@ -115,7 +115,10 @@ pub fn customer_run_sql(alias: &str) -> String {
 /// after their chat. Nor `custom_app_replay_forget`, the platform finishing an
 /// app admin's delete of one person's session recordings. Nor `isolation_probe`,
 /// staff measuring the platform's isolation backend through a workspace: a
-/// failure is the backend's, not the workspace's.
+/// failure is the backend's, not the workspace's. Nor `airdynamic_score`
+/// (`task_kind::AIRDYNAMIC_SCORE_SOURCE_TYPE`), the platform's scheduled scoring
+/// of a world: a module world with no build yet fails it, which is not a run the
+/// tenant made.
 const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "health_eval_workspace",
     "preagg_cycle",
@@ -139,6 +142,7 @@ const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "custom_app_build_checks_ai",
     "react_memory_merge",
     "isolation_probe",
+    "airdynamic_score",
 ];
 
 /// SQL predicate excluding `NON_WORKSPACE_RUN_SOURCES`, for a table aliased
@@ -179,4 +183,18 @@ pub fn exclude_daemon_runs(alias: &str) -> String {
         " AND ({col} IS NULL OR {col} NOT IN ({list})) AND {}",
         customer_run_sql(alias)
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::task_kind::AIRDYNAMIC_SCORE_SOURCE_TYPE;
+
+    /// A background score run is the platform's, not the tenant's: its failure (a module world
+    /// with no build, an Airhouse outage) must not count against Workspace Health.
+    #[test]
+    fn airdynamic_score_runs_are_not_customer_runs() {
+        assert!(NON_WORKSPACE_RUN_SOURCES.contains(&AIRDYNAMIC_SCORE_SOURCE_TYPE));
+        assert!(exclude_daemon_runs("r.").contains("'airdynamic_score'"));
+    }
 }

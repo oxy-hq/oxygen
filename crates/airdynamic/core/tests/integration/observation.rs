@@ -799,6 +799,7 @@ async fn commit_out(store: &FakeStore, out: &L1Out, run_id: &str, at: i64) {
         stamp: stamp.clone(),
         source: PredictionSource::Warehouse,
         written_at_us: at,
+        grain: None,
     };
     let (scores, levels) = (ScoreBatch::empty(stamp), ScoreLevels::default());
     let (detection, actions) = (DetectionBatch::default(), ActionBatch::default());

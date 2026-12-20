@@ -658,6 +658,16 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
         .map_err(|e| MetricTreeRunnerError::Op(format!("grouped task panicked: {e}")))?
     }
 
+    async fn run_query_grouped_checked(
+        &self,
+        request: QueryRequest,
+        keys: Vec<String>,
+        timezone: Option<String>,
+    ) -> Result<oxy_airlayer_compat::GroupedRows, MetricTreeRunnerError> {
+        let inputs = self.snapshot_for_blocking().await?;
+        crate::metric_tree_grouped::run_checked(inputs, request, keys, timezone).await
+    }
+
     async fn run_opportunity(
         &self,
         target: String,
@@ -718,20 +728,20 @@ impl MetricTreeRunner for OxyMetricTreeRunner {
 /// All the `Send` inputs needed to construct a `QueryExecutor` inside
 /// `spawn_blocking`. Kept as a struct so the two query-executing ops can
 /// share the same snapshot path without duplicating six trailing locals.
-struct RunInputs {
+pub(crate) struct RunInputs {
     layer: SemanticLayer,
-    databases: Vec<DatabaseConfig>,
-    engine: Arc<oxy_airlayer_compat::SemanticEngine>,
-    workspace_manager: Arc<dyn WorkspaceSource>,
-    user_id: Uuid,
-    role: WorkspaceRole,
+    pub(crate) databases: Vec<DatabaseConfig>,
+    pub(crate) engine: Arc<oxy_airlayer_compat::SemanticEngine>,
+    pub(crate) workspace_manager: Arc<dyn WorkspaceSource>,
+    pub(crate) user_id: Uuid,
+    pub(crate) role: WorkspaceRole,
     handle: tokio::runtime::Handle,
     preagg: RunnerPreagg,
-    connect: ConnectPolicy,
+    pub(crate) connect: ConnectPolicy,
 }
 
 impl OxyMetricTreeRunner {
-    async fn snapshot_for_blocking(&self) -> Result<RunInputs, MetricTreeRunnerError> {
+    pub(crate) async fn snapshot_for_blocking(&self) -> Result<RunInputs, MetricTreeRunnerError> {
         let layer = self.load_layer().await?;
         let databases = self.list_databases().await;
         let engine = self.engine_for(&layer, &databases)?;
@@ -1176,7 +1186,7 @@ pub fn build_drill_query_executor(
 
 /// Resolve which configured database a query targets, from the datasource of
 /// the first measure's view, falling back to the first workspace database.
-fn resolve_database(
+pub(crate) fn resolve_database(
     engine: &oxy_airlayer_compat::SemanticEngine,
     request: &QueryRequest,
     databases: &[DatabaseConfig],

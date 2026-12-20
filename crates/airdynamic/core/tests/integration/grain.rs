@@ -1,5 +1,7 @@
 use oxy_airdynamic::error::KernelError;
-use oxy_airdynamic::grain::{Grain, grain_of, step_start_utc_us, steps_ceil, to_step};
+use oxy_airdynamic::grain::{
+    Grain, grain_of, local_to_step, step_start_utc_us, steps_ceil, to_step,
+};
 use oxy_airdynamic_wire::world::{GrainDef, Step};
 use proptest::prelude::*;
 use std::time::Duration;
@@ -35,6 +37,23 @@ fn la_day_boundaries() {
         step_start_utc_us(&g, 20_521) - step_start_utc_us(&g, 20_520),
         23 * 3_600 * 1_000_000
     );
+}
+
+#[test]
+fn a_local_midnight_in_a_dst_gap_keeps_its_day() {
+    use chrono::{NaiveDate, TimeZone};
+    let g = grain(Step::Day, "America/Santiago");
+    let midnight = NaiveDate::from_ymd_opt(2026, 9, 6)
+        .unwrap()
+        .and_hms_opt(0, 0, 0)
+        .unwrap();
+    assert!(
+        g.tz.from_local_datetime(&midnight).earliest().is_none(),
+        "a gap"
+    );
+    let day = to_step(&g, us("2026-09-06T12:00:00Z"));
+    assert_eq!(local_to_step(&g, midnight), day);
+    assert_eq!(day, 20_702);
 }
 
 #[test]

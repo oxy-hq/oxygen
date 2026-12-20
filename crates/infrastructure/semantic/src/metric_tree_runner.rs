@@ -182,6 +182,41 @@ pub trait MetricTreeRunner: Send + Sync {
             "run_query_grouped not supported by this runner".to_string(),
         ))
     }
+
+    /// [`Self::run_query_grouped`] for a caller that must not mistake a partial
+    /// or null read for data: a NULL key or measure comes back `None` (never
+    /// `"null"` or `0.0`), and [`GroupedRows::truncated`] says the warehouse
+    /// connector stopped early at its result cap, so the rows are not all of
+    /// them.
+    ///
+    /// `timezone` is an IANA name the request buckets its time dimension in;
+    /// `None` leaves the request as given (no conversion).
+    ///
+    /// **Contract** (as [`Self::run_time_series`]): implementations return only
+    /// rows whose bucket lies within the request's `date_range`, inclusive on
+    /// both ends, and compensate for their engine's timezone edge effects (pad
+    /// the range they query, trim the result back). Defaults to unsupported,
+    /// so a runner that cannot keep these promises fails closed.
+    async fn run_query_grouped_checked(
+        &self,
+        request: crate::engine::query::QueryRequest,
+        keys: Vec<String>,
+        timezone: Option<String>,
+    ) -> Result<GroupedRows, MetricTreeRunnerError> {
+        let _ = (request, keys, timezone);
+        Err(MetricTreeRunnerError::Op(
+            "run_query_grouped_checked not supported by this runner".to_string(),
+        ))
+    }
+}
+
+/// [`MetricTreeRunner::run_query_grouped_checked`]'s answer: one row per
+/// group, `(key, value)` with `key` in the caller's `keys` order.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct GroupedRows {
+    pub rows: Vec<(Vec<Option<String>>, Option<f64>)>,
+    /// The connector stopped at its result cap: `rows` is a partial result.
+    pub truncated: bool,
 }
 
 /// Failure modes for runner construction. Op-level errors come back as

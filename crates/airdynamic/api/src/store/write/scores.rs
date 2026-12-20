@@ -36,7 +36,7 @@ pub(super) fn statements(r: &Run<'_>, s: &ScoreBatch, l: &ScoreLevels) -> Vec<St
     let rows: Vec<String> = (0..s.len())
         .map(|i| {
             let mut cells = stamp.to_vec();
-            cells.extend(head(s, i));
+            cells.extend(head(r, s, i));
             cells.extend(metrics(s, i));
             r.tuple(&cells)
         })
@@ -47,7 +47,7 @@ pub(super) fn statements(r: &Run<'_>, s: &ScoreBatch, l: &ScoreLevels) -> Vec<St
 }
 
 /// What was scored: the prediction, the observation version and the row's keys.
-fn head(s: &ScoreBatch, i: usize) -> Vec<String> {
+fn head(r: &Run<'_>, s: &ScoreBatch, i: usize) -> Vec<String> {
     let [model_id, producer, version, config] = model_cells(&s.producer[i]);
     vec![
         hex_lit(&s.prediction[i]),
@@ -66,7 +66,7 @@ fn head(s: &ScoreBatch, i: usize) -> Vec<String> {
         bool_lit(s.backfill[i]).to_string(),
         bool_lit(s.settled[i]).to_string(),
         s.t[i].to_string(),
-        "NULL".to_string(),
+        r.target_time(s.t[i]),
         str_lit(censor_name(s.kind[i])),
         s.support_violation[i].to_string(),
     ]

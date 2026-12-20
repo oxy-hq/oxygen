@@ -176,6 +176,24 @@ pub const REFUSED: &[(&str, &str, &str)] = &[
         "/experiments/{name}/abort",
         "Aborting an experiment",
     ),
+    // Airdynamic writes the workspace's Airhouse and queues score runs on the worker
+    // fleet, which reads the promoted revision: a preview's call would neither read the
+    // preview nor hold its writes.
+    (
+        "POST",
+        "/airdynamic/worlds/{world}/predictions",
+        "Recording predictions",
+    ),
+    (
+        "POST",
+        "/airdynamic/worlds/{world}/decisions",
+        "Recording decisions",
+    ),
+    (
+        "POST",
+        "/airdynamic/worlds/{world}/rescore",
+        "Rescoring a world",
+    ),
     (
         "*",
         "/semantic/preagg-rebuild",

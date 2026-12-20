@@ -5,6 +5,7 @@ use crate::batch::{
     DecisionBatch, FeatureId, ObservationBatch, PredictionBatch, RunStamp, SeriesKey, StateBatch,
     TargetId,
 };
+use crate::grain::Grain;
 use crate::rows::RunRows;
 use crate::support::{PairSummary, SupportParams, SupportSummary};
 use oxy_airdynamic_wire::codes::{PredictionSource, WorldKind};
@@ -120,6 +121,10 @@ pub struct RunRef {
     ///   keys staleness on `recorded_at`, so that version may stay unscored until its
     ///   observation changes.
     pub written_at_us: i64,
+    /// The world's one grain, which the store writes each row's `target_time` (the local
+    /// period start of its `t`) from. `None` writes `target_time` `NULL`: a world whose stages
+    /// do not share one step and zone (no score run reads one, [`crate::run::world_grain`]).
+    pub grain: Option<Grain>,
 }
 
 /// The `run_commits` marker's payload.

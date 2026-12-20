@@ -129,6 +129,18 @@ fn the_composition_runs_every_experiment_kind() {
     );
 }
 
+/// An Airdynamic world's score run is an `airdynamic_score` task; only this composition hands
+/// its executor to the fleet, so a missing seam leaves every queued score run unclaimed.
+#[test]
+fn the_composition_registers_airdynamic_score() {
+    let seams = surface_seams();
+    let kinds: Vec<&str> = seams.tasks.iter().map(|t| t.kind).collect();
+    assert!(
+        kinds.contains(&"airdynamic_score"),
+        "no executor for `airdynamic_score`: {kinds:?}"
+    );
+}
+
 /// The weekly custom-app usage report's pass reached the global driver
 /// from inside `oxy-app` (`router::recovery` called it inline) until the
 /// report's surface moved to `oxy-api-billing`; now only this composition
