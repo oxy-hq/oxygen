@@ -215,6 +215,12 @@ fn check_push(p: &ProducerDef, known: &dyn Fn(&str) -> bool) -> Option<(&'static
     if let Some(n) = targets.iter().find(|n| !known(n)) {
         return Some(("targets", format!("unknown target `{n}`")));
     }
+    if let Some(k) = p.from.keys().find(|k| !targets.contains(k)) {
+        return Some((
+            "from",
+            format!("`{k}` is not one of this producer's targets"),
+        ));
+    }
     let stray = [
         ("target", p.target.is_some()),
         ("rows", p.rows.is_some()),
@@ -232,6 +238,9 @@ fn check_warehouse(
 ) -> Option<(&'static str, String)> {
     if p.targets.is_some() {
         return Some(("targets", "a warehouse producer refuses `targets`".into()));
+    }
+    if !p.from.is_empty() {
+        return Some(("from", "a warehouse producer refuses `from`".into()));
     }
     let Some(target) = &p.target else {
         return Some(("target", "a warehouse producer needs target".into()));

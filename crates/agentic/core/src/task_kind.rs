@@ -131,6 +131,12 @@ pub const AIRWAY_SOURCE_TYPE: &str = "airway";
 /// failure its text marks retryable (a busy lease, a world not compiled yet).
 pub const AIRDYNAMIC_SCORE_SOURCE_TYPE: &str = "airdynamic_score";
 
+/// The `source_type` (and `Custom` kind) of an Airdynamic record command
+/// (`oxy_api_airdynamic::record_task`): a forecast Oxygen's own producers queue for the one
+/// writer. Spelled here for the same reason as [`AIRDYNAMIC_SCORE_SOURCE_TYPE`]: the pipeline's
+/// root-retry opt-in names it, and its policy retries a failure its text marks retryable.
+pub const AIRDYNAMIC_RECORD_SOURCE_TYPE: &str = "airdynamic_record";
+
 /// The agent id the removed builder copilot ran under; its runs are stamped
 /// `builder` so recovery can refuse them by name.
 const BUILDER_AGENT_ID: &str = "__builder__";

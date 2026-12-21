@@ -37,14 +37,22 @@ pub struct HttpPredictionRecorder {
     ports: RecordPorts,
 }
 
-/// The target every HTTP call records under: no app, environment `http`.
-fn http_target(workspace_id: Uuid, world: &str) -> RecordTarget {
+/// The environment every HTTP call records under.
+const HTTP_ENVIRONMENT: &str = "http";
+
+/// The target a producer without an app records under: no app, `environment` its own.
+pub(crate) fn target(workspace_id: Uuid, world: &str, environment: &str) -> RecordTarget {
     RecordTarget {
         workspace_id,
         world: world.to_string(),
         app_id: Uuid::nil(),
-        environment: "http".into(),
+        environment: environment.into(),
     }
+}
+
+/// The target every HTTP call records under: no app, environment `http`.
+fn http_target(workspace_id: Uuid, world: &str) -> RecordTarget {
+    target(workspace_id, world, HTTP_ENVIRONMENT)
 }
 
 impl HttpPredictionRecorder {
@@ -156,13 +164,22 @@ fn targets_declared(world: &CompiledWorld, rows: &DecisionRows) -> Result<(), Ru
     }
 }
 
-fn call<'a>(at: &'a RecordTarget, world: &'a CompiledWorld) -> RecordCall<'a> {
+/// A real world's record call from `source`.
+pub(crate) fn call_from<'a>(
+    at: &'a RecordTarget,
+    world: &'a CompiledWorld,
+    source: PredictionSource,
+) -> RecordCall<'a> {
     RecordCall {
         at,
         world,
         world_kind: WorldKind::Real,
-        source: PredictionSource::Http,
+        source,
     }
+}
+
+fn call<'a>(at: &'a RecordTarget, world: &'a CompiledWorld) -> RecordCall<'a> {
+    call_from(at, world, PredictionSource::Http)
 }
 
 /// The port's error for a record call's: a port's own error as it is, not compiled as

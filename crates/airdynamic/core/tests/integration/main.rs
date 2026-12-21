@@ -19,6 +19,7 @@ mod observation;
 mod ports;
 mod prediction;
 mod reference;
+mod route;
 mod run;
 mod score;
 mod scoring;

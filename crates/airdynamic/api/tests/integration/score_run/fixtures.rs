@@ -253,11 +253,17 @@ impl Stack {
 
     /// The world compiled at the served revision from `source`.
     pub async fn compile(&self, source: &str) {
+        self.compile_world(WORLD, source).await;
+    }
+
+    /// `source` compiled at the served revision as the world `name` (its `name:` is the
+    /// source's own).
+    pub async fn compile_world(&self, name: &str, source: &str) {
         let hash = schema_hash(&parse_world(source).expect("the test world parses"));
         let d = Definition {
             ws: self.ws,
             rev: self.rev,
-            world: WORLD,
+            world: name,
             source,
             schema_hash: hex::encode(hash),
         };
@@ -312,6 +318,38 @@ impl Stack {
         let out = record_predictions(&p, &call, rows).await.unwrap();
         assert_eq!(out.accepted, 2, "{:?}", out.rejected);
         self.clock.0.store(NOW, Ordering::SeqCst);
+    }
+
+    /// Makes `world`'s stored `schema_hash` one this binary does not compute.
+    pub async fn corrupt_hash(&self, world: &str) {
+        support::exec(
+            &self.db,
+            "UPDATE airdynamic_definitions SET schema_hash = $1 WHERE world = $2 AND workspace_id = $3",
+            vec!["00".repeat(16).into(), world.into(), self.ws.into()],
+        )
+        .await;
+    }
+
+    /// The record writer's ports over this stack: `ports()`' store, ledger, registry and clock.
+    pub fn record_ports(&self) -> RecordPorts {
+        let ports = self.ports();
+        RecordPorts {
+            store: ports.store,
+            ledger: ports.ledger,
+            registry: ports.registry,
+            clock: ports.clock,
+        }
+    }
+
+    /// The world compiled at the served revision, as `DefinitionStore::promoted_worlds` reads
+    /// them.
+    pub fn definitions(&self) -> PostgresDefinitionStore {
+        PostgresDefinitionStore::new(self.db.clone())
+    }
+
+    /// The stage rows the reader answers: (entity, t, units).
+    pub fn observe_rows(&self, rows: Vec<(&'static str, i64, Option<f64>)>) {
+        *self.reader.0.lock().unwrap() = rows;
     }
 
     /// A: 15 at t = 101, null at 102 (a `Missing` check); B: 7 at 101.

@@ -178,6 +178,14 @@ pub struct CompiledWorld {
     pub schema_hash: [u8; 16],
 }
 
+/// The worlds at a promoted revision, split by whether this binary compiles them.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PromotedWorlds {
+    pub worlds: Vec<CompiledWorld>,
+    /// Names of the worlds the revision holds that this binary cannot use.
+    pub not_compiled: Vec<String>,
+}
+
 /// Compiled world definitions. `PostgresDefinitionStore` reads one `airdynamic_definitions` row (in the central
 /// `entity` crate) by (workspace, revision, world). `None` means not compiled at that revision yet,
 /// which the run answers with the retryable `RunError::NotCompiled`.
@@ -189,6 +197,15 @@ pub trait DefinitionStore: Send + Sync {
         revision: &str,
         world: &str,
     ) -> Result<Option<CompiledWorld>, PortError>;
+
+    /// Every world at the workspace's promoted revision, by world name: the ones this binary
+    /// compiles in [`PromotedWorlds::worlds`], the names of the ones it cannot (the row no
+    /// longer parses, or its `schema_hash` drifted) in [`PromotedWorlds::not_compiled`]. Both
+    /// empty when no revision is promoted or it holds no world. One stale world does not hide
+    /// the others: the caller works on the compiled ones, then reports the rest as retryable
+    /// (a recompile fixes them). A database or I/O error is `PortError`. No default: an empty
+    /// one would fail open.
+    async fn promoted_worlds(&self, workspace_id: Uuid) -> Result<PromotedWorlds, PortError>;
 }
 
 /// Executes a run's keyed effects (design §11.2 step 10), at least once.

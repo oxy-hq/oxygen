@@ -3,7 +3,7 @@
 use oxy_airdynamic::batch::KeyedEffect;
 use oxy_airdynamic::ports::PortError;
 use oxy_airdynamic::ports::control::{
-    CompiledWorld, DefinitionStore, EffectSink, ModelIdentity, ModelRegistry,
+    CompiledWorld, DefinitionStore, EffectSink, ModelIdentity, ModelRegistry, PromotedWorlds,
 };
 use oxy_airdynamic::ports::store::RunRef;
 use std::collections::BTreeMap;
@@ -32,6 +32,19 @@ impl DefinitionStore for FakeDefinitions {
     ) -> Result<Option<CompiledWorld>, PortError> {
         let key = (workspace_id, revision.to_string(), world.to_string());
         Ok(self.0.lock().unwrap().get(&key).cloned())
+    }
+
+    /// The fake has no promoted revision: every world stored for the workspace, by name.
+    async fn promoted_worlds(&self, workspace_id: Uuid) -> Result<PromotedWorlds, PortError> {
+        let mut worlds: Vec<CompiledWorld> = (self.0.lock().unwrap().iter())
+            .filter(|((ws, _, _), _)| *ws == workspace_id)
+            .map(|(_, w)| w.clone())
+            .collect();
+        worlds.sort_by(|a, b| a.def.name.cmp(&b.def.name));
+        Ok(PromotedWorlds {
+            worlds,
+            not_compiled: Vec::new(),
+        })
     }
 }
 

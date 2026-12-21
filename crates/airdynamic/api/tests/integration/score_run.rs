@@ -3,7 +3,7 @@
 //! reader. Every other port is `production_ports`'. The executor's failure text decides the
 //! queue's retry (`airdynamic:retryable`), so each refusal is checked by that text.
 
-mod fixtures;
+pub(crate) mod fixtures;
 
 use agentic_core::delegation::TaskOutcome;
 use fixtures::{Stack, WORLD, exact_yaml, local_day_start, module_yaml, prior_bits, scalar};

@@ -33,6 +33,7 @@ mod leak;
 mod plan;
 mod pull;
 mod record;
+pub mod route;
 mod run_id;
 mod support_at;
 
@@ -120,7 +121,9 @@ pub fn check_source(
 ) -> Result<(), RunError> {
     let p = producer_def(def, &rows.producer)?;
     let want = match source {
-        PredictionSource::HostOp | PredictionSource::Http => Some(ProducerSource::Push),
+        PredictionSource::HostOp | PredictionSource::Http | PredictionSource::Oxygen => {
+            Some(ProducerSource::Push)
+        }
         PredictionSource::Warehouse => Some(ProducerSource::Warehouse),
         PredictionSource::Twin => None,
     };

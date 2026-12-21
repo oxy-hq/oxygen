@@ -109,7 +109,7 @@ impl LevelMetric {
 
 code_enum!(
     /// Where a prediction came from (design §10.2 `predictions.source`).
-    PredictionSource { HostOp = 0, Http = 1, Warehouse = 2, Twin = 3 }
+    PredictionSource { HostOp = 0, Http = 1, Warehouse = 2, Twin = 3, Oxygen = 4 }
 );
 
 impl PredictionSource {
@@ -120,6 +120,7 @@ impl PredictionSource {
             PredictionSource::Http => "http",
             PredictionSource::Warehouse => "warehouse",
             PredictionSource::Twin => "twin",
+            PredictionSource::Oxygen => "oxygen",
         }
     }
 }

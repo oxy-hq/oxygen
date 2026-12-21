@@ -89,6 +89,7 @@ fn prediction_source_codes_are_pinned() {
         (Http, "http"),
         (Warehouse, "warehouse"),
         (Twin, "twin"),
+        (Oxygen, "oxygen"),
     ]
     .into_iter()
     .enumerate()
@@ -97,7 +98,7 @@ fn prediction_source_codes_are_pinned() {
         assert_eq!(PredictionSource::try_from(i as u8).unwrap(), c);
         assert_eq!(c.as_str(), name);
     }
-    assert!(PredictionSource::try_from(4).is_err());
+    assert!(PredictionSource::try_from(5).is_err());
 }
 
 #[test]
@@ -109,4 +110,11 @@ fn level_metric_names_are_pinned() {
         LevelMetric::Pinball < LevelMetric::Coverage,
         "score_levels sort pinball first"
     );
+}
+
+#[test]
+fn oxygen_source_is_code_4() {
+    use oxy_airdynamic_wire::codes::PredictionSource;
+    assert_eq!(PredictionSource::Oxygen as u8, 4);
+    assert_eq!(PredictionSource::Oxygen.as_str(), "oxygen");
 }

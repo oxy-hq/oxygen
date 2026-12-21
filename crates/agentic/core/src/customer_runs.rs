@@ -143,6 +143,7 @@ const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "react_memory_merge",
     "isolation_probe",
     "airdynamic_score",
+    "airdynamic_record",
 ];
 
 /// SQL predicate excluding `NON_WORKSPACE_RUN_SOURCES`, for a table aliased
@@ -188,7 +189,7 @@ pub fn exclude_daemon_runs(alias: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::task_kind::AIRDYNAMIC_SCORE_SOURCE_TYPE;
+    use crate::task_kind::{AIRDYNAMIC_RECORD_SOURCE_TYPE, AIRDYNAMIC_SCORE_SOURCE_TYPE};
 
     /// A background score run is the platform's, not the tenant's: its failure (a module world
     /// with no build, an Airhouse outage) must not count against Workspace Health.
@@ -196,5 +197,12 @@ mod tests {
     fn airdynamic_score_runs_are_not_customer_runs() {
         assert!(NON_WORKSPACE_RUN_SOURCES.contains(&AIRDYNAMIC_SCORE_SOURCE_TYPE));
         assert!(exclude_daemon_runs("r.").contains("'airdynamic_score'"));
+    }
+
+    /// A queued forecast record is the platform's too: an Airhouse outage fails it.
+    #[test]
+    fn airdynamic_record_runs_are_not_customer_runs() {
+        assert!(NON_WORKSPACE_RUN_SOURCES.contains(&AIRDYNAMIC_RECORD_SOURCE_TYPE));
+        assert!(exclude_daemon_runs("r.").contains("'airdynamic_record'"));
     }
 }

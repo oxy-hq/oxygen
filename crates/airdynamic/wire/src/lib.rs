@@ -3,6 +3,7 @@
 //! Every code here is stored with results; changing one is a data migration.
 
 pub mod codes;
+pub mod command;
 pub mod error;
 pub mod hash;
 pub mod ids;

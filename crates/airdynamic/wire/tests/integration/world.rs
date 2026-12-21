@@ -524,3 +524,40 @@ fn exact_world_refuses_module_features() {
         assert_eq!(refused_path(y), *path, "{y}");
     }
 }
+
+const PUSH_BODY: &str = "    source: push\n    targets: [net_sales]";
+
+#[test]
+fn producer_from_parses_and_defaults_empty() {
+    let with = PUSH_BODY.to_string() + "\n    from: { net_sales: store_sales.net_sales }";
+    let w = parse_world(&STORE.replace(PUSH_BODY, &with)).unwrap();
+    assert_eq!(w.producers[0].from["net_sales"], "store_sales.net_sales");
+    assert!(parse_world(STORE).unwrap().producers[0].from.is_empty());
+}
+
+#[test]
+fn from_on_a_warehouse_producer_is_refused() {
+    let body = "    source: warehouse\n    target: net_sales\n    rows: [a.b]\n    \
+                issued_at: a.i\n    model_version: a.v\n    from: { net_sales: a.b }";
+    assert_eq!(
+        refused_path(&STORE.replace(PUSH_BODY, body)),
+        "producers[0].from"
+    );
+}
+
+#[test]
+fn from_key_not_in_targets_is_refused() {
+    let body = PUSH_BODY.to_string() + "\n    from: { other: x.y }";
+    assert_eq!(
+        refused_path(&STORE.replace(PUSH_BODY, &body)),
+        "producers[0].from"
+    );
+}
+
+#[test]
+fn from_does_not_change_schema_hash() {
+    let with = PUSH_BODY.to_string() + "\n    from: { net_sales: store_sales.net_sales }";
+    let a = parse_world(STORE).unwrap();
+    let b = parse_world(&STORE.replace(PUSH_BODY, &with)).unwrap();
+    assert_eq!(schema_hash(&a), schema_hash(&b));
+}

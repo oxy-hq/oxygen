@@ -15,6 +15,7 @@ pub mod control;
 pub mod module;
 mod read;
 pub mod record;
+pub mod record_task;
 pub mod schedule;
 pub mod score_task;
 pub mod semantic;
@@ -27,6 +28,10 @@ pub use control::{
 };
 pub use module::HostModuleRunner;
 pub use record::HttpPredictionRecorder;
+pub use record_task::{
+    AIRDYNAMIC_RECORD_KIND, RecordExecutor, RecordReport, production_record_ports, record_command,
+    record_policy,
+};
 pub use score_task::{
     AIRDYNAMIC_SCORE_KIND, ScoreExecutor, ScorePayload, enqueue_score, production_ports,
     score_policy,
@@ -112,16 +117,28 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
     &[]
 }
 
-/// The `airdynamic_score` kind, for `SurfaceSeams::tasks`: its executor over the production
-/// ports, the workspace semantic model coming from the node's decision ports.
+/// The `airdynamic_score` and `airdynamic_record` kinds, for `SurfaceSeams::tasks`: each
+/// executor over the production ports, the score task's workspace semantic model coming from
+/// the node's decision ports.
 pub fn tasks() -> Vec<oxy_surface_core::seams::TaskSeam> {
-    vec![oxy_surface_core::seams::TaskSeam {
-        kind: AIRDYNAMIC_SCORE_KIND,
-        build: |deps| {
-            let ports = production_ports(deps.db.clone(), deps.decision_ports.semantics.clone());
-            std::sync::Arc::new(ScoreExecutor::new(ports))
+    vec![
+        oxy_surface_core::seams::TaskSeam {
+            kind: AIRDYNAMIC_SCORE_KIND,
+            build: |deps| {
+                let ports =
+                    production_ports(deps.db.clone(), deps.decision_ports.semantics.clone());
+                std::sync::Arc::new(ScoreExecutor::new(ports))
+            },
         },
-    }]
+        oxy_surface_core::seams::TaskSeam {
+            kind: AIRDYNAMIC_RECORD_KIND,
+            build: |deps| {
+                let defs = PostgresDefinitionStore::new(deps.db.clone());
+                let ports = production_record_ports(deps.db.clone());
+                std::sync::Arc::new(RecordExecutor::new(ports, std::sync::Arc::new(defs)))
+            },
+        },
+    ]
 }
 
 /// The singleton tick `SurfaceSeams::global_ticks` runs each pass: score schedules, reconciled

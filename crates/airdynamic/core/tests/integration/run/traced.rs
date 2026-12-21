@@ -5,8 +5,8 @@ use crate::fakes::{FakeDefinitions, FakeEffects, FakeLedger, FakeSemantic, FakeS
 use oxy_airdynamic::batch::{DecisionBatch, KeyedEffect, PredictionBatch, StateBatch};
 use oxy_airdynamic::ports::PortError;
 use oxy_airdynamic::ports::control::{
-    AdvanceOutcome, Claim, ClaimOutcome, CompiledWorld, DefinitionStore, EffectSink, RunLedger,
-    ScoreJob, StampOutcome,
+    AdvanceOutcome, Claim, ClaimOutcome, CompiledWorld, DefinitionStore, EffectSink,
+    PromotedWorlds, RunLedger, ScoreJob, StampOutcome,
 };
 use oxy_airdynamic::ports::semantic::{RowQuery, SemanticReader, StageRows};
 use oxy_airdynamic::ports::store::{
@@ -218,6 +218,10 @@ impl DefinitionStore for TracedDefinitions {
     ) -> Result<Option<CompiledWorld>, PortError> {
         self.trace.log("load");
         self.inner.load(workspace_id, revision, world).await
+    }
+    async fn promoted_worlds(&self, workspace_id: Uuid) -> Result<PromotedWorlds, PortError> {
+        self.trace.log("promoted_worlds");
+        self.inner.promoted_worlds(workspace_id).await
     }
 }
 

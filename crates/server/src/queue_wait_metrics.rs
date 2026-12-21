@@ -329,7 +329,7 @@ mod tests {
             );
         }
         // Every name in either list is one of the above or a kernel constant.
-        assert_eq!(QUEUE_RETRIED_KINDS.len(), 6);
+        assert_eq!(QUEUE_RETRIED_KINDS.len(), 7);
         assert_eq!(AT_MOST_ONCE_KINDS.len(), 6);
     }
 

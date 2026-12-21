@@ -8,7 +8,7 @@
 
 use super::{db_error, hash16};
 use oxy_airdynamic::ports::PortError;
-use oxy_airdynamic::ports::control::{CompiledWorld, DefinitionStore};
+use oxy_airdynamic::ports::control::{CompiledWorld, DefinitionStore, PromotedWorlds};
 use oxy_airdynamic_wire::world::{parse_world, schema_hash};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, FromQueryResult, Statement};
 use std::sync::Arc;
@@ -75,6 +75,45 @@ impl DefinitionStore for PostgresDefinitionStore {
         .map_err(|e| db_error("read the world definition", e))?;
         Ok(row.and_then(|r| compiled(r, revision, world)))
     }
+
+    async fn promoted_worlds(&self, workspace_id: Uuid) -> Result<PromotedWorlds, PortError> {
+        let Some(revision) =
+            oxy_compile::served_revision::promoted_revision(&self.db, workspace_id)
+                .await
+                .map_err(|e| PortError::Unavailable(format!("read the promoted revision: {e}")))?
+        else {
+            return Ok(PromotedWorlds::default());
+        };
+        let rev = revision.to_string();
+        let rows = NamedDefinitionRow::find_by_statement(Statement::from_sql_and_values(
+            DbBackend::Postgres,
+            "SELECT world, source, schema_hash FROM airdynamic_definitions \
+             WHERE revision_id = $1 AND workspace_id = $2 ORDER BY world",
+            [revision.into(), workspace_id.into()],
+        ))
+        .all(&self.db)
+        .await
+        .map_err(|e| db_error("read the world definitions", e))?;
+        let mut out = PromotedWorlds::default();
+        for r in rows {
+            let row = DefinitionRow {
+                source: r.source,
+                schema_hash: r.schema_hash,
+            };
+            match compiled(row, &rev, &r.world) {
+                Some(w) => out.worlds.push(w),
+                None => out.not_compiled.push(r.world),
+            }
+        }
+        Ok(out)
+    }
+}
+
+#[derive(Debug, FromQueryResult)]
+struct NamedDefinitionRow {
+    world: String,
+    source: String,
+    schema_hash: String,
 }
 
 /// The row as this binary compiles it, or `None` when it cannot or computes another hash.

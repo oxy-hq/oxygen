@@ -139,6 +139,10 @@ fn the_composition_registers_airdynamic_score() {
         kinds.contains(&"airdynamic_score"),
         "no executor for `airdynamic_score`: {kinds:?}"
     );
+    assert!(
+        kinds.contains(&"airdynamic_record"),
+        "no executor for `airdynamic_record`: {kinds:?}"
+    );
 }
 
 /// The weekly custom-app usage report's pass reached the global driver

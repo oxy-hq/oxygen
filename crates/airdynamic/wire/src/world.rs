@@ -5,7 +5,7 @@
 
 use crate::error::WireError;
 use crate::hash::{Encoder, h128};
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -33,7 +33,7 @@ fn de_dur_map<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<String, Durati
 }
 
 /// A time step of a stage's grain.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Step {
     Hour,
@@ -150,6 +150,10 @@ pub struct ProducerDef {
     /// Push producers.
     #[serde(default)]
     pub targets: Option<Vec<String>>,
+    /// Push producers: which measure feeds each target (`target -> view.measure`). Not part
+    /// of `schema_hash`: it maps Oxygen's own series onto targets, it does not shape them.
+    #[serde(default)]
+    pub from: BTreeMap<String, String>,
     /// Warehouse producers.
     #[serde(default)]
     pub target: Option<String>,
