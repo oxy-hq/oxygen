@@ -42,7 +42,11 @@ function useRecordingsView(app: Pick<CustomApp, "id" | "org_slug" | "slug">, env
   const [order, setOrder] = useState<RecordingOrder>("newest");
   const [filters, setFilters] = useState<ReplayFilters>(NO_REPLAY_FILTERS);
   const scope = { hours: range.value, environment };
-  const list = useAppReplays(app.org_slug, app.slug, { ...scope, filters });
+  const list = useAppReplays(app.org_slug, app.slug, {
+    ...scope,
+    filters,
+    problems: problemsOnly
+  });
   const facets = useReplayFacets(app.org_slug, app.slug, scope);
   const versionOf = useVersionOf(app.id);
   return {
@@ -179,22 +183,8 @@ const RecordingsBody = ({
       noun="this app's sessions"
       rows={4}
       className='m-3'
-      isEmpty={(data) => data.replays.length === 0}
-      empty={
-        Object.values(view.filters).some(Boolean) ? (
-          <p
-            className='px-3 py-4 text-muted-foreground text-xs'
-            data-testid='admin-app-sessions-filtered-none'
-          >
-            No session in the last {view.range.phrase} matches these filters.
-          </p>
-        ) : (
-          <NoSessions
-            where={environmentLabel(environment).toLowerCase()}
-            windowPhrase={view.range.phrase}
-          />
-        )
-      }
+      isEmpty={(data) => data.replays.length === 0 && !view.list.isPlaceholderData}
+      empty={<RecordingsEmpty view={view} environment={environment} />}
     >
       {(data) => (
         <SessionsBody
@@ -202,7 +192,9 @@ const RecordingsBody = ({
             problemsOnly: view.problemsOnly,
             order: view.order
           })}
+          looking={view.list.isPlaceholderData}
           capped={data.replays.length >= REPLAY_LIST_LIMIT}
+          problemsOnly={view.problemsOnly}
           windowPhrase={view.range.phrase}
           selected={recording}
           onSelect={(replay) => onSelect(replay.recordingId)}
@@ -212,46 +204,94 @@ const RecordingsBody = ({
     </AdminAsync>
   );
 
-/** The list as narrowed and ordered, and a note when the read was capped. */
+/** Why the server's list is empty: the filters matched nothing, no session had a
+ *  problem (the server narrows before it caps, so that holds for the whole window),
+ *  or nothing was recorded. */
+const RecordingsEmpty = ({ view, environment }: { view: View; environment: string }) => {
+  if (Object.values(view.filters).some(Boolean)) {
+    return (
+      <p
+        className='px-3 py-4 text-muted-foreground text-xs'
+        data-testid='admin-app-sessions-filtered-none'
+      >
+        No session {view.problemsOnly ? "with problems " : ""}in the last {view.range.phrase}{" "}
+        matches these filters.
+      </p>
+    );
+  }
+  if (view.problemsOnly) return <NoProblems windowPhrase={view.range.phrase} capped={false} />;
+  return (
+    <NoSessions
+      where={environmentLabel(environment).toLowerCase()}
+      windowPhrase={view.range.phrase}
+    />
+  );
+};
+
+/** No session with a problem. When the list the page narrowed is capped (a server
+ *  from before `problems`, which sends the whole list), only its newest sessions were
+ *  looked at, and the sentence says so. */
+const NoProblems = ({ windowPhrase, capped }: { windowPhrase: string; capped: boolean }) => (
+  <p
+    className='px-3 py-4 text-muted-foreground text-xs'
+    data-testid='admin-app-sessions-filtered-empty'
+  >
+    {capped
+      ? `None of the newest ${REPLAY_LIST_LIMIT} sessions in the last ${windowPhrase} had`
+      : `No session in the last ${windowPhrase} had`}{" "}
+    a rage click, an error, a failed request or a dead click.
+  </p>
+);
+
+const NOTE_CLASS =
+  "flex items-start gap-1.5 border-border/60 border-t bg-muted/40 px-3 py-2 text-xs";
+
+/**
+ * The list as narrowed and ordered, and a note when the read was capped. While the
+ * server's list of sessions with problems is on its way (`looking`), the whole list's
+ * rows with a problem stand in for it: nothing is said of either list's cap or of an
+ * empty result, only that the page is still looking.
+ */
 const SessionsBody = ({
   replays,
+  looking,
   capped,
+  problemsOnly,
   windowPhrase,
   selected,
   onSelect,
   versionOf
 }: {
   replays: ReplaySummary[];
+  looking: boolean;
   capped: boolean;
+  problemsOnly: boolean;
   windowPhrase: string;
   selected: string | null;
   onSelect: (replay: ReplaySummary) => void;
   versionOf: VersionOf;
 }) => (
   <>
-    {replays.length === 0 ? (
-      <p
-        className='px-3 py-4 text-muted-foreground text-xs'
-        data-testid='admin-app-sessions-filtered-empty'
-      >
-        No session in the last {windowPhrase} had a rage click, an error, a failed request or a dead
-        click.
-      </p>
-    ) : (
+    {replays.length > 0 ? (
       <SessionList
         replays={replays}
         selected={selected}
         onSelect={onSelect}
         versionOf={versionOf}
       />
+    ) : looking ? null : (
+      <NoProblems windowPhrase={windowPhrase} capped={capped} />
     )}
-    {capped ? (
-      <p
-        className='flex items-start gap-1.5 border-border/60 border-t bg-muted/40 px-3 py-2 text-xs'
-        data-testid='admin-app-sessions-capped'
-      >
+    {looking ? (
+      <p className={NOTE_CLASS} data-testid='admin-app-sessions-looking'>
         <InfoIcon className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
-        Listing the newest {REPLAY_LIST_LIMIT} sessions in this window.
+        Looking further back for sessions with problems…
+      </p>
+    ) : capped ? (
+      <p className={NOTE_CLASS} data-testid='admin-app-sessions-capped'>
+        <InfoIcon className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
+        Listing the newest {REPLAY_LIST_LIMIT} sessions {problemsOnly ? "with problems " : ""}in
+        this window.
       </p>
     ) : null}
   </>

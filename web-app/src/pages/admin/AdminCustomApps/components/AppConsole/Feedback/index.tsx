@@ -7,7 +7,9 @@ import {
 } from "@/hooks/api/customApps/useAppSurveys";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminKpiStrip } from "@/pages/admin/components/AdminKpiStrip";
+import { PRODUCTION } from "@/types/appEnvironments";
 import type { CustomApp } from "@/types/apps";
+import { environmentLabel } from "../../AppDetail/components/Secrets/environmentLabel";
 import { FeedbackEmpty } from "./FeedbackEmpty";
 import { SurveyPanel } from "./SurveyPanel";
 import { surveysOf } from "./surveyStats";
@@ -15,9 +17,11 @@ import { surveysOf } from "./surveyStats";
 /**
  * What people said when the app asked them: every survey declared in `oxy-app.json`,
  * summed per question, over the last 90 days. Answers are usage events (`oxy-survey`),
- * so they are read the way the Activity page reads events.
+ * so they are read the way the Activity page reads events: production's only, whatever
+ * `environment` the console's strip is on. The page says so when the strip is elsewhere,
+ * each survey panel is marked Production, and an answer's session opens in production.
  */
-export const FeedbackPage = ({ app }: { app: CustomApp }) => {
+export const FeedbackPage = ({ app, environment }: { app: CustomApp; environment: string }) => {
   const answers = useAppSurveyAnswers(app.id);
   const surveys = useMemo(() => surveysOf(answers.data ?? []), [answers.data]);
   const shown = surveys.reduce((n, s) => n + s.shown, 0);
@@ -25,6 +29,7 @@ export const FeedbackPage = ({ app }: { app: CustomApp }) => {
 
   return (
     <div className='flex flex-col gap-3' data-testid='apps-console-page-feedback'>
+      {environment === PRODUCTION ? null : <ProductionOnly environment={environment} />}
       <AdminAsync
         query={answers}
         noun="this app's survey answers"
@@ -77,3 +82,15 @@ export const FeedbackPage = ({ app }: { app: CustomApp }) => {
     </div>
   );
 };
+
+/** Said above the answers when the strip is on another environment than the one they are from. */
+const ProductionOnly = ({ environment }: { environment: string }) => (
+  <p
+    className='flex items-start gap-1.5 bg-muted/40 px-3 py-2 text-xs'
+    data-testid='admin-app-feedback-production-only'
+  >
+    <InfoIcon className='mt-0.5 size-3 shrink-0 text-muted-foreground' aria-hidden />
+    Survey answers are kept for production only, so these are production&rsquo;s, not{" "}
+    {environmentLabel(environment)}&rsquo;s, and their sessions open in production.
+  </p>
+);

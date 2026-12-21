@@ -5,15 +5,38 @@ import { cn } from "@/libs/shadcn/utils";
 import { timeAgo } from "@/libs/utils/date";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { InsightNote } from "@/services/api/appInsightsAi";
-import { reasonOf } from "./insightNotes";
+import { coverageLine, coverageOf, digestHoursOf, hoursPhrase, reasonOf } from "./insightNotes";
 
-/** Who wrote a note and when, said quietly under it. */
-export const NoteMeta = ({ note }: { note: InsightNote }) => (
-  <p className='text-[11px] text-muted-foreground' data-testid='admin-app-insight-meta'>
-    {note.model ? `Written by ${note.model}` : "Written"}{" "}
-    <span title={new Date(note.createdAt).toLocaleString()}>{timeAgo(note.createdAt)}</span>
-  </p>
-);
+/**
+ * Who wrote a note and when, said quietly under it; for a digest, the window it covers
+ * first, since the panel's picker may have moved since it was written.
+ */
+export const NoteMeta = ({ note }: { note: InsightNote }) => {
+  const hours = note.kind === "digest" ? digestHoursOf(note.key) : null;
+  return (
+    <p className='text-[11px] text-muted-foreground' data-testid='admin-app-insight-meta'>
+      {hours ? (
+        <span data-testid='admin-app-insight-window'>Over the last {hoursPhrase(hours)} · </span>
+      ) : null}
+      {note.model ? `Written by ${note.model}` : "Written"}{" "}
+      <span title={new Date(note.createdAt).toLocaleString()}>{timeAgo(note.createdAt)}</span>
+    </p>
+  );
+};
+
+/**
+ * What a digest or an answer was drawn from: the server reads only the window's newest
+ * sessions, and browser errors over their own span. Nothing for a note that does not say.
+ */
+export const NoteCoverage = ({ note }: { note: InsightNote }) => {
+  const coverage = coverageOf(note.body);
+  if (!coverage) return null;
+  return (
+    <p className='text-[11px] text-muted-foreground' data-testid='admin-app-insight-coverage'>
+      {coverageLine(coverage)}
+    </p>
+  );
+};
 
 /** A note that was not written, and why, in the server's words. */
 export const NoteNotWritten = ({ note }: { note: InsightNote }) => (

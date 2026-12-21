@@ -8,11 +8,12 @@ import { DeleteRecordingsButton, DeleteRecordingsConfirm } from "./DeleteRecordi
 import { ReplayControls } from "./ReplayControls";
 import { ReplayStage } from "./ReplayStage";
 import { SessionAiSummary } from "./SessionAiSummary";
-import { personLabel } from "./SessionList";
+import { ACTIVE_TIME_HINT, activeTime, personLabel } from "./SessionList";
 import { SessionMoments } from "./SessionMoments";
 import {
   firstHref,
   formatClock,
+  gapNotes,
   inferBasePath,
   markerPositions,
   notableMoments,
@@ -81,7 +82,7 @@ export const SessionReplay = ({
               onDeleted={onDeleted}
             />
           ) : null}
-          <ReplayNotes missingChunks={recording.missingChunks} truncated={recording.truncated} />
+          <ReplayNotes recording={recording} />
           <ReplayStage player={player} />
           <ReplayControls
             player={player}
@@ -98,7 +99,7 @@ export const SessionReplay = ({
         <ConsolePanel
           id='session-moments'
           title='Moments'
-          info='Screens reached, uncaught errors, failed requests, and rage clicks: three or more clicks each within a second and 32 px of the last. Click one to jump there.'
+          info='Screens reached, uncaught errors, failed requests (not ones the app cancelled), and rage clicks: three or more clicks each within a second and 32 px of the last, that the page did not answer. Click one to jump there.'
         >
           <SessionMoments moments={moments} current={player.current} onSeek={player.seek} />
         </ConsolePanel>
@@ -124,22 +125,9 @@ const PlayerColumns = ({ children }: { children: ReactNode }) => (
   </div>
 );
 
-/** What the recording is missing, said where it is played: a gap is a jump on screen. */
-const ReplayNotes = ({
-  missingChunks,
-  truncated
-}: {
-  missingChunks: number;
-  truncated: boolean;
-}) => {
-  const notes = [
-    missingChunks > 0
-      ? `${missingChunks.toLocaleString()} ${missingChunks === 1 ? "chunk" : "chunks"} missing: playback jumps across ${missingChunks === 1 ? "it" : "them"}.`
-      : null,
-    truncated
-      ? "Recording truncated: it is longer than one read returns, so playback ends before the session did."
-      : null
-  ].filter((n): n is string => n !== null);
+/** What the recording is missing, said where it is played (`gapNotes`). */
+const ReplayNotes = ({ recording }: { recording: ReplayRecording }) => {
+  const notes = useMemo(() => gapNotes(recording), [recording]);
   if (notes.length === 0) return null;
   return (
     <div className='flex flex-col gap-1' data-testid='admin-app-session-notes'>
@@ -160,7 +148,7 @@ const SessionFacts = ({ replay, version }: { replay: ReplaySummary; version: str
     data-testid='admin-app-session-facts'
   >
     <span>Started {new Date(replay.startedAt).toLocaleString()}</span>
-    <span>· {formatClock(replay.durationMs)}</span>
+    <span title={ACTIVE_TIME_HINT}>· {formatClock(activeTime(replay))}</span>
     {replay.viewportWidth > 0 ? <span>· {replay.viewportWidth} px wide</span> : null}
     {version ? (
       <span title={`build ${replay.buildId}`} data-testid='admin-app-session-version'>

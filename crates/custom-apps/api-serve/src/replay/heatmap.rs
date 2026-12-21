@@ -4,7 +4,11 @@
 //!   screens people clicked on, busiest first.
 //! - `GET /customer-apps/{org}/{app}/heatmap?path=&device=&hours=` — one
 //!   screen's click grid, its most-clicked elements, how far down people got,
-//!   and a recent recording to draw the page from.
+//!   and a recording to draw the page from. The grid is drawn in one region
+//!   (`scroller`); the answer also says how many clicks there were in all
+//!   (`totalClicks`), how many the grid draws (`drawnClicks`), how many were on
+//!   fixed bars (`viewportClicks`, never drawn) and the busiest regions, so the
+//!   console can say what the map leaves out.
 //! - `GET /customer-apps/{org}/{app}/replays/live` — who is in the app now:
 //!   every recording whose last chunk arrived in the last minute.
 //!
@@ -15,7 +19,7 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use oxy_observability::{DeviceBand, HeatmapQuery};
+use oxy_observability::{DeviceBand, HeatmapData, HeatmapQuery};
 use serde::Deserialize;
 
 use super::environment::admitted_environment;
@@ -138,25 +142,37 @@ pub async fn heatmap(
         Err(r) => return r,
     };
     match store.heatmap(&query).await {
-        Ok(h) => Json(serde_json::json!({
-            "path": query.path,
-            "columns": h.columns,
-            "rowPx": h.row_px,
-            "cells": h.cells.iter().map(|c| serde_json::json!({ "x": c.x, "y": c.y, "count": c.count })).collect::<Vec<_>>(),
-            "elements": h.elements.iter().map(|e| serde_json::json!({ "element": e.element, "clicks": e.clicks, "sessions": e.sessions })).collect::<Vec<_>>(),
-            "scrollReports": h.scroll_reports,
-            "scrollReach": h.scroll_reach,
-            "sample": h.sample.map(|s| serde_json::json!({ "recordingId": s.recording_id, "atMs": s.at_ms })),
-            // The region the cells are placed in, or "" for the document: the
-            // console expands it in the replay before drawing.
-            "scroller": h.scroller,
-        }))
-        .into_response(),
+        Ok(h) => Json(heatmap_json(&query.path, h)).into_response(),
         Err(e) => {
             tracing::warn!("heatmap failed for app {}: {e}", query.app_id);
             error_response(StatusCode::BAD_GATEWAY, "heatmap query failed")
         }
     }
+}
+
+fn heatmap_json(path: &str, h: HeatmapData) -> serde_json::Value {
+    serde_json::json!({
+        "path": path,
+        "columns": h.columns,
+        "rowPx": h.row_px,
+        "cells": h.cells.iter().map(|c| serde_json::json!({ "x": c.x, "y": c.y, "count": c.count })).collect::<Vec<_>>(),
+        "elements": h.elements.iter().map(|e| serde_json::json!({
+            "element": e.element,
+            "clicks": e.clicks,
+            "drawnClicks": e.drawn_clicks,
+            "sessions": e.sessions,
+        })).collect::<Vec<_>>(),
+        "scrollReports": h.scroll_reports,
+        "scrollReach": h.scroll_reach,
+        "sample": h.sample.map(|s| serde_json::json!({ "recordingId": s.recording_id, "atMs": s.at_ms })),
+        // The region the cells are placed in, or "" for the document: the
+        // console expands it in the replay before drawing.
+        "scroller": h.scroller,
+        "totalClicks": h.total_clicks,
+        "drawnClicks": h.drawn_clicks,
+        "viewportClicks": h.viewport_clicks,
+        "regions": h.regions.iter().map(|r| serde_json::json!({ "scroller": r.scroller, "clicks": r.clicks })).collect::<Vec<_>>(),
+    })
 }
 
 pub async fn live(
@@ -187,23 +203,7 @@ pub async fn live(
         )
         .await
     {
-        Ok(rows) => {
-            let people: Vec<serde_json::Value> = rows
-                .into_iter()
-                .map(|r| {
-                    serde_json::json!({
-                        "recordingId": r.recording_id,
-                        "userId": r.user_id,
-                        "userEmail": r.user_email,
-                        "startedAt": r.started_at,
-                        "lastSeenAt": r.last_seen_at,
-                        "currentPath": r.current_path,
-                        "viewportWidth": r.viewport_width,
-                    })
-                })
-                .collect();
-            Json(serde_json::json!({ "live": people })).into_response()
-        }
+        Ok(rows) => super::people::live_response(rows).await,
         Err(e) => {
             tracing::warn!("live view failed for app {}: {e}", outcome.app.id);
             error_response(StatusCode::BAD_GATEWAY, "live query failed")
@@ -229,6 +229,56 @@ mod tests {
         assert!(screen_of(Some("/a#top")).is_err());
         assert!(screen_of(Some(&format!("/{}", "a".repeat(300)))).is_err());
         assert!(screen_of(None).is_err());
+    }
+
+    /// The console says "Showing 40 of 100 clicks: 45 in other regions, 15 on
+    /// fixed bars" from these fields; each element says how many of its
+    /// clicks the map draws.
+    #[test]
+    fn a_heatmap_says_what_its_map_leaves_out() {
+        use oxy_observability::{HeatmapElement, HeatmapRegion};
+        let h = HeatmapData {
+            scroller: "main.list".into(),
+            total_clicks: 100,
+            drawn_clicks: 40,
+            viewport_clicks: 15,
+            regions: vec![
+                HeatmapRegion {
+                    scroller: "main.list".into(),
+                    clicks: 40,
+                },
+                HeatmapRegion {
+                    scroller: "aside".into(),
+                    clicks: 45,
+                },
+            ],
+            elements: vec![HeatmapElement {
+                element: "button.save".into(),
+                clicks: 12,
+                drawn_clicks: 9,
+                sessions: 4,
+            }],
+            ..Default::default()
+        };
+        let json = heatmap_json("/temps", h);
+        assert_eq!(
+            (
+                &json["totalClicks"],
+                &json["drawnClicks"],
+                &json["viewportClicks"]
+            ),
+            (
+                &serde_json::json!(100),
+                &serde_json::json!(40),
+                &serde_json::json!(15)
+            )
+        );
+        assert_eq!(
+            json["regions"][1],
+            serde_json::json!({ "scroller": "aside", "clicks": 45 })
+        );
+        assert_eq!(json["elements"][0]["drawnClicks"], 9);
+        assert_eq!(json["scroller"], "main.list");
     }
 
     #[test]

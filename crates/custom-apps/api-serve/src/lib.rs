@@ -510,6 +510,13 @@ impl ServeContext {
         !self.checker
     }
 
+    /// Whether this request is someone using the app: usage that is not a
+    /// platform service principal's ([`is_a_visit`]). Only a visit writes a
+    /// view, a tracking cookie or the beacon's rows.
+    fn records_visits(&self) -> bool {
+        self.records_usage() && is_a_visit(&self.headers)
+    }
+
     /// Stage 3a: the platform-reserved `__oxy/` namespace, answered by us
     /// rather than by the bundle. Deliberately HERE — after authentication and
     /// the access check, before the source dispatch — so it inherits the app's
@@ -550,8 +557,9 @@ impl ServeContext {
                 fn_events::handler::open(app, &self.environment.name(), &self.headers).await
             }
             // The checker's beacon is how its page says it is ready, read by
-            // the runner in its own browser. Taken and dropped: no row.
-            Reserved::Beacon if !self.records_usage() => StatusCode::NO_CONTENT.into_response(),
+            // the runner in its own browser; a monitor's is nobody's visit.
+            // Taken and dropped: no row.
+            Reserved::Beacon if !self.records_visits() => StatusCode::NO_CONTENT.into_response(),
             Reserved::Beacon => {
                 let origin = crate::beacon::BeaconOrigin {
                     app_id: app.id,
@@ -670,17 +678,15 @@ impl ServeContext {
     /// Speculative prefetches are excluded from both: the HQ launcher warms an
     /// app on card hover (`prefetchApp`), and counting those would make hover
     /// traffic indistinguishable from real load — and mint a session id at
-    /// hover time that the real navigation would then inherit.
+    /// hover time that the real navigation would then inherit. What is
+    /// written, by whom, is [`Recording::of`].
     fn record(self, mut response: Response) -> Response {
-        // A checker's visit is not usage, and a hover is not an open.
-        if !self.records_usage() || is_speculative_request(&self.headers) {
-            return response;
-        }
         let status = response.status();
-        let is_html_request = is_html_navigation(&self.rest);
-        self.record_serve_event(status, is_html_request);
-        let rendered = status.is_success() || status == StatusCode::NOT_MODIFIED;
-        if is_html_request && rendered {
+        let recording = Recording::of(self.records_usage(), &self.headers, &self.rest, status);
+        if recording.serve_event {
+            self.record_serve_event(status, is_html_navigation(&self.rest));
+        }
+        if recording.view {
             let referrer = self
                 .headers
                 .get(header::REFERER)
@@ -772,6 +778,43 @@ impl ServeContext {
         );
         (session_id, set_cookie)
     }
+}
+
+/// What stage 6 ([`ServeContext::record`]) writes for one answered request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Recording {
+    /// The serve event: the availability SLI's denominator.
+    serve_event: bool,
+    /// The view row and its tracking cookie: someone opened the app.
+    view: bool,
+}
+
+impl Recording {
+    /// `usage` is [`ServeContext::records_usage`]. The checker and a speculative
+    /// prefetch write nothing. A platform service principal (the external
+    /// monitor) writes its serve event, so the SLI still sees what it was
+    /// served, and no view: it watches the app and is nobody using it. Anyone
+    /// else's rendered navigation (2xx, or a `304` the browser re-rendered) is
+    /// a view; a non-2xx is not, whoever produced it.
+    fn of(usage: bool, headers: &HeaderMap, rest: &str, status: StatusCode) -> Self {
+        if !usage || is_speculative_request(headers) {
+            return Self {
+                serve_event: false,
+                view: false,
+            };
+        }
+        let rendered = status.is_success() || status == StatusCode::NOT_MODIFIED;
+        Self {
+            serve_event: true,
+            view: rendered && is_html_navigation(rest) && is_a_visit(headers),
+        }
+    }
+}
+
+/// Whether a request is someone using the app, rather than a platform service
+/// principal watching it (`oxy_authn::token::presents_service_principal`).
+fn is_a_visit(headers: &HeaderMap) -> bool {
+    !oxy_authn::token::presents_service_principal(headers)
 }
 
 /// Answer a refusal from the shared resolver in the bundle path's own voice:
@@ -1277,6 +1320,8 @@ fn on_custom_app_subdomain(headers: &HeaderMap) -> bool {
 mod reserved_tests;
 #[cfg(test)]
 mod sources_insights_tests;
+#[cfg(test)]
+mod visit_tests;
 
 /// Test-only view of the origin's cache policy, so
 /// `custom_apps_asset_manifest` can assert that the set of paths its service

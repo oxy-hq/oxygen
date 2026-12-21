@@ -104,6 +104,7 @@ impl ServeContext {
             environment: self.environment.name(),
             build_id: self.runtime.build_id.clone(),
             base_path: self.runtime.base_path.clone(),
+            app_slug: app.slug.clone(),
             screen_params,
         };
         crate::replay::ingest::handle(origin, &self.headers, bytes).await
@@ -128,6 +129,7 @@ impl ServeContext {
             environment: self.environment.name(),
             base_path: self.runtime.base_path.clone(),
             screen_params,
+            app_slug: app.slug.clone(),
         };
         crate::surveys::ingest::handle(origin, &self.headers, bytes).await
     }

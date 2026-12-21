@@ -40,16 +40,27 @@ const heatmap: Heatmap = {
   sample: { recordingId: "rec-1", atMs: 3000 }
 };
 
-const renderPage = () =>
+const renderPage = (over: Partial<Heatmap> = {}) =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <MemoryRouter>
-        <HeatmapPage app={app} environment='production' heatmap={heatmap} />
+        <HeatmapPage app={app} environment='production' heatmap={{ ...heatmap, ...over }} />
       </MemoryRouter>
     </QueryClientProvider>
   );
+
+/** Production's phone map of `/`: 635 clicks, 478 in the shell's main region. */
+const phoneCounts: Partial<Heatmap> = {
+  totalClicks: 635,
+  drawnClicks: 478,
+  viewportClicks: 63,
+  regions: [
+    { scroller: heatmap.scroller ?? "", clicks: 478 },
+    { scroller: "div.board", clicks: 94 }
+  ]
+};
 
 /** The page as it stands once the stage has said where it laid the layer. */
 const settled = async () => {
@@ -83,5 +94,59 @@ describe("HeatmapPage", () => {
       "2 clicks were further down than this scrolling region reaches."
     );
     expect(screen.queryByTestId("admin-app-heatmap-region-missing")).toBeNull();
+  });
+
+  it("says how many of the screen's clicks the map leaves out, and where they were", async () => {
+    vi.mocked(AppReplaysService.get).mockResolvedValue(recording(summary()));
+    placed.placement = "region";
+    placed.outside = 0;
+    renderPage(phoneCounts);
+    await settled();
+    const left = screen.getByTestId("admin-app-heatmap-undrawn");
+    expect(left.textContent).toBe(
+      "Showing 478 of 635 clicks: 94 in other regions, 63 on fixed bars."
+    );
+    expect(left.getAttribute("title")).toContain("div.board: 94");
+  });
+
+  it("says a screen tapped only on fixed bars has nothing to draw, not that it has no recording", () => {
+    // What the server sends for five taps on a fixed PIN pad: no region, so no sample.
+    renderPage({
+      scroller: "",
+      sample: null,
+      totalClicks: 5,
+      drawnClicks: 0,
+      viewportClicks: 5,
+      regions: []
+    });
+    expect(screen.getByTestId("admin-app-heatmap-nothing-drawn")).toHaveTextContent(
+      "All 5 clicks on this screen were on fixed bars, which have no place on a page."
+    );
+    expect(screen.queryByTestId("admin-app-heatmap-no-sample")).toBeNull();
+    expect(AppReplaysService.get).not.toHaveBeenCalled();
+  });
+
+  it("says there is no recording to draw from only when the screen has no click", () => {
+    renderPage({ sample: null, totalClicks: 0, drawnClicks: 0, viewportClicks: 0, regions: [] });
+    expect(screen.getByTestId("admin-app-heatmap-no-sample")).toHaveTextContent(
+      "No recording of this screen to draw it from."
+    );
+  });
+
+  it("says nothing is left out when the map holds every click, or the server does not say", async () => {
+    vi.mocked(AppReplaysService.get).mockResolvedValue(recording(summary()));
+    placed.placement = "region";
+    renderPage({ totalClicks: 478, drawnClicks: 478, viewportClicks: 0, regions: [] });
+    await settled();
+    expect(screen.queryByTestId("admin-app-heatmap-undrawn")).toBeNull();
+    cleanup();
+    renderPage();
+    await settled();
+    expect(screen.queryByTestId("admin-app-heatmap-undrawn")).toBeNull();
+    // Positive control: the same page with clicks left out says so.
+    cleanup();
+    renderPage(phoneCounts);
+    await settled();
+    expect(screen.getByTestId("admin-app-heatmap-undrawn")).toBeInTheDocument();
   });
 });

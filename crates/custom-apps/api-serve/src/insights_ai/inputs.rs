@@ -6,8 +6,15 @@
 //! descriptor, never text), errors, failed requests, rage and dead clicks, with
 //! their times. That is also what keeps a long session inside one request.
 //!
+//! Rage is the recorder's own verdict when it judges it (`oxy-rage`, sent by a
+//! recorder that says `oxy-meta {rev: 2}`): one per burst, across chunks, only
+//! for presses the page did not answer. An older recording's rage is still
+//! read from its clicks. A request the page cancelled (`cancelled`) is not a
+//! failure, and not a moment.
+//!
 //! Pure, so what the model is shown is testable without a model or a store.
 
+use oxy_observability::ReplaySummary;
 use serde_json::Value;
 
 use crate::replay::points::dead_clicks_at;
@@ -19,8 +26,13 @@ use crate::replay::screens::{Screens, keys_in};
 const MAX_TIMELINE_LINES: usize = 400;
 const MAX_TEXT: usize = 160;
 
-/// One recording as timed lines: `mm:ss what happened`.
-pub fn timeline(events: &[Value], base: &str) -> Vec<String> {
+/// The recorder revision that judges rage itself (`oxy-meta` `rev`).
+const JUDGING_REVISION: u64 = 2;
+
+/// One recording as timed lines: `mm:ss what happened`. `base` and `app_slug`
+/// are what a page's URL is stripped of to name its screen
+/// (`crate::replay::screens`).
+pub fn timeline(events: &[Value], base: &str, app_slug: &str) -> Vec<String> {
     let Some(start) = events
         .iter()
         .filter_map(|e| e.get("timestamp").and_then(Value::as_i64))
@@ -31,10 +43,10 @@ pub fn timeline(events: &[Value], base: &str) -> Vec<String> {
     // No build manifest here: a page load's URL is read with the screen
     // parameters the recorder's own paths carry, so it names the same screen.
     let keys = keys_in(recorded_paths(events));
-    let screens = Screens::new(base, &keys);
+    let screens = Screens::new(base, &keys).with_app_slug(app_slug);
     let (mut lines, clicks) = moments(events, &screens, start);
     let at = |ts: i64| clock(ts - start);
-    for burst in rage_burst_starts(&clicks) {
+    for burst in rage_moments(events, &clicks) {
         lines.push((
             burst,
             format!("{} rage click (3+ fast clicks in one place)", at(burst)),
@@ -94,6 +106,38 @@ fn moments(
     (lines, clicks)
 }
 
+/// When each rage burst began: the recorder's own `oxy-rage` events when it
+/// judged them, else the bursts in the recording's clicks.
+fn rage_moments(events: &[Value], clicks: &[(i64, f64, f64)]) -> Vec<i64> {
+    if !judges_rage(events) {
+        return rage_burst_starts(clicks);
+    }
+    events
+        .iter()
+        .filter(|e| custom_tag(e) == Some("oxy-rage"))
+        .filter_map(|e| e.get("timestamp").and_then(Value::as_i64))
+        .collect()
+}
+
+/// Whether the recorder judged rage: it said so (`oxy-meta` `rev` 2 or more),
+/// or sent an `oxy-rage`.
+fn judges_rage(events: &[Value]) -> bool {
+    events.iter().any(|e| match custom_tag(e) {
+        Some("oxy-rage") => true,
+        Some("oxy-meta") => e
+            .pointer("/data/payload/rev")
+            .and_then(Value::as_u64)
+            .is_some_and(|rev| rev >= JUDGING_REVISION),
+        _ => false,
+    })
+}
+
+fn custom_tag(event: &Value) -> Option<&str> {
+    (event.get("type").and_then(Value::as_u64) == Some(5))
+        .then(|| event.pointer("/data/tag").and_then(Value::as_str))
+        .flatten()
+}
+
 fn click_point(ts: i64, data: Option<&Value>) -> (i64, f64, f64) {
     let coord = |k: &str| {
         data.and_then(|d| d.get(k))
@@ -145,7 +189,8 @@ fn custom_line(data: Option<&Value>, screens: &Screens<'_>) -> Option<String> {
         "oxy-error" => Some(format!("error {}: {}", clip(s("name")), clip(s("message")))),
         "oxy-network" => {
             let status = n("status");
-            (status == 0 || status >= 400).then(|| {
+            let cancelled = p.and_then(|p| p.get("cancelled")) == Some(&Value::Bool(true));
+            (!cancelled && (status == 0 || status >= 400)).then(|| {
                 format!(
                     "request {} {} failed ({}) after {} ms",
                     s("method"),
@@ -209,6 +254,51 @@ pub fn clock(ms: i64) -> String {
     }
 }
 
+/// One session as one line of a digest's material.
+pub fn session_line(s: &ReplaySummary) -> String {
+    let screens: Vec<String> = s.paths.iter().take(8).map(|p| clip(p)).collect();
+    format!(
+        "{} | {} | {} | screens {} | clicks {} | rage {} | dead {} | errors {} | failed requests {}",
+        s.recording_id,
+        length(s),
+        device(s.viewport_width),
+        if screens.is_empty() {
+            "-".to_string()
+        } else {
+            screens.join(" > ")
+        },
+        s.clicks,
+        s.rage_clicks,
+        s.dead_clicks,
+        s.errors,
+        s.network_errors,
+    )
+}
+
+/// How long a session was: the time the app was on screen, as the session
+/// list counts it, and the whole span beside it when a hidden tab took some.
+fn length(s: &ReplaySummary) -> String {
+    let clock = |ms: u64| clock(ms as i64);
+    if s.hidden_ms == 0 {
+        clock(s.duration_ms)
+    } else {
+        format!(
+            "{} on screen of {}",
+            clock(s.active_ms()),
+            clock(s.duration_ms)
+        )
+    }
+}
+
+fn device(width: u32) -> &'static str {
+    match width {
+        0 => "unknown device",
+        w if w < 600 => "phone",
+        w if w < 1200 => "tablet",
+        _ => "desk",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -227,7 +317,7 @@ mod tests {
             json!({ "type": 5, "timestamp": 7_000, "data": { "tag": "oxy-network", "payload": { "method": "POST", "path": "/fn/photos", "status": 500, "ms": 820 } } }),
             json!({ "type": 5, "timestamp": 8_000, "data": { "tag": "oxy-network", "payload": { "method": "GET", "path": "/ok", "status": 200, "ms": 20 } } }),
         ];
-        let lines = timeline(&events, BASE);
+        let lines = timeline(&events, BASE, "ops");
         assert_eq!(lines[0], "0:00 opened /checklists");
         assert_eq!(lines[1], "0:04 clicked button#pass-all on /checklists");
         assert_eq!(
@@ -248,7 +338,7 @@ mod tests {
             json!({ "type": 5, "timestamp": 2_000, "data": { "tag": "oxy-nav", "payload": { "path": "/?module=reports" } } }),
             json!({ "type": 5, "timestamp": 3_000, "data": { "tag": "oxy-network", "payload": { "method": "GET", "path": "/fn/x?page=2", "status": 500, "ms": 5 } } }),
         ];
-        let lines = timeline(&events, BASE);
+        let lines = timeline(&events, BASE, "ops");
         assert_eq!(lines[0], "0:00 opened /?module=tasks");
         assert_eq!(lines[1], "0:01 went to /?module=reports");
     }
@@ -259,7 +349,7 @@ mod tests {
             json!({ "type": 5, "timestamp": 0, "data": { "tag": "oxy-click", "payload": { "el": "button#save", "path": "/customer-apps/acme/ops/x" } } }),
             json!({ "type": 5, "timestamp": 1_000, "data": { "tag": "oxy-dead-click", "payload": { "el": "button#save", "path": "/customer-apps/acme/ops/x" } } }),
         ];
-        let lines = timeline(&events, BASE);
+        let lines = timeline(&events, BASE, "ops");
         assert!(
             lines.contains(&"0:01 dead click (nothing on the page changed)".to_string()),
             "{lines:?}"
@@ -281,7 +371,7 @@ mod tests {
             click(600),
             mutation(650),
         ];
-        let lines = timeline(&events, BASE);
+        let lines = timeline(&events, BASE, "ops");
         assert_eq!(
             lines.iter().filter(|l| l.contains("rage click")).count(),
             1,
@@ -307,7 +397,7 @@ mod tests {
             click(600, 610.0),
         ];
         for events in [slow, spread] {
-            let lines = timeline(&events, BASE);
+            let lines = timeline(&events, BASE, "ops");
             assert!(!lines.iter().any(|l| l.contains("rage click")), "{lines:?}");
         }
     }
@@ -321,8 +411,71 @@ mod tests {
         let mouse_up = json!({ "type": 3, "timestamp": 50, "data": { "source": 2, "type": 0, "x": 10.0, "y": 10.0 } });
         let mutation = json!({ "type": 3, "timestamp": 60, "data": { "source": 0, "adds": [] } });
         let events = vec![click(0), mouse_up, mutation, click(200)];
-        let lines = timeline(&events, BASE);
+        let lines = timeline(&events, BASE, "ops");
         assert!(!lines.iter().any(|l| l.contains("rage click")), "{lines:?}");
+    }
+
+    /// A recorder that judges rage says so; its clicks are then never read for
+    /// a burst (three answered presses are not rage), and each `oxy-rage` is.
+    #[test]
+    fn a_judging_recorders_rage_is_its_own() {
+        let click = |ts: i64| json!({ "type": 3, "timestamp": ts, "data": { "source": 2, "type": 2, "x": 10.0, "y": 10.0 } });
+        let custom = |ts: i64, tag: &str, payload: Value| json!({ "type": 5, "timestamp": ts, "data": { "tag": tag, "payload": payload } });
+        let rage_lines = |events: &[Value]| -> Vec<String> {
+            timeline(events, BASE, "ops")
+                .into_iter()
+                .filter(|l| l.contains("rage click"))
+                .collect()
+        };
+        let mut events = vec![
+            custom(0, "oxy-meta", json!({ "rev": 2 })),
+            click(100),
+            click(300),
+            click(500),
+        ];
+        assert!(rage_lines(&events).is_empty(), "the recorder judged none");
+        assert_eq!(
+            rage_lines(&events[1..]).len(),
+            1,
+            "an older recording's clicks still read"
+        );
+        events.push(custom(
+            5_000,
+            "oxy-rage",
+            json!({ "x": 10, "y": 10, "n": 3 }),
+        ));
+        assert_eq!(
+            rage_lines(&events),
+            ["0:05 rage click (3+ fast clicks in one place)"]
+        );
+    }
+
+    #[test]
+    fn a_request_the_page_cancelled_is_not_a_failure() {
+        let net = |ts: i64, payload: Value| json!({ "type": 5, "timestamp": ts, "data": { "tag": "oxy-network", "payload": payload } });
+        let events = vec![
+            net(
+                0,
+                json!({ "method": "PUT", "path": "/fn/photo", "status": 0, "ms": 200, "cancelled": true }),
+            ),
+            net(
+                1_000,
+                json!({ "method": "PUT", "path": "/fn/photo", "status": 0, "ms": 30_000 }),
+            ),
+        ];
+        assert_eq!(
+            timeline(&events, BASE, "ops"),
+            ["0:01 request PUT /fn/photo failed (0) after 30000 ms"]
+        );
+    }
+
+    /// On an org subdomain a page opens at `/a/<slug>/...`: the same screen.
+    #[test]
+    fn a_page_on_the_org_subdomain_reads_as_its_screen() {
+        let events = vec![
+            json!({ "type": 4, "timestamp": 0, "data": { "href": "https://acme.oxy.tech/a/ops/checklists" } }),
+        ];
+        assert_eq!(timeline(&events, BASE, "ops"), ["0:00 opened /checklists"]);
     }
 
     #[test]
@@ -330,5 +483,42 @@ mod tests {
         assert_eq!(clock(0), "0:00");
         assert_eq!(clock(65_000), "1:05");
         assert_eq!(clock(3_725_000), "1:02:05");
+    }
+
+    #[test]
+    fn a_session_line_carries_its_id_and_its_trouble() {
+        let s = ReplaySummary {
+            recording_id: "r1".into(),
+            duration_ms: 125_000,
+            viewport_width: 800,
+            paths: vec!["/a".into(), "/b<script>".into()],
+            rage_clicks: 2,
+            errors: 1,
+            ..Default::default()
+        };
+        let line = session_line(&s);
+        assert!(
+            line.starts_with("r1 | 2:05 | tablet | screens /a > /b‹script› |"),
+            "{line}"
+        );
+        assert!(line.contains("rage 2 | dead 0 | errors 1"));
+    }
+
+    /// A phone left on the counter: the model reads the time the app was on
+    /// screen, as the session list shows it, not the span with the hidden time.
+    #[test]
+    fn a_session_line_says_how_long_the_app_was_on_screen() {
+        let s = ReplaySummary {
+            recording_id: "r1".into(),
+            duration_ms: 53 * 60_000,
+            hidden_ms: 27 * 60_000,
+            viewport_width: 390,
+            ..Default::default()
+        };
+        let line = session_line(&s);
+        assert!(
+            line.starts_with("r1 | 26:00 on screen of 53:00 | phone |"),
+            "{line}"
+        );
     }
 }

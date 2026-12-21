@@ -14,14 +14,14 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use uuid::Uuid;
 
 use super::environment::admitted_environment;
+use super::score::ReplaySummaryResponse;
 use crate::custom_apps_gate_auth::authenticate_and_authorize;
 use crate::insights_http::{error_response, store_or_501};
 use oxy_custom_apps::authenticate::{AuthOutcome, require_app_admin};
-use oxy_custom_apps::storage::replays;
 use oxy_observability::{AppKey, SessionInsightsStore};
 use oxy_observability::{ReplayQuery, ReplaySummary};
 
@@ -30,8 +30,10 @@ pub(super) const MAX_HOURS: u32 = 24 * 30;
 pub(super) const DEFAULT_HOURS: u32 = 24 * 7;
 const MAX_LIMIT: u32 = 200;
 const DEFAULT_LIMIT: u32 = 50;
-/// A live recording began within its two-hour cap: how far back a live read
-/// looks for it, and for its chunks.
+/// How far back a live view's next read looks, for the summary and the chunks
+/// landed since its last read. The first read looks back the whole retention
+/// ([`ReadMode::LiveFirst`]): a page can stay open far longer than this, and
+/// its first chunk holds the one full snapshot the player starts from.
 const LIVE_HOURS: u32 = 3;
 
 #[derive(Deserialize)]
@@ -50,6 +52,10 @@ pub struct ListQuery {
     build_id: Option<String>,
     /// Only recordings the app tagged `key=value`.
     tag: Option<String>,
+    /// `1`: only recordings someone had trouble in, narrowed before `limit`.
+    /// A number because the console sends `problems=1`, which a `bool` query
+    /// field refuses.
+    problems: Option<u8>,
 }
 
 #[derive(Deserialize)]
@@ -68,74 +74,6 @@ pub struct DeleteQuery {
     user_id: String,
 }
 
-/// One recording in a list.
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReplaySummaryResponse {
-    recording_id: String,
-    session_id: String,
-    user_id: String,
-    user_email: String,
-    environment: String,
-    build_id: String,
-    started_at: String,
-    ended_at: String,
-    duration_ms: u64,
-    chunks: u64,
-    bytes: u64,
-    events: u64,
-    clicks: u64,
-    rage_clicks: u64,
-    errors: u64,
-    network_errors: u64,
-    navigations: u64,
-    dead_clicks: u64,
-    /// 0–100: how much this session is worth watching (`score`).
-    score: u32,
-    /// What the score is for, in a few words. Empty for a smooth session.
-    reason: String,
-    paths: Vec<String>,
-    user_agent: String,
-    viewport_width: u32,
-    /// The address the page connected from; empty when none was recorded.
-    ip: String,
-    /// What the app tagged the session with, each `key=value`.
-    tags: Vec<String>,
-}
-
-impl From<ReplaySummary> for ReplaySummaryResponse {
-    fn from(s: ReplaySummary) -> Self {
-        let (score, reason) = score_of(&s);
-        Self {
-            recording_id: s.recording_id,
-            session_id: s.session_id,
-            user_id: s.user_id,
-            user_email: s.user_email,
-            environment: s.environment,
-            build_id: s.build_id,
-            started_at: s.started_at,
-            ended_at: s.ended_at,
-            duration_ms: s.duration_ms,
-            chunks: s.chunks,
-            bytes: s.bytes,
-            events: s.events,
-            clicks: s.clicks,
-            rage_clicks: s.rage_clicks,
-            errors: s.errors,
-            network_errors: s.network_errors,
-            navigations: s.navigations,
-            dead_clicks: s.dead_clicks,
-            score,
-            reason,
-            paths: s.paths,
-            user_agent: s.user_agent,
-            viewport_width: s.viewport_width,
-            ip: s.ip,
-            tags: s.tags,
-        }
-    }
-}
-
 /// The session-insights store, or the 501 that says this deployment keeps no
 /// recordings (no observability store).
 pub(crate) fn insights_or_501() -> Result<&'static dyn SessionInsightsStore, Response> {
@@ -145,31 +83,6 @@ pub(crate) fn insights_or_501() -> Result<&'static dyn SessionInsightsStore, Res
             "session capture needs the observability store (OXY_OBSERVABILITY_BACKEND)",
         )
     })
-}
-
-/// How much a session is worth watching, 0–100, and why: rage clicks weigh
-/// most (someone fighting the app), then errors, failed requests and dead
-/// clicks. The weights are a ranking, not a measurement; the list sorts by
-/// them and the console says what each number is for.
-pub fn score_of(s: &ReplaySummary) -> (u32, String) {
-    let parts = [
-        (s.rage_clicks, 25, "rage click", "rage clicks"),
-        (s.errors, 15, "error", "errors"),
-        (s.network_errors, 10, "failed request", "failed requests"),
-        (s.dead_clicks, 8, "dead click", "dead clicks"),
-    ];
-    let score = parts
-        .iter()
-        .map(|(n, w, _, _)| n.saturating_mul(*w))
-        .sum::<u64>()
-        .min(100) as u32;
-    let reason = parts
-        .iter()
-        .filter(|(n, ..)| *n > 0)
-        .max_by_key(|(n, w, ..)| n.saturating_mul(*w))
-        .map(|(n, _, one, many)| format!("{n} {}", if *n == 1 { one } else { many }))
-        .unwrap_or_default();
-    (score, reason)
 }
 
 /// The gate every route here passes. Syntax checks on the caller's values come
@@ -258,7 +171,20 @@ fn list_query(
         band: super::heatmap::band_of(q.device.as_deref())?,
         build_id: q.build_id.as_deref().map_or(Ok(String::new()), build_of)?,
         tag: q.tag.as_deref().map_or(Ok(String::new()), tag_of)?,
+        problems: q.problems == Some(1),
     })
+}
+
+/// The gate, then the list read the caller asked for.
+async fn list_query_of(
+    headers: &HeaderMap,
+    org_slug: &str,
+    app_slug: &str,
+    q: ListQuery,
+) -> Result<ReplayQuery, Response> {
+    let outcome = admin_gate(headers, org_slug, app_slug).await?;
+    let environment = admitted_environment(&outcome, q.environment.clone()).await?;
+    list_query(&outcome, environment, q)
 }
 
 pub async fn list_replays(
@@ -266,34 +192,84 @@ pub async fn list_replays(
     Query(q): Query<ListQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let outcome = match admin_gate(&headers, &org_slug, &app_slug).await {
-        Ok(o) => o,
-        Err(r) => return r,
-    };
-    let environment = match admitted_environment(&outcome, q.environment.clone()).await {
-        Ok(e) => e,
+    let query = match list_query_of(&headers, &org_slug, &app_slug, q).await {
+        Ok(query) => query,
         Err(r) => return r,
     };
     let store = match insights_or_501() {
         Ok(s) => s,
         Err(r) => return r,
     };
-    let query = match list_query(&outcome, environment, q) {
-        Ok(query) => query,
-        Err(r) => return r,
-    };
     match store.list_replays(&query).await {
-        Ok(rows) => {
-            let replays: Vec<ReplaySummaryResponse> = rows.into_iter().map(Into::into).collect();
-            (
-                StatusCode::OK,
-                Json(serde_json::json!({ "replays": replays })),
-            )
-                .into_response()
-        }
+        Ok(rows) => super::people::list_response(rows).await,
         Err(e) => {
-            tracing::warn!("replay list failed for app {}: {e}", outcome.app.id);
+            tracing::warn!("replay list failed for app {}: {e}", query.app_id);
             error_response(StatusCode::BAD_GATEWAY, "replay query failed")
+        }
+    }
+}
+
+/// What one read of a recording is for, which decides how far back it looks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ReadMode {
+    /// Played from its start: the whole retention, every chunk.
+    Replay,
+    /// A live view's first read: the whole recording, so its first chunk (the
+    /// one full snapshot) is there however long the page has been open.
+    LiveFirst,
+    /// A live view's next read: the chunks after `since_seq` that landed from
+    /// `landed_after_ms` on, [`LIVE_HOURS`] back.
+    LivePoll {
+        since_seq: u32,
+        landed_after_ms: i64,
+    },
+}
+
+impl ReadMode {
+    fn of(q: &PlayQuery, now_ms: i64) -> Self {
+        match (q.since_seq, q.live.unwrap_or(false)) {
+            (Some(since_seq), _) => Self::LivePoll {
+                since_seq,
+                landed_after_ms: now_ms - i64::from(LIVE_HOURS) * 3_600_000,
+            },
+            (None, true) => Self::LiveFirst,
+            (None, false) => Self::Replay,
+        }
+    }
+
+    /// A live read stops at a chunk not there yet (`super::playback`).
+    fn live(self) -> bool {
+        self != Self::Replay
+    }
+
+    fn since(self) -> Option<u32> {
+        match self {
+            Self::LivePoll { since_seq, .. } => Some(since_seq),
+            _ => None,
+        }
+    }
+
+    /// The window the recording's summary is read over.
+    fn summary_hours(self) -> u32 {
+        match self {
+            Self::LivePoll { .. } => LIVE_HOURS,
+            Self::Replay | Self::LiveFirst => MAX_HOURS,
+        }
+    }
+
+    /// Whether the answer names the person (one read of `users`). A live
+    /// view's polls, every few seconds, do not: its first read did.
+    fn names_person(self) -> bool {
+        !matches!(self, Self::LivePoll { .. })
+    }
+
+    /// The bound on when a chunk was indexed, if any.
+    fn landed_after(self) -> Option<i64> {
+        match self {
+            Self::LivePoll {
+                landed_after_ms, ..
+            } => Some(landed_after_ms),
+            Self::Replay | Self::LiveFirst => None,
         }
     }
 }
@@ -303,6 +279,8 @@ pub async fn get_replay(
     Query(q): Query<PlayQuery>,
     headers: HeaderMap,
 ) -> Response {
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let mode = ReadMode::of(&q, now_ms);
     let outcome = match admin_gate(&headers, &org_slug, &app_slug).await {
         Ok(o) => o,
         Err(r) => return r,
@@ -315,15 +293,16 @@ pub async fn get_replay(
         Ok(r) => r,
         Err(r) => return r,
     };
-    let live = q.live.unwrap_or(false) || q.since_seq.is_some();
-    let now_ms = chrono::Utc::now().timestamp_millis();
-    let (summary, chunks) =
-        match recording_of(&outcome, environment, &recording_id, live, now_ms).await {
-            Ok(found) => found,
-            Err(r) => return r,
-        };
-    let playback = super::playback::read(&chunks, q.since_seq, live, now_ms).await;
-    let summary: ReplaySummaryResponse = summary.into();
+    let (summary, chunks) = match recording_of(&outcome, environment, &recording_id, mode).await {
+        Ok(found) => found,
+        Err(r) => return r,
+    };
+    let playback = super::playback::read(&chunks, mode.since(), mode.live(), now_ms).await;
+    let summary: ReplaySummaryResponse = if mode.names_person() {
+        super::people::one_named(summary).await
+    } else {
+        summary.into()
+    };
     Json(serde_json::json!({
         "replay": summary,
         "events": playback.events,
@@ -334,14 +313,12 @@ pub async fn get_replay(
     .into_response()
 }
 
-/// One recording's summary and chunk list. A live read looks back
-/// [`LIVE_HOURS`] for both; any other, the whole retention.
+/// One recording's summary and chunk list, as far back as `mode` reads.
 async fn recording_of(
     outcome: &AuthOutcome,
     environment: String,
     recording_id: &str,
-    live: bool,
-    now_ms: i64,
+    mode: ReadMode,
 ) -> Result<(ReplaySummary, Vec<oxy_observability::ReplayChunkRef>), Response> {
     let store = insights_or_501()?;
     let (org_id, app_id) = (outcome.app.org_id.to_string(), outcome.app.id.to_string());
@@ -353,9 +330,8 @@ async fn recording_of(
         org_id: org_id.clone(),
         app_id: app_id.clone(),
         environment,
-        hours: if live { LIVE_HOURS } else { MAX_HOURS },
+        hours: mode.summary_hours(),
         limit: 1,
-        user_id: String::new(),
         recording_id: recording_id.to_string(),
         ..Default::default()
     };
@@ -370,9 +346,8 @@ async fn recording_of(
         org_id: &org_id,
         app_id: &app_id,
     };
-    let landed_after = live.then(|| now_ms - i64::from(LIVE_HOURS) * 3_600_000);
     let chunks = store
-        .get_replay_chunks(app, recording_id, landed_after)
+        .get_replay_chunks(app, recording_id, mode.landed_after())
         .await
         .map_err(|e| failed("chunks", e))?;
     Ok((rows.remove(0), chunks))
@@ -400,45 +375,10 @@ pub async fn delete_user_replays(
         Ok(s) => s,
         Err(r) => return r,
     };
-    let (org_id, app_id) = (outcome.app.org_id.to_string(), outcome.app.id.to_string());
-    let keys = match store
-        .replay_keys_for_user(
-            AppKey {
-                org_id: &org_id,
-                app_id: &app_id,
-            },
-            &user_id,
-            None,
-        )
-        .await
-    {
-        Ok(k) => k,
-        Err(e) => {
-            tracing::warn!("replay keys failed for app {}: {e}", outcome.app.id);
-            return error_response(StatusCode::BAD_GATEWAY, "replay query failed");
-        }
-    };
-    let app = AppKey {
-        org_id: &org_id,
-        app_id: &app_id,
-    };
-    if let Err(r) = super::forget::forget_notes(store, app, &keys).await {
-        return r;
+    match super::forget::forget_user(store, &outcome, &user_id).await {
+        Ok(pass) => super::forget::answer_of(pass),
+        Err(r) => r,
     }
-    if let Err(e) = replays::delete_chunks(&keys).await {
-        tracing::warn!("replay delete failed for app {}: {e}", outcome.app.id);
-        return error_response(StatusCode::BAD_GATEWAY, "recordings could not be deleted");
-    }
-    if let Err(r) = super::forget::finish_first_pass(store, &outcome.app, &user_id, &keys).await {
-        return r;
-    }
-    tracing::info!(
-        app_id = %outcome.app.id,
-        by = %outcome.user_id,
-        chunks = keys.len(),
-        "session recordings of one viewer deleted"
-    );
-    Json(serde_json::json!({ "deletedChunks": keys.len() })).into_response()
 }
 
 #[cfg(test)]
@@ -456,25 +396,65 @@ mod tests {
         assert!(environment_of(Some("x' OR 1=1".into())).is_err());
     }
 
+    fn play(since_seq: Option<u32>, live: Option<bool>) -> PlayQuery {
+        PlayQuery {
+            environment: None,
+            since_seq,
+            live,
+        }
+    }
+
+    /// A page opened at 08:00 and watched live at 12:00: the first read takes
+    /// the whole recording, so its first chunk (the one full snapshot) is
+    /// there; the reads after it take what landed in the last three hours.
     #[test]
-    fn a_smooth_session_scores_zero_and_rage_outranks_the_rest() {
-        assert_eq!(score_of(&ReplaySummary::default()), (0, String::new()));
-        let s = ReplaySummary {
-            rage_clicks: 1,
-            errors: 1,
-            dead_clicks: 2,
-            ..Default::default()
-        };
-        assert_eq!(score_of(&s), (56, "1 rage click".to_string()));
-        let many = ReplaySummary {
-            errors: 9,
-            ..Default::default()
-        };
+    fn a_live_views_first_read_is_unbounded_and_its_polls_are_not() {
+        const NOW: i64 = 1_800_000_000_000;
+        let first = ReadMode::of(&play(None, Some(true)), NOW);
+        assert_eq!(first, ReadMode::LiveFirst);
         assert_eq!(
-            score_of(&many),
-            (100, "9 errors".to_string()),
-            "capped at 100"
+            (first.landed_after(), first.summary_hours(), first.live()),
+            (None, MAX_HOURS, true)
         );
+        let poll = ReadMode::of(&play(Some(207), Some(true)), NOW);
+        assert_eq!(poll.landed_after(), Some(NOW - 3 * 3_600_000));
+        assert_eq!(
+            (poll.since(), poll.summary_hours()),
+            (Some(207), LIVE_HOURS)
+        );
+        let implied = ReadMode::of(&play(Some(4), None), NOW);
+        assert!(implied.live(), "since_seq implies a live read");
+        let replay = ReadMode::of(&play(None, None), NOW);
+        assert_eq!(
+            (replay.landed_after(), replay.since(), replay.live()),
+            (None, None, false)
+        );
+    }
+
+    /// The player and a live view's first read name the person, as the list
+    /// row does, so the player's title and a privacy delete's confirmation say
+    /// who it is (#12); the polls after it do not read `users` again.
+    #[test]
+    fn a_recording_is_named_except_on_a_live_poll() {
+        const NOW: i64 = 1_800_000_000_000;
+        let named = |since, live| ReadMode::of(&play(since, live), NOW).names_person();
+        assert!(named(None, None), "the player");
+        assert!(named(None, Some(true)), "a live view's first read");
+        assert!(!named(Some(4), Some(true)), "a live poll");
+    }
+
+    /// The console sends `problems=1`; a `bool` field would answer that 400.
+    #[test]
+    fn problems_is_read_from_a_one() {
+        let parse = |qs: &str| {
+            axum::extract::Query::<ListQuery>::try_from_uri(
+                &format!("http://h/?{qs}").parse().unwrap(),
+            )
+            .map(|q| q.0.problems == Some(1))
+        };
+        assert_eq!(parse("problems=1").ok(), Some(true));
+        assert_eq!(parse("hours=24").ok(), Some(false));
+        assert_eq!(parse("problems=0").ok(), Some(false));
     }
 
     #[test]

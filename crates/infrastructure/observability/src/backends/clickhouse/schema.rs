@@ -404,7 +404,11 @@ CREATE TABLE IF NOT EXISTS custom_app_replay_chunks (
     field_filled Array(UInt8),
     field_at Array(Int64),
     submit_paths Array(String),
-    submit_forms Array(String)
+    submit_forms Array(String),
+    hidden_ms UInt32 DEFAULT 0,
+    visibility UInt8 DEFAULT 0,
+    field_cont Array(UInt8) DEFAULT [],
+    form_done Array(UInt8) DEFAULT []
 ) ENGINE = MergeTree()
 PARTITION BY toDate(timestamp)
 ORDER BY (org_id, app_id, timestamp)
@@ -474,6 +478,18 @@ pub const CUSTOM_APP_REPLAY_ALTERS: &[&str] = &[
      ADD COLUMN IF NOT EXISTS field_at Array(Int64), \
      ADD COLUMN IF NOT EXISTS submit_paths Array(String), \
      ADD COLUMN IF NOT EXISTS submit_forms Array(String)",
+    // Hidden time and the last visibility state (`oxy-visibility`), and which
+    // field visits continue one a hidden page interrupted and which submits the
+    // app declared (`formDone`) (16 Dec 2026). `field_cont` runs parallel to
+    // `field_paths` and `form_done` to `submit_paths`; a row an older binary
+    // wrote leaves them empty, so readers take
+    // `arrayResize(field_cont, length(field_paths), 0)` and
+    // `arrayResize(form_done, length(submit_paths), 0)`.
+    "ALTER TABLE custom_app_replay_chunks \
+     ADD COLUMN IF NOT EXISTS hidden_ms UInt32 DEFAULT 0, \
+     ADD COLUMN IF NOT EXISTS visibility UInt8 DEFAULT 0, \
+     ADD COLUMN IF NOT EXISTS field_cont Array(UInt8) DEFAULT [], \
+     ADD COLUMN IF NOT EXISTS form_done Array(UInt8) DEFAULT []",
 ];
 
 pub const CUSTOM_APP_TRACE_ID_ALTERS: &[&str] = &[
@@ -548,6 +564,81 @@ mod tests {
     fn executions_mv_prefix_targets_the_rollup_table() {
         assert!(CREATE_EXECUTIONS_MV_PREFIX.contains("MATERIALIZED VIEW"));
         assert!(CREATE_EXECUTIONS_MV_PREFIX.contains("TO observability_executions"));
+    }
+}
+
+/// The replay index is changed only by `ADD COLUMN IF NOT EXISTS` on every boot,
+/// so a reverted binary (whose insert names only the columns it knows) keeps
+/// writing, and a fresh table and an altered one end up the same shape.
+#[cfg(test)]
+mod replay_schema_tests {
+    use super::*;
+
+    /// Every `name type [DEFAULT ...]` clause the replay ALTERs add.
+    fn added_columns() -> Vec<String> {
+        CUSTOM_APP_REPLAY_ALTERS
+            .iter()
+            .flat_map(|alter| alter.split("ADD COLUMN IF NOT EXISTS ").skip(1))
+            .map(|clause| clause.trim().trim_end_matches(',').trim().to_string())
+            .collect()
+    }
+
+    /// The columns the session-insights fixes need (16 Dec 2026), each with a
+    /// default an old row and an old binary's insert read as "nothing".
+    #[test]
+    fn the_replay_alters_add_the_visibility_and_completion_columns() {
+        let added = added_columns();
+        for column in [
+            "hidden_ms UInt32 DEFAULT 0",
+            "visibility UInt8 DEFAULT 0",
+            "field_cont Array(UInt8) DEFAULT []",
+            "form_done Array(UInt8) DEFAULT []",
+        ] {
+            assert!(
+                added.iter().any(|c| c == column),
+                "CUSTOM_APP_REPLAY_ALTERS does not add `{column}`: {added:?}"
+            );
+        }
+    }
+
+    /// A deployment that creates the table today and one that altered an older
+    /// table read and write the same columns.
+    #[test]
+    fn every_column_an_alter_adds_is_in_the_create_with_the_same_type() {
+        for column in added_columns() {
+            assert!(
+                CREATE_CUSTOM_APP_REPLAY_CHUNKS_TABLE.contains(&format!("\n    {column},"))
+                    || CREATE_CUSTOM_APP_REPLAY_CHUNKS_TABLE.contains(&format!("\n    {column}\n")),
+                "the CREATE TABLE lacks `{column}` as the ALTER adds it"
+            );
+        }
+    }
+
+    /// Additive only: a statement that drops, retypes or renames a column breaks
+    /// the binary a revert puts back (product-context: revert tolerates newer
+    /// ledger rows, not newer schema).
+    #[test]
+    fn the_replay_alters_only_add_columns() {
+        for alter in CUSTOM_APP_REPLAY_ALTERS {
+            assert!(alter.starts_with("ALTER TABLE custom_app_replay_chunks "));
+            let upper = alter.to_uppercase();
+            for verb in [
+                "DROP",
+                "MODIFY",
+                "RENAME",
+                "CLEAR",
+                "UPDATE",
+                "DELETE",
+                "MATERIALIZE",
+            ] {
+                assert!(!upper.contains(verb), "`{verb}` in a replay ALTER: {alter}");
+            }
+            assert_eq!(
+                upper.matches("ADD COLUMN").count(),
+                upper.matches("ADD COLUMN IF NOT EXISTS").count(),
+                "every added column must be IF NOT EXISTS, so each boot can rerun it: {alter}"
+            );
+        }
     }
 }
 

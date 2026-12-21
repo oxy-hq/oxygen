@@ -1,17 +1,16 @@
 //! The worker side of [`super::forget_task`]: run the follow-up pass of a
-//! viewer's privacy delete and report how many late chunks it removed.
+//! viewer's privacy delete (the notes about what the first pass deleted, then
+//! what arrived late) and report how many late chunks it removed.
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
 use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use async_trait::async_trait;
-use oxy_observability::AppKey;
 use sentry::SentryFutureExt;
 use serde_json::json;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use super::forget::forget_received_by;
 use super::forget_task::ReplayForgetTask;
 
 pub struct ReplayForgetExecutor;
@@ -50,12 +49,8 @@ async fn run_task(task: &ReplayForgetTask) -> TaskOutcome {
     else {
         return TaskOutcome::Failed("session capture is not configured".to_string());
     };
-    let (org_id, app_id) = (task.org_id.to_string(), task.app_id.to_string());
-    let app = AppKey {
-        org_id: &org_id,
-        app_id: &app_id,
-    };
-    match forget_received_by(store, app, &task.user_id, task.received_by_ms).await {
+    let app_id = task.app_id.to_string();
+    match task.forget(store).await {
         Ok(found) => {
             tracing::info!(%app_id, found, "recording delete follow-up done");
             TaskOutcome::Done {

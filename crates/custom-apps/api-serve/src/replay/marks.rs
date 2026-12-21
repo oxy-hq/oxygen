@@ -1,8 +1,11 @@
 //! What the app and its forms said about a session, read from one chunk's
 //! custom events at ingest: `oxy-tags` (the app's own `window.oxyReplay.tag`),
 //! `oxy-field` (a form field focused, then left) and `oxy-form` (a form
-//! submitted). The recorder sends no value of any field, only whether it held
-//! something.
+//! submitted, or the app said one was done: `window.oxyReplay.formDone`, sent
+//! with `done: 1`). The recorder sends no value of any field, only whether it
+//! held something. A visit a hidden page interrupted is sent in segments; each
+//! segment after the first carries `cont: 1`, so it adds to its visit rather
+//! than counting as another.
 //!
 //! Pure, like [`super::summary`]. Everything is bounded here, since the app's
 //! own JavaScript can post a chunk too.
@@ -64,6 +67,12 @@ fn name(p: Option<&Value>, key: &str) -> String {
         .collect()
 }
 
+/// A yes/no the recorder sends as `1` (or `true`); anything else is no.
+fn flag(p: Option<&Value>, key: &str) -> bool {
+    p.and_then(|p| p.get(key))
+        .is_some_and(|v| v.as_u64() == Some(1) || v.as_bool() == Some(true))
+}
+
 fn custom_payload<'a>(event: &'a Value) -> Option<(&'a str, Option<&'a Value>)> {
     let data = event.get("data")?;
     if event.get("type").and_then(Value::as_u64) != Some(5) {
@@ -113,6 +122,7 @@ fn add_field(out: &mut Marks, payload: Option<&Value>, at: i64, screens: &Screen
             .and_then(Value::as_bool)
             .unwrap_or(false),
         at,
+        cont: flag(payload, "cont"),
     });
 }
 
@@ -127,6 +137,7 @@ fn add_submit(out: &mut Marks, payload: Option<&Value>, screens: &Screens<'_>) {
     out.submits.push(ReplaySubmit {
         path: screens.of(path),
         form: name(payload, "form"),
+        done: flag(payload, "done"),
     });
 }
 
@@ -217,6 +228,7 @@ mod tests {
                 ms: 4200,
                 filled: true,
                 at: 10,
+                cont: false,
             }
         );
         assert_eq!((m.fields[1].ms, m.fields[1].filled), (0, false));
@@ -224,8 +236,58 @@ mod tests {
             m.submits,
             vec![ReplaySubmit {
                 path: "/temps".into(),
-                form: "log".into()
+                form: "log".into(),
+                done: false,
             }]
+        );
+    }
+
+    /// The phone locked mid-field: the visit went on in a second segment
+    /// (`cont: 1`), which the index keeps as a continuation, not a new visit.
+    #[test]
+    fn a_continued_field_visit_is_marked_as_one() {
+        let screens = Screens::new("/", &[]);
+        let events = vec![
+            custom(
+                "oxy-field",
+                json!({ "path": "/waste", "field": "Quantity", "ms": 900, "filled": false }),
+                1,
+            ),
+            custom(
+                "oxy-field",
+                json!({ "path": "/waste", "field": "Quantity", "ms": 2100, "filled": true, "cont": 1 }),
+                2,
+            ),
+            custom(
+                "oxy-field",
+                json!({ "path": "/waste", "field": "Note", "ms": 10, "cont": "yes" }),
+                3,
+            ),
+        ];
+        let conts: Vec<bool> = marks(&events, &screens)
+            .fields
+            .iter()
+            .map(|f| f.cont)
+            .collect();
+        assert_eq!(conts, [false, true, false], "only 1 or true continues");
+    }
+
+    /// An app that saves without a `<form>` says so with `formDone`; the
+    /// submit keeps that it came from the app.
+    #[test]
+    fn a_form_the_app_said_was_done_is_marked_done() {
+        let events = vec![
+            custom(
+                "oxy-form",
+                json!({ "path": "/waste", "form": "", "done": 1 }),
+                1,
+            ),
+            custom("oxy-form", json!({ "path": "/waste", "form": "log" }), 2),
+        ];
+        let submits = marks(&events, &Screens::new("/", &[])).submits;
+        assert_eq!(
+            submits.iter().map(|s| s.done).collect::<Vec<_>>(),
+            [true, false]
         );
     }
 

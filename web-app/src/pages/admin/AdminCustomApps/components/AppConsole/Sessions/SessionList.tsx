@@ -5,10 +5,20 @@ import type { VersionOf } from "./buildVersion";
 import { ProblemBadges } from "./ProblemBadges";
 import { formatClock } from "./timeline";
 
-/** Who the session was, as the list and the player title it. A viewer with no mailbox
- *  (a frontline PIN worker) is told apart by the start of their user id. */
-export const personLabel = (replay: Pick<ReplaySummary, "userEmail" | "userId">): string =>
-  replay.userEmail || `No email · ${replay.userId.slice(0, 8)}`;
+type Person = Pick<ReplaySummary, "userEmail" | "userId" | "userName">;
+
+/** Who the session was, as the list and the player title it: their email, else the name
+ *  on their account (a frontline PIN worker has no mailbox), else the start of their id. */
+export const personLabel = (replay: Person): string =>
+  replay.userEmail || replay.userName || `No email · ${replay.userId.slice(0, 8)}`;
+
+/** The time the app was on screen: the span less any time in a hidden tab, when the
+ *  server measured it (`activeMs`). */
+export const activeTime = (replay: Pick<ReplaySummary, "durationMs" | "activeMs">): number =>
+  replay.activeMs ?? replay.durationMs;
+
+/** What the length of a session counts, on hover. */
+export const ACTIVE_TIME_HINT = "Time the app was on screen; time in a hidden tab is left out.";
 
 /** The first screen, mono, and how many the session reached in all. A column only where
  *  the list has room: below it, the cell is absent rather than squeezed. */
@@ -52,7 +62,9 @@ export const SessionList = ({
       <div className='sticky top-0 z-10 col-span-full grid grid-cols-subgrid border-border/60 border-b bg-card px-3 py-1.5 text-[10px] text-muted-foreground uppercase tracking-[0.16em]'>
         <span>Started</span>
         <span>Person</span>
-        <span className='text-right'>Length</span>
+        <span className='text-right' title={ACTIVE_TIME_HINT}>
+          Length
+        </span>
         <span className='@lg:block hidden'>Version</span>
         <span className='@2xl:block hidden'>Screens</span>
         <span className='text-right'>Problems</span>
@@ -104,7 +116,10 @@ const SessionRow = ({
       </button>
       <span className='min-w-0'>
         <span
-          className={cn("block truncate font-mono", !replay.userEmail && "text-muted-foreground")}
+          className={cn(
+            "block truncate font-mono",
+            !replay.userEmail && !replay.userName && "text-muted-foreground"
+          )}
         >
           {person}
         </span>
@@ -128,7 +143,7 @@ const SessionRow = ({
           </span>
         ) : null}
       </span>
-      <span className='text-right tabular-nums'>{formatClock(replay.durationMs)}</span>
+      <span className='text-right tabular-nums'>{formatClock(activeTime(replay))}</span>
       <span
         className='@lg:block hidden min-w-0 truncate font-mono'
         title={version ? `${version} · build ${replay.buildId}` : undefined}

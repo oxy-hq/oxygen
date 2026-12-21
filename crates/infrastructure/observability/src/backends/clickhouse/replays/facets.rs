@@ -4,6 +4,11 @@
 //!
 //! Counted with `uniqExact(recording_id)`, so a chunk a client retried (two
 //! rows) counts once without the `LIMIT 1 BY` the sums need.
+//!
+//! The recordings are the ones the session list shows: those with a chunk in
+//! the window, read from a day before it ([`EARLIER_HOURS`]), so a recording
+//! that began just before the window counts under the width and screens its
+//! first chunk carries, as its row does.
 
 use clickhouse::Row;
 use oxy_shared::errors::OxyError;
@@ -11,7 +16,7 @@ use serde::Deserialize;
 
 use super::super::ClickHouseObservabilityStorage;
 use super::super::custom_apps::escape_sql_literal;
-use super::TABLE;
+use super::{EARLIER_HOURS, TABLE};
 use crate::types::{ReplayFacet, ReplayFacets, ReplayQuery};
 
 /// Values per facet. A list narrowed by the 101st person is rarer than the
@@ -25,19 +30,31 @@ struct FacetRow {
     sessions: u64,
 }
 
-fn scope(query: &ReplayQuery) -> String {
+/// The app's rows in one environment.
+fn app_rows(query: &ReplayQuery) -> String {
     let env = if query.environment.is_empty() {
         "production"
     } else {
         &query.environment
     };
     format!(
-        "org_id = '{org}' AND app_id = '{app}' AND environment = '{env}' \
-         AND timestamp >= now() - INTERVAL {hours} HOUR",
+        "org_id = '{org}' AND app_id = '{app}' AND environment = '{env}'",
         org = escape_sql_literal(&query.org_id),
         app = escape_sql_literal(&query.app_id),
         env = escape_sql_literal(env),
-        hours = query.hours.max(1),
+    )
+}
+
+/// The chunks counted: from a day before the window, of recordings with a
+/// chunk in it.
+fn scope(query: &ReplayQuery) -> String {
+    let hours = query.hours.max(1);
+    format!(
+        "{app} AND timestamp >= now() - INTERVAL {lookback} HOUR \
+         AND recording_id IN (SELECT recording_id FROM {TABLE} \
+         WHERE {app} AND timestamp >= now() - INTERVAL {hours} HOUR)",
+        app = app_rows(query),
+        lookback = hours.saturating_add(EARLIER_HOURS),
     )
 }
 
@@ -159,5 +176,14 @@ mod tests {
         assert!(devices.contains("viewport_width < 600, 'phone'"));
         assert!(devices.contains("viewport_width > 0"));
         assert!(tags_sql(&query()).contains("ARRAY JOIN tags AS t"));
+    }
+
+    /// A recording that began a day before the window and is still recording
+    /// counts under the width its first chunk carried; one that ended before
+    /// the window does not count at all (#45).
+    #[test]
+    fn a_facet_counts_the_windows_recordings_from_a_day_before_it() {
+        let sql = devices_sql(&query());
+        assert!(sql.contains("timestamp >= now() - INTERVAL 192 HOUR AND recording_id IN (SELECT recording_id FROM custom_app_replay_chunks WHERE org_id = 'o''rg' AND app_id = 'a' AND environment = 'production' AND timestamp >= now() - INTERVAL 168 HOUR)"), "{sql}");
     }
 }

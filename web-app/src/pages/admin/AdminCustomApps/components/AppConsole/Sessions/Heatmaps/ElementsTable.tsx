@@ -1,5 +1,23 @@
 import { AdminCount } from "@/pages/admin/components/AdminCount";
 import type { HeatmapElement } from "@/services/api/appHeatmaps";
+import { undrawnClicksOf } from "./drawnClicks";
+
+/**
+ * Clicks on an element that the map does not show, because they were in another region
+ * than the one drawn: the table counts every region, the map one.
+ */
+const UndrawnMark = ({ element }: { element: HeatmapElement }) => {
+  const undrawn = undrawnClicksOf(element);
+  if (!undrawn) return null;
+  return (
+    <span
+      className='block font-sans text-muted-foreground'
+      data-testid='admin-app-heatmap-element-undrawn'
+    >
+      {undrawn >= element.clicks ? "Not on the map" : `${undrawn.toLocaleString()} not on the map`}
+    </span>
+  );
+};
 
 /** The screen's most-clicked elements, by a descriptor of the element, never its text. */
 export const ElementsTable = ({ elements }: { elements: HeatmapElement[] }) =>
@@ -20,7 +38,10 @@ export const ElementsTable = ({ elements }: { elements: HeatmapElement[] }) =>
         <tbody>
           {elements.map((e) => (
             <tr key={e.element} className='border-border/60 border-b last:border-b-0'>
-              <td className='break-all px-3 py-1.5 font-mono'>{e.element}</td>
+              <td className='break-all px-3 py-1.5 font-mono'>
+                {e.element}
+                <UndrawnMark element={e} />
+              </td>
               <td className='px-3 py-1.5 text-right tabular-nums'>
                 <AdminCount value={e.clicks} />
               </td>

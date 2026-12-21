@@ -14,9 +14,10 @@
 // whatever `once` and `sample` say.
 //
 // A screen is what the recorder calls one (`replay/recorder.js`,
-// `replay::screens`): the path under the app's base, plus the query parameters
-// the build lists in `insights.screenParams`, so an app that routes by
-// `?module=` can aim a survey at `/?module=tasks`. The delay counts from
+// `replay::screens`): the path under the app's base (or under `/a/<slug>/` on
+// an org subdomain), plus the query parameters the build lists in
+// `insights.screenParams`, so an app that routes by `?module=` can aim a
+// survey at `/?module=tasks`. The delay counts from
 // arriving on the screen: an app rewriting its URL without changing screen
 // (a filter, a scroll position) does not start it again.
 //
@@ -32,6 +33,8 @@
   if (!surveys || !surveys.length || window.oxySurvey) return;
 
   var base = app.basePath || "/";
+  /** The prefix an org subdomain serves this app under (`/a/<slug>/`). */
+  var orgBase = app.slug ? "/a/" + app.slug + "/" : null;
   var ENDPOINT = base + "__oxy/survey";
   var STORE_KEY = "oxy-survey:" + (app.appId || "") + ":";
   var open = null;
@@ -59,12 +62,17 @@
     });
   }
 
+  /** `path` under the app's base, or under `/a/<slug>/` on an org subdomain. */
+  function underBase(path) {
+    if (base !== "/" && path.indexOf(base) === 0) return "/" + path.slice(base.length);
+    if (orgBase && path.indexOf(orgBase) === 0) return "/" + path.slice(orgBase.length);
+    return path;
+  }
+
   /** The screen the page is on, by the recorder's rule (kept in step with
    *  `currentPath` in `replay/recorder.js`). */
   function currentPath() {
-    var p = location.pathname || "/";
-    if (base !== "/" && p.indexOf(base) === 0) p = "/" + p.slice(base.length);
-    p = p.slice(0, 256);
+    var p = underBase(location.pathname || "/").slice(0, 256);
     var keys = screenParams();
     if (!keys.length || !location.search) return p;
     var query = new URLSearchParams(location.search);
@@ -191,21 +199,28 @@
     open = host;
     var answers = {};
     var step = 0;
+    /** The answers are sent: closing the thank-you card sends nothing more. */
+    var finished = false;
+    /** The thank-you card's own close, cleared if the person closes it first. */
+    var thanksTimer = null;
 
     function close(dismissed) {
-      if (dismissed) send(survey, answers, true);
+      clearTimeout(thanksTimer);
+      if (dismissed && !finished) send(survey, answers, true);
       markSeen(survey.id);
       if (host.parentNode) host.parentNode.removeChild(host);
-      open = null;
+      // Only this card's own slot: another survey may be showing by now.
+      if (open === host) open = null;
     }
 
     function next() {
       var questions = survey.questions || [];
       while (step < questions.length && !visible(questions[step], answers)) step += 1;
       if (step >= questions.length) {
+        finished = true;
         send(survey, answers, false);
         render(null);
-        setTimeout(function () {
+        thanksTimer = setTimeout(function () {
           close(false);
         }, 1800);
         return;

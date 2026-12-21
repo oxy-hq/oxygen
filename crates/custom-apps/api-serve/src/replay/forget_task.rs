@@ -15,6 +15,11 @@
 //! A ClickHouse write outage longer than that holds rows in the sink until it
 //! ends; a row it releases after the last round is not caught.
 //!
+//! Each round also drops the notes about every recording the first pass
+//! deleted (`recording_ids`), even when it finds no late chunk: a model run that
+//! read one of them before the delete may have stored its note after the first
+//! pass cleared the notes.
+//!
 //! A `TaskSpec` on the worker fleet rather than a wait in the handler: the
 //! admin's answer does not hang on it, and a replica restart does not lose it.
 //! Retried on any failure, an unknown kind on an older worker mid-deploy
@@ -26,18 +31,15 @@ use std::time::Duration;
 use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy, TaskSpec};
 use agentic_runtime::crud::insert_run;
-use axum::http::StatusCode;
-use axum::response::Response;
 use chrono::{DateTime, Utc};
 use entity::apps;
 use oxy_airconductor::crud::queue::enqueue_task_at;
 use oxy_observability::custom_app_sink::FLUSH_INTERVAL;
+use oxy_observability::{AppKey, SessionInsightsStore};
 use sea_orm::{DatabaseConnection, DbErr, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
-
-use crate::insights_http::error_response;
 
 /// The `TaskSpec::Custom` kind, and the run's `source_type`.
 pub const REPLAY_FORGET_KIND: &str = "custom_app_replay_forget";
@@ -54,6 +56,10 @@ pub struct ReplayForgetTask {
     pub received_by_ms: i64,
     /// Which follow-up round this is, from 1 ([`round_wait`]).
     pub round: u8,
+    /// The recordings the first pass deleted, whose notes every round drops
+    /// again. Empty for a task queued before rounds carried them.
+    #[serde(default)]
+    pub recording_ids: Vec<String>,
 }
 
 /// The follow-up rounds of one delete.
@@ -70,8 +76,14 @@ pub fn round_wait(round: u8) -> Duration {
 }
 
 impl ReplayForgetTask {
-    /// Every follow-up round of one first pass.
-    pub fn rounds(app: &apps::Model, user_id: &str, received_by_ms: i64) -> Vec<Self> {
+    /// Every follow-up round of one first pass, which deleted the chunks of
+    /// `recording_ids`.
+    pub fn rounds(
+        app: &apps::Model,
+        user_id: &str,
+        received_by_ms: i64,
+        recording_ids: Vec<String>,
+    ) -> Vec<Self> {
         (1..=ROUNDS)
             .map(|round| Self {
                 org_id: app.org_id,
@@ -81,8 +93,22 @@ impl ReplayForgetTask {
                 user_id: user_id.to_string(),
                 received_by_ms,
                 round,
+                recording_ids: recording_ids.clone(),
             })
             .collect()
+    }
+
+    /// Run this round: the notes about the recordings the first pass deleted,
+    /// then what arrived late (`super::forget::forget_received_by`). How many
+    /// late chunks it found.
+    pub async fn forget(&self, store: &dyn SessionInsightsStore) -> Result<usize, String> {
+        let (org_id, app_id) = (self.org_id.to_string(), self.app_id.to_string());
+        let app = AppKey {
+            org_id: &org_id,
+            app_id: &app_id,
+        };
+        super::forget::forget_notes_of(store, app, &self.recording_ids).await?;
+        super::forget::forget_received_by(store, app, &self.user_id, self.received_by_ms).await
     }
 
     pub fn run_id(&self) -> String {
@@ -164,23 +190,25 @@ pub async fn enqueue(db: &DatabaseConnection, rounds: &[ReplayForgetTask]) -> Re
     txn.commit().await
 }
 
-/// Queue the follow-up of a first pass that has just finished. An error tells
-/// the admin to delete again: the recordings are gone, but a chunk still on its
-/// way would bring the person back.
-pub(crate) async fn queue_follow_up(app: &apps::Model, user_id: &str) -> Result<(), Response> {
-    let rounds = ReplayForgetTask::rounds(app, user_id, Utc::now().timestamp_millis());
+/// Queue the follow-up of a first pass that has just finished, which deleted
+/// the chunks of `recording_ids`. `false` when it could not be: the admin is
+/// told to delete again (`super::forget::answer_of`), since the recordings are
+/// gone but a chunk still on its way would bring the person back.
+pub(crate) async fn queue_follow_up(
+    app: &apps::Model,
+    user_id: &str,
+    recording_ids: Vec<String>,
+) -> bool {
+    let rounds =
+        ReplayForgetTask::rounds(app, user_id, Utc::now().timestamp_millis(), recording_ids);
     let queued = match oxy_platform::db::establish_connection().await {
         Ok(db) => enqueue(&db, &rounds).await,
         Err(e) => Err(DbErr::Custom(e.to_string())),
     };
-    queued.map_err(|e| {
+    if let Err(e) = &queued {
         tracing::warn!(app_id = %app.id, "recording delete follow-up not queued: {e}");
-        error_response(
-            StatusCode::BAD_GATEWAY,
-            "recordings deleted, but the pass that catches chunks still arriving could not be \
-             queued; delete again",
-        )
-    })
+    }
+    queued.is_ok()
 }
 
 #[cfg(test)]
@@ -197,6 +225,7 @@ mod tests {
             user_id: "15f05943-0c5d-4edf-b74b-c2a52f86bfdc".into(),
             received_by_ms: 1_700_000_000_000,
             round: 1,
+            recording_ids: vec!["a0000000-0000-4000-8000-000000000001".into()],
         }
     }
 
@@ -209,6 +238,20 @@ mod tests {
             payload: json!({}),
         };
         assert!(ReplayForgetTask::from_spec(&other).is_err());
+    }
+
+    /// A round queued before rounds named their recordings still reads, with
+    /// none to clear notes for.
+    #[test]
+    fn a_round_from_before_recording_ids_still_reads() {
+        let mut payload = serde_json::to_value(task()).unwrap();
+        payload.as_object_mut().unwrap().remove("recording_ids");
+        let spec = TaskSpec::Custom {
+            kind: REPLAY_FORGET_KIND.into(),
+            payload,
+        };
+        let old = ReplayForgetTask::from_spec(&spec).unwrap();
+        assert!(old.recording_ids.is_empty());
     }
 
     /// The first round once two sink flushes have passed; the last past the
@@ -247,5 +290,130 @@ mod tests {
         let retry = policy().retry.expect("a retry policy");
         assert!(retry.max_retries >= 3);
         assert!(retry.retry_on.is_empty());
+    }
+
+    /// A store holding nothing that arrived late, which keeps the notes the
+    /// round asked it to drop.
+    #[derive(Default)]
+    struct NothingLate {
+        notes_dropped: std::sync::Mutex<Vec<Vec<String>>>,
+    }
+
+    mod fake {
+        use oxy_observability::*;
+        use oxy_shared::errors::OxyError;
+
+        #[async_trait::async_trait]
+        impl SessionInsightsStore for super::NothingLate {
+            async fn insert_replay_chunks(
+                &self,
+                _: Vec<CustomAppReplayChunkRecord>,
+            ) -> Result<(), OxyError> {
+                Ok(())
+            }
+            async fn list_replays(&self, _: &ReplayQuery) -> Result<Vec<ReplaySummary>, OxyError> {
+                Ok(Vec::new())
+            }
+            async fn replay_facets(&self, _: &ReplayQuery) -> Result<ReplayFacets, OxyError> {
+                Ok(ReplayFacets::default())
+            }
+            async fn replay_forms(&self, _: &FormQuery) -> Result<Vec<FormSummary>, OxyError> {
+                Ok(Vec::new())
+            }
+            async fn replay_form_fields(
+                &self,
+                _: &FormQuery,
+            ) -> Result<Vec<FormFieldStats>, OxyError> {
+                Ok(Vec::new())
+            }
+            async fn get_replay_chunks(
+                &self,
+                _: AppKey<'_>,
+                _: &str,
+                _: Option<i64>,
+            ) -> Result<Vec<ReplayChunkRef>, OxyError> {
+                Ok(Vec::new())
+            }
+            async fn replay_keys_for_user(
+                &self,
+                _: AppKey<'_>,
+                _: &str,
+                _: Option<i64>,
+            ) -> Result<Vec<String>, OxyError> {
+                Ok(Vec::new())
+            }
+            async fn purge_deleted_rows(&self) -> Result<(), OxyError> {
+                Ok(())
+            }
+            async fn delete_replay_rows_for_user(
+                &self,
+                _: AppKey<'_>,
+                _: &str,
+                _: Option<i64>,
+            ) -> Result<(), OxyError> {
+                Ok(())
+            }
+            async fn heatmap(&self, _: &HeatmapQuery) -> Result<HeatmapData, OxyError> {
+                Ok(HeatmapData::default())
+            }
+            async fn heatmap_screens(
+                &self,
+                _: &HeatmapQuery,
+            ) -> Result<Vec<HeatmapScreen>, OxyError> {
+                Ok(Vec::new())
+            }
+            async fn live_replays(
+                &self,
+                _: AppKey<'_>,
+                _: &str,
+            ) -> Result<Vec<LiveReplay>, OxyError> {
+                Ok(Vec::new())
+            }
+            async fn apps_with_recent_replays(
+                &self,
+                _: u32,
+            ) -> Result<Vec<(String, String, String)>, OxyError> {
+                Ok(Vec::new())
+            }
+            async fn insert_insight_note(&self, _: InsightNoteRecord) -> Result<(), OxyError> {
+                Ok(())
+            }
+            async fn get_insight_notes(
+                &self,
+                _: &InsightNoteQuery<'_>,
+            ) -> Result<Vec<InsightNote>, OxyError> {
+                Ok(Vec::new())
+            }
+            async fn delete_insight_notes_for_recordings(
+                &self,
+                _: AppKey<'_>,
+                recording_ids: &[String],
+            ) -> Result<(), OxyError> {
+                self.notes_dropped
+                    .lock()
+                    .unwrap()
+                    .push(recording_ids.to_vec());
+                Ok(())
+            }
+        }
+    }
+
+    /// A model run that read a recording before the delete stored its note
+    /// after the first pass cleared the notes. Nothing arrived late, so the
+    /// round finds no chunk; it still drops the notes about the recordings the
+    /// first pass deleted. (It used to return at "no keys" and leave them.)
+    #[tokio::test]
+    async fn a_round_with_no_late_chunk_still_drops_the_notes() {
+        let store = NothingLate::default();
+        assert_eq!(task().forget(&store).await, Ok(0));
+        assert_eq!(
+            *store.notes_dropped.lock().unwrap(),
+            vec![vec!["a0000000-0000-4000-8000-000000000001".to_string()]]
+        );
+        let mut old = task();
+        old.recording_ids.clear();
+        let quiet = NothingLate::default();
+        assert_eq!(old.forget(&quiet).await, Ok(0));
+        assert!(quiet.notes_dropped.lock().unwrap().is_empty());
     }
 }

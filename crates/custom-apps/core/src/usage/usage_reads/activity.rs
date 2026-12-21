@@ -1,15 +1,21 @@
 //! The Activity tab's reads: summary, visitors, event counts and the drill-down.
+//!
+//! None of them counts a platform service principal (the external monitor):
+//! Postgres leaves its rows out with [`not_service!`], Airhouse with the ids
+//! [`service_user_ids`] reads ([`facts_without`], [`without_services`]).
 
 use chrono::{DateTime, FixedOffset, Utc};
-use entity::{custom_app_event, custom_app_view_event};
+use entity::custom_app_event;
 use oxy_shared::ducklake_sql::sql_str;
+use sea_orm::sea_query::Expr;
 use sea_orm::{
     ColumnTrait, DatabaseBackend, DatabaseConnection, DbErr, EntityTrait, FromQueryResult,
-    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, Statement,
+    QueryFilter, QueryOrder, QuerySelect, Statement,
 };
 use uuid::Uuid;
 
-use super::{PRODUCTION, Reads, airhouse_workspace_of, at, facts, or_fall_back, query};
+use super::principals::{not_service, service_user_ids, without_services};
+use super::{PRODUCTION, Reads, airhouse_workspace_of, at, facts_without, or_fall_back, query};
 use crate::usage_airhouse::{SinkError, TABLE, micros};
 
 // ── The Activity tab ────────────────────────────────────────────────────────
@@ -33,7 +39,8 @@ pub async fn summary(
     let db = reads.db;
     let cutoff = micros(cutoff);
     if let Some(workspace_id) = airhouse_workspace_of(db, app_id).await? {
-        let result = airhouse_summary(reads, workspace_id, app_id, cutoff).await;
+        let services = service_user_ids(db).await?;
+        let result = airhouse_summary(reads, workspace_id, app_id, cutoff, &services).await;
         if let Some(found) = or_fall_back(workspace_id, "the activity summary", result) {
             return Ok(found);
         }
@@ -46,6 +53,7 @@ async fn airhouse_summary(
     workspace_id: Uuid,
     app_id: Uuid,
     cutoff: DateTime<Utc>,
+    services: &[Uuid],
 ) -> Result<Summary, SinkError> {
     // The counts only need the window, so only the window is deduplicated; the
     // last view is a maximum, which a duplicate row cannot change, over the
@@ -56,12 +64,13 @@ async fn airhouse_summary(
            count(DISTINCT user_id) FILTER (WHERE kind = 'view')::BIGINT AS unique_users, \
            count(*) FILTER (WHERE kind = 'event')::BIGINT AS events \
          FROM u",
-        facts = facts(&[app_id], Some(cutoff), None),
+        facts = facts_without(&[app_id], Some(cutoff), None, services),
     );
     let last = format!(
         "SELECT epoch_us(max(occurred_at)) AS last_viewed_us FROM {TABLE} \
-         WHERE app_id = {app} AND environment = '{PRODUCTION}' AND kind = 'view'",
+         WHERE app_id = {app} AND environment = '{PRODUCTION}' AND kind = 'view'{people}",
         app = sql_str(&app_id.to_string()),
+        people = without_services(services),
     );
     let counts = query(reads, workspace_id, &counts).await?;
     let last = query(reads, workspace_id, &last).await?;
@@ -81,50 +90,53 @@ async fn airhouse_summary(
     })
 }
 
+// $1 the app, $2 the cutoff. One round trip; the last view is a probe of
+// `(app_id, viewed_at DESC)`, never a scan of every view the app had.
+const SUMMARY_SQL: &str = concat!(
+    "SELECT \
+       (SELECT COUNT(*) FROM custom_app_view_event \
+         WHERE app_id = $1 AND environment = 'production' AND viewed_at >= $2 AND ",
+    not_service!("user_id"),
+    ")::bigint AS views, \
+       (SELECT COUNT(DISTINCT user_id) FROM custom_app_view_event \
+         WHERE app_id = $1 AND environment = 'production' AND viewed_at >= $2 AND ",
+    not_service!("user_id"),
+    ")::bigint AS unique_users, \
+       (SELECT COUNT(*) FROM custom_app_event \
+         WHERE app_id = $1 AND environment = 'production' AND occurred_at >= $2 AND ",
+    not_service!("user_id"),
+    ")::bigint AS events, \
+       (SELECT viewed_at FROM custom_app_view_event \
+         WHERE app_id = $1 AND environment = 'production' AND ",
+    not_service!("user_id"),
+    " ORDER BY viewed_at DESC LIMIT 1) AS last_viewed_at"
+);
+
 async fn postgres_summary(
     db: &DatabaseConnection,
     app_id: Uuid,
     cutoff: DateTime<Utc>,
 ) -> Result<Summary, DbErr> {
-    let cutoff = at(cutoff);
-    let views = custom_app_view_event::Entity::find()
-        .filter(custom_app_view_event::Column::AppId.eq(app_id))
-        .filter(custom_app_view_event::Column::Environment.eq(PRODUCTION))
-        .filter(custom_app_view_event::Column::ViewedAt.gte(cutoff))
-        .count(db)
-        .await? as i64;
     #[derive(FromQueryResult)]
-    struct Count {
-        n: i64,
+    struct Row {
+        views: i64,
+        unique_users: i64,
+        events: i64,
+        last_viewed_at: Option<DateTime<FixedOffset>>,
     }
-    let unique_users = Count::find_by_statement(Statement::from_sql_and_values(
+    let row = Row::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        "SELECT COUNT(DISTINCT user_id)::bigint AS n \
-         FROM custom_app_view_event \
-         WHERE app_id = $1 AND viewed_at >= $2 AND environment = 'production'",
-        [app_id.into(), cutoff.into()],
+        SUMMARY_SQL,
+        [app_id.into(), at(cutoff).into()],
     ))
     .one(db)
     .await?
-    .map_or(0, |r| r.n);
-    let events = custom_app_event::Entity::find()
-        .filter(custom_app_event::Column::AppId.eq(app_id))
-        .filter(custom_app_event::Column::Environment.eq(PRODUCTION))
-        .filter(custom_app_event::Column::OccurredAt.gte(cutoff))
-        .count(db)
-        .await? as i64;
-    let last_viewed_at = custom_app_view_event::Entity::find()
-        .filter(custom_app_view_event::Column::AppId.eq(app_id))
-        .filter(custom_app_view_event::Column::Environment.eq(PRODUCTION))
-        .order_by_desc(custom_app_view_event::Column::ViewedAt)
-        .one(db)
-        .await?
-        .map(|r| r.viewed_at);
+    .ok_or_else(|| DbErr::RecordNotFound("the summary returned no row".into()))?;
     Ok(Summary {
-        views,
-        unique_users,
-        events,
-        last_viewed_at,
+        views: row.views,
+        unique_users: row.unique_users,
+        events: row.events,
+        last_viewed_at: row.last_viewed_at,
     })
 }
 
@@ -152,7 +164,8 @@ pub async fn visitors(
     let db = reads.db;
     let cutoff = micros(cutoff);
     if let Some(workspace_id) = airhouse_workspace_of(db, app_id).await? {
-        let result = airhouse_visitors(reads, workspace_id, app_id, cutoff, limit).await;
+        let facts = people_facts(db, app_id, cutoff).await?;
+        let result = airhouse_visitors(reads, workspace_id, &facts, limit).await;
         if let Some(found) = or_fall_back(workspace_id, "the visitors", result) {
             return Ok(found);
         }
@@ -160,11 +173,22 @@ pub async fn visitors(
     postgres_visitors(db, app_id, cutoff, limit).await
 }
 
+/// The production facts of `app_id` since `cutoff` that an Airhouse read about
+/// people counts: without the platform's service principals' rows.
+async fn people_facts(
+    db: &DatabaseConnection,
+    app_id: Uuid,
+    cutoff: DateTime<Utc>,
+) -> Result<String, DbErr> {
+    let services = service_user_ids(db).await?;
+    Ok(facts_without(&[app_id], Some(cutoff), None, &services))
+}
+
+/// Visitors over `facts`, a [`people_facts`] relation.
 async fn airhouse_visitors(
     reads: Reads<'_>,
     workspace_id: Uuid,
-    app_id: Uuid,
-    cutoff: DateTime<Utc>,
+    facts: &str,
     limit: i64,
 ) -> Result<Vec<Visitor>, SinkError> {
     // Roles are per-view snapshots; a roll-up picks the latest *recorded* one,
@@ -178,7 +202,6 @@ async fn airhouse_visitors(
            arg_max(org_role, occurred_at) FILTER (WHERE org_role IS NOT NULL) AS org_role \
          FROM u WHERE kind = 'view' \
          GROUP BY user_id ORDER BY last_seen_us DESC, user_id LIMIT {limit}",
-        facts = facts(&[app_id], Some(cutoff), None),
         limit = limit.max(0),
     );
     let rows = query(reads, workspace_id, &sql).await?;
@@ -198,34 +221,41 @@ async fn airhouse_visitors(
         .collect()
 }
 
+// $1 the app, $2 the cutoff, $3 the limit.
+//
+// Deliberately NOT a join to `app_members` / `org_members`: that would show
+// today's role against last month's activity and silently rewrite the log.
+// A role is the latest **recorded** one (`FILTER (WHERE … IS NOT NULL)`),
+// because NULL means "not recorded", not "no role".
+const VISITORS_SQL: &str = concat!(
+    "SELECT \
+       user_id, \
+       MAX(user_email) AS user_email, \
+       COUNT(DISTINCT session_id)::bigint AS sessions, \
+       COUNT(*)::bigint AS views, \
+       MIN(viewed_at) AS first_seen_at, \
+       MAX(viewed_at) AS last_seen_at, \
+       (array_agg(app_role ORDER BY viewed_at DESC) \
+          FILTER (WHERE app_role IS NOT NULL))[1] AS app_role, \
+       (array_agg(org_role ORDER BY viewed_at DESC) \
+          FILTER (WHERE org_role IS NOT NULL))[1] AS org_role \
+     FROM custom_app_view_event \
+     WHERE app_id = $1 AND viewed_at >= $2 AND environment = 'production' AND ",
+    not_service!("user_id"),
+    " GROUP BY user_id \
+     ORDER BY last_seen_at DESC, user_id \
+     LIMIT $3"
+);
+
 async fn postgres_visitors(
     db: &DatabaseConnection,
     app_id: Uuid,
     cutoff: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<Visitor>, DbErr> {
-    // Deliberately NOT a join to `app_members` / `org_members`: that would show
-    // today's role against last month's activity and silently rewrite the log.
-    // A role is the latest **recorded** one (`FILTER (WHERE … IS NOT NULL)`),
-    // because NULL means "not recorded", not "no role".
     Visitor::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        r#"SELECT
-             user_id,
-             MAX(user_email) AS user_email,
-             COUNT(DISTINCT session_id)::bigint AS sessions,
-             COUNT(*)::bigint AS views,
-             MIN(viewed_at) AS first_seen_at,
-             MAX(viewed_at) AS last_seen_at,
-             (array_agg(app_role ORDER BY viewed_at DESC)
-                FILTER (WHERE app_role IS NOT NULL))[1] AS app_role,
-             (array_agg(org_role ORDER BY viewed_at DESC)
-                FILTER (WHERE org_role IS NOT NULL))[1] AS org_role
-           FROM custom_app_view_event
-           WHERE app_id = $1 AND viewed_at >= $2 AND environment = 'production'
-           GROUP BY user_id
-           ORDER BY last_seen_at DESC, user_id
-           LIMIT $3"#,
+        VISITORS_SQL,
         [app_id.into(), at(cutoff).into(), limit.into()],
     ))
     .all(db)
@@ -250,33 +280,40 @@ pub async fn event_groups(
     let db = reads.db;
     let cutoff = micros(cutoff);
     if let Some(workspace_id) = airhouse_workspace_of(db, app_id).await? {
-        let result = airhouse_event_groups(reads, workspace_id, app_id, cutoff, limit).await;
+        let facts = people_facts(db, app_id, cutoff).await?;
+        let result = airhouse_event_groups(reads, workspace_id, &facts, limit).await;
         if let Some(found) = or_fall_back(workspace_id, "the event counts", result) {
             return Ok(found);
         }
     }
     EventGroup::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        r#"SELECT
-             event_name,
-             COUNT(*)::bigint AS count,
-             MAX(occurred_at) AS last_fired_at
-           FROM custom_app_event
-           WHERE app_id = $1 AND occurred_at >= $2 AND environment = 'production'
-           GROUP BY event_name
-           ORDER BY count DESC, event_name
-           LIMIT $3"#,
+        EVENT_GROUPS_SQL,
         [app_id.into(), at(cutoff).into(), limit.into()],
     ))
     .all(db)
     .await
 }
 
+// $1 the app, $2 the cutoff, $3 the limit.
+const EVENT_GROUPS_SQL: &str = concat!(
+    "SELECT \
+       event_name, \
+       COUNT(*)::bigint AS count, \
+       MAX(occurred_at) AS last_fired_at \
+     FROM custom_app_event \
+     WHERE app_id = $1 AND occurred_at >= $2 AND environment = 'production' AND ",
+    not_service!("user_id"),
+    " GROUP BY event_name \
+     ORDER BY count DESC, event_name \
+     LIMIT $3"
+);
+
+/// Event counts over `facts`, a [`people_facts`] relation.
 async fn airhouse_event_groups(
     reads: Reads<'_>,
     workspace_id: Uuid,
-    app_id: Uuid,
-    cutoff: DateTime<Utc>,
+    facts: &str,
     limit: i64,
 ) -> Result<Vec<EventGroup>, SinkError> {
     let sql = format!(
@@ -284,7 +321,6 @@ async fn airhouse_event_groups(
            epoch_us(max(occurred_at)) AS last_fired_us \
          FROM u WHERE kind = 'event' \
          GROUP BY event_name ORDER BY count DESC, event_name LIMIT {limit}",
-        facts = facts(&[app_id], Some(cutoff), None),
         limit = limit.max(0),
     );
     let rows = query(reads, workspace_id, &sql).await?;
@@ -320,9 +356,9 @@ pub async fn event_occurrences(
     let db = reads.db;
     let cutoff = micros(cutoff);
     if let Some(workspace_id) = airhouse_workspace_of(db, app_id).await? {
+        let facts = people_facts(db, app_id, cutoff).await?;
         let result =
-            airhouse_event_occurrences(reads, workspace_id, app_id, event_name, cutoff, limit)
-                .await;
+            airhouse_event_occurrences(reads, workspace_id, &facts, event_name, limit).await;
         if let Some(found) = or_fall_back(workspace_id, "the event occurrences", result) {
             return Ok(found);
         }
@@ -332,6 +368,7 @@ pub async fn event_occurrences(
         .filter(custom_app_event::Column::Environment.eq(PRODUCTION))
         .filter(custom_app_event::Column::EventName.eq(event_name))
         .filter(custom_app_event::Column::OccurredAt.gte(at(cutoff)))
+        .filter(Expr::cust(not_service!("user_id")))
         .order_by_desc(custom_app_event::Column::OccurredAt)
         .order_by_asc(custom_app_event::Column::Id)
         .limit(limit.max(0) as u64)
@@ -348,12 +385,12 @@ pub async fn event_occurrences(
         .collect())
 }
 
+/// The occurrences of `event_name` in `facts`, a [`people_facts`] relation.
 async fn airhouse_event_occurrences(
     reads: Reads<'_>,
     workspace_id: Uuid,
-    app_id: Uuid,
+    facts: &str,
     event_name: &str,
-    cutoff: DateTime<Utc>,
     limit: i64,
 ) -> Result<Vec<EventOccurrence>, SinkError> {
     let sql = format!(
@@ -361,7 +398,6 @@ async fn airhouse_event_occurrences(
            epoch_us(occurred_at) AS occurred_us \
          FROM u WHERE kind = 'event' AND event_name = {name} \
          ORDER BY occurred_at DESC, event_id LIMIT {limit}",
-        facts = facts(&[app_id], Some(cutoff), None),
         name = sql_str(event_name),
         limit = limit.max(0),
     );

@@ -37,8 +37,12 @@
 //!   store, so a row exactly on an edge is on the same side of it in both.
 //! * **Staging and sandboxes are never usage**: every query keeps
 //!   `environment = 'production'`.
+//! * **Nor is a platform service principal** (the external monitor): the
+//!   Activity tab, the apps list's last views, the platform facts' viewers and
+//!   the weekly report leave its rows out, in both stores ([`principals`]).
 
 mod activity;
+mod principals;
 mod report;
 mod sink_reports;
 mod views;
@@ -216,10 +220,24 @@ pub(super) async fn query(
 
 /// A relation of the production facts of `apps` — one row per event id, either
 /// kind — occurring at or after `since` and before `until` (each optional).
+/// Every principal's rows, a service's included: for a read about pages rather
+/// than people (the release vitals). A read about people takes
+/// [`facts_without`].
 pub(super) fn facts(
     apps: &[Uuid],
     since: Option<DateTime<Utc>>,
     until: Option<DateTime<Utc>>,
+) -> String {
+    facts_without(apps, since, until, &[])
+}
+
+/// [`facts`] without the rows of `services`, the platform's service principals
+/// ([`principals::service_user_ids`]): nobody using the app.
+pub(super) fn facts_without(
+    apps: &[Uuid],
+    since: Option<DateTime<Utc>>,
+    until: Option<DateTime<Utc>>,
+    services: &[Uuid],
 ) -> String {
     let list = apps
         .iter()
@@ -232,9 +250,10 @@ pub(super) fn facts(
     let until = until
         .map(|t| format!(" AND occurred_at < {}", ts_literal(t)))
         .unwrap_or_default();
+    let people = principals::without_services(services);
     format!(
         "SELECT * FROM {TABLE} WHERE app_id IN ({list}) AND environment = '{PRODUCTION}'\
-         {since}{until} \
+         {since}{until}{people} \
          QUALIFY row_number() OVER (PARTITION BY event_id ORDER BY recorded_at DESC) = 1"
     )
 }

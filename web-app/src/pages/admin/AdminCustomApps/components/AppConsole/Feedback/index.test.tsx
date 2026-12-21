@@ -30,13 +30,18 @@ const answer = (
   };
 };
 
-const renderPage = () =>
+/** The page with the console's environment strip on `environment` (`?env=`). */
+const renderPage = (environment = "staging") =>
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <MemoryRouter initialEntries={["/admin/apps/acme/ops/feedback?env=staging"]}>
-        <FeedbackPage app={app} />
+      <MemoryRouter
+        initialEntries={[
+          `/admin/apps/acme/ops/feedback${environment === "production" ? "" : `?env=${environment}`}`
+        ]}
+      >
+        <FeedbackPage app={app} environment={environment} />
       </MemoryRouter>
     </QueryClientProvider>
   );
@@ -59,7 +64,7 @@ describe("Feedback page", () => {
     );
   });
 
-  it("sums each survey's questions by type, and links a typed answer to its session", async () => {
+  it("sums each survey's questions by type, and links a typed answer to its production session", async () => {
     vi.mocked(CustomAppsService.activityEventOccurrences).mockResolvedValue([
       answer("checklist-ease", { nps: 10, why: "slow photos" }, { recordingId: "r-5" }),
       answer("checklist-ease", { nps: 3 }),
@@ -71,8 +76,32 @@ describe("Feedback page", () => {
     expect(screen.getByTestId("admin-app-feedback-question-nps-score").textContent).toBe("0");
     const text = screen.getByTestId("admin-app-feedback-text");
     expect(within(text).getByText("slow photos")).toBeInTheDocument();
+    // Answers are production's whatever the strip says, so their sessions open there:
+    // under Staging, a production recording id answered "This recording is not here".
     expect(within(text).getByTestId("admin-app-feedback-session").getAttribute("href")).toBe(
-      "/admin/apps/acme/ops/sessions?env=staging&recording=r-5"
+      "/admin/apps/acme/ops/sessions?recording=r-5"
+    );
+  });
+
+  it("says its answers are production's when another environment is picked", async () => {
+    vi.mocked(CustomAppsService.activityEventOccurrences).mockResolvedValue([
+      answer("checklist-ease", { nps: 9 })
+    ]);
+    renderPage("staging");
+    await screen.findByTestId("admin-app-feedback-checklist-ease-counts");
+    expect(screen.getByTestId("admin-app-feedback-production-only").textContent).toContain(
+      "kept for production only"
+    );
+    expect(screen.getByTestId("apps-console-panel-survey-checklist-ease-scope").textContent).toBe(
+      "Production"
+    );
+    // Positive control: on production itself there is nothing to warn about.
+    cleanup();
+    renderPage("production");
+    await screen.findByTestId("admin-app-feedback-checklist-ease-counts");
+    expect(screen.queryByTestId("admin-app-feedback-production-only")).toBeNull();
+    expect(screen.getByTestId("apps-console-panel-survey-checklist-ease-scope").textContent).toBe(
+      "Production"
     );
   });
 

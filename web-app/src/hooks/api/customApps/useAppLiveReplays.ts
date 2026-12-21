@@ -7,6 +7,8 @@ import { sessionInsightsKeys } from "./sessionInsightsKeys";
 export const LIVE_VIEWERS_POLL_MS = 10_000;
 /** How often a live view asks for the chunks that arrived since its last read. */
 export const LIVE_FEED_POLL_MS = 5_000;
+/** How often it asks once the person has gone quiet: they may come back to the same tab. */
+export const LIVE_FEED_QUIET_POLL_MS = 30_000;
 
 /**
  * Who is in the app now: recordings whose last chunk arrived in the last minute. Polled
@@ -24,7 +26,8 @@ export const useLiveViewers = (orgSlug: string, appSlug: string, environment: st
 
 /**
  * One recording as it is being made: all of it on the first read, then every few
- * seconds only the chunks after the last one read (`?since_seq=`).
+ * seconds only the chunks after the last one read (`?since_seq=`); every thirty once
+ * the view calls the person `quiet`, never stopping while it is open.
  *
  * Each result is a **batch to append**, not a state to replace, so the cursor moves
  * inside the read itself, the moment the server answers: a second read can never ask
@@ -37,7 +40,7 @@ export const useLiveReplayFeed = (
   appSlug: string,
   recordingId: string,
   environment: string,
-  { watch, enabled }: { watch: number; enabled: boolean }
+  { watch, quiet }: { watch: number; quiet: boolean }
 ) => {
   const cursor = useRef<number | null>(null);
   return useQuery({
@@ -50,8 +53,8 @@ export const useLiveReplayFeed = (
       if (batch.lastSeq != null) cursor.current = batch.lastSeq;
       return batch;
     },
-    enabled: enabled && !!orgSlug && !!appSlug && !!recordingId,
-    refetchInterval: enabled ? LIVE_FEED_POLL_MS : false,
+    enabled: !!orgSlug && !!appSlug && !!recordingId,
+    refetchInterval: quiet ? LIVE_FEED_QUIET_POLL_MS : LIVE_FEED_POLL_MS,
     refetchOnWindowFocus: false,
     // Every batch is new data, even an empty one: the reader counts the quiet ones.
     structuralSharing: false,

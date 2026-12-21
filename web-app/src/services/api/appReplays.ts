@@ -19,12 +19,23 @@ export interface ReplaySummary {
   userId: string;
   /** Empty for a viewer with no mailbox (a frontline PIN worker). */
   userEmail: string;
+  /**
+   * The viewer's name on their account, which tells PIN workers apart. Empty when they
+   * have none; absent from a server that does not send it.
+   */
+  userName?: string;
   environment: string;
   buildId: string;
   /** ISO 8601, UTC. */
   startedAt: string;
   endedAt: string;
+  /** First event to last, time in a hidden tab included. */
   durationMs: number;
+  /**
+   * The time the app was on screen: `durationMs` less the time the page sat in a hidden
+   * tab. Absent from a server that does not measure it.
+   */
+  activeMs?: number;
   chunks: number;
   bytes: number;
   events: number;
@@ -74,6 +85,9 @@ export interface LiveViewer {
   recordingId: string;
   userId: string;
   userEmail: string;
+  /** Their account name, so a frontline worker with no email can be told apart; empty
+   *  when the account has none. Absent from a server older than it. */
+  userName?: string;
   startedAt: string;
   lastSeenAt: string;
   /** The screen they are on, base path stripped. */
@@ -109,12 +123,18 @@ export interface ReplayListQuery {
   limit: number;
   environment: string;
   filters?: ReplayFilters;
+  /**
+   * Only sessions with a rage click, an error, a failed request or a dead click. The
+   * server narrows before it caps the list, so an older one is not lost behind the
+   * newest `limit`.
+   */
+  problems?: boolean;
 }
 
 /** One value a list can be narrowed to, with how many recordings have it. */
 export interface ReplayFacet {
   value: string;
-  /** A person's email for a user id; otherwise the value. */
+  /** A person's email for a user id, else their name, else empty; otherwise the value. */
   label: string;
   sessions: number;
 }
@@ -125,6 +145,17 @@ export interface ReplayFacets {
   devices: ReplayFacet[];
   versions: ReplayFacet[];
   tags: ReplayFacet[];
+}
+
+/**
+ * What a privacy delete did. `pending` when the recordings are gone but their index is
+ * still being cleared, which finishes in the background; `note` says so in the server's
+ * words.
+ */
+export interface ReplayDeletion {
+  deletedChunks: number;
+  pending?: boolean;
+  note?: string;
 }
 
 /** The list's filters as the route's query parameters, the empty ones left out. */
@@ -165,7 +196,8 @@ export const AppReplaysService = {
         hours: query.hours,
         limit: query.limit,
         ...environmentParams(query.environment),
-        ...filterParams(query.filters)
+        ...filterParams(query.filters),
+        ...(query.problems ? { problems: 1 } : {})
       }
     });
     return response.data;
@@ -206,16 +238,15 @@ export const AppReplaysService = {
     return response.data.live;
   },
 
-  /** Every recording of one viewer in this app, in every environment: a privacy request. */
-  async deleteForUser(
-    orgSlug: string,
-    appSlug: string,
-    userId: string
-  ): Promise<{ deletedChunks: number }> {
-    const response = await apiClient.delete<{ deletedChunks: number }>(
-      replaysPath(orgSlug, appSlug),
-      { params: { user_id: userId } }
-    );
+  /**
+   * Every recording of one viewer in this app, in every environment: a privacy request.
+   * 200 when all is done; 202 (`pending`) when the recordings are gone and their index
+   * is still being cleared.
+   */
+  async deleteForUser(orgSlug: string, appSlug: string, userId: string): Promise<ReplayDeletion> {
+    const response = await apiClient.delete<ReplayDeletion>(replaysPath(orgSlug, appSlug), {
+      params: { user_id: userId }
+    });
     return response.data;
   }
 };

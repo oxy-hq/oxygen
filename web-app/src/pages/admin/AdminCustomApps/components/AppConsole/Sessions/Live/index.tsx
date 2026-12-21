@@ -39,7 +39,7 @@ export const LiveTab = ({
         id='live'
         title='In the app now'
         scope={scope}
-        info={`Everyone whose browser sent part of their session in the last minute, re-read every 10 seconds. What you see is about ${LIVE_BEHIND_SECONDS} seconds behind.`}
+        info={`Everyone whose browser sent part of their session in the last minute with the app on screen (a tab in the background is left out), re-read every 10 seconds. What you see is about ${LIVE_BEHIND_SECONDS} seconds behind.`}
       >
         {isReplayStoreMissing(viewers.error) ? (
           <div className='-m-3'>

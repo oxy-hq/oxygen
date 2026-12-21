@@ -317,3 +317,50 @@ fn presenting_an_api_token_is_read_off_the_prefix_in_either_header() {
         assert!(!presents_api_token(&h), "{what}");
     }
 }
+
+/// The external monitor's token, as `service_tests` installs it: the same set,
+/// so the process-wide install agrees whichever test runs first.
+const MONITOR_TOKEN: &str = "oxysvc_TestTokenForUnitTestsOnly0123456789abcdefABCDEFGHIJ";
+
+fn install_the_monitor() {
+    use sha2::Digest;
+    let sha256 = hex::encode(sha2::Sha256::digest(MONITOR_TOKEN.as_bytes()));
+    let monitor = service::ServiceToken::new("ferret", "global_admin", &sha256).unwrap();
+    service::install(vec![monitor]).unwrap();
+}
+
+#[test]
+fn a_configured_service_token_presents_a_service_principal_in_either_header() {
+    install_the_monitor();
+    let bearer = format!("Bearer {MONITOR_TOKEN}");
+    for h in [
+        headers(&[("x-api-key", MONITOR_TOKEN)]),
+        headers(&[("authorization", &bearer)]),
+    ] {
+        assert!(presents_service_principal(&h));
+        assert!(!presents_app_checker(&h), "the monitor is not the checker");
+        assert!(
+            !presents_api_token(&h),
+            "a service token is not an API token"
+        );
+    }
+
+    // Not one: nothing, a person's token or session, and an `oxysvc_` value no
+    // configured service has, which authenticates as nobody (401).
+    let mut unknown = MONITOR_TOKEN.to_string();
+    unknown.pop();
+    unknown.push('X');
+    let pat = format!("Bearer {}", generate_personal().plaintext);
+    let session = format!("oxy_session={}", session_jwt(uuid::Uuid::new_v4()));
+    for (what, h) in [
+        ("anonymous", headers(&[])),
+        ("a personal token", headers(&[("authorization", &pat)])),
+        ("a session cookie", headers(&[("cookie", &session)])),
+        (
+            "an unknown service token",
+            headers(&[("x-api-key", &unknown)]),
+        ),
+    ] {
+        assert!(!presents_service_principal(&h), "{what}");
+    }
+}

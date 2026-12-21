@@ -1,5 +1,9 @@
 //! The weekly report's reads: page views, error sessions and per-person views
 //! over two weeks, and which apps were opened before.
+//!
+//! The report is about customers using their apps, so no read here counts a
+//! platform service principal (the external monitor): its views, its errors and
+//! its opens are left out, in both stores.
 
 use std::collections::HashSet;
 
@@ -8,7 +12,8 @@ use oxy_shared::ducklake_sql::sql_str;
 use sea_orm::{DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement, Value};
 use uuid::Uuid;
 
-use super::{PRODUCTION, Reads, Split, at, facts, or_fall_back, query, split};
+use super::principals::{not_service, service_user_ids, without_services};
+use super::{PRODUCTION, Reads, Split, at, facts_without, or_fall_back, query, split};
 use crate::usage_airhouse::{SinkError, TABLE, micros, ts_literal};
 
 // ── The weekly report ───────────────────────────────────────────────────────
@@ -103,11 +108,12 @@ pub async fn report_usage(
         airhouse,
         mut postgres,
     } = split(db, apps).await?;
+    let services = &service_user_ids(db).await?;
     let mut out = ReportUsage::default();
     let answers = futures::future::join_all(airhouse.iter().map(|(workspace_id, app_ids)| async {
         (
             *workspace_id,
-            airhouse_report(reads, *workspace_id, app_ids, window).await,
+            airhouse_report(reads, *workspace_id, app_ids, window, services).await,
         )
     }))
     .await;
@@ -143,11 +149,12 @@ pub async fn apps_seen_before(
         airhouse,
         mut postgres,
     } = split(db, candidates).await?;
+    let services = &service_user_ids(db).await?;
     let mut seen = HashSet::new();
     let answers = futures::future::join_all(airhouse.iter().map(|(workspace_id, app_ids)| async {
         (
             *workspace_id,
-            airhouse_seen_before(reads, *workspace_id, app_ids, before).await,
+            airhouse_seen_before(reads, *workspace_id, app_ids, before, services).await,
         )
     }))
     .await;
@@ -164,10 +171,7 @@ pub async fn apps_seen_before(
         }
         let found = Row::find_by_statement(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
-            "SELECT t.app_id FROM unnest($1::uuid[]) AS t(app_id) \
-             WHERE EXISTS (SELECT 1 FROM custom_app_view_event v \
-                           WHERE v.app_id = t.app_id AND v.environment = 'production' \
-                             AND v.viewed_at < $2)",
+            SEEN_BEFORE_SQL,
             [postgres.into(), at(before).into()],
         ))
         .all(db)
@@ -177,11 +181,22 @@ pub async fn apps_seen_before(
     Ok(seen)
 }
 
+// $1 the apps, $2 the instant.
+const SEEN_BEFORE_SQL: &str = concat!(
+    "SELECT t.app_id FROM unnest($1::uuid[]) AS t(app_id) \
+     WHERE EXISTS (SELECT 1 FROM custom_app_view_event v \
+                   WHERE v.app_id = t.app_id AND v.environment = 'production' \
+                     AND v.viewed_at < $2 AND ",
+    not_service!("v.user_id"),
+    ")"
+);
+
 async fn airhouse_seen_before(
     reads: Reads<'_>,
     workspace_id: Uuid,
     apps: &[Uuid],
     before: DateTime<Utc>,
+    services: &[Uuid],
 ) -> Result<Vec<Uuid>, SinkError> {
     // Existence needs no per-id dedupe: a duplicate row is still a row.
     let list = apps
@@ -192,8 +207,9 @@ async fn airhouse_seen_before(
     let sql = format!(
         "SELECT DISTINCT app_id FROM {TABLE} \
          WHERE kind = 'view' AND environment = '{PRODUCTION}' AND app_id IN ({list}) \
-           AND occurred_at < {before}",
+           AND occurred_at < {before}{people}",
         before = ts_literal(before),
+        people = without_services(services),
     );
     let rows = query(reads, workspace_id, &sql).await?;
     rows.iter().map(|row| row.uuid("app_id")).collect()
@@ -204,9 +220,10 @@ async fn airhouse_report(
     workspace_id: Uuid,
     apps: &[Uuid],
     w: ReportWindow,
+    services: &[Uuid],
 ) -> Result<ReportUsage, SinkError> {
     let start = ts_literal(w.start);
-    let facts = facts(apps, Some(w.previous_start), Some(w.end));
+    let facts = facts_without(apps, Some(w.previous_start), Some(w.end), services);
     Ok(ReportUsage {
         views: airhouse_views(reads, workspace_id, &facts, &start).await?,
         errors: airhouse_errors(reads, workspace_id, &facts, &start).await?,
@@ -301,36 +318,42 @@ async fn airhouse_people(
 }
 
 // $1 start of the week before, $2 start of the week, $3 its end, $4 the apps.
-const VIEWS_SQL: &str = "\
-SELECT app_id, \
+const VIEWS_SQL: &str = concat!(
+    "SELECT app_id, \
        COUNT(*) FILTER (WHERE viewed_at >= $2)::bigint AS views, \
        COUNT(DISTINCT user_id) FILTER (WHERE viewed_at >= $2)::bigint AS people, \
        COUNT(DISTINCT session_id) FILTER (WHERE viewed_at >= $2)::bigint AS sessions, \
        COUNT(*) FILTER (WHERE viewed_at < $2)::bigint AS prev_views, \
        COUNT(DISTINCT user_id) FILTER (WHERE viewed_at < $2)::bigint AS prev_people, \
        COUNT(DISTINCT session_id) FILTER (WHERE viewed_at < $2)::bigint AS prev_sessions \
-FROM custom_app_view_event \
-WHERE app_id = ANY($4) AND environment = 'production' \
-  AND viewed_at >= $1 AND viewed_at < $3 \
-GROUP BY app_id";
+     FROM custom_app_view_event \
+     WHERE app_id = ANY($4) AND environment = 'production' \
+       AND viewed_at >= $1 AND viewed_at < $3 AND ",
+    not_service!("user_id"),
+    " GROUP BY app_id"
+);
 
-const PEOPLE_SQL: &str = "\
-SELECT app_id, user_id, \
+const PEOPLE_SQL: &str = concat!(
+    "SELECT app_id, user_id, \
        COUNT(*) FILTER (WHERE viewed_at >= $2)::bigint AS views, \
        COUNT(*) FILTER (WHERE viewed_at < $2)::bigint AS prev_views \
-FROM custom_app_view_event \
-WHERE app_id = ANY($4) AND environment = 'production' \
-  AND viewed_at >= $1 AND viewed_at < $3 \
-GROUP BY app_id, user_id";
+     FROM custom_app_view_event \
+     WHERE app_id = ANY($4) AND environment = 'production' \
+       AND viewed_at >= $1 AND viewed_at < $3 AND ",
+    not_service!("user_id"),
+    " GROUP BY app_id, user_id"
+);
 
-const ERRORS_SQL: &str = "\
-SELECT app_id, \
+const ERRORS_SQL: &str = concat!(
+    "SELECT app_id, \
        COUNT(DISTINCT session_id) FILTER (WHERE occurred_at >= $2)::bigint AS errored, \
        COUNT(DISTINCT session_id) FILTER (WHERE occurred_at < $2)::bigint AS prev_errored \
-FROM custom_app_event \
-WHERE app_id = ANY($4) AND environment = 'production' AND event_name = 'oxy-error' \
-  AND occurred_at >= $1 AND occurred_at < $3 \
-GROUP BY app_id";
+     FROM custom_app_event \
+     WHERE app_id = ANY($4) AND environment = 'production' AND event_name = 'oxy-error' \
+       AND occurred_at >= $1 AND occurred_at < $3 AND ",
+    not_service!("user_id"),
+    " GROUP BY app_id"
+);
 
 async fn postgres_report(
     db: &DatabaseConnection,

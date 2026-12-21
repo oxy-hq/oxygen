@@ -9,12 +9,20 @@
 //! ## Wire format
 //!
 //! ```json
-//! { "v": 1, "rid": "<uuid>", "seq": 0, "b": "<build id>", "events": [ … rrweb events … ] }
+//! { "v": 1, "rid": "<uuid>", "seq": 0, "b": "<build id>", "r": 2, "events": [ … rrweb events … ] }
 //! ```
 //!
 //! optionally gzipped (`Content-Encoding: gzip`). `rid` names one page load;
-//! `seq` orders its chunks. A gzipped body is stored exactly as received, so the
+//! `seq` orders its chunks. `r` is the recorder's revision (absent is 1): from
+//! [`JUDGING_REVISION`](super::summary::JUDGING_REVISION) on, the recorder
+//! judges rage and names its own clicks ([`super::summary`]). A gzipped body is stored exactly as received, so the
 //! server pays for one inflate (to validate and count) and no deflate.
+//!
+//! A body that fails to parse only for a lone UTF-16 surrogate escape (a string
+//! an older recorder cut in the middle of a character) is repaired once, each
+//! lone half replaced by U+FFFD, and the repaired JSON is what is stored: a 400
+//! would stop that recorder for good, and lose the whole recording when the
+//! string was in its first chunk.
 //!
 //! ## Order of the write
 //!
@@ -72,6 +80,9 @@ pub struct ReplayOrigin {
     /// since a long-open tab may be on an older build.
     pub build_id: String,
     pub base_path: String,
+    /// The app's slug: on an org subdomain the page is served under
+    /// `/a/<slug>/`, which a screen is stripped of too ([`Screens::with_app_slug`]).
+    pub app_slug: String,
     /// The serving build's `insights.screenParams`: the query parameters that
     /// are part of a screen ([`super::screens`]).
     pub screen_params: Vec<String>,
@@ -85,8 +96,15 @@ struct Chunk {
     seq: u32,
     #[serde(default)]
     b: Option<String>,
+    /// The recorder's revision; absent is 1.
+    #[serde(default = "first_revision")]
+    r: u32,
     #[serde(default)]
     events: Vec<Value>,
+}
+
+fn first_revision() -> u32 {
+    1
 }
 
 /// A chunk that passed every check, with the bytes to store.
@@ -95,6 +113,8 @@ pub(super) struct Admitted {
     pub rid: Uuid,
     pub seq: u32,
     pub build: Option<String>,
+    /// The recorder's revision (`r`), 1 when absent.
+    pub revision: u32,
     pub events: Vec<Value>,
     /// What goes to storage: the body as received when it came gzipped,
     /// otherwise the JSON gzipped here.
@@ -116,7 +136,7 @@ pub(super) fn admit(headers: &HeaderMap, body: &[u8]) -> Result<Admitted, Status
     } else {
         body.to_vec()
     };
-    let chunk: Chunk = serde_json::from_slice(&json).map_err(|_| StatusCode::BAD_REQUEST)?;
+    let (chunk, repaired) = parse_chunk(&json)?;
     if chunk.v != WIRE_VERSION || chunk.seq > MAX_SEQ {
         return Err(StatusCode::BAD_REQUEST);
     }
@@ -126,18 +146,99 @@ pub(super) fn admit(headers: &HeaderMap, body: &[u8]) -> Result<Admitted, Status
     if !chunk.events.iter().all(is_event) {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let stored = if gzipped {
-        body.to_vec()
-    } else {
-        deflate(&json)?
+    let stored = match repaired {
+        Some(fixed) => deflate(&fixed)?,
+        None if gzipped => body.to_vec(),
+        None => deflate(&json)?,
     };
     Ok(Admitted {
         rid: chunk.rid,
         seq: chunk.seq,
         build: chunk.b.filter(|b| is_build_id(b)),
+        revision: chunk.r,
         events: chunk.events,
         stored,
     })
+}
+
+/// Parse one chunk. One that fails only for a lone surrogate is repaired once
+/// ([`repair_lone_surrogates`]) and parsed again; the repaired JSON comes back
+/// with it, to be stored in place of what was sent.
+fn parse_chunk(json: &[u8]) -> Result<(Chunk, Option<Vec<u8>>), StatusCode> {
+    if let Ok(chunk) = serde_json::from_slice::<Chunk>(json) {
+        return Ok((chunk, None));
+    }
+    let fixed = repair_lone_surrogates(json).ok_or(StatusCode::BAD_REQUEST)?;
+    let chunk = serde_json::from_slice(&fixed).map_err(|_| StatusCode::BAD_REQUEST)?;
+    Ok((chunk, Some(fixed)))
+}
+
+/// `json` with every lone UTF-16 surrogate escape (a `\uD800`-`\uDFFF` that is
+/// not one half of a high-low pair) replaced by `\uFFFD`, or `None` when it
+/// held none. Escape-aware: an escaped backslash followed by `uD800` is text,
+/// and is left as it is.
+fn repair_lone_surrogates(json: &[u8]) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(json.len());
+    let (mut i, mut changed) = (0, false);
+    while i < json.len() {
+        if json[i] != b'\\' {
+            out.push(json[i]);
+            i += 1;
+            continue;
+        }
+        let escape = escape_at(json, i);
+        match escape {
+            Escape::Keep(len) => out.extend_from_slice(&json[i..i + len]),
+            Escape::Lone => {
+                out.extend_from_slice(b"\\uFFFD");
+                changed = true;
+            }
+        }
+        i += escape.len();
+    }
+    changed.then_some(out)
+}
+
+/// The escape a backslash at `json[i]` starts.
+enum Escape {
+    /// Kept as written, this many bytes long.
+    Keep(usize),
+    /// A lone surrogate half (`\uXXXX`, six bytes).
+    Lone,
+}
+
+impl Escape {
+    fn len(&self) -> usize {
+        match self {
+            Escape::Keep(len) => *len,
+            Escape::Lone => 6,
+        }
+    }
+}
+
+fn escape_at(json: &[u8], i: usize) -> Escape {
+    const HIGH: std::ops::RangeInclusive<u16> = 0xD800..=0xDBFF;
+    const LOW: std::ops::RangeInclusive<u16> = 0xDC00..=0xDFFF;
+    match unit_at(json, i) {
+        Some(high) if HIGH.contains(&high) => match unit_at(json, i + 6) {
+            Some(low) if LOW.contains(&low) => Escape::Keep(12),
+            _ => Escape::Lone,
+        },
+        Some(low) if LOW.contains(&low) => Escape::Lone,
+        Some(_) => Escape::Keep(6),
+        // `\\`, `\"`, `\n`…: the backslash and the character it escapes.
+        None => Escape::Keep(2.min(json.len() - i)),
+    }
+}
+
+/// The UTF-16 unit a `\uXXXX` escape at `json[i..]` spells, if one is there.
+fn unit_at(json: &[u8], i: usize) -> Option<u16> {
+    let escape = json.get(i..i + 6)?;
+    let hex = &escape[2..];
+    if escape[..2] != *b"\\u" || !hex.iter().all(u8::is_ascii_hexdigit) {
+        return None;
+    }
+    u16::from_str_radix(std::str::from_utf8(hex).ok()?, 16).ok()
 }
 
 /// An rrweb event: an object with a known numeric type and a timestamp.
@@ -247,8 +348,9 @@ fn index_row(
     stored: Stored,
     headers: &HeaderMap,
 ) -> oxy_observability::CustomAppReplayChunkRecord {
-    let screens = Screens::new(&origin.base_path, &origin.screen_params);
-    let summary = summarize(&chunk.events, &screens);
+    let screens =
+        Screens::new(&origin.base_path, &origin.screen_params).with_app_slug(&origin.app_slug);
+    let summary = summarize(&chunk.events, &screens, chunk.revision);
     let marks = super::marks::marks(&chunk.events, &screens);
     let session_id = oxy_custom_apps::tracking::session_id_from_headers(headers)
         .map(|s| s.to_string())
@@ -291,6 +393,8 @@ fn index_row(
         tags: marks.tags,
         fields: marks.fields,
         submits: marks.submits,
+        hidden_ms: summary.hidden_ms,
+        visibility: summary.visibility,
     }
 }
 
@@ -422,6 +526,7 @@ mod tests {
             environment: "production".into(),
             build_id: "served".into(),
             base_path: "/".into(),
+            app_slug: String::new(),
             screen_params: Vec::new(),
         };
         let stored = Stored {
@@ -437,5 +542,123 @@ mod tests {
         assert_eq!(row.submits.len(), 1);
         assert_eq!(row.build_id, "build-1", "the page's own build wins");
         assert_eq!(row.viewport_width, 800);
+    }
+
+    fn origin() -> ReplayOrigin {
+        ReplayOrigin {
+            app_id: Uuid::nil(),
+            org_id: Uuid::nil(),
+            user_id: Uuid::nil(),
+            user_email: String::new(),
+            environment: "production".into(),
+            build_id: "served".into(),
+            base_path: "/customer-apps/acme/store-ops/".into(),
+            app_slug: "store-ops".into(),
+            screen_params: Vec::new(),
+        }
+    }
+
+    fn stored() -> Stored {
+        Stored {
+            key: "k".into(),
+            bytes: 10,
+            at_ms: 5,
+        }
+    }
+
+    /// A judging recorder's chunk (`r: 2`) is counted from its own events, and
+    /// its hidden time and last visibility reach the index row. On an org
+    /// subdomain the screen is stripped of `/a/<slug>/`.
+    #[test]
+    fn a_judging_chunk_carries_its_rage_its_hidden_time_and_its_screen() {
+        let events = json!([
+            { "type": 4, "timestamp": 1, "data": { "href": "https://acme.oxy.tech/a/store-ops/temps", "width": 390, "height": 800 } },
+            { "type": 5, "timestamp": 2, "data": { "tag": "oxy-click", "payload": { "x": 1, "y": 1 } } },
+            { "type": 5, "timestamp": 3, "data": { "tag": "oxy-rage", "payload": { "x": 1, "y": 1, "n": 3 } } },
+            { "type": 5, "timestamp": 4, "data": { "tag": "oxy-visibility", "payload": { "state": "visible", "hiddenMs": 4000 } } },
+            { "type": 5, "timestamp": 5, "data": { "tag": "oxy-visibility", "payload": { "state": "hidden" } } }
+        ]);
+        let mut c = chunk(events);
+        c["r"] = json!(2);
+        let admitted = admit(&HeaderMap::new(), &body(c)).expect("admitted");
+        assert_eq!(admitted.revision, 2);
+        let row = index_row(origin(), admitted, stored(), &HeaderMap::new());
+        assert_eq!((row.clicks, row.rage_clicks), (1, 1));
+        assert_eq!(row.hidden_ms, 4_000);
+        assert_eq!(row.visibility, oxy_observability::replay_visibility::HIDDEN);
+        assert_eq!(row.paths, vec!["/temps".to_string()]);
+    }
+
+    #[test]
+    fn a_chunk_without_a_revision_is_the_first() {
+        let raw = body(chunk(json!([{ "type": 2, "timestamp": 1 }])));
+        assert_eq!(admit(&HeaderMap::new(), &raw).unwrap().revision, 1);
+    }
+
+    /// What `JSON.stringify` writes for a string cut between the halves of an
+    /// emoji: a lone surrogate escape, which `serde_json` refuses.
+    fn with_tag(value: &str) -> Vec<u8> {
+        format!(
+            r#"{{"v":1,"rid":"{}","seq":0,"events":[{{"type":5,"timestamp":1,"data":{{"tag":"oxy-tags","payload":{{"tags":{{"note":"{value}"}}}}}}}}]}}"#,
+            Uuid::nil()
+        )
+        .into_bytes()
+    }
+
+    fn tag_of(admitted: &Admitted) -> String {
+        let events = events_of_stored(&admitted.stored).expect("the stored chunk reads back");
+        events[0]["data"]["payload"]["tags"]["note"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    #[test]
+    fn a_lone_high_surrogate_is_repaired_and_stored_repaired() {
+        let raw = with_tag(r"cake \ud83c");
+        assert!(
+            serde_json::from_slice::<Value>(&raw).is_err(),
+            "serde refuses it"
+        );
+        let admitted = admit(&HeaderMap::new(), &raw).expect("admitted after repair");
+        assert_eq!(tag_of(&admitted), "cake \u{fffd}");
+        let before_text = with_tag(r"\ud83cx");
+        assert_eq!(
+            tag_of(&admit(&HeaderMap::new(), &before_text).unwrap()),
+            "\u{fffd}x"
+        );
+    }
+
+    #[test]
+    fn a_lone_low_surrogate_is_repaired_and_a_whole_pair_is_kept() {
+        let low = admit(&HeaderMap::new(), &with_tag(r"\udf70 left")).expect("admitted");
+        assert_eq!(tag_of(&low), "\u{fffd} left");
+        let pair = admit(&HeaderMap::new(), &with_tag(r"\ud83c\udf70")).expect("admitted");
+        assert_eq!(tag_of(&pair), "\u{1f370}");
+        let gz = deflate(&with_tag(r"ok")).unwrap();
+        assert_eq!(
+            admit(&gzip_headers(), &gz).unwrap().stored,
+            gz,
+            "a body with nothing to repair is stored as sent"
+        );
+    }
+
+    /// An escaped backslash followed by `ud83c` is the text `\ud83c`, not an
+    /// escape: the repair leaves it, and a body broken some other way stays a 400.
+    #[test]
+    fn an_escaped_backslash_is_text_and_other_breakage_is_still_refused() {
+        let text = admit(&HeaderMap::new(), &with_tag(r"a\\ud83c")).expect("valid JSON");
+        assert_eq!(tag_of(&text), r"a\ud83c");
+        let mixed = with_tag(r"a\\ud83c \ud83c");
+        assert_eq!(
+            repair_lone_surrogates(&mixed).map(String::from_utf8),
+            Some(Ok(String::from_utf8(with_tag(r"a\\ud83c \uFFFD")).unwrap()))
+        );
+        let mut broken = with_tag(r"\ud83c");
+        broken.pop();
+        assert_eq!(
+            admit(&HeaderMap::new(), &broken).unwrap_err(),
+            StatusCode::BAD_REQUEST
+        );
     }
 }

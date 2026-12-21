@@ -6,6 +6,13 @@
 //! and `oxy-form` events fill at ingest (`replay::forms` in
 //! oxy-api-custom-apps). A field's value is never recorded, only whether it
 //! held something.
+//!
+//! A visit a hidden page interrupted is written in segments, each after the
+//! first marked `field_cont = 1`: they are one visit (their time adds up, the
+//! last one says whether it was left blank), not a return to the field. A
+//! submit is a DOM `submit` or the app's `formDone` (`form_done = 1`). A row
+//! an older binary wrote has neither column filled, and reads as zeros
+//! (`arrayResize`).
 
 use clickhouse::Row;
 use oxy_shared::errors::OxyError;
@@ -25,6 +32,7 @@ struct FormRow {
     form: String,
     started: u64,
     submitted: u64,
+    submit_signal: bool,
 }
 
 #[derive(Debug, Deserialize, Row)]
@@ -63,9 +71,10 @@ fn field_visits(query: &FormQuery, of_form: bool) -> String {
         ""
     };
     format!(
-        "SELECT recording_id, fp, ff, fname, fms, ffilled, fat FROM {chunks} \
+        "SELECT recording_id, fp, ff, fname, fms, ffilled, fat, fcont FROM {chunks} \
          ARRAY JOIN field_paths AS fp, field_forms AS ff, field_names AS fname, \
-                    field_ms AS fms, field_filled AS ffilled, field_at AS fat{keep}",
+                    field_ms AS fms, field_filled AS ffilled, field_at AS fat, \
+                    arrayResize(field_cont, length(field_paths), 0) AS fcont{keep}",
         chunks = chunks(query),
     )
 }
@@ -84,11 +93,15 @@ fn submits(query: &FormQuery, of_form: bool) -> String {
 }
 
 /// Every form people touched, busiest first: sessions that focused one of
-/// its fields, and how many of those submitted it.
+/// its fields, and how many of those submitted it. `submit_signal`: whether
+/// anything on the screen was submitted over the window (any form, a DOM
+/// submit or `formDone`). A screen with none cannot say who finished, so its
+/// zero submits are not "nobody finished".
 pub(super) fn forms_sql(query: &FormQuery) -> String {
     format!(
         "SELECT fp AS path, ff AS form, uniqExact(recording_id) AS started, \
-         uniqExactIf(recording_id, (recording_id, fp, ff) IN (SELECT recording_id, sp, sf FROM ({submits}))) AS submitted \
+         uniqExactIf(recording_id, (recording_id, fp, ff) IN (SELECT recording_id, sp, sf FROM ({submits}))) AS submitted, \
+         fp IN (SELECT sp FROM ({submits})) AS submit_signal \
          FROM ({visits}) GROUP BY fp, ff ORDER BY started DESC LIMIT {MAX_FORMS}",
         visits = field_visits(query, false),
         submits = submits(query, false),
@@ -97,7 +110,8 @@ pub(super) fn forms_sql(query: &FormQuery) -> String {
 
 /// One form's fields. Per session and field first (time summed, visits
 /// counted, the state it was last left in, when it was first reached), then
-/// across sessions. A drop-off is a session that never submitted, counted on
+/// across sessions. A segment that continues an interrupted visit is not a
+/// visit of its own. A drop-off is a session that never submitted, counted on
 /// the field it left last.
 pub(super) fn fields_sql(query: &FormQuery) -> String {
     format!(
@@ -108,7 +122,7 @@ pub(super) fn fields_sql(query: &FormQuery) -> String {
          countIf(last.fname = per.fname) AS drop_offs, \
          toUInt64(quantileExact(0.5)(greatest(per.first_at - start.at, 0))) AS reached_ms \
          FROM (\
-           SELECT recording_id, fname, count() AS visits, sum(fms) AS ms, \
+           SELECT recording_id, fname, countIf(fcont = 0) AS visits, sum(fms) AS ms, \
            argMax(ffilled, fat) AS filled, min(fat) AS first_at \
            FROM ({visits}) GROUP BY recording_id, fname\
          ) AS per \
@@ -142,6 +156,7 @@ pub(crate) async fn forms(
             form: r.form,
             started: r.started,
             submitted: r.submitted,
+            submit_signal: r.submit_signal,
         })
         .collect())
 }
@@ -211,5 +226,27 @@ mod tests {
         assert!(sql.contains("argMax(fname, fat) AS fname"));
         assert!(sql.contains("recording_id NOT IN (SELECT recording_id FROM"));
         assert!(sql.contains("countIf(last.fname = per.fname) AS drop_offs"));
+    }
+
+    /// A screen says whether anything on it was submitted, so a form without
+    /// a `<form>` reads "cannot tell", not "nobody finished" (#10).
+    #[test]
+    fn a_form_says_whether_its_screen_had_a_submit_signal() {
+        let sql = forms_sql(&query());
+        assert!(sql.contains("fp IN (SELECT sp FROM ("), "{sql}");
+        assert!(sql.contains(") AS submit_signal FROM ("), "{sql}");
+    }
+
+    /// The segments of one interrupted visit are one visit; an older row
+    /// without `field_cont` reads as all first segments (#41).
+    #[test]
+    fn a_visit_a_hidden_page_split_is_one_visit() {
+        let sql = fields_sql(&query());
+        assert!(
+            sql.contains("arrayResize(field_cont, length(field_paths), 0) AS fcont"),
+            "{sql}"
+        );
+        assert!(sql.contains("countIf(fcont = 0) AS visits"), "{sql}");
+        assert!(sql.contains("argMax(ffilled, fat) AS filled"), "{sql}");
     }
 }

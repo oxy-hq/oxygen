@@ -80,6 +80,9 @@ pub(super) async fn insert(
         .map_err(|e| OxyError::RuntimeError(format!("ClickHouse {TABLE} insert failed: {e}")))
 }
 
+/// One kind's notes, newest first: of one subject (`key`), or of those whose
+/// subject ends with `subject_suffix` (a digest's window length), or any.
+/// Both are bound by [`notes_params`].
 pub(super) fn notes_sql(query: &InsightNoteQuery<'_>) -> String {
     let env = if query.environment.is_empty() {
         "production"
@@ -89,7 +92,7 @@ pub(super) fn notes_sql(query: &InsightNoteQuery<'_>) -> String {
     format!(
         "SELECT kind, subject, {created} AS created_at, model, status, body FROM {TABLE} \
          WHERE org_id = '{org}' AND app_id = '{app}' AND environment = '{env}' \
-         AND kind = '{kind}'{key} \
+         AND kind = '{kind}'{key}{suffix} \
          ORDER BY timestamp DESC LIMIT {limit}",
         created = super::iso_utc("timestamp"),
         org = escape_sql_literal(query.app.org_id),
@@ -101,23 +104,33 @@ pub(super) fn notes_sql(query: &InsightNoteQuery<'_>) -> String {
         } else {
             bound_equals("subject")
         },
+        suffix = if query.subject_suffix.is_some() {
+            " AND endsWith(subject, {subject_suffix:String})"
+        } else {
+            ""
+        },
         limit = query.limit.max(1),
     )
+}
+
+/// The values [`notes_sql`] names as placeholders.
+fn notes_params<'q>(query: &'q InsightNoteQuery<'_>) -> Vec<(&'static str, &'q str)> {
+    let key = (!query.key.is_empty()).then_some(("subject", query.key));
+    let suffix = query
+        .subject_suffix
+        .as_deref()
+        .map(|s| ("subject_suffix", s));
+    key.into_iter().chain(suffix).collect()
 }
 
 pub(super) async fn notes(
     storage: &ClickHouseObservabilityStorage,
     query: &InsightNoteQuery<'_>,
 ) -> Result<Vec<InsightNote>, OxyError> {
-    let params: Vec<(&'static str, &str)> = if query.key.is_empty() {
-        Vec::new()
-    } else {
-        vec![("subject", query.key)]
-    };
     let rows = storage
         .read_client()
         .query(&notes_sql(query))
-        .params(&params)
+        .params(&notes_params(query))
         .fetch_all::<NoteRow>()
         .await
         .map_err(|e| OxyError::RuntimeError(format!("ClickHouse insight notes failed: {e}")))?;
@@ -222,12 +235,43 @@ mod tests {
             kind,
             key,
             limit,
+            subject_suffix: None,
         };
         let sql = notes_sql(&q("", "session", "r1", 1));
         assert!(sql.contains("subject = {subject:String}"));
         assert!(sql.contains("environment = 'production'"));
         assert!(sql.ends_with("ORDER BY timestamp DESC LIMIT 1"));
         assert!(!notes_sql(&q("staging", "digest", "", 5)).contains("{subject"));
+        assert_eq!(
+            notes_params(&q("", "session", "r1", 1)),
+            [("subject", "r1")]
+        );
+        assert!(notes_params(&q("", "digest", "", 5)).is_empty());
+    }
+
+    /// A window's digests are read by their length, bound: eleven newer
+    /// 24-hour digests do not push the 30-day one out of the limit (#36).
+    #[test]
+    fn a_windows_digests_are_read_by_their_length_bound() {
+        use crate::session_insights::AppKey;
+        let query = InsightNoteQuery {
+            app: AppKey {
+                org_id: "o",
+                app_id: "a",
+            },
+            environment: "",
+            kind: "digest",
+            key: "",
+            limit: 10,
+            subject_suffix: Some("-720h' OR 1=1".into()),
+        };
+        let sql = notes_sql(&query);
+        assert!(
+            sql.contains("AND endsWith(subject, {subject_suffix:String}) ORDER BY"),
+            "{sql}"
+        );
+        assert!(!sql.contains("OR 1=1"), "{sql}");
+        assert_eq!(notes_params(&query), [("subject_suffix", "-720h' OR 1=1")]);
     }
 
     /// A privacy delete takes each recording's notes and every digest or

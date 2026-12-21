@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasLeft, LEFT_AFTER_MS, liveBaseline, peopleCount, screensNow } from "./live";
+import { afterRead, hasLeft, LEFT_AFTER_MS, liveBaseline, peopleCount, screensNow } from "./live";
 
 describe("screensNow", () => {
   it("counts people per screen, busiest first, then by path", () => {
@@ -25,6 +25,25 @@ describe("hasLeft", () => {
   it("calls a person gone once nothing new came for the whole wait", () => {
     expect(hasLeft(0, LEFT_AFTER_MS - 1)).toBe(false);
     expect(hasLeft(0, LEFT_AFTER_MS)).toBe(true);
+  });
+});
+
+describe("afterRead", () => {
+  const watching = { lastNewAt: 0, leftAt: null };
+
+  it("stays live through a short quiet, and calls the person gone after the whole wait", () => {
+    expect(afterRead(watching, 0, LEFT_AFTER_MS - 1)).toBe(watching);
+    expect(afterRead(watching, 0, LEFT_AFTER_MS)).toEqual({ lastNewAt: 0, leftAt: 0 });
+  });
+
+  it("keeps the time they went quiet while they stay gone", () => {
+    const gone = { lastNewAt: 0, leftAt: 0 };
+    expect(afterRead(gone, 0, LEFT_AFTER_MS * 5)).toBe(gone);
+  });
+
+  it("is live again, from now, as soon as something new arrives", () => {
+    const gone = { lastNewAt: 0, leftAt: 0 };
+    expect(afterRead(gone, 3, 420_000)).toEqual({ lastNewAt: 420_000, leftAt: null });
   });
 });
 

@@ -30,6 +30,24 @@ export function screensNow(viewers: readonly Pick<LiveViewer, "currentPath">[]):
 export const hasLeft = (lastNewAt: number, now: number): boolean =>
   now - lastNewAt >= LEFT_AFTER_MS;
 
+/** A live view's clock: when something new last came, and when they went quiet. */
+export type LiveState = { lastNewAt: number; leftAt: number | null };
+
+/**
+ * What one read does to a live view. Anything new says the person is there: the quiet
+ * clock starts again and a "left" clears, so a view that called them gone picks up
+ * when the same recording goes on. A read with nothing new, `LEFT_AFTER_MS` after the
+ * last thing they sent, calls them gone as of then. The same state back when nothing
+ * changed, so React does not render again.
+ */
+export function afterRead(state: LiveState, newEvents: number, now: number): LiveState {
+  if (newEvents > 0) return { lastNewAt: now, leftAt: null };
+  if (state.leftAt === null && hasLeft(state.lastNewAt, now)) {
+    return { ...state, leftAt: state.lastNewAt };
+  }
+  return state;
+}
+
 /**
  * The time a live replayer starts from: the newest event read so far. rrweb applies
  * every event older than its live baseline at once and plays the newer ones as they

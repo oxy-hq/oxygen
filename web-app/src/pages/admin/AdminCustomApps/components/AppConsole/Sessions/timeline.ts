@@ -4,23 +4,29 @@
  *
  * Pure, so the player, the scrubber and the moments list read one answer, and the
  * rules (a rage click above all) can be held to the backend's by a unit test. The
- * backend counts the same things per chunk for the session list
+ * backend counts the same things for the session list
  * (`crates/custom-apps/api-serve/src/replay/summary.rs`); a rule that differed here would
  * make a row's badge disagree with the player it opens.
  */
 
-/** rrweb's `EventType`, the members read here. */
-const META = 4;
-const INCREMENTAL = 3;
-const CUSTOM = 5;
-/** `IncrementalSource.MouseInteraction` and `MouseInteractions.Click`. A tap fires one too. */
-const SOURCE_MOUSE_INTERACTION = 2;
-const INTERACTION_CLICK = 2;
+import { rageOf } from "./timelineClicks";
 
-/** Clicks this close in time and space are one burst; three in a burst is a rage click. */
-export const RAGE_WINDOW_MS = 1_000;
-export const RAGE_RADIUS_PX = 32;
-export const RAGE_MIN_CLICKS = 3;
+export {
+  type Click,
+  clicksOf,
+  RAGE_MIN_CLICKS,
+  RAGE_RADIUS_PX,
+  RAGE_WINDOW_MS,
+  type RageBurst,
+  rageBursts,
+  rageOf,
+  recorderJudgesRage
+} from "./timelineClicks";
+
+/** rrweb's `EventType`, the members read here. */
+const FULL_SNAPSHOT = 2;
+const META = 4;
+const CUSTOM = 5;
 
 /** One rrweb event, as loosely as the helpers need it. The wire is not trusted. */
 export type ReplayEvent = { type: number; timestamp: number; data?: unknown };
@@ -39,10 +45,6 @@ export type Moment = {
 };
 
 export type Marker = { key: string; kind: MomentKind; left: number };
-
-export type Click = { at: number; x: number; y: number };
-
-export type RageBurst = { at: number; clicks: number };
 
 const record = (value: unknown): Record<string, unknown> | null =>
   typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
@@ -94,39 +96,23 @@ export function formatClock(ms: number): string {
 /** A request that never got an answer (0) or answered 4xx/5xx — the backend's rule. */
 export const isFailedStatus = (status: number): boolean => status === 0 || status >= 400;
 
-/** Every click and tap, from rrweb's own mouse-interaction events. */
-export function clicksOf(events: readonly ReplayEvent[], start = 0): Click[] {
-  const out: Click[] = [];
-  for (const e of events) {
-    if (e.type !== INCREMENTAL) continue;
-    const d = record(e.data);
-    if (d?.source !== SOURCE_MOUSE_INTERACTION || d.type !== INTERACTION_CLICK) continue;
-    out.push({ at: e.timestamp - start, x: num(d.x) ?? 0, y: num(d.y) ?? 0 });
-  }
-  return out;
-}
-
 /**
- * Rage bursts in `clicks`, in order. A burst is a run of clicks each within
- * `RAGE_WINDOW_MS` and `RAGE_RADIUS_PX` of the one before; it counts once from its
- * third click however long it runs, and starts at its first.
+ * A failed request worth a moment. One the app cancelled on purpose (`cancelled`: the
+ * recorder marks an abort under ten seconds after the start) did not fail; a later
+ * abort, such as the SDK's own timeout, did.
  */
-export function rageBursts(clicks: readonly Click[]): RageBurst[] {
-  const bursts: RageBurst[] = [];
-  let runStart = 0;
-  for (let i = 1; i <= clicks.length; i += 1) {
-    const prev = clicks[i - 1];
-    const next = clicks[i];
-    const close =
-      next !== undefined &&
-      Math.abs(next.at - prev.at) <= RAGE_WINDOW_MS &&
-      Math.hypot(next.x - prev.x, next.y - prev.y) <= RAGE_RADIUS_PX;
-    if (close) continue;
-    const run = i - runStart;
-    if (run >= RAGE_MIN_CLICKS) bursts.push({ at: clicks[runStart].at, clicks: run });
-    runStart = i;
-  }
-  return bursts;
+function networkMoment(p: Record<string, unknown>, key: string, at: number): Moment | null {
+  const status = num(p.status) ?? 0;
+  if (!isFailedStatus(status) || p.cancelled === true) return null;
+  const ms = num(p.ms);
+  const answer = status === 0 ? "no response" : String(status);
+  return {
+    key,
+    kind: "network",
+    at,
+    title: `${text(p.method) ?? "GET"} ${text(p.path) ?? "?"}`,
+    detail: ms === null ? answer : `${answer} · ${Math.round(ms)} ms`
+  };
 }
 
 /** A URL's path with its query and hash dropped. */
@@ -235,20 +221,7 @@ function customMoment(c: Custom, key: string, at: number): Moment | null {
     const message = text(p.message);
     return { key, kind: "error", at, title: text(p.name) ?? "Error", detail: message ?? undefined };
   }
-  if (c.tag === "oxy-network") {
-    const status = num(p.status) ?? 0;
-    if (!isFailedStatus(status)) return null;
-    const ms = num(p.ms);
-    const answer = status === 0 ? "no response" : String(status);
-    return {
-      key,
-      kind: "network",
-      at,
-      title: `${text(p.method) ?? "GET"} ${text(p.path) ?? "?"}`,
-      detail: ms === null ? answer : `${answer} · ${Math.round(ms)} ms`
-    };
-  }
-  return null;
+  return c.tag === "oxy-network" ? networkMoment(p, key, at) : null;
 }
 
 /**
@@ -296,7 +269,7 @@ function problemMoments(events: readonly ReplayEvent[], start: number): Moment[]
 /** Each rage burst, named by the screen it happened on. */
 function rageMoments(events: readonly ReplayEvent[], start: number, screens: Moment[]): Moment[] {
   const reached = screens.map((m) => ({ at: m.at, screen: m.title }));
-  return rageBursts(clicksOf(events, start)).map((burst, i) => {
+  return rageOf(events, start).map((burst, i) => {
     const on = screenAt(reached, burst.at);
     return {
       key: `rage-${i}`,
@@ -361,4 +334,84 @@ export function currentMomentIndex(moments: readonly Moment[], at: number): numb
     found = i;
   }
   return found;
+}
+
+/** What a read of a recording says it lacks: chunks that never arrived, or a cut tail. */
+export type GapInput = {
+  events: readonly ReplayEvent[];
+  missingChunks: number;
+  truncated: boolean;
+};
+
+/**
+ * The page snapshots a recording holds. Its first comes with the page load; the
+ * recorder takes another after a chunk it could not deliver, and says so with an
+ * `oxy-meta` marked `recovered`. When the first `oxy-meta` read is such a one, the
+ * page load's own chunk never arrived.
+ */
+function snapshotsOf(events: readonly ReplayEvent[]): {
+  full: number;
+  recovered: number;
+  startLost: boolean;
+} {
+  let full = 0;
+  let recovered = 0;
+  let firstRecovered: boolean | null = null;
+  for (const e of events) {
+    if (e.type === FULL_SNAPSHOT) full += 1;
+    const c = customOf(e);
+    if (c?.tag !== "oxy-meta") continue;
+    const isRecovery = Boolean(c.payload.recovered);
+    if (isRecovery) recovered += 1;
+    firstRecovered ??= isRecovery;
+  }
+  return { full, recovered, startLost: firstRecovered === true };
+}
+
+const chunks = (n: number) => `${n.toLocaleString()} ${n === 1 ? "chunk" : "chunks"}`;
+
+/**
+ * What `missing` lost chunks did to the screen, given `recovered` redraws. A redraw is
+ * known to follow every gap only when there are as many as missing chunks: the recorder
+ * redraws at most three times, ten minutes apart, and a chunk the server could not read
+ * is missing without the recorder knowing.
+ */
+function missingNote(missing: number, recovered: number): string {
+  if (recovered === 0) return `${chunks(missing)} missing: the screen after the gap may be wrong.`;
+  if (recovered < missing) {
+    return `${chunks(missing)} missing; the page was redrawn after a gap, but the screen after another may be wrong.`;
+  }
+  return missing === 1
+    ? "1 chunk missing; the page was redrawn after the gap."
+    : `${chunks(missing)} missing; the page was redrawn after each gap.`;
+}
+
+/**
+ * What the player says above a recording that is not whole. rrweb draws the page from
+ * a snapshot and every change after it from the one before, so a lost chunk leaves the
+ * screen wrong until the next snapshot: the note says whether one came. A recording
+ * with no snapshot at all has no screen to draw, which is what a tab left open after
+ * its person's recordings were deleted sends.
+ */
+export function gapNotes({ events, missingChunks, truncated }: GapInput): string[] {
+  const snapshots = snapshotsOf(events);
+  const notes: string[] = [];
+  if (snapshots.full === 0) {
+    notes.push(
+      "The start of this recording was not received, so there is no screen to play. A tab left open after its person's recordings were deleted records like this."
+    );
+  } else {
+    if (snapshots.startLost) {
+      notes.push(
+        "The start of this recording was not received; playback begins where the page was redrawn."
+      );
+    }
+    if (missingChunks > 0) notes.push(missingNote(missingChunks, snapshots.recovered));
+  }
+  if (truncated) {
+    notes.push(
+      "Recording truncated: it is longer than one read returns, so playback ends before the session did."
+    );
+  }
+  return notes;
 }

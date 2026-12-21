@@ -4,12 +4,14 @@ import {
   clicksOf,
   currentMomentIndex,
   formatClock,
+  gapNotes,
   inferBasePath,
   type Moment,
   markerPositions,
   notableMoments,
   type ReplayEvent,
   rageBursts,
+  rageOf,
   recordingSpan,
   screenKeysOf,
   screenOf,
@@ -91,6 +93,47 @@ describe("rageBursts", () => {
     expect(rageBursts(clicks([0, 0, 0], [1000, 32, 0], [2000, 32, 32]))).toHaveLength(1);
     expect(rageBursts(clicks([0, 0, 0], [1001, 0, 0], [2002, 0, 0]))).toHaveLength(0);
     expect(rageBursts(clicks([0, 0, 0], [10, 33, 0], [20, 66, 0]))).toHaveLength(0);
+  });
+});
+
+describe("rageOf", () => {
+  // Three quick clicks on one spot: today's rule calls it a burst.
+  const tapped = [click(1000, 50, 50), click(1300, 51, 50), click(1600, 50, 52)];
+  const rage = (timestamp: number, n = 3) =>
+    custom(timestamp, "oxy-rage", { path: "/x", x: 50, y: 50, el: "button", n });
+
+  it("judges a recording from before revision 2 over rrweb's clicks, as before", () => {
+    expect(rageOf(tapped, 1000)).toEqual([{ at: 0, clicks: 3 }]);
+  });
+
+  it("takes the recorder's own judgment from revision 2: one burst per oxy-rage", () => {
+    const events = [custom(900, "oxy-meta", { rev: 2 }), ...tapped, rage(1600)];
+    expect(rageOf(events, 1000)).toEqual([{ at: 600, clicks: 3 }]);
+  });
+
+  it("finds no rage in a revision-2 recording whose quick clicks the page answered", () => {
+    const events = [custom(900, "oxy-meta", { rev: 2 }), ...tapped];
+    // Positive control: the clicks are there, and the old rule would count them.
+    expect(rageBursts(clicksOf(events, 1000))).toHaveLength(1);
+    expect(rageOf(events, 1000)).toEqual([]);
+  });
+
+  it("knows a revision-2 recording by its oxy-rage when its oxy-meta was lost", () => {
+    expect(rageOf([...tapped, rage(1600)], 1000)).toEqual([{ at: 600, clicks: 3 }]);
+  });
+
+  it("lists no rage moment for quick clicks the page answered, from revision 2", () => {
+    const events = [meta(900, "/x"), custom(901, "oxy-meta", { rev: 2 }), ...tapped];
+    expect(notableMoments(events, "").map((m) => m.kind)).toEqual(["screen"]);
+  });
+
+  it("names a revision-2 burst in the moments, once", () => {
+    const events = [meta(900, "/x"), custom(901, "oxy-meta", { rev: 2 }), ...tapped, rage(1600)];
+    expect(
+      notableMoments(events, "")
+        .filter((m) => m.kind === "rage")
+        .map((m) => [m.at, m.detail])
+    ).toEqual([[700, "3 clicks on /x"]]);
   });
 });
 
@@ -200,6 +243,19 @@ describe("notableMoments", () => {
     expect(new Set(moments.map((m) => m.key)).size).toBe(moments.length);
   });
 
+  it("leaves out a request the app cancelled, and keeps one that got no answer", () => {
+    const requests: ReplayEvent[] = [
+      meta(0, "/"),
+      custom(100, "oxy-network", { method: "PUT", path: "/api/photo", status: 0, cancelled: true }),
+      custom(200, "oxy-network", { method: "GET", path: "/api/ping", status: 0 })
+    ];
+    expect(
+      notableMoments(requests, "")
+        .filter((m) => m.kind === "network")
+        .map((m) => m.title)
+    ).toEqual(["GET /api/ping"]);
+  });
+
   it("reads a page load with the app's screen parameters, so a module is a screen", () => {
     const routed: ReplayEvent[] = [
       meta(0, `https://h${BASE}/?module=tasks&id=4`),
@@ -222,6 +278,67 @@ describe("notableMoments", () => {
       { type: 4, timestamp: 4, data: { href: 42 } }
     ];
     expect(notableMoments(junk, "").map((m) => m.kind)).toEqual(["screen", "network"]);
+  });
+});
+
+describe("gapNotes", () => {
+  const full = (timestamp: number): ReplayEvent => ({ type: 2, timestamp, data: { node: {} } });
+  const boot = [meta(0, "/"), full(1), custom(2, "oxy-meta", { rev: 2 })];
+  const recovered = (timestamp: number) => [
+    meta(timestamp, "/"),
+    full(timestamp + 1),
+    custom(timestamp + 2, "oxy-meta", { rev: 2, recovered: 1 })
+  ];
+  const notes = (events: ReplayEvent[], missingChunks = 0, truncated = false) =>
+    gapNotes({ events, missingChunks, truncated });
+
+  it("says nothing of a recording that is whole", () => {
+    expect(notes(boot)).toEqual([]);
+    expect(notes([meta(0, "/"), full(1)])).toEqual([]);
+  });
+
+  it("warns that the screen after a gap may be wrong when nothing redrew it", () => {
+    expect(notes(boot, 2)).toEqual(["2 chunks missing: the screen after the gap may be wrong."]);
+    expect(notes([meta(0, "/"), full(1)], 1)).toEqual([
+      "1 chunk missing: the screen after the gap may be wrong."
+    ]);
+  });
+
+  it("says the page was redrawn after a gap when the recorder took a new snapshot", () => {
+    expect(notes([...boot, ...recovered(9000)], 1)).toEqual([
+      "1 chunk missing; the page was redrawn after the gap."
+    ]);
+  });
+
+  it("says the start was not received when the first snapshot is a recovery", () => {
+    expect(notes(recovered(9000), 1)).toEqual([
+      "The start of this recording was not received; playback begins where the page was redrawn.",
+      "1 chunk missing; the page was redrawn after the gap."
+    ]);
+  });
+
+  it("does not promise a redraw after every gap when fewer redraws than missing chunks came", () => {
+    // The recorder redraws at most once in ten minutes, and the server can miss a chunk
+    // the recorder delivered, so a second gap may have no redraw after it.
+    expect(notes([...boot, ...recovered(9000)], 2)).toEqual([
+      "2 chunks missing; the page was redrawn after a gap, but the screen after another may be wrong."
+    ]);
+    expect(notes([...boot, ...recovered(9000), ...recovered(700_000)], 2)).toEqual([
+      "2 chunks missing; the page was redrawn after each gap."
+    ]);
+  });
+
+  it("says there is no screen to play when no snapshot arrived, as after a delete", () => {
+    const tail = [custom(5, "oxy-click", { x: 1, y: 1 }), { type: 3, timestamp: 6, data: {} }];
+    expect(notes(tail, 40)).toEqual([
+      "The start of this recording was not received, so there is no screen to play. A tab left open after its person's recordings were deleted records like this."
+    ]);
+  });
+
+  it("keeps the truncation note", () => {
+    expect(notes(boot, 0, true)).toEqual([
+      "Recording truncated: it is longer than one read returns, so playback ends before the session did."
+    ]);
   });
 });
 

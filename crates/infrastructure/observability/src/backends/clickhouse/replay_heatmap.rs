@@ -1,4 +1,4 @@
-//! Heatmaps and the live view, read from the session-replay index.
+//! Heatmaps, read from the session-replay index.
 //!
 //! Every chunk row carries the clicks and scroll depths its chunk held, as
 //! parallel arrays (`click_*`, `scroll_*`), so a heatmap is one `ARRAY JOIN`
@@ -11,6 +11,12 @@
 //! on the wrong elements. Click x is kept as a share of the document's width
 //! (so a 1280 and a 1440 desk still line up); y stays in CSS pixels, which is
 //! what a page's height is measured in.
+//!
+//! A click is placed in the region it scrolled with (`click_sc`: a CSS
+//! selector, or empty for the document). The map draws one region, the
+//! busiest, and says how many of the screen's clicks it leaves out: those in
+//! other regions, and those on fixed bars ([`VIEWPORT_SCROLLER`]), whose
+//! viewport coordinates have no place on any page and which are never drawn.
 
 use clickhouse::Row;
 use oxy_shared::errors::OxyError;
@@ -20,8 +26,8 @@ use super::ClickHouseObservabilityStorage;
 use super::custom_apps::{BindParams, escape_sql_literal};
 use super::replays::TABLE;
 use crate::types::{
-    DeviceBand, HeatmapCell, HeatmapData, HeatmapElement, HeatmapQuery, HeatmapSample,
-    HeatmapScreen, LiveReplay,
+    DeviceBand, HeatmapCell, HeatmapData, HeatmapElement, HeatmapQuery, HeatmapRegion,
+    HeatmapSample, HeatmapScreen, VIEWPORT_SCROLLER,
 };
 
 /// Grid of the click map: 100 columns across the page, 16 px rows down it.
@@ -32,10 +38,8 @@ const GRID_ROW_PX: i64 = 16;
 const MAX_CELLS: u32 = 4_000;
 const MAX_ELEMENTS: u32 = 25;
 const MAX_SCREENS: u32 = 50;
-/// A recording whose last chunk arrived within this is "in the app now".
-/// Chunks come every 5 s and the index is written every 15 s, so anything
-/// tighter would flicker people in and out.
-const LIVE_WINDOW_SECS: u32 = 60;
+/// Regions named in a response, busiest first; fixed bars are not one.
+const MAX_REGIONS: usize = 5;
 
 pub(super) fn band_clause(band: DeviceBand, column: &str) -> String {
     match band {
@@ -76,10 +80,10 @@ fn chunks_in_scope(query: &HeatmapQuery) -> String {
 /// The click rows of one screen in one band, as a subquery.
 fn clicks_of_screen(query: &HeatmapQuery) -> String {
     format!(
-        "SELECT recording_id, cp AS path, cx AS x, cy AS y, cdw AS dw, cel AS el, cms AS ms, cvw AS vw, csc AS sc \
+        "SELECT recording_id, cp AS path, cx AS x, cy AS y, cdw AS dw, cdh AS dh, cel AS el, cms AS ms, cvw AS vw, csc AS sc \
          FROM {chunks} \
          ARRAY JOIN click_paths AS cp, click_x AS cx, click_y AS cy, click_vw AS cvw, \
-                    click_dw AS cdw, click_el AS cel, click_ms AS cms, \
+                    click_dw AS cdw, click_dh AS cdh, click_el AS cel, click_ms AS cms, \
                     arrayResize(click_sc, length(click_paths), '') AS csc \
          WHERE cp = {{path:String}}{band}",
         chunks = chunks_in_scope(query),
@@ -97,27 +101,42 @@ pub(super) fn cells_sql(query: &HeatmapQuery) -> String {
     )
 }
 
-/// The region most of this screen's clicks were placed in: the cells are
-/// drawn in its coordinates, so only its clicks are counted there.
-pub(super) fn scroller_sql(query: &HeatmapQuery) -> String {
+/// The screen's clicks per region, each row with the screen's total (a window
+/// sum over the groups, in the same scan). Fixed bars sort first whatever
+/// their count, so they are never cut, then the busiest regions: one read
+/// names the region the cells are drawn in and everything the map leaves out.
+/// Not `WITH TOTALS`: the row format the client reads drops the totals row.
+/// The fixed-bar flag is a column of the inner query because ClickHouse's
+/// older analyzer cannot order a windowed result by an expression.
+pub(super) fn regions_sql(query: &HeatmapQuery) -> String {
     format!(
-        "SELECT sc, count() AS n FROM ({clicks}) GROUP BY sc ORDER BY n DESC LIMIT 1",
+        "SELECT sc, n, sum(n) OVER () AS total FROM (\
+           SELECT sc, count() AS n, sc = '{VIEWPORT_SCROLLER}' AS fixed \
+           FROM ({clicks}) GROUP BY sc\
+         ) ORDER BY fixed DESC, n DESC, sc LIMIT {limit}",
         clicks = clicks_of_screen(query),
+        limit = MAX_REGIONS + 1,
     )
 }
 
+/// The busiest elements over every region; `drawn_clicks` is how many of an
+/// element's clicks are on the map.
 pub(super) fn elements_sql(query: &HeatmapQuery) -> String {
     format!(
-        "SELECT el, count() AS n, uniqExact(recording_id) AS sessions \
+        "SELECT el, count() AS n, uniqExact(recording_id) AS sessions, \
+         countIf(sc = {{scroller:String}}) AS drawn_clicks \
          FROM ({clicks}) WHERE el != '' GROUP BY el ORDER BY n DESC LIMIT {MAX_ELEMENTS}",
         clicks = clicks_of_screen(query),
     )
 }
 
+/// The recording the console draws the page from: the one whose drawn region
+/// was tallest when clicked, so the most clicks fall on the page, then the
+/// newest of those.
 pub(super) fn sample_sql(query: &HeatmapQuery) -> String {
     format!(
         "SELECT recording_id, ms FROM ({clicks}) WHERE sc = {{scroller:String}} \
-         ORDER BY ms DESC LIMIT 1",
+         ORDER BY dh DESC, ms DESC LIMIT 1",
         clicks = clicks_of_screen(query),
     )
 }
@@ -152,10 +171,10 @@ struct CellRow {
 }
 
 #[derive(Debug, Deserialize, Row)]
-struct ScrollerRow {
+struct RegionRow {
     sc: String,
-    #[allow(dead_code)]
     n: u64,
+    total: u64,
 }
 
 #[derive(Debug, Deserialize, Row)]
@@ -163,6 +182,7 @@ struct ElementRow {
     el: String,
     n: u64,
     sessions: u64,
+    drawn_clicks: u64,
 }
 
 #[derive(Debug, Deserialize, Row)]
@@ -183,7 +203,7 @@ struct ScreenRow {
     sessions: u64,
 }
 
-fn failed(what: &str) -> impl Fn(clickhouse::error::Error) -> OxyError + '_ {
+pub(super) fn failed(what: &str) -> impl Fn(clickhouse::error::Error) -> OxyError + '_ {
     move |e| OxyError::RuntimeError(format!("ClickHouse heatmap {what} failed: {e}"))
 }
 
@@ -222,26 +242,63 @@ where
         .map_err(failed(what))
 }
 
-/// The region most of the screen's clicks were placed in, or "" for the
-/// document.
-async fn dominant_scroller(
-    storage: &ClickHouseObservabilityStorage,
-    query: &HeatmapQuery,
-) -> Result<String, OxyError> {
-    let path = [("path", query.path.as_str())];
-    let found: Vec<ScrollerRow> = rows(storage, &scroller_sql(query), &path, "scroller").await?;
-    Ok(found.into_iter().next().map(|r| r.sc).unwrap_or_default())
+/// How a screen's clicks fall into regions: the one the map draws, and what
+/// it leaves out.
+#[derive(Debug, Default, PartialEq)]
+struct Regions {
+    /// The busiest region that is not a fixed bar, or "" for the document
+    /// (also when there is none).
+    scroller: String,
+    total: u64,
+    /// The drawn region's clicks.
+    drawn: u64,
+    /// Clicks on fixed bars.
+    viewport: u64,
+    /// The busiest regions, `scroller` first; never a fixed bar.
+    top: Vec<HeatmapRegion>,
+}
+
+/// [`Regions`] from [`regions_sql`]'s rows. A fixed bar is never the drawn
+/// region, even when it had the most clicks: its x/y are the viewport's.
+fn regions_of(rows: Vec<RegionRow>) -> Regions {
+    let total = rows.first().map_or(0, |r| r.total);
+    let (fixed, placed): (Vec<RegionRow>, Vec<RegionRow>) =
+        rows.into_iter().partition(|r| r.sc == VIEWPORT_SCROLLER);
+    let top: Vec<HeatmapRegion> = placed
+        .into_iter()
+        .take(MAX_REGIONS)
+        .map(|r| HeatmapRegion {
+            scroller: r.sc,
+            clicks: r.n,
+        })
+        .collect();
+    Regions {
+        scroller: top.first().map(|r| r.scroller.clone()).unwrap_or_default(),
+        total,
+        drawn: top.first().map_or(0, |r| r.clicks),
+        viewport: fixed.iter().map(|r| r.n).sum(),
+        top,
+    }
+}
+
+/// The rows of the four reads that follow the regions.
+struct Reads {
+    cells: Vec<CellRow>,
+    elements: Vec<ElementRow>,
+    sample: Vec<SampleRow>,
+    depths: Vec<DepthRow>,
 }
 
 pub(super) async fn heatmap(
     storage: &ClickHouseObservabilityStorage,
     query: &HeatmapQuery,
 ) -> Result<HeatmapData, OxyError> {
-    let scroller = dominant_scroller(storage, query).await?;
     let path = [("path", query.path.as_str())];
+    let found = rows(storage, &regions_sql(query), &path, "regions").await?;
+    let regions = regions_of(found);
     let in_scroller = [
         ("path", query.path.as_str()),
-        ("scroller", scroller.as_str()),
+        ("scroller", regions.scroller.as_str()),
     ];
     // Four reads that need nothing from each other but the scroller: at once.
     let (cells_sql, elements_sql, sample_sql, scroll_sql) = (
@@ -250,33 +307,38 @@ pub(super) async fn heatmap(
         sample_sql(query),
         scroll_sql(query),
     );
-    let (cells, elements, sample, depths): (
-        Vec<CellRow>,
-        Vec<ElementRow>,
-        Vec<SampleRow>,
-        Vec<DepthRow>,
-    ) = tokio::try_join!(
+    let (cells, elements, sample, depths) = tokio::try_join!(
         rows(storage, &cells_sql, &in_scroller, "cells"),
-        rows(storage, &elements_sql, &path, "elements"),
+        rows(storage, &elements_sql, &in_scroller, "elements"),
         rows(storage, &sample_sql, &in_scroller, "sample"),
         rows(storage, &scroll_sql, &path, "scroll"),
     )?;
-    Ok(assemble(cells, elements, sample, depths, scroller))
+    let reads = Reads {
+        cells,
+        elements,
+        sample,
+        depths,
+    };
+    Ok(assemble(reads, regions))
+}
+
+fn element_of(e: ElementRow) -> HeatmapElement {
+    HeatmapElement {
+        element: e.el,
+        clicks: e.n,
+        sessions: e.sessions,
+        drawn_clicks: e.drawn_clicks,
+    }
 }
 
 /// The response, from the rows each read returned.
-fn assemble(
-    cells: Vec<CellRow>,
-    elements: Vec<ElementRow>,
-    sample: Vec<SampleRow>,
-    depths: Vec<DepthRow>,
-    scroller: String,
-) -> HeatmapData {
-    let depths: Vec<u8> = depths.into_iter().map(|d| d.depth).collect();
+fn assemble(reads: Reads, regions: Regions) -> HeatmapData {
+    let depths: Vec<u8> = reads.depths.into_iter().map(|d| d.depth).collect();
     HeatmapData {
         columns: GRID_COLUMNS as u32,
         row_px: GRID_ROW_PX as u32,
-        cells: cells
+        cells: reads
+            .cells
             .into_iter()
             .map(|c| HeatmapCell {
                 x: c.gx,
@@ -284,21 +346,18 @@ fn assemble(
                 count: c.n,
             })
             .collect(),
-        elements: elements
-            .into_iter()
-            .map(|e| HeatmapElement {
-                element: e.el,
-                clicks: e.n,
-                sessions: e.sessions,
-            })
-            .collect(),
+        elements: reads.elements.into_iter().map(element_of).collect(),
         scroll_reports: depths.len() as u64,
         scroll_reach: scroll_reach(&depths),
-        sample: sample.into_iter().next().map(|s| HeatmapSample {
+        sample: reads.sample.into_iter().next().map(|s| HeatmapSample {
             recording_id: s.recording_id,
             at_ms: s.ms,
         }),
-        scroller,
+        scroller: regions.scroller,
+        total_clicks: regions.total,
+        drawn_clicks: regions.drawn,
+        viewport_clicks: regions.viewport,
+        regions: regions.top,
     }
 }
 
@@ -318,68 +377,6 @@ pub(super) async fn screens(
             path: r.path,
             clicks: r.clicks,
             sessions: r.sessions,
-        })
-        .collect())
-}
-
-pub(super) fn live_sql(org_id: &str, app_id: &str, environment: &str) -> String {
-    let env = if environment.is_empty() {
-        "production"
-    } else {
-        environment
-    };
-    format!(
-        "SELECT recording_id, any(user_id) AS user_id, any(user_email) AS user_email, \
-         {started} AS started_at, {last} AS last_seen_at, \
-         argMaxIf(paths[-1], seq, length(paths) > 0) AS current_path, \
-         max(viewport_width) AS viewport_width \
-         FROM {TABLE} \
-         WHERE org_id = '{org}' AND app_id = '{app}' AND environment = '{env}' \
-         AND timestamp >= now() - INTERVAL 6 HOUR \
-         GROUP BY recording_id \
-         HAVING max(timestamp) >= now() - INTERVAL {LIVE_WINDOW_SECS} SECOND \
-         ORDER BY max(timestamp) DESC LIMIT 200",
-        started = super::iso_utc("min(timestamp)"),
-        last = super::iso_utc("max(timestamp)"),
-        org = escape_sql_literal(org_id),
-        app = escape_sql_literal(app_id),
-        env = escape_sql_literal(env),
-    )
-}
-
-#[derive(Debug, Deserialize, Row)]
-struct LiveRow {
-    recording_id: String,
-    user_id: String,
-    user_email: String,
-    started_at: String,
-    last_seen_at: String,
-    current_path: String,
-    viewport_width: u32,
-}
-
-pub(super) async fn live(
-    storage: &ClickHouseObservabilityStorage,
-    org_id: &str,
-    app_id: &str,
-    environment: &str,
-) -> Result<Vec<LiveReplay>, OxyError> {
-    let rows = storage
-        .read_client()
-        .query(&live_sql(org_id, app_id, environment))
-        .fetch_all::<LiveRow>()
-        .await
-        .map_err(failed("live"))?;
-    Ok(rows
-        .into_iter()
-        .map(|r| LiveReplay {
-            recording_id: r.recording_id,
-            user_id: r.user_id,
-            user_email: r.user_email,
-            started_at: r.started_at,
-            last_seen_at: r.last_seen_at,
-            current_path: r.current_path,
-            viewport_width: r.viewport_width,
         })
         .collect())
 }
@@ -418,7 +415,7 @@ mod tests {
         assert!(cells_sql(&q).contains("WHERE sc = {scroller:String}"));
         assert!(sample_sql(&q).contains("WHERE sc = {scroller:String}"));
         // A row written before the column existed still joins.
-        assert!(scroller_sql(&q).contains("arrayResize(click_sc, length(click_paths), '')"));
+        assert!(regions_sql(&q).contains("arrayResize(click_sc, length(click_paths), '')"));
     }
 
     #[test]
@@ -439,13 +436,6 @@ mod tests {
         assert_eq!(scroll_reach(&[]), vec![0.0; 10]);
     }
 
-    #[test]
-    fn live_means_a_chunk_in_the_last_minute() {
-        let sql = live_sql("o", "a", "");
-        assert!(sql.contains("HAVING max(timestamp) >= now() - INTERVAL 60 SECOND"));
-        assert!(sql.contains("environment = 'production'"));
-    }
-
     /// A retried chunk wrote two index rows; every heatmap read counts it once.
     #[test]
     fn a_retried_chunk_is_counted_once_on_the_heatmap() {
@@ -456,9 +446,86 @@ mod tests {
             sample_sql(&q),
             scroll_sql(&q),
             screens_sql(&q),
-            scroller_sql(&q),
+            regions_sql(&q),
         ] {
             assert!(sql.contains("LIMIT 1 BY recording_id, seq"), "{sql}");
         }
+    }
+
+    fn region(sc: &str, n: u64, total: u64) -> RegionRow {
+        RegionRow {
+            sc: sc.into(),
+            n,
+            total,
+        }
+    }
+
+    fn named(scroller: &str, clicks: u64) -> HeatmapRegion {
+        HeatmapRegion {
+            scroller: scroller.into(),
+            clicks,
+        }
+    }
+
+    /// One read names every region and the screen's total, fixed bars first
+    /// so they are never cut by the limit (#9).
+    #[test]
+    fn one_read_counts_every_region_and_the_screen() {
+        let sql = regions_sql(&query(DeviceBand::Any));
+        assert!(sql.contains("sum(n) OVER () AS total"), "{sql}");
+        assert!(sql.contains("sc = '@viewport' AS fixed FROM ("), "{sql}");
+        assert!(sql.contains("GROUP BY sc)"), "{sql}");
+        assert!(
+            sql.ends_with(") ORDER BY fixed DESC, n DESC, sc LIMIT 6"),
+            "{sql}"
+        );
+        assert!(!sql.contains("WITH TOTALS"), "the client never sees totals");
+    }
+
+    /// A fixed bar is counted but is never the drawn region, even when it
+    /// had the most clicks (#27); the map says what it leaves out (#9).
+    #[test]
+    fn a_fixed_bar_is_counted_but_never_drawn() {
+        let rows = vec![
+            region(VIEWPORT_SCROLLER, 4, 8),
+            region(".oxy-shell__main", 3, 8),
+            region("", 1, 8),
+        ];
+        let regions = regions_of(rows);
+        assert_eq!(regions.scroller, ".oxy-shell__main");
+        assert_eq!((regions.total, regions.drawn, regions.viewport), (8, 3, 4));
+        assert_eq!(regions.top, [named(".oxy-shell__main", 3), named("", 1)]);
+    }
+
+    /// Only fixed-bar clicks: nothing is drawn, everything is accounted for.
+    #[test]
+    fn a_screen_tapped_only_on_fixed_bars_draws_nothing() {
+        let regions = regions_of(vec![region(VIEWPORT_SCROLLER, 5, 5)]);
+        assert_eq!(regions.scroller, "");
+        assert_eq!((regions.total, regions.drawn, regions.viewport), (5, 0, 5));
+        assert!(regions.top.is_empty());
+        assert_eq!(regions_of(Vec::new()), Regions::default());
+    }
+
+    /// At most five regions are named; the total still counts the rest.
+    #[test]
+    fn five_regions_are_named_and_the_rest_are_counted() {
+        let rows = (0..6)
+            .map(|i| region(&format!("#r{i}"), 10 - i, 60))
+            .collect();
+        let regions = regions_of(rows);
+        assert_eq!(regions.top.len(), 5);
+        assert_eq!(regions.top[0], named("#r0", 10));
+        assert_eq!(regions.total, 60);
+    }
+
+    /// An element says how many of its clicks are on the map; the sample is
+    /// the tallest page drawn (#9).
+    #[test]
+    fn an_element_counts_its_drawn_clicks_and_the_sample_is_the_tallest_page() {
+        let q = query(DeviceBand::Any);
+        assert!(elements_sql(&q).contains("countIf(sc = {scroller:String}) AS drawn_clicks"));
+        assert!(sample_sql(&q).contains("ORDER BY dh DESC, ms DESC LIMIT 1"));
+        assert!(sample_sql(&q).contains("click_dh AS cdh"));
     }
 }

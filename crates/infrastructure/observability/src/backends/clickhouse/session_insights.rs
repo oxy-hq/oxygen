@@ -1,13 +1,14 @@
 //! [`SessionInsightsStore`] on ClickHouse: the replay index ([`super::replays`]),
-//! heatmaps and the live view ([`super::replay_heatmap`]) and model-written
-//! notes ([`super::insight_notes`]). Reads run under the same query timeout as
-//! every other read here.
+//! heatmaps ([`super::replay_heatmap`]), the live view ([`super::replay_live`])
+//! and model-written notes ([`super::insight_notes`]). Reads run under the
+//! same query timeout as every other read here.
 
 use async_trait::async_trait;
 use oxy_shared::errors::OxyError;
 
 use super::{
-    ClickHouseObservabilityStorage, insight_notes, replay_heatmap, replays, with_query_timeout,
+    ClickHouseObservabilityStorage, insight_notes, replay_heatmap, replay_live, replays,
+    with_query_timeout,
 };
 use crate::session_insights::{AppKey, InsightNoteQuery, SessionInsightsStore};
 use crate::types::{
@@ -22,11 +23,11 @@ impl SessionInsightsStore for ClickHouseObservabilityStorage {
         &self,
         chunks: Vec<CustomAppReplayChunkRecord>,
     ) -> Result<(), OxyError> {
-        replays::insert(self, chunks).await
+        replays::insert::insert(self, chunks).await
     }
 
     async fn list_replays(&self, query: &ReplayQuery) -> Result<Vec<ReplaySummary>, OxyError> {
-        with_query_timeout("list_replays", replays::list(self, query)).await
+        with_query_timeout("list_replays", replays::list::list(self, query)).await
     }
 
     async fn replay_facets(&self, query: &ReplayQuery) -> Result<ReplayFacets, OxyError> {
@@ -91,7 +92,7 @@ impl SessionInsightsStore for ClickHouseObservabilityStorage {
         app: AppKey<'_>,
         environment: &str,
     ) -> Result<Vec<LiveReplay>, OxyError> {
-        let read = replay_heatmap::live(self, app.org_id, app.app_id, environment);
+        let read = replay_live::live(self, app.org_id, app.app_id, environment);
         with_query_timeout("live_replays", read).await
     }
 

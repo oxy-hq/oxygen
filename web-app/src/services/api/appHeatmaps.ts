@@ -34,8 +34,20 @@ export interface HeatmapCell {
 export interface HeatmapElement {
   /** A descriptor such as `div.card>button#save`, never the element's text. */
   element: string;
+  /** Clicks on it in every region of the screen. */
   clicks: number;
   sessions: number;
+  /**
+   * Of `clicks`, those in the region the map is drawn over (`Heatmap.scroller`): fewer
+   * means part of it is not on the map. Absent from a server that does not send it.
+   */
+  drawnClicks?: number;
+}
+
+/** A region of the screen people clicked in: a CSS selector, or empty for the document. */
+export interface HeatmapRegion {
+  scroller: string;
+  clicks: number;
 }
 
 export interface Heatmap {
@@ -58,7 +70,20 @@ export interface Heatmap {
    * Absent from a server older than the change that added it, which means the document.
    */
   scroller?: string;
-  /** A recent recording of the screen and the moment of a click in it: what to draw the page from. */
+  /**
+   * Clicks on the screen over the window, in every region and on fixed bars. With the
+   * three below, absent from a server older than the change that added them.
+   */
+  totalClicks?: number;
+  /** Of `totalClicks`, those in `scroller`: what the cells sum to. */
+  drawnClicks?: number;
+  /** Of `totalClicks`, those on `position: fixed` elements, which have no place on a page. */
+  viewportClicks?: number;
+  /** The most-clicked regions, busiest first (at most five), `scroller` among them. */
+  regions?: HeatmapRegion[];
+  /** A recording of the screen, the one in which it was tallest when clicked, and the
+   *  moment of that click: what to draw the page from. `null` when no click landed in a
+   *  region, as on a screen tapped only on fixed bars. */
   sample: { recordingId: string; atMs: number } | null;
 }
 

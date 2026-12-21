@@ -4,8 +4,10 @@
 //!   notes (`{"kind": "session", "recordingId"}`), a digest of a window
 //!   (`{"kind": "digest", "hours"}`) or an answer (`{"kind": "ask", "hours",
 //!   "question"}`). `202` with the key to read it back by.
-//! - `GET /customer-apps/{org}/{app}/insights/ai?kind=&key=` — the notes
-//!   written, newest first. With no `key`, the latest of that kind.
+//! - `GET /customer-apps/{org}/{app}/insights/ai?kind=&key=&hours=` — the
+//!   notes written, newest first. With no `key`, the latest of that kind; for
+//!   a digest, `hours` keeps that window's only (a 24-hour digest is never
+//!   shown as a 30-day one).
 //!
 //! Same gate as the recordings they describe (`replay::read`): app admins
 //! only, sandbox agent tokens refused.
@@ -47,6 +49,34 @@ pub struct NotesQuery {
     key: Option<String>,
     environment: Option<String>,
     limit: Option<u32>,
+    /// A digest's window: only digests of that many hours.
+    hours: Option<u32>,
+}
+
+/// What a notes read is narrowed to: the key, and for a digest with `hours`
+/// the end its key must have (`<window>-<hours>h`, [`Subject::key`]).
+fn notes_filter(q: &NotesQuery) -> Result<(String, Option<String>), Response> {
+    if !matches!(q.kind.as_str(), "session" | "digest" | "ask") {
+        return Err(error_response(
+            StatusCode::BAD_REQUEST,
+            "kind must be session, digest or ask",
+        ));
+    }
+    let key = q.key.clone().unwrap_or_default();
+    if key.len() > 64 || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        return Err(error_response(StatusCode::BAD_REQUEST, "invalid key"));
+    }
+    let suffix = match (q.kind.as_str(), q.hours) {
+        ("digest", Some(h)) if (1..=MAX_HOURS).contains(&h) => Some(format!("-{h}h")),
+        ("digest", Some(_)) => {
+            return Err(error_response(
+                StatusCode::BAD_REQUEST,
+                "hours must be 1 to 720",
+            ));
+        }
+        _ => None,
+    };
+    Ok((key, suffix))
 }
 
 #[derive(Serialize)]
@@ -205,6 +235,7 @@ async fn latest_status(task: &InsightsAiTask) -> Result<Option<String>, String> 
             kind: task.subject.kind(),
             key: &key,
             limit: 1,
+            subject_suffix: None,
         })
         .await
         .map_err(|e| e.to_string())?;
@@ -220,20 +251,14 @@ pub async fn get_insights(
         Ok(o) => o,
         Err(r) => return r,
     };
-    let environment = match admitted_environment(&outcome, q.environment).await {
+    let environment = match admitted_environment(&outcome, q.environment.clone()).await {
         Ok(e) => e,
         Err(r) => return r,
     };
-    if !matches!(q.kind.as_str(), "session" | "digest" | "ask") {
-        return error_response(
-            StatusCode::BAD_REQUEST,
-            "kind must be session, digest or ask",
-        );
-    }
-    let key = q.key.unwrap_or_default();
-    if key.len() > 64 || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
-        return error_response(StatusCode::BAD_REQUEST, "invalid key");
-    }
+    let (key, subject_suffix) = match notes_filter(&q) {
+        Ok(f) => f,
+        Err(r) => return r,
+    };
     let store = match insights_or_501() {
         Ok(s) => s,
         Err(r) => return r,
@@ -248,6 +273,7 @@ pub async fn get_insights(
             kind: &q.kind,
             key: &key,
             limit: q.limit.unwrap_or(10).clamp(1, 50),
+            subject_suffix,
         })
         .await
     {
@@ -290,6 +316,40 @@ mod tests {
         let a = subject_of(&body("digest"), DIGEST_WINDOW_SECS * 10 + 5).unwrap();
         let b = subject_of(&body("digest"), DIGEST_WINDOW_SECS * 10 + 9_000).unwrap();
         assert_eq!(a, b);
+    }
+
+    fn notes(kind: &str, hours: Option<u32>) -> NotesQuery {
+        NotesQuery {
+            kind: kind.into(),
+            key: None,
+            environment: None,
+            limit: None,
+            hours,
+        }
+    }
+
+    /// The digest panel reads the window it shows: a 24-hour digest keyed
+    /// `<window>-24h` is never the answer for 720 hours.
+    #[test]
+    fn a_digest_read_names_its_window() {
+        let suffix = |q: NotesQuery| notes_filter(&q).ok().and_then(|(_, s)| s);
+        assert_eq!(suffix(notes("digest", Some(24))).as_deref(), Some("-24h"));
+        assert_eq!(suffix(notes("digest", Some(720))).as_deref(), Some("-720h"));
+        let digest_24h = Subject::Digest {
+            hours: 24,
+            window: 1_800_000_000,
+        }
+        .key();
+        assert!(digest_24h.ends_with("-24h") && !digest_24h.ends_with("-720h"));
+        assert_eq!(suffix(notes("digest", None)), None, "no window: any digest");
+        assert_eq!(
+            suffix(notes("session", Some(24))),
+            None,
+            "only a digest has a window"
+        );
+        assert!(notes_filter(&notes("digest", Some(0))).is_err());
+        assert!(notes_filter(&notes("digest", Some(721))).is_err());
+        assert!(notes_filter(&notes("poem", None)).is_err());
     }
 
     #[test]

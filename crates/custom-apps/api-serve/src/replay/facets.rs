@@ -4,13 +4,13 @@
 //! filter pickers are drawn from it.
 //!
 //! Behind the same gate as the list (`read::admin_gate`, the environment's
-//! second gate for non-production).
+//! second gate for non-production). A person is labelled by email, else by
+//! account name ([`super::people`]).
 
-use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Response};
-use oxy_observability::{ReplayFacet, ReplayQuery};
+use axum::response::Response;
+use oxy_observability::ReplayQuery;
 use serde::Deserialize;
 
 use super::environment::admitted_environment;
@@ -21,13 +21,6 @@ use crate::insights_http::error_response;
 pub struct FacetParams {
     hours: Option<u32>,
     environment: Option<String>,
-}
-
-fn json_of(facets: Vec<ReplayFacet>) -> Vec<serde_json::Value> {
-    facets
-        .into_iter()
-        .map(|f| serde_json::json!({ "value": f.value, "label": f.label, "sessions": f.sessions }))
-        .collect()
 }
 
 pub async fn replay_facets(
@@ -55,14 +48,7 @@ pub async fn replay_facets(
         ..Default::default()
     };
     match store.replay_facets(&query).await {
-        Ok(f) => Json(serde_json::json!({
-            "people": json_of(f.people),
-            "screens": json_of(f.screens),
-            "devices": json_of(f.devices),
-            "versions": json_of(f.versions),
-            "tags": json_of(f.tags),
-        }))
-        .into_response(),
+        Ok(f) => super::people::facets_response(f).await,
         Err(e) => {
             tracing::warn!("replay facets failed for app {}: {e}", query.app_id);
             error_response(StatusCode::BAD_GATEWAY, "replay query failed")

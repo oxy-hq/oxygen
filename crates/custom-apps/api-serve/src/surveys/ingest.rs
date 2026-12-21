@@ -46,6 +46,15 @@ pub struct SurveyOrigin {
     /// (`crate::replay::screens`).
     pub base_path: String,
     pub screen_params: Vec<String>,
+    /// The app's slug, so a page opened on the org subdomain (`/a/<slug>/...`)
+    /// names the same screen as on the app's base, as a recording's does.
+    pub app_slug: String,
+}
+
+impl SurveyOrigin {
+    fn screens(&self) -> Screens<'_> {
+        Screens::new(&self.base_path, &self.screen_params).with_app_slug(&self.app_slug)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -121,7 +130,7 @@ pub async fn handle(
     headers: &HeaderMap,
     body: axum::body::Bytes,
 ) -> Response {
-    let screens = Screens::new(&origin.base_path, &origin.screen_params);
+    let screens = origin.screens();
     let payload = match admit(&body, &screens) {
         Ok(p) => p,
         Err(status) => return status.into_response(),
@@ -169,6 +178,25 @@ mod tests {
         )
         .unwrap();
         assert_eq!(p["path"], "/?module=tasks");
+    }
+
+    #[test]
+    fn an_answer_from_the_org_subdomain_names_the_apps_screen() {
+        let origin = SurveyOrigin {
+            app_id: Uuid::nil(),
+            user_id: Uuid::nil(),
+            user_email: String::new(),
+            environment: "production".to_string(),
+            base_path: "/customer-apps/acme/store-ops/".to_string(),
+            screen_params: Vec::new(),
+            app_slug: "store-ops".to_string(),
+        };
+        let p = admit(
+            &body(json!({ "v": 1, "survey": "s", "path": "/a/store-ops/checklists?id=9" })),
+            &origin.screens(),
+        )
+        .unwrap();
+        assert_eq!(p["path"], "/checklists");
     }
 
     #[test]

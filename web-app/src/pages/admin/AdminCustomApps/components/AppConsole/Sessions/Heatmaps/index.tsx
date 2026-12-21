@@ -116,7 +116,7 @@ const HeatmapPanels = ({
     <ConsolePanel
       id='heatmap-page'
       title='Click map'
-      info='The page drawn from a recent recording of this screen, at its full length, with every click in the window over it: the hotter, the more clicks.'
+      info='The page drawn from the recording in which this screen was tallest when clicked, at its full length, with the clicks of the window in its busiest scrolling region over it: the hotter, the more clicks. Clicks in other regions and on fixed bars are counted under the map.'
     >
       <AdminAsync query={heatmap} noun='the click map' rows={4}>
         {(data) => <HeatmapPage app={app} environment={environment} heatmap={data} />}
@@ -126,7 +126,7 @@ const HeatmapPanels = ({
       <ConsolePanel
         id='heatmap-elements'
         title='Most-clicked elements'
-        info='Each element by its tag, id or test id and up to two classes, with its two nearest ancestors. Never its text.'
+        info='Each element by the name the app gives it (data-oxy-click), its test id or id, else its tag, up to two classes and its place among like siblings, with its two nearest ancestors. Never its text. Counted in every region; a row says how many of its clicks are not on the map.'
       >
         <AdminAsync query={heatmap} noun='the most-clicked elements' rows={3}>
           {(data) => <ElementsTable elements={data.elements} />}

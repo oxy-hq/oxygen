@@ -171,7 +171,7 @@ const ConsolePageBody = ({
     case "sessions":
       return <SessionsPage app={app} environment={environment} scope={scope} />;
     case "feedback":
-      return <FeedbackPage app={app} />;
+      return <FeedbackPage app={app} environment={environment} />;
     case "functions":
       return (
         <FunctionsPage

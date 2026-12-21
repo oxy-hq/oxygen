@@ -1,3 +1,4 @@
+import { PRODUCTION } from "@/types/appEnvironments";
 import type { CustomApp } from "@/types/apps";
 import { relativeTime } from "../../AppDetail/components/Activity/relativeTime";
 import { RecordingLink } from "../Sessions/RecordingLink";
@@ -6,7 +7,8 @@ import type { TextAnswer } from "./surveyStats";
 /**
  * Typed answers, newest first, each with who gave it, when, on which screen, and the
  * recording it was given in when there is one: the session is where "it was slow"
- * becomes something to look at.
+ * becomes something to look at. Answers are production's, so the session opens there
+ * whatever environment the console is on.
  */
 export const TextAnswers = ({ app, answers }: { app: CustomApp; answers: TextAnswer[] }) => (
   <ol
@@ -27,6 +29,7 @@ export const TextAnswers = ({ app, answers }: { app: CustomApp; answers: TextAns
             <RecordingLink
               app={app}
               recordingId={a.recordingId}
+              environment={PRODUCTION}
               testId='admin-app-feedback-session'
             >
               session

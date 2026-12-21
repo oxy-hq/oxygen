@@ -7,7 +7,14 @@ import { arrivedNote } from "./insightNotes";
 /** How long a note is waited for before the page says it is still being written. */
 export const WRITE_WAIT_MS = 120_000;
 
-type Asked = { key: string; notBefore: string | null; at: number; queued: boolean };
+/** An ask the server took: the key to read its note by, and what was asked. */
+type Asked = {
+  key: string;
+  notBefore: string | null;
+  at: number;
+  queued: boolean;
+  body: InsightRequest;
+};
 
 /**
  * Ask for a note, then read its key every few seconds until it is written or two
@@ -51,7 +58,7 @@ export function useInsightRequest(
     ask.mutate(body, {
       onSuccess: (q) => {
         setTimedOut(false);
-        setAsked({ key: q.key, notBefore, at: Date.now(), queued: q.queued });
+        setAsked({ key: q.key, notBefore, at: Date.now(), queued: q.queued, body });
       }
     });
   };
@@ -68,6 +75,10 @@ export function useInsightRequest(
     late: waiting && timedOut,
     /** The ask found the same request already made: what shows is that one. */
     repeated: !!asked && !asked.queued,
-    arrived
+    arrived,
+    /** The last ask the server took, and what it asked; an ask that failed leaves it be. */
+    asked,
+    /** The last ask, when it failed: what it asked and why. The next ask clears it. */
+    failed: ask.isError ? { body: ask.variables, error: ask.error } : null
   };
 }

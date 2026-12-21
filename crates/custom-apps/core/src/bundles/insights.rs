@@ -123,20 +123,53 @@ impl InsightsPrefs {
 /// A selector list, bounded and cleaned. A selector the browser cannot parse is
 /// dropped there (the recorder tests each one before using it); here only the
 /// shape is checked: a string, of sane length, with no characters that have no
-/// business in a selector and could close the inline script it is served in.
+/// business in a selector and could close the inline script it is served in
+/// (`<`, braces, `;`, a line break). A child combinator (`>`) is an ordinary
+/// selector and is kept: the page is handed the list escaped
+/// (`rewrite.rs`), so `>` cannot close anything. Each selector dropped is
+/// logged, since what it was meant to hide is then recorded in clear.
 fn selectors(value: Option<&serde_json::Value>) -> Vec<String> {
     let Some(serde_json::Value::Array(items)) = value else {
         return Vec::new();
     };
-    items
-        .iter()
-        .filter_map(serde_json::Value::as_str)
-        .map(str::trim)
-        .filter(|s| !s.is_empty() && s.len() <= MAX_SELECTOR_LEN)
-        .filter(|s| !s.contains(['<', '>', '\n', '\r', '{', '}', ';']))
-        .take(MAX_SELECTORS)
-        .map(str::to_string)
-        .collect()
+    let mut out: Vec<String> = Vec::new();
+    for item in items {
+        let selector = item.as_str().map(str::trim).unwrap_or_default();
+        match selector_shape(item, selector) {
+            Err(why) => {
+                tracing::warn!(selector = %clip(selector), "insights selector dropped: {why}");
+            }
+            Ok(()) if !selector.is_empty() => out.push(selector.to_string()),
+            Ok(()) => {}
+        }
+    }
+    if out.len() > MAX_SELECTORS {
+        let past = out.len() - MAX_SELECTORS;
+        tracing::warn!(
+            "{past} insights selector(s) dropped: only the first {MAX_SELECTORS} are kept"
+        );
+        out.truncate(MAX_SELECTORS);
+    }
+    out
+}
+
+/// Why `selector` (`item` trimmed) is not kept, if it is not. An empty one is
+/// nothing to keep and nothing to warn about.
+fn selector_shape(item: &serde_json::Value, selector: &str) -> Result<(), &'static str> {
+    if !item.is_string() {
+        Err("not a string")
+    } else if selector.len() > MAX_SELECTOR_LEN {
+        Err("too long")
+    } else if selector.contains(['<', '\n', '\r', '{', '}', ';']) {
+        Err("it holds <, a brace, ; or a line break")
+    } else {
+        Ok(())
+    }
+}
+
+/// A selector as a log line shows it: bounded.
+fn clip(selector: &str) -> String {
+    selector.chars().take(80).collect()
 }
 
 /// Query parameter names, bounded: a plain name (letters, digits, `_ . -`),
@@ -194,6 +227,23 @@ mod tests {
         assert_eq!(prefs.mask.len(), MAX_SELECTORS);
         assert!(prefs.mask.iter().all(|s| !s.contains('<')));
         assert_eq!(prefs.block, vec![".photo".to_string()]);
+    }
+
+    /// A child combinator is an ordinary selector: dropping it recorded in
+    /// clear the text it was written to hide. `<`, braces, `;` and newlines
+    /// still go (the list is served inside a script).
+    #[test]
+    fn a_child_combinator_is_kept_and_unsafe_characters_are_not() {
+        let prefs = InsightsPrefs::from_manifest_json(&json!({ "insights": {
+            "replay": true,
+            "mask": [".total", "#cash > .amount", "table>tr>td.name"],
+            "block": ["<x", ".a{b}", ".a;", ".a\n.b", ".photo"]
+        } }));
+        assert_eq!(
+            prefs.mask,
+            [".total", "#cash > .amount", "table>tr>td.name"]
+        );
+        assert_eq!(prefs.block, [".photo"]);
     }
 
     #[test]

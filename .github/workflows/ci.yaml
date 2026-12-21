@@ -484,7 +484,41 @@ jobs:
             echo "::notice::tsconfig.test.json resolves $progfiles test files against a floor of $TS_TESTFILE_FLOOR — $slack could be excluded before CI notices. Raise TS_TESTFILE_FLOOR in ci.yaml to hold the ground."
           fi
 
-
+  # The custom-app session recorder (crates/custom-apps/api-serve/src/replay/
+  # recorder.js and recorder/*.js) in a real Chromium: web-app/tests/recorder/
+  # serves a fake app with the script `replay::script` assembles, read from
+  # the Rust source, and decodes every chunk the recorder posts. Trusted
+  # clicks, keyboard activation, focus, scrolling regions and the gzip wire
+  # are what jsdom cannot give, and every bug these specs pin was one of
+  # those. No oxy binary: the page and the endpoint are Playwright routes.
+  #
+  # Gated on `oxy` too, because the recorder's source lives under crates/;
+  # changesets.yaml has no narrower custom-apps filter.
+  recorder-browser:
+    name: Session recorder (Playwright)
+    needs: [changesets]
+    concurrency:
+      group: recorder-browser-${{ github.event.pull_request.number || (github.ref == 'refs/heads/main' && github.sha) || github.ref }}
+      cancel-in-progress: true
+    if: |
+      inputs.agentic_only != true &&
+      (needs.changesets.outputs.web-app == 'true' ||
+       needs.changesets.outputs.oxy == 'true')
+    runs-on:
+      ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' ||
+      (vars.CI_WEB_RUNNER_4X != '' && vars.CI_WEB_RUNNER_4X_SPOT) ||
+      vars.CI_WEB_RUNNER_4X || 'warp-ubuntu-latest-arm64-4x' }}
+    # The specs run in under a minute; 15m covers a cold pnpm store and a
+    # Chromium download.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Set up pnpm, Node, and Playwright
+        uses: ./.github/actions/setup-web-app-test-env
+        with:
+          install-playwright: "true"
+      - name: Run the recorder specs
+        run: pnpm --filter oxy-web run test:recorder
 
   sdk-typecheck:
     name: SDK typecheck (ratchet)
@@ -2893,7 +2927,7 @@ jobs:
   # The same self-test holds this step in place.
   ci-passed:
     name: CI passed
-    needs: [changesets, runner-labels, fmt-web, build-web, vitest, sdk, templates, typecheck-ci-scripts, quick-checks, lint-bugs, canary-tests, cargo-clippy, cargo-check-and-test, cargo-test-archive, cargo-test-partition, cargo-test]
+    needs: [changesets, runner-labels, fmt-web, build-web, vitest, sdk, templates, typecheck-ci-scripts, quick-checks, lint-bugs, canary-tests, recorder-browser, cargo-clippy, cargo-check-and-test, cargo-test-archive, cargo-test-partition, cargo-test]
     if: always() && github.repository == 'oxy-hq/oxygen-internal'
     runs-on: ${{ github.repository != 'oxy-hq/oxygen-internal' && 'ubuntu-latest' || vars.CI_GENERAL_RUNNER_2X || 'warp-ubuntu-latest-arm64-2x' }}
     timeout-minutes: 5

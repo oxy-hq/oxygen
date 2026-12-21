@@ -27,6 +27,14 @@ const RAGE_WINDOW_MS: i64 = 1_000;
 const RAGE_RADIUS_PX: f64 = 32.0;
 const RAGE_MIN_CLICKS: usize = 3;
 
+/// The recorder revision (`r` on a chunk) that judges rage itself and names
+/// its own clicks: it sends one `oxy-rage` per burst, judged across chunk
+/// boundaries and only for presses the page did not answer, and one
+/// `oxy-click` per press a person made (a label's forwarded click and a
+/// script's `click()` are not). A chunk without `r` is from the recorder before
+/// it, and is counted from rrweb's clicks as it always was.
+pub const JUDGING_REVISION: u32 = 2;
+
 /// Screens kept per chunk. A chunk covers a few seconds; more than this is a
 /// redirect loop, and the list would only repeat it.
 const MAX_PATHS: usize = 16;
@@ -48,52 +56,94 @@ pub struct ChunkSummary {
     pub dead_clicks: u32,
     /// Where clicks landed and how far down people got, for heatmaps.
     pub points: super::points::Points,
+    /// Time the page was hidden: the `hiddenMs` of this chunk's
+    /// `oxy-visibility` `visible` and `gone` events.
+    pub hidden_ms: u32,
+    /// This chunk's last `oxy-visibility` state, as
+    /// `oxy_observability::replay_visibility` numbers it.
+    pub visibility: u8,
 }
 
 /// Count what `events` held. `screens` is the build's screen rule
 /// ([`super::screens`]): a screen reads `/checklists`, not
-/// `/customer-apps/acme/ops/checklists?id=7`.
-pub fn summarize(events: &[Value], screens: &Screens<'_>) -> ChunkSummary {
+/// `/customer-apps/acme/ops/checklists?id=7`. `revision` is the chunk's `r`
+/// (1 when absent): from [`JUDGING_REVISION`] on, clicks and rage are the
+/// recorder's own.
+pub fn summarize(events: &[Value], screens: &Screens<'_>, revision: u32) -> ChunkSummary {
     let mut out = ChunkSummary {
         events: events.len() as u32,
         ..Default::default()
     };
     let mut clicks: Vec<(i64, f64, f64)> = Vec::new();
+    let mut own = OwnClicks::default();
     for event in events {
         let ts = event.get("timestamp").and_then(Value::as_i64).unwrap_or(0);
-        if ts > 0 {
-            out.first_ms = if out.first_ms == 0 {
-                ts
-            } else {
-                out.first_ms.min(ts)
-            };
-            out.last_ms = out.last_ms.max(ts);
-        }
+        note_time(&mut out, ts);
         let data = event.get("data");
         match event.get("type").and_then(Value::as_u64) {
-            Some(META) => {
-                if let Some(href) = data.and_then(|d| d.get("href")).and_then(Value::as_str) {
-                    push_path(&mut out.paths, &screens.of(href));
-                }
-                if let Some(width) = data.and_then(|d| d.get("width")).and_then(Value::as_u64) {
-                    out.viewport_width = width.min(u32::MAX as u64) as u32;
-                }
+            Some(META) => count_meta(&mut out, data, screens),
+            Some(INCREMENTAL) if is_click(data) => clicks.push(click_at(ts, data)),
+            Some(CUSTOM) => {
+                count_custom(&mut out, data, screens);
+                own.count(data);
             }
-            Some(INCREMENTAL) if is_click(data) => {
-                out.clicks += 1;
-                let d = data.expect("is_click checked data");
-                let x = d.get("x").and_then(Value::as_f64).unwrap_or(0.0);
-                let y = d.get("y").and_then(Value::as_f64).unwrap_or(0.0);
-                clicks.push((ts, x, y));
-            }
-            Some(CUSTOM) => count_custom(&mut out, data, screens),
             _ => {}
         }
     }
-    out.rage_clicks = rage_bursts(&clicks);
+    (out.clicks, out.rage_clicks) = if revision >= JUDGING_REVISION {
+        (own.clicks, own.rage)
+    } else {
+        (clicks.len() as u32, rage_bursts(&clicks))
+    };
     out.points = super::points::points(events, screens);
     out.dead_clicks = out.points.dead_clicks;
     out
+}
+
+/// The judging recorder's own counts: one `oxy-click` per press a person made,
+/// one `oxy-rage` per burst.
+#[derive(Default)]
+struct OwnClicks {
+    clicks: u32,
+    rage: u32,
+}
+
+impl OwnClicks {
+    fn count(&mut self, data: Option<&Value>) {
+        match data.and_then(|d| d.get("tag")).and_then(Value::as_str) {
+            Some("oxy-click") => self.clicks += 1,
+            Some("oxy-rage") => self.rage += 1,
+            _ => {}
+        }
+    }
+}
+
+/// Widen the chunk's first and last event times to `ts` (0 is no time).
+fn note_time(out: &mut ChunkSummary, ts: i64) {
+    if ts > 0 {
+        out.first_ms = if out.first_ms == 0 {
+            ts
+        } else {
+            out.first_ms.min(ts)
+        };
+        out.last_ms = out.last_ms.max(ts);
+    }
+}
+
+/// A page load (`Meta`): its screen and viewport width.
+fn count_meta(out: &mut ChunkSummary, data: Option<&Value>, screens: &Screens<'_>) {
+    if let Some(href) = data.and_then(|d| d.get("href")).and_then(Value::as_str) {
+        push_path(&mut out.paths, &screens.of(href));
+    }
+    if let Some(width) = data.and_then(|d| d.get("width")).and_then(Value::as_u64) {
+        out.viewport_width = width.min(u32::MAX as u64) as u32;
+    }
+}
+
+/// Where an rrweb click landed: `(time, x, y)`.
+fn click_at(ts: i64, data: Option<&Value>) -> (i64, f64, f64) {
+    let coord = |k: &str| data.and_then(|d| d.get(k)).and_then(Value::as_f64);
+    (ts, coord("x").unwrap_or(0.0), coord("y").unwrap_or(0.0))
 }
 
 fn is_click(data: Option<&Value>) -> bool {
@@ -103,7 +153,8 @@ fn is_click(data: Option<&Value>) -> bool {
 }
 
 /// The platform recorder's own custom events (`replay.js`): a client-side
-/// route change, an uncaught error, a finished network request.
+/// route change, an uncaught error, a finished network request, the page
+/// hidden or shown.
 fn count_custom(out: &mut ChunkSummary, data: Option<&Value>, screens: &Screens<'_>) {
     let Some(d) = data else { return };
     let payload = d.get("payload");
@@ -115,17 +166,42 @@ fn count_custom(out: &mut ChunkSummary, data: Option<&Value>, screens: &Screens<
             }
         }
         Some("oxy-error") => out.errors += 1,
-        Some("oxy-network") => {
-            let status = payload
-                .and_then(|p| p.get("status"))
-                .and_then(Value::as_u64)
-                .unwrap_or(0);
-            // 0 is a request that never got an answer (offline, CORS, aborted).
-            if status == 0 || status >= 400 {
-                out.network_errors += 1;
-            }
-        }
+        Some("oxy-network") if failed_request(payload) => out.network_errors += 1,
+        Some("oxy-visibility") => count_visibility(out, payload),
         _ => {}
+    }
+}
+
+/// A request that failed: no answer (0: offline, CORS, aborted) or a 4xx/5xx.
+/// One the page cancelled itself (`cancelled`: an abort soon after the start,
+/// such as a search superseded by the next keystroke) is not a failure.
+fn failed_request(payload: Option<&Value>) -> bool {
+    let field = |k: &str| payload.and_then(|p| p.get(k));
+    if field("cancelled") == Some(&Value::Bool(true)) {
+        return false;
+    }
+    let status = field("status").and_then(Value::as_u64).unwrap_or(0);
+    status == 0 || status >= 400
+}
+
+/// An `oxy-visibility` event: `hidden`, or `visible` / `gone` with the
+/// `hiddenMs` the page was hidden for. The chunk keeps the sum of those times
+/// and its last known state; an unknown state or a negative time is nothing.
+fn count_visibility(out: &mut ChunkSummary, payload: Option<&Value>) {
+    use oxy_observability::replay_visibility::{HIDDEN, VISIBLE};
+    let field = |k: &str| payload.and_then(|p| p.get(k));
+    let state = match field("state").and_then(Value::as_str) {
+        Some("hidden") => HIDDEN,
+        Some("gone") => HIDDEN,
+        Some("visible") => VISIBLE,
+        _ => return,
+    };
+    out.visibility = state;
+    let hidden = field("hiddenMs").and_then(Value::as_f64).unwrap_or(0.0);
+    if hidden.is_finite() && hidden > 0.0 {
+        out.hidden_ms = out
+            .hidden_ms
+            .saturating_add(hidden.min(u32::MAX as f64) as u32);
     }
 }
 
@@ -181,7 +257,7 @@ mod tests {
             json!({ "type": 5, "timestamp": 1600, "data": { "tag": "oxy-network", "payload": { "status": 200 } } }),
             json!({ "type": 5, "timestamp": 1700, "data": { "tag": "oxy-network", "payload": { "status": 0 } } }),
         ];
-        let s = summarize(&events, &Screens::new(BASE, &[]));
+        let s = summarize(&events, &Screens::new(BASE, &[]), 1);
         assert_eq!(s.events, 8);
         assert_eq!((s.first_ms, s.last_ms), (1000, 1700));
         assert_eq!(s.clicks, 1);
@@ -200,9 +276,9 @@ mod tests {
             json!({ "type": 5, "timestamp": 1300, "data": { "tag": "oxy-nav", "payload": { "path": "/?module=reports" } } }),
         ];
         let params = vec!["module".to_string()];
-        let s = summarize(&events, &Screens::new(BASE, &params));
+        let s = summarize(&events, &Screens::new(BASE, &params), 1);
         assert_eq!(s.paths, vec!["/?module=tasks", "/?module=reports"]);
-        let s = summarize(&events, &Screens::new(BASE, &[]));
+        let s = summarize(&events, &Screens::new(BASE, &[]), 1);
         assert_eq!(s.paths, vec!["/"], "without the declaration, one screen");
     }
 
@@ -235,9 +311,99 @@ mod tests {
         let events: Vec<Value> = (0..40)
             .map(|i| json!({ "type": 5, "timestamp": i, "data": { "tag": "oxy-nav", "payload": { "path": format!("/p{}", i / 2) } } }))
             .collect();
-        let s = summarize(&events, &Screens::new(BASE, &[]));
+        let s = summarize(&events, &Screens::new(BASE, &[]), 1);
         assert_eq!(s.paths.len(), MAX_PATHS);
         assert_eq!(s.paths[0], "/p0");
         assert_eq!(s.paths[1], "/p1");
+    }
+
+    fn custom(tag: &str, ts: i64, payload: Value) -> Value {
+        json!({ "type": 5, "timestamp": ts, "data": { "tag": tag, "payload": payload } })
+    }
+
+    /// The flush split a burst: one press in the chunk before, two in this one
+    /// (production rec 26b07376 lost a burst that way). Counted per chunk from
+    /// rrweb's clicks it is no burst; the judging recorder sent one `oxy-rage`
+    /// for it, and its own `oxy-click` for each press.
+    #[test]
+    fn a_judging_recorder_counts_its_own_rage_bursts_across_a_flush() {
+        let events = vec![
+            click(100, 5.0, 5.0),
+            custom("oxy-click", 100, json!({ "x": 5, "y": 5 })),
+            click(400, 6.0, 5.0),
+            custom("oxy-click", 400, json!({ "x": 6, "y": 5 })),
+            custom("oxy-rage", 400, json!({ "x": 6, "y": 5, "n": 3 })),
+        ];
+        let judged = summarize(&events, &Screens::new(BASE, &[]), JUDGING_REVISION);
+        assert_eq!((judged.clicks, judged.rage_clicks), (2, 1));
+        let legacy = summarize(&events, &Screens::new(BASE, &[]), 1);
+        assert_eq!(
+            (legacy.clicks, legacy.rage_clicks),
+            (2, 0),
+            "a chunk from the older recorder keeps the old count"
+        );
+    }
+
+    /// A tap on a label fires two rrweb clicks (the label's, then the one it
+    /// forwards to its input, same point and time). The judging recorder sends
+    /// one `oxy-click`, and that is the count.
+    #[test]
+    fn a_label_tap_is_one_click_from_a_judging_recorder() {
+        let events = vec![
+            click(1_000, 114.0, 499.0),
+            click(1_000, 114.0, 499.0),
+            custom(
+                "oxy-click",
+                1_000,
+                json!({ "x": 114, "y": 499, "el": "label" }),
+            ),
+        ];
+        let judged = summarize(&events, &Screens::new(BASE, &[]), JUDGING_REVISION);
+        assert_eq!(judged.clicks, 1);
+        assert_eq!(summarize(&events, &Screens::new(BASE, &[]), 1).clicks, 2);
+    }
+
+    /// Hidden time is what the page said it was hidden for; the chunk keeps its
+    /// last state, so a chunk that ends hidden says so.
+    #[test]
+    fn hidden_time_and_the_last_visibility_are_kept() {
+        let screens = Screens::new(BASE, &[]);
+        let vis = |ts: i64, payload: Value| custom("oxy-visibility", ts, payload);
+        let events = vec![
+            vis(1, json!({ "state": "hidden" })),
+            vis(2, json!({ "state": "visible", "hiddenMs": 5_000 })),
+            vis(3, json!({ "state": "hidden" })),
+            vis(4, json!({ "state": "gone", "hiddenMs": 1_200.6 })),
+        ];
+        let s = summarize(&events, &screens, JUDGING_REVISION);
+        assert_eq!((s.hidden_ms, s.visibility), (6_200, 2));
+        let back = summarize(&events[..2], &screens, JUDGING_REVISION);
+        assert_eq!((back.hidden_ms, back.visibility), (5_000, 1));
+        let none = summarize(&[click(1, 0.0, 0.0)], &screens, JUDGING_REVISION);
+        assert_eq!((none.hidden_ms, none.visibility), (0, 0));
+        let odd = vec![
+            vis(1, json!({ "state": "visible", "hiddenMs": -9 })),
+            vis(2, json!({ "state": "asleep", "hiddenMs": 7 })),
+        ];
+        let odd = summarize(&odd, &screens, JUDGING_REVISION);
+        assert_eq!(
+            (odd.hidden_ms, odd.visibility),
+            (0, 1),
+            "a negative time and an unknown state are nothing"
+        );
+    }
+
+    /// A request the page itself cancelled soon after starting it (the recorder
+    /// marks it `cancelled`) is not a failed request; one with no answer is.
+    #[test]
+    fn a_request_the_page_cancelled_is_not_a_failure() {
+        let net = |payload: Value| custom("oxy-network", 1, payload);
+        let events = vec![
+            net(json!({ "method": "PUT", "status": 0, "cancelled": true })),
+            net(json!({ "method": "PUT", "status": 0 })),
+            net(json!({ "method": "GET", "status": 502 })),
+        ];
+        let s = summarize(&events, &Screens::new(BASE, &[]), JUDGING_REVISION);
+        assert_eq!(s.network_errors, 2);
     }
 }

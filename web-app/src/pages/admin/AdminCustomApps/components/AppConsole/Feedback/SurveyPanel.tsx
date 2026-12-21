@@ -1,7 +1,12 @@
+import { PRODUCTION } from "@/types/appEnvironments";
 import type { CustomApp } from "@/types/apps";
+import { environmentLabel } from "../../AppDetail/components/Secrets/environmentLabel";
 import { ConsolePanel } from "../../ConsolePanel";
 import { QuestionSummary } from "./QuestionSummary";
 import type { SurveySummary } from "./surveyStats";
+
+/** Survey answers are kept for production only, so every survey panel is production's. */
+const PRODUCTION_SCOPE = { label: environmentLabel(PRODUCTION) };
 
 /** One survey: how often it was answered and closed, then each question summed. */
 export const SurveyPanel = ({ app, survey }: { app: CustomApp; survey: SurveySummary }) => {
@@ -11,6 +16,7 @@ export const SurveyPanel = ({ app, survey }: { app: CustomApp; survey: SurveySum
     <ConsolePanel
       id={`survey-${survey.id}`}
       title={survey.id}
+      scope={PRODUCTION_SCOPE}
       info='The survey by its id in oxy-app.json. A question type is read from its answers: 0–10 is NPS, 1–5 is stars, 1 / 0 is thumbs, anything typed is text.'
       actions={
         <span

@@ -96,10 +96,11 @@ the fast, observable path.
 
 ### Session replay (opt-in): `insights`
 
-An app's admins can watch recorded sessions in the App Console (**Sessions**): the
-screen as the person saw it, with their screen changes, errors and failed requests
-marked on the timeline. It is **off unless the app asks**, and `analytics: false`
-turns it off too:
+Oxy staff watch recorded sessions in the admin console (**Sessions**): the screen
+as the person saw it, with their screen changes, errors and failed requests marked
+on the timeline. No page your customer's own people open shows them, so in
+anything you write for a customer, say Oxy staff watch them. It is **off unless
+the app asks**, and `analytics: false` turns it off too:
 
 ```jsonc
 { "insights": {
@@ -108,37 +109,83 @@ turns it off too:
     "block": [".id-photo"] } }                      // element left out entirely
 ```
 
-- **Every input value is masked, always**; passwords are never captured. Page *text*
-  is recorded as shown unless marked, so before turning replay on, mark what is
-  sensitive: list selectors above, or put `data-oxy-mask` / `data-oxy-block` (or the
-  `oxy-mask` / `oxy-block` classes) on the element. Masking runs in the browser.
+- **Every input value is masked, whatever its type** (hidden and file inputs
+  too); passwords are never captured. For a **radio or checkbox**, which one is
+  checked stays visible in the replay; its value does not. Page *text* is
+  recorded as shown unless marked, so before turning replay on, mark what is
+  sensitive: list selectors above, or put `data-oxy-mask` / `data-oxy-block` (or
+  the `oxy-mask` / `oxy-block` classes) on the element. Text in a
+  `contenteditable` is masked too. Masking runs in the browser.
+- **Inside a masked element only the layout survives.** Its text becomes `*`,
+  and its attributes are blanked except structural ones (`id`, `class`, `style`,
+  `role`, sizes, `data-oxy-*`, SVG drawing): `title`, `alt`, `aria-*`,
+  `data-*`, a button's `value` and an image's `src` go, a `style` loses its
+  `url(...)`s (the rest of it is kept), and a link or an embedded frame keeps
+  only its scheme (`tel:`). So an image inside a masked element plays back blank.
+- **Selectors** may use a child combinator (`#cash > .amount`). Up to 32 per
+  list, 200 characters each; one holding `<`, a brace, `;` or a line break is
+  **dropped at publish** (logged), and one the browser cannot parse is skipped
+  in the page: either way, what it meant to hide is then recorded.
 - Requests are recorded as method, path (no query string), status and duration —
-  never headers or bodies.
+  never headers or bodies. A request your code aborts within 10 s of starting it
+  (a superseded search) is recorded as cancelled, not as a failure; one aborted
+  later is a failure.
+- **Clicks are named by element, never text**: `data-oxy-click="…"` if you put
+  one on a control, else its test id or `id` (record numbers and UUIDs inside
+  it read as `*`), else its tag, two classes and place among like siblings. Put
+  `data-oxy-click` on the controls whose clicks matter (a keypad's keys, a
+  card's actions) and the heatmap's element list names them the same in every
+  session. Only a person's clicks count: a script's `element.click()` is not
+  recorded, and a label's tap counts once.
 - The recorder loads after the page's `load` event from `__oxy/replay.js` and sends a
-  chunk every 5 s to `__oxy/replay`; it never runs for an app that did not turn it on.
-- Recordings are kept **30 days**; only the app's admins can list, watch or delete
-  them (Sessions → "Delete this person's recordings").
+  chunk every 5 s to `__oxy/replay` (it rests while the page is hidden); it
+  never runs for an app that did not turn it on.
+- Recordings are kept **30 days**. A person's recordings in one app are deleted
+  from the staff console (Sessions → "Delete this person's recordings"), so a
+  customer's erasure request goes to Oxy staff.
 - The request's **IP address** is kept with each recording (the same 30 days, removed
   by the same delete).
-- **Tag a session** so admins can filter the list to it, e.g. by store or role:
+- **Tag a session** so its list can be filtered to it, e.g. by store or role:
   `tagSession({ store: "7", role: "manager" })` from `@oxy-hq/sdk`. Keys are letters,
   digits and `_ . : -`; values are text, numbers or booleans of up to 100 characters;
-  20 at most. Tags are shown to admins beside the recording, so never put anything
+  20 at most. Tags are shown beside the recording, so never put anything
   sensitive in one. Without replay on, `tagSession` does nothing that leaves the page.
 - **Forms** are measured from the same recording: each field's time, whether it was
   left empty or revisited, and where people gave up (never what was typed). A field is
   named by `data-oxy-field`, else its test id, `name`, `aria-label`, label, `id` or
-  placeholder (an id React's `useId` made up is skipped), and a form by `data-oxy-form`,
-  else the same. Name the fields of a checklist or log when their markup does not.
+  placeholder (an id React's `useId` made up is skipped; inside a masked element only
+  `data-oxy-field`, test id, `name` or `id`), and a form by `data-oxy-form` on its
+  `<form>`, else the same. Name the fields of a checklist or log when their markup does
+  not. A field left while the phone locks and picked up again is one visit.
+- **Say when a form is saved.** "Finished" and "gave up here" need a submit. A
+  screen that saves with a button and no `<form>` submit has none, and the console
+  then says "No submit signal on this screen" instead of a finish rate. Call
+  `formDone` when the entry is saved:
+
+  ```ts
+  // No SDK helper yet, and the SDK's `window.oxyReplay` type lacks it: cast.
+  const replay = (window as { oxyReplay?: { formDone?: (form?: string) => void } }).oxyReplay;
+  replay?.formDone?.(); // after the save succeeds
+  ```
+
+  With no name it counts for the form of the field still focused, else for the
+  screen's fields that sit in no `<form>`, which is what a screen without a
+  `<form>` needs. Pass a name only to match a `<form>`'s own name
+  (`data-oxy-form`, …): a name no field's form carries finishes no form, and the
+  screen then reads 0 % finished. It does nothing without replay on, or before
+  the recorder has loaded.
 - **Screens.** Heatmaps, forms, the screen filter and survey triggers group by screen:
-  the path, query dropped. An app that switches screens with a query parameter
+  the path, query dropped (and `/a/<slug>/` on an org subdomain, so a screen is the
+  same on either host). An app that switches screens with a query parameter
   (`?module=tasks`) names it, or every module reads as `/`:
   `"insights": { "screenParams": ["module"] }` (up to 5). Other parameters are still
   dropped, so ids never split a screen.
 
 The same recording gives the console **heatmaps** (taps and scroll depth per screen,
-split phone / tablet / desk), a **live** list of who is in the app (about 20 s
-behind), and session notes and a digest written by the workspace's own model.
+split phone / tablet / desk; taps on a fixed bar are counted beside the map, not
+drawn on it), a **live** list of who is in the app (about 20 s behind; a tab in the
+background is left out), session lengths that leave out the time the app was hidden,
+and session notes and a digest written by the workspace's own model.
 
 ### In-app surveys: `insights.surveys`
 
@@ -217,7 +264,7 @@ An app's own `beforeunload` "leave this page?" prompt still applies. When the vi
 chooses to stay, the runtime does not reload onto that build by itself again, but
 `apply()` and the chip still work.
 
-**Two gotchas that read as bugs:**
+**Three gotchas that read as bugs:**
 - **`oxy-` is a reserved event-name prefix.** `useTrackEvent("oxy-…")` is refused with a
   400 — that namespace is the platform's own instrumentation. Name your events anything
   else. (It is a collision guard, not a security boundary: the beacon rides your app's own
@@ -226,3 +273,8 @@ chooses to stay, the runtime does not reload onto that build by itself again, bu
 - **A prefetch is not a view.** A launcher may warm an app on hover; Oxy checks
   `Sec-Purpose`/`Purpose`/`X-moz` and does not record a view or start a session for a
   speculative load. So a hovered-but-never-opened app shows no phantom traffic.
+- **A monitor is not a visitor.** The platform's uptime monitor (a service token,
+  `oxysvc_…`) loads your app every few minutes. Its loads count toward the app's
+  availability, but not as views or people on the Activity tab, the apps list or
+  the weekly usage report, including rows written before it was left out. A sudden
+  drop in views on a quiet app is the monitor leaving the count, not people leaving.

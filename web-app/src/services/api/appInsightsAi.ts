@@ -29,9 +29,12 @@ export interface InsightQueued {
 
 /**
  * One written note. `body` is the model's answer as stored, by kind and status:
- * session `{ summary, notes: [{ at, note }] }`, digest `{ headline, findings }`, ask
- * `{ answer, sessions }`, and `{ reason }` when it failed or was skipped. Read it
- * through `insightNotes.ts`, which does not trust its shape.
+ * session `{ summary, notes: [{ at, note }], extent }`, digest `{ headline, findings,
+ * coverage }`, ask `{ answer, sessions, coverage }`, and `{ reason }` when it failed or
+ * was skipped. `extent` (`{ chunks, durationMs }`) is how much of the recording a summary
+ * read; `coverage` (`{ sessionsRead, capped, oldestMs, errorsHours }`) what a digest or an
+ * answer was drawn from. Either is absent from a note written before it was kept, which
+ * means unknown. Read it through `insightNotes.ts`, which does not trust its shape.
  */
 export interface InsightNote {
   kind: InsightKind;
@@ -56,11 +59,22 @@ export const AppInsightsAiService = {
     return response.data;
   },
 
-  /** Notes of one kind, newest first; with no `key`, the latest of that kind. */
+  /**
+   * Notes of one kind, newest first; with no `key`, the latest of that kind. `hours`
+   * narrows digests to one window's length on the server, before it takes the newest
+   * `limit`: the sweep writes a 24-hour digest every six hours, and they would crowd a
+   * 30-day one out of the newest ten.
+   */
   async notes(
     orgSlug: string,
     appSlug: string,
-    query: { kind: InsightKind; key?: string; environment: string; limit?: number }
+    query: {
+      kind: InsightKind;
+      key?: string;
+      environment: string;
+      limit?: number;
+      hours?: number;
+    }
   ): Promise<InsightNote[]> {
     const response = await apiClient.get<{ notes: InsightNote[] }>(
       `${appSlugPath(orgSlug, appSlug)}/insights/ai`,
@@ -69,6 +83,7 @@ export const AppInsightsAiService = {
           kind: query.kind,
           ...(query.key ? { key: query.key } : {}),
           ...(query.limit ? { limit: query.limit } : {}),
+          ...(query.hours ? { hours: query.hours } : {}),
           ...environmentParams(query.environment)
         }
       }

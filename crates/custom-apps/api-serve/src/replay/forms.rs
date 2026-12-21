@@ -1,7 +1,10 @@
 //! Form analytics, read from the replay index:
 //!
 //! - `GET /customer-apps/{org}/{app}/forms`: the forms people used over a
-//!   window, with how many sessions started and submitted each.
+//!   window, with how many sessions started and submitted each, and whether
+//!   the screen gives any submit signal at all (`submitSignal`: a `<form>`
+//!   submit or the app's `window.oxyReplay.formDone()`). Without one, none
+//!   submitted is not none finished, and the console says so.
 //! - `GET /customer-apps/{org}/{app}/forms/fields?path=&form=`: one form's
 //!   fields: time spent, left blank, come back to, and where people gave up.
 //!
@@ -13,7 +16,7 @@ use axum::Json;
 use axum::extract::{Path, Query};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use oxy_observability::FormQuery;
+use oxy_observability::{FormQuery, FormSummary};
 use serde::Deserialize;
 
 use super::environment::admitted_environment;
@@ -68,6 +71,16 @@ fn failed(app_id: &str, e: impl std::fmt::Display) -> Response {
     error_response(StatusCode::BAD_GATEWAY, "form query failed")
 }
 
+fn form_json(f: FormSummary) -> serde_json::Value {
+    serde_json::json!({
+        "path": f.path,
+        "form": f.form,
+        "started": f.started,
+        "submitted": f.submitted,
+        "submitSignal": f.submit_signal,
+    })
+}
+
 pub async fn forms(
     Path((org_slug, app_slug)): Path<(String, String)>,
     Query(p): Query<FormParams>,
@@ -83,10 +96,7 @@ pub async fn forms(
     };
     match store.replay_forms(&query).await {
         Ok(forms) => {
-            let forms: Vec<serde_json::Value> = forms
-                .into_iter()
-                .map(|f| serde_json::json!({ "path": f.path, "form": f.form, "started": f.started, "submitted": f.submitted }))
-                .collect();
+            let forms: Vec<serde_json::Value> = forms.into_iter().map(form_json).collect();
             Json(serde_json::json!({ "forms": forms })).into_response()
         }
         Err(e) => failed(&query.app_id, e),
@@ -126,5 +136,31 @@ pub async fn form_fields(
                 .into_response()
         }
         Err(e) => failed(&query.app_id, e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A screen whose app saves without a `<form>` and never calls
+    /// `formDone()` reports no submit signal, so the console shows that rather
+    /// than "0 % submitted".
+    #[test]
+    fn a_form_says_whether_its_screen_gives_a_submit_signal() {
+        let form = |submit_signal: bool| FormSummary {
+            path: "/temps".into(),
+            form: String::new(),
+            started: 10,
+            submitted: 0,
+            submit_signal,
+        };
+        assert_eq!(form_json(form(false))["submitSignal"], false);
+        let json = form_json(form(true));
+        assert_eq!(json["submitSignal"], true);
+        assert_eq!(
+            (json["started"].as_u64(), json["submitted"].as_u64()),
+            (Some(10), Some(0))
+        );
     }
 }

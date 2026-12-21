@@ -14,6 +14,11 @@ export const formKey = (f: Pick<FormSummary, "form" | "path">): string =>
 export const completion = (f: Pick<FormSummary, "started" | "submitted">): number =>
   f.started === 0 ? 0 : Math.min(100, Math.round((f.submitted / f.started) * 100));
 
+/** Whether the form's screen says when a form is done, so finishing and giving up can be
+ *  told apart. A server that does not say is read as before. */
+export const hasSubmitSignal = (f: Pick<FormSummary, "submitSignal">): boolean =>
+  f.submitSignal !== false;
+
 /** `n` of `total` as a whole percent. */
 export const share = (n: number, total: number): number =>
   total === 0 ? 0 : Math.round((n / total) * 100);

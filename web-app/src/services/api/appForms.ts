@@ -19,6 +19,13 @@ export interface FormSummary {
   started: number;
   /** Sessions that submitted it. */
   submitted: number;
+  /**
+   * Whether anything on this screen said a form was done over the window: a `<form>`
+   * submit, or the app calling `window.oxyReplay.formDone()`. False means `submitted`
+   * of zero is "cannot tell", not "nobody finished". Absent from a server that does not
+   * send it, which is read as a signal, as before.
+   */
+  submitSignal?: boolean;
 }
 
 /** How one field of a form was used. */

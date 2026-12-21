@@ -23,7 +23,7 @@ pub struct AppKey<'a> {
 }
 
 /// What one read of model-written notes asks for.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct InsightNoteQuery<'a> {
     pub app: AppKey<'a>,
     /// Empty means production.
@@ -33,6 +33,11 @@ pub struct InsightNoteQuery<'a> {
     /// The recording id, window or question id. Empty means the latest of the kind.
     pub key: &'a str,
     pub limit: u32,
+    /// Only notes whose subject ends with this. A digest's subject ends with its
+    /// window's length (`-24h`, `-720h`), so `Some("-720h")` reads the 30-day
+    /// digests and no 24-hour one crowds them out of `limit`. Bound, never
+    /// interpolated. `None` for any subject.
+    pub subject_suffix: Option<String>,
 }
 
 #[async_trait]
@@ -43,7 +48,9 @@ pub trait SessionInsightsStore: Send + Sync {
         chunks: Vec<CustomAppReplayChunkRecord>,
     ) -> Result<(), OxyError>;
 
-    /// Recordings over a window, newest first, each summed over its chunks.
+    /// Recordings with a chunk in the window, newest first, each summed over its
+    /// chunks from a day before the window opened, so one that began just before
+    /// it is not counted short. `query.problems` narrows before `query.limit`.
     async fn list_replays(&self, query: &ReplayQuery) -> Result<Vec<ReplaySummary>, OxyError>;
 
     /// What a session list over `query`'s window can be narrowed to: people,
@@ -57,9 +64,11 @@ pub trait SessionInsightsStore: Send + Sync {
     async fn replay_form_fields(&self, query: &FormQuery) -> Result<Vec<FormFieldStats>, OxyError>;
 
     /// Every chunk of one recording, in order, one per sequence number. With
-    /// `landed_after_ms`, only chunks indexed from then on (Unix ms): a live
-    /// read's recording began within the last hours, and the bound lets the
-    /// store skip the app's older index.
+    /// `landed_after_ms`, only chunks indexed from then on (Unix ms), which lets
+    /// the store skip the app's older index. Only a live poll that already holds
+    /// the recording's start may pass a bound: seq 0 carries the one full
+    /// snapshot, and a page can stay open far longer than any bound, so a
+    /// replay and a live view's first read pass `None`.
     async fn get_replay_chunks(
         &self,
         app: AppKey<'_>,
@@ -92,13 +101,15 @@ pub trait SessionInsightsStore: Send + Sync {
     ) -> Result<(), OxyError>;
 
     /// One screen's click grid, busiest elements, scroll reach and a sample
-    /// recording.
+    /// recording, with how many of the screen's clicks the grid leaves out.
     async fn heatmap(&self, query: &HeatmapQuery) -> Result<HeatmapData, OxyError>;
 
     /// The screens people clicked on, busiest first. `query.path` is unused.
     async fn heatmap_screens(&self, query: &HeatmapQuery) -> Result<Vec<HeatmapScreen>, OxyError>;
 
-    /// Recordings whose last chunk arrived in the last minute.
+    /// Recordings whose last chunk arrived in the last minute, less those whose
+    /// page is hidden: the last chunk with a visibility state said
+    /// [`crate::replay_types::replay_visibility::HIDDEN`].
     async fn live_replays(
         &self,
         app: AppKey<'_>,

@@ -8,8 +8,8 @@ import type { InsightNote } from "@/services/api/appInsightsAi";
 import type { CustomApp } from "@/types/apps";
 import { ConsolePanel } from "../../../ConsolePanel";
 import type { Scope } from "../../pages/layout";
-import { digestBodyOf } from "../insightNotes";
-import { NoteMeta, NoteNotWritten, WritingState } from "../NoteParts";
+import { digestBodyOf, digestFor } from "../insightNotes";
+import { NoteCoverage, NoteMeta, NoteNotWritten, WritingState } from "../NoteParts";
 import { RecordingLink } from "../RecordingLink";
 import { SegmentToggle } from "../SegmentToggle";
 import { ReplayStoreMissing } from "../SessionsEmpty";
@@ -17,9 +17,10 @@ import { useInsightRequest } from "../useInsightRequest";
 import { type ReplayWindow, WINDOWS, windowOf } from "../windows";
 
 /**
- * The latest digest: a model's read of a window of sessions, what goes wrong for people
- * and where, each finding with the sessions that show it. A new one is written on
- * request, over the window picked here.
+ * The latest digest of the window picked: a model's read of a window of sessions, what
+ * goes wrong for people and where, each finding with the sessions that show it. A new one
+ * is written on request, over the window picked here. Only a digest of that window's
+ * length is ever shown under the picker, and it names its window.
  */
 export const DigestPanel = ({
   app,
@@ -31,16 +32,20 @@ export const DigestPanel = ({
   scope: Scope;
 }) => {
   const [range, setRange] = useState<ReplayWindow>(WINDOWS[0]);
-  const latest = useInsightNotes(app.org_slug, app.slug, { kind: "digest", environment });
+  const latest = useInsightNotes(app.org_slug, app.slug, {
+    kind: "digest",
+    environment,
+    hours: range.value
+  });
   const ask = useInsightRequest(app, environment, "digest");
-  const note = ask.arrived ?? latest.data?.[0] ?? null;
+  const shown = shownDigest(ask, latest.data, range.value);
 
   return (
     <ConsolePanel
       id='insights-digest'
       title='Digest'
       scope={scope}
-      info='A model reads the sessions of the window, one line each, with their browser errors, and says what goes wrong for people. One digest is written per six hours; asking again in the same six hours shows that one.'
+      info='A model reads the newest 200 sessions of the window at most, one line each, with up to a week of browser errors (production keeps them), and says what goes wrong for people. Each digest says what it read. One digest is written per six hours; asking again in the same six hours shows that one.'
       actions={
         <>
           <SegmentToggle
@@ -73,14 +78,23 @@ export const DigestPanel = ({
           {() => (
             <div className='flex flex-col gap-3' data-testid='admin-app-insights-digest'>
               <WritingState
-                writing={ask.writing}
-                late={ask.late}
-                repeated={ask.repeated && !!ask.arrived}
+                writing={shown.writing}
+                late={shown.late}
+                repeated={ask.repeated && !!shown.arrived}
                 onCheck={() => ask.notes.refetch()}
               />
-              {note ? (
-                <DigestNote app={app} note={note} />
-              ) : ask.writing || ask.late ? null : (
+              {shown.elsewhere ? (
+                <p
+                  className='text-muted-foreground text-xs'
+                  data-testid='admin-app-insights-digest-elsewhere'
+                >
+                  A digest of the last {shown.elsewhere.phrase} is being written; pick{" "}
+                  {shown.elsewhere.label} to see it.
+                </p>
+              ) : null}
+              {shown.note ? (
+                <DigestNote app={app} note={shown.note} />
+              ) : shown.writing || shown.late ? null : (
                 <p
                   className='text-muted-foreground text-xs'
                   data-testid='admin-app-insights-digest-none'
@@ -95,6 +109,29 @@ export const DigestPanel = ({
     </ConsolePanel>
   );
 };
+
+/**
+ * What the panel shows for the window picked: the digest asked for here while it is of that
+ * window, else the newest stored one of it. An ask of another window is neither shown nor
+ * waited on here; picking its window again shows it. While it is being written, `elsewhere`
+ * names its window, which is why a new digest cannot be asked for meanwhile.
+ */
+function shownDigest(
+  ask: ReturnType<typeof useInsightRequest>,
+  stored: InsightNote[] | undefined,
+  hours: number
+) {
+  const body = ask.asked?.body;
+  const mine = body?.kind === "digest" && body.hours === hours;
+  const arrived = mine ? ask.arrived : null;
+  return {
+    note: arrived ?? digestFor(stored, hours),
+    arrived,
+    writing: mine && ask.writing,
+    late: mine && ask.late,
+    elsewhere: !mine && body?.kind === "digest" && ask.writing ? windowOf(body.hours) : null
+  };
+}
 
 const DigestNote = ({ app, note }: { app: CustomApp; note: InsightNote }) => {
   const body = note.status === "done" ? digestBodyOf(note.body) : null;
@@ -155,6 +192,7 @@ const DigestNote = ({ app, note }: { app: CustomApp; note: InsightNote }) => {
           ))}
         </ol>
       )}
+      <NoteCoverage note={note} />
       <NoteMeta note={note} />
     </>
   );

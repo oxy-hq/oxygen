@@ -1,8 +1,9 @@
 //! What a screen is, for every insight keyed by one: heatmaps, form use, the
 //! recordings' screen filter and survey answers.
 //!
-//! A screen is the page's path under the app's base, with its query and hash
-//! dropped, except the query parameters the build names in
+//! A screen is the page's path under the app's base (or, on an org subdomain,
+//! under `/a/<app slug>/`, where the org's host serves the app), with its query
+//! and hash dropped, except the query parameters the build names in
 //! `insights.screenParams` (`oxy_custom_apps::insights`). An app that routes by
 //! `?module=tasks` lists `module`, so `/?module=tasks` and `/?module=reports`
 //! are two screens; every other parameter (an id, a search) is still dropped,
@@ -26,16 +27,30 @@ pub const MAX_SCREEN_LEN: usize = 256;
 /// Characters kept of one parameter's value, before encoding.
 const MAX_PARAM_VALUE: usize = 60;
 
-/// The rule for one app's build: its base path and its screen parameters.
+/// The rule for one app's build: its base path, its slug and its screen
+/// parameters.
 #[derive(Debug, Clone, Copy)]
 pub struct Screens<'a> {
     base: &'a str,
     params: &'a [String],
+    /// The app's slug, for the `/a/<slug>/` an org subdomain serves it under.
+    /// Empty: no such prefix is stripped.
+    slug: &'a str,
 }
 
 impl<'a> Screens<'a> {
     pub const fn new(base: &'a str, params: &'a [String]) -> Self {
-        Self { base, params }
+        Self {
+            base,
+            params,
+            slug: "",
+        }
+    }
+
+    /// The same rule, also stripping `/a/<slug>/`: a page of this app opened on
+    /// its org's subdomain names the same screen as on the app's base.
+    pub const fn with_app_slug(self, slug: &'a str) -> Self {
+        Self { slug, ..self }
     }
 
     /// A URL or path as a screen.
@@ -55,13 +70,14 @@ impl<'a> Screens<'a> {
         self.with_params(path, query)
     }
 
-    /// `path` with the base stripped, starting with `/`, bounded.
+    /// `path` with the base (else the org subdomain's `/a/<slug>`) stripped,
+    /// starting with `/`, bounded.
     fn under_base(&self, path: &str) -> String {
         let trimmed = self.base.trim_end_matches('/');
         let screen = if !trimmed.is_empty() && path.starts_with(trimmed) {
             &path[trimmed.len()..]
         } else {
-            path
+            self.under_org(path).unwrap_or(path)
         };
         let screen = if screen.starts_with('/') {
             Cow::Borrowed(screen)
@@ -69,6 +85,15 @@ impl<'a> Screens<'a> {
             Cow::Owned(format!("/{screen}"))
         };
         screen.chars().take(MAX_SCREEN_LEN).collect()
+    }
+
+    /// What follows `/a/<slug>` in `path`, when `path` is under it.
+    fn under_org<'p>(&self, path: &'p str) -> Option<&'p str> {
+        if self.slug.is_empty() {
+            return None;
+        }
+        let rest = path.strip_prefix("/a/")?.strip_prefix(self.slug)?;
+        (rest.is_empty() || rest.starts_with('/')).then_some(rest)
     }
 
     /// `path` followed by the named parameters `query` holds, in the build's
@@ -135,6 +160,28 @@ mod tests {
         assert_eq!(s.of("/customer-apps/acme/ops/"), "/");
         assert_eq!(s.of("https://x.y"), "/");
         assert_eq!(s.of("/elsewhere"), "/elsewhere");
+    }
+
+    /// On an org subdomain the app is served under `/a/<slug>/`: the same
+    /// screen as under its base, and its own output unchanged.
+    #[test]
+    fn a_page_on_the_org_subdomain_names_the_same_screen() {
+        let keys = params(&["module"]);
+        let s = Screens::new(BASE, &keys).with_app_slug("ops");
+        assert_eq!(
+            s.of("https://acme.oxy.tech/a/ops/?module=tasks&id=4"),
+            "/?module=tasks"
+        );
+        assert_eq!(s.of("/a/ops/checklists#x"), "/checklists");
+        assert_eq!(s.of("/a/ops"), "/");
+        assert_eq!(s.of("/a/opsx/list"), "/a/opsx/list", "another app's slug");
+        assert_eq!(s.of("/a/other/list"), "/a/other/list");
+        assert_eq!(s.of("/checklists"), "/checklists", "already a screen");
+        assert_eq!(
+            Screens::new(BASE, &[]).of("/a/ops/list"),
+            "/a/ops/list",
+            "no slug, nothing stripped"
+        );
     }
 
     #[test]

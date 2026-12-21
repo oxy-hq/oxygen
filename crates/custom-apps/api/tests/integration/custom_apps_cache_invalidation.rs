@@ -145,6 +145,13 @@ const ALLOWED: &[(&str, &str)] = &[
          miss is never cached — and it never updates a slug nor deletes a row",
     ),
     (
+        "custom-apps/core/src/usage/usage_reads/principals_tests.rs",
+        "test fixture (`#[cfg(test)]`): inserts one org and one app per case under \
+         fresh uuid slugs so the usage readers have a monitored app whose views the \
+         service-principal exclusion leaves out. Inserts only — a miss is never \
+         cached — and it never updates a slug nor deletes a row",
+    ),
+    (
         "composition/compile-runtime/src/maintenance_db_tests.rs",
         "test fixture (`#[cfg(test)]`): inserts one org per test under a fresh \
          uuid slug so the revisions it collects have a workspace to belong to. \

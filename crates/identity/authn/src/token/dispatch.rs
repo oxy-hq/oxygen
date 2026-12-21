@@ -149,9 +149,26 @@ fn presents_removed_legacy_key(headers: &HeaderMap) -> bool {
 /// the credential and decides nothing: every door the checker passes asks
 /// `oxy-authz` (`Action::AppCheck`).
 pub fn presents_app_checker(headers: &HeaderMap) -> bool {
-    service_token(headers)
-        .and_then(|token| service::authenticate(&token))
+    presented_service(headers)
         .is_some_and(|entry| entry.role == oxy_authz::PlatformRole::AppChecker)
+}
+
+/// Whether the request presents a configured platform **service token**
+/// (`oxysvc_`, [`super::service`]) of any role: the external monitor, the
+/// platform checker, any service `OXY_SERVICE_TOKENS` names. Read from the
+/// headers and the installed service list, no database. For usage: a service
+/// loads an app to watch it and is nobody using it, so the custom-app serve
+/// path writes no view, tracking cookie or beacon row for its requests. Like
+/// [`presents_app_checker`], it names the credential and decides nothing:
+/// every door a service passes asks `oxy-authz`.
+pub fn presents_service_principal(headers: &HeaderMap) -> bool {
+    presented_service(headers).is_some()
+}
+
+/// The configured service the request's service token names, if any: the
+/// service [`authenticate_request`] would authenticate it as.
+fn presented_service(headers: &HeaderMap) -> Option<&'static service::ServiceToken> {
+    service_token(headers).and_then(|token| service::authenticate(&token))
 }
 
 /// A sandbox agent token at an entry point that does not admit one: 401, the

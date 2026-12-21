@@ -25,7 +25,9 @@ function pickers(facets: ReplayFacets, versionOf: VersionOf): Picker[] {
       any: "Anyone",
       label: "Person",
       facets: facets.people,
-      name: (f) => f.label || "No email"
+      // The server labels a person by email, else by name; with neither, the start of
+      // their id tells two of them apart, as the list does (`personLabel`).
+      name: (f) => f.label || `No email · ${f.value.slice(0, 8)}`
     },
     {
       key: "path",
