@@ -25,7 +25,7 @@ use agentic_core::airconductor::{ExecutingTask, TaskScope};
 use agentic_core::delegation::{
     BackoffStrategy, RetryPolicy, TaskAssignment, TaskOutcome, TaskPolicy, TaskSpec,
 };
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use agentic_core::task_queue::{DedupeKey, Enqueued, NewTask, TaskQueue};
 use futures::FutureExt;
 use oxy_airdynamic::ports::Ports;
@@ -157,8 +157,14 @@ impl TaskExecutor for ScoreExecutor {
         let (event_tx, events) = mpsc::channel(1);
         let (outcome_tx, outcomes) = mpsc::channel(1);
         let ports = self.ports.clone();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         tokio::spawn(async move {
-            let outcome = score(ports, payload, a.run_id).await;
+            // A run dropped at a stop is a run that failed where it was. Before its commit
+            // nothing of it counts; after it, its rows stay and the next run appends nothing
+            // new, as after a `record_checks` error (`oxy_airdynamic::run`). Its lease runs
+            // out by itself (the module doc).
+            let outcome = until_cancelled(&stop, score(ports, payload, a.run_id)).await;
             let _ = outcome_tx.send(outcome).await;
             // Held until the outcome is sent: the task emits no events, and a closed event
             // channel must not read as the task's end before its outcome.
@@ -167,7 +173,7 @@ impl TaskExecutor for ScoreExecutor {
         Ok(ExecutingTask {
             events,
             outcomes,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }
@@ -236,6 +242,14 @@ pub async fn enqueue_score(
 mod tests {
     use super::*;
     use oxy_airdynamic::ports::PortError;
+    use oxy_airdynamic::ports::control::{
+        AdvanceOutcome, Claim, ClaimOutcome, RunLedger, StampOutcome,
+    };
+    use oxy_airdynamic::ports::store::RunRef;
+    use oxy_airdynamic::rows::CheckSummary;
+    use oxy_airlayer_compat::MetricTreeRunner;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use tokio::sync::Notify;
 
     #[test]
     fn retryable_errors_carry_the_prefix() {
@@ -252,6 +266,115 @@ mod tests {
         assert!(!failure_message(&no_build).contains(RETRYABLE));
         let refused = RunError::Port(PortError::Refused("no Airhouse".into()));
         assert_eq!(failure_message(&refused), "refused: no Airhouse");
+    }
+
+    /// How long a wait in a paused-clock test may last, in the test's own time.
+    const WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+    /// Sets its flag when the work holding it is dropped.
+    struct Dropped(Arc<AtomicBool>);
+
+    impl Drop for Dropped {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// A ledger whose claim never answers: it says it was reached, then waits for ever, as a
+    /// statement that hangs does. A run reaches nothing past its claim.
+    struct NeverClaims {
+        reached: Arc<Notify>,
+        dropped: Arc<AtomicBool>,
+    }
+
+    #[async_trait::async_trait]
+    impl RunLedger for NeverClaims {
+        async fn claim(&self, _: &ScoreJob) -> Result<ClaimOutcome, PortError> {
+            let _dropped = Dropped(self.dropped.clone());
+            self.reached.notify_one();
+            std::future::pending().await
+        }
+
+        async fn advance(
+            &self,
+            _: &ScoreJob,
+            _: &Claim,
+            _: i64,
+        ) -> Result<AdvanceOutcome, PortError> {
+            unreachable!("the run never gets past its claim")
+        }
+
+        async fn stamp(&self, _: &ScoreJob, _: &Claim, _: i64) -> Result<StampOutcome, PortError> {
+            unreachable!("the run never gets past its claim")
+        }
+
+        async fn record_checks(&self, _: &RunRef, _: &CheckSummary) -> Result<(), PortError> {
+            unreachable!("the run never gets past its claim")
+        }
+    }
+
+    struct NoSemantics;
+
+    #[async_trait::async_trait]
+    impl WorkspaceSemantics for NoSemantics {
+        async fn system_runner(
+            &self,
+            _: &DatabaseConnection,
+            _: Uuid,
+        ) -> Result<Arc<dyn MetricTreeRunner>, String> {
+            Err("the run never gets past its claim".into())
+        }
+    }
+
+    /// The token the executor hands back is the one its run watches: firing it ends a run
+    /// that would never end by itself, as `Cancelled`, and the run is gone, not left going
+    /// with nobody reading it. The clock is paused, so the bound on each wait is exact: it
+    /// runs out only when nothing is left that could end the wait.
+    #[tokio::test(start_paused = true)]
+    async fn cancelling_the_task_stops_the_run_and_reports_cancelled() {
+        let reached = Arc::new(Notify::new());
+        let dropped = Arc::new(AtomicBool::new(false));
+        let executor = ScoreExecutor::new(Ports {
+            ledger: Arc::new(NeverClaims {
+                reached: reached.clone(),
+                dropped: dropped.clone(),
+            }),
+            // Never queried: the run hangs at its claim, the first thing it does.
+            ..production_ports(DatabaseConnection::default(), Arc::new(NoSemantics))
+        });
+        let payload = ScorePayload {
+            workspace_id: Uuid::from_u128(1),
+            world: "w".to_string(),
+            force_from: None,
+        };
+        let assignment = TaskAssignment {
+            task_id: "t".to_string(),
+            parent_task_id: None,
+            run_id: "r".to_string(),
+            spec: TaskSpec::Custom {
+                kind: AIRDYNAMIC_SCORE_KIND.to_string(),
+                payload: serde_json::to_value(&payload).unwrap(),
+            },
+            policy: None,
+            claim_epoch: agentic_core::NO_CLAIM,
+        };
+        let mut running = executor.execute(assignment).await.expect("the task starts");
+
+        // The run is going, and only a stop will end it.
+        tokio::time::timeout(WAIT, reached.notified())
+            .await
+            .expect("the run never claimed");
+        assert!(!dropped.load(Ordering::SeqCst));
+        running.cancel.cancel();
+
+        let outcome = tokio::time::timeout(WAIT, running.outcomes.recv())
+            .await
+            .expect("the stop did not end the task");
+        assert!(
+            matches!(outcome, Some(TaskOutcome::Cancelled)),
+            "{outcome:?}"
+        );
+        assert!(dropped.load(Ordering::SeqCst), "the run was not dropped");
     }
 
     #[test]

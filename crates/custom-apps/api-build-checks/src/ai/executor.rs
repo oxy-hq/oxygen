@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use async_trait::async_trait;
 use futures::FutureExt;
 use oxy_custom_apps::promotion::ProductionDiffs;
@@ -58,14 +58,16 @@ impl TaskExecutor for BuildChecksAiExecutor {
         // hub, so the custom-app tag is bound here: nothing captured while it
         // runs reaches Sentry as the platform's own.
         let hub = oxy_telemetry::sentry_filter::custom_app_hub();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         tokio::spawn(
             async move {
-                let _ = outcome_tx
-                    .send(
-                        run_with_workspace_model((&db, diffs.as_ref()), &task, workspaces.as_ref())
-                            .await,
-                    )
-                    .await;
+                // Notes dropped at a stop are the ones written so far, each a
+                // row's own write: the same as a write that failed part way.
+                // The notes are advisory, so no check's verdict waits on them.
+                let writing =
+                    run_with_workspace_model((&db, diffs.as_ref()), &task, workspaces.as_ref());
+                let _ = outcome_tx.send(until_cancelled(&stop, writing).await).await;
                 drop(event_tx);
             }
             .bind_hub(hub),
@@ -73,7 +75,7 @@ impl TaskExecutor for BuildChecksAiExecutor {
         Ok(ExecutingTask {
             events: event_rx,
             outcomes: outcome_rx,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }
@@ -115,4 +117,119 @@ pub async fn run_guarded(
     tracing::error!(app_id = %task.app_id, build_pk = %task.build_pk,
         "{BUILD_CHECKS_AI_KIND}: {why}");
     TaskOutcome::Failed(why)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    use entity::{app_builds, apps};
+    use oxy_custom_apps::promotion::ProductionDiff;
+    use tokio::sync::Notify;
+    use uuid::Uuid;
+
+    use super::*;
+    use crate::ports::OpenedWorkspace;
+
+    /// How long a wait in a paused-clock test may last, in the test's own
+    /// time.
+    const WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+
+    /// Sets its flag when the work holding it is dropped.
+    struct Dropped(Arc<AtomicBool>);
+
+    impl Drop for Dropped {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// A workspace that never opens: `open` says it was reached, then waits
+    /// for ever, as a workspace read that hangs does.
+    struct NeverOpens {
+        reached: Arc<Notify>,
+        dropped: Arc<AtomicBool>,
+    }
+
+    #[async_trait]
+    impl BuildChecksWorkspaces for NeverOpens {
+        async fn open(&self, _: &DatabaseConnection, _: Uuid) -> Option<OpenedWorkspace> {
+            let _dropped = Dropped(self.dropped.clone());
+            self.reached.notify_one();
+            std::future::pending().await
+        }
+    }
+
+    struct NoDiffs;
+
+    #[async_trait]
+    impl ProductionDiffs for NoDiffs {
+        async fn read(
+            &self,
+            _: &DatabaseConnection,
+            _: &apps::Model,
+            _: &app_builds::Model,
+        ) -> ProductionDiff {
+            unreachable!("the task never gets past opening its workspace")
+        }
+    }
+
+    fn assignment() -> TaskAssignment {
+        let task = BuildChecksAiTask {
+            app_id: Uuid::from_u128(1),
+            app_slug: "app".to_string(),
+            org_id: Uuid::from_u128(2),
+            workspace_id: Uuid::from_u128(3),
+            build_pk: Uuid::from_u128(4),
+            attempt: 1,
+        };
+        TaskAssignment {
+            task_id: "t".to_string(),
+            parent_task_id: None,
+            run_id: "r".to_string(),
+            spec: task.spec().expect("the task encodes"),
+            policy: None,
+            claim_epoch: agentic_core::NO_CLAIM,
+        }
+    }
+
+    /// The token the executor hands back is the one its work watches: firing
+    /// it ends a task that would never end by itself, as `Cancelled`, and the
+    /// work is gone, not left running with nobody reading it. The clock is
+    /// paused, so the bound on each wait is exact: it runs out only when
+    /// nothing is left that could end the wait.
+    #[tokio::test(start_paused = true)]
+    async fn cancelling_the_task_stops_the_notes_and_reports_cancelled() {
+        let reached = Arc::new(Notify::new());
+        let dropped = Arc::new(AtomicBool::new(false));
+        let executor = BuildChecksAiExecutor {
+            // Never queried: the task hangs before its first read.
+            db: DatabaseConnection::default(),
+            workspaces: Arc::new(NeverOpens {
+                reached: reached.clone(),
+                dropped: dropped.clone(),
+            }),
+            diffs: Arc::new(NoDiffs),
+        };
+        let mut running = executor
+            .execute(assignment())
+            .await
+            .expect("the task starts");
+
+        // The work is running, and only a stop will end it.
+        tokio::time::timeout(WAIT, reached.notified())
+            .await
+            .expect("the task never opened its workspace");
+        assert!(!dropped.load(Ordering::SeqCst));
+        running.cancel.cancel();
+
+        let outcome = tokio::time::timeout(WAIT, running.outcomes.recv())
+            .await
+            .expect("the stop did not end the task");
+        assert!(
+            matches!(outcome, Some(TaskOutcome::Cancelled)),
+            "{outcome:?}"
+        );
+        assert!(dropped.load(Ordering::SeqCst), "the work was not dropped");
+    }
 }

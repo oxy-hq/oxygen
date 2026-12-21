@@ -5,7 +5,7 @@
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use async_trait::async_trait;
 use futures::future::FutureExt;
 use std::sync::Arc;
@@ -55,6 +55,8 @@ impl TaskExecutor for NotificationDeliverExecutor {
         let queue = self.queue.clone();
         let slack = self.slack.clone();
         let live = self.live.clone();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         tokio::spawn(async move {
             let _ = event_tx
                 .send((
@@ -62,25 +64,24 @@ impl TaskExecutor for NotificationDeliverExecutor {
                     serde_json::json!({ "send_id": payload.send_id }),
                 ))
                 .await;
+            let on = OnQueue {
+                db: &db,
+                queue: &*queue,
+            };
+            // A delivery dropped at a stop leaves the one it was sending
+            // `claimed`, which nothing resends, and the ones it had not
+            // reached unclaimed, which a later attempt delivers. The pushes
+            // quiet hours held in it get no summary queued, as when a
+            // delivery fails part way: the summary is queued after the last.
+            let delivering = outcome_of(on, &live, payload.send_id, slack.as_ref());
             let _ = outcome_tx
-                .send(
-                    outcome_of(
-                        OnQueue {
-                            db: &db,
-                            queue: &*queue,
-                        },
-                        &live,
-                        payload.send_id,
-                        slack.as_ref(),
-                    )
-                    .await,
-                )
+                .send(until_cancelled(&stop, delivering).await)
                 .await;
         });
         Ok(ExecutingTask {
             events: event_rx,
             outcomes: outcome_rx,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }

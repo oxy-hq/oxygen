@@ -46,6 +46,8 @@ oxy-airconductor = { workspace = true }
 oxy-test-utils = { workspace = true }
 # The live store suite installs the platform port the Airhouse token broker forwards to.
 oxy-platform = { workspace = true }
+# The paused clock of the score task's cancel test.
+tokio = { workspace = true, features = ["test-util"] }
 # The in-process DuckDB the store tests stand in for Airhouse with.
 duckdb = { workspace = true }
 proptest = { workspace = true }

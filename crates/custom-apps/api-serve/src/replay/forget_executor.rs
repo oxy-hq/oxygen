@@ -3,7 +3,7 @@
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use async_trait::async_trait;
 use oxy_observability::AppKey;
 use sentry::SentryFutureExt;
@@ -23,9 +23,15 @@ impl TaskExecutor for ReplayForgetExecutor {
         let (event_tx, event_rx) = mpsc::channel(1);
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let hub = oxy_telemetry::sentry_filter::custom_app_hub();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         tokio::spawn(
             async move {
-                let _ = outcome_tx.send(run_task(&task).await).await;
+                // A pass dropped at a stop has deleted some of what arrived
+                // late and not the rest; every step is a delete of what had
+                // arrived by a time, so a later pass removes the rest.
+                let outcome = until_cancelled(&stop, run_task(&task)).await;
+                let _ = outcome_tx.send(outcome).await;
                 drop(event_tx);
             }
             .bind_hub(hub),
@@ -33,7 +39,7 @@ impl TaskExecutor for ReplayForgetExecutor {
         Ok(ExecutingTask {
             events: event_rx,
             outcomes: outcome_rx,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }

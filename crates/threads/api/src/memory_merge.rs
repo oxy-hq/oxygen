@@ -15,7 +15,7 @@ use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use agentic_runtime::drivers::AnalyticsRuns;
 use agentic_runtime::queued_run::memory_merge::{
     MEMORY_MERGE_KIND, MemoryMergeRequest, MergeOutcome,
@@ -51,8 +51,14 @@ impl TaskExecutor for MemoryMergeExecutor {
         let db = self.db.clone();
         let requesters = self.requesters.clone();
         let analytics = self.analytics.clone();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         agentic_core::hub_task::spawn_with_hub(async move {
-            let outcome = merge(&db, requesters.as_ref(), analytics.as_ref(), &request).await;
+            // A merge dropped at a stop is one that failed there: the model
+            // is asked with no lock held, and a write cut part way leaves
+            // duplicates the next merge folds, never a loss.
+            let merging = merge(&db, requesters.as_ref(), analytics.as_ref(), &request);
+            let outcome = until_cancelled(&stop, merging).await;
             if outcome_tx.send(outcome).await.is_err() {
                 tracing::warn!("react memory merge: outcome dropped");
             }
@@ -60,7 +66,7 @@ impl TaskExecutor for MemoryMergeExecutor {
         Ok(ExecutingTask {
             events,
             outcomes,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }

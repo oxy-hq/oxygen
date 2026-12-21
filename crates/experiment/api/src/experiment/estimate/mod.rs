@@ -47,7 +47,7 @@ use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use async_trait::async_trait;
 use entity::experiment_runs;
 use oxy_experiment::report::Seeds;
@@ -126,22 +126,30 @@ impl TaskExecutor for ExperimentEstimateExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let (db, panels, settings) = (self.db.clone(), Arc::clone(&self.panels), self.settings);
         let ports = self.ports.clone();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         tokio::spawn(async move {
             let _events = event_tx; // no progress events; held open until the outcome
-            let outcome =
+            // An estimate dropped at a stop has written no result: the result is its last
+            // write, and one already there is kept (`ALREADY`), so a later job starts over.
+            // A retrospective run's pin may be written, and a later job keeps it. Engines
+            // already on their blocking thread run to their end with nobody reading them.
+            let estimating = async {
                 match estimate_run(&db, panels.as_ref(), settings, payload.run_id, ports).await {
                     Ok(answer) => TaskOutcome::Done {
                         answer,
                         metadata: None,
                     },
                     Err(e) => TaskOutcome::Failed(e),
-                };
+                }
+            };
+            let outcome = until_cancelled(&stop, estimating).await;
             let _ = outcome_tx.send(outcome).await;
         });
         Ok(ExecutingTask {
             events: event_rx,
             outcomes: outcome_rx,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }

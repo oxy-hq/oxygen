@@ -21,7 +21,7 @@ use agentic_core::airconductor::TaskScope;
 use agentic_core::delegation::{
     BackoffStrategy, RetryPolicy, TaskAssignment, TaskOutcome, TaskPolicy, TaskSpec,
 };
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use agentic_core::task_queue::{NewTask, TaskQueue};
 use agentic_runtime::crud::insert_run;
 use async_trait::async_trait;
@@ -158,6 +158,8 @@ impl TaskExecutor for QuietSummaryExecutor {
         let (outcome_tx, outcome_rx) = mpsc::channel(1);
         let db = self.db.clone();
         let queue = self.queue.clone();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         tokio::spawn(async move {
             let _ = event_tx
                 .send((
@@ -169,12 +171,19 @@ impl TaskExecutor for QuietSummaryExecutor {
                 db: &db,
                 queue: &*queue,
             };
-            let _ = outcome_tx.send(outcome_of(on, &payload).await).await;
+            // A summary dropped at a stop is one whose next step failed. The
+            // window is marked summarized before the push goes out, so a stop
+            // between the two loses that window's summary, as a failed push
+            // does: a later attempt finds nothing held. A stop before a
+            // still-quiet summary is moved leaves none queued, as a failed
+            // move does, unless the attempt is retried.
+            let outcome = until_cancelled(&stop, outcome_of(on, &payload)).await;
+            let _ = outcome_tx.send(outcome).await;
         });
         Ok(ExecutingTask {
             events: event_rx,
             outcomes: outcome_rx,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }

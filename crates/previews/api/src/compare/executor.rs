@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use async_trait::async_trait;
 use futures::future::FutureExt;
 use sea_orm::DatabaseConnection;
@@ -43,23 +43,30 @@ impl TaskExecutor for PreviewCompareExecutor {
         let (event_tx, event_rx) = mpsc::channel(16);
         let (outcome_tx, outcome_rx) = mpsc::channel(4);
         let (db, airhouse) = (self.db.clone(), Arc::clone(&self.airhouse));
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         tokio::spawn(async move {
             let started = serde_json::json!({ "preview_run_id": run_id });
             let _ = event_tx
                 .send(("preview_compare_started".into(), started))
                 .await;
             // A panic still owes the runtime a terminal outcome.
-            let outcome = std::panic::AssertUnwindSafe(run_task(&db, airhouse.as_ref(), &run_id))
-                .catch_unwind()
-                .await
-                .unwrap_or_else(|_| TaskOutcome::Failed("the preview compare panicked".into()));
+            let comparing = async {
+                std::panic::AssertUnwindSafe(run_task(&db, airhouse.as_ref(), &run_id))
+                    .catch_unwind()
+                    .await
+                    .unwrap_or_else(|_| TaskOutcome::Failed("the preview compare panicked".into()))
+            };
+            // A compare only reads, so a stop drops it where it is. Its row
+            // is closed below however the attempt ended, a stop included.
+            let outcome = until_cancelled(&stop, comparing).await;
             enqueue::mark_finished(&db, &run_id).await;
             let _ = outcome_tx.send(outcome).await;
         });
         Ok(ExecutingTask {
             events: event_rx,
             outcomes: outcome_rx,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }

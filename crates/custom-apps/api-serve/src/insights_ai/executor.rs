@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome};
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use agentic_llm::ImageRequest;
 use agentic_llm::one_shot::{OneShotCompleter, OneShotImageError};
 use async_trait::async_trait;
@@ -86,11 +86,15 @@ impl TaskExecutor for InsightsAiExecutor {
         let db = self.db.clone();
         let workspaces = self.workspaces.clone();
         let hub = oxy_telemetry::sentry_filter::custom_app_hub();
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         tokio::spawn(
             async move {
-                let _ = outcome_tx
-                    .send(run_task(&db, &task, &*workspaces).await)
-                    .await;
+                // A task dropped at a stop has written no note, as when the
+                // note cannot be stored: the note is its one write, made
+                // after the model answered.
+                let writing = run_task(&db, &task, &*workspaces);
+                let _ = outcome_tx.send(until_cancelled(&stop, writing).await).await;
                 drop(event_tx);
             }
             .bind_hub(hub),
@@ -98,7 +102,7 @@ impl TaskExecutor for InsightsAiExecutor {
         Ok(ExecutingTask {
             events: event_rx,
             outcomes: outcome_rx,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }

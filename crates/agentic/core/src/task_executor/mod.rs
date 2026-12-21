@@ -1,7 +1,8 @@
 //! [`TaskExecutor`], what the worker hands each claimed task to, and the two
 //! registries that dispatch by kind: [`TaskRegistry`] (a task's
 //! [`crate::task_kind::TaskKind`]) and [`CustomTaskRegistry`] (a `custom`
-//! task's inner kind) (domain AC1a).
+//! task's inner kind) (domain AC1a). [`until_cancelled`] is how a one-shot
+//! executor's work observes the token it hands back.
 //!
 //! Moved here from `agentic_runtime::orchestrator::worker`, which re-exports
 //! each item at its old path. Every surface that runs a kind implements the
@@ -19,9 +20,11 @@ use crate::execution_limit::ExecutionLimit;
 use crate::human_input::SuspendedRunData;
 use crate::run_ledger::LedgerRun;
 
+mod cancel;
 mod custom;
 mod kinds;
 
+pub use cancel::until_cancelled;
 pub use custom::{CustomTaskRegistry, no_custom_executor};
 pub use kinds::{DuplicateTaskKind, TaskRegistry, unregistered_kind};
 

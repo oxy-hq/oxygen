@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use async_trait::async_trait;
 use chrono::Utc;
 use entity::{organizations, workspaces};
@@ -62,6 +62,7 @@ impl TaskExecutor for AnomalyNotifyExecutor {
         let db = self.db.clone();
         let notices = self.notices.clone();
         let slack = self.slack.clone();
+        let stop = cancel.clone();
 
         tokio::spawn(async move {
             let _ = event_tx
@@ -70,8 +71,14 @@ impl TaskExecutor for AnomalyNotifyExecutor {
                     serde_json::json!({ "workspace_id": payload.workspace_id }),
                 ))
                 .await;
+            // A delivery dropped at a stop keeps the claim it was announcing
+            // under, as one whose release failed does: the claim goes stale
+            // and the next scan announces those insights. That is a second
+            // time if the stop fell between a post and its record, as when
+            // the record fails (`AnnounceError::Unrecorded`).
+            let delivering = outcome_of(&db, notices, slack.as_ref(), &payload);
             let _ = outcome_tx
-                .send(outcome_of(&db, notices, slack.as_ref(), &payload).await)
+                .send(until_cancelled(&stop, delivering).await)
                 .await;
         });
 

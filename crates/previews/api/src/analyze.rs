@@ -56,7 +56,7 @@ use std::sync::Arc;
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::run_queue::RunQueue;
-use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_executor::{TaskExecutor, until_cancelled};
 use async_trait::async_trait;
 use futures::future::FutureExt;
 use sea_orm::{DatabaseConnection, DatabaseTransaction, DbErr, EntityTrait};
@@ -175,6 +175,8 @@ impl TaskExecutor for PreviewAnalyzeExecutor {
         let (db, airhouse) = (self.db.clone(), Arc::clone(&self.airhouse));
         let run_queue = Arc::clone(&self.run_queue);
         let airway = Arc::clone(&self.airway);
+        let cancel = CancellationToken::new();
+        let stop = cancel.clone();
         tokio::spawn(async move {
             let _ = event_tx
                 .send((
@@ -182,28 +184,25 @@ impl TaskExecutor for PreviewAnalyzeExecutor {
                     serde_json::json!({ "preview_run_id": run_id }),
                 ))
                 .await;
-            // A panic still owes the runtime a terminal outcome, or the run
-            // sits `running` forever.
-            let task = run_task(
+            let checking = guarded(
                 &db,
                 run_queue.as_ref(),
-                airhouse.as_ref(),
-                airway.as_ref(),
+                (airhouse.as_ref(), airway.as_ref()),
                 &run_id,
             );
-            let outcome = match std::panic::AssertUnwindSafe(task).catch_unwind().await {
-                Ok(outcome) => outcome,
-                Err(_) => {
-                    finish_after_error(&db, &run_id).await;
-                    TaskOutcome::Failed("the Airway change check panicked".into())
-                }
-            };
+            // A check dropped at a stop is one that failed where it was: its
+            // builds are queued in one transaction or not at all. Its row is
+            // closed here, as `run_task` closes a failed one.
+            let outcome = until_cancelled(&stop, checking).await;
+            if matches!(outcome, TaskOutcome::Cancelled) {
+                finish_after_error(&db, &run_id).await;
+            }
             let _ = outcome_tx.send(outcome).await;
         });
         Ok(ExecutingTask {
             events: event_rx,
             outcomes: outcome_rx,
-            cancel: CancellationToken::new(),
+            cancel,
             answers: None,
         })
     }
@@ -223,6 +222,24 @@ fn preview_run_id(spec: &TaskSpec) -> Result<String, String> {
         .and_then(|v| v.as_str())
         .map(str::to_string)
         .ok_or_else(|| "preview_analyze payload missing string preview_run_id".to_string())
+}
+
+/// [`run_task`], with a panic turned into its outcome: a panic still owes the
+/// runtime a terminal outcome, or the run sits `running` forever.
+async fn guarded(
+    db: &DatabaseConnection,
+    run_queue: &dyn RunQueue<DatabaseTransaction>,
+    (airhouse, airway): (&dyn PreviewAirhousePorts, &dyn AirwayRuns),
+    run_id: &str,
+) -> TaskOutcome {
+    let task = run_task(db, run_queue, airhouse, airway, run_id);
+    match std::panic::AssertUnwindSafe(task).catch_unwind().await {
+        Ok(outcome) => outcome,
+        Err(_) => {
+            finish_after_error(db, run_id).await;
+            TaskOutcome::Failed("the Airway change check panicked".into())
+        }
+    }
 }
 
 async fn run_task(
