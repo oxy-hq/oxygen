@@ -278,17 +278,8 @@ impl LlmClient {
             },
         );
         async {
-            let s = self
-                .observed_stream(
-                    &span,
-                    system,
-                    "",
-                    &messages,
-                    &[],
-                    &ThinkingConfig::Off,
-                    None,
-                    Some(max_tokens),
-                )
+            // One shot: nothing re-sends the message, so it is not cached.
+            let s = (self.observed_stream_one_shot(&span, system, &messages[0], Some(max_tokens)))
                 .await?;
 
             let mut text = String::new();
@@ -337,18 +328,8 @@ impl LlmClient {
             },
         );
         async {
-            let s = self
-                .observed_stream(
-                    &span,
-                    system,
-                    "",
-                    &messages,
-                    &[],
-                    &ThinkingConfig::Off,
-                    None,
-                    None,
-                )
-                .await?;
+            // One shot: nothing re-sends the message, so it is not cached.
+            let s = (self.observed_stream_one_shot(&span, system, &messages[0], None)).await?;
 
             let mut text = String::new();
             let mut usage = Usage::default();

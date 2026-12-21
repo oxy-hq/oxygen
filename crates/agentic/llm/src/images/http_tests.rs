@@ -135,9 +135,13 @@ async fn anthropic_is_sent_the_pictures_as_base64_image_blocks() {
             { "type": "text", "text": "stores at desk, production" },
             { "type": "image", "source": { "type": "base64", "media_type": "image/png",
                 "data": images[1].base64() } },
-            { "type": "text", "text": "Which changed on purpose?",
-              "cache_control": { "type": "ephemeral" } },
+            { "type": "text", "text": "Which changed on purpose?" },
         ] }])
+    );
+    // One shot: the system prompt is cached, the message (sent once) is not.
+    assert_eq!(
+        body["system"][0]["cache_control"],
+        json!({ "type": "ephemeral" })
     );
 }
 

@@ -374,3 +374,115 @@ fn build_request_body_skips_thinking_block_when_marking_last_message() {
         "marker falls back to the preceding non-thinking block"
     );
 }
+
+// ── One-shot helpers: the system prompt is cached, the message is not ─────
+
+/// The Messages API's stream for the answer "ok".
+const ANTHROPIC_OK_SSE: &str = concat!(
+    "event: message_start\n",
+    "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":9}}}\n\n",
+    "event: content_block_start\n",
+    "data: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\n",
+    "event: content_block_delta\n",
+    "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"ok\"}}\n\n",
+    "event: content_block_stop\n",
+    "data: {\"type\":\"content_block_stop\",\"index\":0}\n\n",
+    "event: message_delta\n",
+    "data: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\n",
+    "event: message_stop\n",
+    "data: {\"type\":\"message_stop\"}\n\n",
+);
+
+/// A client over Anthropic at a fake answering every request with "ok".
+async fn anthropic_fake() -> (wiremock::MockServer, LlmClient) {
+    use wiremock::matchers::{method, path};
+    let server = wiremock::MockServer::start().await;
+    let ok =
+        wiremock::ResponseTemplate::new(200).set_body_raw(ANTHROPIC_OK_SSE, "text/event-stream");
+    let messages = wiremock::Mock::given(method("POST")).and(path("/v1/messages"));
+    messages.respond_with(ok).mount(&server).await;
+    let base = format!("{}/v1", server.uri());
+    let provider = crate::AnthropicProvider::with_base_url("k", "claude-sonnet-5-5", base);
+    (server, LlmClient::with_provider(provider))
+}
+
+/// Every body `server` received, in order.
+async fn bodies(server: &wiremock::MockServer) -> Vec<Value> {
+    let requests = server.received_requests().await.unwrap();
+    let parse = |r: &wiremock::Request| serde_json::from_slice(&r.body).unwrap();
+    requests.iter().map(parse).collect()
+}
+
+/// `complete` (the `LlmChat::complete` port, `OneShotCompleter::complete`)
+/// and `complete_with_max_tokens` send one message that no later request
+/// repeats: the system prompt carries the breakpoint, the message none, so
+/// no call pays the cache-write rate on its own content.
+#[tokio::test]
+async fn plain_completions_cache_the_system_prompt_only() {
+    let (server, client) = anthropic_fake().await;
+    assert_eq!(client.complete("judge", "answer A").await.unwrap(), "ok");
+    let capped = client
+        .complete_with_max_tokens("judge", "answer B", 7)
+        .await;
+    assert_eq!(capped.unwrap(), "ok");
+    let (_, usage) = client
+        .complete_with_usage("judge", "answer C")
+        .await
+        .unwrap();
+    assert_eq!(usage.input_tokens, 9);
+
+    let sent = bodies(&server).await;
+    assert_eq!(sent.len(), 3);
+    for (body, user) in sent.iter().zip(["answer A", "answer B", "answer C"]) {
+        assert_eq!(body["system"][0]["text"], "judge");
+        assert_eq!(
+            body["system"][0]["cache_control"],
+            json!({"type": "ephemeral"})
+        );
+        assert_eq!(body["messages"], json!([{"role": "user", "content": user}]));
+        assert!(body.get("tools").is_none());
+    }
+    assert_eq!(sent[1]["max_tokens"], 7);
+}
+
+/// The eval judges and the solver send an empty system prompt: then no
+/// breakpoint is placed at all.
+#[tokio::test]
+async fn a_plain_completion_with_no_system_prompt_caches_nothing() {
+    let (server, client) = anthropic_fake().await;
+    client.complete("", "the whole judge prompt").await.unwrap();
+    let body = bodies(&server).await.remove(0);
+    assert_eq!(body["system"], json!([]));
+    assert!(!body.to_string().contains("cache_control"), "{body}");
+}
+
+/// `content` blocks of `body`'s messages without their `cache_control`.
+fn unmarked(mut body: Value) -> Value {
+    for message in body["messages"].as_array_mut().unwrap() {
+        for block in message["content"].as_array_mut().unwrap() {
+            block.as_object_mut().unwrap().remove("cache_control");
+        }
+    }
+    body
+}
+
+/// The one-shot body is the conversation body less the message
+/// breakpoint, byte for byte, for words and for pictures: nothing else a
+/// helper sends (system, cap, thinking switch, schema) moves.
+#[test]
+fn a_one_shot_body_is_the_conversation_body_less_the_message_breakpoint() {
+    let p = crate::AnthropicProvider::new("k", "claude-sonnet-5-5");
+    let words = json!({"role": "user", "content": [{"type": "text", "text": "answer A"}]});
+    let picture = crate::ImageInput::png(vec![0x89, b'P', b'N', b'G']);
+    let pictures = crate::ImageWire::Anthropic.message("what changed?", &[picture]);
+    let off = crate::ThinkingConfig::Off;
+    for message in [words, pictures] {
+        for cap in [None, Some(64)] {
+            let one_shot = p.one_shot_body("judge", &message, None, cap);
+            let messages = std::slice::from_ref(&message);
+            let turn = p.build_request_body("judge", "", messages, &[], &off, None, cap);
+            assert_ne!(one_shot, turn, "the conversation marks its message");
+            assert_eq!(one_shot, unmarked(turn));
+        }
+    }
+}

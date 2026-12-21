@@ -11,8 +11,7 @@ use super::limits::{anthropic_limits, openai_wire_limits};
 use crate::engine::mock::{MockProvider, Round, Seen};
 use crate::{
     AnthropicProvider, Chunk, ImageCompletionError, ImageInput, ImageLimits, ImageMediaType,
-    ImageRequest, ImageWire, LlmClient, LlmError, OpenAiCompatProvider, OpenAiProvider,
-    ThinkingConfig, Usage,
+    ImageRequest, ImageWire, LlmClient, LlmError, OpenAiCompatProvider, OpenAiProvider, Usage,
 };
 
 /// A PNG header saying `width` x `height`, padded to `len` bytes.
@@ -102,22 +101,19 @@ fn each_provider_gets_the_pictures_in_its_own_wire_shape() {
     );
 }
 
-/// The whole body Anthropic is sent, from the pure builder: the pictures
-/// reach `messages` whole, and the cache marker lands on the words, never on
-/// a picture.
+/// The whole body Anthropic is sent, from the pure builder
+/// (`complete_with_images` is a one-shot call): the pictures reach
+/// `messages` whole, and only the system prompt is cached, since no later
+/// request repeats the message.
 #[test]
 fn anthropics_request_body_carries_the_pictures() {
     let images = two();
     let provider = AnthropicProvider::new("k", "claude-sonnet-5");
     let message = ImageWire::Anthropic.message("what changed?", &images);
-    let body = provider.build_request_body(
-        "be brief",
-        "",
-        &[message],
-        &[],
-        &ThinkingConfig::Off,
-        None,
-        Some(512),
+    let body = provider.one_shot_body("be brief", &message, None, Some(512));
+    assert_eq!(
+        body["system"][0]["cache_control"],
+        json!({ "type": "ephemeral" })
     );
     assert_eq!(body["max_tokens"], 512);
     assert_eq!(body["messages"].as_array().unwrap().len(), 1);
@@ -128,8 +124,9 @@ fn anthropics_request_body_carries_the_pictures() {
     assert_eq!(content[2]["source"]["media_type"], "image/jpeg");
     assert_eq!(
         content[3],
-        json!({ "type": "text", "text": "what changed?", "cache_control": { "type": "ephemeral" } })
+        json!({ "type": "text", "text": "what changed?" })
     );
+    assert!(!body["messages"].to_string().contains("cache_control"));
     assert!(body.get("tools").is_none());
     // `complete_with_images` sends `Off`: on a Claude 5 model that is an
     // explicit off-switch, since a missing field means adaptive thinking there.

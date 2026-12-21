@@ -143,6 +143,26 @@ impl LlmClient {
         Ok(OneShotAnswer { text, usage })
     }
 
+    /// [`Self::observed_stream`] for a request that is one user `message`
+    /// and nothing else: opened with
+    /// [`LlmProvider::stream_one_shot`](crate::LlmProvider::stream_one_shot),
+    /// so no cache entry is written for a message no later request repeats.
+    pub(crate) async fn observed_stream_one_shot(
+        &self,
+        span: &tracing::Span,
+        system: &str,
+        message: &serde_json::Value,
+        max_tokens: Option<u32>,
+    ) -> Result<ChunkStream, LlmError> {
+        let started = std::time::Instant::now();
+        let opened = self
+            .provider
+            .stream_one_shot(system, message, None, max_tokens);
+        let stream = (self.gated(opened).await).inspect_err(|e| genai::record_error(span, e))?;
+        let redact = self.genai.redact.clone();
+        Ok(genai::observe(span.clone(), started, stream, redact))
+    }
+
     /// The inference span of `request`; nothing of the prompt when it is
     /// private.
     fn one_shot_span(
@@ -267,7 +287,7 @@ mod tests {
     use tracing_subscriber::layer::{Context, SubscriberExt};
     use tracing_subscriber::{Layer, Registry};
 
-    use super::fakes::Scripted;
+    use super::fakes::{Scripted, Seen};
     use super::*;
     use crate::{ResponseSchema, StopReason};
 
@@ -318,6 +338,41 @@ mod tests {
             .await
             .unwrap();
         assert!(seen.lock().unwrap().one_shot);
+    }
+
+    /// A client over a provider that answers "ok" once, and what it saw.
+    fn answering_ok() -> (LlmClient, Arc<Mutex<Seen>>) {
+        let provider = Scripted::new(vec![text("ok"), done(Usage::default())]);
+        let seen = provider.seen.clone();
+        (LlmClient::with_provider(provider), seen)
+    }
+
+    /// The other single-message helpers are one-shot calls too: each
+    /// reaches the provider through `stream_one_shot`, with its system
+    /// prompt and cap.
+    #[tokio::test]
+    async fn the_single_message_helpers_go_to_the_provider_as_one_shots() {
+        let (client, seen) = answering_ok();
+        assert_eq!(client.complete("S", "U").await.unwrap(), "ok");
+        let seen = seen.lock().unwrap().clone();
+        assert!(seen.one_shot && seen.system == "S" && seen.max_tokens.is_none());
+
+        let (client, seen) = answering_ok();
+        client.complete_with_max_tokens("S", "U", 7).await.unwrap();
+        let seen = seen.lock().unwrap().clone();
+        assert!(seen.one_shot && seen.system == "S" && seen.max_tokens == Some(7));
+
+        let (client, seen) = answering_ok();
+        let request = crate::ImageRequest {
+            system: "S",
+            text: "U",
+            images: &[],
+            max_tokens: Some(9),
+            private: false,
+        };
+        assert_eq!(client.complete_with_images(&request).await.unwrap(), "ok");
+        let seen = seen.lock().unwrap().clone();
+        assert!(seen.one_shot && seen.system == "S" && seen.max_tokens == Some(9));
     }
 
     #[tokio::test]

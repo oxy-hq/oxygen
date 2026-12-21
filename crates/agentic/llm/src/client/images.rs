@@ -9,9 +9,7 @@ use tracing::Instrument as _;
 use super::LlmClient;
 use crate::genai::{self, ChunkStream, InferenceRequest};
 use crate::images::{refusal, wire};
-use crate::{
-    Chunk, ImageCompletionError, ImageLimits, ImageRequest, ImageWire, LlmError, ThinkingConfig,
-};
+use crate::{Chunk, ImageCompletionError, ImageLimits, ImageRequest, ImageWire, LlmError};
 
 /// The most of a provider's refusal kept in an [`ImageCompletionError`].
 const REFUSAL_MAX_CHARS: usize = 300;
@@ -85,18 +83,16 @@ impl LlmClient {
         &self,
         request: &ImageRequest<'_>,
     ) -> Result<String, ImageCompletionError> {
-        let messages = vec![self.image_message(request)?];
+        let message = self.image_message(request)?;
         let span = self.image_span(request);
         let answered = async {
             // Before the request leaves, so time to first chunk includes the
             // upload, which is most of it with pictures.
             let started = std::time::Instant::now();
-            let opened = self.gated(self.provider.stream(
+            // One shot: nothing re-sends the message, so it is not cached.
+            let opened = self.gated(self.provider.stream_one_shot(
                 request.system,
-                "",
-                &messages,
-                &[],
-                &ThinkingConfig::Off,
+                &message,
                 None,
                 request.max_tokens,
             ));
