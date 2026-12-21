@@ -2,6 +2,7 @@
 // to what the host holds them to (`host/llm_attachments.rs`): the same refusals in the
 // same words, so a test that passes here is not refused there for the block.
 
+import { StorageRuleError, validateKey } from "./storage-keys";
 import type { StoredObject } from "./stores";
 
 /** The most `document` and `image` blocks one call may carry (`MAX_ATTACHMENTS`). */
@@ -17,9 +18,31 @@ export interface LlmBlockHost {
   requireStorageRead(): void;
   /** An `LlmBadRequest` error. */
   bad(why: string): Error;
+  /**
+   * A refusal of the key itself, as `storage::head` raises it: the storage plane's
+   * own words, with no `LlmBadRequest:` label, under the `ctx.llm.complete` surface.
+   */
+  storageRefusal(message: string): Error;
 }
 
 type Reference = { type: "document" | "image"; key: string };
+
+/**
+ * The object a block names. The key goes through `validate_in` first, as the host's
+ * `storage::head` and `get` do, so a short or foreign key is refused before any lookup.
+ */
+function lookup(host: LlmBlockHost, key: string): StoredObject {
+  let full: string;
+  try {
+    full = validateKey(key);
+  } catch (err) {
+    if (err instanceof StorageRuleError) throw host.storageRefusal(err.message);
+    throw err;
+  }
+  const object = host.storage.get(full);
+  if (!object) throw host.bad(`no stored object at ${key}`);
+  return object;
+}
 
 /** The first bytes of a stored object (its body is base64). */
 function head(object: StoredObject): Uint8Array {
@@ -115,9 +138,7 @@ function referencesOf(host: LlmBlockHost, content: unknown): Reference[] {
 function checkTotal(host: LlmBlockHost, refs: Reference[]): void {
   let total = 0;
   for (const { key } of refs) {
-    const object = host.storage.get(key);
-    if (!object) throw host.bad(`no stored object at ${key}`);
-    total += object.size;
+    total += lookup(host, key).size;
   }
   if (total > MAX_LLM_ATTACHMENT_BYTES) {
     throw host.bad(
@@ -127,9 +148,7 @@ function checkTotal(host: LlmBlockHost, refs: Reference[]): void {
 }
 
 function readOne(host: LlmBlockHost, { type, key }: Reference): void {
-  const object = host.storage.get(key);
-  if (!object) throw host.bad(`no stored object at ${key}`);
-  const bytes = head(object);
+  const bytes = head(lookup(host, key));
   if (type === "document" && !isPdf(bytes)) {
     throw host.bad(
       `\`${key}\` is a document block, so it must be a PDF, and the stored bytes do not start with \`%PDF-\``

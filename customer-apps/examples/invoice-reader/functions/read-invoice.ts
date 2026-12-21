@@ -8,7 +8,7 @@
 // `LlmCapabilityMissing`. A stored file is named by its key and read by the host, so its
 // bytes never enter this function; that needs `"storage": { "read": true }` too.
 //
-// POST body: { "text": "<the invoice as text>" } or { "storageKey": "<a PDF or picture in storage>" }
+// POST body: { "text": "<the invoice as text>" } or { "storageKey": "<the full key of a PDF or picture in storage>" }
 // Reply:     { status: "read" | "needs_review", invoice?, reasons, model, usage }
 
 import type {

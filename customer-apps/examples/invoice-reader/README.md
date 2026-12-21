@@ -23,11 +23,12 @@ for a stored file: a request with a `storageKey` and no `storage.read` throws
 ## Request and reply
 
 [`functions/read-invoice.ts`](functions/read-invoice.ts) takes `{ "text": "<invoice>" }` or
-`{ "storageKey": "invoices/hf-2291.pdf" }` (a PDF or PNG, JPEG, GIF or WebP picture already in
-the app's storage, for example from `ctx.storage.getUploadUrl`) and calls the model once, with
+`{ "storageKey": "<key>" }` (a PDF or PNG, JPEG, GIF or WebP picture already in the app's
+storage; the key is the full one `ctx.storage.getUploadUrl` or `put` returned, such as
+`customer-app-storage/<app id>/invoices/hf-2291-ab12cd34.pdf`, not the pathname) and calls the model once, with
 a JSON schema for vendor, invoice number, date, currency, total and line items. The file is
 sent as a `document` or `image` block: the host reads it, so its bytes never enter the
-function. A request with neither is refused with a 400 before any model call. A missing key, or a file
+function. A request with neither is refused with a 400 before any model call. A key outside the app's storage is refused as `ctx.storage` refuses it; a missing key, or a file
 that is not what its name says (the host looks at the bytes), is a 400 with the host's words;
 a model that reads no PDFs is a 422.
 

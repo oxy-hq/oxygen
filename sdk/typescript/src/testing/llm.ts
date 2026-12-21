@@ -48,7 +48,8 @@ export function fakeLlm(deps: LlmDeps): OxyLlmApi {
           {
             storage: deps.storage,
             requireStorageRead: deps.requireStorageRead,
-            bad: (why) => hostError(SURFACES.llm, `LlmBadRequest: ${why}`)
+            bad: (why) => hostError(SURFACES.llm, `LlmBadRequest: ${why}`),
+            storageRefusal: (message) => hostError(SURFACES.llm, message)
           },
           a.content
         );

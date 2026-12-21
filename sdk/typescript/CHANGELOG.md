@@ -41,6 +41,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **`@oxy-hq/sdk/testing`: the storage fake gives and wants the host's keys.** `ctx.storage` in
+  `createTestContext` used to return the pathname it was given (`invoices/x.csv`), so a test
+  passed for code that assumed a key equals its pathname, and the host refused every call
+  (`customer-app-storage/<app id>/invoices/x-ab12cd34.csv`). It now applies the host's key
+  rules: `put`, `getUploadUrl` and `copy` return the full silo key (pathnames sanitized, the 8
+  hex suffix with `addRandomSuffix` and on `getUploadUrl`); `get`, `head`, `getDownloadUrl`,
+  `delete` and `copy`'s source refuse a short key, another app's key or a `..` segment with
+  `ctx.storage: storage access denied: key '<key>' is outside this app's storage` (or
+  `contains a path traversal`); `list` returns full keys, takes a short or full prefix and
+  pages 100 by default (at most 1000); conflicts, a same-key copy and a missing copy source use
+  the host's words. A `document` or `image` block of `ctx.llm.complete` is held to the same key
+  rule. **Migration:** hand `get`, `head`, `delete` and a block the key `put` or `getUploadUrl`
+  returned, and seed `state.storage` or name an object with `t.storageKey("pathname")`, the
+  full key the host gives that pathname.
 - **`ctx.llm.complete` caches only the `system` prompt.** On an Anthropic model the host used
   to mark the call's `content` for the prompt cache as well, although no later call repeats
   it, so every call paid the cache-write rate (1.25x input) on its content. Now the content

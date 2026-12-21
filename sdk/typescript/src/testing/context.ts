@@ -67,6 +67,8 @@ export type { DecisionStart, DecisionsState } from "./math";
 
 import { fakeLlm } from "./llm";
 import { runWithoutIsolateGlobals } from "./run";
+import { fakeStorage } from "./storage-fake";
+import { normalizeKey } from "./storage-keys";
 import { FetchStore, type StoredObject, TableStore, ZooRefusalError } from "./stores";
 import { createTestTasks, fakeTasks, type TestTasks, taskFrom } from "./tasks";
 import type { RowSource } from "./zoo";
@@ -259,6 +261,12 @@ export interface TestContext {
   callsTo(op: HostOp): HostCall[];
   /** Replace one host op for this context; still recorded. */
   override(op: HostOp, impl: HostOpImpl): void;
+  /**
+   * The key the host gives `pathname` (no random suffix): the full silo key, the
+   * one `state.storage` is keyed by. For a test that seeds `state.storage`
+   * directly or names an object; throws as `put` would on an unusable pathname.
+   */
+  storageKey(pathname: string): string;
   /** Evaluate `fn` with the isolate's absent globals absent (`run.ts`). */
   run<T>(fn: () => Promise<T> | T): Promise<T>;
   readonly state: TestState;
@@ -886,7 +894,12 @@ export function createTestContext(
     tasks: fakeTasks({ op, tasks: state.tasks, manifest, run: () => ctx }),
     math: fakeMath({ op, gates, decisions: state.decisions, app: manifestSlug }),
     oxygen: { frontline: frontlineApi(), sourceUploads: sourceUploadsApi() },
-    storage: storageApi(),
+    storage: fakeStorage({
+      objects: state.storage,
+      op,
+      requireStorage,
+      codec: { byteLength: base64ByteLength, fromText: utf8ToBase64, toText: base64ToUtf8 }
+    }),
     semantic: {
       query: (spec) =>
         op("semantic.query", { spec }, (a) => {
@@ -1079,139 +1092,12 @@ export function createTestContext(
     };
   }
 
-  function storageApi(): OxyFunctionContext["storage"] {
-    const now = () => new Date().toISOString();
-    const put = (key: string, body: string, contentType: string | null): StoredObject => {
-      const object = {
-        key,
-        body,
-        contentType,
-        size: base64ByteLength(body),
-        lastModified: now()
-      };
-      state.storage.set(key, object);
-      return object;
-    };
-    const storageOp = (name: string, args: Record<string, unknown>, impl: HostOpImpl) =>
-      op(`storage.${name}` as HostOp, args, (a) => {
-        requireStorage(name);
-        return impl(a);
-      });
-    return {
-      getUploadUrl: (opts) =>
-        storageOp("getUploadUrl", { ...opts }, (a) => {
-          const filename = typeof a.filename === "string" ? a.filename : "upload";
-          const pathname = typeof a.pathname === "string" ? a.pathname : `uploads/${filename}`;
-          const key = `${pathname.replace(/(\.[^.]*)?$/, `-${randomSuffix()}$1`)}`;
-          return { url: `https://storage.example.test/put/${key}`, key, expiresAt: now() };
-        }) as ReturnType<OxyFunctionContext["storage"]["getUploadUrl"]>,
-      getDownloadUrl: (key, opts) =>
-        storageOp("getDownloadUrl", { key: String(key), ...opts }, (a) => ({
-          url: `https://storage.example.test/get/${String(a.key)}`,
-          expiresAt: now()
-        })) as ReturnType<OxyFunctionContext["storage"]["getDownloadUrl"]>,
-      put: (pathname, body, opts) =>
-        storageOp("put", { pathname: String(pathname), body: String(body), ...opts }, (a) => {
-          const key = a.addRandomSuffix
-            ? String(a.pathname).replace(/(\.[^.]*)?$/, `-${randomSuffix()}$1`)
-            : String(a.pathname);
-          if (state.storage.has(key) && !a.allowOverwrite) {
-            throw hostError(
-              SURFACES.storage,
-              `put: "${key}" already exists (pass allowOverwrite: true)`
-            );
-          }
-          const base64 = a.encoding === "base64" ? String(a.body) : utf8ToBase64(String(a.body));
-          const stored = put(key, base64, (a.contentType as string | undefined) ?? null);
-          return {
-            key,
-            size: stored.size,
-            contentType: stored.contentType ?? "application/octet-stream"
-          };
-        }) as ReturnType<OxyFunctionContext["storage"]["put"]>,
-      get: (key, opts) =>
-        storageOp("get", { key: String(key), ...opts }, (a) => {
-          const object = state.storage.get(String(a.key));
-          if (!object) return null;
-          const base64 = a.encoding === "base64";
-          return {
-            body: base64 ? object.body : base64ToUtf8(object.body),
-            contentType: object.contentType,
-            size: object.size,
-            encoding: base64 ? "base64" : "utf8"
-          };
-        }) as ReturnType<OxyFunctionContext["storage"]["get"]>,
-      head: (key) =>
-        storageOp("head", { key: String(key) }, (a) => {
-          const object = state.storage.get(String(a.key));
-          return object
-            ? {
-                key: object.key,
-                size: object.size,
-                contentType: object.contentType,
-                lastModified: object.lastModified
-              }
-            : null;
-        }) as ReturnType<OxyFunctionContext["storage"]["head"]>,
-      list: (opts) =>
-        storageOp("list", { ...opts }, (a) => {
-          const prefix = typeof a.prefix === "string" ? a.prefix : "";
-          const limit = Number(a.limit ?? 1000);
-          const offset = a.cursor ? Number(a.cursor) : 0;
-          const keys = [...state.storage.keys()].filter((k) => k.startsWith(prefix)).sort();
-          const page = keys.slice(offset, offset + limit).map((k) => {
-            const o = state.storage.get(k) as StoredObject;
-            return {
-              key: o.key,
-              size: o.size,
-              contentType: o.contentType,
-              lastModified: o.lastModified
-            };
-          });
-          const hasMore = offset + limit < keys.length;
-          return { objects: page, cursor: hasMore ? String(offset + limit) : null, hasMore };
-        }) as ReturnType<OxyFunctionContext["storage"]["list"]>,
-      delete: (keyOrKeys) =>
-        storageOp(
-          "delete",
-          Array.isArray(keyOrKeys) ? { keys: keyOrKeys.map(String) } : { key: String(keyOrKeys) },
-          (a) => {
-            const keys = Array.isArray(a.keys) ? (a.keys as string[]) : [String(a.key)];
-            for (const k of keys) state.storage.delete(k);
-            return { deleted: keys.length };
-          }
-        ) as ReturnType<OxyFunctionContext["storage"]["delete"]>,
-      copy: (fromKey, toPathname, opts) =>
-        storageOp(
-          "copy",
-          { fromKey: String(fromKey), toPathname: String(toPathname), ...opts },
-          (a) => {
-            const from = state.storage.get(String(a.fromKey));
-            if (!from)
-              throw hostError(SURFACES.storage, `copy: "${String(a.fromKey)}" does not exist`);
-            const key = String(a.toPathname);
-            if (state.storage.has(key) && !a.allowOverwrite) {
-              throw hostError(
-                SURFACES.storage,
-                `copy: "${key}" already exists (pass allowOverwrite: true)`
-              );
-            }
-            const stored = put(key, from.body, from.contentType);
-            return {
-              key,
-              size: stored.size,
-              contentType: stored.contentType ?? "application/octet-stream"
-            };
-          }
-        ) as ReturnType<OxyFunctionContext["storage"]["copy"]>
-    };
-  }
-
   return {
     ctx,
     calls,
     ops: () => [...new Set(calls.map((c) => c.op))],
     callsTo: (name) => calls.filter((c) => c.op === name),
+    storageKey: (pathname) => normalizeKey(pathname, false),
     override: (name, impl) => {
       overrides.set(name, impl);
     },
@@ -1227,10 +1113,6 @@ function headersOf(headers: HeadersInit | undefined): Record<string, string> {
   if (typeof Headers !== "undefined" && headers instanceof Headers)
     return Object.fromEntries(headers.entries());
   return headers as Record<string, string>;
-}
-
-function randomSuffix(): string {
-  return Math.random().toString(36).slice(2, 8);
 }
 
 /**

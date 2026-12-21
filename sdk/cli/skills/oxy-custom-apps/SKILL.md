@@ -226,7 +226,7 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    (`LlmCallLimit`). To have it read a stored PDF or picture, add `{ type:
    "document", storageKey, title? }` (a PDF) or `{ type: "image", storageKey }` (PNG,
    JPEG, GIF or WebP) blocks to `content`: the host reads the object from the app's
-   storage, so the bytes never enter the function. That also needs the function's
+   storage (`storageKey` is the full key `put` or `getUploadUrl` returned), so the bytes never enter the function. That also needs the function's
    `storage.read` (else `StorageCapabilityMissing`), the bytes decide the kind (a mismatch
    or a missing key is `LlmBadRequest`), at most 10 such blocks and 32 MiB of stored objects go in a call, a model that
    reads none answers `LlmAttachmentNotSupported`, and a PDF's page count is the provider's
@@ -267,6 +267,10 @@ Three questions, in order: **Is it bytes?** → storage (keep the key in a recor
 or fact). **Does it change after it's written?** No → a fact; yes → a record;
 both when you need history (the record says what is true now, the fact says
 what changed). **Is it already in the customer's warehouse?** → read it there.
+
+**A storage key is not the pathname you asked for.** `put` and `getUploadUrl` return the
+full key (`customer-app-storage/<app id>/…`). Store that key and hand it back: `get`, `head`,
+`delete` and `getDownloadUrl` refuse anything shorter. `createTestContext` does the same.
 
 `<writer>` is your slug with `-` → `_` (`my-app` → `app_my_app`); a slug
 with `_` can't back a schema. Both stores are written **as the app**, whoever

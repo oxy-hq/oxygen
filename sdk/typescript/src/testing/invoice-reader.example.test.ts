@@ -49,6 +49,10 @@ const GOOD = {
   ]
 };
 
+// The key the host gives a pathname: a function is handed full silo keys, never a pathname.
+const key = (pathname: string) =>
+  createTestContext(manifest, { function: "read-invoice" }).storageKey(pathname);
+
 async function callWith(
   body: Record<string, unknown>,
   llm: (r: LlmCompleteRequest) => LlmCompleteResult | Promise<LlmCompleteResult>,
@@ -56,10 +60,11 @@ async function callWith(
   stored: Record<string, { body: string; contentType: string }> = {}
 ) {
   const t = createTestContext(m, { function: "read-invoice", llm });
-  for (const [key, file] of Object.entries(stored)) {
+  for (const [pathname, file] of Object.entries(stored)) {
     // As if an upload had stored it (this function only reads storage, so no `put`).
-    t.state.storage.set(key, {
-      key,
+    const full = t.storageKey(pathname);
+    t.state.storage.set(full, {
+      key: full,
       body: file.body,
       contentType: file.contentType,
       size: Buffer.from(file.body, "base64").length,
@@ -182,23 +187,31 @@ describe("invoice-reader / read-invoice", () => {
     it("sends a PDF as a document block and a picture as an image block, then the words", async () => {
       const llm = vi.fn((_r: LlmCompleteRequest) => answer(GOOD));
       const files = { "invoices/hf-2291.pdf": pdf, "invoices/scan.PNG": png };
-      const first = await callWith({ storageKey: "invoices/hf-2291.pdf" }, llm, manifest, files);
+      const first = await callWith(
+        { storageKey: key("invoices/hf-2291.pdf") },
+        llm,
+        manifest,
+        files
+      );
       expect((await first.res.json()).status).toBe("read");
-      await callWith({ storageKey: "invoices/scan.PNG" }, llm, manifest, files);
+      await callWith({ storageKey: key("invoices/scan.PNG") }, llm, manifest, files);
       const [pdfCall, imageCall] = llm.mock.calls.map((c) => c[0] as LlmCompleteRequest);
       expect(pdfCall?.content).toEqual([
-        { type: "document", storageKey: "invoices/hf-2291.pdf", title: "hf-2291.pdf" },
+        { type: "document", storageKey: key("invoices/hf-2291.pdf"), title: "hf-2291.pdf" },
         { type: "text", text: "Read this invoice." }
       ]);
-      expect(imageCall?.content[0]).toEqual({ type: "image", storageKey: "invoices/scan.PNG" });
+      expect(imageCall?.content[0]).toEqual({
+        type: "image",
+        storageKey: key("invoices/scan.PNG")
+      });
     });
 
     it("answers 400 in the host's words for a key that holds nothing, or the wrong bytes", async () => {
       const llm = vi.fn(() => answer(GOOD));
-      const none = await callWith({ storageKey: "invoices/none.pdf" }, llm);
+      const none = await callWith({ storageKey: key("invoices/none.pdf") }, llm);
       expect(none.res.status).toBe(400);
-      expect((await none.res.json()).error).toBe("no stored object at invoices/none.pdf");
-      const wrong = await callWith({ storageKey: "invoices/a.pdf" }, llm, manifest, {
+      expect((await none.res.json()).error).toBe(`no stored object at ${key("invoices/none.pdf")}`);
+      const wrong = await callWith({ storageKey: key("invoices/a.pdf") }, llm, manifest, {
         "invoices/a.pdf": png
       });
       expect(wrong.res.status).toBe(400);
@@ -206,9 +219,21 @@ describe("invoice-reader / read-invoice", () => {
       expect(llm).not.toHaveBeenCalled();
     });
 
+    it("refuses a short key as ctx.storage does: the model never sees a pathname", async () => {
+      const llm = vi.fn(() => answer(GOOD));
+      await expect(
+        callWith({ storageKey: "invoices/hf-2291.pdf" }, llm, manifest, {
+          "invoices/hf-2291.pdf": pdf
+        })
+      ).rejects.toThrow(
+        "ctx.llm.complete: storage access denied: key 'invoices/hf-2291.pdf' is outside this app's storage"
+      );
+      expect(llm).not.toHaveBeenCalled();
+    });
+
     it("answers 422 when the workspace's model reads no PDFs", async () => {
       const { res } = await callWith(
-        { storageKey: "invoices/a.pdf" },
+        { storageKey: key("invoices/a.pdf") },
         () => {
           throw new Error("LlmAttachmentNotSupported: the workspace's model does not read PDFs");
         },
@@ -224,7 +249,7 @@ describe("invoice-reader / read-invoice", () => {
         functions: { "read-invoice": { route: true, llm: { enabled: true } } }
       };
       await expect(
-        callWith({ storageKey: "invoices/a.pdf" }, () => answer(GOOD), bare)
+        callWith({ storageKey: key("invoices/a.pdf") }, () => answer(GOOD), bare)
       ).rejects.toThrow(/StorageCapabilityMissing/);
     });
   });

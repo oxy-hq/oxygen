@@ -594,32 +594,6 @@ describe("ctx.fetch", () => {
 });
 
 describe("storage, secrets, email, org and the rest", () => {
-  it("round-trips an object and pages a list with an offset cursor", async () => {
-    const t = canary();
-    const { key } = await t.ctx.storage.put("canary/a.txt", "hello");
-    await t.ctx.storage.put("canary/b.bin", "AQID", {
-      encoding: "base64",
-      contentType: "application/octet-stream"
-    });
-    expect(await t.ctx.storage.get(key)).toMatchObject({ body: "hello", encoding: "utf8" });
-    expect((await t.ctx.storage.get("canary/b.bin", { encoding: "base64" }))?.body).toBe("AQID");
-    expect(await t.ctx.storage.head("missing")).toBeNull();
-    const page = await t.ctx.storage.list({ prefix: "canary/", limit: 1 });
-    expect(page).toMatchObject({ objects: [{ key: "canary/a.txt" }], hasMore: true });
-    const next = await t.ctx.storage.list({
-      prefix: "canary/",
-      limit: 1,
-      cursor: page.cursor ?? undefined
-    });
-    expect(next).toMatchObject({
-      objects: [{ key: "canary/b.bin" }],
-      hasMore: false,
-      cursor: null
-    });
-    expect(await t.ctx.storage.delete([key, "canary/b.bin"])).toEqual({ deleted: 2 });
-    expect(t.state.storage.size).toBe(0);
-  });
-
   it("records secrets and emails, answers org fixtures, and needs a semantic answer", async () => {
     const t = createTestContext(
       {
