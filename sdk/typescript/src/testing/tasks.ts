@@ -8,8 +8,20 @@
 // `queued` to model its run finishing. Past the live cap, `TaskQueueFull`. In
 // a task's run (`createTestContext({ task })`), every enqueue waits at least
 // `TASK_LIMITS.taskRunDelaySeconds`, as on the host.
+//
+// `hold / release / held` (`host/tasks_hold_op.rs`) keep the environment's
+// hold in `state.tasks.hold`, checked as the host checks it. A test context
+// runs nothing queued, so a hold changes nothing else here: assert on
+// `state.tasks.hold`, or set it before the run to see a function read
+// `held()`.
 
-import type { OxyTaskEnqueued, OxyTaskInfo, OxyTasksApi } from "../custom-app/tasks-api";
+import type {
+  OxyTaskEnqueued,
+  OxyTaskHold,
+  OxyTaskHoldApi,
+  OxyTaskInfo,
+  OxyTasksApi
+} from "../custom-app/tasks-api";
 import type { HostOpImpl } from "./context";
 import type { ManifestLike } from "./gates";
 import { type HostOp, REFUSALS, SURFACES, TASK_LIMITS } from "./host-contract";
@@ -30,13 +42,19 @@ export interface TestTasks {
    * model its run finishing, which frees its key and its place under the cap.
    */
   readonly queued: QueuedTask[];
+  /**
+   * The environment's hold in force, as `ctx.tasks.held()` answers it, or
+   * `null`. A test may set it to model a hold placed elsewhere (by an admin,
+   * or by another run).
+   */
+  hold: OxyTaskHold | null;
 }
 
 /** Ids handed out per store, so a removed task's id is never reused. */
 const issued = new WeakMap<TestTasks, number>();
 
 export function createTestTasks(): TestTasks {
-  const tasks: TestTasks = { queued: [] };
+  const tasks: TestTasks = { queued: [], hold: null };
   issued.set(tasks, 0);
   return tasks;
 }
@@ -171,6 +189,72 @@ export function enqueueTask(
   return { taskId, deduped: false, delaySeconds };
 }
 
+function holdBad(
+  template: { source: string; refusal: string },
+  vars: Record<string, string | number> = {}
+) {
+  return refuse(SURFACES.tasksHold, REFUSALS.taskBadRequest, { why: render(template, vars) });
+}
+
+/** `hold`'s `{ reason?, forSeconds? }`, checked as the host checks it. */
+function readHold(a: Record<string, unknown>): { reason: string; forSeconds: number | null } {
+  const raw = a.reason ?? null;
+  if (raw !== null && typeof raw !== "string") throw holdBad(REFUSALS.holdReasonType);
+  const reason = raw === null ? "" : raw.trim();
+  const chars = codePoints(reason);
+  if (chars > TASK_LIMITS.holdReasonChars) {
+    throw holdBad(REFUSALS.holdReasonLength, {
+      chars,
+      MAX_HOLD_REASON_CHARS: TASK_LIMITS.holdReasonChars
+    });
+  }
+  const secs = a.forSeconds ?? null;
+  if (
+    secs !== null &&
+    (typeof secs !== "number" ||
+      !Number.isInteger(secs) ||
+      secs < TASK_LIMITS.minHoldSeconds ||
+      secs > TASK_LIMITS.maxHoldSeconds)
+  ) {
+    throw holdBad(REFUSALS.holdForSeconds, {
+      MIN_HOLD_SECS: TASK_LIMITS.minHoldSeconds,
+      MAX_HOLD_SECS: TASK_LIMITS.maxHoldSeconds
+    });
+  }
+  return { reason, forSeconds: secs };
+}
+
+/** The hold in force: `null` once its `until` has passed. */
+function liveHold(tasks: TestTasks, now: number): OxyTaskHold | null {
+  const hold = tasks.hold;
+  if (hold?.until !== undefined && Date.parse(hold.until) <= now) return null;
+  return hold;
+}
+
+/** The `tasks.hold` op body: a new hold, or the one in force renewed with its `since` kept. */
+export function holdTasks(tasks: TestTasks, a: Record<string, unknown>): OxyTaskHold {
+  const { reason, forSeconds } = readHold(a);
+  const now = Date.now();
+  const since = liveHold(tasks, now)?.since ?? new Date(now).toISOString();
+  const hold: OxyTaskHold = { held: true, reason, since };
+  if (forSeconds !== null) hold.until = new Date(now + forSeconds * 1000).toISOString();
+  tasks.hold = hold;
+  return { ...hold };
+}
+
+/** The `tasks.release` op body. */
+export function releaseTasks(tasks: TestTasks): { released: boolean } {
+  const released = liveHold(tasks, Date.now()) !== null;
+  tasks.hold = null;
+  return { released };
+}
+
+/** The `tasks.held` op body. */
+export function heldTasks(tasks: TestTasks): OxyTaskHold | { held: false } {
+  const hold = liveHold(tasks, Date.now());
+  return hold ? { ...hold } : { held: false };
+}
+
 export interface TasksDeps {
   op: (name: HostOp, args: Record<string, unknown>, impl: HostOpImpl) => Promise<unknown>;
   tasks: TestTasks;
@@ -180,9 +264,21 @@ export interface TasksDeps {
 }
 
 /** `ctx.tasks` for one test context, counting its enqueues for the per-invocation cap. */
-export function fakeTasks(deps: TasksDeps): OxyTasksApi {
+export function fakeTasks(deps: TasksDeps): OxyTasksApi & OxyTaskHoldApi {
   let enqueues = 0;
   return {
+    hold: (opts) =>
+      deps.op("tasks.hold", { reason: opts?.reason, forSeconds: opts?.forSeconds }, (a) =>
+        holdTasks(deps.tasks, a)
+      ) as Promise<OxyTaskHold>,
+    release: () =>
+      deps.op("tasks.release", {}, () => releaseTasks(deps.tasks)) as Promise<{
+        released: boolean;
+      }>,
+    held: () =>
+      deps.op("tasks.held", {}, () => heldTasks(deps.tasks)) as Promise<
+        OxyTaskHold | { held: false }
+      >,
     enqueue: (fn, opts) =>
       deps.op(
         "tasks.enqueue",

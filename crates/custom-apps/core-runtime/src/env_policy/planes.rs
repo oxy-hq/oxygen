@@ -43,6 +43,9 @@ impl HostOp {
             // Not a read, but it writes no app state: the task it queues runs
             // later under this environment's own policy (`host/tasks_op.rs`).
             | TasksEnqueue
+            // Not reads either, but they write no app state: the hold is on the
+            // calling environment's own queued runs (`host/tasks_hold_op.rs`).
+            | TasksHold | TasksRelease | TasksHeld
             // A decision run reads production through its loaders and writes
             // no app state: what it stores is run bookkeeping (the run rows,
             // and with `detail` the platform's `oxy_decision.run_detail`).

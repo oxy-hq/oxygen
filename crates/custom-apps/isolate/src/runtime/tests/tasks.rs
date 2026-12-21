@@ -1,4 +1,4 @@
-//! `ctx.tasks.enqueue` and `ctx.task` across the boundary.
+//! `ctx.tasks.enqueue`, `hold / release / held` and `ctx.task` across the boundary.
 
 use super::*;
 use oxy_custom_apps_runtime::function_ctx::{CtxTask, CtxTaskEnqueuer};
@@ -66,5 +66,35 @@ async fn ctx_task_is_the_hosts_facts_frozen() {
             "frozen": true,
             "hasRef": false,
         })
+    );
+}
+
+/// `hold`, `release` and `held` each reach the host as their sub-op, `hold`
+/// with its two named options and nothing else; no app or environment
+/// crosses.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ctx_tasks_hold_release_and_held_reach_the_host_as_sub_ops() {
+    let (result, host) = run_with_mock(
+        r#"
+            export default async (req, ctx) => {
+                const held = await ctx.tasks.hold({ reason: "budget", forSeconds: 3600, app: "evil" });
+                const released = await ctx.tasks.release();
+                const now = await ctx.tasks.held();
+                return Response.json({ held, released, now });
+            };
+        "#,
+    )
+    .await;
+    let body: serde_json::Value =
+        serde_json::from_str(&result.expect("the hold ops must resolve").body).unwrap();
+    assert_eq!(body["released"], serde_json::json!({ "released": true }));
+    assert_eq!(body["held"]["held"], true);
+    assert_eq!(
+        host.enqueued(),
+        vec![
+            serde_json::json!({ "op": "hold", "payload": { "reason": "budget", "forSeconds": 3600 } }),
+            serde_json::json!({ "op": "release", "payload": {} }),
+            serde_json::json!({ "op": "held", "payload": {} }),
+        ]
     );
 }

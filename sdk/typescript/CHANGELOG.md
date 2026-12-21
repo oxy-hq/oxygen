@@ -19,6 +19,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   model that reads no PDFs (or no pictures) is `LlmAttachmentNotSupported`. `createTestContext`'s
   `llm` refuses the same. A server older than this change refuses the new blocks with
   `LlmBadRequest`.
+- **`ctx.tasks.hold / release / held`.** An app environment holds its own queued work
+  without losing it: while held, no queued run of the environment starts (tasks, cron
+  fires, Run now, event deliveries); they wait, queued, and spend no attempt. Runs in
+  flight finish, and route calls are never held. `hold({ reason?, forSeconds? })` answers
+  `{ held: true, reason, since, until? }` (`reason` at most 200 characters, `forSeconds`
+  60 to 604,800; without it the hold lasts until `release()`); a hold while held renews it
+  and keeps `since`. `release()` answers `{ released }`; `held()` the hold or
+  `{ held: false }`. A cron that fires while held leaves one run waiting. A read-only
+  function cannot hold or release. Optional on `OxyTasksApi` (`OxyTaskHoldApi`): a server
+  before this release binds `enqueue` only. `createTestContext` keeps the hold in
+  `state.tasks.hold`.
 - **`ctx.user.positions`.** The org positions the caller holds,
   `[{ id, name, scope, locationId }]`, resolved by the same read as `reach` (no extra query
   per request). `[]` for a device, a schedule, an event, a task, a webhook run and a caller

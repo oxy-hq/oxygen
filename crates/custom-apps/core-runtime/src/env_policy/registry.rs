@@ -374,6 +374,24 @@ host_ops! {
         family: Tasks("enqueue"), capability: None, staging: ALLOW,
         holds: by_not_running("tasks", "ENQUEUE"),
     },
+    /// Hold the calling run's app environment: none of its queued runs starts
+    /// until it is released (`host/tasks_hold_op.rs`). It writes no app state,
+    /// and the environment it holds is always the caller's own, so every
+    /// environment allows it.
+    TasksHold = "tasks.hold" {
+        family: Tasks("hold"), capability: None, staging: ALLOW,
+        holds: by_not_running("tasks", "HOLD"),
+    },
+    /// Lift the calling run's app environment's hold.
+    TasksRelease = "tasks.release" {
+        family: Tasks("release"), capability: None, staging: ALLOW,
+        holds: by_not_running("tasks", "RELEASE"),
+    },
+    /// Whether the calling run's app environment is held, and since when.
+    TasksHeld = "tasks.held" {
+        family: Tasks("held"), capability: None, staging: ALLOW,
+        holds: by_not_running("tasks", "READ"),
+    },
 }
 
 /// A `ctx.storage` op is logged under the sub-op it named.

@@ -785,9 +785,16 @@ async fn fire_schedule(
             // host-side `AppFunctionTaskExecutor` (Custom-task registry) runs
             // it under the org-owner identity, after admitting it there; this
             // arm stays entity/oxy-free (`function_schedule`).
+            // While the app environment is held, a fire whose predecessor is
+            // still waiting joins it: no new run, so it reads as skipped.
             crate::function_schedule::fire(db, crate::drivers::TASK_QUEUE, s, trigger)
                 .await
-                .map(FireOutcome::Seeded)
+                .map(|fired| match fired {
+                    crate::function_schedule::Fire::Queued(run_id) => FireOutcome::Seeded(run_id),
+                    crate::function_schedule::Fire::Waiting(run_id) => {
+                        FireOutcome::SkippedAlreadyRunning(run_id)
+                    }
+                })
         }
         // The per-workspace pre-aggregation cycle. Unlike `monitor_scan` /
         // `health_eval` — which the host runs inline and therefore special-cases

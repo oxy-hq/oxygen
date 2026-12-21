@@ -73,6 +73,7 @@ export const SURFACES = {
   platformFacts: "ctx.platform.facts",
   llm: "ctx.llm.complete",
   tasks: "ctx.tasks.enqueue",
+  tasksHold: "ctx.tasks.hold",
   math: "ctx.math",
   oxygen: "ctx.oxygen",
   semanticQuery: "ctx.semantic.query",
@@ -226,6 +227,25 @@ export const REFUSALS = {
     source: "host/tasks_op.rs",
     refusal:
       'function `{name}` is not marked `"task": true` in the build the {environment} environment serves (add it to its oxy-app.json entry)'
+  },
+  // `ctx.tasks.hold`: its two options, refused through `taskBadRequest`.
+  holdReasonType: {
+    source: "host/tasks_hold_op.rs",
+    refusal: "`reason` must be a string"
+  },
+  holdReasonLength: {
+    source: "host/tasks_hold_op.rs",
+    refusal:
+      "`reason` is {chars} characters; the limit is {MAX_HOLD_REASON_CHARS}. A hold carries a label, not data"
+  },
+  holdForSeconds: {
+    source: "host/tasks_hold_op.rs",
+    refusal:
+      "`forSeconds` must be a whole number from {MIN_HOLD_SECS} to {MAX_HOLD_SECS} (a minute to a week); leave it out to hold until released"
+  },
+  holdArguments: {
+    source: "host/tasks_hold_op.rs",
+    refusal: "ctx.tasks.hold takes { reason?, forSeconds? }"
   },
   taskEnqueueLimit: {
     source: "host/tasks_op.rs",
@@ -507,7 +527,10 @@ export const TASK_LIMITS = {
   delaySeconds: HOST_LIMITS.maxTaskDelaySeconds,
   perInvocation: HOST_LIMITS.maxTaskEnqueuesPerInvocation,
   live: HOST_LIMITS.maxLiveTasks,
-  taskRunDelaySeconds: HOST_LIMITS.minTaskRunEnqueueDelaySeconds
+  taskRunDelaySeconds: HOST_LIMITS.minTaskRunEnqueueDelaySeconds,
+  holdReasonChars: HOST_LIMITS.maxHoldReasonChars,
+  minHoldSeconds: HOST_LIMITS.minHoldSeconds,
+  maxHoldSeconds: HOST_LIMITS.maxHoldSeconds
 } as const;
 
 /**

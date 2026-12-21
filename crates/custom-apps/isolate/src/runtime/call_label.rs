@@ -83,6 +83,7 @@ impl CallLabel {
             | HostCall::PlatformFacts { .. }
             | HostCall::LlmComplete { .. }
             | HostCall::TasksEnqueue { .. }
+            | HostCall::TasksHold { .. }
             | HostCall::Math { .. }
             | HostCall::AppAction { .. }
             | HostCall::Tx { .. }

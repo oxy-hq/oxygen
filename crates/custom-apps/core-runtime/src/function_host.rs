@@ -314,4 +314,17 @@ pub trait FunctionHost: MathHost + ReadPlaneHost + Send + Sync {
             "ctx.tasks.enqueue is not available in this host",
         ))
     }
+    /// `ctx.tasks.hold / release / held` — the calling run's app environment's
+    /// hold of its own queued runs. `op` is `hold`, `release` or `held`;
+    /// `payload` carries `hold`'s `{ reason?, forSeconds? }`. The same
+    /// fail-closed default as `org_people`.
+    async fn tasks_hold(
+        &self,
+        op: String,
+        _payload: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        Err(HostError::backend(format!(
+            "ctx.tasks.{op} is not available in this host"
+        )))
+    }
 }

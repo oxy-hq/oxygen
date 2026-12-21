@@ -603,6 +603,19 @@ globalThis.__buildCtx = (ctxData) => ({
         delaySeconds: opts?.delaySeconds,
         ref: opts?.ref,
       }),
+    // hold({ reason?, forSeconds? }) — none of this app environment's queued
+    // runs (tasks, cron fires, Run now, event deliveries) starts until
+    // release(), or until forSeconds pass; runs in flight finish and route
+    // calls are not held. Resolves { held: true, reason, since, until? }.
+    hold: (opts) =>
+      __wrapOp("op_ctx_tasks_hold")("hold", {
+        reason: opts?.reason,
+        forSeconds: opts?.forSeconds,
+      }),
+    // release() — lift the hold; resolves { released }, whether one was in force.
+    release: () => __wrapOp("op_ctx_tasks_hold")("release", {}),
+    // held() — { held: true, reason, since, until? } or { held: false }.
+    held: () => __wrapOp("op_ctx_tasks_hold")("held", {}),
   },
   llm: {
     // complete({ model?, system?, content, schema?, maxTokens? }) — one call on

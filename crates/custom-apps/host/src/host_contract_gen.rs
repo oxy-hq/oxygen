@@ -19,6 +19,7 @@ use oxy_notifications_contracts::input::{MAX_THREAD_CHARS, RESERVED_KIND_PREFIX}
 use oxy_oltp::schema::MAX_NAME_LEN;
 
 use super::host::FETCH_MAX_BYTES;
+use super::host::tasks_hold_op::{MAX_HOLD_REASON_CHARS, MAX_HOLD_SECS, MIN_HOLD_SECS};
 use super::host::tasks_op::{
     MAX_LIVE_TASKS, MAX_TASK_DELAY_SECS, MAX_TASK_ENQUEUES_PER_INVOCATION, MAX_TASK_KEY_CHARS,
     MAX_TASK_REF_CHARS, MIN_TASK_RUN_ENQUEUE_DELAY_SECS,
@@ -137,8 +138,11 @@ fn render_limits() -> String {
     let _ = writeln!(out, "  maxLiveTasks: {MAX_LIVE_TASKS},");
     let _ = writeln!(
         out,
-        "  minTaskRunEnqueueDelaySeconds: {MIN_TASK_RUN_ENQUEUE_DELAY_SECS}"
+        "  minTaskRunEnqueueDelaySeconds: {MIN_TASK_RUN_ENQUEUE_DELAY_SECS},"
     );
+    let _ = writeln!(out, "  maxHoldReasonChars: {MAX_HOLD_REASON_CHARS},");
+    let _ = writeln!(out, "  minHoldSeconds: {MIN_HOLD_SECS},");
+    let _ = writeln!(out, "  maxHoldSeconds: {MAX_HOLD_SECS}");
     out.push_str("} as const;\n");
     out
 }

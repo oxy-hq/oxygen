@@ -72,6 +72,9 @@ fn non_production_allow_is_reads_only() {
         "platform.facts",
         "llm.complete",
         "tasks.enqueue",
+        "tasks.hold",
+        "tasks.release",
+        "tasks.held",
         "tx.rollback",
         // A decision run: its writes are run bookkeeping labelled with the
         // environment that started it (ruling R-a1), so it runs as production.

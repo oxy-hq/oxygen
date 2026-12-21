@@ -61,7 +61,9 @@ pub const fn read_class(op: HostOp) -> ReadClass {
         | HostOp::MathDetail
         | HostOp::MathLiveParameters
         | HostOp::FrontlineDevicesList
-        | HostOp::EventsChanges => ReadClass::Uncacheable(Uncacheable::UnclassifiedOp),
+        | HostOp::EventsChanges
+        // A hold the app or its admins lift at any time, told to no plane.
+        | HostOp::TasksHeld => ReadClass::Uncacheable(Uncacheable::UnclassifiedOp),
 
         // Every transaction op, a read inside one included: a transaction
         // exists to write.
@@ -103,7 +105,10 @@ pub const fn read_class(op: HostOp) -> ReadClass {
         | HostOp::LlmComplete
         // Queues a run of the app's function: a result replayed from a cache
         // would skip it.
-        | HostOp::TasksEnqueue => SideEffect,
+        | HostOp::TasksEnqueue
+        // Stops or starts the environment's queued runs.
+        | HostOp::TasksHold
+        | HostOp::TasksRelease => SideEffect,
     }
 }
 

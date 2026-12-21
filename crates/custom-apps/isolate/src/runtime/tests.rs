@@ -367,6 +367,21 @@ impl FunctionHost for MockHost {
         self.enqueued.lock().unwrap().push(payload);
         Ok(serde_json::json!({ "taskId": "task-1", "deduped": false }))
     }
+    async fn tasks_hold(
+        &self,
+        op: String,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        let answer = match op.as_str() {
+            "release" => serde_json::json!({ "released": true }),
+            _ => serde_json::json!({ "held": true, "reason": "r", "since": "s" }),
+        };
+        self.enqueued
+            .lock()
+            .unwrap()
+            .push(serde_json::json!({ "op": op, "payload": payload }));
+        Ok(answer)
+    }
     async fn apps(
         &self,
         op: String,

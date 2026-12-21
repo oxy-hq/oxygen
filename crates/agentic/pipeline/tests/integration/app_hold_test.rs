@@ -223,3 +223,137 @@ async fn an_expired_hold_holds_nothing() {
     assert_eq!(pending(&db, ws).await, vec![run]);
     release(&db, id).await;
 }
+
+/// A cron of a held app environment leaves one run waiting, not one per
+/// fire: the second fire joins the first (`run_schedule_now` answers the
+/// waiting run, and no second run row is written). Once released, a fire is
+/// queued unkeyed again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_held_cron_keeps_one_run_waiting() {
+    use agentic_pipeline::scheduler::{ScheduleInput, create_schedule, run_schedule_now};
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let (ws, app) = (Uuid::new_v4(), Uuid::new_v4());
+    let scope = app_scope(&app.to_string(), None);
+    agentic_runtime::app_hold::hold(&db, &scope, "budget", "fn:guard/1", None)
+        .await
+        .unwrap();
+    let s = create_schedule(
+        &db,
+        ws,
+        ScheduleInput {
+            name: format!("fn:{app}/refresh"),
+            target_kind: "function".into(),
+            target_ref: format!("{app}/refresh"),
+            question: None,
+            variables: None,
+            cron_expr: "*/5 * * * *".into(),
+            timezone: "UTC".into(),
+            enabled: true,
+        },
+    )
+    .await
+    .expect("create schedule");
+    let first = run_schedule_now(&db, ws, &FakeWorkspace, &s.id)
+        .await
+        .unwrap();
+    let second = run_schedule_now(&db, ws, &FakeWorkspace, &s.id)
+        .await
+        .unwrap();
+    assert_eq!(second, first, "the waiting fire absorbs the next");
+    assert_eq!(
+        runs_of_schedule(&db, &s.id).await,
+        1,
+        "one run row, not two"
+    );
+
+    assert!(
+        agentic_runtime::app_hold::release(&db, &scope)
+            .await
+            .unwrap()
+    );
+    let third = run_schedule_now(&db, ws, &FakeWorkspace, &s.id)
+        .await
+        .unwrap();
+    assert_ne!(third, first, "an unheld fire is queued with no key");
+    assert_eq!(runs_of_schedule(&db, &s.id).await, 2);
+}
+
+async fn runs_of_schedule(db: &DatabaseConnection, schedule_id: &str) -> i64 {
+    #[derive(sea_orm::FromQueryResult)]
+    struct Row {
+        n: i64,
+    }
+    use sea_orm::FromQueryResult;
+    Row::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "SELECT count(*)::bigint AS n FROM agentic_runs WHERE schedule_id = $1",
+        [schedule_id.into()],
+    ))
+    .one(db)
+    .await
+    .unwrap()
+    .expect("a row")
+    .n
+}
+
+/// What `ctx.tasks.hold` writes and `held` reads (`agentic_runtime::app_hold`):
+/// a renewal keeps its start and replaces reason, holder and end; a lapsed
+/// hold reads as none, `release` of it answers `false`, and a new hold after
+/// it starts afresh.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_hold_renews_in_place_and_a_lapsed_one_reads_as_none() {
+    use agentic_runtime::app_hold::{held, hold, release};
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let scope = app_scope(&Uuid::new_v4().to_string(), Some("dev-tay"));
+    assert_eq!(held(&db, &scope).await.unwrap(), None);
+
+    let first = hold(&db, &scope, "budget", "fn:guard/1", Some(3600))
+        .await
+        .unwrap();
+    assert!(first.until.is_some());
+    tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+    let renewed = hold(&db, &scope, "still over", "fn:guard/2", None)
+        .await
+        .unwrap();
+    assert_eq!(renewed.since, first.since, "a renewal keeps its start");
+    assert_eq!(renewed.reason, "still over");
+    assert_eq!(renewed.held_by, "fn:guard/2");
+    assert_eq!(renewed.until, None);
+    assert_eq!(held(&db, &scope).await.unwrap(), Some(renewed.clone()));
+
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "UPDATE agentic_queue_pauses SET expires_at = now() - interval '1 second' \
+         WHERE scope = 'app' AND target = $1",
+        [scope.clone().into()],
+    ))
+    .await
+    .unwrap();
+    assert_eq!(held(&db, &scope).await.unwrap(), None, "lapsed");
+    let fresh = hold(&db, &scope, "", "fn:guard/3", None).await.unwrap();
+    assert!(
+        fresh.since > renewed.since,
+        "a lapsed hold's row starts afresh"
+    );
+
+    assert!(release(&db, &scope).await.unwrap());
+    hold(&db, &scope, "", "fn:guard/4", Some(60)).await.unwrap();
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "UPDATE agentic_queue_pauses SET expires_at = now() - interval '1 second' \
+         WHERE scope = 'app' AND target = $1",
+        [scope.clone().into()],
+    ))
+    .await
+    .unwrap();
+    assert!(
+        !release(&db, &scope).await.unwrap(),
+        "nothing was in force to release"
+    );
+}

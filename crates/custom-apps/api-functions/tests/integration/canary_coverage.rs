@@ -27,6 +27,12 @@ const HOST_OPS: &[&str] = HostOp::NAMES;
 
 const STEPS_TS: &str = "customer-apps/examples/platform-canary/functions/steps.ts";
 
+const HOLD: &str = "`ctx.tasks.hold` stops every queued run of the calling app environment, the \
+     canary's own cron included, until `release`; a step that failed between the two would \
+     stop the canary itself. `held` alone proves little without a hold to read. Unblocked by \
+     a canary function that holds and releases in one `try`/`finally` with a short \
+     `forSeconds` as the backstop, run only from a route call (never queued, so never held).";
+
 const AIRHOUSE: &str = "`ctx.airhouse` writes the app's own schema in the workspace's Airhouse, whose tables \
      come only from `airhouseMigrations` applied at promote (`exec` refuses DDL). The canary \
      manifest declares neither the `airhouse` capability nor a migrations dir, and neither \
@@ -121,6 +127,9 @@ const EXEMPT: &[(&str, &str)] = &[
          function that declares it and answers at once, and a step that enqueues it twice \
          with one run-tagged key to see the second deduped.",
     ),
+    ("tasks.hold", HOLD),
+    ("tasks.release", HOLD),
+    ("tasks.held", HOLD),
     ("math.simulate", DECISIONS),
     ("math.optimize", DECISIONS),
     ("math.run", DECISIONS),

@@ -19,6 +19,12 @@
 //! **A worker one release behind** splits the ref at its first `/` only, so it
 //! reads `<environment>/<function>` as the function's name, finds no such
 //! function and fails the run. An environment's fire never runs on production.
+//!
+//! **A fire while its app environment is held** (`crate::app_hold`) is queued
+//! under a key of its schedule, so the fire already waiting absorbs the next
+//! one ([`Fire::Waiting`]): a `*/5` cron held for a day leaves one run
+//! waiting, not 288 (`internal-docs/2026-12-21-app-task-groups-design.md`
+//! §3.2). An unheld fire is queued with no key, as before.
 
 use crate::entity::schedule;
 use crate::lifecycle::crud::runs::insert_run_with_schedule;
@@ -27,6 +33,25 @@ use agentic_core::task_queue::{NewTask, TaskQueue};
 use sea_orm::{DatabaseConnection, DatabaseTransaction, TransactionTrait};
 
 use crate::app_function_task::{APP_FUNCTION_KIND, AppFunctionTask};
+use agentic_core::task_queue::{DedupeKey, Enqueued};
+
+/// What [`fire`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Fire {
+    /// A run was queued; its id.
+    Queued(String),
+    /// The app environment is held and this schedule's fire was already
+    /// waiting: nothing was written. The waiting run's id.
+    Waiting(String),
+}
+
+/// The key a fire is queued under while its app environment is held: the
+/// schedule alone, so the one waiting absorbs the next. Outside the app
+/// environment's task keys (`app_function_queue::app_function_task_scope`),
+/// so it neither counts toward the live-task cap nor meets an app's own key.
+pub fn held_fire_key(spec: &agentic_core::delegation::TaskSpec, schedule_id: &str) -> DedupeKey {
+    DedupeKey::for_spec(spec, &["schedule", schedule_id])
+}
 
 /// Where a `function` schedule row points.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -85,13 +110,14 @@ impl<'a> FunctionScheduleRef<'a> {
 /// the environment's build and whether it may run there at all. Public for
 /// `agentic_pipeline::scheduler`'s fire arm, which stays with the ticks.
 ///
-/// The task is queued through `queue`, on the run row's transaction.
+/// The task is queued through `queue`, on the run row's transaction; while
+/// the app environment is held, under [`held_fire_key`] (see the module docs).
 pub async fn fire(
     db: &DatabaseConnection,
     queue: &dyn TaskQueue<DatabaseTransaction>,
     s: &schedule::Model,
     trigger: &str,
-) -> Result<String, String> {
+) -> Result<Fire, String> {
     let target = FunctionScheduleRef::parse(&s.target_ref).ok_or_else(|| {
         format!(
             "function schedule target_ref must be '<app_id>/<function_name>' or \
@@ -103,6 +129,11 @@ pub async fn fire(
     // The run row and its queue row commit together: a run committed alone is
     // "never started" to a booting server's cleanup, which fails it.
     let txn = db.begin().await.map_err(|e| e.to_string())?;
+    let scope = crate::app_hold::app_scope(target.app_id, target.environment);
+    let held = crate::app_hold::held(&txn, &scope)
+        .await
+        .map_err(|e| e.to_string())?
+        .is_some();
     insert_run_with_schedule(
         &txn,
         &run_id,
@@ -115,20 +146,10 @@ pub async fn fire(
     )
     .await
     .map_err(|e| e.to_string())?;
-    let scope = crate::app_hold::app_scope(target.app_id, target.environment);
     crate::app_hold::stamp_app_scope(&txn, &run_id, &scope)
         .await
         .map_err(|e| e.to_string())?;
-    // Carry the trigger (`scheduled` for a cron fire, `manual` for a run-now)
-    // so the executor records the invocation `mode` to match, and the
-    // environment so it resolves that environment's build.
-    let mut task = AppFunctionTask::new(target.app_id, target.function_name);
-    task.trigger = Some(trigger.to_string());
-    task.environment = target.environment.map(str::to_string);
-    let spec = agentic_core::delegation::TaskSpec::Custom {
-        kind: APP_FUNCTION_KIND.into(),
-        payload: task.to_payload(),
-    };
+    let spec = fire_spec(&target, trigger);
     let policy = task_policy(s);
     let task = NewTask {
         task_id: &run_id,
@@ -139,12 +160,59 @@ pub async fn fire(
         scope: TaskScope::Global,
         available_at: None,
     };
-    queue
-        .enqueue(&txn, task)
-        .await
-        .map_err(|e| crate::run_retire::queue_db_err(e).to_string())?;
-    txn.commit().await.map_err(|e| e.to_string())?;
-    Ok(run_id)
+    let key = held.then(|| held_fire_key(&spec, &s.id));
+    let queued = enqueue_fire(queue, &txn, task, key.as_ref()).await?;
+    settle_fire(txn, queued, run_id).await
+}
+
+/// The fire's task: the trigger (`scheduled` for a cron fire, `manual` for a
+/// run-now) so the executor records the invocation `mode` to match, and the
+/// environment so it resolves that environment's build.
+fn fire_spec(
+    target: &FunctionScheduleRef<'_>,
+    trigger: &str,
+) -> agentic_core::delegation::TaskSpec {
+    let mut task = AppFunctionTask::new(target.app_id, target.function_name);
+    task.trigger = Some(trigger.to_string());
+    task.environment = target.environment.map(str::to_string);
+    agentic_core::delegation::TaskSpec::Custom {
+        kind: APP_FUNCTION_KIND.into(),
+        payload: task.to_payload(),
+    }
+}
+
+/// Queue the fire's task: plainly, or while held under `key`, which joins a
+/// fire already waiting.
+async fn enqueue_fire(
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    txn: &DatabaseTransaction,
+    task: NewTask<'_>,
+    key: Option<&DedupeKey>,
+) -> Result<Enqueued, String> {
+    match key {
+        None => queue.enqueue(txn, task).await.map(|()| Enqueued::Queued),
+        Some(key) => queue.enqueue_once(txn, task, key).await,
+    }
+    .map_err(|e| crate::run_retire::queue_db_err(e).to_string())
+}
+
+/// Commit a queued fire; roll a joined one back, run row and all, so it
+/// leaves nothing behind.
+async fn settle_fire(
+    txn: DatabaseTransaction,
+    queued: Enqueued,
+    run_id: String,
+) -> Result<Fire, String> {
+    match queued {
+        Enqueued::Queued => {
+            txn.commit().await.map_err(|e| e.to_string())?;
+            Ok(Fire::Queued(run_id))
+        }
+        Enqueued::Joined { run_id, .. } => {
+            txn.rollback().await.map_err(|e| e.to_string())?;
+            Ok(Fire::Waiting(run_id))
+        }
+    }
 }
 
 /// The run's metadata: the trigger the dashboard labels it with, and — for an

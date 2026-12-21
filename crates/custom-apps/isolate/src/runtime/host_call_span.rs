@@ -108,6 +108,13 @@ pub(super) fn span_for(call: &HostCall) -> Span {
         // Nothing of the payload: the function is the app's own, the key and
         // ref the app's identifiers.
         HostCall::TasksEnqueue { .. } => plain_span!("oxy.tasks.enqueue"),
+        // The sub-op only: the reason is the app's label.
+        HostCall::TasksHold { op, .. } => tracing::info_span!(target: HOST_CALL_TARGET,
+            "oxy.tasks.hold",
+            oxy.tasks.op = %op,
+            otel.status_code = Empty,
+            error.type = Empty,
+        ),
         // The sub-op only: a decision's name and a run id are the app's values.
         HostCall::Math { op, .. } => tracing::info_span!(target: HOST_CALL_TARGET,
             "oxy.math",

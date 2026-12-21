@@ -58,7 +58,10 @@ export const HOST_OPS = [
   "apps.send",
   "events.changes",
   "llm.complete",
-  "tasks.enqueue"
+  "tasks.enqueue",
+  "tasks.hold",
+  "tasks.release",
+  "tasks.held"
 ] as const;
 
 /** Each `FunctionCapabilities` gate field and the ops the broker refuses without it. */
@@ -93,7 +96,10 @@ export const HOST_LIMITS = {
   maxTaskDelaySeconds: 86400,
   maxTaskEnqueuesPerInvocation: 8,
   maxLiveTasks: 16,
-  minTaskRunEnqueueDelaySeconds: 5
+  minTaskRunEnqueueDelaySeconds: 5,
+  maxHoldReasonChars: 200,
+  minHoldSeconds: 60,
+  maxHoldSeconds: 604800
 } as const;
 
 /** How each engine a test database can be names itself, and whether it parses `ON CONFLICT`. */

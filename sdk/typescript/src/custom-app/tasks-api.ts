@@ -26,11 +26,54 @@
  * `deduped: true` the live task keeps its own start.
  * A server older than December 2026 does not bind `ctx.tasks`.
  */
-export interface OxyTasksApi {
+export interface OxyTasksApi extends Partial<OxyTaskHoldApi> {
   enqueue(
     fn: string,
     opts: { key: string; delaySeconds?: number; ref?: string }
   ): Promise<OxyTaskEnqueued>;
+}
+
+/**
+ * `ctx.tasks.hold / release / held`: hold this app environment's queued work,
+ * without losing it. While held, no queued run of the environment starts:
+ * tasks, cron fires, Run now and event deliveries wait, queued and untouched,
+ * and spend no attempt. Runs already running finish. A route call is not
+ * queued, so it is never held: a drain function a person runs through its
+ * route should check `held()` itself. Releasing starts the backlog within a
+ * few seconds. A cron that fires while held leaves one run waiting, not one
+ * per fire.
+ *
+ * The hold is always on the calling run's own app environment: a sandbox
+ * holds only itself. A read-only function cannot `hold` or `release`.
+ *
+ * Optional on {@link OxyTasksApi}: a server older than this SDK's release
+ * binds `enqueue` only.
+ */
+export interface OxyTaskHoldApi {
+  /**
+   * Hold the environment. `reason` is a short label (at most 200 characters)
+   * shown to the app's admins and staff, not data. `forSeconds` (60 to
+   * 604,800, a minute to a week) lifts it by itself; without it the hold
+   * lasts until `release()`. A hold while held renews it: the new reason and
+   * end replace the old, and `since` is kept. `TaskBadRequest` for arguments
+   * out of range; `TaskUnavailable` is the platform's failure: retry.
+   */
+  hold(opts?: { reason?: string; forSeconds?: number }): Promise<OxyTaskHold>;
+  /** Lift the hold. `released` is whether one was in force. */
+  release(): Promise<{ released: boolean }>;
+  /** The hold in force, or `{ held: false }`. */
+  held(): Promise<OxyTaskHold | { held: false }>;
+}
+
+/** A hold in force, as `ctx.tasks.hold` and `ctx.tasks.held` answer it. */
+export interface OxyTaskHold {
+  held: true;
+  /** The label it was held with; `""` when none was given. */
+  reason: string;
+  /** When the hold began, RFC 3339. */
+  since: string;
+  /** When it lifts by itself, RFC 3339; absent for a hold until released. */
+  until?: string;
 }
 
 /** What `ctx.tasks.enqueue` answers. */

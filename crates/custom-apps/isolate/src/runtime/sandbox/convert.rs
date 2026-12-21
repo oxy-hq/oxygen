@@ -149,6 +149,7 @@ impl WireCall {
             | HostCall::Math { payload, reply, .. }
             | HostCall::Events { payload, reply, .. }
             | HostCall::Apps { payload, reply, .. }
+            | HostCall::TasksHold { payload, reply, .. }
             | HostCall::AppAction { payload, reply, .. } => (payload, reply),
         };
         let call = WireCall {
@@ -250,6 +251,7 @@ fn fixed_call(
             HostCall::SecretsSet { key, value, reply }
         }
         Family::Org => org_call(op, payload, reply)?,
+        Family::Tasks => tasks_call(op, payload, reply)?,
         _ => value_call(family, payload, reply)?,
     };
     match call.sub_op() == op {
@@ -276,6 +278,23 @@ fn org_call(
         Some("places") => Ok(HostCall::OrgPlaces { reply }),
         Some("assignments") => Ok(HostCall::OrgAssignments { reply }),
         _ => Err(malformed("unknown ctx.org sub-op")),
+    }
+}
+
+/// `ctx.tasks.*`: `enqueue` is the one-value call it always was on this
+/// wire; `hold`, `release` and `held` carry their sub-op.
+fn tasks_call(
+    op: Option<&str>,
+    payload: serde_json::Value,
+    reply: HostReply,
+) -> Result<HostCall, WireError> {
+    match op {
+        Some(op @ ("hold" | "release" | "held")) => Ok(HostCall::TasksHold {
+            op: op.to_string(),
+            payload,
+            reply,
+        }),
+        _ => value_call(Family::Tasks, payload, reply),
     }
 }
 

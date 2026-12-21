@@ -70,6 +70,7 @@ mod semantic_op;
 mod sql_build;
 mod table_loop_guard;
 mod table_ops;
+pub mod tasks_hold_op;
 pub mod tasks_op;
 mod tx_ops;
 mod uploads;
@@ -1560,6 +1561,16 @@ impl FunctionHost for ProjectFunctionHost {
         payload: serde_json::Value,
     ) -> Result<serde_json::Value, HostError> {
         self.serve_tasks_enqueue(payload).await
+    }
+
+    /// `ctx.tasks.hold / release / held` — this run's app environment's hold
+    /// of its own queued runs (`host/tasks_hold_op`).
+    async fn tasks_hold(
+        &self,
+        op: String,
+        payload: serde_json::Value,
+    ) -> Result<serde_json::Value, HostError> {
+        self.serve_tasks_hold(op, payload).await
     }
 
     /// `ctx.oxygen.*` — a platform action an org

@@ -76,6 +76,11 @@ fn every_host_call_span_carries_the_platform_only_target() {
             payload: json.clone(),
             reply: reply(),
         },
+        HostCall::TasksHold {
+            op: "hold".into(),
+            payload: json.clone(),
+            reply: reply(),
+        },
         HostCall::Tx {
             op: "begin".into(),
             payload: json.clone(),
@@ -131,6 +136,7 @@ fn every_host_call_span_carries_the_platform_only_target() {
             | HostCall::PlatformFacts { .. }
             | HostCall::LlmComplete { .. }
             | HostCall::TasksEnqueue { .. }
+            | HostCall::TasksHold { .. }
             | HostCall::Tx { .. }
             | HostCall::Oltp { .. }
             | HostCall::Airhouse { .. }

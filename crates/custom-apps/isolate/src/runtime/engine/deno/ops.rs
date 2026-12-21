@@ -360,6 +360,27 @@ async fn op_ctx_tasks_enqueue(
         .await?)
 }
 
+/// `ctx.tasks.hold / release / held` — bridge to `FunctionHost::tasks_hold`.
+/// `op` is the sub-op; `payload_json` (JSON-stringified by `__wrapOp`) is
+/// `hold`'s `{ reason?, forSeconds? }`. The app environment is the host's.
+#[op2]
+#[string]
+async fn op_ctx_tasks_hold(
+    state: Rc<RefCell<OpState>>,
+    #[string] op: String,
+    #[string] payload_json: String,
+) -> Result<String, JsErrorBox> {
+    let host = host_sender(&state)?;
+    let payload = neutral::parse_payload(&payload_json);
+    Ok(host
+        .call("ctx.tasks", |reply| HostCall::TasksHold {
+            op,
+            payload,
+            reply,
+        })
+        .await?)
+}
+
 /// `ctx.math.*` — bridge to `FunctionHost::math`. `op` is `simulate` /
 /// `optimize` / `run`, `payload` its arguments (JSON-stringified by
 /// `__wrapOp`); the app a run belongs to is the host's.
@@ -496,6 +517,7 @@ deno_core::extension!(
         op_ctx_platform_facts,
         op_ctx_llm_complete,
         op_ctx_tasks_enqueue,
+        op_ctx_tasks_hold,
         op_ctx_math,
         op_ctx_oxygen,
         op_ctx_tx,

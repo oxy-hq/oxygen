@@ -259,7 +259,13 @@ export type { OxyReplayApi, OxySessionTags } from "./session-tags";
 export { tagSession } from "./session-tags";
 // World-model hooks (graph / instances / driver-tree)
 export { readJsonSseStream } from "./sse";
-export type { OxyTaskEnqueued, OxyTaskInfo, OxyTasksApi } from "./tasks-api";
+export type {
+  OxyTaskEnqueued,
+  OxyTaskHold,
+  OxyTaskHoldApi,
+  OxyTaskInfo,
+  OxyTasksApi
+} from "./tasks-api";
 export type { AppUpdateState } from "./update-hooks";
 export { useAppUpdate, useBusyWhile } from "./update-hooks";
 export type { OxyUpdateAgent, OxyUpdateStatus } from "./updates";

@@ -90,6 +90,14 @@ pub(super) enum HostCall {
         payload: serde_json::Value,
         reply: HostReply,
     },
+    /// `ctx.tasks.hold / release / held` — the run's own app environment's
+    /// hold of its queued runs; `op` is the sub-op. No app or environment
+    /// crosses: both are the host's.
+    TasksHold {
+        op: String,
+        payload: serde_json::Value,
+        reply: HostReply,
+    },
     /// `ctx.oxygen.*` — the platform actions an org admin approved for the
     /// app. `op` names the operation; the org and whatever the operation acts
     /// on are the host's to resolve, never the function's to name freely.
@@ -159,7 +167,7 @@ impl HostCall {
             | HostCall::OrgAssignments { .. } => Family::Org,
             HostCall::PlatformFacts { .. } => Family::Platform,
             HostCall::LlmComplete { .. } => Family::Llm,
-            HostCall::TasksEnqueue { .. } => Family::Tasks,
+            HostCall::TasksEnqueue { .. } | HostCall::TasksHold { .. } => Family::Tasks,
             HostCall::AppAction { .. } => Family::Oxygen,
             HostCall::Tx { .. } => Family::Tx,
             HostCall::Oltp { .. } => Family::Oltp,
@@ -184,6 +192,7 @@ impl HostCall {
             | HostCall::Math { op, .. }
             | HostCall::Events { op, .. }
             | HostCall::Apps { op, .. }
+            | HostCall::TasksHold { op, .. }
             | HostCall::AppAction { op, .. } => Some(op),
             HostCall::SemanticQuery { .. } => Some("query"),
             HostCall::AirwayRun { .. } => Some("run"),
@@ -247,6 +256,7 @@ impl HostCall {
             | HostCall::PlatformFacts { reply, .. }
             | HostCall::LlmComplete { reply, .. }
             | HostCall::TasksEnqueue { reply, .. }
+            | HostCall::TasksHold { reply, .. }
             | HostCall::Tx { reply, .. }
             | HostCall::Oltp { reply, .. }
             | HostCall::Airhouse { reply, .. }
@@ -370,6 +380,7 @@ pub(super) async fn dispatch_host_call(
         HostCall::PlatformFacts { opts, reply } => (reply, host.platform_facts(opts).await),
         HostCall::LlmComplete { request, reply } => (reply, host.llm_complete(request).await),
         HostCall::TasksEnqueue { payload, reply } => (reply, host.tasks_enqueue(payload).await),
+        HostCall::TasksHold { op, payload, reply } => (reply, host.tasks_hold(op, payload).await),
         HostCall::AppAction { payload, reply, .. } => (reply, host.app_action(op, payload).await),
     }
 }

@@ -411,3 +411,129 @@ async fn a_task_runs_enqueue_waits_five_seconds() {
     let id = route["taskId"].as_str().expect("a task id");
     assert!(starts_in(&fx.db, id).await <= 0, "claimable now");
 }
+
+/// Whether the run selections would start `run_id` now: the latency worker's
+/// selection, over the app's workspace.
+async fn selectable(fx: &Fixture, run_id: &str) -> bool {
+    oxy_airconductor::crud::find_pending_global_runs(&fx.db, Some(fx.app.project_id))
+        .await
+        .expect("select pending runs")
+        .iter()
+        .any(|r| r.run_id == run_id)
+}
+
+/// `ctx.tasks.hold` through the real host (`host/tasks_hold_op.rs`): the
+/// caller's environment is held, so its queued task is not selected, while
+/// another environment of the app is not held; `held` answers from any run of
+/// the environment; a read-only host may read the hold but not change it; a
+/// renewal keeps `since`; `release` makes the task selectable again.
+#[tokio::test]
+async fn a_hold_keeps_the_environments_queued_tasks_until_it_is_released() {
+    let fx = Fixture::staged_and_older_production().await;
+    let staged = fx.host(staging(&[]), Uuid::new_v4(), false);
+
+    let held = staged
+        .tasks_hold(
+            "hold".into(),
+            json!({ "reason": "budget", "forSeconds": 3600 }),
+        )
+        .await
+        .expect("the app holds its own environment");
+    assert_eq!(held["held"], true, "{held}");
+    assert_eq!(held["reason"], "budget");
+    assert!(held["until"].is_string(), "{held}");
+
+    let enqueued = staged
+        .tasks_enqueue(json!({ "function": "run-pipeline", "key": "wake:held" }))
+        .await
+        .expect("a task queues while held");
+    let run_id = enqueued["taskId"].as_str().expect("a task id").to_string();
+    assert!(!selectable(&fx, &run_id).await, "held: not selected");
+
+    let other_run = fx.host(staging(&[]), Uuid::new_v4(), true);
+    let read = other_run
+        .tasks_hold("held".into(), json!({}))
+        .await
+        .expect("a read-only function reads the hold");
+    assert_eq!(read["since"], held["since"], "{read}");
+    let refused = other_run
+        .tasks_hold("release".into(), json!({}))
+        .await
+        .expect_err("a read-only function cannot release");
+    assert!(
+        refused.message.starts_with("TaskRefused: "),
+        "{}",
+        refused.message
+    );
+
+    let production = fx.host(production(&[]), Uuid::new_v4(), false);
+    assert_eq!(
+        production
+            .tasks_hold("held".into(), json!({}))
+            .await
+            .unwrap(),
+        json!({ "held": false }),
+        "another environment of the app is not held"
+    );
+
+    let renewed = staged
+        .tasks_hold("hold".into(), json!({ "reason": "still over" }))
+        .await
+        .expect("renew");
+    assert_eq!(renewed["since"], held["since"], "a renewal keeps its start");
+    assert!(renewed.get("until").is_none(), "no end now: {renewed}");
+
+    let bad = staged
+        .tasks_hold("hold".into(), json!({ "forSeconds": 30 }))
+        .await
+        .expect_err("under a minute");
+    assert!(
+        bad.message.starts_with("TaskBadRequest: "),
+        "{}",
+        bad.message
+    );
+
+    assert_eq!(
+        staged
+            .tasks_hold("release".into(), json!({}))
+            .await
+            .unwrap(),
+        json!({ "released": true })
+    );
+    assert!(selectable(&fx, &run_id).await, "released: selected again");
+    assert_eq!(
+        staged
+            .tasks_hold("release".into(), json!({}))
+            .await
+            .unwrap(),
+        json!({ "released": false })
+    );
+}
+
+/// Production's hold names the scope production's runs carry (the writers
+/// stamp `production` when a task names no environment): a task queued from
+/// a held production waits, and starts once released.
+#[tokio::test]
+async fn a_production_hold_keeps_productions_queued_task() {
+    let fx = production_with_a_task_function().await;
+    let prod = fx.host_of(
+        production(&[]),
+        Uuid::new_v4(),
+        false,
+        ("run-pipeline", "task"),
+    );
+    prod.tasks_hold("hold".into(), json!(null))
+        .await
+        .expect("production holds itself");
+    let enqueued = prod
+        .tasks_enqueue(json!({ "function": "run-pipeline", "key": "wake:prod" }))
+        .await
+        .expect("a task queues while held");
+    let run_id = enqueued["taskId"].as_str().expect("a task id").to_string();
+    assert!(!selectable(&fx, &run_id).await, "held: not selected");
+    assert_eq!(
+        prod.tasks_hold("release".into(), json!({})).await.unwrap(),
+        json!({ "released": true })
+    );
+    assert!(selectable(&fx, &run_id).await, "released: selected again");
+}

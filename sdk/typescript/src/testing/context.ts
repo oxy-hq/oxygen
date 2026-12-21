@@ -37,7 +37,7 @@ import type {
   OxyUploadedReport
 } from "../custom-app/function-context";
 import { checkNotifications } from "../custom-app/notification-catalog";
-import type { OxyTaskInfo, OxyTasksApi } from "../custom-app/tasks-api";
+import type { OxyTaskHoldApi, OxyTaskInfo, OxyTasksApi } from "../custom-app/tasks-api";
 import {
   callerFrom,
   checkAppCall,
@@ -248,7 +248,7 @@ export type TestFunctionContext = OxyFunctionContext & {
   platform: OxyPlatformApi;
   math: OxyMathApi;
   oxygen: OxyOxygenApi;
-  tasks: OxyTasksApi;
+  tasks: OxyTasksApi & OxyTaskHoldApi;
   app: OxyFunctionApp;
 };
 

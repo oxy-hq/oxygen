@@ -96,7 +96,14 @@ pub(super) fn sample(op: HostOp) -> HostCall {
             request: payload,
             reply,
         },
-        Family::Tasks => HostCall::TasksEnqueue { payload, reply },
+        Family::Tasks => match op {
+            HostOp::TasksEnqueue => HostCall::TasksEnqueue { payload, reply },
+            _ => HostCall::TasksHold {
+                op: sub,
+                payload,
+                reply,
+            },
+        },
         Family::Math => HostCall::Math {
             op: sub,
             payload,
@@ -221,9 +228,16 @@ pub(super) fn loaded(op: HostOp) -> HostCall {
             request: serde_json::json!({ "content": [{ "type": "text", "text": s }] }),
             reply,
         },
-        Family::Tasks => HostCall::TasksEnqueue {
-            payload: serde_json::json!({ "function": s, "key": s, "ref": s }),
-            reply,
+        Family::Tasks => match op {
+            HostOp::TasksEnqueue => HostCall::TasksEnqueue {
+                payload: serde_json::json!({ "function": s, "key": s, "ref": s }),
+                reply,
+            },
+            _ => HostCall::TasksHold {
+                op: sub,
+                payload: serde_json::json!({ "reason": s }),
+                reply,
+            },
         },
         Family::Math => HostCall::Math {
             op: sub,
