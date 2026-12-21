@@ -151,7 +151,7 @@ each. `CRABBOX_SERVER_TYPES="<type> ..."` names exact instance types and wins ov
 one or two more types that `up.sh` falls back to when AWS has no capacity. Prices are Singapore on-demand
 per hour, plus about $0.03 for the root volume. No script caps how many boxes you run. Ferret
 opens a Warning incident in All Quiet (`#alerts-dev`, it pages nobody) when one person runs more than 8
-boxes, the account more than 24, or the boxes use 90% of the AWS vCPU quota (256). That check is `oxy-hq/infrastructure#2915`; until it is deployed nothing warns. A box removes itself 60 minutes after the last `crabbox` command
+boxes, the account more than 24, or the boxes use 90% of the AWS vCPU quota (256). The check is ferret's `crabbox-usage`, live since 2026-12-21. A box removes itself 60 minutes after the last `crabbox` command
 against it, and after 24 hours whatever happens.
 
 The box holds no AWS, GitHub or LLM credentials, so chat runs in the app fail. Gitignored files such as
