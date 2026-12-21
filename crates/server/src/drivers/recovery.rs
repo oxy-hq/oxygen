@@ -223,6 +223,9 @@ pub(super) fn build_custom_task_registry(
     // Every loop that leases a run reads its lane from the registry it is
     // handed, so the lane limits an operator sets reach the lease.
     reg.set_lanes(oxy_commands::drivers::lanes::lane_map().clone());
+    // And every worker reads a task's execution limit from it, so a host
+    // kind's row reaches the attempt it bounds.
+    reg.set_execution_limits(oxy_commands::drivers::execution_limits::execution_limits());
     // Insights delivery (`anomaly_notify`, queued after a monitor scan whose
     // `.monitor.yml` has a `notify:` block) is `oxy-api-metric-monitoring`'s
     // since 2026-11-21 and arrives through `tasks` below; a process whose seams

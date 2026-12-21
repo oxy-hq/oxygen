@@ -47,8 +47,9 @@ pub use recovery::{
 };
 pub use retention::{PurgeLimits, purge_completed_tasks_with_limits, purge_old_terminal_tasks};
 pub use retry::{
-    FailedAttempt, MAX_LAST_ERROR_CHARS, RetryState, cancel_waiting_retry, final_failure_message,
-    jittered, requeue_failed_attempt, retry_state,
+    FailedAttempt, MAX_LAST_ERROR_CHARS, RetryState, cancel_waiting_retry,
+    fail_queue_task_recording, final_failure_message, jittered, requeue_failed_attempt,
+    retry_state,
 };
 pub use workers::{
     WORKER_HEARTBEAT_SECS, WORKER_LIVE_SECS, WORKER_ROW_RETENTION_DAYS, WorkerRegistration,

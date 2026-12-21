@@ -57,6 +57,9 @@ pub mod evaluator;
 // re-exports both at their old paths.
 pub mod event_registry;
 pub mod events;
+/// Execution limits: how long one attempt of a queued task may run
+/// (`internal-docs/worker-fleet.md`, "Every attempt has an execution limit").
+pub mod execution_limit;
 pub mod handle;
 pub mod hub_task;
 pub mod human_input;

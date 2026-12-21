@@ -12,6 +12,8 @@ use agentic_core::task_executor::TaskExecutor;
 use agentic_core::transport::{WorkerMessage, WorkerTransport};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
+mod forward;
+mod limit;
 mod start;
 
 /// Env var controlling the per-process in-flight task cap.
@@ -251,8 +253,14 @@ impl Worker {
         // LocalTransport no-ops. See `start` for the rest of the start.
         let heartbeat_cancel = transport.spawn_heartbeat(&task_id, claim_epoch, HEARTBEAT_INTERVAL);
 
-        let executing = match start::start_task(executor.as_ref(), assignment, &cancel_token).await
-        {
+        // The attempt's clock starts at the claim and covers `execute` too:
+        // a task that hangs keeps beating, so only its limit ends it. See
+        // `limit`.
+        let mut deadline = limit::Deadline::starting_now(executor.execution_limit(&assignment));
+
+        let started =
+            start::start_task(executor.as_ref(), assignment, &cancel_token, &deadline).await;
+        let executing = match started {
             start::Started::Running(e) => e,
             start::Started::Ended(outcome) => {
                 Self::report_unstarted(&*transport, task_id, *outcome, claim_epoch).await;
@@ -261,39 +269,14 @@ impl Worker {
             }
         };
 
-        // Forward cancellation from transport to the executing task.
-        let task_cancel = executing.cancel.clone();
-        let cancel_fwd = spawn_with_hub({
-            let cancel_token = cancel_token.clone();
-            let task_id = task_id.clone();
-            async move {
-                cancel_token.cancelled().await;
-                tracing::info!(target: "worker", task_id = %task_id, "cancellation forwarded to executing task");
-                task_cancel.cancel();
-            }
-        });
+        // Forward cancellation from transport to the executing task. The
+        // limit stops the task through the same token.
+        let stop_at_limit = executing.cancel;
+        let cancel_fwd =
+            forward::cancellation(cancel_token, stop_at_limit.clone(), task_id.clone());
 
         // Forward events to coordinator.
-        let event_fwd = {
-            let transport = Arc::clone(&transport);
-            let task_id = task_id.clone();
-            spawn_with_hub(async move {
-                let mut events = executing.events;
-                while let Some((event_type, payload)) = events.recv().await {
-                    if transport
-                        .send(WorkerMessage::Event {
-                            task_id: task_id.clone(),
-                            event_type,
-                            payload,
-                        })
-                        .await
-                        .is_err()
-                    {
-                        break;
-                    }
-                }
-            })
-        };
+        let event_fwd = forward::events(Arc::clone(&transport), task_id.clone(), executing.events);
 
         // Forward all outcomes (pipeline may produce Suspended then Done).
         let mut outcomes = executing.outcomes;
@@ -307,7 +290,10 @@ impl Worker {
         // Did the driver stop by *suspending*, i.e. still holding the claim?
         // See the `heartbeat_cancel` decision at the end of this function.
         let mut parked_suspended = false;
-        while let Some(outcome) = outcomes.recv().await {
+        while let Some(outcome) = deadline
+            .next_outcome(&mut outcomes, &stop_at_limit, &task_id)
+            .await
+        {
             saw_any_outcome = true;
             let is_terminal = matches!(
                 outcome,
@@ -454,7 +440,7 @@ impl Worker {
         if !parked_suspended {
             heartbeat_cancel.cancel();
         }
-        event_fwd.await.ok();
+        deadline.settle_events(event_fwd).await;
         cancel_fwd.abort();
     }
 

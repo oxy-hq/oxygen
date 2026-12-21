@@ -406,9 +406,10 @@ impl DurableTransport {
                 })
                 .await
             }
-            TaskOutcome::Failed(_) => {
+            // The error stays on the row, so the task says why it failed.
+            TaskOutcome::Failed(error) => {
                 self.stamp_terminal(task_id, claim, "task failed", || {
-                    crud::fail_queue_task(db, task_id, w, fence)
+                    crud::fail_queue_task_recording(db, task_id, w, fence, error)
                 })
                 .await
             }

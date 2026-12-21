@@ -141,3 +141,19 @@ async fn each_route_refuses_every_other_kind() {
     }
     assert_eq!(refused, 8 * 7);
 }
+
+/// An Airway run's execution limit is its pipeline lease's TTL. The lease is
+/// not renewed during a run, so an attempt that ran past it could run beside
+/// the lease's next holder: raise one and the other has to follow.
+#[test]
+fn an_airway_run_is_limited_to_its_pipeline_lease() {
+    use agentic_airway::extension::pipeline_lease::LEASE_TTL_SECS;
+    use agentic_core::execution_limit::{AIRWAY_EXECUTION_LIMIT, ExecutionLimits};
+    use agentic_core::task_kind::AIRWAY_SOURCE_TYPE;
+
+    assert_eq!(AIRWAY_EXECUTION_LIMIT.as_secs(), LEASE_TTL_SECS as u64);
+    let limit = ExecutionLimits::builtin()
+        .limit_of(AIRWAY_SOURCE_TYPE)
+        .expect("an airway run has a limit");
+    assert_eq!(limit.limit, AIRWAY_EXECUTION_LIMIT);
+}

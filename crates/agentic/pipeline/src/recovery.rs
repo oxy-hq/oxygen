@@ -29,6 +29,7 @@ mod children_done;
 mod parked;
 mod root_entry;
 mod root_retry;
+pub use root_retry::{AT_MOST_ONCE_KINDS, QUEUE_RETRIED_KINDS};
 
 use root_entry::RootEntry;
 

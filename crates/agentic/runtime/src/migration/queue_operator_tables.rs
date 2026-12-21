@@ -100,7 +100,7 @@ const PAUSES_TABLE_SQL: &str = "CREATE TABLE IF NOT EXISTS agentic_queue_pauses 
 /// claim, since the row became claimable (its last write or its
 /// `available_at`, whichever is later): the wait. Leaving `claimed`, since the
 /// claim: the execution, or the time a dead worker held it.
-const TRANSITION_FN_SQL: &str = "CREATE OR REPLACE FUNCTION agentic_task_queue_transition_fn() \
+pub(super) const TRANSITION_FN_SQL: &str = "CREATE OR REPLACE FUNCTION agentic_task_queue_transition_fn() \
      RETURNS TRIGGER AS $$ \
      BEGIN \
          IF TG_OP = 'INSERT' THEN \

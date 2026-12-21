@@ -268,10 +268,11 @@ pub async fn set_queue_status_unowned<C: ConnectionTrait>(
     task_id: &str,
     status: &str,
 ) -> Result<(), DbErr> {
-    let sql = "\
-        UPDATE agentic_task_queue \
-        SET queue_status = $1, updated_at = $2 \
-        WHERE task_id = $3";
+    let sql = format!(
+        "UPDATE agentic_task_queue \
+         SET queue_status = $1, {FORGET_EARLIER_ERROR}, updated_at = $2 \
+         WHERE task_id = $3"
+    );
     let stmt = Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         sql,
@@ -326,10 +327,13 @@ pub async fn set_terminal_status_owned<C: ConnectionTrait>(
     let res = conn
         .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
-            "UPDATE agentic_task_queue SET queue_status = $3, updated_at = now() \
-             WHERE task_id = $1 AND worker_id = $2 \
-               AND ($4::bigint IS NULL OR claim_epoch = $4) \
-               AND queue_status IN ('queued', 'claimed')",
+            format!(
+                "UPDATE agentic_task_queue \
+                 SET queue_status = $3, {FORGET_EARLIER_ERROR}, updated_at = now() \
+                 WHERE task_id = $1 AND worker_id = $2 \
+                   AND ($4::bigint IS NULL OR claim_epoch = $4) \
+                   AND queue_status IN ('queued', 'claimed')"
+            ),
             [
                 task_id.into(),
                 worker_id.into(),
@@ -344,9 +348,18 @@ pub async fn set_terminal_status_owned<C: ConnectionTrait>(
     classify_terminal_miss(conn, task_id, worker_id, claim_epoch).await
 }
 
+/// What a status write that records no error does to `last_error`: keeps a
+/// retried attempt's, and drops anything else. With no retry spent, an error
+/// on the row was written by an earlier life of the task (an enqueue leaves
+/// the column alone), and a row that now ends `failed` would show it as its
+/// own. The history trigger relies on it (`AddQueueFailureDetail`): with no
+/// retry spent it copies the row's error as this failure's. So every write
+/// that can set `failed` either records its error or carries this.
+const FORGET_EARLIER_ERROR: &str = "last_error = CASE WHEN retry_attempt > 0 THEN last_error END";
+
 /// Work out *why* a terminal write matched nothing. Only ever runs on the miss
 /// path, so the extra round-trip costs nothing in the common case.
-async fn classify_terminal_miss<C: ConnectionTrait>(
+pub(super) async fn classify_terminal_miss<C: ConnectionTrait>(
     conn: &C,
     task_id: &str,
     worker_id: &str,
@@ -636,10 +649,12 @@ pub async fn fail_orphaned_claim<C: ConnectionTrait>(db: &C, task_id: &str) -> R
     let res = db
         .execute_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
-            "UPDATE agentic_task_queue \
-             SET queue_status = 'failed', worker_id = NULL, claimed_at = NULL, \
-                 last_heartbeat = NULL, updated_at = now() \
-             WHERE task_id = $1 AND worker_id = $2 AND queue_status = 'claimed'",
+            format!(
+                "UPDATE agentic_task_queue \
+                 SET queue_status = 'failed', worker_id = NULL, claimed_at = NULL, \
+                     last_heartbeat = NULL, {FORGET_EARLIER_ERROR}, updated_at = now() \
+                 WHERE task_id = $1 AND worker_id = $2 AND queue_status = 'claimed'"
+            ),
             [task_id.into(), worker_id.into()],
         ))
         .await?;

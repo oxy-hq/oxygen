@@ -147,11 +147,12 @@ impl DurableTransport {
                 tracing::error!(task_id = %entry.task_id, "failed to deserialize task spec: {e}");
                 // We hold the claim — the UPDATE just granted it — so the
                 // ownership predicate matches.
-                let _ = crud::fail_queue_task(
+                let _ = crud::fail_queue_task_recording(
                     &self.db,
                     &entry.task_id,
                     &self.worker_id,
                     Some(entry.claim_epoch),
+                    &format!("the task's spec could not be read: {e}"),
                 )
                 .await;
                 return None;

@@ -431,7 +431,7 @@ async fn kind_unknown_lists_the_tasks_nothing_names() {
 }
 
 #[tokio::test]
-async fn last_error_shows_and_searches_only_once_a_retry_was_spent() {
+async fn last_error_shows_and_searches_only_for_a_retried_or_failed_task() {
     let w = world().await;
     let id = task(&w.db, w.ws_a, "queued", None).await;
     let set = |attempt: i32| {
@@ -466,4 +466,31 @@ async fn last_error_shows_and_searches_only_once_a_retry_was_spent() {
         "stale-boom-marker"
     );
     assert_eq!(search().await.column(None, "task_id"), vec![id.clone()]);
+
+    // A task that ended `failed` on its first attempt shows why too.
+    set(0).await.expect("no retry spent");
+    w.db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "UPDATE agentic_task_queue SET queue_status = 'failed' WHERE task_id = $1",
+        [id.clone().into()],
+    ))
+    .await
+    .expect("the task fails");
+    assert_eq!(
+        detail().await.body["task"]["last_error"],
+        "stale-boom-marker"
+    );
+    // A failed task is in the finished class, which the list reads only when
+    // asked for it.
+    let failed = list(
+        &w,
+        &w.unbounded,
+        TasksQuery {
+            q: Some("stale-boom-marker".into()),
+            status: Some("failed".into()),
+            ..Default::default()
+        },
+    )
+    .await;
+    assert_eq!(failed.column(None, "task_id"), vec![id.clone()]);
 }

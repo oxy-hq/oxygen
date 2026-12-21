@@ -230,7 +230,7 @@ const RowActions = ({
 );
 
 /**
- * The debug panel, then the last retried error when there is one, then the history. One
+ * The debug panel, then the last attempt's error when there is one, then the history. One
  * full-width cell: as loose children of the row's subgrid each panel would land in a
  * column of its own and stretch the tracks every other row shares.
  */
@@ -243,7 +243,7 @@ const TaskExpanded = ({ row }: { row: TaskRow }) => (
         data-testid={`admin-internal-jobs-row-last-error-${row.task_id}`}
       >
         <span className='font-semibold text-xs text-muted-foreground uppercase tracking-eyebrow'>
-          Last retried error
+          Last error
         </span>
         <p className='whitespace-pre-wrap break-words font-mono text-xs'>{row.last_error}</p>
       </div>

@@ -276,6 +276,63 @@ mod tests {
         }
     }
 
+    /// `oxy_commands::drivers::execution_limits` writes four kinds out the
+    /// same way.
+    #[test]
+    fn execution_limits_name_the_real_kinds() {
+        use oxy_api_admin::isolation_agent::ISOLATION_AGENT_KIND;
+        use oxy_api_admin::isolation_probe::ISOLATION_PROBE_KIND;
+        use oxy_api_custom_apps::custom_apps_usage_backfill::USAGE_BACKFILL_KIND;
+        use oxy_api_custom_apps_data::oltp_changes::relay::RELAY_KIND;
+        use oxy_commands::drivers::execution_limits::HOST_LIMITS;
+
+        for kind in [
+            ISOLATION_AGENT_KIND,
+            ISOLATION_PROBE_KIND,
+            USAGE_BACKFILL_KIND,
+            RELAY_KIND,
+        ] {
+            assert!(
+                HOST_LIMITS.iter().any(|(named, _)| *named == kind),
+                "`{kind}` has no execution limit row"
+            );
+        }
+    }
+
+    /// `agentic_pipeline::recovery` writes out the kinds the queue retries and
+    /// the ones it never does: each must be a kind something really queues.
+    #[test]
+    fn queue_retry_names_the_real_kinds() {
+        use agentic_pipeline::recovery::{AT_MOST_ONCE_KINDS, QUEUE_RETRIED_KINDS};
+
+        for kind in [
+            oxy_notifications::task::NOTIFICATION_DELIVER_KIND,
+            oxy_api_notifications::settings::summary_task::QUIET_SUMMARY_KIND,
+            oxy_api_custom_apps_serve::replay::forget_task::REPLAY_FORGET_KIND,
+        ] {
+            assert!(
+                QUEUE_RETRIED_KINDS.contains(&kind),
+                "`{kind}` is not retried"
+            );
+        }
+        for kind in [
+            oxy_api_custom_apps_agent::automation_run::task::PROCEDURE_RUN_KIND,
+            oxy_api_custom_apps_agent::agent_ask::task::AGENT_ASK_KIND,
+            agentic_runtime::queued_run::CHAT_RUN_KIND,
+            oxy_api_eval::runs::executor::EVAL_RUN_KIND,
+            oxy_api_previews::drop::PREVIEW_SCHEMA_DROP_KIND,
+            oxy_api_custom_apps::custom_apps_usage_purge::USAGE_PURGE_KIND,
+        ] {
+            assert!(
+                AT_MOST_ONCE_KINDS.contains(&kind),
+                "`{kind}` is not at most once"
+            );
+        }
+        // Every name in either list is one of the above or a kernel constant.
+        assert_eq!(QUEUE_RETRIED_KINDS.len(), 6);
+        assert_eq!(AT_MOST_ONCE_KINDS.len(), 6);
+    }
+
     fn stat(lane: &str, in_flight: u32, waiting: u32, oldest_wait_secs: u64) -> LaneStat {
         LaneStat {
             lane: lane.into(),

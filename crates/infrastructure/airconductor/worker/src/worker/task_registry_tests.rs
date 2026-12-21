@@ -101,7 +101,14 @@ async fn an_unregistered_kind_is_an_error_naming_it() {
 #[tokio::test]
 async fn the_worker_fails_a_task_whose_kind_is_unregistered() {
     let reg = TaskRegistry::new();
-    let started = start_task(&reg, assignment(airway()), &CancellationToken::new()).await;
+    let no_limit = super::limit::Deadline::starting_now(None);
+    let started = start_task(
+        &reg,
+        assignment(airway()),
+        &CancellationToken::new(),
+        &no_limit,
+    )
+    .await;
     match started {
         Started::Ended(outcome) => match *outcome {
             TaskOutcome::Failed(msg) => {

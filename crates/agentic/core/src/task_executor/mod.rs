@@ -15,6 +15,7 @@ use async_trait::async_trait;
 
 use crate::airconductor::ExecutingTask;
 use crate::delegation::TaskAssignment;
+use crate::execution_limit::ExecutionLimit;
 use crate::human_input::SuspendedRunData;
 use crate::run_ledger::LedgerRun;
 
@@ -45,5 +46,15 @@ pub trait TaskExecutor: Send + Sync + 'static {
         _suspend_data: Option<SuspendedRunData>,
     ) -> Result<ExecutingTask, String> {
         Err("resume_from_state not supported".to_string())
+    }
+
+    /// How long one attempt of `assignment` may run, or `None` for no limit.
+    ///
+    /// The worker asks at the claim and enforces the answer
+    /// ([`crate::execution_limit`]). The default is no limit, which is what a
+    /// bare executor always had; the pipeline's executor answers from its
+    /// registry's table, so every task a host's worker claims has one.
+    fn execution_limit(&self, _assignment: &TaskAssignment) -> Option<ExecutionLimit> {
+        None
     }
 }

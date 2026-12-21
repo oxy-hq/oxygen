@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskSpec};
+use agentic_core::execution_limit::ExecutionLimit;
 use agentic_core::task_executor::{TaskExecutor, TaskRegistry};
 use agentic_core::task_kind::TaskKind;
 use async_trait::async_trait;
@@ -82,6 +83,10 @@ struct Route {
 impl TaskExecutor for Route {
     async fn execute(&self, assignment: TaskAssignment) -> Started {
         (self.arm)(&self.exec, assignment).await
+    }
+
+    fn execution_limit(&self, assignment: &TaskAssignment) -> Option<ExecutionLimit> {
+        self.exec.execution_limit(assignment)
     }
 }
 

@@ -17,6 +17,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::delegation::TaskAssignment;
+use crate::execution_limit::ExecutionLimit;
 use crate::task_kind::TaskKind;
 use async_trait::async_trait;
 
@@ -81,5 +82,12 @@ impl TaskExecutor for TaskRegistry {
             Some(exec) => exec.execute(assignment).await,
             None => Err(unregistered_kind(&kind)),
         }
+    }
+
+    /// The limit the kind's own executor states.
+    fn execution_limit(&self, assignment: &TaskAssignment) -> Option<ExecutionLimit> {
+        self.executors
+            .get(&assignment.spec.kind())
+            .and_then(|exec| exec.execution_limit(assignment))
     }
 }

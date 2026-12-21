@@ -13,6 +13,7 @@
 mod child_end_txn;
 mod delegating_child_metadata_test;
 mod duplicate_delegation_test;
+mod execution_limit_test;
 mod integration_tests;
 mod late_child_and_recovery_status_test;
 mod pending_resume_test;

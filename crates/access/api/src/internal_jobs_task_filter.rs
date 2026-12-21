@@ -34,10 +34,13 @@ pub(super) const KIND_EXPR: &str = "COALESCE(r.source_type, \
 /// The `kind` value that selects tasks nothing names (a null [`KIND_EXPR`]).
 const UNKNOWN_KIND: &str = "unknown";
 
-/// A task's last error, meaningful only while a retry has been spent: a fresh
-/// enqueue resets `retry_attempt` to 0 and leaves the column, so the column alone
-/// would show a stale failure on a task that has not failed yet.
-pub(super) const LAST_ERROR_EXPR: &str = "CASE WHEN q.retry_attempt > 0 THEN q.last_error END";
+/// A task's last error: the error of the attempt a retry replaced, or of the
+/// one that ended the task `failed` (an execution limit, a refused start,
+/// whatever the executor reported). Read only in those two states, so a row
+/// written before an enqueue cleared the column cannot show an old failure on
+/// a task that has not failed yet.
+pub(super) const LAST_ERROR_EXPR: &str =
+    "CASE WHEN q.retry_attempt > 0 OR q.queue_status = 'failed' THEN q.last_error END";
 
 #[derive(Deserialize, Default)]
 pub struct TasksQuery {

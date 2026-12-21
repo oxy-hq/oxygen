@@ -30,8 +30,14 @@ impl RetryState {
     }
 
     /// The backoff before the next attempt, or `None` when the failure is
-    /// final: no policy, every retry spent, or an error `retry_on` excludes.
+    /// final: no policy, every retry spent, an error `retry_on` excludes, or
+    /// an attempt that passed its execution limit and did not end when
+    /// stopped. That last one may still be running, and a retry beside it
+    /// would be two attempts at once, so no policy can ask for it.
     pub fn next_delay(&self, error: &str) -> Option<Duration> {
+        if agentic_core::execution_limit::is_unstopped_timeout(error) {
+            return None;
+        }
         let retry = self.retry.as_ref()?;
         let matches =
             retry.retry_on.is_empty() || retry.retry_on.iter().any(|p| error.contains(p.as_str()));
@@ -183,6 +189,42 @@ pub async fn requeue_failed_attempt(
     Ok(res.rows_affected() == 1)
 }
 
+/// End a claim `failed`, keeping the failure's `error` on the row
+/// (`last_error`, the first [`MAX_LAST_ERROR_CHARS`] characters), so a failed
+/// task says why where an operator looks: an execution limit, a refused
+/// start, whatever the executor reported. [`super::fail_queue_task`] with the
+/// error: one statement, fenced like every terminal write.
+pub async fn fail_queue_task_recording(
+    db: &sea_orm::DatabaseConnection,
+    task_id: &str,
+    worker_id: &str,
+    claim_epoch: Option<i64>,
+    error: &str,
+) -> Result<agentic_core::airconductor::TerminalWrite, DbErr> {
+    use agentic_core::airconductor::TerminalWrite;
+    let res = db
+        .execute_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "UPDATE agentic_task_queue \
+             SET queue_status = 'failed', last_error = left($4, $5), updated_at = now() \
+             WHERE task_id = $1 AND worker_id = $2 \
+               AND ($3::bigint IS NULL OR claim_epoch = $3) \
+               AND queue_status IN ('queued', 'claimed')",
+            [
+                task_id.into(),
+                worker_id.into(),
+                claim_epoch.into(),
+                storable_error(error).as_ref().into(),
+                (MAX_LAST_ERROR_CHARS as i32).into(),
+            ],
+        ))
+        .await?;
+    if res.rows_affected() > 0 {
+        return Ok(TerminalWrite::Stamped);
+    }
+    super::queue::classify_terminal_miss(db, task_id, worker_id, claim_epoch).await
+}
+
 /// Cancel `task_id` if it is waiting out a retry's backoff: `queued` with a
 /// retry spent. `true` when it was — no execution exists to report the Stop,
 /// so the caller must.
@@ -273,6 +315,25 @@ mod tests {
         assert!(
             state(3, 0, &["timeout"])
                 .next_delay("read timeout")
+                .is_some()
+        );
+    }
+
+    /// A stopped timeout retries like any failure; one that did not stop is
+    /// final whatever the policy, because its attempt may still be running.
+    #[test]
+    fn a_timeout_retries_only_when_its_attempt_ended() {
+        use agentic_core::execution_limit::{timed_out, timed_out_still_running};
+        let limit = Duration::from_secs(60);
+        let all = state(3, 0, &[]);
+        assert!(all.next_delay(&timed_out(limit)).is_some());
+        let hung = timed_out_still_running(limit, Duration::from_secs(30));
+        assert_eq!(all.next_delay(&hung), None);
+        // Even a policy that asks for timeouts by name.
+        assert_eq!(state(3, 0, &["timed out"]).next_delay(&hung), None);
+        assert!(
+            state(3, 0, &["timed out"])
+                .next_delay(&timed_out(limit))
                 .is_some()
         );
     }

@@ -102,9 +102,11 @@ pub(super) fn queued_row(
         // A fresh enqueue is a first attempt, on the upsert path too.
         retry_attempt: Set(0),
         // Unwritten, so an enqueue is the statement it was before the column
-        // existed: `last_error` belongs to the retry that wrote it and means
-        // something only while `retry_attempt > 0`, which the line above
-        // resets. Readers select it under that condition.
+        // existed (a migration test seeds an older schema through it).
+        // `last_error` is the error of the row's last failed attempt: readers
+        // select it only while `retry_attempt > 0`, which the line above
+        // resets, or the row is `failed`, and a failure that records no error
+        // clears one left by an earlier life (`FORGET_EARLIER_ERROR`).
         last_error: NotSet,
         // Unwritten: an unkeyed insert leaves it NULL, and the upsert above
         // keeps whatever the row had (it is not in `update_columns`).

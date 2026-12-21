@@ -15,6 +15,7 @@
 //! they stay in `oxy-server`.
 
 pub mod drive_policy;
+pub mod execution_limits;
 mod global_loop;
 pub mod host;
 pub mod lanes;

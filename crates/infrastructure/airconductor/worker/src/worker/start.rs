@@ -17,14 +17,16 @@
 //!   returns. A Stop (or a heartbeat finding the claim lost) now abandons the
 //!   setup and reports `Cancelled`.
 //!
-//! **No timeout.** Nothing in config bounds a task's setup, and none is
-//! invented here: a legitimate setup ranges from milliseconds to however long
-//! a compile or a connector handshake takes, and any fixed number would fail
-//! a slow-but-healthy start on a busy deployment. What bounds a *hung* setup
-//! is the claim's own token: a user's Stop, a peer's cancel and a lost claim
-//! all fire it. The cost, stated so it is not rediscovered: a setup that hangs
-//! with nobody pressing Stop now holds its claim (heartbeating) instead of
-//! being reaped and run again — which was the duplicate execution above.
+//! **No timeout of its own.** Nothing in config bounds a task's setup, and
+//! none is invented here: a legitimate setup ranges from milliseconds to
+//! however long a compile or a connector handshake takes, and any fixed number
+//! would fail a slow-but-healthy start on a busy deployment. What bounds a
+//! *hung* setup is the claim's own token (a user's Stop, a peer's cancel and a
+//! lost claim all fire it) and the attempt's execution limit, which counts
+//! from the claim and so covers the setup as well as the run (`super::limit`).
+//! At either, the setup is dropped, which ends it. Until the limit a setup
+//! that hangs with nobody pressing Stop holds its claim (heartbeating) instead
+//! of being reaped and run again — which was the duplicate execution above.
 
 use std::any::Any;
 use std::panic::AssertUnwindSafe;
@@ -48,6 +50,7 @@ pub(super) async fn start_task(
     executor: &dyn TaskExecutor,
     assignment: TaskAssignment,
     cancel: &CancellationToken,
+    deadline: &super::limit::Deadline,
 ) -> Started {
     let execute = AssertUnwindSafe(executor.execute(assignment)).catch_unwind();
     tokio::select! {
@@ -55,6 +58,7 @@ pub(super) async fn start_task(
         // without starting it.
         biased;
         _ = cancel.cancelled() => ended(TaskOutcome::Cancelled),
+        _ = deadline.passed() => ended(deadline.failed_starting()),
         started = execute => match started {
             Ok(Ok(task)) => Started::Running(task),
             Ok(Err(msg)) => ended(TaskOutcome::Failed(msg)),
@@ -117,10 +121,41 @@ mod tests {
         }
     }
 
+    fn no_limit() -> crate::worker::limit::Deadline {
+        crate::worker::limit::Deadline::starting_now(None)
+    }
+
+    /// A start still hanging at the attempt's limit is dropped and fails as
+    /// a timeout the queue may retry: the dropped future has ended.
+    #[tokio::test(start_paused = true)]
+    async fn the_limit_abandons_a_hung_start() {
+        let limit = agentic_core::execution_limit::ExecutionLimit {
+            limit: std::time::Duration::from_secs(60),
+            stop_grace: std::time::Duration::from_secs(30),
+        };
+        let deadline = crate::worker::limit::Deadline::starting_now(Some(limit));
+        let started = start_task(&Hangs, assignment(), &CancellationToken::new(), &deadline).await;
+        let Started::Ended(outcome) = started else {
+            panic!("the limit must end a hung start");
+        };
+        match *outcome {
+            TaskOutcome::Failed(msg) => {
+                assert_eq!(msg, "timed out: stopped after its 1 min execution limit");
+                assert!(!agentic_core::execution_limit::is_unstopped_timeout(&msg));
+            }
+            other => panic!("a hung start must end as Failed, got {other:?}"),
+        }
+    }
+
     #[tokio::test]
     async fn a_panic_becomes_a_failed_outcome_with_its_message() {
-        let Started::Ended(outcome) =
-            start_task(&Panics, assignment(), &CancellationToken::new()).await
+        let Started::Ended(outcome) = start_task(
+            &Panics,
+            assignment(),
+            &CancellationToken::new(),
+            &no_limit(),
+        )
+        .await
         else {
             panic!("a panic must end the start");
         };
@@ -137,7 +172,7 @@ mod tests {
         tokio::spawn(async move { fire.cancel() });
         let started = tokio::time::timeout(
             std::time::Duration::from_secs(5),
-            start_task(&Hangs, assignment(), &cancel),
+            start_task(&Hangs, assignment(), &cancel, &no_limit()),
         )
         .await
         .expect("a cancel must end a hung start");

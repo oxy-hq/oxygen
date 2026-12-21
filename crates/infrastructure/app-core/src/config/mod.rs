@@ -34,6 +34,7 @@ pub mod database_direct;
 pub mod decision_retention;
 pub mod decision_runs;
 pub mod duckdb;
+pub mod execution_limits;
 pub mod function_cpu_limit;
 pub mod function_sandbox;
 pub mod isolation;
@@ -205,6 +206,10 @@ pub struct BootConfig {
     /// ([`worker_pool`]); what they mean per role is `oxy-commands`'
     /// `drivers::drive_policy`.
     pub worker_pools: WorkerPoolConfig,
+    /// `OXY_WORKER_EXECUTION_LIMITS`: whether a worker ends a task that
+    /// outlives its kind's execution limit. On unless the deployment says
+    /// `off` ([`execution_limits`]).
+    pub worker_execution_limits: bool,
 }
 
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
@@ -216,6 +221,14 @@ fn comma_list(raw: &str) -> Vec<String> {
         .filter(|entry| !entry.is_empty())
         .map(str::to_owned)
         .collect()
+}
+
+/// `OXY_RESULT_CACHE_MAX_MB`: a positive whole number of megabytes; anything
+/// else is unset.
+fn result_cache_max_mb(var: &dyn Fn(&str) -> Option<String>) -> Option<usize> {
+    var("OXY_RESULT_CACHE_MAX_MB")
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|mb| *mb > 0)
 }
 
 impl BootConfig {
@@ -249,9 +262,7 @@ impl BootConfig {
             database: DatabaseSessionConfig::parse(var),
             database_direct: DatabaseDirectConfig::parse(var),
             migration_lock_timeout_secs: migration_session::parse_lock_timeout_secs(var),
-            result_cache_max_mb: var("OXY_RESULT_CACHE_MAX_MB")
-                .and_then(|v| v.trim().parse::<usize>().ok())
-                .filter(|mb| *mb > 0),
+            result_cache_max_mb: result_cache_max_mb(var),
             ops_slack: OpsSlackConfig::parse(var),
             airway_ambient_read_prefixes: var("OXY_AIRWAY_AMBIENT_READ_PREFIXES")
                 .map(|v| comma_list(&v))
@@ -262,6 +273,7 @@ impl BootConfig {
             isolation: IsolationConfig::parse(var),
             isolation_proxy: IsolationProxyConfig::parse(var),
             worker_pools: WorkerPoolConfig::parse(var),
+            worker_execution_limits: execution_limits::parse(var),
         }
     }
 
@@ -344,6 +356,7 @@ mod tests {
         assert!(cfg.airway_ambient_read_prefixes.is_empty());
         assert!(cfg.airway_egress_allow_hosts.is_empty());
         assert_eq!(cfg.worker_pools, WorkerPoolConfig::default());
+        assert!(cfg.worker_execution_limits);
         assert_eq!(cfg.validate(), Ok(()));
     }
 

@@ -25,6 +25,9 @@ pub struct CustomTaskRegistry {
     /// what a host hands every loop that selects and leases runs, so the map
     /// reaches the lease without a second argument beside it.
     lanes: Arc<crate::lane::LaneMap>,
+    /// How long one attempt of each kind may run. Carried here for the same
+    /// reason as the lanes: the registry is what every executor already holds.
+    execution_limits: Arc<crate::execution_limit::ExecutionLimits>,
 }
 
 impl CustomTaskRegistry {
@@ -51,6 +54,18 @@ impl CustomTaskRegistry {
     /// Which lane each run kind is in.
     pub fn lanes(&self) -> &crate::lane::LaneMap {
         &self.lanes
+    }
+
+    /// Set how long one attempt of each kind may run. A registry nobody gave
+    /// a table has the built-in one
+    /// ([`crate::execution_limit::ExecutionLimits::builtin`]).
+    pub fn set_execution_limits(&mut self, limits: crate::execution_limit::ExecutionLimits) {
+        self.execution_limits = Arc::new(limits);
+    }
+
+    /// How long one attempt of each kind may run.
+    pub fn execution_limits(&self) -> &crate::execution_limit::ExecutionLimits {
+        &self.execution_limits
     }
 
     /// Register `exec` for `kind`.

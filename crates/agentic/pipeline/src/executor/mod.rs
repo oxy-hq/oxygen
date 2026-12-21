@@ -253,6 +253,17 @@ impl TaskExecutor for PipelineTaskExecutor {
             .await
     }
 
+    /// The limit of the task's kind in this executor's table: the host's, or
+    /// the built-in one for an executor no host configured.
+    fn execution_limit(
+        &self,
+        assignment: &TaskAssignment,
+    ) -> Option<agentic_core::execution_limit::ExecutionLimit> {
+        self.custom_executors
+            .execution_limits()
+            .limit_of(&assignment.spec.source_type())
+    }
+
     async fn resume_from_state(
         &self,
         run: &agentic_core::run_ledger::LedgerRun,

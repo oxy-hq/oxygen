@@ -358,7 +358,8 @@ async fn a_retried_attempt_leaves_its_error_on_the_row_and_in_the_history() {
 
     // A fresh enqueue of the same task is a first attempt that failed nothing:
     // the count resets, and the column is left as it was (an enqueue does not
-    // write it), which is why readers show it only while `retry_attempt > 0`.
+    // write it), which is why readers show it only while `retry_attempt > 0`
+    // or the row is `failed`.
     crud::enqueue_task(
         &db,
         &run,
@@ -373,6 +374,172 @@ async fn a_retried_attempt_leaves_its_error_on_the_row_and_in_the_history() {
     let row = crud::get_queue_entry(&db, &run).await.unwrap().unwrap();
     assert_eq!(row.retry_attempt, 0);
     assert_eq!(row.last_error.as_deref(), Some(kept.as_str()));
+
+    // That life then fails with no error recorded (a sweep, a stamp inside a
+    // caller's transaction): the row must not show the earlier life's error
+    // as its own, on the row or in the history.
+    let worker = format!("relife-{}", Uuid::new_v4().simple());
+    let claimed = crud::claim_task_under_root(&db, &worker, &run)
+        .await
+        .unwrap()
+        .expect("the fresh enqueue is claimable");
+    let stamped = crud::fail_queue_task(&db, &run, &worker, Some(claimed.claim_epoch))
+        .await
+        .unwrap();
+    assert_eq!(stamped, agentic_core::airconductor::TerminalWrite::Stamped);
+    let row = crud::get_queue_entry(&db, &run).await.unwrap().unwrap();
+    assert_eq!(row.queue_status, "failed");
+    assert_eq!(row.last_error, None);
+    let ended = self::history(&db, &run).await;
+    let ended = ended.last().unwrap();
+    assert_eq!(ended.to_status, "failed");
+    assert_eq!(ended.detail, None);
+}
+
+/// A task that fails with the same words in two lives says why both times:
+/// the history must not take a repeated error for one an earlier life left.
+#[tokio::test]
+async fn a_task_failing_again_with_the_same_error_still_says_why() {
+    use agentic_core::airconductor::TerminalWrite;
+
+    let Some(db) = test_db().await else { return };
+    let run = seed_global(&db, "preagg_cycle", Uuid::new_v4()).await;
+    let why = "timed out: stopped after its 30 min execution limit";
+    for life in 0..2 {
+        if life > 0 {
+            crud::enqueue_task(
+                &db,
+                &run,
+                &run,
+                None,
+                &spec("preagg_cycle"),
+                None,
+                TaskScope::Global,
+            )
+            .await
+            .unwrap();
+        }
+        let worker = format!("same-error-{life}-{}", Uuid::new_v4().simple());
+        let claimed = crud::claim_task_under_root(&db, &worker, &run)
+            .await
+            .unwrap()
+            .expect("each life is claimable");
+        let stamped =
+            crud::fail_queue_task_recording(&db, &run, &worker, Some(claimed.claim_epoch), why)
+                .await
+                .unwrap();
+        assert_eq!(stamped, TerminalWrite::Stamped, "life {life}");
+        let steps = history(&db, &run).await;
+        let ended = steps.last().unwrap();
+        assert_eq!(ended.to_status, "failed", "life {life}");
+        assert_eq!(ended.detail.as_deref(), Some(why), "life {life}");
+    }
+}
+
+/// A task that ends `failed` says why on its row: the worker's execution
+/// limit, a refused start, whatever its executor reported. And the row is
+/// then closed to the attempt that failed it: a task that ignored its stop
+/// and finishes later writes nothing.
+#[tokio::test]
+async fn a_failed_task_keeps_its_error_and_refuses_the_attempts_late_write() {
+    use agentic_core::airconductor::TerminalWrite;
+    use agentic_core::execution_limit::timed_out_still_running;
+
+    let Some(db) = test_db().await else { return };
+    let run = seed_global(&db, "preagg_cycle", Uuid::new_v4()).await;
+    let worker = format!("limit-{}", Uuid::new_v4().simple());
+    let claimed = crud::claim_task_under_root(&db, &worker, &run)
+        .await
+        .unwrap()
+        .unwrap();
+    let claim = Some(claimed.claim_epoch);
+
+    let why = timed_out_still_running(Duration::from_secs(3_600), Duration::from_secs(30));
+    let stamped = crud::fail_queue_task_recording(&db, &run, &worker, claim, &why)
+        .await
+        .unwrap();
+    assert_eq!(stamped, TerminalWrite::Stamped);
+    let row = crud::get_queue_entry(&db, &run).await.unwrap().unwrap();
+    assert_eq!(row.queue_status, "failed");
+    assert_eq!(row.last_error.as_deref(), Some(why.as_str()));
+    let history = history(&db, &run).await;
+    let ended = history.last().unwrap();
+    assert_eq!(
+        (ended.from_status.as_deref(), ended.to_status.as_str()),
+        (Some("claimed"), "failed")
+    );
+    assert_eq!(ended.detail.as_deref(), Some(why.as_str()));
+
+    // The abandoned attempt reports `Done` after all: first terminal wins.
+    let late = crud::complete_queue_task(&db, &run, &worker, claim)
+        .await
+        .unwrap();
+    assert_eq!(late, TerminalWrite::AlreadyTerminal);
+    let row = crud::get_queue_entry(&db, &run).await.unwrap().unwrap();
+    assert_eq!(row.queue_status, "failed");
+    assert_eq!(row.last_error.as_deref(), Some(why.as_str()));
+}
+
+/// A timed-out attempt whose retry has been claimed is fenced out: its claim
+/// is not the row's any more, so its outcome, its failure and its heartbeat
+/// all match nothing, and the retry's claim is untouched.
+#[tokio::test]
+async fn a_timed_out_attempt_cannot_write_once_its_retry_is_claimed() {
+    use agentic_core::airconductor::TerminalWrite;
+    use agentic_core::execution_limit::timed_out;
+
+    let Some(db) = test_db().await else { return };
+    let run = seed_global(&db, "preagg_cycle", Uuid::new_v4()).await;
+    // One process, so one worker id: only the claim's epoch tells the
+    // attempts apart.
+    let worker = format!("limit-retry-{}", Uuid::new_v4().simple());
+    let first = crud::claim_task_under_root(&db, &worker, &run)
+        .await
+        .unwrap()
+        .unwrap();
+    let why = timed_out(Duration::from_secs(60));
+    let attempt = crud::FailedAttempt {
+        task_id: &run,
+        worker_id: &worker,
+        claim_epoch: Some(first.claim_epoch),
+        spent: 0,
+    };
+    assert!(
+        crud::requeue_failed_attempt(&db, attempt, Duration::ZERO, &why)
+            .await
+            .unwrap()
+    );
+    let second = crud::claim_task_under_root(&db, &worker, &run)
+        .await
+        .unwrap()
+        .expect("the retry is claimable once its backoff has passed");
+    assert_ne!(first.claim_epoch, second.claim_epoch);
+
+    let stale = Some(first.claim_epoch);
+    assert_eq!(
+        crud::complete_queue_task(&db, &run, &worker, stale)
+            .await
+            .unwrap(),
+        TerminalWrite::NotOwned
+    );
+    assert_eq!(
+        crud::fail_queue_task_recording(&db, &run, &worker, stale, "late failure")
+            .await
+            .unwrap(),
+        TerminalWrite::NotOwned
+    );
+    assert!(
+        !crud::update_queue_heartbeat(&db, &run, &worker, stale)
+            .await
+            .unwrap(),
+        "a stale attempt's beat must not keep the retry's claim alive"
+    );
+
+    let row = crud::get_queue_entry(&db, &run).await.unwrap().unwrap();
+    assert_eq!(row.queue_status, "claimed");
+    assert_eq!(row.claim_epoch, second.claim_epoch);
+    assert_eq!(row.retry_attempt, 1);
+    assert_eq!(row.last_error.as_deref(), Some(why.as_str()));
 }
 
 #[tokio::test]

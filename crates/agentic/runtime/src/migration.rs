@@ -9,6 +9,7 @@ use sea_orm_migration::prelude::*;
 mod agent_memory_notes;
 mod compile_task_backoff_index;
 mod queue_availability_clock;
+mod queue_failure_detail;
 mod queue_lane_limits;
 mod queue_operator_tables;
 mod run_isolated_index;
@@ -26,6 +27,7 @@ mod task_queue_scaling_indexes;
 pub use agent_memory_notes::CreateAgentMemoryNotes;
 pub use compile_task_backoff_index::AddCompileTaskBackoffIndex;
 pub use queue_availability_clock::AddQueueAvailabilityClock;
+pub use queue_failure_detail::AddQueueFailureDetail;
 pub use queue_lane_limits::{AddQueueLaneLimits, LEASED_ROOTS_INDEX_SQL};
 pub use queue_operator_tables::{AddQueueOperatorTables, TRANSITION_WHEN_SQL};
 pub use run_isolated_index::{
@@ -93,6 +95,7 @@ impl MigratorTrait for RuntimeMigrator {
             Box::new(AddTaskQueueScalingIndexes),
             Box::new(AddQueueAvailabilityClock),
             Box::new(AddQueueLaneLimits),
+            Box::new(AddQueueFailureDetail),
         ]
     }
 
