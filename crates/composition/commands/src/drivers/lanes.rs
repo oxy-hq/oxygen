@@ -23,7 +23,7 @@ use std::sync::LazyLock;
 
 use agentic_core::airconductor::StuckRun;
 use agentic_core::app_function_task::APP_FUNCTION_KIND;
-use agentic_core::lane::{LaneMap, LaneRoom};
+use agentic_core::lane::LaneMap;
 use agentic_core::task_kind::{AIRWAY_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
 
@@ -52,7 +52,8 @@ pub fn lane_map() -> &'static LaneMap {
     &LANES
 }
 
-/// The cloud tick's probe: drop the runs whose lane has no room, and say
+/// The cloud tick's probe: drop the runs whose lane or concurrency group has
+/// no room, and say
 /// which workspaces to visit, in order.
 ///
 /// With no limit set, every run is kept and the workspaces come in no order,
@@ -62,19 +63,15 @@ pub fn lane_map() -> &'static LaneMap {
 /// the first visited gets the places.
 ///
 /// A snapshot, like the gate's own: the lease is what holds the limit. A read
-/// that fails keeps everything, so a failing statement cannot stop the queue.
+/// of the lane limits that fails keeps everything, so a failing statement
+/// cannot stop the queue; a count of a concurrency group that fails holds that
+/// group's runs (`oxy_airconductor::crud::groups`).
 pub(super) async fn admit(
     db: &sea_orm::DatabaseConnection,
     pending: Vec<StuckRun>,
 ) -> (Vec<StuckRun>, Vec<uuid::Uuid>) {
     let lanes = lane_map();
-    let mut room = match oxy_airconductor::crud::lanes::lane_room(db, lanes).await {
-        Ok(room) => room,
-        Err(e) => {
-            tracing::warn!(target: "recovery", error = %e, "latency worker: lane limits could not be read; selecting without them");
-            LaneRoom::unlimited()
-        }
-    };
+    let mut room = oxy_airconductor::crud::groups::selection_room(db, lanes, &pending).await;
     // Read before `admit` counts what it takes: the order is by what each
     // workspace already has running.
     let workspaces: std::collections::HashSet<uuid::Uuid> =
@@ -88,7 +85,7 @@ pub(super) async fn admit(
         tracing::debug!(
             target: "recovery",
             count = left.len(),
-            "latency worker: leaving runs queued, their lane is at its limit"
+            "latency worker: leaving runs queued, their lane or group is at its limit"
         );
     }
     let order = visit_order(loads, &taken, room.is_unlimited());
@@ -122,6 +119,8 @@ mod tests {
             workspace_id: uuid::Uuid::from_u128(workspace),
             source_type: Some(AIRWAY_SOURCE_TYPE.to_string()),
             unclaimed_secs: 0,
+            concurrency: None,
+            available_for_secs: 0,
         }
     }
 

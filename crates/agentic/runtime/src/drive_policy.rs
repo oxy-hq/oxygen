@@ -419,6 +419,8 @@ mod tests {
             workspace_id: uuid::Uuid::nil(),
             source_type: source_type.map(str::to_string),
             unclaimed_secs,
+            concurrency: None,
+            available_for_secs: 0,
         }
     }
 

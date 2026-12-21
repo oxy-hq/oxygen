@@ -22,6 +22,8 @@ fn run(id: &str, kind: Option<&str>, workspace_id: Uuid, unclaimed_secs: u64) ->
         workspace_id,
         source_type: kind.map(str::to_string),
         unclaimed_secs,
+        concurrency: None,
+        available_for_secs: 0,
     }
 }
 

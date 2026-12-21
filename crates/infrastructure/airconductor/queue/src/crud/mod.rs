@@ -10,6 +10,7 @@ pub mod adopt;
 pub mod availability;
 pub mod dead_letter;
 pub mod enqueue;
+pub mod groups;
 pub mod history;
 pub mod lanes;
 pub mod outcomes;

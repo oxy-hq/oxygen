@@ -1,6 +1,7 @@
 //! Resume enumeration for the `agentic_runs` table.
 
 use agentic_core::airconductor::{DRIVER_LEASE_TTL_SECS, PENDING_GLOBAL_STATUSES, StuckRun};
+use agentic_core::concurrency_group::ConcurrencyGroup;
 use sea_orm::{DatabaseConnection, DbErr};
 use uuid::Uuid;
 
@@ -54,6 +55,17 @@ fn unclaimed_secs_sql(queued: &str, ttl: &str) -> String {
              CASE WHEN r.driver_id IS NOT NULL \
                   THEN r.driver_heartbeat_at + make_interval(secs => {ttl}) END \
          ))))::bigint AS unclaimed_secs"
+    )
+}
+
+/// [`StuckRun::available_for_secs`] as a SELECT-list expression over the
+/// run's joined `queued` Global rows (`queued`), for a query that `GROUP BY
+/// r.id`: seconds since the earliest of them became claimable, negative while
+/// it is still ahead. 0 when there is none (a LEFT JOIN that matched nothing).
+fn available_for_secs_sql(queued: &str) -> String {
+    format!(
+        "COALESCE(FLOOR(EXTRACT(EPOCH FROM now() - MIN({queued}.available_at))), 0)::bigint \
+         AS available_for_secs"
     )
 }
 
@@ -155,6 +167,9 @@ pub async fn find_stuck_runs(
         workspace_id: Uuid,
         source_type: Option<String>,
         unclaimed_secs: i64,
+        concurrency_key: Option<String>,
+        concurrency_max: Option<i32>,
+        available_for_secs: i64,
     }
 
     // The workspace filter is conditional, but every binding must be the
@@ -173,6 +188,7 @@ pub async fn find_stuck_runs(
     let held_by_a_live_coordinator = queue_rows_of_root("q");
     let queued_global = queue_rows_of_root("g");
     let unclaimed_secs = unclaimed_secs_sql("g", "$2");
+    let available_for_secs = available_for_secs_sql("g");
     let kinds = sql_list(&STRANDED_SOURCE_TYPES);
     let lease_kinds = sql_list(&LEASE_LIVENESS_SOURCE_TYPES);
     let paused = super::pauses::run_is_paused_sql("r");
@@ -185,7 +201,8 @@ pub async fn find_stuck_runs(
     let sql = format!(
         "\
         SELECT r.id, r.task_status, r.workspace_id, r.source_type, \
-               {unclaimed_secs} \
+               {unclaimed_secs}, \
+               r.concurrency_key, r.concurrency_max, {available_for_secs} \
         FROM agentic_runs r \
         LEFT JOIN agentic_task_queue g \
           ON {queued_global} \
@@ -231,6 +248,8 @@ pub async fn find_stuck_runs(
             source_type: r.source_type,
             // Clamped to 0 in SQL, so the cast cannot wrap.
             unclaimed_secs: r.unclaimed_secs as u64,
+            concurrency: ConcurrencyGroup::from_columns(r.concurrency_key, r.concurrency_max),
+            available_for_secs: r.available_for_secs,
         })
         .collect())
 }
@@ -293,6 +312,9 @@ pub async fn find_pending_global_runs(
         workspace_id: Uuid,
         source_type: Option<String>,
         unclaimed_secs: i64,
+        concurrency_key: Option<String>,
+        concurrency_max: Option<i32>,
+        available_for_secs: i64,
     }
 
     let mut values: Vec<Value> = vec![(DRIVER_LEASE_TTL_SECS as i32).into()];
@@ -305,6 +327,7 @@ pub async fn find_pending_global_runs(
     let statuses = pending_global_status_sql();
     let queued_global = queue_rows_of_root("q");
     let unclaimed_secs = unclaimed_secs_sql("q", "$1");
+    let available_for_secs = available_for_secs_sql("q");
     let paused = super::pauses::run_is_paused_sql("r");
     // As in `find_stuck_runs`: a lease nobody could renew is not a lapsed one.
     let since = super::availability::available_since_sql();
@@ -313,7 +336,8 @@ pub async fn find_pending_global_runs(
     let sql = format!(
         "\
         SELECT r.id, r.task_status, r.workspace_id, r.source_type, \
-               {unclaimed_secs} \
+               {unclaimed_secs}, \
+               r.concurrency_key, r.concurrency_max, {available_for_secs} \
         FROM agentic_runs r \
         JOIN agentic_task_queue q \
           ON {queued_global} \
@@ -346,6 +370,8 @@ pub async fn find_pending_global_runs(
             source_type: r.source_type,
             // Clamped to 0 in SQL, so the cast cannot wrap.
             unclaimed_secs: r.unclaimed_secs as u64,
+            concurrency: ConcurrencyGroup::from_columns(r.concurrency_key, r.concurrency_max),
+            available_for_secs: r.available_for_secs,
         })
         .collect())
 }

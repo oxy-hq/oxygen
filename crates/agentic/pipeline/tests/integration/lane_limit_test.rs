@@ -38,22 +38,22 @@ use crate::automation_recovery_test::{FakePlatform, test_db};
 
 /// Starts every run it is asked to and answers none until [`Gate::open`].
 #[derive(Default)]
-struct Gate {
+pub(crate) struct Gate {
     started: Mutex<Vec<String>>,
     waiting: Mutex<Vec<mpsc::Sender<TaskOutcome>>>,
 }
 
 impl Gate {
-    fn started(&self) -> Vec<String> {
+    pub(crate) fn started(&self) -> Vec<String> {
         self.started.lock().unwrap().clone()
     }
 
-    fn has_started(&self, run_id: &str) -> bool {
+    pub(crate) fn has_started(&self, run_id: &str) -> bool {
         self.started.lock().unwrap().iter().any(|r| r == run_id)
     }
 
     /// Let every run started so far finish.
-    async fn open(&self) {
+    pub(crate) async fn open(&self) {
         let waiting: Vec<_> = std::mem::take(&mut *self.waiting.lock().unwrap());
         for outcome in waiting {
             let _ = outcome
@@ -84,16 +84,16 @@ impl TaskExecutor for Gate {
 
 /// One test's lane: a name and a kind nothing else uses, the gate that runs
 /// the kind, and the registry a pass is handed.
-struct Lane {
-    db: DatabaseConnection,
+pub(crate) struct Lane {
+    pub(crate) db: DatabaseConnection,
     name: String,
-    kind: String,
-    gate: Arc<Gate>,
-    registry: Arc<CustomTaskRegistry>,
+    pub(crate) kind: String,
+    pub(crate) gate: Arc<Gate>,
+    pub(crate) registry: Arc<CustomTaskRegistry>,
 }
 
 impl Lane {
-    fn new(db: &DatabaseConnection) -> Self {
+    pub(crate) fn new(db: &DatabaseConnection) -> Self {
         let tag = Uuid::new_v4().simple().to_string();
         let (name, kind) = (format!("lane_{tag}"), format!("kind_{tag}"));
         let gate = Arc::new(Gate::default());
@@ -109,7 +109,7 @@ impl Lane {
         }
     }
 
-    async fn limit(&self, max: Option<u32>, per_workspace: Option<u32>) {
+    pub(crate) async fn limit(&self, max: Option<u32>, per_workspace: Option<u32>) {
         let limit = LaneLimit {
             max_in_flight: max,
             max_in_flight_per_workspace: per_workspace,
@@ -121,7 +121,7 @@ impl Lane {
 
     /// A root run of the lane's kind with one `queued` Global row, queued
     /// `age_secs` ago.
-    async fn seed(&self, ws: Uuid, age_secs: i32) -> String {
+    pub(crate) async fn seed(&self, ws: Uuid, age_secs: i32) -> String {
         let run_id = format!("{}-{}", self.kind, Uuid::new_v4());
         crud::insert_run(&self.db, &run_id, "Q", None, &self.kind, None, ws)
             .await
@@ -162,7 +162,7 @@ impl Lane {
     }
 
     /// The latency worker's pass, for one workspace.
-    async fn pass(&self, ws: Uuid) {
+    pub(crate) async fn pass(&self, ws: Uuid) {
         let platform: Arc<dyn PlatformContext> = Arc::new(FakePlatform);
         agentic_pipeline::recovery::recover_pending_global_runs(
             self.db.clone(),
@@ -178,7 +178,7 @@ impl Lane {
     }
 
     /// Runs of this lane that a driver holds now.
-    async fn leased(&self) -> i64 {
+    pub(crate) async fn leased(&self) -> i64 {
         #[derive(FromQueryResult)]
         struct Row {
             n: i64,
@@ -204,14 +204,14 @@ impl Lane {
             .expect("the lane is in its own map")
     }
 
-    async fn wait_started(&self, run_id: &str) {
+    pub(crate) async fn wait_started(&self, run_id: &str) {
         let gate = self.gate.clone();
         let run_id = run_id.to_string();
         wait_until("the run to be started", move || gate.has_started(&run_id)).await;
     }
 
     /// Wait until `run_id` has ended: a run that ends gives up its lease.
-    async fn wait_ended(&self, run_id: &str) {
+    pub(crate) async fn wait_ended(&self, run_id: &str) {
         let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
         loop {
             let run = crud::get_run(&self.db, run_id).await.unwrap().expect("run");
@@ -230,7 +230,7 @@ impl Lane {
 
     /// The run was held: no lease, no budget spent, nothing started, and its
     /// row still waits in the queue.
-    async fn assert_held(&self, run_id: &str) {
+    pub(crate) async fn assert_held(&self, run_id: &str) {
         let run = crud::get_run(&self.db, run_id).await.unwrap().expect("run");
         assert_eq!(run.driver_id, None, "a held run was leased");
         assert_eq!(run.attempt, 0, "a held run spent recovery budget");
@@ -244,7 +244,7 @@ impl Lane {
 
     /// Lift the limit and let everything finish, so nothing of this test is
     /// left holding a place or a row.
-    async fn finish(&self) {
+    pub(crate) async fn finish(&self) {
         self.limit(None, None).await;
         self.gate.open().await;
         self.db
@@ -258,7 +258,7 @@ impl Lane {
     }
 }
 
-async fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
+pub(crate) async fn wait_until(what: &str, mut done: impl FnMut() -> bool) {
     let deadline = tokio::time::Instant::now() + Duration::from_secs(30);
     while !done() {
         assert!(

@@ -44,6 +44,9 @@ pub mod back_target;
 /// [`completion_policy::DelegationResolver`], what the coordinator asks a
 /// domain when a task finishes or a delegation names a target (domain AC1a).
 pub mod completion_policy;
+/// Concurrency groups: at most N queued runs of one named group leased at
+/// once (`internal-docs/2026-12-21-app-task-groups-design.md` §3.1).
+pub mod concurrency_group;
 /// The warehouse connector contract (domain wave R3); backends in `agentic-connector`.
 pub mod connector;
 /// [`customer_runs::exclude_daemon_runs`] and [`customer_runs::customer_run_sql`],

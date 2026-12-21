@@ -23,6 +23,7 @@ mod backfill_observers_test;
 mod builder_removed_task_test;
 mod children_done_resume_test;
 mod commit_decision_test;
+mod concurrency_group_test;
 mod drive_policy_test;
 mod drivers_port_test;
 mod function_retries_test;

@@ -70,7 +70,7 @@ pub fn lane_sql(lanes: &LaneMap, column: &str) -> String {
 
 /// Is root run `alias` leased by a driver that is alive, as a SQL boolean
 /// expression? `ttl` is the placeholder bound to [`DRIVER_LEASE_TTL_SECS`].
-fn leased_sql(alias: &str, ttl: &str) -> String {
+pub(super) fn leased_sql(alias: &str, ttl: &str) -> String {
     let since = super::availability::available_since_sql();
     format!(
         "{alias}.parent_run_id IS NULL \
@@ -93,11 +93,11 @@ fn unleased_sql(alias: &str, ttl: &str) -> String {
     )
 }
 
-fn ttl() -> sea_orm::Value {
+pub(super) fn ttl() -> sea_orm::Value {
     (DRIVER_LEASE_TTL_SECS as i32).into()
 }
 
-fn count(n: i64) -> u32 {
+pub(super) fn count(n: i64) -> u32 {
     u32::try_from(n.max(0)).unwrap_or(u32::MAX)
 }
 

@@ -32,6 +32,7 @@ use std::collections::{BTreeMap, HashMap};
 use uuid::Uuid;
 
 use crate::airconductor::StuckRun;
+use crate::concurrency_group::GroupRoom;
 
 /// The lane of every kind nobody placed, and of a run with no kind.
 pub const DEFAULT_LANE: &str = "default";
@@ -152,6 +153,9 @@ pub struct LaneRoom {
     limits: HashMap<String, LaneLimit>,
     /// Runs in flight, by lane and workspace. Limited lanes only.
     in_flight: HashMap<(String, Uuid), u32>,
+    /// What the selection's concurrency groups leave
+    /// ([`crate::concurrency_group`]), applied before the lanes.
+    groups: GroupRoom,
 }
 
 impl LaneRoom {
@@ -174,10 +178,21 @@ impl LaneRoom {
             .filter(|(lane, _, _)| limits.contains_key(lane))
             .map(|(lane, workspace, runs)| ((lane, workspace), runs))
             .collect();
-        Self { limits, in_flight }
+        Self {
+            limits,
+            in_flight,
+            groups: GroupRoom::empty(),
+        }
     }
 
-    /// Does no lane have a limit?
+    /// This room, with what the selection's concurrency groups leave.
+    pub fn with_groups(mut self, groups: GroupRoom) -> Self {
+        self.groups = groups;
+        self
+    }
+
+    /// Does no lane have a limit? Groups do not count: a group holds its own
+    /// runs back and orders nothing else.
     pub fn is_unlimited(&self) -> bool {
         self.limits.is_empty()
     }
@@ -203,6 +218,9 @@ impl LaneRoom {
     /// lane while another waits, and within one workspace the order is first
     /// in, first out.
     ///
+    /// Concurrency groups go first ([`GroupRoom::admit`]), so a run its
+    /// group holds back never takes a lane's place from another run.
+    ///
     /// The runs taken are counted as in flight afterwards, so a second call
     /// on the same room sees them.
     pub fn admit(
@@ -210,9 +228,20 @@ impl LaneRoom {
         pending: Vec<StuckRun>,
         lanes: &LaneMap,
     ) -> (Vec<StuckRun>, Vec<StuckRun>) {
+        let (pending, mut left) = self.groups.admit(pending);
         if self.is_unlimited() {
-            return (pending, Vec::new());
+            return (pending, left);
         }
+        let (taken, lane_left) = self.admit_lanes(pending, lanes);
+        left.extend(lane_left);
+        (taken, left)
+    }
+
+    fn admit_lanes(
+        &mut self,
+        pending: Vec<StuckRun>,
+        lanes: &LaneMap,
+    ) -> (Vec<StuckRun>, Vec<StuckRun>) {
         let mut taken = Vec::new();
         let mut waiting: BTreeMap<String, Vec<StuckRun>> = BTreeMap::new();
         for run in pending {

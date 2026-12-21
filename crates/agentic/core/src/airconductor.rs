@@ -234,4 +234,11 @@ pub struct StuckRun {
     /// hour" and hand it to the deferring node in the same tick the fleet first
     /// sees it.
     pub unclaimed_secs: u64,
+    /// The concurrency group the run is in (`agentic_runs.concurrency_key`
+    /// and `concurrency_max`), or `None` when it is in none.
+    pub concurrency: Option<crate::concurrency_group::ConcurrencyGroup>,
+    /// Seconds since the run's earliest queued Global row became claimable
+    /// (`available_at`); negative while that is still ahead, as for a delayed
+    /// task. 0 when the selection has no queued row to read it from.
+    pub available_for_secs: i64,
 }
