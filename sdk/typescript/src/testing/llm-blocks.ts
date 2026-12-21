@@ -18,25 +18,21 @@ export interface LlmBlockHost {
   requireStorageRead(): void;
   /** An `LlmBadRequest` error. */
   bad(why: string): Error;
-  /**
-   * A refusal of the key itself, as `storage::head` raises it: the storage plane's
-   * own words, with no `LlmBadRequest:` label, under the `ctx.llm.complete` surface.
-   */
-  storageRefusal(message: string): Error;
 }
 
 type Reference = { type: "document" | "image"; key: string };
 
 /**
  * The object a block names. The key goes through `validate_in` first, as the host's
- * `storage::head` and `get` do, so a short or foreign key is refused before any lookup.
+ * `storage::head` and `get` do, so a short or foreign key is refused before any lookup:
+ * `LlmBadRequest:` and then the storage plane's own sentence.
  */
 function lookup(host: LlmBlockHost, key: string): StoredObject {
   let full: string;
   try {
     full = validateKey(key);
   } catch (err) {
-    if (err instanceof StorageRuleError) throw host.storageRefusal(err.message);
+    if (err instanceof StorageRuleError) throw host.bad(err.message);
     throw err;
   }
   const object = host.storage.get(full);

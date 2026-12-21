@@ -16,6 +16,7 @@
 //! | `staging_airhouse_sibling` | staging's `ctx.airhouse` appends and execs land in the sibling `app_<writer>__staging` on a connection scoped to it, never in the app's schema; its queries read production's |
 //! | `app_function_tasks` | `ctx.tasks.enqueue` through the real host and `oxy-server`'s project context onto the durable queue: a `task` run of the app's own function in the caller's environment with its wake and no body; a live key joins (`deduped`); an unknown target or one not marked task in the build the environment serves, a read-only host, a 9th enqueue and a 17th live task are refused before anything is queued; any task a task's run queues waits 5 s |
 //! | `llm_usage` | the `ctx.llm.complete` usage row against Postgres: the additive upsert across calls on one UTC day, the split by model and day, the pause read, and the cascade with the app |
+//! | `llm_refused_key` | `ctx.llm.complete` naming a key the storage plane refuses (a short key, another app's silo), through the real host: `LlmBadRequest: storage access denied: ...`, in storage's own words; the missing-capability refusal stays unlabelled |
 //! | `canary_coverage` | source scans: every host op in `HOST_OPS` is declared by a platform-canary step (`STEP_OPS` in the canary's `steps.ts`), or exempted with a reason; a declared op the host lacks is refused |
 //! | `app_preflight` | the deploy preflight's raw SQL over prod's live apps, against Postgres |
 //! | `frontline_app_grant` | the custom-app gate's frontline term and the org directory it feeds, against a real database |
@@ -46,6 +47,7 @@ mod app_function_tasks;
 mod app_preflight;
 mod canary_coverage;
 mod frontline_app_grant;
+mod llm_refused_key;
 mod llm_usage;
 mod oxygen_access;
 mod platform_facts;

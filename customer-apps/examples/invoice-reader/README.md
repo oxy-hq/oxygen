@@ -28,7 +28,7 @@ storage; the key is the full one `ctx.storage.getUploadUrl` or `put` returned, s
 `customer-app-storage/<app id>/invoices/hf-2291-ab12cd34.pdf`, not the pathname) and calls the model once, with
 a JSON schema for vendor, invoice number, date, currency, total and line items. The file is
 sent as a `document` or `image` block: the host reads it, so its bytes never enter the
-function. A request with neither is refused with a 400 before any model call. A key outside the app's storage is refused as `ctx.storage` refuses it; a missing key, or a file
+function. A request with neither is refused with a 400 before any model call. A key outside the app's storage, a missing key, or a file
 that is not what its name says (the host looks at the bytes), is a 400 with the host's words;
 a model that reads no PDFs is a 422.
 

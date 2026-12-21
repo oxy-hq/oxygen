@@ -52,7 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `contains a path traversal`); `list` returns full keys, takes a short or full prefix and
   pages 100 by default (at most 1000); conflicts, a same-key copy and a missing copy source use
   the host's words. A `document` or `image` block of `ctx.llm.complete` is held to the same key
-  rule. **Migration:** hand `get`, `head`, `delete` and a block the key `put` or `getUploadUrl`
+  rule, and answers `LlmBadRequest: storage access denied: …` like every other block failure
+  (the host used to leave that one message unlabelled). **Migration:** hand `get`, `head`, `delete` and a block the key `put` or `getUploadUrl`
   returned, and seed `state.storage` or name an object with `t.storageKey("pathname")`, the
   full key the host gives that pathname.
 - **`ctx.llm.complete` caches only the `system` prompt.** On an Anthropic model the host used

@@ -31,7 +31,9 @@ use serde_json::{Map, Value, json};
 use agentic_core::llm::{LlmCallGate, LlmCallSource, LlmCaller, LlmRefusal};
 use oxy_custom_apps_runtime::env_policy::HostOp;
 
-use super::llm_attachments::{AttachmentRef, Claim, MAX_ATTACHMENTS, StoredObjects, read_all};
+use super::llm_attachments::{
+    AttachmentRef, Claim, MAX_ATTACHMENTS, StoredObjects, lookup_refusal, read_all,
+};
 use super::llm_usage::usage_of;
 use super::{
     FunctionLlm, HostError, LlmAnswer, LlmAttachmentKind, LlmCall, LlmFailure, LlmSession,
@@ -191,7 +193,7 @@ impl StoredObjects for ProjectFunctionHost {
         let silo = self.storage_silo(HostOp::StorageGet)?;
         let found = oxy_custom_apps::storage::head(&silo, key)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(lookup_refusal)?;
         Ok(found.map(|object| u64::try_from(object.size).unwrap_or(0)))
     }
 
@@ -199,7 +201,7 @@ impl StoredObjects for ProjectFunctionHost {
         let silo = self.storage_silo(HostOp::StorageGet)?;
         let found = oxy_custom_apps::storage::get(&silo, key)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(lookup_refusal)?;
         Ok(found.map(|(bytes, _content_type)| bytes))
     }
 }

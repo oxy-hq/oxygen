@@ -6,7 +6,10 @@ use std::collections::HashMap;
 
 use super::*;
 use crate::host::LlmAttachment;
-use crate::host::llm_attachments::{MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, StoredObjects};
+use crate::host::llm_attachments::{
+    MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, StoredObjects, lookup_refusal,
+};
+use oxy_shared::custom_apps_planes::storage::StorageError;
 
 const PNG: &[u8] = &[0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3];
 const PDF: &[u8] = b"%PDF-1.7 the invoice total is 42";
@@ -366,4 +369,38 @@ async fn an_object_that_grew_between_head_and_read_is_refused() {
     );
     assert!(err.contains("one call may carry"), "{err}");
     assert_eq!(port.calls(), 0);
+}
+
+/// A key the storage plane refuses is the function's own argument error, like
+/// every other block failure, so it carries the label an app matches on and
+/// the host-call classifier reads as `bad_request`. The storage sentence is
+/// kept word for word.
+#[test]
+fn a_key_the_storage_plane_refuses_is_a_bad_request_in_storages_words() {
+    for error in [
+        StorageError::Denied("key 'invoices/a.pdf' is outside this app's storage".into()),
+        StorageError::Invalid("key must name an object".into()),
+    ] {
+        let storage_says = error.to_string();
+        assert_eq!(
+            lookup_refusal(error).to_string(),
+            format!("LlmBadRequest: {storage_says}")
+        );
+    }
+}
+
+/// What is the platform's stays exactly what it was: no label, so a bucket
+/// outage still pages.
+#[test]
+fn a_platform_storage_failure_is_not_labelled() {
+    for error in [
+        StorageError::S3("connection reset".into()),
+        StorageError::Io("disk full".into()),
+        StorageError::NotConfigured("no bucket".into()),
+    ] {
+        let storage_says = error.to_string();
+        let seen = lookup_refusal(error).to_string();
+        assert_eq!(seen, storage_says);
+        assert!(!seen.contains("LlmBadRequest"), "{seen}");
+    }
 }

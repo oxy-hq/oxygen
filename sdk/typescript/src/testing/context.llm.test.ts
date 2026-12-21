@@ -153,17 +153,17 @@ describe("ctx.llm.complete", () => {
       expect(err.message).toContain(said);
     });
 
-    it("refuses a short or foreign storageKey as ctx.storage does, with no LlmBadRequest label", async () => {
+    it("refuses a short or foreign storageKey in storage's words, under the LlmBadRequest label", async () => {
       const short = await ask([{ type: "document", storageKey: "in/a.pdf" }]);
       const err = await refusal(short.run);
       expect(err.name).toBe(HOST_ERROR_NAME);
       expect(err.message).toBe(
-        "ctx.llm.complete: storage access denied: key 'in/a.pdf' is outside this app's storage"
+        "ctx.llm.complete: LlmBadRequest: storage access denied: key 'in/a.pdf' is outside this app's storage"
       );
       const foreign = "customer-app-storage/7e57ed00-0000-4000-8000-0000000000ff/in/a.pdf";
       const other = await ask([{ type: "image", storageKey: foreign }]);
       expect((await refusal(other.run)).message).toBe(
-        `ctx.llm.complete: storage access denied: key '${foreign}' is outside this app's storage`
+        `ctx.llm.complete: LlmBadRequest: storage access denied: key '${foreign}' is outside this app's storage`
       );
     });
 

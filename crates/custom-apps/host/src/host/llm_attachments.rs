@@ -14,6 +14,7 @@
 //! documented ones are the model layer's, which knows the provider. **Nothing of an object is kept by this file:** its
 //! errors name the key and what it must be, never a byte.
 
+use oxy_shared::custom_apps_planes::storage::StorageError;
 use serde_json::{Map, Value};
 
 use super::{HostError, LlmAttachment, LlmAttachmentKind};
@@ -44,6 +45,20 @@ pub(super) struct AttachmentRef {
 
 fn bad(why: impl std::fmt::Display) -> HostError {
     HostError::backend(format!("LlmBadRequest: {why}"))
+}
+
+/// What a failed lookup is to the function. A key the storage plane refuses
+/// (`Denied`, `Invalid`: another app's key, a `..` segment, a short key) is the
+/// function's own argument error like every other block failure, so it opens
+/// with the `LlmBadRequest` label, in storage's own words: an app matches on
+/// the label, and the host-call classifier reads `bad_request` (no page)
+/// instead of `denied`'s `permission_denied`. Every other failure is the
+/// platform's and stays as `ctx.storage` words it, unlabelled.
+pub(super) fn lookup_refusal(error: StorageError) -> HostError {
+    match error {
+        StorageError::Denied(_) | StorageError::Invalid(_) => bad(error),
+        other => HostError::from(other.to_string()),
+    }
 }
 
 /// The most a key or a title may be, as the object store's keys are.

@@ -164,6 +164,19 @@ fn a_host_refusing_the_calls_arguments_is_a_bad_request() {
     }
 }
 
+/// `ctx.llm.complete` naming a key the storage plane refuses: the label is
+/// what makes it the app's own argument error. The same sentence without it
+/// is storage's `denied`, a permission refusal that pages.
+#[test]
+fn a_refused_llm_storage_key_is_a_bad_request_only_with_its_label() {
+    let sentence = "storage access denied: key 'invoices/a.pdf' is outside this app's storage";
+    assert_eq!(
+        classify_host_error(&format!("LlmBadRequest: {sentence}")),
+        "bad_request"
+    );
+    assert_eq!(classify_host_error(sentence), "permission_denied");
+}
+
 /// A value the caller sent, echoed inside a refusal, does not pick the kind.
 #[test]
 fn a_caller_value_echoed_in_a_refusal_does_not_reclassify_it() {

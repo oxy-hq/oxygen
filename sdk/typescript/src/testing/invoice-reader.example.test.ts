@@ -219,14 +219,14 @@ describe("invoice-reader / read-invoice", () => {
       expect(llm).not.toHaveBeenCalled();
     });
 
-    it("refuses a short key as ctx.storage does: the model never sees a pathname", async () => {
+    it("answers 400 in storage's words for a short key: the model never sees a pathname", async () => {
       const llm = vi.fn(() => answer(GOOD));
-      await expect(
-        callWith({ storageKey: "invoices/hf-2291.pdf" }, llm, manifest, {
-          "invoices/hf-2291.pdf": pdf
-        })
-      ).rejects.toThrow(
-        "ctx.llm.complete: storage access denied: key 'invoices/hf-2291.pdf' is outside this app's storage"
+      const short = await callWith({ storageKey: "invoices/hf-2291.pdf" }, llm, manifest, {
+        "invoices/hf-2291.pdf": pdf
+      });
+      expect(short.res.status).toBe(400);
+      expect((await short.res.json()).error).toBe(
+        "storage access denied: key 'invoices/hf-2291.pdf' is outside this app's storage"
       );
       expect(llm).not.toHaveBeenCalled();
     });
