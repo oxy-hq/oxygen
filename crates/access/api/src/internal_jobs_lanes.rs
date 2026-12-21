@@ -187,13 +187,9 @@ pub async fn put_lane_limit(
 
     let entry = AuditEntry::for_request(&actor, QUEUE_LANE_LIMIT_SET)
         .target("queue_lane", lane.clone(), lane.clone())
-        .reason(valid.reason.clone())
-        .metadata(json!({
-            "lane": lane,
-            "before": limit_json(&before),
-            "after": limit_json(&valid.limit),
-            "reason": valid.reason,
-        }));
+        .reason(valid.reason)
+        .change(limit_json(&before), limit_json(&valid.limit))
+        .metadata(json!({ "lane": lane }));
     record_best_effort(&db, entry).await;
 
     let dto = fetch_lanes(&db, &map)

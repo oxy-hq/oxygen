@@ -1071,7 +1071,11 @@ async fn a_limit_is_set_listed_audited_and_lifted() {
 
     let meta = CancelMeta::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        "SELECT metadata::text AS meta FROM audit_events WHERE action = $1",
+        // The log's own `before` and `after` columns, which the audit console shows:
+        // in `metadata` alone the change read as empty there.
+        "SELECT json_build_object('lane', metadata->'lane', 'reason', reason, \
+         'before', before, 'after', after)::text AS meta \
+         FROM audit_events WHERE action = $1",
         ["queue.lane_limit_set".into()],
     ))
     .one(&w.db)
@@ -1080,6 +1084,7 @@ async fn a_limit_is_set_listed_audited_and_lifted() {
     .expect("one audit row");
     let meta: serde_json::Value = serde_json::from_str(&meta.meta).unwrap();
     assert_eq!(meta["lane"], "sandbox");
+    assert!(meta["before"].is_object(), "{meta}");
     assert!(meta["before"]["max_in_flight"].is_null(), "{meta}");
     assert_eq!(meta["after"]["max_in_flight"], 12);
     assert_eq!(meta["after"]["max_in_flight_per_workspace"], 4);
