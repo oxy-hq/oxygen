@@ -13,7 +13,7 @@
 //! | `oxy_queue_depth_claimed` | gauge | `task_kind` | same |
 //! | `oxy_queue_depth_dead` | gauge | `task_kind` | same |
 //! | `oxy_queue_oldest_queued_age_seconds` | gauge | `task_kind` | `queue_wait_metrics`: oldest claimable `queued` row |
-//! | `oxy_queue_pauses_active` | gauge | (none) | `queue_wait_metrics`: unexpired `agentic_queue_pauses` rows |
+//! | `oxy_queue_pauses_active` | gauge | (none) | `queue_wait_metrics`: unexpired operator `agentic_queue_pauses` rows (an app's hold is not counted) |
 //! | `oxy_lane_in_flight` | gauge | `lane` | `queue_wait_metrics`: root runs a live driver holds, per queue lane |
 //! | `oxy_lane_waiting` | gauge | `lane` | `queue_wait_metrics`: root runs with queued work nobody drives, per lane |
 //! | `oxy_lane_oldest_wait_seconds` | gauge | `lane` | `queue_wait_metrics`: age of the oldest of those, per lane |

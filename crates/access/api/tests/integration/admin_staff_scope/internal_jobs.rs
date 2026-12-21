@@ -879,10 +879,25 @@ async fn an_unbounded_grant_pauses_and_sees_what_is_held() {
     assert_eq!(again.status, StatusCode::CONFLICT);
     assert_eq!(again.body["code"], "already_paused");
 
+    // An app's hold, as the app writes it: listed apart, never among the pauses.
+    let held_app = format!("{}/production", Uuid::new_v4());
+    w.db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "INSERT INTO agentic_queue_pauses (id, scope, target, reason, paused_by) \
+         VALUES ($1, 'app', $2, 'budget spent', 'app')",
+        [Uuid::new_v4().into(), held_app.clone().into()],
+    ))
+    .await
+    .unwrap();
+
     let listed = reply(list_pauses(scope_of(&w.db, &w.unbounded).await).await).await;
     let pauses = listed.body["pauses"].as_array().unwrap();
     assert_eq!(pauses.len(), 2, "{}", listed.body);
     assert_eq!(pauses[0]["scope"], "all", "newest first");
+    let app_holds = listed.body["app_holds"].as_array().unwrap();
+    assert_eq!(app_holds.len(), 1, "{}", listed.body);
+    assert_eq!(app_holds[0]["target"], held_app);
+    assert_eq!(app_holds[0]["held_runs"], 0, "no run carries that app");
     assert_eq!(audit_count(&w.db, "queue.paused").await, 2);
 }
 
@@ -894,6 +909,8 @@ async fn a_malformed_pause_is_refused_and_leaves_nothing() {
         ("all", Some("x".to_string())),
         ("source_type", Some("Not Snake".to_string())),
         ("workspace", Some(Uuid::new_v4().to_string())),
+        // An app's hold is the app's to write, not staff's.
+        ("app", Some(format!("{}/production", Uuid::new_v4()))),
     ] {
         let bad = pause_as(
             &w,

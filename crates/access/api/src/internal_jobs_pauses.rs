@@ -5,6 +5,11 @@
 //! matching roots' queued tasks alone (`oxy_airconductor::crud::run_is_paused_sql`);
 //! lifting it lets them run. A pause is a fleet-wide act on every tenant at once, so
 //! all three routes refuse a bounded grant with the `404` a fleet-wide action gets.
+//!
+//! An app's hold of its own queued work is a row of the same table (scope `app`,
+//! target `<app_id>/<environment>`), written by the app, not here: staff cannot create
+//! one, but the list shows them apart (`app_holds`), with the runs each holds, and
+//! `DELETE` lifts one like any pause.
 
 use axum::Json;
 use axum::extract::Path;
@@ -39,9 +44,10 @@ const MAX_SOURCE_TYPE: usize = 64;
 pub struct PauseDto {
     pub id: Uuid,
     pub scope: String,
-    /// `''` for `all`; the run source type; or the workspace id.
+    /// `''` for `all`; the run source type; the workspace id; or, for an app's
+    /// hold, `<app_id>/<environment>`.
     pub target: String,
-    /// The workspace's name, for a workspace pause.
+    /// The workspace's name, for a workspace pause; the app's, for an app's hold.
     pub target_label: Option<String>,
     pub reason: String,
     pub paused_by: String,
@@ -53,29 +59,39 @@ pub struct PauseDto {
 
 #[derive(Debug, Serialize)]
 pub struct PausesResponse {
+    /// The operators' pauses.
     pub pauses: Vec<PauseDto>,
+    /// Apps holding their own queued work: routine, and often days long, so
+    /// apart from the pauses an operator set.
+    pub app_holds: Vec<PauseDto>,
 }
 
-/// The pause SELECT: every column of [`PauseDto`], over alias `p`.
-const PAUSE_SELECT: &str = "\
-    SELECT p.id, p.scope, p.target, w.name AS target_label, p.reason, p.paused_by, \
-           p.paused_at, p.expires_at, \
+/// The pause SELECT: every column of [`PauseDto`], over alias `p`. What a
+/// pause holds is the selections' own predicate
+/// (`oxy_airconductor::crud::pause_matches_run_sql`).
+fn pause_select() -> String {
+    let matches = oxy_airconductor::crud::pause_matches_run_sql("p", "r");
+    format!(
+        "\
+    SELECT p.id, p.scope, p.target, COALESCE(w.name, a.name) AS target_label, p.reason, \
+           p.paused_by, p.paused_at, p.expires_at, \
            (SELECT COUNT(*) FROM agentic_runs r \
              WHERE r.parent_run_id IS NULL \
-               AND (p.scope = 'all' \
-                    OR (p.scope = 'source_type' AND p.target = r.source_type) \
-                    OR (p.scope = 'workspace' AND p.target = r.workspace_id::text)) \
+               AND {matches} \
                AND EXISTS (SELECT 1 FROM agentic_task_queue q \
                             WHERE q.root_task_id = r.id \
                               AND q.queue_status = 'queued' \
                               AND q.scope_owned = FALSE)) AS held_runs \
     FROM agentic_queue_pauses p \
-    LEFT JOIN workspaces w ON p.scope = 'workspace' AND w.id::text = p.target ";
+    LEFT JOIN workspaces w ON p.scope = 'workspace' AND w.id::text = p.target \
+    LEFT JOIN apps a ON p.scope = 'app' AND a.id::text = split_part(p.target, '/', 1) "
+    )
+}
 
 async fn fetch_pause(db: &DatabaseConnection, id: Uuid) -> Result<Option<PauseDto>, DbErr> {
     PauseDto::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        format!("{PAUSE_SELECT} WHERE p.id = $1"),
+        format!("{} WHERE p.id = $1", pause_select()),
         [id.into()],
     ))
     .one(db)
@@ -84,23 +100,27 @@ async fn fetch_pause(db: &DatabaseConnection, id: Uuid) -> Result<Option<PauseDt
 
 // GET /pauses
 
-/// The unexpired pauses, newest first.
+/// The unexpired pauses, newest first, the operators' apart from the apps' holds.
 pub async fn list_pauses(scope: AdminScope) -> Result<Json<PausesResponse>, Response> {
     deny_out_of_scope_fleet(&scope)?;
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
-    let pauses = PauseDto::find_by_statement(Statement::from_sql_and_values(
+    let all = PauseDto::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         format!(
-            "{PAUSE_SELECT} \
+            "{} \
              WHERE p.expires_at IS NULL OR p.expires_at > now() \
-             ORDER BY p.paused_at DESC, p.id"
+             ORDER BY p.paused_at DESC, p.id",
+            pause_select()
         ),
         Vec::<sea_orm::Value>::new(),
     ))
     .all(&db)
     .await
     .map_err(db_err)?;
-    Ok(Json(PausesResponse { pauses }))
+    let (app_holds, pauses) = all
+        .into_iter()
+        .partition(|p| p.scope == oxy_airconductor::crud::APP_SCOPE);
+    Ok(Json(PausesResponse { pauses, app_holds }))
 }
 
 // POST /pauses

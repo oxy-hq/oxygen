@@ -115,6 +115,10 @@ pub async fn fire(
     )
     .await
     .map_err(|e| e.to_string())?;
+    let scope = crate::app_hold::app_scope(target.app_id, target.environment);
+    crate::app_hold::stamp_app_scope(&txn, &run_id, &scope)
+        .await
+        .map_err(|e| e.to_string())?;
     // Carry the trigger (`scheduled` for a cron fire, `manual` for a run-now)
     // so the executor records the invocation `mode` to match, and the
     // environment so it resolves that environment's build.

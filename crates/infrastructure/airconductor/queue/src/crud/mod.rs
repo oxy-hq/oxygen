@@ -32,7 +32,10 @@ pub use enqueue::{
 };
 pub use history::{TRANSITION_PURGE_BATCH, TRANSITION_RETENTION, purge_old_transitions};
 pub use outcomes::{get_outcomes_for_parent, insert_task_outcome};
-pub use pauses::{count_active_pauses, purge_expired_pauses, run_is_paused_sql};
+pub use pauses::{
+    APP_SCOPE, count_active_pauses, pause_matches_run_sql, purge_expired_pauses, run_is_paused_sql,
+    staff_pause_sql,
+};
 pub use queue::{
     DeferOutcome, HeartbeatOutcome, cancel_queued_task, cancel_queued_task_owned,
     cancel_queued_tasks_for_run, claim_task_under_root, complete_queue_task, defer_task,

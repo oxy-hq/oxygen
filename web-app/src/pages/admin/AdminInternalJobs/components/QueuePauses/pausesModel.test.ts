@@ -29,6 +29,15 @@ const form = (over: Partial<PauseFormValues>): PauseFormValues => ({
 const WS = "7f9c8d6b-5a11-4c2e-9d3f-0a1b2c3d4e5f";
 
 describe("pauseTitle", () => {
+  it("names an app's hold by the app and its environment", () => {
+    expect(pauseTitle({ scope: "app", target: `${WS}/production`, target_label: "Kept" })).toBe(
+      "App: Kept · production"
+    );
+    expect(pauseTitle({ scope: "app", target: `${WS}/dev-tay`, target_label: null })).toBe(
+      `App: ${WS} · dev-tay`
+    );
+  });
+
   it("names what is paused", () => {
     expect(pauseTitle({ scope: "all", target: "", target_label: null })).toBe("Everything");
     expect(pauseTitle({ scope: "source_type", target: "airway", target_label: null })).toBe(

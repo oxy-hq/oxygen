@@ -1,5 +1,5 @@
 import { isAxiosError } from "axios";
-import type { CreatePauseBody, QueuePause } from "@/services/api/internalJobs";
+import type { CreatePauseBody, PauseScope, QueuePause } from "@/services/api/internalJobs";
 import { formatDurationMs } from "../JobsConsole/tasksModel";
 
 /**
@@ -8,7 +8,10 @@ import { formatDurationMs } from "../JobsConsole/tasksModel";
  * these, through React Hook Form's own `validate`.)
  */
 
-/** What a pause holds, as a short phrase: "Everything", "Kind: airway", "Workspace: Acme". */
+/**
+ * What a pause holds, as a short phrase: "Everything", "Kind: airway", "Workspace: Acme",
+ * "App: Kept · production".
+ */
 export function pauseTitle(p: Pick<QueuePause, "scope" | "target" | "target_label">): string {
   switch (p.scope) {
     case "all":
@@ -17,6 +20,12 @@ export function pauseTitle(p: Pick<QueuePause, "scope" | "target" | "target_labe
       return `Kind: ${p.target}`;
     case "workspace":
       return `Workspace: ${p.target_label ?? p.target}`;
+    case "app": {
+      const slash = p.target.indexOf("/");
+      const app = slash < 0 ? p.target : p.target.slice(0, slash);
+      const environment = slash < 0 ? "" : p.target.slice(slash + 1);
+      return `App: ${p.target_label ?? app}${environment ? ` · ${environment}` : ""}`;
+    }
   }
 }
 
@@ -51,7 +60,7 @@ export const PAUSE_DURATIONS: readonly { id: PauseDuration; label: string; secs:
   ];
 
 export interface PauseFormValues {
-  scope: QueuePause["scope"];
+  scope: PauseScope;
   target: string;
   reason: string;
   duration: PauseDuration;

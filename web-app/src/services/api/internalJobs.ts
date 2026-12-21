@@ -179,12 +179,16 @@ export interface CancelTaskResponse {
   closed: boolean;
 }
 
+/** The scopes staff can pause. */
+export type PauseScope = "all" | "source_type" | "workspace";
+
 export interface QueuePause {
   id: string;
-  scope: "all" | "source_type" | "workspace";
-  /** "" for all; the kind; or the workspace uuid. */
+  /** `app`: an app environment holding its own queued work, written by the app. */
+  scope: PauseScope | "app";
+  /** "" for all; the kind; the workspace uuid; or `<app_id>/<environment>` for an app. */
   target: string;
-  /** Workspace name when scope = workspace. */
+  /** Workspace name when scope = workspace; app name when scope = app. */
   target_label: string | null;
   reason: string;
   /** Email. */
@@ -198,10 +202,12 @@ export interface QueuePause {
 
 export interface PausesResponse {
   pauses: QueuePause[];
+  /** Apps holding their own queued work: routine, so listed apart from the pauses. */
+  app_holds: QueuePause[];
 }
 
 export interface CreatePauseBody {
-  scope: QueuePause["scope"];
+  scope: PauseScope;
   target?: string;
   reason: string;
   expires_in_secs?: number;

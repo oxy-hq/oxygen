@@ -15,6 +15,7 @@ mod airway_retry_count_test;
 mod airway_run_history_scope_test;
 mod airway_run_test;
 mod analytics_execution_stamp_test;
+mod app_hold_test;
 mod automation_airway_admission_test;
 mod automation_cache_resume_test;
 mod automation_recovery_test;

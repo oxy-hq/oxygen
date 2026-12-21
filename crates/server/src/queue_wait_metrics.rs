@@ -4,7 +4,7 @@
 //! | Metric | Type | Labels | Reads |
 //! |---|---|---|---|
 //! | `oxy_queue_oldest_queued_age_seconds` | gauge | `task_kind` | the oldest claimable `queued` row per kind |
-//! | `oxy_queue_pauses_active` | gauge | (none) | unexpired rows of `agentic_queue_pauses` |
+//! | `oxy_queue_pauses_active` | gauge | (none) | unexpired operator rows of `agentic_queue_pauses` (not an app's hold) |
 //! | `oxy_lane_in_flight` | gauge | `lane` | root runs a live driver holds, per queue lane |
 //! | `oxy_lane_waiting` | gauge | `lane` | root runs with queued work nobody is driving, per lane |
 //! | `oxy_lane_oldest_wait_seconds` | gauge | `lane` | age of the oldest of those, per lane |
@@ -34,6 +34,12 @@
 //! alert on a pause that has been active for hours as its own condition: it
 //! is almost always one somebody forgot.
 //!
+//! **An app's hold of its own work is left out of both** (pause scope `app`,
+//! `oxy_airconductor::crud::pauses`). It is routine and may last days, so it
+//! is not a forgotten pause, and the rows it holds are not counted in the
+//! age: otherwise one app holding its work would page with
+//! `oxy_queue_pauses_active` at 0.
+//!
 //! Both are DB-sourced, so identical on every replica: aggregate with `max`.
 //! The age series is absent for a kind with nothing claimable, which is the
 //! healthy state; `oxy_queue_pauses_active` is always emitted when the read
@@ -52,13 +58,19 @@ use crate::worker_metrics::task_kind_of;
 const QUEUE_WAIT_SQL: &str = "\
     SELECT p.active AS pauses_active, k.spec_type, k.oldest_secs \
     FROM (SELECT count(*)::bigint AS active FROM agentic_queue_pauses \
-          WHERE expires_at IS NULL OR expires_at > now()) p \
+          WHERE (expires_at IS NULL OR expires_at > now()) AND scope <> 'app') p \
     LEFT JOIN ( \
         SELECT spec->>'type' AS spec_type, \
                GREATEST(0, EXTRACT(EPOCH FROM now() \
                    - MIN(GREATEST(available_at, updated_at))))::float8 AS oldest_secs \
         FROM agentic_task_queue \
         WHERE queue_status = 'queued' AND available_at <= now() \
+          AND NOT EXISTS ( \
+              SELECT 1 FROM agentic_runs r \
+              JOIN agentic_queue_pauses h \
+                ON h.scope = 'app' AND h.target = r.app_scope \
+               AND (h.expires_at IS NULL OR h.expires_at > now()) \
+              WHERE r.id = agentic_task_queue.root_task_id) \
         GROUP BY 1 \
     ) k ON true";
 
@@ -99,7 +111,7 @@ fn fold(rows: &[QueueWaitRow]) -> QueueWait {
 
 fn render(body: &mut String, wait: &QueueWait) {
     body.push_str(
-        "# HELP oxy_queue_oldest_queued_age_seconds Age of the oldest claimable queued task, by task kind: how long ready work has waited for a worker. ABSENT for a kind with nothing claimable. DB-sourced, identical on every replica: aggregate with max. Keeps rising while an operator pause holds the queue, so alert on it only while oxy_queue_pauses_active == 0.\n\
+        "# HELP oxy_queue_oldest_queued_age_seconds Age of the oldest claimable queued task, by task kind: how long ready work has waited for a worker. ABSENT for a kind with nothing claimable. DB-sourced, identical on every replica: aggregate with max. Keeps rising while an operator pause holds the queue, so alert on it only while oxy_queue_pauses_active == 0. Work an app holds itself is not counted.\n\
          # TYPE oxy_queue_oldest_queued_age_seconds gauge\n",
     );
     // `task_kind` is `&'static str` from a closed set, so there is nothing to
@@ -110,7 +122,7 @@ fn render(body: &mut String, wait: &QueueWait) {
         ));
     }
     body.push_str(
-        "# HELP oxy_queue_pauses_active Operator pauses of the task queue in force (whole queue, a run kind or a workspace). 0 outside an incident; a value that stays above 0 for hours is a pause somebody forgot. DB-sourced: aggregate with max.\n\
+        "# HELP oxy_queue_pauses_active Operator pauses of the task queue in force (whole queue, a run kind or a workspace; an app's hold of its own work is not counted). 0 outside an incident; a value that stays above 0 for hours is a pause somebody forgot. DB-sourced: aggregate with max.\n\
          # TYPE oxy_queue_pauses_active gauge\n",
     );
     body.push_str(&format!("oxy_queue_pauses_active {}\n", wait.pauses_active));
@@ -256,6 +268,23 @@ mod tests {
     #[test]
     fn the_read_counts_only_rows_a_worker_could_claim_now() {
         assert!(QUEUE_WAIT_SQL.contains("queue_status = 'queued' AND available_at <= now()"));
+    }
+
+    /// An app's hold is neither a forgotten pause nor work that waits by
+    /// accident: the count leaves it out with the predicate the airconductor
+    /// crate names, and the age leaves out the runs it holds.
+    #[test]
+    fn an_app_hold_is_not_counted_as_a_pause_or_in_the_age() {
+        let staff = oxy_airconductor::crud::staff_pause_sql("p");
+        assert_eq!(staff, "p.scope <> 'app'");
+        assert!(
+            QUEUE_WAIT_SQL.contains("AND scope <> 'app') p"),
+            "{QUEUE_WAIT_SQL}"
+        );
+        assert!(
+            QUEUE_WAIT_SQL.contains("h.scope = 'app' AND h.target = r.app_scope"),
+            "{QUEUE_WAIT_SQL}"
+        );
     }
 
     /// `oxy_commands::drivers::lanes` writes the kinds out as literals (it sits

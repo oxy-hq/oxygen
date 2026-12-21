@@ -23,13 +23,13 @@ export const QueuePauses = () => {
   return (
     <section className='space-y-2' data-testid='admin-internal-jobs-pauses'>
       <AdminAsync query={pauses} noun='queue pauses' rows={1}>
-        {(data) => <PausesBody pauses={data.pauses} />}
+        {(data) => <PausesBody pauses={data.pauses} appHolds={data.app_holds ?? []} />}
       </AdminAsync>
     </section>
   );
 };
 
-const PausesBody = ({ pauses }: { pauses: QueuePause[] }) => {
+const PausesBody = ({ pauses, appHolds }: { pauses: QueuePause[]; appHolds: QueuePause[] }) => {
   const [pausing, setPausing] = useState(false);
   const [resuming, setResuming] = useState<QueuePause | null>(null);
   const resume = useDeletePause();
@@ -63,6 +63,22 @@ const PausesBody = ({ pauses }: { pauses: QueuePause[] }) => {
         <div className='space-y-1.5' data-testid='admin-internal-jobs-pauses-list'>
           {pauses.map((p) => (
             <PauseRow key={p.id} pause={p} onResume={() => setResuming(p)} />
+          ))}
+        </div>
+      )}
+
+      {appHolds.length > 0 && (
+        <div className='space-y-1.5' data-testid='admin-internal-jobs-app-holds'>
+          <h4 className='flex items-center gap-1.5 font-medium text-xs'>
+            App holds
+            <AdminInfo>
+              An app holding its own queued work (ctx.tasks.hold): tasks, cron fires, Run now and
+              event deliveries of one app environment wait, queued and untouched. The app or its
+              admins set and lift it; resuming here lifts it too.
+            </AdminInfo>
+          </h4>
+          {appHolds.map((p) => (
+            <PauseRow key={p.id} pause={p} tone='muted' onResume={() => setResuming(p)} />
           ))}
         </div>
       )}

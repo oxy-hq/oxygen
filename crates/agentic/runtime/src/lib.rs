@@ -36,6 +36,8 @@ pub mod agentic_state;
 pub mod airway;
 /// Queue an app function's run (domain R5, from `agentic-ports`).
 pub mod app_function_queue;
+/// An app environment's hold of its own queued work: its scope, stamped on its runs.
+pub mod app_hold;
 /// [`automation_request::StartAutomationRequest`] (domain R5, from `agentic-ports`).
 pub mod automation_request;
 /// An automation run's `source_type`, its error and its ref validator.
