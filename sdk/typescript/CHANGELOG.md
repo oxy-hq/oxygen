@@ -29,6 +29,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   AsRoleNotAllowed`) on production and staging, and a value other than `member` is `400
   AsRoleInvalid`.
 
+### Changed
+
+- **`ctx.llm.complete` caches only the `system` prompt.** On an Anthropic model the host used
+  to mark the call's `content` for the prompt cache as well, although no later call repeats
+  it, so every call paid the cache-write rate (1.25x input) on its content. Now the content
+  is billed at the plain input rate: `cacheWriteTokens` falls by the content's tokens and
+  `inputTokens` rises by the same. The `system` prompt is cached as before: the first call,
+  and the first after 5 idle minutes, writes it; the others read it (`cacheReadTokens`). A
+  `system` prompt shorter than the model's minimum cacheable length is not cached at all,
+  as before.
+
 ## [2.39.0] - 2026-12-19
 
 Everything since 2.38.0 on main: app function tasks (`ctx.tasks.enqueue`, `ctx.task`;

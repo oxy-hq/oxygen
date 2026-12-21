@@ -88,6 +88,32 @@ pub trait LlmProvider: Send + Sync {
         .await
     }
 
+    /// [`stream`](Self::stream) for a request that is the whole conversation:
+    /// `message`, one user message, with no tools, no thinking and no turn
+    /// after it. Nothing re-sends the message, so a provider that places
+    /// prompt-cache breakpoints caches only the system prompt here; a cache
+    /// entry on the message would be written (Anthropic: 1.25x input) and
+    /// never read. The default sends the request as `stream` would.
+    async fn stream_one_shot(
+        &self,
+        system: &str,
+        message: &Value,
+        response_schema: Option<&ResponseSchema>,
+        max_tokens_override: Option<u32>,
+    ) -> Result<Pin<Box<dyn Stream<Item = Result<Chunk, LlmError>> + Send>>, LlmError> {
+        let messages = std::slice::from_ref(message);
+        (self.stream(
+            system,
+            "",
+            messages,
+            &[],
+            &ThinkingConfig::Off,
+            response_schema,
+            max_tokens_override,
+        ))
+        .await
+    }
+
     /// Serialise `blocks` as a provider-native assistant message JSON value.
     ///
     /// Called by `run_with_tools` to append the assistant turn (including

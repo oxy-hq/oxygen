@@ -1252,7 +1252,8 @@ export interface LlmCompleteRequest {
   maxTokens?: number;
 }
 
-/** The tokens one `ctx.llm.complete` call used. */
+/** The tokens one `ctx.llm.complete` call used. Anthropic models cache the `system` prompt
+ * for 5 minutes (`cacheWriteTokens` on first send, `cacheReadTokens` after); `content` is never cached. */
 export interface LlmUsage {
   inputTokens: number;
   outputTokens: number;

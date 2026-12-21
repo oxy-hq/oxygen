@@ -11,7 +11,7 @@ use super::LlmClient;
 use super::images::{Aside, text_aside};
 use crate::genai::{self, ChunkStream, InferenceRequest};
 use crate::one_shot::{OneShotAnswer, OneShotRequest};
-use crate::{Chunk, LlmError, StopReason, ThinkingConfig, Usage};
+use crate::{Chunk, LlmError, StopReason, Usage};
 
 /// The first error of a stream, kept aside as it passes.
 type ErrorAside = Arc<Mutex<Option<LlmError>>>;
@@ -88,13 +88,11 @@ impl LlmClient {
         let failure: ErrorAside = ErrorAside::default();
         let answered = async {
             let started = std::time::Instant::now();
+            // One shot: nothing re-sends the message, so it is not cached.
             let opened = self
-                .gated(self.provider.stream(
+                .gated(self.provider.stream_one_shot(
                     request.system,
-                    "",
-                    &messages,
-                    &[],
-                    &ThinkingConfig::Off,
+                    &messages[0],
                     request.schema,
                     request.max_tokens,
                 ))
@@ -183,12 +181,14 @@ pub(crate) mod fakes {
     use crate::{Chunk, LlmError, LlmProvider, ResponseSchema, ThinkingConfig};
 
     /// What the provider was asked: the system prompt, the response schema
-    /// (name and body) and the token cap.
+    /// (name and body), the token cap, and whether it came in as a one-shot
+    /// call ([`LlmProvider::stream_one_shot`]) rather than a bare `stream`.
     #[derive(Clone, Default, Debug)]
     pub(crate) struct Seen {
         pub system: String,
         pub schema: Option<(String, serde_json::Value)>,
         pub max_tokens: Option<u32>,
+        pub one_shot: bool,
     }
 
     /// Answers `stream` with `script`, once, and writes down the request.
@@ -223,9 +223,24 @@ pub(crate) mod fakes {
                 system: system.to_string(),
                 schema: response_schema.map(|s| (s.name.clone(), s.schema.clone())),
                 max_tokens,
+                one_shot: false,
             };
             let script = self.script.lock().unwrap().take().expect("one call");
             Ok(Box::pin(tokio_stream::iter(script)))
+        }
+        async fn stream_one_shot(
+            &self,
+            system: &str,
+            message: &serde_json::Value,
+            response_schema: Option<&ResponseSchema>,
+            max_tokens: Option<u32>,
+        ) -> Result<ChunkStream, LlmError> {
+            let messages = std::slice::from_ref(message);
+            let off = ThinkingConfig::Off;
+            let opened = self.stream(system, "", messages, &[], &off, response_schema, max_tokens);
+            let stream = opened.await?;
+            self.seen.lock().unwrap().one_shot = true;
+            Ok(stream)
         }
         fn assistant_message(&self, _: &[crate::ContentBlock]) -> serde_json::Value {
             unreachable!()
@@ -290,6 +305,19 @@ mod tests {
         assert_eq!(seen.schema, Some(("answer".to_string(), schema.schema)));
         assert_eq!(seen.max_tokens, Some(321));
         assert_eq!(seen.system, "SYSTEM-SECRET");
+    }
+
+    /// The one-shot call reaches the provider as one, so Anthropic
+    /// leaves the message out of the prompt cache (`one_shot_body`).
+    #[tokio::test]
+    async fn one_shot_goes_to_the_provider_as_one() {
+        let provider = Scripted::new(vec![text("ok"), done(Usage::default())]);
+        let seen = provider.seen.clone();
+        LlmClient::with_provider(provider)
+            .complete_one_shot(&request(None, false))
+            .await
+            .unwrap();
+        assert!(seen.lock().unwrap().one_shot);
     }
 
     #[tokio::test]

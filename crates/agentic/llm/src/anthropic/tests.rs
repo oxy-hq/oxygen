@@ -568,3 +568,61 @@ fn a_no_tool_calls_body_keeps_the_tools_and_sets_tool_choice_none() {
         "no tools, nothing to bar"
     );
 }
+
+// ── Where the cache breakpoints land: one-shot vs conversation ───────────
+
+fn ephemeral() -> Value {
+    json!({"type": "ephemeral"})
+}
+
+/// A one-shot call (`ctx.llm.complete`) caches its system prompt, which
+/// the next call repeats, and not its message, which no call repeats: a
+/// breakpoint there writes a cache entry (1.25x input) nobody reads.
+#[test]
+fn a_one_shot_body_caches_the_system_prompt_only() {
+    let p = AnthropicProvider::new("key", "claude-sonnet-5-5");
+    let message = json!({"role": "user", "content": "segment 7: the pump was replaced"});
+    let schema = ResponseSchema {
+        name: "answer".into(),
+        schema: json!({"type": "object", "properties": {"facts": {"type": "array"}}}),
+    };
+    for schema in [None, Some(&schema)] {
+        let body = p.one_shot_body("extract the facts", &message, schema, Some(900));
+        assert_eq!(body["system"][0]["text"], "extract the facts");
+        assert_eq!(body["system"][0]["cache_control"], ephemeral());
+        assert_eq!(body["messages"], json!([message]), "sent unmarked");
+        assert!(!body["messages"].to_string().contains("cache_control"));
+        assert!(body.get("tools").is_none());
+        assert_eq!(body["max_tokens"], 900);
+        let format = body["output_config"].get("format");
+        assert_eq!(format.is_some(), schema.is_some());
+    }
+}
+
+/// The agent path is unchanged: round 1 (one user message) and round N (the
+/// history so far) both carry a breakpoint on the last message's last block,
+/// so the next round reads the conversation from cache.
+#[test]
+fn a_conversation_still_caches_its_last_message() {
+    let p = AnthropicProvider::new("key", "claude-sonnet-5-5");
+    let tools = [tool("query", false)];
+    let first = vec![json!({"role": "user", "content": "how many orders?"})];
+    let later = vec![
+        first[0].clone(),
+        json!({"role": "assistant", "content": [
+            {"type": "tool_use", "id": "t1", "name": "query", "input": {}}
+        ]}),
+        json!({"role": "user", "content": [
+            {"type": "tool_result", "tool_use_id": "t1", "content": "42"}
+        ]}),
+    ];
+    let thinking = ThinkingConfig::Adaptive;
+    for messages in [first, later] {
+        let body = p.build_request_body("sys", "", &messages, &tools, &thinking, None, None);
+        let last = body["messages"].as_array().unwrap().last().unwrap().clone();
+        let block = last["content"].as_array().unwrap().last().unwrap().clone();
+        assert_eq!(block["cache_control"], ephemeral());
+        assert_eq!(body["system"][0]["cache_control"], ephemeral());
+        assert_eq!(body["tools"][0]["cache_control"], ephemeral());
+    }
+}

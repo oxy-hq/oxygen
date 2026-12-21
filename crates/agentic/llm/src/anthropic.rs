@@ -598,6 +598,24 @@ impl AnthropicProvider {
         body
     }
 
+    /// The body [`LlmProvider::stream_one_shot`] sends: `message` alone,
+    /// no tools, thinking off. Built with no messages, so the last-message
+    /// breakpoint (which pays off only when a later round re-sends the
+    /// conversation) is never placed; the system block keeps its own.
+    pub(crate) fn one_shot_body(
+        &self,
+        system: &str,
+        message: &Value,
+        response_schema: Option<&ResponseSchema>,
+        max_tokens_override: Option<u32>,
+    ) -> Value {
+        let off = ThinkingConfig::Off;
+        let (schema, cap) = (response_schema, max_tokens_override);
+        let mut body = self.build_request_body(system, "", &[], &[], &off, schema, cap);
+        body["messages"] = json!([message]);
+        body
+    }
+
     /// Warn once that an effort level was clamped for this model.
     ///
     /// Shares `thinking_warned` with the other rewrite warnings; see that
@@ -800,6 +818,19 @@ impl LlmProvider for AnthropicProvider {
     ) -> Result<ChunkStream, LlmError> {
         let body = self.no_tool_calls_body(&r);
         self.send(body, r.thinking).await
+    }
+
+    /// [`stream`](Self::stream) without a cache breakpoint on `message`:
+    /// see [`Self::one_shot_body`].
+    async fn stream_one_shot(
+        &self,
+        system: &str,
+        message: &Value,
+        response_schema: Option<&ResponseSchema>,
+        max_tokens_override: Option<u32>,
+    ) -> Result<ChunkStream, LlmError> {
+        let body = self.one_shot_body(system, message, response_schema, max_tokens_override);
+        self.send(body, &ThinkingConfig::Off).await
     }
 
     fn assistant_message(&self, blocks: &[ContentBlock]) -> Value {
