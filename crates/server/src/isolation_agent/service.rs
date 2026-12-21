@@ -47,6 +47,18 @@ static PROXY: OnceCell<Arc<ModelProxy>> = OnceCell::const_new();
 /// Keep the proxy settings, at boot. A port that is not one, or a port with
 /// no host, refuses the boot; neither set is a process with no proxy.
 pub(crate) fn install(config: &IsolationProxyConfig) -> Result<(), String> {
+    if let Some(scheme) = &config.ignored_port_scheme {
+        tracing::warn!(
+            scheme = %scheme,
+            "OXY_ISOLATION_PROXY_PORT looks like a Kubernetes Service variable, not a port, and was ignored"
+        );
+    }
+    let _ = SETTINGS.set(settings(config)?);
+    Ok(())
+}
+
+/// The settings `config` describes, or why the boot is refused.
+fn settings(config: &IsolationProxyConfig) -> Result<Option<Settings>, String> {
     let settings = match (&config.port, &config.host) {
         (None, None) => None,
         (Some(port), Some(host)) => Some(Settings {
@@ -71,8 +83,7 @@ pub(crate) fn install(config: &IsolationProxyConfig) -> Result<(), String> {
             );
         }
     };
-    let _ = SETTINGS.set(settings);
-    Ok(())
+    Ok(settings)
 }
 
 /// `OXY_ISOLATION_PROXY_MAX_IN_FLIGHT`, or the default: a positive count no
@@ -176,7 +187,43 @@ mod tests {
             host: host.map(Into::into),
             upstream: None,
             max_in_flight: None,
+            ignored_port_scheme: None,
         }
+    }
+
+    /// The config a process reads from `OXY_ISOLATION_PROXY_PORT` and `_HOST`.
+    fn from_env(port: Option<&str>, host: Option<&str>) -> IsolationProxyConfig {
+        let (port, host) = (port.map(String::from), host.map(String::from));
+        IsolationProxyConfig::parse(&move |k: &str| match k {
+            "OXY_ISOLATION_PROXY_PORT" => port.clone(),
+            "OXY_ISOLATION_PROXY_HOST" => host.clone(),
+            _ => None,
+        })
+    }
+
+    const SERVICE_LINK: &str = "tcp://172.20.168.10:8089";
+
+    #[test]
+    fn a_service_link_port_with_no_host_is_a_process_with_no_proxy() {
+        let settings = settings(&from_env(Some(SERVICE_LINK), None));
+        assert!(matches!(settings, Ok(None)));
+    }
+
+    #[test]
+    fn a_service_link_port_with_a_host_is_still_refused() {
+        let err = settings(&from_env(Some(SERVICE_LINK), Some("10.0.0.1"))).err();
+        assert_eq!(
+            err.as_deref(),
+            Some(
+                "OXY_ISOLATION_PROXY_PORT and OXY_ISOLATION_PROXY_HOST are set together or not at all"
+            )
+        );
+    }
+
+    #[test]
+    fn a_real_port_with_a_host_is_a_proxy() {
+        let settings = settings(&from_env(Some("8089"), Some("10.0.0.1")));
+        assert!(matches!(settings, Ok(Some(Settings { port: 8089, .. }))));
     }
 
     #[test]
