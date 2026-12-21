@@ -1,30 +1,19 @@
-import { CanOrgAdmin } from "@/components/auth/Can";
+import type { ReactNode } from "react";
 import type { SettingsSection } from "@/components/settings/settingsRoute";
 import type { Organization, OrgRole } from "@/types/organization";
 import type { Workspace } from "@/types/workspace";
-import AccountNotifications from "../sections/account/Notifications";
+import DataPage from "../pages/Data";
+import IntegrationsPage from "../pages/Integrations";
+import LocationsCrewPage from "../pages/LocationsCrew";
+import PeoplePage from "../pages/People";
+import PreferencesPage from "../pages/Preferences";
 import ApiTokens from "../sections/organization/ApiAccess";
-import OrgAppAccess from "../sections/organization/AppAccess";
-import OrgCrew from "../sections/organization/Crew";
 import General from "../sections/organization/General";
-import Integration from "../sections/organization/Integration";
-import OrgLocations from "../sections/organization/Locations";
-import OrgMembers from "../sections/organization/Members";
-import OrgPositions from "../sections/organization/Positions";
-import OrgRoles from "../sections/organization/Roles";
 import Secrets from "../sections/organization/Secrets";
-import OrgTeams from "../sections/organization/Teams";
-import Appearance from "../sections/preferences/Appearance";
 import ActivityLogs from "../sections/workspace/ActivityLogs";
-import Airhouse from "../sections/workspace/Airhouse";
-import Apps from "../sections/workspace/Apps";
-import Connections from "../sections/workspace/Connections";
-import Databases from "../sections/workspace/Databases";
-import WorkspaceMembers from "../sections/workspace/Members";
-import Oltp from "../sections/workspace/Oltp";
 import OxyAccess from "../sections/workspace/OxyAccess";
 import Previews from "../sections/workspace/Previews";
-import NoAccessNotice from "./NoAccessNotice";
+import { SectionLoading } from "./SectionLoading";
 
 export type ActiveSectionProps = {
   activeSection: SettingsSection;
@@ -35,82 +24,75 @@ export type ActiveSectionProps = {
 };
 
 /**
- * Renders whichever settings section matches `activeSection`. Shared between
+ * Renders whichever settings page matches `activeSection`. Shared between
  * the mobile and desktop layouts so section selection logic lives in one place.
  *
  * **The nav is the gate.** `activeSection` is always one of the items
- * `visibleNavGroups` produced, so a section the caller may not reach can never
- * become active. Nothing here re-derives authority — a second check against a
- * *different* role is what hid Secrets from workspace admins who were only org
- * members.
+ * `visibleNavGroups` produced, so a page the caller may not reach can never
+ * become active, and a merged page draws only the parts the caller clears
+ * (`PartTabs`, `PartStack`). Nothing here re-derives authority — a second
+ * check against a *different* role is what hid Secrets from workspace admins
+ * who were only org members.
  *
  * A section's own `Can*` wrapper is defence-in-depth on top of that, not the
- * primary gate, and coverage is uneven: General, Databases, Apps, Secrets
- * and API tokens' admin tabs carry one; Integration, Teams and App access do not
- * (they hide mutations via `viewerRole`/`canManage` instead). Oxy
- * access gets its wrapper here because they have none internally. Anything
- * added below inherits the nav gate — give it a `requires` entry in `nav.ts`.
+ * primary gate. Anything added below inherits the nav gate — give it a
+ * `requires` entry in `nav.ts`.
+ *
+ * **What it draws while loading.** On a cold load the org and the workspace
+ * arrive after the address is read. A page that needs one draws a spinner until
+ * it lands, never nothing: a blank pane reads as broken.
  */
-export function ActiveSection({ activeSection, org, role, workspace, close }: ActiveSectionProps) {
-  return (
-    <>
-      {org && role && activeSection === "organization.general" && (
-        <General org={org} onClose={close} />
-      )}
-      {org && role && activeSection === "organization.members" && (
-        <OrgMembers org={org} viewerRole={role} />
-      )}
-      {org && role && activeSection === "organization.teams" && (
-        <OrgTeams org={org} viewerRole={role} />
-      )}
-      {org && role && activeSection === "organization.app_access" && (
-        <OrgAppAccess org={org} viewerRole={role} />
-      )}
-      {org && role && activeSection === "organization.roles" && (
-        <OrgRoles org={org} viewerRole={role} />
-      )}
-      {org && role && activeSection === "organization.crew" && (
-        <OrgCrew org={org} viewerRole={role} />
-      )}
-      {org && role && activeSection === "organization.locations" && (
-        <OrgLocations org={org} viewerRole={role} />
-      )}
-      {org && role && activeSection === "organization.positions" && (
-        <OrgPositions org={org} viewerRole={role} />
-      )}
-      {/* No org needed: with none loaded the page shows the viewer's own tokens only. */}
-      {activeSection === "organization.api_tokens" && (
-        <ApiTokens org={org && role ? org : null} viewerRole={org ? role : null} />
-      )}
-      {/* Local mode lists Secrets too, and has no org: the workspace is what it needs. */}
-      {workspace && activeSection === "organization.secrets" && <Secrets />}
-      {org && activeSection === "organization.integration" && <Integration org={org} />}
+type Loaded = { org: Organization; role: OrgRole; workspace: Workspace };
+type Page = {
+  /** What must have loaded before the page can draw; until then, a spinner. */
+  needs: ReadonlyArray<"org" | "workspace">;
+  draw: (ctx: Loaded, props: ActiveSectionProps) => ReactNode;
+};
 
-      {workspace && activeSection === "workspace.members" && <WorkspaceMembers />}
-      {workspace && activeSection === "workspace.databases" && <Databases />}
-      {workspace && activeSection === "workspace.airhouse" && <Airhouse />}
-      {workspace && activeSection === "workspace.oltp" && <Oltp />}
-      {workspace && activeSection === "workspace.previews" && (
-        <Previews workspace={workspace} onOpened={close} />
-      )}
-      {workspace && activeSection === "workspace.connections" && <Connections />}
-      {workspace && activeSection === "workspace.apps" && <Apps />}
-      {workspace && activeSection === "workspace.oxy_access" && (
-        <CanOrgAdmin
-          fallback={
-            <NoAccessNotice>
-              You need organization admin access to manage Oxy staff access.
-            </NoAccessNotice>
-          }
-        >
-          <OxyAccess />
-        </CanOrgAdmin>
-      )}
-      {workspace && activeSection === "workspace.activity_logs" && <ActivityLogs />}
+// `needs` lets `draw` read what it lists as loaded; anything else may still be null.
+const PAGES: Record<SettingsSection, Page> = {
+  "account.notifications": { needs: [], draw: () => <PreferencesPage /> },
+  "workspace.activity_logs": { needs: ["workspace"], draw: () => <ActivityLogs /> },
+  "organization.general": {
+    needs: ["org"],
+    draw: ({ org }, { workspace, close }) => (
+      // Oxy staff access needs the workspace: the lock is stored on it. An org with none
+      // has no apps for staff to open, so there is nothing to lock yet.
+      <General org={org} onClose={close} outsideAccess={workspace && <OxyAccess />} />
+    )
+  },
+  "organization.members": {
+    needs: ["org"],
+    draw: ({ org, role }) => <PeoplePage org={org} viewerRole={role} />
+  },
+  "organization.locations": {
+    needs: ["org"],
+    draw: ({ org, role }) => <LocationsCrewPage org={org} viewerRole={role} />
+  },
+  "workspace.airhouse": { needs: ["workspace"], draw: () => <DataPage /> },
+  "organization.integration": {
+    needs: [],
+    draw: (_, { org, role }) => <IntegrationsPage org={org && role ? org : null} />
+  },
+  // Local mode lists Secrets too, and has no org: the workspace is what it needs.
+  "organization.secrets": { needs: ["workspace"], draw: () => <Secrets /> },
+  // No org needed: with none loaded the page shows the viewer's own tokens only.
+  "organization.api_tokens": {
+    needs: [],
+    draw: (_, { org, role }) => (
+      <ApiTokens org={org && role ? org : null} viewerRole={org ? role : null} />
+    )
+  },
+  "workspace.previews": {
+    needs: ["workspace"],
+    draw: ({ workspace }, { close }) => <Previews workspace={workspace} onOpened={close} />
+  }
+};
 
-      {activeSection === "account.notifications" && <AccountNotifications />}
-
-      {activeSection === "preferences.appearance" && <Appearance />}
-    </>
-  );
+export function ActiveSection(props: ActiveSectionProps) {
+  const { activeSection, org, role, workspace } = props;
+  const page = PAGES[activeSection];
+  const loaded = page.needs.every((need) => (need === "org" ? !!org && !!role : !!workspace));
+  // Safe: `loaded` checked every value this page's `draw` reads without a null check.
+  return loaded ? page.draw({ org, role, workspace } as Loaded, props) : <SectionLoading />;
 }

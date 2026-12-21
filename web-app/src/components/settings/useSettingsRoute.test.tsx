@@ -33,9 +33,11 @@ afterEach(cleanup);
 describe("useSettingsRoute", () => {
   it("reads the section and tab from the address", () => {
     expect(at("/acme/settings/organization/members")).toBe("true|organization.members|-");
-    expect(at("/acme/settings/organization/api_tokens/policy")).toBe(
-      "true|organization.api_tokens|policy"
+    expect(at("/acme/settings/organization/api_tokens/all")).toBe(
+      "true|organization.api_tokens|all"
     );
+    // An old page's address reads as the page and tab that took it over.
+    expect(at("/acme/settings/organization/teams")).toBe("true|organization.members|teams");
   });
 
   it("reports the index as in-settings with no section", () => {
@@ -48,8 +50,8 @@ describe("useSettingsRoute", () => {
     // `-co.settings.organization.members`, resolved to nothing, and left every settings page
     // in that org blank on desktop and sectionless on a phone. Nothing reserves the slug.
     expect(at("/settings-co/settings/organization/members")).toBe("true|organization.members|-");
-    expect(at("/settings/settings/organization/crew")).toBe("true|organization.crew|-");
-    expect(at("/settingsinc/settings/workspace/oltp")).toBe("true|workspace.oltp|-");
+    expect(at("/settings/settings/organization/locations")).toBe("true|organization.locations|-");
+    expect(at("/settingsinc/settings/workspace/airhouse")).toBe("true|workspace.airhouse|-");
   });
 
   it("is not in settings on another page of such an org", () => {

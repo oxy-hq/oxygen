@@ -13,6 +13,7 @@ import {
   textMd
 } from "@/components/ui/reference/tokens";
 import { Input } from "@/components/ui/shadcn/input";
+import { Skeleton } from "@/components/ui/shadcn/skeleton";
 import { cn } from "@/libs/shadcn/utils";
 import type { SettingsSection } from "../../settingsRoute";
 import { filterNavGroups, type VisibleNavGroup } from "../nav";
@@ -29,6 +30,13 @@ export interface SettingsNavProps {
   /** Rendered at the bottom of the rail on desktop. */
   footer?: React.ReactNode;
   className?: string;
+  /**
+   * The role, org or workspace the gates read is still arriving, so more pages may join the
+   * list. The pages already known are drawn, with placeholder rows under them for the rest:
+   * replacing the whole list left a phone, whose settings index is this list, with no way in
+   * for as long as a slow workspace took (it retries every 5 s while it is being restored).
+   */
+  loading?: boolean;
 }
 
 /**
@@ -54,7 +62,8 @@ export function SettingsNav({
   query,
   onQueryChange,
   footer,
-  className
+  className,
+  loading = false
 }: SettingsNavProps) {
   const filterId = useId();
   const groupIdPrefix = useId();
@@ -150,7 +159,7 @@ export function SettingsNav({
       </div>
 
       <div ref={listRef} className='min-h-0 flex-1 overflow-y-auto px-3 pb-3'>
-        {matchCount === 0 ? (
+        {matchCount === 0 && !loading ? (
           <p className={cn("px-2.5 py-6", note)} data-testid='settings-nav-empty'>
             Nothing matches “{query}”.
           </p>
@@ -203,6 +212,13 @@ export function SettingsNav({
                 </div>
               );
             })}
+            {loading && (
+              <div className='flex flex-col gap-2 px-2.5' data-testid='settings-nav-loading'>
+                {["a", "b", "c"].map((key) => (
+                  <Skeleton key={key} className='h-5 w-3/4' />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

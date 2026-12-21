@@ -26,10 +26,12 @@ export interface SettingsShellProps {
   role: OrgRole | null;
   workspace: Workspace | null;
   close: () => void;
+  /** Draw the rail's placeholder rows: the gates it filters on have not all answered. */
+  navLoading?: boolean;
 }
 
 /**
- * The frame: a bar, the rail, and the section.
+ * The frame: the settings list and the section, inside the product's shell.
  *
  * On a wide screen both halves are on screen at once. On a phone they are separate pages —
  * the rail fills it until a section is chosen, and the bar grows a way back. That split is
@@ -50,7 +52,8 @@ export function SettingsShell({
   org,
   role,
   workspace,
-  close
+  close,
+  navLoading = false
 }: SettingsShellProps) {
   const inSectionOnPhone = !isDesktop && shownSection !== null;
   const showNav = isDesktop || shownSection === null;
@@ -68,7 +71,9 @@ export function SettingsShell({
         // section instead of showing the list. Same trap as the `../` that built
         // `/settings/organization/settings/…`.
         backHref={inSectionOnPhone ? listHref : undefined}
-        onClose={close}
+        // The phone's settings list is titled by the top bar too; only inside a section
+        // does a phone need the bar, for the way back.
+        visuallyHidden={!inSectionOnPhone}
       />
 
       <div className='flex min-h-0 min-w-0 flex-1'>
@@ -80,9 +85,12 @@ export function SettingsShell({
             query={query}
             onQueryChange={onQueryChange}
             footer={<VersionBadge />}
+            loading={navLoading}
+            // On the page's own ground, not the rail's white: the shell's icon rail is the
+            // chrome, and this list is part of the page beside it, as the home's grid is.
             className={cn(
               "min-w-0",
-              isDesktop ? "w-64 shrink-0 border-border border-r bg-sidebar" : "flex-1"
+              isDesktop ? "w-60 shrink-0 border-border-subtle border-r pt-4" : "flex-1 pt-2"
             )}
           />
         )}

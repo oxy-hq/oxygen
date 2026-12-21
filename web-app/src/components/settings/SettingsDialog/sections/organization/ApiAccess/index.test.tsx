@@ -356,7 +356,6 @@ describe("who can see it", () => {
     // One tab is not a tab bar: no admin tab to click, even from a link that named one.
     expect(screen.queryByTestId("api-access-tab-service-accounts")).not.toBeInTheDocument();
     expect(screen.queryByTestId("api-access-tab-tokens")).not.toBeInTheDocument();
-    expect(screen.queryByTestId("api-access-tab-policy")).not.toBeInTheDocument();
     expect(screen.queryByTestId("api-tokens-tab-apps")).not.toBeInTheDocument();
     expect(reads.accounts).toBe(0);
   });
@@ -367,8 +366,7 @@ describe("who can see it", () => {
       "api-tokens-tab-personal",
       "api-access-tab-service-accounts",
       "api-tokens-tab-apps",
-      "api-access-tab-tokens",
-      "api-access-tab-policy"
+      "api-access-tab-tokens"
     ]) {
       expect(screen.getByTestId(id)).toBeInTheDocument();
     }
@@ -394,9 +392,9 @@ describe("which tab", () => {
   });
 
   it("opens the tab a link named", () => {
-    route.tab = "policy";
+    route.tab = "apps";
     show();
-    expect(screen.getByTestId("api-access-tab-policy")).toHaveAttribute("data-state", "active");
+    expect(screen.getByTestId("api-tokens-tab-apps")).toHaveAttribute("data-state", "active");
   });
 
   it("falls back to the first tab the viewer has when a link names one they don't", () => {
@@ -418,6 +416,8 @@ describe("which token do I need", () => {
 
   it("takes an admin to the tab that makes each kind", async () => {
     const user = show();
+    // Folded at first, so the tokens themselves come first.
+    expect(screen.getByTestId("api-tokens-guide")).not.toHaveAttribute("open");
     await user.click(row("service-account").getByRole("button"));
     expect(route.tab).toBe("service_accounts");
     await user.click(row("personal").getByRole("button"));
@@ -1108,10 +1108,10 @@ describe("the token inventory", () => {
 });
 
 describe("the token policy", () => {
+  // Drawn under the list of every token (the "all" tab): Policy is no tab of its own.
   const openPolicy = async () => {
-    const user = show();
-    await user.click(screen.getByTestId("api-access-tab-policy"));
-    return user;
+    route.tab = "all";
+    return show();
   };
 
   it("says a violating token is blocked for this org, not revoked, and that legacy API keys are exempt", async () => {

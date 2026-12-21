@@ -51,6 +51,10 @@ describe("LegacySettingsParamRedirect", () => {
     cleanup();
     land("/acme/home?settings=workspace.secrets");
     expect(at()).toBe("/acme/settings/organization/secrets");
+    cleanup();
+    // The kiosk page's link, from before Crew became a tab of Locations & crew.
+    land("/acme/home?settings=organization.crew");
+    expect(at()).toBe("/acme/settings/organization/locations/crew");
   });
 
   it("keeps the other parameters, which the Slack return rides on", () => {

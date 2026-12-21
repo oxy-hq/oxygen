@@ -16,9 +16,9 @@ import {
 describe("targetFromId", () => {
   it("accepts every section the nav has", () => {
     expect(targetFromId("organization.general")).toEqual({ section: "organization.general" });
-    expect(targetFromId("organization.crew")).toEqual({ section: "organization.crew" });
-    expect(targetFromId("workspace.databases")).toEqual({ section: "workspace.databases" });
-    expect(targetFromId("preferences.appearance")).toEqual({ section: "preferences.appearance" });
+    expect(targetFromId("organization.locations")).toEqual({ section: "organization.locations" });
+    expect(targetFromId("workspace.airhouse")).toEqual({ section: "workspace.airhouse" });
+    expect(targetFromId("account.notifications")).toEqual({ section: "account.notifications" });
   });
 
   it("opens a tab named as a third segment", () => {
@@ -30,6 +30,36 @@ describe("targetFromId", () => {
       section: "organization.secrets",
       tab: "app"
     });
+    // A merged page's parts are its tabs, whether drawn as tabs or as blocks.
+    expect(targetFromId("organization.members.teams")).toEqual({
+      section: "organization.members",
+      tab: "teams"
+    });
+    expect(targetFromId("workspace.airhouse.app_database")).toEqual({
+      section: "workspace.airhouse",
+      tab: "app_database"
+    });
+  });
+
+  it("sends every page the merge took in to the part that holds it now", () => {
+    const cases: [string, string, string | undefined][] = [
+      ["preferences.appearance", "account.notifications", "appearance"],
+      ["workspace.oxy_access", "organization.general", undefined],
+      ["workspace.members", "organization.members", "data_access"],
+      ["organization.teams", "organization.members", "teams"],
+      ["organization.app_access", "organization.members", "app_access"],
+      ["organization.roles", "organization.members", "roles"],
+      ["organization.crew", "organization.locations", "crew"],
+      ["organization.positions", "organization.locations", "positions"],
+      ["workspace.oltp", "workspace.airhouse", "app_database"],
+      ["workspace.databases", "workspace.airhouse", "external"],
+      ["workspace.apps", "organization.integration", "data_sources"],
+      ["workspace.connections", "organization.integration", "connected_apis"],
+      ["organization.api_tokens.policy", "organization.api_tokens", "all"]
+    ];
+    for (const [old, section, tab] of cases) {
+      expect(targetFromId(old), old).toEqual(tab ? { section, tab } : { section });
+    }
   });
 
   it("sends the old token and secret ids to where they live now", () => {
@@ -65,6 +95,7 @@ describe("targetFromId", () => {
     expect(targetFromId("organization.billing")).toBeNull();
     expect(targetFromId("organization.api_tokens.billing")).toBeNull();
     expect(targetFromId("organization.crew.workers")).toBeNull();
+    expect(targetFromId("organization.locations.workers")).toBeNull();
     expect(targetFromId("account.tokens.personal")).toBeNull();
     expect(targetFromId("")).toBeNull();
     expect(targetFromId(null)).toBeNull();
@@ -93,6 +124,10 @@ describe("targetFromPath", () => {
       section: "organization.api_tokens",
       tab: "personal"
     });
+    expect(targetFromPath("organization/crew")).toEqual({
+      section: "organization.locations",
+      tab: "crew"
+    });
   });
 
   it("refuses a path naming no section", () => {
@@ -106,9 +141,9 @@ describe("building an address", () => {
     for (const id of [
       "organization.general",
       "organization.api_tokens",
-      "workspace.oltp",
+      "workspace.airhouse",
       "account.notifications",
-      "preferences.appearance"
+      "organization.locations"
     ] as const) {
       const path = settingsPathFor(id).replace(/^settings\//, "");
       expect(targetFromPath(path), id).toEqual({ section: id });
@@ -116,8 +151,8 @@ describe("building an address", () => {
   });
 
   it("round-trips a tab too", () => {
-    const path = settingsPathFor("organization.api_tokens", "policy").replace(/^settings\//, "");
-    expect(targetFromPath(path)).toEqual({ section: "organization.api_tokens", tab: "policy" });
+    const path = settingsPathFor("organization.members", "teams").replace(/^settings\//, "");
+    expect(targetFromPath(path)).toEqual({ section: "organization.members", tab: "teams" });
   });
 
   it("puts the org in front, and nothing in local mode, which has no org segment", () => {
@@ -127,7 +162,7 @@ describe("building an address", () => {
     expect(settingsHref("acme", "organization.api_tokens", "all")).toBe(
       "/acme/settings/organization/api_tokens/all"
     );
-    expect(settingsHref(undefined, "workspace.oltp")).toBe("/settings/workspace/oltp");
+    expect(settingsHref(undefined, "workspace.airhouse")).toBe("/settings/workspace/airhouse");
     expect(settingsRootHref("acme")).toBe("/acme/settings");
     expect(settingsRootHref(undefined)).toBe("/settings");
   });

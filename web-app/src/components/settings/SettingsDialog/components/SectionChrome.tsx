@@ -75,7 +75,7 @@ export function SectionChrome({
               ref={headingRef}
               tabIndex={-1}
               className={cn(
-                "min-w-0 break-words font-medium text-foreground text-lg tracking-tight outline-none",
+                "min-w-0 break-words font-semibold text-foreground text-xl tracking-tight outline-none",
                 titleVisuallyHidden && "sr-only"
               )}
             >

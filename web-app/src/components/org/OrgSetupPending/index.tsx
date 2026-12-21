@@ -43,7 +43,7 @@ export default function OrgSetupPending({ org }: Props) {
   const { data: orgs } = useOrgs();
   const openSettings = useOpenSettings();
 
-  // `/<org>?settings=organization.crew` goes straight to that page.
+  // `/<org>?settings=organization.locations.crew` goes straight to that page.
 
   // Clear a body pointer lock leaked by a dialog on the page we came from, and
   // retire the last visit's workspace: `useCurrentWorkspace` is only ever

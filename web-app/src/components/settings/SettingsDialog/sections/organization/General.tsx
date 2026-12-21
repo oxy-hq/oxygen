@@ -1,5 +1,5 @@
 import { isAxiosError } from "axios";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { CanOrgAdmin, CanOrgOwner } from "@/components/auth/Can";
@@ -19,9 +19,14 @@ import PartnerPublishConsent from "./PartnerPublishConsent";
 interface GeneralSectionProps {
   org: Organization;
   onClose: () => void;
+  /**
+   * Who from outside may act in the org, drawn beside partner publishing, which answers the
+   * same question: Oxy staff access, which was a page of its own.
+   */
+  outsideAccess?: ReactNode;
 }
 
-export default function GeneralSection({ org, onClose }: GeneralSectionProps) {
+export default function GeneralSection({ org, onClose, outsideAccess }: GeneralSectionProps) {
   const navigate = useNavigate();
   const [name, setName] = useState(org.name);
   const [slug, setSlug] = useState(org.slug);
@@ -112,6 +117,8 @@ export default function GeneralSection({ org, onClose }: GeneralSectionProps) {
         </div>
 
         <PartnerPublishConsent orgId={org.id} />
+
+        {outsideAccess}
 
         <CanOrgOwner>
           <div className='space-y-4 rounded-lg border border-destructive/50 bg-card p-4'>

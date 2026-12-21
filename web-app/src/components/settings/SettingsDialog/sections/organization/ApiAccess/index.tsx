@@ -68,18 +68,24 @@ const TABS: readonly TabDef[] = [
     render: ({ org }) => org && <OxygenAccessList org={org} />
   },
   {
+    // The org's token rules sit under the list they govern: one tab for "what reaches this
+    // organization, and what may", where they were two.
     id: "all",
     label: "All tokens",
     orgAdminOnly: true,
     testId: "api-access-tab-tokens",
-    render: ({ org, openAccount }) => org && <Inventory org={org} onOpenAccount={openAccount} />
-  },
-  {
-    id: "policy",
-    label: "Policy",
-    orgAdminOnly: true,
-    testId: "api-access-tab-policy",
-    render: ({ org }) => org && <Policy org={org} />
+    render: ({ org, openAccount }) =>
+      org && (
+        <div className='flex flex-col gap-8'>
+          <Inventory org={org} onOpenAccount={openAccount} />
+          <section className='flex flex-col gap-3' aria-labelledby='api-tokens-policy-title'>
+            <h4 id='api-tokens-policy-title' className='font-medium text-md'>
+              Policy
+            </h4>
+            <Policy org={org} />
+          </section>
+        </div>
+      )
   }
 ];
 
@@ -94,8 +100,8 @@ const TABS: readonly TabDef[] = [
  *   workflows trusted to act as them. Org admins.
  * - **Apps**: custom apps that ask to act in Oxygen itself (`ctx.oxygen`), and the approval
  *   that lets them, with no token stored. Org admins.
- * - **All tokens**: every credential reaching the org, whoever holds it. Org admins.
- * - **Policy**: the org's rules for those tokens. Org admins.
+ * - **All tokens**: every credential reaching the org, whoever holds it, and under it the org's
+ *   rules for those tokens (Policy, once a tab of its own). Org admins.
  *
  * The nav item is ungated, because a personal token is always its owner's to manage, and it needs
  * no org: with none loaded it sits under Account and shows the personal tab alone. The admin tabs

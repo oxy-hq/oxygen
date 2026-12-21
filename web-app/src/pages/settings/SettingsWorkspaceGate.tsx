@@ -26,7 +26,7 @@ export default function SettingsWorkspaceGate() {
   const landing = useLandingWorkspace(workspaces, org?.id);
   const workspaceId = landing.target?.id;
 
-  const { data } = useWorkspace(workspaceId ?? "");
+  const { data, isError: workspaceFailed } = useWorkspace(workspaceId ?? "");
   const setWorkspace = useCurrentWorkspace((s) => s.setWorkspace);
   const stored = useCurrentWorkspace((s) => s.workspace);
 
@@ -63,5 +63,8 @@ export default function SettingsWorkspaceGate() {
     !workspacesPending &&
     !landing.isPending &&
     (!workspaceId || stored?.id === workspaceId);
-  return <SettingsPage contextReady={contextReady} />;
+  // The rail's placeholders follow the same wait, except that a workspace which failed
+  // is not coming: its pages are left out rather than promised forever.
+  const navPending = !contextReady && !workspaceFailed;
+  return <SettingsPage contextReady={contextReady} navPending={navPending} />;
 }

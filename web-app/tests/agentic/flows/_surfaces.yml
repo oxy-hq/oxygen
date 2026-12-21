@@ -229,6 +229,8 @@
   paths:
     - "src/components/roleMap/"
     - "src/components/settings/SettingsDialog/sections/organization/Roles/"
+    - "src/components/settings/SettingsDialog/pages/"
+    - "src/components/settings/SettingsDialog/components/PartTabs.tsx"
     - "src/pages/admin/AdminOrgs/AdminOrgDetail/components/OrgRoles/"
     - "src/hooks/api/appAccess/useOrgRoleMap.ts"
   flows:

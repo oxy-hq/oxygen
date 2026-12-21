@@ -32,32 +32,32 @@ export function SectionPane({
   close
 }: SectionPaneProps) {
   return (
-    <main
-      ref={scrollRef}
-      aria-label={title}
-      className='min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 sm:px-8 sm:py-6'
-    >
-      <SectionChrome
-        title={title}
-        description={description}
-        headingRef={headingRef}
-        titleVisuallyHidden={titleVisuallyHidden}
-      >
-        {/* Keyed so a section change remounts rather than reconciling one section's form
-            state onto the next. */}
-        <div
-          key={section}
-          className='transition-[opacity,translate] duration-(--duration-slow) starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0'
+    <main ref={scrollRef} aria-label={title} className='min-h-0 min-w-0 flex-1 overflow-y-auto'>
+      {/* The home's column: centred, with its margins, so a page here starts where the
+          home's greeting does. Narrower than the home's grid, since settings are forms. */}
+      <div className='mx-auto w-full max-w-4xl px-4 pt-6 pb-12 md:px-10 md:pt-10 md:pb-16'>
+        <SectionChrome
+          title={title}
+          description={description}
+          headingRef={headingRef}
+          titleVisuallyHidden={titleVisuallyHidden}
         >
-          <ActiveSection
-            activeSection={section}
-            org={org}
-            role={role}
-            workspace={workspace}
-            close={close}
-          />
-        </div>
-      </SectionChrome>
+          {/* Keyed so a section change remounts rather than reconciling one section's form
+            state onto the next. */}
+          <div
+            key={section}
+            className='transition-[opacity,translate] duration-(--duration-slow) starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0'
+          >
+            <ActiveSection
+              activeSection={section}
+              org={org}
+              role={role}
+              workspace={workspace}
+              close={close}
+            />
+          </div>
+        </SectionChrome>
+      </div>
     </main>
   );
 }

@@ -35,9 +35,18 @@ export interface SettingsPageProps {
    * viewer may not open it — and redirecting then threw away the address they just followed.
    */
   contextReady?: boolean;
+  /**
+   * More pages may still join the nav: the org, role or workspace has not answered and has
+   * not failed. Unlike `contextReady`, a workspace that errors stops this, so the rail does
+   * not draw placeholders for pages that are never coming.
+   */
+  navPending?: boolean;
 }
 
-export default function SettingsPage({ contextReady = true }: SettingsPageProps) {
+export default function SettingsPage({
+  contextReady = true,
+  navPending = false
+}: SettingsPageProps) {
   const { section, close, orgSlug } = useSettingsRoute();
   const { org } = useCurrentOrg();
   const role = useCurrentOrg((s) => s.role);
@@ -91,6 +100,7 @@ export default function SettingsPage({ contextReady = true }: SettingsPageProps)
       role={role}
       workspace={workspace}
       close={close}
+      navLoading={navPending}
     />
   );
 }

@@ -4,9 +4,12 @@ import {
   filterNavGroups,
   flattenNavGroups,
   gateSatisfied,
+  linkableTabs,
   type NavVisibilityContext,
+  navItemFor,
   RENAMED_SECTIONS,
-  visibleNavGroups
+  visibleNavGroups,
+  visibleParts
 } from "./nav";
 
 /**
@@ -29,52 +32,64 @@ const sectionsFor = (ctx: Partial<NavVisibilityContext>): string[] =>
 const groupsFor = (ctx: Partial<NavVisibilityContext>): string[] =>
   visibleNavGroups({ ...CLOUD_BASE, ...ctx }).map((g) => g.label);
 
+/** The parts of one merged page the viewer would be shown. */
+const partsFor = (section: string, ctx: Partial<NavVisibilityContext>): string[] => {
+  const item = navItemFor(section);
+  if (!item) throw new Error(`no such section: ${section}`);
+  return visibleParts(item, { ...CLOUD_BASE, ...ctx }).map((p) => p.id);
+};
+
+const ADMIN = { isOrgAdmin: true, isWorkspaceAdmin: true };
+
 describe("visibleNavGroups", () => {
   describe("a plain org member", () => {
     // The reported bug: a member was shown General (blank), Airhouse and API
     // Keys (denial states), because only 5 of 15 items carried a gate.
-    it("sees only the sections they can actually use", () => {
+    it("sees only the pages they can actually use", () => {
       expect(sectionsFor({})).toEqual([
         // Theirs, whatever their role — which is why this group is first.
         "account.notifications",
-        "preferences.appearance",
         "workspace.activity_logs",
+        // The roster, which any member reads.
         "organization.members",
-        "workspace.members",
         // Their own read-only `Reader` credential — see the note in nav.ts.
         "workspace.airhouse",
-        "workspace.oltp",
         // Their own personal access tokens; the admin tabs are gated inside.
         "organization.api_tokens"
       ]);
     });
 
-    it("is not shown a section that renders a denial state", () => {
+    it("sees only the parts of a merged page that their old pages showed them", () => {
+      // People: Members and Role overrides were open to a member; Teams, App access and
+      // Roles were not.
+      expect(partsFor("organization.members", {})).toEqual(["members", "data_access"]);
+      // Data: Airhouse and App database were open to a member; Warehouse connections was not.
+      expect(partsFor("workspace.airhouse", {})).toEqual(["warehouse", "app_database"]);
+      // Integrations: every part needs an admin.
+      expect(partsFor("organization.integration", {})).toEqual([]);
+    });
+
+    it("is not shown a page that renders a denial state", () => {
       const sections = sectionsFor({});
       for (const denied of [
         "organization.general",
-        "organization.crew",
         "organization.locations",
-        "organization.positions",
         "organization.secrets",
-        "organization.integration",
-        "workspace.databases",
-        "workspace.apps",
-        "workspace.oxy_access"
+        "organization.integration"
       ]) {
         expect(sections).not.toContain(denied);
       }
     });
 
-    it("lands on a section every role can open, before anything has loaded", () => {
-      // The dialog opens on the first visible item. It used to default to
-      // Organization → General, which a member cannot see at all, so a member was
-      // opened onto a gated page and bounced to whatever happened to follow it.
+    it("lands on a page every role can open, before anything has loaded", () => {
+      // Settings opens on the first visible item. It used to default to Organization →
+      // General, which a member cannot see at all, so a member was opened onto a gated page
+      // and bounced to whatever happened to follow it.
       for (const ctx of [
         {},
         { hasOrg: false, hasWorkspace: false },
         { hasWorkspace: false },
-        { isOrgAdmin: true, isWorkspaceAdmin: true },
+        ADMIN,
         { isStaff: true }
       ]) {
         expect(sectionsFor(ctx)[0], JSON.stringify(ctx)).toBe("account.notifications");
@@ -82,14 +97,19 @@ describe("visibleNavGroups", () => {
     });
 
     it("keeps what is theirs before a workspace loads", () => {
-      expect(groupsFor({ hasWorkspace: false })).toEqual(["You", "People", "Developer"]);
+      expect(groupsFor({ hasWorkspace: false })).toEqual([
+        "You",
+        "Organization",
+        "Data & integrations"
+      ]);
       expect(sectionsFor({ hasWorkspace: false })).toEqual([
         "account.notifications",
-        "preferences.appearance",
         "organization.members",
         // Personal tokens need no workspace: an org still being set up can mint one.
         "organization.api_tokens"
       ]);
+      // Data access is the workspace's, so People shows the roster alone until it lands.
+      expect(partsFor("organization.members", { hasWorkspace: false })).toEqual(["members"]);
     });
 
     it("offers their own tokens to anyone signed in, with no org or workspace loaded", () => {
@@ -97,15 +117,11 @@ describe("visibleNavGroups", () => {
       // reachable from the "you're not in an organization yet" state too.
       expect(sectionsFor({ hasOrg: false, hasWorkspace: false })).toEqual([
         "account.notifications",
-        "preferences.appearance",
         "organization.api_tokens"
       ]);
     });
 
     it("lists API tokens once, in a group that does not need an org", () => {
-      // It used to be spliced from Organization into Account whenever no org was loaded,
-      // because its home group was dropped with the org. Filed under Developer it simply
-      // never moves — the same group, the same position, org or no org.
       for (const ctx of [{}, { hasOrg: false, hasWorkspace: false }]) {
         const holders = visibleNavGroups({ ...CLOUD_BASE, ...ctx }).filter((g) =>
           g.items.some((i) => i.value === "organization.api_tokens")
@@ -113,19 +129,15 @@ describe("visibleNavGroups", () => {
         expect(
           holders.map((g) => g.label),
           JSON.stringify(ctx)
-        ).toEqual(["Developer"]);
+        ).toEqual(["Data & integrations"]);
       }
     });
 
     it("keeps Secrets out of an org with no workspace yet, whose routes it could not call", () => {
-      expect(
-        sectionsFor({ isOrgAdmin: true, isWorkspaceAdmin: true, hasWorkspace: false })
-      ).not.toContain("organization.secrets");
+      expect(sectionsFor({ ...ADMIN, hasWorkspace: false })).not.toContain("organization.secrets");
     });
 
     it("never renders an empty group heading", () => {
-      // Every group still has at least one member-visible item today; the
-      // guarantee is that a group with zero visible items is dropped entirely.
       for (const group of visibleNavGroups(CLOUD_BASE)) {
         expect(group.items.length).toBeGreaterThan(0);
       }
@@ -135,71 +147,65 @@ describe("visibleNavGroups", () => {
   describe("the two authority axes", () => {
     // The load-bearing case. The backend resolves workspace access as
     // `max(org_derived_role, workspace_member_override)`, so this population
-    // really exists — gating workspace-axis items on org role would hide sections
+    // really exists — gating workspace-axis parts on org role would hide what
     // the server authorizes.
-    it("grants workspace-axis sections to an org member holding workspace admin", () => {
-      const sections = sectionsFor({ isWorkspaceAdmin: true });
-      expect(sections).toContain("workspace.databases");
+    it("grants workspace-axis pages and parts to an org member holding workspace admin", () => {
+      const ctx = { isWorkspaceAdmin: true };
+      const sections = sectionsFor(ctx);
       expect(sections).toContain("organization.secrets");
-      expect(sections).toContain("workspace.apps");
       expect(sections).toContain("workspace.airhouse");
+      expect(sections).toContain("organization.integration");
+      expect(partsFor("workspace.airhouse", ctx)).toContain("external");
+      // Data sources and connected APIs are the workspace's; GitHub and Slack are the org's.
+      expect(partsFor("organization.integration", ctx)).toEqual(["data_sources", "connected_apis"]);
     });
 
-    it("withholds org-axis sections from that same user", () => {
-      const sections = sectionsFor({ isWorkspaceAdmin: true });
-      expect(sections).not.toContain("organization.general");
-      // Oxy staff access is the tenant's kill switch, so it stays on the org axis
-      // however its section id is spelled.
-      expect(sections).not.toContain("workspace.oxy_access");
+    it("withholds org-axis pages and parts from that same user", () => {
+      const ctx = { isWorkspaceAdmin: true };
+      // General carries Oxy staff access, the tenant's kill switch: org axis only.
+      expect(sectionsFor(ctx)).not.toContain("organization.general");
+      expect(sectionsFor(ctx)).not.toContain("organization.locations");
+      expect(partsFor("organization.members", ctx)).toEqual(["members", "data_access"]);
     });
 
-    it("gives an ordinary admin every section", () => {
+    it("gives an ordinary admin every page, in three groups", () => {
       // The shape nearly every real admin has: org admin derives workspace
       // admin server-side, so both flags arrive true together.
-      const sections = sectionsFor({ isOrgAdmin: true, isWorkspaceAdmin: true });
-      expect(sections).toEqual([
+      expect(sectionsFor(ADMIN)).toEqual([
         "account.notifications",
-        "preferences.appearance",
         "workspace.activity_logs",
         "organization.general",
-        "workspace.oxy_access",
         "organization.members",
-        "workspace.members",
-        "organization.teams",
-        "organization.app_access",
-        "organization.roles",
-        "organization.crew",
         "organization.locations",
-        "organization.positions",
         "workspace.airhouse",
-        "workspace.oltp",
-        "workspace.databases",
-        "organization.api_tokens",
-        "organization.secrets",
         "organization.integration",
-        "workspace.connections",
-        "workspace.apps"
+        "organization.secrets",
+        "organization.api_tokens"
       ]);
-      expect(groupsFor({ isOrgAdmin: true, isWorkspaceAdmin: true })).toEqual([
-        "You",
-        "Organization",
-        "People",
-        "Frontline",
-        "Data",
-        "Developer"
-      ]);
+      expect(groupsFor(ADMIN)).toEqual(["You", "Organization", "Data & integrations"]);
     });
 
-    it("grants org-axis sections to an org admin", () => {
-      const sections = sectionsFor({ isOrgAdmin: true });
+    it("gives an ordinary admin every part of every merged page", () => {
+      for (const item of CLOUD_NAV.flatMap((g) => g.items)) {
+        if (!item.parts) continue;
+        expect(partsFor(item.value, ADMIN), item.value).toEqual(item.parts.map((p) => p.id));
+      }
+    });
+
+    it("grants org-axis pages and parts to an org admin", () => {
+      const ctx = { isOrgAdmin: true };
+      const sections = sectionsFor(ctx);
       expect(sections).toContain("organization.general");
-      expect(sections).toContain("organization.teams");
-      expect(sections).toContain("organization.roles");
-      expect(sections).toContain("organization.crew");
       expect(sections).toContain("organization.locations");
-      expect(sections).toContain("organization.positions");
       expect(sections).toContain("organization.integration");
-      expect(sections).toContain("workspace.oxy_access");
+      expect(partsFor("organization.members", ctx)).toEqual([
+        "members",
+        "teams",
+        "app_access",
+        "data_access"
+      ]);
+      expect(partsFor("organization.locations", ctx)).toEqual(["locations", "positions", "crew"]);
+      expect(partsFor("organization.integration", ctx)).toEqual(["github_slack"]);
     });
 
     it("does not let org admin alone imply workspace admin", () => {
@@ -207,6 +213,7 @@ describe("visibleNavGroups", () => {
       // both flags arrive true together; the gate must still read the axis it
       // was given rather than inferring one from the other.
       expect(sectionsFor({ isOrgAdmin: true })).not.toContain("organization.secrets");
+      expect(partsFor("workspace.airhouse", { isOrgAdmin: true })).not.toContain("external");
     });
   });
 
@@ -216,28 +223,29 @@ describe("visibleNavGroups", () => {
       expect(gateSatisfied("workspaceAdmin", CLOUD_BASE)).toBe(false);
       expect(gateSatisfied(undefined, CLOUD_BASE)).toBe(true);
     });
+
+    it("hides a merged page when the viewer clears none of its parts", () => {
+      // Integrations has no gate of its own; its parts carry them all.
+      expect(sectionsFor({})).not.toContain("organization.integration");
+      expect(sectionsFor({ isOrgAdmin: true, hasWorkspace: false })).toContain(
+        "organization.integration"
+      );
+    });
   });
 
   describe("the staff axis", () => {
     // Previews are an Oxy-staff tool, never the customer's: no role inside the
     // tenant — not even owning the org — reaches them.
     it("hides Previews from every tenant role", () => {
-      for (const ctx of [
-        {},
-        { isWorkspaceAdmin: true },
-        { isOrgAdmin: true, isWorkspaceAdmin: true }
-      ]) {
+      for (const ctx of [{}, { isWorkspaceAdmin: true }, ADMIN]) {
         expect(sectionsFor(ctx)).not.toContain("workspace.previews");
       }
-      expect(
-        gateSatisfied("staff", { ...CLOUD_BASE, isOrgAdmin: true, isWorkspaceAdmin: true })
-      ).toBe(false);
+      expect(gateSatisfied("staff", { ...CLOUD_BASE, ...ADMIN })).toBe(false);
     });
 
     it("shows Previews to Oxy staff in a group of its own, whatever their tenant role", () => {
       expect(sectionsFor({ isStaff: true })).toContain("workspace.previews");
       expect(sectionsFor({ isStaff: true, isOrgAdmin: true })).toContain("workspace.previews");
-      // Named as staff's rather than mixed in among the customer's pages.
       expect(groupsFor({ isStaff: true })).toContain("Oxy staff");
       expect(groupsFor({})).not.toContain("Oxy staff");
     });
@@ -261,35 +269,32 @@ describe("visibleNavGroups", () => {
       const sections = sectionsFor({ isOrgAdmin: true, hasWorkspace: false });
       expect(sections).not.toContain("workspace.airhouse");
       expect(sections).not.toContain("workspace.activity_logs");
-      expect(groupsFor({ isOrgAdmin: true, hasWorkspace: false })).not.toContain("Data");
     });
   });
 });
 
 describe("the taxonomy itself", () => {
-  const cloudItems = flattenNavGroups(
-    visibleNavGroups({ ...CLOUD_BASE, isOrgAdmin: true, isWorkspaceAdmin: true, isStaff: true })
-  );
+  const cloudItems = flattenNavGroups(visibleNavGroups({ ...CLOUD_BASE, ...ADMIN, isStaff: true }));
+
+  it("is nine pages for the customer, and Previews for staff", () => {
+    // It was 21 pages in 7 groups. A page added here should be one a reader cannot find
+    // inside an existing page — add a part before adding a page.
+    expect(cloudItems).toHaveLength(10);
+  });
 
   it("names no group after the workspace", () => {
     // An org has exactly one workspace and no screen names it, so a group heading could
-    // not tell a reader which of two groups held a thing. Twelve items sat under
-    // "Organization" and ten under "Workspace", split by which table the server keys the
-    // route by — and Secrets and Oxy access were each filed on the wrong side of it.
+    // not tell a reader which of two groups held a thing.
     const groups = CLOUD_NAV.map((g) => g.label);
     expect(groups).not.toContain("Workspace");
   });
 
   it("gives every item a label of its own", () => {
-    // Two items were both called "Members", for the same people, told apart only by a
-    // small-caps group heading above them.
     const labels = cloudItems.map((i) => i.label);
     expect(new Set(labels).size, labels.join(", ")).toBe(labels.length);
   });
 
   it("gives every item a description, because the shell renders one for every section", () => {
-    // The shell draws the header from these. A missing one is a section that opens with a
-    // bare title — which is how General and Integration shipped with no heading.
     for (const group of CLOUD_NAV) {
       for (const item of group.items) {
         expect(item.description, `${group.label} → ${item.label}`).toBeTruthy();
@@ -307,9 +312,6 @@ describe("the taxonomy itself", () => {
   });
 
   it("writes every label in sentence case", () => {
-    // "Activity Logs" and "OLTP Database" used to sit beside "App access" and "API tokens".
-    // Proper nouns and acronyms are the exceptions, so only words after the first are
-    // checked, and a word that is all-caps or a known name is allowed.
     const PROPER = new Set(["Oxygen", "Airhouse", "GitHub", "Slack", "Oxy", "Nexus"]);
     for (const item of cloudItems) {
       for (const word of item.label.split(" ").slice(1)) {
@@ -318,14 +320,26 @@ describe("the taxonomy itself", () => {
       }
     }
   });
+
+  it("labels every tab, since a tab bar cannot draw an unnamed one", () => {
+    for (const item of CLOUD_NAV.flatMap((g) => g.items)) {
+      if (item.layout !== "tabs") continue;
+      for (const part of item.parts ?? [])
+        expect(part.label, `${item.value}.${part.id}`).toBeTruthy();
+    }
+  });
+
+  it("makes every part linkable", () => {
+    for (const item of CLOUD_NAV.flatMap((g) => g.items)) {
+      for (const part of item.parts ?? []) {
+        expect(linkableTabs(item), `${item.value}.${part.id}`).toContain(part.id);
+      }
+    }
+  });
 });
 
 describe("filterNavGroups", () => {
-  const groups = visibleNavGroups({
-    ...CLOUD_BASE,
-    isOrgAdmin: true,
-    isWorkspaceAdmin: true
-  });
+  const groups = visibleNavGroups({ ...CLOUD_BASE, ...ADMIN });
   const found = (q: string): string[] =>
     flattenNavGroups(filterNavGroups(groups, q)).map((i) => i.value);
 
@@ -335,22 +349,21 @@ describe("filterNavGroups", () => {
   });
 
   it("finds a page by a word that is nowhere on its label", () => {
-    // The point of the filter: these are the words people actually search for, and none
-    // of them is visible until you have already found the page.
     expect(found("quiet hours")).toEqual(["account.notifications"]);
     expect(found("rotate")).toEqual(["organization.api_tokens"]);
-    expect(found("dark mode")).toEqual(["preferences.appearance"]);
-    expect(found("snowflake")).toEqual(["workspace.databases"]);
-    expect(found("kiosk")).toEqual(["organization.crew"]);
+    expect(found("dark mode")).toEqual(["account.notifications"]);
+    expect(found("snowflake")).toEqual(["workspace.airhouse"]);
+    expect(found("kiosk")).toEqual(["organization.locations"]);
   });
 
-  it("matches the label and the group heading too", () => {
-    expect(found("locations")).toContain("organization.locations");
-    expect(found("frontline")).toEqual([
-      "organization.crew",
-      "organization.locations",
-      "organization.positions"
-    ]);
+  it("finds a merged page by the name of a page it took in", () => {
+    // People who learned the old names still type them.
+    expect(found("role overrides")).toEqual(["organization.members"]);
+    expect(found("teams")).toEqual(["organization.members"]);
+    expect(found("app database")).toEqual(["workspace.airhouse"]);
+    expect(found("data sources")).toEqual(["organization.integration"]);
+    expect(found("oxy staff access")).toEqual(["organization.general"]);
+    expect(found("positions")).toEqual(["organization.locations"]);
   });
 
   it("narrows on every word rather than widening", () => {
@@ -365,31 +378,25 @@ describe("filterNavGroups", () => {
   });
 });
 
-describe("sections that write the workspace's config are Nexus's", () => {
-  const NEXUS_SECTIONS = ["workspace.databases", "organization.secrets", "workspace.connections"];
-
+describe("parts that write the workspace's config are Nexus's", () => {
   /// A workspace admin of the customer's org the server will not let into
   /// Nexus would open each of these and meet a refusal; they are not offered.
   it("are hidden from a workspace admin the server does not let into Nexus", () => {
-    const sections = sectionsFor({
-      isOrgAdmin: true,
-      isWorkspaceAdmin: true,
-      canUseFactory: false
-    });
-    for (const hidden of NEXUS_SECTIONS) expect(sections).not.toContain(hidden);
+    const ctx = { ...ADMIN, canUseFactory: false };
+    expect(sectionsFor(ctx)).not.toContain("organization.secrets");
+    expect(partsFor("workspace.airhouse", ctx)).not.toContain("external");
+    expect(partsFor("organization.integration", ctx)).not.toContain("connected_apis");
     // The rest of what a workspace admin has is untouched.
-    expect(sections).toContain("organization.api_tokens");
-    expect(sections).toContain("workspace.oxy_access");
+    expect(sectionsFor(ctx)).toContain("organization.api_tokens");
+    expect(partsFor("organization.integration", ctx)).toContain("data_sources");
   });
 
   it("are shown to one the server lets in, and while the answer is absent", () => {
     for (const canUseFactory of [true, undefined]) {
-      const sections = sectionsFor({
-        isOrgAdmin: true,
-        isWorkspaceAdmin: true,
-        canUseFactory
-      });
-      for (const shown of NEXUS_SECTIONS) expect(sections).toContain(shown);
+      const ctx = { ...ADMIN, canUseFactory };
+      expect(sectionsFor(ctx)).toContain("organization.secrets");
+      expect(partsFor("workspace.airhouse", ctx)).toContain("external");
+      expect(partsFor("organization.integration", ctx)).toContain("connected_apis");
     }
   });
 });
@@ -408,29 +415,21 @@ describe("sections that moved", () => {
   it("names only tabs the target section has", () => {
     for (const [old, target] of Object.entries(RENAMED_SECTIONS)) {
       if (!target.tab) continue;
-      const item = CLOUD_NAV.flatMap((g) => g.items).find((i) => i.value === target.section);
-      expect(item?.tabs, old).toContain(target.tab);
+      const item = navItemFor(target.section);
+      expect(item && linkableTabs(item), old).toContain(target.tab);
     }
   });
 
-  it("puts every token in one section, and every secret in another", () => {
-    expect(RENAMED_SECTIONS).toEqual({
-      "account.tokens": { section: "organization.api_tokens", tab: "personal" },
-      "organization.api_access": { section: "organization.api_tokens", tab: "service_accounts" },
-      "workspace.api_keys": { section: "organization.api_tokens", tab: "all" },
-      "workspace.secrets": { section: "organization.secrets" }
-    });
-  });
-
-  it("kept every section id the regroup touched, so no link needed a new entry", () => {
-    // The nav was regrouped and relabelled, not renumbered. Every id a link can name is
-    // still in the nav under its old spelling — that is what made the taxonomy change
-    // safe to ship without a redirect for each moved page.
+  it("still opens every page the 21-page nav had", () => {
+    // Every id below was a page before the merge. Emails, published `oxyc` versions and
+    // bookmarks name them, so each is either still a page or redirected to the part that
+    // took it over.
     for (const id of [
       "organization.general",
       "organization.members",
       "organization.teams",
       "organization.app_access",
+      "organization.roles",
       "organization.crew",
       "organization.locations",
       "organization.positions",
@@ -449,7 +448,7 @@ describe("sections that moved", () => {
       "account.notifications",
       "preferences.appearance"
     ]) {
-      expect(everySection(), id).toContain(id);
+      expect(everySection().includes(id) || id in RENAMED_SECTIONS, id).toBe(true);
     }
   });
 });

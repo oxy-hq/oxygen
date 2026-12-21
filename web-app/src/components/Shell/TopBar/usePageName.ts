@@ -16,6 +16,7 @@ export function usePageName(): string {
 
   return useMemo(() => {
     // Most specific first.
+    if (/^(\/[^/]+)?\/settings(\/|$)/.test(pathname)) return "Settings";
     if (pathname.startsWith(`${ws.THREADS}/`)) return "Thread";
     if (pathname === ws.THREADS) return "Chat";
     if (pathname.startsWith(ws.WORKFLOWS)) return "Automations";

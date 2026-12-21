@@ -84,7 +84,7 @@ describe("/kiosk — not a kiosk", () => {
     // The org the viewer administers, opened at Crew.
     expect(screen.getByTestId("kiosk-manage-crew-settings")).toHaveAttribute(
       "href",
-      "/poke-house?settings=organization.crew"
+      "/poke-house?settings=organization.locations.crew"
     );
     expect(screen.getByTestId("kiosk-manage-open-oxygen")).toHaveAttribute("href", "/");
     expect(screen.queryByTestId("kiosk-manage-leave")).toBeNull();

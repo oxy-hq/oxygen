@@ -82,9 +82,8 @@ const ProviderCard: React.FC<{ provider: OauthProvider; projectId: string }> = (
         />
       </div>
       <p className='text-muted-foreground text-xs'>
-        Stored as <code>{provider.clientSecretVar}</code>; the refresh token lands in{" "}
-        <code>{provider.refreshTokenVar}</code>. Your app needs a scheduled function to trade that
-        for access tokens — the platform does not refresh on its own.
+        Your app reads <code>{provider.refreshTokenVar}</code> and trades it for access tokens
+        itself.
       </p>
       <div>
         <Button onClick={connect} disabled={connecting}>

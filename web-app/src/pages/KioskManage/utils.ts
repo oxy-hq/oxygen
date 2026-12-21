@@ -47,6 +47,9 @@ export function crewSettingsOrg(orgs: Organization[] | undefined): Organization 
   return orgs?.find(isOrgAdmin) ?? orgs?.[0];
 }
 
-/** `/<org>?settings=organization.crew` — the org root forwards the section into its workspace. */
+/**
+ * `/<org>?settings=organization.locations.crew` — the org root forwards it into settings, to the
+ * Crew tab of Locations & crew.
+ */
 export const crewSettingsHref = (org: Organization): string =>
-  `${ROUTES.ORG(org.slug).ROOT}?settings=organization.crew`;
+  `${ROUTES.ORG(org.slug).ROOT}?settings=organization.locations.crew`;

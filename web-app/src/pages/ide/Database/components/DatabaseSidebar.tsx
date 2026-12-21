@@ -31,7 +31,7 @@ export const DatabaseSidebar: React.FC<DatabaseSidebarProps> = ({
               tooltip='Add new connection'
               variant='ghost'
               size='sm'
-              onClick={() => openSettings("workspace.databases")}
+              onClick={() => openSettings("workspace.airhouse", "external")}
             >
               <PlusIcon />
             </Button>
@@ -61,7 +61,7 @@ export const DatabaseSidebar: React.FC<DatabaseSidebarProps> = ({
               <p>No databases configured</p>
               <button
                 type='button'
-                onClick={() => openSettings("workspace.databases")}
+                onClick={() => openSettings("workspace.airhouse", "external")}
                 className='mt-1 text-link text-xs hover:underline'
               >
                 Add database connection

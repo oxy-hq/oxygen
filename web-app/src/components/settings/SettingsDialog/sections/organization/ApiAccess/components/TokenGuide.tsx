@@ -97,14 +97,15 @@ export function TokenGuide({ visibleTabs }: TokenGuideProps) {
   };
 
   return (
-    <section
-      className='rounded-md border bg-card'
-      aria-labelledby='api-tokens-guide-title'
-      data-testid='api-tokens-guide'
-    >
-      <h4 id='api-tokens-guide-title' className='border-b px-3 py-2 font-medium text-xs'>
+    // Closed until asked: it is help for the first visit, and open it pushed the tokens
+    // themselves below the fold on every visit after.
+    <details className='group rounded-md border bg-card' data-testid='api-tokens-guide'>
+      <summary
+        className='cursor-pointer select-none px-3 py-2 font-medium text-xs group-open:border-b'
+        data-testid='api-tokens-guide-toggle'
+      >
         Which token do I need?
-      </h4>
+      </summary>
       <dl className='divide-y text-xs'>
         {ROWS.map((row) => {
           const onClick = follow(row.to);
@@ -133,6 +134,6 @@ export function TokenGuide({ visibleTabs }: TokenGuideProps) {
           );
         })}
       </dl>
-    </section>
+    </details>
   );
 }

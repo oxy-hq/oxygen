@@ -58,6 +58,6 @@ export default function useOauthConnectReturn(): void {
     // navigation — it *pushed*. History then held the same Connections address twice and
     // the first Back appeared to do nothing. `replaceState({})` also wiped React Router's
     // own `idx`/`key` off the entry the person was standing on.
-    open("workspace.connections", null, { replace: true });
+    open("organization.integration", "connected_apis", { replace: true });
   }, [open, roleLoaded, search]);
 }

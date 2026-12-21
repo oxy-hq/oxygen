@@ -1,41 +1,37 @@
-import { CLOUD_NAV, RENAMED_SECTIONS, type SettingsTarget } from "./SettingsDialog/nav";
+import {
+  CLOUD_NAV,
+  linkableTabs,
+  RENAMED_SECTIONS,
+  type SettingsTarget
+} from "./SettingsDialog/nav";
 
 /**
  * A settings page's id. These are a contract, not a label: they appear in `?settings=` links
  * the backend puts in notification emails, in URLs published `oxyc` versions print, and in
- * people's bookmarks. Add one, never rename one — `RENAMED_SECTIONS` is where the four that
- * ever moved are redirected from.
+ * people's bookmarks. Add one, never rename one: an id that stops naming a page goes into
+ * `RENAMED_SECTIONS`, which sends it to the page (and tab) that took it over.
+ *
+ * Several ids keep an old prefix (`workspace.airhouse` for Data) because a link already
+ * names them; the label is what a person reads.
  */
 export type SettingsSection =
+  | "account.notifications"
+  | "workspace.activity_logs"
   | "organization.general"
   | "organization.members"
-  | "organization.teams"
-  | "organization.app_access"
-  | "organization.roles"
-  | "organization.crew"
   | "organization.locations"
-  | "organization.positions"
-  | "organization.api_tokens"
-  | "organization.secrets"
-  | "organization.integration"
-  | "workspace.members"
-  | "workspace.databases"
-  | "workspace.previews"
   | "workspace.airhouse"
-  | "workspace.oltp"
-  | "workspace.connections"
-  | "workspace.apps"
-  | "workspace.activity_logs"
-  | "workspace.oxy_access"
-  | "account.notifications"
-  | "preferences.appearance";
+  | "organization.integration"
+  | "organization.secrets"
+  | "organization.api_tokens"
+  | "workspace.previews";
 
 /** The query parameter the old dialog used, and that links already out there still carry. */
 export const SETTINGS_PARAM = "settings";
 
 /** Every section id in either nav, with the tabs a link may name for it. */
 const KNOWN: ReadonlyMap<string, readonly string[]> = new Map(
-  CLOUD_NAV.flatMap((group) => group.items.map((item) => [item.value, item.tabs ?? []] as const))
+  CLOUD_NAV.flatMap((group) => group.items.map((item) => [item.value, linkableTabs(item)] as const))
 );
 
 /**
@@ -44,8 +40,9 @@ const KNOWN: ReadonlyMap<string, readonly string[]> = new Map(
  *
  * - a section id from the nav (`organization.members`);
  * - a section id and one of its tabs (`organization.api_tokens.personal`);
- * - a section id that was renamed or merged (`account.tokens`), which lands where that page
- *   now lives (`RENAMED_SECTIONS`).
+ * - an id that was renamed or merged (`account.tokens`, `organization.teams`, or a tab such
+ *   as `organization.api_tokens.policy`), which lands where that page now lives
+ *   (`RENAMED_SECTIONS`).
  *
  * Derived from the nav itself rather than a second list, so a section or tab added to the nav
  * is linkable the same day.

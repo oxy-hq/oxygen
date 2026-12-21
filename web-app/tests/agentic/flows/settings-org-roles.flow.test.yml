@@ -1,6 +1,9 @@
 # yaml-language-server: $schema=../../../../json-schemas/flow-test.json
 #
-# Settings, People, Roles: an org's owner sees everyone's roles on one grid.
+# Settings, People, App access by person: an org's owner sees everyone's roles on one grid.
+#
+# The grid was the Roles page; it is the "By person" view of People → App access now, at
+# `/settings/organization/members/roles` (the old `/settings/organization/roles` still opens it).
 #
 # Runs in the `chat-acme` bucket, the one that signs in as Acme's own Owner
 # (maya.nguyen@acme.test) and lands `goto:` paths under `/acme`. The page is
@@ -27,7 +30,7 @@ settings:
   max_steps: 10
 
 setup:
-  - "goto:/settings/organization/roles"
+  - "goto:/settings/organization/members/roles"
 
 cases:
   - name: an owner sees who holds what in their organization
@@ -41,7 +44,8 @@ cases:
       - assert: selector [data-testid=org-roles-matrix] is visible
       - assert: selector [data-testid=org-roles-search] is visible
       - judge: |
-          The settings page is titled "Roles". It shows one line of counts
+          The settings page is titled "People", its "App access" tab is open
+          with "By person" selected. It shows one line of counts
           (owners, members and so on), a "Find a person" search box, a legend
           for Admin, Member and No access, and a table with one row per person
           whose columns start Person, Org, Data access and Teams. At least one

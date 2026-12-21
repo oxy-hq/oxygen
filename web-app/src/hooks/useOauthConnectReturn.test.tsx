@@ -47,8 +47,12 @@ describe("useOauthConnectReturn", () => {
     // Connections was a dialog over another page; not once settings is an address.
     landOn("/acme/settings/workspace/connections?oxy_connected=ok");
 
+    // Lands on the block that holds Connections now, Integrations → Connected APIs: a
+    // consent started before that move still comes back to the old address.
     await waitFor(() =>
-      expect(seen.at(-1)).toMatchObject({ path: "/acme/settings/workspace/connections" })
+      expect(seen.at(-1)).toMatchObject({
+        path: "/acme/settings/organization/integration/connected_apis"
+      })
     );
     expect(seen.at(-1)?.search).toBe("");
     // REPLACE, not PUSH: the entry carrying the flag is gone, not buried under a copy.

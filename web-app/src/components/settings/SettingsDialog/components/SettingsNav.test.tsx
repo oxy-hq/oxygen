@@ -22,7 +22,7 @@ const GROUPS: VisibleNavGroup[] = [
         description: "How and when Oxygen tells you about things.",
         keywords: ["quiet hours"]
       },
-      { value: "preferences.appearance", label: "Appearance", icon: () => null, description: "d" }
+      { value: "workspace.activity_logs", label: "My activity", icon: () => null, description: "d" }
     ]
   },
   {
@@ -37,10 +37,10 @@ const renderNav = (props: Partial<React.ComponentProps<typeof SettingsNav>> = {}
   // The rows are real links now, so they need a router: a settings row is something you can
   // middle-click, copy, or open in a new tab, which a button never was.
   const view = render(
-    <MemoryRouter initialEntries={["/acme/settings/preferences/appearance"]}>
+    <MemoryRouter initialEntries={["/acme/settings/workspace/activity_logs"]}>
       <SettingsNav
         groups={GROUPS}
-        activeSection='preferences.appearance'
+        activeSection='workspace.activity_logs'
         hrefFor={(target) => `/acme/settings/${target.split(".").join("/")}`}
         query=''
         onQueryChange={onQueryChange}
@@ -63,7 +63,7 @@ describe("SettingsNav", () => {
     // The active row used to be signalled only by `data-active` and a background fill that
     // was the same token as hover — nothing a screen reader or a careful eye could use.
     renderNav();
-    const active = screen.getByRole("link", { name: "Appearance" });
+    const active = screen.getByRole("link", { name: "My activity" });
     expect(active.getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "General" }).getAttribute("aria-current")).toBeNull();
   });
@@ -82,12 +82,14 @@ describe("SettingsNav", () => {
     // stop; arrows do the rest.
     renderNav();
     const items = screen.getAllByRole("link").filter((b) => b.hasAttribute("data-nav-item"));
-    expect(items.filter((b) => b.tabIndex === 0).map((b) => b.textContent)).toEqual(["Appearance"]);
+    expect(items.filter((b) => b.tabIndex === 0).map((b) => b.textContent)).toEqual([
+      "My activity"
+    ]);
 
     const first = screen.getByRole("link", { name: "Notifications" });
     first.focus();
     fireEvent.keyDown(first, { key: "ArrowDown" });
-    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Appearance" }));
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "My activity" }));
     fireEvent.keyDown(document.activeElement as HTMLElement, { key: "End" });
     expect(document.activeElement).toBe(screen.getByRole("link", { name: "General" }));
     // Wraps, rather than dead-ending at the last row.
@@ -104,7 +106,7 @@ describe("SettingsNav", () => {
     expect(items.map((b) => b.textContent)).toEqual(["General"]);
     expect(items.filter((b) => b.tabIndex === 0).map((b) => b.textContent)).toEqual(["General"]);
     // ...and it is not the active one, which the filter removed.
-    expect(screen.queryByRole("link", { name: "Appearance" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "My activity" })).toBeNull();
   });
 
   it("walks from the filter field into the results with ArrowDown", () => {
@@ -201,5 +203,19 @@ describe("SectionChrome", () => {
     );
     const button = screen.getByRole("button", { name: "Create" });
     expect(screen.getByTestId("standalone").contains(button)).toBe(true);
+  });
+});
+
+describe("while the gates are loading", () => {
+  it("draws the pages it knows, with placeholder rows under them for the rest", () => {
+    renderNav({ loading: true });
+    expect(screen.getByTestId("settings-nav-loading")).toBeInTheDocument();
+    // Never instead of the list: on a phone the list is the only way into settings.
+    expect(screen.getByRole("link", { name: "General" })).toBeInTheDocument();
+  });
+
+  it("draws no placeholders once everything has answered", () => {
+    renderNav();
+    expect(screen.queryByTestId("settings-nav-loading")).toBeNull();
   });
 });

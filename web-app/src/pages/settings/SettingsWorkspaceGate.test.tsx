@@ -11,9 +11,11 @@ const WS = { id: "ws-1", name: "Acme Internal Analytics" } as unknown as Workspa
 vi.mock("@/components/useResolveOrgForGuard", () => ({
   useResolveOrgForGuard: () => ({ org: { id: "org-1", slug: "acme" }, isPending: false })
 }));
+const workspaceQuery = vi.hoisted(() => ({ failed: false }));
 vi.mock("@/hooks/api/workspaces/useWorkspaces", () => ({
   useAllWorkspaces: () => ({ data: [WS], isPending: false }),
-  useWorkspace: () => ({ data: WS })
+  useWorkspace: () =>
+    workspaceQuery.failed ? { data: undefined, isError: true } : { data: WS, isError: false }
 }));
 vi.mock("@/hooks/useLandingWorkspace", () => ({
   useLandingWorkspace: () => ({ target: WS, isPending: false })
@@ -22,18 +24,36 @@ vi.mock("@/hooks/useOauthConnectReturn", () => ({ default: () => {} }));
 
 /** Records what the gate decided, instead of rendering the whole surface. */
 const seen: boolean[] = [];
+const pendingSeen: boolean[] = [];
 vi.mock("./SettingsPage", () => ({
-  default: ({ contextReady }: { contextReady?: boolean }) => {
+  default: ({ contextReady, navPending }: { contextReady?: boolean; navPending?: boolean }) => {
     seen.push(!!contextReady);
-    return <output data-testid='ready'>{String(contextReady)}</output>;
+    pendingSeen.push(!!navPending);
+    return (
+      <>
+        <output data-testid='ready'>{String(contextReady)}</output>
+        <output data-testid='nav-pending'>{String(navPending)}</output>
+      </>
+    );
   }
 }));
 
 beforeEach(() => {
   seen.length = 0;
+  pendingSeen.length = 0;
+  workspaceQuery.failed = false;
   useCurrentWorkspace.setState({ workspace: null });
 });
 afterEach(cleanup);
+
+const renderGate = () =>
+  render(
+    <MemoryRouter initialEntries={["/acme/settings/organization/members"]}>
+      <Routes>
+        <Route path=':orgSlug/settings/*' element={<SettingsWorkspaceGate />} />
+      </Routes>
+    </MemoryRouter>
+  );
 
 describe("SettingsWorkspaceGate", () => {
   it("is not ready until the workspace is in the store, not merely fetched", async () => {
@@ -55,5 +75,20 @@ describe("SettingsWorkspaceGate", () => {
 
     await waitFor(() => expect(screen.getByTestId("ready").textContent).toBe("true"));
     expect(useCurrentWorkspace.getState().workspace?.id).toBe("ws-1");
+  });
+
+  it("stops promising more pages in the rail once the workspace has failed", () => {
+    // The pages that need no workspace are already drawn; placeholders under them for pages
+    // that are never coming would wait forever.
+    workspaceQuery.failed = true;
+    renderGate();
+    expect(screen.getByTestId("ready").textContent).toBe("false");
+    expect(screen.getByTestId("nav-pending").textContent).toBe("false");
+  });
+
+  it("promises more pages while the workspace is on its way, and none once it has landed", async () => {
+    renderGate();
+    expect(pendingSeen[0]).toBe(true);
+    await waitFor(() => expect(screen.getByTestId("nav-pending").textContent).toBe("false"));
   });
 });

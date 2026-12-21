@@ -5,7 +5,8 @@
  */
 
 /** Organization → API tokens. */
-export const API_TOKENS_TABS = ["personal", "service_accounts", "apps", "all", "policy"] as const;
+/** `policy` was a fifth tab, now drawn under All tokens; its links redirect there (`RENAMED_SECTIONS`). */
+export const API_TOKENS_TABS = ["personal", "service_accounts", "apps", "all"] as const;
 export type ApiTokensTab = (typeof API_TOKENS_TABS)[number];
 
 /** Organization → Secrets. */

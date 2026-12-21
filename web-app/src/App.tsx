@@ -757,13 +757,20 @@ const getCloudRouter = (authConfig: AuthConfigResponse) =>
               {/* Settings is a page now, not a dialog: `/settings/<area>/<page>[/<tab>]`.
                   It sits at the org level, above the workspace catch-all, because an org
                   still being set up has no workspace and its "being set up" screen links
-                  into Crew, Locations and App access — none of which need one. */}
+                  into Crew, Locations and App access — none of which need one.
+                  In the same shell as the home (rail, top bar, bell), so opening settings
+                  is a page of the product rather than a jump into a different surface. The
+                  shell needs no workspace: with none, its rail lists no apps. */}
               <Route
                 path='settings/*'
                 element={
-                  <Suspense fallback={<RouteFallback />}>
-                    <SettingsWorkspaceGate />
-                  </Suspense>
+                  <HotkeysProvider>
+                    <WorkspaceShell>
+                      <Suspense fallback={<RouteFallback />}>
+                        <SettingsWorkspaceGate />
+                      </Suspense>
+                    </WorkspaceShell>
+                  </HotkeysProvider>
                 }
               />
               <Route index element={<OrgDispatcher />} />
