@@ -1355,8 +1355,7 @@ fn check_declared_functions(
 ) -> Result<(), PublishError> {
     validate_function_names(specs)?;
     refuse_reserved_notify_kinds(checks, specs)?;
-    oxy_custom_apps::function_schema::check_functions(specs).map_err(PublishError::Invalid)?;
-    oxy_custom_apps::function_access::check_all(specs).map_err(PublishError::Invalid)?;
+    oxy_custom_apps::bundles::check_function_entries(specs).map_err(PublishError::Invalid)?;
     let missing = missing_function_artifacts(files, specs);
     if !missing.is_empty() {
         return Err(PublishError::MissingFunctionArtifacts { missing });

@@ -114,3 +114,42 @@ fn the_retry_policy_rides_the_row() {
     );
     assert_eq!(refresh.variables, None, "no retry declared, no policy");
 }
+
+/// The concurrency group rides the row beside the retry policy, so the cron
+/// fire writes the run into its group without reading a manifest. A block
+/// publish would refuse is left off.
+#[test]
+fn the_concurrency_group_rides_the_row() {
+    let specs = vec![
+        (
+            "drain".to_string(),
+            json!({
+                "schedule": "*/5 * * * *",
+                "retries": { "maxAttempts": 3 },
+                "concurrency": { "group": "model", "max": 1 }
+            }),
+        ),
+        (
+            "sweep".to_string(),
+            json!({ "schedule": "0 * * * *", "concurrency": { "group": "model", "max": 1 } }),
+        ),
+        (
+            "odd".to_string(),
+            json!({ "schedule": "0 * * * *", "concurrency": { "group": "model", "max": 99 } }),
+        ),
+    ];
+    let rows = wanted(APP, Scope::Production, &specs);
+    let variables = |function: &str| {
+        rows.iter()
+            .find(|r| r.target_ref.ends_with(&format!("/{function}")))
+            .and_then(|r| r.variables.clone())
+    };
+    let drain = variables("drain").expect("drain carries variables");
+    assert_eq!(drain["concurrency"], json!({ "group": "model", "max": 1 }));
+    assert!(drain.get("task_policy").is_some(), "{drain}");
+    assert_eq!(
+        variables("sweep"),
+        Some(json!({ "concurrency": { "group": "model", "max": 1 } }))
+    );
+    assert_eq!(variables("odd"), None);
+}

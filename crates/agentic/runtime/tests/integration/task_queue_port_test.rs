@@ -205,6 +205,7 @@ async fn an_app_function_task_queues_the_same_row_now_and_delayed() {
             workspace_id: uuid::Uuid::new_v4(),
             policy: Some(policy.clone()),
             task: task.clone(),
+            concurrency: None,
         };
         let tx = db.begin().await.unwrap();
         let port = match delayed {
@@ -253,6 +254,7 @@ async fn a_keyed_app_function_task_queues_once_while_live() {
             workspace_id: uuid::Uuid::new_v4(),
             policy: None,
             task,
+            concurrency: None,
         }
     };
     let once = |seed, key: &'static str| {
@@ -339,6 +341,7 @@ async fn the_live_cap_counts_one_app_environment() {
             workspace_id: uuid::Uuid::new_v4(),
             policy: None,
             task,
+            concurrency: None,
         }
     };
     let capped = |seed, key: &'static str| {

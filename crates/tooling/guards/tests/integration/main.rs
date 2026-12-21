@@ -26,6 +26,7 @@
 use std::path::{Path, PathBuf};
 
 mod airhouse_ddl_declares_no_keys;
+mod app_function_roots_carry_their_scope;
 mod app_scope_boundary;
 mod authz_boundaries;
 mod caller_has_pinned_constructors;

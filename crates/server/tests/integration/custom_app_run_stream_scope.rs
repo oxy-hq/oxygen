@@ -145,6 +145,7 @@ async fn a_run_is_streamed_and_cancelled_only_through_its_own_project() {
         trigger: "manual",
         input: None,
         traceparent: None,
+        concurrency: None,
     };
     let check = enqueue_app_function_job_in(&t.db, &DurableTaskQueue, job, Some("staging"))
         .await

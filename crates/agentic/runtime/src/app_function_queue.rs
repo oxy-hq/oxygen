@@ -7,6 +7,7 @@
 
 use crate::run_retire::queue_db_err;
 use crate::schedules::{ScheduleError, stamp_trigger_metadata};
+use agentic_core::concurrency_group::{ConcurrencyGroup, GroupSpec};
 use agentic_core::task_queue::{DedupeKey, Enqueued, NewTask, TaskQueue};
 use sea_orm::{ConnectionTrait, DatabaseConnection, DatabaseTransaction, TransactionTrait};
 
@@ -28,6 +29,9 @@ pub struct AppFunctionJob<'a> {
     /// to it — a *link*, not a parent, because the run is caused by the
     /// request but is not part of its latency. `None` from a cron tick.
     pub traceparent: Option<String>,
+    /// The function's manifest `concurrency` block, when it is in a group
+    /// (see [`AppFunctionSeed::concurrency`]).
+    pub concurrency: Option<GroupSpec>,
 }
 
 /// A host-built task to seed a run for ([`enqueue_app_function_task`]): the
@@ -37,6 +41,12 @@ pub struct AppFunctionSeed {
     pub workspace_id: uuid::Uuid,
     pub policy: Option<agentic_core::delegation::TaskPolicy>,
     pub task: crate::app_function_task::AppFunctionTask,
+    /// The target's manifest `concurrency` block, resolved by the host beside
+    /// its retry policy, when the function is in a group: the run is then
+    /// written with the group's key and `max`, and the queue leases at most
+    /// `max` of the group's runs in the app environment at once
+    /// (`agentic_core::concurrency_group`). `None` is no group.
+    pub concurrency: Option<GroupSpec>,
 }
 
 /// Seed + enqueue a one-off background run of a custom-app Oxy Function,
@@ -84,6 +94,7 @@ pub async fn enqueue_app_function_job_in(
         trigger,
         input,
         traceparent,
+        concurrency,
     } = job;
     // Carry the trigger so the executor records the invocation `mode` to match
     // (`manual` here) — the invocation history then agrees with the run's
@@ -98,6 +109,7 @@ pub async fn enqueue_app_function_job_in(
         workspace_id,
         policy,
         task,
+        concurrency,
     };
     // The run row and its queue row commit together: a run committed alone is
     // "never started" to a booting server's cleanup, which fails it.
@@ -280,6 +292,7 @@ async fn seed_app_function_task_keyed<C: ConnectionTrait + Sync>(
         workspace_id,
         policy,
         task,
+        concurrency,
     } = seed;
     let run_id = uuid::Uuid::new_v4().to_string();
     let mut metadata = serde_json::json!({});
@@ -300,6 +313,9 @@ async fn seed_app_function_task_keyed<C: ConnectionTrait + Sync>(
     .map_err(ScheduleError::Db)?;
     let scope = crate::app_hold::app_scope(&task.app_id, task.environment.as_deref());
     crate::app_hold::stamp_app_scope(db, &run_id, &scope)
+        .await
+        .map_err(ScheduleError::Db)?;
+    stamp_concurrency_group(db, &run_id, &scope, concurrency.as_ref())
         .await
         .map_err(ScheduleError::Db)?;
     let spec = agentic_core::delegation::TaskSpec::Custom {
@@ -324,4 +340,38 @@ async fn seed_app_function_task_keyed<C: ConnectionTrait + Sync>(
     }
     .map_err(|e| ScheduleError::Db(queue_db_err(e)))?;
     Ok((run_id, enqueued))
+}
+
+/// Write an app function root run's concurrency group
+/// (`concurrency_key`, `concurrency_max`) when its function is in one, on the
+/// connection that inserted it. The key is built from the run's `app_scope`,
+/// the string `app_hold::app_scope` formatted and `app_hold::stamp_app_scope`
+/// already wrote, so the scope has one format and one write. No group writes
+/// nothing: the columns are NULL from the insert.
+///
+/// **Every insert of an `app_function` root calls both stamps**: the seed
+/// above and the cron fire (`function_schedule::fire`). A root written
+/// without them is in no group, so the queue would lease it past its group's
+/// `max`, and in no app, so an app hold could not find it; `oxy-guards`'
+/// `app_function_roots_carry_their_scope` fails when a third insert appears.
+/// The columns are not on the entity (`agentic_runs` rows are read
+/// everywhere, these only by the queue), so this is its own statement.
+pub(crate) async fn stamp_concurrency_group<C: ConnectionTrait>(
+    db: &C,
+    run_id: &str,
+    app_scope: &str,
+    spec: Option<&GroupSpec>,
+) -> Result<(), sea_orm::DbErr> {
+    let Some(spec) = spec else {
+        return Ok(());
+    };
+    let group = ConcurrencyGroup::in_scope(app_scope, spec);
+    let max = i32::try_from(group.max).unwrap_or(i32::MAX);
+    db.execute_raw(sea_orm::Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::Postgres,
+        "UPDATE agentic_runs SET concurrency_key = $1, concurrency_max = $2 WHERE id = $3",
+        [group.key.into(), max.into(), run_id.into()],
+    ))
+    .await?;
+    Ok(())
 }

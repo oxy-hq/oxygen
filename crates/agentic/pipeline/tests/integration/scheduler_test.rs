@@ -78,6 +78,7 @@ pub(crate) fn smoke_job(app_id: &str, ws: uuid::Uuid) -> AppFunctionJob<'_> {
         trigger: "manual",
         input: None,
         traceparent: None,
+        concurrency: None,
     }
 }
 
@@ -1626,6 +1627,7 @@ async fn app_function_job_seeds_manual_run_with_policy() {
         trigger: "manual",
         input: Some(serde_json::json!({ "store": 7 })),
         traceparent: Some("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01".to_string()),
+        concurrency: None,
     };
     let run_id = enqueue_app_function_job(&db, QUEUE, job)
         .await

@@ -261,6 +261,10 @@
           "type": "boolean",
           "description": "Let this app queue the function as a task (`ctx.tasks.enqueue`): a wake-up that runs it as the system, in the queuing run's environment, with its `retries` policy. Default false. Counts as an invocation surface."
         },
+        "concurrency": {
+          "$ref": "#/definitions/OxyAppConcurrencyManifest",
+          "description": "Share a limit with the app's other functions in `group`: at most `max` of the group's queued runs (a schedule fire, `ctx.tasks.enqueue`, an event, a check or Run now), in one app environment, run at once; the rest wait queued, in the order they became due. Route calls are not counted. Every function that names a group gives it the same `max`."
+        },
         "events": {
           "$ref": "#/definitions/OxyAppFunctionEventsManifest",
           "description": "App events this function may publish (`ctx.events.publish`)."
@@ -419,6 +423,25 @@
       "required": ["table"],
       "additionalProperties": false,
       "description": "A table a function runs on: `{ \"table\": \"<database>:<schema>.<table>\" }`. The function runs once per DuckLake snapshot that inserted into or deleted from the table, with a `table:<table>` event (see `OxyTableChange`). Inserts and deletes both fire, and an update arrives as a delete plus an insert, so treat an event as \"this table changed, re-derive what you keep from it\". A function must not write the table it watches (the host refuses with an `EventLoop` error). The columns of a watched table are a contract: removing, renaming or retyping one marks the watch broken, and publishing an `airhouseMigrations` file that does so is refused."
+    },
+    "OxyAppConcurrencyManifest": {
+      "type": "object",
+      "properties": {
+        "group": {
+          "type": "string",
+          "description": "The group's name, shared by the functions that name it: 1 to 64 lower-case letters, digits, `-` and `_`, starting with a letter or a digit.",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$"
+        },
+        "max": {
+          "type": "integer",
+          "description": "How many of the group's queued runs may run at once.",
+          "minimum": 1,
+          "maximum": 16
+        }
+      },
+      "required": ["group", "max"],
+      "additionalProperties": false,
+      "description": "`functions.<name>.concurrency`: the group the function's queued runs share."
     },
     "OxyAppFunctionEventsManifest": {
       "type": "object",

@@ -17,6 +17,7 @@
 // every package's tsconfig.
 
 import type { OxyAppInsightsManifest } from "./insights-manifest";
+import type { OxyAppConcurrencyManifest } from "./manifest-concurrency-rule";
 import type { OxyAppNotificationsManifest } from "./notification-catalog";
 import type { OxyAppWidget } from "./widgets";
 
@@ -25,6 +26,7 @@ export type {
   OxyAppSurvey,
   OxyAppSurveyQuestion
 } from "./insights-manifest";
+export type { OxyAppConcurrencyManifest } from "./manifest-concurrency-rule";
 
 /** The events a function may publish; each name must be declared in the app's `events`. */
 export interface OxyAppFunctionEventsManifest {
@@ -139,6 +141,14 @@ export interface OxyAppFunctionManifest {
    * `retries` policy. Default false. Counts as an invocation surface.
    */
   task?: boolean;
+  /**
+   * Share a limit with the app's other functions in `group`: at most `max` of
+   * the group's queued runs (a schedule fire, `ctx.tasks.enqueue`, an event, a
+   * check or Run now), in one app environment, run at once; the rest wait
+   * queued, in the order they became due. Route calls are not counted. Every
+   * function that names a group gives it the same `max`.
+   */
+  concurrency?: OxyAppConcurrencyManifest;
   /** App events this function may publish (`ctx.events.publish`). */
   events?: OxyAppFunctionEventsManifest;
   /**

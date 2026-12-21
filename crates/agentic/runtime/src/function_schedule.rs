@@ -29,6 +29,7 @@
 use crate::entity::schedule;
 use crate::lifecycle::crud::runs::insert_run_with_schedule;
 use agentic_core::airconductor::TaskScope;
+use agentic_core::concurrency_group::GroupSpec;
 use agentic_core::task_queue::{NewTask, TaskQueue};
 use sea_orm::{DatabaseConnection, DatabaseTransaction, TransactionTrait};
 
@@ -149,6 +150,14 @@ pub async fn fire(
     crate::app_hold::stamp_app_scope(&txn, &run_id, &scope)
         .await
         .map_err(|e| e.to_string())?;
+    crate::app_function_queue::stamp_concurrency_group(
+        &txn,
+        &run_id,
+        &scope,
+        concurrency(s).as_ref(),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
     let spec = fire_spec(&target, trigger);
     let policy = task_policy(s);
     let task = NewTask {
@@ -240,6 +249,19 @@ fn task_policy(s: &schedule::Model) -> Option<agentic_core::delegation::TaskPoli
         .as_ref()
         .and_then(|v| v.get("task_policy"))
         .and_then(|p| serde_json::from_value(p.clone()).ok())
+}
+
+/// The function's concurrency group, stamped onto the row's `variables` at
+/// publish beside its retry policy (`{"concurrency": {"group", "max"}}`), so
+/// a fire is counted in its group without this crate reading a manifest. A
+/// row stamped before groups existed, or with a block publish would refuse,
+/// has none.
+fn concurrency(s: &schedule::Model) -> Option<GroupSpec> {
+    s.variables
+        .as_ref()
+        .and_then(|v| v.get("concurrency"))
+        .and_then(|g| serde_json::from_value::<GroupSpec>(g.clone()).ok())
+        .and_then(GroupSpec::checked)
 }
 
 #[cfg(test)]

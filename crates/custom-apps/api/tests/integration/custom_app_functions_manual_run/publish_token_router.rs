@@ -65,6 +65,7 @@ async fn a_real_publish_token_is_refused_every_non_production_read_through_the_r
         trigger: "manual",
         input: None,
         traceparent: None,
+        concurrency: None,
     };
     let run = enqueue_app_function_job_in(&t.db, &DurableTaskQueue, job, Some("staging"))
         .await

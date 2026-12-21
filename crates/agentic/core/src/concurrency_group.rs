@@ -25,6 +25,8 @@
 
 use std::collections::{HashMap, HashSet};
 
+use serde::{Deserialize, Serialize};
+
 use crate::airconductor::StuckRun;
 
 /// The fewest places a group has, and the most a manifest may give it. The
@@ -61,6 +63,56 @@ impl ConcurrencyGroup {
     /// leased?
     pub fn admits(&self, in_flight: u32) -> bool {
         in_flight < self.max
+    }
+}
+
+/// The longest group name a manifest may give.
+pub const MAX_GROUP_NAME_LEN: usize = 64;
+
+/// Is `name` a group name a manifest may give: 1 to [`MAX_GROUP_NAME_LEN`]
+/// characters of lower-case letters, digits, `-` and `_`, starting with a
+/// letter or a digit. The name ends a key (`<app_id>/<environment>/<group>`),
+/// so a `/` in it could make two groups one.
+pub fn is_group_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    name.len() <= MAX_GROUP_NAME_LEN
+        && chars
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+}
+
+/// A function's manifest `concurrency` block: `{ "group": "model", "max": 3 }`.
+/// Stamped on a cron schedule row's `variables` as written, so its fire needs
+/// no manifest.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GroupSpec {
+    pub group: String,
+    pub max: u32,
+}
+
+impl GroupSpec {
+    /// The block, if it is one publish accepts: a group name
+    /// ([`is_group_name`]) and a `max` from [`MIN_GROUP_MAX`] to
+    /// [`MAX_GROUP_MAX`]. Anything else is no group, so a value a build
+    /// stored before publish checked it never caps a run on a guess.
+    pub fn checked(self) -> Option<Self> {
+        (is_group_name(&self.group) && (MIN_GROUP_MAX..=MAX_GROUP_MAX).contains(&self.max))
+            .then_some(self)
+    }
+}
+
+impl ConcurrencyGroup {
+    /// The group `spec` names, for a run in app environment `app_scope`
+    /// (`agentic_runs.app_scope`, which `agentic_runtime::app_hold::app_scope`
+    /// writes and alone formats): the key is `<app_scope>/<group>`. A group is
+    /// per app environment, so a sandbox's runs never take production's
+    /// places.
+    pub fn in_scope(app_scope: &str, spec: &GroupSpec) -> Self {
+        Self {
+            key: format!("{app_scope}/{}", spec.group),
+            max: spec.max,
+        }
     }
 }
 

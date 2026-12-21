@@ -61,6 +61,7 @@ export type {
   OxyAppBuildManifest,
   OxyAppCacheManifest,
   OxyAppChecksManifest,
+  OxyAppConcurrencyManifest,
   OxyAppDecisionsCapability,
   OxyAppDecisionUse,
   OxyAppEmailCapability,

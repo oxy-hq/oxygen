@@ -153,7 +153,7 @@ use oxy_custom_apps_data::event_store::is_relayed;
 use oxy_custom_apps_data::event_store::subscriptions::{Listener, listeners};
 use oxy_custom_apps_data::events::marks;
 use oxy_custom_apps_data::events::table::is_table_event_type;
-use oxy_custom_apps_runtime::function_manifest::function_task_policy;
+use oxy_custom_apps_runtime::function_manifest::{function_concurrency, function_task_policy};
 
 use crate::task_queue::{DataQueue, OnQueue, enqueue_root};
 
@@ -811,6 +811,7 @@ async fn deliver(
             workspace_id,
             policy: Some(listener_task_policy(&listener.function_manifest)),
             task,
+            concurrency: function_concurrency::<PlatformActionSpecs>(&listener.function_manifest),
         };
         Some(queue_delivery_run((txn, queue), seed, available_at.fixed_offset()).await?)
     };

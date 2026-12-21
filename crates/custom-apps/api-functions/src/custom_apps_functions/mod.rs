@@ -129,6 +129,16 @@ pub(crate) fn function_task_policy(
     >(manifest)
 }
 
+/// The concurrency group of a queued function run, from its raw manifest
+/// JSON, parsed as [`function_task_policy`] parses it.
+pub(crate) fn function_concurrency(
+    manifest: &serde_json::Value,
+) -> Option<agentic_core::concurrency_group::GroupSpec> {
+    oxy_custom_apps_runtime::function_manifest::function_concurrency::<
+        oxy_access::platform_access::PlatformActionSpecs,
+    >(manifest)
+}
+
 /// The webhook contract a function declares, from its raw `manifest_json`:
 /// `oxy_custom_apps_runtime::function_manifest::function_webhook_contract`,
 /// parsed as [`function_task_policy`] parses it. `None` is "not a webhook

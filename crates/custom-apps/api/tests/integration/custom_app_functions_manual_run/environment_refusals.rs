@@ -315,6 +315,7 @@ async fn staff_scoped_to_another_org_get_not_found_on_the_environment_routes() {
         trigger: "manual",
         input: None,
         traceparent: None,
+        concurrency: None,
     };
     let run = enqueue_app_function_job(&t.db, &DurableTaskQueue, job)
         .await

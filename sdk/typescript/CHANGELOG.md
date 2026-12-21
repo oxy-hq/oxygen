@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Concurrency groups.** `"concurrency": { "group": "model", "max": 3 }` on a function in
+  `oxy-app.json` lets at most `max` queued runs of the functions naming `group` run at once
+  in one app environment (a sandbox's runs never take production's places); the rest wait
+  queued, oldest due first. Schedule fires, `ctx.tasks.enqueue`, events, directed sends,
+  checks and Run now are counted; route calls are not. `group` is 1–64 lower-case letters,
+  digits, `-` and `_`; `max` is 1–16; every function naming a group gives it the same `max`.
+  `oxyc validate` and publish refuse anything else, and the JSON schema carries the field.
+  A schedule picks up its function's group at the next publish.
 - **`ctx.llm.complete` reads a stored PDF or picture.** `content` takes `{ type: "document",
   storageKey, title? }` (a PDF) and `{ type: "image", storageKey }` (PNG, JPEG, GIF or WebP)
   blocks beside the text ones (`LlmContentBlock`, `LlmDocumentBlock`, `LlmImageBlock`). The host

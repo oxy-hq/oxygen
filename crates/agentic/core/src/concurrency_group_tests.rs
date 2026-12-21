@@ -143,3 +143,61 @@ fn a_group_holds_when_no_lane_is_limited() {
     assert_eq!(ids(&taken), ["b"]);
     assert_eq!(ids(&left), ["a"]);
 }
+
+#[test]
+fn a_group_name_is_short_lower_case_and_has_no_slash() {
+    for ok in [
+        "model",
+        "m",
+        "3rd-party",
+        "warehouse_writers",
+        &"a".repeat(64),
+    ] {
+        assert!(is_group_name(ok), "{ok}");
+    }
+    for bad in [
+        "",
+        "Model",
+        "-model",
+        "_model",
+        "a/b",
+        "model ",
+        "mödel",
+        &"a".repeat(65),
+    ] {
+        assert!(!is_group_name(bad), "{bad}");
+    }
+}
+
+#[test]
+fn a_spec_outside_what_publish_accepts_is_no_group() {
+    let spec = |group: &str, max| GroupSpec {
+        group: group.to_string(),
+        max,
+    };
+    assert_eq!(spec("model", 3).checked(), Some(spec("model", 3)));
+    assert_eq!(spec("model", 1).checked(), Some(spec("model", 1)));
+    assert_eq!(spec("model", 16).checked(), Some(spec("model", 16)));
+    assert_eq!(spec("model", 0).checked(), None);
+    assert_eq!(spec("model", 17).checked(), None);
+    assert_eq!(spec("Model", 3).checked(), None);
+}
+
+#[test]
+fn a_group_is_keyed_under_its_runs_app_scope() {
+    let spec = GroupSpec {
+        group: "model".to_string(),
+        max: 3,
+    };
+    assert_eq!(
+        ConcurrencyGroup::in_scope("app-1/production", &spec),
+        ConcurrencyGroup {
+            key: "app-1/production/model".to_string(),
+            max: 3
+        }
+    );
+    assert_eq!(
+        ConcurrencyGroup::in_scope("app-1/dev-ana", &spec).key,
+        "app-1/dev-ana/model"
+    );
+}

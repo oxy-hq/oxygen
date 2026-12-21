@@ -360,12 +360,14 @@ pub trait DecisionRuns: Send + Sync {
 
 /// What `ctx.tasks.enqueue` asks the queue for, built by the host: the task
 /// (its app, function, environment, trigger `task` and wake), the workspace
-/// its run belongs to, the target's retry policy, the key, when it may start
-/// and the cap on the environment's live tasks.
+/// its run belongs to, the target's retry policy and concurrency group, the
+/// key, when it may start and the cap on the environment's live tasks.
 #[derive(Debug, Clone)]
 pub struct AppFunctionTaskStart {
     pub workspace_id: uuid::Uuid,
     pub policy: Option<agentic_core::delegation::TaskPolicy>,
+    /// The target's manifest `concurrency` block, when it is in a group.
+    pub concurrency: Option<agentic_core::concurrency_group::GroupSpec>,
     pub task: agentic_core::app_function_task::AppFunctionTask,
     pub key: String,
     /// `None`: claimable now.

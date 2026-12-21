@@ -23,6 +23,7 @@
 
 import { checkFunctionSchemas } from "./function-schema";
 import { accessRule } from "./manifest-access-rule";
+import { concurrencyRule } from "./manifest-concurrency-rule";
 import { readPlaneRule } from "./manifest-read-plane-rule";
 import {
   CALLS_MAX_PAIRS,
@@ -127,7 +128,8 @@ export function validateOxyAppManifest(raw: unknown): ManifestIssue[] {
     ...eventsRule(raw),
     ...callsRule(raw),
     ...oltpChangesRule(raw),
-    ...readPlaneRule(raw)
+    ...readPlaneRule(raw),
+    ...concurrencyRule(raw)
   );
 
   // The catalogue's checks know more about `notifications` than the schema does
@@ -354,6 +356,13 @@ const STRICT_UNKNOWN: ReadonlyArray<{ path: RegExp; because: string }> = [
     path: /^oltpChanges\./,
     because:
       "the platform refuses a key it does not know in `oltpChanges`, where a misspelt `exclude` would capture the columns it meant to leave out"
+  },
+  {
+    // Publish refuses a key a concurrency block does not have: it is a limit
+    // the author believes holds.
+    path: /^functions\.[^.]+\.concurrency\./,
+    because:
+      "the platform refuses a key it does not know in a function's `concurrency`; the settings are `group` and `max`"
   }
 ];
 

@@ -37,6 +37,7 @@ async fn queue_run(
             trigger: "manual",
             input: None,
             traceparent: None,
+            concurrency: None,
         },
         environment,
     )

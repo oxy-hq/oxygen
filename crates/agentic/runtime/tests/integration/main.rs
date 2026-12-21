@@ -9,6 +9,7 @@
 //! `Worker` or `Coordinator` are `oxy-airconductor-worker`'s since the
 //! Airconductor lift (AC1 PR 2); the queue's own are `oxy-airconductor`'s.
 
+mod app_run_scope_test;
 mod boot_cleanup_liveness_test;
 mod child_end_txn;
 mod db_support;

@@ -28,7 +28,7 @@ use uuid::Uuid;
 
 use oxy_access::platform_access::PlatformActionSpecs;
 use oxy_custom_apps::env_resolve::resolve_function_environment;
-use oxy_custom_apps_runtime::function_manifest::function_task_policy;
+use oxy_custom_apps_runtime::function_manifest::{function_concurrency, function_task_policy};
 use oxy_custom_apps_runtime::function_trigger::declared_schedule;
 
 /// Whose rows one reconcile owns: production's, or one environment's.
@@ -77,9 +77,7 @@ pub(super) fn wanted(
                 function_name: name,
             };
             let timezone = spec.get("timezone").and_then(|v| v.as_str());
-            let variables = function_task_policy::<PlatformActionSpecs>(spec)
-                .and_then(|p| serde_json::to_value(&p).ok())
-                .map(|p| serde_json::json!({ "task_policy": p }));
+            let variables = fire_variables(spec);
             Some(ScheduleInput {
                 name: target.schedule_name(),
                 target_kind: "function".to_string(),
@@ -92,6 +90,26 @@ pub(super) fn wanted(
             })
         })
         .collect()
+}
+
+/// What a function's row carries for its entity-free fire
+/// (`agentic_runtime::function_schedule::fire`): its retry policy
+/// (`task_policy`) and its concurrency group (`concurrency`), each only when
+/// the manifest declares one. `None` when it declares neither, as a row
+/// without retries always was.
+fn fire_variables(spec: &serde_json::Value) -> Option<serde_json::Value> {
+    let mut variables = serde_json::Map::new();
+    if let Some(policy) = function_task_policy::<PlatformActionSpecs>(spec)
+        .and_then(|p| serde_json::to_value(&p).ok())
+    {
+        variables.insert("task_policy".to_string(), policy);
+    }
+    if let Some(group) = function_concurrency::<PlatformActionSpecs>(spec)
+        .and_then(|g| serde_json::to_value(&g).ok())
+    {
+        variables.insert("concurrency".to_string(), group);
+    }
+    (!variables.is_empty()).then_some(serde_json::Value::Object(variables))
 }
 
 /// Production's publish reconcile: register or update a row for every

@@ -11,6 +11,7 @@
 
 use std::collections::HashMap;
 
+use agentic_core::concurrency_group::GroupSpec;
 use agentic_core::delegation::TaskPolicy;
 use agentic_core::task_queue::TaskQueue;
 use agentic_runtime::app_function_queue::AppFunctionSeed;
@@ -27,8 +28,10 @@ use uuid::Uuid;
 
 use crate::app_events::relay::{listener_task_policy, queue_delivery_run};
 use crate::task_queue::OnQueue;
+use oxy_access::platform_access::PlatformActionSpecs;
 use oxy_custom_apps_data::event_store::envelope::Records;
 use oxy_custom_apps_data::event_store::subscriptions::listeners;
+use oxy_custom_apps_runtime::function_manifest::function_concurrency;
 
 /// Tasks a second a call queues for one listener.
 pub(super) const PER_SECOND: i64 = 10;
@@ -71,6 +74,18 @@ pub(super) fn is_directed(event_type: &str, function: &str) -> bool {
         .is_some_and(|t| t.function == function)
 }
 
+/// How a listener's task is queued: its retry policy and its concurrency
+/// group, both from its function's manifest.
+type Queueing = (TaskPolicy, Option<GroupSpec>);
+
+/// The [`Queueing`] of a function with this manifest (`Null` when it has none).
+fn queueing(manifest: &Value) -> Queueing {
+    (
+        listener_task_policy(manifest),
+        function_concurrency::<PlatformActionSpecs>(manifest),
+    )
+}
+
 /// What a call reads once per listener: its policy and its app's workspace.
 pub(super) struct Queuer<'a> {
     db: &'a DatabaseConnection,
@@ -78,9 +93,9 @@ pub(super) struct Queuer<'a> {
     org_id: Uuid,
     policies: HashMap<(String, String), HashMap<(Uuid, String), Value>>,
     workspaces: HashMap<Uuid, Option<Uuid>>,
-    /// A directed send's retry policy, once per callee function and
+    /// A directed send's retry policy and group, once per callee function and
     /// environment (`callee_policy`).
-    callee_policies: HashMap<(Uuid, String, String), TaskPolicy>,
+    callee_policies: HashMap<(Uuid, String, String), Queueing>,
     pub(super) spread: Spread,
 }
 
@@ -115,7 +130,7 @@ impl<'a> Queuer<'a> {
         // A directed send is queued as the relay queued it: trigger `call`,
         // the policy from the callee's own manifest (it has no subscription).
         let directed = is_directed(event_type, &delivery.function_name);
-        let policy = if directed {
+        let (policy, concurrency) = if directed {
             self.callee_policy(delivery).await?
         } else {
             self.policy(delivery, event_type).await?
@@ -133,15 +148,17 @@ impl<'a> Queuer<'a> {
             workspace_id,
             policy: Some(policy),
             task,
+            concurrency,
         };
         queue_delivery_run((txn, self.queue), seed, available_at.fixed_offset())
             .await
             .map(Some)
     }
 
-    /// A directed send's retry policy, from the callee function's manifest in
-    /// the build its environment serves now; the default when there is none.
-    async fn callee_policy(&mut self, d: &deliveries::Model) -> Result<TaskPolicy, DbErr> {
+    /// A directed send's retry policy and group, from the callee function's
+    /// manifest in the build its environment serves now; the default policy
+    /// and no group when there is none.
+    async fn callee_policy(&mut self, d: &deliveries::Model) -> Result<Queueing, DbErr> {
         let key = (d.app_id, d.function_name.clone(), d.environment.clone());
         if let Some(policy) = self.callee_policies.get(&key) {
             return Ok(policy.clone());
@@ -166,19 +183,16 @@ impl<'a> Queuer<'a> {
                 .and_then(|f| f.manifest_json))
         }
         .await?;
-        let policy = listener_task_policy(&manifest.unwrap_or(Value::Null));
-        self.callee_policies.insert(key, policy.clone());
-        Ok(policy)
+        let found = queueing(&manifest.unwrap_or(Value::Null));
+        self.callee_policies.insert(key, found.clone());
+        Ok(found)
     }
 
-    /// The listener's retry policy, from the function's manifest in the build
-    /// its subscription follows; the default policy when it no longer listens
-    /// (its run then finds that and kills the delivery).
-    async fn policy(
-        &mut self,
-        d: &deliveries::Model,
-        event_type: &str,
-    ) -> Result<TaskPolicy, DbErr> {
+    /// The listener's retry policy and group, from the function's manifest in
+    /// the build its subscription follows; the default policy and no group
+    /// when it no longer listens (its run then finds that and kills the
+    /// delivery).
+    async fn policy(&mut self, d: &deliveries::Model, event_type: &str) -> Result<Queueing, DbErr> {
         let key = (d.environment.clone(), event_type.to_string());
         if !self.policies.contains_key(&key) {
             let found = listeners(self.db, self.org_id, &d.environment, event_type)
@@ -192,7 +206,7 @@ impl<'a> Queuer<'a> {
             .get(&(d.app_id, d.function_name.clone()))
             .cloned()
             .unwrap_or(Value::Null);
-        Ok(listener_task_policy(&manifest))
+        Ok(queueing(&manifest))
     }
 
     async fn workspace(&mut self, app_id: Uuid) -> Result<Option<Uuid>, DbErr> {

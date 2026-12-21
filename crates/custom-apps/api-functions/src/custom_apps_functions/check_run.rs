@@ -31,10 +31,10 @@ use sea_orm::{
 use uuid::Uuid;
 
 use super::environment_gate::{self, Admission, Entrance, EnvironmentRefused};
-use super::function_task_policy;
 use super::queued_admission::{
     self, Declared, EnvironmentState, QueuedRefusal, QueuedRefused, QueuedTrigger,
 };
+use super::{function_concurrency, function_task_policy};
 use oxy_custom_apps::env_resolve::{ResolvedEnvironment, resolve_function_environment};
 use oxy_custom_apps_runtime::function_trigger::FunctionJobTrigger;
 
@@ -239,10 +239,9 @@ pub(crate) async fn trigger(
         .map_err(|e| TriggerError::Db(format!("app lookup failed: {e}")))?
         .ok_or(TriggerError::AppNotFound)?;
     let function = runnable_function(db, &app, environment, function_name, asked.trigger).await?;
-    let policy = function
-        .manifest_json
-        .as_ref()
-        .and_then(function_task_policy);
+    let manifest = function.manifest_json.as_ref();
+    let policy = manifest.and_then(function_task_policy);
+    let concurrency = manifest.and_then(function_concurrency);
     let mut task =
         agentic_runtime::app_function_task::AppFunctionTask::new(app_id.to_string(), function_name);
     task.trigger = Some(asked.trigger.as_str().to_string());
@@ -258,6 +257,7 @@ pub(crate) async fn trigger(
         workspace_id: app.project_id,
         policy,
         task,
+        concurrency,
     };
     let run_id = agentic_runtime::app_function_queue::enqueue_app_function_task(&txn, queue, seed)
         .await

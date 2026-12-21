@@ -165,6 +165,13 @@ pub struct FunctionManifestEntry<Oxygen> {
     /// Function Jobs design (2026-07-10).
     #[serde(default)]
     pub retries: Option<RetriesSpec>,
+    /// `"concurrency": { "group": "model", "max": 3 }`: at most `max` queued
+    /// runs of the functions in `group`, in one app environment, are leased
+    /// at once ([`function_concurrency`]). Route calls are not counted. Read
+    /// leniently: a build stored before publish checked the field may hold
+    /// anything there.
+    #[serde(default, deserialize_with = "lenient")]
+    pub concurrency: Option<agentic_core::concurrency_group::GroupSpec>,
     /// `"readOnly": true`: the function promises to only read
     /// (`internal-docs/custom-app-function-read-plane.md`). Publish refuses it
     /// beside a capability that writes or sends
@@ -574,6 +581,19 @@ pub fn function_task_policy<Oxygen: serde::de::DeserializeOwned>(
     })
 }
 
+/// The concurrency group a function is in, from its raw manifest JSON, parsed
+/// as [`function_task_policy`] parses it. `None` when it names none, when the
+/// block is not one publish accepts (`GroupSpec::checked`), or when the entry
+/// does not parse. Every queued writer resolves it here (the host's seeds, and
+/// the schedule reconcile that stamps it for the cron fire), beside the retry
+/// policy, so the paths cannot drift.
+pub fn function_concurrency<Oxygen: serde::de::DeserializeOwned>(
+    manifest: &serde_json::Value,
+) -> Option<agentic_core::concurrency_group::GroupSpec> {
+    let entry: FunctionManifestEntry<Oxygen> = serde_json::from_value(manifest.clone()).ok()?;
+    entry.concurrency?.checked()
+}
+
 /// The webhook contract a function declares, from its raw `manifest_json`,
 /// parsed as [`function_task_policy`] parses it.
 ///
@@ -630,5 +650,48 @@ mod llm_gate_tests {
         );
         assert!(!entry(serde_json::json!({ "llm": { "other": true } })).llm_enabled());
         assert!(entry(serde_json::json!({ "llm": { "enabled": true, "other": 1 } })).llm_enabled());
+    }
+}
+
+#[cfg(test)]
+mod concurrency_tests {
+    use super::*;
+    use agentic_core::concurrency_group::GroupSpec;
+
+    fn group(json: serde_json::Value) -> Option<GroupSpec> {
+        function_concurrency::<serde_json::Value>(&json)
+    }
+
+    #[test]
+    fn a_declared_group_is_read_with_its_max() {
+        assert_eq!(
+            group(
+                serde_json::json!({ "task": true, "concurrency": { "group": "model", "max": 3 } })
+            ),
+            Some(GroupSpec {
+                group: "model".to_string(),
+                max: 3
+            })
+        );
+    }
+
+    /// A block publish refuses is no group, and never fails the entry: the
+    /// rest of the function still parses.
+    #[test]
+    fn a_block_publish_would_refuse_is_no_group_and_spoils_nothing_else() {
+        for bad in [
+            serde_json::json!({ "group": "model", "max": 0 }),
+            serde_json::json!({ "group": "model", "max": 17 }),
+            serde_json::json!({ "group": "Model", "max": 3 }),
+            serde_json::json!({ "group": "model" }),
+            serde_json::json!("model"),
+        ] {
+            let spec = serde_json::json!({ "timeoutSeconds": 30, "concurrency": bad });
+            assert_eq!(group(spec.clone()), None, "{spec}");
+            let entry: FunctionManifestEntry<serde_json::Value> =
+                serde_json::from_value(spec).expect("the entry still parses");
+            assert_eq!(entry.timeout_seconds, Some(30));
+        }
+        assert_eq!(group(serde_json::json!({ "route": true })), None);
     }
 }

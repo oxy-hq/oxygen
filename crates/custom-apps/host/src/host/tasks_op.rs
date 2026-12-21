@@ -221,7 +221,12 @@ pub async fn enqueue(
             oxy_access::platform_access::PlatformActionSpecs,
         >(m)
     });
-    let start = task_start(caller, request, policy)?;
+    let mut start = task_start(caller, request, policy)?;
+    start.concurrency = manifest.and_then(|m| {
+        oxy_custom_apps_runtime::function_manifest::function_concurrency::<
+            oxy_access::platform_access::PlatformActionSpecs,
+        >(m)
+    });
     answer(
         ctx.enqueue_app_function(db, start).await,
         delay,
@@ -296,6 +301,7 @@ fn task_start(
     Ok(AppFunctionTaskStart {
         workspace_id: caller.workspace_id,
         policy,
+        concurrency: None,
         task,
         key,
         available_at,
@@ -316,6 +322,7 @@ pub async fn queue_task(
     let AppFunctionTaskStart {
         workspace_id,
         policy,
+        concurrency,
         task,
         key,
         available_at,
@@ -325,6 +332,7 @@ pub async fn queue_task(
         workspace_id,
         policy,
         task,
+        concurrency,
     };
     let keyed = KeyedEnqueue {
         available_at,

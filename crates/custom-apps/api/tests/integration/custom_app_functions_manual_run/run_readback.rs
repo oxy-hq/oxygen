@@ -43,6 +43,7 @@ async fn queued_run(t: &Tenant, app_id: Uuid, environment: Option<&str>) -> Stri
         trigger: "manual",
         input: None,
         traceparent: None,
+        concurrency: None,
     };
     let queue = &DurableTaskQueue;
     let queued = match environment {
