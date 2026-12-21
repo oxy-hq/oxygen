@@ -9,7 +9,7 @@
 #   scripts/crabbox/rjust warm-seed [<ref>]      # build origin/main (or <ref>) in the box's seed, so
 #                                                # new worktree directories start from it (see below)
 #
-# Each call: finds the box for slug <user>-shared, or leases one with `up.sh --size large --no-app`; syncs this
+# Each call: finds the box for slug <user>-shared, or leases one with `up.sh --size <size> --no-app`; syncs this
 # worktree into its own directory on the box (/work/wt/<worktree>-<hash8>); seeds that directory's
 # target/ from the box's /work/oxygen-internal the first time; runs `just <recipe>` there over plain
 # ssh. Output streams back and rjust exits with the recipe's exit code. The recipes take the build
@@ -17,6 +17,10 @@
 # See "One box for all your worktrees" in .claude/skills/crabbox-remote-build/SKILL.md.
 #
 #   RJUST_SLUG=<slug>          the box (default: <user>-shared)
+#   RJUST_SIZE=<size>          the size of a box rjust leases: small, standard or large (up.sh --sizes).
+#                              Default: large for a slug ending in -shared, which several worktrees build
+#                              on at once; standard for any other slug, one change's own box
+#                              (lib.sh, rjust_lease_size). A box that already runs keeps its size
 #   RJUST_BUILD_SLOTS=<n>      OXY_BUILD_SLOTS on the box (default auto: the box sizes it from its vCPUs and
 #                              memory, 2 on an m9gd.2xlarge, 3 on a c9gd.4xlarge; shared-box.sh, "BUILD SLOTS")
 #   RJUST_MIN_FREE_GB=<n>      warn when the box's build disk has less free (default 60)
@@ -181,7 +185,7 @@ ensure_box() {
   lock
   trap unlock EXIT
   if ! box_answers; then
-    local found rc=0 leased_as
+    local found rc=0 leased_as lease_size
     found=$(own_boxes)
     if [ "$(printf '%s' "$found" | grep -c .)" -gt 1 ]; then
       die "several boxes run for $slug: $(printf %s "$found" | tr "\n" " "). Keep one: AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh <slug> for the others"
@@ -192,11 +196,13 @@ ensure_box() {
       log "using the running box $found"
     else
       lease_scripts_are_mains
-      log "no box for $slug; leasing one with scripts/crabbox/up.sh --no-app (about 2 minutes with the build cache)"
+      lease_size=$(rjust_lease_size "$slug")
+      require_size "$lease_size"
+      log "no box for $slug; leasing a $lease_size one with scripts/crabbox/up.sh --no-app (about 2 minutes with the build cache)"
       rm -f "$state/slug"
       # The shared box gets the repo's 24-hour ttl (.crabbox.yaml) like every box. At 4 h it powered off
       # under two running builds (2026-12-03, 10:17Z), because heartbeats move only the idle expiry.
-      "$crabbox_dir/up.sh" --size large --no-app "$slug" | tee "$state/up.log" >&2 || rc=$?
+      "$crabbox_dir/up.sh" --size "$lease_size" --no-app "$slug" | tee "$state/up.log" >&2 || rc=$?
       # Recorded whether or not up.sh finished: a box that failed in setup still runs, and the next rjust
       # must find it (and refuse it, if its restore failed) instead of leasing another.
       leased_as=$(sed -n 's/^leased [^ ]* slug=\([^ ]*\) .*/\1/p' "$state/up.log" | tail -1)

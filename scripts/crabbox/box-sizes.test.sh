@@ -3,8 +3,8 @@
 #
 # Tests how a box size becomes the instance types lease_box tries (lib.sh, "Box sizes"): the default, up.sh
 # --size and CRABBOX_SIZE, the error for an unknown size, CRABBOX_SERVER_TYPES winning over both, the line
-# up.sh prints before leasing, the fallback to the next type on a capacity error, and rjust asking for the
-# large size. `aws`, `crabbox` and `tailscale` are stubs on PATH; up.sh and lib.sh are the real ones.
+# up.sh prints before leasing, the fallback to the next type on a capacity error, and the size rjust
+# leases for a -shared slug and for any other. `aws`, `crabbox` and `tailscale` are stubs on PATH; up.sh and lib.sh are the real ones.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 work=$(mktemp -d "${TMPDIR:-/tmp}/box-sizes.XXXXXX")
@@ -118,8 +118,38 @@ check "--sizes exits 0" 0 "$rc"
 check "  and leases nothing" "" "$(types_leased)"
 contains "  and prints the table" "$out" "small: m9gd.xlarge, 4 vCPU, 16 GiB"
 
-# --- rjust asks for the large size -------------------------------------------------------------------
-contains "rjust leases its shared box with --size large" "$(grep 'up.sh' "$here/rjust" | grep -v '^#')" 'up.sh" --size large --no-app'
+# --- rjust picks the size by what the box is for ------------------------------------------------------
+check "rjust: a -shared slug is large" large "$(rjust_lease_size tester-shared)"
+check "rjust: any other slug is the default size" standard "$(rjust_lease_size tester-b2)"
+check "rjust: RJUST_SIZE wins for a -shared slug" standard "$(RJUST_SIZE=standard rjust_lease_size tester-shared)"
+check "rjust: RJUST_SIZE wins for another slug" large "$(RJUST_SIZE=large rjust_lease_size tester-b2)"
+check "rjust: CRABBOX_SIZE does not pick rjust's size" standard "$(CRABBOX_SIZE=large rjust_lease_size tester-b2)"
+
+# The real rjust, to the lease: no box runs (the aws stub lists none), so it calls the real up.sh, whose
+# `crabbox warmup` the stub logs. Everything after the lease fails against the stubs, which ends rjust.
+rjust() { # <rjust arguments>: the exit code and what rjust and the stubs wrote
+  : >"$STUB_CRABBOX_LOG"
+  rc=0
+  out=$(RJUST_USER=tester RJUST_LEASE_FROM_WORKTREE=1 RJUST_WARM_SEED=0 XDG_CACHE_HOME="$work/cache" \
+    "$here/rjust" "$@" 2>&1) || rc=$?
+  rm -rf "$work/cache"
+}
+rjust unit oxy-authn
+check "rjust leases <user>-shared large" "c9gd.4xlarge " "$(types_leased)"
+contains "  and says the size" "$out" "no box for tester-shared; leasing a large one"
+RJUST_SLUG=tester-b2 rjust unit oxy-authn
+check "rjust leases a change's own box (RJUST_SLUG) standard" "m9gd.2xlarge " "$(types_leased)"
+contains "  and says the size" "$out" "no box for tester-b2; leasing a standard one"
+RJUST_SLUG=tester-web RJUST_SIZE=small rjust unit oxy-authn
+check "RJUST_SIZE=small leases m9gd.xlarge" "m9gd.xlarge " "$(types_leased)"
+RJUST_SIZE=standard rjust unit oxy-authn
+check "RJUST_SIZE=standard leases <user>-shared standard" "m9gd.2xlarge " "$(types_leased)"
+RJUST_SLUG=tester-b2 CRABBOX_SIZE=large rjust unit oxy-authn
+check "CRABBOX_SIZE does not make rjust's box large" "m9gd.2xlarge " "$(types_leased)"
+RJUST_SIZE=huge rjust unit oxy-authn
+check "an unknown RJUST_SIZE is an error" 1 "$rc"
+contains "  that lists the valid sizes" "$out" "Unknown size 'huge'. The sizes are: small standard large"
+check "  and leases nothing" "" "$(types_leased)"
 
 [ "$fails" = 0 ] || { echo "$fails failed"; exit 1; }
 echo "all passed"

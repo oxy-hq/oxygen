@@ -23,8 +23,8 @@
 #     (infrastructure repo, oxy-playground/crabbox-cloud-agent.tf): it can create only what is tagged
 #     crabbox=true, change or delete only what already is, and read the build cache and the boxes'
 #     join key. Written here as the profile oxy-playground, so the scripts run unchanged.
-#   - The coordinator sign-in. CRABBOX_COORDINATOR_TOKEN is the person's own token, so the boxes count
-#     toward their four (lib.sh, CRABBOX_MAX_BOXES_PER_PERSON).
+#   - The coordinator sign-in. CRABBOX_COORDINATOR_TOKEN is the person's own token, so the boxes are
+#     recorded under that person (lib.sh, require_coordinator_sign_in).
 #
 # The cloud environment's variables (claude.ai/code, the environment's settings), printed by
 # scripts/crabbox/cloud-env.sh on a laptop signed in to AWS and the coordinator:

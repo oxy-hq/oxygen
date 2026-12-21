@@ -25,7 +25,7 @@ nothing, and says what to install.
   [Tailscale app](https://tailscale.com/download), 1.104.4 or newer, and sign in with your `oxy.tech`
   Google account.
 - **Coordinator.** Sign in with GitHub (an `oxy-hq` member). It records each box you lease under that
-  account, which is how `up.sh` holds everyone to four boxes each, and shows your boxes at
+  account, which is how ferret counts each person's boxes, and shows your boxes at
   <https://crabbox.ops.oxy.tech> with their load, memory and disk. It only records: the laptop still
   creates and deletes each box. `coordinator-login.sh --undo` signs out. Never run `crabbox login` or
   `crabbox init` here.
@@ -66,7 +66,7 @@ Pick a slug that is yours alone, for example `<name>-<branch>`. One slug is one 
 
 ```bash
 scripts/crabbox/up.sh <slug>                  # lease, build, start the app; 3 to 9 minutes without the Airhouse pull (see below); prints the URL
-scripts/crabbox/up.sh --size large <slug>     # a bigger box (see "Box sizes"); up.sh --sizes lists them
+scripts/crabbox/up.sh --size small --no-app <slug>   # another size (see "Box sizes"); up.sh --sizes lists them
 crabbox run --id <slug> --no-hydrate --shell 'scripts/crabbox/rebuild-app.sh'            # after an edit
 crabbox run --id <slug> --no-hydrate --script scripts/crabbox/cargo.sh -- test -p <crate>
 scripts/crabbox/ci-replay.sh <run url>        # what failed in a CI run, and how to replay it on the box
@@ -136,20 +136,22 @@ this; `--check` fails only when a page the manifest says is seeded has no rows.
 
 ## Box sizes
 
-Use the default (`standard`) unless you need something else. One build alone is no faster on 16 vCPUs than on
-8; extra vCPUs only help when several builds run at once.
+Pick the size by the job. One build alone is no faster on 16 vCPUs than on 8; extra vCPUs only help when
+several builds run at once, so `large` is for the box `rjust` shares and nothing else. `rjust` picks for
+you: `large` for `<user>-shared`, `standard` for a box under any other `RJUST_SLUG` (`RJUST_SIZE` overrides).
 
 | Size | For | Type | vCPU | GiB | $/hour |
 | ---- | ---- | ---- | ---- | ---- | ---- |
-| `small` | Web changes and light Rust work, one build at a time; about 1.4x slower per edit than `standard`; not for several builds at once or release builds | m9gd.xlarge | 4 | 16 | 0.31 |
-| `standard` (default) | One person, one build at a time, the app running | m9gd.2xlarge | 8 | 32 | 0.63 |
-| `large` | Several builds at once (the box `rjust` shares between worktrees) | c9gd.4xlarge | 16 | 32 | 1.00 |
+| `small` | Work with no Rust build in it: web-app tests, `tsc`, lint, a Vite build, docs, shell tests; about 1.4x slower per Rust edit than `standard`; not for several builds at once or release builds | m9gd.xlarge | 4 | 16 | 0.31 |
+| `standard` (default) | One change: a Rust build or tests, the app running, a demo, a CI replay | m9gd.2xlarge | 8 | 32 | 0.63 |
+| `large` | Several builds at once on one box (the box `rjust` shares between worktrees) | c9gd.4xlarge | 16 | 32 | 1.00 |
 
 Pick one with `up.sh --size <name>` or `CRABBOX_SIZE=<name>`; `up.sh --sizes` prints this table with when to use
 each. `CRABBOX_SERVER_TYPES="<type> ..."` names exact instance types and wins over both. Each size lists
 one or two more types that `up.sh` falls back to when AWS has no capacity. Prices are Singapore on-demand
-per hour, plus about $0.03 for the root volume. At most 4 boxes per person (the box `rjust`
-shares counts) and 16 in the account. A box removes itself 60 minutes after the last `crabbox` command
+per hour, plus about $0.03 for the root volume. No script caps how many boxes you run. Ferret
+opens a Warning incident in All Quiet (`#alerts-dev`, it pages nobody) when one person runs more than 8
+boxes, the account more than 24, or the boxes use 90% of the AWS vCPU quota (256). That check is `oxy-hq/infrastructure#2915`; until it is deployed nothing warns. A box removes itself 60 minutes after the last `crabbox` command
 against it, and after 24 hours whatever happens.
 
 The box holds no AWS, GitHub or LLM credentials, so chat runs in the app fail. Gitignored files such as
@@ -193,9 +195,7 @@ show what is running on each box right now.
 | ---- | ---- |
 | An expired token | `aws sso login --profile oxy-playground` |
 | `This laptop is not on the company's private network` | Reconnect the Tailscale app, or join as above |
-| `The limit is 16` | The account is full. Stop a box of your own, or ask the owner of an old one (`crabbox list --provider aws`) |
-| `AWS refused the box: the account's on-demand vCPU quota` | Fewer boxes fit than the scripts allow until AWS grants the larger quota. Stop one of yours, or wait |
-| `The limit is 4 per person` | You already run four boxes; the message lists them. Use one, or `down.sh <slug>` first |
+| `AWS refused the box: the account's on-demand vCPU quota` | The running boxes use all 256 vCPUs. Stop one of yours, or ask the owner of an old one (`crabbox list --provider aws`) |
 | `not signed in to the Crabbox coordinator` | `scripts/crabbox/coordinator-login.sh` |
 | `Network is unreachable` mid-command | The laptop slept. `down.sh <slug>`, then `up.sh` again |
 | `ERROR: Node step: ...` in the setup output | Node or pnpm did not install, usually an apt mirror outage. Run `up.sh <slug>` again; it reruns the setup on the same box |

@@ -1153,9 +1153,9 @@ jobs:
       - name: Crabbox box process agent
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: bash scripts/crabbox/box-agent.test.sh
-      - name: Crabbox limit per person
+      - name: Crabbox coordinator sign-in
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
-        run: bash scripts/crabbox/person-limit.test.sh
+        run: bash scripts/crabbox/coordinator-sign-in.test.sh
       - name: Crabbox box setup
         if: ${{ !cancelled() && needs.changesets.outputs.crabbox-scripts == 'true' }}
         run: bash scripts/crabbox/setup-box.test.sh

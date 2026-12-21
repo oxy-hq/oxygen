@@ -12,7 +12,7 @@ Crabbox leases an EC2 Linux arm64 box in `oxy-playground` (Singapore, `ap-southe
 ## When to use it
 
 - A cold `cargo build -p oxy-server` or a full run of the app would tie up the laptop.
-- Several agents or worktrees of one developer build and test at once: `rjust` shares one box between them ("One box for all your worktrees"). A person may run 4 boxes, so prefer sharing to a box each.
+- Several agents or worktrees of one developer build and test at once: `rjust` shares one box between them ("One box for all your worktrees"). Nothing caps how many boxes a person runs, but each costs money, so prefer sharing to a box each.
 - A CI run failed and has to be reproduced ("A failed CI run").
 
 Not for a quick `cargo check` or a small test run (every `crabbox run` costs about 20 s, plus 20 to 27 s when it syncs), and not for anything that needs a macOS binary.
@@ -40,20 +40,33 @@ Settings are in `.crabbox.yaml`. Read its comments before changing it.
 export AWS_PROFILE=<the profile setup.sh printed>   # oxy-playground for most people, not all
 scripts/crabbox/up.sh <slug>            # lease, restore the cache, sync, build, start the app
 scripts/crabbox/up.sh --no-app <slug>   # the same without building or starting anything: builds and tests only
-scripts/crabbox/up.sh --size large <slug>   # small | standard (default) | large; `up.sh --sizes` lists them
+scripts/crabbox/up.sh --size small --no-app <slug>   # small | standard (default) | large; `up.sh --sizes` lists them
 ```
 
-- Use the default size unless the user needs several builds at once (`large`). `up.sh` prints the size, type and price before it leases. `CRABBOX_SIZE` and `--size` pick one; `CRABBOX_SERVER_TYPES` wins over both. Do not pick `small` for Rust-heavy work.
+- Pick the size by the job, not by habit ("Pick the size by the job", below). `up.sh` prints the size, type and price before it leases. `CRABBOX_SIZE` and `--size` pick one; `CRABBOX_SERVER_TYPES` wins over both.
 
 - One slug per agent or worktree, for example `<user>-<branch>`. Never share a slug, and never pass a new one to get around an error.
 - It prints the seconds each step took, the two ways to open the app, and the stop command.
 - A `NOTE` about the build cache means the box is slower, never wrong ("The build cache").
-- It exits 1 without leasing when 16 boxes already run in the account (`CRABBOX_MAX_BOXES`), and prints their slugs. Do not raise the limit: stop a box of your own or tell the user.
-- It exits 1 without leasing when the person signed in on this laptop already runs 4 boxes (`CRABBOX_MAX_BOXES_PER_PERSON`), and prints their slugs. Use one of them (`rjust` when it is `<user>-shared`) or stop one with `down.sh <slug>` if it is yours to stop; otherwise tell the user. Do not raise the limit, and do not sign out to get past it.
-- "not signed in to the Crabbox coordinator" also leases nothing. The user runs `scripts/crabbox/coordinator-login.sh`; it needs their browser. A `NOTE` that the coordinator could not be asked is not a failure: the box is leased without the per-person check.
+- It never refuses a box for how many already run. Ferret raises an incident when usage runs away, once its check is deployed. With the check live, lease what the work needs; until then follow "Limits and cost". Stop each box when done.
+- "not signed in to the Crabbox coordinator" also leases nothing. The user runs `scripts/crabbox/coordinator-login.sh`; it needs their browser. A `NOTE` that the coordinator could not be asked is not a failure: the box is leased, and may be recorded under nobody.
 - `NOTE: this laptop reaches crabbox-<slug> through a Tailscale relay` means every sync and command will be several times slower (about 1 MiB/s). The cause is the laptop's network, not the box: tell the user, and do not stop the box and lease another to get past it.
 - "does not answer on the private network" means the slug's box exists and cannot be reached. It leases nothing. Check `tailscale status`.
 - `CRABBOX_CACHE=none` builds everything on the box (about 15 minutes).
+
+## Pick the size by the job
+
+| The job | Size | Lease it with |
+| ---- | ---- | ---- |
+| No Rust build in it: `web-app/` tests, `tsc`, lint or a Vite build, `sdk/` and other TypeScript, docs, shell and Python tests | `small` (4 vCPU, 16 GiB, $0.31 an hour) | `up.sh --size small --no-app <slug>` |
+| One change: a Rust build or tests, the app running, `demo.sh`, `ci-replay.sh` | `standard` (8 vCPU, 32 GiB, $0.63) | `up.sh <slug>`, or `RJUST_SLUG=<user>-b2 rjust ...` for a change's own box |
+| Several worktrees or agents building on one box at once | `large` (16 vCPU, 32 GiB, $1.00) | `rjust`: the `<user>-shared` box, and nothing else |
+
+- A box that already runs beats a new one of any size: when `<user>-shared` is up (`rjust status`), run the job there, whatever it is.
+- One build is no faster on 16 vCPUs than on 8 ("Limits and cost"), so never pass `--size large` or `RJUST_SIZE=large` for one change's box. Do it only when the user asks, or when that one box will run three or more builds at once.
+- `small` has 16 GiB: one build at a time, no release build. If the kernel kills a process for memory there, stop the box and lease `standard`; do not retry on `small`.
+- A box keeps the size it was leased with. To change it: `down.sh <slug>`, then lease again.
+- Why this table exists: from 2026-12-01 to 12-21, 286 of the account's 385 box-hours were 16 vCPU (`just crabbox-usage --since month`), because `rjust` leased every box `large` and the airhouse repo had one size.
 
 ## Edit loop
 
@@ -132,7 +145,7 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 - Never copy credentials, `~/.config/gh` or `.env` files with real keys to the box. The sync sends tracked files and untracked files git does not ignore, so check `git status` for an untracked secrets file before the first sync.
 - Let each `crabbox run` finish, and never run two against one box at once. A killed run makes the next one wait about 3 minutes ("waiting for reusable workspace owner").
 - Never pass `--full-resync` or `--fresh-sync`: it moves the build off the restored cache, and the next build compiles everything. A box that looks stale gets `down.sh` and a new `up.sh`.
-- Never run a bare `crabbox warmup`: it has no private-network key and skips the box limit. `up.sh` does both.
+- Never run a bare `crabbox warmup`: it has no private-network key and skips the coordinator sign-in check. `up.sh` does both.
 - Do not run `crabbox init` and do not install Crabbox's own published skill ("Crabbox's own commands").
 - Do not touch another person's box. `crabbox list --provider aws` shows every box and its slug.
 - The laptop must stay awake while a command runs. `up.sh` and `refresh-cache.sh` hold it awake; the edit-loop commands do not. After "Network is unreachable": `down.sh`, then start again.
@@ -140,8 +153,8 @@ Three tarballs in `s3://oxy-playground-crabbox-cache/oxygen-internal/<id>/`: `ta
 ## Limits and cost
 
 - Sizes (Singapore, on-demand, plus about $0.03 an hour for the root volume), each falling back to the next type when AWS has no capacity: `small` m9gd.xlarge (4 vCPU, 16 GiB, $0.31; peak memory 6.3 GiB in a build from nothing with the app running, about 1.4x slower per edit than standard); `standard`, the default, m9gd.2xlarge then m8gd.2xlarge (8 vCPU, 32 GiB, $0.63); `large` c9gd.4xlarge, m9gd.4xlarge, then m9gd.2xlarge (16 vCPU, 32 GiB or 64 on m9gd.4xlarge, $1.00). A build from nothing is only about 1.5 minutes faster on 16 vCPUs than on 8, and a rebuild after an edit is no faster (4 s on both, 2026-12-04), so `large` is for several builds at once.
-- At most 16 boxes run in the account: four each for four engineers. That is a check in `up.sh`, not an AWS rule. AWS itself stops at the vCPU quota: 64 on 2026-12-04, which is eight `standard` boxes or four `large` ones, with 256 requested that day. Until it is granted, the box that does not fit is refused with "AWS refused the box: the account's on-demand vCPU quota"; stop one of your own or tell the user.
-- At most 4 boxes per person, the box `rjust` shares included. Also a check in `up.sh`: it asks the coordinator which live boxes were leased under the GitHub account signed in on the laptop, and counts those that still run in AWS. Not counted: a box leased before the laptop signed in, and one that is still starting (Crabbox records a box once it answers, 1 to 4 minutes after launch).
+- No script caps how many boxes run, in the account or per person (the caps of 16 and 4 were removed on 2026-12-21). AWS itself stops at the vCPU quota: 256 on 2026-12-21, which is 32 `standard` boxes or 16 `large` ones. A box that does not fit is refused with "AWS refused the box: the account's on-demand vCPU quota"; stop one of your own or tell the user.
+- The warning is an incident, not a refusal. Ferret's `crabbox-usage` check (infrastructure repo, `services/ferret/src/uptime/crabbox.ts`) reads the coordinator's records every 5 minutes and opens a Warning incident in All Quiet (`#alerts-dev`, it pages nobody) when, for two checks in a row, one person runs more than 8 boxes, the account more than 24, or the boxes use 90% or more of the vCPU quota. It closes when usage is back under. The check ships in `oxy-hq/infrastructure#2915` and watches nothing until that is merged and ferret is deployed (`gh pr view 2915 --repo oxy-hq/infrastructure --json state,mergedAt`): until then only the vCPU quota stops a runaway, so an agent keeps to 4 boxes a person, the old cap. Not counted: a box leased before the laptop signed in to the coordinator, and one that is still starting (Crabbox records a box once it answers, 1 to 4 minutes after launch).
 - A box removes itself 60 minutes after the last `crabbox` command against it, 2 hours after a command that was cut off, and after 24 hours whatever happens (25 at the most).
 - The account's budget is $350 a month, which leaves about 90 box-hours at the m9gd.2xlarge rate and about 60 at the c9gd.4xlarge rate. It emails; it stops nothing.
 - `up.sh` tags each box it leases with `crabbox:owner` (the leaser's AWS identity, `tay@oxy.tech`) and `crabbox:slug`, from the laptop. Crabbox cannot add EC2 tags itself, and the box gets no credential to do it. A box leased before 2026-12-04, or by a bare `crabbox warmup`, has no owner tag; its `RunInstances` event in CloudTrail still names the leaser.
@@ -158,7 +171,7 @@ scripts/crabbox/rjust down                   # stop the box, from any worktree
 ```
 
 - `rjust` takes the same arguments as `just`, streams the output and exits with the recipe's code. `just check` and `just build-backend` always exit 0 (they end in `|| true`): read their output, or use `just unit` / `just test-crate` when the code matters.
-- The first call leases the box with `up.sh --size large --no-app` if none runs, so the shared box stays 16 vCPU. It refuses to lease from a worktree whose `scripts/crabbox/`, `.crabbox.yaml` or `scripts/seed-target.py` differ from `origin/main` (`RJUST_LEASE_FROM_WORKTREE=1` overrides), and it never leases a second box while one with that slug runs.
+- The first call leases the box with `up.sh --size <size> --no-app` if none runs: `large` for `<user>-shared` (any slug ending in `-shared`), so the shared box stays 16 vCPU, and `standard` for any other `RJUST_SLUG`, one change's own box. `RJUST_SIZE` picks another. It refuses to lease from a worktree whose `scripts/crabbox/`, `.crabbox.yaml` or `scripts/seed-target.py` differ from `origin/main` (`RJUST_LEASE_FROM_WORKTREE=1` overrides), and it never leases a second box while one with that slug runs.
 - Each worktree syncs into its own directory, `/work/wt/<worktree>-<hash8>`, made as a copy of `/work/oxygen-internal` (where the build cache was restored), so its first build compiles only what differs.
 - At most `RJUST_BUILD_SLOTS` recipes build at once on the box; the others wait and print that they are waiting. The default, `auto`, lets the box size it: 3 on a `c9gd.4xlarge`, 2 on an `m9gd.2xlarge` (`(vCPUs + 4) / 6`, at most one per 10 GiB; `shared-box.sh`, "BUILD SLOTS").
 - The box has a 16 GB swap file on its local disk (`/work/swapfile`, `vm.swappiness=10`), turned on before each recipe if it is not on, so a link peak over 32 GiB spills to swap instead of being killed. It is a safety net, not room for more slots. When a recipe fails and the kernel killed a process for memory meanwhile, `rjust` says so; the failure is the box's memory, not the code. `rjust status` shows the swap.
@@ -170,6 +183,7 @@ scripts/crabbox/rjust down                   # stop the box, from any worktree
 | Variable | Default | What |
 | ---- | ---- | ---- |
 | `RJUST_SLUG` | `<user>-shared` | which box |
+| `RJUST_SIZE` | `large` for a slug ending in `-shared`, else `standard` | the size of a box `rjust` leases; a running box keeps its size |
 | `RJUST_BUILD_SLOTS` | `auto` | recipes building at once (3 on 16 vCPUs, 2 on 8) |
 | `RJUST_MIN_FREE_GB` | 60 | warn below this much free disk |
 | `RJUST_DISK_BUDGET_GB`, `RJUST_IDLE_DAYS`, `RJUST_GC_MIN_IDLE_HOURS` | auto (68% of `/work`: 300 GB on m9gd.2xlarge, about 645 on c9gd.4xlarge), 3, 2 | when directories of worktrees no longer in use are removed |
@@ -185,11 +199,11 @@ RJUST_SLUG=<user>-b2 scripts/crabbox/rjust unit oxy-authn   # from that change's
 RJUST_SLUG=<user>-b2 scripts/crabbox/rjust down             # when that change is done
 ```
 
-- **How many.** Four boxes a person, the shared one included (`CRABBOX_MAX_BOXES_PER_PERSON`): `<user>-shared` plus `<user>-b2`, `-b3`, `-b4`. A fifth change builds on `<user>-shared` beside the first. Lease a box when a change has its first build to run, not ahead of it.
+- **How many.** One per change: `<user>-shared` plus `<user>-b2`, `-b3`, and so on. Nothing caps the count, but past 8 boxes for one person ferret opens an incident, so beyond that build on `<user>-shared` beside the first ("Limits and cost" has the lower number that holds until ferret's check is deployed). Lease a box when a change has its first build to run, not ahead of it.
 - **One worktree, one slug.** Pass the same `RJUST_SLUG` on every call from that worktree (a subagent's brief names its slug). A call without it syncs the worktree to `<user>-shared` and builds it there from the seed again.
-- **Size.** `rjust` leases every box `large` (16 vCPU). Four of them are the account's whole on-demand vCPU quota (64 on 2026-12-04), so the next engineer's lease is refused while they run. Before the third and fourth, run `just crabbox-usage --boxes`; when others have boxes up, stay at two or three and queue the rest on the shared box.
+- **Size.** A box under another slug is `standard` (8 vCPU, 2 build slots): one change builds on it, and one build gains nothing from 16 vCPUs. Only `<user>-shared` is `large`. Thirty-two `standard` boxes are the account's whole on-demand vCPU quota (256 on 2026-12-21), and the next engineer's lease is refused once it is used up. Before the fifth, run `just crabbox-usage --boxes`; when others have many boxes up, queue the rest on the shared box.
 - **First build.** On a box under another slug, the first build in each worktree starts from the restored cache, as on any new box.
-- **Stop each one.** `RJUST_SLUG=<slug> scripts/crabbox/rjust down` for every slug you leased, as soon as its change is pushed; four boxes cost about $4 an hour. List what is still up with `just crabbox-usage --boxes` before you end the task, and tell the user which you left running and why.
+- **Stop each one.** `RJUST_SLUG=<slug> scripts/crabbox/rjust down` for every slug you leased, as soon as its change is pushed; four `standard` boxes cost about $2.50 an hour. List what is still up with `just crabbox-usage --boxes` before you end the task, and tell the user which you left running and why.
 - Without that request, stay on the one shared box: it is the default, and extra boxes spend the user's budget.
 
 ## Crabbox's own commands
@@ -236,7 +250,7 @@ crabbox run --id <slug> --no-hydrate --no-sync --download '/home/crabbox/shot.pn
 
 ## The coordinator
 
-Required to lease a box: `up.sh` counts each person's boxes by its records ("Limits and cost") and refuses a laptop that is not signed in. An engineer signs in once with `scripts/crabbox/coordinator-login.sh` (GitHub, an `oxy-hq` member); each box they lease is then recorded under that GitHub account and listed at `https://crabbox.ops.oxy.tech` with its load, memory and disk.
+Required to lease a box: ferret counts each person's boxes by its records ("Limits and cost"), so `up.sh` refuses a laptop that is not signed in. An engineer signs in once with `scripts/crabbox/coordinator-login.sh` (GitHub, an `oxy-hq` member); each box they lease is then recorded under that GitHub account and listed at `https://crabbox.ops.oxy.tech` with its load, memory and disk.
 
 - It only records. The laptop still creates and deletes each box, and the coordinator holds no history of commands or their output.
 - Do not sign a laptop in or out yourself. If the engineer asks, run `coordinator-login.sh` (or `coordinator-login.sh --undo`), never `crabbox login` or `crabbox config set-broker`.

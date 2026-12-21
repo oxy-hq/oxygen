@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Runs on the laptop, once per laptop. Points the crabbox CLI at the team's Crabbox coordinator
 # (https://crabbox.ops.oxy.tech) and signs you in with GitHub, so that each box you lease is recorded there
-# under your GitHub account and the portal shows it with its load, memory and disk. up.sh needs it: it
-# counts each person's boxes by those records (lib.sh, CRABBOX_MAX_BOXES_PER_PERSON) and refuses a laptop
-# that is not signed in. See scripts/crabbox/README.md, "Set up once".
+# under your GitHub account and the portal shows it with its load, memory and disk. up.sh needs it: ferret
+# counts each person's boxes by those records, so up.sh refuses a laptop that is not signed in (lib.sh,
+# require_coordinator_sign_in). See scripts/crabbox/README.md, "Set up once".
 #
 # Nothing else changes: this laptop still creates and deletes its boxes with its own AWS session, and
 # when the coordinator cannot be reached every crabbox command prints a warning and carries on.

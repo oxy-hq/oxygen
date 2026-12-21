@@ -34,14 +34,14 @@ CRABBOX_CACHE_ROOT=oxygen-internal
 # shellcheck disable=SC2034  # read by the scripts that source this file
 CRABBOX_CACHE_ARCHIVES="target-build target-incremental cargo-home"
 
-# The most Crabbox boxes that may run in the account at once. up.sh refuses to lease one more.
-# The check runs on the laptop, so a bare `crabbox warmup` is not held to it, and two up.sh started in
-# the same second can both pass. 16 is four boxes for each of four engineers (CRABBOX_MAX_BOXES_PER_PERSON).
-# What AWS itself enforces is the account's on-demand vCPU quota in the boxes' region. On 2026-12-04 it
-# was 64, room for eight standard boxes or four large ones, and an increase to 256 was requested that day.
-# Until AWS grants it, a box beyond the quota is refused by AWS with VcpuLimitExceeded, and lease_box
-# says so in plain words. See "Limits and cost" in the skill.
-CRABBOX_MAX_BOXES=${CRABBOX_MAX_BOXES:-16}
+# No script limits how many boxes run: an engineer leases as many as the work needs. The warning is
+# ferret's `crabbox-usage` check (infrastructure repo, services/ferret/src/uptime/crabbox.ts), which reads
+# the coordinator's records and opens a Warning incident in All Quiet (#alerts-dev, it pages nobody) when
+# one person runs more than 8 boxes, the account more than 24, or the boxes use 90% of the vCPU quota.
+# The caps up.sh had until 2026-12-21 (16 in the account, 4 per person) are gone.
+# What AWS itself enforces is the account's on-demand vCPU quota in the boxes' region (L-1216C47A):
+# 256 on 2026-12-21, room for 32 standard boxes or 16 large ones. A box beyond it is refused by AWS with
+# VcpuLimitExceeded, and lease_box says so in plain words. See "Limits and cost" in the skill.
 
 # One line per Crabbox box that is running or starting in the account: slug, instance type, launch time.
 # Crabbox tags every instance it launches with crabbox=true and slug=<slug> (read 2026-12-01).
@@ -56,22 +56,14 @@ running_boxes() {
 # Crabbox gives a second box for a taken slug a suffixed one (luong-oltp-ui-6c5b next to luong-oltp-ui).
 slug_has_box() { awk -v slug="$1" '$1 == slug { found = 1 } END { exit !found }'; }
 
-# The most boxes one person may run at once. up.sh refuses to lease one more. 4, chosen on 2026-12-04:
-# a person's app box, the box rjust shares, and boxes for their agents. The account runs 16 at once
-# (CRABBOX_MAX_BOXES), which is this limit for four engineers.
-# 0 turns the check off.
 # A person is whoever is signed in to the team's Crabbox coordinator on the laptop
 # (scripts/crabbox/coordinator-login.sh). The coordinator records every box a signed-in laptop leases
 # under the GitHub account of that sign-in (github:<numeric id>): the coordinator reads the owner from
 # the token it signed at sign-in, and ignores any owner the laptop sends with it (crabbox docs,
 # features/auth-admin.md, "Identity sent to the broker"; only the coordinator's admin token lets the
-# sender name the owner).
-# The coordinator itself cannot refuse the box: its own per-owner limits cover only boxes it creates, and
-# ours are created by the laptop. So, like CRABBOX_MAX_BOXES, this is a check on the laptop: a bare
-# `crabbox warmup` is not held to it, and a box leased before the laptop signed in is not counted.
-# Nor is a box that is still starting: Crabbox records a box once it answers, which on 2026-12-04 was
-# 82 s, 85 s and 220 s after its launch, and a second up.sh in that time passes.
-CRABBOX_MAX_BOXES_PER_PERSON=${CRABBOX_MAX_BOXES_PER_PERSON:-4}
+# sender name the owner). Those records are all ferret has to count boxes by person, so up.sh leases
+# nothing from a laptop that is not signed in (require_coordinator_sign_in). A bare `crabbox warmup`
+# is not held to that.
 
 # coordinator_failure <crabbox's error output>: why a question to the coordinator failed. Returns 2 when
 # this laptop is not signed in (no coordinator in its config, or the coordinator answers 401: no token,
@@ -85,71 +77,27 @@ coordinator_failure() {
   return 1
 }
 
-# person_boxes <running_boxes output>: the slugs, one per line, of the boxes the person signed in on this
-# laptop runs now. A box counts when the coordinator has a live record of it under that person and a box
-# with that slug runs in AWS: a record can outlive its box. Returns as coordinator_failure does when the
-# coordinator cannot be asked.
-# `crabbox list` reads AWS, not the coordinator, while the laptop's mode is `registered`
-# (coordinator-login.sh). CRABBOX_COORDINATOR_MODE=managed makes this one read-only command ask the
-# coordinator. It answers an admin with everyone's records, so they are filtered by owner here.
-person_boxes() {
-  local running=$1 who owner leases err msg
+# require_coordinator_sign_in: exit 1 when this laptop is not signed in to the coordinator. A box leased
+# then is recorded under nobody, so ferret's usage check and the portal cannot say whose it is. A
+# coordinator that is down stops nobody: it is a NOTE, and the box is leased.
+require_coordinator_sign_in() {
+  local who err msg rc=0
   err=$(mktemp "${TMPDIR:-/tmp}/crabbox-coordinator.XXXXXX")
-  if ! who=$(crabbox whoami --json 2>"$err") ||
-    ! leases=$(CRABBOX_COORDINATOR_MODE=managed crabbox list --provider aws --json 2>"$err"); then
+  if who=$(crabbox whoami --json 2>"$err"); then
+    rm -f "$err"
+    [ -n "$(json_field "$who" owner)" ] || coordinator_failure "crabbox whoami did not name the signed-in person" || rc=$?
+  else
     msg=$(cat "$err")
     rm -f "$err"
-    coordinator_failure "$msg"
-    return
+    coordinator_failure "$msg" || rc=$?
   fi
-  rm -f "$err"
-  owner=$(json_field "$who" owner)
-  if [ -z "$owner" ]; then
-    coordinator_failure "crabbox whoami did not name the signed-in person"
-    return
-  fi
-  # shellcheck disable=SC2046  # one argument per running slug
-  python3 -c '
-import json, sys
-owner, running = sys.argv[1], set(sys.argv[2:])
-leases = json.load(sys.stdin)
-mine = {l.get("slug") for l in leases if l.get("owner") == owner and l.get("slug") in running}
-print("\n".join(sorted(mine)), end="")' "$owner" $(awk '{ print $1 }' <<<"$running") <<<"$leases" 2>/dev/null ||
-    coordinator_failure "crabbox list did not print the coordinator's records as JSON"
-}
-
-# person_box_count <running_boxes output>: how many boxes the person signed in on this laptop runs now.
-person_box_count() {
-  local mine
-  mine=$(person_boxes "$1") || return
-  printf '%s' "$mine" | grep -c . || true
-}
-
-# require_room_for_person <running_boxes output>: exit 1 when the person signed in on this laptop already
-# runs CRABBOX_MAX_BOXES_PER_PERSON boxes, or is not signed in to the coordinator: the limit only means
-# something if everyone is counted. A coordinator that is down stops nobody: it is a NOTE, and the
-# account-wide limit still applies.
-require_room_for_person() {
-  local running=$1 mine rc=0 count
-  [ "$CRABBOX_MAX_BOXES_PER_PERSON" != 0 ] || return 0
-  mine=$(person_boxes "$running") || rc=$?
   if [ "$rc" = 2 ]; then
-    echo "This laptop is not signed in to the Crabbox coordinator, which counts each person's boxes. Not leasing one." >&2
+    echo "This laptop is not signed in to the Crabbox coordinator, which records whose box this is. Not leasing one." >&2
     echo "Sign in once (GitHub, in your browser): scripts/crabbox/coordinator-login.sh" >&2
     exit 1
   elif [ "$rc" != 0 ]; then
-    echo "NOTE: the Crabbox coordinator could not be asked (the error is above), so the limit of $CRABBOX_MAX_BOXES_PER_PERSON per person was not checked."
-    return 0
+    echo "NOTE: the Crabbox coordinator could not be asked (the error is above). Leasing the box anyway; it may be recorded under nobody."
   fi
-  count=$(printf '%s' "$mine" | grep -c . || true)
-  [ "$count" -ge "$CRABBOX_MAX_BOXES_PER_PERSON" ] || return 0
-  {
-    echo "Crabbox boxes you run: $count. The limit is $CRABBOX_MAX_BOXES_PER_PERSON per person. Not leasing another one."
-    echo "Yours, by the coordinator's record:"
-    echo "$mine"
-    echo "Stop one you no longer need: AWS_PROFILE=${AWS_PROFILE:-oxy-playground} scripts/crabbox/down.sh <slug>"
-  } >&2
-  exit 1
 }
 
 # owner_from_arn <arn>: who an AWS caller is, as CloudTrail names them. The session name of an assumed
@@ -302,9 +250,25 @@ size_types() {
 # size_use <size>: when to pick it.
 size_use() {
   case $1 in
-    small) echo "Web changes and light Rust work, one build at a time; cheapest. About 1.4x slower per edit than standard. 16 GiB: never run several builds at once or a release build on it." ;;
-    standard) echo "One person, one build at a time, the app running. The default." ;;
-    large) echo "Several builds at once, as on the box rjust shares between worktrees." ;;
+    small) echo "Work with no Rust build in it: web-app tests, tsc, lint or a Vite build, docs, shell and Python tests. Cheapest. About 1.4x slower per Rust edit than standard. 16 GiB: never run several builds at once or a release build on it." ;;
+    standard) echo "One change: a Rust build or tests, the app running, a demo, a CI replay. The default, and what rjust leases for a change's own box (RJUST_SLUG)." ;;
+    large) echo "Several builds at once on one box: the <user>-shared box rjust shares between worktrees. One build is no faster on it than on standard." ;;
+  esac
+}
+
+# rjust_lease_size <slug>: the size rjust leases a box of that slug with. $RJUST_SIZE when set. Otherwise
+# by what the box is for: a slug ending in -shared is the box every worktree of one person builds on at
+# once, which is what `large` is for; any other slug is one change's own box, where a single build runs
+# and 16 vCPUs buy nothing (the table above). Until 2026-12-21 rjust leased every box large: that month
+# 286 of the account's 385 box-hours were 16 vCPU, 22 of them on such one-change boxes.
+rjust_lease_size() {
+  if [ -n "${RJUST_SIZE:-}" ]; then
+    echo "$RJUST_SIZE"
+    return
+  fi
+  case $1 in
+    *-shared) echo large ;;
+    *) echo "$CRABBOX_DEFAULT_SIZE" ;;
   esac
 }
 
@@ -476,7 +440,7 @@ lease_box() {
       fi
       if grep -q 'VcpuLimitExceeded' "$out"; then
         echo "AWS refused the box: the account's on-demand vCPU quota in $CRABBOX_REGION is used up by the boxes" >&2
-        echo "already running (crabbox list --provider aws). Stop one, or wait for the quota increase." >&2
+        echo "already running (crabbox list --provider aws). Stop one of yours, or ask the owner of an old one." >&2
       fi
       if ! grep -q -E 'InsufficientInstanceCapacity|UnfulfillableCapacity|Unsupported' "$out"; then
         rm -f "$out"

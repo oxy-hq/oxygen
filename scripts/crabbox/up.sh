@@ -19,8 +19,6 @@
 # cache was built with another compiler, everything builds on the box, which takes about 15 minutes.
 #
 #   CRABBOX_CACHE=none     do not restore the cache (refresh-cache.sh does this)
-#   CRABBOX_MAX_BOXES=<n>  how many boxes may run in the account before a new one is refused (default in lib.sh)
-#   CRABBOX_MAX_BOXES_PER_PERSON=<n>  how many of them one person may run (default in lib.sh); 0: not checked
 set -euo pipefail
 usage='usage: up.sh [--size <name>] [--no-app] [--airhouse] <slug>   (up.sh --sizes lists the sizes)'
 # A word up.sh does not take is refused before anything is leased, never skipped: the loop below took
@@ -125,20 +123,9 @@ if slug_has_box "$slug" <<<"$boxes"; then
   echo "lease $slug already exists, skipping warmup"
   note_size_not_applied "$slug" "$boxes"
 else
-  # A new box: refuse when the account already runs CRABBOX_MAX_BOXES of them (lib.sh).
-  count=$(printf '%s' "$boxes" | grep -c . || true)
-  if [ "$count" -ge "$CRABBOX_MAX_BOXES" ]; then
-    {
-      echo "Crabbox boxes running in this account: $count. The limit is $CRABBOX_MAX_BOXES. Not leasing another one."
-      echo "Running now (slug, type, started):"
-      echo "$boxes"
-      echo "Stop one that is no longer needed: AWS_PROFILE=$AWS_PROFILE scripts/crabbox/down.sh <slug>"
-      echo "To go over the limit on purpose, set CRABBOX_MAX_BOXES."
-    } >&2
-    exit 1
-  fi
-  # And when the person signed in on this laptop already runs CRABBOX_MAX_BOXES_PER_PERSON (lib.sh).
-  require_room_for_person "$boxes"
+  # A new box. No count is checked: ferret warns when usage runs away (lib.sh). The laptop must be
+  # signed in to the coordinator, so the box is recorded under its person.
+  require_coordinator_sign_in
   wait_for_stale_name "$slug"
   leased=1
   announce_size
