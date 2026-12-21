@@ -193,7 +193,7 @@
   },
   "homepage": "https://oxygen-hq.com",
   "dependencies": {
-    "@radix-ui/react-tooltip": "^1.4.4"
+    "@radix-ui/react-tooltip": "^1.5.1"
   },
   "peerDependencies": {
     "echarts": "^5.5.0 || ^6.0.0",
