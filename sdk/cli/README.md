@@ -3,7 +3,7 @@
 `oxyc` — a `gh api`-shaped client for the Oxy HTTP API, plus the tooling that
 manages customer workspace repos.
 
-- **API client** — `api`, `routes`, `schema`, `openapi`, `login`, `whoami`, `token`, `login-link`, `tokens`, `assume`, `oltp`, `airhouse`
+- **API client** — `api`, `routes`, `schema`, `openapi`, `login`, `whoami`, `token`, `login-link`, `tokens`, `assume`, `secrets`, `oltp`, `airhouse`
 - **Experiments** — `experiments` (draft, price, register, status, interim, abort, result)
 - **Feature flags** — `flags` (list, show, set, rules, eval, org)
 - **Home layout** — `home` (show, get, apply, reset)
@@ -806,6 +806,41 @@ shows its age and calls it stale past 30 days; nothing resets it on a timer.
 `reset --branch staging` re-copies it from production, discarding every app's
 staging data in the org, so it lists those apps and asks first (`--yes`
 without a terminal).
+
+## Workspace secrets
+
+Staff can copy a workspace's secret to another workspace **by reference**: the server
+opens the value and seals it for the destination in one transaction, so no client, and
+no terminal, ever holds it.
+
+```bash
+oxyc secrets copy <NAME> --from <org-slug|workspace-uuid> --to <org-slug|workspace-uuid> -r "<why>" [--overwrite] [--json]
+```
+
+An org slug (or org URL) means that org's one workspace; a workspace UUID is used as
+it is, which is also how to name one of several. It prints the secret's name and the
+destination, and nothing else: there is no flag that reads, takes or prints a value.
+`--json` is the server's answer, `{id, name, workspace_id, outcome}`, with `outcome`
+`created` or `replaced`. The reason is required and recorded in the audit log of
+**both** workspaces, beside the secret's name and which way it went.
+
+It replaces two assume-role sessions (which cannot be live at once) around a
+`GET .../secrets/{id}/value` and a `POST .../secrets`, with the plaintext in a
+terminal between them. Do not start a session for it: the route is on the staff
+console, which an active session closes, so a live one answers `4` (`oxyc assume end`
+first).
+
+- **Staff only.** The caller needs the standing `oxyc assume start` needs over **both**
+  orgs (a Global Admin or the Global Owner, scope included), and must be able to reveal
+  secrets in the source by hand. An org owner or admin with no platform standing is
+  refused even when they administer both workspaces. A partner, an App Operator, a
+  service account and a sandbox agent token are refused too. An org outside your grant
+  answers `5`, like any scope boundary on the console.
+- **Workspace secrets only.** A name with a `/` is an app's own secret (`apps/<id>/...`)
+  and is refused (`6`).
+- **An existing name is refused** (`8`, nothing is written) unless `--overwrite`, which
+  replaces the value the way a rotation does (the row and its description stay).
+- A missing source secret is `5`, naming the secret and listing no other.
 
 ## Airhouse tenants
 

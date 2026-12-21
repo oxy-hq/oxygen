@@ -574,7 +574,7 @@ describe("help", () => {
    */
   it("stays short enough to read — discovery is a command, not an epilogue", () => {
     // One line per command; the bound guards against an epilogue, not against a command.
-    expect(oxyc("--help").stdout.split("\n").length).toBeLessThan(70);
+    expect(oxyc("--help").stdout.split("\n").length).toBeLessThan(75);
     expect(oxyc("api", "--help").stdout.split("\n").length).toBeLessThan(90);
   });
 

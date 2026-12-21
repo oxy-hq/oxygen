@@ -10,6 +10,7 @@
 //! [`reseal`] binds the values stored before bound sealing to their rows.
 
 mod binding;
+pub mod copy;
 mod encryption;
 pub mod envelope;
 pub mod key_check;

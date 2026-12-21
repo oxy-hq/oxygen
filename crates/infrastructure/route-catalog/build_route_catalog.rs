@@ -351,6 +351,14 @@ const SEEDS: &[Seed] = &[
     // `oxy-api-airway`: the console's airway admission policy and deployment
     // tier, through the same admin seam.
     seed("org", "/api/admin", "oxy_api_airway", "admin_routes"),
+    // `oxy-api-workspace-config`: the staff console's secret copy between
+    // workspaces, through the same admin seam.
+    seed(
+        "org",
+        "/api/admin",
+        "oxy_api_workspace_config",
+        "admin_routes",
+    ),
     seed("org", "/api", "oxy_api_documents::router", "routes"),
     // `oxy-api-operating-graph`: one seam, two subtrees — `/work` at the root,
     // the locations, positions and assignments under `/orgs/{org_id}`.

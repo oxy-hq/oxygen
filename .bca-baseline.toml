@@ -5914,7 +5914,7 @@ value = 4332.0
 path = "crates/kernel/authz/src/lib.rs"
 qualified = "Action"
 metric = "wmc"
-value = 113.0
+value = 115.0
 
 [[entry]]
 path = "crates/kernel/authz/src/lib.rs"
@@ -10702,13 +10702,13 @@ value = 19.0
 path = "sdk/cli/src/main.ts"
 qualified = "<file>"
 metric = "loc.ploc"
-value = 2129.0
+value = 2131.0
 
 [[entry]]
 path = "sdk/cli/src/main.ts"
 qualified = "<file>"
 metric = "loc.sloc"
-value = 2445.0
+value = 2448.0
 
 [[entry]]
 path = "sdk/cli/src/main.ts"

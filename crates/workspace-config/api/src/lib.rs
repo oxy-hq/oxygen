@@ -54,10 +54,13 @@ pub mod integrations;
 pub mod loader;
 pub mod render;
 pub mod secrets;
+pub mod secrets_copy;
 pub mod semantic_cache;
 mod sse;
 pub mod sync;
 pub mod sync_filter;
+
+pub use secrets_copy::{admin_routes, admin_sections};
 
 use axum::Router;
 use axum::extract::FromRef;

@@ -117,6 +117,7 @@ import { runProxy } from "./commands/proxy.js";
 import { runPublish } from "./commands/publish.js";
 import { runImport, runNew, runRemove } from "./commands/registry.js";
 import { runRepos } from "./commands/repos.js";
+import { registerSecrets } from "./commands/secrets-cli.js";
 import { runSkillsInstall, runSkillsList } from "./commands/skills.js";
 import { runTokensCreate, runTokensList, runTokensRevoke } from "./commands/tokens.js";
 import { runTokensCreateAgent } from "./commands/tokens-agent.js";
@@ -259,6 +260,7 @@ function bootstrapFlags(opts: Record<string, unknown>): BootstrapFlags {
 }
 
 function buildProgram(): Command {
+  // bca: suppress(abc) -- a flat table: one registration per command, no branching between them
   const program = new Command("oxyc")
     .description("The Oxy CLI — talk to the API, and work on a customer account.")
     // From `package.json`, via `scripts/emit-version.mjs`. It was a literal, so
@@ -1647,6 +1649,7 @@ function buildProgram(): Command {
   registerEvents(program, { withGlobals, globals });
   registerExperiments(program, { withGlobals, globals, collect });
   registerFlags(program, { withGlobals, globals, collect });
+  registerSecrets(program, { withGlobals, globals });
   registerHome(program, { withGlobals, globals, collect });
   registerWorkspace(program, { withGlobals, globals, collect });
   registerDecision(program, { withGlobals, globals, collect });

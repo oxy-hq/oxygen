@@ -39,7 +39,7 @@ pub enum SecretWrite {
 pub struct SecretManagerService {
     encryption_key: [u8; 32],
     cache: Arc<RwLock<HashMap<String, CachedSecret>>>,
-    project_id: Uuid,
+    pub(super) project_id: Uuid,
 }
 
 #[derive(Debug, Clone)]
@@ -88,7 +88,7 @@ impl SecretManagerService {
 
     /// Seal `value` for this project's row `name`
     /// (`binding::seal_workspace_secret`).
-    fn encrypt_value(&self, name: &str, value: &str) -> Result<String, OxyError> {
+    pub(super) fn encrypt_value(&self, name: &str, value: &str) -> Result<String, OxyError> {
         binding::seal_workspace_secret(&self.encryption_key, self.project_id, name, value)
     }
 
@@ -97,7 +97,11 @@ impl SecretManagerService {
     // No golden vector pins the unbound framing (`base64(nonce || ct)`) against
     // a pre-aes-gcm-0.11 binary; that bump changed only key and nonce
     // generation, so values sealed before it still open.
-    fn decrypt_value(&self, name: &str, encrypted_value: &str) -> Result<String, OxyError> {
+    pub(super) fn decrypt_value(
+        &self,
+        name: &str,
+        encrypted_value: &str,
+    ) -> Result<String, OxyError> {
         binding::open_workspace_secret(&self.encryption_key, self.project_id, name, encrypted_value)
     }
 
@@ -130,7 +134,7 @@ impl SecretManagerService {
         Ok(())
     }
 
-    fn sanitize_secret_value(value: &str) -> Result<String, OxyError> {
+    pub(super) fn sanitize_secret_value(value: &str) -> Result<String, OxyError> {
         if value.is_empty() {
             return Err(OxyError::SecretManager(
                 "Secret value cannot be empty".to_string(),
@@ -544,7 +548,7 @@ impl SecretManagerService {
     /// serialize while different secrets stay lock-free. Deterministic across
     /// processes (fixed-key SipHash), so it also serializes across replicas; a
     /// rare hash collision only makes two unrelated names share a lock (safe).
-    fn advisory_lock_key(project_id: Uuid, name: &str) -> i64 {
+    pub(super) fn advisory_lock_key(project_id: Uuid, name: &str) -> i64 {
         use std::hash::{Hash, Hasher};
         let mut h = std::collections::hash_map::DefaultHasher::new();
         project_id.hash(&mut h);

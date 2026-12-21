@@ -66,7 +66,7 @@ write `oxy_authz::Caller`, `oxy_authz::roles::…`.
 
 ## Vocabulary
 
-- **`Action`** (67) — the closed vocabulary of things a caller can do. This is what call
+- **`Action`** (68) — the closed vocabulary of things a caller can do. This is what call
   sites name.
 - **`Ring`** — the authority level that gates an action. **Private on purpose:** a
   ring is how the model is *stated*, not a menu callers pick from. Public, it would let a

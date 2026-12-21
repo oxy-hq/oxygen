@@ -185,6 +185,7 @@ pub(crate) fn covers(reach: &SandboxAgentReach, action: Action, resource: &Resou
         | Action::WorkspaceOxyAccess
         | Action::WorkspacePreview
         | Action::WorkspaceProvision
+        | Action::SecretCopy
         | Action::FactoryUse
         | Action::CompileCheck
         | Action::PartnerManageMembers

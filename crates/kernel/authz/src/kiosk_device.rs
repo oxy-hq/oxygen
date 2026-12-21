@@ -98,6 +98,7 @@ impl KioskDeviceReach {
             | Action::WorkspaceOxyAccess
             | Action::WorkspacePreview
             | Action::WorkspaceProvision
+            | Action::SecretCopy
             | Action::FactoryUse
             | Action::CompileCheck
             | Action::PartnerManageMembers

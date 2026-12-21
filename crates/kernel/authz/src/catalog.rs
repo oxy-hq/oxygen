@@ -86,6 +86,7 @@ impl Action {
             | Action::WorkspaceRename
             | Action::WorkspaceOxyAccess
             | Action::WorkspacePreview
+            | Action::SecretCopy
             | Action::FactoryUse
             | Action::CompileCheck
             | Action::AirdynamicRead

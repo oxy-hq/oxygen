@@ -452,7 +452,7 @@ const AUTH_ENV_VAR_PREFIXES: &[&str] = &[
     "GITHUB_",         // all GitHub vars: app config, OAuth login, webhooks, CI env vars
 ];
 
-fn is_auth_env_var(name: &str) -> bool {
+pub(crate) fn is_auth_env_var(name: &str) -> bool {
     AUTH_ENV_VAR_PREFIXES
         .iter()
         .any(|prefix| name.starts_with(prefix))

@@ -472,6 +472,22 @@ pub enum Action {
     /// tightened apart. Callers also pass the org-admin door, which an operator
     /// acting as a tenant clears with the synthetic Owner role.
     WorkspaceProvision,
+    /// Copy a workspace secret to another workspace by name, the server reading
+    /// the source's sealed value and sealing it for the destination
+    /// (`POST /admin/secrets/copy`), so no client ever holds the plaintext.
+    ///
+    /// Asked of **each** workspace (source and destination), as a tenant resource,
+    /// and a copy needs both answers. The ring is `StaffReach(ManageOrgSettings)`:
+    /// exactly the staff term of `may_act_as`, the door an assume-role session opens
+    /// through, so only a caller who could start a session in that org holds it.
+    /// Scope is consulted. Deliberately NOT: an org owner or admin with no platform
+    /// standing (v1 is staff-only, even when they administer both workspaces), a
+    /// partner, an App Operator (whose grant is custom apps only), an org service
+    /// account, or a sandbox agent token. The call site also asks
+    /// [`Action::WorkspaceManage`] of the same workspace, because the copy must not
+    /// read a value its caller could not reveal by hand: a staffer who is a plain
+    /// member of the org reveals nothing there.
+    SecretCopy,
     /// Use the **Factory** in a workspace — the IDE and back office under `/ide`, and
     /// every workspace route that authors or operates the workspace's definitions
     /// rather than serving a customer (`server::factory_access` holds the route
@@ -636,7 +652,7 @@ pub enum Action {
 }
 
 impl Action {
-    pub const ALL: [Action; 67] = [
+    pub const ALL: [Action; 68] = [
         Action::OrgRead,
         Action::ManageLocations,
         Action::ManageOrgRoles,
@@ -680,6 +696,7 @@ impl Action {
         Action::WorkspaceOxyAccess,
         Action::WorkspacePreview,
         Action::WorkspaceProvision,
+        Action::SecretCopy,
         Action::FactoryUse,
         Action::CompileCheck,
         Action::PartnerManageMembers,
@@ -710,6 +727,8 @@ impl Action {
     /// as a wire contract: renaming a variant is free, renaming its id breaks whatever
     /// is grepping the logs.
     fn as_str(self) -> &'static str {
+        // bca: suppress(abc) -- one arm per Action, an exhaustive map the compiler checks
+        // bca: suppress(cyclomatic) -- one arm per Action, an exhaustive map the compiler checks
         match self {
             Action::OrgRead => "org_read",
             Action::ManageLocations => "manage_locations",
@@ -754,6 +773,7 @@ impl Action {
             Action::WorkspaceOxyAccess => "workspace_oxy_access",
             Action::WorkspacePreview => "workspace_preview",
             Action::WorkspaceProvision => "workspace_provision",
+            Action::SecretCopy => "secret_copy",
             Action::FactoryUse => "factory_use",
             Action::CompileCheck => "compile_check",
             // Ids match PartnerCapability::as_str, prefixed — the partner tier's own
@@ -785,6 +805,8 @@ impl Action {
 
     /// Which authority ring the action requires.
     fn ring(self) -> Ring {
+        // bca: suppress(abc) -- one arm per Action, an exhaustive map the compiler checks
+        // bca: suppress(cyclomatic) -- one arm per Action, an exhaustive map the compiler checks
         match self {
             Action::OrgRead | Action::AirdynamicRead => Ring::Read,
             Action::KioskDeviceCall => Ring::KioskDevice,
@@ -826,6 +848,7 @@ impl Action {
             Action::WorkspacePreview | Action::WorkspaceProvision => {
                 Ring::StaffReach(Cap::OperatePlatform)
             }
+            Action::SecretCopy => Ring::StaffReach(Cap::ManageOrgSettings),
             Action::FactoryUse => Ring::Factory,
             Action::CompileCheck => Ring::CompileCheck,
             Action::PartnerManageMembers => Ring::PartnerCap(Cap::ManageMembers),
@@ -3223,6 +3246,7 @@ mod policy_tests {
             Ring::WorkspaceData,
             Ring::StaffReach(Cap::DevelopApps),
             Ring::StaffReach(Cap::OperatePlatform),
+            Ring::StaffReach(Cap::ManageOrgSettings),
             Ring::Factory,
             Ring::CompileCheck,
             Ring::PromoteOverride,

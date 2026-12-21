@@ -1243,6 +1243,10 @@ mod sandbox;
 #[path = "differential_sandbox_staging.rs"]
 mod sandbox_staging;
 
+// Copying a workspace secret: the staff door of an assume session, restated.
+#[path = "differential_secret_copy.rs"]
+mod secret_copy;
+
 // The Airdynamic actions against the guards in front of them.
 #[path = "differential_airdynamic.rs"]
 mod airdynamic;

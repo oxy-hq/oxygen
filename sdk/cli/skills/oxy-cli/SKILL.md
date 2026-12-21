@@ -171,6 +171,22 @@ happened, and only `no` fails. Exit `9` means a phase has not landed, `8` that a
 assume session blocked the attempt. `--json` gives `{id, landed, detail, next}` per
 phase, which is the form to branch on.
 
+### Giving a customer's workspace a secret another workspace holds (staff)
+
+A customer's staging workspace often needs the model key another workspace already
+has. **Copy it by reference; never reveal it and re-enter it.** An agent may not handle
+a secret's plaintext at all, and this never puts it anywhere:
+
+    oxyc secrets copy ANTHROPIC_API_KEY --from <org-slug|workspace-uuid> --to <org-slug|workspace-uuid> -r "why" [--overwrite] [--json]
+
+The server reads the value and seals it for the destination itself. The command prints
+the name and the destination only, and has no flag that takes a value. Staff only, over
+**both** orgs; it is refused while an `oxyc assume` session is live (exit `4`: end it
+first, the copy needs none). Exit `8` means the destination already has that name:
+re-run with `--overwrite` only when replacing it is the intent. Exit `5` is a secret the
+source does not hold, or an org outside your grant. An org admin who is not staff gets
+a refusal, not a copy.
+
 ## An agent's own credential
 
 If you are an agent, run on your own token — never on the person's

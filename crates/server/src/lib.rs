@@ -686,6 +686,9 @@ pub fn surface_seams() -> SurfaceSeams {
                 crate::runtime_host::task_queue(),
             ))
             .chain(oxy_api_airway::admin_sections())
+            // The secret copy between workspaces (`/admin/secrets/copy`,
+            // `PlatformOrgs`): `oxy-api-workspace-config`'s, beside the secrets it copies.
+            .chain(oxy_api_workspace_config::admin_sections())
             .chain(oxy_api_identity::admin_sections(
                 custom_apps_contract_ports::app_cache_invalidation(),
             ))

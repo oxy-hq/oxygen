@@ -19,6 +19,14 @@ mod common;
 // not depend on another, not even for tests.
 mod tenant_secrets;
 
+// `POST /admin/secrets/copy`: a workspace secret copied to another workspace by
+// name, staff-only, the value never leaving the server. The fixture is the
+// staff-scope suites' (two tenants, bounded and all-orgs grants, the Global Owner).
+#[path = "../../../../tooling/test-utils/harness/admin_staff_scope_fixture.rs"]
+#[allow(dead_code)]
+mod fixture;
+mod secrets_copy;
+
 // The `.databases/` render behind `POST /databases/sync`, against the CI
 // fixture's real databases (domain S7, F8: was `oxy`'s `sync` group module).
 mod sync_render;
