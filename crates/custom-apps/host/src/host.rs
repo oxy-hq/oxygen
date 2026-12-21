@@ -49,6 +49,7 @@ mod events_regrant;
 pub mod factory;
 mod fallback_secrets;
 mod held_log;
+mod llm_attachments;
 mod llm_op;
 pub mod llm_usage;
 mod math_host;
@@ -77,8 +78,8 @@ mod warehouse_home;
 mod writer_connection;
 
 pub use super::host_ports::{
-    FunctionLlm, HostPorts, LlmAnswer, LlmCall, LlmCallGates, LlmFailure, LlmSession,
-    SandboxCompanies,
+    FunctionLlm, HostPorts, LlmAnswer, LlmAttachment, LlmAttachmentKind, LlmCall, LlmCallGates,
+    LlmFailure, LlmSession, SandboxCompanies,
 };
 use oxy_custom_apps_runtime::env_policy::{Capability, EnvPolicy, HeldTarget, HostOp};
 use sql_build::{build_insert_sql, columns_and_values, engine_spelling, quote_ident};

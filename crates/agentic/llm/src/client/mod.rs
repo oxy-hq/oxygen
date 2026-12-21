@@ -369,6 +369,7 @@ impl LlmClient {
     }
 }
 
+mod attachments;
 mod images;
 pub(crate) mod metering;
 pub(crate) mod one_shot;

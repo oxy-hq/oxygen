@@ -11,6 +11,7 @@
 use agentic_core::llm::{ResponseSchema, Usage};
 
 use super::OneShotCompleter;
+use crate::documents::{Attachment, AttachmentError, AttachmentKind};
 
 /// One completion to run.
 pub struct OneShotRequest<'a> {
@@ -21,6 +22,14 @@ pub struct OneShotRequest<'a> {
     pub max_tokens: Option<u32>,
     /// Record no prompt and no answer on the inference span.
     pub private: bool,
+}
+
+/// One completion to run whose user message carries attachments (pictures and
+/// PDFs, in the order given) before `request.user`. Beside [`OneShotRequest`]
+/// so the requests that exist are not touched.
+pub struct OneShotAttachmentRequest<'a> {
+    pub request: OneShotRequest<'a>,
+    pub attachments: &'a [Attachment],
 }
 
 /// What the model said and what it cost.
@@ -67,6 +76,53 @@ impl OneShotCompleter {
             .map_err(|e| OneShotError {
                 class: crate::genai::error_type(&e),
                 message: e.to_string(),
+            })
+    }
+}
+
+/// Why [`OneShotCompleter::complete_with_attachments`] did not answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum OneShotAttachmentError {
+    /// The provider, or its model, takes no attachments of this kind. The
+    /// same request without them may still be answered.
+    NotSupported(AttachmentKind),
+    /// The request is past a bound the provider documents; it was not sent.
+    LimitExceeded(String),
+    /// The call failed otherwise.
+    Failed(OneShotError),
+}
+
+impl std::fmt::Display for OneShotAttachmentError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotSupported(kind) => write!(f, "{} not supported", kind.plural()),
+            Self::LimitExceeded(why) => write!(f, "attachment limit exceeded: {why}"),
+            Self::Failed(e) => e.fmt(f),
+        }
+    }
+}
+
+impl std::error::Error for OneShotAttachmentError {}
+
+impl OneShotCompleter {
+    /// Run one completion of `request`, whose user message carries its
+    /// attachments first. Everything [`Self::complete_request`] promises
+    /// holds; a provider that takes no such attachment answers
+    /// [`OneShotAttachmentError::NotSupported`] and nothing is sent.
+    pub async fn complete_with_attachments(
+        &self,
+        request: &OneShotAttachmentRequest<'_>,
+    ) -> Result<OneShotAnswer, OneShotAttachmentError> {
+        self.client
+            .complete_with_attachments(request)
+            .await
+            .map_err(|e| match e {
+                AttachmentError::NotSupported(kind) => OneShotAttachmentError::NotSupported(kind),
+                AttachmentError::LimitExceeded(why) => OneShotAttachmentError::LimitExceeded(why),
+                AttachmentError::Llm(e) => OneShotAttachmentError::Failed(OneShotError {
+                    class: crate::genai::error_type(&e),
+                    message: e.to_string(),
+                }),
             })
     }
 }

@@ -49,18 +49,32 @@ const GOOD = {
   ]
 };
 
-async function call(
+async function callWith(
+  body: Record<string, unknown>,
+  llm: (r: LlmCompleteRequest) => LlmCompleteResult | Promise<LlmCompleteResult>,
+  m = manifest,
+  stored: Record<string, { body: string; contentType: string }> = {}
+) {
+  const t = createTestContext(m, { function: "read-invoice", llm });
+  for (const [key, file] of Object.entries(stored)) {
+    // As if an upload had stored it (this function only reads storage, so no `put`).
+    t.state.storage.set(key, {
+      key,
+      body: file.body,
+      contentType: file.contentType,
+      size: Buffer.from(file.body, "base64").length,
+      lastModified: new Date().toISOString()
+    });
+  }
+  const res = await readInvoice({ method: "POST", headers: {}, body: JSON.stringify(body) }, t.ctx);
+  return { res, t };
+}
+
+const call = (
   text: unknown,
   llm: (r: LlmCompleteRequest) => LlmCompleteResult | Promise<LlmCompleteResult>,
   m = manifest
-) {
-  const t = createTestContext(m, { function: "read-invoice", llm });
-  const res = await readInvoice(
-    { method: "POST", headers: {}, body: JSON.stringify({ text }) },
-    t.ctx
-  );
-  return { res, t };
-}
+) => callWith({ text }, llm, m);
 
 describe("invoice-reader / read-invoice", () => {
   it("returns the fields of a clean invoice, with the usage passed through", async () => {
@@ -153,5 +167,65 @@ describe("invoice-reader / read-invoice", () => {
     const bare = { ...manifest, functions: { "read-invoice": { route: true } } };
     await expect(call(clean, llm, bare)).rejects.toThrow(/LlmCapabilityMissing/);
     expect(llm).not.toHaveBeenCalled();
+  });
+
+  describe("a stored file", () => {
+    const pdf = {
+      body: Buffer.from("%PDF-1.7 hf").toString("base64"),
+      contentType: "application/pdf"
+    };
+    const png = {
+      body: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 9]).toString("base64"),
+      contentType: "image/png"
+    };
+
+    it("sends a PDF as a document block and a picture as an image block, then the words", async () => {
+      const llm = vi.fn((_r: LlmCompleteRequest) => answer(GOOD));
+      const files = { "invoices/hf-2291.pdf": pdf, "invoices/scan.PNG": png };
+      const first = await callWith({ storageKey: "invoices/hf-2291.pdf" }, llm, manifest, files);
+      expect((await first.res.json()).status).toBe("read");
+      await callWith({ storageKey: "invoices/scan.PNG" }, llm, manifest, files);
+      const [pdfCall, imageCall] = llm.mock.calls.map((c) => c[0] as LlmCompleteRequest);
+      expect(pdfCall?.content).toEqual([
+        { type: "document", storageKey: "invoices/hf-2291.pdf", title: "hf-2291.pdf" },
+        { type: "text", text: "Read this invoice." }
+      ]);
+      expect(imageCall?.content[0]).toEqual({ type: "image", storageKey: "invoices/scan.PNG" });
+    });
+
+    it("answers 400 in the host's words for a key that holds nothing, or the wrong bytes", async () => {
+      const llm = vi.fn(() => answer(GOOD));
+      const none = await callWith({ storageKey: "invoices/none.pdf" }, llm);
+      expect(none.res.status).toBe(400);
+      expect((await none.res.json()).error).toBe("no stored object at invoices/none.pdf");
+      const wrong = await callWith({ storageKey: "invoices/a.pdf" }, llm, manifest, {
+        "invoices/a.pdf": png
+      });
+      expect(wrong.res.status).toBe(400);
+      expect((await wrong.res.json()).error).toContain("must be a PDF");
+      expect(llm).not.toHaveBeenCalled();
+    });
+
+    it("answers 422 when the workspace's model reads no PDFs", async () => {
+      const { res } = await callWith(
+        { storageKey: "invoices/a.pdf" },
+        () => {
+          throw new Error("LlmAttachmentNotSupported: the workspace's model does not read PDFs");
+        },
+        manifest,
+        { "invoices/a.pdf": pdf }
+      );
+      expect(res.status).toBe(422);
+    });
+
+    it("throws StorageCapabilityMissing when the function cannot read storage", async () => {
+      const bare = {
+        ...manifest,
+        functions: { "read-invoice": { route: true, llm: { enabled: true } } }
+      };
+      await expect(
+        callWith({ storageKey: "invoices/a.pdf" }, () => answer(GOOD), bare)
+      ).rejects.toThrow(/StorageCapabilityMissing/);
+    });
   });
 });

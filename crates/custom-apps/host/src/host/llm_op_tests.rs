@@ -158,8 +158,26 @@ async fn run_with(
     invocation: &LlmInvocation,
     request: Value,
 ) -> Result<Value, HostError> {
+    run_stored(
+        port,
+        ledger,
+        &attachments::FakeStore::default(),
+        invocation,
+        request,
+    )
+    .await
+}
+
+async fn run_stored(
+    port: &Fake,
+    ledger: &FakeLedger,
+    storage: &attachments::FakeStore,
+    invocation: &LlmInvocation,
+    request: Value,
+) -> Result<Value, HostError> {
     let db = DatabaseConnection::default();
     Caller {
+        storage,
         port,
         gate: ledger,
         db: &db,
@@ -342,9 +360,9 @@ async fn model_not_found_names_the_model() {
 fn max_tokens_is_taken_when_in_range() {
     let mut request = text_request();
     request["maxTokens"] = json!(32_000);
-    assert_eq!(parse(&request).unwrap().max_tokens, 32_000);
+    assert_eq!(parse(&request).unwrap().0.max_tokens, 32_000);
     request["model"] = json!("m");
-    assert_eq!(parse(&request).unwrap().model.as_deref(), Some("m"));
+    assert_eq!(parse(&request).unwrap().0.model.as_deref(), Some("m"));
 }
 
 #[tokio::test]
@@ -588,9 +606,13 @@ async fn the_session_is_opened_for_the_callers_workspace() {
         agent_name: "app:a/f@production".into(),
         caller: caller(),
         invocation: &LlmInvocation::default(),
+        storage: &attachments::FakeStore::default(),
     }
     .complete(text_request())
     .await
     .unwrap_err();
     assert_eq!(*port.0.lock().unwrap(), vec![Uuid::from_u128(9)]);
 }
+
+#[path = "llm_attachments_tests.rs"]
+mod attachments;

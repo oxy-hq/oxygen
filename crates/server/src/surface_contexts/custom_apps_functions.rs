@@ -7,9 +7,14 @@
 use std::sync::Arc;
 
 use agentic_core::llm::{ResponseSchema, StopReason};
-use agentic_llm::one_shot::{OneShotAnswer, OneShotError, OneShotRequest, prepare_one_shot};
+use agentic_llm::one_shot::{
+    OneShotAnswer, OneShotAttachmentError, OneShotAttachmentRequest, OneShotError, OneShotRequest,
+    prepare_one_shot,
+};
+use agentic_llm::{Attachment, AttachmentKind, ImageInput, ImageMediaType, PdfInput};
 use oxy_custom_apps_host::host::{
-    FunctionLlm, LlmAnswer, LlmCall, LlmFailure, LlmSession, SandboxCompanies,
+    FunctionLlm, LlmAnswer, LlmAttachment, LlmAttachmentKind, LlmCall, LlmFailure, LlmSession,
+    SandboxCompanies,
 };
 use oxy_workspace_runtime::driver_ctx::{RequesterBaseError, build_requester_base_ctx};
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
@@ -76,6 +81,49 @@ fn no_such_model(model: Option<&str>) -> LlmFailure {
 /// The failure a caller sees: the class only, never the provider's words.
 fn failure_of(error: &OneShotError) -> LlmFailure {
     LlmFailure::Failed { class: error.class }
+}
+
+/// The failure of a call that carried attachments, as the port tells it.
+fn attachment_failure_of(error: &OneShotAttachmentError) -> LlmFailure {
+    match error {
+        OneShotAttachmentError::NotSupported(AttachmentKind::Pdf) => {
+            LlmFailure::AttachmentNotSupported(LlmAttachmentKind::Pdf)
+        }
+        OneShotAttachmentError::NotSupported(AttachmentKind::Picture) => {
+            LlmFailure::AttachmentNotSupported(LlmAttachmentKind::Picture)
+        }
+        OneShotAttachmentError::LimitExceeded(why) => LlmFailure::BadRequest(why.clone()),
+        OneShotAttachmentError::Failed(error) => failure_of(error),
+    }
+}
+
+/// What a log line says of a failed call: a class or a label, never the
+/// provider's words.
+fn attachment_label(error: &OneShotAttachmentError) -> String {
+    match error {
+        OneShotAttachmentError::Failed(e) => e.class.to_string(),
+        OneShotAttachmentError::NotSupported(kind) => format!("{}_not_supported", kind.plural()),
+        OneShotAttachmentError::LimitExceeded(_) => "limit_exceeded".to_string(),
+    }
+}
+
+/// The model layer's attachment for one the host read: its kind was decided
+/// from the bytes, so the media type is one of the five the host names.
+fn attachment_of(attachment: LlmAttachment) -> Attachment {
+    let media_type = match attachment.media_type {
+        "image/png" => ImageMediaType::Png,
+        "image/jpeg" => ImageMediaType::Jpeg,
+        "image/gif" => ImageMediaType::Gif,
+        "image/webp" => ImageMediaType::Webp,
+        _ => {
+            let pdf = PdfInput::new(attachment.bytes);
+            return Attachment::Pdf(match attachment.title {
+                Some(title) => pdf.titled(title),
+                None => pdf,
+            });
+        }
+    };
+    Attachment::Image(ImageInput::new(media_type, attachment.bytes))
 }
 
 fn answer_of(model: &str, answer: OneShotAnswer) -> LlmAnswer {
@@ -158,15 +206,21 @@ impl LlmSession for FunctionLlmSession {
             max_tokens: Some(call.max_tokens),
             private: true,
         };
-        match completer.complete_request(&request).await {
+        let attachments: Vec<Attachment> =
+            call.attachments.into_iter().map(attachment_of).collect();
+        let asked = OneShotAttachmentRequest {
+            request,
+            attachments: &attachments,
+        };
+        match completer.complete_with_attachments(&asked).await {
             Ok(answer) => Ok(answer_of(completer.model(), answer)),
             Err(error) => {
                 // The class only: the provider's message may quote the prompt.
                 tracing::warn!(
-                    class = error.class,
+                    error = %attachment_label(&error),
                     "ctx.llm.complete: the model call failed"
                 );
-                Err(failure_of(&error))
+                Err(attachment_failure_of(&error))
             }
         }
     }
@@ -241,5 +295,60 @@ mod tests {
             (answer.cache_read_tokens, answer.cache_write_tokens),
             (5, 2)
         );
+    }
+
+    #[test]
+    fn a_read_attachment_becomes_the_model_layers_by_its_media_type() {
+        let held = |media_type, title: Option<&str>| LlmAttachment {
+            kind: LlmAttachmentKind::Picture,
+            media_type,
+            bytes: vec![1, 2, 3],
+            title: title.map(str::to_string),
+        };
+        for (mime, want) in [
+            ("image/png", ImageMediaType::Png),
+            ("image/jpeg", ImageMediaType::Jpeg),
+            ("image/gif", ImageMediaType::Gif),
+            ("image/webp", ImageMediaType::Webp),
+        ] {
+            let Attachment::Image(image) = attachment_of(held(mime, None)) else {
+                panic!("{mime} is a picture");
+            };
+            assert_eq!(image.media_type(), want);
+            assert_eq!(image.byte_len(), 3);
+        }
+        let Attachment::Pdf(pdf) = attachment_of(held("application/pdf", Some("Invoice"))) else {
+            panic!("a PDF");
+        };
+        assert_eq!(pdf.title(), Some("Invoice"));
+    }
+
+    #[test]
+    fn every_attachment_failure_has_its_label_and_no_provider_words() {
+        assert!(matches!(
+            attachment_failure_of(&OneShotAttachmentError::NotSupported(AttachmentKind::Pdf)),
+            LlmFailure::AttachmentNotSupported(LlmAttachmentKind::Pdf)
+        ));
+        assert!(matches!(
+            attachment_failure_of(&OneShotAttachmentError::NotSupported(
+                AttachmentKind::Picture
+            )),
+            LlmFailure::AttachmentNotSupported(LlmAttachmentKind::Picture)
+        ));
+        let LlmFailure::BadRequest(why) =
+            attachment_failure_of(&OneShotAttachmentError::LimitExceeded("past 50".into()))
+        else {
+            panic!("a bound");
+        };
+        assert_eq!(why, "past 50");
+        let failed = OneShotAttachmentError::Failed(OneShotError {
+            class: "http",
+            message: "the prompt said secret".into(),
+        });
+        let LlmFailure::Failed { class } = attachment_failure_of(&failed) else {
+            panic!("a failure");
+        };
+        assert_eq!(class, "http");
+        assert!(!attachment_label(&failed).contains("secret"));
     }
 }

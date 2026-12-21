@@ -1,15 +1,22 @@
-// read-invoice: an Oxy Function that reads a supplier invoice given as text and
-// returns its fields, flagging anything a person should check.
+// read-invoice: an Oxy Function that reads a supplier invoice, given as text or as
+// a PDF or picture stored in the app's storage, and returns its fields, flagging
+// anything a person should check.
 //
 // The model call is `ctx.llm.complete`. The host makes it with the workspace's
 // own model, so this app holds no provider SDK and no key. The manifest entry
 // carries `"llm": { "enabled": true }`; without it the call throws
-// `LlmCapabilityMissing`.
+// `LlmCapabilityMissing`. A stored file is named by its key and read by the host, so its
+// bytes never enter this function; that needs `"storage": { "read": true }` too.
 //
-// POST body: { "text": "<the invoice as text>" }
+// POST body: { "text": "<the invoice as text>" } or { "storageKey": "<a PDF or picture in storage>" }
 // Reply:     { status: "read" | "needs_review", invoice?, reasons, model, usage }
 
-import type { LlmUsage, OxyFunctionContext, OxyFunctionRequest } from "@oxy-hq/sdk";
+import type {
+  LlmContentBlock,
+  LlmUsage,
+  OxyFunctionContext,
+  OxyFunctionRequest
+} from "@oxy-hq/sdk";
 
 interface LineItem {
   description: string;
@@ -86,26 +93,57 @@ function whyNoJson(stopReason: string): string {
     : `The answer was not valid JSON (the model stopped with ${stopReason}).`;
 }
 
+const PICTURE = /\.(png|jpe?g|gif|webp)$/i;
+
+/** The model's input for a stored file: a picture block or a document block by its name. The
+ * host checks the bytes, so a `.pdf` that is not a PDF is refused (`LlmBadRequest`). */
+function fileBlock(storageKey: string): LlmContentBlock {
+  return PICTURE.test(storageKey)
+    ? { type: "image", storageKey }
+    : { type: "document", storageKey, title: storageKey.split("/").pop() };
+}
+
 export default async function readInvoice(
   req: OxyFunctionRequest,
   ctx: OxyFunctionContext
 ): Promise<Response> {
-  const { text } = JSON.parse(req.body || "{}") as { text?: unknown };
-  if (typeof text !== "string" || !text.trim()) {
-    return Response.json({ error: "text is required: paste the invoice." }, { status: 400 });
+  const { text, storageKey } = JSON.parse(req.body || "{}") as {
+    text?: unknown;
+    storageKey?: unknown;
+  };
+  const stored = typeof storageKey === "string" && storageKey.trim() ? storageKey.trim() : null;
+  if (!stored && (typeof text !== "string" || !text.trim())) {
+    return Response.json(
+      { error: "text or storageKey is required: paste the invoice, or name a stored file." },
+      { status: 400 }
+    );
   }
+  const content: LlmContentBlock[] = stored
+    ? [fileBlock(stored), { type: "text", text: "Read this invoice." }]
+    : [{ type: "text", text: text as string }];
 
   let out;
   try {
     out = await ctx.llm.complete<Invoice>({
       system: SYSTEM,
-      content: [{ type: "text", text }],
+      content,
       schema: SCHEMA
     });
   } catch (err) {
     // An admin paused this app's model calls: say so plainly. Every other Llm*
     // error (LlmCallLimit, LlmFailed, LlmUnavailable, ...) propagates.
-    if (String((err as Error).message).includes("LlmPaused")) {
+    const message = String((err as Error).message);
+    // A missing or wrong file is the caller's to fix: say so rather than fail the function.
+    if (message.includes("LlmBadRequest")) {
+      return Response.json({ error: message.replace(/^.*LlmBadRequest: /, "") }, { status: 400 });
+    }
+    if (message.includes("LlmAttachmentNotSupported")) {
+      return Response.json(
+        { error: "This workspace's model cannot read that kind of file: send the text instead." },
+        { status: 422 }
+      );
+    }
+    if (message.includes("LlmPaused")) {
       return Response.json(
         { error: "Reading invoices is paused: an admin has paused this app's model calls." },
         { status: 503 }

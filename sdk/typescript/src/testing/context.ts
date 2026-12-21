@@ -65,6 +65,7 @@ import { type DecisionsState, emptyDecisions, fakeMath } from "./math";
 
 export type { DecisionStart, DecisionsState } from "./math";
 
+import { fakeLlm } from "./llm";
 import { runWithoutIsolateGlobals } from "./run";
 import { FetchStore, type StoredObject, TableStore, ZooRefusalError } from "./stores";
 import { createTestTasks, fakeTasks, type TestTasks, taskFrom } from "./tasks";
@@ -91,9 +92,6 @@ interface NodeCryptoLike {
   timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean;
 }
 const nodeCryptoModule: NodeCryptoLike = nodeCryptoImport as unknown as NodeCryptoLike;
-
-/** `MAX_LLM_CALLS_PER_INVOCATION` in `host/llm_op.rs`. */
-const MAX_LLM_CALLS = 20;
 
 /** One database the project configures, as the context needs to know it. */
 export interface TestDatabase {
@@ -344,9 +342,6 @@ export function createTestContext(
   };
 
   const notifyKeys = new Map<string, NotifyResult>();
-  // Calls `ctx.llm.complete` has made, for the per-invocation limit.
-  let llmCalls = 0;
-
   /**
    * `notifications::recipients::resolve`: each target to user ids, kept only
    * when they can reach the app (`state.org.people`), deduplicated in order.
@@ -881,25 +876,13 @@ export function createTestContext(
           );
         }) as Promise<OxyPlatformFacts>
     },
-    llm: {
-      complete: ((request: LlmCompleteRequest) =>
-        op("llm.complete", { ...request }, async (a) => {
-          if (!gates.llm) throw refuse(SURFACES.llm, REFUSALS.llm);
-          llmCalls += 1;
-          if (llmCalls > MAX_LLM_CALLS) {
-            throw hostError(
-              SURFACES.llm,
-              `LlmCallLimit: this invocation exceeded the ${MAX_LLM_CALLS}-call limit of ctx.llm.complete`
-            );
-          }
-          if (!options.llm) {
-            throw contextError(
-              "no llm answer was given to the testing context: pass `llm: (request) => result` to createTestContext"
-            );
-          }
-          return options.llm(a as unknown as LlmCompleteRequest);
-        })) as OxyFunctionContext["llm"]["complete"]
-    },
+    llm: fakeLlm({
+      op,
+      gates,
+      answer: options.llm,
+      storage: state.storage,
+      requireStorageRead: () => requireStorage("get")
+    }),
     tasks: fakeTasks({ op, tasks: state.tasks, manifest, run: () => ctx }),
     math: fakeMath({ op, gates, decisions: state.decisions, app: manifestSlug }),
     oxygen: { frontline: frontlineApi(), sourceUploads: sourceUploadsApi() },

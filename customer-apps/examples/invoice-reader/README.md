@@ -1,25 +1,35 @@
 # Invoice Reader: `ctx.llm.complete` example
 
-An Oxy Function that reads a supplier invoice given as text (an email body, or text
-already pulled from a PDF) and returns its fields. It leaves anything uncertain to a person.
+An Oxy Function that reads a supplier invoice, given as text (an email body) or as a PDF
+or picture stored in the app's storage, and returns its fields. It leaves anything uncertain to a person.
 The model call is made by the host with the workspace's own model, so the app holds
 no provider SDK and no key, and never calls `ctx.fetch`.
 
 ## Turn it on
 
-One line on the function's entry in [`oxy-app.json`](oxy-app.json):
+Two lines on the function's entry in [`oxy-app.json`](oxy-app.json):
 
 ```json
-"read-invoice": { "route": true, "timeoutSeconds": 60, "llm": { "enabled": true } }
+"read-invoice": {
+  "route": true, "timeoutSeconds": 60,
+  "llm": { "enabled": true }, "storage": { "read": true }
+}
 ```
 
-Without it, `ctx.llm.complete` throws `LlmCapabilityMissing`.
+Without `llm`, `ctx.llm.complete` throws `LlmCapabilityMissing`. `storage.read` is needed only
+for a stored file: a request with a `storageKey` and no `storage.read` throws
+`StorageCapabilityMissing`, the words `ctx.storage.get` uses.
 
 ## Request and reply
 
-[`functions/read-invoice.ts`](functions/read-invoice.ts) takes `{ "text": "<invoice>" }`
-and calls the model once, with a JSON schema for vendor, invoice number, date,
-currency, total and line items. Empty text is refused with a 400 before any model call.
+[`functions/read-invoice.ts`](functions/read-invoice.ts) takes `{ "text": "<invoice>" }` or
+`{ "storageKey": "invoices/hf-2291.pdf" }` (a PDF or PNG, JPEG, GIF or WebP picture already in
+the app's storage, for example from `ctx.storage.getUploadUrl`) and calls the model once, with
+a JSON schema for vendor, invoice number, date, currency, total and line items. The file is
+sent as a `document` or `image` block: the host reads it, so its bytes never enter the
+function. A request with neither is refused with a 400 before any model call. A missing key, or a file
+that is not what its name says (the host looks at the bytes), is a 400 with the host's words;
+a model that reads no PDFs is a 422.
 
 ```json
 {
@@ -50,7 +60,8 @@ this function turns that into a message for the person using the app (HTTP 503).
 ## Limits
 
 - At most 20 `ctx.llm.complete` calls per invocation (`LlmCallLimit`). This function makes one.
-- Text only for now: a PDF or image has to be turned into text first.
+- At most 10 `document` and `image` blocks per call (this function sends one), within the
+  provider's own bounds (a PDF's pages and size, a picture's size) checked before sending.
 - Text up to 1 MiB, schema up to 64 KiB, `maxTokens` up to 32000.
 
 ## Tests

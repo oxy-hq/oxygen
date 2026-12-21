@@ -6,7 +6,8 @@
     "read-invoice": {
       "route": true,
       "timeoutSeconds": 60,
-      "llm": { "enabled": true }
+      "llm": { "enabled": true },
+      "storage": { "read": true }
     }
   }
 }

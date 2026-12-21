@@ -35,6 +35,11 @@ pub use genai::{GenAiContext, TraceRedaction};
 // `agentic_core::llm` since domain R4; re-exported here at its old paths.
 pub use agentic_core::llm::*;
 
+mod documents;
+pub use documents::{
+    Attachment, AttachmentError, AttachmentKind, DocumentLimits, PDF_MIME, PDF_SIGNATURE, PdfInput,
+};
+
 mod images;
 pub use images::{
     ImageCompletionError, ImageInput, ImageLimits, ImageMediaType, ImageRequest, ImageWire,

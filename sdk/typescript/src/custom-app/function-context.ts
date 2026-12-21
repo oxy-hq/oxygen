@@ -21,6 +21,7 @@
 import type { OxyEmailApi } from "./email-api";
 import type { OxyFunctionDevice } from "./function-device";
 import type { OxyPosition } from "./function-position";
+import type { LlmContentBlock } from "./llm-blocks";
 import type { OxyMathApi } from "./math-api";
 import type { OxyFunctionTaskMembers } from "./tasks-api";
 
@@ -1234,18 +1235,13 @@ export interface OxyPlatformApi {
   facts(opts?: { weeks?: number }): Promise<OxyPlatformFacts>;
 }
 
-/** One block of text in a {@link LlmCompleteRequest}. */
-export interface LlmTextBlock {
-  type: "text";
-  text: string;
-}
-
 /** What `ctx.llm.complete` takes. */
 export interface LlmCompleteRequest {
   /** A model name from the workspace's config.yml. Omit for its default model. */
   model?: string;
   system?: string;
-  content: LlmTextBlock[];
+  /** At most 10 `document` and `image` blocks in all; the text blocks are joined with a blank line. */
+  content: LlmContentBlock[];
   /** A JSON Schema. The answer is JSON matching it, parsed into `json`. */
   schema?: Record<string, unknown>;
   /** Default 4096, at most 32000. */
@@ -1281,8 +1277,9 @@ export interface LlmCompleteResult<T = unknown> {
  * call throws `LlmCallLimit`. A request the host cannot use throws
  * `LlmBadRequest`, a model the workspace lacks `LlmModelNotFound`, a model the
  * platform could not reach `LlmUnavailable` (retry), a failed call
- * `LlmFailed` with the failure class and never the provider's words, and a
- * call while an Oxygen operator has stopped the org's model calls
+ * `LlmFailed` with the failure class and never the provider's words, a
+ * `document` or `image` block without `storage.read` `StorageCapabilityMissing`, a model that
+ * reads no PDFs (or no pictures) `LlmAttachmentNotSupported`, and a call while an Oxygen operator has stopped the org's model calls
  * `LlmSuspended` (retry later).
  * A server older than December 2026 does not bind `ctx.llm`.
  */
@@ -1556,3 +1553,5 @@ export type OxyFunctionHandler = (
   req: OxyFunctionRequest,
   ctx: OxyFunctionContext
 ) => Promise<Response> | Response;
+
+export type { LlmContentBlock, LlmDocumentBlock, LlmImageBlock, LlmTextBlock } from "./llm-blocks";

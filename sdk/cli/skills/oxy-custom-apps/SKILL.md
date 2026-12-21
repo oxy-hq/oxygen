@@ -217,13 +217,20 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    from production only. It also needs `"decisions": { "enabled":
    true }` on the function's own `oxy-app.json` entry, in staging and sandboxes
    too; without it every call throws `DecisionsCapabilityMissing`.
-   `ctx.llm.complete({ content: [{ type: "text", text }], system?, schema?,
+   `ctx.llm.complete({ content: [{ type: "text", text }, ...], system?, schema?,
    model?, maxTokens? })` calls the workspace's own model from the host and
    returns `{ text, json?, model, stopReason, usage }`. The key never reaches the
    function. Do not call a model provider with `ctx.fetch`: use this. It needs
    `"llm": { "enabled": true }` on the function's `oxy-app.json` entry, or it throws
    `LlmCapabilityMissing`, and an invocation may make at most 20 calls
-   (`LlmCallLimit`). Pass `schema` for JSON: `json` is set when the answer parses,
+   (`LlmCallLimit`). To have it read a stored PDF or picture, add `{ type:
+   "document", storageKey, title? }` (a PDF) or `{ type: "image", storageKey }` (PNG,
+   JPEG, GIF or WebP) blocks to `content`: the host reads the object from the app's
+   storage, so the bytes never enter the function. That also needs the function's
+   `storage.read` (else `StorageCapabilityMissing`), the bytes decide the kind (a mismatch
+   or a missing key is `LlmBadRequest`), at most 10 such blocks and 32 MiB of stored objects go in a call, a model that
+   reads none answers `LlmAttachmentNotSupported`, and a PDF's page count is the provider's
+   to refuse. Pass `schema` for JSON: `json` is set when the answer parses,
    and is absent when it was cut at `maxTokens`, so read `stopReason`. It runs in
    every environment. A model the workspace lacks throws `LlmModelNotFound`, one the
    platform could not reach `LlmUnavailable` (retry), a failed call `LlmFailed` with a class only (`empty_response`: the budget ran out before any text, so raise `maxTokens`), and a call while an Oxygen operator has stopped the org's model calls `LlmSuspended` (retry later). A catalog install is refused while

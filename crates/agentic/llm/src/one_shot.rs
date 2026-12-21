@@ -13,7 +13,9 @@ mod images;
 mod request;
 
 pub use images::OneShotImageError;
-pub use request::{OneShotAnswer, OneShotError, OneShotRequest};
+pub use request::{
+    OneShotAnswer, OneShotAttachmentError, OneShotAttachmentRequest, OneShotError, OneShotRequest,
+};
 
 use crate::{GenAiContext, LlmClient, ModelResolver, build_llm_client};
 

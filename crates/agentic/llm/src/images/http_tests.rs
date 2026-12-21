@@ -20,7 +20,7 @@ use crate::{
 };
 
 /// The Messages API's stream for one text answer.
-const ANTHROPIC_SSE: &str = concat!(
+pub(crate) const ANTHROPIC_SSE: &str = concat!(
     "event: message_start\n",
     "data: {\"type\":\"message_start\",\"message\":{\"usage\":{\"input_tokens\":900}}}\n\n",
     "event: content_block_start\n",
@@ -38,7 +38,7 @@ const ANTHROPIC_SSE: &str = concat!(
 );
 
 /// The Responses API's stream for one text answer.
-const RESPONSES_SSE: &str = concat!(
+pub(crate) const RESPONSES_SSE: &str = concat!(
     "event: response.output_text.delta\n",
     "data: {\"type\":\"response.output_text.delta\",\"delta\":\"the header \"}\n\n",
     "event: response.output_text.delta\n",
@@ -48,14 +48,14 @@ const RESPONSES_SSE: &str = concat!(
 );
 
 /// Chat Completions' stream for one text answer.
-const CHAT_SSE: &str = concat!(
+pub(crate) const CHAT_SSE: &str = concat!(
     "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"the header \"}}]}\n\n",
     "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"moved\"},\"finish_reason\":\"stop\"}]}\n\n",
     "data: [DONE]\n\n",
 );
 
 /// A fake provider answering `route` with `status` and `body`.
-async fn fake(route: &str, status: u16, body: &str, content_type: &str) -> MockServer {
+pub(crate) async fn fake(route: &str, status: u16, body: &str, content_type: &str) -> MockServer {
     let server = MockServer::start().await;
     Mock::given(method("POST"))
         .and(path(route))
@@ -65,7 +65,7 @@ async fn fake(route: &str, status: u16, body: &str, content_type: &str) -> MockS
     server
 }
 
-async fn streaming(route: &str, sse: &str) -> MockServer {
+pub(crate) async fn streaming(route: &str, sse: &str) -> MockServer {
     fake(route, 200, sse, "text/event-stream").await
 }
 
@@ -93,7 +93,7 @@ fn compat(server: &MockServer, model: &str) -> LlmClient {
 }
 
 /// The one request `server` received: its headers by name, and its body.
-async fn sent(server: &MockServer) -> (wiremock::Request, Value) {
+pub(crate) async fn sent(server: &MockServer) -> (wiremock::Request, Value) {
     let mut requests = server.received_requests().await.unwrap();
     assert_eq!(requests.len(), 1, "one request");
     let request = requests.remove(0);
@@ -101,7 +101,7 @@ async fn sent(server: &MockServer) -> (wiremock::Request, Value) {
     (request, body)
 }
 
-fn header<'a>(request: &'a wiremock::Request, name: &str) -> &'a str {
+pub(crate) fn header<'a>(request: &'a wiremock::Request, name: &str) -> &'a str {
     request.headers.get(name).unwrap().to_str().unwrap()
 }
 
@@ -228,7 +228,7 @@ async fn a_request_past_a_documented_bound_is_not_sent() {
 
 /// Every field recorded on a span while it is installed.
 #[derive(Default, Clone)]
-struct Capture(Arc<Mutex<HashMap<String, String>>>);
+pub(crate) struct Capture(pub(crate) Arc<Mutex<HashMap<String, String>>>);
 
 struct Collect<'a>(&'a mut HashMap<String, String>);
 impl Visit for Collect<'_> {

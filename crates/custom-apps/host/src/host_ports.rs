@@ -74,6 +74,39 @@ pub struct LlmCall {
     pub max_tokens: u32,
     /// Who called, for the inference span.
     pub agent_name: String,
+    /// The PDFs and pictures the function named, read from its storage silo
+    /// and checked by the host, in the order given. They go to the model
+    /// before `text`. Their bytes are never recorded or logged.
+    pub attachments: Vec<LlmAttachment>,
+}
+
+/// What an [`LlmAttachment`] is, decided by the host from its bytes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LlmAttachmentKind {
+    Pdf,
+    Picture,
+}
+
+/// One stored PDF or picture, for the model. `Debug` shows its size, never
+/// its bytes.
+#[derive(Clone, PartialEq, Eq)]
+pub struct LlmAttachment {
+    pub kind: LlmAttachmentKind,
+    /// `application/pdf`, or `image/png`, `image/jpeg`, `image/gif`, `image/webp`.
+    pub media_type: &'static str,
+    pub bytes: Vec<u8>,
+    /// A name for a PDF, when the function gave one.
+    pub title: Option<String>,
+}
+
+impl std::fmt::Debug for LlmAttachment {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LlmAttachment")
+            .field("kind", &self.kind)
+            .field("media_type", &self.media_type)
+            .field("bytes", &self.bytes.len())
+            .finish()
+    }
 }
 
 /// What the model answered, and what it cost in tokens.
@@ -96,6 +129,12 @@ pub enum LlmFailure {
     Unavailable,
     /// The call failed; `class` is the inference span's error class.
     Failed { class: &'static str },
+    /// The workspace's model does not read attachments of this kind. Nothing
+    /// was sent.
+    AttachmentNotSupported(LlmAttachmentKind),
+    /// The request is past a bound the provider documents, named in words
+    /// that are the platform's own, never the provider's. Nothing was sent.
+    BadRequest(String),
 }
 
 /// The QuickBooks sandbox companies a workspace has registered, by realm id:

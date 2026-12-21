@@ -362,6 +362,9 @@ const CALLER_ERROR_LABELS: &[&str] = &[
     // A model name the app's workspace does not have, or no default model:
     // the org's configuration, which the app can only report.
     "LlmModelNotFound",
+    // The org's model reads no PDFs or no pictures (`host/llm_op.rs`): the
+    // workspace's choice of model, which the app can only report.
+    "LlmAttachmentNotSupported",
     // The org's own model call failed (its key, its quota, its provider); the
     // message carries the failure class only. The org's to fix, never a page.
     "LlmFailed",

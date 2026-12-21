@@ -83,8 +83,21 @@ impl LlmClient {
         &self,
         request: &OneShotRequest<'_>,
     ) -> Result<OneShotAnswer, LlmError> {
-        let messages = vec![json!({ "role": "user", "content": request.user })];
-        let span = self.one_shot_span(request, &messages);
+        let message = json!({ "role": "user", "content": request.user });
+        self.run_one_shot(request, &message, std::slice::from_ref(&message))
+            .await
+    }
+
+    /// Send `message`, which `request` describes, and read its answer. What
+    /// the span records of it is `recorded`, which is `message` itself unless
+    /// the caller must keep something out of the span (attachments' bytes).
+    pub(super) async fn run_one_shot(
+        &self,
+        request: &OneShotRequest<'_>,
+        message: &serde_json::Value,
+        recorded: &[serde_json::Value],
+    ) -> Result<OneShotAnswer, LlmError> {
+        let span = self.one_shot_span(request, recorded);
         let failure: ErrorAside = ErrorAside::default();
         let answered = async {
             let started = std::time::Instant::now();
@@ -92,7 +105,7 @@ impl LlmClient {
             let opened = self
                 .gated(self.provider.stream_one_shot(
                     request.system,
-                    &messages[0],
+                    message,
                     request.schema,
                     request.max_tokens,
                 ))

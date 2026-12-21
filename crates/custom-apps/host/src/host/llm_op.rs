@@ -3,7 +3,8 @@
 //! The function sends text and, when it wants structured output, a JSON schema;
 //! the platform asks the workspace's own model through the [`FunctionLlm`] port
 //! and answers with the text, the parsed JSON when there is some, and the token
-//! counts. The function never holds a key. Gates, in order: the `llm`
+//! counts. A `document` or `image` block names a stored PDF or picture
+//! (`llm_attachments`). The function never holds a key. Gates, in order: the `llm`
 //! capability (the broker's, from the op's registry row: [`CAPABILITY_MISSING`]
 //! is its words), the per-invocation call cap, the call gate (today the app's
 //! pause switch), the request, then the port. A call that reached the port is
@@ -28,10 +29,13 @@ use tokio::sync::OnceCell;
 use serde_json::{Map, Value, json};
 
 use agentic_core::llm::{LlmCallGate, LlmCallSource, LlmCaller, LlmRefusal};
+use oxy_custom_apps_runtime::env_policy::HostOp;
 
+use super::llm_attachments::{AttachmentRef, Claim, MAX_ATTACHMENTS, StoredObjects, read_all};
 use super::llm_usage::usage_of;
 use super::{
-    FunctionLlm, HostError, LlmAnswer, LlmCall, LlmFailure, LlmSession, ProjectFunctionHost,
+    FunctionLlm, HostError, LlmAnswer, LlmAttachmentKind, LlmCall, LlmFailure, LlmSession,
+    ProjectFunctionHost,
 };
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -66,28 +70,60 @@ fn string_member(object: &Map<String, Value>, key: &str) -> Result<Option<String
     }
 }
 
-/// The text of every block, joined with a blank line between them.
-fn joined_text(object: &Map<String, Value>) -> Result<String, HostError> {
+/// What `content` holds: the text of every text block, joined with a blank
+/// line between them, and the document and image blocks to read, in order.
+struct Blocks {
+    text: String,
+    attachments: Vec<AttachmentRef>,
+}
+
+fn one_block(
+    block: &Value,
+    texts: &mut Vec<String>,
+    refs: &mut Vec<AttachmentRef>,
+) -> Result<(), HostError> {
+    let block = block
+        .as_object()
+        .ok_or_else(|| bad("each `content` block must be an object"))?;
+    match block.get("type").and_then(Value::as_str) {
+        Some("text") => {
+            let text = block
+                .get("text")
+                .and_then(Value::as_str)
+                .ok_or_else(|| bad("each text block needs a string `text`"))?;
+            texts.push(text.to_string());
+        }
+        Some("document") => refs.push(AttachmentRef::parse(Claim::Document, block)?),
+        Some("image") => refs.push(AttachmentRef::parse(Claim::Image, block)?),
+        _ => {
+            return Err(bad(
+                "each `content` block must have `type` \"text\", \"document\" or \"image\"",
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn blocks(object: &Map<String, Value>) -> Result<Blocks, HostError> {
     let blocks = object
         .get("content")
         .and_then(Value::as_array)
         .filter(|blocks| !blocks.is_empty())
-        .ok_or_else(|| bad("`content` must be a non-empty array of text blocks"))?;
-    let mut texts = Vec::with_capacity(blocks.len());
+        .ok_or_else(|| bad("`content` must be a non-empty array of content blocks"))?;
+    let (mut texts, mut attachments) = (Vec::with_capacity(blocks.len()), Vec::new());
     for block in blocks {
-        let block = block
-            .as_object()
-            .ok_or_else(|| bad("each `content` block must be an object"))?;
-        if block.get("type").and_then(Value::as_str) != Some("text") {
-            return Err(bad("each `content` block must have `type: \"text\"`"));
-        }
-        let text = block
-            .get("text")
-            .and_then(Value::as_str)
-            .ok_or_else(|| bad("each text block needs a string `text`"))?;
-        texts.push(text);
+        one_block(block, &mut texts, &mut attachments)?;
     }
-    Ok(texts.join("\n\n"))
+    if attachments.len() > MAX_ATTACHMENTS {
+        return Err(bad(format!(
+            "{} document and image blocks in one call, past the {MAX_ATTACHMENTS} one call may carry",
+            attachments.len()
+        )));
+    }
+    Ok(Blocks {
+        text: texts.join("\n\n"),
+        attachments,
+    })
 }
 
 fn max_tokens(object: &Map<String, Value>) -> Result<u32, HostError> {
@@ -119,26 +155,53 @@ fn schema(object: &Map<String, Value>) -> Result<Option<Value>, HostError> {
 }
 
 /// The request as the function sent it, checked, as a call with no caller name
-/// yet (the host fills `agent_name`). Every refusal is `LlmBadRequest:`.
-pub(super) fn parse(request: &Value) -> Result<LlmCall, HostError> {
+/// and no attachments yet (the host fills `agent_name`, and reads the objects
+/// the returned references name). Every refusal is `LlmBadRequest:`.
+pub(super) fn parse(request: &Value) -> Result<(LlmCall, Vec<AttachmentRef>), HostError> {
     let object = request
         .as_object()
         .ok_or_else(|| bad("the request must be an object"))?;
-    let text = joined_text(object)?;
+    let Blocks { text, attachments } = blocks(object)?;
     let system = string_member(object, "system")?.unwrap_or_default();
     if system.len() + text.len() > MAX_TEXT_BYTES {
         return Err(bad(format!(
             "`system` and the text blocks together are over {MAX_TEXT_BYTES} bytes"
         )));
     }
-    Ok(LlmCall {
+    let call = LlmCall {
         model: string_member(object, "model")?,
         system,
         text,
         schema: schema(object)?,
         max_tokens: max_tokens(object)?,
         agent_name: String::new(),
-    })
+        attachments: Vec::new(),
+    };
+    Ok((call, attachments))
+}
+
+/// `ctx.storage.get`'s reads, for the objects a function names in a block.
+#[async_trait::async_trait]
+impl StoredObjects for ProjectFunctionHost {
+    fn may_read(&self) -> Result<(), HostError> {
+        self.caps.refuse(HostOp::StorageGet)
+    }
+
+    async fn size(&self, key: &str) -> Result<Option<u64>, HostError> {
+        let silo = self.storage_silo(HostOp::StorageGet)?;
+        let found = oxy_custom_apps::storage::head(&silo, key)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(found.map(|object| u64::try_from(object.size).unwrap_or(0)))
+    }
+
+    async fn read(&self, key: &str) -> Result<Option<Vec<u8>>, HostError> {
+        let silo = self.storage_silo(HostOp::StorageGet)?;
+        let found = oxy_custom_apps::storage::get(&silo, key)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(found.map(|(bytes, _content_type)| bytes))
+    }
 }
 
 /// The reply the function reads. `json` is there only when a schema was given
@@ -180,6 +243,14 @@ pub(super) fn failure(failure: LlmFailure) -> HostError {
         LlmFailure::Failed { class } => {
             HostError::backend(format!("LlmFailed: the model call failed ({class})"))
         }
+        LlmFailure::AttachmentNotSupported(kind) => HostError::backend(format!(
+            "LlmAttachmentNotSupported: the workspace's model does not read {}",
+            match kind {
+                LlmAttachmentKind::Pdf => "PDFs",
+                LlmAttachmentKind::Picture => "pictures",
+            }
+        )),
+        LlmFailure::BadRequest(why) => bad(why),
     }
 }
 
@@ -220,6 +291,8 @@ pub(super) struct Caller<'a> {
     /// Who is calling, for the gate: the workspace and the app's function.
     pub caller: LlmCaller,
     pub invocation: &'a LlmInvocation,
+    /// The function's storage silo, for `document` and `image` blocks.
+    pub storage: &'a dyn StoredObjects,
 }
 
 impl Caller<'_> {
@@ -229,7 +302,8 @@ impl Caller<'_> {
     pub(super) async fn complete(self, request: Value) -> Result<Value, HostError> {
         self.within_the_cap()?;
         self.admitted().await?;
-        let mut call = parse(&request)?;
+        let (mut call, references) = parse(&request)?;
+        call.attachments = read_all(self.storage, references).await?;
         call.agent_name = self.agent_name.clone();
         let schema_given = call.schema.is_some();
         let requested = call.model.clone();
@@ -321,6 +395,7 @@ impl ProjectFunctionHost {
                 },
             },
             invocation: &self.llm_invocation,
+            storage: self,
         }
         .complete(request)
         .await

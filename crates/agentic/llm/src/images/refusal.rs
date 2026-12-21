@@ -50,8 +50,32 @@ const TEXT_ONLY: [&str; 3] = [
 /// does not take it, or it says a message's content can only be text.
 pub(crate) fn says_no_image_input(refusal: &str) -> bool {
     let said = refusal.to_ascii_lowercase();
+    names_and_denies(&said, &IMAGE_WORDS) || says_text_only(&said)
+}
+
+/// What a refusal names when it is about a PDF (`documents`). Narrower than
+/// the picture words on purpose: "document" and "file" turn up in refusals of
+/// one PDF (too large, unreadable) that say nothing about the next request.
+const PDF_WORDS: [&str; 3] = ["pdf", "input_file", "file input"];
+
+/// Whether `refusal`, a provider's answer to a request that carried PDFs,
+/// says its model has no PDF input: it names PDF input and says the model
+/// does not take it, or it says a message's content can only be text.
+pub(crate) fn says_no_pdf_input(refusal: &str) -> bool {
+    let said = refusal.to_ascii_lowercase();
+    names_and_denies(&said, &PDF_WORDS) || says_text_only(&said)
+}
+
+/// Whether the (lowercased) `said` names one of `words` and says the model
+/// does not take it.
+fn names_and_denies(said: &str, words: &[&str]) -> bool {
     let any = |words: &[&str]| words.iter().any(|word| said.contains(word));
-    (any(&IMAGE_WORDS) && any(&DENIALS)) || any(&TEXT_ONLY)
+    any(words) && any(&DENIALS)
+}
+
+/// Whether the (lowercased) `said` says a message's content can only be text.
+fn says_text_only(said: &str) -> bool {
+    TEXT_ONLY.iter().any(|word| said.contains(word))
 }
 
 #[cfg(test)]

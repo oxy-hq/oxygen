@@ -34,9 +34,9 @@ pub(crate) mod refusal;
 pub(crate) mod wire;
 
 #[cfg(test)]
-mod http_tests;
+pub(crate) mod http_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 use std::any::TypeId;
 use std::fmt;
@@ -76,11 +76,7 @@ impl ImageWire {
 
     /// One user message that carries `images` and then `text`, on this wire.
     pub(crate) fn message(self, text: &str, images: &[ImageInput]) -> Value {
-        match self {
-            Self::Anthropic => wire::anthropic_message(text, images),
-            Self::OpenAiResponses => wire::openai_responses_message(text, images),
-            Self::ChatCompletions => wire::chat_completions_message(text, images),
-        }
+        wire::message(self, text, images)
     }
 
     /// The bounds `provider`'s documentation puts on the pictures of one

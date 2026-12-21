@@ -181,6 +181,26 @@ unless the builder names one (`LlmClient::with_image_wire`).
 (`OneShotCompleter::complete_with_images`, `one_shot::images`), which is how a
 host crate that may not import this one reaches it.
 
+## PDFs and a schema on a one-shot (`documents`)
+
+`LlmClient::complete_with_attachments(&OneShotAttachmentRequest)` is `complete_one_shot`
+(schema, usage with the stop reason, `private`, `ThinkingConfig::Off`, opened through
+`gated`) whose user message carries pictures and PDFs (`Attachment`) before the text, in the
+order given. `OneShotRequest` is untouched; with no attachments the request is
+byte-identical to `complete_one_shot`'s. `OneShotCompleter::complete_with_attachments` is the
+facade a host crate uses. It keeps the promises of the image section: never a silent drop
+(`AttachmentError::NotSupported(kind)`, from a provider with no wire or a refusal that says so,
+read by `images/refusal.rs`), never a byte on the span, nothing of the provider's words in
+the error, and only the provider's documented bounds (`LimitExceeded`, nothing sent).
+
+| Provider | PDF on the wire | Bounds (`documents/limits.rs`, each with its page) |
+| --- | --- | --- |
+| Anthropic | `{"type":"document","source":{"type":"base64","media_type":"application/pdf","data"},"title"?}` | the request size (128 MB; 20 MB on another host); pages (600, 100 under a 1M window) are **not** checked: no PDF parser here, the provider refuses |
+| OpenAI (Responses) | `{"type":"input_file","filename","file_data":"data:application/pdf;base64,…"}` | 50 MB a PDF, 50 MB for all |
+| OpenAI-compatible (Chat Completions) | none: `NotSupported(Pdf)` | none |
+
+The count bound (`ImageLimits::max_images`) and the request size count pictures and PDFs together.
+
 ## Rules
 
 - Infrastructure crate — may be imported by any domain.

@@ -117,6 +117,7 @@ Assert the verdict the platform gives, not the one you hoped for:
 | `ctx.oltp`, `ctx.tx` on OLTP | runs, in the app's schema on the org's staging branch | `oltp=branch` for a copy of production's rows of its own |
 | `ctx.airhouse` | writes run to a sibling schema; reads see production | `airhouse=branch` to read your own writes back |
 | `ctx.storage` | runs, in the sandbox's own files; a read falls back to production's file of the same key | `storage=empty` to see only its own; a presigned upload works only to a public HTTPS store |
+| `ctx.llm.complete` | runs for real on the workspace's model and **spends real tokens** (counted in the app's Model calls; an admin's pause refuses it, `LlmPaused`). A `document` or `image` block reads the sandbox's own file, falling back to production's | already runs; keep the prompt small, assert the shape of `json`, never the wording; a `storageKey` the sandbox lacks is `LlmBadRequest` |
 | `ctx.secrets.set`, `ctx.env` | runs, in the sandbox's own path (reads fall back to staging's, then production's `shared` keys) | `secrets=empty` to prove the app needs nothing it was not given |
 | `ctx.email.send`, `ctx.notify` | sent to the caller only | `messages=capture` and read `env outbox` (**captured**) |
 | a mutating `ctx.fetch` | **held** | `--fetch-host` for a registered provider sandbox |

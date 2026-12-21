@@ -93,6 +93,20 @@ async fn a_completion_with_images_passes_the_gate() {
 }
 
 #[tokio::test]
+async fn a_completion_with_attachments_passes_the_gate() {
+    let gate = Arc::new(FakeGate::default());
+    let request = crate::one_shot::OneShotAttachmentRequest {
+        request: one_shot(),
+        attachments: &[],
+    };
+    gated(vec![text("ok"), done()], &gate)
+        .complete_with_attachments(&request)
+        .await
+        .unwrap();
+    assert_eq!(gate.asked(), admitted_then_recorded());
+}
+
+#[tokio::test]
 async fn a_round_barred_from_tool_calls_passes_the_gate() {
     use tokio_stream::StreamExt as _;
     let gate = Arc::new(FakeGate::default());

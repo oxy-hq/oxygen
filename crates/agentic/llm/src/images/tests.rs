@@ -15,7 +15,7 @@ use crate::{
 };
 
 /// A PNG header saying `width` x `height`, padded to `len` bytes.
-pub(super) fn png(width: u32, height: u32, len: usize) -> Vec<u8> {
+pub(crate) fn png(width: u32, height: u32, len: usize) -> Vec<u8> {
     let mut bytes = vec![0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
     bytes.extend_from_slice(&13u32.to_be_bytes());
     bytes.extend_from_slice(b"IHDR");

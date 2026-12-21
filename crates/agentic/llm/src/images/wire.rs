@@ -6,10 +6,10 @@
 
 use serde_json::{Value, json};
 
-use super::ImageInput;
+use super::{ImageInput, ImageWire};
 
 /// One user message whose content is `parts`.
-fn user(parts: Vec<Value>) -> Value {
+pub(crate) fn user(parts: Vec<Value>) -> Value {
     json!({ "role": "user", "content": parts })
 }
 
@@ -32,47 +32,52 @@ fn parts(
     parts
 }
 
-/// The Anthropic Messages API: an `image` block with a base64 `source`
-/// (<https://platform.claude.com/docs/en/build-with-claude/vision>).
-pub(crate) fn anthropic_message(text: &str, images: &[ImageInput]) -> Value {
-    user(parts(
-        text,
-        images,
-        |text| json!({ "type": "text", "text": text }),
-        |image| {
-            json!({
-                "type": "image",
-                "source": {
-                    "type": "base64",
-                    "media_type": image.media_type().mime(),
-                    "data": image.base64(),
-                },
-            })
-        },
-    ))
+/// A text part of a message on `wire`.
+pub(crate) fn text_part(wire: ImageWire, text: &str) -> Value {
+    match wire {
+        ImageWire::Anthropic | ImageWire::ChatCompletions => {
+            json!({ "type": "text", "text": text })
+        }
+        ImageWire::OpenAiResponses => json!({ "type": "input_text", "text": text }),
+    }
 }
 
-/// The OpenAI Responses API: an `input_image` part whose `image_url` is a
-/// data URL (<https://developers.openai.com/api/docs/guides/images-vision>).
-pub(crate) fn openai_responses_message(text: &str, images: &[ImageInput]) -> Value {
-    user(parts(
-        text,
-        images,
-        |text| json!({ "type": "input_text", "text": text }),
-        |image| json!({ "type": "input_image", "image_url": image.data_url() }),
-    ))
+/// A picture part of a message on `wire`:
+///
+/// - Anthropic Messages: an `image` block with a base64 `source`
+///   (<https://platform.claude.com/docs/en/build-with-claude/vision>).
+/// - OpenAI Responses: an `input_image` part whose `image_url` is a data URL
+///   (<https://developers.openai.com/api/docs/guides/images-vision>).
+/// - OpenAI Chat Completions, and every backend that implements it: an
+///   `image_url` part whose `image_url.url` is "either a URL of the image or
+///   the base64 encoded image data"
+///   (<https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create>).
+pub(crate) fn image_part(wire: ImageWire, image: &ImageInput) -> Value {
+    match wire {
+        ImageWire::Anthropic => json!({
+            "type": "image",
+            "source": {
+                "type": "base64",
+                "media_type": image.media_type().mime(),
+                "data": image.base64(),
+            },
+        }),
+        ImageWire::OpenAiResponses => {
+            json!({ "type": "input_image", "image_url": image.data_url() })
+        }
+        ImageWire::ChatCompletions => {
+            json!({ "type": "image_url", "image_url": { "url": image.data_url() } })
+        }
+    }
 }
 
-/// OpenAI Chat Completions, and every backend that implements it: an
-/// `image_url` part whose `image_url.url` is "either a URL of the image or
-/// the base64 encoded image data"
-/// (<https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create>).
-pub(crate) fn chat_completions_message(text: &str, images: &[ImageInput]) -> Value {
+/// One user message that carries `images` and then `text`, on `wire`.
+pub(crate) fn message(wire: ImageWire, text: &str, images: &[ImageInput]) -> Value {
     user(parts(
         text,
         images,
-        |text| json!({ "type": "text", "text": text }),
-        |image| json!({ "type": "image_url", "image_url": { "url": image.data_url() } }),
+        |text| text_part(wire, text),
+        |image| image_part(wire, image),
     ))
 }
 

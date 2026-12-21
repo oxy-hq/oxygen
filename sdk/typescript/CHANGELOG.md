@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`ctx.llm.complete` reads a stored PDF or picture.** `content` takes `{ type: "document",
+  storageKey, title? }` (a PDF) and `{ type: "image", storageKey }` (PNG, JPEG, GIF or WebP)
+  blocks beside the text ones (`LlmContentBlock`, `LlmDocumentBlock`, `LlmImageBlock`). The host
+  reads the object from the app's storage silo, so its bytes never enter the function, and sends
+  it to the model before the text. It needs the function's `storage.read` as well as `llm`
+  (`StorageCapabilityMissing` otherwise); the bytes decide the kind, and a missing key or the
+  wrong kind is `LlmBadRequest`; at most 10 blocks and 32 MiB of stored objects a call, within the provider's own bounds; a
+  model that reads no PDFs (or no pictures) is `LlmAttachmentNotSupported`. `createTestContext`'s
+  `llm` refuses the same. A server older than this change refuses the new blocks with
+  `LlmBadRequest`.
 - **`ctx.user.positions`.** The org positions the caller holds,
   `[{ id, name, scope, locationId }]`, resolved by the same read as `reach` (no extra query
   per request). `[]` for a device, a schedule, an event, a task, a webhook run and a caller
