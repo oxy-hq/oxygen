@@ -7,6 +7,7 @@ import { ADMIN_HEADER_ROW_CLASS, AdminTh } from "../../../components/AdminTable"
 import { AdminToneTag } from "../../../components/AdminToneTag";
 import { STATE_LABEL } from "../../activityModel";
 import { cancelTargetOf } from "../../cancelModel";
+import { progress } from "../../costModel";
 import { formatDuration } from "../../format";
 import { MonitorTableBox } from "../MonitorSection";
 import { TenantCell, TenantHeader } from "../TenantCells";
@@ -21,6 +22,20 @@ const State = ({ state }: { state: Statement["state"] }) =>
       {STATE_LABEL[state]}
     </span>
   );
+
+/** How far the statement is, beside its elapsed time. Nothing when the engine does not say. */
+const Progress = ({ percent }: { percent: number | undefined }) => {
+  const text = progress(percent);
+  return text === null ? null : (
+    <span
+      className='ml-2 text-muted-foreground'
+      data-testid='admin-airhouse-monitor-progress'
+      title='How far the statement is, as the engine estimates it'
+    >
+      {text}
+    </span>
+  );
+};
 
 /**
  * Statements running now, longest first. With `cancellable`, each row that can
@@ -75,6 +90,7 @@ export const RunningTable = ({
               </TableCell>
               <TableCell className='text-right tabular-nums align-top'>
                 {formatDuration(row.elapsed_ms)}
+                <Progress percent={row.progress_percent} />
               </TableCell>
               <TableCell className='text-right tabular-nums align-top text-muted-foreground'>
                 {formatDuration(row.state_ms)}

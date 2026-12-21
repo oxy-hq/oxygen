@@ -124,6 +124,9 @@ cases:
   # Postgres), and a flow may not write a database or call an engine. Those
   # actions are covered by Vitest (tenantActions, RunningTable.test,
   # DeletionBacklog.test), the Rust handler tests, and the manual demo in the PR.
+  # The same holds for the diagnosis switch and the cost figures and progress on the Activity
+  # page: they need an engine and a statement. Vitest (AirhouseTenantDiagnosis.test,
+  # FinishedTable.test, RunningTable.test) and the handler tests cover them; no case is added.
   # The case below checks the one thing a bare backend CAN show: that the
   # backlog read does not fail where there is no data. The Activity page's
   # Cancel control is not reachable either: a case has only `act` and

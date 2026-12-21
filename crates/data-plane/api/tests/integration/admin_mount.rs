@@ -134,6 +134,18 @@ async fn airhouse_admin_routes_are_mounted_on_the_real_router() {
         ("POST", "/admin/airhouse/activity/q-1/cancel".to_string()),
         ("GET", format!("/admin/workspaces/{ws}/airhouse/limits")),
         ("PUT", format!("/admin/workspaces/{ws}/airhouse/limits")),
+        (
+            "GET",
+            format!("/admin/workspaces/{ws}/airhouse/diagnostics"),
+        ),
+        (
+            "POST",
+            format!("/admin/workspaces/{ws}/airhouse/diagnostics"),
+        ),
+        (
+            "DELETE",
+            format!("/admin/workspaces/{ws}/airhouse/diagnostics"),
+        ),
     ] {
         let req = Request::builder()
             .method(method)
@@ -255,6 +267,49 @@ async fn limits_answer_405_to_any_other_method() {
         let req = Request::builder()
             .method(method)
             .uri(format!("/admin/workspaces/{LIMITS_WS}/airhouse/limits"))
+            .body(Body::empty())
+            .unwrap();
+        let resp = admin_tree().oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::METHOD_NOT_ALLOWED, "{method}");
+    }
+}
+
+/// No diagnosis route answers a caller who has not signed in: the actor extractor
+/// sits before the engine is asked and before anything is audited. The answer is
+/// authentication's, never a 200 or a 404, which would mean the route is open or
+/// unmounted.
+#[tokio::test]
+async fn diagnostics_refuse_a_caller_who_is_not_signed_in() {
+    for method in ["GET", "POST", "DELETE"] {
+        let req = Request::builder()
+            .method(method)
+            .uri(format!(
+                "/admin/workspaces/{LIMITS_WS}/airhouse/diagnostics"
+            ))
+            .header("content-type", "application/json")
+            .body(Body::from(r#"{"minutes":5}"#))
+            .unwrap();
+        let resp = admin_tree().oneshot(req).await.unwrap();
+        assert!(
+            matches!(
+                resp.status(),
+                StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+            ),
+            "an anonymous {method} must be refused, got {}",
+            resp.status()
+        );
+    }
+}
+
+/// Only GET, POST and DELETE are routed: a PUT or PATCH is not a diagnosis switch.
+#[tokio::test]
+async fn diagnostics_answer_405_to_any_other_method() {
+    for method in ["PUT", "PATCH"] {
+        let req = Request::builder()
+            .method(method)
+            .uri(format!(
+                "/admin/workspaces/{LIMITS_WS}/airhouse/diagnostics"
+            ))
             .body(Body::empty())
             .unwrap();
         let resp = admin_tree().oneshot(req).await.unwrap();

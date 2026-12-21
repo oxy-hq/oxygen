@@ -1,3 +1,4 @@
+import type { Diagnosis } from "@/pages/admin/AdminAirhouse/diagnosisModel";
 import type { LimitValues, TenantLimits } from "@/pages/admin/AdminAirhouse/limitsModel";
 import { apiClient } from "./axios";
 
@@ -169,4 +170,28 @@ export async function setAirhouseLimits(
 ): Promise<TenantLimits> {
   const response = await apiClient.put(`/admin/workspaces/${workspaceId}/airhouse/limits`, limits);
   return response.data as TenantLimits;
+}
+
+/** Whether the workspace's tenant has structured engine logs on, on each pod. */
+export async function getAirhouseDiagnosis(workspaceId: string): Promise<Diagnosis> {
+  const response = await apiClient.get(`/admin/workspaces/${workspaceId}/airhouse/diagnostics`);
+  return response.data as Diagnosis;
+}
+
+/** Turn them on for `minutes` (the engine's default when none). A second call restarts the clock. */
+export async function startAirhouseDiagnosis(
+  workspaceId: string,
+  minutes?: number
+): Promise<Diagnosis> {
+  const response = await apiClient.post(
+    `/admin/workspaces/${workspaceId}/airhouse/diagnostics`,
+    minutes === undefined ? {} : { minutes }
+  );
+  return response.data as Diagnosis;
+}
+
+/** Turn them off. Idempotent. */
+export async function stopAirhouseDiagnosis(workspaceId: string): Promise<Diagnosis> {
+  const response = await apiClient.delete(`/admin/workspaces/${workspaceId}/airhouse/diagnostics`);
+  return response.data as Diagnosis;
 }

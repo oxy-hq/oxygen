@@ -7,6 +7,8 @@ import type { AirhouseFleetRow } from "@/services/api/airhouseAdmin";
 vi.mock("@/hooks/api/airhouse/useAdminAirhouse", () => ({
   useAirhouseLimits: () => ({ isPending: true, isError: false, data: undefined }),
   useSetAirhouseLimits: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useAirhouseDiagnosis: () => ({ isPending: true, isError: false, data: undefined }),
+  useSetAirhouseDiagnosis: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRotateAirhouseServiceAccount: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useProvisionAirhouseTenant: () => ({ mutateAsync: vi.fn(), isPending: false }),
   airhouseErrorStatus: () => undefined,
@@ -45,6 +47,14 @@ describe("the facts panel's query limits", () => {
   it("is absent for a warehouse being removed: there is nothing to limit", () => {
     render(<AirhouseWorkspaceDetail row={row({ status: "pending_delete" })} />);
     expect(screen.queryByTestId("admin-airhouse-limits")).toBeNull();
+  });
+
+  it("sits beside the diagnosis logs, which a warehouse being removed does not have", () => {
+    render(<AirhouseWorkspaceDetail row={row()} />);
+    expect(screen.getByTestId("admin-airhouse-diagnosis")).toBeTruthy();
+    cleanup();
+    render(<AirhouseWorkspaceDetail row={row({ status: "pending_delete" })} />);
+    expect(screen.queryByTestId("admin-airhouse-diagnosis")).toBeNull();
   });
 
   it("is absent for a workspace with no warehouse", () => {

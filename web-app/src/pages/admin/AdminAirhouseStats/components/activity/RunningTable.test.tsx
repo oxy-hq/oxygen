@@ -136,3 +136,53 @@ describe("RunningTable cancel", () => {
     expect(screen.getByTestId("admin-airhouse-monitor-running-empty")).toBeTruthy();
   });
 });
+
+describe("RunningTable progress", () => {
+  const withProgress = (percent: number | undefined) => [
+    {
+      ...statement({
+        query_id: "q-1",
+        pod: "dp-0",
+        pod_address: "10.0.0.7:8080",
+        progress_percent: percent
+      }),
+      ...POKEHOUSE
+    }
+  ];
+
+  it("shows how far a statement is beside its elapsed time", () => {
+    renderTable(<RunningTable rows={withProgress(42.5)} showTenant cancellable />);
+    const progress = screen.getByTestId("admin-airhouse-monitor-progress");
+    expect(progress.textContent).toBe("43%");
+    expect(progress.parentElement?.textContent).toBe("20.0 s43%");
+  });
+
+  it("shows nothing for a statement the engine gives no progress for, not 0%", () => {
+    renderTable(<RunningTable rows={withProgress(undefined)} showTenant cancellable />);
+    expect(screen.queryByTestId("admin-airhouse-monitor-progress")).toBeNull();
+    expect(screen.queryByText("0%")).toBeNull();
+  });
+
+  it("shows a measured 0% as 0%", () => {
+    renderTable(<RunningTable rows={withProgress(0)} showTenant cancellable />);
+    expect(screen.getByTestId("admin-airhouse-monitor-progress").textContent).toBe("0%");
+  });
+
+  it("shows nothing for a value that is not a percentage", () => {
+    for (const bad of [-1, 101, Number.NaN]) {
+      renderTable(<RunningTable rows={withProgress(bad)} showTenant cancellable />);
+      expect(screen.queryByTestId("admin-airhouse-monitor-progress"), String(bad)).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("leaves Cancel where it was, on a row with progress", () => {
+    renderTable(<RunningTable rows={withProgress(10)} showTenant cancellable />);
+    expect(screen.getAllByTestId("admin-airhouse-cancel")).toHaveLength(1);
+  });
+
+  it("does not change what a row without progress shows", () => {
+    renderTable(<RunningTable rows={rows()} showTenant cancellable />);
+    expect(screen.queryByTestId("admin-airhouse-monitor-progress")).toBeNull();
+  });
+});

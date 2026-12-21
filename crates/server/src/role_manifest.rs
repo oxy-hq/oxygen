@@ -47,3 +47,7 @@ mod airhouse_cancel_tests;
 #[cfg(test)]
 #[path = "role_manifest_airhouse_limits_tests.rs"]
 mod airhouse_limits_tests;
+
+#[cfg(test)]
+#[path = "role_manifest_airhouse_diagnostics_tests.rs"]
+mod airhouse_diagnostics_tests;

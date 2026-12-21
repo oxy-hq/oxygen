@@ -8,6 +8,7 @@ import { isProvisioned } from "../../../airhouseBrowserModel";
 import { credentialAge } from "../../../credentialAge";
 import { AirhouseFacts } from "../../AirhouseFleetRowDetail";
 import { AirhouseTenantActions } from "../../AirhouseTenantActions";
+import { AirhouseTenantDiagnosis } from "../../AirhouseTenantDiagnosis";
 import { AirhouseTenantLimits } from "../../AirhouseTenantLimits";
 import { ProvisionConfirmDialog } from "../../ProvisionConfirmDialog";
 
@@ -87,6 +88,7 @@ export const AirhouseWorkspaceDetail = ({ row }: { row: AirhouseFleetRow }) => {
       <AirhouseTenantActions row={row} />
 
       {row.status !== "pending_delete" && <AirhouseTenantLimits row={row} />}
+      {row.status !== "pending_delete" && <AirhouseTenantDiagnosis row={row} />}
 
       <AirhouseFacts row={row} className='border-t pt-3 xl:grid-cols-3' />
     </div>

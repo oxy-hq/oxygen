@@ -134,8 +134,23 @@ impl StatsEndpoint {
         timeout: Duration,
         bearer: Option<&str>,
     ) -> Result<reqwest::Response, StatsError> {
+        self.send_body(method, path, timeout, bearer, None).await
+    }
+
+    /// [`Self::send_as`] with a JSON body.
+    async fn send_body(
+        &self,
+        method: reqwest::Method,
+        path: &str,
+        timeout: Duration,
+        bearer: Option<&str>,
+        body: Option<&serde_json::Value>,
+    ) -> Result<reqwest::Response, StatsError> {
         let url = format!("{}{path}", self.base_url);
         let mut request = self.client.request(method, url).timeout(timeout);
+        if let Some(body) = body {
+            request = request.json(body);
+        }
         if let Some(token) = bearer {
             request = request.bearer_auth(token);
         }

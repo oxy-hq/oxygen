@@ -33,6 +33,9 @@ pub mod inner;
 /// The audit row of a limits change, built apart from the handler so it is tested alone.
 mod limits_audit;
 
+/// The audit rows of switching a tenant's diagnosis logs on and off.
+mod diagnosis_audit;
+
 use oxy_access::staff::admin_scope::AdminScope;
 
 pub fn router<S>() -> Router<S>
@@ -64,6 +67,12 @@ where
         .route(
             "/workspaces/{workspace_id}/airhouse/limits",
             get(get_limits).put(put_limits),
+        )
+        .route(
+            "/workspaces/{workspace_id}/airhouse/diagnostics",
+            get(get_diagnosis)
+                .post(start_diagnosis)
+                .delete(stop_diagnosis),
         )
 }
 
@@ -307,6 +316,69 @@ pub async fn put_limits(
     audit::record_best_effort(&db, entry).await;
 
     out.map(|change| Json(change.now))
+}
+
+/// Whether the workspace's tenant has structured engine logs on, on each pod.
+/// Fenced as [`get_limits`] is; read-only, so nothing is audited.
+pub async fn get_diagnosis(
+    _user: oxy_surface_core::audit::RequestActor,
+    scope: AdminScope,
+    Path(workspace_id): Path<Uuid>,
+) -> Result<Json<inner::Diagnosis>, (StatusCode, String)> {
+    let db = conn().await.map_err(msg)?;
+    let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
+    inner::get_diagnosis(workspace_id).await.map(Json)
+}
+
+/// Turn the tenant's diagnosis logs on for `minutes` (5 by default, 30 at most), on
+/// every pod that holds an instance of it. A second call restarts the clock. Fenced
+/// and audited as [`put_limits`] is: the row records what each pod answered, and it
+/// is a failure when no pod took it.
+pub async fn start_diagnosis(
+    user: oxy_surface_core::audit::RequestActor,
+    scope: AdminScope,
+    Path(workspace_id): Path<Uuid>,
+    body: Option<Json<inner::DiagnosisRequest>>,
+) -> Result<Json<inner::Diagnosis>, (StatusCode, String)> {
+    let db = conn().await.map_err(msg)?;
+    let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
+
+    let minutes = body.and_then(|Json(b)| b.minutes);
+    let out = inner::start_diagnosis(workspace_id, minutes).await;
+    let entry = diagnosis_audit::diagnosis_entry(
+        &user,
+        workspace_id,
+        org_id,
+        diagnosis_audit::Intent::On { minutes },
+        &out,
+    );
+    audit::record_best_effort(&db, entry).await;
+    out.map(Json)
+}
+
+/// Turn the tenant's diagnosis logs off, on every pod. Idempotent. Fenced and audited
+/// as [`start_diagnosis`] is.
+pub async fn stop_diagnosis(
+    user: oxy_surface_core::audit::RequestActor,
+    scope: AdminScope,
+    Path(workspace_id): Path<Uuid>,
+) -> Result<Json<inner::Diagnosis>, (StatusCode, String)> {
+    let db = conn().await.map_err(msg)?;
+    let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
+
+    let out = inner::stop_diagnosis(workspace_id).await;
+    let entry = diagnosis_audit::diagnosis_entry(
+        &user,
+        workspace_id,
+        org_id,
+        diagnosis_audit::Intent::Off,
+        &out,
+    );
+    audit::record_best_effort(&db, entry).await;
+    out.map(Json)
 }
 
 /// Cancel one running statement, on the pod that runs it.

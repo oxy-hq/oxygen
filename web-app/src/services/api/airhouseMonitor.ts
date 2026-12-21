@@ -298,14 +298,41 @@ export interface Statement {
   statement: string | null;
   pod: string;
   /**
+   * How far the statement is, 0 to 100. Absent (never `0`) while it is queued or waits
+   * for the write lock, when the engine cannot estimate the plan, and from an engine
+   * that does not report it.
+   */
+  progress_percent?: number;
+  /**
    * The pod's `ip:port`, which a cancel names so it reaches the pod that runs
    * the statement. Absent when the server did not send one.
    */
   pod_address?: string;
 }
 
+/**
+ * What a finished statement cost. Every figure is absent when the engine did not
+ * report it: an older engine sends none, and a statement that failed before it was
+ * planned has none. Absent is not `0`: a measured zero is sent as `0`.
+ */
+export interface QueryCost {
+  /** Bytes read from storage (object store, local files, the catalog). */
+  bytes_read?: number;
+  /** Object-store requests. */
+  read_requests?: number;
+  bytes_written?: number;
+  rows_scanned?: number;
+  /** CPU time summed over the engine's threads, in seconds. */
+  cpu_seconds?: number;
+  peak_memory_bytes?: number;
+  /** Peak size of what spilled to disk. */
+  peak_temp_bytes?: number;
+  /** `true` only when the result cache answered. */
+  from_cache?: boolean;
+}
+
 /** A finished statement. */
-export interface Query {
+export interface Query extends QueryCost {
   query_id: string;
   user: string;
   workload: string;

@@ -14,6 +14,9 @@ vi.mock("@/hooks/api/airhouse/useAdminAirhouse", () => ({
   // The limits panel of a provisioned workspace's detail pane: a read that never answers.
   useAirhouseLimits: () => ({ isPending: true, isError: false, data: undefined }),
   useSetAirhouseLimits: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  // The diagnosis panel beside it: likewise a read that never answers.
+  useAirhouseDiagnosis: () => ({ isPending: true, isError: false, data: undefined }),
+  useSetAirhouseDiagnosis: () => ({ mutateAsync: vi.fn(), isPending: false }),
   airhouseErrorStatus: () => undefined,
   airhouseErrorMessage: (_e: unknown, f: string) => f
 }));

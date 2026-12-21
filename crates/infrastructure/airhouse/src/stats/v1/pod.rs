@@ -3,6 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::figures::{CostFigures, lenient_percent};
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct CircuitBreaker {
@@ -209,6 +211,14 @@ pub struct RunningStatement {
     pub holds_write_lock: bool,
     pub op: Option<String>,
     pub statement: Option<String>,
+    /// How far the statement is, 0 to 100. Absent while it is queued or waiting for the
+    /// write lock, when the engine cannot estimate the plan, and from an engine that
+    /// does not report it. A value outside 0 to 100 is absent too. Never `0` for "unknown".
+    #[serde(
+        deserialize_with = "lenient_percent",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub progress_percent: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -261,6 +271,9 @@ pub struct FinishedQuery {
     pub served_from: Option<String>,
     pub fingerprint: String,
     pub statement: Option<String>,
+    /// What the statement cost, each figure present only when the engine reported it.
+    #[serde(flatten)]
+    pub cost: CostFigures,
 }
 
 /// `GET /api/v1/queries`.

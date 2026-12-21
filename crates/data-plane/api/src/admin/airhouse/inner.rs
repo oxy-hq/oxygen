@@ -51,10 +51,11 @@ pub use stats::{AirhouseStats, stats};
 /// the console.
 mod monitor;
 pub use monitor::{
-    ActivityPage, CancelError, CancelRequest, Cancelled, MaintenancePage, OverviewPage,
-    OverviewPart, PodsPage, TenantOwner, TenantPage, TenantsPage, cancel_statement,
+    ActivityPage, CancelError, CancelRequest, Cancelled, Diagnosis, DiagnosisAction,
+    DiagnosisRequest, DiagnosisState, MaintenancePage, OverviewPage, OverviewPart, PodDiagnosis,
+    PodOutcome, PodsPage, TenantOwner, TenantPage, TenantsPage, cancel_statement, get_diagnosis,
     monitor_activity, monitor_maintenance, monitor_overview, monitor_pods, monitor_tenant,
-    monitor_tenants, tenant_owner,
+    monitor_tenants, start_diagnosis, stop_diagnosis, tenant_owner,
 };
 
 /// Ceiling on one fleet read. Large enough that no real deployment notices,

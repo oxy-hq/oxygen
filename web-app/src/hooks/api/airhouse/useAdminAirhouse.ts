@@ -5,11 +5,14 @@ import type { LimitValues } from "@/pages/admin/AdminAirhouse/limitsModel";
 import {
   type CancelStatementRequest,
   cancelAirhouseStatement,
+  getAirhouseDiagnosis,
   getAirhouseLimits,
   listAirhouseFleet,
   provisionAirhouseTenant,
   rotateAirhouseServiceAccount,
-  setAirhouseLimits
+  setAirhouseLimits,
+  startAirhouseDiagnosis,
+  stopAirhouseDiagnosis
 } from "@/services/api/airhouseAdmin";
 
 const fleetKey = queryKeys.airhouse.adminFleet;
@@ -110,6 +113,37 @@ export function useSetAirhouseLimits(workspaceId: string) {
     onSuccess: (limits) => {
       qc.setQueryData(queryKeys.airhouse.adminLimits(workspaceId), limits);
       void qc.invalidateQueries({ queryKey: queryKeys.airhouse.adminLimits(workspaceId) });
+    }
+  });
+}
+
+/**
+ * Whether the workspace's tenant has diagnosis logs on, on each pod. No retry (an answer
+ * is a state, and a failure is one that will fail the same way). While the switch is on
+ * the read repeats, so the time left stays true and the panel turns itself off at `until`.
+ */
+export function useAirhouseDiagnosis(workspaceId: string, { enabled = true } = {}) {
+  return useQuery({
+    enabled,
+    queryKey: queryKeys.airhouse.adminDiagnosis(workspaceId),
+    queryFn: () => getAirhouseDiagnosis(workspaceId),
+    retry: false,
+    staleTime: 10_000,
+    refetchInterval: (query) => (query.state.data?.state === "on" ? 15_000 : false)
+  });
+}
+
+/** Switch diagnosis on (with minutes) or off. The panel shows the engine's answer at once. */
+export function useSetAirhouseDiagnosis(workspaceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (change: { on: true; minutes?: number } | { on: false }) =>
+      change.on
+        ? startAirhouseDiagnosis(workspaceId, change.minutes)
+        : stopAirhouseDiagnosis(workspaceId),
+    onSuccess: (diagnosis) => {
+      qc.setQueryData(queryKeys.airhouse.adminDiagnosis(workspaceId), diagnosis);
+      void qc.invalidateQueries({ queryKey: queryKeys.airhouse.adminDiagnosis(workspaceId) });
     }
   });
 }

@@ -449,6 +449,7 @@ const airhouseKeys = {
   adminStats: () => ["admin", "airhouse", "stats"] as const,
   // One workspace's tenant limits, read from Airhouse's Admin API.
   adminLimits: (workspaceId: string) => ["admin", "airhouse", "limits", workspaceId] as const,
+  adminDiagnosis: (workspaceId: string) => ["admin", "airhouse", "diagnosis", workspaceId] as const,
   // The monitoring console's pages, one key each under one root so a refresh can
   // reload whichever are on screen.
   adminMonitorAll: () => ["admin", "airhouse", "monitor"] as const,

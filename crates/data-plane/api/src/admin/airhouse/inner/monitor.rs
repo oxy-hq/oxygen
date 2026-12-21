@@ -21,6 +21,7 @@ mod activity;
 mod cancel;
 mod common;
 mod detail;
+mod diagnosis;
 mod findings;
 mod fleet;
 mod history;
@@ -32,6 +33,8 @@ mod tenants;
 
 #[cfg(test)]
 mod amendment_tests;
+#[cfg(test)]
+mod cost_tests;
 #[cfg(test)]
 mod findings_tests;
 #[cfg(test)]
@@ -58,6 +61,10 @@ pub use cancel::{
     CancelError, CancelRequest, Cancelled, TenantOwner, cancel_statement, tenant_owner,
 };
 pub use detail::TenantPage;
+pub use diagnosis::{
+    Diagnosis, DiagnosisAction, DiagnosisRequest, DiagnosisState, PodDiagnosis, PodOutcome,
+    get_diagnosis, start_diagnosis, stop_diagnosis,
+};
 pub use maintenance::MaintenancePage;
 pub use overview::OverviewPage;
 pub use pods::PodsPage;

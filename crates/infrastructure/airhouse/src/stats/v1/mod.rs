@@ -14,6 +14,8 @@
 //! sets none ignores the header, so Oxy can be given the token first.
 
 pub mod cancel;
+pub mod diagnostics;
+pub mod figures;
 pub mod fleet;
 pub mod pod;
 
@@ -22,6 +24,8 @@ use std::time::Duration;
 use serde::Deserialize;
 
 pub use cancel::*;
+pub use diagnostics::*;
+pub use figures::CostFigures;
 pub use fleet::*;
 pub use pod::*;
 
