@@ -1,12 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import queryKeys from "@/hooks/api/queryKey";
+import type { LimitValues } from "@/pages/admin/AdminAirhouse/limitsModel";
 import {
   type CancelStatementRequest,
   cancelAirhouseStatement,
+  getAirhouseLimits,
   listAirhouseFleet,
   provisionAirhouseTenant,
-  rotateAirhouseServiceAccount
+  rotateAirhouseServiceAccount,
+  setAirhouseLimits
 } from "@/services/api/airhouseAdmin";
 
 const fleetKey = queryKeys.airhouse.adminFleet;
@@ -78,6 +81,35 @@ export function useCancelAirhouseStatement(queryId: string) {
     mutationFn: (request: CancelStatementRequest) => cancelAirhouseStatement(queryId, request),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: queryKeys.airhouse.adminMonitor("activity") });
+    }
+  });
+}
+
+/**
+ * A workspace's tenant limits. No retry: an Airhouse with no limits route answers the same
+ * way every time, and the panel says so at once rather than after three tries.
+ */
+export function useAirhouseLimits(workspaceId: string, { enabled = true } = {}) {
+  return useQuery({
+    enabled,
+    queryKey: queryKeys.airhouse.adminLimits(workspaceId),
+    queryFn: () => getAirhouseLimits(workspaceId),
+    retry: false,
+    staleTime: 15_000
+  });
+}
+
+/**
+ * Replace a workspace's override (all `null` clears it). The panel shows the engine's
+ * answer at once and reads it again; the caller owns the toast.
+ */
+export function useSetAirhouseLimits(workspaceId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (limits: LimitValues) => setAirhouseLimits(workspaceId, limits),
+    onSuccess: (limits) => {
+      qc.setQueryData(queryKeys.airhouse.adminLimits(workspaceId), limits);
+      void qc.invalidateQueries({ queryKey: queryKeys.airhouse.adminLimits(workspaceId) });
     }
   });
 }

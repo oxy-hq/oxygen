@@ -4,6 +4,7 @@ use serde::Serialize;
 
 mod capabilities;
 pub use capabilities::Capabilities;
+mod limits;
 
 use super::error::AirhouseError;
 use super::types::{
@@ -525,6 +526,7 @@ mod tests {
 
     use super::*;
 
+    mod limits_tests;
     mod mint_tests;
     mod revoke_tests;
 

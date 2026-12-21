@@ -132,6 +132,8 @@ async fn airhouse_admin_routes_are_mounted_on_the_real_router() {
         ("POST", format!("/admin/workspaces/{ws}/airhouse/provision")),
         ("POST", format!("/admin/workspaces/{ws}/airhouse/rotate-sa")),
         ("POST", "/admin/airhouse/activity/q-1/cancel".to_string()),
+        ("GET", format!("/admin/workspaces/{ws}/airhouse/limits")),
+        ("PUT", format!("/admin/workspaces/{ws}/airhouse/limits")),
     ] {
         let req = Request::builder()
             .method(method)
@@ -213,4 +215,49 @@ async fn cancel_is_a_post_only_route() {
         .unwrap();
     let resp = admin_tree().oneshot(req).await.unwrap();
     assert_eq!(resp.status(), StatusCode::METHOD_NOT_ALLOWED);
+}
+
+const LIMITS_WS: &str = "3c6e0b8a-9c15-224a-8236-000000000001";
+
+/// Neither limits route answers a caller who has not signed in. The actor
+/// extractor sits before the body, so the engine is never asked and nothing is
+/// audited: the answer is authentication's, never a 200 or a 404, which would
+/// mean the route is open or unmounted.
+#[tokio::test]
+async fn limits_refuse_a_caller_who_is_not_signed_in() {
+    for (method, body) in [
+        ("GET", Body::empty()),
+        ("PUT", Body::from(r#"{"max_concurrent_queries":1}"#)),
+    ] {
+        let req = Request::builder()
+            .method(method)
+            .uri(format!("/admin/workspaces/{LIMITS_WS}/airhouse/limits"))
+            .header("content-type", "application/json")
+            .body(body)
+            .unwrap();
+        let resp = admin_tree().oneshot(req).await.unwrap();
+        assert!(
+            matches!(
+                resp.status(),
+                StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+            ),
+            "an anonymous {method} must be refused, got {}",
+            resp.status()
+        );
+    }
+}
+
+/// Only GET and PUT are routed to limits: a POST, PATCH or DELETE is not a
+/// change of limits.
+#[tokio::test]
+async fn limits_answer_405_to_any_other_method() {
+    for method in ["POST", "PATCH", "DELETE"] {
+        let req = Request::builder()
+            .method(method)
+            .uri(format!("/admin/workspaces/{LIMITS_WS}/airhouse/limits"))
+            .body(Body::empty())
+            .unwrap();
+        let resp = admin_tree().oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::METHOD_NOT_ALLOWED, "{method}");
+    }
 }

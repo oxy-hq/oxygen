@@ -1,3 +1,4 @@
+import type { LimitValues, TenantLimits } from "@/pages/admin/AdminAirhouse/limitsModel";
 import { apiClient } from "./axios";
 
 /** One workspace on the Airhouse fleet list, with its tenant if it has one. */
@@ -150,4 +151,22 @@ export async function cancelAirhouseStatement(
     request
   );
   return response.data as CancelledStatement;
+}
+
+/** A workspace's tenant limits, with the server's defaults and what applies now. */
+export async function getAirhouseLimits(workspaceId: string): Promise<TenantLimits> {
+  const response = await apiClient.get(`/admin/workspaces/${workspaceId}/airhouse/limits`);
+  return response.data as TenantLimits;
+}
+
+/**
+ * Replace the workspace's override. A limit sent as `null` is cleared, back to the
+ * server's default, so all three `null` removes every override.
+ */
+export async function setAirhouseLimits(
+  workspaceId: string,
+  limits: LimitValues
+): Promise<TenantLimits> {
+  const response = await apiClient.put(`/admin/workspaces/${workspaceId}/airhouse/limits`, limits);
+  return response.data as TenantLimits;
 }

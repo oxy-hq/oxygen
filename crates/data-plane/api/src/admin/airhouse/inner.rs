@@ -36,6 +36,11 @@ use ::airhouse::entity::tenants::Entity as AirhouseTenants;
 mod rotate_sa;
 pub use rotate_sa::{RotatedSa, rotate_service_account};
 
+/// `GET|PUT /admin/workspaces/{workspace_id}/airhouse/limits`: a tenant's query
+/// limits, read and set through Airhouse's Admin API.
+mod limits;
+pub use limits::{LimitsBody, LimitsChange, LimitsFailure, get_limits, put_limits};
+
 /// `GET /admin/airhouse/stats`: what Airhouse reports about itself (storage,
 /// file health, compaction, the data-plane pods), joined to workspaces.
 mod stats;

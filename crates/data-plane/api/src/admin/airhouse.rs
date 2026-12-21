@@ -30,6 +30,9 @@ use uuid::Uuid;
 /// service-account rotation. Out of the `airhouse` crate in crate-depth B2.
 pub mod inner;
 
+/// The audit row of a limits change, built apart from the handler so it is tested alone.
+mod limits_audit;
+
 use oxy_access::staff::admin_scope::AdminScope;
 
 pub fn router<S>() -> Router<S>
@@ -57,6 +60,10 @@ where
         .route(
             "/workspaces/{workspace_id}/airhouse/rotate-sa",
             post(rotate_sa),
+        )
+        .route(
+            "/workspaces/{workspace_id}/airhouse/limits",
+            get(get_limits).put(put_limits),
         )
 }
 
@@ -261,6 +268,45 @@ pub async fn rotate_sa(
     audit::record_best_effort(&db, entry).await;
 
     out
+}
+
+/// The workspace's tenant limits. Fenced exactly as [`rotate_sa`] is, on the
+/// workspace's org, so a bounded operator cannot read another org's. Read-only,
+/// so nothing is audited.
+pub async fn get_limits(
+    _user: oxy_surface_core::audit::RequestActor,
+    scope: AdminScope,
+    Path(workspace_id): Path<Uuid>,
+) -> Result<Json<::airhouse::admin::limits::TenantLimits>, (StatusCode, String)> {
+    let db = conn().await.map_err(msg)?;
+    let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
+    inner::get_limits(workspace_id).await.map(Json)
+}
+
+/// Replace the workspace's tenant limits: a limit left out or `null` returns to
+/// the server default. Fenced and audited as [`rotate_sa`] is.
+///
+/// The audit row carries what was asked for always, and the override it
+/// replaced and the one now in force when the engine took it; on failure, the
+/// reason. A change that did not land is the row an operator reads next, to
+/// learn whether the old limits still hold.
+pub async fn put_limits(
+    user: oxy_surface_core::audit::RequestActor,
+    scope: AdminScope,
+    Path(workspace_id): Path<Uuid>,
+    Json(body): Json<inner::LimitsBody>,
+) -> Result<Json<::airhouse::admin::limits::TenantLimits>, (StatusCode, String)> {
+    let db = conn().await.map_err(msg)?;
+    let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
+
+    let requested: ::airhouse::admin::limits::LimitOverrides = body.into();
+    let out = inner::put_limits(workspace_id, requested).await;
+    let entry = limits_audit::limits_entry(&user, workspace_id, org_id, &requested, &out);
+    audit::record_best_effort(&db, entry).await;
+
+    out.map(|change| Json(change.now))
 }
 
 /// Cancel one running statement, on the pod that runs it.
