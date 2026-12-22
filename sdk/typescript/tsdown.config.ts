@@ -44,6 +44,11 @@ export default defineConfig({
     // generated JSON Schema, the name rules and the validator. Pure TS, no
     // React; its own entry so `oxyc` and the Vite plugin take it alone.
     manifest: "src/manifest.ts",
+    // `@oxy-hq/sdk/mail` — `mailFromRequest` and the mail types for a function that
+    // takes inbound mail. Pure TS, no React, nothing that touches `process` or the DOM
+    // at load; its own entry because the root pulls React into the isolate, which is
+    // not Node. `src/mail/index.test.ts` bundles it and holds that line.
+    mail: "src/mail/index.ts",
     // `@oxy-hq/sdk/decision` — the types a decision module
     // (`functions/<name>.decision.ts`) is written against, and
     // `DecisionRowError`. Pure TS, no React; its own entry so a module bundled

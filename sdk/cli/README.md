@@ -12,6 +12,7 @@ manages customer workspace repos.
 - **Custom apps** — `publish`, `init-ci`, `proxy`, `apps`
 - **Checks** — `checks run`, `checks show`
 - **Sandboxes** — `env`, `fn dev`, `fn call`, `invocations`, `logs`
+- **Inbound mail** — `mail` (address, deliver, held, release, discard)
 - **Workspace previews** — `preview`
 - **The CI compile gate** — `compile`
 - **Development** — `validate`, `mcp`, `guide`, `skills`
@@ -2430,6 +2431,44 @@ answer, error?, invocationId}`; exit `1` when the run did not end `done`.
 **`invocations held`** is what the non-production write policy did *not* do —
 production's would-be effect, recorded rather than performed. It is `[]` for a
 production invocation, since nothing is held there.
+
+## Mail
+
+A function whose `oxy-app.json` entry declares `mail` runs when a message
+arrives at the app's address (`<org>--<app>@<mail domain>`; `staging--…` and
+`<dev-handle>--…` for the other environments). `oxyc mail` shows the address,
+tests the function with a raw message, and works the messages held back.
+
+```bash
+oxyc mail address <org>/<app> [--app-env <name>] [--json]    # where mail goes; none without a mail domain
+oxyc mail deliver <org>/<app> --file <message.eml> --app-env <name> [--json]   # a test delivery
+oxyc mail held <org>/<app> [--app-env <name>] [--json]       # held messages, newest first, with why
+oxyc mail release <org>/<app> <id> [--app-env <name>] [--json]   # deliver one as it would have been
+oxyc mail discard <org>/<app> <id> --yes [--app-env <name>]  # delete one for good
+```
+
+All take `--app-env` (production when left out), `--env` and `--token-env` as
+`fn run` does, and a sandbox agent token reaches only its own sandbox.
+**`deliver`** sends the file's raw bytes as `message/rfc822`, at most 30 MiB,
+and runs the whole pipeline with every receiver verdict `not_checked` and
+`test: true` on what the function sees. The sender policy still applies: a From
+address that is neither an org member nor in `allowFrom` is held, which is how a
+hold is tried out. `deliver` is refused for production, before any request:
+production mail comes from a real address. `release` applies the pauses and needs
+the function to still exist, but not the sender policy. Both print
+`delivered, run <id>` or `<outcome>: <reason>`. `--json` prints the server's
+answer, `{id, outcome, reason?, run_id?}` with snake_case names; `held` lists
+`id`, `from`, `from_name`, `subject`, `received_at`, `reason`, `to`, `verdicts`,
+`test`, `size` and `attachment_count`. `discard` needs `--yes`.
+
+| Exit | When |
+| --- | --- |
+| `0` | outcome `delivered` or `held` |
+| `1` | outcome `dropped` (a virus verdict of `fail`), or any other failure |
+| `2` | a usage error: production for `deliver`, a missing or oversized `--file`, `discard` without `--yes`, a sandbox token outside its own sandbox |
+| `5` | outcome `no_such_address`, or a `404` (unknown app, or an id that is not held) |
+| `6` | outcome `unreadable`, or another refused request (`409 production_refused` from the server) |
+| `7` | outcome `paused` (retry later), or a server error |
 
 ## Workspace previews
 

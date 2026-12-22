@@ -49,6 +49,8 @@ pub mod issues;
 /// The operator read side of per-app debuggability: `/logs`, `/errors` and the
 /// slug-keyed `/invocations` listing, moved from `serve` (domain CA8b, 2026-12-06).
 pub mod logs;
+/// An app's inbound mail: its address, a test delivery and the held messages.
+pub mod mail;
 /// The staff routes over an app's OLTP change stream: resync, interval, sync
 /// now and status.
 pub mod oltp_changes;
@@ -161,6 +163,8 @@ pub fn console_routes(state: OperateState) -> Router {
         .route("/{id}/data/rows", get(data::list_rows))
         // Staff only, and off a publish token's allow-list.
         .merge(oltp_changes::routes())
+        // Inbound mail: its address, a test delivery and the held messages.
+        .merge(mail::routes())
         .merge(data_flow_routes(&platform))
         .with_state(state)
 }

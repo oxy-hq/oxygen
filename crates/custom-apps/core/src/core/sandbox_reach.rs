@@ -112,6 +112,19 @@ pub const SANDBOX_ALLOWED: &[Allowed] = &[
         "GET",
         "/customer-apps/{id}/invocations/{invocation_id}/calls",
     ),
+    // Inbound mail of a sandbox it created: the address and the function that
+    // takes it, a test delivery, and the held messages with their release and
+    // discard. Every handler admits the token to its own sandbox only
+    // (`environment_scope::resolve`); a test delivery never goes to production.
+    row("M1", "GET", "/customer-apps/{id}/mail"),
+    row("M2", "POST", "/customer-apps/{id}/mail"),
+    row("M3", "GET", "/customer-apps/{id}/mail/held"),
+    row(
+        "M4",
+        "POST",
+        "/customer-apps/{id}/mail/held/{mail_id}/release",
+    ),
+    row("M5", "DELETE", "/customer-apps/{id}/mail/held/{mail_id}"),
     row("S1", "POST", "/customer-apps/{id}/secrets"),
     row("S2", "DELETE", "/customer-apps/{id}/secrets/{key}"),
     row("S3", "GET", "/customer-apps/{id}/secrets"),

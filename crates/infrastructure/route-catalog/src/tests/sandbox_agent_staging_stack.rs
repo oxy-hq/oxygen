@@ -28,11 +28,13 @@ const TOKEN: Uuid = Uuid::from_u128(0x70);
 /// Rows a token granted staging also uses on staging: show the environment,
 /// publish a draft, list and run checks, read runs, invocations, held writes
 /// and call traces and logs, tail them (T1) and read what they captured (T2),
-/// and call a function. F1 and L1 are the
+/// call a function, and test the app's mail intake and handle what it held
+/// (M1–M5: the same admission as C2). F1 and L1 are the
 /// serve tree's and the public router's rows, which the allow-list table does
 /// not carry.
-const ON_STAGING: [&str; 13] = [
-    "C1", "C2", "C3", "E3", "F1", "L1", "P1", "R1", "R2", "R3", "R4", "T1", "T2",
+const ON_STAGING: [&str; 18] = [
+    "C1", "C2", "C3", "E3", "F1", "L1", "M1", "M2", "M3", "M4", "M5", "P1", "R1", "R2", "R3", "R4",
+    "T1", "T2",
 ];
 /// Rows that stay a sandbox's alone for every token, by their handler and not
 /// by the model: an environment's secrets, and the choice and reset of its

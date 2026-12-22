@@ -18,6 +18,8 @@ export interface Call {
   /** Lower-cased names, as `Headers` reports them. */
   headers: Record<string, string>;
   body?: string;
+  /** A binary body (`Uint8Array`), as `oxyc mail deliver` sends a message. */
+  bytes?: Uint8Array;
 }
 
 export interface Reply {
@@ -57,7 +59,8 @@ export function stubFetch(base: string, routes: Routes): Call[] {
         url,
         path: url.replace(base, ""),
         headers,
-        body: typeof init?.body === "string" ? init.body : undefined
+        body: typeof init?.body === "string" ? init.body : undefined,
+        bytes: init?.body instanceof Uint8Array ? init.body : undefined
       };
       calls.push(call);
       const route = routes[`${call.method} ${call.path}`];

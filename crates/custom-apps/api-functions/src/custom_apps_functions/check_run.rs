@@ -185,6 +185,10 @@ fn refused(why: QueuedRefusal, function: &str, environment: &AppEnvironment) -> 
             function,
             environment,
         },
+        QueuedRefusal::NoMail => TriggerError::NoMail {
+            function,
+            environment,
+        },
         // A check is the rule for a manual run; the others need the
         // environment's state (or an event, a call or a task, which no request
         // queues), which a request-time decision never reads.
@@ -232,6 +236,70 @@ pub(crate) async fn trigger(
     input: Option<serde_json::Value>,
     asked: Asked<'_>,
 ) -> Result<String, TriggerError> {
+    let seed = seed_for(db, (app_id, function_name), input, asked).await?;
+    // The run row and its queue row commit together: a run committed alone is
+    // "never started" to a booting server's cleanup, which fails it.
+    let enqueue_err = |e: sea_orm::DbErr| TriggerError::Enqueue(error_kind(&e));
+    let txn = db.begin().await.map_err(enqueue_err)?;
+    let run_id = agentic_runtime::app_function_queue::enqueue_app_function_task(&txn, queue, seed)
+        .await
+        .map_err(|e| TriggerError::Enqueue(error_kind(&e)))?;
+    txn.commit().await.map_err(enqueue_err)?;
+    Ok(run_id)
+}
+
+/// What [`trigger_once`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Queued {
+    /// This call queued a run; its id.
+    Fresh(String),
+    /// A live task of the same function, environment and key already held the
+    /// key; nothing was written. Its run's id.
+    Joined(String),
+}
+
+impl Queued {
+    pub(crate) fn run_id(&self) -> &str {
+        match self {
+            Self::Fresh(id) | Self::Joined(id) => id,
+        }
+    }
+}
+
+/// [`trigger`], unless a live task of the same function and environment
+/// already holds `key`: then that task's run is named and nothing is written.
+/// The inbound-mail intake keys on the mail id, so a message the receiving
+/// service delivers twice starts one run.
+pub(crate) async fn trigger_once(
+    (db, queue): (&DatabaseConnection, &dyn TaskQueue<DatabaseTransaction>),
+    target: (Uuid, &str),
+    input: serde_json::Value,
+    (asked, key): (Asked<'_>, &str),
+) -> Result<Queued, TriggerError> {
+    let seed = seed_for(db, target, Some(input), asked).await?;
+    let seeded = agentic_runtime::app_function_queue::enqueue_app_function_task_once(
+        db, queue, seed, None, key,
+    )
+    .await
+    .map_err(|e| TriggerError::Enqueue(error_kind(&e)))?;
+    match seeded {
+        agentic_runtime::app_function_queue::SeededOnce::Queued(id) => Ok(Queued::Fresh(id)),
+        agentic_runtime::app_function_queue::SeededOnce::Joined(id) => Ok(Queued::Joined(id)),
+        // No cap is passed, so the queue never answers Full.
+        agentic_runtime::app_function_queue::SeededOnce::Full(_) => {
+            Err(TriggerError::Enqueue("Full".to_string()))
+        }
+    }
+}
+
+/// The seed of one function run: admitted against the build `asked`'s
+/// environment serves, and carrying the task's trigger, input and credential.
+async fn seed_for(
+    db: &DatabaseConnection,
+    (app_id, function_name): (Uuid, &str),
+    input: Option<serde_json::Value>,
+    asked: Asked<'_>,
+) -> Result<agentic_runtime::app_function_queue::AppFunctionSeed, TriggerError> {
     let environment = asked.environment;
     let app = apps::Entity::find_by_id(app_id)
         .one(db)
@@ -249,21 +317,12 @@ pub(crate) async fn trigger(
     task.traceparent = oxy_telemetry::propagation::current_traceparent();
     task.environment = (*environment != AppEnvironment::Production).then(|| environment.name());
     task.credential_token_id = asked.credential_token_id.map(|id| id.to_string());
-    // The run row and its queue row commit together: a run committed alone is
-    // "never started" to a booting server's cleanup, which fails it.
-    let enqueue_err = |e: sea_orm::DbErr| TriggerError::Enqueue(error_kind(&e));
-    let txn = db.begin().await.map_err(enqueue_err)?;
-    let seed = agentic_runtime::app_function_queue::AppFunctionSeed {
+    Ok(agentic_runtime::app_function_queue::AppFunctionSeed {
         workspace_id: app.project_id,
         policy,
         task,
         concurrency,
-    };
-    let run_id = agentic_runtime::app_function_queue::enqueue_app_function_task(&txn, queue, seed)
-        .await
-        .map_err(|e| TriggerError::Enqueue(error_kind(&e)))?;
-    txn.commit().await.map_err(enqueue_err)?;
-    Ok(run_id)
+    })
 }
 
 /// The [`FunctionRuns`](oxy_custom_apps_runtime::function_runs::FunctionRuns) port's

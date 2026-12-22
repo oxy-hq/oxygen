@@ -96,6 +96,7 @@ fn read_only_refuses_every_write_and_send() {
         ("events.publish", json!({ "events": { "publish": ["a"] } })),
         ("storage.write", json!({ "storage": { "write": true } })),
         ("webhook", json!({ "webhook": { "secretVar": "K" } })),
+        ("mail", json!({ "mail": {} })),
         ("cache", json!({ "cache": { "ttlSeconds": 30 } })),
         ("llm", json!({ "llm": { "enabled": true } })),
     ];

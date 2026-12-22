@@ -427,6 +427,9 @@ fn invocation_mode(trigger: Option<&str>) -> String {
         // A task the app queued for its own function: a wake-up, not a cron
         // fire, so a function can tell the two apart.
         Some("task") => "task",
+        // An inbound email for the function that declares `mail`: its own
+        // mode, so a function can tell a message from a cron tick.
+        Some("mail") => "mail",
         _ => "schedule",
     }
     .to_string()

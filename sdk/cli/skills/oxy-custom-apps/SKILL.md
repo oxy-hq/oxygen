@@ -175,6 +175,26 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    kept in page memory only, never on the device** (no localStorage,
    IndexedDB or Cache API).
 
+   A function takes **inbound email** with a `mail` block, beside `storage.read`:
+   `"receive": { "mail": { "allowFrom": ["*@costco.com"] }, "storage": { "read": true } }`.
+   One function per app; `mail` is refused beside `readOnly` and `access`. Org members may
+   send; anyone else must match `allowFrom`, or the message is held for staff. The run is
+   a background run (`ctx.user.kind === "system"`). A mail function is not callable over
+   HTTP (`/fn/<name>`, `useFunction`) unless it sets `route: true`; one that does must check
+   `ctx.user.kind === "system"` before trusting `mailFromRequest`, or a signed-in user can
+   post a forged mail. Read it with `mailFromRequest(req)`
+   imported from `@oxy-hq/sdk/mail` (`null` when it is not a mail run; never import a runtime
+   value from the `@oxy-hq/sdk` root in a function, it pulls React into the isolate), then fetch the body and each
+   attachment by key with `ctx.storage.get`: the input holds full storage keys (pass
+   one as it is), names, sizes, the sender and the subject, never the content. A part
+   over 6 MiB is listed in `skipped` as `too_large`, and attachments past the 50th as
+   `too_many`. A later repeat of the same message starts another run, so be idempotent
+   on `mail.id`. Import `createMailRequest` from `@oxy-hq/sdk/testing` to test it.
+   `ctx.mail?.address` is the app's own address. Try it with `oxyc mail deliver`: it goes
+   through the sender policy too, so a From address outside the org and `allowFrom` is
+   held. Real receiving is not built yet, so a test delivery is the only way mail
+   arrives.
+
    `ctx` bridges to the data plane: `ctx.query` / `ctx.queryStream`,
    `ctx.semantic.query`, `ctx.warehouse.query`,
    `ctx.warehouse.{insert,exec,upsert}` (to Airhouse, or to a customer
@@ -1196,6 +1216,8 @@ own `secretVar` value — set it with `env secret set`; staging's does not count
 After 30 failed deliveries in a minute from one address to one endpoint, the
 route answers `429` with `Retry-After` until the minute ends: fix the secret,
 then wait it out.
+Mail reaches a sandbox only by test delivery for now: `oxyc mail deliver <app>
+--file message.eml --app-env dev-x` (a raw RFC 822 message, at most 30 MiB).
 It starts with no build, costs nothing idle, and is gone after 7 idle days or
 an explicit delete — safe to use for every iteration that would otherwise
 touch staging. Limit: 20 per app, counting ones still being deleted.

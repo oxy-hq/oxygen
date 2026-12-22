@@ -146,7 +146,7 @@ async fn resolve_endpoint(
 /// Whether the environment takes deliveries: staging always (its build is
 /// asked next); a sandbox only while it exists, is not being deleted and is
 /// not past its idle expiry. A lookup that fails is a no.
-async fn is_open(
+pub(crate) async fn is_open(
     db: &DatabaseConnection,
     app: &entity::apps::Model,
     environment: &AppEnvironment,

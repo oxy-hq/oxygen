@@ -97,3 +97,19 @@ fn the_system_starts_a_schedule_webhook_event_task_or_airway_run_and_nothing_els
         assert_eq!(caller_of(&row(mode, None, None), &none), None, "{mode}");
     }
 }
+
+/// Every mode the system starts without a person behind it reads as `system`,
+/// an inbound email's included.
+#[test]
+fn a_mail_run_is_the_system() {
+    for mode in ["schedule", "webhook", "event", "task", "airway", "mail"] {
+        assert_eq!(
+            caller_of(&row(mode, None, None), &Labels::default()),
+            Some(InvocationCaller {
+                kind: "system",
+                label: None
+            }),
+            "{mode}"
+        );
+    }
+}

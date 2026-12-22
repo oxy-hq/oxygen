@@ -83,6 +83,7 @@ export {
   type TestInboxRequest,
   threadKey
 } from "./inbox";
+export { createMailRequest } from "./mail";
 export { isolateAtob, isolateBtoa, runWithoutIsolateGlobals } from "./run";
 // The no-copy guard for an app's src/: no component named like an @oxy-hq/sdk/ui piece, unless a
 // `// oxy-ui-local: <Name> -- <why>` line keeps it (sdkUiCopies.ts).

@@ -70,6 +70,7 @@ pub mod host_error;
 pub mod isolate_engine;
 pub mod isolate_heap;
 pub mod log_line;
+pub mod mail_intake;
 pub mod oltp_state;
 pub mod read_plane;
 pub mod sql_shape;

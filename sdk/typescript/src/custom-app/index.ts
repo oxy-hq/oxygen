@@ -129,6 +129,17 @@ export type {
 export { readAppEnvironment, readInjectedAppConfig } from "./inject";
 export type { OxyAppLogger, OxyAppLogLevel } from "./logger";
 export { getOxyAppLogger, setOxyAppLogger } from "./logger";
+export type {
+  OxyInboundMail,
+  OxyMailAttachment,
+  OxyMailContext,
+  OxyMailInput,
+  OxyMailPart,
+  OxyMailSkipped,
+  OxyMailVerdict,
+  OxyMailVerdicts
+} from "./mail";
+export { mailFromRequest } from "./mail";
 // The manifest's types. The rules, the generated JSON Schema and the validator
 // are `@oxy-hq/sdk/manifest` — pure TS, for Node tools — not the root entry.
 export type {
@@ -149,6 +160,7 @@ export type {
   OxyAppFrontlineCapability,
   OxyAppFunctionManifest,
   OxyAppInsightsManifest,
+  OxyAppMailManifest,
   OxyAppManifest,
   OxyAppMigrationsManifest,
   OxyAppNonProductionManifest,

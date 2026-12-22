@@ -39,6 +39,13 @@ pub fn parse_app_host(host: &str) -> Option<ParsedAppHost> {
     if second_label != "customer-apps" && !second_label.starts_with("customer-apps-") {
         return None;
     }
+    parse_app_label(prefix)
+}
+
+/// Parse the first label of a custom-app host, `[<env>--]<org>--<slug>`: the
+/// one splitter, shared with the mail address's local part
+/// (`hosts::mail_address`), which spells the same three segments.
+pub(crate) fn parse_app_label(prefix: &str) -> Option<ParsedAppHost> {
     // Pull at most four segments off the iterator instead of collecting into a Vec:
     // this runs on every custom-app request. The fourth `next()` only tells three
     // segments apart from four or more.

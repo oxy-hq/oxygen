@@ -397,6 +397,9 @@ globalThis.__buildCtx = (ctxData) => ({
   task: ctxData.task
     ? Object.freeze({ ...ctxData.task, enqueuedBy: Object.freeze({ ...ctxData.task.enqueuedBy }) })
     : undefined,
+  // Where this app environment receives email — { address } — while the
+  // platform has a mail domain configured, else undefined. Data, not a host op.
+  mail: ctxData.mail ? Object.freeze({ ...ctxData.mail }) : undefined,
   log: (...args) => Deno.core.ops.op_ctx_log("info", args.map(String).join(" ")),
   // Synchronous — pure CPU, so these skip the host-call channel entirely.
   //

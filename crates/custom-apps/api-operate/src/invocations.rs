@@ -105,8 +105,9 @@ pub struct InvocationSummary {
     pub id: Uuid,
     pub function_name: String,
     /// `"route"` (HTTP) | `"schedule"` (cron fire) | `"manual"` (run-now / API
-    /// job) | `"webhook"` | `"event"` | `"call"` (another app's
-    /// `ctx.apps.call`, or a `ctx.apps.send` delivered) | `"airway"`.
+    /// job) | `"webhook"` | `"event"` | `"task"` | `"mail"` (an inbound email)
+    /// | `"call"` (another app's `ctx.apps.call`, or a `ctx.apps.send`
+    /// delivered) | `"airway"`.
     pub mode: String,
     /// The invocation that made this one: the caller's, for mode `call`.
     /// Absent for every other run.

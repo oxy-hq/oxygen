@@ -174,12 +174,13 @@ pub const APP_SHELL_ASK: &str = "app_shell_ask";
 /// reason. Read with [`is_enabled_for`] and the app's org.
 pub const PAUSE_APP_FUNCTIONS: &str = "pause_app_functions";
 
-/// Kill switch: a custom-app webhook delivery to an org this serves `on` is
-/// answered `503` with `Retry-After` once its app is found, before the
-/// signing secret is read or anything is queued, so the sender keeps the
-/// event and retries it after the switch is off. Production and
-/// non-production webhook routes both. Read with [`is_enabled_for`] and the
-/// app's org.
+/// Kill switch: a custom-app webhook delivery, or an inbound email, to an org
+/// this serves `on` is answered `503` with `Retry-After` (a mail delivery is
+/// left on its queue, to be retried) once its app is found, before the
+/// signing secret is read or anything is stored or queued, so the sender keeps
+/// the event and retries it after the switch is off. Production and
+/// non-production webhook routes both, and the mail intake. Read with
+/// [`is_enabled_for`] and the app's org.
 pub const PAUSE_APP_WEBHOOKS: &str = "pause_app_webhooks";
 
 /// Kill switch: every model call that passes the call gate

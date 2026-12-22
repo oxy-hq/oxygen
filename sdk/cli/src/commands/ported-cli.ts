@@ -11,6 +11,7 @@ import { registerAirway } from "./airway-cli.js";
 import { registerEvals } from "./evals-cli.js";
 import type { Wiring } from "./flags-cli.js";
 import { registerLooker } from "./looker.js";
+import { registerMail } from "./mail-cli.js";
 import { registerRun } from "./run-cli.js";
 import { registerSync } from "./sync-cli.js";
 
@@ -21,4 +22,5 @@ export function registerPorted(program: Command, w: Wiring): void {
   registerRun(program, w);
   registerSync(program, w);
   registerLooker(program, w);
+  registerMail(program, w);
 }

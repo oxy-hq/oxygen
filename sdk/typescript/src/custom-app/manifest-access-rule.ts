@@ -11,8 +11,9 @@ const isRec = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
- * `access` gates the route, so the platform refuses it at publish beside the two
- * doors it would not hold at: a `webhook` (a provider has no app role), and
+ * `access` gates the route, so the platform refuses it at publish beside the three
+ * doors it would not hold at: a `webhook` (a provider has no app role), a `mail`
+ * (a sender has none either), and
  * `callable: true` (a call or send from another app runs the function as the
  * person behind it, with their own role). The value itself (`"admin"` only) is
  * the schema's.
@@ -28,6 +29,12 @@ export function accessRule(raw: Record<string, unknown>): ManifestIssue[] {
         level: "error",
         path,
         message: `function ${JSON.stringify(name)} declares \`access\` and a \`webhook\`: a provider has no app role, so the pair is refused; move the webhook to its own function`
+      });
+    } else if (fn.mail !== undefined && fn.mail !== null) {
+      out.push({
+        level: "error",
+        path,
+        message: `Function ${JSON.stringify(name)} declares access and mail. A message is sent by someone outside the app, not a person the app resolved a role for, so an access gate would apply to no one. Delete functions.${name}.access, or move the mail handler to its own function: the sender policy (org members and allowFrom) is its gate.`
       });
     } else if (fn.callable === true) {
       out.push({

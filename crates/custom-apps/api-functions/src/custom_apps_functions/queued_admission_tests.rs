@@ -19,6 +19,7 @@ fn declared(check: bool, schedule: bool, webhook: bool) -> Declared {
         on: false,
         callable: false,
         task: false,
+        mail: false,
     }
 }
 
@@ -339,6 +340,7 @@ fn every_refusal_names_its_environment() {
         QueuedRefusal::EventsOff,
         QueuedRefusal::NoOn,
         QueuedRefusal::NotATask,
+        QueuedRefusal::NoMail,
     ] {
         let refused = QueuedRefused {
             environment: AppEnvironment::Dev {
@@ -450,4 +452,80 @@ fn task_is_read_from_the_manifest_as_a_boolean() {
     assert!(Declared::of(Some(&json!({ "task": true }))).task);
     assert!(!Declared::of(Some(&json!({ "task": "yes" }))).task);
     assert!(!Declared::of(Some(&json!({}))).task);
+}
+
+fn mailing() -> Declared {
+    Declared {
+        mail: true,
+        ..Declared::default()
+    }
+}
+
+/// A mail run needs the function's `mail` block everywhere, production
+/// included: the address is the app's, and the build decides who answers it.
+#[test]
+fn a_mail_run_needs_the_mail_block_everywhere() {
+    for production in [true, false] {
+        assert_eq!(
+            decide(QueuedTrigger::Mail, Declared::default(), production, None),
+            Err(QueuedRefusal::NoMail),
+            "production: {production}"
+        );
+        assert_eq!(
+            decide(QueuedTrigger::Mail, mailing(), production, None),
+            Ok(()),
+            "production: {production}"
+        );
+    }
+}
+
+/// Being a check, a webhook or a task opens no mail run, and a switch is not
+/// asked; only a sandbox's idle expiry refuses a function that declares it.
+#[test]
+fn a_mail_run_ignores_the_switches_and_is_refused_by_an_expired_sandbox() {
+    let other = Declared {
+        check: true,
+        webhook: true,
+        task: true,
+        ..Declared::default()
+    };
+    assert_eq!(
+        decide(QueuedTrigger::Mail, other, false, state(true, false)),
+        Err(QueuedRefusal::NoMail)
+    );
+    assert_eq!(
+        decide(QueuedTrigger::Mail, mailing(), false, state(false, false)),
+        Ok(())
+    );
+    assert_eq!(
+        decide(QueuedTrigger::Mail, mailing(), false, state(false, true)),
+        Err(QueuedRefusal::Expired)
+    );
+    assert_eq!(
+        decide(QueuedTrigger::Mail, mailing(), true, state(false, true)),
+        Ok(()),
+        "production has no idle expiry"
+    );
+}
+
+#[test]
+fn mail_is_read_from_the_manifest_as_a_block() {
+    assert!(Declared::of(Some(&json!({ "mail": {} }))).mail);
+    assert!(Declared::of(Some(&json!({ "mail": { "allowFrom": ["*@a.test"] } }))).mail);
+    assert!(!Declared::of(Some(&json!({ "mail": null }))).mail);
+    assert!(!Declared::of(Some(&json!({ "webhook": {} }))).mail);
+    assert!(!Declared::of(None).mail);
+}
+
+#[test]
+fn a_mail_refusal_names_the_block_and_its_environment() {
+    let refused = QueuedRefused {
+        environment: oxy_surface_core::custom_app_environment::AppEnvironment::Staging,
+        why: QueuedRefusal::NoMail,
+    };
+    let message = refused.message();
+    assert!(
+        message.contains("`mail`") && message.contains("staging"),
+        "{message}"
+    );
 }

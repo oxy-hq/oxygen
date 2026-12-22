@@ -336,6 +336,9 @@ pub fn custom_apps_operate_state(state: &AppState) -> oxy_api_custom_apps_operat
             },
         ),
         app_data: crate::custom_apps_console_ports::app_data_stores(),
+        mail_intake: Arc::new(oxy_api_custom_apps_functions::mail_in::QueuedMailIntake {
+            queue: crate::runtime_host::task_queue(),
+        }),
     }
 }
 

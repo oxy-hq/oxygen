@@ -126,6 +126,7 @@ describe("oxy-app.schema.json", () => {
       "storage",
       "timeoutSeconds",
       "webhook",
+      "mail",
       "on",
       "events",
       "callable",

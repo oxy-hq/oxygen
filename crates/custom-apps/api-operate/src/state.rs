@@ -11,6 +11,7 @@ use oxy_custom_apps::usage_airhouse::UsageSink;
 use oxy_custom_apps::usage_probe::UsageCounter;
 use oxy_custom_apps_data::ports::OltpChangeStatus;
 use oxy_custom_apps_runtime::function_runs::FunctionRuns;
+use oxy_custom_apps_runtime::mail_intake::MailIntake;
 use oxy_surface_core::app_lifecycle::AppLifecycle;
 
 use crate::data::AppDataStores;
@@ -47,6 +48,10 @@ pub struct OperateState {
     /// required, and set by `oxy-server` to the one adapter,
     /// `OltpAppDataStores`, over the function host's `oltp_connection`.
     pub app_data: Arc<dyn AppDataStores>,
+    /// What the console's test delivery and release of held mail go through
+    /// (inbound mail): required, and set by `oxy-server` to the one adapter,
+    /// the functions surface's `QueuedMailIntake`.
+    pub mail_intake: Arc<dyn MailIntake>,
 }
 
 impl FromRef<OperateState> for PlatformDatabase {
@@ -58,6 +63,12 @@ impl FromRef<OperateState> for PlatformDatabase {
 impl FromRef<OperateState> for Arc<dyn FunctionRuns> {
     fn from_ref(state: &OperateState) -> Self {
         state.function_runs.clone()
+    }
+}
+
+impl FromRef<OperateState> for Arc<dyn MailIntake> {
+    fn from_ref(state: &OperateState) -> Self {
+        state.mail_intake.clone()
     }
 }
 

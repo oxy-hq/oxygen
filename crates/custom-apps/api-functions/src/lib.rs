@@ -47,6 +47,8 @@ pub(crate) mod custom_apps_telemetry;
 /// The org kill switches the function and webhook doors read
 /// (`pause_app_functions`, `pause_app_webhooks`).
 pub(crate) mod kill_switch;
+/// Inbound email for an app's `mail` function: the pure steps and the pipeline.
+pub mod mail_in;
 /// The provider webhooks that queue a function run (out of the `events` group
 /// with custom-apps split C5-prep: they read the function's webhook contract
 /// and enqueue through `FunctionRuns`, nothing of app events).

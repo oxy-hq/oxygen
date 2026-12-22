@@ -18,6 +18,7 @@
 
 import type { OxyAppInsightsManifest } from "./insights-manifest";
 import type { OxyAppConcurrencyManifest } from "./manifest-concurrency-rule";
+import type { OxyAppMailManifest } from "./manifest-mail-rule";
 import type { OxyAppNotificationsManifest } from "./notification-catalog";
 import type { OxyAppWidget } from "./widgets";
 
@@ -70,7 +71,7 @@ export interface OxyAppEventDeclaration {
  * `functions/` dir.
  *
  * All fields optional except that at least one invocation surface
- * (`route`, `schedule`, `airwayStep` or `webhook`) must be active. Absent =
+ * (`route`, `schedule`, `airwayStep`, `webhook` or `mail`) must be active. Absent =
  * `route: true` (HTTP-invocable via `useFunction`).
  */
 export interface OxyAppFunctionManifest {
@@ -86,7 +87,7 @@ export interface OxyAppFunctionManifest {
   schedule?: string;
   /** IANA timezone for `schedule`. Default: `UTC`. */
   timezone?: string;
-  /** Expose `POST .../fn/<name>` (called via `useFunction`). Default: true. */
+  /** Expose `POST .../fn/<name>` (via `useFunction`). Default: true; a `mail` function is served only on an explicit `true`, and must then check `ctx.user.kind === "system"`. */
   route?: boolean;
   /**
    * Let a bound frontline device (a store till) call this function's route
@@ -161,6 +162,8 @@ export interface OxyAppFunctionManifest {
    * did not exist.
    */
   webhook?: OxyAppWebhookManifest;
+  /** Receive inbound email (a surface like `webhook`): see {@link OxyAppMailManifest}. */
+  mail?: OxyAppMailManifest;
   /**
    * Wall-clock timeout in seconds. Default 30, max 300.
    * @asType integer

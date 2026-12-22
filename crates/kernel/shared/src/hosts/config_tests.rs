@@ -66,3 +66,15 @@ fn a_malformed_api_url_fails_validation_and_derives_nothing() {
     assert_eq!(h.org_subdomain_zone(), None);
     assert_eq!(hosts(&[]).validate(), Ok(()));
 }
+
+#[test]
+fn the_mail_domain_is_normalised_and_unset_means_no_address() {
+    assert_eq!(
+        hosts(&[("OXY_MAIL_IN_DOMAIN", " Mail.Oxygen-HQ.com. ")])
+            .mail_in_domain
+            .as_deref(),
+        Some("mail.oxygen-hq.com")
+    );
+    assert_eq!(hosts(&[("OXY_MAIL_IN_DOMAIN", "  ")]).mail_in_domain, None);
+    assert_eq!(hosts(&[]).mail_in_domain, None);
+}

@@ -34,6 +34,7 @@ export const READ_ONLY_EXCLUDES: ReadonlyArray<readonly [string, (spec: Rec) => 
   ["events.publish", (s) => nonEmptyArray(at(s.events, "publish"))],
   ["storage.write", (s) => at(s.storage, "write") === true],
   ["webhook", (s) => present(s.webhook)],
+  ["mail", (s) => present(s.mail)],
   ["cache", (s) => present(s.cache)],
   // Every `ctx.llm.complete` spends the org's key, so a read-only function
   // (whose result may be reused) may not hold it.

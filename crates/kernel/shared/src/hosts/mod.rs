@@ -15,6 +15,7 @@ pub mod app_host;
 mod config;
 pub mod custom_domain;
 pub mod env_request;
+pub mod mail_address;
 pub mod org_host;
 
 pub use config::{HostsConfig, InvalidHosts};

@@ -60,16 +60,28 @@ describe("entriesOf", () => {
         timezone: "Europe/London",
         airway: true,
         check: true,
-        webhook: { signature_header: "stripe-signature", secret_var: "STRIPE_SECRET" }
+        webhook: { signature_header: "stripe-signature", secret_var: "STRIPE_SECRET" },
+        mail: { allow_from: ["*@costco.com", "ap@vendor.example"] }
       })
     );
     expect(entries.map((e) => [e.kind, e.detail])).toEqual([
       ["route", "fn/sync"],
       ["webhook", "stripe-signature"],
+      ["mail", "*@costco.com, ap@vendor.example"],
       ["schedule", "0 * * * * · Europe/London"],
       ["airway", null],
       ["check", null]
     ]);
+  });
+
+  it("draws a mail function as its own entry, with or without an allow list", () => {
+    expect(
+      entriesOf(fn("receive", { route: false, mail: { allow_from: [] } })).map((e) => [
+        e.kind,
+        e.label,
+        e.detail
+      ])
+    ).toEqual([["mail", "Mail", null]]);
   });
 
   it("says when nothing in the manifest starts a function", () => {

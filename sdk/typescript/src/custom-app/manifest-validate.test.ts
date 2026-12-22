@@ -157,7 +157,9 @@ describe("validateOxyAppManifest", () => {
   it("requires an invocation surface", () => {
     expect(
       messages({ schemaVersion: 2, slug: "x", functions: { idle: { route: false } } })
-    ).toEqual(['function "idle" must enable at least one of route/schedule/airwayStep/webhook']);
+    ).toEqual([
+      'function "idle" must enable at least one of route/schedule/airwayStep/webhook/mail'
+    ]);
     for (const spec of [{}, { schedule: "* * * * *", route: false }, { route: true }]) {
       expect(messages({ schemaVersion: 2, slug: "x", functions: { f: spec } })).toEqual([]);
     }

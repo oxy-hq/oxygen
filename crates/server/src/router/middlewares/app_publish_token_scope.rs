@@ -164,8 +164,11 @@ fn is_allowed(method: &Method, path: &str) -> bool {
         // Read-only inspection — no mutation, no credential mint. Not the three
         // routes that list people: they moved here from `/admin/apps`, which a
         // publish token never reached, and keep that answer. Nor the change
-        // stream's staff status, which can wake the org's store.
-        Method::GET | Method::HEAD => !is_people_route(path) && !is_change_stream_route(path),
+        // stream's staff status, which can wake the org's store. Nor the held
+        // mail: other people's messages, for a person to release or discard.
+        Method::GET | Method::HEAD => {
+            !is_people_route(path) && !is_change_stream_route(path) && !is_held_mail_route(path)
+        }
         // The two mutating actions a publish token needs: shipping a build,
         // and running the app's own declared checks against what it shipped.
         // The second is narrowed twice over — this matcher admits only the
@@ -205,18 +208,22 @@ fn is_publish_route(path: &str) -> bool {
     }
 }
 
+/// The app id (non-empty) and the next two segments of a `/customer-apps/{id}/…`
+/// path, for the matchers that read an exact segment shape after the id.
+fn app_route_segments(path: &str) -> Option<(&str, Option<&str>, Option<&str>)> {
+    let mut segs = path.strip_prefix("/customer-apps/")?.split('/');
+    let id = segs.next().filter(|id| !id.is_empty())?;
+    Some((id, segs.next(), segs.next()))
+}
+
 /// `/customer-apps/{id}/access`, `/audience`, `/teams` and `/members`: who may
 /// open the app, and the owning org's teams and people. Staff reading an audience, not a
 /// build inspection — they were `/admin/apps` routes, outside every token's
 /// reach, until the admin handlers moved to one mount.
 fn is_people_route(path: &str) -> bool {
-    let Some(rest) = path.strip_prefix("/customer-apps/") else {
-        return false;
-    };
-    let mut segs = rest.split('/');
     matches!(
-        (segs.next(), segs.next(), segs.next()),
-        (Some(id), Some("access" | "audience" | "teams" | "members"), None) if !id.is_empty()
+        app_route_segments(path),
+        Some((_, Some("access" | "audience" | "teams" | "members"), None))
     )
 }
 
@@ -225,13 +232,17 @@ fn is_people_route(path: &str) -> bool {
 /// org's store, which wakes a suspended compute: an operator's call, not a
 /// build inspection, so no token reaches it, read or write.
 fn is_change_stream_route(path: &str) -> bool {
-    let Some(rest) = path.strip_prefix("/customer-apps/") else {
-        return false;
-    };
-    let mut segs = rest.split('/');
+    matches!(app_route_segments(path), Some((_, Some("oltp-changes"), _)))
+}
+
+/// `/customer-apps/{id}/mail/held` and anything under it: the messages the
+/// intake would not deliver, with senders and subjects. A person's to read,
+/// release or discard, so no token reaches it. (`GET …/mail` stays readable:
+/// the address, the function and `allowFrom`.)
+fn is_held_mail_route(path: &str) -> bool {
     matches!(
-        (segs.next(), segs.next()),
-        (Some(id), Some("oltp-changes")) if !id.is_empty()
+        app_route_segments(path),
+        Some((_, Some("mail"), Some("held")))
     )
 }
 
@@ -354,6 +365,22 @@ mod tests {
             assert!(!is_allowed(&method, &path), "{method} {path}");
         }
         assert!(is_allowed(&Method::GET, "/customer-apps/3f2504e0/issues"));
+    }
+
+    #[test]
+    fn refuses_held_mail_but_not_the_mail_address() {
+        for path in [
+            "/customer-apps/3f2504e0/mail/held",
+            "/customer-apps/3f2504e0/mail/held/m_01HX",
+            "/customer-apps/3f2504e0/mail/held/m_01HX/release",
+        ] {
+            for method in [Method::GET, Method::HEAD, Method::POST, Method::DELETE] {
+                assert!(!is_allowed(&method, path), "{method} {path}");
+            }
+        }
+        assert!(is_allowed(&Method::GET, "/customer-apps/3f2504e0/mail"));
+        // Only the address is readable: a test delivery is a POST, which is refused.
+        assert!(!is_allowed(&Method::POST, "/customer-apps/3f2504e0/mail"));
     }
 
     #[test]

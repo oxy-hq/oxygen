@@ -102,6 +102,16 @@
         "default": "./dist/email.cjs"
       }
     },
+    "./mail": {
+      "import": {
+        "types": "./dist/mail.d.mts",
+        "default": "./dist/mail.mjs"
+      },
+      "require": {
+        "types": "./dist/mail.d.cts",
+        "default": "./dist/mail.cjs"
+      }
+    },
     "./ops": {
       "import": {
         "types": "./dist/ops.d.mts",

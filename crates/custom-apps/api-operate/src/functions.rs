@@ -19,6 +19,7 @@ use entity::{app_functions, apps};
 use oxy_authn::extractor::AuthenticatedUserExtractor;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_authz::AuthenticatedUser;
+use oxy_custom_apps_runtime::function_manifest::function_served_over_http;
 use oxy_platform::db::establish_connection;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder};
 use serde::Serialize;
@@ -40,7 +41,8 @@ pub struct FunctionSummary {
     pub name: String,
     /// Whether the function is HTTP-invocable as the runtime serves it — true
     /// unless the manifest sets `route: false` (even a scheduled function is
-    /// callable unless it opts out).
+    /// callable unless it opts out), and for a `mail` function only with
+    /// `route: true`.
     pub route: bool,
     /// Cron expression when the function declares a schedule.
     pub schedule: Option<String>,
@@ -81,6 +83,9 @@ pub struct FunctionSummary {
     /// The `webhook:` block, when the function declares one: it is reachable by
     /// a signed POST from a third party. Names only, never a key's value.
     pub webhook: Option<WebhookSummary>,
+    /// The `mail:` block, when the function declares one: it takes the app's
+    /// inbound email. Which senders, never a message.
+    pub mail: Option<MailSummary>,
     /// The function's own operator pause, while it holds
     /// (`apps.function_pauses`); `None` when it has none. The app-level
     /// switch is the app's, not repeated here.
@@ -98,6 +103,13 @@ pub struct WebhookSummary {
     pub signature_header: Option<String>,
     /// The app secret holding the signing key(s).
     pub secret_var: Option<String>,
+}
+
+/// What a function's `mail:` block names: the senders it takes mail from
+/// beyond the org's members.
+#[derive(Debug, Serialize)]
+pub struct MailSummary {
+    pub allow_from: Vec<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -142,6 +154,14 @@ struct ManifestView {
     input_example: Option<serde_json::Value>,
     #[serde(default)]
     webhook: Option<WebhookView>,
+    #[serde(default)]
+    mail: Option<MailView>,
+}
+
+#[derive(Debug, serde::Deserialize, Default)]
+struct MailView {
+    #[serde(default, rename = "allowFrom")]
+    allow_from: Option<Vec<String>>,
 }
 
 #[derive(Debug, serde::Deserialize, Default)]
@@ -180,12 +200,12 @@ fn to_summary(name: String, manifest: Option<&serde_json::Value>) -> FunctionSum
         .unwrap_or_default();
     let has_airway = m.airway_step.is_some();
     // Reflect what the runtime actually serves, not just the author's intent: the
-    // `/fn/<name>` handler rejects only an explicit `route: false`, so a function
-    // is HTTP-invocable unless it opts out — even a schedule-only one. Showing the
-    // badge on that case is the honest signal for a debug surface (the operator
-    // sees the function is publicly callable). Distinct from the SDK validator's
-    // "effective route" (intent), which defaults off when another surface exists.
-    let route = m.route != Some(false);
+    // `/fn/<name>` handler refuses an explicit `route: false`, so a function is
+    // HTTP-invocable unless it opts out — even a schedule-only one — except one that
+    // declares `mail`, which needs an explicit `route: true`. Showing the badge on that
+    // case is the honest signal for a debug surface (the operator sees the function is
+    // publicly callable). Both ask `function_served_over_http`.
+    let route = function_served_over_http(m.route, m.mail.is_some());
     let schema = |key| oxy_custom_apps::function_schema::declared(manifest, key);
     let retries = m.retries.and_then(|r| {
         r.max_attempts.filter(|&a| a > 1).map(|a| RetriesSummary {
@@ -218,6 +238,9 @@ fn to_summary(name: String, manifest: Option<&serde_json::Value>) -> FunctionSum
         webhook: m.webhook.map(|w| WebhookSummary {
             signature_header: w.signature_header,
             secret_var: w.secret_var,
+        }),
+        mail: m.mail.map(|mail| MailSummary {
+            allow_from: mail.allow_from.unwrap_or_default(),
         }),
         pause: None,
         schedule_health: None,

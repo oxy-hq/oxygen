@@ -443,6 +443,7 @@ pub(super) fn test_ctx() -> InvocationCtx {
         delivery: None,
         caller: None,
         task: None,
+        mail: None,
         nested: false,
     }
 }

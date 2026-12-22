@@ -68,6 +68,7 @@ mod environment_delete_tests;
 pub mod environment_limits;
 mod environments;
 pub mod fleet_claims;
+pub mod held_mail;
 mod lifecycle_key;
 mod local;
 pub mod metering;
@@ -157,7 +158,7 @@ const DEFAULT_MAX_UPLOAD_BYTES: u64 = 100 * 1024 * 1024;
 /// (Supabase's standard-upload limit) and keeps the base64 round-trip well inside
 /// the isolate's 64 MiB JSON budget. Larger generated assets should be streamed to
 /// a presigned PUT.
-const INLINE_BLOB_MAX_BYTES: usize = 6 * 1024 * 1024;
+pub const INLINE_BLOB_MAX_BYTES: usize = 6 * 1024 * 1024;
 
 /// Default page size for [`list`], and the hard ceiling on a caller's `limit`.
 const DEFAULT_LIST_LIMIT: usize = 100;

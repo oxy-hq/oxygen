@@ -124,7 +124,7 @@ async fn first_existing(candidates: Vec<String>) -> Result<String, StorageError>
         .ok_or_else(|| StorageError::Invalid("no key to read".to_string()))
 }
 
-async fn get_key(key: &str) -> Result<Option<(Vec<u8>, Option<String>)>, StorageError> {
+pub(super) async fn get_key(key: &str) -> Result<Option<(Vec<u8>, Option<String>)>, StorageError> {
     match bucket() {
         Some(bucket) => s3::get(&bucket, key).await,
         None => local::get(key).await,

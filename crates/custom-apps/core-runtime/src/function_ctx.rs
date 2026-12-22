@@ -52,6 +52,13 @@ pub struct InvocationCtx {
     /// `undefined` in the isolate, for every other trigger.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub task: Option<CtxTask>,
+    /// `ctx.mail`: where this app environment receives email, bound on every
+    /// invocation while `OXY_MAIL_IN_DOMAIN` is set and the address fits.
+    /// Data, not a host op: a function that builds a "send your invoices to"
+    /// line reads it, and it grants nothing. Absent, so `undefined` in the
+    /// isolate, otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mail: Option<CtxMail>,
     /// Whether this invocation is a callee, which runs on its root's admission
     /// and holds a nested permit its caller took (`limits::try_nested`)
     /// instead of taking an org and a global one (`runtime::run_in`). Never
@@ -91,6 +98,12 @@ pub struct CtxTask {
     pub attempt: i64,
     /// The run that queued it.
     pub enqueued_by: CtxTaskEnqueuer,
+}
+
+/// `ctx.mail`: the address this app environment receives email at.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct CtxMail {
+    pub address: String,
 }
 
 /// The run that queued a task: the app's own function and its invocation.
@@ -513,4 +526,20 @@ pub struct InvocationIdentity {
     /// the one that queued it. Stamped on the run's `app.staging.held` row as
     /// `metadata.token_id`. `None` for every other caller.
     pub credential_token_id: Option<uuid::Uuid>,
+}
+
+#[cfg(test)]
+mod mail_tests {
+    use super::*;
+
+    #[test]
+    fn ctx_mail_serializes_as_an_address_and_is_absent_without_one() {
+        assert_eq!(
+            serde_json::to_value(CtxMail {
+                address: "acme--ap@mail.example".into()
+            })
+            .unwrap(),
+            serde_json::json!({ "address": "acme--ap@mail.example" })
+        );
+    }
 }

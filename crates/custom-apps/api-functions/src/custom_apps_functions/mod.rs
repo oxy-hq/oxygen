@@ -149,9 +149,19 @@ pub(crate) fn function_webhook_contract(manifest: &serde_json::Value) -> Option<
     >(manifest)
 }
 
+/// The mail contract a function declares, from its raw `manifest_json`:
+/// `oxy_custom_apps_runtime::function_manifest::function_mail_contract`,
+/// parsed as [`function_task_policy`] parses it. `None` is "not the app's mail
+/// handler".
+pub(crate) fn function_mail_contract(manifest: &serde_json::Value) -> Option<MailContract> {
+    oxy_custom_apps_runtime::function_manifest::function_mail_contract::<
+        oxy_access::platform_access::PlatformActionSpecs,
+    >(manifest)
+}
+
 /// The resolved contract [`function_webhook_contract`] answers:
 /// `oxy-custom-apps`' vocabulary since custom-apps split B4.
-use oxy_custom_apps_runtime::function_trigger::WebhookContract;
+use oxy_custom_apps_runtime::function_trigger::{MailContract, WebhookContract};
 
 /// Per-mode default `timeoutSeconds` (design doc §11.11). Route invocations
 /// default to 10s; the manifest's `timeoutSeconds`, if set, is a ceiling
@@ -732,17 +742,17 @@ async fn admit_route_call<'a>(
             ),
         ));
     }
-    // `route` defaults to active unless schedule/airwayStep are the only
-    // declared surfaces — the SDK validator already enforced "at least one
-    // surface active" at publish time, so a missing/true `route` here means
-    // this row is route-invocable.
-    if manifest.route == Some(false) {
+    // Served unless `route: false`; a function that declares `mail` is served only on an
+    // explicit `route: true` (`served_over_http`), so a browser cannot post it a forged mail.
+    // The SDK validator already enforced "at least one surface active" at publish time.
+    if !manifest.served_over_http() {
         return Err(json_error(
             StatusCode::NOT_FOUND,
             "FunctionRouteDisabled",
             &format!(
-                "function '{function_name}' exists but declares `route: false` — it is \
-                 only invocable as a schedule or Airway step"
+                "function '{function_name}' exists but is not served over HTTP (`route: false`, \
+                 or it declares `mail` without `route: true`) — it is only invocable as a \
+                 schedule, Airway step or mail run"
             ),
         ));
     }
@@ -1118,7 +1128,7 @@ pub(crate) struct QueuedReport {
 /// natural actor — the same data + secret access), records an
 /// `app_function_invocations` row with the given `mode` (`"schedule"` for a cron
 /// fire, `"manual"` for a run-now / API trigger, `"webhook"` for a verified
-/// inbound provider event — so the invocation history agrees with the run's
+/// inbound provider event, `"mail"` for an inbound email — so the invocation history agrees with the run's
 /// `metadata.trigger`), `user_id=None`, and — when `events`
 /// is set — drains the isolate's log buffer into `function_log` events so the
 /// run's output is persisted and observable. Returns the response body on success.
@@ -1883,6 +1893,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
     });
     let host = opened.host;
 
+    let mail = crate::mail_in::ctx_mail(args.db, args.app, args.policy.environment()).await;
     let ctx = oxy_custom_apps_runtime::function_ctx::InvocationCtx {
         // `ctx.channel`: the environment this run was admitted to.
         channel: args.policy.environment().name(),
@@ -1908,6 +1919,7 @@ async fn run_with_runtime_inner(mut args: RunArgs<'_>) -> RunOutcome {
         delivery: args.delivery.map(ctx_shapes::ctx_delivery),
         caller: args.called_by,
         task: args.task,
+        mail,
         nested: args.nested,
     };
 

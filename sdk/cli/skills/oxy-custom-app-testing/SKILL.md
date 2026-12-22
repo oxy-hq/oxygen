@@ -44,6 +44,16 @@ evidence for it:
 | **refused** | The platform refuses it outside production, by design | the check expects the refusal's error |
 | **not testable here** | Nothing in a sandbox can show it | the reason, and what you checked instead |
 
+A mail function is **runs** when a test delivery in a sandbox started it and you read
+its effect back (the stored record, the file it wrote). Real receiving, an address that
+accepts mail from outside, is **not testable here** until it exists. A test delivery goes
+through the sender policy: a From address outside the org and `allowFrom` is **held**
+(its verdicts are `not_checked`, which passes the DMARC step), and `oxyc mail release`
+delivers it without the policy. A mail run counts as the sandbox's activity. A mail function
+is not callable over HTTP unless it sets `route: true`, so a browser call to its `/fn/<name>`
+route is **refused** by design; one that sets `route: true` must check
+`ctx.user.kind === "system"`, and its test should post a forged mail as a user and expect it ignored.
+
 "I didn't get to it" is not a verdict. Neither is a check that passed without
 running the feature.
 
@@ -51,7 +61,7 @@ running the feature.
 
 1. **List the features first.** Before writing code, write the table you will
    hand back: one row per function, per `ctx.*` power it calls, per page or
-   card a person sees, per schedule and webhook. Mark the verdict you
+   card a person sees, per schedule, webhook and mail function. Mark the verdict you
    *expect* for each. The table decides which planes the sandbox needs.
 2. **Unit layer, fast.** `createTestContext` tests for the function logic,
    and `oxyc fn dev <fn> --watch` while you write it. Keep them; they are
@@ -126,6 +136,7 @@ Assert the verdict the platform gives, not the one you hoped for:
 | schedules | off | `oxyc fn run … --as-schedule` runs it once; turning them on is a staff step |
 | a function's `access: "admin"`, or any role-dependent branch | your sandbox caller is an admin, so it passes | `oxyc fn call <app> <fn> --app-env dev-x --as member` runs that one call as a member (**refused** with `403 FunctionAccessDenied` for a gated function, or `ctx.user.appRole === "member"` in the run); assert both the admin and the member answer. Only `dev-<handle>` honours it, and it only lowers |
 | a webhook | reaches the sandbox on its own route | set the sandbox's own `secretVar` value with `env secret set`, then send to `/api/webhooks/apps-env/dev-x/<org>/<app>/<fn>` |
+| a mail function | only a test delivery reaches it; real receiving is not built yet | `oxyc mail deliver <app> --file message.eml --app-env dev-x`, then read the run's effect back; held mail shows in `oxyc mail held`; the input's keys are full storage keys, and a repeat of one message starts another run |
 
 A held call throws in the function. A step that writes and then reads back
 stops at its first held op, so expect the **first** op it calls, not a later

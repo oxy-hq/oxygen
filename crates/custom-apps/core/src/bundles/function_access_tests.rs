@@ -85,6 +85,17 @@ fn access_beside_a_webhook_is_refused() {
     assert!(check(json!({ "webhook": { "secretVar": "HOOK_SECRET" } })).is_ok());
 }
 
+/// A message is sent by someone outside the app, not a person the app resolved
+/// a role for, so the gate would apply to no one: refused beside `mail`.
+#[test]
+fn access_beside_mail_is_refused() {
+    let err = refused(json!({ "access": "admin", "mail": {} }));
+    assert_eq!(err.check, MAIL_REFUSAL);
+    assert!(err.message.contains("export"), "{err}");
+    assert!(check(json!({ "access": "admin", "mail": null })).is_ok());
+    assert!(check(json!({ "mail": { "allowFrom": ["*@a.test"] } })).is_ok());
+}
+
 /// `ctx.apps.call` and a delivered send run the callee as the person behind
 /// them, so a gate on the route alone would be walked around through another
 /// app.

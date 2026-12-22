@@ -48,6 +48,7 @@ futures = { workspace = true }
 hex = { workspace = true }
 hmac = { workspace = true }
 lru = { workspace = true }
+mail-parser = { workspace = true }              # the inbound mail intake's MIME parse
 parking_lot = { workspace = true }
 sea-orm = { workspace = true }
 sentry = { workspace = true }

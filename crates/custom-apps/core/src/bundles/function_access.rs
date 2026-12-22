@@ -19,11 +19,12 @@
 //! **Where it applies.** The route: a person (or a device) calling
 //! `/fn/<name>`. A schedule, an Airway step, an event listener and a task run
 //! as the system or the org owner with `appRole: "admin"`, so they pass by
-//! construction. Two doors do not, and publish refuses `access` beside each
+//! construction. Three doors do not, and publish refuses `access` beside each
 //! rather than ship a gate that silently does not apply:
 //!
 //! - a `webhook` block: a provider calls it, not a person, so the gate would
 //!   apply to no one ([`WEBHOOK_REFUSAL`]);
+//! - a `mail` block, for the same reason ([`MAIL_REFUSAL`]);
 //! - `"callable": true`: `ctx.apps.call` and a delivered `ctx.apps.send` run
 //!   the callee **as the person behind them**, with that person's own
 //!   `appRole`, so a member would reach it through another app
@@ -48,6 +49,9 @@ pub const INVALID_CHECK: &str = "function_access_invalid";
 
 /// The `check` of a bundle refused for `access` beside a `webhook` block.
 pub const WEBHOOK_REFUSAL: &str = "function_access_with_webhook";
+
+/// The `check` of a bundle refused for `access` beside a `mail` block.
+pub const MAIL_REFUSAL: &str = "function_access_with_mail";
 
 /// The `check` of a bundle refused for `access` beside `"callable": true`.
 pub const CALLABLE_REFUSAL: &str = "function_access_with_callable";
@@ -179,6 +183,20 @@ fn check_function(name: &str, spec: &Value, accepted: bool) -> Result<(), Bundle
             format!(
                 "Delete functions.{name}.access, or move the webhook to its own function: the \
                  provider's signature is its authentication."
+            ),
+        ));
+    }
+    if spec.get("mail").is_some_and(|m| !m.is_null()) {
+        return Err(BundleValidation::new(
+            MAIL_REFUSAL,
+            format!(
+                "Function {name:?} declares access and mail. A message is sent by someone \
+                 outside the app, not a person the app resolved a role for, so an access \
+                 gate would apply to no one."
+            ),
+            format!(
+                "Delete functions.{name}.access, or move the mail handler to its own \
+                 function: the sender policy (org members and allowFrom) is its gate."
             ),
         ));
     }

@@ -297,7 +297,7 @@ pub(super) fn verify_signature(
 }
 
 /// The app behind `(org_slug, app_slug)`, or `None`.
-pub(super) async fn resolve_app(
+pub(crate) async fn resolve_app(
     db: &DatabaseConnection,
     org_slug: &str,
     app_slug: &str,

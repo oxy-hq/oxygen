@@ -34,6 +34,7 @@ export type {
   HomeWidgetApp,
   WidgetSize
 } from "./custom-app/home-layout";
+export type { OxyAppMailManifest } from "./custom-app/manifest-mail-rule";
 export {
   FUNCTION_NAME_PATTERN,
   FUNCTION_NAME_RULE,

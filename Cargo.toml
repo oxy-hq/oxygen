@@ -970,6 +970,10 @@ lazy_static = "1.5.0"
 lettre = { version = "0.11.23", default-features = false, features = ["builder"] }
 libc = "0.2"
 lru = "0.19"
+# Inbound mail: the MIME parse of `oxy-api-custom-apps-functions`' mail intake.
+# `full_encoding`: mail in the wild is Windows-1252, Shift_JIS, GBK ...; the default build
+# decodes only a few charsets and turns the rest into replacement marks.
+mail-parser = { version = "1.0.6", default-features = false, features = ["full_encoding"] }
 # Already in the graph via `tower-serve-static`; declared so the static handler
 # can name an asset's media type from the ORIGINAL path when it serves that
 # path's `.br` sibling.

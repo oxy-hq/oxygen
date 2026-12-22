@@ -2,7 +2,7 @@
 //! person, the API credential, or the system.
 //!
 //! The row records two things. `user_id` is the person (`None` for a schedule,
-//! a webhook, an event or a task); `credential_token_id` is the API token the
+//! a webhook, an event, a task or an inbound email); `credential_token_id` is the API token the
 //! call authenticated with, set only for a sandbox agent token, whose
 //! `user_id` is then its minter. So a token wins over the person it acts as,
 //! and a row with neither is the system only when its mode is one the system
@@ -32,7 +32,7 @@ pub struct InvocationCaller {
 }
 
 /// The modes the system starts with no person behind them.
-const SYSTEM_MODES: [&str; 5] = ["schedule", "webhook", "event", "task", "airway"];
+const SYSTEM_MODES: [&str; 6] = ["schedule", "webhook", "event", "task", "airway", "mail"];
 
 /// The labels of a page's callers.
 #[derive(Default)]

@@ -153,6 +153,8 @@ export interface TestContextOptions {
   apps?: Record<string, TestAppHandler>;
   /** `ctx.caller`; `null` (not called by another app) when omitted. */
   caller?: OxyCallerInfo | null;
+  /** `ctx.mail.address`; `ctx.mail` is absent when omitted, as with no mail domain. */
+  mailAddress?: string;
   /** `ctx.task`, for a run a task started; absent when omitted. */
   task?: OxyTaskInfo | null;
   /**
@@ -811,6 +813,7 @@ export function createTestContext(
     },
     caller: callerFrom(options.caller),
     task: taskFrom(options.task),
+    mail: options.mailAddress === undefined ? undefined : { address: options.mailAddress },
     tables: {
       changes: (event, opts) =>
         op(

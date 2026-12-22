@@ -20,6 +20,9 @@
 import { type OxyInjectedAppConfig, readInjectedAppConfig } from "./inject";
 import { getOxyAppLogger } from "./logger";
 import type { OxyAppManifest } from "./manifest-types";
+
+export type { OxyAppMailManifest } from "./manifest-mail-rule";
+
 import { validateOxyAppManifest } from "./manifest-validate";
 
 export type {

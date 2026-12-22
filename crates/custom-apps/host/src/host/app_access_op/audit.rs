@@ -19,6 +19,7 @@ pub(crate) fn trigger_of(mode: &str) -> &'static str {
         "schedule" => "schedule",
         "webhook" => "webhook",
         "event" => "event",
+        "mail" => "mail",
         "manual" => "manual",
         m if m.starts_with("airway") => "airway_step",
         _ => "unknown",

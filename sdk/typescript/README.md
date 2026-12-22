@@ -796,6 +796,15 @@ isolate has no `document` and runs on the server's clock (`defaultTimeZone()`, d
 missing value, the minus, whole dollars, the compact bands) are stated once, at the
 top of `src/format/index.ts`.
 
+### Mail (`@oxy-hq/sdk/mail`)
+
+`mailFromRequest(req)` reads the inbound message of a function that declares `mail`
+(`null` for any other run), and the entry exports the mail types (`OxyInboundMail`,
+`OxyMailInput`, `OxyMailAttachment`, `OxyMailSkipped`, `OxyMailVerdicts`). Pure TS with no
+React, so a Function imports it: never import a runtime value from the `@oxy-hq/sdk` root in a
+function, which pulls React into an isolate that is not Node. A mail function is not served over
+HTTP unless it sets `route: true`; one that does must check `ctx.user.kind === "system"` first.
+
 ### The theme guard (`checkThemeCss`, `@oxy-hq/sdk/testing`)
 
 An app's test that its own CSS works with the theme rather than against it:

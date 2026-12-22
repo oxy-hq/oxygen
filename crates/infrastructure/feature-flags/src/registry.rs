@@ -337,8 +337,9 @@ pub static FLAGS: &[FlagDef] = &[
     },
     FlagDef {
         key: super::PAUSE_APP_WEBHOOKS,
-        description: "Kill switch: stop taking an org's custom-app webhook deliveries. On \
-                      (an org override to on, or everyone) answers each delivery 503 with \
+        description: "Kill switch: stop taking an org's custom-app webhook deliveries and \
+                      inbound mail. On (an org override to on, or everyone) answers each \
+                      delivery 503 with \
                       Retry-After once its app is found, before the secret is read or a run \
                       is queued, so the sender keeps the event and retries it. Off, the \
                       flag's switch off, or an unreadable rule: deliveries are taken.",

@@ -3,7 +3,7 @@
 //! §4.5).
 //!
 //! Production runs every queued run, as it always has. Outside production a
-//! queued run is admitted only as one of five things, each by its own rule:
+//! queued run is admitted only as one of these things, each by its own rule:
 //!
 //! | Trigger | Admitted outside production when |
 //! | --- | --- |
@@ -13,6 +13,7 @@
 //! | **webhook** | it declares a `webhook` block, and a sandbox is not past its idle expiry |
 //! | **event** (a published event) | it declares a non-empty `on`, the environment's events switch is on, and a sandbox is not past its idle expiry |
 //! | **task** (the app's own `ctx.tasks.enqueue`) | it declares `"task": true` (production included), and a sandbox is not past its idle expiry |
+//! | **mail** (an inbound email, `mail_in`) | it declares a `mail` block (production included), and a sandbox is not past its idle expiry |
 //! | **call** (another app's `ctx.apps.call`) | it declares `"callable": true` (production included), and a sandbox is not past its idle expiry |
 //! | **unknown** (a label this release does not know) | never |
 //!
@@ -45,6 +46,8 @@ pub(crate) struct Declared {
     pub callable: bool,
     /// `"task": true`: the app may queue the function as a task.
     pub task: bool,
+    /// A `mail` block: the function takes the app's inbound email.
+    pub mail: bool,
 }
 
 impl Declared {
@@ -66,6 +69,7 @@ impl Declared {
                 .and_then(|m| m.get("task"))
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false),
+            mail: manifest.and_then(super::function_mail_contract).is_some(),
         }
     }
 }
@@ -104,6 +108,7 @@ pub(crate) enum QueuedRefusal {
     NoOn,
     NotCallable,
     NotATask,
+    NoMail,
     UnknownTrigger,
     Expired,
 }
@@ -153,6 +158,9 @@ impl QueuedRefused {
                 "the function is not marked `\"task\": true` in the build the {env} environment \
                  serves, so it does not run as a task there"
             ),
+            QueuedRefusal::NoMail => format!(
+                "the function declares no `mail` block in the build the {env} environment serves"
+            ),
             QueuedRefusal::UnknownTrigger => {
                 "this release does not know what queued the run".to_string()
             }
@@ -188,6 +196,13 @@ pub(crate) fn decide(
         // function's opt-in everywhere, and a sandbox's expiry; no switch.
         QueuedTrigger::Task => {
             refuse_unless(declared.task, QueuedRefusal::NotATask)?;
+            refuse_unless(production || !state.expired, QueuedRefusal::Expired)
+        }
+        // Mail, like a task, is the function's own opt-in everywhere (the
+        // address is the app's, and its build decides who answers it), and a
+        // sandbox's expiry; no switch.
+        QueuedTrigger::Mail => {
+            refuse_unless(declared.mail, QueuedRefusal::NoMail)?;
             refuse_unless(production || !state.expired, QueuedRefusal::Expired)
         }
         _ if production => Ok(()),
@@ -226,6 +241,7 @@ pub(crate) async fn environment_state<C: ConnectionTrait>(
                 | QueuedTrigger::Event
                 | QueuedTrigger::Call
                 | QueuedTrigger::Task
+                | QueuedTrigger::Mail
         )
     {
         return Ok(None);

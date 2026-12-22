@@ -102,6 +102,11 @@ pub struct FunctionManifestEntry<Oxygen> {
     pub customer_warehouse_writes: Option<std::collections::BTreeMap<String, String>>,
     #[serde(default)]
     pub webhook: Option<WebhookSpec>,
+    /// `"mail": { "allowFrom": [...] }`: the function starts for an email sent to
+    /// the app's address (`mail_in`). `{}` takes mail from the org's members
+    /// only; `allowFrom` adds senders.
+    #[serde(default)]
+    pub mail: Option<MailSpec>,
     /// Events this function listens to: a qualified `<app>/<event>` string or an
     /// array of them. A function may also have a `route`, `schedule` or
     /// `webhook`. The strings are validated where the manifest is checked
@@ -348,6 +353,19 @@ pub struct WebhookSpec {
     /// missing or different is a mismatch, not a lucky parse.
     #[serde(rename = "signaturePrefix", default)]
     pub signature_prefix: Option<String>,
+}
+
+/// `mail:` — makes a function the app's inbound-mail handler. Declaring it opens
+/// the app's address to deliveries; a function without it is not one.
+///
+/// Who may send is the platform's decision before app code runs: an org
+/// member, or an address in `allowFrom` (an exact address or `*@domain`,
+/// compared lower-case). Anyone else's mail is held, not delivered
+/// (`mail_in::policy`).
+#[derive(Debug, Deserialize, Default, Clone)]
+pub struct MailSpec {
+    #[serde(default, rename = "allowFrom")]
+    pub allow_from: Option<Vec<String>>,
 }
 
 /// `"on": "app/event"`, `"on": { "table": "db:schema.table" }`, or an array
@@ -613,6 +631,107 @@ pub fn function_webhook_contract<Oxygen: serde::de::DeserializeOwned>(
         encoding: w.encoding.unwrap_or_else(|| "hex".to_string()),
         signature_prefix: w.signature_prefix.filter(|p| !p.is_empty()),
     })
+}
+
+/// The mail contract a function declares, from its raw `manifest_json`, parsed
+/// as [`function_task_policy`] parses it. `None` means the function declares no
+/// `mail` block, so no mail is delivered to it.
+pub fn function_mail_contract<Oxygen: serde::de::DeserializeOwned>(
+    manifest: &serde_json::Value,
+) -> Option<crate::function_trigger::MailContract> {
+    let entry: FunctionManifestEntry<Oxygen> = serde_json::from_value(manifest.clone()).ok()?;
+    let mail = entry.mail?;
+    Some(crate::function_trigger::MailContract {
+        allow_from: mail
+            .allow_from
+            .unwrap_or_default()
+            .iter()
+            .map(|pattern| pattern.trim().to_ascii_lowercase())
+            .filter(|pattern| !pattern.is_empty())
+            .collect(),
+    })
+}
+
+/// Whether a function is served at `POST /customer-apps/<org>/<app>/fn/<name>`, from the two
+/// things its manifest says: `route`, and whether it declares `mail`. The one place the rule is
+/// written; the `/fn` handler and the console's route badge both ask it.
+///
+/// A function with no `mail` is served unless `route: false`. A function that declares `mail` is
+/// served only on an explicit `route: true`: any signed-in user of the app could otherwise post a
+/// body shaped like a delivered mail (`{"_trigger":"mail",...}`) and have it taken as real.
+pub fn function_served_over_http(route: Option<bool>, declares_mail: bool) -> bool {
+    if declares_mail {
+        route == Some(true)
+    } else {
+        route != Some(false)
+    }
+}
+
+impl<Oxygen> FunctionManifestEntry<Oxygen> {
+    /// [`function_served_over_http`] for this entry.
+    pub fn served_over_http(&self) -> bool {
+        function_served_over_http(self.route, self.mail.is_some())
+    }
+}
+
+#[cfg(test)]
+mod served_over_http_tests {
+    use super::function_served_over_http as served;
+
+    #[test]
+    fn the_table() {
+        // (route, declares mail, served)
+        for (route, mail, expected) in [
+            (None, false, true),
+            (Some(true), false, true),
+            (Some(false), false, false),
+            (None, true, false),
+            (Some(true), true, true),
+            (Some(false), true, false),
+        ] {
+            assert_eq!(
+                served(route, mail),
+                expected,
+                "route {route:?}, mail {mail}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod mail_contract_tests {
+    use super::*;
+    use crate::function_trigger::MailContract;
+
+    fn contract(json: serde_json::Value) -> Option<MailContract> {
+        function_mail_contract::<serde_json::Value>(&json)
+    }
+
+    #[test]
+    fn an_empty_mail_block_is_a_contract_that_takes_members_only() {
+        assert_eq!(
+            contract(serde_json::json!({ "mail": {} })),
+            Some(MailContract { allow_from: vec![] })
+        );
+    }
+
+    #[test]
+    fn allow_from_is_read_lower_case() {
+        assert_eq!(
+            contract(
+                serde_json::json!({ "mail": { "allowFrom": ["*@Costco.com", " AP@Vendor.example "] } })
+            ),
+            Some(MailContract {
+                allow_from: vec!["*@costco.com".into(), "ap@vendor.example".into()]
+            })
+        );
+    }
+
+    #[test]
+    fn a_function_with_no_mail_block_is_not_a_mail_endpoint() {
+        assert_eq!(contract(serde_json::json!({ "route": true })), None);
+        assert_eq!(contract(serde_json::json!({ "mail": null })), None);
+    }
 }
 
 #[cfg(test)]

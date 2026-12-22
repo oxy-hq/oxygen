@@ -306,6 +306,9 @@ impl From<TriggerError> for ScopeError {
             TriggerError::NoWebhook { .. } => {
                 Self::new(StatusCode::CONFLICT, "no_webhook", message)
             }
+            // Mail is queued by the mail intake, not by a run request; stated
+            // for the match.
+            TriggerError::NoMail { .. } => Self::new(StatusCode::CONFLICT, "no_mail", message),
             TriggerError::Enqueue(_) | TriggerError::Db(_) => {
                 Self::internal("function job trigger failed", message)
             }

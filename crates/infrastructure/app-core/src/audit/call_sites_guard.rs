@@ -59,6 +59,13 @@ const NO_REQUEST_ACTOR: &[(&str, &str)] = &[
          promote or rollback goes through `for_request`",
     ),
     (
+        "@ca/mail_in/audit.rs",
+        "an inbound email: the sender is outside the platform and no request carries \
+         an actor, so the row names the system and holds ids, the outcome and the \
+         reason only; a staff test delivery, release or discard goes through \
+         `for_request`",
+    ),
+    (
         "identity/api/src/oidc_exchange/reject.rs",
         "a refused OIDC exchange: nothing authenticated, so there is no user and no \
          credential to build a request actor from",

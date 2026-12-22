@@ -37,7 +37,7 @@ impl ManifestEntryExt for FunctionManifestEntry {
     /// outside the bounds is clamped rather than trusted.
     fn reactive_max_age(&self) -> Option<Duration> {
         use oxy_custom_apps::function_read_plane::{DEFAULT_MAX_AGE_SECS, MAX_AGE_SECS};
-        if !self.read_only() || self.route == Some(false) {
+        if !self.read_only() || !self.served_over_http() {
             return None;
         }
         let reactive = self.reactive.as_ref()?;

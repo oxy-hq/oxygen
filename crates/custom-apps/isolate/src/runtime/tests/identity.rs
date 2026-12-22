@@ -229,6 +229,7 @@ async fn isolate_sees_camel_case_identity_and_the_legacy_org_id_alias() {
             delivery: None,
             caller: None,
             task: None,
+            mail: None,
             nested: false,
         },
     )
@@ -280,6 +281,7 @@ async fn isolate_sees_the_build_id_it_was_started_with() {
             delivery: None,
             caller: None,
             task: None,
+            mail: None,
             nested: false,
         },
     )

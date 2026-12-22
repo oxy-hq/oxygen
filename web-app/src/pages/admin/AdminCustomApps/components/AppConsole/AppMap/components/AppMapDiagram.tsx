@@ -1,6 +1,7 @@
 import {
   CheckCircleIcon,
   ClockIcon,
+  EnvelopeSimpleIcon,
   FlowArrowIcon,
   GlobeIcon,
   type Icon as PhosphorIcon,
@@ -25,6 +26,7 @@ import { entryText, runsLabel, targetSummary } from "../describe";
 const ENTRY_ICON: Record<EntryKind, PhosphorIcon> = {
   route: GlobeIcon,
   webhook: WebhooksLogoIcon,
+  mail: EnvelopeSimpleIcon,
   schedule: ClockIcon,
   airway: FlowArrowIcon,
   check: CheckCircleIcon,

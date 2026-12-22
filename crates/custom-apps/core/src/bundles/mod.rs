@@ -26,6 +26,8 @@ pub mod client_prefs;
 pub mod function_access;
 /// A function's `concurrency`: the group its queued runs share.
 pub mod function_concurrency;
+/// A function's `mail`: the one function that takes the app's inbound email.
+pub mod function_mail;
 /// A function's `readOnly` and `reactive`: what publish refuses.
 pub mod function_read_plane;
 pub mod function_schema;
@@ -39,11 +41,12 @@ pub mod survey_defs;
 pub mod updates;
 
 /// The checks publish runs on each function's own manifest entry, after its
-/// name: its schemas, its `access`, then its `concurrency`. The first refusal.
+/// name: its schemas, its `access`, its `concurrency`, then its `mail`. The first refusal.
 pub fn check_function_entries(
     specs: &[(String, serde_json::Value)],
 ) -> Result<(), bundle_validation::BundleValidation> {
     function_schema::check_functions(specs)?;
     function_access::check_all(specs)?;
-    function_concurrency::check_functions(specs)
+    function_concurrency::check_functions(specs)?;
+    function_mail::check_functions(specs)
 }

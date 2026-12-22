@@ -2,10 +2,9 @@
 // handlers bundled inside a custom app (`functions/<name>.ts`, declared in
 // `oxy-app.json`). Each function is `export default async (req, ctx) => Response`.
 //
-// Until now functions were written untyped: the `ctx` object is assembled
-// entirely by the host when it builds the isolate, and never had a
-// TypeScript counterpart. `OxyFunctionContext` below is that counterpart —
-// it mirrors the host-provided `ctx.*` members one-for-one so function authors
+// The host assembles the `ctx` object when it builds the isolate, so it had no
+// TypeScript counterpart. `OxyFunctionContext` below is that counterpart: it
+// mirrors the host-provided `ctx.*` members one-for-one so function authors
 // get autocomplete + type-checking. Import it as:
 //
 // ```ts
@@ -1402,6 +1401,7 @@ export interface OxyFunctionContext extends OxyFunctionTaskMembers {
    * this deployment".
    */
   oxygen?: OxyOxygenApi;
+  mail?: import("./mail").OxyMailContext; // the app's own address; absent with no mail domain
   /**
    * Read-only view of the app's configured secrets (project-scoped). Outside
    * production it holds the environment's own values, plus production's for

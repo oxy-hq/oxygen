@@ -142,6 +142,21 @@ pub const ENVIRONMENT_DECIDED: &[(&str, &str, &str)] = &[
     ),
     (
         "POST",
+        "/customer-apps/{id}/mail",
+        "M2: mail::test_deliver admits through environment_scope::resolve, refuses production",
+    ),
+    (
+        "POST",
+        "/customer-apps/{id}/mail/held/{mail_id}/release",
+        "M4: mail::release_held admits through environment_scope::resolve",
+    ),
+    (
+        "DELETE",
+        "/customer-apps/{id}/mail/held/{mail_id}",
+        "M5: mail::discard_held admits through environment_scope::resolve",
+    ),
+    (
+        "POST",
         "/customer-apps/{id}/secrets",
         "S1: secrets::agent authorize",
     ),

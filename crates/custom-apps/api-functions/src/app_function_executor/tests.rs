@@ -85,6 +85,7 @@ fn every_trigger_label_maps_to_its_own_mode() {
         (FunctionJobTrigger::ScheduleNow, "manual"),
         (FunctionJobTrigger::Event, "event"),
         (FunctionJobTrigger::Task, "task"),
+        (FunctionJobTrigger::Mail, "mail"),
     ] {
         let label = trigger.as_str();
         assert_eq!(

@@ -292,6 +292,10 @@ export interface AppFunctionSummary {
   /** The manifest's `webhook:` block: reachable by a signed POST from a third
    *  party. Names only. Absent from servers older than the field. */
   webhook?: { signature_header: string | null; secret_var: string | null } | null;
+  /** The manifest's `mail:` block: started by a message sent to the app's
+   *  address. Names only: `allow_from` is the extra senders beyond org members
+   *  (empty when the block names none). Absent from servers older than the field. */
+  mail?: { allow_from: string[] } | null;
   /** The function's own pause, when one holds. Absent from a server predating it. */
   pause?: FunctionPause | null;
   /** Its schedule's recent fires; null for a function with no schedule. */
@@ -377,7 +381,7 @@ export interface AppNotificationKinds {
 /** One recorded invocation of a function (route / schedule / manual job). */
 export interface FunctionInvocation {
   id: string;
-  /** `route` | `schedule` | `airway` | `manual` | `webhook` | `event` | `call`. */
+  /** `route` | `schedule` | `airway` | `manual` | `webhook` | `mail` | `event` | `call`. */
   mode: string;
   /** The invocation that made this one: the caller's, for mode `call`. */
   parent_invocation_id?: string | null;

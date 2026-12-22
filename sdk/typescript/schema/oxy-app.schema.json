@@ -214,7 +214,7 @@
         },
         "route": {
           "type": "boolean",
-          "description": "Expose `POST .../fn/<name>` (called via `useFunction`). Default: true."
+          "description": "Expose `POST .../fn/<name>` (via `useFunction`). Default: true; a `mail` function is served only on an explicit `true`, and must then check `ctx.user.kind === \"system\"`."
         },
         "devices": {
           "type": "boolean",
@@ -272,6 +272,10 @@
         "webhook": {
           "$ref": "#/definitions/OxyAppWebhookManifest",
           "description": "Receive an unauthenticated POST from a third party at `POST /api/webhooks/apps/<org>/<app>/<name>`.\n\nThe PLATFORM verifies every request — HMAC-SHA256 over the raw body, in constant time — before the function is enqueued, so app code never sees an unverified request. Omit the block and that endpoint answers 404, as if it did not exist."
+        },
+        "mail": {
+          "$ref": "#/definitions/OxyAppMailManifest",
+          "description": "Receive inbound email (a surface like `webhook`): see  {@link  OxyAppMailManifest } ."
         },
         "timeoutSeconds": {
           "type": "integer",
@@ -393,7 +397,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Declaration of a single Oxy Function shipped in the bundle's `functions/` dir.\n\nAll fields optional except that at least one invocation surface (`route`, `schedule`, `airwayStep` or `webhook`) must be active. Absent = `route: true` (HTTP-invocable via `useFunction`)."
+      "description": "Declaration of a single Oxy Function shipped in the bundle's `functions/` dir.\n\nAll fields optional except that at least one invocation surface (`route`, `schedule`, `airwayStep`, `webhook` or `mail`) must be active. Absent = `route: true` (HTTP-invocable via `useFunction`)."
     },
     "OxyAppAirwayStepManifest": {
       "type": "object",
@@ -485,6 +489,20 @@
       "required": ["secretVar", "signatureHeader"],
       "additionalProperties": false,
       "description": "`functions.<name>.webhook`: how the platform verifies a third party's POST."
+    },
+    "OxyAppMailManifest": {
+      "type": "object",
+      "properties": {
+        "allowFrom": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Senders accepted beyond org members: at most 50 entries, each an exact address (`ap@vendor.example`) or `*@domain` (`*@costco.com`), compared lower-case. Mail from anyone else is held for an admin, not delivered. Omit it and only org members may send."
+        }
+      },
+      "additionalProperties": false,
+      "description": "`functions.<name>.mail`: receive inbound email. A message sent to the app's address (`<org>--<app>@<mail domain>`) starts the function, with the message handed over as storage keys (see `OxyMailInput`, `mailFromRequest`).\n\nLike `webhook`, a surface of its own; the platform checks the sender before the function runs. At most one function per app declares it, it must declare `storage.read`, and it is not allowed beside `readOnly` or `access`."
     },
     "OxyAppFetchManifest": {
       "type": "object",

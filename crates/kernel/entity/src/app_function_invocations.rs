@@ -13,7 +13,7 @@ pub struct Model {
     pub build_id: Uuid,
     pub function_name: String,
     /// `"route"` | `"schedule"` | `"airway"` | `"manual"` | `"webhook"` |
-    /// `"event"` | `"call"`.
+    /// `"event"` | `"task"` | `"mail"` | `"call"`.
     pub mode: String,
     /// `None` for system (schedule/airway) invocations.
     pub user_id: Option<Uuid>,

@@ -24,6 +24,7 @@
 import { checkFunctionSchemas } from "./function-schema";
 import { accessRule } from "./manifest-access-rule";
 import { concurrencyRule } from "./manifest-concurrency-rule";
+import { mailRule } from "./manifest-mail-rule";
 import { readPlaneRule } from "./manifest-read-plane-rule";
 import {
   CALLS_MAX_PAIRS,
@@ -125,6 +126,7 @@ export function validateOxyAppManifest(raw: unknown): ManifestIssue[] {
   issues.push(
     ...surfaceRule(raw),
     ...accessRule(raw),
+    ...mailRule(raw),
     ...eventsRule(raw),
     ...callsRule(raw),
     ...oltpChangesRule(raw),
@@ -176,7 +178,7 @@ function dedupe(issues: ManifestIssue[]): ManifestIssue[] {
 }
 
 /**
- * At least one of `route` / `schedule` / `airwayStep` / `webhook` / `on` / `callable` / `task` must be active
+ * At least one of `route` / `schedule` / `airwayStep` / `webhook` / `mail` / `on` / `callable` / `task` must be active
  * — `route` defaults to true only when no other surface is declared. A function
  * nothing can invoke is a bundle entry the author forgot to wire.
  */
@@ -189,6 +191,7 @@ function surfaceRule(raw: Record<string, unknown>): ManifestIssue[] {
       fn.schedule !== undefined ||
       fn.airwayStep !== undefined ||
       fn.webhook !== undefined ||
+      fn.mail !== undefined ||
       fn.on !== undefined ||
       fn.callable === true ||
       fn.task === true;
@@ -197,7 +200,7 @@ function surfaceRule(raw: Record<string, unknown>): ManifestIssue[] {
       out.push({
         level: "error",
         path: `functions.${name}`,
-        message: `function ${JSON.stringify(name)} must enable at least one of route/schedule/airwayStep/webhook`
+        message: `function ${JSON.stringify(name)} must enable at least one of route/schedule/airwayStep/webhook/mail`
       });
     }
     // A device reaches a function through its route alone, so `devices`

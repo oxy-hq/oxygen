@@ -25,6 +25,13 @@ use uuid::Uuid;
 /// The invocation modes that run without anyone using the sandbox. Each
 /// activity query below states the filter in its SQL; a test holds the three
 /// to this list.
+///
+/// **`mail` is not on it yet.** An inbound email is no more a person using the
+/// sandbox than a webhook is, but this list is the predicate of a partial index
+/// (`migration::FUNCTION_INVOCATION_ACTIVITY_PREDICATE`), and a new predicate
+/// is a new index, i.e. a migration. Until one lands (with the queue reader,
+/// which is what delivers real mail to a sandbox) a mail run counts as activity,
+/// as an event, a task and a call do; today only a staff test delivery makes one.
 pub const NOT_ACTIVITY_MODES: [&str; 2] = ["schedule", "webhook"];
 
 pub const IDLE_DAYS_ENV: &str = "OXY_APP_SANDBOX_IDLE_DAYS";

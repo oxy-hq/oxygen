@@ -45,6 +45,10 @@ pub struct HostsConfig {
     /// scoped to. Consumers trim it; the auth code reads the variable in more
     /// shapes than one and is not migrated yet.
     pub session_cookie_domain: Option<String>,
+    /// `OXY_MAIL_IN_DOMAIN`, normalised: the domain inbound mail is received on
+    /// (`<org>--<app>@<domain>`, `hosts::mail_address`). `None` means no app has
+    /// an address; a staff test delivery still works.
+    pub mail_in_domain: Option<String>,
 }
 
 impl HostsConfig {
@@ -70,6 +74,7 @@ impl HostsConfig {
                 (!target.is_empty()).then_some(target)
             }),
             session_cookie_domain: var("OXY_SESSION_COOKIE_DOMAIN"),
+            mail_in_domain: zone(var("OXY_MAIL_IN_DOMAIN")),
         }
     }
 

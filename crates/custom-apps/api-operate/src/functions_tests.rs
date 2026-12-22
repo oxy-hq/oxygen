@@ -36,6 +36,23 @@ fn summary_projects_manifest_surfaces_and_retries() {
     );
     assert!(!opted_out.route);
 
+    // A mail function is served over HTTP only on an explicit `route: true`: a browser
+    // could otherwise post a forged mail to it, so no route badge without it.
+    let mail = json!({ "allowFrom": ["*@costco.com"] });
+    let s = to_summary("inbox".into(), Some(&json!({ "mail": mail })));
+    assert!(!s.route, "a mail-only function shows no route badge");
+    let s = to_summary(
+        "inbox".into(),
+        Some(&json!({ "mail": mail, "route": false })),
+    );
+    assert!(!s.route);
+    let s = to_summary(
+        "inbox".into(),
+        Some(&json!({ "mail": mail, "route": true })),
+    );
+    assert!(s.route, "an explicit route: true is served, so it is shown");
+    assert!(s.mail.is_some());
+
     // maxAttempts <= 1 is not a retry policy.
     let s = to_summary(
         "once".into(),

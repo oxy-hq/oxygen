@@ -16,7 +16,7 @@ import type { AppFunctionSummary, AppSecretEntry } from "@/types/apps";
 
 /** How a function is started. `manual`: nothing in the manifest starts it, so only
  *  Run now (or another function) does. */
-export type EntryKind = "route" | "webhook" | "schedule" | "airway" | "check" | "manual";
+export type EntryKind = "route" | "webhook" | "mail" | "schedule" | "airway" | "check" | "manual";
 
 export interface MapEntry {
   id: string;
@@ -158,6 +158,7 @@ export function entriesOf(fn: AppFunctionSummary): MapEntry[] {
   const out: MapEntry[] = [];
   if (fn.route) out.push(entry("route", "HTTP", `fn/${fn.name}`));
   if (fn.webhook) out.push(entry("webhook", "Webhook", fn.webhook.signature_header ?? null));
+  if (fn.mail) out.push(entry("mail", "Mail", fn.mail.allow_from.join(", ") || null));
   if (fn.schedule) {
     const detail = fn.timezone ? `${fn.schedule} · ${fn.timezone}` : fn.schedule;
     out.push(entry("schedule", "Schedule", detail));

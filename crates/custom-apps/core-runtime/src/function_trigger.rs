@@ -9,8 +9,9 @@
 //! Beside them, what a caller says and hears when it asks the function runtime
 //! to queue one (custom-apps split B4): [`Asked`] and [`TriggerError`], the
 //! vocabulary of the [`FunctionRuns`](crate::function_runs::FunctionRuns)
-//! port, and [`WebhookContract`], what a function's `webhook` block resolves
-//! to for the route that verifies a delivery before queueing it. And
+//! port, and [`WebhookContract`] and [`MailContract`], what a function's
+//! `webhook` and `mail` blocks resolve to for the routes that admit a delivery
+//! before queueing it. And
 //! [`declared_schedule`], the cron a function's manifest declares, which the
 //! queued admission and the environment schedules both read (custom-apps split
 //! C6-prep).
@@ -51,6 +52,11 @@ pub enum FunctionJobTrigger {
     /// queuing run's environment, for a function that declares `"task": true`.
     /// Its invocation `mode` is `task`.
     Task,
+    /// An inbound email addressed to the app, handed to the function that
+    /// declares `mail` (`mail_in`, `internal-docs/2026-12-11-document-intake-design.md`
+    /// §5.3): run as the system, its input the message's parts as storage keys.
+    /// Its invocation `mode` is `mail`.
+    Mail,
 }
 
 impl FunctionJobTrigger {
@@ -61,6 +67,7 @@ impl FunctionJobTrigger {
             Self::ScheduleNow => "schedule_now",
             Self::Event => "event",
             Self::Task => "task",
+            Self::Mail => "mail",
         }
     }
 
@@ -72,6 +79,7 @@ impl FunctionJobTrigger {
             Self::ScheduleNow => QueuedTrigger::ScheduleNow,
             Self::Event => QueuedTrigger::Event,
             Self::Task => QueuedTrigger::Task,
+            Self::Mail => QueuedTrigger::Mail,
         }
     }
 }
@@ -94,6 +102,8 @@ pub enum QueuedTrigger {
     Call,
     /// A task the app queued for its own function (`task`).
     Task,
+    /// An inbound email delivered to the function that declares `mail` (`mail`).
+    Mail,
     /// A label this release does not know: queued by a newer one. Never run
     /// (`app_function_executor::read_task` refuses it) — an unknown label used
     /// to read as a cron fire, which ran a function under rules it was not
@@ -113,6 +123,7 @@ impl QueuedTrigger {
             Some("event") => Self::Event,
             Some("call") => Self::Call,
             Some("task") => Self::Task,
+            Some("mail") => Self::Mail,
             None | Some("scheduled") => Self::Cron,
             Some(_) => Self::Unknown,
         }
@@ -164,6 +175,14 @@ pub enum TriggerError {
         function: String,
         environment: AppEnvironment,
     },
+    #[error(
+        "function '{function}' declares no `mail` block in the build the {environment} \
+         environment serves"
+    )]
+    NoMail {
+        function: String,
+        environment: AppEnvironment,
+    },
     /// Holds only the error's kind, never its text: an enqueue failure's text
     /// can quote the row it was writing, a webhook's body included
     /// (`oxy-api-custom-apps`' `check_run::error_kind`).
@@ -186,6 +205,16 @@ pub struct WebhookContract {
     pub encoding: String,
     /// A provider prefix before the digest (`sha256=`), or none.
     pub signature_prefix: Option<String>,
+}
+
+/// A function's declared mail contract, resolved: who may send to it besides the
+/// org's members. Read from a function's manifest by the function runtime
+/// (`function_mail_contract`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MailContract {
+    /// `mail.allowFrom`, lower-case: each an exact address or `*@domain`. Empty
+    /// when the block declares none, so only an org member's mail is taken.
+    pub allow_from: Vec<String>,
 }
 
 /// The FaaS semconv trigger for an invocation `mode`.
@@ -211,6 +240,13 @@ mod tests {
             QueuedTrigger::from_label(Some("event")),
             QueuedTrigger::Event
         );
+    }
+
+    #[test]
+    fn mail_trigger_round_trips_its_label() {
+        assert_eq!(FunctionJobTrigger::Mail.as_str(), "mail");
+        assert_eq!(FunctionJobTrigger::Mail.queued(), QueuedTrigger::Mail);
+        assert_eq!(QueuedTrigger::from_label(Some("mail")), QueuedTrigger::Mail);
     }
 
     #[test]
