@@ -77,8 +77,33 @@ impl Frame {
                 got: col.len(),
             });
         }
-        self.cols.insert(name.to_string(), col);
+        match self.cols.get_mut(name) {
+            Some(c) => *c = col,
+            None => {
+                self.cols.insert(name.to_string(), col);
+            }
+        }
         Ok(())
+    }
+
+    /// Column `name`, added as zeros when absent: a buffer to write a step's values into.
+    pub(crate) fn column_mut(&mut self, name: &str) -> &mut [f64] {
+        if !self.cols.contains_key(name) {
+            self.cols.insert(name.to_string(), vec![0.0; self.len]);
+        }
+        self.cols.get_mut(name).expect("just added")
+    }
+
+    /// Remove column `name`, handing over its values.
+    pub(crate) fn take(&mut self, name: &str) -> Option<Vec<f64>> {
+        self.cols.remove(name)
+    }
+
+    /// Move `other`'s columns in, replacing any of the same name. The caller has checked
+    /// that they hold one value per row.
+    pub(crate) fn absorb(&mut self, mut other: Frame) {
+        debug_assert!(other.cols.values().all(|c| c.len() == self.len));
+        self.cols.append(&mut other.cols);
     }
 
     pub fn get(&self, name: &str) -> Option<&[f64]> {

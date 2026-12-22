@@ -1,11 +1,16 @@
 //! The step loop over one struct-of-arrays batch: every candidate × scenario × entity of the
 //! batch is a row, and each step calls each policy, the causal graph and the business logic
 //! once over all rows (design §4, §4.4b).
+//!
+//! The columns a step writes belong to the batch ([`StepColumns`]), and each step writes over
+//! the last one's: a step allocates only what a module returns and what an expression's
+//! evaluation needs, and copies a step only into the detail a caller keeps (DE-20).
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use crate::DecisionError;
-use crate::business_logic::{BusinessLogicEnv, DeclaredBusinessLogic, RunFailure};
+use crate::business_logic::{BusinessLogicEnv, DeclaredBusinessLogic, RunFailure, Written};
 use crate::causal::{Carryover, CausalGraph, FloorHits};
 use crate::delay::DelayLines;
 use crate::frame::{BatchShape, Frame};
@@ -121,14 +126,14 @@ pub fn run_batch_until(
     input: &BatchInput,
     hooks: &dyn RunHooks,
 ) -> Result<Option<BatchOutcome>, DecisionError> {
-    let (batch, keep_detail) = (input.batch, input.keep_detail);
+    let batch = input.batch;
     let mut run = Run::new(plan, input)?;
     let mut buf = match batch.per_entity_totals {
         true => plan.metrics.buffer_per_entity(batch.shape),
         false => plan.metrics.buffer(batch.shape),
     };
     let mut sink = open_sink(plan, batch.shape)?;
-    let mut detail = keep_detail.then(Detail::default);
+    let mut detail = input.keep_detail.then(Detail::default);
     for t in 0..plan.spec.horizon.length {
         match hooks.stop() {
             Some(Stop::Cancelled) => return Err(DecisionError::Cancelled { t }),
@@ -137,7 +142,7 @@ pub fn run_batch_until(
         }
         let record = run.step(t, module, &mut buf, &mut sink)?;
         if let Some(d) = detail.as_mut() {
-            d.steps.push(record);
+            d.steps.extend(record);
         }
     }
     let mut totals = ScenarioTotals::keyed(batch.shape.candidates, &batch.scenarios);
@@ -186,8 +191,15 @@ struct Run<'p> {
     base: &'p BTreeMap<String, Vec<Vec<f64>>>,
     forecast: Option<&'p Forecast>,
     rows: usize,
+    keep_detail: bool,
     /// `int` / `number` fields, per row.
     state: Frame,
+    /// `state` plus each delay line's pending total under the line's name: what this step's
+    /// policies see, then, once the business logic ran, what the next step's will.
+    observed: Frame,
+    now: StepColumns,
+    /// One 0 per row, for a causal edge that reads a step before the first.
+    zeros: Vec<f64>,
     delays: DelayLines,
     lines: Vec<String>,
     attributes: Frame,
@@ -199,37 +211,48 @@ struct Run<'p> {
     carry: Carryover,
 }
 
+/// The columns a step writes, which the next step writes over.
+struct StepColumns {
+    /// After the causal adjustment.
+    inputs: Frame,
+    /// Per delay line, what arrives this step.
+    arrivals: BTreeMap<String, Vec<f64>>,
+    written: Written,
+}
+
 impl Run<'_> {
     /// Design §4's order: policies, causal edges, arrivals, business logic, checks, history.
+    /// The step's record when the batch keeps detail.
     fn step(
         &mut self,
         t: usize,
         module: &mut dyn Module,
         buf: &mut MetricBuffer,
         sink: &mut Option<Box<dyn RowSink>>,
-    ) -> Result<StepRecord, DecisionError> {
-        let state_before = self.observed_state();
-        let actions = self.policies(t, module, &state_before)?;
+    ) -> Result<Option<StepRecord>, DecisionError> {
+        let state_before = self.keep_detail.then(|| self.observed.clone());
+        let actions = self.policies(t, module)?;
         checks::edge_actions(self, &actions, t)?;
-        let inputs = self.inputs_at(t, &actions);
-        checks::every(self, t, &inputs)?;
+        self.adjust_inputs(t, &actions);
+        checks::every(self, t, &self.now.inputs)?;
         // After the policies, so today's policy still sees these in flight.
-        let arrivals: BTreeMap<String, Vec<f64>> = (self.lines.iter())
-            .map(|l| (l.clone(), self.delays.take_arrivals(l, t)))
-            .collect();
-        let outputs = self.business_logic(t, module, &actions, &inputs, &arrivals)?;
-        checks::finite(self, t, &outputs)?;
-        let state_after = self.observed_state();
-        self.lagged.push(&outputs, &state_after, &actions);
-        self.history.push(&outputs, &inputs);
+        for (line, due) in &mut self.now.arrivals {
+            self.delays.take_arrivals_into(line, t, due);
+        }
+        self.business_logic(t, module, &actions)?;
+        checks::finite(self, t, &self.now.written.outputs)?;
+        self.observe();
+        let (inputs, outputs) = (&self.now.inputs, &self.now.written.outputs);
+        self.lagged.push(outputs, &self.observed, &actions);
+        self.history.push(outputs, inputs);
         let view = MetricStep {
             t,
             shape: self.batch.shape,
             scenarios: &self.batch.scenarios,
-            outputs: &outputs,
-            state: &state_after,
+            outputs,
+            state: &self.observed,
             actions: &actions,
-            inputs: &inputs,
+            inputs,
             attributes: &self.attributes,
             parameters: &self.batch.parameters,
             causal: &self.coef,
@@ -238,33 +261,29 @@ impl Run<'_> {
         if let Some(sink) = sink.as_mut() {
             sink.step(&view).map_err(DecisionError::Measures)?;
         }
-        Ok(StepRecord {
+        Ok(state_before.map(|state_before| StepRecord {
             t,
             state_before,
-            inputs,
+            inputs: inputs.clone(),
+            outputs: outputs.clone(),
+            state_after: self.observed.clone(),
             actions,
-            outputs,
-            state_after,
-        })
+        }))
     }
 
-    /// The state fields plus each delay line's pending total under the line's name.
-    fn observed_state(&self) -> Frame {
-        let mut f = self.state.clone();
-        for l in &self.lines {
-            f.insert(l, self.delays.pending(l))
-                .expect("pending has one value per row");
+    /// Bring `observed` up to date with the state and the delay lines.
+    fn observe(&mut self) {
+        for name in self.state.names() {
+            let col = self.state.get(name).unwrap_or_default();
+            self.observed.column_mut(name).copy_from_slice(col);
         }
-        f
+        for line in &self.lines {
+            (self.delays).pending_into(line, self.observed.column_mut(line));
+        }
     }
 
     /// Each policy in declared order, seeing the actions set so far.
-    fn policies(
-        &self,
-        t: usize,
-        module: &mut dyn Module,
-        state: &Frame,
-    ) -> Result<Frame, DecisionError> {
+    fn policies(&self, t: usize, module: &mut dyn Module) -> Result<Frame, DecisionError> {
         let mut actions = Frame::new(self.rows);
         for p in &self.plan.spec.policies {
             let batch = PolicyBatch {
@@ -272,7 +291,7 @@ impl Run<'_> {
                 shape: self.batch.shape,
                 entities: self.entities,
                 scenarios: &self.batch.scenarios,
-                state,
+                state: &self.observed,
                 history: &self.history,
                 forecast: self.forecast,
                 attributes: &self.attributes,
@@ -287,55 +306,63 @@ impl Run<'_> {
     }
 
     /// Step `t`'s base inputs (shared by every candidate), adjusted by the causal graph.
-    fn inputs_at(&mut self, t: usize, actions: &Frame) -> Frame {
-        let shape = self.batch.shape;
-        let mut f = Frame::new(self.rows);
-        for name in self.plan.spec.inputs.keys() {
-            let paths = &self.base[name];
-            let col = (0..self.rows)
-                .map(|r| {
-                    let (_, s, e) = shape.parts(r);
-                    paths[s * shape.entities + e][t]
-                })
-                .collect();
-            f.insert(name, col).expect("one value per row");
-        }
+    fn adjust_inputs(&mut self, t: usize, actions: &Frame) {
+        let mut inputs = std::mem::take(&mut self.now.inputs);
+        self.gather(t, &mut inputs);
         let mut carry = std::mem::take(&mut self.carry);
-        let past = |name: &str, k: usize| self.past(name, t, k, actions);
-        self.plan
-            .causal
-            .apply(t, &mut f, &self.coef, &past, &mut carry);
+        let past = |name: &str, k: usize| self.past(name, (t, k), actions);
+        (self.plan.causal).apply(t, &mut inputs, &self.coef, &past, &mut carry);
         self.carry = carry;
-        f
+        self.now.inputs = inputs;
+    }
+
+    /// Step `t`'s base inputs: read once per scenario and entity, across their paths, into
+    /// the first candidate's rows, then copied to every other candidate's.
+    fn gather(&self, t: usize, inputs: &mut Frame) {
+        let shape = self.batch.shape;
+        for name in self.plan.spec.inputs.keys() {
+            let col = inputs.column_mut(name);
+            let block = (shape.scenarios * shape.entities).min(col.len());
+            let (first, others) = col.split_at_mut(block);
+            for (x, path) in first.iter_mut().zip(&self.base[name]) {
+                *x = path[t];
+            }
+            for other in others.chunks_exact_mut(block.max(1)) {
+                other.copy_from_slice(first);
+            }
+        }
     }
 
     /// A driver's value `k` steps before `t`, an action edge's action (`k = 0`: this step's,
     /// set by the policies) or its parameter; 0 before step 0.
-    fn past(&self, name: &str, t: usize, k: usize, actions: &Frame) -> Vec<f64> {
-        if let Some(col) = self.lagged.get(name, k) {
-            return col.to_vec();
-        }
-        if self.lagged.is_action(name) {
-            let col = match k {
+    fn past<'a>(
+        &'a self,
+        name: &str,
+        (t, k): (usize, usize),
+        actions: &'a Frame,
+    ) -> Cow<'a, [f64]> {
+        let col = if let Some(col) = self.lagged.get(name, k) {
+            Some(col)
+        } else if self.lagged.is_action(name) {
+            match k {
                 0 => actions.get(name),
                 _ => self.lagged.action(name, k),
-            };
-            return col.map_or_else(|| vec![0.0; self.rows], <[f64]>::to_vec);
-        }
-        match self.batch.parameters.get(name) {
-            Some(col) if k <= t => col.to_vec(),
-            _ => vec![0.0; self.rows],
-        }
+            }
+        } else {
+            self.batch.parameters.get(name).filter(|_| k <= t)
+        };
+        Cow::Borrowed(col.unwrap_or(&self.zeros))
     }
 
+    /// Runs over `state`, `delays` and this step's outputs in place.
     fn business_logic(
         &mut self,
         t: usize,
         module: &mut dyn Module,
         actions: &Frame,
-        inputs: &Frame,
-        arrivals: &BTreeMap<String, Vec<f64>>,
-    ) -> Result<Frame, DecisionError> {
+    ) -> Result<(), DecisionError> {
+        let inputs = &self.now.inputs;
+        let arrivals = &self.now.arrivals;
         match self.plan.business_logic {
             BusinessLogicImpl::Declared(bl) => {
                 checks::action_fields(bl, actions, &self.plan.spec.policies, t)?;
@@ -346,7 +373,8 @@ impl Run<'_> {
                     parameters: &self.batch.parameters,
                     causal: &self.coef,
                 };
-                let ran = bl.run_steps(t, &mut self.state, &mut self.delays, arrivals, &env);
+                let (own, written) = ((&mut self.state, &mut self.delays), &mut self.now.written);
+                let ran = bl.run_steps(t, own, arrivals, &env, written);
                 ran.map_err(|f| match f {
                     RunFailure::Statement(e) => e.into(),
                     RunFailure::Schedule {

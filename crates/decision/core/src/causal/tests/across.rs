@@ -22,7 +22,7 @@ fn run(g: &CausalGraph, codes: &[f64], spend: Vec<f64>) -> Vec<f64> {
     let carry = g.carryover(rows);
     let mut carry = g.grouped(carry, &families(codes)).unwrap();
     let coef = coef_frame(rows, "uplift", 0.1);
-    let past = move |_: &str, _: usize| spend.clone();
+    let past = move |_: &str, _: usize| Cow::from(spend.clone());
     let mut inputs = input_frame(rows, 100.0);
     g.apply(0, &mut inputs, &coef, &past, &mut carry);
     inputs.get("demand").unwrap().to_vec()

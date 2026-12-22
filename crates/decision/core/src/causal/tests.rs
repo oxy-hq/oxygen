@@ -93,7 +93,7 @@ fn returning_buyers_add_to_tomorrow() {
     )
     .unwrap();
     let coef = coef_frame(1, "returning", 0.625);
-    let past = |_: &str, k: usize| vec![if k == 1 { 8.0 } else { 0.0 }];
+    let past = |_: &str, k: usize| Cow::from(vec![if k == 1 { 8.0 } else { 0.0 }]);
     let mut inputs = input_frame(1, 10.0);
     g.apply(3, &mut inputs, &coef, &past, &mut g.carryover(1));
     assert_eq!(inputs.get("demand").unwrap(), &[15.0]);
@@ -107,7 +107,7 @@ fn ad_uplift_diminishes_and_lags() {
     )
     .unwrap();
     let coef = coef_frame(1, "ad", 0.25);
-    let past = |_: &str, _: usize| vec![100.0];
+    let past = |_: &str, _: usize| Cow::from(vec![100.0]);
     let mut carry = g.carryover(1);
     for t in 0..3 {
         let mut inputs = input_frame(1, 10.0);
@@ -134,7 +134,7 @@ fn adstocks_via_apply(g: &CausalGraph, last: usize, x: &dyn Fn(usize) -> f64) ->
     (0..=last)
         .map(|t| {
             // past(name, k) = the action's value k steps before t
-            let past = |_: &str, k: usize| vec![if k <= t { x(t - k) } else { 0.0 }];
+            let past = |_: &str, k: usize| Cow::from(vec![if k <= t { x(t - k) } else { 0.0 }]);
             let mut inputs = input_frame(1, 1.0);
             g.apply(t, &mut inputs, &coef, &past, &mut carry);
             inputs.get("demand").unwrap()[0] - 1.0
@@ -200,7 +200,7 @@ fn edges_apply_in_declaration_order_on_the_adjusted_input() {
     .unwrap();
     let mut coef = coef_frame(1, "first", 1.0);
     coef.insert("second", vec![1.0]).unwrap();
-    let past = |_: &str, k: usize| vec![if k == 1 { 5.0 } else { 1.0 }];
+    let past = |_: &str, k: usize| Cow::from(vec![if k == 1 { 5.0 } else { 1.0 }]);
     let mut inputs = input_frame(1, 10.0);
     g.apply(1, &mut inputs, &coef, &past, &mut g.carryover(1));
     // (10 + 5) * (1 + 1 * 1) = 30; reversed order would give 10 * 2 + 5 = 25
@@ -249,7 +249,7 @@ fn a_linear_multiply_driver_edge_floors_at_zero_and_counts() {
     let g = graph_from(LOST, &[]).unwrap();
     let coef = coef_frame(3, "lost", -0.5);
     // Rows: driver 10 → 1 − 5 < 0 (floored), 1 → 0.5, 2 → exactly 0 (not floored).
-    let past = |_: &str, _: usize| vec![10.0, 1.0, 2.0];
+    let past = |_: &str, _: usize| Cow::from(vec![10.0, 1.0, 2.0]);
     let mut carry = g.carryover(3);
     for t in 1..3 {
         let mut inputs = input_frame(3, 10.0);
@@ -271,7 +271,7 @@ fn a_diminishing_driver_edge_floors_at_zero() {
     )
     .unwrap();
     let coef = coef_frame(2, "long_wait_lost", -0.3);
-    let past = |_: &str, _: usize| vec![100.0, 10.0];
+    let past = |_: &str, _: usize| Cow::from(vec![100.0, 10.0]);
     let mut carry = g.carryover(2);
     let mut inputs = input_frame(2, 40.0);
     g.apply(1, &mut inputs, &coef, &past, &mut carry);
@@ -295,7 +295,7 @@ fn a_nan_factor_is_not_floored() {
     )
     .unwrap();
     let coef = coef_frame(1, "lost", -0.3);
-    let past = |_: &str, _: usize| vec![-20.0];
+    let past = |_: &str, _: usize| Cow::from(vec![-20.0]);
     let mut carry = g.carryover(1);
     let mut inputs = input_frame(1, 40.0);
     g.apply(1, &mut inputs, &coef, &past, &mut carry);
@@ -312,7 +312,7 @@ const SATURATING: &str = "  ad:\n    action: spend\n    affects: demand\n    sha
 fn saturating_demand(spend: f64, c: f64) -> f64 {
     let g = graph_from(SATURATING, &[]).unwrap();
     let coef = coef_frame(1, "ad", c);
-    let past = move |_: &str, _: usize| vec![spend];
+    let past = move |_: &str, _: usize| Cow::from(vec![spend]);
     let mut inputs = input_frame(1, 10.0);
     g.apply(0, &mut inputs, &coef, &past, &mut g.carryover(1));
     inputs.get("demand").unwrap()[0]
@@ -350,7 +350,7 @@ fn a_negative_saturating_edge_stays_above_the_floor() {
     )
     .unwrap();
     let coef = coef_frame(1, "lost", -0.3);
-    let past = |_: &str, _: usize| vec![1e6];
+    let past = |_: &str, _: usize| Cow::from(vec![1e6]);
     let mut inputs = input_frame(1, 10.0);
     let mut carry = g.carryover(1);
     g.apply(1, &mut inputs, &coef, &past, &mut carry);
@@ -367,7 +367,7 @@ fn a_negative_saturating_edge_stays_above_the_floor() {
 fn a_saturating_edge_below_the_pole_is_nan() {
     let g = graph_from(SATURATING, &[]).unwrap();
     let coef = coef_frame(1, "ad", 0.25);
-    let past = |_: &str, _: usize| vec![-150.0];
+    let past = |_: &str, _: usize| Cow::from(vec![-150.0]);
     let mut inputs = input_frame(1, 10.0);
     g.apply(0, &mut inputs, &coef, &past, &mut g.carryover(1));
     assert!(inputs.get("demand").unwrap()[0].is_nan());

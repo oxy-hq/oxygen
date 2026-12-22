@@ -25,6 +25,8 @@ pub mod seed;
 pub mod step;
 
 #[cfg(test)]
+mod alloc_count;
+#[cfg(test)]
 mod file_tests;
 
 pub use causal::CoefficientRange;

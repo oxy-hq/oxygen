@@ -18,6 +18,7 @@
 
 pub mod fit;
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use crate::DecisionError;
@@ -107,6 +108,16 @@ pub struct Carryover {
     floored: Vec<Vec<u64>>,
     /// Per `across:` edge, each entity's group index (empty for any other edge).
     groups: Vec<Vec<usize>>,
+    grouped: GroupSums,
+}
+
+/// An `across:` edge's signal, kept so a step reuses the last one's buffers.
+#[derive(Debug, Default)]
+struct GroupSums {
+    /// Per group of one block.
+    sums: Vec<f64>,
+    /// Per row, its group's sum.
+    signal: Vec<f64>,
 }
 
 /// The spec's causal edges, compiled in declaration order.
@@ -169,6 +180,7 @@ impl CausalGraph {
                 .map(|e| vec![0; len(e.spec.effective_form() == EdgeForm::Multiply)])
                 .collect(),
             groups: vec![vec![]; self.edges.len()],
+            grouped: GroupSums::default(),
         }
     }
 
@@ -270,17 +282,18 @@ impl CausalGraph {
     /// driver's or action's value `k` steps before `t`, per row (0 before step 0). `carry`
     /// comes from [`CausalGraph::carryover`] and sees steps `0..` in order. A `multiply`
     /// factor below 0 is floored at 0 and counted in `carry` (module docs).
-    pub fn apply(
+    pub fn apply<'p>(
         &self,
         t: usize,
         inputs: &mut Frame,
         coef: &Frame,
-        past: &dyn Fn(&str, usize) -> Vec<f64>,
+        past: &dyn Fn(&str, usize) -> Cow<'p, [f64]>,
         carry: &mut Carryover,
     ) {
         let state = (carry.adstock.iter_mut())
             .zip(&mut carry.floored)
             .zip(&carry.groups);
+        let grouped = &mut carry.grouped;
         for (e, ((adstock, floored), groups)) in self.edges.iter().zip(state) {
             if t < e.spec.lag {
                 continue;
@@ -288,16 +301,19 @@ impl CausalGraph {
             let (Some(c), Some(col)) = (coef.get(&e.name), inputs.get_mut(&e.spec.affects)) else {
                 continue;
             };
-            let mut signal = signal_at(&e.spec, past, adstock);
-            if let Some(a) = &e.spec.across {
-                debug_assert!(
-                    !groups.is_empty(),
-                    "across edge `{}` was not grouped",
-                    e.name
-                );
-                signal = group_sums(&signal, groups, a.of);
-            }
-            adjust(&e.spec, col, c, &signal, floored);
+            let own = signal_at(&e.spec, past, adstock);
+            let signal = match &e.spec.across {
+                Some(a) => {
+                    debug_assert!(
+                        !groups.is_empty(),
+                        "across edge `{}` was not grouped",
+                        e.name
+                    );
+                    grouped.of(&own, groups, a.of)
+                }
+                None => &own,
+            };
+            adjust(&e.spec, col, c, signal, floored);
         }
     }
 }
@@ -326,38 +342,42 @@ fn adjust(spec: &CausalEdgeSpec, col: &mut [f64], c: &[f64], signal: &[f64], flo
     }
 }
 
+impl GroupSums {
+    /// Per block of `groups.len()` rows (one (candidate, scenario) block: every entity), each
+    /// row's group sum, without the row itself for `others`. A block holds every entity of
+    /// its scenario, so a group never spans two blocks.
+    fn of<'s>(&'s mut self, signal: &'s [f64], groups: &[usize], of: AcrossOf) -> &'s [f64] {
+        let n = groups.len();
+        if n == 0 {
+            return signal;
+        }
+        let width = groups.iter().max().map_or(0, |g| g + 1);
+        self.sums.resize(width, 0.0);
+        self.signal.clear();
+        for block in signal.chunks(n) {
+            self.sums.fill(0.0);
+            for (x, g) in block.iter().zip(groups) {
+                self.sums[*g] += x;
+            }
+            let sums = &self.sums;
+            self.signal
+                .extend(block.iter().zip(groups).map(|(x, g)| match of {
+                    AcrossOf::All => sums[*g],
+                    AcrossOf::Others => sums[*g] - x,
+                }));
+        }
+        &self.signal
+    }
+}
+
 /// The edge's source value at `t - lag`, per row: a driver's raw value, or an action's value
 /// (its normalized adstock when `carryover` is set). The adstock is recursive:
 /// `A_t = (1 - r)·x_{t-lag} + r·A_{t-1}`, with `r = 0.05^(1/n)`.
-/// Per block of `groups.len()` rows (one (candidate, scenario) block: every entity), each
-/// row's group sum, without the row itself for `others`. A block holds every entity of its
-/// scenario, so a group never spans two blocks.
-fn group_sums(signal: &[f64], groups: &[usize], of: AcrossOf) -> Vec<f64> {
-    let n = groups.len();
-    if n == 0 {
-        return signal.to_vec();
-    }
-    let width = groups.iter().max().map_or(0, |g| g + 1);
-    let mut out = Vec::with_capacity(signal.len());
-    let mut sums = vec![0.0; width];
-    for block in signal.chunks(n) {
-        sums.iter_mut().for_each(|s| *s = 0.0);
-        for (x, g) in block.iter().zip(groups) {
-            sums[*g] += x;
-        }
-        out.extend(block.iter().zip(groups).map(|(x, g)| match of {
-            AcrossOf::All => sums[*g],
-            AcrossOf::Others => sums[*g] - x,
-        }));
-    }
-    out
-}
-
-fn signal_at(
+fn signal_at<'s, 'p: 's>(
     e: &CausalEdgeSpec,
-    past: &dyn Fn(&str, usize) -> Vec<f64>,
-    adstock: &mut [f64],
-) -> Vec<f64> {
+    past: &dyn Fn(&str, usize) -> Cow<'p, [f64]>,
+    adstock: &'s mut [f64],
+) -> Cow<'s, [f64]> {
     if let Some(d) = &e.driver {
         return past(d, e.lag);
     }
@@ -366,10 +386,10 @@ fn signal_at(
         return past(action, e.lag);
     };
     let r = 0.05f64.powf(1.0 / n as f64);
-    for (a, x) in adstock.iter_mut().zip(past(action, e.lag)) {
+    for (a, x) in adstock.iter_mut().zip(past(action, e.lag).iter()) {
         *a = (1.0 - r) * x + r * *a;
     }
-    adstock.to_vec()
+    Cow::Borrowed(adstock)
 }
 
 #[cfg(test)]

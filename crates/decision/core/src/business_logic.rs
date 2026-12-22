@@ -75,6 +75,22 @@ impl From<RunFailure> for BusinessLogicError {
     }
 }
 
+/// What the statements write each step besides state. One set serves a whole batch, so a
+/// step allocates no column for them.
+pub(crate) struct Written {
+    pub(crate) outputs: Frame,
+    locals: Vec<Vec<f64>>,
+}
+
+impl Written {
+    pub(crate) fn new(rows: usize) -> Self {
+        Self {
+            outputs: Frame::new(rows),
+            locals: Vec::new(),
+        }
+    }
+}
+
 /// Where a slot's column comes from.
 #[derive(Clone, Debug, PartialEq)]
 enum Source {
@@ -195,21 +211,23 @@ impl DeclaredBusinessLogic {
         arrivals: &BTreeMap<String, Vec<f64>>,
         env: &BusinessLogicEnv,
     ) -> Result<Frame, BusinessLogicError> {
-        Ok(self.run_steps(t, state, delays, arrivals, env)?)
+        let mut written = Written::new(state.len());
+        self.run_steps(t, (state, delays), arrivals, env, &mut written)?;
+        Ok(written.outputs)
     }
 
     /// [`DeclaredBusinessLogic::run`], a refused schedule kept apart.
+    /// [`Self::run`], the outputs left in `written` (cleared first).
     pub(crate) fn run_steps(
         &self,
         t: usize,
-        state: &mut Frame,
-        delays: &mut DelayLines,
+        (state, delays): (&mut Frame, &mut DelayLines),
         arrivals: &BTreeMap<String, Vec<f64>>,
         env: &BusinessLogicEnv,
-    ) -> Result<Frame, RunFailure> {
+        written: &mut Written,
+    ) -> Result<(), RunFailure> {
         let len = state.len();
-        let mut outputs = vec![vec![0.0; len]; self.outputs.len()];
-        let mut locals = vec![vec![0.0; len]; self.locals];
+        self.clear(written, len);
         for (text, stmt) in &self.stmts {
             let fail = |row, why| {
                 RunFailure::Statement(BusinessLogicError {
@@ -220,8 +238,8 @@ impl DeclaredBusinessLogic {
             };
             let view = View {
                 state,
-                outputs: &outputs,
-                locals: &locals,
+                written,
+                outputs: &self.outputs,
                 arrivals,
                 env,
                 len,
@@ -233,8 +251,8 @@ impl DeclaredBusinessLogic {
                         Target::State(n) => state
                             .get_mut(n)
                             .ok_or_else(|| fail(0, format!("no column for state `{n}`")))?,
-                        Target::Output(i) => &mut outputs[*i],
-                        Target::Local(i) => &mut locals[*i],
+                        Target::Output(i) => written.outputs.column_mut(&self.outputs[*i]),
+                        Target::Local(i) => &mut written.locals[*i],
                     };
                     apply(out, &v, *op);
                 }
@@ -252,31 +270,26 @@ impl DeclaredBusinessLogic {
                 }
             }
         }
-        self.output_frame(len, outputs)
+        Ok(())
     }
 
-    fn output_frame(&self, len: usize, outputs: Vec<Vec<f64>>) -> Result<Frame, RunFailure> {
-        let mut frame = Frame::new(len);
-        for (name, col) in self.outputs.iter().zip(outputs) {
-            frame.insert(name, col).map_err(|e| {
-                RunFailure::Statement(BusinessLogicError {
-                    statement: String::new(),
-                    row: 0,
-                    why: e.to_string(),
-                })
-            })?;
+    /// Every output and local back to 0, as each step starts.
+    fn clear(&self, written: &mut Written, len: usize) {
+        for name in &self.outputs {
+            written.outputs.column_mut(name).fill(0.0);
         }
-        Ok(frame)
+        (written.locals).resize_with(self.locals, || vec![0.0; len]);
+        written.locals.iter_mut().for_each(|l| l.fill(0.0));
     }
 
     fn eval(&self, expr: &Compiled, view: &View) -> Result<Vec<f64>, String> {
         let mut cols: Vec<&[f64]> = vec![&[]; self.sources.len()];
         for &s in expr.slots() {
-            let (what, col) = view.column(&self.sources[s]);
-            let col = col.ok_or_else(|| format!("no column for {what}"))?;
+            let src = &self.sources[s];
+            let col = (view.column(src)).ok_or_else(|| format!("no column for {src}"))?;
             if col.len() != view.len {
                 return Err(format!(
-                    "{what} has {} rows, expected {}",
+                    "{src} has {} rows, expected {}",
                     col.len(),
                     view.len
                 ));
@@ -290,30 +303,45 @@ impl DeclaredBusinessLogic {
 /// Everything a statement may read, borrowed for one evaluation.
 struct View<'v> {
     state: &'v Frame,
-    outputs: &'v [Vec<f64>],
-    locals: &'v [Vec<f64>],
+    written: &'v Written,
+    /// The output names, by index.
+    outputs: &'v [String],
     arrivals: &'v BTreeMap<String, Vec<f64>>,
     env: &'v BusinessLogicEnv<'v>,
     len: usize,
 }
 
 impl<'v> View<'v> {
-    /// A description of the source (for errors) and its column, if present.
-    fn column(&self, src: &Source) -> (String, Option<&'v [f64]>) {
+    /// The source's column, if present.
+    fn column(&self, src: &Source) -> Option<&'v [f64]> {
         let e = self.env;
         match src {
-            Source::State(n) => (format!("state `{n}`"), self.state.get(n)),
-            Source::Input(n) => (format!("input `{n}`"), e.inputs.get(n)),
-            Source::Attribute(n) => (format!("attribute `{n}`"), e.attributes.get(n)),
-            Source::Parameter(n) => (format!("parameter `{n}`"), e.parameters.get(n)),
-            Source::Causal(n) => (format!("causal coefficient `{n}`"), e.causal.get(n)),
-            Source::Action(n) => (format!("action `{n}`"), e.actions.get(n)),
-            Source::Output(i) => ("an output".into(), Some(self.outputs[*i].as_slice())),
-            Source::Local(i) => ("a local".into(), Some(self.locals[*i].as_slice())),
-            Source::Arrive(l) => (
-                format!("arrivals of delay line `{l}`"),
-                self.arrivals.get(l).map(Vec::as_slice),
-            ),
+            Source::State(n) => self.state.get(n),
+            Source::Input(n) => e.inputs.get(n),
+            Source::Attribute(n) => e.attributes.get(n),
+            Source::Parameter(n) => e.parameters.get(n),
+            Source::Causal(n) => e.causal.get(n),
+            Source::Action(n) => e.actions.get(n),
+            Source::Output(i) => self.written.outputs.get(&self.outputs[*i]),
+            Source::Local(i) => Some(&self.written.locals[*i]),
+            Source::Arrive(l) => self.arrivals.get(l).map(Vec::as_slice),
+        }
+    }
+}
+
+/// How an error names the source.
+impl std::fmt::Display for Source {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Source::State(n) => write!(f, "state `{n}`"),
+            Source::Input(n) => write!(f, "input `{n}`"),
+            Source::Attribute(n) => write!(f, "attribute `{n}`"),
+            Source::Parameter(n) => write!(f, "parameter `{n}`"),
+            Source::Causal(n) => write!(f, "causal coefficient `{n}`"),
+            Source::Action(n) => write!(f, "action `{n}`"),
+            Source::Output(_) => write!(f, "an output"),
+            Source::Local(_) => write!(f, "a local"),
+            Source::Arrive(l) => write!(f, "arrivals of delay line `{l}`"),
         }
     }
 }

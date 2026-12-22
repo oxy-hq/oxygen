@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use super::Run;
 use crate::DecisionError;
 use crate::business_logic::{DeclaredBusinessLogic, schedule};
-use crate::frame::Frame;
+use crate::frame::{Frame, FrameError};
 use crate::module::{BusinessLogicOut, ModuleError};
 use crate::spec::{PolicyRef, StateType};
 
@@ -81,10 +81,8 @@ pub(super) fn merge_actions(
         let col = out.get(name).unwrap_or_default();
         has_rows(export, t, name, col, rows)?;
         values(run, t, name, (col, 1), false)?;
-        actions
-            .insert(name, col.to_vec())
-            .map_err(|e| refuse(export, t, e.to_string()))?;
     }
+    actions.absorb(out);
     Ok(())
 }
 
@@ -125,52 +123,42 @@ pub(super) fn edge_actions(run: &Run, actions: &Frame, t: usize) -> Result<(), M
     ))
 }
 
-/// Take coded business logic's state, outputs and schedules; returns the outputs.
+/// Take coded business logic's state, outputs and schedules as this step's.
 pub(super) fn apply_coded(
     run: &mut Run,
     export: &str,
     t: usize,
-    out: BusinessLogicOut,
-) -> Result<Frame, DecisionError> {
+    mut out: BusinessLogicOut,
+) -> Result<(), DecisionError> {
     let rows = run.rows;
     let spec = run.plan.spec;
-    let mut state = Frame::new(rows);
+    let refused = |e: FrameError| refuse(export, t, e.to_string());
     for (name, ty) in &spec.state {
         if *ty == StateType::Delay {
             continue;
         }
-        state
-            .insert(
-                name,
-                required(&out.state, "state", name, (export, t), rows)?.to_vec(),
-            )
-            .map_err(|e| refuse(export, t, e.to_string()))?;
+        let col = required(&mut out.state, "state", name, (export, t), rows)?;
+        run.state.insert(name, col).map_err(refused)?;
     }
-    let mut outputs = Frame::new(rows);
     for name in &spec.outputs {
-        outputs
-            .insert(
-                name,
-                required(&out.outputs, "output", name, (export, t), rows)?.to_vec(),
-            )
-            .map_err(|e| refuse(export, t, e.to_string()))?;
+        let col = required(&mut out.outputs, "output", name, (export, t), rows)?;
+        (run.now.written.outputs.insert(name, col)).map_err(refused)?;
     }
-    schedules(run, export, t, &out.schedule)?;
-    run.state = state;
-    Ok(outputs)
+    schedules(run, export, t, &out.schedule)
 }
 
-fn required<'f>(
-    f: &'f Frame,
+/// Column `name` of what the module returned, moved out of it.
+fn required(
+    f: &mut Frame,
     kind: &str,
     name: &str,
     (export, t): (&str, usize),
     rows: usize,
-) -> Result<&'f [f64], ModuleError> {
+) -> Result<Vec<f64>, ModuleError> {
     let col = f
-        .get(name)
+        .take(name)
         .ok_or_else(|| refuse(export, t, format!("returned no {kind} column `{name}`")))?;
-    has_rows(export, t, name, col, rows)?;
+    has_rows(export, t, name, &col, rows)?;
     Ok(col)
 }
 

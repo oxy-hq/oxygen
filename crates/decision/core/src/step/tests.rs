@@ -5,6 +5,8 @@ use crate::business_logic::BusinessLogicScope;
 use crate::module::{BusinessLogicBatch, BusinessLogicOut, ModuleError, PolicyBatch};
 use crate::spec;
 
+mod cost;
+
 /// One `int` state field, one input, one output with a 7-step history, one policy `p`.
 fn spec_with(lines: &[&str], steps: usize) -> DecisionSpec {
     spec_ext(lines, steps, "parameters: {}")

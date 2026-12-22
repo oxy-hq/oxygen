@@ -242,9 +242,13 @@ impl CompiledMetrics {
         }
         let rows = step.shape.rows();
         buf.used |= rows > 0;
-        let zeros = vec![0.0; rows];
+        let column = |(scope, n): &(Scope, String)| step.frame(*scope).get(n);
+        let zeros = match self.sources.iter().all(|s| column(s).is_some()) {
+            true => Vec::new(),
+            false => vec![0.0; rows],
+        };
         let cols: Vec<&[f64]> = (self.sources.iter())
-            .map(|(scope, n)| step.frame(*scope).get(n).unwrap_or(&zeros))
+            .map(|s| column(s).unwrap_or(&zeros))
             .collect();
         let entities = step.shape.entities;
         for (m, (name, kind, expr)) in self.metrics.iter().enumerate() {

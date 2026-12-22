@@ -97,89 +97,103 @@ impl History {
     }
 }
 
-/// Each driver edge's source (`outputs.x` or `state.x`, after the business logic) for the
-/// last `depth` steps, most recent first; likewise each action an action edge reads that is
-/// not a parameter, for its longest lag (a `carryover` edge keeps its own adstock, so it needs no more).
-pub(super) struct Lagged {
-    drivers: Vec<String>,
+/// Some named columns for the last `depth` steps, most recent first. Once `depth` steps are
+/// kept, each new one is written over the oldest's buffers.
+struct Window {
+    names: Vec<String>,
     depth: usize,
-    steps: VecDeque<BTreeMap<String, Vec<f64>>>,
-    actions: Vec<String>,
-    action_depth: usize,
-    past_actions: VecDeque<BTreeMap<String, Vec<f64>>>,
+    steps: VecDeque<Frame>,
+}
+
+impl Window {
+    fn new(mut names: Vec<String>, depth: usize) -> Self {
+        names.sort();
+        names.dedup();
+        Self {
+            names,
+            depth,
+            steps: VecDeque::with_capacity(depth),
+        }
+    }
+
+    fn push<'f>(&mut self, rows: usize, column: impl Fn(&str) -> Option<&'f [f64]>) {
+        if self.depth == 0 {
+            return;
+        }
+        let oldest = match self.steps.len() < self.depth {
+            true => None,
+            false => self.steps.pop_back(),
+        };
+        let mut now = oldest.unwrap_or_else(|| Frame::new(rows));
+        for name in &self.names {
+            match column(name) {
+                Some(col) => now.column_mut(name).copy_from_slice(col),
+                None => drop(now.take(name)),
+            }
+        }
+        self.steps.push_front(now);
+    }
+
+    /// `name`'s value `k ≥ 1` steps ago; `None` for any other name or before step 0.
+    fn get(&self, name: &str, k: usize) -> Option<&[f64]> {
+        self.steps.get(k.checked_sub(1)?)?.get(name)
+    }
+}
+
+/// Each driver edge's source (`outputs.x` or `state.x`, after the business logic) for the
+/// longest driver lag; likewise each action an action edge reads that is not a parameter, for
+/// its longest lag (a `carryover` edge keeps its own adstock, so it needs no more).
+pub(super) struct Lagged {
+    drivers: Window,
+    actions: Window,
 }
 
 impl Lagged {
     pub(super) fn new(causal: &CausalGraph, parameters: &BTreeMap<String, ParameterSpec>) -> Self {
         let edges = causal.edges().iter().map(|e| e.spec());
-        let drivers: Vec<_> = edges.clone().filter_map(|e| e.driver.clone()).collect();
-        let depth = edges
+        let on_driver = edges
             .clone()
-            .filter(|e| e.driver.is_some())
-            .map(|e| e.lag)
-            .max();
-        let on_actions: Vec<_> = edges
-            .filter(|e| {
-                e.action
-                    .as_ref()
-                    .is_some_and(|a| !parameters.contains_key(a))
-            })
-            .collect();
-        let mut actions: Vec<String> = on_actions.iter().filter_map(|e| e.action.clone()).collect();
-        actions.sort();
-        actions.dedup();
-        let action_depth = (on_actions.iter()).map(|e| e.lag).max();
+            .filter_map(|e| Some((e.driver.clone()?, e.lag)));
+        let on_action = edges
+            .filter_map(|e| Some((e.action.clone()?, e.lag)))
+            .filter(|(a, _)| !parameters.contains_key(a));
+        let window = |read: Vec<(String, usize)>| {
+            let depth = read.iter().map(|(_, lag)| *lag).max();
+            let names = read.into_iter().map(|(name, _)| name).collect();
+            Window::new(names, depth.unwrap_or(0))
+        };
         Self {
-            drivers,
-            depth: depth.unwrap_or(0),
-            steps: VecDeque::new(),
-            actions,
-            action_depth: action_depth.unwrap_or(0),
-            past_actions: VecDeque::new(),
+            drivers: window(on_driver.collect()),
+            actions: window(on_action.collect()),
         }
     }
 
     /// The actions an action edge reads that are not parameters.
     pub(super) fn action_sources(&self) -> &[String] {
-        &self.actions
+        &self.actions.names
     }
 
     pub(super) fn is_action(&self, name: &str) -> bool {
-        self.actions.iter().any(|a| a == name)
+        self.actions.names.iter().any(|a| a == name)
     }
 
     /// Action `name`'s value `k ≥ 1` steps ago; `None` before step 0.
     pub(super) fn action(&self, name: &str, k: usize) -> Option<&[f64]> {
-        let at = self.past_actions.get(k.checked_sub(1)?)?;
-        at.get(name).map(Vec::as_slice)
+        self.actions.get(name, k)
     }
 
     pub(super) fn push(&mut self, outputs: &Frame, state_after: &Frame, actions: &Frame) {
-        if self.action_depth > 0 {
-            let now = (self.actions.iter())
-                .filter_map(|a| Some((a.clone(), actions.get(a)?.to_vec())))
-                .collect();
-            self.past_actions.push_front(now);
-            self.past_actions.truncate(self.action_depth);
-        }
-        if self.depth == 0 {
-            return;
-        }
-        let now = self.drivers.iter().filter_map(|d| {
-            let col = match d.split_once('.')? {
-                ("outputs", o) => outputs.get(o)?,
-                ("state", s) => state_after.get(s)?,
-                _ => return None,
-            };
-            Some((d.clone(), col.to_vec()))
+        let rows = actions.len();
+        self.actions.push(rows, |a| actions.get(a));
+        self.drivers.push(rows, |d| match d.split_once('.')? {
+            ("outputs", o) => outputs.get(o),
+            ("state", s) => state_after.get(s),
+            _ => None,
         });
-        self.steps.push_front(now.collect());
-        self.steps.truncate(self.depth);
     }
 
-    /// `name`'s value `k ≥ 1` steps ago; `None` for any other name or before step 0.
+    /// Driver `name`'s value `k ≥ 1` steps ago; `None` for any other name or before step 0.
     pub(super) fn get(&self, name: &str, k: usize) -> Option<&[f64]> {
-        let at = self.steps.get(k.checked_sub(1)?)?;
-        at.get(name).map(Vec::as_slice)
+        self.drivers.get(name, k)
     }
 }

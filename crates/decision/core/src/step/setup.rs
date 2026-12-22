@@ -4,8 +4,9 @@
 use std::collections::BTreeMap;
 
 use super::history::{self, Lagged};
-use super::{BatchInput, Run, StepPlan};
+use super::{BatchInput, Run, StepColumns, StepPlan};
 use crate::DecisionError;
+use crate::business_logic::Written;
 use crate::delay::DelayLines;
 use crate::frame::{BatchShape, Frame};
 use crate::inputs::InputError;
@@ -23,7 +24,7 @@ impl<'p> Run<'p> {
             base_inputs: base,
             coefficients,
             batch,
-            ..
+            keep_detail,
         } = *input;
         let shape = batch.shape;
         let rows = shape.rows();
@@ -44,13 +45,22 @@ impl<'p> Run<'p> {
             .filter(|(_, ty)| **ty == StateType::Delay)
             .map(|(n, _)| n.clone())
             .collect();
-        let run = Self {
+        let arrivals = lines.iter().map(|l| (l.clone(), vec![0.0; rows]));
+        let mut run = Self {
             plan,
             batch,
             entities,
             base,
             forecast: initial.forecast.as_ref(),
             rows,
+            keep_detail,
+            observed: Frame::new(rows),
+            now: StepColumns {
+                inputs: Frame::new(rows),
+                arrivals: arrivals.collect(),
+                written: Written::new(rows),
+            },
+            zeros: vec![0.0; rows],
             state: broadcast(&initial.state, shape),
             delays: DelayLines::new(&lines, rows),
             lines,
@@ -63,6 +73,7 @@ impl<'p> Run<'p> {
                 .map_err(refuse)?,
         };
         super::checks::start(&run)?;
+        run.observe();
         Ok(run)
     }
 }
