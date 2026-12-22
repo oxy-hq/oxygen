@@ -1615,7 +1615,7 @@ break. Audited.
 
 ## Apps
 
-Read-only except `domains add | verify | remove` and `pause | resume`: every other
+Read-only except `domains add | verify | remove`, `pause | resume` and `discard-held`: every other
 request these make is a GET, against `/api/customer-apps/**` (the app-admin role). `<app>` is
 `<org-slug>/<app-slug>` or an app UUID.
 
@@ -1631,8 +1631,9 @@ oxyc apps domains add <app> <domain> [--json]
 oxyc apps domains verify <app> <domain> [--json]
 oxyc apps domains remove <app> <domain> [--json]
 oxyc apps pause <app> [--reason <text>] [--function <name> [--schedule-only]] [--for <duration>] [--json]
-oxyc apps resume <app> [--function <name>] [--json]
+oxyc apps resume <app> [--function <name> | --discard-queued] [--json]
 oxyc apps pauses <app> [--json]
+oxyc apps discard-held <org> [--json]
 oxyc apps failures [--org <slug>] [--app <app>] [--since <duration>] [--json]
 ```
 
@@ -1669,7 +1670,17 @@ oxyc apps failures [--org <slug>] [--app <app>] [--since <duration>] [--json]
   audit log). `--schedule-only` (needs `--function`) holds only the function's cron
   fires; a person or a webhook can still run it. `--for 30m|2h|1d` sets an `until`
   after which the pause lapses by itself. `resume` is the same route with
-  `paused: false`.
+  `paused: false`. While paused, the app's (or the function's) queued runs wait;
+  `resume` starts them. `resume --discard-queued` (the whole app only) drops the
+  runs the app pause held instead: each ends `cancelled`, is not retried, and the
+  line says how many. A run already running, or one another pause still holds,
+  is left alone.
+- **`discard-held`** — platform staff: drop the queued runs the org kill switch
+  `pause_app_functions` holds for `<org>` (a slug, or an org id), while it holds
+  them (`POST /api/admin/internal-jobs/org-pauses/{org_id}/discard`). The org
+  stays paused; turn the flag off for it afterwards (`oxyc flags rules
+  pause_app_functions --remove-org <org>`). An org the switch does not hold is a
+  404 (exit 5).
 - **`pauses`** — the app-level pause (with its note) and one line per paused
   function: scope, reason, who, since, until.
 - **`failures`** — function failures across the fleet in one table, worst first:

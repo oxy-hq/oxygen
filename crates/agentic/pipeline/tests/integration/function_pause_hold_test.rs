@@ -22,7 +22,7 @@ use crate::function_retries_test::{Flaky, latency_pass_with_state, settle};
 
 /// Queue one run of `app`'s `function` as Run now does, in `environment`
 /// (`None` is production).
-async fn queue_run(
+pub(crate) async fn queue_run(
     db: &DatabaseConnection,
     ws: Uuid,
     app: Uuid,
@@ -50,7 +50,7 @@ async fn queue_run(
 }
 
 /// A production schedule of `app`'s `function`.
-async fn schedule_of(
+pub(crate) async fn schedule_of(
     db: &DatabaseConnection,
     ws: Uuid,
     app: Uuid,
@@ -76,13 +76,13 @@ async fn schedule_of(
 }
 
 /// Fire `s` as the tick does (`scheduled`) or as its Run now does (`manual`).
-async fn fire_as(db: &DatabaseConnection, s: &schedule::Model, trigger: &str) -> Fire {
+pub(crate) async fn fire_as(db: &DatabaseConnection, s: &schedule::Model, trigger: &str) -> Fire {
     fire(db, &DurableTaskQueue, s, trigger)
         .await
         .expect("fire the schedule")
 }
 
-fn queued(fired: Fire) -> String {
+pub(crate) fn queued(fired: Fire) -> String {
     match fired {
         Fire::Queued(run) => run,
         Fire::Waiting(run) => panic!("expected a new run, joined {run}"),
@@ -102,7 +102,7 @@ fn pause(function: &str, cron_only: bool, until_secs: Option<i64>) -> FunctionPa
     }
 }
 
-async fn pending(db: &DatabaseConnection, ws: Uuid) -> Vec<String> {
+pub(crate) async fn pending(db: &DatabaseConnection, ws: Uuid) -> Vec<String> {
     let mut ids: Vec<String> = queue_crud::find_pending_global_runs(db, Some(ws))
         .await
         .unwrap()
@@ -113,13 +113,13 @@ async fn pending(db: &DatabaseConnection, ws: Uuid) -> Vec<String> {
     ids
 }
 
-fn sorted(mut ids: Vec<String>) -> Vec<String> {
+pub(crate) fn sorted(mut ids: Vec<String>) -> Vec<String> {
     ids.sort();
     ids
 }
 
 /// The queue rows `sync` left for `app`: `(scope, target)`.
-async fn mirrored(db: &DatabaseConnection, app: Uuid) -> Vec<(String, String)> {
+pub(crate) async fn mirrored(db: &DatabaseConnection, app: Uuid) -> Vec<(String, String)> {
     #[derive(sea_orm::FromQueryResult)]
     struct Row {
         scope: String,
@@ -141,7 +141,7 @@ async fn mirrored(db: &DatabaseConnection, app: Uuid) -> Vec<(String, String)> {
 }
 
 /// Held: still queued, never claimed, no attempt spent, never started.
-async fn assert_held(db: &DatabaseConnection, function: &Flaky, run: &str) {
+pub(crate) async fn assert_held(db: &DatabaseConnection, function: &Flaky, run: &str) {
     assert_eq!(function.starts(run), 0, "held: {run}");
     let row = queue_crud::get_queue_entry(db, run)
         .await
@@ -358,7 +358,7 @@ async fn a_sync_rewrites_one_apps_pauses_whole() {
     sync(&db, &b.to_string(), &[]).await.unwrap();
 }
 
-async fn runs_of_schedule(db: &DatabaseConnection, schedule_id: &str) -> i64 {
+pub(crate) async fn runs_of_schedule(db: &DatabaseConnection, schedule_id: &str) -> i64 {
     #[derive(sea_orm::FromQueryResult)]
     struct Row {
         n: i64,

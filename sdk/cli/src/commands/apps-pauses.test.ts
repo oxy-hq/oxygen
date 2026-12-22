@@ -13,6 +13,7 @@ import type { Context } from "../context/resolve.js";
 import { CliError, ExitCode } from "../util/errors.js";
 import {
   parseSpan,
+  runAppsDiscardHeld,
   runAppsFailures,
   runAppsPause,
   runAppsPauses,
@@ -255,6 +256,63 @@ describe("apps resume", () => {
   it("maps a 404 to NOT_FOUND", async () => {
     stubFetch(putRoutes(ACCESS, 404), calls);
     expect((await failure(runAppsResume(fakeContext(), APP, {}))).code).toBe(ExitCode.NOT_FOUND);
+  });
+
+  it("--discard-queued asks for the held runs to be dropped and says how many were", async () => {
+    stubFetch(
+      routes({ [`PUT ${ACCESS}`]: () => ({ status: 200, body: { ...STATE, discarded: 3 } }) }),
+      calls,
+      sent
+    );
+    const io = capture();
+    await runAppsResume(fakeContext(), APP, { discardQueued: true });
+    expect(sent).toEqual([{ paused: false, discardQueued: true }]);
+    expect(io.stdout()).toContain("discarded 3 queued runs");
+  });
+
+  it("refuses --discard-queued with --function before any request", async () => {
+    stubFetch(putRoutes(ACCESS), calls);
+    const err = await failure(
+      runAppsResume(fakeContext(), APP, { function: "post-je", discardQueued: true })
+    );
+    expect(err.code).toBe(ExitCode.USAGE);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("apps discard-held", () => {
+  const DISCARD = "/api/admin/internal-jobs/org-pauses/org/discard";
+
+  it("finds the org by its slug and drops what the switch holds", async () => {
+    stubFetch(
+      routes({ [`POST ${DISCARD}`]: () => ({ status: 200, body: { apps: 2, discarded: 5 } }) }),
+      calls
+    );
+    const io = capture();
+    await runAppsDiscardHeld(fakeContext(), "acme", {});
+    expect(calls).toContain(`POST ${DISCARD}`);
+    expect(io.stdout()).toContain("Discarded 5 queued runs");
+    expect(io.stdout()).toContain("still paused");
+  });
+
+  it("takes an org id as it is", async () => {
+    const id = "bbbbbbbb-2222-4222-8222-222222222222";
+    const path = `/api/admin/internal-jobs/org-pauses/${id}/discard`;
+    stubFetch(
+      { [`POST ${path}`]: () => ({ status: 200, body: { apps: 1, discarded: 0 } }) },
+      calls
+    );
+    const io = capture();
+    await runAppsDiscardHeld(fakeContext(), id, { json: true });
+    expect(calls).toEqual([`POST ${path}`]);
+    expect(JSON.parse(io.stdout())).toEqual({ apps: 1, discarded: 0 });
+  });
+
+  it("maps an org the switch does not hold (404) to NOT_FOUND", async () => {
+    stubFetch(routes({}), calls);
+    expect((await failure(runAppsDiscardHeld(fakeContext(), "acme", {}))).code).toBe(
+      ExitCode.NOT_FOUND
+    );
   });
 });
 

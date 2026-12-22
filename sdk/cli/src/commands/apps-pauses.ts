@@ -6,6 +6,13 @@
  *   PUT /api/customer-apps/{id}/functions-access/{function}      {paused, scope?, reason?, until?}
  *   GET /api/customer-apps/{id}/functions-access                 → {paused, pause, functions}
  *   GET /api/customer-apps/function-failures/summary?since=&until=&org_id=&app_id=
+ *   POST /api/admin/internal-jobs/org-pauses/{org_id}/discard     → {apps, discarded}
+ *
+ * A pause of the app (or of a function) holds its queued runs: they wait and
+ * start on `resume`. `resume --discard-queued` drops what the app pause held
+ * instead. The org's switch is the `pause_app_functions` flag (`oxyc flags
+ * rules`); `discard-held <org>` drops what it holds, before the flag is turned
+ * off for the org.
  *
  * `<app>` resolves as every `apps` verb does (`openApp`). A pause is NOT a
  * delete: it holds new starts (503 `FunctionsPaused`, nothing runs) and
@@ -47,6 +54,8 @@ export interface FunctionsAccess {
   paused: boolean;
   pause: PauseEntry | null;
   functions: Record<string, PauseEntry>;
+  /** After a resume with `discardQueued`: the queued runs dropped. */
+  discarded?: number;
 }
 
 /** One row of the grouped fleet failures. */
@@ -117,7 +126,12 @@ async function put(conn: Conn, path: string, body: unknown): Promise<FunctionsAc
   if (!parsed || typeof parsed.paused !== "boolean") {
     throw new CliError(`PUT ${path} did not return the pause state`, { code: ExitCode.FAILURE });
   }
-  return { paused: parsed.paused, pause: parsed.pause ?? null, functions: parsed.functions ?? {} };
+  return {
+    paused: parsed.paused,
+    pause: parsed.pause ?? null,
+    functions: parsed.functions ?? {},
+    ...(typeof parsed.discarded === "number" ? { discarded: parsed.discarded } : {})
+  };
 }
 
 function checkFunctionName(name: string): void {
@@ -225,15 +239,79 @@ export async function runAppsPause(ctx: Context, app: string, flags: PauseFlags)
 export async function runAppsResume(
   ctx: Context,
   app: string,
-  flags: { function?: string; json?: boolean }
+  flags: { function?: string; discardQueued?: boolean; json?: boolean }
 ): Promise<void> {
   requireAppRef(app);
   if (flags.function !== undefined) checkFunctionName(flags.function);
+  if (flags.discardQueued && flags.function !== undefined) {
+    throw usageError(
+      "--discard-queued resumes the whole app",
+      "a function pause's held runs start when it is resumed; drop --function"
+    );
+  }
   const { conn, row } = await openApp(ctx, app);
-  const state = await put(conn, accessPath(row, flags.function), { paused: false });
+  const body = flags.discardQueued ? { paused: false, discardQueued: true } : { paused: false };
+  const state = await put(conn, accessPath(row, flags.function), body);
   if (flags.json) return printJson(state);
   const what = flags.function ?? "all functions";
-  process.stdout.write(`Resumed ${what} of ${appLabel(row)}.\n`);
+  const dropped =
+    state.discarded === undefined
+      ? ""
+      : `; discarded ${state.discarded} queued run${state.discarded === 1 ? "" : "s"}`;
+  process.stdout.write(`Resumed ${what} of ${appLabel(row)}${dropped}.\n`);
+}
+
+/** `POST …/org-pauses/{org_id}/discard`. */
+export interface OrgDiscard {
+  apps: number;
+  discarded: number;
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** An org's id: given as one, or found from its slug among the apps the caller sees. */
+async function orgIdOf(conn: Conn, org: string): Promise<string> {
+  if (UUID_RE.test(org)) return org;
+  const { rows } = await listAllApps<AppRow>(conn, CUSTOMER_APPS);
+  const match = rows.find((r) => r.org_slug === org);
+  if (!match) {
+    throw new CliError(`no org "${org}" with apps visible to you`, { code: ExitCode.NOT_FOUND });
+  }
+  return match.org_id;
+}
+
+/**
+ * Drop the queued runs the org's functions kill switch (`pause_app_functions`)
+ * holds, while it holds them. Platform staff only. The flag stays as it is: turn
+ * it off for the org afterwards (`oxyc flags rules pause_app_functions
+ * --remove-org <org>`), and only what queues from then on starts.
+ */
+export async function runAppsDiscardHeld(
+  ctx: Context,
+  org: string,
+  flags: { json?: boolean }
+): Promise<void> {
+  if (!org.trim()) throw usageError("name the org", "oxyc apps discard-held acme");
+  const conn = connect(ctx);
+  const orgId = await orgIdOf(conn, org.trim());
+  const path = `/api/admin/internal-jobs/org-pauses/${encodeURIComponent(orgId)}/discard`;
+  const response: ApiResponse = await request({
+    target: conn.target,
+    path,
+    method: "POST",
+    bearer: conn.bearer,
+    headers: conn.headers
+  });
+  if (response.status < 200 || response.status >= 300) throw errorForResponse(response);
+  const done = parseJson(response.body) as Partial<OrgDiscard> | undefined;
+  if (!done || typeof done.discarded !== "number") {
+    throw new CliError(`POST ${path} did not say what it discarded`, { code: ExitCode.FAILURE });
+  }
+  if (flags.json) return printJson(done);
+  const runs = `${done.discarded} queued run${done.discarded === 1 ? "" : "s"}`;
+  process.stdout.write(
+    `Discarded ${runs} that pause_app_functions held for ${org} (${done.apps ?? 0} app${done.apps === 1 ? "" : "s"}). The org is still paused.\n`
+  );
 }
 
 export async function runAppsPauses(ctx: Context, app: string, json: boolean): Promise<void> {

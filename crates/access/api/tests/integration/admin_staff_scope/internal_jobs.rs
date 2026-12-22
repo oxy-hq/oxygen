@@ -9,9 +9,9 @@ use axum::extract::{OriginalUri, Path, Query};
 use axum::http::StatusCode;
 use oxy_api_admin::internal_jobs::{
     DeadLetterQuery, LaneLimitBody, LatencyQuery, LimitQuery, PauseBody, TasksQuery, cancel_task,
-    create_pause, delete_dead, delete_pause, get_task, latency, list_dead_letter, list_lanes,
-    list_pauses, list_tasks, list_workers, put_lane_limit, queue_stats, recent_failures,
-    reenqueue_dead, run_reaper, run_retention,
+    create_pause, delete_dead, delete_pause, discard_org_held, get_task, latency, list_dead_letter,
+    list_lanes, list_pauses, list_tasks, list_workers, put_lane_limit, queue_stats,
+    recent_failures, reenqueue_dead, run_reaper, run_retention,
 };
 use oxy_authz::AuthenticatedUser;
 use oxy_surface_core::audit::RequestActor;
@@ -1397,4 +1397,228 @@ async fn every_write_on_the_console_leaves_an_audit_row() {
     reply(run_retention(scope_of(&w.db, &w.unbounded).await, staff(&w.unbounded)).await).await;
     assert_eq!(audit_count(&w.db, "queue.reaper.run").await, 1);
     assert_eq!(audit_count(&w.db, "queue.retention.run").await, 1);
+}
+
+/// An app of `org`, as the console registers one.
+async fn app_in(db: &DatabaseConnection, org: Uuid, workspace: Uuid, name: &str) -> Uuid {
+    use sea_orm::{ActiveModelTrait, IntoActiveModel};
+    let id = Uuid::new_v4();
+    let now = chrono::Utc::now().fixed_offset();
+    entity::apps::Model {
+        id,
+        slug: format!("app-{id}"),
+        name: name.into(),
+        org_id: org,
+        project_id: workspace,
+        branch: "main".into(),
+        source_repo: "acme/dash".into(),
+        status: "active".into(),
+        source_type: "s3".into(),
+        source_config: serde_json::json!({}),
+        last_synced_at: None,
+        manifest_override: None,
+        bootstrap_pr_url: None,
+        published_at: None,
+        repo_path: None,
+        last_promoted_by: None,
+        last_promoted_at: None,
+        visibility: "org".into(),
+        require_second_person_to_promote: false,
+        promotion_checks: None,
+        llm_paused: false,
+        functions_paused: false,
+        function_pauses: serde_json::json!({}),
+        created_at: now,
+        updated_at: now,
+    }
+    .into_active_model()
+    .reset_all()
+    .insert(db)
+    .await
+    .expect("seed an app");
+    id
+}
+
+/// A Run now of `app`'s `function`, queued as the console queues one.
+async fn app_run(db: &DatabaseConnection, workspace: Uuid, app: Uuid, function: &str) -> String {
+    use agentic_runtime::app_function_queue::{AppFunctionJob, enqueue_app_function_job_in};
+    let app = app.to_string();
+    enqueue_app_function_job_in(
+        db,
+        &oxy_airconductor::task_queue::DurableTaskQueue,
+        AppFunctionJob {
+            app_id: &app,
+            function_name: function,
+            workspace_id: workspace,
+            policy: None,
+            trigger: "manual",
+            input: None,
+            traceparent: None,
+            concurrency: None,
+        },
+        None,
+    )
+    .await
+    .expect("queue the run")
+}
+
+async fn run_status(db: &DatabaseConnection, run: &str) -> (Option<String>, String) {
+    #[derive(FromQueryResult)]
+    struct Row {
+        task_status: Option<String>,
+        queue_status: String,
+    }
+    let row = Row::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "SELECT r.task_status, q.queue_status FROM agentic_runs r \
+         JOIN agentic_task_queue q ON q.task_id = r.id WHERE r.id = $1",
+        [run.into()],
+    ))
+    .one(db)
+    .await
+    .unwrap()
+    .expect("the run");
+    (row.task_status, row.queue_status)
+}
+
+/// An app pause and the org switch's hold, as their mirrors write them, list
+/// apart under `app_pauses` with the app's and the org's names and the runs
+/// each holds. Staff drop the runs an org's switch holds: each ends
+/// `cancelled`, another org's run is untouched, it is audited once, and an org
+/// the switch does not hold is a 404, as is a bounded grant.
+#[tokio::test]
+async fn app_and_org_pauses_list_apart_and_staff_drop_what_an_org_switch_holds() {
+    use agentic_runtime::function_hold::{APP_KEY, FunctionPause, org_hold, sync};
+    let w = world().await;
+    let a = app_in(&w.db, w.org_a, w.ws_a, "Bookkeeping").await;
+    let b = app_in(&w.db, w.org_b, w.ws_b, "Menu sync").await;
+    org_hold(
+        &w.db,
+        &a.to_string(),
+        "org paused",
+        "flag:pause_app_functions",
+    )
+    .await
+    .unwrap();
+    sync(
+        &w.db,
+        &b.to_string(),
+        &[FunctionPause {
+            function: APP_KEY.into(),
+            cron_only: false,
+            reason: "posting duplicates".into(),
+            paused_by: "ana@oxy.tech".into(),
+            paused_at: chrono::Utc::now(),
+            until: None,
+        }],
+    )
+    .await
+    .unwrap();
+    let held = app_run(&w.db, w.ws_a, a, "refresh").await;
+    let other = app_run(&w.db, w.ws_b, b, "refresh").await;
+
+    let listed = reply(list_pauses(scope_of(&w.db, &w.unbounded).await).await).await;
+    assert!(
+        listed.body["pauses"].as_array().unwrap().is_empty(),
+        "{}",
+        listed.body
+    );
+    let app_pauses = listed.body["app_pauses"].as_array().unwrap();
+    assert_eq!(app_pauses.len(), 2, "{}", listed.body);
+    let of = |scope: &str| {
+        app_pauses
+            .iter()
+            .find(|p| p["scope"] == scope)
+            .unwrap_or_else(|| panic!("{scope} in {app_pauses:?}"))
+            .clone()
+    };
+    let org_row = of("org_functions_paused");
+    assert_eq!(org_row["target"], a.to_string());
+    assert_eq!(org_row["target_label"], "Bookkeeping");
+    assert_eq!(org_row["org_id"], w.org_a.to_string());
+    assert!(org_row["org_label"].is_string(), "{org_row}");
+    assert_eq!(org_row["held_runs"], 1);
+    let app_row = of("app_functions_paused");
+    assert_eq!(app_row["target"], b.to_string());
+    assert_eq!(app_row["reason"], "posting duplicates");
+    assert_eq!(app_row["held_runs"], 1);
+
+    let refused = reply(
+        discard_org_held(
+            scope_of(&w.db, &w.bounded).await,
+            staff(&w.bounded),
+            Path(w.org_a),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(refused.status, StatusCode::NOT_FOUND, "a bounded grant");
+    let not_held = reply(
+        discard_org_held(
+            scope_of(&w.db, &w.unbounded).await,
+            staff(&w.unbounded),
+            Path(w.org_b),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(not_held.status, StatusCode::NOT_FOUND, "{}", not_held.body);
+    assert_eq!(not_held.body["code"], "org_not_held");
+
+    let dropped = reply(
+        discard_org_held(
+            scope_of(&w.db, &w.unbounded).await,
+            staff(&w.unbounded),
+            Path(w.org_a),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(dropped.status, StatusCode::OK, "{}", dropped.body);
+    assert_eq!(dropped.body["apps"], 1);
+    assert_eq!(dropped.body["discarded"], 1);
+    assert_eq!(
+        run_status(&w.db, &held).await,
+        (Some("cancelled".to_string()), "cancelled".to_string())
+    );
+    assert_eq!(run_status(&w.db, &other).await.1, "queued");
+    assert_eq!(audit_count(&w.db, "queue.org_held_discarded").await, 1);
+}
+
+/// An app or org pause is not resumed here: the copy deleted, the held runs
+/// would be claimed before the reconcile wrote it back, and admission would
+/// fail them. `DELETE` answers 409 and the row stays; a staff pause still goes.
+#[tokio::test]
+async fn an_app_or_org_pause_is_lifted_where_it_was_set_not_here() {
+    use agentic_runtime::function_hold::org_hold;
+    let w = world().await;
+    let a = app_in(&w.db, w.org_a, w.ws_a, "Bookkeeping").await;
+    org_hold(
+        &w.db,
+        &a.to_string(),
+        "org paused",
+        "flag:pause_app_functions",
+    )
+    .await
+    .unwrap();
+    let listed = reply(list_pauses(scope_of(&w.db, &w.unbounded).await).await).await;
+    let id: Uuid = listed.body["app_pauses"][0]["id"]
+        .as_str()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or_else(|| panic!("an org pause in {}", listed.body));
+
+    let refused = reply(
+        delete_pause(
+            scope_of(&w.db, &w.unbounded).await,
+            staff(&w.unbounded),
+            Path(id),
+        )
+        .await,
+    )
+    .await;
+    assert_eq!(refused.status, StatusCode::CONFLICT, "{}", refused.body);
+    assert_eq!(refused.body["code"], "pause_lifted_at_its_source");
+    let still = reply(list_pauses(scope_of(&w.db, &w.unbounded).await).await).await;
+    assert_eq!(still.body["app_pauses"][0]["id"], id.to_string());
+    assert_eq!(audit_count(&w.db, "queue.resumed").await, 0);
 }

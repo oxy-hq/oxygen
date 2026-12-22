@@ -28,6 +28,8 @@ export interface PauseChoice {
   reason: string;
   duration: DurationId;
   scope: PauseScope;
+  /** On a resume of the app's pause: drop the queued runs it held. */
+  discard?: boolean;
 }
 
 /** `until` for a duration chosen at `now`: an RFC 3339 instant, or null for "until resumed". */
@@ -52,8 +54,10 @@ export function appPauseBody(choice: PauseChoice, now: number): AppPauseBody {
   return { paused: true, ...(reason ? { reason } : {}), ...(until ? { until } : {}) };
 }
 
-/** The body that resumes the whole app. */
-export const appResumeBody = (): AppPauseBody => ({ paused: false });
+/** The body that resumes the whole app; with `discard`, the queued runs the pause held are
+ *  dropped instead of started (`discardQueued`). */
+export const appResumeBody = (discard = false): AppPauseBody =>
+  discard ? { paused: false, discardQueued: true } : { paused: false };
 
 /** The body that pauses one function (`scope: "all"`) or only its schedule. */
 export function functionPauseBody(choice: PauseChoice, now: number): FunctionPauseBody {
@@ -128,12 +132,12 @@ export function pauseCopy(target: PauseTarget, pausing: boolean, duration: Durat
     return pausing
       ? {
           title: `Pause ${app}'s functions?`,
-          consequence: `Every function of ${app} will be refused in every environment ${how}. Webhook senders get a 503 and retry.`,
+          consequence: `Every function of ${app} will be refused in every environment ${how}. Its queued runs wait. Webhook senders get a 503 and retry.`,
           confirm: "Pause functions"
         }
       : {
           title: `Resume ${app}'s functions?`,
-          consequence: `Every function of ${app} runs again and its schedules fire. A function paused on its own stays paused.`,
+          consequence: `Every function of ${app} runs again and its schedules fire. The runs that queued while it was paused start, unless you discard them. A function paused on its own stays paused.`,
           confirm: "Resume functions"
         };
   }

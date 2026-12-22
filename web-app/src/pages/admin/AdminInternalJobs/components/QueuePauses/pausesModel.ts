@@ -12,7 +12,9 @@ import { formatDurationMs } from "../JobsConsole/tasksModel";
  * What a pause holds, as a short phrase: "Everything", "Kind: airway", "Workspace: Acme",
  * "App: Kept · production", "Function: Kept · drain (cron fires)".
  */
-export function pauseTitle(p: Pick<QueuePause, "scope" | "target" | "target_label">): string {
+export function pauseTitle(
+  p: Pick<QueuePause, "scope" | "target" | "target_label" | "org_id" | "org_label">
+): string {
   switch (p.scope) {
     case "all":
       return "Everything";
@@ -26,6 +28,10 @@ export function pauseTitle(p: Pick<QueuePause, "scope" | "target" | "target_labe
       return `Function: ${appAndPart(p)}`;
     case "app_function_schedule":
       return `Function: ${appAndPart(p)} (cron fires)`;
+    case "app_functions_paused":
+      return `App paused: ${p.target_label ?? p.target}`;
+    case "org_functions_paused":
+      return `Org paused: ${p.org_label ?? p.org_id ?? "?"} · ${p.target_label ?? p.target}`;
   }
 }
 
@@ -47,11 +53,32 @@ export function isFunctionPause(p: Pick<QueuePause, "scope">): boolean {
 
 /**
  * What Resume here does not do, said at the confirm: a function pause lives in the app's
- * console, and resuming here lifts only the queue's copy of it.
+ * console, and resuming here lifts only the queue's copy of it. (An app or org pause has no
+ * Resume here at all: the server refuses it.)
  */
 export function resumeCaveat(p: Pick<QueuePause, "scope">): string | null {
   if (!isFunctionPause(p)) return null;
   return "This lifts the queue's hold only, and while the function is still paused in its app's console the queue's hold comes back within a minute. Resume it in the console. A hold the console no longer shows is cleared by itself within a minute.";
+}
+
+/** The orgs the kill switch holds, from its rows: each org once, with its apps' held runs. */
+export function heldOrgs(
+  pauses: Pick<QueuePause, "scope" | "org_id" | "org_label" | "held_runs">[]
+): { orgId: string; label: string; apps: number; heldRuns: number }[] {
+  const orgs = new Map<string, { orgId: string; label: string; apps: number; heldRuns: number }>();
+  for (const p of pauses) {
+    if (p.scope !== "org_functions_paused" || !p.org_id) continue;
+    const org = orgs.get(p.org_id) ?? {
+      orgId: p.org_id,
+      label: p.org_label ?? p.org_id,
+      apps: 0,
+      heldRuns: 0
+    };
+    org.apps += 1;
+    org.heldRuns += p.held_runs;
+    orgs.set(p.org_id, org);
+  }
+  return [...orgs.values()].sort((a, b) => a.label.localeCompare(b.label));
 }
 
 /** When a pause lifts: "lifts in 42 min", or "until resumed" when it has no end. */

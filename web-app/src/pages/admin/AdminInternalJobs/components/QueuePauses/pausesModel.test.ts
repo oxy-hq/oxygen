@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   consequence,
   heldLabel,
+  heldOrgs,
   isPausesHidden,
   liftsIn,
   PAUSE_DEFAULTS,
@@ -46,6 +47,38 @@ describe("pauseTitle", () => {
     expect(
       pauseTitle({ scope: "app_function_schedule", target: `${WS}/drain`, target_label: null })
     ).toBe(`Function: ${WS} · drain (cron fires)`);
+  });
+
+  it("names an app pause by the app, and an org pause by the org and the app", () => {
+    expect(pauseTitle({ scope: "app_functions_paused", target: WS, target_label: "Kept" })).toBe(
+      "App paused: Kept"
+    );
+    expect(
+      pauseTitle({
+        scope: "org_functions_paused",
+        target: WS,
+        target_label: "Kept",
+        org_id: "o1",
+        org_label: "Acme"
+      })
+    ).toBe("Org paused: Acme · Kept");
+  });
+
+  it("groups the org switch's rows by org, with their held runs", () => {
+    const row = (org_id: string | null, held_runs: number, scope = "org_functions_paused") =>
+      ({ scope, org_id, org_label: org_id === "o2" ? "Beta" : "Acme", held_runs }) as const;
+    expect(
+      heldOrgs([
+        row("o1", 2),
+        row("o1", 1),
+        row("o2", 0),
+        row("o1", 5, "app_functions_paused"),
+        row(null, 4)
+      ] as Parameters<typeof heldOrgs>[0])
+    ).toEqual([
+      { orgId: "o1", label: "Acme", apps: 2, heldRuns: 3 },
+      { orgId: "o2", label: "Beta", apps: 1, heldRuns: 0 }
+    ]);
   });
 
   it("warns that resuming a function pause here lifts only the queue's hold", () => {

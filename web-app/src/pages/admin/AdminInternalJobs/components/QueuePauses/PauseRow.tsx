@@ -9,7 +9,8 @@ import { heldLabel, liftsIn, pauseTitle } from "./pausesModel";
 /**
  * One active pause: what is held, why, by whom, when it lifts. A staff pause is in the
  * warn tone (something a person stopped); an app's hold of its own work is routine and
- * drawn muted.
+ * drawn muted. With no `onResume` the row has no Resume: an app or org pause is lifted
+ * where it was set.
  */
 export const PauseRow = ({
   pause,
@@ -17,7 +18,7 @@ export const PauseRow = ({
   tone = "warn"
 }: {
   pause: QueuePause;
-  onResume: () => void;
+  onResume?: () => void;
   tone?: Extract<AdminTone, "warn" | "muted">;
 }) => (
   <div
@@ -44,13 +45,15 @@ export const PauseRow = ({
         </p>
       </div>
     </div>
-    <Button
-      size='sm'
-      variant='outline'
-      onClick={onResume}
-      data-testid={`admin-internal-jobs-pause-resume-${pause.id}`}
-    >
-      Resume…
-    </Button>
+    {onResume && (
+      <Button
+        size='sm'
+        variant='outline'
+        onClick={onResume}
+        data-testid={`admin-internal-jobs-pause-resume-${pause.id}`}
+      >
+        Resume…
+      </Button>
+    )}
   </div>
 );

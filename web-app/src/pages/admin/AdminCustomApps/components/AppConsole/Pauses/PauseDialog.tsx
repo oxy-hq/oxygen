@@ -6,6 +6,8 @@ import {
   AlertDialogTitle
 } from "@/components/ui/shadcn/alert-dialog";
 import { Button } from "@/components/ui/shadcn/button";
+import { Checkbox } from "@/components/ui/shadcn/checkbox";
+import { Label } from "@/components/ui/shadcn/label";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { PauseScope } from "@/types/appPauses";
@@ -29,6 +31,9 @@ export interface PauseDialogProps {
   scopeChoice?: boolean;
   /** A function's reason is mandatory; the app's is optional. */
   reasonRequired: boolean;
+  /** On a resume, offer to drop the queued runs the pause held instead of starting them:
+   *  only for the app's own pause, which holds every queued run of the app. */
+  discardChoice?: boolean;
   pending: boolean;
   /** Why the server refused, said inside the dialog, which stays open. */
   error: string | null;
@@ -62,6 +67,7 @@ const PauseSteps = ({
   target,
   scopeChoice = false,
   reasonRequired,
+  discardChoice = false,
   pending,
   error,
   onConfirm,
@@ -72,6 +78,7 @@ const PauseSteps = ({
   const [reason, setReason] = useState("");
   const [duration, setDuration] = useState<DurationId>("until-resumed");
   const [scope, setScope] = useState<PauseScope>(target.kind === "function" ? target.scope : "all");
+  const [discard, setDiscard] = useState(false);
 
   // What the sentence and the verb describe: the choice as it stands.
   const aimed: PauseTarget = target.kind === "function" && pausing ? { ...target, scope } : target;
@@ -102,6 +109,14 @@ const PauseSteps = ({
         <AlertDialogDescription data-testid={`${testId}-consequence`}>
           {copy.consequence}
         </AlertDialogDescription>
+        {!pausing && discardChoice && (
+          <DiscardChoice
+            testId={testId}
+            checked={discard}
+            pending={pending}
+            onChange={setDiscard}
+          />
+        )}
         {error && (
           <p
             role='alert'
@@ -112,23 +127,71 @@ const PauseSteps = ({
           </p>
         )}
       </div>
-      <div className='flex justify-end gap-2'>
-        <Button
-          variant='ghost'
-          disabled={pending}
-          onClick={onCancel}
-          data-testid={`${testId}-cancel`}
-        >
-          Cancel
-        </Button>
-        <Button
-          disabled={pending || problem !== null}
-          onClick={() => onConfirm({ reason, duration, scope })}
-          data-testid={`${testId}-ok`}
-        >
-          {pending ? "Working…" : copy.confirm}
-        </Button>
-      </div>
+      <PauseActions
+        testId={testId}
+        pending={pending}
+        blocked={problem !== null}
+        label={discard ? `${copy.confirm} and discard` : copy.confirm}
+        onCancel={onCancel}
+        onConfirm={() => onConfirm({ reason, duration, scope, discard })}
+      />
     </>
   );
 };
+
+/** On a resume: drop the queued runs the pause held instead of starting them. */
+const DiscardChoice = ({
+  testId,
+  checked,
+  pending,
+  onChange
+}: {
+  testId: string;
+  checked: boolean;
+  pending: boolean;
+  onChange: (discard: boolean) => void;
+}) => (
+  <div className='flex items-start gap-2'>
+    <Checkbox
+      id={`${testId}-discard`}
+      checked={checked}
+      disabled={pending}
+      onCheckedChange={(v) => onChange(v === true)}
+      className='mt-0.5'
+      data-testid={`${testId}-discard`}
+    />
+    <Label
+      htmlFor={`${testId}-discard`}
+      className='cursor-pointer font-normal text-muted-foreground leading-snug'
+    >
+      Discard the queued runs instead. They end as cancelled and are not retried; a run already
+      running, or held by another pause, is left alone.
+    </Label>
+  </div>
+);
+
+/** Cancel and the verb; both wait while a request is out. */
+const PauseActions = ({
+  testId,
+  pending,
+  blocked,
+  label,
+  onCancel,
+  onConfirm
+}: {
+  testId: string;
+  pending: boolean;
+  blocked: boolean;
+  label: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) => (
+  <div className='flex justify-end gap-2'>
+    <Button variant='ghost' disabled={pending} onClick={onCancel} data-testid={`${testId}-cancel`}>
+      Cancel
+    </Button>
+    <Button disabled={pending || blocked} onClick={onConfirm} data-testid={`${testId}-ok`}>
+      {pending ? "Working…" : label}
+    </Button>
+  </div>
+);

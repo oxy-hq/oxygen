@@ -277,19 +277,26 @@ mod tests {
         assert!(QUEUE_WAIT_SQL.contains("queue_status = 'queued' AND available_at <= now()"));
     }
 
-    /// An app's hold or a function pause is neither a forgotten pause nor
-    /// work that waits by accident: the count leaves them out with the
-    /// predicate the airconductor crate names, and the age leaves out the runs
-    /// they hold, matched by the selections' own predicate.
+    /// An app's hold, a function pause, an app pause or the org switch's hold
+    /// is neither a forgotten pause nor work that waits by accident: the count
+    /// leaves them out with the predicate the airconductor crate names, and the
+    /// age leaves out the runs they hold, matched by the selections' own
+    /// predicate.
     #[test]
     fn an_app_hold_or_a_function_pause_is_not_counted_as_a_pause_or_in_the_age() {
         let sql = QUEUE_WAIT_SQL.as_str();
+        let scopes = "('app', 'app_function', 'app_function_schedule', \
+                      'app_functions_paused', 'org_functions_paused')";
         assert!(
-            sql.contains("AND p.scope NOT IN ('app', 'app_function', 'app_function_schedule')) p"),
+            sql.contains(&format!("AND p.scope NOT IN {scopes}) p")),
             "{sql}"
         );
+        assert!(sql.contains(&format!("h.scope IN {scopes}")), "{sql}");
         assert!(
-            sql.contains("h.scope IN ('app', 'app_function', 'app_function_schedule')"),
+            sql.contains(
+                "h.scope IN ('app_functions_paused', 'org_functions_paused') \
+                 AND h.target = split_part(r.app_scope, '/', 1)"
+            ),
             "{sql}"
         );
         assert!(

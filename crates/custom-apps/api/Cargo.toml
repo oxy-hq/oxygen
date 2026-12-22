@@ -91,13 +91,12 @@ dirs = { workspace = true }
 # to oxy-api-custom-apps-build-checks (domain CA3).
 oxy-compile = { workspace = true } # servability::PinRefusal
 oxy-git = { workspace = true } # GitHubAppAuth
+# The queue's discard of a lifted app pause's held runs (`crud::cancel_held_runs`);
+# also the tests' queue (`DurableTaskQueue`) and the read plane's TLS setting.
+oxy-airconductor = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
-# The tests' queue (`DurableTaskQueue`) and the read plane's TLS setting. The
-# function-run console that named it in `src` left for oxy-api-custom-apps-operate
-# (custom-apps split C11b).
-oxy-airconductor = { workspace = true }
 # Used by the integration group only since the operate surface left
 # (custom-apps split C11b).
 oxy-custom-apps-data = { workspace = true }  # app events (envelope, catalogue, event store) and the OLTP change stream's provenance and marks (custom-apps split C2)

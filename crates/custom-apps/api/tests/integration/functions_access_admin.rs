@@ -659,3 +659,291 @@ async fn a_mirror_a_write_skipped_is_reconciled_without_a_write() {
         assert!(queue_hold_ids(db, app_id).await.is_empty(), "{app_id}");
     }
 }
+
+/// Queue a Run now of `app`'s `function`, as the console's Run now does.
+async fn queue_run(db: &sea_orm::DatabaseConnection, app: Uuid, function: &str) -> String {
+    use agentic_runtime::app_function_queue::{AppFunctionJob, enqueue_app_function_job_in};
+    let app = app.to_string();
+    enqueue_app_function_job_in(
+        db,
+        &oxy_airconductor::task_queue::DurableTaskQueue,
+        AppFunctionJob {
+            app_id: &app,
+            function_name: function,
+            workspace_id: Uuid::new_v4(),
+            policy: None,
+            trigger: "manual",
+            input: None,
+            traceparent: None,
+            concurrency: None,
+        },
+        None,
+    )
+    .await
+    .expect("queue the run")
+}
+
+/// `run`'s status and error, and its root queue row's status.
+async fn run_state(
+    db: &sea_orm::DatabaseConnection,
+    run: &str,
+) -> (String, Option<String>, String) {
+    use sea_orm::ConnectionTrait;
+    let row = db
+        .query_one_raw(sea_orm::Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            "SELECT r.task_status, r.error_message, q.queue_status \
+             FROM agentic_runs r JOIN agentic_task_queue q ON q.task_id = r.id \
+             WHERE r.id = $1",
+            [run.into()],
+        ))
+        .await
+        .expect("read the run")
+        .expect("the run");
+    (
+        row.try_get("", "task_status").unwrap(),
+        row.try_get("", "error_message").unwrap(),
+        row.try_get("", "queue_status").unwrap(),
+    )
+}
+
+/// The queue's copy of `app`'s own switch: `(reason, paused_by)`.
+async fn app_hold(db: &sea_orm::DatabaseConnection, app: Uuid) -> Option<(String, String)> {
+    use sea_orm::ConnectionTrait;
+    db.query_one_raw(sea_orm::Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::Postgres,
+        "SELECT reason, paused_by FROM agentic_queue_pauses \
+         WHERE scope = 'app_functions_paused' AND target = $1",
+        [app.to_string().into()],
+    ))
+    .await
+    .expect("read the queue's pauses")
+    .map(|row| {
+        (
+            row.try_get("", "reason").unwrap(),
+            row.try_get("", "paused_by").unwrap(),
+        )
+    })
+}
+
+/// The app-level switch is mirrored where the queue holds the app's runs,
+/// beside the function pauses, and goes with a resume. A resume with
+/// `discardQueued` drops the runs the switch held, ends each `cancelled` with
+/// the reason, says how many and audits it; without it they stay queued to
+/// start. `discardQueued` with a pause is refused, and with nothing to lift
+/// drops nothing.
+#[tokio::test]
+async fn an_app_pause_holds_in_the_queue_and_a_resume_can_drop_what_it_held() {
+    let agent = agent().await;
+    let app = agent.app.id;
+    let db = &agent.t.db;
+    let uri = format!("/customer-apps/{app}/functions-access");
+
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &uri,
+        Some(json!({ "paused": true, "discardQueued": true })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
+    assert_eq!(body["error"], "discard_needs_resume");
+
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &uri,
+        Some(json!({ "paused": true, "reason": "posting duplicates" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (reason, by) = app_hold(db, app).await.expect("the switch is mirrored");
+    assert_eq!(reason, "posting duplicates");
+    assert!(!by.is_empty());
+    let kept = queue_run(db, app, "refresh").await;
+
+    // A plain resume leaves the backlog to start.
+    let (status, body) = person(&agent, "PUT", &uri, Some(json!({ "paused": false }))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert!(body.get("discarded").is_none(), "{body}");
+    assert_eq!(app_hold(db, app).await, None);
+    assert_eq!(run_state(db, &kept).await.2, "queued");
+
+    // Paused again with the backlog still waiting, then resumed with a discard.
+    let (status, _) = person(
+        &agent,
+        "PUT",
+        &uri,
+        Some(json!({ "paused": true, "reason": "again" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let also = queue_run(db, app, "sync").await;
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &uri,
+        Some(json!({ "paused": false, "discardQueued": true })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["paused"], false);
+    assert_eq!(body["discarded"], 2, "{body}");
+    assert_eq!(app_hold(db, app).await, None);
+    for run in [&kept, &also] {
+        let (status, error, queue) = run_state(db, run).await;
+        assert_eq!(status, "cancelled", "{run}");
+        assert_eq!(queue, "cancelled", "{run}");
+        let error = error.unwrap_or_default();
+        assert!(error.starts_with("discarded:"), "{error}");
+    }
+    let audited = audit_rows(&agent, FUNCTIONS_ACCESS_CHANGED).await;
+    assert_eq!(
+        audited.last().and_then(|row| row.after.clone()),
+        Some(json!({ "paused": false, "reason": null, "until": null, "discarded": 2 }))
+    );
+
+    // Nothing to lift: nothing dropped, and a run queued now stays.
+    let later = queue_run(db, app, "refresh").await;
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &uri,
+        Some(json!({ "paused": false, "discardQueued": true })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(body["discarded"], 0, "{body}");
+    assert_eq!(run_state(db, &later).await.2, "queued");
+}
+
+/// A switch an old build stored (on, with no note, and no queue row) is
+/// mirrored by the reconcile, and dropped by it once stored off.
+#[tokio::test]
+async fn an_app_switch_a_write_left_unmirrored_is_reconciled() {
+    use oxy_api_custom_apps::admin::apps::function_hold_reconcile::{
+        apps_to_reconcile, reconcile_app,
+    };
+    use sea_orm::ConnectionTrait;
+    let agent = agent().await;
+    let db = &agent.t.db;
+    let app = agent.app.id;
+    let set = |on: bool| async move {
+        db.execute_raw(sea_orm::Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            "UPDATE apps SET functions_paused = $2 WHERE id = $1",
+            [app.into(), on.into()],
+        ))
+        .await
+        .unwrap();
+    };
+    set(true).await;
+    assert!(
+        apps_to_reconcile(db)
+            .await
+            .unwrap()
+            .contains(&app.to_string())
+    );
+    assert!(reconcile_app(db, &app.to_string()).await.unwrap());
+    assert_eq!(
+        app_hold(db, app).await,
+        Some((String::new(), String::new()))
+    );
+    assert!(
+        !reconcile_app(db, &app.to_string()).await.unwrap(),
+        "now in agreement"
+    );
+    set(false).await;
+    assert!(reconcile_app(db, &app.to_string()).await.unwrap());
+    assert_eq!(app_hold(db, app).await, None);
+}
+
+/// The `pause_app_functions` row with `orgs` overridden to on, as of `written`.
+fn org_flag_row(
+    orgs: serde_json::Value,
+    written: chrono::DateTime<chrono::Utc>,
+) -> entity::feature_flag::Model {
+    entity::feature_flag::Model {
+        key: oxy_feature_flags::PAUSE_APP_FUNCTIONS.to_string(),
+        enabled: false,
+        updated_at: written.fixed_offset(),
+        targeting: Some(json!({
+            "enabled": true,
+            "orgs": orgs,
+            "fallthrough": { "type": "variant", "variant": "off" },
+        })),
+    }
+}
+
+/// Whether the queue holds app `app`'s runs.
+async fn app_held(db: &sea_orm::DatabaseConnection, app: &str) -> bool {
+    agentic_runtime::function_hold::holds(db, app, "any", None)
+        .await
+        .unwrap()
+}
+
+fn ids(of: &[&String]) -> std::collections::BTreeSet<String> {
+    of.iter().map(|s| (*s).clone()).collect()
+}
+
+/// The org switch's rows follow the flag as admission reads it: an org the
+/// rules stop has a row for each of its apps; another org's apps have none.
+/// Once the flag stops it no more, the row waits until every pod has had time
+/// to see the change, then goes. A gone app's row goes at once.
+#[tokio::test]
+async fn the_org_switch_is_mirrored_for_each_app_and_lifted_once_every_pod_sees_it() {
+    use oxy_api_custom_apps::admin::apps::org_function_hold::{OrgPass, OrgSwitch, reconcile_with};
+    let agent = agent().await;
+    let db = &agent.t.db;
+    let (stopped, other) = (Uuid::new_v4(), Uuid::new_v4());
+    let [a1, a2, b1, gone] = std::array::from_fn(|_| Uuid::new_v4().to_string());
+    let apps = [
+        (a1.clone(), stopped),
+        (a2.clone(), stopped),
+        (b1.clone(), other),
+    ]
+    .into_iter()
+    .collect();
+    let now = chrono::Utc::now();
+    let on = org_flag_row(json!({ stopped.to_string(): "on" }), now);
+    let switch = OrgSwitch::of_row(Some(&on)).unwrap();
+    assert!(switch.stops(stopped));
+    assert!(!switch.stops(other));
+
+    agentic_runtime::function_hold::org_hold(db, &gone, "r", "flag:pause_app_functions")
+        .await
+        .unwrap();
+    let pass = reconcile_with(db, &switch, &apps, &ids(&[&gone]), now)
+        .await
+        .unwrap();
+    let want = OrgPass {
+        held: 2,
+        released: 1,
+        waiting: 0,
+    };
+    assert_eq!(pass, want);
+    assert!(app_held(db, &a1).await && app_held(db, &a2).await);
+    assert!(!app_held(db, &b1).await);
+    let again = reconcile_with(db, &switch, &apps, &ids(&[&a1, &a2]), now)
+        .await
+        .unwrap();
+    assert_eq!(again, OrgPass::default(), "in agreement: nothing written");
+
+    // The override removed: kept while pods may still serve "stopped"…
+    let switch = OrgSwitch::of_row(Some(&org_flag_row(json!({}), now))).unwrap();
+    let pass = reconcile_with(db, &switch, &apps, &ids(&[&a1, &a2]), now)
+        .await
+        .unwrap();
+    assert_eq!(pass.waiting, 2, "{pass:?}");
+    assert!(app_held(db, &a1).await);
+    // …then lifted once every pod has had its refreshes.
+    let later = now + chrono::Duration::minutes(5);
+    let pass = reconcile_with(db, &switch, &apps, &ids(&[&a1, &a2]), later)
+        .await
+        .unwrap();
+    assert_eq!(pass.released, 2, "{pass:?}");
+    assert!(!app_held(db, &a1).await);
+
+    // No row at all is the registry default: nobody stopped.
+    assert!(!OrgSwitch::of_row(None).unwrap().stops(stopped));
+}

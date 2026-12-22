@@ -1,13 +1,14 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
-import { useDeletePause, usePauses } from "@/hooks/api/internalJobs";
+import { useDeletePause, useDiscardOrgHeld, usePauses } from "@/hooks/api/internalJobs";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminInfo } from "@/pages/admin/components/AdminInfo";
 import type { QueuePause } from "@/services/api/internalJobs";
 import { useLive } from "../../LiveContext";
+import { DiscardOrgDialog, type HeldOrg } from "./DiscardOrgDialog";
 import { PauseDialog } from "./PauseDialog";
 import { PauseRow } from "./PauseRow";
-import { isPausesHidden } from "./pausesModel";
+import { heldOrgs, isPausesHidden } from "./pausesModel";
 import { ResumeDialog } from "./ResumeDialog";
 
 /**
@@ -28,6 +29,7 @@ export const QueuePauses = () => {
             pauses={data.pauses}
             appHolds={data.app_holds ?? []}
             functionPauses={data.function_pauses ?? []}
+            appPauses={data.app_pauses ?? []}
           />
         )}
       </AdminAsync>
@@ -38,15 +40,20 @@ export const QueuePauses = () => {
 const PausesBody = ({
   pauses,
   appHolds,
-  functionPauses
+  functionPauses,
+  appPauses
 }: {
   pauses: QueuePause[];
   appHolds: QueuePause[];
   functionPauses: QueuePause[];
+  appPauses: QueuePause[];
 }) => {
   const [pausing, setPausing] = useState(false);
   const [resuming, setResuming] = useState<QueuePause | null>(null);
+  const [discarding, setDiscarding] = useState<HeldOrg | null>(null);
   const resume = useDeletePause();
+  const discard = useDiscardOrgHeld();
+  const orgs = heldOrgs(appPauses);
 
   return (
     <>
@@ -113,7 +120,52 @@ const PausesBody = ({
         </div>
       )}
 
+      {appPauses.length > 0 && (
+        <div className='space-y-1.5' data-testid='admin-internal-jobs-app-pauses'>
+          <h4 className='flex items-center gap-1.5 font-medium text-xs'>
+            App and org pauses
+            <AdminInfo>
+              An operator's pause of a whole app (set in the app's console), or the org kill switch
+              pause_app_functions holding each app of the org: every queued run of the app waits,
+              queued and untouched, and a call is refused. Resume an app in its console; turn the
+              flag off for an org. To drop what an org's switch holds instead of starting it,
+              discard it before turning the flag off.
+            </AdminInfo>
+          </h4>
+          {orgs.map((org) => (
+            <div
+              key={org.orgId}
+              className='flex flex-wrap items-center justify-between gap-3 text-xs'
+              data-testid={`admin-internal-jobs-org-pause-${org.orgId}`}
+            >
+              <span>
+                Org <span className='font-medium'>{org.label}</span>: {org.apps}{" "}
+                {org.apps === 1 ? "app" : "apps"} held by pause_app_functions
+              </span>
+              <Button
+                size='sm'
+                variant='outline'
+                disabled={org.heldRuns === 0}
+                onClick={() => setDiscarding(org)}
+                data-testid={`admin-internal-jobs-org-discard-${org.orgId}`}
+              >
+                Discard held runs…
+              </Button>
+            </div>
+          ))}
+          {appPauses.map((p) => (
+            <PauseRow key={p.id} pause={p} />
+          ))}
+        </div>
+      )}
+
       <PauseDialog open={pausing} onOpenChange={setPausing} />
+      <DiscardOrgDialog
+        org={discarding}
+        pending={discard.isPending}
+        onClose={() => setDiscarding(null)}
+        onConfirm={(org) => discard.mutate(org.orgId, { onSettled: () => setDiscarding(null) })}
+      />
       <ResumeDialog
         pause={resuming}
         pending={resume.isPending}

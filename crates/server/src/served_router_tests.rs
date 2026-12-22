@@ -2512,6 +2512,15 @@ const ADMIN_NEST_ROUTES: &[(&str, &str, Option<&str>, [u16; 8], [u16; 8])] = &[
         [403, 405, 403, 403, 403, 405, 403, 405],
     ),
     (
+        "POST",
+        "/admin/internal-jobs/org-pauses/{t}/discard",
+        None,
+        // Platform-wide like the pauses; an org the switch does not hold is a 404,
+        // and the path fence answers a bounded grant's other org with one first.
+        [403, 404, 403, 403, 403, 404, 0, 0],
+        [403, 405, 403, 403, 403, 404, 403, 404],
+    ),
+    (
         "GET",
         "/admin/internal-jobs/lanes",
         None,

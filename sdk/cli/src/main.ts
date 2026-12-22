@@ -44,12 +44,7 @@ import {
   runAppsDomainsVerify
 } from "./commands/apps-domains.js";
 import { runAppsDrift } from "./commands/apps-drift.js";
-import {
-  runAppsFailures,
-  runAppsPause,
-  runAppsPauses,
-  runAppsResume
-} from "./commands/apps-pauses.js";
+import { registerAppsPauses } from "./commands/apps-pauses-cli.js";
 import { MAX_WAIT_SECONDS, runAsk } from "./commands/ask.js";
 import { runAssumeEnd, runAssumeStart, runAssumeStatus } from "./commands/assume.js";
 import {
@@ -1469,68 +1464,7 @@ function buildProgram(): Command {
     });
   });
 
-  withGlobals(
-    apps
-      .command("pause <app>")
-      .description("hold an app's Oxy Functions (all of them, or one) until you resume them")
-      .option("--reason <text>", "why (required with --function; kept in the audit log)")
-      .option("--function <name>", "pause this function only")
-      .option("--schedule-only", "with --function: hold its cron fires, not a person or a webhook")
-      .option("--for <duration>", "let the pause lapse by itself after 30m, 2h, 1d …")
-      .option("--json", "emit the pause state as JSON")
-      .addHelpText(
-        "after",
-        "\nA paused function answers 503 FunctionsPaused and nothing runs. Without\n" +
-          "--function the whole app is held. `oxyc apps pauses <app>` shows what is held.\n"
-      )
-  ).action(async (app: string, opts: Record<string, unknown>) => {
-    await runAppsPause(createContext(globals(opts)), app, {
-      reason: opts.reason as string | undefined,
-      function: opts.function as string | undefined,
-      scheduleOnly: opts.scheduleOnly as boolean | undefined,
-      for: opts.for as string | undefined,
-      json: opts.json as boolean | undefined
-    });
-  });
-
-  withGlobals(
-    apps
-      .command("resume <app>")
-      .description("let a paused app's Oxy Functions (or one function) run again")
-      .option("--function <name>", "resume this function only")
-      .option("--json", "emit the pause state as JSON")
-  ).action(async (app: string, opts: Record<string, unknown>) => {
-    await runAppsResume(createContext(globals(opts)), app, {
-      function: opts.function as string | undefined,
-      json: opts.json as boolean | undefined
-    });
-  });
-
-  withGlobals(
-    apps
-      .command("pauses <app>")
-      .description("what is paused on an app: the app-level pause and each paused function")
-      .option("--json", "emit the server's response")
-  ).action(async (app: string, opts: Record<string, unknown>) => {
-    await runAppsPauses(createContext(globals(opts)), app, Boolean(opts.json));
-  });
-
-  withGlobals(
-    apps
-      .command("failures")
-      .description("function failures across the fleet, grouped by function, worst first")
-      .option("--app <app>", "one app (<org>/<app> or an app id)")
-      .option("--since <duration>", "window to read: 30m, 6h, 2d … (default 24h, at most 7d)")
-      .option("--json", "emit the server's response")
-      .addHelpText("after", "\n--org <slug> limits the list to one organization.\n")
-  ).action(async (opts: Record<string, unknown>) => {
-    await runAppsFailures(createContext(globals(opts)), {
-      org: opts.org as string | undefined,
-      app: opts.app as string | undefined,
-      since: opts.since as string | undefined,
-      json: opts.json as boolean | undefined
-    });
-  });
+  registerAppsPauses(apps, { withGlobals, globals });
 
   // `domains` is a group whose default verb is `list`, so `oxyc apps domains
   // <app>` lists and `add | verify | remove` name the write. The group takes no

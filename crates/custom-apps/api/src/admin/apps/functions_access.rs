@@ -16,11 +16,22 @@
 //! be claimed and refused: every write mirrors the pauses in force into the
 //! queue's pauses, in the same transaction (`agentic_runtime::function_hold`),
 //! and the run selections pass over the function's queued runs until it is
-//! resumed or its `until` passes. A write that skipped the mirror (a build
-//! without it, during a rolling deploy or after a revert) is healed within a
-//! minute by [`super::function_hold_reconcile`], which every serve process
-//! runs. The app-level switch does not hold yet: its queued runs are still
-//! refused.
+//! resumed or its `until` passes. So does the app-level switch: the same write
+//! mirrors it as one more row (scope `app_functions_paused`, target the app),
+//! which holds every queued run of the app. A write that skipped the mirror (a
+//! build without it, during a rolling deploy or after a revert) is healed
+//! within a minute by [`super::function_hold_reconcile`], which every serve
+//! process runs.
+//!
+//! **Resuming with a discard.** `PUT` `{"paused": false, "discardQueued":
+//! true}` drops the queued runs the app-level pause held instead of starting
+//! them: in the transaction that lifts it, before its row goes, each is
+//! cancelled and ended `cancelled` with a reason
+//! (`oxy_airconductor::crud::cancel_held_runs`, then
+//! `agentic_runtime::function_hold::end_discarded`). Only runs the lift would
+//! start: never a running one, nor one a function pause, the app's own hold,
+//! the org's switch or a queue pause still holds. Refused with a pause
+//! (`discard_needs_resume`); a no-op when nothing lifts.
 //!
 //! Both sit behind the console nest's staff layers and read or write Oxy's
 //! Postgres alone (FleetOk). The PUT refuses a sandbox agent token
@@ -66,6 +77,10 @@ pub struct FunctionsAccessRequest {
     pub reason: Option<String>,
     #[serde(default)]
     pub until: Option<String>,
+    /// With `paused: false`: drop the queued runs the pause held instead of
+    /// starting them (see the module docs).
+    #[serde(default, rename = "discardQueued")]
+    pub discard_queued: bool,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -87,6 +102,10 @@ pub struct FunctionsAccessResponse {
     pub pause: Option<Pause>,
     /// The per-function pauses that still hold.
     pub functions: BTreeMap<String, Pause>,
+    /// How many queued runs a resume with `discardQueued` dropped; absent
+    /// otherwise.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub discarded: Option<usize>,
 }
 
 impl FunctionsAccessResponse {
@@ -99,9 +118,14 @@ impl FunctionsAccessResponse {
                 .live_functions(now)
                 .map(|(name, pause)| (name.to_string(), pause.clone()))
                 .collect(),
+            discarded: None,
         }
     }
 }
+
+/// The reason a run dropped by a resume with `discardQueued` ends with.
+pub const DISCARDED_ON_RESUME: &str = "discarded: queued while the app's functions were paused, \
+                                       and dropped when the pause was lifted";
 
 fn coded(code: &'static str, message: &str) -> ApiErr {
     (
@@ -178,6 +202,7 @@ pub async fn set_functions_access(
     Json(req): Json<FunctionsAccessRequest>,
 ) -> Result<Json<FunctionsAccessResponse>, ApiErr> {
     refuse_publish_token(&marker)?;
+    refuse_discard_on_pause(&req)?;
     let now = Utc::now();
     let want = AppWant {
         paused: req.paused,
@@ -185,30 +210,67 @@ pub async fn set_functions_access(
         until: until_of(req.until.as_deref(), now)?,
         by: actor.label().to_string(),
     };
+    let discard = req
+        .discard_queued
+        .then(|| format!("{DISCARDED_ON_RESUME} (by {})", want.by));
     let db = establish_connection().await.map_err(internal)?;
-    let edit = edit_locked(&db, id, |app| Ok(app_decision(app, &want, now))).await?;
-    let Some(saved) = edit.after else {
-        return Ok(Json(FunctionsAccessResponse::of(&edit.before, now)));
-    };
-    let (before, after) = (
-        FunctionsAccessResponse::of(&edit.before, now),
-        FunctionsAccessResponse::of(&saved, now),
-    );
-    audit::record_best_effort(
-        &db,
-        AuditEntry::for_request(&actor, FUNCTIONS_ACCESS_CHANGED)
-            .org(saved.org_id)
-            .target("app", id_of(&saved), label_of(&saved))
-            .change(
-                app_state(before.paused, before.pause.as_ref()),
-                app_state(after.paused, after.pause.as_ref()),
-            ),
-    )
-    .await;
-    Ok(Json(after))
+    let edit = edit_locked(&db, id, discard.as_deref(), |app| {
+        Ok(app_decision(app, &want, now))
+    })
+    .await?;
+    let asked = req.discard_queued.then_some(edit.discarded);
+    Ok(Json(answer_app(&db, &actor, edit, asked, now).await))
 }
 
-/// What the app-level audit rows carry: the state, why and until when.
+/// `discardQueued` is a choice made when the pause lifts: refused on a pause.
+fn refuse_discard_on_pause(req: &FunctionsAccessRequest) -> Result<(), ApiErr> {
+    if req.paused && req.discard_queued {
+        return Err(coded(
+            "discard_needs_resume",
+            "`discardQueued` drops the runs a pause held when it is lifted: send it with \
+             `paused: false`",
+        ));
+    }
+    Ok(())
+}
+
+/// The switch as an app-level edit left it, with the runs it dropped when
+/// `discardQueued` was asked; audited when something changed.
+async fn answer_app(
+    db: &DatabaseConnection,
+    actor: &RequestActor,
+    edit: Edit,
+    asked: Option<usize>,
+    now: DateTime<Utc>,
+) -> FunctionsAccessResponse {
+    let before = FunctionsAccessResponse::of(&edit.before, now);
+    let Some(saved) = edit.after else {
+        return FunctionsAccessResponse {
+            discarded: asked,
+            ..before
+        };
+    };
+    let after = FunctionsAccessResponse {
+        discarded: asked,
+        ..FunctionsAccessResponse::of(&saved, now)
+    };
+    let mut after_state = app_state(after.paused, after.pause.as_ref());
+    if let Some(discarded) = asked {
+        after_state["discarded"] = json!(discarded);
+    }
+    audit::record_best_effort(
+        db,
+        AuditEntry::for_request(actor, FUNCTIONS_ACCESS_CHANGED)
+            .org(saved.org_id)
+            .target("app", id_of(&saved), label_of(&saved))
+            .change(app_state(before.paused, before.pause.as_ref()), after_state),
+    )
+    .await;
+    after
+}
+
+/// What the app-level audit rows carry: the state, why and until when (and,
+/// after a resume with `discardQueued`, how many queued runs were dropped).
 fn app_state(paused: bool, note: Option<&Pause>) -> Value {
     json!({
         "paused": paused,
@@ -277,15 +339,23 @@ type Decision = (Option<bool>, FunctionPauses);
 struct Edit {
     before: apps::Model,
     after: Option<apps::Model>,
+    /// How many queued runs the lift dropped (`discardQueued`).
+    discarded: usize,
 }
 
 /// Read the app with its row locked, let `decide` say what to write, write
 /// it and commit, then drop this replica's cached resolution of the app
 /// (another replica's expires within `CACHE_TTL`). The lock is what keeps two
 /// operators pausing two functions of one app from overwriting each other.
+///
+/// With `discard` (the reason a dropped run ends with), a write that lifts the
+/// app-level pause first drops the queued runs it held, on the same
+/// transaction and before the mirror removes the row, so no selection can
+/// claim one in between.
 async fn edit_locked(
     db: &DatabaseConnection,
     id: Uuid,
+    discard: Option<&str>,
     decide: impl FnOnce(&apps::Model) -> Result<Option<Decision>, ApiErr>,
 ) -> Result<Edit, ApiErr> {
     let txn = db.begin().await.map_err(internal)?;
@@ -299,40 +369,90 @@ async fn edit_locked(
         // Nothing to store, but the queue's copy is rewritten from the map all
         // the same: a request that repeats a pause heals a copy gone stale at
         // once, without waiting for the reconcile pass.
-        mirror(&txn, id, &FunctionPauses::from_json(&app.function_pauses)).await?;
+        let stored = FunctionPauses::from_json(&app.function_pauses);
+        mirror(&txn, id, app.functions_paused, &stored).await?;
         txn.commit().await.map_err(internal)?;
         return Ok(Edit {
             before: app,
             after: None,
+            discarded: 0,
         });
     };
-    let mut active: apps::ActiveModel = app.clone().into();
-    if let Some(flag) = flag {
-        active.functions_paused = ActiveValue::Set(flag);
-    }
-    active.function_pauses = ActiveValue::Set(pauses.to_json());
-    active.updated_at = ActiveValue::Set(Utc::now().fixed_offset());
-    let saved = active.update(&txn).await.map_err(|e| {
-        tracing::error!("functions pauses of app {id} not saved: {e}");
-        internal(e)
-    })?;
-    mirror(&txn, id, &pauses).await?;
+    let switch = flag.unwrap_or(app.functions_paused);
+    let now = Utc::now();
+    let discarded = match discard.filter(|_| lifts_app(&app, switch, &pauses, now)) {
+        Some(reason) => discard_app_held(&txn, id, reason).await?,
+        None => 0,
+    };
+    let saved = save(&txn, &app, flag, &pauses, now).await?;
+    mirror(&txn, id, switch, &pauses).await?;
     txn.commit().await.map_err(internal)?;
     crate::custom_apps_cache::invalidate_app_resolution_cache_for_app(id);
     Ok(Edit {
         before: app,
         after: Some(saved),
+        discarded,
     })
 }
 
-/// Rewrite the queue's copy of app `id`'s function pauses from `pauses`, on
-/// the transaction that holds the app row's lock.
+/// Whether storing `switch` and `pauses` on `app` lifts its app-level pause.
+fn lifts_app(app: &apps::Model, switch: bool, pauses: &FunctionPauses, now: DateTime<Utc>) -> bool {
+    FunctionPauses::from_json(&app.function_pauses).app_paused(app.functions_paused, now)
+        && !pauses.app_paused(switch, now)
+}
+
+/// Write the switch (when the request sets one) and the pauses to `app`.
+async fn save(
+    txn: &sea_orm::DatabaseTransaction,
+    app: &apps::Model,
+    flag: Option<bool>,
+    pauses: &FunctionPauses,
+    now: DateTime<Utc>,
+) -> Result<apps::Model, ApiErr> {
+    let id = app.id;
+    let mut active: apps::ActiveModel = app.clone().into();
+    if let Some(flag) = flag {
+        active.functions_paused = ActiveValue::Set(flag);
+    }
+    active.function_pauses = ActiveValue::Set(pauses.to_json());
+    active.updated_at = ActiveValue::Set(now.fixed_offset());
+    active.update(txn).await.map_err(|e| {
+        tracing::error!("functions pauses of app {id} not saved: {e}");
+        internal(e)
+    })
+}
+
+/// Drop the queued runs app `id`'s own switch holds, on the transaction that
+/// lifts it: how many.
+async fn discard_app_held(
+    txn: &sea_orm::DatabaseTransaction,
+    id: Uuid,
+    reason: &str,
+) -> Result<usize, ApiErr> {
+    use agentic_runtime::function_hold::{APP_SCOPE, end_discarded};
+    let failed = |e: sea_orm::DbErr| {
+        tracing::error!("queued runs of app {id} not discarded: {e}");
+        internal(e)
+    };
+    let dropped = oxy_airconductor::crud::cancel_held_runs(txn, APP_SCOPE, &id.to_string())
+        .await
+        .map_err(failed)?;
+    end_discarded(txn, &dropped, reason).await.map_err(failed)?;
+    if !dropped.is_empty() {
+        tracing::info!(app = %id, runs = dropped.len(), "app functions resumed: held queued runs discarded");
+    }
+    Ok(dropped.len())
+}
+
+/// Rewrite the queue's copy of app `id`'s pauses from its switch and
+/// `pauses`, on the transaction that holds the app row's lock.
 async fn mirror(
     txn: &sea_orm::DatabaseTransaction,
     id: Uuid,
+    switch: bool,
     pauses: &FunctionPauses,
 ) -> Result<(), ApiErr> {
-    agentic_runtime::function_hold::sync(txn, &id.to_string(), &queue_holds(pauses))
+    agentic_runtime::function_hold::sync(txn, &id.to_string(), &queue_holds(switch, pauses))
         .await
         .map_err(|e| {
             tracing::error!("function pauses of app {id} not mirrored to the queue: {e}");
@@ -340,24 +460,41 @@ async fn mirror(
         })
 }
 
-/// The function pauses the queue holds, from the map about to be stored:
-/// each one in force now (`agentic_runtime::function_hold`). The map drops an
-/// expired entry on every write, and the queue's copy lifts at the same
-/// `until`, so the two agree on when a pause ends.
+/// The pauses the queue holds, from the switch and the map about to be
+/// stored: the app-level pause when it holds (as a pause of
+/// `function_hold::APP_KEY`), and each function pause in force now
+/// (`agentic_runtime::function_hold`). The map drops an expired entry on
+/// every write, and the queue's copy lifts at the same `until`, so the two
+/// agree on when a pause ends.
 pub(super) fn queue_holds(
+    switch: bool,
     pauses: &FunctionPauses,
 ) -> Vec<agentic_runtime::function_hold::FunctionPause> {
-    pauses
-        .live_functions(Utc::now())
-        .map(
-            |(function, pause)| agentic_runtime::function_hold::FunctionPause {
-                function: function.to_string(),
-                cron_only: pause.scope == PauseScope::Schedule,
-                reason: pause.reason.clone(),
-                paused_by: pause.by.clone(),
-                paused_at: pause.at,
-                until: pause.until,
-            },
+    use agentic_runtime::function_hold::{APP_KEY, FunctionPause};
+    let now = Utc::now();
+    let app = pauses.app_paused(switch, now).then(|| {
+        let note = pauses.app_note(now);
+        FunctionPause {
+            function: APP_KEY.to_string(),
+            cron_only: false,
+            reason: note.map(|n| n.reason.clone()).unwrap_or_default(),
+            paused_by: note.map(|n| n.by.clone()).unwrap_or_default(),
+            paused_at: note.map_or(now, |n| n.at),
+            until: note.and_then(|n| n.until),
+        }
+    });
+    app.into_iter()
+        .chain(
+            pauses
+                .live_functions(now)
+                .map(|(function, pause)| FunctionPause {
+                    function: function.to_string(),
+                    cron_only: pause.scope == PauseScope::Schedule,
+                    reason: pause.reason.clone(),
+                    paused_by: pause.by.clone(),
+                    paused_at: pause.at,
+                    until: pause.until,
+                }),
         )
         .collect()
 }
@@ -419,7 +556,7 @@ pub async fn set_function_access(
     let now = Utc::now();
     let wanted = wanted_pause(&req, actor.label(), now)?;
     let db = establish_connection().await.map_err(internal)?;
-    let edit = edit_locked(&db, id, |app| {
+    let edit = edit_locked(&db, id, None, |app| {
         function_decision(app, &function, wanted.as_ref(), now)
     })
     .await?;

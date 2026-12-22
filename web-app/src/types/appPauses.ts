@@ -32,6 +32,8 @@ export interface AppPauseBody {
   paused: boolean;
   reason?: string;
   until?: string;
+  /** With `paused: false`: drop the queued runs the pause held instead of starting them. */
+  discardQueued?: boolean;
 }
 
 /** `PUT /customer-apps/{id}/functions-access/{function}`. */

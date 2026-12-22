@@ -264,6 +264,18 @@ const DECLARED: &[(&str, &str, Why)] = &[
         },
     ),
     (
+        "runtime",
+        "m20261222_000001_add_queue_app_pauses",
+        Why::Widens {
+            because: "agentic_queue_pauses_scope_check gains 'app_functions_paused' and \
+                      'org_functions_paused' beside the six scopes it had: every row the \
+                      previous deploy writes still passes it. After a revert its selections \
+                      ignore an app or org pause's row (no arm matches it), so a paused app's \
+                      queued run is claimed and refused at admission, as before, and its \
+                      staff list shows the row as a pause it can resume (DELETE by id)",
+        },
+    ),
+    (
         "central",
         "m20261118_000100_workspaces_one_per_org",
         Why::Phase2 {

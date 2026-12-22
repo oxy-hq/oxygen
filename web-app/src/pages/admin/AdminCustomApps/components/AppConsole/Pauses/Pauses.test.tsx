@@ -228,7 +228,7 @@ describe("the app's functions state", () => {
     render(<AppFunctionsState app={APP} />);
     click("admin-app-functions-state-change");
     expect(screen.getByTestId("admin-app-functions-state-dialog-consequence").textContent).toBe(
-      "Every function of Bookkeeping will be refused in every environment until resumed. Webhook senders get a 503 and retry."
+      "Every function of Bookkeeping will be refused in every environment until resumed. Its queued runs wait. Webhook senders get a 503 and retry."
     );
     expect((screen.getByTestId(OK) as HTMLButtonElement).disabled).toBe(false);
     click(OK);
@@ -295,6 +295,26 @@ describe("the app's functions state", () => {
     ).toBeTruthy();
     click(OK);
     expect(setApp.mock.calls[0]?.[0]).toEqual({ paused: false });
+  });
+
+  it("resumes and drops the held runs when the discard box is ticked", () => {
+    access = {
+      data: { paused: true, pause: null, functions: {} },
+      isError: false,
+      isPending: false
+    };
+    render(<AppFunctionsState app={APP} />);
+    click("admin-app-functions-state-change");
+    click("admin-app-functions-state-dialog-discard");
+    expect(screen.getByTestId(OK).textContent).toBe("Resume functions and discard");
+    click(OK);
+    expect(setApp.mock.calls[0]?.[0]).toEqual({ paused: false, discardQueued: true });
+  });
+
+  it("offers no discard on a pause", () => {
+    render(<AppFunctionsState app={APP} />);
+    click("admin-app-functions-state-change");
+    expect(screen.queryByTestId("admin-app-functions-state-dialog-discard")).toBeNull();
   });
 
   it("counts the functions paused on their own, and drops one that has lapsed", () => {

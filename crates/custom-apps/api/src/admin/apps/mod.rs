@@ -28,6 +28,9 @@ pub mod handlers;
 pub mod list_availability;
 pub mod llm_usage;
 mod ops;
+/// The org's functions kill switch as the queue holds it: one row per app of a
+/// stopped org, kept by a reconcile.
+pub mod org_function_hold;
 /// Which promote checks hold the app's promote to production.
 pub mod promotion_checks;
 /// The app's four-eyes rule: who may promote its builds.

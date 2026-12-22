@@ -61,10 +61,11 @@ export const AppFunctionsState = ({ app }: { app: CustomApp }) => {
         mode={paused ? "resume" : "pause"}
         target={{ kind: "app", appName: app.name }}
         reasonRequired={false}
+        discardChoice
         pending={set.isPending}
         error={set.error ? errMessage(set.error, "Could not change the pause") : null}
         onConfirm={(choice) =>
-          set.mutate(paused ? appResumeBody() : appPauseBody(choice, Date.now()), {
+          set.mutate(paused ? appResumeBody(choice.discard) : appPauseBody(choice, Date.now()), {
             onSuccess: close
           })
         }

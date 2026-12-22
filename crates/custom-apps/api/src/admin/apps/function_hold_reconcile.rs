@@ -1,5 +1,8 @@
 //! Bring the queue's copy of each app's function pauses back to the app's map
-//! (`apps.function_pauses`) when a write skipped it.
+//! (`apps.function_pauses`) when a write skipped it. The app's own switch
+//! (`apps.functions_paused`) is part of the same copy, as the map's `"*"`
+//! note: a switch an older build stored on, or off, is healed here too. The
+//! org kill switch's copy has its own pass ([`super::org_function_hold`]).
 //!
 //! The console's write mirrors the map in its own transaction
 //! ([`super::functions_access`], `agentic_runtime::function_hold`). A build from
@@ -43,7 +46,10 @@ pub const INTERVAL: Duration = Duration::from_secs(60);
 /// or none for an app that is gone.
 fn wanted(app: Option<&apps::Model>) -> Vec<FunctionPause> {
     app.map(|app| {
-        super::functions_access::queue_holds(&FunctionPauses::from_json(&app.function_pauses))
+        super::functions_access::queue_holds(
+            app.functions_paused,
+            &FunctionPauses::from_json(&app.function_pauses),
+        )
     })
     .unwrap_or_default()
 }
@@ -74,8 +80,9 @@ pub async fn reconcile_app(db: &DatabaseConnection, app_id: &str) -> Result<bool
     Ok(true)
 }
 
-/// Every app to compare: each with a mirrored row, and each whose map is not
-/// empty (a pause stored before the mirror existed has no row yet).
+/// Every app to compare: each with a mirrored row, each whose map is not
+/// empty, and each whose switch is stored on (a pause stored before the
+/// mirror existed has no row yet; an app switch can be on with no note).
 pub async fn apps_to_reconcile(db: &DatabaseConnection) -> Result<Vec<String>, DbErr> {
     #[derive(FromQueryResult)]
     struct Row {
@@ -83,7 +90,8 @@ pub async fn apps_to_reconcile(db: &DatabaseConnection) -> Result<Vec<String>, D
     }
     let mut ids: Vec<String> = Row::find_by_statement(Statement::from_string(
         DatabaseBackend::Postgres,
-        "SELECT id::text AS id FROM apps WHERE function_pauses <> '{}'::jsonb",
+        "SELECT id::text AS id FROM apps \
+         WHERE function_pauses <> '{}'::jsonb OR functions_paused",
     ))
     .all(db)
     .await?

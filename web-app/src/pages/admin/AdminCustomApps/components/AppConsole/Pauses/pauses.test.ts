@@ -51,6 +51,11 @@ describe("the app pause request", () => {
   it("resumes with the bare switch", () => {
     expect(appResumeBody()).toEqual({ paused: false });
   });
+
+  it("asks for the held runs to be dropped only when told to", () => {
+    expect(appResumeBody(false)).toEqual({ paused: false });
+    expect(appResumeBody(true)).toEqual({ paused: false, discardQueued: true });
+  });
 });
 
 describe("the function pause request", () => {
@@ -133,7 +138,7 @@ describe("pauseCopy", () => {
   it("names the app and the 503 before the app confirm", () => {
     const copy = pauseCopy(app, true, "until-resumed");
     expect(copy.consequence).toBe(
-      "Every function of Bookkeeping will be refused in every environment until resumed. Webhook senders get a 503 and retry."
+      "Every function of Bookkeeping will be refused in every environment until resumed. Its queued runs wait. Webhook senders get a 503 and retry."
     );
     expect(copy.confirm).toBe("Pause functions");
   });

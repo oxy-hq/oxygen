@@ -3,6 +3,7 @@ export { useCancelTask } from "./useCancelTask";
 export { useCreatePause } from "./useCreatePause";
 export { useDeleteDead } from "./useDeleteDead";
 export { useDeletePause } from "./useDeletePause";
+export { useDiscardOrgHeld } from "./useDiscardOrgHeld";
 export { useFailureGroups } from "./useFailureGroups";
 export { useLanes } from "./useLanes";
 export { useLatency } from "./useLatency";

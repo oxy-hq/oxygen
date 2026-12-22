@@ -61,8 +61,8 @@ pub use super::internal_jobs_lanes::{LaneDto, LaneLimitBody, LanesResponse};
 pub use super::internal_jobs_lanes::{list_lanes, put_lane_limit};
 pub use super::internal_jobs_latency::latency;
 pub use super::internal_jobs_latency::{KindLatencyDto, LatencyQuery, LatencyResponse};
-pub use super::internal_jobs_pauses::{PauseBody, PauseDto, PausesResponse};
-pub use super::internal_jobs_pauses::{create_pause, delete_pause, list_pauses};
+pub use super::internal_jobs_pauses::{DiscardResponse, PauseBody, PauseDto, PausesResponse};
+pub use super::internal_jobs_pauses::{create_pause, delete_pause, discard_org_held, list_pauses};
 use super::internal_jobs_reach::run_scope_clause;
 pub use super::internal_jobs_rows::QueueRowDto;
 pub use super::internal_jobs_tasks::{
@@ -93,8 +93,7 @@ pub fn router(
         .route("/tasks", get(list_tasks))
         .route("/tasks/{task_id}", get(get_task))
         .route("/tasks/{task_id}/cancel", post(cancel_task))
-        .route("/pauses", get(list_pauses).post(create_pause))
-        .route("/pauses/{id}", delete(delete_pause))
+        .merge(super::internal_jobs_pauses::routes())
         .route("/lanes", get(list_lanes))
         .route("/lanes/{lane}", put(put_lane_limit))
         .route("/latency", get(latency))

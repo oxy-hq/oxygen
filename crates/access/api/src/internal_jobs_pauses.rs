@@ -21,11 +21,26 @@
 //! serve process runs (`oxy-api-custom-apps`' `function_hold_reconcile`) writes the row
 //! back within a minute while the app holds the pause. A row the app no longer holds
 //! that reconcile removes by itself; a pause is resumed in the app's console.
+//!
+//! An operator's pause of a whole app (scope `app_functions_paused`, mirrored from
+//! `apps.functions_paused` by the same console write) and the org's functions kill
+//! switch (scope `org_functions_paused`, one row per app of a stopped org, mirrored
+//! from the `pause_app_functions` flag by the reconcile) are rows too, target
+//! `<app_id>`. The list shows them apart (`app_pauses`), with the app's and the org's
+//! names. `DELETE` lifts the queue's copy only, as for a function pause; the
+//! reconcile writes it back while the app or the flag still holds.
+//!
+//! `POST /org-pauses/{org_id}/discard` drops the queued runs an org's switch holds,
+//! while it holds them, instead of letting them start when the flag is turned off
+//! (`oxy_airconductor::crud::cancel_held_runs`): the flag has no write of ours to
+//! lift it in, so the order is discard, then lift. A run another pause still holds,
+//! or one running, is never touched.
 
-use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
 use axum::response::Response;
+use axum::routing::{delete, get, post};
+use axum::{Json, Router};
 use chrono::{DateTime, FixedOffset};
 use sea_orm::{
     ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, FromQueryResult, Statement,
@@ -58,9 +73,13 @@ pub struct PauseDto {
     /// `''` for `all`; the run source type; the workspace id; or, for an app's
     /// hold, `<app_id>/<environment>`.
     pub target: String,
-    /// The workspace's name, for a workspace pause; the app's, for an app's hold or a
-    /// function pause.
+    /// The workspace's name, for a workspace pause; the app's, for an app's hold, a
+    /// function pause, an app pause or an org pause.
     pub target_label: Option<String>,
+    /// The app's org, for an app or org pause.
+    pub org_id: Option<Uuid>,
+    /// The org's name, for an app or org pause.
+    pub org_label: Option<String>,
     pub reason: String,
     pub paused_by: String,
     pub paused_at: DateTime<FixedOffset>,
@@ -79,6 +98,11 @@ pub struct PausesResponse {
     /// Operators' pauses of one app function, set in the app's console and
     /// mirrored here so the queue holds the function's runs.
     pub function_pauses: Vec<PauseDto>,
+    /// Operators' pauses of a whole app (set in the app's console), and the
+    /// org kill switch's hold of each app of a stopped org (set on the
+    /// `pause_app_functions` flag), mirrored here so the queue holds the app's
+    /// runs.
+    pub app_pauses: Vec<PauseDto>,
 }
 
 /// The pause SELECT: every column of [`PauseDto`], over alias `p`. What a
@@ -88,8 +112,10 @@ fn pause_select() -> String {
     let matches = oxy_airconductor::crud::pause_matches_run_sql("p", "r");
     format!(
         "\
-    SELECT p.id, p.scope, p.target, COALESCE(w.name, a.name) AS target_label, p.reason, \
-           p.paused_by, p.paused_at, p.expires_at, \
+    SELECT p.id, p.scope, p.target, COALESCE(w.name, a.name) AS target_label, \
+           CASE WHEN p.scope IN ({app_pause_scopes}) THEN a.org_id END AS org_id, \
+           CASE WHEN p.scope IN ({app_pause_scopes}) THEN o.name END AS org_label, \
+           p.reason, p.paused_by, p.paused_at, p.expires_at, \
            (SELECT COUNT(*) FROM agentic_runs r \
              WHERE r.parent_run_id IS NULL \
                AND {matches} \
@@ -99,9 +125,27 @@ fn pause_select() -> String {
                               AND q.scope_owned = FALSE)) AS held_runs \
     FROM agentic_queue_pauses p \
     LEFT JOIN workspaces w ON p.scope = 'workspace' AND w.id::text = p.target \
-    LEFT JOIN apps a ON p.scope IN ('app', 'app_function', 'app_function_schedule') \
-                    AND a.id::text = split_part(p.target, '/', 1) "
+    LEFT JOIN apps a ON p.scope IN ({app_scopes}) \
+                    AND a.id::text = split_part(p.target, '/', 1) \
+    LEFT JOIN organizations o ON o.id = a.org_id ",
+        app_scopes = quoted(&oxy_airconductor::crud::APP_SCOPES),
+        app_pause_scopes = quoted(&APP_PAUSE_SCOPES),
     )
+}
+
+/// The scopes of an operator's pause of a whole app, and of an org's.
+const APP_PAUSE_SCOPES: [&str; 2] = [
+    oxy_airconductor::crud::APP_FUNCTIONS_PAUSED_SCOPE,
+    oxy_airconductor::crud::ORG_FUNCTIONS_PAUSED_SCOPE,
+];
+
+/// `'a', 'b'`, for an `IN` list of constants.
+fn quoted(items: &[&str]) -> String {
+    items
+        .iter()
+        .map(|s| format!("'{s}'"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 async fn fetch_pause(db: &DatabaseConnection, id: Uuid) -> Result<Option<PauseDto>, DbErr> {
@@ -114,8 +158,16 @@ async fn fetch_pause(db: &DatabaseConnection, id: Uuid) -> Result<Option<PauseDt
     .await
 }
 
-// GET /pauses
+/// The pause routes of `/admin/internal-jobs`, merged into its router: the list,
+/// a staff pause and its lift, and the discard of what an org's switch holds.
+pub(super) fn routes<S: Clone + Send + Sync + 'static>() -> Router<S> {
+    Router::new()
+        .route("/pauses", get(list_pauses).post(create_pause))
+        .route("/pauses/{id}", delete(delete_pause))
+        .route("/org-pauses/{org_id}/discard", post(discard_org_held))
+}
 
+// GET /pauses
 /// The unexpired pauses, newest first, the operators' apart from the apps' holds.
 pub async fn list_pauses(scope: AdminScope) -> Result<Json<PausesResponse>, Response> {
     deny_out_of_scope_fleet(&scope)?;
@@ -133,20 +185,25 @@ pub async fn list_pauses(scope: AdminScope) -> Result<Json<PausesResponse>, Resp
     .all(&db)
     .await
     .map_err(db_err)?;
-    let (mut pauses, mut app_holds, mut function_pauses) = (Vec::new(), Vec::new(), Vec::new());
+    let mut listed = PausesResponse {
+        pauses: Vec::new(),
+        app_holds: Vec::new(),
+        function_pauses: Vec::new(),
+        app_pauses: Vec::new(),
+    };
     for pause in all {
         match pause.scope.as_str() {
-            oxy_airconductor::crud::APP_SCOPE => app_holds.push(pause),
+            oxy_airconductor::crud::APP_SCOPE => listed.app_holds.push(pause),
             oxy_airconductor::crud::APP_FUNCTION_SCOPE
-            | oxy_airconductor::crud::APP_FUNCTION_SCHEDULE_SCOPE => function_pauses.push(pause),
-            _ => pauses.push(pause),
+            | oxy_airconductor::crud::APP_FUNCTION_SCHEDULE_SCOPE => {
+                listed.function_pauses.push(pause)
+            }
+            oxy_airconductor::crud::APP_FUNCTIONS_PAUSED_SCOPE
+            | oxy_airconductor::crud::ORG_FUNCTIONS_PAUSED_SCOPE => listed.app_pauses.push(pause),
+            _ => listed.pauses.push(pause),
         }
     }
-    Ok(Json(PausesResponse {
-        pauses,
-        app_holds,
-        function_pauses,
-    }))
+    Ok(Json(listed))
 }
 
 // POST /pauses
@@ -379,13 +436,19 @@ pub async fn delete_pause(
     let db = connect(&oxy_platform::ProcessPlatformDb).await?;
     let lifted = LiftedPause::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        "DELETE FROM agentic_queue_pauses WHERE id = $1 RETURNING scope, target, reason",
+        format!(
+            "DELETE FROM agentic_queue_pauses WHERE id = $1 AND scope NOT IN ({}) \
+             RETURNING scope, target, reason",
+            quoted(&APP_PAUSE_SCOPES)
+        ),
         [id.into()],
     ))
     .one(&db)
     .await
-    .map_err(db_err)?
-    .ok_or_else(|| error_body(StatusCode::NOT_FOUND, "pause_not_found", None))?;
+    .map_err(db_err)?;
+    let Some(lifted) = lifted else {
+        return Err(not_lifted_here(&db, id).await);
+    };
 
     let entry = AuditEntry::for_request(&actor, QUEUE_RESUMED)
         .target("queue_pause", id.to_string(), lifted.scope.clone())
@@ -396,6 +459,138 @@ pub async fn delete_pause(
         }));
     record_best_effort(&db, entry).await;
     Ok(StatusCode::NO_CONTENT)
+}
+
+/// Why `DELETE` removed nothing: no such pause, or an app or org pause.
+///
+/// Those are lifted where they are set (the app's console, the
+/// `pause_app_functions` flag). Deleting the copy here would let the held runs
+/// be claimed before the reconcile writes it back, and admission, which still
+/// refuses them, would fail each one: the loss the hold is for.
+async fn not_lifted_here(db: &DatabaseConnection, id: Uuid) -> Response {
+    let found = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT scope FROM agentic_queue_pauses WHERE id = $1",
+            [id.into()],
+        ))
+        .await;
+    match found {
+        Ok(Some(_)) => error_body(
+            StatusCode::CONFLICT,
+            "pause_lifted_at_its_source",
+            Some(
+                "an app pause is resumed in the app's console, an org's by turning \
+                 pause_app_functions off for it"
+                    .into(),
+            ),
+        ),
+        Ok(None) => error_body(StatusCode::NOT_FOUND, "pause_not_found", None),
+        Err(e) => db_err(e),
+    }
+}
+
+// POST /org-pauses/{org_id}/discard
+
+/// The reason a run dropped here ends with.
+pub const DISCARDED_FROM_ORG_PAUSE: &str = "discarded: queued while the org's functions were \
+                                            paused (pause_app_functions), and dropped by staff";
+
+#[derive(Debug, Serialize)]
+pub struct DiscardResponse {
+    /// The org's apps the switch holds now.
+    pub apps: usize,
+    /// The queued runs dropped.
+    pub discarded: usize,
+}
+
+#[derive(Debug, FromQueryResult)]
+struct HeldApp {
+    target: String,
+}
+
+/// Drop the queued runs org `org_id`'s functions kill switch holds, in one
+/// transaction: each held app's, through the queue's own discard
+/// (`oxy_airconductor::crud::cancel_held_runs`, then the run ledger's end). `404 org_not_held` when the
+/// queue holds none of the org's apps for it (the flag does not stop it, or the
+/// reconcile has not caught up yet).
+pub async fn discard_org_held(
+    scope: AdminScope,
+    actor: RequestActor,
+    Path(org_id): Path<Uuid>,
+) -> Result<Json<DiscardResponse>, Response> {
+    deny_out_of_scope_fleet(&scope)?;
+    let db = connect(&oxy_platform::ProcessPlatformDb).await?;
+    let txn = db.begin().await.map_err(db_err)?;
+    let held = org_held_apps(&txn, org_id).await?;
+    if held.is_empty() {
+        return Err(error_body(
+            StatusCode::NOT_FOUND,
+            "org_not_held",
+            Some(
+                "the queue holds none of this org's apps for pause_app_functions: the flag does \
+                 not stop it, or the reconcile has not caught up yet (up to 10 s)"
+                    .into(),
+            ),
+        ));
+    }
+    let reason = format!("{DISCARDED_FROM_ORG_PAUSE} ({})", actor.label());
+    let discarded = discard_each(&txn, &held, &reason).await?;
+    txn.commit().await.map_err(db_err)?;
+
+    let entry = AuditEntry::for_request(&actor, super::internal_jobs_audit::ORG_HELD_DISCARDED)
+        .org(org_id)
+        .target("org", org_id.to_string(), "pause_app_functions")
+        .metadata(json!({ "apps": held.len(), "discarded": discarded }));
+    record_best_effort(&db, entry).await;
+    Ok(Json(DiscardResponse {
+        apps: held.len(),
+        discarded,
+    }))
+}
+
+/// The org's apps its switch holds, their pause rows locked for the
+/// transaction: the reconcile's lift of one waits for the discard to commit,
+/// so no run of it is released while the discard is choosing.
+async fn org_held_apps(
+    txn: &sea_orm::DatabaseTransaction,
+    org_id: Uuid,
+) -> Result<Vec<HeldApp>, Response> {
+    use agentic_runtime::function_hold::ORG_SCOPE;
+    HeldApp::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        format!(
+            "SELECT p.target FROM agentic_queue_pauses p \
+             JOIN apps a ON a.id::text = p.target \
+             WHERE p.scope = '{ORG_SCOPE}' AND a.org_id = $1 \
+               AND (p.expires_at IS NULL OR p.expires_at > now()) \
+             ORDER BY p.target \
+             FOR UPDATE OF p"
+        ),
+        [org_id.into()],
+    ))
+    .all(txn)
+    .await
+    .map_err(db_err)
+}
+
+/// Drop what the org switch holds of each app, ending each run with
+/// `reason`: how many.
+async fn discard_each(
+    txn: &sea_orm::DatabaseTransaction,
+    held: &[HeldApp],
+    reason: &str,
+) -> Result<usize, Response> {
+    use agentic_runtime::function_hold::{ORG_SCOPE, end_discarded};
+    let mut discarded = 0;
+    for app in held {
+        let dropped = oxy_airconductor::crud::cancel_held_runs(txn, ORG_SCOPE, &app.target)
+            .await
+            .map_err(db_err)?;
+        end_discarded(txn, &dropped, reason).await.map_err(db_err)?;
+        discarded += dropped.len();
+    }
+    Ok(discarded)
 }
 
 #[cfg(test)]

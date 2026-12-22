@@ -188,15 +188,29 @@ export interface QueuePause {
    * `app`: an app environment holding its own queued work, written by the app.
    * `app_function` / `app_function_schedule`: an operator's pause of one app function (or of
    * its cron fires only), set in the app's console and mirrored here.
+   * `app_functions_paused`: an operator's pause of a whole app, set in the app's console.
+   * `org_functions_paused`: the org's functions kill switch (`pause_app_functions`), one row per
+   * app of a stopped org.
    */
-  scope: PauseScope | "app" | "app_function" | "app_function_schedule";
+  scope:
+    | PauseScope
+    | "app"
+    | "app_function"
+    | "app_function_schedule"
+    | "app_functions_paused"
+    | "org_functions_paused";
   /**
    * "" for all; the kind; the workspace uuid; `<app_id>/<environment>` for an app;
    * `<app_id>/<function>` for a function pause.
    */
   target: string;
-  /** Workspace name when scope = workspace; app name for an app hold or a function pause. */
+  /** Workspace name when scope = workspace; app name for an app hold, a function, app or org
+   *  pause. */
   target_label: string | null;
+  /** The app's org, for an app or org pause. */
+  org_id?: string | null;
+  /** The org's name, for an app or org pause. */
+  org_label?: string | null;
   reason: string;
   /** Email. */
   paused_by: string;
@@ -213,6 +227,16 @@ export interface PausesResponse {
   app_holds: QueuePause[];
   /** Operators' pauses of one app function, set in the app's console. */
   function_pauses: QueuePause[];
+  /** Operators' pauses of a whole app, and the org kill switch's hold of each app. */
+  app_pauses?: QueuePause[];
+}
+
+/** `POST /org-pauses/{org_id}/discard`. */
+export interface DiscardOrgHeldResponse {
+  /** The org's apps the switch holds. */
+  apps: number;
+  /** Queued runs dropped. */
+  discarded: number;
 }
 
 export interface CreatePauseBody {
@@ -347,6 +371,14 @@ export const InternalJobsService = {
 
   async deletePause(id: string): Promise<void> {
     await apiClient.delete(`${BASE}/pauses/${encodeURIComponent(id)}`);
+  },
+
+  /** Drop the queued runs an org's functions kill switch holds, while it holds them. */
+  async discardOrgHeld(orgId: string): Promise<DiscardOrgHeldResponse> {
+    const response = await apiClient.post<DiscardOrgHeldResponse>(
+      `${BASE}/org-pauses/${encodeURIComponent(orgId)}/discard`
+    );
+    return response.data;
   },
 
   async lanes(): Promise<LanesResponse> {

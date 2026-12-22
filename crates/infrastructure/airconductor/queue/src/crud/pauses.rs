@@ -41,10 +41,23 @@
 //! app's hold, it is left out of [`count_active_pauses`]: its home is the
 //! app's console, and an `until` is optional there.
 //!
+//! **So does an operator's pause of a whole app, or of a whole org's apps**
+//! (scopes `app_functions_paused` and `org_functions_paused`, runtime
+//! migration `AddQueueAppPauses`). The first mirrors the app's own switch
+//! (`apps.functions_paused`), written by the same console write as a function
+//! pause; the second mirrors the org's `pause_app_functions` kill switch, one
+//! row per app of a stopped org, written by the reconcile every serve process
+//! runs, since the flag has no write of its own to ride on. Both name the app
+//! alone (target `<app_id>`) and match a run through its `app_scope`'s app id,
+//! every environment, as admission refuses them. The queue never learns which
+//! org an app is in. Both are left out of [`count_active_pauses`] too: their
+//! homes are the app's console and the flag.
+//!
 //! The predicate is `EXISTS` over a table that holds a row per pause in force:
-//! none outside an incident, plus one per app environment holding its work
-//! and one per function an operator paused. Every arm is an equality on
-//! `(scope, target)`, its `UNIQUE` index.
+//! none outside an incident, plus one per app environment holding its work,
+//! one per function an operator paused, and one per app an operator (or its
+//! org's switch) paused. Every arm is an equality on `(scope, target)`, its
+//! `UNIQUE` index.
 
 use sea_orm::{ConnectionTrait, DatabaseBackend, DbErr, FromQueryResult, Statement};
 
@@ -74,9 +87,18 @@ pub fn pause_matches_run_sql(pause_alias: &str, run_alias: &str) -> String {
           OR ({p}.scope IN ('{APP_FUNCTION_SCOPE}', '{APP_FUNCTION_SCHEDULE_SCOPE}') \
               AND {p}.target = {target} \
               AND ({p}.scope = '{APP_FUNCTION_SCOPE}' \
-                   OR COALESCE({run_alias}.metadata->>'trigger', 'scheduled') = 'scheduled')))",
+                   OR COALESCE({run_alias}.metadata->>'trigger', 'scheduled') = 'scheduled')) \
+          OR ({p}.scope IN ('{APP_FUNCTIONS_PAUSED_SCOPE}', '{ORG_FUNCTIONS_PAUSED_SCOPE}') \
+              AND {p}.target = {app}))",
         target = function_target_sql(run_alias),
+        app = app_id_sql(run_alias),
     )
+}
+
+/// The app id of root run `run_alias`, as SQL: `app_scope`'s first part. NULL
+/// (so no pause matches) for a run without `app_scope`.
+fn app_id_sql(run_alias: &str) -> String {
+    format!("split_part({run_alias}.app_scope, '/', 1)")
 }
 
 /// The target a function pause names for root run `run_alias`, as SQL:
@@ -98,11 +120,27 @@ pub const APP_FUNCTION_SCOPE: &str = "app_function";
 /// Target `<app_id>/<function>`.
 pub const APP_FUNCTION_SCHEDULE_SCOPE: &str = "app_function_schedule";
 
-/// The scopes whose rows are written by an app, or mirrored from an app's
-/// function pauses, rather than set in the queue's own pause control.
-pub const APP_SCOPES: [&str; 3] = [APP_SCOPE, APP_FUNCTION_SCOPE, APP_FUNCTION_SCHEDULE_SCOPE];
+/// The scope of an operator's pause of every function of one app, the app's
+/// own switch (`apps.functions_paused`; see the module docs). Target
+/// `<app_id>`.
+pub const APP_FUNCTIONS_PAUSED_SCOPE: &str = "app_functions_paused";
 
-/// `'app', 'app_function', 'app_function_schedule'`, for an `IN` list.
+/// The scope of the org's kill switch (`pause_app_functions`) as it holds one
+/// app of the org (see the module docs). Target `<app_id>`.
+pub const ORG_FUNCTIONS_PAUSED_SCOPE: &str = "org_functions_paused";
+
+/// The scopes whose rows are written by an app, or mirrored from an app's
+/// pauses or its org's switch, rather than set in the queue's own pause
+/// control.
+pub const APP_SCOPES: [&str; 5] = [
+    APP_SCOPE,
+    APP_FUNCTION_SCOPE,
+    APP_FUNCTION_SCHEDULE_SCOPE,
+    APP_FUNCTIONS_PAUSED_SCOPE,
+    ORG_FUNCTIONS_PAUSED_SCOPE,
+];
+
+/// The [`APP_SCOPES`], quoted, for an `IN` list.
 fn app_scopes_sql() -> String {
     APP_SCOPES
         .iter()
@@ -113,13 +151,14 @@ fn app_scopes_sql() -> String {
 
 /// Pauses an operator set in the queue's own control, as a SQL boolean over
 /// `agentic_queue_pauses` alias `pause_alias`: every scope but an app's hold
-/// and a function pause's mirror. What the forgotten-pause gauge counts.
+/// and the mirrors of a function's, an app's and an org's pause. What the
+/// forgotten-pause gauge counts.
 pub fn staff_pause_sql(pause_alias: &str) -> String {
     format!("{pause_alias}.scope NOT IN ({})", app_scopes_sql())
 }
 
-/// Whether root run `run_alias` is held by an app's hold or an operator's
-/// function pause in force, as a SQL boolean expression: the work the
+/// Whether root run `run_alias` is held by an app's hold, or an operator's
+/// function, app or org pause in force, as a SQL boolean expression: the work the
 /// queue-age gauge leaves out, since it waits on purpose and the
 /// forgotten-pause count does not see what holds it.
 pub fn run_is_app_held_sql(run_alias: &str) -> String {
@@ -136,7 +175,8 @@ pub fn run_is_app_held_sql(run_alias: &str) -> String {
 /// How many operator pauses are in force. Zero outside an incident; a
 /// non-zero value that stays is a pause somebody forgot. An app's hold is not
 /// counted: it is the app's own and may rightly last days. Nor is a function
-/// pause: it is set, shown and lifted in the app's console.
+/// or app pause: it is set, shown and lifted in the app's console. Nor is an
+/// org's: its home is the `pause_app_functions` flag.
 pub async fn count_active_pauses(db: &impl ConnectionTrait) -> Result<u64, DbErr> {
     #[derive(FromQueryResult)]
     struct Row {
@@ -169,6 +209,88 @@ pub async fn purge_expired_pauses(db: &impl ConnectionTrait) -> Result<u64, DbEr
     Ok(res.rows_affected())
 }
 
+/// The queued root runs that the pause `(scope, target)` holds and that would
+/// start once it is lifted, as SQL over a `$1` scope and `$2` target: the run
+/// selection's own shape ([`super::recovery::find_pending_global_runs`]), so
+/// nothing a lift would not release is named.
+///
+/// - a root run in a pending status, with a `queued`, non-scope-owned row of
+///   its tree, and no `claimed` one: nothing of it runs now;
+/// - no live driver lease: no process is driving it;
+/// - matched by the pause through [`pause_matches_run_sql`], whether or not its
+///   row is stored (a pause an older build set has none);
+/// - held by no other pause in force: a run another pause still holds (a
+///   function pause, an app's own hold, an org's switch, an operator's queue
+///   pause) is that pause's, and lifting this one would not start it.
+///
+/// The run rows are locked, skipping any a driver holds.
+fn held_runs_sql() -> String {
+    use agentic_core::airconductor::DRIVER_LEASE_TTL_SECS;
+    format!(
+        "SELECT r.id FROM agentic_runs r \
+         WHERE r.id IN ( \
+             SELECT q.root_task_id FROM agentic_task_queue q \
+             WHERE q.queue_status = 'queued' AND q.scope_owned = FALSE) \
+           AND r.parent_run_id IS NULL \
+           AND r.task_status IN ({statuses}) \
+           AND (r.driver_id IS NULL OR r.driver_heartbeat_at IS NULL \
+                OR r.driver_heartbeat_at < now() - make_interval(secs => {DRIVER_LEASE_TTL_SECS})) \
+           AND NOT EXISTS (SELECT 1 FROM agentic_task_queue c \
+                           WHERE c.root_task_id = r.id AND c.queue_status = 'claimed') \
+           AND EXISTS (SELECT 1 FROM (SELECT $1::text AS scope, $2::text AS target) p \
+                       WHERE {this}) \
+           AND NOT EXISTS (SELECT 1 FROM agentic_queue_pauses o \
+                           WHERE (o.expires_at IS NULL OR o.expires_at > now()) \
+                             AND NOT (o.scope = $1 AND o.target = $2) \
+                             AND {other}) \
+         ORDER BY r.id \
+         FOR UPDATE OF r SKIP LOCKED",
+        statuses = super::recovery::pending_global_status_sql(),
+        this = pause_matches_run_sql("p", "r"),
+        other = pause_matches_run_sql("o", "r"),
+    )
+}
+
+/// Cancel the `queued` queue rows of every run the pause `(scope, target)`
+/// holds that lifting it would start (see [`held_runs_sql`]), and answer
+/// their ids: the queue's half of dropping a pause's backlog instead of
+/// starting it. Call it on the transaction that lifts the pause, before its
+/// row goes, so no selection can claim one of them in between; the caller
+/// ends each run in the same transaction (`agentic_runtime::function_hold::
+/// end_discarded`), since a run left non-terminal with no queued row would
+/// never be selected again. Never touches a running run, or one another pause
+/// still holds.
+pub async fn cancel_held_runs(
+    db: &impl ConnectionTrait,
+    scope: &str,
+    target: &str,
+) -> Result<Vec<String>, DbErr> {
+    #[derive(FromQueryResult)]
+    struct Row {
+        id: String,
+    }
+    let ids: Vec<String> = Row::find_by_statement(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        held_runs_sql(),
+        [scope.into(), target.into()],
+    ))
+    .all(db)
+    .await?
+    .into_iter()
+    .map(|r| r.id)
+    .collect();
+    for id in &ids {
+        db.execute_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "UPDATE agentic_task_queue SET queue_status = 'cancelled', updated_at = now() \
+             WHERE root_task_id = $1 AND queue_status = 'queued'",
+            [id.as_str().into()],
+        ))
+        .await?;
+    }
+    Ok(ids)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,7 +320,23 @@ mod tests {
     fn the_forgotten_pause_count_leaves_app_holds_out() {
         assert_eq!(
             staff_pause_sql("p"),
-            "p.scope NOT IN ('app', 'app_function', 'app_function_schedule')"
+            "p.scope NOT IN ('app', 'app_function', 'app_function_schedule', \
+             'app_functions_paused', 'org_functions_paused')"
+        );
+    }
+
+    /// An app or org pause matches a run by its app alone (the first part of
+    /// `app_scope`, so every environment and every function and trigger),
+    /// through the given alias.
+    #[test]
+    fn an_app_or_org_pause_matches_the_runs_app() {
+        let sql = run_is_paused_sql("runs");
+        assert!(
+            sql.contains(
+                "p.scope IN ('app_functions_paused', 'org_functions_paused') \
+              AND p.target = split_part(runs.app_scope, '/', 1)"
+            ),
+            "{sql}"
         );
     }
 
@@ -230,7 +368,10 @@ mod tests {
     fn the_app_held_test_reads_only_app_scopes() {
         let sql = run_is_app_held_sql("r");
         assert!(
-            sql.contains("h.scope IN ('app', 'app_function', 'app_function_schedule')"),
+            sql.contains(
+                "h.scope IN ('app', 'app_function', 'app_function_schedule', \
+                 'app_functions_paused', 'org_functions_paused')"
+            ),
             "{sql}"
         );
         assert!(
@@ -238,6 +379,24 @@ mod tests {
             "{sql}"
         );
         assert!(sql.contains("h.target = r.app_scope"), "{sql}");
+    }
+
+    /// What a discard drops is what a lift releases: matched by the lifted
+    /// pause, held by no other, nothing of it running.
+    #[test]
+    fn a_discard_names_only_what_the_lift_releases() {
+        let sql = held_runs_sql();
+        assert!(sql.contains("c.queue_status = 'claimed'"), "{sql}");
+        assert!(
+            sql.contains("NOT (o.scope = $1 AND o.target = $2)"),
+            "{sql}"
+        );
+        assert!(sql.contains("r.parent_run_id IS NULL"), "{sql}");
+        assert!(sql.contains("FOR UPDATE OF r SKIP LOCKED"), "{sql}");
+        assert!(
+            sql.contains("p.target = split_part(r.app_scope, '/', 1)"),
+            "{sql}"
+        );
     }
 
     #[test]

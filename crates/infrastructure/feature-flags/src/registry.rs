@@ -322,8 +322,10 @@ pub static FLAGS: &[FlagDef] = &[
         description: "Kill switch: stop an org's Oxy Functions. On (an org override to on, \
                       or everyone) refuses every invocation of that org's functions at \
                       admission, whatever started it: a route call answers 503 \
-                      FunctionsPaused with Retry-After, a scheduled, webhook or Run now \
-                      run fails with the reason. Off, the flag's switch off, or an \
+                      FunctionsPaused with Retry-After; a queued scheduled, webhook or \
+                      Run now run waits, held in the queue within 10 s, and starts when \
+                      the switch is off unless staff discard it (one claimed before the \
+                      hold fails with the reason). Off, the flag's switch off, or an \
                       unreadable rule: functions run. Reaches every pod within the flag \
                       refresh.",
         default_enabled: false,
