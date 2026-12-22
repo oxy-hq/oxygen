@@ -10,6 +10,7 @@ edition.workspace = true
 [dependencies]
 oxy-airdynamic-wire = { workspace = true }
 thiserror = { workspace = true }
+serde = { workspace = true }       # the gate report, stored as `airdynamic_builds.gate`
 serde_json = { workspace = true }  # a module call's `cx.params` (D6)
 async-trait = { workspace = true }
 uuid = { workspace = true }

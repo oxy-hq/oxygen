@@ -406,11 +406,13 @@ fn workspace_seam_routes(platform: &oxy_access::PlatformDatabase) -> SeamRouter 
             )
             .with_state(()),
         )
-        // Airdynamic's HTTP producer and rescore (plan S15).
+        // Airdynamic's HTTP producer and rescore (plan S15), and a module world's builds,
+        // whose publish authority and build store are the decision ports' `apps`.
         .merge(
             oxy_api_airdynamic::workspace_routes(
                 platform.clone(),
                 crate::runtime_host::task_queue(),
+                crate::runtime_host::decision_ports().apps,
             )
             .with_state(()),
         )

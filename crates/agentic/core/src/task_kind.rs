@@ -137,6 +137,12 @@ pub const AIRDYNAMIC_SCORE_SOURCE_TYPE: &str = "airdynamic_score";
 /// root-retry opt-in names it, and its policy retries a failure its text marks retryable.
 pub const AIRDYNAMIC_RECORD_SOURCE_TYPE: &str = "airdynamic_record";
 
+/// The `source_type` (and `Custom` kind) of an Airdynamic build's replay gate
+/// (`oxy_api_airdynamic::gate_task`): a publish queues it for the build it points staging at.
+/// Spelled here for the same reason as [`AIRDYNAMIC_SCORE_SOURCE_TYPE`]: the pipeline's
+/// root-retry opt-in names it, and its policy retries a failure its text marks retryable.
+pub const AIRDYNAMIC_GATE_SOURCE_TYPE: &str = "airdynamic_gate";
+
 /// The agent id the removed builder copilot ran under; its runs are stamped
 /// `builder` so recovery can refuse them by name.
 const BUILDER_AGENT_ID: &str = "__builder__";

@@ -2,6 +2,8 @@
 //! plus what only Postgres can get wrong: the promoted revision and production build a claim
 //! resolves, a definition whose stored hash drifted, and two writers racing one lease.
 
+mod builds;
+mod gate;
 pub(crate) mod support;
 
 use oxy_airdynamic::batch::KeyedEffect;

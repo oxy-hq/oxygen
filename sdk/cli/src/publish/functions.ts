@@ -165,10 +165,11 @@ export function bundleDecisionModule(
   source: string,
   outfile: string,
   cwd: string,
-  run: Runner = spawnRunner
+  run: Runner = spawnRunner,
+  label = "decision"
 ): void {
   mkdirSync(join(outfile, ".."), { recursive: true });
-  run(`decision:${source}`, "pnpm", esbuildArgs(source, outfile), cwd);
+  run(`${label}:${source}`, "pnpm", esbuildArgs(source, outfile), cwd);
 }
 
 function esbuildArgs(entry: string, outfile: string): string[] {

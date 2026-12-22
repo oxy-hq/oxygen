@@ -119,6 +119,8 @@ pub fn customer_run_sql(alias: &str) -> String {
 /// (`task_kind::AIRDYNAMIC_SCORE_SOURCE_TYPE`), the platform's scheduled scoring
 /// of a world: a module world with no build yet fails it, which is not a run the
 /// tenant made.
+/// Nor `airdynamic_gate` (`task_kind::AIRDYNAMIC_GATE_SOURCE_TYPE`), the platform's replay
+/// of a published build: its verdict is on the build, and a failed gate is not a failed run.
 const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "health_eval_workspace",
     "preagg_cycle",
@@ -144,6 +146,7 @@ const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "isolation_probe",
     "airdynamic_score",
     "airdynamic_record",
+    "airdynamic_gate",
 ];
 
 /// SQL predicate excluding `NON_WORKSPACE_RUN_SOURCES`, for a table aliased
@@ -189,7 +192,9 @@ pub fn exclude_daemon_runs(alias: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::task_kind::{AIRDYNAMIC_RECORD_SOURCE_TYPE, AIRDYNAMIC_SCORE_SOURCE_TYPE};
+    use crate::task_kind::{
+        AIRDYNAMIC_GATE_SOURCE_TYPE, AIRDYNAMIC_RECORD_SOURCE_TYPE, AIRDYNAMIC_SCORE_SOURCE_TYPE,
+    };
 
     /// A background score run is the platform's, not the tenant's: its failure (a module world
     /// with no build, an Airhouse outage) must not count against Workspace Health.
@@ -204,5 +209,13 @@ mod tests {
     fn airdynamic_record_runs_are_not_customer_runs() {
         assert!(NON_WORKSPACE_RUN_SOURCES.contains(&AIRDYNAMIC_RECORD_SOURCE_TYPE));
         assert!(exclude_daemon_runs("r.").contains("'airdynamic_record'"));
+    }
+
+    /// A build's replay gate is the platform checking a publish: its failure is the build's
+    /// verdict, not a workspace run that failed.
+    #[test]
+    fn airdynamic_gate_runs_are_not_customer_runs() {
+        assert!(NON_WORKSPACE_RUN_SOURCES.contains(&AIRDYNAMIC_GATE_SOURCE_TYPE));
+        assert!(exclude_daemon_runs("r.").contains("'airdynamic_gate'"));
     }
 }

@@ -30,6 +30,7 @@ futures = { workspace = true }              # catch_unwind: a panicking run stil
 hex = { workspace = true }
 sea-orm = { workspace = true }
 serde = { workspace = true }                # the score task's payload
+thiserror = { workspace = true }            # BuildError
 serde_json = { workspace = true }           # stage reads build their requests as decision's do
 tokio = { workspace = true }                # the score task's outcome channel and spawn
 tokio-postgres = { workspace = true }       # simple_query rows from Airhouse
@@ -55,6 +56,10 @@ proptest = { workspace = true }
 # The route tests: the guards' role extension, the platform database port they stand in, and
 # `oneshot` over the router.
 oxy-authz = { workspace = true }
+# The build routes' tests attach their signed-in user as the auth stack does (`attach_user`).
+oxy-authn = { workspace = true }
+# ... and a sandbox agent's credential (`agent_fixture`), which the publish routes refuse.
+oxy-surface-core = { workspace = true, features = ["test-fixtures"] }
 entity = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 sea-orm-migration = { workspace = true }

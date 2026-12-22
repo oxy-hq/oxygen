@@ -422,6 +422,7 @@ impl Stack {
             queue: Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
             airhouse: self.sql.clone(),
             clock: self.clock.clone(),
+            apps: crate::routes::TestApps::publishing(false),
         };
         let router = Router::new()
             .nest("/api/{workspace_id}", oxy_api_airdynamic::routes(state))

@@ -10,7 +10,10 @@
 //!   step through [`local_to_step`], from its wall clock, never read as UTC. No instant is
 //!   needed, so a bucket at a midnight a DST gap skips (America/Santiago) keeps its day.
 //! - **Refusals, never missing rows:** a truncated read refuses `Unavailable("truncated")`; so do a
-//!   NULL entity or bucket key, an unreadable bucket, and two rows for one `(entity, step)`.
+//!   NULL entity or bucket key, an unreadable bucket, and two rows for one `(entity, step)`,
+//!   each as `Unavailable` text starting [`DATA_FAULT`]. A score run retries them as before;
+//!   the replay gate, which only judges, fails the build on one. No refusal names an entity
+//!   key, as a gate stores its text.
 //!
 //! **Revision:** the runner reads the workspace's *promoted* revision, not `RowQuery::revision`.
 //! Accepted: a run's claim loads the promoted definition within the same run.
@@ -28,6 +31,15 @@ use oxy_airlayer_compat::{GroupedRows, MetricTreeRunner, SemanticLayer};
 use oxy_surface_core::decision_ports::WorkspaceSemantics;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
+
+/// How every refusal of the data itself starts (module doc): the same read refuses the same
+/// way again, so the gate fails on it rather than waits.
+pub const DATA_FAULT: &str = "the stage read is malformed";
+
+/// The data itself is wrong: [`DATA_FAULT`], then why.
+fn fault(why: impl std::fmt::Display) -> PortError {
+    PortError::Unavailable(format!("{DATA_FAULT}: {why}"))
+}
 
 /// The row-count measure `oxy-airlayer-compat` injects into every view.
 const ROW_COUNT: &str = "__oxy_row_count";
@@ -140,8 +152,9 @@ impl StageRead<'_> {
             .await?;
         let mut out = BTreeMap::new();
         for (key, value) in rows.rows {
-            let [entity, bucket]: [Option<String>; 2] =
-                key.try_into().map_err(|_| unavailable("a malformed row"))?;
+            let [entity, bucket]: [Option<String>; 2] = key
+                .try_into()
+                .map_err(|_| fault("a row of the wrong width"))?;
             let t = self.step_of(&required(bucket, "bucket")?)?;
             // Padding the runner fetched around the window.
             if !(self.q.from..=self.q.to).contains(&t) {
@@ -149,8 +162,8 @@ impl StageRead<'_> {
             }
             let entity: Arc<str> = Arc::from(required(entity, "entity")?);
             if out.insert((entity.clone(), t), value).is_some() {
-                return Err(unavailable(format!(
-                    "`{measure}` has two rows for ({entity}, {t})"
+                return Err(fault(format!(
+                    "`{measure}` has two rows for one entity at step {t}"
                 )));
             }
         }
@@ -174,8 +187,9 @@ impl StageRead<'_> {
         let rows = self.grouped(request, keys, None).await?;
         let mut best: BTreeMap<Arc<str>, (f64, Option<Arc<str>>)> = BTreeMap::new();
         for (key, n) in rows.rows {
-            let [entity, value]: [Option<String>; 2] =
-                key.try_into().map_err(|_| unavailable("a malformed row"))?;
+            let [entity, value]: [Option<String>; 2] = key
+                .try_into()
+                .map_err(|_| fault("a row of the wrong width"))?;
             let entity: Arc<str> = Arc::from(required(entity, "entity")?);
             let (n, value) = (n.unwrap_or(0.0), value.map(Arc::from));
             let at = best.entry(entity).or_insert((f64::MIN, None));
@@ -202,8 +216,8 @@ impl StageRead<'_> {
 
     /// A bucket, a local naive time in the stage's timezone, as a step.
     fn step_of(&self, bucket: &str) -> Result<i64, PortError> {
-        let local = parse_bucket(bucket)
-            .ok_or_else(|| unavailable(format!("unreadable bucket `{bucket}`")))?;
+        let local =
+            parse_bucket(bucket).ok_or_else(|| fault(format!("unreadable bucket `{bucket}`")))?;
         Ok(local_to_step(&self.grain, local))
     }
 }
@@ -227,7 +241,7 @@ fn granularity(step: Step) -> &'static str {
 }
 
 fn required(v: Option<String>, what: &str) -> Result<String, PortError> {
-    v.ok_or_else(|| unavailable(format!("a row with a NULL {what}")))
+    v.ok_or_else(|| fault(format!("a row with a NULL {what}")))
 }
 
 fn local_date(g: &Grain, utc_us: i64) -> NaiveDate {

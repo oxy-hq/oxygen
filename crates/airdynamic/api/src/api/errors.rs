@@ -3,11 +3,14 @@
 //! Airhouse fault) is logged here and never sent; a refusal of the caller's input is sent,
 //! since it names what to fix.
 
+use crate::builds::BuildError;
 use crate::record::UNKNOWN_WORLD;
 use crate::store::NO_AIRHOUSE;
+use axum::Json;
 use axum::http::{HeaderValue, StatusCode, header};
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use oxy_airdynamic::error::KernelError;
+use oxy_airdynamic::gate::GateReport;
 use oxy_airdynamic::ports::PortError;
 use oxy_airdynamic::run_error::RunError;
 use oxy_host_dispatch::gate_response::err_with_code;
@@ -120,9 +123,127 @@ pub fn run_error(e: RunError, world: &str) -> Response {
     }
 }
 
+/// Not found: a caller who may not publish the org's apps, a workspace in no org, or a
+/// promote of a build the world does not have. One answer for all, as decision builds give.
+pub fn not_found(world: &str) -> Response {
+    err_with_code(
+        StatusCode::NOT_FOUND,
+        format!("world `{world}` has no such build, or you may not publish it"),
+        "airdynamic_not_found",
+    )
+}
+
+/// A publish whose world file names another world than the route's `{world}`.
+pub fn world_mismatch(path: &str, file: &str) -> Response {
+    err_with_code(
+        StatusCode::BAD_REQUEST,
+        format!("the world file names world `{file}`, not `{path}`"),
+        "airdynamic_world_mismatch",
+    )
+}
+
+/// A body version this server does not speak.
+pub fn unsupported_version(v: &serde_json::Value) -> Response {
+    err_with_code(
+        StatusCode::BAD_REQUEST,
+        format!("unsupported body version: {v} (only 1 is supported)"),
+        "unsupported_version",
+    )
+}
+
+/// `409 build_not_served`: the build has not passed the replay gate; `gate` is its verdict,
+/// `null` while the gate has not run. `hint` says what to do next: a failed verdict is final
+/// for its build, and a gate that never records one (its retries ran out) stays pending.
+pub fn not_served(world: &str, gate: Option<GateReport>) -> Response {
+    let (message, hint) = match &gate {
+        None => (
+            "the build's replay gate has not recorded a verdict yet",
+            format!(
+                "check `oxyc airdynamic builds {world}`; if the build stays pending, \
+                 publish it again"
+            ),
+        ),
+        Some(_) => (
+            "the build failed the replay gate",
+            format!(
+                "fix what the gate names and publish again; `oxyc airdynamic builds {world}` \
+                 lists the builds and their gates"
+            ),
+        ),
+    };
+    let body = serde_json::json!({
+        "error": "build_not_served",
+        "code": "build_not_served",
+        "message": message,
+        "hint": hint,
+        "gate": gate,
+    });
+    (StatusCode::CONFLICT, Json(body)).into_response()
+}
+
+/// `409 build_mismatch`: the build was made for another version of the world file than the
+/// workspace has compiled, so a score run would refuse it.
+fn build_mismatch(e: BuildError, world: &str) -> Response {
+    let body = serde_json::json!({
+        "error": "build_mismatch",
+        "code": "build_mismatch",
+        "message": e.to_string(),
+        "hint": format!(
+            "push the world file if it is not pushed, then `oxyc airdynamic publish` it; \
+             `oxyc airdynamic builds {world}` lists the builds"
+        ),
+    });
+    (StatusCode::CONFLICT, Json(body)).into_response()
+}
+
+/// A build-store error, for `world`. `NotServed` is answered by [`not_served`], which needs
+/// the build's gate; here it carries none.
+pub fn build_error(e: BuildError, world: &str) -> Response {
+    match e {
+        BuildError::Invalid(why) => {
+            err_with_code(StatusCode::BAD_REQUEST, why, "airdynamic_invalid_build")
+        }
+        e @ BuildError::NoModule => err_with_code(
+            StatusCode::BAD_REQUEST,
+            e.to_string(),
+            "airdynamic_invalid_build",
+        ),
+        e @ BuildError::TooLarge => err_with_code(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            e.to_string(),
+            "airdynamic_module_too_large",
+        ),
+        BuildError::NotFound => not_found(world),
+        BuildError::NotServed => not_served(world, None),
+        e @ BuildError::BuildMismatch => build_mismatch(e, world),
+        BuildError::Store(why) => internal(why),
+        BuildError::Db(e) => unavailable(e),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_build_error_has_its_status() {
+        let status = |e: BuildError| build_error(e, "w").status();
+        assert_eq!(
+            status(BuildError::Invalid("x".into())),
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(status(BuildError::NoModule), StatusCode::BAD_REQUEST);
+        assert_eq!(status(BuildError::TooLarge), StatusCode::PAYLOAD_TOO_LARGE);
+        assert_eq!(status(BuildError::NotFound), StatusCode::NOT_FOUND);
+        assert_eq!(status(BuildError::NotServed), StatusCode::CONFLICT);
+        assert_eq!(status(BuildError::BuildMismatch), StatusCode::CONFLICT);
+        assert_eq!(
+            status(BuildError::Store("s3".into())),
+            StatusCode::INTERNAL_SERVER_ERROR
+        );
+        let db = BuildError::Db(sea_orm::DbErr::Custom("down".into()));
+        assert_eq!(status(db), StatusCode::SERVICE_UNAVAILABLE);
+    }
 
     fn status(e: RunError) -> StatusCode {
         run_error(e, "w").status()

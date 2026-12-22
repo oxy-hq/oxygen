@@ -194,6 +194,18 @@ pub const REFUSED: &[(&str, &str, &str)] = &[
         "/airdynamic/worlds/{world}/rescore",
         "Rescoring a world",
     ),
+    // A world build changes the code its staging and production run: the real
+    // workspace's, never the preview's.
+    (
+        "POST",
+        "/airdynamic/worlds/{world}/builds",
+        "Publishing a world build",
+    ),
+    (
+        "POST",
+        "/airdynamic/worlds/{world}/promote",
+        "Promoting a world build",
+    ),
     (
         "*",
         "/semantic/preagg-rebuild",

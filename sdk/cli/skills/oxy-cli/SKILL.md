@@ -74,6 +74,7 @@ never sent to the server as a literal.
     oxyc proxy --env dev           # local app dev against cloud data
     oxyc experiments list          # experiments: draft, price, register, status, interim, abort, result
     oxyc decision publish x.decision.yml  # ship a decision's module to its staging; promote, builds
+    oxyc airdynamic publish x.dynamic.yml --workspace <id>  # bundle a world's module, upload it, gate runs (push the world file first, or publish again after its compile); promote (exit 6 if the gate failed or the build's world file is not the compiled one), builds
     oxyc flags list                # feature flags: kill switch, per-org overrides, A/B splits (staff)
     oxyc login-link --next /ide    # one-time URL that signs a browser in as your token
     oxyc workspace clone <id>      # clone the workspace's repository to edit locally; push to deploy

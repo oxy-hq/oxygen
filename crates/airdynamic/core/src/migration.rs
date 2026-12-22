@@ -13,6 +13,8 @@
 use sea_orm_migration::prelude::*;
 
 mod m20261219_000001_create_airdynamic_schedules;
+mod m20261222_000001_airdynamic_build_gate;
+mod m20261222_000002_airdynamic_builds_list_indexes;
 
 pub struct AirdynamicMigrator;
 
@@ -22,6 +24,8 @@ impl MigratorTrait for AirdynamicMigrator {
         vec![
             Box::new(CreateAirdynamicTables),
             Box::new(m20261219_000001_create_airdynamic_schedules::Migration),
+            Box::new(m20261222_000001_airdynamic_build_gate::Migration),
+            Box::new(m20261222_000002_airdynamic_builds_list_indexes::Migration),
         ]
     }
 

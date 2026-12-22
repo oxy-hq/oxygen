@@ -15,6 +15,8 @@ pub struct Model {
     pub artifact: Option<Json>,
     pub created_by: Option<Uuid>,
     pub created_at: DateTimeWithTimeZone,
+    /// The replay gate's report (`oxy_airdynamic::gate::GateReport`); `None` until it ran.
+    pub gate: Option<Json>,
     #[sea_orm(has_many)]
     pub environments: HasMany<super::environments::Entity>,
 }

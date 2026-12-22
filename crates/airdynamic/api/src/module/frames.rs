@@ -243,7 +243,8 @@ impl Frame {
     }
 
     /// Each dictionary entry of `name` resolved once; a row whose entry `find` misses is
-    /// refused as `unknown {what}`.
+    /// refused as `unknown {what}` at its row. The entry itself is module text (it may hold an
+    /// entity key), so it goes to the log, never into the error (module doc).
     fn resolve<T: Clone>(
         &self,
         name: &str,
@@ -255,7 +256,9 @@ impl Frame {
         let out = (v.codes.iter().enumerate())
             .map(|(i, &c)| {
                 found[c as usize].clone().ok_or_else(|| {
-                    self.refused(format!("unknown {what} {} at row {i}", v.dict[c as usize]))
+                    let entry = super::capped(v.dict[c as usize].to_string());
+                    tracing::warn!(export = self.export, entry = %entry, "airdynamic module: unknown {what}");
+                    self.refused(format!("unknown {what} at row {i}"))
                 })
             })
             .collect::<Result<_, _>>()?;

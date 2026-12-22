@@ -1,5 +1,6 @@
 //! Airdynamic's routes read Postgres and Airhouse, write Airhouse, or enqueue: every one is
-//! FleetOk (plan S15). The declarations are installed the way `oxy-server` installs the
+//! FleetOk (plan S15), a world build's publish and promote too (they write Postgres and the
+//! build store). The declarations are installed the way `oxy-server` installs the
 //! workspace seam's, under the `/{workspace_id}` nest, then `classify` is asked as the
 //! request path asks it. Only one test installs: the registry is a once-cell per process.
 
@@ -17,7 +18,7 @@ fn airdynamic_routes_are_declared_fleet_ok() {
         .collect();
     install_route_declarations_for_tests_with(extra);
 
-    for leaf in ["predictions", "decisions", "rescore"] {
+    for leaf in ["predictions", "decisions", "rescore", "builds", "promote"] {
         let path = format!("/api/{WS}/airdynamic/worlds/toy/{leaf}");
         assert_eq!(
             classify("POST", &path),
@@ -25,7 +26,14 @@ fn airdynamic_routes_are_declared_fleet_ok() {
             "POST {path} must serve from every replica",
         );
     }
-    for leaf in ["", "/toy", "/toy/scores", "/toy/coverage", "/toy/checks"] {
+    for leaf in [
+        "",
+        "/toy",
+        "/toy/scores",
+        "/toy/coverage",
+        "/toy/checks",
+        "/toy/builds",
+    ] {
         let path = format!("/api/{WS}/airdynamic/worlds{leaf}");
         assert_eq!(
             classify("GET", &path),

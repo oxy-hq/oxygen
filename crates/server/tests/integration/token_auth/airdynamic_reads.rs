@@ -9,6 +9,7 @@ fn airdynamic_api() -> Router {
     let routes = oxy_api_airdynamic::workspace_routes(
         crate::workspace_ports::platform_db(),
         oxy_server::runtime_host::task_queue(),
+        oxy_server::runtime_host::decision_ports().apps,
     );
     oxy_server::router::api_auth_layers(Router::new().nest("/{workspace_id}", routes))
 }

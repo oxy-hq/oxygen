@@ -24,6 +24,7 @@ import { approverFrom, approverOption } from "./auth/approver.js";
 import { runExitRevokes } from "./auth/exit-revoke.js";
 import type { BootstrapFlags } from "./bootstrap/target.js";
 import { runActivity } from "./commands/activity.js";
+import { registerAirdynamic } from "./commands/airdynamic-cli.js";
 import {
   runAirhouseProvision,
   runAirhouseRotateSa,
@@ -1587,6 +1588,7 @@ function buildProgram(): Command {
   registerHome(program, { withGlobals, globals, collect });
   registerWorkspace(program, { withGlobals, globals, collect });
   registerDecision(program, { withGlobals, globals, collect });
+  registerAirdynamic(program, { withGlobals, globals, collect });
   registerPorted(program, { withGlobals, globals, collect });
 
   const preview = program

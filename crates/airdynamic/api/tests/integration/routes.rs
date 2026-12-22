@@ -5,6 +5,7 @@
 //! request a persona's `EffectiveWorkspaceRole`, which is all the guards read when the
 //! workspace row is absent (the model's half is `oxy-access`' differential).
 
+mod builds;
 mod read;
 
 use crate::control::support::{self, Definition};
@@ -13,17 +14,22 @@ use async_trait::async_trait;
 use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, Method, Request, StatusCode};
+use axum::response::Response;
 use entity::platform_db::{ConnectFuture, PlatformDb};
 use oxy_airdynamic::ports::control::Clock;
 use oxy_airdynamic_wire::world::{parse_world, schema_hash};
 use oxy_api_airdynamic::{AirdynamicState, AirhouseSql, StoreError};
-use oxy_authz::WorkspaceRole;
 use oxy_authz::workspace_role::EffectiveWorkspaceRole;
+use oxy_authz::{Caller, WorkspaceRole};
+use oxy_decision_wire::listing::Listing;
 use oxy_shared::errors::OxyError;
-use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
+use oxy_surface_core::decision_ports::{AppCaller, DecisionApps, ViewerStanding};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, DbErr, Statement};
 use sea_orm_migration::MigratorTrait;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -89,6 +95,78 @@ impl PlatformDb for TestPlatform {
     }
     fn open_bound(&self, _: &[u8], _: &[u8]) -> Result<Vec<u8>, OxyError> {
         Err(OxyError::RuntimeError("no master key in this test".into()))
+    }
+}
+
+/// The custom-app domain's side of a build: whether the caller may publish (switchable) and
+/// what was put in the build store. Nothing else is called by these routes.
+#[derive(Default)]
+pub(crate) struct TestApps {
+    pub(crate) may_publish: AtomicBool,
+    pub(crate) puts: Mutex<Vec<(Uuid, String)>>,
+}
+
+impl TestApps {
+    /// One that answers `may_publish` with `may`.
+    pub(crate) fn publishing(may: bool) -> Arc<Self> {
+        let apps = Self::default();
+        apps.may_publish.store(may, Ordering::SeqCst);
+        Arc::new(apps)
+    }
+}
+
+#[async_trait]
+impl DecisionApps for TestApps {
+    async fn gate(&self, _: &HeaderMap, _: Uuid) -> Result<AppCaller, Response> {
+        unreachable!("the Airdynamic routes open no app")
+    }
+    async fn may_publish(&self, _: &DatabaseConnection, _: &Caller, _: Uuid) -> bool {
+        self.may_publish.load(Ordering::SeqCst)
+    }
+    async fn may_open(
+        &self,
+        _: &DatabaseConnection,
+        _: &Caller,
+        _: &entity::apps::Model,
+    ) -> Result<bool, DbErr> {
+        unreachable!("the Airdynamic routes open no app")
+    }
+    async fn may_open_non_production(&self, _: &Caller, _: &entity::apps::Model) -> bool {
+        unreachable!("the Airdynamic routes open no app")
+    }
+    fn is_valid_build_id(&self, _: &str) -> bool {
+        unreachable!("a world build's id is its row's UUID")
+    }
+    async fn put_build(
+        &self,
+        app_id: Uuid,
+        build_id: &str,
+        _: Vec<(String, Vec<u8>)>,
+    ) -> Result<String, String> {
+        let mut puts = self.puts.lock().unwrap();
+        puts.push((app_id, build_id.to_owned()));
+        Ok(format!("builds/{app_id}/{build_id}"))
+    }
+    async fn delete_build(&self, _: Uuid, _: &str) -> Result<(), String> {
+        unreachable!("nothing is deleted")
+    }
+    async fn listings(
+        &self,
+        _: &DatabaseConnection,
+        _: Uuid,
+        _: &str,
+    ) -> Result<BTreeMap<String, Vec<Listing>>, DbErr> {
+        unreachable!("no listings")
+    }
+    async fn viewer_standing(
+        &self,
+        _: &DatabaseConnection,
+        _: Uuid,
+        _: &Caller,
+        _: Uuid,
+        _: Option<Uuid>,
+    ) -> ViewerStanding {
+        unreachable!("no viewers")
     }
 }
 
@@ -185,6 +263,7 @@ impl Api {
             queue: Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
             airhouse: self.sql.clone(),
             clock: Arc::new(FixedClock),
+            apps: TestApps::publishing(false),
         };
         Router::new()
             .nest("/api/{workspace_id}", oxy_api_airdynamic::routes(state))

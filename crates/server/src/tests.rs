@@ -145,6 +145,24 @@ fn the_composition_registers_airdynamic_score() {
     );
 }
 
+/// A publish queues its build's replay gate as an `airdynamic_gate` task; with no executor,
+/// no build is ever served, and the queue's root retry must name the kind or an old worker's
+/// refusal during a rolling deploy ends the gate for good.
+#[test]
+fn the_composition_registers_airdynamic_gate() {
+    let seams = surface_seams();
+    let kinds: Vec<&str> = seams.tasks.iter().map(|t| t.kind).collect();
+    assert!(
+        kinds.contains(&"airdynamic_gate"),
+        "no executor for `airdynamic_gate`: {kinds:?}"
+    );
+    assert!(
+        agentic_pipeline::recovery::QUEUE_RETRIED_KINDS
+            .contains(&oxy_api_airdynamic::gate_task::AIRDYNAMIC_GATE_SOURCE_TYPE),
+        "the queue does not retry `airdynamic_gate`"
+    );
+}
+
 /// The weekly custom-app usage report's pass reached the global driver
 /// from inside `oxy-app` (`router::recovery` called it inline) until the
 /// report's surface moved to `oxy-api-billing`; now only this composition

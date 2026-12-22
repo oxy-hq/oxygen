@@ -11,6 +11,7 @@ pub mod cusum;
 pub mod dist;
 pub mod entities;
 pub mod error;
+pub mod gate;
 pub mod grain;
 pub mod group;
 pub mod lag1;

@@ -17,6 +17,7 @@ use oxy_airlayer_compat::{
     DatabaseConfig, GroupedRows, MetricTreeRunner, MetricTreeRunnerError, SemanticLayer,
 };
 use oxy_api_airdynamic::SemanticStageReader;
+use oxy_api_airdynamic::semantic::DATA_FAULT;
 use oxy_surface_core::decision_ports::WorkspaceSemantics;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -438,5 +439,33 @@ async fn null_keys_refuse() {
             .await
             .unwrap_err();
         assert!(matches!(err, PortError::Unavailable(_)), "{err:?}");
+    }
+}
+
+/// Two rows for one (entity, step) and a NULL entity are malformed data: refused as
+/// `DATA_FAULT` (the gate fails on it, a score run retries), never naming the entity key.
+#[tokio::test]
+async fn malformed_data_refuses_as_a_data_fault_without_the_entity() {
+    let g = grain_of(&grain_def(None)).unwrap();
+    let d = day(&g, 2026, 1, 10);
+    let twice = vec![
+        (vec![Some("entity-key-7781"), Some("2026-01-10")], Some(1.0)),
+        (
+            vec![Some("entity-key-7781"), Some("2026-01-10 00:00:00")],
+            Some(2.0),
+        ),
+    ];
+    let null_entity = vec![(vec![None, Some("2026-01-10")], Some(1.0))];
+    for rows in [twice, null_entity] {
+        let r = runner(vec![("sales.units", grouped(rows, false))]);
+        let err = reader(&r)
+            .rows(&query(grain_def(None), &["sales.units"], d, d))
+            .await
+            .unwrap_err();
+        let PortError::Unavailable(why) = &err else {
+            panic!("{err:?}")
+        };
+        assert!(why.starts_with(DATA_FAULT), "{why}");
+        assert!(!why.contains("entity-key-7781"), "{why}");
     }
 }

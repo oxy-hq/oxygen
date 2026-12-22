@@ -34,6 +34,30 @@ pub(super) async fn call_within(
     joined.map_err(|e| PortError::Unavailable(format!("{export}: the module's thread failed: {e}")))
 }
 
+/// [`call_within`], handing the session back for another call (the replay gate's second
+/// `observe`). A session whose call was stopped or hit its heap limit is gone, and a next call
+/// on it answers so.
+pub(super) async fn call_keeping(
+    mut session: Box<dyn DecisionModuleSession>,
+    export: &'static str,
+    (header, data): (String, Vec<u8>),
+    limit: Duration,
+) -> Result<(Answer, Box<dyn DecisionModuleSession>), PortError> {
+    let watchdog = spawn_watchdog(limit, session.terminator());
+    let joined = tokio::task::spawn_blocking(move || {
+        let answer = session.call(export, header, data);
+        (answer, session)
+    })
+    .await;
+    watchdog.abort();
+    joined.map_err(|e| PortError::Unavailable(format!("{export}: the module's thread failed: {e}")))
+}
+
+/// Drops `session` on a blocking thread, where [`call_within`] drops its own.
+pub(super) fn drop_on_thread(session: Box<dyn DecisionModuleSession>) {
+    drop(tokio::task::spawn_blocking(move || drop(session)));
+}
+
 /// Terminate the module at `limit`; aborted when the call returns first.
 fn spawn_watchdog(
     limit: Duration,

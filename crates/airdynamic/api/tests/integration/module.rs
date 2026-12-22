@@ -263,8 +263,44 @@ export function observe(rows) { throw new DecisionRowError(3, "no hours for this
     let (def, build) = (def(), seeded(js).await);
     let c = call(&def, &build, WorldParams::default());
     let m = refused(v8(LIMITS).observe(&c, &rows(5), None).await.unwrap_err());
-    assert!(m.contains("observe") && m.contains("row 3"), "{m}");
-    assert!(m.contains("no hours for this day"), "{m}");
+    // Row 3 is t = 13. The module's message is its own text: logged, never in the error.
+    assert_eq!(m, "observe: threw at row 3 (step 13)");
+}
+
+/// A throw, a row throw and a load failure each name the export and the class only: the
+/// module's own text, here an entity key and a measured value, is in none of them.
+#[tokio::test(flavor = "multi_thread")]
+async fn no_module_text_reaches_the_error() {
+    let _dir = store_dir();
+    let def = def();
+    let cases = [
+        (
+            r#"export function observe(rows) { throw new Error("k=" + rows.series[1] + " v=" + rows["sales.units"][1]); }"#,
+            "observe: threw",
+        ),
+        (
+            r#"
+class DecisionRowError extends Error {
+  name = "DecisionRowError";
+  constructor(row, message) { super(message); this.row = row; }
+}
+export function observe(rows) {
+  throw new DecisionRowError(1, "k=" + rows.series[1] + " v=" + rows["sales.units"][1]);
+}"#,
+            "observe: threw at row 1 (step 11)",
+        ),
+        (
+            r#"throw new Error("k=A v=2"); export function observe(rows) {}"#,
+            "observe: the world module did not load",
+        ),
+    ];
+    for (js, want) in cases {
+        let build = seeded(js).await;
+        let c = call(&def, &build, WorldParams::default());
+        let m = refused(v8(LIMITS).observe(&c, &rows(3), None).await.unwrap_err());
+        assert_eq!(m, want, "{js}");
+        assert!(!m.contains("k=") && !m.contains("v=2"), "{m}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -281,8 +317,8 @@ export function observe(rows) {
     let (def, build) = (def(), seeded(js).await);
     let c = call(&def, &build, WorldParams::default());
     let m = refused(v8(LIMITS).observe(&c, &rows(3), None).await.unwrap_err());
-    assert!(m.starts_with("observe: "), "{m}");
-    assert!(m.contains("length"), "{m}");
+    // The host's detail can quote the module's answer: logged, and the class is the error.
+    assert_eq!(m, "observe: returned the wrong shape");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -298,7 +334,8 @@ export function observe(rows) {
     let (def, build) = (def(), seeded(js).await);
     let c = call(&def, &build, WorldParams::default());
     let m = refused(v8(LIMITS).observe(&c, &rows(1), None).await.unwrap_err());
-    assert!(m.contains("unknown target sales"), "{m}");
+    // The unknown entry is the module's own text: named by its row only.
+    assert_eq!(m, "observe: unknown target at row 0");
 
     let js = r#"
 export function observe(rows) {
@@ -412,7 +449,7 @@ async fn ingest_is_deferred() {
     let e = m.ingest(&c, "pusher", &rows(1)).await.unwrap_err();
     assert_eq!(
         refused(e),
-        "module ingest arrives with warehouse producers (phase 1b)"
+        "module ingest is not supported yet: worlds with warehouse producers can't run a module"
     );
     assert_eq!(host.0.load(Ordering::SeqCst), 0);
 }

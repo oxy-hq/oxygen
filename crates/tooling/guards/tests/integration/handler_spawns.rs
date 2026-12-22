@@ -588,6 +588,11 @@ const ALLOWED: &[(&str, &str)] = &[
          a spawn and reports through the task's channels",
     ),
     (
+        "airdynamic/api/src/gate_task.rs",
+        "a queue executor's own task: `GateExecutor::execute` replays one build under a spawn \
+         and reports through the task's channels",
+    ),
+    (
         "airdynamic/api/src/module/watchdog.rs",
         "a module call's time-limit watchdog, spawned under the score executor's own task: \
          it terminates the world module's isolate at `OXY_AIRDYNAMIC_MODULE_SECS` and is \

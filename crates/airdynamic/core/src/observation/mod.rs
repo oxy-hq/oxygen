@@ -196,8 +196,9 @@ fn targets_of<'d>(def: &'d WorldDef, stage: &StageDef) -> Vec<&'d TargetDef> {
         .collect()
 }
 
-/// The stage's C/M/A/R, its `group`, and its targets' `actual` and `value_weight`.
-fn main_measures(def: &WorldDef, stage: &StageDef) -> BTreeSet<String> {
+/// The stage's C/M/A/R, its `group`, and its targets' `actual` and `value_weight`: L1's first
+/// read of the stage, and the replay gate's.
+pub fn main_measures(def: &WorldDef, stage: &StageDef) -> BTreeSet<String> {
     let mut m: BTreeSet<String> = [&stage.context, &stage.state, &stage.action, &stage.reward]
         .into_iter()
         .flatten()
