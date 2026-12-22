@@ -56,7 +56,9 @@ export function ConfirmDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>{cancelLabel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending} data-testid={`${testId}-cancel`}>
+            {cancelLabel}
+          </AlertDialogCancel>
           <AlertDialogAction
             className={cn(destructive && "bg-destructive text-white hover:bg-destructive/90")}
             onClick={(e) => {

@@ -2,6 +2,7 @@ import {
   BroadcastIcon,
   ChatCircleTextIcon,
   DatabaseIcon,
+  EnvelopeIcon,
   FunctionIcon,
   GearIcon,
   KeyIcon,
@@ -34,6 +35,7 @@ export type ConsolePageId =
   | "feedback"
   | "functions"
   | "events"
+  | "mail"
   | "releases"
   | "data"
   | "secrets"
@@ -62,11 +64,19 @@ export const CONSOLE_PAGES: readonly ConsolePage[] = [
   { id: "feedback", label: "Feedback", segment: "feedback", icon: ChatCircleTextIcon },
   { id: "functions", label: "Functions", segment: "functions", icon: FunctionIcon },
   { id: "events", label: "Events", segment: "events", icon: BroadcastIcon },
+  { id: "mail", label: "Mail", segment: "mail", icon: EnvelopeIcon },
   { id: "releases", label: "Releases", segment: "releases", icon: RocketIcon },
   { id: "data", label: "Data", segment: "data", icon: DatabaseIcon },
   { id: "secrets", label: "Secrets", segment: "secrets", icon: KeyIcon },
   { id: "settings", label: "Settings", segment: "settings", icon: GearIcon }
 ];
+
+/**
+ * The pages one app's console lists: Mail only when the build the environment
+ * serves has a function that takes mail. Its URL resolves either way.
+ */
+export const consolePagesFor = ({ takesMail }: { takesMail: boolean }): readonly ConsolePage[] =>
+  takesMail ? CONSOLE_PAGES : CONSOLE_PAGES.filter((p) => p.id !== "mail");
 
 /**
  * The page a URL segment names: the overview when there is none, and `null` for a

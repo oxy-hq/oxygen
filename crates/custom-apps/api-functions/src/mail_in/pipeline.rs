@@ -4,7 +4,8 @@
 //! 2. the pauses, in the webhook's order: the org switch, the app's, the
 //!    function's: `Paused`, so the sender keeps the message and retries;
 //! 3. parse, or `Unreadable`;
-//! 4. the sender policy ([`policy::decide`]): drop, hold, or deliver;
+//! 4. the sender policy ([`policy::decide`]), over the manifest's `allowFrom`
+//!    and the senders a person added: drop, hold, or deliver;
 //! 5. a held message goes outside the app's silo, nothing queued;
 //! 6. a delivered one is stored in the silo and queued once per mail id.
 //!
@@ -14,7 +15,7 @@ use std::sync::Arc;
 
 use agentic_core::task_queue::TaskQueue;
 use async_trait::async_trait;
-use oxy_custom_apps::storage::held_mail;
+use oxy_custom_apps::storage::{held_mail, mail_senders};
 use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger, TriggerError};
 use oxy_custom_apps_runtime::mail_intake::{
     DropReason, HeldMail, HoldReason, MailError, MailIntake, MailOutcome, MailRequest, Verdict,
@@ -169,12 +170,35 @@ async fn sender_decision(
         Some(from) => resolve::sender_is_member(env.db, target.app.org_id, from).await?,
         None => false,
     };
+    let allowed = allowed_senders(
+        (target.app.id, &target.environment),
+        parsed.from.as_deref(),
+        &admitted.allow_from,
+    )
+    .await?;
     Ok(policy::decide(
         verdicts,
         parsed.from.as_deref(),
         is_member,
-        &admitted.allow_from,
+        &allowed,
     ))
+}
+
+/// The senders the policy judges `from` against: the manifest's `allowFrom`,
+/// and the entries a person added for this environment that match it.
+async fn allowed_senders(
+    (app_id, environment): (Uuid, &AppEnvironment),
+    from: Option<&str>,
+    manifest: &[String],
+) -> Result<Vec<String>, MailError> {
+    let mut allowed = manifest.to_vec();
+    if let Some(from) = from {
+        let added = mail_senders::matching(app_id, environment, from)
+            .await
+            .map_err(|e| MailError::Failed(format!("reading allowed senders failed: {e}")))?;
+        allowed.extend(added);
+    }
+    Ok(allowed)
 }
 
 /// The message as a delivery of `request` to the resolved `target`.
@@ -429,3 +453,7 @@ async fn read_held(
     let meta = serde_json::from_slice(&meta).map_err(|e| MailError::Failed(e.to_string()))?;
     Ok(HeldMessage { raw, meta })
 }
+
+#[cfg(test)]
+#[path = "pipeline_tests.rs"]
+mod tests;

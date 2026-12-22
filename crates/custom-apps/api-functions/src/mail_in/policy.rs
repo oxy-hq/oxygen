@@ -17,7 +17,7 @@ pub(crate) enum Decision {
 
 /// Decide a message's fate. `sender_is_member` is whether the From address is
 /// an org member's email (the I/O layer looks it up); `allow_from` is the
-/// function's `mail.allowFrom`, already lower-case.
+/// function's `mail.allowFrom` and the senders a person added, lower-case.
 pub(crate) fn decide(
     verdicts: &Verdicts,
     from: Option<&str>,

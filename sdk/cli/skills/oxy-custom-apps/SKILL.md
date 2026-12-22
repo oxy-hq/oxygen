@@ -178,7 +178,8 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    A function takes **inbound email** with a `mail` block, beside `storage.read`:
    `"receive": { "mail": { "allowFrom": ["*@costco.com"] }, "storage": { "read": true } }`.
    One function per app; `mail` is refused beside `readOnly` and `access`. Org members may
-   send; anyone else must match `allowFrom`, or the message is held for staff. The run is
+   send; anyone else must match `allowFrom`, or a sender staff added on the app console's
+   Mail page (no publish needed), or the message is held for staff. The run is
    a background run (`ctx.user.kind === "system"`). A mail function is not callable over
    HTTP (`/fn/<name>`, `useFunction`) unless it sets `route: true`; one that does must check
    `ctx.user.kind === "system"` before trusting `mailFromRequest`, or a signed-in user can
@@ -191,8 +192,8 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    `too_many`. A later repeat of the same message starts another run, so be idempotent
    on `mail.id`. Import `createMailRequest` from `@oxy-hq/sdk/testing` to test it.
    `ctx.mail?.address` is the app's own address. Try it with `oxyc mail deliver`: it goes
-   through the sender policy too, so a From address outside the org and `allowFrom` is
-   held. Mail from outside reaches the same address once the deployment receives it. A held
+   through the sender policy too, so a From address outside the org, `allowFrom` and the added
+   senders is held. Mail from outside reaches the same address once the deployment receives it. A held
    message's reason is `spam`, `dmarc`, `sender_not_allowed`, `storage_full` or `paused` (the app
    or function is paused: release it when the pause ends). An environment holds at most 500
    held messages, the next is dropped as `held_full`, and held mail is deleted after 30 days.

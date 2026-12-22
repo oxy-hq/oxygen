@@ -40,7 +40,7 @@ fn receiver() -> FunctionSpec {
 }
 
 /// The object store on a scratch directory, no bucket: the filesystem backend.
-fn use_a_scratch_object_store() {
+pub(crate) fn use_a_scratch_object_store() {
     let dir = std::env::temp_dir().join(format!("oxy-mail-in-{}", Uuid::new_v4()));
     // SAFETY: nextest runs each test in its own process.
     unsafe {
@@ -49,14 +49,14 @@ fn use_a_scratch_object_store() {
     }
 }
 
-async fn mailed_app(t: &Tenant, slug: &str) -> apps::Model {
+pub(crate) async fn mailed_app(t: &Tenant, slug: &str) -> apps::Model {
     let app_id = publish_build(t, slug, demo_workspace_id(), BUILD_ID, false, &[receiver()])
         .await
         .app_id;
     app_row(&t.db, app_id).await
 }
 
-fn message(from: &str, subject: &str) -> Vec<u8> {
+pub(crate) fn message(from: &str, subject: &str) -> Vec<u8> {
     format!(
         "From: Pat <{from}>\r\nTo: app@mail.test\r\nSubject: {subject}\r\n\
          Content-Type: multipart/mixed; boundary=\"XX\"\r\n\r\n\
@@ -68,7 +68,7 @@ fn message(from: &str, subject: &str) -> Vec<u8> {
     .into_bytes()
 }
 
-fn passing() -> Verdicts {
+pub(crate) fn passing() -> Verdicts {
     Verdicts {
         spf: Verdict::Pass,
         dkim: Verdict::Pass,
@@ -78,7 +78,7 @@ fn passing() -> Verdicts {
     }
 }
 
-async fn deliver(
+pub(crate) async fn deliver(
     db: &DatabaseConnection,
     app: &apps::Model,
     raw: &[u8],

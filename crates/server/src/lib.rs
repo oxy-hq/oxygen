@@ -164,8 +164,8 @@ pub mod custom_apps_seed_door {
 pub mod custom_apps_operate_door {
     pub use oxy_api_custom_apps_operate::{
         OperateState, environment_scope, function_failures, function_failures_summary, functions,
-        held_writes, invocation_calls, invocations, issues, logs, oltp_changes, releases, run,
-        run_as_schedule,
+        held_writes, invocation_calls, invocations, issues, logs, mail, oltp_changes, releases,
+        run, run_as_schedule,
     };
 }
 mod threads_seams;

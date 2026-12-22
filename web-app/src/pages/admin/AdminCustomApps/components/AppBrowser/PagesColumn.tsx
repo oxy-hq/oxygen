@@ -1,8 +1,9 @@
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { CustomApp } from "@/types/apps";
-import { CONSOLE_PAGES, type ConsolePageId, consolePagePath } from "../AppConsole/consolePages";
+import { type ConsolePageId, consolePagePath, consolePagesFor } from "../AppConsole/consolePages";
 import { useConsoleBadges } from "../AppConsole/useConsoleBadges";
+import { useTakesMail } from "../AppConsole/useTakesMail";
 import { ColumnPane } from "./ColumnPane";
 import type { SelectHow } from "./useColumnKeys";
 
@@ -14,7 +15,7 @@ import type { SelectHow } from "./useColumnKeys";
  * rendering as an empty column. Same rule the fleet table's `fleetColumns` follows: a
  * column nothing can answer is absent, not full of dashes.
  *
- * At `lg` and up this *is* `ConsoleNav`, which is why both read `CONSOLE_PAGES` and
+ * At `lg` and up this *is* `ConsoleNav`, which is why both read `consolePagesFor` and
  * `useConsoleBadges` instead of keeping their own icons and their own counts.
  */
 export const PagesColumn = ({
@@ -34,6 +35,7 @@ export const PagesColumn = ({
   onLeaveColumn: (delta: -1 | 1) => void;
 }) => {
   const badge = useConsoleBadges(app, environment);
+  const pages = consolePagesFor({ takesMail: useTakesMail(app.id, environment) });
   return (
     <ColumnPane
       id='pages'
@@ -45,11 +47,11 @@ export const PagesColumn = ({
       width='w-44'
       selectedId={page}
       empty='This app has no console pages.'
-      // Every row below is built from `CONSOLE_PAGES`, so the id coming back is one of
+      // Every row below is built from `consolePagesFor`, so the id coming back is one of
       // their ids. The cast is the narrowing that `ColumnPane`'s string ids cannot carry.
       onSelect={(id, how) => onSelect(id as ConsolePageId, how)}
       onLeaveColumn={onLeaveColumn}
-      rows={CONSOLE_PAGES.map((p) => {
+      rows={pages.map((p) => {
         const count = badge[p.id] ?? 0;
         return {
           id: p.id,

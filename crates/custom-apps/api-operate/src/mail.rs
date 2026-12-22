@@ -2,10 +2,12 @@
 //! §5.3, §6): what its address is, a test delivery, and the held messages.
 //!
 //! ```text
-//! GET    /{id}/mail                         address, the function, allowFrom
+//! GET    /{id}/mail                         address, the function, who may send
 //! POST   /{id}/mail                         a test delivery (raw message/rfc822)
+//! POST   /{id}/mail/senders                 allow a sender ({"pattern"})
+//! DELETE /{id}/mail/senders/{sender_id}     stop allowing one
 //! GET    /{id}/mail/held                    held messages, newest first
-//! POST   /{id}/mail/held/{mail_id}/release  deliver a held message
+//! POST   /{id}/mail/held/{mail_id}/release  deliver a held message ({"allow"?})
 //! DELETE /{id}/mail/held/{mail_id}          discard one
 //! ```
 //!
@@ -28,6 +30,7 @@ use entity::apps;
 use oxy_access::platform_access::PlatformActionSpecs;
 use oxy_authn::types::AppPublishTokenAuth;
 use oxy_custom_apps::storage::held_mail;
+use oxy_custom_apps::storage::mail_senders::{self, MailSender};
 use oxy_custom_apps_runtime::function_manifest::function_mail_contract;
 use oxy_custom_apps_runtime::mail_intake::{
     HeldMail, MailError, MailIntake, MailOutcome, MailRequest, MailTarget, Verdicts, address_of,
@@ -39,6 +42,10 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::environment_scope::{self, ScopeError};
+
+mod senders;
+
+pub use senders::{AddSender, Allow, add_sender, remove_sender};
 
 /// The largest message a test delivery takes.
 pub const MAX_TEST_MESSAGE_BYTES: usize = 30 * 1024 * 1024;
@@ -56,7 +63,11 @@ pub struct MailInfo {
     pub address: Option<String>,
     /// The function that takes the mail, in the build this environment serves.
     pub function: Option<String>,
+    /// The manifest's `mail.allowFrom`.
     pub allow_from: Vec<String>,
+    /// The senders a person added for this environment. Empty for a publish
+    /// token, which reads the app's code and not who people added.
+    pub added_senders: Vec<MailSender>,
 }
 
 /// What a test delivery or a release answers.
@@ -122,7 +133,7 @@ fn failed(e: MailError) -> ScopeError {
     }
 }
 
-/// The five routes, merged into the console's router (and so behind its guards).
+/// The mail routes, merged into the console's router (and so behind its guards).
 /// Postgres and the object store only — FleetOk. A test delivery carries a raw
 /// message, so its POST takes the larger body limit.
 pub(crate) fn routes() -> axum::Router<crate::OperateState> {
@@ -134,6 +145,8 @@ pub(crate) fn routes() -> axum::Router<crate::OperateState> {
                 .post(test_deliver)
                 .route_layer(axum::extract::DefaultBodyLimit::max(MAX_TEST_MESSAGE_BYTES)),
         )
+        .route("/{id}/mail/senders", post(add_sender))
+        .route("/{id}/mail/senders/{sender_id}", delete(remove_sender))
         .route("/{id}/mail/held", get(list_held))
         .route("/{id}/mail/held/{mail_id}/release", post(release_held))
         .route("/{id}/mail/held/{mail_id}", delete(discard_held))
@@ -164,10 +177,17 @@ pub async fn get_mail(
         Some((name, allow_from)) => (Some(name), allow_from),
         None => (None, Vec::new()),
     };
+    let added_senders = match marker_of(&marker) {
+        Some(_) => Vec::new(),
+        None => mail_senders::list(app.id, &environment)
+            .await
+            .map_err(|e| ScopeError::internal("listing allowed senders failed", e))?,
+    };
     Ok(Json(MailInfo {
         address,
         function,
         allow_from,
+        added_senders,
     }))
 }
 
@@ -265,12 +285,15 @@ pub async fn list_held(
     Ok(Json(held))
 }
 
-/// `POST /{id}/mail/held/{mail_id}/release?environment=`.
+/// `POST /{id}/mail/held/{mail_id}/release?environment=`. A body of
+/// `{"allow": "sender" | "domain"}` allows the message's sender first, and a
+/// refusal of that releases nothing.
 pub async fn release_held(
     State(intake): State<Arc<dyn MailIntake>>,
     (Path((id, mail_id)), Query(q)): (Path<(Uuid, String)>, Query<MailQuery>),
     actor: RequestActor,
     marker: Option<axum::Extension<AppPublishTokenAuth>>,
+    body: Bytes,
 ) -> Result<Json<MailAnswer>, ScopeError> {
     let db = environment_scope::connect().await?;
     let (app, environment) = admitted(
@@ -280,6 +303,9 @@ pub async fn release_held(
     )
     .await?;
     require_mail_id(&mail_id)?;
+    if let Some(allow) = senders::release_allow(&body)? {
+        senders::allow_held_sender(&db, &actor, (&app, &environment), (&mail_id, allow)).await?;
+    }
     let outcome = intake
         .release(&db, (app.id, &environment), &mail_id, actor.user.id)
         .await
@@ -413,11 +439,27 @@ mod tests {
             address: None,
             function: Some("receive".into()),
             allow_from: vec!["*@a.test".into()],
+            added_senders: vec![MailSender {
+                id: Uuid::nil(),
+                pattern: "ap@v.test".into(),
+                added_by: Uuid::nil(),
+                added_at: chrono::DateTime::from_timestamp(0, 0).unwrap(),
+            }],
         })
         .unwrap();
         assert_eq!(
             info,
-            serde_json::json!({ "address": null, "function": "receive", "allow_from": ["*@a.test"] })
+            serde_json::json!({
+                "address": null,
+                "function": "receive",
+                "allow_from": ["*@a.test"],
+                "added_senders": [{
+                    "id": Uuid::nil(),
+                    "pattern": "ap@v.test",
+                    "added_by": Uuid::nil(),
+                    "added_at": "1970-01-01T00:00:00Z",
+                }],
+            })
         );
         let held = serde_json::to_value(HeldMail {
             id: "m_1".into(),

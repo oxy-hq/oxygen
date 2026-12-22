@@ -16,6 +16,7 @@ import { EnvironmentStrip } from "./EnvironmentStrip";
 import { EventsPage } from "./Events";
 import { environmentScope } from "./environmentScope";
 import { FeedbackPage } from "./Feedback";
+import { MailPage } from "./Mail";
 import { ActivityPage } from "./pages/ActivityPage";
 import { DataPage } from "./pages/DataPage";
 import { FunctionsPage } from "./pages/FunctionsPage";
@@ -185,6 +186,8 @@ const ConsolePageBody = ({
       );
     case "events":
       return <EventsPage app={app} environment={environment} scope={scope} />;
+    case "mail":
+      return <MailPage app={app} environment={environment} scope={scope} />;
     case "releases":
       return <ReleasesPage app={app} onOpenFunction={onOpenFunction} />;
     case "data":

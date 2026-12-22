@@ -7,9 +7,13 @@ import type { CustomApp } from "@/types/apps";
 
 vi.mock("@/hooks/api/customApps/useAppIssues", () => ({ useAppIssues: vi.fn() }));
 vi.mock("@/hooks/api/customApps/useAppEvents", () => ({ useAppEventTypes: vi.fn() }));
+vi.mock("@/hooks/api/customApps/useAppFunctions", () => ({ useAppFunctions: vi.fn() }));
+vi.mock("@/hooks/api/customApps/useAppMail", () => ({ useHeldMail: vi.fn() }));
 
 import { useAppEventTypes } from "@/hooks/api/customApps/useAppEvents";
+import { useAppFunctions } from "@/hooks/api/customApps/useAppFunctions";
 import { useAppIssues } from "@/hooks/api/customApps/useAppIssues";
+import { useHeldMail } from "@/hooks/api/customApps/useAppMail";
 import { ConsoleNav } from "./ConsoleNav";
 import { CONSOLE_PAGES } from "./consolePages";
 
@@ -20,12 +24,23 @@ const issue = (onLive: boolean) => ({ on_live_build: onLive });
 const renderNav = ({
   url = "/admin/apps/local/shop",
   liveIssues = 0,
-  dead = 0
+  dead = 0,
+  mail = false,
+  held = 0
 }: {
   url?: string;
   liveIssues?: number;
   dead?: number;
+  /** Whether the environment's build has a function that takes mail. */
+  mail?: boolean;
+  held?: number;
 } = {}) => {
+  vi.mocked(useAppFunctions).mockReturnValue({
+    data: [{ name: "receive", mail: mail ? { allow_from: [] } : null }]
+  } as unknown as ReturnType<typeof useAppFunctions>);
+  vi.mocked(useHeldMail).mockReturnValue({
+    data: [...Array(held)].map((_, i) => ({ id: `m_${i}` }))
+  } as unknown as ReturnType<typeof useHeldMail>);
   vi.mocked(useAppIssues).mockReturnValue({
     data: {
       issues: [...Array(liveIssues)].map(() => issue(true)),
@@ -81,7 +96,7 @@ afterEach(() => {
 
 describe("ConsoleNav", () => {
   it("links every page, and marks the current one", () => {
-    renderNav();
+    renderNav({ mail: true });
     for (const page of CONSOLE_PAGES) {
       expect(screen.getByTestId(`apps-console-nav-${page.id}`)).toBeInTheDocument();
     }
@@ -110,5 +125,19 @@ describe("ConsoleNav", () => {
     renderNav({ liveIssues: 2, dead: 4 });
     expect(screen.getByTestId("apps-console-nav-activity-count").textContent).toBe("2");
     expect(screen.getByTestId("apps-console-nav-events-count").textContent).toBe("4");
+  });
+
+  it("lists Mail only when the environment's build takes mail, with the held count", () => {
+    renderNav();
+    expect(screen.queryByTestId("apps-console-nav-mail")).toBeNull();
+    expect(useAppFunctions).toHaveBeenCalledWith("app-1", "production");
+    expect(useHeldMail).toHaveBeenCalledWith("app-1", "production", false);
+    cleanup();
+    renderNav({ mail: true });
+    expect(screen.getByTestId("apps-console-nav-mail")).toBeInTheDocument();
+    expect(screen.queryByTestId("apps-console-nav-mail-count")).toBeNull();
+    cleanup();
+    renderNav({ mail: true, held: 3 });
+    expect(screen.getByTestId("apps-console-nav-mail-count").textContent).toBe("3");
   });
 });

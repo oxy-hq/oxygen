@@ -2,8 +2,9 @@ import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/libs/shadcn/utils";
 import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { CustomApp } from "@/types/apps";
-import { CONSOLE_PAGES, type ConsolePageId, consolePagePath } from "./consolePages";
+import { type ConsolePageId, consolePagePath, consolePagesFor } from "./consolePages";
 import { useConsoleBadges } from "./useConsoleBadges";
+import { useTakesMail } from "./useTakesMail";
 
 /**
  * The app's own sidebar: one entry per console page, the way Encore lists an app's
@@ -30,6 +31,7 @@ export const ConsoleNav = ({
 }) => {
   const { search } = useLocation();
   const badge = useConsoleBadges(app, environment);
+  const pages = consolePagesFor({ takesMail: useTakesMail(app.id, environment) });
 
   return (
     <nav
@@ -41,7 +43,7 @@ export const ConsoleNav = ({
       )}
     >
       <ul className='flex gap-0.5 lg:flex-col max-lg:w-max max-lg:px-1'>
-        {CONSOLE_PAGES.map((p) => {
+        {pages.map((p) => {
           const Icon = p.icon;
           const active = p.id === page;
           const count = badge[p.id] ?? 0;

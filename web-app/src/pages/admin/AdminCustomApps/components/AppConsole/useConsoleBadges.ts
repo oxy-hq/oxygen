@@ -1,16 +1,18 @@
 import { useMemo } from "react";
 import { useAppEventTypes } from "@/hooks/api/customApps/useAppEvents";
 import { useAppIssues } from "@/hooks/api/customApps/useAppIssues";
+import { useHeldMail } from "@/hooks/api/customApps/useAppMail";
 import type { CustomApp } from "@/types/apps";
 import { liveIssueCount } from "../AppDetail/components/Issues/issueBrief";
 import type { ConsolePageId } from "./consolePages";
 import { eventsView } from "./Events/eventsView";
+import { useTakesMail } from "./useTakesMail";
 
 /**
  * The counts that appear beside a console page, in the one place that decides them.
  *
  * **A count here is always something wrong** — live issues on the build, dead event
- * deliveries. Never "how many functions this app has": a badge that counts inventory
+ * deliveries, mail held for a person. Never "how many functions this app has": a badge that counts inventory
  * makes every app look like it needs attention, and then a badge that means trouble
  * reads as inventory. A quiet app's nav is just names.
  *
@@ -29,8 +31,10 @@ export function useConsoleBadges(
     () => (types.data ? eventsView(types.data.types, app.slug, environment).totals.dead : 0),
     [types.data, app.slug, environment]
   );
+  const held = useHeldMail(app.id, environment, useTakesMail(app.id, environment));
   return {
     activity: issues.data ? liveIssueCount(issues.data.issues) : 0,
-    events: dead
+    events: dead,
+    mail: held.data?.length ?? 0
   };
 }

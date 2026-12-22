@@ -344,7 +344,7 @@ pub async fn delete_app_assets(app_id: Uuid) -> Result<(), StorageError> {
             None => local::delete_prefix(&root).await?,
         }
     }
-    Ok(())
+    super::mail_senders::delete_app(app_id).await
 }
 
 /// Delete every asset under `sub_prefix` of one **non-production**
@@ -409,5 +409,6 @@ pub async fn delete_environment_assets(
         Some(bucket) => s3::delete_prefix(&bucket, &prefix).await?,
         None => local::delete_prefix(&prefix).await?,
     }
+    super::mail_senders::delete_environment(app_id, environment).await?;
     Ok(())
 }

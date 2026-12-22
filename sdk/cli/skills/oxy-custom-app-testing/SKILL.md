@@ -47,7 +47,7 @@ evidence for it:
 A mail function is **runs** when a test delivery in a sandbox started it and you read
 its effect back (the stored record, the file it wrote). Mail from outside, which
 reaches the same pipeline by SES and a queue, is **not testable here**: no agent can send it. A test delivery goes
-through the sender policy: a From address outside the org and `allowFrom` is **held**
+through the sender policy: a From address outside the org, `allowFrom` and the senders added for that environment on the console's Mail page is **held**
 (its verdicts are `not_checked`, which passes the DMARC step), and `oxyc mail release`
 delivers it without the policy (except mail held as `paused`, whose first release runs the policy and may hold it again). A mail run counts as the sandbox's activity. A mail function
 is not callable over HTTP unless it sets `route: true`, so a browser call to its `/fn/<name>`

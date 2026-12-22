@@ -101,14 +101,14 @@ pub const REFUSED_WRITES: &[(&str, &str)] = &[
 /// token anywhere but a sandbox it created — production and staging included
 /// — so it takes no [`RefuseSandboxAgent`]. `(method, path, what decides)`.
 ///
-/// A token **granted an app's staging** is admitted to that staging by two of
-/// them and no more: P1 for a draft (`agent_draft::admit_agent_draft`, never a
-/// promote) and C2 for a check. The other seven stay a sandbox's alone, each
-/// by its own check and not by the model: E2 and E3 never create or delete
-/// staging (`handlers::opens`, `ops::require_sandbox`), E4 and E5 take the
-/// delete door, which refuses a token production and staging by name, and S1
-/// and S2 touch a `dev-*` environment's secrets only
-/// (`secrets::agent::authorize`).
+/// A token **granted an app's staging** is admitted to that staging by these
+/// and no more: P1 for a draft (`agent_draft::admit_agent_draft`, never a
+/// promote), C2 for a check, and the mail writes (M2 and M4 to M7), by C2's
+/// admission. The others stay a sandbox's alone, each by its own check and not
+/// by the model: E2 and E3 never create or delete staging (`handlers::opens`,
+/// `ops::require_sandbox`), E4 and E5 take the delete door, which refuses a
+/// token production and staging by name, and S1 and S2 touch a `dev-*`
+/// environment's secrets only (`secrets::agent::authorize`).
 pub const ENVIRONMENT_DECIDED: &[(&str, &str, &str)] = &[
     (
         "POST",
@@ -154,6 +154,16 @@ pub const ENVIRONMENT_DECIDED: &[(&str, &str, &str)] = &[
         "DELETE",
         "/customer-apps/{id}/mail/held/{mail_id}",
         "M5: mail::discard_held admits through environment_scope::resolve",
+    ),
+    (
+        "POST",
+        "/customer-apps/{id}/mail/senders",
+        "M6: mail::add_sender admits through environment_scope::resolve",
+    ),
+    (
+        "DELETE",
+        "/customer-apps/{id}/mail/senders/{sender_id}",
+        "M7: mail::remove_sender admits through environment_scope::resolve",
     ),
     (
         "POST",

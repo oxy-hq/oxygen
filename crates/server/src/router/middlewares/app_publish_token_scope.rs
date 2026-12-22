@@ -238,7 +238,7 @@ fn is_change_stream_route(path: &str) -> bool {
 /// `/customer-apps/{id}/mail/held` and anything under it: the messages the
 /// intake would not deliver, with senders and subjects. A person's to read,
 /// release or discard, so no token reaches it. (`GET …/mail` stays readable:
-/// the address, the function and `allowFrom`.)
+/// the address, the function and `allowFrom`, without the added senders.)
 fn is_held_mail_route(path: &str) -> bool {
     matches!(
         app_route_segments(path),
@@ -381,6 +381,10 @@ mod tests {
         assert!(is_allowed(&Method::GET, "/customer-apps/3f2504e0/mail"));
         // Only the address is readable: a test delivery is a POST, which is refused.
         assert!(!is_allowed(&Method::POST, "/customer-apps/3f2504e0/mail"));
+        // Nor may a token widen who may mail the app.
+        let senders = "/customer-apps/3f2504e0/mail/senders";
+        assert!(!is_allowed(&Method::POST, senders));
+        assert!(!is_allowed(&Method::DELETE, senders));
     }
 
     #[test]

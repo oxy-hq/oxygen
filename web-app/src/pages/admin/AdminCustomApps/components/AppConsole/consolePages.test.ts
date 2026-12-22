@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONSOLE_PAGES, consolePageFrom, consolePagePath } from "./consolePages";
+import { CONSOLE_PAGES, consolePageFrom, consolePagePath, consolePagesFor } from "./consolePages";
 
 const app = { org_slug: "acme", slug: "store-ops" };
 
@@ -29,6 +29,17 @@ describe("consolePageFrom", () => {
   it("names no page for a segment none has, rather than falling back to the overview", () => {
     expect(consolePageFrom("logs")).toBeNull();
     expect(consolePageFrom("overview")).toBeNull();
+  });
+});
+
+describe("consolePagesFor", () => {
+  it("lists Mail only for an app that takes mail", () => {
+    const ids = (takesMail: boolean) => consolePagesFor({ takesMail }).map((p) => p.id);
+    expect(ids(true)).toEqual(CONSOLE_PAGES.map((p) => p.id));
+    expect(ids(false)).toEqual(CONSOLE_PAGES.map((p) => p.id).filter((id) => id !== "mail"));
+    expect(consolePagePath(app, "mail", "?env=staging")).toBe(
+      "/admin/apps/acme/store-ops/mail?env=staging"
+    );
   });
 });
 
