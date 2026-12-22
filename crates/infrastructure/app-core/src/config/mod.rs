@@ -149,6 +149,9 @@ pub struct BootConfig {
     /// `OXY_PREAGG_LEFTOVER_SWEEP`: whether the pre-aggregation cycle sweeps
     /// leftover rollup tables (`preagg`). Off unless set to `1`/`true`.
     pub preagg_leftover_sweep: bool,
+    /// `AIRHOUSE_CATALOG`, default `lake`: the DuckLake catalog that sweep
+    /// lists from (`preagg`).
+    pub preagg_ducklake_catalog: String,
     /// `OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET`, as the document library reads it:
     /// the custom-app asset bucket, which documents sign into under their own
     /// `org-documents/` prefix (`oxy_api_documents::storage`). `None` when
@@ -256,6 +259,7 @@ impl BootConfig {
             app_checks: AppChecksConfig::parse(var),
             duckdb: duckdb::parse(var),
             preagg_leftover_sweep: preagg::parse_leftover_sweep(var),
+            preagg_ducklake_catalog: preagg::parse_ducklake_catalog(var),
             documents_bucket: var("OXY_CUSTOMER_APPS_STORAGE_S3_BUCKET")
                 .filter(|b| !b.trim().is_empty()),
             admission: AdmissionConfig::parse(var),

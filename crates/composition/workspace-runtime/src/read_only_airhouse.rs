@@ -96,6 +96,14 @@ impl DatabaseConnector for ReadOnlyAirhouse {
         Err(refused("a transaction"))
     }
 
+    async fn drop_tables_in_one_transaction(
+        &self,
+        _schema: &str,
+        _tables: &[String],
+    ) -> Result<(), ConnectorError> {
+        Err(refused("a table drop"))
+    }
+
     async fn execute_statement(&self, _sql: &str) -> Result<(), ConnectorError> {
         Err(refused("a statement"))
     }

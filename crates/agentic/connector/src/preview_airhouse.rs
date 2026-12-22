@@ -250,6 +250,17 @@ impl DatabaseConnector for PreviewAirhouseConnector {
         )))
     }
 
+    /// A preview drops nothing.
+    async fn drop_tables_in_one_transaction(
+        &self,
+        _schema: &str,
+        _tables: &[String],
+    ) -> Result<(), ConnectorError> {
+        Err(ConnectorError::Other(
+            "refused on a preview's Airhouse connection: a table drop. Nothing was sent.".into(),
+        ))
+    }
+
     async fn execute_statement(&self, sql: &str) -> Result<(), ConnectorError> {
         let plan = self.plan(sql)?;
         self.run(plan, Call::Statement).await.map(|_| ())

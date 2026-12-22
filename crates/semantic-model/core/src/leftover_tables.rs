@@ -30,25 +30,50 @@
 //!
 //! **Off by default** ([`sweep_enabled`]): it runs only where the deployment
 //! sets `OXY_PREAGG_LEFTOVER_SWEEP=1` (`PreaggWorkerConfig::leftover_sweep`).
-//! On staging (2026-12-01) its `information_schema.tables` listing ran about
-//! 350 s on a 20,000-table tenant, past [`SWEEP_TIMEOUT`], and the shared
-//! Airhouse analytics data plane was OOM-killed twice during sweep activity.
-//! It stays off until the listing reads the DuckLake catalog in small batches
-//! under a time and memory budget. The per-build drop is not gated.
+//! Turn it on per deployment, dev first. The per-build drop is not gated.
+//!
+//! On staging (2026-12-01) the first version's `information_schema.tables`
+//! listing ran about 350 s on a 20,000-table tenant and the shared Airhouse
+//! analytics data plane was OOM-killed twice. Measured later on a 20,000-table
+//! tenant (a dev engine build, so read the times as ratios):
+//!
+//! | Step | Time | Server memory |
+//! |---|---|---|
+//! | one `information_schema.tables` query, any `LIMIT` | ~22 s | flat |
+//! | one keyset page of 200 from the DuckLake metadata catalog | 0.024 s | flat |
+//! | 200 `DROP TABLE`, one transaction each | 87.6 s | 0.63 GB to 16.8 GB |
+//! | 200 drops in one `BEGIN; …; COMMIT` message | 0.08 s | peak near 1.4 GB |
+//!
+//! So the listing was slow, and the memory went on the drops: each DDL commit
+//! makes the engine keep another copy of the catalog. Now:
+//!
+//! - names are read from the metadata catalog ([`listing_sql`]) of the
+//!   configured DuckLake catalog (`PreaggWorkerConfig::ducklake_catalog`) a keyset page
+//!   of [`PAGE_SIZE`] at a time, stopping at a short page, at
+//!   [`MAX_DROPS_PER_SWEEP`] candidates, on cancel or after [`LIST_BUDGET`].
+//!   A session refused the metadata catalog (a read-only credential is) drops
+//!   nothing. No position is kept between cycles: what a sweep drops leaves
+//!   the listing, so the next one starts again at the first name;
+//! - the candidates of one database go in ONE transaction
+//!   (`DatabaseConnector::drop_tables_in_one_transaction`). A failed batch
+//!   drops nothing. Its tables are NOT handed to [`crate::failed_drops`],
+//!   whose retry drops one table per transaction; the next sweep selects them
+//!   again.
 //!
 //! Nothing here fails a cycle: an error is logged and the next cycle tries
 //! again. It runs before the cycle's rebuilds, so it is kept short: at most
 //! [`MAX_DROPS_PER_SWEEP`] tables per database per cycle (a large backlog
 //! clears over several cycles), [`SWEEP_TIMEOUT`] per database, and the
-//! cycle's cancel stops it between drops.
+//! cycle's cancel stops it between steps. A batch already sent finishes.
 
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 
-use agentic_core::connector::DatabaseConnector;
+use agentic_core::connector::{DatabaseConnector, StringLiteral};
 use agentic_core::result::{CellValue, QueryResult};
 use chrono::NaiveDateTime;
+use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
@@ -61,8 +86,15 @@ pub(crate) const MIN_AGE: chrono::TimeDelta = chrono::TimeDelta::hours(24);
 /// How many tables one sweep drops per database.
 pub(crate) const MAX_DROPS_PER_SWEEP: usize = 200;
 
-/// How many rows the listing and the manifest read may return.
-const LIST_LIMIT: u64 = 20_000;
+/// How many names one page of the listing holds.
+pub(crate) const PAGE_SIZE: u64 = 1_000;
+
+/// No page of the listing starts after this long; what was found by then is
+/// dropped. Less than [`SWEEP_TIMEOUT`], so the drop has time left.
+const LIST_BUDGET: Duration = Duration::from_secs(90);
+
+/// How many rows the manifest read may return.
+const MANIFEST_LIMIT: u64 = 20_000;
 
 /// How long one database's sweep may run.
 const SWEEP_TIMEOUT: Duration = Duration::from_secs(2 * 60);
@@ -151,6 +183,7 @@ pub(crate) async fn sweep_workspace(
             }
         };
         let scope = SweepScope {
+            catalog: &config.ducklake_catalog,
             schema: &config.schema,
             database,
             workspace_id: config.workspace_id,
@@ -170,11 +203,12 @@ pub(crate) async fn sweep_workspace(
 
 /// One database's sweep: where, and for which views.
 pub(crate) struct SweepScope<'a> {
+    pub(crate) catalog: &'a str,
     pub(crate) schema: &'a str,
     pub(crate) database: &'a str,
     pub(crate) workspace_id: Uuid,
     pub(crate) views: &'a [&'a str],
-    /// The cycle's cancel: no drop starts once it fires.
+    /// The cycle's cancel: no page and no drop starts once it fires.
     pub(crate) cancel: &'a CancellationToken,
 }
 
@@ -196,39 +230,113 @@ pub(crate) async fn sweep_database(
             return 0;
         }
     };
-    let tables = match list_tables(connector, scope.schema).await {
-        Ok(tables) => tables,
+    let leftovers = match find_leftovers(connector, scope, &protected).await {
+        Ok(leftovers) => leftovers,
         Err(e) => {
             tracing::warn!(
                 database = scope.database,
                 error = %e,
-                "preagg: leftover-table sweep could not list the rollup schema"
+                "preagg: leftover-table sweep skipped; could not list the rollup schema from the \
+                 DuckLake metadata catalog"
             );
             return 0;
         }
     };
+    drop_leftovers(connector, scope, &leftovers).await
+}
+
+/// The leftovers of one database's rollup schema, at most
+/// [`MAX_DROPS_PER_SWEEP`], read a page at a time.
+async fn find_leftovers(
+    connector: &Arc<dyn DatabaseConnector>,
+    scope: &SweepScope<'_>,
+    protected: &HashSet<String>,
+) -> Result<Vec<String>, String> {
     let cutoff = chrono::Utc::now().naive_utc() - MIN_AGE;
     let in_flight =
         |name: &str| crate::built_table::is_in_flight(scope.database, scope.schema, name);
-    let leftovers = select_leftovers(&tables, scope.views, &protected, cutoff, &in_flight);
-    let dialect = crate::rebuild::connector_to_airlayer_dialect(connector.dialect());
-    let mut dropped = 0;
-    for table in &leftovers {
-        if scope.cancel.is_cancelled() {
+    let select =
+        |page: &[String]| select_leftovers(page, scope.views, protected, cutoff, &in_flight);
+    let stop = Stop {
+        cancel: scope.cancel,
+        deadline: Instant::now() + LIST_BUDGET,
+    };
+    let page = |after: String| list_page(connector, scope.catalog, scope.schema, after, PAGE_SIZE);
+    collect_candidates(page, PAGE_SIZE, select, &stop).await
+}
+
+/// When the listing starts no further page.
+pub(crate) struct Stop<'a> {
+    pub(crate) cancel: &'a CancellationToken,
+    pub(crate) deadline: Instant,
+}
+
+/// Read pages of names after the last one seen, keeping what `select` picks,
+/// until a page is short of `page_size`, [`MAX_DROPS_PER_SWEEP`] are picked,
+/// or `stop` says so. A page that fails fails the whole read.
+pub(crate) async fn collect_candidates<F, Fut>(
+    mut page: F,
+    page_size: u64,
+    select: impl Fn(&[String]) -> Vec<String>,
+    stop: &Stop<'_>,
+) -> Result<Vec<String>, String>
+where
+    F: FnMut(String) -> Fut,
+    Fut: Future<Output = Result<Vec<String>, String>>,
+{
+    let mut picked = Vec::new();
+    let mut after = String::new();
+    while picked.len() < MAX_DROPS_PER_SWEEP
+        && !stop.cancel.is_cancelled()
+        && Instant::now() < stop.deadline
+    {
+        let names = page(after.clone()).await?;
+        picked.extend(select(&names));
+        if (names.len() as u64) < page_size {
             break;
         }
-        let fq_table = dialect.qualify_table(scope.schema, table);
-        if crate::built_table::drop_table(connector, &fq_table).await {
-            dropped += 1;
-            tracing::info!(
-                table = %fq_table,
-                workspace_id = %scope.workspace_id,
-                database = scope.database,
-                "preagg: dropped a leftover rollup table"
-            );
+        match names.into_iter().max() {
+            Some(last) => after = last,
+            None => break,
         }
     }
-    dropped
+    picked.truncate(MAX_DROPS_PER_SWEEP);
+    Ok(picked)
+}
+
+/// Drop `leftovers` in one transaction. Returns how many went: all or none.
+async fn drop_leftovers(
+    connector: &Arc<dyn DatabaseConnector>,
+    scope: &SweepScope<'_>,
+    leftovers: &[String],
+) -> usize {
+    if leftovers.is_empty() || scope.cancel.is_cancelled() {
+        return 0;
+    }
+    if let Err(e) = connector
+        .drop_tables_in_one_transaction(scope.schema, leftovers)
+        .await
+    {
+        // Not `failed_drops`: its retry is one transaction per table.
+        tracing::warn!(
+            workspace_id = %scope.workspace_id,
+            database = scope.database,
+            tables = leftovers.len(),
+            error = %e,
+            "preagg: could not drop a batch of leftover rollup tables; none were dropped"
+        );
+        return 0;
+    }
+    for table in leftovers {
+        tracing::info!(
+            table = %table,
+            schema = scope.schema,
+            workspace_id = %scope.workspace_id,
+            database = scope.database,
+            "preagg: dropped a leftover rollup table"
+        );
+    }
+    leftovers.len()
 }
 
 /// The bare table names the warehouse `__manifest` points at. An error when it
@@ -240,12 +348,12 @@ async fn manifest_tables(
     let dialect = crate::rebuild::connector_to_airlayer_dialect(connector.dialect());
     let sql = oxy_airlayer_compat::preagg::manifest_query_sql(schema, &dialect);
     let result = connector
-        .execute_query(&sql, LIST_LIMIT)
+        .execute_query(&sql, MANIFEST_LIMIT)
         .await
         .map_err(|e| e.to_string())?
         .result;
     if result.truncated {
-        return Err(format!("the manifest has more than {LIST_LIMIT} rows"));
+        return Err(format!("the manifest has more than {MANIFEST_LIMIT} rows"));
     }
     let entries = oxy_airlayer_compat::preagg::parse_manifest_rows(&json_rows(&result));
     Ok(entries
@@ -257,18 +365,56 @@ async fn manifest_tables(
         .collect())
 }
 
-/// The names in `schema`, through the catalog only: no column is described.
-async fn list_tables(
-    connector: &Arc<dyn DatabaseConnector>,
+/// One page of the live table names of `schema` after `after`, from the
+/// DuckLake metadata catalog of `catalog`. `None` when `catalog` is not a
+/// plain identifier: it is written into the statement as part of one.
+pub(crate) fn listing_sql(
+    catalog: &str,
     schema: &str,
+    after: &str,
+    limit: u64,
+    literal: StringLiteral,
+) -> Option<String> {
+    let plain = !catalog.is_empty()
+        && catalog
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_');
+    if !plain {
+        return None;
+    }
+    let metadata = format!("\"__ducklake_metadata_{catalog}\"");
+    Some(format!(
+        "SELECT t.table_name FROM {metadata}.ducklake_table t \
+         JOIN {metadata}.ducklake_schema s ON s.schema_id = t.schema_id \
+         WHERE t.end_snapshot IS NULL AND s.end_snapshot IS NULL \
+         AND s.schema_name = {} AND t.table_name > {} \
+         ORDER BY t.table_name LIMIT {limit}",
+        literal.quote(schema),
+        literal.quote(after),
+    ))
+}
+
+/// Run [`listing_sql`].
+async fn list_page(
+    connector: &Arc<dyn DatabaseConnector>,
+    catalog: &str,
+    schema: &str,
+    after: String,
+    limit: u64,
 ) -> Result<Vec<String>, String> {
-    let sql = format!(
-        "SELECT table_name FROM information_schema.tables WHERE table_schema = {} \
-         ORDER BY table_name",
-        connector.string_literal().quote(schema)
-    );
+    let sql = listing_sql(catalog, schema, &after, limit, connector.string_literal())
+        .ok_or_else(|| format!("the catalog name {catalog:?} is not a plain identifier"))?;
+    first_column(connector, &sql, limit).await
+}
+
+/// The text values of the first column of `sql`'s first `limit` rows.
+async fn first_column(
+    connector: &Arc<dyn DatabaseConnector>,
+    sql: &str,
+    limit: u64,
+) -> Result<Vec<String>, String> {
     let result = connector
-        .execute_query(&sql, LIST_LIMIT)
+        .execute_query(sql, limit)
         .await
         .map_err(|e| e.to_string())?
         .result;

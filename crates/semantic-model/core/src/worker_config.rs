@@ -29,4 +29,9 @@ pub struct PreaggWorkerConfig {
     /// (`crate::leftover_tables`). Off unless the deployment opts in with
     /// `OXY_PREAGG_LEFTOVER_SWEEP` (`oxy_surface_core::config::BootConfig`).
     pub leftover_sweep: bool,
+    /// The DuckLake catalog an Airhouse tenant's tables are in, which the
+    /// sweep lists from. Named by the deployment (`AIRHOUSE_CATALOG`, default
+    /// `lake`), never asked of the session: over Airhouse's wire
+    /// `current_database()` need not be that catalog.
+    pub ducklake_catalog: String,
 }

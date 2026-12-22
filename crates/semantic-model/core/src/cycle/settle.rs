@@ -133,6 +133,7 @@ mod tests {
             blob: Arc::new(crate::blob::NoBucket),
             parquet: Arc::new(crate::warehouse::DuckDbParquetForTests),
             leftover_sweep: false,
+            ducklake_catalog: "lake".to_string(),
         };
         let cache = Arc::new(RwLock::new(RefreshKeyCache::new()));
         let hashes: HashSet<String> = ["h".to_string()].into();

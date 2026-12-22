@@ -220,3 +220,108 @@ async fn prepare_reads_the_schema_once_and_introspect_returns_it() {
         .await
         .expect("drop schema");
 }
+
+/// A schema on the stand-in with tables `old_a`, `old_b` and `old_c`, and a
+/// view on `old_c`, which makes `DROP TABLE old_c` fail (no `CASCADE`).
+async fn droppable(dsn: &Dsn) -> (Client, String, AirhouseConnector) {
+    let admin = superuser(dsn, &dsn.database).await;
+    let s = unique("ah_drop");
+    for stmt in [
+        format!("CREATE SCHEMA {s}"),
+        format!("CREATE TABLE {s}.old_a (id int)"),
+        format!("CREATE TABLE {s}.old_b (id int)"),
+        format!("CREATE TABLE {s}.old_c (id int)"),
+        format!("CREATE VIEW {s}.holds_c AS SELECT id FROM {s}.old_c"),
+    ] {
+        admin.simple_query(&stmt).await.expect(&stmt);
+    }
+    let conn = AirhouseConnector::new(&dsn.host, dsn.port, &dsn.user, &dsn.password, &dsn.database)
+        .await
+        .expect("connects")
+        .shared_session();
+    (admin, s, conn)
+}
+
+async fn tables_of(admin: &Client, schema: &str) -> Vec<String> {
+    admin
+        .simple_query(&format!(
+            "SELECT tablename FROM pg_tables WHERE schemaname = '{schema}' ORDER BY tablename"
+        ))
+        .await
+        .expect("lists")
+        .iter()
+        .filter_map(|m| match m {
+            tokio_postgres::SimpleQueryMessage::Row(row) => row.get(0).map(str::to_string),
+            _ => None,
+        })
+        .collect()
+}
+
+fn owned(list: &[&str]) -> Vec<String> {
+    list.iter().map(|s| s.to_string()).collect()
+}
+
+/// A batch with one failing drop leaves every table, and the session usable:
+/// without the `ROLLBACK` the next statement answers "current transaction is
+/// aborted". The same batch without the failing table then goes through, and a
+/// name that no longer exists is skipped.
+#[tokio::test]
+async fn a_drop_batch_is_all_or_nothing_and_leaves_the_session_usable() {
+    let Some(dsn) = test_dsn().await else {
+        eprintln!("skipping: no Postgres to stand in for Airhouse");
+        return;
+    };
+    let (admin, s, conn) = droppable(&dsn).await;
+
+    conn.drop_tables_in_one_transaction(&s, &owned(&["old_a", "old_c", "old_b"]))
+        .await
+        .expect_err("a view depends on old_c");
+    assert_eq!(
+        tables_of(&admin, &s).await,
+        owned(&["old_a", "old_b", "old_c"])
+    );
+    conn.execute_query("SHOW server_version", 1)
+        .await
+        .expect("the session was rolled back");
+
+    conn.drop_tables_in_one_transaction(&s, &owned(&["old_a", "old_b", "gone"]))
+        .await
+        .expect("drops");
+    assert_eq!(tables_of(&admin, &s).await, owned(&["old_c"]));
+
+    let cleanup = format!("DROP SCHEMA {s} CASCADE");
+    admin.simple_query(&cleanup).await.expect(&cleanup);
+}
+
+/// A caller that stops waiting does not leave the session in an aborted
+/// transaction. The batch is held on a lock, so the caller's timeout fires
+/// while the server still has it; it fails once the lock goes.
+#[tokio::test]
+async fn a_drop_batch_whose_caller_gave_up_is_still_rolled_back() {
+    let Some(dsn) = test_dsn().await else {
+        eprintln!("skipping: no Postgres to stand in for Airhouse");
+        return;
+    };
+    let (admin, s, conn) = droppable(&dsn).await;
+    let lock = format!("BEGIN; LOCK TABLE {s}.old_b IN ACCESS EXCLUSIVE MODE");
+    admin.batch_execute(&lock).await.expect(&lock);
+
+    let waited = tokio::time::timeout(
+        std::time::Duration::from_millis(500),
+        conn.drop_tables_in_one_transaction(&s, &owned(&["old_b", "old_c"])),
+    )
+    .await;
+    assert!(waited.is_err(), "the batch waits for the lock: {waited:?}");
+    admin.batch_execute("COMMIT").await.expect("release");
+
+    conn.execute_query("SHOW server_version", 1)
+        .await
+        .expect("the session was rolled back");
+    assert_eq!(
+        tables_of(&admin, &s).await,
+        owned(&["old_a", "old_b", "old_c"])
+    );
+
+    let cleanup = format!("DROP SCHEMA {s} CASCADE");
+    admin.simple_query(&cleanup).await.expect(&cleanup);
+}

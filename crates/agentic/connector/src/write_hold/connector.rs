@@ -317,6 +317,15 @@ impl DatabaseConnector for HoldingConnector {
         Err(self.refuse("a transaction").await)
     }
 
+    /// A write, and a transaction: refused like one.
+    async fn drop_tables_in_one_transaction(
+        &self,
+        _schema: &str,
+        _tables: &[String],
+    ) -> Result<(), ConnectorError> {
+        Err(self.refuse("a table drop").await)
+    }
+
     /// On Postgres a read goes through `execute_query_full`: the connector's
     /// `execute_statement` is its temp-table `execute_query`.
     async fn execute_statement(&self, sql: &str) -> Result<(), ConnectorError> {

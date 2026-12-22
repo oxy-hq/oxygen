@@ -22,6 +22,7 @@
 //! over an untrusted network without adding TLS.** A `tls: bool` field in the
 //! config is the tracked follow-up for operators who need transport encryption.
 
+mod drop_batch;
 mod fetch;
 mod schema;
 mod session_state;
@@ -329,6 +330,33 @@ impl AirhouseConnector {
 impl DatabaseConnector for AirhouseConnector {
     fn dialect(&self) -> SqlDialect {
         SqlDialect::DuckDb
+    }
+
+    /// The one transaction a shared session runs: it begins and ends inside
+    /// one message, so nothing of it reaches the next requester ([`drop_batch`]).
+    #[tracing::instrument(
+        target = "agentic_connector::query",
+        name = "db.query",
+        skip_all,
+        err(level = "info", Display),
+        fields(
+            otel.name = "DROP TABLE batch airhouse",
+            otel.kind = "client",
+            db.system.name = "airhouse",
+            db.operation.name = "DROP TABLE",
+            oxy.db.method = "drop_tables_in_one_transaction",
+            oxy.db.tables = tables.len(),
+        )
+    )]
+    async fn drop_tables_in_one_transaction(
+        &self,
+        schema: &str,
+        tables: &[String],
+    ) -> Result<(), ConnectorError> {
+        let Some(sql) = drop_batch::sql(schema, tables) else {
+            return Ok(());
+        };
+        drop_batch::run(Arc::clone(&self.client), Arc::clone(&self.alive), sql).await
     }
 
     #[tracing::instrument(

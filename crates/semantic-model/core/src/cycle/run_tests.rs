@@ -159,6 +159,7 @@ impl Workspace {
             blob: Arc::new(crate::blob::NoBucket),
             parquet: Arc::new(crate::warehouse::DuckDbParquetForTests),
             leftover_sweep: false,
+            ducklake_catalog: "lake".to_string(),
         };
         let (event_tx, mut event_rx) = mpsc::channel(256);
         let (outcome_tx, mut outcome_rx) = mpsc::channel(8);

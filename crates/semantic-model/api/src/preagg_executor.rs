@@ -119,6 +119,9 @@ async fn build_task_config(
         blob: Arc::new(crate::preagg_blob_store::CompilePreaggBlobStore),
         parquet: Arc::new(crate::rollup_parquet::DuckDbRollupParquet),
         leftover_sweep: oxy_surface_core::config::BootConfig::current().preagg_leftover_sweep,
+        ducklake_catalog: oxy_surface_core::config::BootConfig::current()
+            .preagg_ducklake_catalog
+            .clone(),
     };
     let cache = Arc::new(RwLock::new(RefreshKeyCache::new()));
     Ok((host, config, cache))

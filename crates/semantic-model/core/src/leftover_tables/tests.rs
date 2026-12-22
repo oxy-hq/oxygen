@@ -1,7 +1,10 @@
 use std::collections::HashSet;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
-use agentic_connector::{DatabaseConnector, DuckDbConnector};
+use agentic_connector::{
+    ConnectorError, DatabaseConnector, DuckDbConnector, ExecutionResult, SqlDialect,
+};
+use async_trait::async_trait;
 use chrono::NaiveDateTime;
 
 use super::*;
@@ -154,9 +157,74 @@ measures:
     .expect("orders view fixture parses")
 }
 
-async fn duckdb_with_orders() -> Arc<dyn DatabaseConnector> {
-    let duck: Arc<dyn DatabaseConnector> =
-        Arc::new(DuckDbConnector::in_memory().expect("in-memory duckdb"));
+/// The stand-in for the DuckLake metadata catalog of `lake`: its two tables,
+/// as views over DuckDB's own. Not named after `current_database()`
+/// (`memory`), as over Airhouse's wire.
+const METADATA: &[&str] = &[
+    "ATTACH ':memory:' AS \"__ducklake_metadata_lake\"",
+    "CREATE VIEW \"__ducklake_metadata_lake\".ducklake_schema AS \
+     SELECT oid AS schema_id, schema_name, CAST(NULL AS BIGINT) AS end_snapshot \
+     FROM duckdb_schemas() WHERE database_name = 'memory'",
+    "CREATE VIEW \"__ducklake_metadata_lake\".ducklake_table AS \
+     SELECT schema_oid AS schema_id, table_name, CAST(NULL AS BIGINT) AS end_snapshot \
+     FROM duckdb_tables() WHERE database_name = 'memory'",
+];
+
+/// DuckDB with the one method only the Airhouse connector has, run as that
+/// connector runs it, and the batches it was asked for.
+struct Batching {
+    duck: DuckDbConnector,
+    batches: Mutex<Vec<Vec<String>>>,
+    fail_drops: bool,
+}
+
+#[async_trait]
+impl DatabaseConnector for Batching {
+    fn dialect(&self) -> SqlDialect {
+        self.duck.dialect()
+    }
+
+    async fn execute_query(
+        &self,
+        sql: &str,
+        sample_limit: u64,
+    ) -> Result<ExecutionResult, ConnectorError> {
+        self.duck.execute_query(sql, sample_limit).await
+    }
+
+    async fn execute_statement(&self, sql: &str) -> Result<(), ConnectorError> {
+        self.duck.execute_statement(sql).await
+    }
+
+    async fn drop_tables_in_one_transaction(
+        &self,
+        schema: &str,
+        tables: &[String],
+    ) -> Result<(), ConnectorError> {
+        self.batches.lock().unwrap().push(tables.to_vec());
+        if self.fail_drops {
+            return Err(ConnectorError::Other("the batch failed".into()));
+        }
+        for table in tables {
+            let sql = format!("DROP TABLE IF EXISTS \"{schema}\".\"{table}\"");
+            self.duck.execute_statement(&sql).await?;
+        }
+        Ok(())
+    }
+}
+
+fn batching(fail_drops: bool) -> Arc<Batching> {
+    Arc::new(Batching {
+        duck: DuckDbConnector::in_memory().expect("in-memory duckdb"),
+        batches: Mutex::default(),
+        fail_drops,
+    })
+}
+
+async fn with_orders(duck: Arc<dyn DatabaseConnector>) -> Arc<dyn DatabaseConnector> {
+    for sql in METADATA {
+        duck.execute_statement(sql).await.expect(sql);
+    }
     duck.execute_statement(
         "CREATE TABLE orders AS SELECT * FROM (VALUES ('1', 'open'), ('2', 'closed')) \
          AS t(order_id, status)",
@@ -166,8 +234,18 @@ async fn duckdb_with_orders() -> Arc<dyn DatabaseConnector> {
     duck
 }
 
+async fn duckdb_with_orders() -> Arc<dyn DatabaseConnector> {
+    with_orders(batching(false)).await
+}
+
 async fn tables_in(connector: &Arc<dyn DatabaseConnector>, schema: &str) -> Vec<String> {
-    list_tables(connector, schema).await.expect("list tables")
+    let sql = format!(
+        "SELECT table_name FROM information_schema.tables WHERE table_catalog = 'memory' \
+         AND table_schema = '{schema}' ORDER BY table_name"
+    );
+    first_column(connector, &sql, 10_000)
+        .await
+        .expect("list tables")
 }
 
 async fn create_empty(connector: &Arc<dyn DatabaseConnector>, schema: &str, table: &str) {
@@ -222,6 +300,7 @@ async fn the_sweep_drops_only_old_leftovers_of_declared_views() {
     let dropped = sweep_database(
         &duck,
         &SweepScope {
+            catalog: "lake",
             schema: SCHEMA,
             database: "wh-sweep-test",
             workspace_id: Uuid::nil(),
@@ -258,6 +337,7 @@ async fn without_a_readable_manifest_the_sweep_drops_nothing() {
     let dropped = sweep_database(
         &duck,
         &SweepScope {
+            catalog: "lake",
             schema: SCHEMA,
             database: "wh-sweep-test-no-manifest",
             workspace_id: Uuid::nil(),
@@ -296,6 +376,7 @@ async fn a_cancelled_sweep_drops_nothing() {
     let dropped = sweep_database(
         &duck,
         &SweepScope {
+            catalog: "lake",
             schema: SCHEMA,
             database: "wh-sweep-test-cancelled",
             workspace_id: Uuid::nil(),
@@ -323,6 +404,7 @@ fn worker_config(leftover_sweep: bool) -> PreaggWorkerConfig {
         blob: Arc::new(crate::blob::NoBucket),
         parquet: Arc::new(crate::warehouse::DuckDbParquetForTests),
         leftover_sweep,
+        ducklake_catalog: "lake".to_string(),
     }
 }
 
@@ -359,4 +441,193 @@ fn a_targeted_cycle_never_sweeps() {
         &worker_config(false),
         &cycle_request(target())
     ));
+}
+
+/// The batch is one call for all the leftovers; a failed one drops nothing and
+/// nothing is kept for the one-table-at-a-time retry.
+#[tokio::test]
+async fn a_sweep_drops_one_batch_and_a_failed_batch_drops_nothing() {
+    let leftovers = [
+        "orders__deadbeef__20200102T000000",
+        "orders__deadbeef__20200103T000000",
+    ];
+    for (fail, database) in [(false, "wh-batch-ok"), (true, "wh-batch-fails")] {
+        let fake = batching(fail);
+        let duck = with_orders(fake.clone()).await;
+        duck.execute_statement(&format!("CREATE SCHEMA \"{SCHEMA}\""))
+            .await
+            .expect("schema");
+        duck.execute_statement(&format!(
+            "CREATE TABLE \"{SCHEMA}\".__manifest (table_name VARCHAR)"
+        ))
+        .await
+        .expect("manifest");
+        for table in leftovers {
+            create_empty(&duck, SCHEMA, table).await;
+        }
+        let workspace_id = Uuid::new_v4();
+        let cancel = CancellationToken::new();
+        let protected = manifest_tables(&duck, SCHEMA).await;
+        assert!(protected.is_ok(), "{protected:?}");
+
+        let dropped = sweep_database(
+            &duck,
+            &SweepScope {
+                catalog: "lake",
+                schema: SCHEMA,
+                database,
+                workspace_id,
+                views: &["orders"],
+                cancel: &cancel,
+            },
+        )
+        .await;
+
+        assert_eq!(*fake.batches.lock().unwrap(), vec![names(&leftovers)]);
+        assert_eq!(dropped, if fail { 0 } else { 2 });
+        assert_eq!(
+            tables_in(&duck, SCHEMA).await.len(),
+            if fail { 3 } else { 1 }
+        );
+    }
+}
+
+// ── The listing ────────────────────────────────────────────────────────────
+
+#[test]
+fn the_listing_reads_one_keyset_page_of_the_metadata_catalog() {
+    let literal = SqlDialect::DuckDb.string_literal();
+    assert_eq!(
+        listing_sql("lake", "AIR'LAYER", "o'r", 1000, literal).as_deref(),
+        Some(
+            "SELECT t.table_name FROM \"__ducklake_metadata_lake\".ducklake_table t \
+             JOIN \"__ducklake_metadata_lake\".ducklake_schema s ON s.schema_id = t.schema_id \
+             WHERE t.end_snapshot IS NULL AND s.end_snapshot IS NULL \
+             AND s.schema_name = 'AIR''LAYER' AND t.table_name > 'o''r' \
+             ORDER BY t.table_name LIMIT 1000"
+        )
+    );
+}
+
+#[test]
+fn a_catalog_name_that_is_not_a_plain_identifier_is_refused() {
+    let literal = SqlDialect::DuckDb.string_literal();
+    for catalog in ["", "la\"ke", "a b", "lake;", "lake.main", "l'k"] {
+        assert_eq!(
+            listing_sql(catalog, SCHEMA, "", 1, literal),
+            None,
+            "{catalog:?}"
+        );
+    }
+}
+
+/// Against the engine: two names a page, so the keyset has to move on and
+/// never repeat a name.
+#[tokio::test]
+async fn the_pages_of_the_listing_cover_the_schema_once_in_order() {
+    let duck = duckdb_with_orders().await;
+    duck.execute_statement(&format!("CREATE SCHEMA \"{SCHEMA}\""))
+        .await
+        .expect("schema");
+    for table in ["t1", "t2", "t3", "t4", "t5"] {
+        create_empty(&duck, SCHEMA, table).await;
+    }
+    let seen = Mutex::new(Vec::new());
+    let cancel = CancellationToken::new();
+    let stop = Stop {
+        cancel: &cancel,
+        deadline: Instant::now() + Duration::from_secs(60),
+    };
+    let page = |after: String| list_page(&duck, "lake", SCHEMA, after, 2);
+    let everything = |page: &[String]| {
+        seen.lock().unwrap().push(page.to_vec());
+        page.to_vec()
+    };
+
+    let picked = collect_candidates(page, 2, everything, &stop)
+        .await
+        .expect("lists");
+
+    assert_eq!(picked, names(&["t1", "t2", "t3", "t4", "t5"]));
+    assert_eq!(
+        *seen.lock().unwrap(),
+        vec![names(&["t1", "t2"]), names(&["t3", "t4"]), names(&["t5"])]
+    );
+}
+
+/// A page source that answers `pages` in turn, records what it was asked
+/// after, and runs `then` after each page.
+async fn paged(
+    pages: Vec<Vec<String>>,
+    cancel: &CancellationToken,
+    then: impl Fn(),
+) -> (Vec<String>, Vec<String>) {
+    let asked = Mutex::new(Vec::new());
+    let mut pages = pages.into_iter();
+    let stop = Stop {
+        cancel,
+        deadline: Instant::now() + Duration::from_secs(60),
+    };
+    let page = |after: String| {
+        asked.lock().unwrap().push(after);
+        let next = pages.next().unwrap_or_default();
+        then();
+        std::future::ready(Ok(next))
+    };
+    let picked = collect_candidates(page, 2, <[String]>::to_vec, &stop)
+        .await
+        .expect("pages");
+    (picked, asked.into_inner().unwrap())
+}
+
+#[tokio::test]
+async fn a_short_page_ends_the_listing() {
+    let pages = vec![names(&["a", "b"]), names(&["c"]), names(&["d", "e"])];
+    let (picked, asked) = paged(pages, &CancellationToken::new(), || {}).await;
+    assert_eq!(picked, names(&["a", "b", "c"]));
+    assert_eq!(asked, names(&["", "b"]));
+}
+
+#[tokio::test]
+async fn the_listing_ends_at_the_drop_cap() {
+    let full: Vec<String> = (0..MAX_DROPS_PER_SWEEP + 1)
+        .map(|i| format!("{i:05}"))
+        .collect();
+    let pages = vec![full.clone(), full];
+    let (picked, asked) = paged(pages, &CancellationToken::new(), || {}).await;
+    assert_eq!(picked.len(), MAX_DROPS_PER_SWEEP);
+    assert_eq!(asked.len(), 1);
+}
+
+#[tokio::test]
+async fn a_cancel_ends_the_listing() {
+    let cancel = CancellationToken::new();
+    let pages = vec![names(&["a", "b"]), names(&["c", "d"])];
+    let (_, asked) = paged(pages, &cancel, || cancel.cancel()).await;
+    assert_eq!(asked.len(), 1);
+}
+
+#[tokio::test(start_paused = true)]
+async fn past_the_deadline_no_page_starts_and_what_was_found_is_kept() {
+    let asked = Mutex::new(0);
+    let cancel = CancellationToken::new();
+    let stop = Stop {
+        cancel: &cancel,
+        deadline: Instant::now() + Duration::from_secs(25),
+    };
+    let page = |_after: String| {
+        let n = {
+            let mut asked = asked.lock().unwrap();
+            *asked += 1;
+            *asked
+        };
+        async move {
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            Ok(names(&[&format!("{n}a"), &format!("{n}b")]))
+        }
+    };
+    let picked = collect_candidates(page, 2, <[String]>::to_vec, &stop)
+        .await
+        .expect("pages");
+    assert_eq!(picked, names(&["1a", "1b", "2a", "2b", "3a", "3b"]));
 }

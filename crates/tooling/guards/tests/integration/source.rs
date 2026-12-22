@@ -18,9 +18,8 @@ static TEST_MODULE: LazyLock<Regex> = LazyLock::new(|| {
 /// The file without its top-level `#[cfg(test)] mod … { … }` blocks.
 ///
 /// Each block is removed by matching its braces, never by cutting the file at
-/// the first one: a test module can sit mid-file with production code after it
-/// (`agentic/core/src/connector.rs` holds its trait below its tests), and a cut
-/// would hide that code from every guard reading this.
+/// the first one: a test module can sit mid-file with production code after it,
+/// and a cut would hide that code from every guard reading this.
 pub(super) fn production_code(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
