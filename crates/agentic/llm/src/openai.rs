@@ -38,35 +38,85 @@ fn openai_effort(effort: ReasoningEffort) -> &'static str {
 /// schemas so deeply-nested objects are also validated.
 pub fn validate_openai_strict_schema(schema: &Value, path: &str) -> Vec<String> {
     let mut out = Vec::new();
-    validate_openai_strict_inner(schema, path, &mut out);
+    validate_openai_strict_inner(schema, path, false, &mut out);
     out
 }
 
-fn validate_openai_strict_inner(schema: &Value, path: &str, out: &mut Vec<String>) {
-    if schema.get("type").is_some_and(|t| t == "object")
-        && let Some(props) = schema["properties"].as_object()
-    {
-        let required: Vec<&str> = schema["required"]
-            .as_array()
-            .map(|a| a.iter().filter_map(|v| v.as_str()).collect())
-            .unwrap_or_default();
-        for key in props.keys() {
-            if !required.contains(&key.as_str()) {
-                out.push(format!(
-                    "'{path}': property '{key}' is not in 'required' \
-                         (mark it required and use {{\"type\": [\"T\", \"null\"]}} if optional)"
-                ));
-            }
-            validate_openai_strict_inner(&props[key], &format!("{path}.{key}"), out);
+/// What OpenAI strict mode would refuse in a response schema an author wrote,
+/// in the platform's own words: [`validate_openai_strict_schema`]'s rule, plus
+/// an explicit `additionalProperties` that is not `false`.
+///
+/// The Responses provider closes every object itself before sending
+/// ([`inject_additional_properties_false`]), so an object the author left
+/// without the key passes; one the author opened on purpose
+/// (`additionalProperties: true`) is still refused.
+pub(crate) fn strict_schema_refusals(schema: &Value, path: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut closed = schema.clone();
+    inject_additional_properties_false(&mut closed);
+    validate_openai_strict_inner(&closed, path, true, &mut out);
+    out
+}
+
+fn is_object_schema(schema: &Value) -> bool {
+    match schema.get("type") {
+        Some(Value::String(t)) => t == "object",
+        Some(Value::Array(types)) => types.iter().any(|t| t == "object"),
+        _ => false,
+    }
+}
+
+fn validate_openai_strict_inner(schema: &Value, path: &str, closed: bool, out: &mut Vec<String>) {
+    if is_object_schema(schema) {
+        if closed && schema.get("additionalProperties") != Some(&json!(false)) {
+            out.push(format!(
+                "'{path}': the object does not set \"additionalProperties\": false"
+            ));
         }
+        validate_properties(schema, path, closed, out);
     }
     if let Some(branches) = schema.get("anyOf").and_then(|v| v.as_array()) {
         for (i, branch) in branches.iter().enumerate() {
-            validate_openai_strict_inner(branch, &format!("{path}[anyOf:{i}]"), out);
+            validate_openai_strict_inner(branch, &format!("{path}[anyOf:{i}]"), closed, out);
         }
     }
     if let Some(items) = schema.get("items") {
-        validate_openai_strict_inner(items, &format!("{path}[items]"), out);
+        validate_openai_strict_inner(items, &format!("{path}[items]"), closed, out);
+    }
+    if closed {
+        validate_definitions(schema, path, out);
+    }
+}
+
+/// Every key of an object's `properties` must be in its `required`.
+fn validate_properties(schema: &Value, path: &str, closed: bool, out: &mut Vec<String>) {
+    let Some(props) = schema["properties"].as_object() else {
+        return;
+    };
+    let required: Vec<&str> = schema["required"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|v| v.as_str()).collect())
+        .unwrap_or_default();
+    for key in props.keys() {
+        if !required.contains(&key.as_str()) {
+            out.push(format!(
+                "'{path}': property '{key}' is not in 'required' \
+                     (mark it required and use {{\"type\": [\"T\", \"null\"]}} if optional)"
+            ));
+        }
+        validate_openai_strict_inner(&props[key], &format!("{path}.{key}"), closed, out);
+    }
+}
+
+/// A schema's own `$defs` are held to the same rule as where they are used.
+fn validate_definitions(schema: &Value, path: &str, out: &mut Vec<String>) {
+    for key in ["$defs", "definitions"] {
+        let Some(defs) = schema.get(key).and_then(|v| v.as_object()) else {
+            continue;
+        };
+        for (name, def) in defs {
+            validate_openai_strict_inner(def, &format!("{path}[{key}:{name}]"), true, out);
+        }
     }
 }
 
@@ -561,6 +611,10 @@ impl LlmProvider for OpenAiProvider {
             .collect()
     }
 
+    fn response_schema_refusals(&self, schema: &Value, path: &str) -> Vec<String> {
+        strict_schema_refusals(schema, path)
+    }
+
     fn model_name(&self) -> &str {
         &self.model
     }
@@ -623,6 +677,51 @@ fn convert_anthropic_tool_msg(msg: &Value) -> Option<Vec<Value>> {
 #[cfg(test)]
 mod provider_tests {
     use super::*;
+    use crate::OpenAiCompatProvider;
+
+    fn open_object() -> Value {
+        json!({ "type": "object", "required": ["a"], "properties": { "a": { "type": "string" } } })
+    }
+
+    /// The Responses provider closes every object itself before sending, so
+    /// an author who left one open is not refused; the other half of the
+    /// rule is `required`, which nothing fills in.
+    #[test]
+    fn the_responses_provider_closes_objects_but_not_required() {
+        let p = OpenAiProvider::new("k", "m");
+        assert!(
+            p.response_schema_refusals(&open_object(), "answer")
+                .is_empty()
+        );
+        let optional = json!({ "type": "object", "properties": { "a": { "type": "string" } } });
+        let found = p.response_schema_refusals(&optional, "answer");
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(
+            found[0].contains("property 'a' is not in 'required'"),
+            "{found:?}"
+        );
+        // An object the author opened on purpose is still refused.
+        let opened = json!({ "type": "object", "additionalProperties": true,
+            "required": ["a"], "properties": { "a": { "type": "string" } } });
+        assert_eq!(p.response_schema_refusals(&opened, "answer").len(), 1);
+    }
+
+    #[test]
+    fn the_compat_provider_refuses_nothing() {
+        // Azure, Ollama, vLLM and gateways differ: a lenient one accepts what OpenAI's own API rejects.
+        let p = OpenAiCompatProvider::new("k", "m", "http://localhost:1/v1");
+        let optional = json!({ "type": "object", "properties": { "a": { "type": "string" } } });
+        assert!(p.response_schema_refusals(&optional, "schema").is_empty());
+    }
+
+    #[test]
+    fn anthropic_is_never_refused_a_schema() {
+        let p = crate::AnthropicProvider::new("k", "m");
+        assert!(
+            p.response_schema_refusals(&open_object(), "answer")
+                .is_empty()
+        );
+    }
 
     #[test]
     fn responses_url_appends_to_custom_base() {

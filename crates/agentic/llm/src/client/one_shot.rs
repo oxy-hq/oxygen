@@ -11,7 +11,7 @@ use super::LlmClient;
 use super::images::{Aside, text_aside};
 use crate::genai::{self, ChunkStream, InferenceRequest};
 use crate::one_shot::{OneShotAnswer, OneShotRequest};
-use crate::{Chunk, LlmError, StopReason, Usage};
+use crate::{Chunk, LlmError, ResponseSchema, StopReason, Usage};
 
 /// The first error of a stream, kept aside as it passes.
 type ErrorAside = Arc<Mutex<Option<LlmError>>>;
@@ -72,7 +72,35 @@ async fn text_and_usage(stream: ChunkStream) -> Result<(String, Usage), LlmError
     Ok((text, usage))
 }
 
+/// How many violations a refusal lists before it counts the rest.
+const REFUSAL_LISTED: usize = 5;
+
 impl LlmClient {
+    /// Why `schema` must not be sent to this client's provider, in the
+    /// platform's own words; `None` when it may be. A provider that sends a
+    /// schema in OpenAI strict mode refuses one that is not closed and whole,
+    /// and says only "http" of it, so the call is not made. The words are the
+    /// author's own property paths: never the prompt, never the provider's.
+    pub fn response_schema_refusal(&self, schema: Option<&ResponseSchema>) -> Option<String> {
+        let schema = schema?;
+        // The author never sees the platform's name for the schema.
+        let found = self
+            .provider
+            .response_schema_refusals(&schema.schema, "schema");
+        let (first, rest) = found.split_at(found.len().min(REFUSAL_LISTED));
+        if first.is_empty() {
+            return None;
+        }
+        let more = match rest.len() {
+            0 => String::new(),
+            n => format!("; and {n} more"),
+        };
+        Some(format!(
+            "the response schema is not accepted by this workspace's model (OpenAI strict mode): {}{more}",
+            first.join("; ")
+        ))
+    }
+
     /// Send one user message and return the assistant's text and the usage
     /// the provider reported. No tools, no history, no thinking.
     ///
@@ -227,6 +255,9 @@ pub(crate) mod fakes {
     /// Answers `stream` with `script`, once, and writes down the request.
     pub(crate) struct Scripted {
         script: Mutex<Option<Vec<Result<Chunk, LlmError>>>>,
+        /// Sends response schemas in OpenAI strict mode, as the OpenAI
+        /// providers do (they close objects themselves).
+        strict: bool,
         pub seen: Arc<Mutex<Seen>>,
     }
 
@@ -234,8 +265,15 @@ pub(crate) mod fakes {
         pub(crate) fn new(script: Vec<Result<Chunk, LlmError>>) -> Self {
             Self {
                 script: Mutex::new(Some(script)),
+                strict: false,
                 seen: Arc::default(),
             }
+        }
+
+        /// This provider sends response schemas in OpenAI strict mode.
+        pub(crate) fn strict(mut self) -> Self {
+            self.strict = true;
+            self
         }
     }
 
@@ -281,6 +319,12 @@ pub(crate) mod fakes {
         fn tool_result_messages(&self, _: &[(String, String, bool)]) -> Vec<serde_json::Value> {
             unreachable!()
         }
+        fn response_schema_refusals(&self, schema: &serde_json::Value, path: &str) -> Vec<String> {
+            match self.strict {
+                true => crate::openai::strict_schema_refusals(schema, path),
+                false => Vec::new(),
+            }
+        }
         fn model_name(&self) -> &str {
             "fake-model"
         }
@@ -302,7 +346,9 @@ mod tests {
 
     use super::fakes::{Scripted, Seen};
     use super::*;
-    use crate::{ResponseSchema, StopReason};
+    use crate::StopReason;
+    use crate::documents::AttachmentError;
+    use crate::one_shot::OneShotAttachmentRequest;
 
     fn request<'a>(schema: Option<&'a ResponseSchema>, private: bool) -> OneShotRequest<'a> {
         OneShotRequest {
@@ -338,6 +384,107 @@ mod tests {
         assert_eq!(seen.schema, Some(("answer".to_string(), schema.schema)));
         assert_eq!(seen.max_tokens, Some(321));
         assert_eq!(seen.system, "SYSTEM-SECRET");
+    }
+
+    /// The schema an app author wrote: the inner object leaves a nullable
+    /// property out of `required`.
+    fn author_schema(required: &[&str]) -> ResponseSchema {
+        ResponseSchema {
+            name: "answer".into(),
+            schema: json!({
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["rows"],
+                "properties": { "rows": { "type": "array", "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": required,
+                    "properties": {
+                        "id": { "type": "string" },
+                        "packNote": { "type": ["string", "null"] }
+                    }
+                } } }
+            }),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_strict_provider_refuses_a_schema_it_would_reject_and_sends_nothing() {
+        let provider = Scripted::new(vec![text("{}"), done(Usage::default())]).strict();
+        let seen = provider.seen.clone();
+        let client = LlmClient::with_provider(provider);
+        let schema = author_schema(&["id"]);
+        let why = client.response_schema_refusal(Some(&schema)).unwrap();
+        assert!(why.starts_with("the response schema is not accepted by this workspace's model (OpenAI strict mode): "), "{why}");
+        assert!(
+            why.contains("'schema.rows[items]': property 'packNote' is not in 'required'"),
+            "{why}"
+        );
+        assert!(
+            !why.contains("USER-SECRET") && !why.contains("SYSTEM-SECRET"),
+            "{why}"
+        );
+
+        let asked = OneShotAttachmentRequest {
+            request: request(Some(&schema), true),
+            attachments: &[],
+        };
+        let error = client.complete_with_attachments(&asked).await.unwrap_err();
+        assert!(
+            matches!(&error, AttachmentError::SchemaRefused(w) if *w == why),
+            "{error}"
+        );
+        // Nothing was sent: the provider's script is untouched and it saw no request.
+        assert!(seen.lock().unwrap().schema.is_none());
+        assert!(!seen.lock().unwrap().one_shot);
+    }
+
+    #[tokio::test]
+    async fn a_refusal_lists_five_violations_and_counts_the_rest() {
+        let props: serde_json::Map<String, serde_json::Value> = (0..8)
+            .map(|i| (format!("p{i}"), json!({ "type": "string" })))
+            .collect();
+        let schema = ResponseSchema {
+            name: "answer".into(),
+            schema: json!({ "type": "object", "additionalProperties": false, "properties": props }),
+        };
+        let client = LlmClient::with_provider(Scripted::new(vec![]).strict());
+        let why = client.response_schema_refusal(Some(&schema)).unwrap();
+        assert_eq!(why.matches("is not in 'required'").count(), 5, "{why}");
+        assert!(why.ends_with("; and 3 more"), "{why}");
+    }
+
+    #[tokio::test]
+    async fn a_provider_that_is_not_strict_is_sent_the_same_schema() {
+        let provider = Scripted::new(vec![text("{}"), done(Usage::default())]);
+        let seen = provider.seen.clone();
+        let schema = author_schema(&["id"]);
+        let asked = OneShotAttachmentRequest {
+            request: request(Some(&schema), true),
+            attachments: &[],
+        };
+        LlmClient::with_provider(provider)
+            .complete_with_attachments(&asked)
+            .await
+            .unwrap();
+        let sent = seen.lock().unwrap().schema.clone();
+        assert_eq!(sent, Some(("answer".to_string(), schema.schema)));
+    }
+
+    #[tokio::test]
+    async fn a_compliant_schema_on_a_strict_provider_is_sent_unchanged() {
+        let provider = Scripted::new(vec![text("{}"), done(Usage::default())]).strict();
+        let seen = provider.seen.clone();
+        let schema = author_schema(&["id", "packNote"]);
+        let asked = OneShotAttachmentRequest {
+            request: request(Some(&schema), true),
+            attachments: &[],
+        };
+        let client = LlmClient::with_provider(provider);
+        assert_eq!(client.response_schema_refusal(Some(&schema)), None);
+        client.complete_with_attachments(&asked).await.unwrap();
+        let sent = seen.lock().unwrap().schema.clone();
+        assert_eq!(sent, Some(("answer".to_string(), schema.schema)));
     }
 
     /// The one-shot call reaches the provider as one, so Anthropic

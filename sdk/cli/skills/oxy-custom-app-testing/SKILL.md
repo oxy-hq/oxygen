@@ -131,6 +131,11 @@ A held call throws in the function. A step that writes and then reads back
 stops at its first held op, so expect the **first** op it calls, not a later
 one.
 
+A new app has no OLTP writer yet. Until staff run `oxyc oltp provision --org
+<org> --writer app:<app slug>` and you run `oxyc env reset <app> <env> --plane
+oltp`, no sandbox can serve `ctx.oltp`: every call is **refused** with "has no
+writer for this app yet", even while `env show` says the branch is `ready`.
+
 ## Rules
 
 - **No feature without a row, no row without evidence.** If the table has a

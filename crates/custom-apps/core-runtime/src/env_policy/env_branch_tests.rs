@@ -22,11 +22,12 @@ fn own_branch() -> OltpHome {
     })
 }
 
-const UNREADY: [EnvBranchUnready; 6] = [
+const UNREADY: [EnvBranchUnready; 7] = [
     EnvBranchUnready::NotCut,
     EnvBranchUnready::Cutting,
     EnvBranchUnready::Failed,
     EnvBranchUnready::NoTenant,
+    EnvBranchUnready::NoWriter,
     EnvBranchUnready::CutAsBranch,
     EnvBranchUnready::CutAsEmpty,
 ];
@@ -67,6 +68,10 @@ fn an_unready_env_branch_refuses_with_its_fix() {
     for why in UNREADY {
         assert!(!why.fix().contains("staging branch"), "{why:?}");
     }
+    // The org-level refusal no longer claims to cover a missing writer, and
+    // the writer one does not claim the org has no database.
+    assert!(!EnvBranchUnready::NoTenant.fix().contains("for this app"));
+    assert!(!EnvBranchUnready::NoWriter.fix().contains("no active OLTP"));
     for (why, says) in [
         (
             EnvBranchUnready::NotCut,
@@ -76,6 +81,15 @@ fn an_unready_env_branch_refuses_with_its_fix() {
         (EnvBranchUnready::Cutting, "try again in a few seconds"),
         (EnvBranchUnready::Failed, "`oxyc env show` reports why"),
         (EnvBranchUnready::NoTenant, "no active OLTP database"),
+        (EnvBranchUnready::NoWriter, "has no writer for this app"),
+        (
+            EnvBranchUnready::NoWriter,
+            "oxyc oltp provision --org <org> --writer app:<app slug>",
+        ),
+        (
+            EnvBranchUnready::NoWriter,
+            "oxyc env reset <app> <env> --plane oltp",
+        ),
         (EnvBranchUnready::CutAsBranch, "cut as `branch`"),
         (EnvBranchUnready::CutAsBranch, "now ask for `empty`"),
         (EnvBranchUnready::CutAsEmpty, "cut as `empty`"),

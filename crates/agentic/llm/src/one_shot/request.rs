@@ -64,12 +64,19 @@ impl std::error::Error for OneShotError {}
 
 impl OneShotCompleter {
     /// Run one completion of `request`. With a schema the answer is JSON
-    /// shaped by it; it may still fail to parse when the model stopped at
+    /// shaped by it (a schema the provider would refuse is not sent: class
+    /// `schema_refused`); it may still fail to parse when the model stopped at
     /// `max_tokens`, which `usage.stop_reason` says.
     pub async fn complete_request(
         &self,
         request: &OneShotRequest<'_>,
     ) -> Result<OneShotAnswer, OneShotError> {
+        if let Some(message) = self.client.response_schema_refusal(request.schema) {
+            return Err(OneShotError {
+                class: "schema_refused",
+                message,
+            });
+        }
         self.client
             .complete_one_shot(request)
             .await
@@ -88,6 +95,9 @@ pub enum OneShotAttachmentError {
     NotSupported(AttachmentKind),
     /// The request is past a bound the provider documents; it was not sent.
     LimitExceeded(String),
+    /// The response schema is one the provider's API would refuse; it was not
+    /// sent. The text names the schema's own properties.
+    SchemaRefused(String),
     /// The call failed otherwise.
     Failed(OneShotError),
 }
@@ -97,6 +107,7 @@ impl std::fmt::Display for OneShotAttachmentError {
         match self {
             Self::NotSupported(kind) => write!(f, "{} not supported", kind.plural()),
             Self::LimitExceeded(why) => write!(f, "attachment limit exceeded: {why}"),
+            Self::SchemaRefused(why) => f.write_str(why),
             Self::Failed(e) => e.fmt(f),
         }
     }
@@ -119,6 +130,7 @@ impl OneShotCompleter {
             .map_err(|e| match e {
                 AttachmentError::NotSupported(kind) => OneShotAttachmentError::NotSupported(kind),
                 AttachmentError::LimitExceeded(why) => OneShotAttachmentError::LimitExceeded(why),
+                AttachmentError::SchemaRefused(why) => OneShotAttachmentError::SchemaRefused(why),
                 AttachmentError::Llm(e) => OneShotAttachmentError::Failed(OneShotError {
                     class: crate::genai::error_type(&e),
                     message: e.to_string(),
@@ -132,6 +144,41 @@ mod tests {
     use super::*;
     use crate::client::one_shot::fakes::Scripted;
     use crate::{LlmClient, LlmError};
+
+    #[tokio::test]
+    async fn a_schema_a_strict_provider_would_refuse_is_not_sent() {
+        let provider = Scripted::new(vec![]).strict();
+        let seen = provider.seen.clone();
+        let completer = OneShotCompleter {
+            client: LlmClient::with_provider(provider),
+            model: "fake-model".into(),
+        };
+        let schema = ResponseSchema {
+            name: "answer".into(),
+            schema: serde_json::json!({
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "note": { "type": ["string", "null"] } }
+            }),
+        };
+        let request = OneShotRequest {
+            system: "s",
+            user: "u",
+            schema: Some(&schema),
+            max_tokens: None,
+            private: true,
+        };
+        let error = completer.complete_request(&request).await.unwrap_err();
+        assert_eq!(error.class, "schema_refused");
+        assert!(
+            error
+                .message
+                .contains("property 'note' is not in 'required'"),
+            "{}",
+            error.message
+        );
+        assert!(seen.lock().unwrap().schema.is_none());
+    }
 
     #[tokio::test]
     async fn provider_error_keeps_its_class() {

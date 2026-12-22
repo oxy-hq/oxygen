@@ -1242,7 +1242,11 @@ export interface LlmCompleteRequest {
   system?: string;
   /** At most 10 `document` and `image` blocks in all; the text blocks are joined with a blank line. */
   content: LlmContentBlock[];
-  /** A JSON Schema. The answer is JSON matching it, parsed into `json`. */
+  /**
+   * A JSON Schema. The answer is JSON matching it, parsed into `json`. To work on every model,
+   * list every property in `required` (an optional one typed nullable) and leave
+   * `additionalProperties` out or `false`: OpenAI's own API refuses anything else before the call.
+   */
   schema?: Record<string, unknown>;
   /** Default 4096, at most 32000. */
   maxTokens?: number;

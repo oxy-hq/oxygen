@@ -141,9 +141,10 @@ fn unready_of_error(
 ) -> Result<EnvBranchUnready, DbErr> {
     match error {
         ResolveError::EnvBranchNotReady { status, .. } => Ok(not_ready(status)),
-        ResolveError::NotProvisioned(_)
-        | ResolveError::NotActive(..)
-        | ResolveError::WriterNotProvisioned { .. } => Ok(EnvBranchUnready::NoTenant),
+        ResolveError::NotProvisioned(_) | ResolveError::NotActive(..) => {
+            Ok(EnvBranchUnready::NoTenant)
+        }
+        ResolveError::WriterNotProvisioned { .. } => Ok(EnvBranchUnready::NoWriter),
         // A credential the cut never minted: the next reset mints it.
         ResolveError::EnvBranchCredentialMissing { .. } => Ok(EnvBranchUnready::Failed),
         ResolveError::EnvBranchIsProduction { .. } => {
@@ -221,13 +222,20 @@ mod tests {
         for error in [
             ResolveError::NotProvisioned(Uuid::nil()),
             ResolveError::NotActive(Uuid::nil(), "suspended"),
-            ResolveError::WriterNotProvisioned {
-                org_id: Uuid::nil(),
-                writer: "app:x".into(),
-            },
         ] {
             assert_eq!(unready_of(error), EnvBranchUnready::NoTenant);
         }
+    }
+
+    /// The org has its database and this app has no writer in it: not the
+    /// org-level refusal, which names the wrong cause and no command.
+    #[test]
+    fn an_app_with_no_writer_is_no_writer_not_no_tenant() {
+        let error = ResolveError::WriterNotProvisioned {
+            org_id: Uuid::nil(),
+            writer: "app:x".into(),
+        };
+        assert_eq!(unready_of(error), EnvBranchUnready::NoWriter);
     }
 
     #[test]

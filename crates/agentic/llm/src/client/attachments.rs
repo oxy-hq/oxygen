@@ -21,11 +21,15 @@ impl LlmClient {
     /// A provider with no wire for an attachment, or whose refusal says its
     /// model takes none, answers [`AttachmentError::NotSupported`]; a request
     /// past the provider's documented bounds is not sent
-    /// ([`AttachmentError::LimitExceeded`]).
+    /// ([`AttachmentError::LimitExceeded`]), as is a response schema the
+    /// provider would refuse ([`AttachmentError::SchemaRefused`]).
     pub async fn complete_with_attachments(
         &self,
         request: &OneShotAttachmentRequest<'_>,
     ) -> Result<OneShotAnswer, AttachmentError> {
+        if let Some(why) = self.response_schema_refusal(request.request.schema) {
+            return Err(AttachmentError::SchemaRefused(why));
+        }
         let attachments = request.attachments;
         let message = self.attachment_message(request)?;
         let recorded = if attachments.is_empty() {

@@ -148,6 +148,9 @@ pub enum AttachmentError {
     NotSupported(AttachmentKind),
     /// The request is past a bound the provider documents; it was not sent.
     LimitExceeded(String),
+    /// The response schema is one the provider's API would refuse; the
+    /// request was not sent. The text names the schema's own properties.
+    SchemaRefused(String),
     /// Any other failure of the call.
     Llm(LlmError),
 }
@@ -157,6 +160,7 @@ impl fmt::Display for AttachmentError {
         match self {
             Self::NotSupported(kind) => write!(f, "{} not supported", kind.plural()),
             Self::LimitExceeded(why) => write!(f, "attachment limit exceeded: {why}"),
+            Self::SchemaRefused(why) => f.write_str(why),
             Self::Llm(e) => e.fmt(f),
         }
     }

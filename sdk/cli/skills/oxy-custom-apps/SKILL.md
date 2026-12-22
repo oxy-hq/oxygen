@@ -231,7 +231,13 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    or a missing key is `LlmBadRequest`), at most 10 such blocks and 32 MiB of stored objects go in a call, a model that
    reads none answers `LlmAttachmentNotSupported`, and a PDF's page count is the provider's
    to refuse. Pass `schema` for JSON: `json` is set when the answer parses,
-   and is absent when it was cut at `maxTokens`, so read `stopReason`. It runs in
+   and is absent when it was cut at `maxTokens`, so read `stopReason`. A `schema` must work on
+   every workspace model: in every object list every property in `required` and type an
+   optional one as nullable (`{ "type": ["string", "null"] }`), and set
+   `additionalProperties: false`. A workspace on OpenAI's own API (vendor `openai`) refuses,
+   before the call is made, a property left out of `required` or an `additionalProperties` set
+   to anything but `false`; it closes an object that leaves `additionalProperties` out. Other
+   providers are sent the schema as written. It runs in
    every environment. A model the workspace lacks throws `LlmModelNotFound`, one the
    platform could not reach `LlmUnavailable` (retry), a failed call `LlmFailed` with a class only (`empty_response`: the budget ran out before any text, so raise `maxTokens`), and a call while an Oxygen operator has stopped the org's model calls `LlmSuspended` (retry later). A catalog install is refused while
    a function declares it. In tests, pass `llm: (request) => result` to

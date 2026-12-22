@@ -92,7 +92,9 @@ fn attachment_failure_of(error: &OneShotAttachmentError) -> LlmFailure {
         OneShotAttachmentError::NotSupported(AttachmentKind::Picture) => {
             LlmFailure::AttachmentNotSupported(LlmAttachmentKind::Picture)
         }
-        OneShotAttachmentError::LimitExceeded(why) => LlmFailure::BadRequest(why.clone()),
+        OneShotAttachmentError::LimitExceeded(why) | OneShotAttachmentError::SchemaRefused(why) => {
+            LlmFailure::BadRequest(why.clone())
+        }
         OneShotAttachmentError::Failed(error) => failure_of(error),
     }
 }
@@ -104,6 +106,7 @@ fn attachment_label(error: &OneShotAttachmentError) -> String {
         OneShotAttachmentError::Failed(e) => e.class.to_string(),
         OneShotAttachmentError::NotSupported(kind) => format!("{}_not_supported", kind.plural()),
         OneShotAttachmentError::LimitExceeded(_) => "limit_exceeded".to_string(),
+        OneShotAttachmentError::SchemaRefused(_) => "schema_refused".to_string(),
     }
 }
 
@@ -341,6 +344,16 @@ mod tests {
             panic!("a bound");
         };
         assert_eq!(why, "past 50");
+        let refused = OneShotAttachmentError::SchemaRefused(
+            "the response schema is not accepted by this workspace's model (OpenAI strict \
+             mode): 'schema': property 'packNote' is not in 'required'"
+                .into(),
+        );
+        let LlmFailure::BadRequest(why) = attachment_failure_of(&refused) else {
+            panic!("a refused schema is a bad request");
+        };
+        assert!(why.contains("'packNote'"), "{why}");
+        assert_eq!(attachment_label(&refused), "schema_refused");
         let failed = OneShotAttachmentError::Failed(OneShotError {
             class: "http",
             message: "the prompt said secret".into(),

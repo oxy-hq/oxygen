@@ -25,7 +25,8 @@
  *      fields; missing fields cleanly fall through to "/".
  *   3. Validates oxy-app.json at dev and build start against the SDK's
  *      JSON Schema (`@oxy-hq/sdk/manifest` — the one check `oxyc validate`
- *      and `oxyc publish` make). Fails hard on every error: schemaVersion
+ *      and `oxyc publish` make), using the app's own installed SDK when it
+ *      has one and the copy inlined at build time otherwise. Fails hard on every error: schemaVersion
  *      != 2, v1 leakage (products/writers), a missing/malformed slug or
  *      function name, a wrong type, a `notifications` catalogue publish
  *      would refuse. Warns on a field the schema does not know. v1 errors
@@ -55,6 +56,7 @@
 import { isV1Manifest, validateOxyAppManifest } from "@oxy-hq/sdk/manifest";
 import { promises as fs } from "node:fs";
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { loadEnv } from "vite";
 import type { ConfigEnv, Plugin, ProxyOptions, ResolvedConfig, UserConfig } from "vite";
@@ -204,7 +206,8 @@ export default function oxyApp(opts: OxyAppPluginOptions = {}): Plugin {
         // `pnpm dev` as well as `pnpm build`: the SDK refuses the same manifest
         // at app boot, and a manifest `oxyc publish` would refuse is cheaper to
         // learn about before the first page load than after the build.
-        const errors = validateManifest(manifest);
+        const validate = appManifestValidator(root);
+        const errors = validateManifest(manifest, validate);
         if (errors.length > 0) {
           // Fail with a single grouped error message — throwing here aborts
           // Vite cleanly with a stack trace that points at the plugin, not a
@@ -214,7 +217,7 @@ export default function oxyApp(opts: OxyAppPluginOptions = {}): Plugin {
               (isV1Manifest(manifest) ? `\n\nMigration guide: ${MIGRATION_DOC_URL}` : "")
           );
         }
-        for (const warning of manifestWarnings(manifest)) {
+        for (const warning of manifestWarnings(manifest, validate)) {
           console.warn(`[${PLUGIN_NAME}] oxy-app.json: ${warning}`);
         }
       }
@@ -500,12 +503,52 @@ export function resolveOutDir(
 }
 
 /**
+ * The shape of the SDK's validator that the plugin reads, declared here so the
+ * plugin's `.d.mts` names no SDK type.
+ */
+export type ManifestValidator = (m: unknown) => { level: string; path: string; message: string }[];
+
+/**
+ * The validator of the SDK the app has installed, else the copy inlined here.
+ *
+ * The inlined copy is frozen at this plugin's last release, so a field the
+ * app's newer SDK gained would be reported as unknown (and a capability the
+ * platform honours as ignored) until the plugin is republished. The app's own
+ * SDK is the one its code is written against. Any failure to load it (no SDK,
+ * no `manifest` export, an ESM-only build) falls back; a lookup must never
+ * fail a build.
+ */
+export function appManifestValidator(root: string): ManifestValidator {
+  try {
+    // createRequire takes only an absolute path or file URL, and Vite's root may be relative.
+    const mod = createRequire(path.resolve(root, "package.json"))("@oxy-hq/sdk/manifest") as {
+      validateOxyAppManifest?: unknown;
+    };
+    if (typeof mod?.validateOxyAppManifest === "function") {
+      const own = mod.validateOxyAppManifest as ManifestValidator;
+      // A validator that throws on this manifest is no better than none.
+      return (m) => {
+        try {
+          return own(m);
+        } catch {
+          return validateOxyAppManifest(m);
+        }
+      };
+    }
+  } catch {
+    // fall through to the inlined copy
+  }
+  return validateOxyAppManifest;
+}
+
+/**
  * Validate a parsed manifest: the SDK's schema and rules, as `oxyc validate`
  * and `oxyc publish` apply them. Returns a list of human-readable error
  * strings (`<path>: <message>`); empty list means the manifest is valid.
+ * `validate` defaults to the inlined copy; the plugin passes the app's own.
  */
-export function validateManifest(m: unknown): string[] {
-  return validateOxyAppManifest(m)
+export function validateManifest(m: unknown, validate: ManifestValidator = validateOxyAppManifest): string[] {
+  return validate(m)
     .filter((issue) => issue.level === "error")
     .map((issue) => `${issue.path}: ${issue.message}`);
 }
@@ -515,8 +558,8 @@ export function validateManifest(m: unknown): string[] {
  * field the schema does not know, a catalogue kind no function sends, a
  * level a `critical: true` overrides.
  */
-export function manifestWarnings(m: unknown): string[] {
-  return validateOxyAppManifest(m)
+export function manifestWarnings(m: unknown, validate: ManifestValidator = validateOxyAppManifest): string[] {
+  return validate(m)
     .filter((issue) => issue.level === "warning")
     .map((issue) => `${issue.path}: ${issue.message}`);
 }

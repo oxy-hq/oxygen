@@ -78,8 +78,11 @@ pub enum EnvBranchUnready {
     Cutting,
     /// A cut, reset or migration failed; `oxyc env show` has the reason.
     Failed,
-    /// The org has no active OLTP database (or none for this app) to branch.
+    /// The org has no active OLTP database at all to branch.
     NoTenant,
+    /// The org's OLTP database is there and active, but it holds no writer
+    /// for this app: nothing in it for the sandbox's branch to give the app.
+    NoWriter,
     /// The branch was cut as `branch` (a copy of production's data) and the
     /// planes now ask for `empty`: serving it would show the sandbox rows it
     /// asked not to see.
@@ -107,8 +110,14 @@ impl EnvBranchUnready {
                  `oxyc env reset <app> <env> --plane oltp`"
             }
             Self::NoTenant => {
-                "this org has no active OLTP database for this app to branch; ask whoever \
-                 operates this org to provision it"
+                "this org has no active OLTP database to branch; ask whoever operates this \
+                 org to provision it"
+            }
+            Self::NoWriter => {
+                "this org's OLTP database has no writer for this app yet; a staff operator \
+                 provisions it with `oxyc oltp provision --org <org> --writer app:<app slug>`, \
+                 and then `oxyc env reset <app> <env> --plane oltp` cuts this sandbox's branch \
+                 again with the writer in it"
             }
             Self::CutAsBranch => {
                 "this sandbox's OLTP branch was cut as `branch` (a copy of production's data), \

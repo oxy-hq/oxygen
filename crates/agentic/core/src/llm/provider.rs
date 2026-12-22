@@ -129,6 +129,17 @@ pub trait LlmProvider: Send + Sync {
     /// Each entry in `results` is `(tool_use_id, content, is_error)`.
     fn tool_result_messages(&self, results: &[(String, String, bool)]) -> Vec<Value>;
 
+    /// What this provider's API would refuse in `schema`, an author's response
+    /// schema, in the platform's own words, one entry per problem; empty when
+    /// the schema is accepted. `path` names the schema's root in each entry.
+    ///
+    /// Only OpenAI's own API refuses. The default finds nothing, so every other
+    /// provider (Anthropic, which adapts the schema itself, and the
+    /// OpenAI-compatible backends, which differ) is sent it as written.
+    fn response_schema_refusals(&self, _schema: &Value, _path: &str) -> Vec<String> {
+        Vec::new()
+    }
+
     /// The model identifier used by this provider (e.g. `"claude-sonnet-4-6"`).
     fn model_name(&self) -> &str;
 
