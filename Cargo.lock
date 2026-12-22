@@ -1700,6 +1700,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "aws-sdk-sqs"
+version = "1.126.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "59ca57592368c30afbe020baf4c577f9a65a757f30da8d099144af09e877cadc"
+dependencies = [
+ "arc-swap",
+ "aws-credential-types",
+ "aws-runtime",
+ "aws-smithy-async",
+ "aws-smithy-http",
+ "aws-smithy-json",
+ "aws-smithy-observability",
+ "aws-smithy-runtime",
+ "aws-smithy-runtime-api",
+ "aws-smithy-schema",
+ "aws-smithy-types",
+ "aws-types",
+ "fastrand",
+ "regex-lite",
+ "tracing",
+]
+
+[[package]]
 name = "aws-sdk-sso"
 version = "1.123.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8266,11 +8289,13 @@ dependencies = [
  "parking_lot 0.13.0",
  "sea-orm",
  "sentry",
+ "serde",
  "serde_json",
  "serde_yaml",
  "sha2 0.11.2",
  "tar",
  "tempfile",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-postgres",
  "tokio-util",
@@ -10649,8 +10674,10 @@ dependencies = [
  "airhouse",
  "assert_cmd",
  "async-trait",
+ "aws-config",
  "aws-lc-rs",
  "aws-sdk-s3",
+ "aws-sdk-sqs",
  "axum",
  "base64 0.23.1",
  "chrono",

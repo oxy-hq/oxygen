@@ -229,6 +229,7 @@ pub async fn test_deliver(
         received_at: chrono::Utc::now(),
         test: true,
         released_by: None,
+        hold_when_paused: false,
     };
     let outcome = intake.receive(&db, request).await.map_err(failed)?;
     audit_staff(

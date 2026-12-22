@@ -56,6 +56,10 @@ fn custom_app_jobs() -> Vec<FleetJobSeam> {
             start: |_| record("custom_app_read_plane_lake_sweep"),
         },
         FleetJobSeam {
+            name: "custom_app_mail_in_reader",
+            start: |_| record("custom_app_mail_in_reader"),
+        },
+        FleetJobSeam {
             name: "custom_app_replay_sweeper",
             start: |_| record("custom_app_replay_sweeper"),
         },
@@ -104,6 +108,7 @@ async fn a_singleton_process_starts_every_fleet_job_and_a_serve_replica_none() {
             "oltp_changes_weekly_sweep",
             "catalog_installs_sweep",
             "custom_app_read_plane_lake_sweep",
+            "custom_app_mail_in_reader",
             "custom_app_replay_sweeper",
             "custom_app_insights_digest_sweep",
         ]

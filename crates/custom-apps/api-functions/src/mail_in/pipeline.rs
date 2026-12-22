@@ -17,7 +17,8 @@ use async_trait::async_trait;
 use oxy_custom_apps::storage::held_mail;
 use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger, TriggerError};
 use oxy_custom_apps_runtime::mail_intake::{
-    HeldMail, HoldReason, MailError, MailIntake, MailOutcome, MailRequest, Verdicts,
+    DropReason, HeldMail, HoldReason, MailError, MailIntake, MailOutcome, MailRequest, Verdict,
+    Verdicts,
 };
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DatabaseTransaction};
@@ -134,32 +135,61 @@ async fn receive_at(
 ) -> Result<MailOutcome, MailError> {
     let admitted = match admit(env, target).await? {
         Ok(admitted) => admitted,
+        Err(MailOutcome::Paused) if request.hold_when_paused => {
+            return hold_paused(env, target, request).await;
+        }
         Err(outcome) => return Ok(outcome),
     };
     let Some(parsed) = parse::parse(request.raw, MAX_PART_BYTES) else {
         return Ok(MailOutcome::Unreadable);
     };
     let id = input::mail_id(request.source_id, request.received_at);
+    let decision = sender_decision(env, target, &admitted, (&parsed, &request.verdicts)).await?;
+    if decision == Decision::Drop {
+        return Ok(MailOutcome::Dropped {
+            id,
+            reason: DropReason::Virus,
+        });
+    }
+    let delivery = delivery_of(env, (target, &admitted.function), (request, &parsed), id).await?;
+    match decision {
+        Decision::Hold(reason) => hold(&delivery, reason).await,
+        _ => deliver(env, &delivery).await,
+    }
+}
+
+/// Step 4: what the sender policy makes of a parsed message.
+async fn sender_decision(
+    env: &Env<'_>,
+    target: &Resolved,
+    admitted: &Admitted,
+    (parsed, verdicts): (&ParsedMail, &Verdicts),
+) -> Result<Decision, MailError> {
     let is_member = match parsed.from.as_deref() {
         Some(from) => resolve::sender_is_member(env.db, target.app.org_id, from).await?,
         None => false,
     };
-    let decision = policy::decide(
-        &request.verdicts,
+    Ok(policy::decide(
+        verdicts,
         parsed.from.as_deref(),
         is_member,
         &admitted.allow_from,
-    );
-    if decision == Decision::Drop {
-        return Ok(MailOutcome::Dropped { id });
-    }
-    let to = to_of(env, target, request).await?;
-    let delivery = Delivery {
+    ))
+}
+
+/// The message as a delivery of `request` to the resolved `target`.
+async fn delivery_of<'a>(
+    env: &Env<'_>,
+    (target, function): (&'a Resolved, &'a str),
+    (request, parsed): (&'a MailRequest<'_>, &'a ParsedMail),
+    id: String,
+) -> Result<Delivery<'a>, MailError> {
+    Ok(Delivery {
         target,
-        function: &admitted.function,
+        function,
         id,
-        to,
-        parsed: &parsed,
+        to: to_of(env, target, request).await?,
+        parsed,
         raw: request.raw,
         meta: Meta {
             received_at: request.received_at,
@@ -167,11 +197,30 @@ async fn receive_at(
             test: request.test,
             released_by: request.released_by,
         },
+    })
+}
+
+/// A paused app's or function's mail, when the caller asked for it held: a
+/// virus is still dropped, and nothing else is judged (the function that
+/// would judge the sender may not be known). The pause is the reason, so a
+/// person releases it, through the pipeline, when the pause ends.
+async fn hold_paused(
+    env: &Env<'_>,
+    target: &Resolved,
+    request: &MailRequest<'_>,
+) -> Result<MailOutcome, MailError> {
+    let Some(parsed) = parse::parse(request.raw, MAX_PART_BYTES) else {
+        return Ok(MailOutcome::Unreadable);
     };
-    match decision {
-        Decision::Hold(reason) => hold(&delivery, reason).await,
-        _ => deliver(env, &delivery).await,
+    let id = input::mail_id(request.source_id, request.received_at);
+    if request.verdicts.virus == Verdict::Fail {
+        return Ok(MailOutcome::Dropped {
+            id,
+            reason: DropReason::Virus,
+        });
     }
+    let delivery = delivery_of(env, (target, ""), (request, &parsed), id).await?;
+    hold(&delivery, HoldReason::Paused).await
 }
 
 /// Where the message was sent: the address it came to, else the environment's
@@ -208,17 +257,33 @@ async fn hold(d: &Delivery<'_>, reason: HoldReason) -> Result<MailOutcome, MailE
         attachment_count: d.parsed.attachments.len(),
     };
     let meta = serde_json::to_vec(&held).map_err(|e| MailError::Failed(e.to_string()))?;
-    held_mail::put(
-        d.target.app.id,
-        &d.target.environment,
-        &d.id,
-        (d.raw.to_vec(), meta),
-    )
-    .await
-    .map_err(|e| MailError::Failed(format!("holding the message failed: {e}")))?;
-    Ok(MailOutcome::Held {
-        id: d.id.clone(),
-        reason,
+    let message = (d.raw.to_vec(), meta);
+    let (app, environment) = (d.target.app.id, &d.target.environment);
+    let failed = |e: oxy_shared::custom_apps_planes::storage::StorageError| {
+        MailError::Failed(format!("holding the message failed: {e}"))
+    };
+    // A message being released is already held and already counted: it is
+    // rewritten in place, whatever the listing shows (the ceiling's count is
+    // truncated, so it may not include this id).
+    let put = if d.meta.released_by.is_some() {
+        held_mail::put(app, environment, &d.id, message)
+            .await
+            .map_err(failed)?;
+        held_mail::Held::Stored
+    } else {
+        held_mail::put_within_ceiling(app, environment, &d.id, message)
+            .await
+            .map_err(failed)?
+    };
+    Ok(match put {
+        held_mail::Held::Stored => MailOutcome::Held {
+            id: d.id.clone(),
+            reason,
+        },
+        held_mail::Held::Full => MailOutcome::Dropped {
+            id: d.id.clone(),
+            reason: DropReason::HeldFull,
+        },
     })
 }
 
@@ -293,6 +358,14 @@ async fn release(
     let Some(parsed) = parse::parse(&held.raw, MAX_PART_BYTES) else {
         return Ok(MailOutcome::Unreadable);
     };
+    // Mail held only because of a pause never met the sender policy (the
+    // function, and its `allowFrom`, may have been unknown): it does now. A
+    // message held for a policy reason is a person's to override.
+    let decision = if held.meta.reason == HoldReason::Paused {
+        sender_decision(env, &target, &admitted, (&parsed, &held.meta.verdicts)).await?
+    } else {
+        Decision::Deliver
+    };
     let delivery = Delivery {
         target: &target,
         function: &admitted.function,
@@ -307,8 +380,23 @@ async fn release(
             released_by: Some(released_by),
         },
     };
-    let outcome = deliver(env, &delivery).await?;
-    if matches!(outcome, MailOutcome::Delivered { .. }) {
+    let outcome = match decision {
+        Decision::Hold(reason) => hold(&delivery, reason).await?,
+        Decision::Drop => MailOutcome::Dropped {
+            id: held.meta.id.clone(),
+            reason: DropReason::Virus,
+        },
+        Decision::Deliver => deliver(env, &delivery).await?,
+    };
+    // Only a delivery or a virus drop ends the held copy.
+    if matches!(
+        outcome,
+        MailOutcome::Delivered { .. }
+            | MailOutcome::Dropped {
+                reason: DropReason::Virus,
+                ..
+            }
+    ) {
         held_mail::delete(app_id, environment, id)
             .await
             .map_err(|e| MailError::Failed(format!("removing the held message failed: {e}")))?;

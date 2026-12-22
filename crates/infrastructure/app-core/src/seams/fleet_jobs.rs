@@ -28,7 +28,7 @@ pub struct FleetJobSeam {
 /// The fleet jobs the custom-app surface must hand in. A worker without them
 /// would boot, and the storage figures the staff console shows would stop
 /// moving with nothing failing.
-pub const CUSTOM_APP_FLEET_JOBS: [&str; 12] = [
+pub const CUSTOM_APP_FLEET_JOBS: [&str; 13] = [
     "custom_app_asset_lifecycle_verify",
     "custom_app_storage_sweeper",
     "custom_app_usage_backfill_sweep",
@@ -53,6 +53,9 @@ pub const CUSTOM_APP_FLEET_JOBS: [&str; 12] = [
     // Without it, a pipeline's or a rollup's write to the lake reaches no
     // function result cache: a cached result stays stale to its `maxAgeSeconds`.
     "custom_app_read_plane_lake_sweep",
+    // Without it, mail sent to an app's address is never read off the queue,
+    // and held mail past its 30 days is never deleted.
+    "custom_app_mail_in_reader",
     // Without it, session recordings outlive their 30 days: on a dev box the
     // filesystem fallback has nothing else that expires them.
     "custom_app_replay_sweeper",

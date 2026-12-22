@@ -54,6 +54,8 @@ mod custom_apps_publisher_adapters;
 mod custom_apps_read_plane;
 mod custom_apps_seams;
 mod custom_apps_usage_counter;
+/// The mail-in queue reader: SQS and S3 behind the reader's `MailSource` port, and its fleet job.
+mod mail_in_reader;
 pub use custom_apps_console_ports::{
     custom_apps_console_routes, custom_apps_publish_public_route_roles,
     custom_apps_publish_public_routes, custom_apps_publish_routes, custom_apps_seed_moves,

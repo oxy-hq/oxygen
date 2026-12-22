@@ -192,8 +192,10 @@ works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
    on `mail.id`. Import `createMailRequest` from `@oxy-hq/sdk/testing` to test it.
    `ctx.mail?.address` is the app's own address. Try it with `oxyc mail deliver`: it goes
    through the sender policy too, so a From address outside the org and `allowFrom` is
-   held. Real receiving is not built yet, so a test delivery is the only way mail
-   arrives.
+   held. Mail from outside reaches the same address once the deployment receives it. A held
+   message's reason is `spam`, `dmarc`, `sender_not_allowed`, `storage_full` or `paused` (the app
+   or function is paused: release it when the pause ends). An environment holds at most 500
+   held messages, the next is dropped as `held_full`, and held mail is deleted after 30 days.
 
    `ctx` bridges to the data plane: `ctx.query` / `ctx.queryStream`,
    `ctx.semantic.query`, `ctx.warehouse.query`,
@@ -1216,7 +1218,7 @@ own `secretVar` value — set it with `env secret set`; staging's does not count
 After 30 failed deliveries in a minute from one address to one endpoint, the
 route answers `429` with `Retry-After` until the minute ends: fix the secret,
 then wait it out.
-Mail reaches a sandbox only by test delivery for now: `oxyc mail deliver <app>
+From a sandbox, mail is tried by test delivery: `oxyc mail deliver <app>
 --file message.eml --app-env dev-x` (a raw RFC 822 message, at most 30 MiB).
 It starts with no build, costs nothing idle, and is gone after 7 idle days or
 an explicit delete — safe to use for every iteration that would otherwise

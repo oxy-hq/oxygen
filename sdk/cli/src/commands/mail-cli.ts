@@ -29,7 +29,8 @@ An app's inbound mail: a message sent to its address starts the function that de
 
 \`deliver\` runs the real pipeline with every receiver verdict not_checked and test: true; the
 message is at most 30 MiB. It answers delivered (the run id), held (the reason), or one of
-no_such_address (exit 5), unreadable (6), paused (7, retry later), dropped (1).`;
+no_such_address (exit 5), unreadable (6), paused (7, retry later), dropped (1; the reason is
+virus, or held_full when the environment already holds 500 held messages).`;
 
 export function registerMail(program: Command, w: Wiring): void {
   const mail = program

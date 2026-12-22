@@ -192,6 +192,21 @@ mod tests {
         assert!(earlier < later, "{earlier} {later}");
     }
 
+    /// The held-mail expiry reads a message's age off its id: it must read
+    /// back the time `mail_id` put there.
+    #[test]
+    fn a_mail_id_says_when_it_was_made_to_the_expiry_sweep() {
+        let millis = 1_800_000_000_123;
+        for source in [Some("ses:acme@in.example.com"), None] {
+            let id = mail_id(source, at(millis));
+            assert_eq!(
+                oxy_custom_apps::storage::held_mail::id_millis(&id),
+                Some(millis),
+                "{id}"
+            );
+        }
+    }
+
     #[test]
     fn a_mail_id_is_a_valid_held_mail_id() {
         assert!(oxy_custom_apps::storage::held_mail::is_mail_id(&mail_id(

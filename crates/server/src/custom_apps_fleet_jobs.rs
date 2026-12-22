@@ -164,5 +164,13 @@ pub(crate) fn fleet_jobs() -> Vec<FleetJobSeam> {
         },
         // The read plane's lake sweep. Claimed per interval.
         crate::custom_apps_read_plane::lake_sweep_seam(),
+        // Real inbound mail: the SES queue's reader and the held-mail expiry
+        // sweep. Off unless the queue, the bucket and the domain are set. It
+        // takes no claim: SQS hides a message from other readers, and the
+        // pipeline queues once per mail id.
+        FleetJobSeam {
+            name: crate::mail_in_reader::JOB,
+            start: crate::mail_in_reader::start,
+        },
     ])
 }

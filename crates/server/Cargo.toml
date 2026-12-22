@@ -167,6 +167,10 @@ oxy-metric-monitoring = { workspace = true }
 # `surface_contexts::experiment`'s anomaly scan reads the design's time zone.
 chrono-tz = { workspace = true }
 aws-sdk-s3 = { workspace = true }
+# The mail-in queue reader (`mail_in_reader`): the SES notices' SQS queue, and its
+# credential chain's defaults.
+aws-sdk-sqs = { workspace = true }
+aws-config = { workspace = true, features = ["behavior-version-latest"] }
 # The feature-flag cache `serve` and `worker` load at boot.
 oxy-feature-flags = { workspace = true }
 # The router assembly (`src/router`, `src/admin`, `role_manifest`,

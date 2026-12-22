@@ -24,6 +24,13 @@ fn zone(raw: Option<String>) -> Option<String> {
     (!z.is_empty()).then(|| z.to_ascii_lowercase())
 }
 
+/// A value, trimmed; `None` when nothing is left.
+fn trimmed(raw: Option<String>) -> Option<String> {
+    let v = raw?;
+    let v = v.trim();
+    (!v.is_empty()).then(|| v.to_string())
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct HostsConfig {
     /// `OXY_API_URL`, as set: the admin host's public API URL
@@ -49,6 +56,13 @@ pub struct HostsConfig {
     /// (`<org>--<app>@<domain>`, `hosts::mail_address`). `None` means no app has
     /// an address; a staff test delivery still works.
     pub mail_in_domain: Option<String>,
+    /// `OXY_MAIL_IN_QUEUE_URL`, trimmed: the SQS queue SES's notices arrive on.
+    /// The queue reader runs only when this, `mail_in_bucket` and
+    /// `mail_in_domain` are all set.
+    pub mail_in_queue_url: Option<String>,
+    /// `OXY_MAIL_IN_BUCKET`, trimmed: the one bucket the reader reads raw
+    /// messages from, whatever a notice names.
+    pub mail_in_bucket: Option<String>,
 }
 
 impl HostsConfig {
@@ -75,6 +89,8 @@ impl HostsConfig {
             }),
             session_cookie_domain: var("OXY_SESSION_COOKIE_DOMAIN"),
             mail_in_domain: zone(var("OXY_MAIL_IN_DOMAIN")),
+            mail_in_queue_url: trimmed(var("OXY_MAIL_IN_QUEUE_URL")),
+            mail_in_bucket: trimmed(var("OXY_MAIL_IN_BUCKET")),
         }
     }
 

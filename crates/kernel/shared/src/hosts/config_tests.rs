@@ -78,3 +78,24 @@ fn the_mail_domain_is_normalised_and_unset_means_no_address() {
     assert_eq!(hosts(&[("OXY_MAIL_IN_DOMAIN", "  ")]).mail_in_domain, None);
     assert_eq!(hosts(&[]).mail_in_domain, None);
 }
+
+#[test]
+fn the_queue_and_bucket_are_trimmed_and_blank_means_unset() {
+    let h = hosts(&[
+        (
+            "OXY_MAIL_IN_QUEUE_URL",
+            " https://sqs.us-west-2.amazonaws.com/1/mail-in \n",
+        ),
+        ("OXY_MAIL_IN_BUCKET", "oxy-dev-mail-in "),
+    ]);
+    assert_eq!(
+        h.mail_in_queue_url.as_deref(),
+        Some("https://sqs.us-west-2.amazonaws.com/1/mail-in")
+    );
+    assert_eq!(h.mail_in_bucket.as_deref(), Some("oxy-dev-mail-in"));
+    let blank = hosts(&[("OXY_MAIL_IN_QUEUE_URL", "  "), ("OXY_MAIL_IN_BUCKET", "")]);
+    assert_eq!(
+        (blank.mail_in_queue_url, blank.mail_in_bucket),
+        (None, None)
+    );
+}

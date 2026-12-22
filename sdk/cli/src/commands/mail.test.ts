@@ -189,6 +189,23 @@ describe("oxyc mail deliver", () => {
     expect(printed()).toBe("held: sender_not_allowed\n");
   });
 
+  it("says why a message was dropped when the environment's held mail is full", async () => {
+    stubFetch(TARGET, {
+      ...APPS,
+      [POST]: () => ({ status: 200, body: { id: "m_1", outcome: "dropped", reason: "held_full" } })
+    });
+    const e = await caught(
+      runMailDeliver(fakeContext(), "acme/receipts", {
+        file: eml(),
+        appEnv: "dev-a1",
+        json: false
+      })
+    );
+    expect(printed()).toBe("dropped: held_full\n");
+    expect(e.code).toBe(ExitCode.FAILURE);
+    expect(e.message).toContain("held_full");
+  });
+
   it("--json prints the server's answer", async () => {
     const body = { id: "m_1", outcome: "delivered", run_id: "r-9" };
     stubFetch(TARGET, { ...APPS, [POST]: () => ({ status: 200, body }) });
@@ -359,6 +376,15 @@ describe("oxyc mail release", () => {
     stdout.length = 0;
     await runMailRelease(fakeContext(), "acme/receipts", "m_1", { appEnv: "dev-a1", json: true });
     expect(JSON.parse(printed())).toEqual(body);
+  });
+
+  it("says held with the reason paused for mail that waited out a pause", async () => {
+    stubFetch(TARGET, {
+      ...APPS,
+      [RELEASE]: () => ({ status: 200, body: { id: "m_1", outcome: "held", reason: "paused" } })
+    });
+    await runMailRelease(fakeContext(), "acme/receipts", "m_1", { appEnv: "dev-a1", json: false });
+    expect(printed()).toBe("held: paused\n");
   });
 
   it("carries an unknown id as exit 5", async () => {

@@ -7,12 +7,16 @@
 //!   silo and queues the function once, however many times it is delivered;
 //! - a message from a stranger is held outside the app's storage and queues
 //!   nothing, until a person releases it;
-//! - a virus verdict drops it, and an unknown address is no such address.
+//! - a virus verdict drops it, and an unknown address is no such address;
+//! - the queue reader's delivery (`hold_when_paused`) holds a paused app's mail
+//!   with reason `paused`, where a staff test delivery still hears `paused`;
+//! - an environment holds at most `MAX_HELD_PER_ENVIRONMENT` messages: the next
+//!   is dropped and audited `held_full`.
 
 use chrono::Utc;
 use entity::apps;
 use oxy_custom_apps_runtime::mail_intake::{
-    HoldReason, MailOutcome, MailRequest, MailTarget, Verdict, Verdicts,
+    DropReason, HoldReason, MailOutcome, MailRequest, MailTarget, Verdict, Verdicts,
 };
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
@@ -80,6 +84,17 @@ async fn deliver(
     raw: &[u8],
     (verdicts, source_id): (Verdicts, Option<&str>),
 ) -> MailOutcome {
+    deliver_as(db, app, raw, (verdicts, source_id), false).await
+}
+
+/// `deliver`, as the queue reader (`hold_when_paused`) or as a test delivery.
+async fn deliver_as(
+    db: &DatabaseConnection,
+    app: &apps::Model,
+    raw: &[u8],
+    (verdicts, source_id): (Verdicts, Option<&str>),
+    hold_when_paused: bool,
+) -> MailOutcome {
     let request = MailRequest {
         target: MailTarget::Environment {
             app_id: app.id,
@@ -92,6 +107,7 @@ async fn deliver(
         received_at: chrono::DateTime::from_timestamp_millis(1_800_000_000_000).unwrap(),
         test: false,
         released_by: None,
+        hold_when_paused,
     };
     crate::operate_state()
         .mail_intake
@@ -335,4 +351,323 @@ async fn a_mail_function_is_not_served_at_fn_unless_it_says_route_true() {
     // Saying `route: true` is the author's choice to be called, and it is served.
     let served = forged_mail_call(&t, "mail-route-true").await;
     assert_eq!(served.status, axum::http::StatusCode::OK, "{}", served.raw);
+}
+
+async fn set_paused(db: &DatabaseConnection, app: Uuid, paused: bool) {
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "UPDATE apps SET functions_paused = $2 WHERE id = $1",
+        [app.into(), paused.into()],
+    ))
+    .await
+    .expect("pause the app");
+}
+
+async fn held_ids(app: Uuid) -> usize {
+    oxy_custom_apps::storage::held_mail::count(app, &AppEnvironment::Staging)
+        .await
+        .expect("count")
+}
+
+#[tokio::test]
+async fn a_paused_apps_mail_is_held_for_the_reader_and_answers_paused_for_a_test_delivery() {
+    use_a_scratch_object_store();
+    let t = seeded_tenant().await;
+    let app = mailed_app(&t, "mail-paused").await;
+    set_paused(&t.db, app.id, true).await;
+    let raw = message("pat@costco.com", "Invoice");
+
+    // A staff test delivery is told to retry, and nothing is stored.
+    let staff = deliver_as(&t.db, &app, &raw, (passing(), None), false).await;
+    assert_eq!(staff, MailOutcome::Paused);
+    assert_eq!(held_ids(app.id).await, 0);
+
+    // The reader's delivery is held, so nothing waits on the queue.
+    let held = deliver_as(&t.db, &app, &raw, (passing(), Some("ses-p")), true).await;
+    let MailOutcome::Held { id, reason } = held else {
+        panic!("expected Held, got {held:?}");
+    };
+    assert_eq!(reason, HoldReason::Paused);
+    assert_eq!(held_ids(app.id).await, 1);
+    assert!(queued_mail(&t.db, app.id).await.is_empty());
+
+    // The same notice again is the same held message.
+    let again = deliver_as(&t.db, &app, &raw, (passing(), Some("ses-p")), true).await;
+    assert_eq!(
+        again,
+        MailOutcome::Held {
+            id: id.clone(),
+            reason: HoldReason::Paused
+        }
+    );
+    assert_eq!(held_ids(app.id).await, 1, "one message, not two");
+
+    // A virus is still dropped, paused or not.
+    let infected = Verdicts {
+        virus: Verdict::Fail,
+        ..passing()
+    };
+    assert!(matches!(
+        deliver_as(&t.db, &app, &raw, (infected, Some("ses-v")), true).await,
+        MailOutcome::Dropped {
+            reason: DropReason::Virus,
+            ..
+        }
+    ));
+
+    // While the pause lasts a release stays held; after it, it is delivered.
+    let intake = crate::operate_state().mail_intake;
+    let target = (app.id, &AppEnvironment::Staging);
+    let still = intake
+        .release(&t.db, target, &id, t.guest_id)
+        .await
+        .unwrap();
+    assert_eq!(still, MailOutcome::Paused);
+    assert_eq!(held_ids(app.id).await, 1);
+    set_paused(&t.db, app.id, false).await;
+    let released = intake
+        .release(&t.db, target, &id, t.guest_id)
+        .await
+        .unwrap();
+    assert!(
+        matches!(released, MailOutcome::Delivered { .. }),
+        "{released:?}"
+    );
+    assert_eq!(held_ids(app.id).await, 0);
+}
+
+#[tokio::test]
+async fn the_501st_held_message_is_dropped_held_full_and_audited() {
+    use_a_scratch_object_store();
+    let t = seeded_tenant().await;
+    let app = mailed_app(&t, "mail-full").await;
+    let env = AppEnvironment::Staging;
+    for n in 0..oxy_custom_apps::storage::held_mail::MAX_HELD_PER_ENVIRONMENT {
+        let id = format!("m_{n:04}");
+        let meta = format!(r#"{{"id":"{id}"}}"#).into_bytes();
+        oxy_custom_apps::storage::held_mail::put(app.id, &env, &id, (b"raw".to_vec(), meta))
+            .await
+            .expect("fill the held store");
+    }
+    let raw = message("stranger@evil.test", "One too many");
+    let outcome = deliver(&t.db, &app, &raw, (passing(), Some("ses-full"))).await;
+    let MailOutcome::Dropped { id, reason } = outcome else {
+        panic!("expected Dropped, got {outcome:?}");
+    };
+    assert_eq!(reason, DropReason::HeldFull);
+    assert_eq!(
+        held_ids(app.id).await,
+        oxy_custom_apps::storage::held_mail::MAX_HELD_PER_ENVIRONMENT
+    );
+    assert!(queued_mail(&t.db, app.id).await.is_empty());
+
+    let rows =
+        t.db.query_all_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT metadata FROM audit_events WHERE org_id = $1 AND action = 'app.mail.received'",
+            [t.org_id.into()],
+        ))
+        .await
+        .expect("read the audit rows");
+    let metas: Vec<Value> = rows
+        .into_iter()
+        .map(|r| r.try_get("", "metadata").expect("metadata"))
+        .collect();
+    assert_eq!(metas.len(), 1, "{metas:?}");
+    assert_eq!(metas[0]["outcome"], "dropped");
+    assert_eq!(metas[0]["reason"], "held_full");
+    assert_eq!(metas[0]["mail_id"], id.as_str());
+}
+
+#[tokio::test]
+async fn a_redelivered_notice_makes_the_same_mail_id() {
+    use_a_scratch_object_store();
+    let t = seeded_tenant().await;
+    let app = mailed_app(&t, "mail-redeliver").await;
+    let raw = message("stranger@evil.test", "Hello");
+    // What the reader sends for a notice: the SES message id and recipient as
+    // the source id, and the SES timestamp, on every delivery of it.
+    let source = "d6iitobk75ur44p8kdnnp7g2n800:acme--mail-redeliver@in.example.com";
+    let first = deliver_as(&t.db, &app, &raw, (passing(), Some(source)), true).await;
+    let second = deliver_as(&t.db, &app, &raw, (passing(), Some(source)), true).await;
+    assert!(matches!(first, MailOutcome::Held { .. }), "{first:?}");
+    assert_eq!(first, second);
+    assert_eq!(held_ids(app.id).await, 1);
+}
+
+#[tokio::test]
+async fn an_allowed_sender_with_no_dmarc_verdict_is_held_for_dmarc() {
+    use_a_scratch_object_store();
+    let t = seeded_tenant().await;
+    let app = mailed_app(&t, "mail-no-dmarc").await;
+    let raw = message("pat@costco.com", "Invoice");
+    // What the reader sends when SES gave no DMARC verdict: gray.
+    let verdicts = Verdicts {
+        dmarc: Verdict::Gray,
+        ..passing()
+    };
+    let held = deliver_as(&t.db, &app, &raw, (verdicts, Some("ses-nd")), true).await;
+    assert!(
+        matches!(
+            held,
+            MailOutcome::Held {
+                reason: HoldReason::Dmarc,
+                ..
+            }
+        ),
+        "{held:?}"
+    );
+    assert!(queued_mail(&t.db, app.id).await.is_empty());
+}
+
+/// Paused mail from `from` with `verdicts`, held by the reader, then the pause
+/// ends: its id and the app.
+async fn paused_then_resumed(
+    t: &Tenant,
+    slug: &str,
+    (from, verdicts): (&str, Verdicts),
+) -> (apps::Model, String) {
+    let app = mailed_app(t, slug).await;
+    set_paused(&t.db, app.id, true).await;
+    let raw = message(from, "Hello");
+    let held = deliver_as(&t.db, &app, &raw, (verdicts, Some("ses-pp")), true).await;
+    let MailOutcome::Held { id, reason } = held else {
+        panic!("expected Held, got {held:?}");
+    };
+    assert_eq!(reason, HoldReason::Paused);
+    set_paused(&t.db, app.id, false).await;
+    (app, id)
+}
+
+async fn held_reason(app: Uuid, id: &str) -> Value {
+    let metas = oxy_custom_apps::storage::held_mail::list_meta(app, &AppEnvironment::Staging)
+        .await
+        .expect("list");
+    let meta = metas
+        .iter()
+        .map(|m| serde_json::from_slice::<Value>(m).expect("meta"))
+        .find(|m| m["id"] == id)
+        .expect("still held");
+    meta["reason"].clone()
+}
+
+#[tokio::test]
+async fn releasing_a_paused_message_into_a_policy_hold_never_drops_it_at_the_ceiling() {
+    use_a_scratch_object_store();
+    let t = seeded_tenant().await;
+    let (app, id) =
+        paused_then_resumed(&t, "mail-pp-ceiling", ("stranger@evil.test", passing())).await;
+    // Fill the environment past the ceiling with ids that sort before this
+    // one, so the truncated listing (501 ids, key order) does not include it.
+    let held_mail = oxy_custom_apps::storage::held_mail::MAX_HELD_PER_ENVIRONMENT;
+    for n in 0..=held_mail {
+        let filler = format!("m_00{n:04}");
+        let meta = format!(r#"{{"id":"{filler}"}}"#).into_bytes();
+        oxy_custom_apps::storage::held_mail::put(
+            app.id,
+            &AppEnvironment::Staging,
+            &filler,
+            (b"raw".to_vec(), meta),
+        )
+        .await
+        .expect("fill the held store");
+    }
+    let intake = crate::operate_state().mail_intake;
+    let outcome = intake
+        .release(&t.db, (app.id, &AppEnvironment::Staging), &id, t.guest_id)
+        .await
+        .unwrap();
+    assert_eq!(
+        outcome,
+        MailOutcome::Held {
+            id: id.clone(),
+            reason: HoldReason::SenderNotAllowed
+        }
+    );
+    let meta = oxy_custom_apps::storage::held_mail::get_meta(app.id, &AppEnvironment::Staging, &id)
+        .await
+        .unwrap()
+        .expect("the held meta must survive");
+    let meta: Value = serde_json::from_slice(&meta).unwrap();
+    assert_eq!(meta["reason"], "sender_not_allowed");
+    let raw = oxy_custom_apps::storage::held_mail::get_raw(app.id, &AppEnvironment::Staging, &id)
+        .await
+        .unwrap();
+    assert!(raw.is_some(), "the held copy must survive");
+}
+
+#[tokio::test]
+async fn paused_mail_from_a_stranger_meets_the_sender_policy_when_released() {
+    use_a_scratch_object_store();
+    let t = seeded_tenant().await;
+    let (app, id) =
+        paused_then_resumed(&t, "mail-pp-stranger", ("stranger@evil.test", passing())).await;
+    let intake = crate::operate_state().mail_intake;
+    let target = (app.id, &AppEnvironment::Staging);
+
+    let first = intake
+        .release(&t.db, target, &id, t.guest_id)
+        .await
+        .unwrap();
+    assert_eq!(
+        first,
+        MailOutcome::Held {
+            id: id.clone(),
+            reason: HoldReason::SenderNotAllowed
+        }
+    );
+    assert!(queued_mail(&t.db, app.id).await.is_empty());
+    assert_eq!(held_reason(app.id, &id).await, "sender_not_allowed");
+
+    // A person's release of a policy hold is an override, as before.
+    let second = intake
+        .release(&t.db, target, &id, t.guest_id)
+        .await
+        .unwrap();
+    assert!(
+        matches!(second, MailOutcome::Delivered { .. }),
+        "{second:?}"
+    );
+    assert_eq!(held_ids(app.id).await, 0);
+}
+
+#[tokio::test]
+async fn paused_mail_the_policy_allows_is_delivered_by_the_first_release() {
+    use_a_scratch_object_store();
+    let t = seeded_tenant().await;
+    let (app, id) = paused_then_resumed(&t, "mail-pp-allowed", ("pat@costco.com", passing())).await;
+    let released = crate::operate_state()
+        .mail_intake
+        .release(&t.db, (app.id, &AppEnvironment::Staging), &id, t.guest_id)
+        .await
+        .unwrap();
+    assert!(
+        matches!(released, MailOutcome::Delivered { .. }),
+        "{released:?}"
+    );
+    assert_eq!(held_ids(app.id).await, 0);
+}
+
+#[tokio::test]
+async fn paused_mail_with_a_gray_dmarc_verdict_is_held_for_dmarc_on_release() {
+    use_a_scratch_object_store();
+    let t = seeded_tenant().await;
+    let gray = Verdicts {
+        dmarc: Verdict::Gray,
+        ..passing()
+    };
+    let (app, id) = paused_then_resumed(&t, "mail-pp-gray", ("pat@costco.com", gray)).await;
+    let released = crate::operate_state()
+        .mail_intake
+        .release(&t.db, (app.id, &AppEnvironment::Staging), &id, t.guest_id)
+        .await
+        .unwrap();
+    assert_eq!(
+        released,
+        MailOutcome::Held {
+            id: id.clone(),
+            reason: HoldReason::Dmarc
+        }
+    );
+    assert_eq!(held_reason(app.id, &id).await, "dmarc");
 }

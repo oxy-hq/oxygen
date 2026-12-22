@@ -2455,16 +2455,27 @@ and runs the whole pipeline with every receiver verdict `not_checked` and
 address that is neither an org member nor in `allowFrom` is held, which is how a
 hold is tried out. `deliver` is refused for production, before any request:
 production mail comes from a real address. `release` applies the pauses and needs
-the function to still exist, but not the sender policy. Both print
+the function to still exist, but not the sender policy, with one exception: a message held
+for `paused` has not met the policy yet, so its first `release` runs it and may answer `held`
+again with the policy's reason (`sender_not_allowed`, `dmarc`, `spam`; exit 0), after which a
+second `release` delivers it. Both print
 `delivered, run <id>` or `<outcome>: <reason>`. `--json` prints the server's
 answer, `{id, outcome, reason?, run_id?}` with snake_case names; `held` lists
 `id`, `from`, `from_name`, `subject`, `received_at`, `reason`, `to`, `verdicts`,
 `test`, `size` and `attachment_count`. `discard` needs `--yes`.
 
+A held message's `reason` is `spam`, `dmarc`, `sender_not_allowed`, `storage_full` or
+`paused`. `paused` is what mail from outside gets while the app or the function is paused:
+it is held rather than refused, so nothing is lost, and `release` delivers it once the
+pause ends (a test delivery to a paused app answers `paused` instead and stores nothing).
+An app environment holds at most 500 messages: the next is dropped with outcome `dropped`
+and reason `held_full`. Held mail older than 30 days is deleted. Discard or release
+messages to make room.
+
 | Exit | When |
 | --- | --- |
 | `0` | outcome `delivered` or `held` |
-| `1` | outcome `dropped` (a virus verdict of `fail`), or any other failure |
+| `1` | outcome `dropped` (reason `virus`, or `held_full`), or any other failure |
 | `2` | a usage error: production for `deliver`, a missing or oversized `--file`, `discard` without `--yes`, a sandbox token outside its own sandbox |
 | `5` | outcome `no_such_address`, or a `404` (unknown app, or an id that is not held) |
 | `6` | outcome `unreadable`, or another refused request (`409 production_refused` from the server) |
