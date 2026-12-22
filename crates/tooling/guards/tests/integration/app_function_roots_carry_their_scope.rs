@@ -1,16 +1,19 @@
 //! Guard: **every `app_function` root run is written with its scope**.
 //!
-//! An app function's root run carries `app_scope`, and its concurrency group
-//! (`concurrency_key`, `concurrency_max`) when its function is in one
-//! (`internal-docs/2026-12-21-app-task-groups-design.md` §3.2). The queue's
-//! lease counts a group by those columns, and an app hold finds an app's runs
-//! by `app_scope`. A root inserted without them is in no group and in no app:
-//! it is leased past its group's `max`, and runs on through a hold. Nothing
-//! fails when that happens; the limit just stops holding.
+//! An app function's root run carries `app_scope` and `app_function_name`,
+//! and its concurrency group (`concurrency_key`, `concurrency_max`) when its
+//! function is in one (`internal-docs/2026-12-21-app-task-groups-design.md`
+//! §3.2). The queue's lease counts a group by those columns, an app hold finds
+//! an app's runs by `app_scope`, and an operator's function pause finds a
+//! function's by both. A root inserted without them is in no group, in no app
+//! and runs no function: it is leased past its group's `max`, and runs on
+//! through a hold or a function pause (to be claimed and failed at admission).
+//! Nothing fails when that happens; the limit just stops holding.
 //!
 //! Two paths write such a root today, and both call two stamps after the
 //! insert: `app_hold::stamp_app_scope`, the one writer of `app_scope` (in the
-//! one format, `app_hold::app_scope`), and
+//! one format, `app_hold::app_scope`) and of `app_function_name`, which takes
+//! the function as an argument so neither writer can leave it out, and
 //! `app_function_queue::stamp_concurrency_group`, which keys the group under
 //! that same scope string and writes only the group's two columns:
 //!
@@ -22,8 +25,9 @@
 //! run (an `insert_run` / `insert_run_with_schedule` call passing
 //! `"app_function"` or `APP_FUNCTION_KIND`, or raw `INSERT INTO agentic_runs`
 //! SQL naming it), when either of the two stops calling either stamp, and when
-//! production SQL outside `app_hold.rs` writes `app_scope` (a second writer
-//! could store a second format, which no hold would match). A new path goes
+//! production SQL outside `app_hold.rs` writes `app_scope` or
+//! `app_function_name` (a second writer could store a second format, which no
+//! hold or pause would match). A new path goes
 //! through the seed, or calls both stamps and is added to [`WRITERS`].
 //!
 //! It reads source, not behaviour: it proves the stamp calls are there, not
@@ -54,9 +58,11 @@ const STAMPS: [&str; 2] = ["stamp_app_scope", "stamp_concurrency_group"];
 /// The one production file whose SQL writes `agentic_runs.app_scope`.
 const SCOPE_WRITER: &str = "agentic/runtime/src/app_hold.rs";
 
-/// Does this SQL text write `app_scope`?
+/// Does this SQL text write `app_scope` or `app_function_name`?
 fn writes_app_scope(literal: &str) -> bool {
-    literal.contains("SET app_scope") || literal.contains(", app_scope =")
+    ["app_scope", "app_function_name"].iter().any(|column| {
+        literal.contains(&format!("SET {column} =")) || literal.contains(&format!(", {column} ="))
+    })
 }
 
 /// Does this argument list or SQL text name the `app_function` kind?
@@ -124,9 +130,10 @@ fn app_function_roots_carry_their_scope() {
     let expected_scope_writers = BTreeSet::from([SCOPE_WRITER.to_string()]);
     assert!(
         scope_writers == expected_scope_writers,
-        "production SQL writing `app_scope` was found in {scope_writers:?}; only \
-         {SCOPE_WRITER} may write it (`stamp_app_scope`, formatted by `app_scope`), so every \
-         run's scope has the one format a hold's target is matched against."
+        "production SQL writing `app_scope` or `app_function_name` was found in \
+         {scope_writers:?}; only {SCOPE_WRITER} may write them (`stamp_app_scope`, formatted \
+         by `app_scope`), so every run's scope and function have the one format a hold's or a \
+         function pause's target is matched against."
     );
 }
 
@@ -143,7 +150,7 @@ fn the_matchers_see_each_way_to_insert_a_root() {
     let other = "crate::crud::insert_run(db, &id, &q, None, \"automation\", None, ws).await";
     assert!(!inserts_app_function_root(other));
     let [scope, group] = STAMPS;
-    let scope_call = "crate::app_hold::stamp_app_scope(&txn, &run_id, &scope)";
+    let scope_call = "crate::app_hold::stamp_app_scope(&txn, &run_id, &scope, &f)";
     let group_call = "stamp_concurrency_group(db, &run_id, &scope, g)";
     assert!(call_args(scope_call, scope).len() == 1);
     assert!(call_args(group_call, group).len() == 1);
@@ -152,6 +159,8 @@ fn the_matchers_see_each_way_to_insert_a_root() {
     for sql in [
         "UPDATE agentic_runs SET app_scope = $2 WHERE id = $1",
         "UPDATE agentic_runs SET x = 1, app_scope = $2",
+        "UPDATE agentic_runs SET app_scope = $2, app_function_name = $3 WHERE id = $1",
+        "UPDATE agentic_runs SET app_function_name = $2",
     ] {
         assert!(writes_app_scope(sql), "{sql}");
     }

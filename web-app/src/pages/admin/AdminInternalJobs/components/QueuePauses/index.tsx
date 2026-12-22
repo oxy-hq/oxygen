@@ -23,13 +23,27 @@ export const QueuePauses = () => {
   return (
     <section className='space-y-2' data-testid='admin-internal-jobs-pauses'>
       <AdminAsync query={pauses} noun='queue pauses' rows={1}>
-        {(data) => <PausesBody pauses={data.pauses} appHolds={data.app_holds ?? []} />}
+        {(data) => (
+          <PausesBody
+            pauses={data.pauses}
+            appHolds={data.app_holds ?? []}
+            functionPauses={data.function_pauses ?? []}
+          />
+        )}
       </AdminAsync>
     </section>
   );
 };
 
-const PausesBody = ({ pauses, appHolds }: { pauses: QueuePause[]; appHolds: QueuePause[] }) => {
+const PausesBody = ({
+  pauses,
+  appHolds,
+  functionPauses
+}: {
+  pauses: QueuePause[];
+  appHolds: QueuePause[];
+  functionPauses: QueuePause[];
+}) => {
   const [pausing, setPausing] = useState(false);
   const [resuming, setResuming] = useState<QueuePause | null>(null);
   const resume = useDeletePause();
@@ -79,6 +93,22 @@ const PausesBody = ({ pauses, appHolds }: { pauses: QueuePause[]; appHolds: Queu
           </h4>
           {appHolds.map((p) => (
             <PauseRow key={p.id} pause={p} tone='muted' onResume={() => setResuming(p)} />
+          ))}
+        </div>
+      )}
+
+      {functionPauses.length > 0 && (
+        <div className='space-y-1.5' data-testid='admin-internal-jobs-function-pauses'>
+          <h4 className='flex items-center gap-1.5 font-medium text-xs'>
+            Function pauses
+            <AdminInfo>
+              An operator's pause of one app function, set in the app's console (functions access):
+              its queued runs in every environment of the app wait, queued and untouched, and a call
+              to it is refused. Resume it in the app's console.
+            </AdminInfo>
+          </h4>
+          {functionPauses.map((p) => (
+            <PauseRow key={p.id} pause={p} onResume={() => setResuming(p)} />
           ))}
         </div>
       )}

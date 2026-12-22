@@ -826,6 +826,20 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
                 None
             },
         },
+        // The queue's copy of each app's function pauses, brought back to the
+        // apps' maps once a minute: a write a build without the mirror served
+        // (a rolling deploy, a revert) would otherwise hold a resumed
+        // function's queued runs with no end. Idempotent; every replica runs it.
+        BackgroundSeam {
+            name: "custom_app_function_hold_reconcile",
+            start: |deps| {
+                crate::drivers::function_hold_reconcile::spawn(
+                    deps.db.clone(),
+                    deps.shutdown.clone(),
+                );
+                None
+            },
+        },
         // Resolve the function concurrency ceilings and the isolate heap limit at
         // boot, so their gauges read the limit and not 0 until a first call.
         BackgroundSeam {

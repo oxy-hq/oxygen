@@ -74,7 +74,10 @@ const TABLES: &[(&str, Placement)] = &[
     ),
     (
         "agentic_queue_pauses",
-        Control("operator pauses of the task queue, and apps' holds of their own queued work"),
+        Control(
+            "operator pauses of the task queue, apps' holds of their own queued work, and \
+             the mirror of operators' app function pauses",
+        ),
     ),
     (
         "agentic_run_events",

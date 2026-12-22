@@ -8,6 +8,7 @@ import {
   PAUSE_DEFAULTS,
   type PauseFormValues,
   pauseTitle,
+  resumeCaveat,
   toPauseBody,
   validatePause
 } from "./pausesModel";
@@ -36,6 +37,22 @@ describe("pauseTitle", () => {
     expect(pauseTitle({ scope: "app", target: `${WS}/dev-tay`, target_label: null })).toBe(
       `App: ${WS} · dev-tay`
     );
+  });
+
+  it("names a function pause by the app, the function and a cron-only scope", () => {
+    expect(pauseTitle({ scope: "app_function", target: `${WS}/drain`, target_label: "Kept" })).toBe(
+      "Function: Kept · drain"
+    );
+    expect(
+      pauseTitle({ scope: "app_function_schedule", target: `${WS}/drain`, target_label: null })
+    ).toBe(`Function: ${WS} · drain (cron fires)`);
+  });
+
+  it("warns that resuming a function pause here lifts only the queue's hold", () => {
+    expect(resumeCaveat({ scope: "app_function" })).toMatch(/queue's hold only/);
+    expect(resumeCaveat({ scope: "app_function_schedule" })).toMatch(/app's console/);
+    expect(resumeCaveat({ scope: "app" })).toBeNull();
+    expect(resumeCaveat({ scope: "workspace" })).toBeNull();
   });
 
   it("names what is paused", () => {

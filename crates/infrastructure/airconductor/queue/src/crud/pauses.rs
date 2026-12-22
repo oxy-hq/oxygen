@@ -26,9 +26,25 @@
 //! [`count_active_pauses`] leaves it out: that count is the forgotten-pause
 //! signal, and a held app is not one.
 //!
+//! **An operator's pause of one app function holds too** (scopes
+//! `app_function` and `app_function_schedule`, runtime migration
+//! `AddQueueFunctionPauses`). The operator sets it on the app
+//! (`apps.function_pauses`, the custom-app console's functions access), and
+//! that write mirrors each pause in force here, in its own transaction
+//! (`agentic_runtime::function_hold`): the app row stays the record, the
+//! row here is what the selections read. The target is `<app_id>/<function>`,
+//! every environment of the app, as the pause holds at admission; it matches
+//! a run through its `app_scope`'s app id and its `app_function_name`.
+//! `app_function_schedule` is a pause of the function's cron fires only: it
+//! matches a run whose `metadata.trigger` is `scheduled`, or absent, which is
+//! what admission reads as a cron fire (`QueuedTrigger::from_label`). Like an
+//! app's hold, it is left out of [`count_active_pauses`]: its home is the
+//! app's console, and an `until` is optional there.
+//!
 //! The predicate is `EXISTS` over a table that holds a row per pause in force:
-//! none outside an incident, plus one per app environment holding its work.
-//! Every arm is an equality on `(scope, target)`, its `UNIQUE` index.
+//! none outside an incident, plus one per app environment holding its work
+//! and one per function an operator paused. Every arm is an equality on
+//! `(scope, target)`, its `UNIQUE` index.
 
 use sea_orm::{ConnectionTrait, DatabaseBackend, DbErr, FromQueryResult, Statement};
 
@@ -54,23 +70,73 @@ pub fn pause_matches_run_sql(pause_alias: &str, run_alias: &str) -> String {
         "({p}.scope = 'all' \
           OR ({p}.scope = 'source_type' AND {p}.target = {run_alias}.source_type) \
           OR ({p}.scope = 'workspace' AND {p}.target = {run_alias}.workspace_id::text) \
-          OR ({p}.scope = '{APP_SCOPE}' AND {p}.target = {run_alias}.app_scope))"
+          OR ({p}.scope = '{APP_SCOPE}' AND {p}.target = {run_alias}.app_scope) \
+          OR ({p}.scope IN ('{APP_FUNCTION_SCOPE}', '{APP_FUNCTION_SCHEDULE_SCOPE}') \
+              AND {p}.target = {target} \
+              AND ({p}.scope = '{APP_FUNCTION_SCOPE}' \
+                   OR COALESCE({run_alias}.metadata->>'trigger', 'scheduled') = 'scheduled')))",
+        target = function_target_sql(run_alias),
     )
+}
+
+/// The target a function pause names for root run `run_alias`, as SQL:
+/// `<app_id>/<function>`, the app id being `app_scope`'s first part. NULL
+/// (so no pause matches) for a run without `app_scope` or
+/// `app_function_name`.
+fn function_target_sql(run_alias: &str) -> String {
+    format!("split_part({run_alias}.app_scope, '/', 1) || '/' || {run_alias}.app_function_name")
 }
 
 /// The scope of an app's hold of its own queued work (see the module docs).
 pub const APP_SCOPE: &str = "app";
 
-/// Pauses an operator set, as a SQL boolean over `agentic_queue_pauses` alias
-/// `pause_alias`: every scope but an app's hold. What the forgotten-pause
-/// gauge counts.
+/// The scope of an operator's pause of one app function, every way it is
+/// queued (see the module docs). Target `<app_id>/<function>`.
+pub const APP_FUNCTION_SCOPE: &str = "app_function";
+
+/// The scope of an operator's pause of one app function's cron fires only.
+/// Target `<app_id>/<function>`.
+pub const APP_FUNCTION_SCHEDULE_SCOPE: &str = "app_function_schedule";
+
+/// The scopes whose rows are written by an app, or mirrored from an app's
+/// function pauses, rather than set in the queue's own pause control.
+pub const APP_SCOPES: [&str; 3] = [APP_SCOPE, APP_FUNCTION_SCOPE, APP_FUNCTION_SCHEDULE_SCOPE];
+
+/// `'app', 'app_function', 'app_function_schedule'`, for an `IN` list.
+fn app_scopes_sql() -> String {
+    APP_SCOPES
+        .iter()
+        .map(|s| format!("'{s}'"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Pauses an operator set in the queue's own control, as a SQL boolean over
+/// `agentic_queue_pauses` alias `pause_alias`: every scope but an app's hold
+/// and a function pause's mirror. What the forgotten-pause gauge counts.
 pub fn staff_pause_sql(pause_alias: &str) -> String {
-    format!("{pause_alias}.scope <> '{APP_SCOPE}'")
+    format!("{pause_alias}.scope NOT IN ({})", app_scopes_sql())
+}
+
+/// Whether root run `run_alias` is held by an app's hold or an operator's
+/// function pause in force, as a SQL boolean expression: the work the
+/// queue-age gauge leaves out, since it waits on purpose and the
+/// forgotten-pause count does not see what holds it.
+pub fn run_is_app_held_sql(run_alias: &str) -> String {
+    format!(
+        "EXISTS (SELECT 1 FROM agentic_queue_pauses h \
+         WHERE (h.expires_at IS NULL OR h.expires_at > now()) \
+           AND h.scope IN ({}) \
+           AND {})",
+        app_scopes_sql(),
+        pause_matches_run_sql("h", run_alias)
+    )
 }
 
 /// How many operator pauses are in force. Zero outside an incident; a
 /// non-zero value that stays is a pause somebody forgot. An app's hold is not
-/// counted: it is the app's own and may rightly last days.
+/// counted: it is the app's own and may rightly last days. Nor is a function
+/// pause: it is set, shown and lifted in the app's console.
 pub async fn count_active_pauses(db: &impl ConnectionTrait) -> Result<u64, DbErr> {
     #[derive(FromQueryResult)]
     struct Row {
@@ -130,7 +196,48 @@ mod tests {
 
     #[test]
     fn the_forgotten_pause_count_leaves_app_holds_out() {
-        assert_eq!(staff_pause_sql("p"), "p.scope <> 'app'");
+        assert_eq!(
+            staff_pause_sql("p"),
+            "p.scope NOT IN ('app', 'app_function', 'app_function_schedule')"
+        );
+    }
+
+    /// A function pause matches a run by its app (the first part of
+    /// `app_scope`, so every environment) and its function, through the given
+    /// alias; its schedule-only scope adds the cron test admission uses.
+    #[test]
+    fn a_function_pause_matches_the_runs_app_and_function() {
+        let sql = run_is_paused_sql("runs");
+        assert!(
+            sql.contains(
+                "p.target = split_part(runs.app_scope, '/', 1) || '/' || runs.app_function_name"
+            ),
+            "{sql}"
+        );
+        assert!(
+            sql.contains("p.scope IN ('app_function', 'app_function_schedule')"),
+            "{sql}"
+        );
+        assert!(
+            sql.contains("COALESCE(runs.metadata->>'trigger', 'scheduled') = 'scheduled'"),
+            "{sql}"
+        );
+    }
+
+    /// What the age gauge leaves out: the app scopes only, unexpired, matched
+    /// by the selections' own predicate.
+    #[test]
+    fn the_app_held_test_reads_only_app_scopes() {
+        let sql = run_is_app_held_sql("r");
+        assert!(
+            sql.contains("h.scope IN ('app', 'app_function', 'app_function_schedule')"),
+            "{sql}"
+        );
+        assert!(
+            sql.contains("h.expires_at IS NULL OR h.expires_at > now()"),
+            "{sql}"
+        );
+        assert!(sql.contains("h.target = r.app_scope"), "{sql}");
     }
 
     #[test]

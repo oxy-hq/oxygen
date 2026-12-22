@@ -55,6 +55,8 @@ pub mod drivers;
 pub mod errors;
 /// An eval run's memory (domain R5, from `agentic-ports`).
 pub mod eval_memory;
+/// An operator's pause of one app function, mirrored where the queue holds it (B2 PR 2c).
+pub mod function_hold;
 /// Queue a custom app's scheduled function (domain R5, from `agentic-ports`).
 pub mod function_schedule;
 pub mod lifecycle;

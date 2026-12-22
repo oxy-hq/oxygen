@@ -24,7 +24,10 @@
 //! under a key of its schedule, so the fire already waiting absorbs the next
 //! one ([`Fire::Waiting`]): a `*/5` cron held for a day leaves one run
 //! waiting, not 288 (`internal-docs/2026-12-21-app-task-groups-design.md`
-//! §3.2). An unheld fire is queued with no key, as before.
+//! §3.2). So is a fire an operator's pause of its function holds
+//! (`crate::function_hold`): one of every way it starts, or of its cron
+//! fires when this fire is one. An unheld fire is queued with no key, as
+//! before.
 
 use crate::entity::schedule;
 use crate::lifecycle::crud::runs::insert_run_with_schedule;
@@ -41,8 +44,8 @@ use agentic_core::task_queue::{DedupeKey, Enqueued};
 pub enum Fire {
     /// A run was queued; its id.
     Queued(String),
-    /// The app environment is held and this schedule's fire was already
-    /// waiting: nothing was written. The waiting run's id.
+    /// The app environment or its function is held and this schedule's fire
+    /// was already waiting: nothing was written. The waiting run's id.
     Waiting(String),
 }
 
@@ -112,7 +115,8 @@ impl<'a> FunctionScheduleRef<'a> {
 /// `agentic_pipeline::scheduler`'s fire arm, which stays with the ticks.
 ///
 /// The task is queued through `queue`, on the run row's transaction; while
-/// the app environment is held, under [`held_fire_key`] (see the module docs).
+/// the app environment or its function is held, under [`held_fire_key`] (see
+/// the module docs).
 pub async fn fire(
     db: &DatabaseConnection,
     queue: &dyn TaskQueue<DatabaseTransaction>,
@@ -134,7 +138,10 @@ pub async fn fire(
     let held = crate::app_hold::held(&txn, &scope)
         .await
         .map_err(|e| e.to_string())?
-        .is_some();
+        .is_some()
+        || crate::function_hold::holds(&txn, target.app_id, target.function_name, Some(trigger))
+            .await
+            .map_err(|e| e.to_string())?;
     insert_run_with_schedule(
         &txn,
         &run_id,
@@ -147,7 +154,7 @@ pub async fn fire(
     )
     .await
     .map_err(|e| e.to_string())?;
-    crate::app_hold::stamp_app_scope(&txn, &run_id, &scope)
+    crate::app_hold::stamp_app_scope(&txn, &run_id, &scope, target.function_name)
         .await
         .map_err(|e| e.to_string())?;
     crate::app_function_queue::stamp_concurrency_group(

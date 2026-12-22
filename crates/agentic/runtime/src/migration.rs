@@ -11,6 +11,7 @@ mod compile_task_backoff_index;
 mod queue_app_holds;
 mod queue_availability_clock;
 mod queue_failure_detail;
+mod queue_function_pauses;
 mod queue_lane_limits;
 mod queue_operator_tables;
 mod run_concurrency_group;
@@ -32,6 +33,7 @@ pub use compile_task_backoff_index::AddCompileTaskBackoffIndex;
 pub use queue_app_holds::AddQueueAppHolds;
 pub use queue_availability_clock::AddQueueAvailabilityClock;
 pub use queue_failure_detail::AddQueueFailureDetail;
+use queue_function_pauses::AddQueueFunctionPauses;
 pub use queue_lane_limits::{AddQueueLaneLimits, LEASED_ROOTS_INDEX_SQL};
 pub use queue_operator_tables::{AddQueueOperatorTables, TRANSITION_WHEN_SQL};
 use run_concurrency_group::AddRunConcurrencyGroup;
@@ -104,6 +106,7 @@ impl MigratorTrait for RuntimeMigrator {
             Box::new(AddQueueFailureDetail),
             Box::new(AddQueueAppHolds),
             Box::new(AddRunConcurrencyGroup),
+            Box::new(AddQueueFunctionPauses),
         ]
     }
 

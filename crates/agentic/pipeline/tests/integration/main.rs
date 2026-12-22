@@ -26,6 +26,7 @@ mod commit_decision_test;
 mod concurrency_group_test;
 mod drive_policy_test;
 mod drivers_port_test;
+mod function_pause_hold_test;
 mod function_retries_test;
 mod graceful_shutdown_relabel_test;
 mod integration_tests;

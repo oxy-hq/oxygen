@@ -12,6 +12,16 @@
 //! before they are queued, so a provider retries them once it is off. Runbook:
 //! `internal-docs/feature-flags.md`, "Kill switches".
 //!
+//! A function's own pause also holds its queued runs, rather than letting them
+//! be claimed and refused: every write mirrors the pauses in force into the
+//! queue's pauses, in the same transaction (`agentic_runtime::function_hold`),
+//! and the run selections pass over the function's queued runs until it is
+//! resumed or its `until` passes. A write that skipped the mirror (a build
+//! without it, during a rolling deploy or after a revert) is healed within a
+//! minute by [`super::function_hold_reconcile`], which every serve process
+//! runs. The app-level switch does not hold yet: its queued runs are still
+//! refused.
+//!
 //! Both sit behind the console nest's staff layers and read or write Oxy's
 //! Postgres alone (FleetOk). The PUT refuses a sandbox agent token
 //! ([`RefuseSandboxAgent`]) and a publish token, as the model-calls switch
@@ -286,6 +296,11 @@ async fn edit_locked(
         .map_err(internal)?
         .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "App not found."))?;
     let Some((flag, pauses)) = decide(&app)? else {
+        // Nothing to store, but the queue's copy is rewritten from the map all
+        // the same: a request that repeats a pause heals a copy gone stale at
+        // once, without waiting for the reconcile pass.
+        mirror(&txn, id, &FunctionPauses::from_json(&app.function_pauses)).await?;
+        txn.commit().await.map_err(internal)?;
         return Ok(Edit {
             before: app,
             after: None,
@@ -301,12 +316,50 @@ async fn edit_locked(
         tracing::error!("functions pauses of app {id} not saved: {e}");
         internal(e)
     })?;
+    mirror(&txn, id, &pauses).await?;
     txn.commit().await.map_err(internal)?;
     crate::custom_apps_cache::invalidate_app_resolution_cache_for_app(id);
     Ok(Edit {
         before: app,
         after: Some(saved),
     })
+}
+
+/// Rewrite the queue's copy of app `id`'s function pauses from `pauses`, on
+/// the transaction that holds the app row's lock.
+async fn mirror(
+    txn: &sea_orm::DatabaseTransaction,
+    id: Uuid,
+    pauses: &FunctionPauses,
+) -> Result<(), ApiErr> {
+    agentic_runtime::function_hold::sync(txn, &id.to_string(), &queue_holds(pauses))
+        .await
+        .map_err(|e| {
+            tracing::error!("function pauses of app {id} not mirrored to the queue: {e}");
+            internal(e)
+        })
+}
+
+/// The function pauses the queue holds, from the map about to be stored:
+/// each one in force now (`agentic_runtime::function_hold`). The map drops an
+/// expired entry on every write, and the queue's copy lifts at the same
+/// `until`, so the two agree on when a pause ends.
+pub(super) fn queue_holds(
+    pauses: &FunctionPauses,
+) -> Vec<agentic_runtime::function_hold::FunctionPause> {
+    pauses
+        .live_functions(Utc::now())
+        .map(
+            |(function, pause)| agentic_runtime::function_hold::FunctionPause {
+                function: function.to_string(),
+                cron_only: pause.scope == PauseScope::Schedule,
+                reason: pause.reason.clone(),
+                paused_by: pause.by.clone(),
+                paused_at: pause.at,
+                until: pause.until,
+            },
+        )
+        .collect()
 }
 
 /// The pause a function request asks for: `None` resumes.

@@ -9,7 +9,9 @@
 //! ([`stamp_app_scope`]): the seed behind Run now, an environment's run, a
 //! webhook, an event delivery and `ctx.tasks`
 //! (`app_function_queue::seed_app_function_task_keyed`), and the cron fire
-//! (`function_schedule::fire`). A run with no scope is held by no app.
+//! (`function_schedule::fire`). A run with no scope is held by no app. The
+//! same stamp writes the run's function (`app_function_name`), which an
+//! operator's function pause matches (`crate::function_hold`).
 
 //!
 //! **Writing a hold** ([`hold`], [`release`], [`held`]) is the app's own
@@ -32,17 +34,20 @@ pub fn app_scope(app_id: &str, environment: Option<&str>) -> String {
     format!("{app_id}/{}", environment.unwrap_or(PRODUCTION))
 }
 
-/// Write root run `run_id`'s `app_scope`, on the connection (or
-/// transaction) that inserted it.
+/// Write root run `run_id`'s `app_scope` and `app_function_name` (the
+/// function it runs, which an operator's function pause matches,
+/// `crate::function_hold`), on the connection (or transaction) that inserted
+/// it.
 pub async fn stamp_app_scope(
     db: &impl ConnectionTrait,
     run_id: &str,
     scope: &str,
+    function_name: &str,
 ) -> Result<(), DbErr> {
     db.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
-        "UPDATE agentic_runs SET app_scope = $2 WHERE id = $1",
-        [run_id.into(), scope.into()],
+        "UPDATE agentic_runs SET app_scope = $2, app_function_name = $3 WHERE id = $1",
+        [run_id.into(), scope.into(), function_name.into()],
     ))
     .await?;
     Ok(())

@@ -184,11 +184,18 @@ export type PauseScope = "all" | "source_type" | "workspace";
 
 export interface QueuePause {
   id: string;
-  /** `app`: an app environment holding its own queued work, written by the app. */
-  scope: PauseScope | "app";
-  /** "" for all; the kind; the workspace uuid; or `<app_id>/<environment>` for an app. */
+  /**
+   * `app`: an app environment holding its own queued work, written by the app.
+   * `app_function` / `app_function_schedule`: an operator's pause of one app function (or of
+   * its cron fires only), set in the app's console and mirrored here.
+   */
+  scope: PauseScope | "app" | "app_function" | "app_function_schedule";
+  /**
+   * "" for all; the kind; the workspace uuid; `<app_id>/<environment>` for an app;
+   * `<app_id>/<function>` for a function pause.
+   */
   target: string;
-  /** Workspace name when scope = workspace; app name when scope = app. */
+  /** Workspace name when scope = workspace; app name for an app hold or a function pause. */
   target_label: string | null;
   reason: string;
   /** Email. */
@@ -204,6 +211,8 @@ export interface PausesResponse {
   pauses: QueuePause[];
   /** Apps holding their own queued work: routine, so listed apart from the pauses. */
   app_holds: QueuePause[];
+  /** Operators' pauses of one app function, set in the app's console. */
+  function_pauses: QueuePause[];
 }
 
 export interface CreatePauseBody {

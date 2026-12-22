@@ -34,7 +34,8 @@ pub use enqueue::{
 pub use history::{TRANSITION_PURGE_BATCH, TRANSITION_RETENTION, purge_old_transitions};
 pub use outcomes::{get_outcomes_for_parent, insert_task_outcome};
 pub use pauses::{
-    APP_SCOPE, count_active_pauses, pause_matches_run_sql, purge_expired_pauses, run_is_paused_sql,
+    APP_FUNCTION_SCHEDULE_SCOPE, APP_FUNCTION_SCOPE, APP_SCOPE, APP_SCOPES, count_active_pauses,
+    pause_matches_run_sql, purge_expired_pauses, run_is_app_held_sql, run_is_paused_sql,
     staff_pause_sql,
 };
 pub use queue::{

@@ -21,6 +21,7 @@ pub mod catalog;
 pub mod catalog_console;
 mod dto;
 pub mod fleet_health;
+pub mod function_hold_reconcile;
 pub mod functions_access;
 pub mod handlers;
 /// The list rows' `availability` field: the per-app availability reading, in one read.

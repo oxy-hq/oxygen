@@ -294,3 +294,50 @@ async fn an_app_switch_whose_note_has_expired_lets_deliveries_through() {
         StatusCode::ACCEPTED
     );
 }
+
+/// A route call to a paused function is refused at once (`FunctionsPaused`, a
+/// `503` with `Retry-After`) and queues nothing: a call is not queued work, so
+/// the queue's hold of the function's queued runs (`function_hold`) is not in
+/// its path, and nobody waits on a held run.
+#[tokio::test]
+async fn a_route_call_to_a_paused_function_is_refused_at_once_and_queues_nothing() {
+    use crate::custom_app_functions_fixture::{FunctionSpec, call_function_in, publish_app};
+    let t = seeded_tenant().await;
+    let slug = "paused-route";
+    let app = publish_app(
+        &t,
+        slug,
+        demo_workspace_id(),
+        &[FunctionSpec {
+            name: "ping",
+            manifest: json!({ "route": true }),
+            js: "export default async () => Response.json({ ok: true });",
+        }],
+    )
+    .await
+    .app_id;
+    let served = call_function_in(&t.org_slug, slug, "ping", json!({})).await;
+    assert_eq!(served.status, StatusCode::OK, "{}", served.raw);
+
+    set_pauses(&t, app, json!({ "ping": pause_entry("all", None) })).await;
+    let refused = call_function_in(&t.org_slug, slug, "ping", json!({})).await;
+    assert_eq!(
+        refused.status,
+        StatusCode::SERVICE_UNAVAILABLE,
+        "{}",
+        refused.raw
+    );
+    assert!(refused.raw.contains("FunctionsPaused"), "{}", refused.raw);
+    assert!(refused.headers.contains_key(header::RETRY_AFTER));
+    let queued = <sea_orm::DatabaseConnection as sea_orm::ConnectionTrait>::query_all_raw(
+        &t.db,
+        sea_orm::Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            "SELECT id FROM agentic_runs WHERE split_part(app_scope, '/', 1) = $1",
+            [app.to_string().into()],
+        ),
+    )
+    .await
+    .expect("read runs");
+    assert!(queued.is_empty(), "a refused call queues no run");
+}

@@ -312,7 +312,7 @@ async fn seed_app_function_task_keyed<C: ConnectionTrait + Sync>(
     .await
     .map_err(ScheduleError::Db)?;
     let scope = crate::app_hold::app_scope(&task.app_id, task.environment.as_deref());
-    crate::app_hold::stamp_app_scope(db, &run_id, &scope)
+    crate::app_hold::stamp_app_scope(db, &run_id, &scope, &task.function_name)
         .await
         .map_err(ScheduleError::Db)?;
     stamp_concurrency_group(db, &run_id, &scope, concurrency.as_ref())

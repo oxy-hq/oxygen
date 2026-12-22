@@ -249,6 +249,11 @@ async fn two_operators_pausing_two_functions_at_once_both_land() {
             row.function_pauses.get("beta").is_some(),
             "{round}: lost beta"
         );
+        assert_eq!(
+            queue_holds(&agent.t.db, app).await.len(),
+            2,
+            "{round}: the queue holds both, as the map does"
+        );
         for uri in [&one, &two] {
             let (status, _) = person(&agent, "PUT", uri, Some(json!({ "paused": false }))).await;
             assert_eq!(status, StatusCode::OK);
@@ -319,4 +324,338 @@ async fn resuming_an_app_whose_pause_ran_out_stores_the_switch_off() {
     let row = app_model(&agent.t.db, app).await;
     assert!(!row.functions_paused);
     assert_eq!(row.function_pauses, json!({}));
+}
+
+/// The queue's copy of `app`'s function pauses (`agentic_runtime::function_hold`):
+/// `(scope, target, reason, expires_at)`, by target.
+async fn queue_holds(
+    db: &sea_orm::DatabaseConnection,
+    app: Uuid,
+) -> Vec<(
+    String,
+    String,
+    String,
+    Option<chrono::DateTime<chrono::FixedOffset>>,
+)> {
+    use sea_orm::ConnectionTrait;
+    db.query_all_raw(sea_orm::Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::Postgres,
+        "SELECT scope, target, reason, expires_at FROM agentic_queue_pauses \
+         WHERE scope IN ('app_function', 'app_function_schedule') \
+           AND split_part(target, '/', 1) = $1 \
+         ORDER BY target",
+        [app.to_string().into()],
+    ))
+    .await
+    .expect("read the queue's pauses")
+    .into_iter()
+    .map(|row| {
+        (
+            row.try_get("", "scope").unwrap(),
+            row.try_get("", "target").unwrap(),
+            row.try_get("", "reason").unwrap(),
+            row.try_get("", "expires_at").unwrap(),
+        )
+    })
+    .collect()
+}
+
+/// Every write of the map mirrors the pauses in force into the queue, in its
+/// transaction, so the queue holds the function's queued runs: scope `all`
+/// as `app_function`, `schedule` as `app_function_schedule`, the `until` as
+/// `expires_at`. Resuming one function removes its row only; the app-level
+/// switch leaves them; resuming the last leaves none.
+#[tokio::test]
+async fn a_function_pause_is_mirrored_where_the_queue_holds_its_runs() {
+    let agent = agent().await;
+    let app = agent.app.id;
+    let sync_menu = format!("/customer-apps/{app}/functions-access/sync-menu");
+    let beta = format!("/customer-apps/{app}/functions-access/beta");
+    let until = (chrono::Utc::now() + chrono::Duration::hours(2))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string();
+
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &sync_menu,
+        Some(json!({ "paused": true, "reason": "bad feed", "until": until })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let held = queue_holds(&agent.t.db, app).await;
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert_eq!(held[0].0, "app_function");
+    assert_eq!(held[0].1, format!("{app}/sync-menu"));
+    assert_eq!(held[0].2, "bad feed");
+    assert_eq!(
+        held[0].3.map(|at| at.to_utc().to_rfc3339()),
+        Some(
+            chrono::DateTime::parse_from_rfc3339(&until)
+                .unwrap()
+                .to_utc()
+                .to_rfc3339()
+        ),
+        "it lifts in the queue when it lifts at admission"
+    );
+
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &sync_menu,
+        Some(json!({ "paused": true, "scope": "schedule", "reason": "bad feed" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &beta,
+        Some(json!({ "paused": true, "reason": "noisy" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let held: Vec<(String, String)> = queue_holds(&agent.t.db, app)
+        .await
+        .into_iter()
+        .map(|(scope, target, _, until)| {
+            assert_eq!(until, None, "{target}");
+            (scope, target)
+        })
+        .collect();
+    assert_eq!(
+        held,
+        vec![
+            ("app_function".to_string(), format!("{app}/beta")),
+            (
+                "app_function_schedule".to_string(),
+                format!("{app}/sync-menu")
+            ),
+        ]
+    );
+
+    // A copy gone missing (a pause stored before the copy existed) comes back
+    // when the same pause is asked for again, though nothing is stored.
+    {
+        use sea_orm::ConnectionTrait;
+        agent
+            .t
+            .db
+            .execute_raw(sea_orm::Statement::from_sql_and_values(
+                sea_orm::DatabaseBackend::Postgres,
+                "DELETE FROM agentic_queue_pauses WHERE target = $1",
+                [format!("{app}/beta").into()],
+            ))
+            .await
+            .unwrap();
+    }
+    let audited = audit_rows(&agent, FUNCTION_ACCESS_CHANGED).await.len();
+    let (status, _) = person(
+        &agent,
+        "PUT",
+        &beta,
+        Some(json!({ "paused": true, "reason": "noisy" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        audit_rows(&agent, FUNCTION_ACCESS_CHANGED).await.len(),
+        audited,
+        "nothing changed, so nothing is audited"
+    );
+    assert_eq!(queue_holds(&agent.t.db, app).await.len(), 2);
+
+    let (status, _) = person(&agent, "PUT", &sync_menu, Some(json!({ "paused": false }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let app_uri = format!("/customer-apps/{app}/functions-access");
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &app_uri,
+        Some(json!({ "paused": true, "reason": "incident" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let held = queue_holds(&agent.t.db, app).await;
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert_eq!(held[0].1, format!("{app}/beta"));
+
+    let (status, _) = person(&agent, "PUT", &app_uri, Some(json!({ "paused": false }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = person(&agent, "PUT", &beta, Some(json!({ "paused": false }))).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(queue_holds(&agent.t.db, app).await.is_empty());
+}
+
+/// The ids of app `app`'s mirrored rows, by target.
+async fn queue_hold_ids(db: &sea_orm::DatabaseConnection, app: &str) -> Vec<(String, Uuid)> {
+    use sea_orm::ConnectionTrait;
+    db.query_all_raw(sea_orm::Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::Postgres,
+        "SELECT target, id FROM agentic_queue_pauses \
+         WHERE scope IN ('app_function', 'app_function_schedule') \
+           AND split_part(target, '/', 1) = $1 \
+         ORDER BY target",
+        [app.into()],
+    ))
+    .await
+    .expect("read the queue's pauses")
+    .into_iter()
+    .map(|row| {
+        (
+            row.try_get("", "target").unwrap(),
+            row.try_get("", "id").unwrap(),
+        )
+    })
+    .collect()
+}
+
+/// A write that skipped the mirror (a build from before it, serving during a
+/// rolling deploy or after a revert) is healed with nobody writing again: a
+/// resume that left the queue's row is cleared, a pause that wrote none gets
+/// one, an app that is gone loses its rows, and an app in agreement is left
+/// as it is, its rows keeping their ids.
+#[tokio::test]
+async fn a_mirror_a_write_skipped_is_reconciled_without_a_write() {
+    use oxy_api_custom_apps::admin::apps::function_hold_reconcile::{
+        apps_to_reconcile, reconcile_app,
+    };
+    use sea_orm::ConnectionTrait;
+    let agent = agent().await;
+    let db = &agent.t.db;
+    let app = agent.app.id;
+    let app_id = app.to_string();
+    let exec = |sql: &'static str, values: Vec<sea_orm::Value>| async move {
+        db.execute_raw(sea_orm::Statement::from_sql_and_values(
+            sea_orm::DatabaseBackend::Postgres,
+            sql,
+            values,
+        ))
+        .await
+        .unwrap();
+    };
+
+    let beta = format!("/customer-apps/{app}/functions-access/beta");
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &beta,
+        Some(json!({ "paused": true, "reason": "noisy" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let until = (chrono::Utc::now() + chrono::Duration::hours(2))
+        .format("%Y-%m-%dT%H:%M:%SZ")
+        .to_string();
+    let gamma = format!("/customer-apps/{app}/functions-access/gamma");
+    let (status, body) = person(
+        &agent,
+        "PUT",
+        &gamma,
+        Some(json!({ "paused": true, "reason": "timed", "until": until })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let before = queue_hold_ids(db, &app_id).await;
+    assert_eq!(before.len(), 2, "{before:?}");
+    assert!(!reconcile_app(db, &app_id).await.unwrap(), "in agreement");
+    assert_eq!(
+        queue_hold_ids(db, &app_id).await,
+        before,
+        "an app in agreement, a timed pause among them, is not rewritten"
+    );
+
+    // `gamma` runs out: the map still names it (nothing wrote since) and its
+    // row is still there (the purge has not run). Neither holds, so a pause
+    // running out is no difference to rewrite.
+    exec(
+        "UPDATE apps SET function_pauses = jsonb_set(function_pauses, '{gamma,until}', \
+             to_jsonb($2::text)) WHERE id = $1",
+        vec![
+            app.into(),
+            (chrono::Utc::now() - chrono::Duration::minutes(1))
+                .to_rfc3339()
+                .into(),
+        ],
+    )
+    .await;
+    exec(
+        "UPDATE agentic_queue_pauses SET expires_at = now() - interval '1 minute' \
+         WHERE target = $1",
+        vec![format!("{app}/gamma").into()],
+    )
+    .await;
+    assert!(
+        !reconcile_app(db, &app_id).await.unwrap(),
+        "a pause that ran out is not a difference"
+    );
+    assert_eq!(queue_hold_ids(db, &app_id).await, before);
+
+    // An old build resumes `beta`: the map is cleared, the queue's row stays.
+    exec(
+        "UPDATE apps SET function_pauses = '{}'::jsonb WHERE id = $1",
+        vec![app.into()],
+    )
+    .await;
+    assert_eq!(
+        queue_holds(db, app).await.len(),
+        2,
+        "beta's stale row, and gamma's run out and not yet purged"
+    );
+    assert!(apps_to_reconcile(db).await.unwrap().contains(&app_id));
+    assert!(reconcile_app(db, &app_id).await.unwrap());
+    assert!(
+        queue_holds(db, app).await.is_empty(),
+        "a resumed function is held no longer"
+    );
+
+    // An old build pauses `sync-menu`, cron only: the map has it, the queue
+    // has nothing.
+    exec(
+        "UPDATE apps SET function_pauses = $2 WHERE id = $1",
+        vec![
+            app.into(),
+            json!({ "sync-menu": {
+                "scope": "schedule",
+                "reason": "bad feed",
+                "by": "ana@example.com",
+                "at": chrono::Utc::now().to_rfc3339(),
+            }})
+            .into(),
+        ],
+    )
+    .await;
+    assert!(apps_to_reconcile(db).await.unwrap().contains(&app_id));
+    assert!(reconcile_app(db, &app_id).await.unwrap());
+    let held = queue_holds(db, app).await;
+    assert_eq!(held.len(), 1, "{held:?}");
+    assert_eq!(
+        (held[0].0.as_str(), held[0].1.clone(), held[0].2.as_str()),
+        (
+            "app_function_schedule",
+            format!("{app}/sync-menu"),
+            "bad feed"
+        )
+    );
+    assert!(
+        !reconcile_app(db, &app_id).await.unwrap(),
+        "now in agreement"
+    );
+
+    // Rows for apps that are gone, by a well-formed id and by a malformed one.
+    let gone = Uuid::new_v4().to_string();
+    for target in [format!("{gone}/f"), "not-an-app/f".to_string()] {
+        exec(
+            "INSERT INTO agentic_queue_pauses (id, scope, target, reason, paused_by, paused_at) \
+             VALUES ($1, 'app_function', $2, 'r', 'ana', now())",
+            vec![Uuid::new_v4().into(), target.into()],
+        )
+        .await;
+    }
+    let listed = apps_to_reconcile(db).await.unwrap();
+    for app_id in [gone.as_str(), "not-an-app"] {
+        assert!(listed.iter().any(|a| a == app_id), "{app_id} in {listed:?}");
+        assert!(reconcile_app(db, app_id).await.unwrap());
+        assert!(queue_hold_ids(db, app_id).await.is_empty(), "{app_id}");
+    }
 }

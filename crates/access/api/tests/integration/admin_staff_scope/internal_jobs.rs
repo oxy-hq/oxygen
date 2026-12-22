@@ -890,6 +890,17 @@ async fn an_unbounded_grant_pauses_and_sees_what_is_held() {
     .await
     .unwrap();
 
+    // An operator's function pause, as the app console mirrors it: listed apart too.
+    let paused_function = format!("{}/sync", Uuid::new_v4());
+    w.db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "INSERT INTO agentic_queue_pauses (id, scope, target, reason, paused_by) \
+         VALUES ($1, 'app_function_schedule', $2, 'bad feed', 'ana@oxy.tech')",
+        [Uuid::new_v4().into(), paused_function.clone().into()],
+    ))
+    .await
+    .unwrap();
+
     let listed = reply(list_pauses(scope_of(&w.db, &w.unbounded).await).await).await;
     let pauses = listed.body["pauses"].as_array().unwrap();
     assert_eq!(pauses.len(), 2, "{}", listed.body);
@@ -898,6 +909,14 @@ async fn an_unbounded_grant_pauses_and_sees_what_is_held() {
     assert_eq!(app_holds.len(), 1, "{}", listed.body);
     assert_eq!(app_holds[0]["target"], held_app);
     assert_eq!(app_holds[0]["held_runs"], 0, "no run carries that app");
+    let function_pauses = listed.body["function_pauses"].as_array().unwrap();
+    assert_eq!(function_pauses.len(), 1, "{}", listed.body);
+    assert_eq!(function_pauses[0]["scope"], "app_function_schedule");
+    assert_eq!(function_pauses[0]["target"], paused_function);
+    assert_eq!(
+        function_pauses[0]["held_runs"], 0,
+        "no run carries that app"
+    );
     assert_eq!(audit_count(&w.db, "queue.paused").await, 2);
 }
 
@@ -911,6 +930,8 @@ async fn a_malformed_pause_is_refused_and_leaves_nothing() {
         ("workspace", Some(Uuid::new_v4().to_string())),
         // An app's hold is the app's to write, not staff's.
         ("app", Some(format!("{}/production", Uuid::new_v4()))),
+        // A function pause is set in the app's console, which mirrors it.
+        ("app_function", Some(format!("{}/sync", Uuid::new_v4()))),
     ] {
         let bad = pause_as(
             &w,

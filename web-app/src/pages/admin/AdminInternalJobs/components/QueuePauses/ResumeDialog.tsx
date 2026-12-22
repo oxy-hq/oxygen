@@ -9,7 +9,7 @@ import {
   AlertDialogTitle
 } from "@/components/ui/shadcn/alert-dialog";
 import type { QueuePause } from "@/services/api/internalJobs";
-import { heldLabel, pauseTitle } from "./pausesModel";
+import { heldLabel, pauseTitle, resumeCaveat } from "./pausesModel";
 
 /** The confirm in front of Resume: names the pause and what starts moving again. */
 export const ResumeDialog = ({
@@ -32,6 +32,7 @@ export const ResumeDialog = ({
             <>
               <span className='font-medium text-foreground'>{pauseTitle(pause)}</span> starts again.
               Runs held behind this pause ({heldLabel(pause.held_runs)}) become claimable now.
+              {resumeCaveat(pause) ? <> {resumeCaveat(pause)}</> : null}
             </>
           ) : null}
         </AlertDialogDescription>

@@ -10,7 +10,7 @@ import { formatDurationMs } from "../JobsConsole/tasksModel";
 
 /**
  * What a pause holds, as a short phrase: "Everything", "Kind: airway", "Workspace: Acme",
- * "App: Kept · production".
+ * "App: Kept · production", "Function: Kept · drain (cron fires)".
  */
 export function pauseTitle(p: Pick<QueuePause, "scope" | "target" | "target_label">): string {
   switch (p.scope) {
@@ -20,13 +20,38 @@ export function pauseTitle(p: Pick<QueuePause, "scope" | "target" | "target_labe
       return `Kind: ${p.target}`;
     case "workspace":
       return `Workspace: ${p.target_label ?? p.target}`;
-    case "app": {
-      const slash = p.target.indexOf("/");
-      const app = slash < 0 ? p.target : p.target.slice(0, slash);
-      const environment = slash < 0 ? "" : p.target.slice(slash + 1);
-      return `App: ${p.target_label ?? app}${environment ? ` · ${environment}` : ""}`;
-    }
+    case "app":
+      return `App: ${appAndPart(p)}`;
+    case "app_function":
+      return `Function: ${appAndPart(p)}`;
+    case "app_function_schedule":
+      return `Function: ${appAndPart(p)} (cron fires)`;
   }
+}
+
+/**
+ * An app-scoped target, `<app_id>/<part>`, as "<app name> · <part>": the environment of an
+ * app's hold, the function of a function pause. The app's id stands in when its name is unknown.
+ */
+function appAndPart(p: Pick<QueuePause, "target" | "target_label">): string {
+  const slash = p.target.indexOf("/");
+  const app = slash < 0 ? p.target : p.target.slice(0, slash);
+  const part = slash < 0 ? "" : p.target.slice(slash + 1);
+  return `${p.target_label ?? app}${part ? ` · ${part}` : ""}`;
+}
+
+/** Whether a pause is an operator's pause of one app function, mirrored from the app's console. */
+export function isFunctionPause(p: Pick<QueuePause, "scope">): boolean {
+  return p.scope === "app_function" || p.scope === "app_function_schedule";
+}
+
+/**
+ * What Resume here does not do, said at the confirm: a function pause lives in the app's
+ * console, and resuming here lifts only the queue's copy of it.
+ */
+export function resumeCaveat(p: Pick<QueuePause, "scope">): string | null {
+  if (!isFunctionPause(p)) return null;
+  return "This lifts the queue's hold only, and while the function is still paused in its app's console the queue's hold comes back within a minute. Resume it in the console. A hold the console no longer shows is cleared by itself within a minute.";
 }
 
 /** When a pause lifts: "lifts in 42 min", or "until resumed" when it has no end. */

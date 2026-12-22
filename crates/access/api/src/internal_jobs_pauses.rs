@@ -10,6 +10,17 @@
 //! target `<app_id>/<environment>`), written by the app, not here: staff cannot create
 //! one, but the list shows them apart (`app_holds`), with the runs each holds, and
 //! `DELETE` lifts one like any pause.
+//!
+//! An operator's pause of one app function is a row too (scope `app_function`, or
+//! `app_function_schedule` for its cron fires only; target `<app_id>/<function>`),
+//! mirrored from `apps.function_pauses` by the app console's functions access, which
+//! stays its home (`agentic_runtime::function_hold`). The list shows them apart
+//! (`function_pauses`). `DELETE` removes the mirrored row like any pause, which lifts
+//! the queue's hold only: the function stays paused at admission, so its queued runs
+//! are claimed and refused as before function pauses held them, and the reconcile every
+//! serve process runs (`oxy-api-custom-apps`' `function_hold_reconcile`) writes the row
+//! back within a minute while the app holds the pause. A row the app no longer holds
+//! that reconcile removes by itself; a pause is resumed in the app's console.
 
 use axum::Json;
 use axum::extract::Path;
@@ -47,7 +58,8 @@ pub struct PauseDto {
     /// `''` for `all`; the run source type; the workspace id; or, for an app's
     /// hold, `<app_id>/<environment>`.
     pub target: String,
-    /// The workspace's name, for a workspace pause; the app's, for an app's hold.
+    /// The workspace's name, for a workspace pause; the app's, for an app's hold or a
+    /// function pause.
     pub target_label: Option<String>,
     pub reason: String,
     pub paused_by: String,
@@ -64,6 +76,9 @@ pub struct PausesResponse {
     /// Apps holding their own queued work: routine, and often days long, so
     /// apart from the pauses an operator set.
     pub app_holds: Vec<PauseDto>,
+    /// Operators' pauses of one app function, set in the app's console and
+    /// mirrored here so the queue holds the function's runs.
+    pub function_pauses: Vec<PauseDto>,
 }
 
 /// The pause SELECT: every column of [`PauseDto`], over alias `p`. What a
@@ -84,7 +99,8 @@ fn pause_select() -> String {
                               AND q.scope_owned = FALSE)) AS held_runs \
     FROM agentic_queue_pauses p \
     LEFT JOIN workspaces w ON p.scope = 'workspace' AND w.id::text = p.target \
-    LEFT JOIN apps a ON p.scope = 'app' AND a.id::text = split_part(p.target, '/', 1) "
+    LEFT JOIN apps a ON p.scope IN ('app', 'app_function', 'app_function_schedule') \
+                    AND a.id::text = split_part(p.target, '/', 1) "
     )
 }
 
@@ -117,10 +133,20 @@ pub async fn list_pauses(scope: AdminScope) -> Result<Json<PausesResponse>, Resp
     .all(&db)
     .await
     .map_err(db_err)?;
-    let (app_holds, pauses) = all
-        .into_iter()
-        .partition(|p| p.scope == oxy_airconductor::crud::APP_SCOPE);
-    Ok(Json(PausesResponse { pauses, app_holds }))
+    let (mut pauses, mut app_holds, mut function_pauses) = (Vec::new(), Vec::new(), Vec::new());
+    for pause in all {
+        match pause.scope.as_str() {
+            oxy_airconductor::crud::APP_SCOPE => app_holds.push(pause),
+            oxy_airconductor::crud::APP_FUNCTION_SCOPE
+            | oxy_airconductor::crud::APP_FUNCTION_SCHEDULE_SCOPE => function_pauses.push(pause),
+            _ => pauses.push(pause),
+        }
+    }
+    Ok(Json(PausesResponse {
+        pauses,
+        app_holds,
+        function_pauses,
+    }))
 }
 
 // POST /pauses

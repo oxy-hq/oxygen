@@ -189,3 +189,44 @@ async fn a_cron_fire_carries_the_group_its_row_was_stamped_with() {
         );
     }
 }
+
+/// The run's function, which an operator's function pause matches
+/// (`agentic_runtime::function_hold`).
+async fn function_of(db: &DatabaseConnection, run_id: &str) -> Option<String> {
+    db.query_one_raw(sea_orm::Statement::from_sql_and_values(
+        sea_orm::DatabaseBackend::Postgres,
+        "SELECT app_function_name FROM agentic_runs WHERE id = $1",
+        [run_id.into()],
+    ))
+    .await
+    .unwrap()
+    .expect("the run")
+    .try_get("", "app_function_name")
+    .unwrap()
+}
+
+/// Both writers store the function the run runs: the seed's from its task,
+/// the cron fire's from its schedule's target (its `name` is the schedule's,
+/// so the function is in no other column).
+#[tokio::test(flavor = "multi_thread")]
+async fn both_writers_carry_the_function_the_run_runs() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let app = uuid::Uuid::new_v4().to_string();
+    let seeded = seed(&db, &app, Some("dev-ana"), None).await;
+    assert_eq!(
+        function_of(&db, &seeded).await.as_deref(),
+        Some("call-model")
+    );
+
+    let row = schedule_row(&db, format!("{app}/staging/sweep"), None).await;
+    let fired = agentic_runtime::function_schedule::fire(&db, &DurableTaskQueue, &row, "scheduled")
+        .await
+        .expect("fire");
+    let Fire::Queued(run) = fired else {
+        panic!("nothing holds the app: {fired:?}");
+    };
+    assert_eq!(function_of(&db, &run).await.as_deref(), Some("sweep"));
+}

@@ -18,6 +18,8 @@
 //!   (`statement_report`) as the binary's own.
 //! - [`token_usage_flush`]: this process's per-token usage counters, written
 //!   once a minute and on shutdown.
+//! - [`function_hold_reconcile`]: the queue's copy of each app's function
+//!   pauses, brought back to the apps' maps at boot and once a minute.
 //!
 //! All of it was `oxy-app`'s (`server::router::{recovery, periodic,
 //! drive_policy, run_retention, fleet_jobs}` and `server::{audit_anchor,
@@ -29,6 +31,7 @@
 mod audit_anchor;
 pub(crate) mod driver_tasks;
 pub(crate) mod fleet_jobs;
+pub(crate) mod function_hold_reconcile;
 pub(crate) mod periodic;
 pub(crate) mod recovery;
 mod statement_report;
