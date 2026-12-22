@@ -3,6 +3,7 @@
 use super::dto::{AdminOrgMeta, OrgPartnerRef, RenameOrgBody, TransferOwnershipBody};
 use super::list::{lookup_owner_email, lookup_partners_for_orgs, partner_grant_ids};
 use super::support::internal;
+use crate::organizations::is_reserved_slug;
 use axum::Json;
 use axum::extract::Path;
 use axum::http::StatusCode;
@@ -28,13 +29,7 @@ pub async fn rename_org(
     Path(org_id): Path<Uuid>,
     Json(body): Json<RenameOrgBody>,
 ) -> Result<Json<AdminOrgMeta>, StatusCode> {
-    let trimmed_name = body.name.as_ref().map(|s| s.trim().to_string());
-    let trimmed_slug = body.slug.as_ref().map(|s| s.trim().to_string());
-    if trimmed_name.as_deref().is_some_and(str::is_empty)
-        || trimmed_slug.as_deref().is_some_and(str::is_empty)
-    {
-        return Err(StatusCode::BAD_REQUEST);
-    }
+    let (trimmed_name, trimmed_slug) = rename_fields(&body)?;
 
     let db = establish_connection().await.map_err(internal)?;
     // Scope: a bounded grant must not reach this org. See `AdminScope`.
@@ -79,6 +74,24 @@ pub async fn rename_org(
         partner,
         is_partner,
     }))
+}
+
+/// The trimmed name and slug to write. A blank one answers 400; a slug no org
+/// may take answers 422, as on the org admin's own rename.
+fn rename_fields(body: &RenameOrgBody) -> Result<(Option<String>, Option<String>), StatusCode> {
+    let name = body.name.as_ref().map(|s| s.trim().to_string());
+    let slug = body.slug.as_ref().map(|s| s.trim().to_string());
+    if name.as_deref().is_some_and(str::is_empty) || slug.as_deref().is_some_and(str::is_empty) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+    // Lowercased for the check only: a DNS name matches in any case.
+    if slug
+        .as_deref()
+        .is_some_and(|s| is_reserved_slug(&s.to_ascii_lowercase()))
+    {
+        return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    }
+    Ok((name, slug))
 }
 
 /// Apply the trimmed name and slug (whichever were sent) to the org row. A
@@ -394,6 +407,20 @@ mod tests {
         };
         let trimmed = body.name.as_ref().map(|s| s.trim().to_string());
         assert!(trimmed.as_deref().is_some_and(str::is_empty));
+    }
+
+    #[test]
+    fn rename_refuses_a_reserved_slug() {
+        let slug_of = |slug: &str| {
+            let body = RenameOrgBody {
+                name: None,
+                slug: Some(slug.to_string()),
+            };
+            rename_fields(&body).map(|(_, slug)| slug)
+        };
+        assert_eq!(slug_of("in"), Err(StatusCode::UNPROCESSABLE_ENTITY));
+        assert_eq!(slug_of(" In "), Err(StatusCode::UNPROCESSABLE_ENTITY));
+        assert_eq!(slug_of(" inn "), Ok(Some("inn".to_string())));
     }
 
     fn role_of(plan: &[(Uuid, OrgRole)], uid: Uuid) -> Option<OrgRole> {

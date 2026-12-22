@@ -14,6 +14,8 @@ use super::HostsConfig;
 const RESERVED_SUBDOMAINS: &[&str] = &[
     "app", "aip", "www", "api", "auth", "admin", "docs", "static", "assets", "cdn", "mail",
     "status", "login", "signup", "help", "support", "blog", "mx", "ns",
+    // Production's mail-in domain, `in.oxygen-hq.com`: its MX record takes it out of the wildcard.
+    "in",
 ];
 
 /// True when `label` is reserved and must not be treated as an org

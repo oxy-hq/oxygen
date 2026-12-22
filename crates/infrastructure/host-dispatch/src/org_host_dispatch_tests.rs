@@ -48,6 +48,13 @@ fn reserved_env_override_adds_labels() {
     }
 }
 
+#[test]
+fn reserved_covers_the_mail_in_label_but_not_its_neighbours() {
+    assert!(is_reserved_label("in"));
+    assert!(!is_reserved_label("inn"));
+    assert!(!is_reserved_label("in-n-out"));
+}
+
 // ── zone parse ────────────────────────────────────────────────────────
 
 #[test]

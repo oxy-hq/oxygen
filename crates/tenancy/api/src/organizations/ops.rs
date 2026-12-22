@@ -44,9 +44,10 @@ pub fn slugify_name(name: &str) -> String {
     slugify::slugify(name, "", "-", None)
 }
 
-/// Slugs that collide with top-level frontend routes. An org with one of these
-/// slugs would be unreachable at `/{slug}` because React Router resolves the
-/// static path first. Keep in sync with the routes declared in
+/// Slugs that collide with top-level frontend routes, or with a DNS name the
+/// platform uses under the org zone. An org with a route's slug would be
+/// unreachable at `/{slug}` because React Router resolves the static path
+/// first. Keep the route entries in sync with the routes declared in
 /// `web-app/src/App.tsx` and any future top-level additions.
 const RESERVED_ORG_SLUGS: &[&str] = &[
     "admin",
@@ -55,6 +56,8 @@ const RESERVED_ORG_SLUGS: &[&str] = &[
     "apps",
     "auth",
     "github",
+    // `in.oxygen-hq.com` — production's mail-in domain (`OXY_MAIL_IN_DOMAIN`); its MX record takes the name out of the org wildcard.
+    "in",
     "invite",
     "invitations",
     // `/kiosk` — managing the store tablet this browser is.
@@ -73,9 +76,10 @@ const RESERVED_ORG_SLUGS: &[&str] = &[
     "workspaces",
 ];
 
-/// A slug an org may not take. Two reasons:
+/// A slug an org may not take. Three reasons:
 ///
-/// - it collides with a top-level frontend route ([`RESERVED_ORG_SLUGS`]); or
+/// - it collides with a top-level frontend route ([`RESERVED_ORG_SLUGS`]);
+/// - it is a DNS name the platform uses under the org zone (same list); or
 /// - it contains `--`, the delimiter in custom-app hosts
 ///   (`[<env>--]<org>--<slug>.customer-apps.<zone>`, parsed by
 ///   `oxy_host_dispatch::custom_apps_host_dispatch::parse_app_host`). An org slug holding

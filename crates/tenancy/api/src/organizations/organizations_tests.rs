@@ -30,6 +30,15 @@ fn slugify_unicode_handling() {
     assert!(!result.is_empty());
 }
 
+// ---- is_reserved_slug ----
+
+#[test]
+fn mail_in_label_is_reserved_but_its_neighbours_are_not() {
+    assert!(is_reserved_slug("in"));
+    assert!(!is_reserved_slug("inn"));
+    assert!(!is_reserved_slug("in-n-out"));
+}
+
 // ---- org_response ----
 
 #[test]
