@@ -17,10 +17,14 @@ use serde::Deserialize;
 use super::buffer_budget::budgeted_allocator;
 use super::glue::{as_function, bind_module, load_module, text};
 use super::seed::{RowDraws, call_seed};
-use super::transport::{DecisionIo, check_answer, check_batch};
+use super::transport::{DecisionIo, check_answer_in, check_call};
 use crate::runtime::{DecisionCtx, HostCallSender, oxy_decision_ext, terminate_near_heap_limit};
 
 const BOOTSTRAP_JS: &str = include_str!("bootstrap.js");
+/// World mode's half of the dispatcher, spliced into [`BOOTSTRAP_JS`] at [`WORLD_MODE`].
+const WORLD_JS: &str = include_str!("world.js");
+/// The placeholder in [`BOOTSTRAP_JS`] for [`WORLD_JS`].
+const WORLD_MODE: &str = "__OXY_WORLD_MODE__";
 /// The placeholder in [`BOOTSTRAP_JS`] for the top level's `Math.random` seed.
 const TOP_LEVEL_SEED: &str = "__OXY_TOP_LEVEL_SEED__";
 /// The call key the top level's seed is derived from. A loader call's key is
@@ -32,7 +36,9 @@ const BOOTSTRAP_NAME: &str = "oxy:decision-bootstrap";
 /// as a loader call is (DE-30): under its own key, which no export's call key can be.
 fn seeded_bootstrap(seed: u64) -> String {
     let top_level = call_seed(seed, TOP_LEVEL_KEY, 0.0);
-    BOOTSTRAP_JS.replace(TOP_LEVEL_SEED, &top_level.to_string())
+    BOOTSTRAP_JS
+        .replace(TOP_LEVEL_SEED, &top_level.to_string())
+        .replace(WORLD_MODE, WORLD_JS.trim_end())
 }
 
 pub(super) type Reply<T> = SyncSender<Result<T, DecisionCallError>>;
@@ -241,11 +247,13 @@ impl Session {
             export: export.to_string(),
             why,
         };
-        let facts = match check_batch(&header, &data) {
-            Ok(facts) => facts,
+        let (facts, world) = match check_call(&header, &data) {
+            Ok(checked) => checked,
             Err(why) => return (Err(shape(why)), true),
         };
-        let draws = (facts.keys).map(|keys| RowDraws {
+        // A world module draws nothing: it has no `batch.random`.
+        let keys = facts.keys.filter(|_| !world);
+        let draws = keys.map(|keys| RowDraws {
             seed: self.seed,
             export: export.to_string(),
             t: facts.t,
@@ -255,12 +263,14 @@ impl Session {
             header: Some(header),
             columns: Some(data),
             rows: facts.rows,
+            world,
             answer: None,
             draws,
         });
         // No `Math.random` seed: a batched export draws through
-        // `batch.random(row)`, and `Math.random` refuses there.
-        let outcome = self.invoke(export, 0, "batch", String::new()).await;
+        // `batch.random(row)`, and `Math.random` refuses there (and in a world call).
+        let mode = if world { "world" } else { "batch" };
+        let outcome = self.invoke(export, 0, mode, String::new()).await;
         // Taken away whatever happened, so nothing carries into the next call.
         let io = self
             .runtime
@@ -271,7 +281,7 @@ impl Session {
             return (Err(e), alive);
         }
         let answer = match io.and_then(|io| io.answer) {
-            Some((header, data)) => check_answer(&header, &data, facts.rows)
+            Some((header, data)) => check_answer_in(&header, &data, facts.rows, world)
                 .map(|()| (header, data))
                 .map_err(shape),
             None => Err(shape("the module answered nothing".into())),

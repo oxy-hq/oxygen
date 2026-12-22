@@ -1,4 +1,4 @@
-//! The production semantic reader over a fake metric-tree runner, and the module runner stub.
+//! The production semantic reader over a fake metric-tree runner.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
@@ -7,10 +7,8 @@ use async_trait::async_trait;
 use chrono::NaiveDate;
 use oxy_airdynamic::grain::{Grain, grain_of, to_step};
 use oxy_airdynamic::ports::PortError;
-use oxy_airdynamic::ports::control::ModuleBuild;
-use oxy_airdynamic::ports::module::{ModuleCall, WorldContext, WorldModuleRunner};
 use oxy_airdynamic::ports::semantic::{Column, RowQuery, SemanticReader, StageRows};
-use oxy_airdynamic_wire::world::{GrainDef, Step, parse_world};
+use oxy_airdynamic_wire::world::{GrainDef, Step};
 use oxy_airlayer_compat::engine::metric_tree_ops::{
     BenchmarkStatistic, ExplainConfig, ExplainResult, OpportunityResult,
 };
@@ -18,7 +16,7 @@ use oxy_airlayer_compat::engine::query::{QueryFilter, QueryRequest};
 use oxy_airlayer_compat::{
     DatabaseConfig, GroupedRows, MetricTreeRunner, MetricTreeRunnerError, SemanticLayer,
 };
-use oxy_api_airdynamic::{HostModuleRunner, SemanticStageReader};
+use oxy_api_airdynamic::SemanticStageReader;
 use oxy_surface_core::decision_ports::WorkspaceSemantics;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
@@ -441,50 +439,4 @@ async fn null_keys_refuse() {
             .unwrap_err();
         assert!(matches!(err, PortError::Unavailable(_)), "{err:?}");
     }
-}
-
-const WORLD: &str = r#"
-name: toy
-module: ./toy.world.ts
-stages:
-  - name: daily
-    grain: { entity: stores.store, time: sales.day, step: day }
-targets:
-  - { name: units, stage: daily, actual: sales.units, support: [0, .inf] }
-producers:
-  - { name: pusher, source: push, targets: [units] }
-scoring:
-  schedule: "0 5 * * *"
-  observation_lag: 1d
-  settle_after: 2d
-  horizons: [1]
-  coverage: [0.8]
-"#;
-
-#[tokio::test]
-async fn host_module_runner_refuses() {
-    let def = parse_world(WORLD).unwrap();
-    let build = ModuleBuild {
-        id: Arc::from("b-1"),
-        schema_hash: [0; 16],
-    };
-    let c = ModuleCall {
-        def: &def,
-        build: &build,
-        cx: WorldContext {
-            stage: Arc::from("daily"),
-            seed: 0,
-            settled_through: 0,
-        },
-    };
-    let refused = |e: PortError| {
-        const WANT: &str =
-            "module worlds run from plan 5: publish a build with `oxyc airdynamic publish`";
-        assert!(matches!(&e, PortError::Refused(m) if m == WANT), "{e:?}");
-    };
-    let (m, rows) = (HostModuleRunner, StageRows::default());
-    refused(m.derive(&c, rows.clone()).await.unwrap_err());
-    refused(m.observe(&c, &rows, None).await.unwrap_err());
-    refused(m.events(&c, &rows).await.unwrap_err());
-    refused(m.ingest(&c, "pusher", &rows).await.unwrap_err());
 }

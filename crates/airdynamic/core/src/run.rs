@@ -43,6 +43,7 @@ use crate::ports::control::{
     AdvanceOutcome, Claim, ClaimOutcome, CompiledWorld, ModuleBuild, ScoreJob, StampOutcome,
     score_written_at,
 };
+use crate::ports::module::world_params;
 use crate::ports::store::{CommitInfo, Prior, ReadScope, RunKind, RunRef, Window};
 use crate::prediction::{L2Out, PullCall, pull};
 use crate::rows::{FindingBatch, RunRows, summarize};
@@ -214,6 +215,7 @@ struct Layers {
 async fn layers(p: &Ports, r: &Run<'_>) -> Result<Layers, RunError> {
     let scope = read_scope(r);
     let prior = p.store.committed(&scope).await?;
+    let params = world_params(&r.world.def);
     let l1 = observe(
         p,
         &L1Call {
@@ -223,6 +225,7 @@ async fn layers(p: &Ports, r: &Run<'_>) -> Result<Layers, RunError> {
             window: &r.window,
             prior: &prior,
             now_us: r.now_us,
+            params: &params,
         },
     )
     .await?;
@@ -234,6 +237,7 @@ async fn layers(p: &Ports, r: &Run<'_>) -> Result<Layers, RunError> {
         window: &r.window,
         l1_state: &l1.state,
         now_us: r.now_us,
+        params: &params,
     };
     let l2 = pull(p, &pull_call, &prior).await?;
     let l3 = score(&L3Call {

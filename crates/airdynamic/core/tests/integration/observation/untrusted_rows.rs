@@ -40,6 +40,7 @@ async fn try_observe(p: &Ports) -> Result<L1Out, RunError> {
     let prior = Prior::default();
     let w = default_window();
     let c = L1Call {
+        params: &Default::default(),
         workspace_id: WS,
         world: &def,
         build: &b,

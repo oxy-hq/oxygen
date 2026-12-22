@@ -70,6 +70,9 @@ pub struct CustomTasks {
     /// `None` registers no `DECISION_RUN_TASK_KIND` executor: a queued decision run fails
     /// as an unknown kind on this node and the retry policy lands it on one that has a host.
     pub decision_host: Option<Arc<dyn DecisionModuleHost>>,
+    /// Opens an Airdynamic world's module; set wherever `decision_host` is set by
+    /// [`Self::with_production_decision_host`].
+    pub world_host: Option<Arc<dyn oxy_surface_core::airdynamic_seam::WorldModuleHost>>,
     /// Test only: executors swapped in for production kinds once the registry
     /// is built ([`Self::replacing`]).
     #[cfg(test)]
@@ -86,6 +89,7 @@ impl CustomTasks {
             seams,
             drivers: drivers_for(state),
             decision_host: None,
+            world_host: None,
             #[cfg(test)]
             replacements: Vec::new(),
         }
@@ -125,7 +129,9 @@ impl CustomTasks {
     /// loaders read through the data-plane query executor a function uses.
     pub fn with_production_decision_host(self) -> Self {
         let host = crate::custom_apps_seams::decision_host(&self.drivers);
-        self.with_decision_host(host)
+        let mut tasks = self.with_decision_host(host);
+        tasks.world_host = Some(crate::custom_apps_function_runtime::world_host());
+        tasks
     }
 
     /// The same, with `host` as the decision host. A `CustomTasks` that never

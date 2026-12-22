@@ -91,14 +91,46 @@ pub(super) async fn load_artifact(
             "{path} is not a decision module (a decision build holds {DECISION_MODULE_PATH})"
         )));
     }
-    let bytes = artifact_cache::get(req.store_id, &req.build_id, path)
+    read_module(req.store_id, &req.build_id, path)
+        .await?
+        .ok_or_else(|| module_missing(req))
+}
+
+/// The module at `path` in a build, as UTF-8 text with its sha256 in hex, or
+/// `None` when the build holds no such file. Shared with the world host.
+pub(crate) async fn read_module(
+    store_id: uuid::Uuid,
+    build_id: &str,
+    path: &str,
+) -> Result<Option<(String, String)>, DecisionHostError> {
+    let Some(bytes) = artifact_cache::get(store_id, build_id, path)
         .await
         .map_err(|e| DecisionHostError::Spawn(format!("the build store failed: {e}")))?
-        .ok_or_else(|| module_missing(req))?;
+    else {
+        return Ok(None);
+    };
     let hash = hex::encode(Sha256::digest(&bytes));
     let js = String::from_utf8(bytes.to_vec())
         .map_err(|_| DecisionHostError::ModuleLoad(format!("{path} is not UTF-8 text")))?;
-    Ok((js, hash))
+    Ok(Some((js, hash)))
+}
+
+/// Starts `js` on its own isolate thread and waits for the module's top level
+/// to run. The caller's span goes with it onto the isolate thread, so a
+/// loader's `ctx.log` lands under the run that opened the module. A module is
+/// custom-app code: its errors carry tenant data, so the opening thread (and
+/// the isolate thread it starts) runs under the custom-app hub.
+pub(crate) async fn spawn_isolate(
+    js: String,
+    opts: IsolateOpts,
+) -> Result<DecisionIsolate, DecisionHostError> {
+    let span = tracing::Span::current();
+    let hub = oxy_telemetry::sentry_filter::custom_app_hub();
+    tokio::task::spawn_blocking(move || {
+        sentry::Hub::run(hub, || span.in_scope(|| DecisionIsolate::spawn(js, opts)))
+    })
+    .await
+    .map_err(|e| DecisionHostError::Spawn(format!("the opening thread failed: {e}")))?
 }
 
 #[async_trait::async_trait]
@@ -111,18 +143,7 @@ impl DecisionModuleHost for DecisionHost {
             heap_mb: req.heap_mb,
             read_ctx: Some(ReadCtx::serving(reads)),
         };
-        // Spawning blocks until the module's top level has run. The caller's span
-        // goes with it onto the isolate thread, so a loader's `ctx.log` lands under
-        // the run that opened the module.
-        // A decision module is custom-app code: its errors carry tenant data, so the
-        // opening thread (and the isolate thread it starts) runs under the custom-app hub.
-        let span = tracing::Span::current();
-        let hub = oxy_telemetry::sentry_filter::custom_app_hub();
-        let isolate = tokio::task::spawn_blocking(move || {
-            sentry::Hub::run(hub, || span.in_scope(|| DecisionIsolate::spawn(js, opts)))
-        })
-        .await
-        .map_err(|e| DecisionHostError::Spawn(format!("the opening thread failed: {e}")))??;
+        let isolate = spawn_isolate(js, opts).await?;
         Ok(OpenedModule {
             session: Box::new(IsolateSession(isolate)),
             module_hash,
@@ -131,7 +152,7 @@ impl DecisionModuleHost for DecisionHost {
 }
 
 /// A [`DecisionIsolate`] behind the seam.
-pub(super) struct IsolateSession(pub(super) DecisionIsolate);
+pub(crate) struct IsolateSession(pub(crate) DecisionIsolate);
 
 impl DecisionModuleSession for IsolateSession {
     fn call(

@@ -25,6 +25,7 @@
 //! can name it and the lenient path can fall back to the old behaviour.
 
 pub mod admission;
+pub mod airdynamic_module;
 pub mod airhouse_pool;
 pub mod anomaly_retention;
 pub mod app_checks;
@@ -52,6 +53,7 @@ pub mod worker_pool;
 use std::sync::{Arc, OnceLock};
 
 pub use admission::AdmissionConfig;
+pub use airdynamic_module::AirdynamicModuleConfig;
 pub use airhouse_pool::AirhousePoolConfig;
 pub use app_checks::AppChecksConfig;
 pub use database::DatabaseSessionConfig;
@@ -108,6 +110,8 @@ pub struct BootConfig {
     /// What a finished decision run keeps, and for how long (DE-12). Lenient: a value
     /// it cannot read keeps everything of that kind, with a warning.
     pub decision_retention: DecisionRetentionConfig,
+    /// The limits an Airdynamic world module's call runs under: heap and wall time.
+    pub airdynamic_module: AirdynamicModuleConfig,
     /// `OXY_APP_INVOCATION_RETENTION_DAYS`: days an Oxy Function invocation row
     /// is kept before the custom-app retention sweep deletes it. Lenient: a
     /// value it cannot read is the default (`app_invocation_retention`).
@@ -218,6 +222,11 @@ pub struct BootConfig {
 static BOOT: OnceLock<Arc<BootConfig>> = OnceLock::new();
 
 /// A comma-separated value's entries, trimmed, blank ones dropped.
+/// `name`'s comma list, or empty when the variable is unset.
+fn comma_list_var(var: &dyn Fn(&str) -> Option<String>, name: &str) -> Vec<String> {
+    var(name).map(|v| comma_list(&v)).unwrap_or_default()
+}
+
 fn comma_list(raw: &str) -> Vec<String> {
     raw.split(',')
         .map(str::trim)
@@ -249,6 +258,7 @@ impl BootConfig {
             metering: MeteringConfig::parse(var),
             decision_runs: DecisionRunsConfig::parse(var),
             decision_retention: DecisionRetentionConfig::parse(var),
+            airdynamic_module: AirdynamicModuleConfig::parse(var),
             app_invocation_retention_days: app_invocation_retention::parse(var),
             notification_delivery_retention_days: notification_delivery_retention::parse(var),
             notification_retention_days: notification_retention::parse(var),
@@ -268,12 +278,8 @@ impl BootConfig {
             migration_lock_timeout_secs: migration_session::parse_lock_timeout_secs(var),
             result_cache_max_mb: result_cache_max_mb(var),
             ops_slack: OpsSlackConfig::parse(var),
-            airway_ambient_read_prefixes: var("OXY_AIRWAY_AMBIENT_READ_PREFIXES")
-                .map(|v| comma_list(&v))
-                .unwrap_or_default(),
-            airway_egress_allow_hosts: var("OXY_AIRWAY_EGRESS_ALLOW_HOSTS")
-                .map(|v| comma_list(&v))
-                .unwrap_or_default(),
+            airway_ambient_read_prefixes: comma_list_var(var, "OXY_AIRWAY_AMBIENT_READ_PREFIXES"),
+            airway_egress_allow_hosts: comma_list_var(var, "OXY_AIRWAY_EGRESS_ALLOW_HOSTS"),
             isolation: IsolationConfig::parse(var),
             isolation_proxy: IsolationProxyConfig::parse(var),
             worker_pools: WorkerPoolConfig::parse(var),

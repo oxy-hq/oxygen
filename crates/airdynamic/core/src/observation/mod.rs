@@ -39,7 +39,7 @@ use crate::dist::{Intervals, Support};
 use crate::grain::{grain_of, step_start_utc_us};
 use crate::ports::Ports;
 use crate::ports::control::{CompiledWorld, ModuleBuild};
-use crate::ports::module::{ModuleCall, ObservedRows, WorldContext, module_seed};
+use crate::ports::module::{ModuleCall, ObservedRows, WorldContext, WorldParams, module_seed};
 use crate::ports::semantic::{Column, RowQuery, StageRows};
 use crate::ports::store::{Prior, Window};
 use crate::prediction::plan_decisions;
@@ -71,6 +71,8 @@ pub struct L1Call<'a> {
     pub window: &'a Window,
     pub prior: &'a Prior,
     pub now_us: i64,
+    /// The world's `params`, every module call's `cx.params` ([`world_params`](crate::ports::module::world_params)).
+    pub params: &'a WorldParams,
 }
 
 /// What L1 adds to a score run (module doc).
@@ -156,6 +158,7 @@ fn module_call<'a>(c: &L1Call<'a>, stage: &StageDef) -> ModuleCall<'a> {
         def: &c.world.def,
         build: c.build,
         cx: WorldContext {
+            params: c.params.clone(),
             stage: Arc::from(stage.name.as_str()),
             seed: module_seed(&c.world.def.name, &stage.name, c.window.to),
             settled_through: c.window.settled_through,

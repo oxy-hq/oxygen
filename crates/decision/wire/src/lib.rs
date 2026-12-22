@@ -18,5 +18,6 @@ mod keys;
 pub mod limits;
 pub mod listing;
 pub mod spec;
+pub mod typed;
 pub mod window;
 pub mod wire;

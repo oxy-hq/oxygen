@@ -77,6 +77,19 @@ fn decision_runs_are_registered_with_a_decision_host_only() {
     assert!(with_host.get(KIND).is_some());
 }
 
+/// The production composition builds the world host wherever it builds the decision host.
+#[test]
+fn the_production_decision_host_comes_with_a_world_host() {
+    let plain = tasks(&[]);
+    assert!(plain.decision_host.is_none() && plain.world_host.is_none());
+    let production = tasks(&[]).with_production_decision_host();
+    assert!(production.decision_host.is_some());
+    assert!(
+        production.world_host.is_some(),
+        "with_production_decision_host must set world_host beside decision_host"
+    );
+}
+
 /// A kind the composition root hands in is registered, and one it does not hand
 /// in is not: the registry knows the seam's kinds and nothing the seam omits,
 /// so a queued task of an omitted kind fails as unknown instead of running.

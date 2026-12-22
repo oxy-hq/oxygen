@@ -36,6 +36,10 @@ pub struct ModuleBuild {
     pub id: Arc<str>,
     /// The `schema_hash` the build was compiled against; must equal the definition's.
     pub schema_hash: [u8; 16],
+    /// The build-store namespace the build's `world.js` is stored under
+    /// (`airdynamic_builds.store_key`); `None` for the built-in build, or a stored key that
+    /// does not parse, which the module runner refuses.
+    pub store_key: Option<Uuid>,
 }
 
 impl ModuleBuild {
@@ -45,6 +49,7 @@ impl ModuleBuild {
         Self {
             id: Arc::from("builtin"),
             schema_hash,
+            store_key: None,
         }
     }
 }

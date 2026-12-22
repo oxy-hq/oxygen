@@ -33,6 +33,11 @@
 // Transport (transport.rs): the batch header names each column's
 // [offset, len] in f64 elements over one buffer; each column is a
 // Float64Array `subarray` view of it. The answer is packed the same way.
+//
+// World mode (world.js, spliced in below by session.rs): a
+// batch whose header carries `world` calls the export with frames, a frozen
+// cx and strings, and packs the frame it answers with typed columns. Every
+// rule above holds there too, and it has no batch.random.
 (() => {
   "use strict";
 
@@ -70,10 +75,17 @@
   let rngState = __OXY_TOP_LEVEL_SEED__ | 0;
   // The batched export running, while one is (set by every dispatch).
   let batchedExport = null;
+  // Whether that export is a world module's (world.js).
+  let worldCall = false;
   // Bumped by every dispatch: a `batch.random` draws only in the call it was
   // handed to (review M3), never in a later one.
   let generation = 0;
   lock(Math, "random", function random() {
+    if (batchedExport !== null && worldCall) {
+      throw new Error(
+        `Math.random is not available in \`${batchedExport}\`: a world module is pure, so it draws nothing.`,
+      );
+    }
     if (batchedExport !== null) {
       throw new Error(
         `Math.random is not available in \`${batchedExport}\`: a batched export computes ` +
@@ -405,6 +417,15 @@
     },
   });
 
+  // ── world mode ────────────────────────────────────────────────────────────
+  const world = __OXY_WORLD_MODE__({
+    ShapeError,
+    deepFreeze,
+    describe,
+    isPlainObject,
+    op_decision_return,
+  });
+
   return function bind(ns, hasReadCtx) {
     const exportOf = (name) => {
       const fn = ns[name];
@@ -417,6 +438,7 @@
       generation += 1;
       rngState = seed | 0;
       batchedExport = mode === "json" ? null : name;
+      worldCall = mode === "world";
       let rows = mode === "json" ? Infinity : 0;
       const fail = (e) => failure(e, rows);
       const callJson = (fn) => {
@@ -430,7 +452,14 @@
         // Exactly one argument: the batch. Never a ctx.
         return settle(fn(batch), answerBatch, fail);
       };
+      const callWorld = () => {
+        const fn = world.exportOf(ns, name);
+        const header = JSON.parse(op_decision_header());
+        rows = header.shape.rows;
+        return settle(world.call(fn, header, op_decision_columns()), world.answer, fail);
+      };
       try {
+        if (worldCall) return callWorld();
         const fn = exportOf(name);
         return mode === "json" ? callJson(fn) : callBatch(fn);
       } catch (e) {

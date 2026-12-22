@@ -20,6 +20,8 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::typed::{TypedMap, TypedPacker, check_disjoint, f64_section};
+
 // `Float64Array` reads the platform's byte order; the buffer is written
 // little-endian. Every target this ships on is little-endian, and this makes
 // a port that is not fail to build instead of silently reading garbage.
@@ -40,6 +42,9 @@ pub struct BatchHeader {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub keys: Option<RowKeys>,
     pub columns: ColumnMap,
+    /// `i32`, `u8` and dictionary columns, after the `f64` section ([`crate::typed`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub typed: TypedMap,
 }
 
 /// Row `(c · S + s) · E + e` is entity `entities[e]` in scenario `scenarios[s]`, for every
@@ -64,6 +69,8 @@ pub struct BatchShape {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AnswerHeader {
     pub columns: ColumnMap,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub typed: TypedMap,
 }
 
 /// Columns being packed into one buffer, and the header naming them.
@@ -71,6 +78,7 @@ pub struct AnswerHeader {
 struct Packer {
     columns: ColumnMap,
     data: Vec<u8>,
+    typed: TypedPacker,
 }
 
 impl Packer {
@@ -86,6 +94,14 @@ impl Packer {
         }
         (self.columns.entry(group.to_string()).or_default())
             .insert(field.to_string(), [offset, values.len()]);
+    }
+
+    /// The columns, the typed spans and the whole buffer (`f64` section, then typed bytes).
+    fn finish(self) -> (ColumnMap, TypedMap, Vec<u8>) {
+        let (typed, tail) = self.typed.finish(self.data.len());
+        let mut data = self.data;
+        data.extend_from_slice(&tail);
+        (self.columns, typed, data)
     }
 }
 
@@ -138,15 +154,53 @@ impl BatchBuilder {
         self
     }
 
+    /// Append `values` as an `i32` column `group.field`.
+    pub fn typed_i32(&mut self, group: &str, field: &str, values: &[i32]) -> &mut Self {
+        self.packer.typed.i32s(group, field, values);
+        self
+    }
+
+    /// Append `values` as a `u8` column `group.field`.
+    pub fn typed_u8(&mut self, group: &str, field: &str, values: &[u8]) -> &mut Self {
+        self.packer.typed.u8s(group, field, values);
+        self
+    }
+
+    /// Append strings as a dictionary column `group.field`; `None` is null (`-1`).
+    pub fn typed_dict(&mut self, group: &str, field: &str, values: &[Option<&str>]) -> &mut Self {
+        self.packer.typed.dict(group, field, values);
+        self
+    }
+
+    /// The header and the buffer. Panics when a `group.field` is both an `f64` and a typed
+    /// column: that is a bug in the caller, not data.
     pub fn finish(self) -> (String, Vec<u8>) {
+        let (header, data) = self.into_parts();
+        if let Err(e) = check_disjoint(&header.columns, &header.typed) {
+            panic!("{e}");
+        }
+        let header = serde_json::to_string(&header).expect("a batch header serializes");
+        (header, data)
+    }
+
+    /// [`Self::finish`] without the duplicate check, to build a header a decoder must refuse.
+    #[cfg(test)]
+    pub(crate) fn finish_unchecked(self) -> (String, Vec<u8>) {
+        let (header, data) = self.into_parts();
+        let header = serde_json::to_string(&header).expect("a batch header serializes");
+        (header, data)
+    }
+
+    fn into_parts(self) -> (BatchHeader, Vec<u8>) {
+        let (columns, typed, data) = self.packer.finish();
         let header = BatchHeader {
             t: self.t,
             shape: self.shape,
             keys: self.keys,
-            columns: self.packer.columns,
+            columns,
+            typed,
         };
-        let header = serde_json::to_string(&header).expect("a batch header serializes");
-        (header, self.packer.data)
+        (header, data)
     }
 }
 
@@ -166,12 +220,34 @@ impl AnswerBuilder {
         self
     }
 
+    /// Append `values` as an `i32` column `group.field`.
+    pub fn typed_i32(&mut self, group: &str, field: &str, values: &[i32]) -> &mut Self {
+        self.packer.typed.i32s(group, field, values);
+        self
+    }
+
+    /// Append `values` as a `u8` column `group.field`.
+    pub fn typed_u8(&mut self, group: &str, field: &str, values: &[u8]) -> &mut Self {
+        self.packer.typed.u8s(group, field, values);
+        self
+    }
+
+    /// Append strings as a dictionary column `group.field`; `None` is null (`-1`).
+    pub fn typed_dict(&mut self, group: &str, field: &str, values: &[Option<&str>]) -> &mut Self {
+        self.packer.typed.dict(group, field, values);
+        self
+    }
+
+    /// The header and the buffer. Panics on a `group.field` in both sections, like
+    /// [`BatchBuilder::finish`].
     pub fn finish(self) -> (String, Vec<u8>) {
-        let header = AnswerHeader {
-            columns: self.packer.columns,
-        };
+        let (columns, typed, data) = self.packer.finish();
+        if let Err(e) = check_disjoint(&columns, &typed) {
+            panic!("{e}");
+        }
+        let header = AnswerHeader { columns, typed };
         let header = serde_json::to_string(&header).expect("an answer header serializes");
-        (header, self.packer.data)
+        (header, data)
     }
 }
 
@@ -194,8 +270,14 @@ impl Columns {
 }
 
 /// Every column `columns` names, read out of `data`.
-fn read_columns(columns: ColumnMap, data: &[u8], what: &str) -> Result<Columns, String> {
-    let values = f64_values(data)?;
+fn read_columns(
+    columns: ColumnMap,
+    typed: &TypedMap,
+    data: &[u8],
+    what: &str,
+) -> Result<Columns, String> {
+    check_disjoint(&columns, typed).map_err(|e| e.to_string())?;
+    let values = f64_values(f64_section(typed, data))?;
     let mut out = BTreeMap::new();
     for (group, fields) in columns {
         let mut decoded = BTreeMap::new();
@@ -213,14 +295,14 @@ fn read_columns(columns: ColumnMap, data: &[u8], what: &str) -> Result<Columns, 
 pub fn decode_columns(header: &str, data: &[u8]) -> Result<Columns, String> {
     let header: AnswerHeader =
         serde_json::from_str(header).map_err(|e| format!("the answer header is not valid: {e}"))?;
-    read_columns(header.columns, data, "answer")
+    read_columns(header.columns, &header.typed, data, "answer")
 }
 
 /// Decode a batch: its header, and its columns as the module sees them.
 pub fn decode_batch(header: &str, data: &[u8]) -> Result<(BatchHeader, Columns), String> {
     let header: BatchHeader =
         serde_json::from_str(header).map_err(|e| format!("the batch header is not valid: {e}"))?;
-    let columns = read_columns(header.columns.clone(), data, "batch")?;
+    let columns = read_columns(header.columns.clone(), &header.typed, data, "batch")?;
     Ok((header, columns))
 }
 
@@ -303,5 +385,57 @@ mod tests {
                 scenarios: vec![3, 7],
             })
         );
+    }
+
+    /// Captured from the code before typed columns existed: an f64-only batch must stay
+    /// byte-identical, header and buffer, so a decision run's wire does not move.
+    #[test]
+    fn f64_only_batch_is_byte_identical() {
+        let mut b = BatchBuilder::new(1.0, 2);
+        b.group("empty").column("state", "s", &[1.5, -2.0]).column(
+            "history",
+            "sales",
+            &[3.0, 4.0, 5.0],
+        );
+        let (header, data) = b.finish();
+        assert_eq!(
+            header,
+            r#"{"t":1.0,"shape":{"rows":2},"columns":{"empty":{},"history":{"sales":[2,3]},"state":{"s":[0,2]}}}"#
+        );
+        let expected: Vec<u8> = [1.5f64, -2.0, 3.0, 4.0, 5.0]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
+        assert_eq!(
+            data,
+            [
+                0, 0, 0, 0, 0, 0, 248, 63, 0, 0, 0, 0, 0, 0, 0, 192, 0, 0, 0, 0, 0, 0, 8, 64, 0, 0,
+                0, 0, 0, 0, 16, 64, 0, 0, 0, 0, 0, 0, 20, 64
+            ]
+        );
+        assert_eq!(data, expected);
+        assert!(!header.contains("typed"));
+    }
+
+    /// The answer side of [`f64_only_batch_is_byte_identical`]: the header is main's
+    /// `AnswerHeader { columns }` encoding (offsets and lengths in `f64`s, groups and fields
+    /// sorted), the buffer the values in packing order.
+    #[test]
+    fn f64_only_answer_is_byte_identical() {
+        let mut a = AnswerBuilder::new();
+        a.column("state", "s", &[1.5, f64::INFINITY])
+            .column("action", "x", &[-2.0]);
+        let (header, data) = a.finish();
+        assert_eq!(
+            header,
+            r#"{"columns":{"action":{"x":[2,1]},"state":{"s":[0,2]}}}"#
+        );
+        assert_eq!(
+            data,
+            [
+                0, 0, 0, 0, 0, 0, 248, 63, 0, 0, 0, 0, 0, 0, 240, 127, 0, 0, 0, 0, 0, 0, 0, 192
+            ]
+        );
+        assert!(!header.contains("typed"));
     }
 }

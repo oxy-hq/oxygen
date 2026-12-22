@@ -179,7 +179,10 @@ impl DecisionIsolate {
 
     /// Call the batched export `export` with one packed batch
     /// ([`super::transport`]); answer its packed columns. Blocks. The export
-    /// receives the batch as its only argument — never a `ctx`.
+    /// receives the batch as its only argument — never a `ctx`. A batch whose
+    /// header carries `world` is a world call instead (`world_transport`): the
+    /// export gets the args it names (frames, a frozen `cx`, strings) and
+    /// answers one frame, packed under `out` with typed columns.
     pub fn call(
         &self,
         export: &str,

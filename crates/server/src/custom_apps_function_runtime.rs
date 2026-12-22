@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use oxy_custom_apps_isolate::{decision::DecisionHost, limits};
+use oxy_custom_apps_isolate::{decision::DecisionHost, limits, world::WorldHost};
 use oxy_custom_apps_runtime::function_host_factory::FunctionHostFactory;
 
 /// Opens decision modules for `oxy-app`'s decision runs
@@ -16,6 +16,12 @@ pub(crate) fn decision_host(
     factory: Arc<dyn FunctionHostFactory>,
 ) -> Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost> {
     Arc::new(DecisionHost::new(factory))
+}
+
+/// Opens Airdynamic world modules on the decision isolate; needs no host factory,
+/// for a world module is pure and reads nothing.
+pub(crate) fn world_host() -> Arc<dyn oxy_surface_core::airdynamic_seam::WorldModuleHost> {
+    Arc::new(WorldHost::new())
 }
 
 /// Resolve the function concurrency ceilings and the isolate heap limit at boot.

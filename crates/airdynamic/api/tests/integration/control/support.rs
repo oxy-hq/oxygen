@@ -121,7 +121,8 @@ pub async fn define(db: &DatabaseConnection, d: Definition<'_>) {
     .await;
 }
 
-/// A build of `world`, served as `environment`.
+/// A build of `world`, served as `environment`, stored under the world's build-store key
+/// ([`oxy_api_airdynamic::store_key`]).
 pub async fn serve_build(
     db: &DatabaseConnection,
     ws: Uuid,
@@ -133,11 +134,12 @@ pub async fn serve_build(
     exec(
         db,
         "INSERT INTO airdynamic_builds (id, workspace_id, world, store_key, schema_hash) \
-         VALUES ($1, $2, $3, 'builds/key', $4)",
+         VALUES ($1, $2, $3, $4, $5)",
         vec![
             build.into(),
             ws.into(),
             world.into(),
+            oxy_api_airdynamic::store_key(ws, world).to_string().into(),
             hex::encode(schema_hash).into(),
         ],
     )

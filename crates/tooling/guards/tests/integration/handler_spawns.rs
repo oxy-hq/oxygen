@@ -587,6 +587,12 @@ const ALLOWED: &[(&str, &str)] = &[
         "a queue executor's own task: `RecordExecutor::execute` runs one record command under \
          a spawn and reports through the task's channels",
     ),
+    (
+        "airdynamic/api/src/module/watchdog.rs",
+        "a module call's time-limit watchdog, spawned under the score executor's own task: \
+         it terminates the world module's isolate at `OXY_AIRDYNAMIC_MODULE_SECS` and is \
+         aborted when the call returns; it persists nothing",
+    ),
     // ---- api-decision ----
     (
         "decision/api/src/decision/executor.rs",

@@ -225,6 +225,7 @@ async fn claim_with_no_production_build_returns_none_build() {
         Some(ModuleBuild {
             id: Arc::from(build.to_string()),
             schema_hash: [5; 16],
+            store_key: Some(oxy_api_airdynamic::store_key(ws, WORLD)),
         })
     );
     assert_eq!(second.watermark, Some(4));
@@ -247,6 +248,31 @@ async fn a_malformed_build_hash_claims_with_no_build() {
     )
     .await;
     assert_eq!(claimed(&ledger, ws).await.build, None);
+}
+
+/// A stored build-store key that is not a UUID keeps the build, with no key: the module runner
+/// then refuses it by name (`build has no store key`), and an `observe: exact` world never asks.
+#[tokio::test]
+async fn a_malformed_store_key_claims_the_build_with_no_key() {
+    let db = support::db().await;
+    let ws = Uuid::new_v4();
+    support::promoted(&db, ws).await;
+    let ledger = PostgresRunLedger::new(db.clone());
+    let build = support::serve_build(&db, ws, WORLD, "production", [5; 16]).await;
+    support::exec(
+        &db,
+        "UPDATE airdynamic_builds SET store_key = 'builds/key' WHERE workspace_id = $1",
+        vec![ws.into()],
+    )
+    .await;
+    assert_eq!(
+        claimed(&ledger, ws).await.build,
+        Some(ModuleBuild {
+            id: Arc::from(build.to_string()),
+            schema_hash: [5; 16],
+            store_key: None,
+        })
+    );
 }
 
 #[tokio::test]

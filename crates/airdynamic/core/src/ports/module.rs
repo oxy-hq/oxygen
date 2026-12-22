@@ -10,9 +10,16 @@ use oxy_airdynamic_wire::hash::{Encoder, h64, splitmix64};
 use oxy_airdynamic_wire::world::WorldDef;
 use std::sync::Arc;
 
+/// A world's `params`, as a module call's `cx.params`.
+pub type WorldParams = Arc<serde_json::Map<String, serde_json::Value>>;
+
 /// The `cx` a module export receives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorldContext {
+    /// The world's `params` (D6). Only numbers, strings and booleans may reach a module: a
+    /// value that is anything else (`null`, a list, a map, a YAML `.inf`) is passed as is,
+    /// and the module runner refuses it.
+    pub params: WorldParams,
     pub stage: Arc<str>,
     /// Seeds any randomness in the module, so a rerun is reproducible.
     pub seed: u64,
@@ -28,6 +35,20 @@ pub fn module_seed(world: &str, stage: &str, to: i64) -> u64 {
     e.str(stage);
     e.i64(to);
     splitmix64(h64(&e.finish()))
+}
+
+/// `def.params` as JSON, once per run. A value JSON cannot hold (a non-finite number, a map
+/// with a non-string key) becomes `null`, which the module runner refuses by name.
+pub fn world_params(def: &WorldDef) -> WorldParams {
+    let params = def
+        .params
+        .iter()
+        .map(|(k, v)| {
+            let v = serde_json::to_value(v).unwrap_or(serde_json::Value::Null);
+            (k.clone(), v)
+        })
+        .collect();
+    Arc::new(params)
 }
 
 /// One call into the module: the world, the build that runs, and the context.

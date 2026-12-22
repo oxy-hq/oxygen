@@ -18,6 +18,8 @@ pub mod agent_body;
 #[cfg(any(test, feature = "test-fixtures"))]
 pub mod agent_fixture;
 pub mod agent_refusal;
+/// The seam to the isolate that runs an Airdynamic world's module.
+pub mod airdynamic_seam;
 pub mod app_lifecycle;
 pub mod app_platform_seam;
 pub mod app_state;

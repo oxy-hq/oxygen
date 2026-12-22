@@ -12,22 +12,28 @@
 //! ```
 //!
 //! An answer's every column has exactly `shape.rows` values (one per batch
-//! row) and none is `NaN`; [`check_answer`] is the authority on that, not the
+//! row) and none is `NaN`; `check_answer_in` is the authority on that, not the
 //! module's own packing.
 //!
 //! The format itself (headers, packer, decoder) is written once, in
 //! `oxy_decision_wire::wire`, which the engine's codec packs with
-//! too; this module adds what only the isolate checks.
+//! too; this module adds what only the isolate checks. Typed columns (after
+//! the `f64` section) and world mode are checked in `world_transport`.
 
 use std::collections::BTreeMap;
 
+use oxy_decision_wire::typed::{TypedMap, f64_section};
 pub use oxy_decision_wire::wire::{
     AnswerHeader, BatchBuilder, BatchHeader, BatchShape, ColumnMap, Columns, RowKeys,
     decode_columns,
 };
 use oxy_decision_wire::wire::{f64_values, span, whole_f64s};
+use serde::Deserialize;
 
 use super::seed::RowDraws;
+use super::world_transport::{
+    CallHeader, check_typed, check_world_answer, typed_bytes, typed_tiles, world_call,
+};
 
 /// The most columns one answer may name. A policy or `businessLogic` answers one column per
 /// action, output or state field; far fewer than this.
@@ -44,19 +50,31 @@ pub(super) struct BatchFacts {
     pub keys: Option<RowKeys>,
 }
 
-/// Check a batch the engine is about to send: the header parses, every name is
-/// a plain identifier, and every column lies inside the buffer.
+/// [`check_call`]'s facts alone.
+#[cfg(test)]
 pub(super) fn check_batch(header: &str, data: &[u8]) -> Result<BatchFacts, String> {
-    let parsed: BatchHeader =
+    check_call(header, data).map(|(facts, _)| facts)
+}
+
+/// Check a batch the engine is about to send: the header parses, every name is
+/// a plain identifier (a world call's fields may be dotted, [`NameRule`]), and every column lies inside the buffer (typed ones
+/// too, `world_transport`). Answers its facts and whether it is a world call.
+pub(super) fn check_call(header: &str, data: &[u8]) -> Result<(BatchFacts, bool), String> {
+    let call: CallHeader =
         serde_json::from_str(header).map_err(|e| format!("the batch header is not valid: {e}"))?;
-    let n = whole_f64s(data)?;
+    let (parsed, world) = call.split();
+    let n = whole_f64s(f64_section(&parsed.typed, data))?;
+    check_typed_groups(&parsed.typed)?;
+    let world = world_call(world.as_deref(), &parsed)?;
+    let rule = NameRule::of(world);
+    check_typed(&parsed.columns, &parsed.typed, data, None, rule)?;
     for (group, fields) in &parsed.columns {
         if RESERVED_GROUPS.contains(&group.as_str()) {
             return Err(format!(
                 "the batch names a column group `{group}`, which is reserved"
             ));
         }
-        check_names(group, fields.keys())?;
+        check_names(group, fields.keys(), rule)?;
         for (field, &[offset, len]) in fields {
             if offset.checked_add(len).is_none_or(|end| end > n) {
                 return Err(format!(
@@ -68,11 +86,22 @@ pub(super) fn check_batch(header: &str, data: &[u8]) -> Result<BatchFacts, Strin
     if let Some(keys) = &parsed.keys {
         check_keys(keys, &parsed.shape)?;
     }
-    Ok(BatchFacts {
+    let facts = BatchFacts {
         t: parsed.t,
         rows: parsed.shape.rows,
         keys: parsed.keys,
-    })
+    };
+    Ok((facts, world))
+}
+
+/// A typed column group is no more reserved than an `f64` one.
+fn check_typed_groups(typed: &TypedMap) -> Result<(), String> {
+    match typed.keys().find(|g| RESERVED_GROUPS.contains(&g.as_str())) {
+        Some(group) => Err(format!(
+            "the batch names a column group `{group}`, which is reserved"
+        )),
+        None => Ok(()),
+    }
 }
 
 /// The row keys tile the rows (`rows = candidates × scenarios × entities`)
@@ -103,19 +132,52 @@ fn check_keys(keys: &RowKeys, shape: &BatchShape) -> Result<(), String> {
     Ok(())
 }
 
+/// [`check_answer_in`] for a decision (not a world) call.
+#[cfg(test)]
+pub(super) fn check_answer(header: &str, data: &[u8], rows: usize) -> Result<(), String> {
+    check_answer_in(header, data, rows, false)
+}
+
+/// A world answer's header: an [`AnswerHeader`] and its frame's `length`.
+#[derive(Deserialize)]
+struct WorldAnswerHeader {
+    #[serde(flatten)]
+    header: AnswerHeader,
+    #[serde(default)]
+    length: Option<usize>,
+}
+
 /// Check what a module answered: at most [`MAX_ANSWER_COLUMNS`] columns, one
 /// value per row in each, laid end to end over the whole buffer (DE-02: each
 /// column is copied out once, so columns sharing values, or a buffer longer
 /// than its columns, would make the host copy more than the module sent), and
-/// no `NaN`.
-pub(super) fn check_answer(header: &str, data: &[u8], rows: usize) -> Result<(), String> {
-    let parsed: AnswerHeader =
-        serde_json::from_str(header).map_err(|e| format!("the answer header is not valid: {e}"))?;
+/// no `NaN` in an `f64` column. Typed columns follow the `f64` section, end to
+/// end. For a `world` call, also the answer's one group and its `length`
+/// (`world_transport`).
+pub(super) fn check_answer_in(
+    header: &str,
+    data: &[u8],
+    mut rows: usize,
+    world: bool,
+) -> Result<(), String> {
+    let invalid = |e: serde_json::Error| format!("the answer header is not valid: {e}");
+    let parsed = if world {
+        let full: WorldAnswerHeader = serde_json::from_str(header).map_err(invalid)?;
+        let h = &full.header;
+        rows = check_world_answer(&h.columns, &h.typed, full.length)?;
+        full.header
+    } else {
+        serde_json::from_str::<AnswerHeader>(header).map_err(invalid)?
+    };
     column_count(&parsed)?;
-    let values = f64_values(data)?;
+    let section = f64_section(&parsed.typed, data);
+    let values = f64_values(section)?;
     tiles(&parsed, values.len())?;
+    let rule = NameRule::of(world);
+    check_typed(&parsed.columns, &parsed.typed, data, Some(rows), rule)?;
+    typed_tiles(&parsed.typed, section.len(), data.len())?;
     for (group, fields) in &parsed.columns {
-        check_names(group, fields.keys())?;
+        check_names(group, fields.keys(), rule)?;
         for (field, &[offset, len]) in fields {
             if len != rows {
                 return Err(format!(
@@ -132,9 +194,10 @@ pub(super) fn check_answer(header: &str, data: &[u8], rows: usize) -> Result<(),
     Ok(())
 }
 
-/// At most [`MAX_ANSWER_COLUMNS`] columns.
+/// At most [`MAX_ANSWER_COLUMNS`] columns, typed ones included.
 fn column_count(parsed: &AnswerHeader) -> Result<usize, String> {
-    let columns: usize = parsed.columns.values().map(BTreeMap::len).sum();
+    let f64s: usize = parsed.columns.values().map(BTreeMap::len).sum();
+    let columns = f64s + parsed.typed.values().map(BTreeMap::len).sum::<usize>();
     if columns > MAX_ANSWER_COLUMNS {
         return Err(format!(
             "the answer names {columns} columns; an answer may name at most {MAX_ANSWER_COLUMNS}"
@@ -176,16 +239,57 @@ fn tiles(parsed: &AnswerHeader, len: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn check_names<'a>(group: &str, fields: impl Iterator<Item = &'a String>) -> Result<(), String> {
+/// Which column names a call may use. A group is always a plain identifier; a field is one
+/// too in a decision batch, and in a world call may be a dotted path of them (a semantic
+/// member, `sales.units`, read by the module as `rows["sales.units"]`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum NameRule {
+    Plain,
+    World,
+}
+
+impl NameRule {
+    pub(super) fn of(world: bool) -> Self {
+        if world { Self::World } else { Self::Plain }
+    }
+
+    fn allows(self, field: &str) -> bool {
+        match self {
+            NameRule::Plain => is_name(field),
+            NameRule::World => is_world_field(field),
+        }
+    }
+}
+
+pub(super) fn check_names<'a>(
+    group: &str,
+    fields: impl Iterator<Item = &'a String>,
+    rule: NameRule,
+) -> Result<(), String> {
     if !is_name(group) {
         return Err(format!("`{group}` is not a column group name"));
     }
     for field in fields {
-        if !is_name(field) {
+        if !rule.allows(field) {
             return Err(format!("`{group}.{field}` is not a column name"));
         }
     }
     Ok(())
+}
+
+/// Segments a world frame's field may not hold anywhere: what reaches an object's prototype.
+const WORLD_RESERVED_SEGMENTS: [&str; 3] = ["__proto__", "constructor", "prototype"];
+
+/// The one whole name a world frame's field may not be: the frame's own `length`. A member
+/// ending in it (`trips.length`) is a flat key on the frame, so it collides with nothing.
+const WORLD_RESERVED_NAME: &str = "length";
+
+/// A dotted path of identifiers (`^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$`),
+/// not [`WORLD_RESERVED_NAME`] whole and no segment in [`WORLD_RESERVED_SEGMENTS`].
+fn is_world_field(s: &str) -> bool {
+    s != WORLD_RESERVED_NAME
+        && s.split('.')
+            .all(|seg| is_name(seg) && !WORLD_RESERVED_SEGMENTS.contains(&seg))
 }
 
 /// A JS identifier made of ASCII letters, digits, `_` and `$`, and not one
@@ -199,16 +303,24 @@ fn is_name(s: &str) -> bool {
 }
 
 /// The most bytes an answer whose header is `header` may carry: its declared
-/// columns × `rows` × 8. Checked by the op before it copies the module's
+/// `f64` columns × `rows` × 8, plus each typed column's `rows` values (padded
+/// as the packer pads them). Checked by the op before it copies the module's
 /// buffer, so a module cannot make the host copy more than it declared.
 pub(crate) fn answer_byte_cap(header: &str, rows: usize) -> Result<usize, String> {
     let parsed: AnswerHeader =
         serde_json::from_str(header).map_err(|e| format!("the answer header is not valid: {e}"))?;
-    let columns = column_count(&parsed)?;
-    columns
-        .checked_mul(rows)
+    column_count(&parsed)?;
+    let too_big = || "the answer header declares more than can be addressed".to_string();
+    let f64s: usize = parsed.columns.values().map(BTreeMap::len).sum();
+    let mut cap = (f64s.checked_mul(rows))
         .and_then(|n| n.checked_mul(8))
-        .ok_or_else(|| "the answer header declares more than can be addressed".to_string())
+        .ok_or_else(too_big)?;
+    for span in parsed.typed.values().flat_map(BTreeMap::values) {
+        cap = typed_bytes(span.dtype, rows)
+            .and_then(|b| cap.checked_add(b))
+            .ok_or_else(too_big)?;
+    }
+    Ok(cap)
 }
 
 /// The op state of one batched call: what the module collects, once each,
@@ -219,6 +331,9 @@ pub(crate) struct DecisionIo {
     pub columns: Option<Vec<u8>>,
     /// The batch's `shape.rows`, which bounds the answer's size.
     pub rows: usize,
+    /// A world call: its answer's size is bounded by the answer's own `length`
+    /// (`world_transport::world_answer_rows`) instead.
+    pub world: bool,
     pub answer: Option<(String, Vec<u8>)>,
     /// What `batch.random(row)` is seeded from: `None` when the batch named no
     /// row keys, and taken by the first draw.
@@ -228,6 +343,23 @@ pub(crate) struct DecisionIo {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn world_field_refuses_length_whole_and_proto_names_anywhere() {
+        for ok in ["trips.length", "length2", "sales.units", "a.lengths"] {
+            assert!(is_world_field(ok), "{ok}");
+        }
+        for bad in [
+            "length",
+            "a.constructor",
+            "constructor",
+            "__proto__.x",
+            "a.prototype",
+            "a..b",
+        ] {
+            assert!(!is_world_field(bad), "{bad}");
+        }
+    }
 
     #[test]
     fn decision_batch_header_round_trips_through_the_checks() {
@@ -274,6 +406,18 @@ mod tests {
                 .unwrap_err()
                 .contains("whole number")
         );
+    }
+
+    /// Dotted field names are a world call's alone: a decision batch and answer keep the
+    /// plain identifier rule.
+    #[test]
+    fn decision_batch_refuses_a_dotted_name() {
+        let header = r#"{"t":0,"shape":{"rows":1},"columns":{"state":{"sales.units":[0,1]}}}"#;
+        let why = check_batch(header, &[0u8; 8]).unwrap_err();
+        assert!(why.contains("not a column name"), "{why}");
+        let answer = r#"{"columns":{"action":{"a.b":[0,1]}}}"#;
+        let why = check_answer_in(answer, &[0u8; 8], 1, false).unwrap_err();
+        assert!(why.contains("not a column name"), "{why}");
     }
 
     #[test]

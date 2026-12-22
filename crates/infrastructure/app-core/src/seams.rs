@@ -166,6 +166,9 @@ pub struct TaskDeps<'a> {
     /// Opens a decision module on its own isolate (`oxy-server` builds it over the driver ports).
     /// A node without one registers no [`DECISION_RUN_TASK_KIND`] executor.
     pub decision_host: Option<&'a Arc<dyn crate::decision_seam::DecisionModuleHost>>,
+    /// Opens an Airdynamic world's module on the same isolate; `oxy-server` builds it
+    /// wherever it builds [`Self::decision_host`].
+    pub world_host: Option<&'a Arc<dyn crate::airdynamic_seam::WorldModuleHost>>,
     /// The workspace semantic-model and custom-app ports a decision run reads through
     /// (`oxy-server` implements both).
     pub decision_ports: &'a crate::decision_ports::DecisionPorts,

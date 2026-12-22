@@ -32,6 +32,7 @@ const WS: Uuid = Uuid::from_u128(0xB7);
 
 fn build() -> ModuleBuild {
     ModuleBuild {
+        store_key: None,
         id: Arc::from("build-1"),
         schema_hash: [0; 16],
     }
@@ -311,6 +312,7 @@ async fn pull_with(
         settled_through: D,
     };
     let c = PullCall {
+        params: &Default::default(),
         workspace_id: WS,
         world: &w,
         world_kind: WorldKind::Real,
@@ -587,6 +589,7 @@ async fn inverted_window_pulls_nothing() {
     };
     let state = StateBatch::default();
     let c = PullCall {
+        params: &Default::default(),
         workspace_id: WS,
         world: &w,
         world_kind: WorldKind::Real,

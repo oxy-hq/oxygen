@@ -28,6 +28,7 @@ use uuid::Uuid;
 
 fn build() -> ModuleBuild {
     ModuleBuild {
+        store_key: None,
         id: Arc::from("build-1"),
         schema_hash: [9; 16],
     }
@@ -407,6 +408,7 @@ fn call<'a>(def: &'a WorldDef, b: &'a ModuleBuild) -> ModuleCall<'a> {
         def,
         build: b,
         cx: WorldContext {
+            params: Default::default(),
             stage: Arc::from("daily"),
             seed: 1,
             settled_through: 104,

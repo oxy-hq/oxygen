@@ -94,6 +94,7 @@ fn world() -> CompiledWorld {
 
 fn build() -> ModuleBuild {
     ModuleBuild {
+        store_key: None,
         id: Arc::from("build-1"),
         schema_hash: [0; 16],
     }
@@ -142,6 +143,7 @@ async fn run(p: &Ports, w: &Window, prior: &Prior) -> L1Out {
 async fn run_at(p: &Ports, w: &Window, prior: &Prior, now_us: i64) -> L1Out {
     let (def, b) = (world(), build());
     let c = L1Call {
+        params: &Default::default(),
         workspace_id: WS,
         world: &def,
         build: &b,

@@ -78,6 +78,7 @@ async fn builtin_marks_unsettled_past_settled_through() {
         def: &def,
         build: &b,
         cx: WorldContext {
+            params: Default::default(),
             stage: Arc::from("daily"),
             seed: 0,
             settled_through: 104,

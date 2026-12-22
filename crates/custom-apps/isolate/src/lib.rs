@@ -27,3 +27,5 @@ pub mod limits;
 /// How one run ended (`RunOutcome`), settled from the isolate's result.
 mod run_outcome;
 pub mod runtime;
+/// The Airdynamic world-module host: opens a world's `world.js` on the decision isolate.
+pub mod world;

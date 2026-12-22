@@ -33,6 +33,7 @@ use oxy_airdynamic::ports::control::ScoreJob;
 use oxy_airdynamic::run::run_world;
 use oxy_airdynamic::run_error::RunError;
 use oxy_airdynamic_wire::codes::WorldKind;
+use oxy_surface_core::airdynamic_seam::WorldModuleHost;
 use oxy_surface_core::decision_ports::WorkspaceSemantics;
 use sea_orm::{DatabaseConnection, DatabaseTransaction, TransactionTrait};
 use serde::{Deserialize, Serialize};
@@ -82,12 +83,17 @@ pub fn failure_message(e: &RunError) -> String {
 }
 
 /// The production ports of a score run: the Postgres control plane, the workspace's Airhouse,
-/// its semantic model in system mode, the host module runner and the system clock.
-pub fn production_ports(db: DatabaseConnection, semantics: Arc<dyn WorkspaceSemantics>) -> Ports {
+/// its semantic model in system mode, the host module runner over `world_host` (V8; `None`
+/// refuses every module call) and the system clock.
+pub fn production_ports(
+    db: DatabaseConnection,
+    semantics: Arc<dyn WorkspaceSemantics>,
+    world_host: Option<Arc<dyn WorldModuleHost>>,
+) -> Ports {
     Ports {
         store: Arc::new(LiveAirhouseStore::new(Arc::new(LiveAirhouse))),
         semantic: Arc::new(SemanticStageReader::new(db.clone(), semantics)),
-        module: Arc::new(HostModuleRunner),
+        module: Arc::new(HostModuleRunner::new(world_host)),
         definitions: Arc::new(PostgresDefinitionStore::new(db.clone())),
         ledger: Arc::new(PostgresRunLedger::new(db.clone())),
         effects: Arc::new(PostgresEffectSink::new(db.clone())),
@@ -340,7 +346,7 @@ mod tests {
                 dropped: dropped.clone(),
             }),
             // Never queried: the run hangs at its claim, the first thing it does.
-            ..production_ports(DatabaseConnection::default(), Arc::new(NoSemantics))
+            ..production_ports(DatabaseConnection::default(), Arc::new(NoSemantics), None)
         });
         let payload = ScorePayload {
             workspace_id: Uuid::from_u128(1),

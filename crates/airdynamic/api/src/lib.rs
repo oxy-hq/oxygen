@@ -26,7 +26,7 @@ pub use control::{
     LEASE_SECS, PostgresDefinitionStore, PostgresEffectSink, PostgresModelRegistry,
     PostgresRunLedger, SystemClock,
 };
-pub use module::HostModuleRunner;
+pub use module::{HostModuleRunner, ModuleLimits, store_key};
 pub use record::HttpPredictionRecorder;
 pub use record_task::{
     AIRDYNAMIC_RECORD_KIND, RecordExecutor, RecordReport, production_record_ports, record_command,
@@ -119,14 +119,18 @@ pub fn workspace_route_roles() -> &'static [RouteRoleDecl] {
 
 /// The `airdynamic_score` and `airdynamic_record` kinds, for `SurfaceSeams::tasks`: each
 /// executor over the production ports, the score task's workspace semantic model coming from
-/// the node's decision ports.
+/// the node's decision ports and its world modules from the node's world host (none on a node
+/// that runs no V8: a module world's run is then refused).
 pub fn tasks() -> Vec<oxy_surface_core::seams::TaskSeam> {
     vec![
         oxy_surface_core::seams::TaskSeam {
             kind: AIRDYNAMIC_SCORE_KIND,
             build: |deps| {
-                let ports =
-                    production_ports(deps.db.clone(), deps.decision_ports.semantics.clone());
+                let ports = production_ports(
+                    deps.db.clone(),
+                    deps.decision_ports.semantics.clone(),
+                    deps.world_host.cloned(),
+                );
                 std::sync::Arc::new(ScoreExecutor::new(ports))
             },
         },

@@ -137,6 +137,7 @@ impl World {
     fn with_run_ids(def: WorldDef, descending: bool) -> Self {
         let clock = Arc::new(FakeClock::at(NOW));
         let build = ModuleBuild {
+            store_key: None,
             id: Arc::from("build-1"),
             schema_hash: [0; 16],
         };

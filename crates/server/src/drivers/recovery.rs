@@ -279,6 +279,7 @@ pub(super) fn build_custom_task_registry(
         db,
         preagg,
         decision_host: tasks.decision_host.as_ref(),
+        world_host: tasks.world_host.as_ref(),
         decision_ports: &decision_ports,
         run_queue: &run_queue,
         task_queue: &task_queue,

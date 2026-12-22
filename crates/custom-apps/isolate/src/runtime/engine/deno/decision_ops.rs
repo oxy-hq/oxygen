@@ -24,6 +24,7 @@ use deno_error::JsErrorBox;
 
 use crate::decision::LoaderCallOpen;
 use crate::decision::transport::{DecisionIo, answer_byte_cap};
+use crate::decision::world_transport::world_answer_rows;
 use crate::runtime::HostCallSender;
 use crate::runtime::host_call::HostCall;
 use crate::runtime::ops::{self as neutral, FunctionLogs, HostReply, OpContext};
@@ -90,12 +91,16 @@ fn op_decision_return(
     #[buffer] data: &[u8],
 ) -> Result<(), JsErrorBox> {
     let io = io(state)?;
-    let cap = answer_byte_cap(&header, io.rows).map_err(JsErrorBox::generic)?;
+    let rows = if io.world {
+        world_answer_rows(&header).map_err(JsErrorBox::generic)?
+    } else {
+        io.rows
+    };
+    let cap = answer_byte_cap(&header, rows).map_err(JsErrorBox::generic)?;
     if data.len() > cap {
         return Err(JsErrorBox::generic(format!(
-            "the answer is {} bytes; its declared columns of {} rows hold at most {cap} bytes",
+            "the answer is {} bytes; its declared columns of {rows} rows hold at most {cap} bytes",
             data.len(),
-            io.rows
         )));
     }
     io.answer = Some((header, data.to_vec()));

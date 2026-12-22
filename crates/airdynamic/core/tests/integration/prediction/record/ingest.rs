@@ -245,6 +245,7 @@ async fn pull_refuses_a_push_producer() {
     };
     let l1 = StateBatch::default();
     let c = PullCall {
+        params: &Default::default(),
         workspace_id: WS,
         world: &w,
         world_kind: WorldKind::Real,

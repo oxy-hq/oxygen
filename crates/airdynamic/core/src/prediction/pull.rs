@@ -24,7 +24,7 @@ use super::{
 use crate::batch::{PredictionBatch, StateBatch};
 use crate::ports::Ports;
 use crate::ports::control::{CompiledWorld, ModuleBuild};
-use crate::ports::module::{ModuleCall, WorldContext, module_seed};
+use crate::ports::module::{ModuleCall, WorldContext, WorldParams, module_seed};
 use crate::ports::semantic::{RowQuery, StageRows};
 use crate::ports::store::{Prior, Window};
 use crate::rows::{FindingBatch, ProducerRows};
@@ -57,6 +57,8 @@ pub struct PullCall<'a> {
     pub window: &'a Window,
     pub l1_state: &'a StateBatch,
     pub now_us: i64,
+    /// The world's `params`, `ingest`'s `cx.params`.
+    pub params: &'a WorldParams,
 }
 
 fn push_state(out: &mut StateBatch, s: &StateBatch) {
@@ -147,6 +149,7 @@ async fn fetch(
         def: &c.world.def,
         build: c.build,
         cx: WorldContext {
+            params: c.params.clone(),
             stage: Arc::from(stage.name.as_str()),
             seed: module_seed(&c.world.def.name, &stage.name, c.window.to),
             settled_through: c.window.settled_through,

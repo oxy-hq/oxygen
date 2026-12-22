@@ -37,6 +37,7 @@ const CHARTER: &[(&str, Kind)] = &[
     ("agent_body", Authz),
     ("agent_fixture", Authz),
     ("agent_refusal", Authz),
+    ("airdynamic_seam", Seam),
     ("app_platform_seam", Seam),
     ("app_state", Request),
     ("audit", Service),

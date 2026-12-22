@@ -52,3 +52,16 @@ pub(crate) fn session_heap_limit_bytes(heap_mb: u32) -> Option<usize> {
 /// `Timeout` regardless. Bounds the worst case where the isolate is parked in a
 /// not-yet-returned host call that `terminate_execution` can't interrupt.
 pub(crate) const TIMEOUT_GRACE: std::time::Duration = std::time::Duration::from_secs(5);
+
+#[cfg(test)]
+mod tests {
+    /// app-core duplicates the minimum for `OXY_AIRDYNAMIC_MODULE_HEAP_MB` (it may not name
+    /// this crate); the two must agree.
+    #[test]
+    fn the_airdynamic_module_minimum_heap_is_the_session_minimum() {
+        assert_eq!(
+            oxy_surface_core::config::airdynamic_module::MIN_HEAP_MB,
+            super::MIN_SESSION_HEAP_MB
+        );
+    }
+}

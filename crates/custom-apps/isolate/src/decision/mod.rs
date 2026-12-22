@@ -17,6 +17,9 @@
 //!   module evaluates.
 //! - `session`: the isolate thread; `glue`: its `deno_core` calls;
 //!   `buffer_budget`: the array-buffer allocator capped at the heap budget.
+//! - World mode (Airdynamic §9.2): `world_transport` checks a call whose
+//!   header carries `world`, and typed columns; `world.js`, spliced into the
+//!   bootstrap, builds its frames and packs the frame it answers.
 //! - [`DecisionHost`]: the app-core seam's host, opening a module from its
 //!   decision build; the host factory (`FunctionHostFactory::decision_loader`)
 //!   builds the host its loaders' read-only `ctx` reads through, as the
@@ -41,7 +44,11 @@ mod span_tests;
 #[cfg(test)]
 mod tests;
 pub mod transport;
+#[cfg(test)]
+mod world_tests;
+pub(crate) mod world_transport;
 
 pub use host::DecisionHost;
+pub(crate) use host::{IsolateSession, read_module, spawn_isolate};
 pub use isolate::{DecisionIsolate, DecisionTerminate, IsolateOpts, LOADER_EXPORTS, ReadCtx};
 pub(crate) use session::LoaderCallOpen;

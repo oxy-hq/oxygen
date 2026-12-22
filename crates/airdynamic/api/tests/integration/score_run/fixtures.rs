@@ -243,7 +243,7 @@ impl Stack {
             store: self.store.clone(),
             semantic: self.reader.clone(),
             clock: self.clock.clone(),
-            ..production_ports(self.db.clone(), Arc::new(NoSemantics))
+            ..production_ports(self.db.clone(), Arc::new(NoSemantics), None)
         }
     }
 

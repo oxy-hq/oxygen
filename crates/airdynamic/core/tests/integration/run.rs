@@ -78,6 +78,7 @@ fn world(schema_hash: [u8; 16]) -> CompiledWorld {
 
 fn build() -> ModuleBuild {
     ModuleBuild {
+        store_key: None,
         id: Arc::from("build-1"),
         schema_hash: [0; 16],
     }

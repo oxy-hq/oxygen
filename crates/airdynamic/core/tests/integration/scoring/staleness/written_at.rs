@@ -78,6 +78,7 @@ async fn commit_run(ledger: &FakeLedger, clock: &FakeClock, store: &FakeStore, o
 async fn retraction_and_restore_win_at_a_frozen_clock() {
     let clock = Arc::new(FakeClock::at(5_000));
     let build = ModuleBuild {
+        store_key: None,
         id: Arc::from("build-1"),
         schema_hash: [0; 16],
     };

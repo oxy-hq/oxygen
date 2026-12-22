@@ -4,6 +4,7 @@
 
 mod control;
 mod duckdb_airhouse;
+mod module;
 mod probed;
 mod record_task;
 mod routes;

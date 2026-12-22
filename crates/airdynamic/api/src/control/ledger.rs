@@ -55,7 +55,7 @@ impl PostgresRunLedger {
     /// The production build of the job's world, or `None` before one is published.
     async fn production_build(&self, job: &ScoreJob) -> Result<Option<ModuleBuild>, PortError> {
         let row = BuildRow::find_by_statement(Self::stmt(
-            "SELECT b.id, b.schema_hash \
+            "SELECT b.id, b.schema_hash, b.store_key \
              FROM airdynamic_environments e \
              JOIN airdynamic_builds b ON b.id = e.build_id \
              WHERE e.workspace_id = $1 AND e.world = $2 AND e.environment = 'production'",
@@ -72,9 +72,16 @@ impl PostgresRunLedger {
             tracing::warn!(build = %row.id, "airdynamic build has a malformed schema_hash; claiming with no build");
             return Ok(None);
         };
+        // A store key that will not parse keeps the build: the module runner refuses it by
+        // name (`build has no store key`), and an `observe: exact` world never reads it.
+        let store_key = Uuid::parse_str(&row.store_key).ok();
+        if store_key.is_none() {
+            tracing::warn!(build = %row.id, "airdynamic build has a malformed store_key; claiming it with no key");
+        }
         Ok(Some(ModuleBuild {
             id: Arc::from(row.id.to_string()),
             schema_hash,
+            store_key,
         }))
     }
 
@@ -139,6 +146,7 @@ fn key(job: &ScoreJob) -> Vec<Value> {
 struct BuildRow {
     id: Uuid,
     schema_hash: String,
+    store_key: String,
 }
 
 #[derive(Debug, FromQueryResult)]
