@@ -11,7 +11,7 @@ mod edges;
 pub(crate) mod fake;
 pub(crate) mod harness;
 mod inputs;
-mod isolation;
+pub(crate) mod isolation;
 mod lost_claim;
 mod prepare_stop;
 mod resume;

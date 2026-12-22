@@ -12,6 +12,7 @@ use oxy_api_decision::decision::{
     DECISION_RUN_KIND, DecisionRunExecutor, DecisionRunPayload, Mode, RequestBudgets,
     RunEnvironment, store,
 };
+use oxy_decision::entities::qualify;
 use oxy_decision::spec::EntitiesSpec;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait, QueryFilter};
 use serde_json::Value;
@@ -25,7 +26,7 @@ use crate::common::{Schema, test_db_with};
 /// exports = 8 module calls per batch.
 pub(super) const CALLS_PER_BATCH: usize = 8;
 
-pub(super) struct Lister;
+pub(crate) struct Lister;
 
 /// A topic whose filter matches nothing.
 pub(super) struct NoEntities;
@@ -35,6 +36,10 @@ impl EntityLister for NoEntities {
     async fn list(&self, _: Uuid, _: Uuid, _: &EntitiesSpec) -> Result<Vec<String>, String> {
         Ok(vec![])
     }
+
+    async fn key_member(&self, _: Uuid, _: Uuid, _: &EntitiesSpec) -> Result<String, String> {
+        Err("a run with no entities records nothing".into())
+    }
 }
 
 #[async_trait::async_trait]
@@ -43,7 +48,16 @@ impl EntityLister for Lister {
         assert_eq!((e.topic.as_str(), e.key.as_str()), ("skus", "sku"));
         Ok(vec!["A".into(), "B".into()])
     }
+
+    /// The bare `sku` qualified against the topic's view, as the production lister does.
+    async fn key_member(&self, _: Uuid, _: Uuid, e: &EntitiesSpec) -> Result<String, String> {
+        assert_eq!((e.topic.as_str(), e.key.as_str()), ("skus", "sku"));
+        Ok(qualify(SKU_VIEW, &e.key))
+    }
 }
+
+/// The view that owns the `skus` topic's key in [`Lister`]'s semantic model.
+pub(crate) const SKU_VIEW: &str = "sku_days";
 
 pub(super) async fn setup() -> (DatabaseConnection, World) {
     let db = test_db_with(Schema::Central).await;
@@ -70,6 +84,7 @@ pub(crate) fn executor_listing(
         lister,
         crate::no_runtime::ports(),
     )
+    .with_run_queue(crate::durable_run_queue::run_queue_arc())
 }
 
 pub(crate) fn payload(w: &World, run_id: Uuid, mode: Mode) -> DecisionRunPayload {
@@ -123,7 +138,7 @@ pub(crate) async fn run(x: &DecisionRunExecutor, p: &DecisionRunPayload) -> Task
     task.outcomes.recv().await.expect("an outcome")
 }
 
-pub(super) async fn row(db: &DatabaseConnection, run_id: Uuid) -> decision_runs::Model {
+pub(crate) async fn row(db: &DatabaseConnection, run_id: Uuid) -> decision_runs::Model {
     store::get_run(db, run_id)
         .await
         .unwrap()

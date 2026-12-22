@@ -57,6 +57,13 @@ oxy-authz = { workspace = true }
 entity = { workspace = true }
 tower = { workspace = true, features = ["util"] }
 sea-orm-migration = { workspace = true }
+# The end-to-end record test builds its commands with the two producers' own `commands`
+# (plan 4, Task 8): a monitor scan's (monitoring core) and a decision run's (the decision
+# core, with the spec, detail rows and `qualify` that run's take). Cores only, never a
+# producer's surface: no surface names another (S3). Dev-dependencies only: this crate never
+# names a producer.
+oxy-metric-monitoring = { workspace = true }
+oxy-decision = { path = "../../decision/core" }
 
 # One integration target, modules inside.
 [[test]]

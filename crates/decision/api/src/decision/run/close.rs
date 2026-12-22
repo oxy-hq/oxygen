@@ -6,6 +6,7 @@ use std::time::Instant;
 use oxy_decision::DetailRow;
 use uuid::Uuid;
 
+use super::super::airdynamic_record;
 use super::super::backtest::{self, Plan};
 use super::super::detail::{DETAIL_WRITE_TIMEOUT, write_detail};
 use super::super::engine::{self, Circumstances, EngineEnd, EngineError};
@@ -75,6 +76,11 @@ async fn outcome(
         (EngineEnd::Evaluated(r), Some(plan)) => backtest::compare::report(plan, spec, r),
         _ => None,
     };
+    let recording = match airdynamic_record::records(spec, p.mode, p.environment) {
+        true => (entity_member(deps, p, spec).await)
+            .and_then(|m| airdynamic_record::recording(spec, p, detail, m)),
+        false => None,
+    };
     let detail_status = match p.keep_detail {
         true => Some(detail_status(deps, p.workspace_id, p.run_id, detail).await),
         false => None,
@@ -86,7 +92,37 @@ async fn outcome(
         detail_status,
         input_notes: None,
         backtest,
+        recording,
     })
+}
+
+/// How long a recording run waits on the semantic model for its entities' member before its
+/// `done` write goes ahead without the record.
+const KEY_MEMBER_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The member a recording run's entities are (`EntityLister::key_member`), or `None`, logged,
+/// when it cannot be told within [`KEY_MEMBER_TIMEOUT`]: the run records nothing then, and
+/// stands.
+async fn entity_member(
+    deps: &Deps,
+    p: &DecisionRunPayload,
+    spec: &oxy_decision::DecisionSpec,
+) -> Option<String> {
+    let lookup = (deps.entities).key_member(p.workspace_id, p.revision_id, &spec.entities);
+    let found = tokio::time::timeout(KEY_MEMBER_TIMEOUT, lookup)
+        .await
+        .unwrap_or_else(|_| Err(format!("timed out after {KEY_MEMBER_TIMEOUT:?}")));
+    found
+        .inspect_err(|e| {
+            tracing::warn!(
+                workspace_id = %p.workspace_id,
+                run_id = %p.run_id,
+                error = %e,
+                "airdynamic record: the entity key's semantic member could not be told; \
+                 nothing recorded"
+            )
+        })
+        .ok()
 }
 
 /// A `multiply` causal edge floored an input at 0 (ruling R28): the model likely

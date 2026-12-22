@@ -97,6 +97,7 @@ pub async fn seed_preview_automation_run<Tx: Sync>(
 mod tests {
     use super::*;
     use agentic_core::run_queue::{RequeuedRoot, RunQueueError};
+    use agentic_core::task_queue::{DedupeKey, Enqueued};
     use std::sync::Mutex;
 
     /// A queue that records what it was asked to write, on a unit transaction.
@@ -108,6 +109,15 @@ mod tests {
         async fn submit_root(&self, _: &(), run: NewRootRun) -> Result<(), RunQueueError> {
             self.0.lock().unwrap().push(run.run_id);
             Ok(())
+        }
+        async fn submit_root_once(
+            &self,
+            tx: &(),
+            run: NewRootRun,
+            _: &DedupeKey,
+        ) -> Result<Enqueued, RunQueueError> {
+            self.submit_root(tx, run).await?;
+            Ok(Enqueued::Queued)
         }
         async fn resubmit_root(&self, _: &(), root: RequeuedRoot) -> Result<(), RunQueueError> {
             self.0.lock().unwrap().push(root.run_id);

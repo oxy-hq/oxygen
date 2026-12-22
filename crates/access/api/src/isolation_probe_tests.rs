@@ -3,6 +3,7 @@
 //! are in `tests/integration/admin_staff_scope/isolation_probe.rs`.
 
 use agentic_core::run_queue::{NewRootRun, RequeuedRoot, RunQueue, RunQueueError};
+use agentic_core::task_queue::{DedupeKey, Enqueued};
 use axum::body::{Body, to_bytes};
 use axum::http::{Method, Request, StatusCode};
 use oxy_access::staff::admin_scope::AdminScope;
@@ -25,6 +26,14 @@ impl RunQueue<DatabaseTransaction> for UnusedQueue {
         run: NewRootRun,
     ) -> Result<(), RunQueueError> {
         panic!("unexpected submit_root({})", run.run_id)
+    }
+    async fn submit_root_once(
+        &self,
+        _: &DatabaseTransaction,
+        run: NewRootRun,
+        _: &DedupeKey,
+    ) -> Result<Enqueued, RunQueueError> {
+        panic!("unexpected submit_root_once({})", run.run_id)
     }
     async fn resubmit_root(
         &self,

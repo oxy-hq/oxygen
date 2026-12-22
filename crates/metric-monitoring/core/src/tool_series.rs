@@ -26,7 +26,7 @@
 use chrono::{Duration, Months, NaiveDate};
 
 use crate::config::{Granularity, Sensitivity};
-use crate::detect::{DetectError, DetectInputs, DetectedAnomaly, Observation, detect};
+use crate::detect::{DetectError, DetectInputs, DetectedAnomaly, Observation, detect_anomalies};
 use crate::metric_tree_series::parse_flexible_date;
 use crate::service::{advance_period, default_test_window, resolve_local_midnight};
 
@@ -110,12 +110,12 @@ pub(crate) fn score(
     // its interval until nothing flags.
     let mut flagged = Vec::new();
     for (end, window) in test_chunks(s.series.len(), s.test_window, granularity) {
-        flagged.extend(detect(DetectInputs {
+        flagged.extend(detect_anomalies(DetectInputs {
             series: &s.series[..end],
             seasonal_periods: seasonal.to_vec(),
             test_window: window,
             sensitivity: Sensitivity::Medium,
-            interval_level: 0.95,
+            interval_level: crate::detect::INTERVAL_LEVEL,
             // A caller-supplied series has no segment to look events up by.
             continuation: None,
         })?);

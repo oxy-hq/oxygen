@@ -78,6 +78,9 @@ pub struct Outcome {
     pub input_notes: Option<Value>,
     /// `decision_runs.backtest`: a backtest's simulated outputs against the actuals.
     pub backtest: Option<Value>,
+    /// What the run records into Airdynamic once it is closed `done`: never stored, and
+    /// `None` unless its spec has `record_forecasts` (`airdynamic_record`).
+    pub recording: Option<super::airdynamic_record::Recording>,
 }
 
 /// What a claim write found.

@@ -39,7 +39,9 @@ pub async fn run_decision_run(_args: DecisionRunArgs, seams: SurfaceSeams) -> Re
         },
     );
     let host = crate::custom_apps_seams::decision_host(&drivers);
-    oxy_api_decision::run_isolated_child(db, host, crate::runtime_host::decision_ports())
+    // The child writes the run's `done` row, so it queues the run's Airdynamic records.
+    let run_queue = crate::runtime_host::run_queue();
+    oxy_api_decision::run_isolated_child(db, host, crate::runtime_host::decision_ports(), run_queue)
         .await
         .map_err(|e| fail("run", e))
 }

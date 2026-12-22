@@ -13,9 +13,36 @@ behind them. Only `oxy-server` wires it.
 | `src/semantic.rs` | `SemanticStageReader`: `WorkspaceSemantics` + `MetricTreeRunner::run_query_grouped_checked`, system-mode, promoted revision. Refuses, never drops, a truncated read or ambiguous key |
 | `src/module.rs` | `HostModuleRunner`: a stub that refuses every export until module worlds run (plan 5) |
 | `src/score_task.rs` | `ScoreExecutor` (the `TaskSpec::Custom` executor), `enqueue_score`, and the retry policy. A retryable failure's text starts `airdynamic:retryable`; the pipeline's `retries_failed_root` opts this kind in, or the queue ignores a root task's policy |
+| `src/record_task.rs` | `RecordExecutor`, the `airdynamic_record` executor, and `record_command`: one queued `RecordCommand` from Oxygen's own producers, recorded into every world at the promoted revision. See "Oxygen's producers" below |
 | `src/schedule.rs` | The global tick: reconcile `airdynamic_schedules` with the promoted revision's worlds, fire due rows by compare-and-set so one replica enqueues |
 | `src/api/` | Thin routes: worlds, predictions and decisions (record), rescore, scores, coverage, checks. Authz through `role_guards`, never by hand |
 | `src/read/` | Read models: SQL text and row mapping for worlds, scores, coverage, checks |
+
+## Oxygen's producers (design Calls 61–64)
+
+Two of Oxygen's own features record forecasts into worlds, when their file sets
+`record_forecasts: true`:
+
+| Producer | Built in | Rows |
+| --- | --- | --- |
+| `anomaly_monitor` | `oxy-metric-monitoring` (`airdynamic_record.rs`), after each scan | Hold-out rows (backfill at once) and forward rows, live past the freshness horizon: the first `ceil(freshness/grain)` start before recording and are backfill. `At::PeriodStart`, `Dist::NormalBand` at 0.95, `timezone: Some(<monitor zone>)`. One command per monitor (split past 1,000 rows): `config_hash` names the monitor, not a segment |
+| `decision_<name>` | `oxy-api-decision` (`decision/airdynamic_record.rs`), when an `evaluate` or `optimize` run ends `done` in production | The baseline's `outputs.*`. `At::Offset { k }`, `Dist::Quantiles`, `timezone: None` |
+
+How a command gets here:
+
+1. **The producer never calls this crate.** It queues a `TaskSpec::Custom` of kind
+   `airdynamic_record` whose payload is `oxy_airdynamic_wire::command::RecordCommand` (T0). Each
+   command goes in its own transaction, through `RunQueue::submit_root_once`, keyed on
+   `record_digest`. A failed submit is logged; it never fails the scan or the run.
+2. **`RecordExecutor` runs it.** For each world at the promoted revision, the engine's pure router,
+   `oxy_airdynamic::prediction::route::route_command`, maps rows to targets (`ProducerDef.from`,
+   else the same name), entities (`dims` must be exactly `{grain.entity: v}`) and steps.
+3. **The one writer records them**, `record_predictions`, as `PredictionSource::Oxygen` (stored
+   `"oxygen"`) under `{ app_id: nil, environment: "oxygen" }`.
+
+A skip (no declaring world, a grain mismatch, a filtered series) is an outcome, never a failure.
+Only a `RunError` fails the task, and the queue retries it on `airdynamic:retryable` with
+`record_policy()`. The end-to-end test is `record_task::monitor_and_decision_commands_score_in_one_world`.
 
 ## The dedupe rule (design §10.2)
 

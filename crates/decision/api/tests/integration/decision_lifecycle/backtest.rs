@@ -78,13 +78,19 @@ impl SeriesReader for Sales {
     }
 }
 
-fn readers() -> SeriesReaders {
+pub(crate) fn readers() -> SeriesReaders {
     Arc::new(|_| Box::new(Sales))
 }
 
 /// The seeded decision with `demand` read from `sales.units` and `sold` compared with
 /// `sales.sold`.
 pub(crate) async fn with_backtest(db: &DatabaseConnection, w: &World) {
+    with_definition(db, w, backtest_definition()).await;
+}
+
+/// The seeded decision file with its backtest: `demand` from `sales.units`, `sold` compared
+/// with `sales.sold`.
+pub(crate) fn backtest_definition() -> Value {
     let mut def = seed::definition();
     def["inputs"]["demand"] = json!({
         "source": "empirical",
@@ -92,6 +98,11 @@ pub(crate) async fn with_backtest(db: &DatabaseConnection, w: &World) {
         "time_dimension": "day",
     });
     def["backtest"] = json!({ "time_dimension": "day", "compare": { "sold": "sales.sold" } });
+    def
+}
+
+/// The seeded decision, compiled as `def`.
+pub(crate) async fn with_definition(db: &DatabaseConnection, w: &World, def: Value) {
     db.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         "UPDATE decision_definitions SET definition = $1 WHERE revision_id = $2 AND name = $3",
@@ -110,7 +121,7 @@ pub(crate) fn window() -> DecisionWindow {
     }
 }
 
-fn backtest_payload(w: &World, run_id: uuid::Uuid) -> DecisionRunPayload {
+pub(crate) fn backtest_payload(w: &World, run_id: uuid::Uuid) -> DecisionRunPayload {
     let mut p = payload(w, run_id, Mode::Backtest);
     p.window = Some(window());
     p
@@ -248,6 +259,10 @@ async fn backtest_run_skips_an_entity_with_no_history_and_replays_the_rest() {
         async fn list(&self, _: Uuid, _: Uuid, _: &EntitiesSpec) -> Result<Vec<String>, String> {
             Ok(vec!["A".into(), "B".into(), "C".into()])
         }
+
+        async fn key_member(&self, _: Uuid, _: Uuid, _: &EntitiesSpec) -> Result<String, String> {
+            Err("a backtest records nothing".into())
+        }
     }
 
     let (db, w) = setup().await;
@@ -263,6 +278,7 @@ async fn backtest_run_skips_an_entity_with_no_history_and_replays_the_rest() {
         Arc::new(WithC),
         crate::no_runtime::ports(),
     )
+    .with_run_queue(crate::durable_run_queue::run_queue_arc())
     .with_series_readers(readers());
     let outcome = run(&x, &backtest_payload(&w, run_id)).await;
     assert!(matches!(outcome, TaskOutcome::Done { .. }), "{outcome:?}");

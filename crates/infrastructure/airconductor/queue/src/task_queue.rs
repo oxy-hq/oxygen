@@ -47,19 +47,10 @@ fn scope_of(scope_owned: bool) -> TaskScope {
 /// A key the queue refuses before writing: one built for another kind (it
 /// would share that kind's namespace), or one past the length cap.
 fn check_key(task: &NewTask<'_>, key: &DedupeKey) -> Result<(), QueueError> {
-    if !key.belongs_to(task.spec) {
-        return Err(QueueError::new(
-            task.task_id,
-            format!("dedupe key {:?} was built for another kind", key.as_str()),
-        ));
+    match key.refusal(task.spec) {
+        Some(reason) => Err(QueueError::new(task.task_id, reason)),
+        None => Ok(()),
     }
-    if key.as_str().len() > MAX_DEDUPE_KEY_LEN {
-        return Err(QueueError::new(
-            task.task_id,
-            format!("dedupe key longer than {MAX_DEDUPE_KEY_LEN} bytes"),
-        ));
-    }
-    Ok(())
 }
 
 fn queue_entry(row: task_queue::Model) -> Result<QueueEntry, QueueError> {

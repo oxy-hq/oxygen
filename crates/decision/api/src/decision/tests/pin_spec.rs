@@ -54,6 +54,7 @@ fn read_now(spec_hash: &str, initial_state_hash: &str) -> PinnedInputs {
         current_parameters_hash: "current".into(),
         inputs_as_of: Value::Null,
         parameter_space: Value::Null,
+        issued_at: chrono::DateTime::UNIX_EPOCH,
     }
 }
 

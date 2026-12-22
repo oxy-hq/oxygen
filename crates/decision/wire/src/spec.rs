@@ -63,6 +63,11 @@ pub struct DecisionSpec {
     /// What a `backtest` run compares its outputs with **[format]**.
     #[serde(default)]
     pub backtest: Option<BacktestSpec>,
+    /// `record_forecasts: true`: an `evaluate` or `optimize` run records its baseline's
+    /// `outputs.*` into Airdynamic, as the producer `decision_<name>` (plan 4, Call 64). A
+    /// file without the key hashes as before (`spec_hash` hashes the file as authored).
+    #[serde(default)]
+    pub record_forecasts: bool,
 }
 
 /// `backtest:` **[format]**: per output, the measure that holds its actual values, read per

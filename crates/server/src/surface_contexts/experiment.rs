@@ -177,7 +177,7 @@ impl AnomalyScan for MonitorAnomalyScan {
     async fn flagged(&self, q: &AnomalyQuery<'_>) -> Result<Vec<(NaiveDate, String)>, String> {
         let axis = unit_axis(&self.layer, &self.axis, q.measure)?;
         let entry = monitor_entry(&axis, q, self.tz)?;
-        let scan = scan_one(self.runner.clone(), &entry, q.now, None)
+        let scan = scan_one(self.runner.clone(), &entry, q.now, None, 0)
             .await
             .map_err(|e| e.to_string())?;
         if scan.coverage.is_warming_up() {

@@ -228,6 +228,7 @@ async fn decision_routes_poll_shows_progress_and_candidates() {
         detail_status: None,
         input_notes: Some(json!({ "demand": { "source": "projection", "negative_draws": 3 } })),
         backtest: None,
+        recording: None,
     };
     assert!(
         store::finish_run(&db, store::Claimant::no_claim(run_id), outcome)

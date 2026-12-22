@@ -20,6 +20,9 @@ pub struct PinnedInputs {
     pub current_parameters_hash: String,
     pub inputs_as_of: Value,
     pub parameter_space: Value,
+    /// When the inputs were read (`decision_runs.issued_at`): what a recorded forecast's
+    /// steps count from (`airdynamic_record::issued_at`).
+    pub issued_at: chrono::DateTime<chrono::Utc>,
 }
 
 /// Write the pinned inputs on a run's first start. Fenced like progress: a closed run's
@@ -46,6 +49,7 @@ pub async fn pin_inputs(
         )
         .col_expr(C::InputsAsOf, Expr::value(pinned.inputs_as_of))
         .col_expr(C::ParameterSpace, Expr::value(pinned.parameter_space))
+        .col_expr(C::IssuedAt, Expr::value(pinned.issued_at.fixed_offset()))
         .exec(db)
         .await?;
     Ok(moved.rows_affected > 0)

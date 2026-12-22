@@ -8,11 +8,15 @@ edition.workspace = true
 authors.workspace = true
 
 [dependencies]
+# The record command a recording run queues (plan 4): `airdynamic_record::commands`.
+oxy-airdynamic-wire = { workspace = true }
 oxy-decision-wire = { path = "../wire" }
 oxy-simulation = { path = "../../kernel/simulation" }
 serde = { workspace = true, features = ["derive"] }
 serde_yaml = { workspace = true }
 thiserror = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 # One integration target, modules inside — a new top-level `tests/*.rs`

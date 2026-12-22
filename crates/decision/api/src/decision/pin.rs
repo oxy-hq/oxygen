@@ -59,6 +59,7 @@ pub fn read_loaders(
 /// What this attempt read, as the run row stores it.
 pub fn pinned(def: &Definition, module_hash: &str, loaded: &Loaded) -> PinnedInputs {
     let at = loaded.read_at.to_rfc3339();
+    let inputs_as_of = json!({ INITIAL_STATE: at, CURRENT_PARAMETERS: at });
     PinnedInputs {
         seed: def.spec.seed as i64,
         spec_hash: def.spec_hash.clone(),
@@ -66,7 +67,8 @@ pub fn pinned(def: &Definition, module_hash: &str, loaded: &Loaded) -> PinnedInp
         module_hash: module_hash.to_string(),
         initial_state_hash: hash_json(&loaded.initial),
         current_parameters_hash: hash_json(&loaded.current),
-        inputs_as_of: json!({ INITIAL_STATE: at, CURRENT_PARAMETERS: at }),
+        issued_at: super::airdynamic_record::issued_at(&inputs_as_of, loaded.read_at),
+        inputs_as_of,
         parameter_space: parameter_space(&def.spec),
     }
 }

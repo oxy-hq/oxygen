@@ -1,6 +1,6 @@
 use oxy_airdynamic_wire::command::{
-    At, CommandGrain, CommandRow, Dist, MAX_COMMAND_ROWS, RecordCommand, chunk, decision_producer,
-    record_digest,
+    At, CommandGrain, CommandRow, Dist, MAX_COMMAND_ROWS, PERIOD_FORMAT, RecordCommand, chunk,
+    decision_producer, hex, record_digest,
 };
 use oxy_airdynamic_wire::world::Step;
 use std::collections::BTreeMap;
@@ -116,4 +116,37 @@ fn digest_is_stable_and_content_addressed() {
     assert!(digest.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')));
     let b = cmd(vec![row(1, At::Offset { k: 1 }, band(11.0))]);
     assert_ne!(digest, record_digest(&b));
+}
+
+#[test]
+fn quantile_rules() {
+    assert!(Dist::levels_ok(&[0.05, 0.5, 0.95]));
+    assert!(!Dist::levels_ok(&[]), "at least one level");
+    assert!(!Dist::levels_ok(&[0.5, 0.05]), "strictly ascending");
+    assert!(!Dist::levels_ok(&[0.5, 0.5]), "strictly ascending");
+    assert!(!Dist::levels_ok(&[0.0, 0.5]), "inside (0, 1)");
+    assert!(!Dist::levels_ok(&[0.5, 1.0]), "inside (0, 1)");
+
+    let levels = [0.05, 0.5, 0.95];
+    assert!(Dist::quantiles_ok(&levels, &[1.0, 2.0, 3.0]));
+    assert!(!Dist::quantiles_ok(&levels, &[1.0, 2.0]), "one q per level");
+    assert!(
+        !Dist::quantiles_ok(&levels, &[1.0, f64::NAN, 3.0]),
+        "finite"
+    );
+    assert!(
+        Dist::quantiles_ok(&levels, &[3.0, 2.0, 1.0]),
+        "the router does not ask q to be ordered"
+    );
+
+    assert!(Dist::q_ordered(&[1.0, 1.0, 2.0]), "non-decreasing");
+    assert!(!Dist::q_ordered(&[2.0, 1.0]));
+}
+
+#[test]
+fn hex_and_period_format() {
+    assert_eq!(hex(&[0x00, 0x0f, 0xab, 0xff]), "000fabff");
+    assert_eq!(hex(&[]), "");
+    // Persisted in queued payloads: a change is a wire change, so it is spelled out here.
+    assert_eq!(PERIOD_FORMAT, "%Y-%m-%dT%H:%M:%S");
 }

@@ -756,6 +756,8 @@ mod tests {
             timezone: Some(tz.into()),
             freshness: None,
             week_start: None,
+            record_forecasts: None,
+            grouped_by: None,
         }
     }
 
@@ -812,14 +814,11 @@ mod tests {
     }
 
     fn outcome(entry: MonitorEntry) -> crate::service::MonitorOutcome {
-        crate::service::MonitorOutcome {
-            entry,
-            anomalies: vec![],
-            coverage: crate::service::Coverage {
-                measured: 60,
-                required: 56,
-            },
-        }
+        let coverage = crate::service::Coverage {
+            measured: 60,
+            required: 56,
+        };
+        crate::service::MonitorOutcome::bare(entry, vec![], coverage)
     }
 
     fn failure(entry: MonitorEntry) -> crate::service::MonitorFailure {
@@ -880,14 +879,12 @@ mod tests {
         anomalies: Vec<DetectedAnomaly>,
         measured: usize,
     ) -> crate::service::MonitorOutcome {
-        crate::service::MonitorOutcome {
-            entry: segment(Granularity::Day, "x.store", &i.to_string()),
-            anomalies,
-            coverage: crate::service::Coverage {
-                measured,
-                required: 56,
-            },
-        }
+        let entry = segment(Granularity::Day, "x.store", &i.to_string());
+        let coverage = crate::service::Coverage {
+            measured,
+            required: 56,
+        };
+        crate::service::MonitorOutcome::bare(entry, anomalies, coverage)
     }
 
     /// `scanned` scored segments of one measure; the first `fired` of them carry
@@ -911,6 +908,7 @@ mod tests {
             failures: vec![],
             calendar: None,
             notify: None,
+            forward_fit_failures: 0,
         }
     }
 
@@ -1005,14 +1003,11 @@ mod tests {
                 entry.timezone = Some(tz.into());
                 let mut anomaly = anomaly_at(0.60);
                 anomaly.timestamp = bucket;
-                crate::service::MonitorOutcome {
-                    entry,
-                    anomalies: vec![anomaly],
-                    coverage: crate::service::Coverage {
-                        measured: 100,
-                        required: 56,
-                    },
-                }
+                let coverage = crate::service::Coverage {
+                    measured: 100,
+                    required: 56,
+                };
+                crate::service::MonitorOutcome::bare(entry, vec![anomaly], coverage)
             })
             .collect();
         ScanResult {
@@ -1025,6 +1020,7 @@ mod tests {
                     .collect(),
             ),
             notify: None,
+            forward_fit_failures: 0,
         }
     }
 
@@ -1079,6 +1075,7 @@ mod tests {
             failures: vec![failure(segment(Granularity::Day, "x.store", "2"))],
             calendar: None,
             notify: None,
+            forward_fit_failures: 0,
         };
 
         let keep = prune_keep_lists(&scan);
@@ -1102,6 +1099,7 @@ mod tests {
             failures: vec![failure(entry_at(Granularity::Day, "UTC"))],
             calendar: None,
             notify: None,
+            forward_fit_failures: 0,
         };
 
         assert!(

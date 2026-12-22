@@ -9,6 +9,7 @@ use oxy_surface_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
 
+use super::airdynamic_record;
 use super::backtest::{self, Plan};
 use super::caps::{self, Caps, ServerCaps, Work};
 use super::codec::{CurrentParameters, current_parameters_from_json, encode_candidates};
@@ -310,7 +311,7 @@ fn refuse_early(
         entities,
         mode: p.mode,
         candidates,
-        keep_detail: p.keep_detail || window.is_some(),
+        keep_detail: airdynamic_record::keep_detail(p, spec, window.is_some()),
         current: None,
     };
     caps::check(replay.as_ref().unwrap_or(spec), &work, caps).map_err(|r| r.0)?;
@@ -541,8 +542,8 @@ async fn run_engine_phase(
     current: CurrentParameters,
 ) -> Result<Closing, Closing> {
     let (deps, p) = (a.deps, a.p);
-    // A backtest holds its detail for the report, asked for or not.
-    let keep_detail = p.keep_detail || prep.backtest.is_some();
+    // A backtest holds its detail for the report, and a recording run for Airdynamic.
+    let keep_detail = airdynamic_record::keep_detail(p, &prep.def.spec, prep.backtest.is_some());
     let work = Work {
         entities: prep.entities.len(),
         mode: p.mode,

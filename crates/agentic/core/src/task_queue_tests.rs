@@ -319,6 +319,23 @@ fn a_dedupe_key_belongs_to_its_own_kind_only() {
     assert!(!a.belongs_to(&spec()));
 }
 
+/// The refusal names why, for another kind and for a key past the cap, and is
+/// `None` for a key at the cap.
+#[test]
+fn a_dedupe_key_refusal_names_its_reason() {
+    let spec = custom("k");
+    let own = DedupeKey::for_spec(&spec, &["ws"]);
+    assert_eq!(own.refusal(&spec), None);
+    let other = DedupeKey::for_spec(&custom("quiet_summary"), &["ws"]);
+    assert!(other.refusal(&spec).unwrap().contains("another kind"));
+    let prefix = "custom/k:".len();
+    let at_cap = "x".repeat(MAX_DEDUPE_KEY_LEN - prefix);
+    assert_eq!(DedupeKey::for_spec(&spec, &[&at_cap]).refusal(&spec), None);
+    let over = format!("{at_cap}x");
+    let reason = DedupeKey::for_spec(&spec, &[&over]).refusal(&spec).unwrap();
+    assert!(reason.contains("longer than"), "{reason}");
+}
+
 /// Through the trait object: a second enqueue with a live key joins the
 /// first, and a finished task frees the key.
 #[tokio::test]

@@ -80,7 +80,7 @@ async fn child_entry() {
     std::process::exit(0);
 }
 
-pub(super) fn isolated(
+pub(crate) fn isolated(
     db: &sea_orm::DatabaseConnection,
     mode: &str,
     limit_mb: u64,

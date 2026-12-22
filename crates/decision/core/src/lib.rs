@@ -4,11 +4,13 @@
 
 pub use oxy_decision_wire::{expr, file, spec};
 
+pub mod airdynamic_record;
 pub mod business_logic;
 pub mod causal;
 pub mod compare;
 pub mod delay;
 pub mod detail;
+pub mod entities;
 pub mod frame;
 pub mod goal;
 pub mod hooks;

@@ -21,6 +21,25 @@ use oxy_workspace_request::{MetricRunnerOptions, WithState};
 
 use crate::metric_exec::{WithExecutors, require_fresh, runner};
 
+/// What a persisted, current-day scan queues: its Insights delivery, when the
+/// file asks and something is due, and its Airdynamic records, for monitors
+/// with `record_forecasts`. Neither can fail the scan.
+async fn announce_and_record(
+    db: &sea_orm::DatabaseConnection,
+    queue: &monitoring::notify::DeliveryQueue,
+    workspace_id: Uuid,
+    result: &monitoring::ScanResult,
+    now: chrono::DateTime<Utc>,
+) {
+    monitoring::notify::enqueue_if_due(db, queue, workspace_id, result.notify.as_ref()).await;
+    let records = monitoring::airdynamic_record::commands(workspace_id, &result.outcomes, now);
+    monitoring::airdynamic_record::log_forward_fit_failures(
+        workspace_id,
+        result.forward_fit_failures,
+    );
+    monitoring::airdynamic_record::enqueue_records(db, queue, records).await;
+}
+
 #[derive(Debug, Serialize)]
 pub struct ScanResponse {
     pub monitors_scanned: usize,
@@ -214,22 +233,26 @@ pub async fn run_scan(
             let open_events = monitoring::load_open_events(&db_bg, workspace_id)
                 .await
                 .map_err(AnomalyError::Db)?;
-            let result = monitoring::scan_workspace(runner, &config_path, now, None, &open_events)
-                .await
-                .map_err(AnomalyError::Scan)?;
+            let result = monitoring::scan_workspace(
+                runner,
+                &config_path,
+                now,
+                // A backdated scan records nothing, so it skips the forward fits.
+                monitoring::ScanScope {
+                    granularity: None,
+                    forecast_ahead: !backdated,
+                },
+                &open_events,
+            )
+            .await
+            .map_err(AnomalyError::Scan)?;
             let persisted = monitoring::persist_scan(&db_bg, workspace_id, &result)
                 .await
                 .map_err(AnomalyError::Db)?;
             // A scan pinned to a past date is a demo or a backfill; it says
-            // nothing new about today, so it announces nothing.
+            // nothing new about today, so it announces and records nothing.
             if !backdated {
-                oxy_metric_monitoring::notify::enqueue_if_due(
-                    &db_bg,
-                    &*run_queue,
-                    workspace_id,
-                    result.notify.as_ref(),
-                )
-                .await;
+                announce_and_record(&db_bg, &*run_queue, workspace_id, &result, now).await;
             }
             Ok::<(monitoring::ScanResult, usize), AnomalyError>((result, persisted))
         }

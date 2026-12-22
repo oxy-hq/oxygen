@@ -3,6 +3,7 @@
 
 use async_trait::async_trait;
 use oxy_airlayer_compat::engine::query::QueryRequest;
+use oxy_decision::entities::qualify;
 use oxy_decision::spec::EntitiesSpec;
 use sea_orm::DatabaseConnection;
 use serde_json::json;
@@ -18,6 +19,17 @@ pub trait EntityLister: Send + Sync {
         revision_id: Uuid,
         entities: &EntitiesSpec,
     ) -> Result<Vec<String>, String>;
+
+    /// The semantic member `entities.key` names: `key` [`qualify`]d against the topic's
+    /// view (`view.dim`), the name a world's `grain.entity` gives the same dimension. A run
+    /// that records its forecasts names its entities by it. No default: a bare key would
+    /// route nowhere.
+    async fn key_member(
+        &self,
+        workspace_id: Uuid,
+        revision_id: Uuid,
+        entities: &EntitiesSpec,
+    ) -> Result<String, String>;
 }
 
 /// The production lister: the workspace's system-mode metric-tree runner (the query path
@@ -34,13 +46,6 @@ pub struct SemanticEntityLister {
 
 /// The row-count measure `oxy-airlayer-compat` injects into every view.
 pub(crate) const ROW_COUNT: &str = "__oxy_row_count";
-
-pub fn qualify(view: &str, member: &str) -> String {
-    match member.contains('.') {
-        true => member.to_string(),
-        false => format!("{view}.{member}"),
-    }
-}
 
 /// The grouped query and its key member for `entities` over `view`.
 pub fn entity_query(view: &str, entities: &EntitiesSpec) -> Result<(QueryRequest, String), String> {
@@ -123,5 +128,20 @@ impl EntityLister for SemanticEntityLister {
             .await
             .map_err(|e| format!("listing entities: {e}"))?;
         Ok(distinct_sorted(rows))
+    }
+
+    /// A key already `view.dim` is its own member, with no model read.
+    async fn key_member(
+        &self,
+        workspace_id: Uuid,
+        _revision_id: Uuid,
+        entities: &EntitiesSpec,
+    ) -> Result<String, String> {
+        if entities.key.contains('.') {
+            return Ok(entities.key.clone());
+        }
+        let layer = load_layer(&self.db, workspace_id, &self.ports).await?;
+        let view = topic_view(&layer, entities)?;
+        Ok(qualify(&view, &entities.key))
     }
 }

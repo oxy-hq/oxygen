@@ -34,6 +34,7 @@ use async_trait::async_trait;
 use entity::{apps, decision_runs};
 use oxy_airlayer_compat::BoundView;
 use oxy_authz::Principal;
+use oxy_decision::entities::qualify;
 use oxy_decision::spec::EntitiesSpec;
 use oxy_surface_core::operating_graph::reach::Reach;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
@@ -41,7 +42,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use super::detail::DetailStatus;
-use super::entities::{load_layer, qualify, topic_view};
+use super::entities::{load_layer, topic_view};
 use super::read::{CandidateView, RunView};
 
 mod coverage;

@@ -14,14 +14,16 @@ use std::time::Instant;
 
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{ClaimEpoch, TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::run_queue::RunQueue;
 use agentic_core::task_executor::TaskExecutor;
 use async_trait::async_trait;
 use oxy_surface_core::decision_seam::DecisionModuleHost;
-use sea_orm::DatabaseConnection;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
+use super::airdynamic_record;
 use super::detail::DetailSink;
 use super::engine::{Ending, WALL_TIME_NOTHING};
 use super::entities::EntityLister;
@@ -42,28 +44,65 @@ pub struct DecisionRunExecutor {
     pub series: SeriesReaders,
     /// The semantic-model and custom-app ports the run reads through.
     pub ports: oxy_surface_core::decision_ports::DecisionPorts,
+    /// Where a run with `record_forecasts` queues its Airdynamic records (A8).
+    pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
     /// `Some`: each run in a child process of its own (`isolation`); `None`: in this one.
     isolation: Option<Isolation>,
     fault: Fault,
 }
 
-impl DecisionRunExecutor {
-    pub fn new(
-        db: DatabaseConnection,
-        host: Arc<dyn DecisionModuleHost>,
-        airhouse: Arc<dyn DetailSink>,
-        entities: Arc<dyn EntityLister>,
-        ports: oxy_surface_core::decision_ports::DecisionPorts,
-    ) -> Self {
-        Self {
+/// An executor still missing its run queue: [`NeedsRunQueue::with_run_queue`] finishes it,
+/// so no executor is built without one (A8).
+pub struct NeedsRunQueue {
+    db: DatabaseConnection,
+    host: Arc<dyn DecisionModuleHost>,
+    airhouse: Arc<dyn DetailSink>,
+    entities: Arc<dyn EntityLister>,
+    ports: oxy_surface_core::decision_ports::DecisionPorts,
+}
+
+impl NeedsRunQueue {
+    /// The queue a run with `record_forecasts` queues its Airdynamic records through.
+    pub fn with_run_queue(
+        self,
+        run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
+    ) -> DecisionRunExecutor {
+        let Self {
+            db,
+            host,
+            airhouse,
+            entities,
+            ports,
+        } = self;
+        DecisionRunExecutor {
             series: load::semantic(db.clone(), ports.clone()),
             ports,
             db,
             host,
             airhouse,
             entities,
+            run_queue,
             isolation: None,
             fault: Fault::default(),
+        }
+    }
+}
+
+impl DecisionRunExecutor {
+    /// The executor's parts but its run queue, which [`NeedsRunQueue::with_run_queue`] adds.
+    pub fn new(
+        db: DatabaseConnection,
+        host: Arc<dyn DecisionModuleHost>,
+        airhouse: Arc<dyn DetailSink>,
+        entities: Arc<dyn EntityLister>,
+        ports: oxy_surface_core::decision_ports::DecisionPorts,
+    ) -> NeedsRunQueue {
+        NeedsRunQueue {
+            db,
+            host,
+            airhouse,
+            entities,
+            ports,
         }
     }
 
@@ -84,6 +123,7 @@ impl DecisionRunExecutor {
             entities: self.entities.clone(),
             series: self.series.clone(),
             ports: self.ports.clone(),
+            run_queue: self.run_queue.clone(),
             fault: Fault {
                 crash_after_saves: self.fault.crash_after_saves,
                 crashed: Default::default(),
@@ -122,6 +162,7 @@ pub(super) struct Deps {
     pub entities: Arc<dyn EntityLister>,
     pub series: SeriesReaders,
     pub ports: oxy_surface_core::decision_ports::DecisionPorts,
+    pub run_queue: Arc<dyn RunQueue<DatabaseTransaction>>,
     pub fault: Fault,
     /// The bytes this run may size its batches and DuckDB to: set in a run's own process
     /// (`isolation`), `None` in the worker's.
@@ -189,12 +230,12 @@ async fn execute_in_child(
     payload: DecisionRunPayload,
     cancel: CancellationToken,
 ) -> TaskOutcome {
-    let (db, run_id) = (&deps.db, payload.run_id);
+    let run_id = payload.run_id;
     let who = deps.claimant(run_id);
     let input = match serde_json::to_value(&payload) {
         Ok(input) => input,
         Err(e) => {
-            return close(db, who, internal(run_id, "encoding the run", e)).await;
+            return close(deps, who, internal(run_id, "encoding the run", e)).await;
         }
     };
     let stop_asked = cancel.clone();
@@ -231,7 +272,7 @@ async fn execute_in_child(
         )),
         Err(e) => internal(run_id, "starting the run's process", e),
     };
-    close(db, who, closing).await
+    close(deps, who, closing).await
 }
 
 const MB: u64 = 1024 * 1024;
@@ -252,9 +293,9 @@ pub(super) async fn execute_run(
                 metadata: None,
             };
         }
-        Ok(store::Claim::Superseded) => return close(&deps.db, who, Closing::Superseded).await,
+        Ok(store::Claim::Superseded) => return close(&deps, who, Closing::Superseded).await,
         Err(e) => {
-            return close(&deps.db, who, internal(run_id, "claiming the run", e)).await;
+            return close(&deps, who, internal(run_id, "claiming the run", e)).await;
         }
     }
     let span = tracing::info_span!(
@@ -265,15 +306,15 @@ pub(super) async fn execute_run(
         mode = payload.mode.as_str(),
     );
     let closing = run(&deps, &payload, &cancel).instrument(span).await;
-    close(&deps.db, who, closing).await
+    close(&deps, who, closing).await
 }
 
 /// The terminal write, best-effort like simulation's, fenced on `who`'s claim (DE-07). If it
 /// fails, the task ends `failed` (not retried) and the row stays `running` until a read or
 /// the in-flight count finds its task ended and closes it `failed` (`reconcile`); nothing
 /// re-claims it.
-async fn close(db: &DatabaseConnection, who: store::Claimant, closing: Closing) -> TaskOutcome {
-    let run_id = who.run_id;
+async fn close(deps: &Deps, who: store::Claimant, closing: Closing) -> TaskOutcome {
+    let (db, run_id) = (&deps.db, who.run_id);
     if matches!(closing, Closing::Cancelled) && !stop_was_asked(db, run_id).await {
         tracing::warn!(
             %run_id,
@@ -283,15 +324,7 @@ async fn close(db: &DatabaseConnection, who: store::Claimant, closing: Closing) 
         return TaskOutcome::Cancelled;
     }
     let written = match closing {
-        Closing::Done(outcome) => {
-            let n = outcome.candidates.len();
-            store::finish_run(db, who, outcome)
-                .await
-                .map(|_| TaskOutcome::Done {
-                    answer: format!("decision run finished with {n} candidates"),
-                    metadata: None,
-                })
-        }
+        Closing::Done(outcome) => finish_done(deps, who, outcome).await,
         Closing::Partial(reason, outcome) => {
             let answer = format!("decision run ended partial: {reason}");
             store::finish_partial(db, who, reason, outcome)
@@ -323,6 +356,27 @@ async fn close(db: &DatabaseConnection, who: store::Claimant, closing: Closing) 
         }
     };
     written.unwrap_or_else(|e| TaskOutcome::Failed(format!("closing decision run: {e}")))
+}
+
+/// The `done` write, then, once it committed, the run's Airdynamic records (A6: each in a
+/// transaction of its own, never the terminal write's). The records' fate never changes the
+/// run's: it is `done` either way.
+async fn finish_done(
+    deps: &Deps,
+    who: store::Claimant,
+    mut outcome: store::Outcome,
+) -> Result<TaskOutcome, sea_orm::DbErr> {
+    let n = outcome.candidates.len();
+    let recording = outcome.recording.take();
+    let written = store::finish_run(&deps.db, who, outcome).await?;
+    if let (true, Some(recording)) = (written, recording) {
+        let queue = deps.run_queue.as_ref();
+        airdynamic_record::record(&deps.db, queue, who.run_id, recording).await;
+    }
+    Ok(TaskOutcome::Done {
+        answer: format!("decision run finished with {n} candidates"),
+        metadata: None,
+    })
 }
 
 /// Whether a person asked this run to stop. The cancel route closes the row `cancelled`,

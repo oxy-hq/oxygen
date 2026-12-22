@@ -25,6 +25,10 @@ pub const RECORD_BACKOFF_INITIAL_MS: u64 = 30_000;
 /// The longest retry delay, in milliseconds.
 pub const RECORD_BACKOFF_MAX_MS: u64 = 600_000;
 
+/// `At::PeriodStart.local`'s format: local civil time, no offset. Producers write it, the
+/// router parses it.
+pub const PERIOD_FORMAT: &str = "%Y-%m-%dT%H:%M:%S";
+
 /// The producer name a decision run records under: `decision_<name>`.
 pub fn decision_producer(name: &str) -> String {
     format!("decision_{name}")
@@ -76,7 +80,7 @@ pub struct CommandRow {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum At {
-    /// `local` is `%Y-%m-%dT%H:%M:%S`, local civil time in the grain's zone, with no offset.
+    /// `local` is [`PERIOD_FORMAT`], local civil time in the grain's zone, with no offset.
     PeriodStart { local: String },
     /// `k` steps after the period the row was issued in.
     Offset { k: u32 },
@@ -93,8 +97,41 @@ pub enum Dist {
         hi: f64,
         level: f64,
     },
-    /// Explicit quantiles: `levels` strictly ascending in `(0, 1)`, `q` the same length.
+    /// Explicit quantiles: `levels` strictly ascending in `(0, 1)`, `q` the same length and
+    /// finite ([`Dist::quantiles_ok`]).
     Quantiles { levels: Vec<f64>, q: Vec<f64> },
+}
+
+impl Dist {
+    /// The rule for `Quantiles` levels: at least one, each inside `(0, 1)`, strictly ascending.
+    pub fn levels_ok(levels: &[f64]) -> bool {
+        !levels.is_empty()
+            && levels.iter().all(|l| *l > 0.0 && *l < 1.0)
+            && levels.windows(2).all(|w| w[0] < w[1])
+    }
+
+    /// Whether the router takes a `Quantiles { levels, q }`: [`Dist::levels_ok`] levels, and
+    /// as many `q` as levels, every one finite. It does not ask `q` to be ordered.
+    pub fn quantiles_ok(levels: &[f64], q: &[f64]) -> bool {
+        Self::levels_ok(levels) && levels.len() == q.len() && q.iter().all(|v| v.is_finite())
+    }
+
+    /// Whether `q` never decreases: a producer's own check before it sends quantiles, on top
+    /// of [`Dist::quantiles_ok`].
+    pub fn q_ordered(q: &[f64]) -> bool {
+        q.windows(2).all(|w| w[0] <= w[1])
+    }
+}
+
+/// Lowercase hex of `bytes`, two characters a byte: how a digest or a `config_hash` is
+/// written.
+pub fn hex(bytes: &[u8]) -> String {
+    use std::fmt::Write;
+    let mut s = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        let _ = write!(s, "{b:02x}");
+    }
+    s
 }
 
 /// Splits `rows` into runs of at most [`MAX_COMMAND_ROWS`], keeping the order and every
@@ -121,5 +158,5 @@ pub fn chunk(mut cmd: RecordCommand) -> Vec<RecordCommand> {
 pub fn record_digest(cmd: &RecordCommand) -> String {
     let json = serde_json::to_vec(cmd)
         .expect("a record command is plain strings, numbers and maps, which always serialise");
-    h128(&json).iter().map(|b| format!("{b:02x}")).collect()
+    hex(&h128(&json))
 }

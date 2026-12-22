@@ -16,13 +16,14 @@ use oxy_airlayer_compat::MetricTreeRunner;
 use oxy_airlayer_compat::SemanticLayer;
 use oxy_airlayer_compat::engine::query::QueryRequest;
 use oxy_airlayer_compat::schema::models::DriverForm;
+use oxy_decision::entities::qualify;
 use oxy_decision::spec::StepUnit;
 use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 use tokio::sync::OnceCell;
 use uuid::Uuid;
 
-use super::super::entities::{ROW_COUNT, qualify};
+use super::super::entities::ROW_COUNT;
 use super::{DriverSlope, SeriesReader, SeriesReaders};
 
 pub struct SemanticSeriesReader {

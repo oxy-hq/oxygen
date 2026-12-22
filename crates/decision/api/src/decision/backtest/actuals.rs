@@ -18,10 +18,10 @@ use crate::decision::inputs::SeriesQuery;
 use std::collections::{BTreeMap, HashSet};
 
 use chrono::NaiveDateTime;
+use oxy_decision::entities::qualify;
 use oxy_decision::spec::StepUnit;
 use oxy_decision::{DecisionError, DecisionSpec};
 
-use super::super::entities::qualify;
 use super::super::inputs::SeriesReader;
 use super::super::inputs::grid::Grid;
 use super::super::inputs::params::{read_failed, refuse};

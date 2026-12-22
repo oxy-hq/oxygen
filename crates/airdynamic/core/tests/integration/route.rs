@@ -172,6 +172,55 @@ fn route_skips_no_entity_and_grain_mismatch() {
     assert!(route(&cmd).skipped.is_empty());
 }
 
+/// `STORE` with its stage in `zone`, or with no `timezone:` (UTC) when `None`.
+fn world_in(zone: Option<&str>) -> WorldDef {
+    let from = ", timezone: Australia/Sydney }";
+    let to = zone.map_or(" }".to_string(), |z| format!(", timezone: {z} }}"));
+    parse_world(&STORE.replace(from, &to)).unwrap()
+}
+
+/// Whether a monitor row in `want` routes into a stage in `stage`.
+fn zone_routes(want: &str, stage: Option<&str>) -> bool {
+    let mut cmd = command("anomaly_monitor", vec![monitor_row()]);
+    cmd.grain.timezone = Some(want.into());
+    let out = route_command(&world_in(stage), &cmd);
+    match out.skipped.as_slice() {
+        [] => true,
+        [(0, SkipReason::GrainMismatch)] => false,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// R4 compares zones as parsed `chrono_tz::Tz` values. chrono-tz 0.10 keeps each IANA link a
+/// variant of its own with no link table (`Etc/UTC` is not `UTC`, `US/Pacific` is not
+/// `America/Los_Angeles`, and `Tz::name()` echoes the link), so a link and its target still
+/// differ: pinned here so a chrono-tz that resolves links shows up as a failing test.
+#[test]
+fn route_compares_zones_as_parsed_zones() {
+    assert!(zone_routes("UTC", None), "an unset stage zone is UTC");
+    assert!(zone_routes("UTC", Some("UTC")));
+    assert!(zone_routes(
+        "America/Los_Angeles",
+        Some("America/Los_Angeles")
+    ));
+
+    let etc: chrono_tz::Tz = "Etc/UTC".parse().unwrap();
+    assert_ne!(etc, chrono_tz::Tz::UTC);
+    assert_eq!(etc.name(), "Etc/UTC");
+    assert!(!zone_routes("Etc/UTC", None), "a link is not its target");
+    assert!(!zone_routes("Etc/UTC", Some("UTC")));
+
+    let pacific: chrono_tz::Tz = "US/Pacific".parse().unwrap();
+    assert_ne!(pacific, chrono_tz::Tz::America__Los_Angeles);
+    assert_eq!(pacific.name(), "US/Pacific");
+    assert!(!zone_routes("US/Pacific", Some("America/Los_Angeles")));
+
+    assert!(
+        !zone_routes("Mars/Olympus", None),
+        "an unparseable zone compares as a string"
+    );
+}
+
 #[test]
 fn route_skips_an_unmapped_series() {
     let mut row = monitor_row();

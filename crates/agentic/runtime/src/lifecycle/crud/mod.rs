@@ -41,7 +41,7 @@ pub use queries::{
 };
 pub use root_runs::{get_active_root_runs, get_resumable_root_runs};
 pub use runs::{
-    heartbeat_driver, insert_run, insert_run_with_parent, insert_run_with_schedule,
+    delete_run, heartbeat_driver, insert_run, insert_run_with_parent, insert_run_with_schedule,
     is_cancel_requested, load_task_tree, load_task_tree_in_workspace, merge_run_metadata,
     merge_task_metadata, release_driver, request_cancel, try_acquire_driver, update_run_done,
     update_run_failed, update_run_running, update_run_suspended, update_run_terminal_from_events,

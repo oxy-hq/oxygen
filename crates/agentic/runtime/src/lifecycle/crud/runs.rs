@@ -161,6 +161,16 @@ pub async fn insert_run(
     .await
 }
 
+/// Delete the run row `run_id`, for a run inserted in the caller's
+/// transaction whose task was never queued (a keyed submit that joined a live
+/// task). Takes any connection so it joins that transaction.
+pub async fn delete_run(db: &impl ConnectionTrait, run_id: &str) -> Result<(), DbErr> {
+    run::Entity::delete_by_id(run_id.to_string())
+        .exec(db)
+        .await
+        .map(|_| ())
+}
+
 /// Insert a run seeded by a scheduler fire. The only path that should stamp
 /// `schedule_id`; everything else goes through [`insert_run`]. Lets per-job
 /// run history queries do `WHERE schedule_id = $1` against the new index.

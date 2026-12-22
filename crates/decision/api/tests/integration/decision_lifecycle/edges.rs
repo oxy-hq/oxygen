@@ -48,7 +48,8 @@ async fn decision_lifecycle_no_entities_is_refused_before_the_module_opens() {
         Arc::new(NoDetailSink),
         Arc::new(NoEntities),
         crate::no_runtime::ports(),
-    );
+    )
+    .with_run_queue(crate::durable_run_queue::run_queue_arc());
     let run_id = seed::queue(&db, &w, "optimize").await;
     let outcome = run(&x, &payload(&w, run_id, Mode::Optimize)).await;
     assert!(matches!(outcome, TaskOutcome::Failed(_)), "{outcome:?}");

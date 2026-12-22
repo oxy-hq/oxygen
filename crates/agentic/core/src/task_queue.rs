@@ -175,6 +175,23 @@ impl DedupeKey {
         self.namespace == Self::namespace_of(spec)
     }
 
+    /// Why a queue refuses this key for a task of `spec`'s kind, or `None`
+    /// when it is acceptable: it was built for another kind, or it is longer
+    /// than [`MAX_DEDUPE_KEY_LEN`]. Every queue and port checks with this, so
+    /// the rule lives once.
+    pub fn refusal(&self, spec: &TaskSpec) -> Option<String> {
+        if !self.belongs_to(spec) {
+            return Some(format!(
+                "dedupe key {:?} was built for another kind",
+                self.as_str()
+            ));
+        }
+        if self.as_str().len() > MAX_DEDUPE_KEY_LEN {
+            return Some(format!("dedupe key longer than {MAX_DEDUPE_KEY_LEN} bytes"));
+        }
+        None
+    }
+
     fn namespace_of(spec: &TaskSpec) -> String {
         match spec {
             TaskSpec::Custom { kind, .. } => {

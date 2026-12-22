@@ -133,7 +133,7 @@ pub async fn preview_monitor(
         let continuation = open_events.get(&SegmentKey::for_entry(&segment)).copied();
         set.spawn(
             async move {
-                let scan = scan_one(runner, &segment, now, continuation).await;
+                let scan = scan_one(runner, &segment, now, continuation, 0).await;
                 let outcome = match scan {
                     Ok(scan) if scan.coverage.is_warming_up() => SegmentOutcome::WarmingUp {
                         measured_buckets: scan.coverage.measured,

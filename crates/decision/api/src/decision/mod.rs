@@ -10,6 +10,7 @@
 //! a terminal write is closed by [`reconcile`] when it is read or counted. A `backtest` reads
 //! its window's actuals and reports against them through [`backtest`].
 
+pub mod airdynamic_record;
 pub mod backtest;
 pub mod backtest_series;
 pub mod builds;

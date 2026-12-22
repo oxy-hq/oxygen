@@ -238,8 +238,13 @@ pub fn tasks() -> Vec<TaskSeam> {
             // the worker down; `OXY_DECISION_ISOLATION=inline` runs them in the worker.
             Some(host) => match decision::isolation::Isolation::from_env() {
                 Ok(isolation) => Arc::new(
-                    production_executor(deps.db.clone(), host.clone(), deps.decision_ports.clone())
-                        .isolated(isolation),
+                    production_executor(
+                        deps.db.clone(),
+                        host.clone(),
+                        deps.decision_ports.clone(),
+                        deps.run_queue.clone(),
+                    )
+                    .isolated(isolation),
                 ),
                 Err(e) => Arc::new(Refuses(format!(
                     "cannot start decision runs in their own process: {e}"
@@ -256,6 +261,7 @@ fn production_executor(
     db: sea_orm::DatabaseConnection,
     host: Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>,
     ports: oxy_surface_core::decision_ports::DecisionPorts,
+    run_queue: RecordQueue,
 ) -> DecisionRunExecutor {
     DecisionRunExecutor::new(
         db.clone(),
@@ -267,16 +273,22 @@ fn production_executor(
         }),
         ports,
     )
+    .with_run_queue(run_queue)
 }
 
+/// The queue a decision run's Airdynamic records go on (`TaskDeps::run_queue`).
+type RecordQueue = Arc<dyn agentic_core::run_queue::RunQueue<sea_orm::DatabaseTransaction>>;
+
 /// `oxy decision-run`'s body: the run on stdin, in this process, as the worker would have
-/// run it inline. `Err` is a child that could not run at all.
+/// run it inline. `Err` is a child that could not run at all. The child writes the run's
+/// terminal row, so it queues the run's Airdynamic records too, through `run_queue`.
 pub async fn run_isolated_child(
     db: sea_orm::DatabaseConnection,
     host: Arc<dyn oxy_surface_core::decision_seam::DecisionModuleHost>,
     ports: oxy_surface_core::decision_ports::DecisionPorts,
+    run_queue: RecordQueue,
 ) -> Result<(), String> {
-    decision::isolation::child::run(production_executor(db, host, ports)).await
+    decision::isolation::child::run(production_executor(db, host, ports, run_queue)).await
 }
 
 /// Refuses every run, saying why: no isolate on this node, or no way to start a run's process.

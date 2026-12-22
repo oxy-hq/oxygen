@@ -133,6 +133,8 @@ fn entry() -> MonitorEntry {
         timezone: None,
         freshness: None,
         week_start: None,
+        record_forecasts: None,
+        grouped_by: None,
     }
 }
 

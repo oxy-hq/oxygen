@@ -17,6 +17,7 @@ mod common;
 #[path = "../../../../tooling/test-utils/harness/durable_run_queue.rs"]
 mod durable_run_queue;
 
+mod airdynamic_record;
 mod anomaly_bulk_status;
 mod anomaly_notify;
 mod anomaly_retention;

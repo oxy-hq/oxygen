@@ -7713,7 +7713,9 @@ dependencies = [
  "oxy-airlayer-compat",
  "oxy-authz",
  "oxy-compile",
+ "oxy-decision",
  "oxy-host-dispatch",
+ "oxy-metric-monitoring",
  "oxy-platform",
  "oxy-shared",
  "oxy-surface-core",
@@ -8454,6 +8456,7 @@ dependencies = [
  "oxy-access",
  "oxy-airconductor",
  "oxy-airdynamic",
+ "oxy-airdynamic-wire",
  "oxy-airlayer-compat",
  "oxy-authn",
  "oxy-authz",
@@ -10071,11 +10074,14 @@ dependencies = [
 name = "oxy-decision"
 version = "0.5.165"
 dependencies = [
+ "oxy-airdynamic-wire",
  "oxy-decision-wire",
  "oxy-simulation",
  "serde",
  "serde_yaml",
  "thiserror 2.0.21",
+ "tracing",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -10373,6 +10379,7 @@ dependencies = [
  "chrono-tz 0.10.4",
  "duckdb",
  "entity",
+ "oxy-airdynamic-wire",
  "oxy-airlayer-compat",
  "oxy-forecast",
  "oxy-shared",

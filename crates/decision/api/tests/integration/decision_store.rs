@@ -238,6 +238,7 @@ async fn a_superseded_claim_writes_nothing() {
         current_parameters_hash: "c".into(),
         inputs_as_of: json!({}),
         parameter_space: json!({}),
+        issued_at: chrono::DateTime::UNIX_EPOCH,
     };
     assert!(!store::pin_inputs(&db, old, pinned("old")).await.unwrap());
     assert!(store::pin_inputs(&db, new, pinned("new")).await.unwrap());

@@ -11,7 +11,9 @@ use crate::grain::{Grain, grain_of, local_to_step, to_step};
 use crate::normal::norm_ppf;
 use crate::rows::ProducerRows;
 use chrono::NaiveDateTime;
-use oxy_airdynamic_wire::command::{At, CommandGrain, CommandRow, Dist, RecordCommand};
+use oxy_airdynamic_wire::command::{
+    At, CommandGrain, CommandRow, Dist, PERIOD_FORMAT, RecordCommand,
+};
 use oxy_airdynamic_wire::world::{ProducerDef, ProducerSource, StageDef, TargetDef, WorldDef};
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -20,8 +22,6 @@ use std::sync::Arc;
 pub const BAND_LEVELS: [f64; 11] = [
     0.025, 0.05, 0.10, 0.15, 0.25, 0.5, 0.75, 0.85, 0.90, 0.95, 0.975,
 ];
-
-const PERIOD_FORMAT: &str = "%Y-%m-%dT%H:%M:%S";
 
 /// Why a command row was not routed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -186,11 +186,27 @@ fn cells_for(
 /// R4: the stage's grain when the command's step (and timezone, if given) equals it.
 fn stage_grain(stage: &StageDef, want: &CommandGrain) -> Result<Grain, SkipReason> {
     let zone = stage.grain.timezone.as_deref().unwrap_or("UTC");
-    let same_zone = want.timezone.as_deref().is_none_or(|tz| tz == zone);
+    let same_zone = want
+        .timezone
+        .as_deref()
+        .is_none_or(|tz| same_zone(tz, zone));
     if stage.grain.step != want.step || !same_zone {
         return Err(SkipReason::GrainMismatch);
     }
     grain_of(&stage.grain).map_err(|_| SkipReason::GrainMismatch)
+}
+
+/// Whether two IANA names are one zone: compared as parsed `chrono_tz::Tz` values, else (one
+/// side unparseable) as strings.
+///
+/// chrono-tz 0.10 keeps every link as a variant of its own (`Etc/UTC` is not `UTC`,
+/// `US/Pacific` is not `America/Los_Angeles`, and `name()` echoes the link) and exposes no
+/// link table, so a link still differs from its target here.
+fn same_zone(a: &str, b: &str) -> bool {
+    match (a.parse::<chrono_tz::Tz>(), b.parse::<chrono_tz::Tz>()) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => a == b,
+    }
 }
 
 /// R3: the entity, when `dims` is exactly `{entity_key: v}`.
@@ -242,12 +258,7 @@ fn expand(dist: &Dist, support: [f64; 2]) -> Result<(Vec<f64>, Vec<f64>, Option<
             Ok((BAND_LEVELS.to_vec(), q, Some(*mean)))
         }
         Dist::Quantiles { levels, q } => {
-            let ok = !levels.is_empty()
-                && levels.len() == q.len()
-                && levels.iter().all(|l| *l > 0.0 && *l < 1.0)
-                && levels.windows(2).all(|w| w[0] < w[1])
-                && q.iter().all(|v| v.is_finite());
-            if !ok {
+            if !Dist::quantiles_ok(levels, q) {
                 return Err(SkipReason::BadDist);
             }
             Ok((levels.clone(), q.clone(), None))

@@ -143,7 +143,18 @@ pub async fn tick_workspace(
     // Events already on record, so a bucket continuing a reported slide is
     // not made to re-clear its seasonal envelope from scratch.
     let open_events = load_open_events(db, workspace_id).await?;
-    let scan = scan_workspace(runner, &config_path, Utc::now(), None, &open_events).await?;
+    let scan = scan_workspace(
+        runner,
+        &config_path,
+        Utc::now(),
+        // The tick queues nothing, so it skips the forward fits.
+        crate::ScanScope {
+            granularity: None,
+            forecast_ahead: false,
+        },
+        &open_events,
+    )
+    .await?;
     // Surface which monitors failed (and why) in logs — the periodic path has
     // no toast, so without this a broken monitor is invisible to ops.
     for failure in &scan.failures {

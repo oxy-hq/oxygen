@@ -59,6 +59,10 @@ pub struct Model {
     /// ever upward, and required by every write an attempt makes. `null` until a claim by a
     /// deploy that fences.
     pub claim_epoch: Option<i64>,
+    /// When the run's inputs were read (plan 4, Call 64): the newest loader `read_at` among
+    /// `inputs_as_of`, pinned with them. A recorded forecast's step `k` is `k` steps after
+    /// the period holding it. `null` before the pin, and on a run an earlier deploy pinned.
+    pub issued_at: Option<DateTimeWithTimeZone>,
     pub batches_done: i32,
     pub batches_planned: Option<i32>,
     pub partial_reason: Option<String>,

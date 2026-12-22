@@ -27,15 +27,30 @@
 //! this module fits on.
 
 use augurs_core::{Fit, Predict};
-use augurs_ets::{AutoETS, trend::AutoETSTrendModel};
-use augurs_mstl::MSTLModel;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::config::Sensitivity;
 use crate::gates;
+pub use crate::scored::{ScoredPoint, forecast_ahead};
+use crate::scored::{build_model, holdout_points};
 
 pub use oxy_forecast::Observation;
+
+/// The prediction-interval confidence level every scan fits at.
+pub const INTERVAL_LEVEL: f64 = 0.95;
+
+/// What [`detect`] returns: the flagged buckets, and every
+/// hold-out bucket the model scored before any gate dropped it.
+#[derive(Debug, Clone, Default)]
+pub struct Detection {
+    pub anomalies: Vec<DetectedAnomaly>,
+    /// One per test-window bucket, imputed ones included.
+    pub holdout: Vec<ScoredPoint>,
+    /// The first test bucket's start: the training cutoff, whether or not
+    /// that bucket's point survived into `holdout`.
+    pub test_start: Option<chrono::DateTime<chrono::Utc>>,
+}
 
 /// Inputs to the detector.
 pub struct DetectInputs<'a> {
@@ -89,7 +104,7 @@ impl Default for DetectInputs<'_> {
             seasonal_periods: vec![],
             test_window: 1,
             sensitivity: Sensitivity::Medium,
-            interval_level: 0.95,
+            interval_level: INTERVAL_LEVEL,
             continuation: None,
         }
     }
@@ -144,9 +159,15 @@ pub enum DetectError {
     BadTestWindow,
 }
 
-/// Run the detector. Returns one entry per tail observation that's
-/// flagged; non-anomalous tail buckets are simply omitted.
-pub fn detect(inputs: DetectInputs<'_>) -> Result<Vec<DetectedAnomaly>, DetectError> {
+/// Run the detector, keeping only what it flagged: one entry per tail
+/// observation that's flagged; non-anomalous tail buckets are simply omitted.
+pub fn detect_anomalies(inputs: DetectInputs<'_>) -> Result<Vec<DetectedAnomaly>, DetectError> {
+    detect(inputs).map(|d| d.anomalies)
+}
+
+/// Run the detector: the flagged buckets, and every hold-out bucket the model
+/// scored on the way, before any gate dropped it.
+pub fn detect(inputs: DetectInputs<'_>) -> Result<Detection, DetectError> {
     if inputs.seasonal_periods.is_empty() {
         return Err(DetectError::NoPeriods);
     }
@@ -187,10 +208,9 @@ pub fn detect(inputs: DetectInputs<'_>) -> Result<Vec<DetectedAnomaly>, DetectEr
     // AutoETS with "ZZN" — automatic error + trend, no seasonal component
     // (MSTL strips seasonality before handing the deseasonalised series to
     // the trend model). season_length=1 because seasonality lives in MSTL.
-    let ets = AutoETS::new(1, "ZZN").map_err(|e| DetectError::Fit(e.to_string()))?;
-    let trend = AutoETSTrendModel::from(ets);
-    let mstl = MSTLModel::new(inputs.seasonal_periods.clone(), trend);
-    let fitted = mstl
+    #[cfg(test)]
+    crate::scored::count_fit();
+    let fitted = build_model(&inputs.seasonal_periods)?
         .fit(&train_values)
         .map_err(|e| DetectError::Fit(e.to_string()))?;
 
@@ -205,6 +225,7 @@ pub fn detect(inputs: DetectInputs<'_>) -> Result<Vec<DetectedAnomaly>, DetectEr
     let sigma = std_dev(residuals);
     let z_cut = inputs.sensitivity.z_cutoff();
 
+    let holdout = holdout_points(test, &forecast);
     let intervals = forecast.intervals.as_ref();
     let mut flagged = Vec::new();
     for (i, obs) in test.iter().enumerate() {
@@ -307,7 +328,11 @@ pub fn detect(inputs: DetectInputs<'_>) -> Result<Vec<DetectedAnomaly>, DetectEr
             severity,
         });
     }
-    Ok(flagged)
+    Ok(Detection {
+        anomalies: flagged,
+        holdout,
+        test_start: test.first().map(|o| o.timestamp),
+    })
 }
 
 fn std_dev(values: &[f32]) -> f64 {
@@ -387,7 +412,7 @@ mod tests {
     #[test]
     fn flat_seasonal_series_has_no_anomalies() {
         let series = synth_series(60, 0.0, 5.0, 0.1);
-        let out = detect(DetectInputs {
+        let out = detect_anomalies(DetectInputs {
             series: &series,
             seasonal_periods: vec![7],
             test_window: 3,
@@ -457,7 +482,7 @@ mod tests {
         // 50σ-ish spike on the last bucket.
         let last = series.len() - 1;
         series[last].value += 200.0;
-        let out = detect(DetectInputs {
+        let out = detect_anomalies(DetectInputs {
             series: &series,
             seasonal_periods: vec![7],
             test_window: 1,
@@ -482,7 +507,7 @@ mod tests {
         // Large spike in the last bucket.
         let last = series.len() - 1;
         series[last].value = 5000.0;
-        let out = detect(DetectInputs {
+        let out = detect_anomalies(DetectInputs {
             series: &series,
             seasonal_periods: vec![7],
             test_window: 1,
@@ -544,7 +569,7 @@ mod tests {
         series[gap] = Observation::filled(series[gap].timestamp);
         let gap_timestamp = series[gap].timestamp;
 
-        let out = detect(DetectInputs {
+        let out = detect_anomalies(DetectInputs {
             series: &series,
             seasonal_periods: vec![7],
             test_window: 3,
@@ -571,7 +596,7 @@ mod tests {
         series[gap] = Observation::measured(series[gap].timestamp, 0.0);
         let zero_timestamp = series[gap].timestamp;
 
-        let out = detect(DetectInputs {
+        let out = detect_anomalies(DetectInputs {
             series: &series,
             seasonal_periods: vec![7],
             test_window: 3,
@@ -598,7 +623,7 @@ mod tests {
         let mut series = store_series(12);
         let ts = set_last_saturday(&mut series, 6815.0);
 
-        let out = detect(DetectInputs {
+        let out = detect_anomalies(DetectInputs {
             series: &series,
             seasonal_periods: vec![7],
             test_window: 7,
@@ -622,7 +647,7 @@ mod tests {
             let mut series = store_series(12);
             let ts = set_last_saturday(&mut series, value);
 
-            let out = detect(DetectInputs {
+            let out = detect_anomalies(DetectInputs {
                 series: &series,
                 seasonal_periods: vec![7],
                 test_window: 7,
@@ -659,7 +684,7 @@ mod tests {
                 series[40].value = value;
             }
             let ts = set_last_saturday(&mut series, 7200.0);
-            let out = detect(DetectInputs {
+            let out = detect_anomalies(DetectInputs {
                 series: &series,
                 seasonal_periods: vec![7],
                 test_window: 7,
@@ -715,7 +740,7 @@ mod tests {
         };
 
         assert!(
-            !detect(inputs(None))
+            !detect_anomalies(inputs(None))
                 .unwrap()
                 .iter()
                 .any(|a| a.timestamp == ts),
@@ -724,7 +749,7 @@ mod tests {
 
         // Same bucket, same numbers, but an event is already on record within
         // the gap and pointing the same way.
-        let out = detect(inputs(Some(Continuation {
+        let out = detect_anomalies(inputs(Some(Continuation {
             last_period: tail,
             is_decrease: false,
         })))
@@ -746,7 +771,7 @@ mod tests {
         // direction rather than accidentally passing on distance.
         let tail = series[last - (last % 7) + 5 - 2].timestamp;
 
-        let out = detect(DetectInputs {
+        let out = detect_anomalies(DetectInputs {
             series: &series,
             seasonal_periods: vec![7],
             test_window: 7,
@@ -781,7 +806,7 @@ mod tests {
         let last = series.len() - 1;
         let stale = series[last - (last % 7) + 5 - 7].timestamp; // the prior Saturday
 
-        let out = detect(DetectInputs {
+        let out = detect_anomalies(DetectInputs {
             series: &series,
             seasonal_periods: vec![7],
             test_window: 7,
@@ -802,7 +827,7 @@ mod tests {
     #[test]
     fn too_short_series_errors() {
         let series = synth_series(8, 0.0, 5.0, 0.1);
-        let err = detect(DetectInputs {
+        let err = detect_anomalies(DetectInputs {
             series: &series,
             seasonal_periods: vec![7],
             test_window: 1,

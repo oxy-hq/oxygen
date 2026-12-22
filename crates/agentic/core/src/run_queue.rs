@@ -15,6 +15,7 @@
 //! any rows of the domain's own in the same transaction.
 
 use crate::delegation::{TaskPolicy, TaskSpec};
+use crate::task_queue::{DedupeKey, Enqueued};
 use uuid::Uuid;
 
 /// A run a domain asks the runtime to execute: its `agentic_runs` row and its
@@ -77,6 +78,21 @@ pub trait RunQueue<Tx: Sync>: Send + Sync {
     /// run), both through `tx`. Nothing is visible until the caller commits.
     async fn submit_root(&self, tx: &Tx, run: NewRootRun) -> Result<(), RunQueueError>;
 
+    /// [`submit_root`](Self::submit_root) at most once per `key` while its task
+    /// is live (`queued` or `claimed`): if a live task already holds the key,
+    /// nothing is queued, the run row this call wrote is removed through `tx`,
+    /// and the answer is [`Enqueued::Joined`] with the live task's ids. The key
+    /// stops holding once that task ends, so a later submit queues again.
+    /// A key built for another spec kind than `run.spec`'s is refused. On
+    /// `Err` the caller should roll back `tx`. No
+    /// default: one that ignored the key would run the work twice.
+    async fn submit_root_once(
+        &self,
+        tx: &Tx,
+        run: NewRootRun,
+        key: &DedupeKey,
+    ) -> Result<Enqueued, RunQueueError>;
+
     /// Queue the root task again for a run whose row already exists, through
     /// `tx`. The task upserts by id, so a stale terminal task is replaced.
     async fn resubmit_root(&self, tx: &Tx, root: RequeuedRoot) -> Result<(), RunQueueError>;
@@ -109,6 +125,16 @@ mod tests {
             }
             tx.0.lock().unwrap().push(run.run_id);
             Ok(())
+        }
+
+        async fn submit_root_once(
+            &self,
+            tx: &FakeTx,
+            run: NewRootRun,
+            _key: &DedupeKey,
+        ) -> Result<Enqueued, RunQueueError> {
+            self.submit_root(tx, run).await?;
+            Ok(Enqueued::Queued)
         }
 
         async fn resubmit_root(
@@ -148,6 +174,19 @@ mod tests {
         let queue: Arc<dyn RunQueue<FakeTx>> = Arc::new(Recording);
         let tx = FakeTx::default();
         queue.submit_root(&tx, run("kind")).await.unwrap();
+        assert_eq!(*tx.0.lock().unwrap(), vec!["r1".to_string()]);
+    }
+
+    /// The keyed submit goes through the caller's transaction and answers
+    /// `Queued`.
+    #[tokio::test]
+    async fn a_keyed_submit_goes_through_the_callers_transaction() {
+        let queue: Arc<dyn RunQueue<FakeTx>> = Arc::new(Recording);
+        let tx = FakeTx::default();
+        let r = run("kind");
+        let key = DedupeKey::for_spec(&r.spec, &["a"]);
+        let out = queue.submit_root_once(&tx, r, &key).await.unwrap();
+        assert_eq!(out, Enqueued::Queued);
         assert_eq!(*tx.0.lock().unwrap(), vec!["r1".to_string()]);
     }
 

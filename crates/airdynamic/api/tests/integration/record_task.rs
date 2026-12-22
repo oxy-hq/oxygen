@@ -7,6 +7,8 @@ use crate::score_run::fixtures::{DAY_US, NOW, Stack, WORLD, exact_yaml};
 use agentic_core::delegation::{NO_CLAIM, TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::task_executor::TaskExecutor;
 use chrono::NaiveDate;
+use oxy_airdynamic::ports::RecordPorts;
+use oxy_airdynamic::ports::control::Clock;
 use oxy_airdynamic_wire::command::{
     At, CommandGrain, CommandRow, Dist, MONITOR_PRODUCER, RecordCommand,
 };
@@ -262,4 +264,243 @@ async fn a_stale_world_does_not_block_the_others() {
     let again = record_command(&s.record_ports(), &s.definitions(), &cmd, NOW).await;
     assert!(again.expect_err("still stale").retryable());
     assert_eq!(count(&s, rows), "5", "the retry wrote no new version");
+}
+
+/// One world taking both of Oxygen's producers: the monitor's measure through `from`, the
+/// decision's output by name.
+fn both_producers_yaml() -> String {
+    exact_yaml().replace(
+        "  - { name: pusher, source: push, targets: [units] }",
+        &format!(
+            "  - {{ name: {MONITOR_PRODUCER}, source: push, targets: [units], \
+             from: {{ units: sales.units }} }}\n  \
+             - {{ name: decision_reorder, source: push, targets: [units] }}"
+        ),
+    )
+}
+
+/// Step `t`'s start in Tokyo (UTC+9), as a scan's buckets carry it.
+fn tokyo_start(t: i64) -> chrono::DateTime<chrono::Utc> {
+    chrono::DateTime::from_timestamp_micros(t * DAY_US - 9 * 3_600 * 1_000_000).unwrap()
+}
+
+fn point(t: i64, mean: f64) -> oxy_metric_monitoring::ScoredPoint {
+    oxy_metric_monitoring::ScoredPoint {
+        period_start: tokyo_start(t),
+        expected: mean,
+        lower: mean - 5.0,
+        upper: mean + 5.0,
+    }
+}
+
+/// A recording monitor on `sales.units` grouped by store, in Tokyo, scanned for stores A and
+/// B: hold-out points at t = 101..=103 (the cutoff at 101's start), forward points at
+/// t = 107..=109.
+fn monitor_outcomes() -> Vec<oxy_metric_monitoring::MonitorOutcome> {
+    use oxy_metric_monitoring::{
+        Coverage, Direction, Granularity, MonitorEntry, MonitorOutcome, Sensitivity,
+    };
+    let monitor = MonitorEntry {
+        measure: "sales.units".into(),
+        time_dimension: "sales.day".into(),
+        granularity: Granularity::Day,
+        lookback_days: 90,
+        seasonality: Some(vec![7]),
+        sensitivity: Sensitivity::Medium,
+        label: None,
+        filters: vec![],
+        group_by: Some("stores.store".into()),
+        direction: Direction::Both,
+        timezone: Some("Asia/Tokyo".into()),
+        freshness: Some(std::time::Duration::from_secs(86_400)),
+        week_start: None,
+        record_forecasts: Some(true),
+        grouped_by: None,
+    };
+    ["A", "B"]
+        .into_iter()
+        .map(|store| MonitorOutcome {
+            entry: monitor.segment_for("stores.store", store.into()),
+            anomalies: vec![],
+            coverage: Coverage {
+                measured: 90,
+                required: 28,
+            },
+            holdout: (101..=103).map(|t| point(t, 10.0)).collect(),
+            ahead: (107..=109).map(|t| point(t, 10.0)).collect(),
+            test_start: Some(tokyo_start(101)),
+        })
+        .collect()
+}
+
+const REORDER: &str = r#"
+record_forecasts: true
+name: reorder
+module: reorder.decision.ts
+entities: { topic: stores, key: store }
+horizon: { step: day, length: 3 }
+scenarios: 4
+seed: 7
+inputs: { demand: { source: custom } }
+state: { x: number }
+policies: [{ export: reorderPolicy }]
+parameters:
+  ship_qty: { type: int, min: 0, max: 8, default: 0 }
+outputs: [units]
+metrics:
+  lost: { sum: "units" }
+goal:
+  minimize: "p50(lost)"
+"#;
+
+fn detail(candidate: usize, entity: &str, t: usize, field: &str) -> oxy_decision::DetailRow {
+    oxy_decision::DetailRow {
+        candidate,
+        entity: entity.into(),
+        t,
+        field: field.into(),
+        quantiles: BTreeMap::from([
+            ("p5".to_string(), Some(6.0)),
+            ("p50".to_string(), Some(10.0)),
+            ("p95".to_string(), Some(14.0)),
+        ]),
+    }
+}
+
+/// The view that owns the `stores` topic's key: the world's `grain.entity` is `stores.store`.
+const STORES_VIEW: &str = "stores";
+
+/// An evaluate run of `reorder` whose inputs were read at day 100, 09:00 in Tokyo: the
+/// baseline's `outputs.units` for A and B at k = 0..=3 land on t = 100..=103 (k = 0 on the
+/// step holding `issued_at`). A challenger's row and a state row ride along and are left out.
+///
+/// The spec's `key` is the bare `store`, as a decision file writes it; the rows name it
+/// qualified against the topic's view by the same `qualify` (the decision core's) the run's
+/// lister applies, so they route into a world whose `grain.entity` is `stores.store`.
+fn decision_commands(ws: Uuid) -> Vec<RecordCommand> {
+    use oxy_decision::airdynamic_record::{RunFacts, commands};
+    use oxy_decision::entities::qualify;
+    let spec = oxy_decision::parse(REORDER).expect("the decision parses");
+    let member = qualify(STORES_VIEW, &spec.entities.key);
+    assert_eq!(member, "stores.store");
+    let run = RunFacts {
+        workspace_id: ws,
+        decision_name: "reorder".into(),
+        issued_at_us: 100 * DAY_US,
+        spec_hash: "spec-1".into(),
+        module_hash: "a".repeat(64),
+        current_parameters_hash: "b".repeat(64),
+    };
+    let mut rows: Vec<_> = ["A", "B"]
+        .into_iter()
+        .flat_map(|e| (0..=3).map(move |t| detail(0, e, t, "outputs.units")))
+        .collect();
+    rows.push(detail(1, "A", 1, "outputs.units"));
+    rows.push(detail(0, "A", 1, "state.x"));
+    commands(&run, &spec, &member, &rows)
+}
+
+/// A writer clock stopped at one instant (UTC microseconds).
+struct StoppedAt(i64);
+
+impl Clock for StoppedAt {
+    fn now_us(&self) -> i64 {
+        self.0
+    }
+}
+
+/// Call 64: k = 0 is the step holding `issued_at`, already started when the run's inputs were
+/// read, so a decision recorded promptly (an hour after `issued_at`, inside the one-step
+/// grace) lands its k = 0 rows as backfill and every later step live.
+#[tokio::test]
+async fn a_prompt_decision_record_backfills_only_step_zero() {
+    let s = Stack::new().await;
+    s.compile_world(WORLD, &both_producers_yaml()).await;
+    let decision = decision_commands(s.ws);
+    let recorded_at = 100 * DAY_US + 3_600_000_000;
+    let ports = RecordPorts {
+        clock: Arc::new(StoppedAt(recorded_at)),
+        ..s.record_ports()
+    };
+    let d = record_command(&ports, &s.definitions(), &decision[0], recorded_at)
+        .await
+        .expect("the command records");
+    assert_eq!((d.worlds, d.accepted, d.rejected), (1, 8, 0), "{d:?}");
+    let by_step = s.duck(
+        "SELECT CAST(t AS VARCHAR), CAST(backfill AS VARCHAR), CAST(count(*) AS VARCHAR) \
+         FROM oxy_airdynamic.predictions WHERE producer = 'decision_reorder' \
+         GROUP BY t, backfill ORDER BY t",
+    );
+    let got: Vec<Vec<&str>> = (by_step.iter())
+        .map(|r| r.iter().map(|c| c.as_deref().unwrap_or("NULL")).collect())
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            vec!["100", "true", "2"],
+            vec!["101", "false", "2"],
+            vec!["102", "false", "2"],
+            vec!["103", "false", "2"],
+        ]
+    );
+}
+
+/// `n` summed over `/scores` rows of `producer` (one row per horizon).
+fn scored(scores: &serde_json::Value, producer: &str) -> u64 {
+    (scores.as_array().expect("an array").iter())
+        .filter(|r| r["producer"] == producer)
+        .map(|r| r["n"].as_u64().expect("a count"))
+        .sum()
+}
+
+/// Plan 4's exit, both producers in one world: commands built by the monitor's and the
+/// decision's own `commands`, recorded by the executor, then scored over settled actuals.
+#[tokio::test]
+async fn monitor_and_decision_commands_score_in_one_world() {
+    let s = Stack::new().await;
+    s.compile_world(WORLD, &both_producers_yaml()).await;
+    let now = chrono::DateTime::from_timestamp_micros(NOW).unwrap();
+
+    let monitor =
+        oxy_metric_monitoring::airdynamic_record::commands(s.ws, &monitor_outcomes(), now);
+    assert_eq!(monitor.len(), 1, "one command per monitor, not per store");
+    let decision = decision_commands(s.ws);
+    assert_eq!(decision.len(), 1);
+    assert_eq!(decision[0].producer, "decision_reorder");
+    assert_eq!(decision[0].grain.timezone, None, "offsets carry no zone");
+
+    let m = record(&s, &monitor[0]).await;
+    assert_eq!((m.worlds, m.accepted, m.rejected), (1, 12, 0), "{m:?}");
+    assert!(m.skipped.is_empty(), "{m:?}");
+    let d = record(&s, &decision[0]).await;
+    assert_eq!((d.worlds, d.accepted, d.rejected), (1, 8, 0), "{d:?}");
+    assert!(d.skipped.is_empty(), "{d:?}");
+
+    s.observe_rows(
+        ["A", "B"]
+            .into_iter()
+            .flat_map(|e| (101..=103).map(move |t| (e, t, Some(11.0))))
+            .collect(),
+    );
+    let outcome = s.run_task().await;
+    assert!(matches!(outcome, TaskOutcome::Done { .. }), "{outcome:?}");
+
+    let scores = s.read("/scores?backfill=true").await;
+    assert_eq!(
+        scored(&scores, MONITOR_PRODUCER),
+        6,
+        "every hold-out row: {scores}"
+    );
+    assert_eq!(
+        scored(&scores, "decision_reorder"),
+        6,
+        "every baseline row: {scores}"
+    );
+
+    let forward = count(
+        &s,
+        "SELECT CAST(count(*) AS VARCHAR) FROM oxy_airdynamic.predictions \
+         WHERE backfill = false AND producer = 'anomaly_monitor'",
+    );
+    assert_eq!(forward, "6", "the forward rows stay live");
 }

@@ -110,6 +110,10 @@ impl EntityLister for Stores {
         );
         Ok(vec!["s1".into(), "s2".into(), "s3".into()])
     }
+
+    async fn key_member(&self, _: Uuid, _: Uuid, _: &EntitiesSpec) -> Result<String, String> {
+        Err("radish's decision records nothing".into())
+    }
 }
 
 fn yaml_json(yaml: &str) -> Value {
@@ -186,7 +190,8 @@ async fn run_module(
         Arc::new(NoDetailSink),
         Arc::new(Stores),
         oxy_server::runtime_host::decision_ports(),
-    );
+    )
+    .with_run_queue(oxy_server::runtime_host::run_queue());
     let payload = DecisionRunPayload {
         run_id,
         workspace_id: w.workspace,

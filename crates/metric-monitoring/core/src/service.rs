@@ -13,14 +13,16 @@ use oxy_airlayer_compat::{MetricTreeRunner, MetricTreeRunnerError};
 use tracing::Instrument;
 
 #[cfg(test)]
-use crate::config::WeekStart;
+use crate::config::{Direction, WeekStart};
 use crate::config::{
-    Direction, Granularity, LoadError, MonitorConfig, MonitorEntry, MonitorFilter, load_from_file,
+    Granularity, LoadError, MonitorConfig, MonitorEntry, MonitorFilter, load_from_file,
 };
 use crate::detect::{
-    Continuation, DetectError, DetectInputs, DetectedAnomaly, Observation, detect as run_detect,
+    Continuation, DetectError, DetectInputs, DetectedAnomaly, INTERVAL_LEVEL, Observation,
+    ScoredPoint, detect,
 };
 use crate::gates::min_history_buckets;
+use crate::scored::ahead_points;
 pub(crate) use oxy_forecast::period::{advance_period, fill_gaps};
 
 /// Result of scanning a workspace.
@@ -43,6 +45,9 @@ pub struct ScanResult {
     /// announces under the block the scan itself read — not a second read of a
     /// file that may have moved on.
     pub notify: Option<crate::notify::NotifyConfig>,
+    /// Segments whose forward fit failed: scored, recorded without forward rows. Logged
+    /// once per scan by whoever records it, with the workspace.
+    pub forward_fit_failures: usize,
 }
 
 /// What one monitor produced.
@@ -54,6 +59,30 @@ pub struct MonitorOutcome {
     /// found" only when this is not warming up — otherwise the segment was
     /// never scored, and the two cases must not be conflated.
     pub coverage: Coverage,
+    /// Every scored hold-out bucket, flagged or not, in time order. Empty for a
+    /// warming-up segment.
+    pub holdout: Vec<ScoredPoint>,
+    /// The forecast past the last complete bucket. Filled only when the scan
+    /// was asked for steps ahead; empty otherwise.
+    pub ahead: Vec<ScoredPoint>,
+    /// The first test bucket's start (the training cutoff); `None` when the
+    /// segment was not scored.
+    pub test_start: Option<DateTime<Utc>>,
+}
+
+#[cfg(test)]
+impl MonitorOutcome {
+    pub(crate) fn bare(entry: MonitorEntry, anomalies: Vec<DetectedAnomaly>, c: Coverage) -> Self {
+        let (holdout, ahead) = (vec![], vec![]);
+        Self {
+            entry,
+            anomalies,
+            coverage: c,
+            holdout,
+            ahead,
+            test_start: None,
+        }
+    }
 }
 
 /// How much history a segment has, against how much it needs to be scored.
@@ -109,6 +138,45 @@ pub type OpenEvents = std::collections::HashMap<SegmentKey, Continuation>;
 pub struct SegmentScan {
     pub anomalies: Vec<DetectedAnomaly>,
     pub coverage: Coverage,
+    /// See [`MonitorOutcome::holdout`].
+    pub holdout: Vec<ScoredPoint>,
+    /// See [`MonitorOutcome::ahead`].
+    pub ahead: Vec<ScoredPoint>,
+    /// See [`MonitorOutcome::test_start`].
+    pub test_start: Option<DateTime<Utc>>,
+    /// The forward fit was asked for and failed, so `ahead` is empty.
+    pub ahead_failed: bool,
+}
+
+/// Which monitors a scan runs, and whether the recording ones forecast ahead.
+#[derive(Debug, Clone, Copy)]
+pub struct ScanScope {
+    /// Only monitors of this grain; `None` runs every monitor.
+    pub granularity: Option<Granularity>,
+    /// Whether a monitor with `record_forecasts` gets its forward fit. A scan
+    /// whose records go nowhere (a backdated manual scan, the tick) passes
+    /// `false` and skips that fit.
+    pub forecast_ahead: bool,
+}
+
+impl ScanScope {
+    /// Every monitor, the recording ones forecasting ahead.
+    pub fn all() -> Self {
+        Self {
+            granularity: None,
+            forecast_ahead: true,
+        }
+    }
+
+    /// How far `entry` forecasts in this scan: its R8 horizon when the scan
+    /// forecasts ahead and the monitor records, else 0 (no forward fit).
+    fn steps_ahead(&self, entry: &MonitorEntry) -> usize {
+        if self.forecast_ahead {
+            crate::airdynamic_record::steps_ahead(entry)
+        } else {
+            0
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -149,13 +217,13 @@ pub enum ScanError {
     target = "metric_monitoring",
     name = "monitor_scan",
     skip_all,
-    fields(config_path = %config_path.display(), granularity = ?granularity_filter)
+    fields(config_path = %config_path.display(), granularity = ?scope.granularity)
 )]
 pub async fn scan_workspace(
     runner: Arc<dyn MetricTreeRunner>,
     config_path: &Path,
     now: DateTime<Utc>,
-    granularity_filter: Option<Granularity>,
+    scope: ScanScope,
     open_events: &OpenEvents,
 ) -> Result<ScanResult, ScanError> {
     let cfg: MonitorConfig = load_from_file(config_path)?;
@@ -166,7 +234,7 @@ pub async fn scan_workspace(
     };
 
     // Apply granularity filter before expanding group_by entries.
-    let monitors: Vec<MonitorEntry> = if let Some(gran) = granularity_filter {
+    let monitors: Vec<MonitorEntry> = if let Some(gran) = scope.granularity {
         cfg.monitors
             .into_iter()
             .filter(|m| m.granularity == gran)
@@ -227,7 +295,10 @@ pub async fn scan_workspace(
         // root instead of a child of this `monitor_scan`.
         set.spawn(
             async move {
-                let outcome = scan_one(runner, &entry, now, continuation).await;
+                // Only a monitor that records forecasts ahead (R8); the rest
+                // skip the second fit.
+                let steps = scope.steps_ahead(&entry);
+                let outcome = scan_one(runner, &entry, now, continuation, steps).await;
                 (entry, outcome)
             }
             .in_current_span(),
@@ -236,11 +307,17 @@ pub async fn scan_workspace(
 
     while let Some(join_result) = set.join_next().await {
         match join_result {
-            Ok((entry, Ok(scan))) => result.outcomes.push(MonitorOutcome {
-                entry,
-                anomalies: scan.anomalies,
-                coverage: scan.coverage,
-            }),
+            Ok((entry, Ok(scan))) => {
+                result.forward_fit_failures += usize::from(scan.ahead_failed);
+                result.outcomes.push(MonitorOutcome {
+                    entry,
+                    anomalies: scan.anomalies,
+                    coverage: scan.coverage,
+                    holdout: scan.holdout,
+                    ahead: scan.ahead,
+                    test_start: scan.test_start,
+                });
+            }
             Ok((entry, Err(error))) => {
                 tracing::warn!(
                     target: "metric_monitoring",
@@ -267,6 +344,9 @@ pub async fn scan_workspace(
 ///
 /// One child span per monitor, carrying the measure and grain — the two
 /// fields an operator filters by when one monitor is slow or failing.
+///
+/// `steps_ahead` asks for a forecast that many buckets past the last complete
+/// one (`SegmentScan::ahead`); `0` skips that second fit.
 #[tracing::instrument(
     target = "metric_monitoring",
     name = "monitor_scan_one",
@@ -278,41 +358,18 @@ pub async fn scan_one(
     entry: &MonitorEntry,
     now: DateTime<Utc>,
     continuation: Option<Continuation>,
+    steps_ahead: usize,
 ) -> Result<SegmentScan, ScanError> {
     let window = lookback_period(now, entry);
     let required = min_history_buckets(entry.granularity, &entry.effective_seasonality());
     let tz = entry.effective_timezone();
 
-    // `MetricTreeRunner::run_time_series` owns the airlayer date_range/bucket
-    // timezone-conversion quirk (padding the underlying query and trimming the
-    // result back down when the zone is non-UTC) — see its doc comment. So
-    // `scan_one` sends its window unpadded; the only trim it still needs is
-    // the freshness one below (a bucket whose period has not fully elapsed).
-    let raw = runner
-        .run_time_series(
-            entry.measure.clone(),
-            entry.time_dimension.clone(),
-            entry.granularity.airlayer_str().to_string(),
-            (
-                window.start.format("%Y-%m-%d").to_string(),
-                window.end.format("%Y-%m-%d").to_string(),
-            ),
-            monitor_filters_to_query_filters(&entry.filters),
-            Some(tz.name().to_string()),
-        )
-        .await?;
-
-    let mut dated = parse_bucket_dates(&raw)?;
-    // Drop any bucket whose period has not fully elapsed.
-    dated.retain(|(d, _)| bucket_is_complete(*d, &window, entry.granularity));
+    let dated = complete_buckets(runner, entry, &window, tz).await?;
     if dated.is_empty() {
-        return Ok(SegmentScan {
-            anomalies: vec![],
-            coverage: Coverage {
-                measured: 0,
-                required,
-            },
-        });
+        return Ok(SegmentScan::unscored(Coverage {
+            measured: 0,
+            required,
+        }));
     }
     // Zero-fill gaps so MSTL receives a uniformly-spaced array. Sparse series
     // (e.g. no orders on a particular day) would otherwise shift the seasonal
@@ -339,10 +396,7 @@ pub async fn scan_one(
             required = coverage.required,
             "skipping monitor: not enough history to score reliably"
         );
-        return Ok(SegmentScan {
-            anomalies: vec![],
-            coverage,
-        });
+        return Ok(SegmentScan::unscored(coverage));
     }
 
     let test_window = pick_test_window(&observations, entry.granularity);
@@ -351,19 +405,59 @@ pub async fn scan_one(
         seasonal_periods: entry.effective_seasonality(),
         test_window,
         sensitivity: entry.sensitivity,
-        interval_level: 0.95,
+        interval_level: INTERVAL_LEVEL,
         continuation,
     };
-    let mut anomalies = run_detect(inputs)?;
-    anomalies.retain(|a| match entry.direction {
-        Direction::Both => true,
-        Direction::Decrease => a.residual < 0.0,
-        Direction::Increase => a.residual > 0.0,
-    });
-    Ok(SegmentScan {
-        anomalies,
-        coverage,
-    })
+    let detection = detect(inputs)?;
+    // Debug per segment: a `group_by` over hundreds of segments would warn once each. The
+    // scan counts them (`ScanResult::forward_fit_failures`) and its recorder warns once.
+    let (ahead, ahead_failed) = match ahead_points(&observations, entry, steps_ahead, tz) {
+        Ok(points) => (points, false),
+        Err(e) => {
+            tracing::debug!(
+                target: "metric_monitoring",
+                measure = %entry.measure,
+                error = %e,
+                "forward fit failed; scan continues without a forecast"
+            );
+            (vec![], true)
+        }
+    };
+    let mut scan = SegmentScan::scored(detection, ahead, entry.direction, coverage);
+    scan.ahead_failed = ahead_failed;
+    Ok(scan)
+}
+
+/// The series' complete buckets in `window`, oldest first.
+async fn complete_buckets(
+    runner: Arc<dyn MetricTreeRunner>,
+    entry: &MonitorEntry,
+    window: &ScanWindow,
+    tz: chrono_tz::Tz,
+) -> Result<Vec<(NaiveDate, f64)>, ScanError> {
+    // `MetricTreeRunner::run_time_series` owns the airlayer date_range/bucket
+    // timezone-conversion quirk (padding the underlying query and trimming the
+    // result back down when the zone is non-UTC) — see its doc comment. So
+    // `scan_one` sends its window unpadded; the only trim it still needs is
+    // the freshness one below (a bucket whose period has not fully elapsed).
+    let raw = runner
+        .run_time_series(
+            entry.measure.clone(),
+            entry.time_dimension.clone(),
+            entry.granularity.airlayer_str().to_string(),
+            (
+                window.start.format("%Y-%m-%d").to_string(),
+                window.end.format("%Y-%m-%d").to_string(),
+            ),
+            monitor_filters_to_query_filters(&entry.filters),
+            Some(tz.name().to_string()),
+        )
+        .await?;
+
+    let mut dated = parse_bucket_dates(&raw)?;
+    // Drop any bucket whose period has not fully elapsed.
+    dated.retain(|(d, _)| bucket_is_complete(*d, window, entry.granularity));
+    Ok(dated)
 }
 
 /// Keep a bucket only if it is inside the window AND the period it starts has
@@ -471,7 +565,7 @@ fn lookback_period(now: DateTime<Utc>, entry: &MonitorEntry) -> ScanWindow {
 /// being a projection of a ramp. Requesting fewer buckets than that would make
 /// the guard in [`scan_one`] unsatisfiable and silence the monitor forever
 /// rather than for its first few cycles.
-fn effective_lookback(entry: &MonitorEntry) -> Duration {
+pub(crate) fn effective_lookback(entry: &MonitorEntry) -> Duration {
     let base = Duration::days(entry.lookback_days as i64);
     let seasonality = entry.effective_seasonality();
     let max_period = seasonality.iter().copied().max().unwrap_or(1);
@@ -611,38 +705,11 @@ mod tests {
 
     #[test]
     fn granularity_filter_skips_non_matching() {
-        let all = vec![
-            MonitorEntry {
-                measure: "a.b".into(),
-                time_dimension: "a.t".into(),
-                granularity: Granularity::Day,
-                lookback_days: 30,
-                seasonality: None,
-                sensitivity: Sensitivity::Medium,
-                label: None,
-                filters: vec![],
-                group_by: None,
-                direction: Direction::Both,
-                timezone: None,
-                freshness: None,
-                week_start: None,
-            },
-            MonitorEntry {
-                measure: "c.d".into(),
-                time_dimension: "c.t".into(),
-                granularity: Granularity::Week,
-                lookback_days: 90,
-                seasonality: None,
-                sensitivity: Sensitivity::Medium,
-                label: None,
-                filters: vec![],
-                group_by: None,
-                direction: Direction::Both,
-                timezone: None,
-                freshness: None,
-                week_start: None,
-            },
-        ];
+        let mut weekly = entry_at(Granularity::Week);
+        weekly.measure = "c.d".into();
+        let mut daily = entry_at(Granularity::Day);
+        daily.measure = "a.b".into();
+        let all = vec![daily, weekly];
         let filtered: Vec<_> = all
             .into_iter()
             .filter(|m| m.granularity == Granularity::Day)
@@ -653,21 +720,8 @@ mod tests {
 
     #[test]
     fn lookback_floor_kicks_in_for_short_user_value() {
-        let entry = MonitorEntry {
-            measure: "x.y".into(),
-            time_dimension: "x.t".into(),
-            granularity: Granularity::Day,
-            lookback_days: 5, // way too short for weekly seasonality
-            seasonality: Some(vec![7]),
-            sensitivity: Sensitivity::Medium,
-            label: None,
-            filters: vec![],
-            group_by: None,
-            direction: Direction::Both,
-            timezone: None,
-            freshness: None,
-            week_start: None,
-        };
+        let mut entry = entry_at(Granularity::Day);
+        entry.lookback_days = 5; // way too short for weekly seasonality
         let lb = effective_lookback(&entry);
         assert!(
             lb.num_days() >= 7 * 3,
@@ -686,21 +740,9 @@ mod tests {
     fn lookback_period_day_excludes_today() {
         // Mid-day scan: end should be midnight today (= start of today, excludes partial day)
         let now = Utc.with_ymd_and_hms(2024, 6, 15, 14, 30, 0).unwrap();
-        let entry = MonitorEntry {
-            measure: "x.y".into(),
-            time_dimension: "x.t".into(),
-            granularity: Granularity::Day,
-            lookback_days: 30,
-            seasonality: Some(vec![7]),
-            sensitivity: Sensitivity::Medium,
-            label: None,
-            filters: vec![],
-            group_by: None,
-            direction: Direction::Both,
-            timezone: None,
-            freshness: None,
-            week_start: None,
-        };
+        let mut entry = entry_at(Granularity::Day);
+        entry.lookback_days = 30;
+        entry.seasonality = Some(vec![7]);
         let end = lookback_period(now, &entry).end;
         assert_eq!(
             end,
@@ -714,21 +756,9 @@ mod tests {
         // Wednesday 2024-06-12: end should be Monday 2024-06-10 (start of the
         // current Monday-start week — week_start defaults to Monday).
         let now = Utc.with_ymd_and_hms(2024, 6, 12, 10, 0, 0).unwrap();
-        let entry = MonitorEntry {
-            measure: "x.y".into(),
-            time_dimension: "x.t".into(),
-            granularity: Granularity::Week,
-            lookback_days: 90,
-            seasonality: Some(vec![4]),
-            sensitivity: Sensitivity::Medium,
-            label: None,
-            filters: vec![],
-            group_by: None,
-            direction: Direction::Both,
-            timezone: None,
-            freshness: None,
-            week_start: None,
-        };
+        let mut entry = entry_at(Granularity::Week);
+        entry.lookback_days = 90;
+        entry.seasonality = Some(vec![4]);
         let end = lookback_period(now, &entry).end;
         assert_eq!(
             end,
@@ -741,21 +771,9 @@ mod tests {
     fn lookback_period_month_excludes_current_month() {
         // June 15: end should be June 1 (start of current month)
         let now = Utc.with_ymd_and_hms(2024, 6, 15, 8, 0, 0).unwrap();
-        let entry = MonitorEntry {
-            measure: "x.y".into(),
-            time_dimension: "x.t".into(),
-            granularity: Granularity::Month,
-            lookback_days: 365,
-            seasonality: Some(vec![12]),
-            sensitivity: Sensitivity::Medium,
-            label: None,
-            filters: vec![],
-            group_by: None,
-            direction: Direction::Both,
-            timezone: None,
-            freshness: None,
-            week_start: None,
-        };
+        let mut entry = entry_at(Granularity::Month);
+        entry.lookback_days = 365;
+        entry.seasonality = Some(vec![12]);
         let end = lookback_period(now, &entry).end;
         assert_eq!(
             end,
@@ -780,6 +798,8 @@ mod tests {
             timezone: None,
             freshness: None,
             week_start: None,
+            record_forecasts: None,
+            grouped_by: None,
         }
     }
 
@@ -1245,7 +1265,9 @@ mod tests {
             rows,
             seen: std::sync::Mutex::new(None),
         });
-        let scan = scan_one(runner.clone(), &entry, now, None).await.unwrap();
+        let scan = scan_one(runner.clone(), &entry, now, None, 0)
+            .await
+            .unwrap();
         let anomalies = scan.anomalies;
 
         let call = runner.seen.lock().unwrap().clone().expect("runner called");
@@ -1347,7 +1369,7 @@ mod tests {
             rows,
             seen: std::sync::Mutex::new(None),
         });
-        let scan = scan_one(runner, &entry, now, None)
+        let scan = scan_one(runner, &entry, now, None, 0)
             .await
             .expect("a young series is a skip, never an error");
         assert!(

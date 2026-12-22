@@ -17,6 +17,8 @@ mod common;
 // The production decision ports (`oxy-server`'s adapters).
 #[allow(dead_code)]
 mod decision_ports;
+#[path = "../../../../tooling/test-utils/harness/durable_run_queue.rs"]
+mod durable_run_queue;
 #[path = "../../../../tooling/test-utils/harness/no_compiles.rs"]
 mod no_compiles;
 #[path = "../../../../tooling/test-utils/harness/no_monitoring.rs"]
@@ -29,6 +31,7 @@ mod open_llm_gate;
 #[allow(dead_code)]
 mod workspace_ports;
 
+mod airdynamic_record;
 mod decision_lifecycle;
 mod decision_retention;
 mod decision_routes;

@@ -73,11 +73,17 @@ impl MonitoringAdapters<DatabaseConnection> for OxyMonitoring {
         let open_events = crate::load_open_events(db, workspace_id)
             .await
             .map_err(|e| e.to_string())?;
+        // One clock reading for the scan and its records, so an unchanged
+        // re-scan issues the same commands (R7).
+        let now = chrono::Utc::now();
         let scan = crate::scan_workspace(
             runner,
             &config_path,
-            chrono::Utc::now(),
-            Some(gran),
+            now,
+            crate::ScanScope {
+                granularity: Some(gran),
+                forecast_ahead: true,
+            },
             &open_events,
         )
         .await
@@ -87,6 +93,9 @@ impl MonitoringAdapters<DatabaseConnection> for OxyMonitoring {
             .map_err(|e| e.to_string())?;
         crate::notify::enqueue_if_due(db, self.queue.as_ref(), workspace_id, scan.notify.as_ref())
             .await;
+        let records = crate::airdynamic_record::commands(workspace_id, &scan.outcomes, now);
+        crate::airdynamic_record::log_forward_fit_failures(workspace_id, scan.forward_fit_failures);
+        crate::airdynamic_record::enqueue_records(db, self.queue.as_ref(), records).await;
         let summary = format!(
             "scanned={} failed={} persisted={}",
             scan.outcomes.len(),

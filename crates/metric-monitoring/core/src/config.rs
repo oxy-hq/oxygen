@@ -78,6 +78,13 @@ pub struct MonitorConfig {
     /// the Insights Inbox is then the only place they appear.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notify: Option<crate::notify::NotifyConfig>,
+    /// Record every scan's scored points as an Airdynamic producer
+    /// (`anomaly_monitor`). Absent = no. Overridable per entry.
+    ///
+    /// A revert risk: `deny_unknown_fields` makes a binary older than this key
+    /// refuse the whole file once a push sets it (remedy: remove it and push).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_forecasts: Option<bool>,
     #[serde(default)]
     pub monitors: Vec<MonitorEntry>,
 }
@@ -90,7 +97,9 @@ impl MonitorConfig {
         // Bind first: iterating `&mut self.monitors` while reading `self.*`
         // would be a double borrow.
         let (tz, freshness, week_start) = (self.timezone.clone(), self.freshness, self.week_start);
+        let record = self.record_forecasts;
         for m in &mut self.monitors {
+            m.record_forecasts = m.record_forecasts.or(record);
             if m.timezone.is_none() {
                 m.timezone = tz.clone();
             }
@@ -207,6 +216,14 @@ pub struct MonitorEntry {
     /// Overrides the file-level `week_start`.
     #[serde(default)]
     pub week_start: Option<WeekStart>,
+    /// Overrides the file-level `record_forecasts`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record_forecasts: Option<bool>,
+    /// Set by [`MonitorEntry::segment_for`] only: the `group_by` dimension this
+    /// segment was fanned out of, whose filter is the last of `filters`. Never
+    /// read from or written to a file.
+    #[serde(skip)]
+    pub grouped_by: Option<String>,
 }
 
 /// Which direction of anomaly to surface.
@@ -419,6 +436,7 @@ impl MonitorEntry {
     pub fn segment_for(&self, dimension: &str, value: String) -> MonitorEntry {
         let mut segment = self.clone();
         segment.group_by = None;
+        segment.grouped_by = Some(dimension.to_string());
         segment.filters.push(MonitorFilter {
             member: dimension.to_string(),
             values: vec![value],
@@ -455,6 +473,13 @@ impl MonitorEntry {
     /// the pre-timezone hardcoded boundary.
     pub fn effective_week_start(&self) -> WeekStart {
         self.week_start.unwrap_or_default()
+    }
+
+    /// Whether this monitor records its scans as an Airdynamic producer: the
+    /// entry's own value, else the file's (pushed down by `apply_defaults`),
+    /// else no.
+    pub fn records_forecasts(&self) -> bool {
+        self.record_forecasts.unwrap_or(false)
     }
 }
 
@@ -508,6 +533,30 @@ monitors:
     unknown_field: 42
 "#;
         assert!(serde_yaml::from_str::<MonitorConfig>(yaml).is_err());
+    }
+
+    #[test]
+    fn record_forecasts_is_monitor_then_file_then_off() {
+        let yaml = r#"
+record_forecasts: true
+monitors:
+  - measure: a.b
+    time_dimension: a.t
+  - measure: c.d
+    time_dimension: c.t
+    record_forecasts: false
+"#;
+        let mut cfg: MonitorConfig = serde_yaml::from_str(yaml).unwrap();
+        cfg.apply_defaults();
+        assert!(cfg.monitors[0].records_forecasts());
+        assert!(!cfg.monitors[1].records_forecasts());
+        let mut off: MonitorConfig =
+            serde_yaml::from_str("monitors:\n  - measure: a.b\n    time_dimension: a.t\n").unwrap();
+        off.apply_defaults();
+        assert!(!off.monitors[0].records_forecasts());
+        let json = serde_json::to_value(&off).unwrap();
+        assert!(json.get("record_forecasts").is_none());
+        assert!(json["monitors"][0].get("record_forecasts").is_none());
     }
 
     #[test]

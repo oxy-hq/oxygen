@@ -1,6 +1,9 @@
 //! Time-series anomaly detection over the semantic-model metric tree.
 //!
 //! Three pieces:
+//! - [`airdynamic_record`] — a monitor with `record_forecasts: true` as an
+//!   Airdynamic producer: each scan's scored points become queued
+//!   `airdynamic_record` commands.
 //! - [`config`] — `.monitor.yml` parser; per-workspace list of monitored
 //!   (measure, time-dim, granularity) tuples.
 //! - [`detect`] — MSTL + AutoETS detector that flags anomalies in a tail
@@ -41,6 +44,7 @@
 //!
 //! [`MetricTreeRunner`]: oxy_airlayer_compat::MetricTreeRunner
 
+pub mod airdynamic_record;
 pub mod config;
 pub mod detect;
 pub use oxy_forecast::{forecast, gates};
@@ -58,6 +62,7 @@ pub mod notify;
 pub mod persist;
 pub mod preview;
 pub mod retention;
+mod scored;
 pub mod service;
 pub mod store;
 pub mod tick;
@@ -68,13 +73,17 @@ mod tool_series;
 #[cfg(test)]
 mod metric_tree_fit_panel_tests;
 
+#[cfg(test)]
+mod scored_points_tests;
+
 pub use config::{
     Direction, Granularity, LoadError as ConfigLoadError, MonitorConfig, MonitorEntry,
     MonitorScheduleConfig, Sensitivity, WeekStart, default_config_path, from_definition,
     load_from_file,
 };
 pub use detect::{
-    Continuation, DetectError, DetectInputs, DetectedAnomaly, Observation, Severity, detect,
+    Continuation, DetectError, DetectInputs, DetectedAnomaly, Detection, INTERVAL_LEVEL,
+    Observation, ScoredPoint, Severity, detect, detect_anomalies, forecast_ahead,
 };
 pub use monitoring::OxyMonitoring;
 pub use notify::NotifyConfig;
@@ -84,7 +93,7 @@ pub use oxy_forecast::{
 };
 pub use persist::{load_open_events, persist_scan, upsert_anomalies, upsert_coverage};
 pub use service::{
-    Coverage, MonitorOutcome, OpenEvents, ScanError, ScanResult, SegmentKey, SegmentScan,
-    scan_workspace,
+    Coverage, MonitorOutcome, OpenEvents, ScanError, ScanResult, ScanScope, SegmentKey,
+    SegmentScan, scan_workspace,
 };
 pub use tick::{LastScanRegistry, TickError, TickOutcome, global_registry, tick_workspace};
