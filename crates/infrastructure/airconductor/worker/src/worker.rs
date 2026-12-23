@@ -223,13 +223,15 @@ impl Worker {
     ) {
         // Held until the task ends or suspends — see [`MAX_INFLIGHT_ENV`].
         let mut slot = Some(slot);
-        tracing::info!(target: "worker", task_id = %task_id, spec_type = ?assignment.spec, "received task assignment");
+        // The kind and never the spec: a spec holds the run's input, which is the
+        // org's own data (a mail's sender and subject, a person's question).
+        let spec_kind = crate::coordinator::source_type_for_spec(&assignment.spec);
+        tracing::info!(target: "worker", task_id = %task_id, spec_type = %spec_kind, "received task assignment");
 
         // Surface the claim on the run's event stream. Admins debugging a
         // run can see exactly when a worker picked up each task, which is
         // helpful for triaging "stuck claiming" vs "stuck executing"
         // cases that the existing tracing logs make hard to distinguish.
-        let spec_kind = crate::coordinator::source_type_for_spec(&assignment.spec);
         tracing::Span::current().record("spec_kind", spec_kind.as_str());
         let _ = transport
             .send(WorkerMessage::Event {
@@ -479,6 +481,9 @@ impl Worker {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod log_privacy_tests;
 
 /// The heartbeat ticker tracks CLAIM ownership, not driver-future lifetime.
 ///
