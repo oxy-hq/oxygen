@@ -533,12 +533,18 @@ fn require_workspace_admin(
 /// side, so a caller can only revoke ephemerals minted under their own
 /// workspace (cross-tenant attempts get a 403 from airhouse, surfaced as
 /// 502 here).
-/// Mint usernames are always `eph_` followed by lowercase hex
-/// (`/eph_a1b2c3d4ef98`). Reject anything else before forwarding to
-/// airhouse: the username is interpolated into the upstream URL via
-/// `format!`, so a value like `acme/tokens/eph_target` would re-target the
-/// admin client at a different path. URL-encoding would also work but a
-/// strict allow-list better reflects what the broker can actually mint.
+/// Mint usernames are `eph_` followed by ASCII letters and digits
+/// (`eph_ViQiWVDklMc4`): Airhouse draws the suffix from `Alphanumeric`
+/// (`generate_ephemeral_username` in its control plane). Reject anything
+/// else before forwarding to airhouse: the username is interpolated into
+/// the upstream URL via `format!`, so a value like `acme/tokens/eph_target`
+/// would re-target the admin client at a different path. URL-encoding would
+/// also work but a strict allow-list better reflects what the broker can
+/// actually mint.
+///
+/// This accepted hex only until 2026-12-23, so nearly every real username
+/// (one in about 250,000 is all hex) was refused with a 400 and could not
+/// be revoked.
 ///
 /// Uses `strip_prefix` rather than `s[4..]` so the suffix split survives
 /// any future prefix change without risk of slicing through a multi-byte
@@ -546,7 +552,63 @@ fn require_workspace_admin(
 fn is_valid_ephemeral_username(s: &str) -> bool {
     s.len() <= 64
         && s.strip_prefix("eph_")
-            .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_hexdigit()))
+            .is_some_and(|rest| !rest.is_empty() && rest.chars().all(|c| c.is_ascii_alphanumeric()))
+}
+
+#[cfg(test)]
+mod ephemeral_username_tests {
+    use super::is_valid_ephemeral_username;
+    use proptest::prelude::*;
+
+    proptest! {
+        /// Every name Airhouse can mint is one the revoke route accepts.
+        #[test]
+        fn accepts_every_name_airhouse_mints(suffix in "[A-Za-z0-9]{12}") {
+            let name = format!("eph_{suffix}");
+            prop_assert!(is_valid_ephemeral_username(&name));
+        }
+
+        /// One character outside letters and digits, anywhere in the suffix,
+        /// is refused: the name goes into the upstream URL's path.
+        #[test]
+        fn refuses_a_suffix_with_any_other_character(
+            head in "[A-Za-z0-9]{0,6}",
+            bad in "[^A-Za-z0-9]",
+            tail in "[A-Za-z0-9]{0,6}",
+        ) {
+            let name = format!("eph_{head}{bad}{tail}");
+            prop_assert!(!is_valid_ephemeral_username(&name));
+        }
+    }
+
+    #[test]
+    fn accepts_a_name_a_real_mint_returned() {
+        // Mixed case with letters past `f`: the shape the hex-only rule refused.
+        assert!(is_valid_ephemeral_username("eph_ViQiWVDklMc4"));
+        assert!(is_valid_ephemeral_username("eph_a1b2c3d4ef98"));
+    }
+
+    #[test]
+    fn refuses_names_that_would_change_the_upstream_path() {
+        for name in [
+            "",
+            "eph_",
+            "ViQiWVDklMc4",
+            "ahsa_ViQiWVDklMc4",
+            "eph_abc/tokens/eph_other",
+            "eph_abc%2Ftokens",
+            "eph_abc?x=1",
+            "eph_abc#frag",
+            "eph_abc def",
+            "eph_..",
+            "eph_abc\u{e9}",
+        ] {
+            assert!(!is_valid_ephemeral_username(name), "{name:?}");
+        }
+        let long = format!("eph_{}", "a".repeat(61));
+        assert_eq!(long.len(), 65);
+        assert!(!is_valid_ephemeral_username(&long));
+    }
 }
 
 #[instrument(skip(user, query), fields(user_id = %user.id, workspace_id = %query.workspace_id, username = %username))]
