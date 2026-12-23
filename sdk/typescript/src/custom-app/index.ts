@@ -23,6 +23,7 @@
 // The server's custom-app query endpoints are the contract these mirror.
 
 // One-call agent asks: start an ask and wait for its answer.
+export type { OxyAppsApi, OxyCallerInfo, OxyHandedFile } from "./apps-api";
 export type { AskOptions, AskResult, AskStatus } from "./ask";
 export { askAgent, MAX_ASK_WAIT_SECONDS, useAskAgent } from "./ask";
 export { base64ToBytes, bytesToBase64 } from "./base64";
@@ -46,8 +47,6 @@ export type {
   NotifyTarget,
   OxyAirhouseApi,
   OxyAirwayApi,
-  OxyAppsApi,
-  OxyCallerInfo,
   OxyCryptoApi,
   OxyDeliveryInfo,
   OxyEmailApi,

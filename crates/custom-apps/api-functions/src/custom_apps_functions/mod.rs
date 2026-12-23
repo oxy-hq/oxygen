@@ -59,6 +59,8 @@ mod failure_page;
 /// The `app_functions` row by `(app, build, function)`: written once when the
 /// build is created and never rewritten, so an entry never goes stale.
 mod function_cache;
+/// Files handed to another app's function with a call or send.
+mod handoff;
 /// This run's lines to a live tail of its environment (`oxy_custom_apps_runtime::tail`).
 mod live_tail;
 /// What a function's `oxy-app.json` entry declares, as the host reads it.

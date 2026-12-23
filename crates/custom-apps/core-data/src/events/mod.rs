@@ -19,6 +19,7 @@ pub mod catalog;
 /// down from `oxy-api-custom-apps`'s `app_events`).
 pub mod marks;
 pub mod provenance;
+pub mod sent_files;
 pub mod table;
 /// What a build may declare to watch, checked at publish (domain CA2, moved
 /// down from `oxy-api-custom-apps`'s `app_events::table_watch::declare`).

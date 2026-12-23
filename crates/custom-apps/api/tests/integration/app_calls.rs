@@ -24,6 +24,9 @@ use crate::custom_app_functions_fixture::{FunctionSpec, call_function_in, invoca
 // Who a delivered send runs as: the sender, their credential re-read, or
 // nobody; the system for a send no person made.
 mod send_identity;
+// Files that go with a call or a send, copied into the callee's storage.
+mod files;
+mod files_send;
 
 /// Answers with what it was handed and what it is told about its caller.
 const CALLEE_JS: &str = r#"
@@ -576,11 +579,7 @@ async fn a_send_to_a_function_that_is_not_callable_is_stored_and_delivered_to_no
     .await;
 }
 
-/// An outbox row `name` written as `sender`'s own writer through the definer
-/// function, with `actor`, and signed as the host signs a row
-/// (R25(c)): so the relay refuses it, when it does, for the call it names and
-/// never for its provenance — what a host bug letting a send through would
-/// write.
+/// [`forge_with`] a body of no interest.
 async fn forge(
     fx: &crate::app_events_delivery::Fx,
     sender: &str,
@@ -588,6 +587,26 @@ async fn forge(
     key: &str,
     actor: Option<&str>,
     invocation: Option<uuid::Uuid>,
+) -> uuid::Uuid {
+    forge_with(
+        fx,
+        (sender, name, key),
+        json!({ "n": 1 }),
+        (actor, invocation),
+    )
+    .await
+}
+
+/// An outbox row `name` holding `data`, written as `sender`'s own writer through
+/// the definer function, with `actor`, and signed as the host signs a row
+/// (R25(c)): so the relay refuses it, when it does, for the call it names and
+/// never for its provenance — what a host bug letting a send through would
+/// write.
+async fn forge_with(
+    fx: &crate::app_events_delivery::Fx,
+    (sender, name, key): (&str, &str, &str),
+    data: Value,
+    (actor, invocation): (Option<&str>, Option<uuid::Uuid>),
 ) -> uuid::Uuid {
     use oxy_oltp::events::{self as outbox, PUBLISH_SQL};
     use oxy_shared::oltp_writer::OutboxTarget;
@@ -603,7 +622,6 @@ async fn forge(
         .expect("grant the definer function");
     let type_ = oxy_custom_apps_data::events::qualified_type(sender, name);
     let id = oxy_custom_apps_data::events::event_id(t.org_id, "production", &type_, key);
-    let data = json!({ "n": 1 });
     let mac = oxy_custom_apps_data::events::provenance::sign_hex(
         &oxy_platform::secrets::get_encryption_key(),
         t.org_id,

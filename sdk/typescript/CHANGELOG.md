@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Files go with an app call.** `ctx.apps.call` and `ctx.apps.send` take `files`, keys of this
+  app's storage. Each is copied into the other app's storage under `from/<this app>/`, and its
+  function finds the copies in `ctx.caller.files` (`OxyHandedFile`: `key`, `name`,
+  `contentType`, `size`). Both functions need `storage.read`; at most 20 files and 50 MiB go
+  with one call, and a refused one copies nothing. A send copies at once, so its source may be
+  deleted before the delivery. `createTestContext` refuses the same, records `files` on a send,
+  and takes `caller.files`. A server older than this change ignores `files` on a call or send:
+  a function that needs one should check that `ctx.caller.files` is there.
 - **Concurrency groups.** `"concurrency": { "group": "model", "max": 3 }` on a function in
   `oxy-app.json` lets at most `max` queued runs of the functions naming `group` run at once
   in one app environment (a sandbox's runs never take production's places); the rest wait

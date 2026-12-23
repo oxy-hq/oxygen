@@ -31,6 +31,7 @@ use oxy_custom_apps_data::events::provenance::Invoker;
 use oxy_custom_apps_runtime::function_host_factory::Person;
 
 use oxy_custom_apps_data::events::OxyEvent;
+use oxy_shared::custom_apps_planes::storage::handoff::HandedFile;
 use sea_orm::DbErr;
 use uuid::Uuid;
 
@@ -41,14 +42,14 @@ use oxy_custom_apps_data::event_store::deliveries::{
 use oxy_custom_apps_data::events::cap_error;
 
 /// One attempt of the delivery `delivery_id`, as the module docs describe:
-/// open it, check the listener still subscribes, stand up who a send runs as,
-/// run it, settle the attempt.
+/// open it, check the listener still subscribes, check a send's files, stand up
+/// who it runs as, run it, settle the attempt.
 pub(super) async fn deliver(job: &JobArgs, delivery_id: Uuid) -> TaskOutcome {
     let delivery = Delivery {
         job,
         id: delivery_id,
     };
-    let (envelope, info, invoker) = match delivery.start().await {
+    let (mut envelope, info, invoker) = match delivery.start().await {
         Ok(started) => started,
         Err(answered) => return answered,
     };
@@ -57,8 +58,8 @@ pub(super) async fn deliver(job: &JobArgs, delivery_id: Uuid) -> TaskOutcome {
             return delivery.kill(Some(info.attempt), None, &reason).await;
         }
         admit::Admitted::Failed(error) => Err(error),
-        admit::Admitted::Run => match sender_of(job, &envelope, invoker).await {
-            Ok(person) => run_listener(job, &envelope, &info, person).await,
+        admit::Admitted::Run => match run_admitted(job, &mut envelope, invoker, &info).await {
+            Ok(run) => Ok(run),
             Err(NotRun::Refused(reason)) => {
                 return delivery.kill(Some(info.attempt), None, &reason).await;
             }
@@ -66,6 +67,22 @@ pub(super) async fn deliver(job: &JobArgs, delivery_id: Uuid) -> TaskOutcome {
         },
     };
     delivery.settle(&info, ran).await
+}
+
+/// Run an admitted event's listener: first check the files a send came with,
+/// which were kept in a store the sending app can write (`files`), then stand
+/// up who it runs as.
+async fn run_admitted(
+    job: &JobArgs,
+    envelope: &mut OxyEvent,
+    invoker: Option<Invoker>,
+    info: &DeliveryInfo,
+) -> Result<FunctionRun, NotRun> {
+    let files = files::take(job, envelope).await?;
+    let person = sender_of(job, envelope, invoker).await?;
+    run_listener(job, (envelope, files), info, person)
+        .await
+        .map_err(NotRun::Retry)
 }
 
 /// Who a send's delivery runs as (`sender::person_for`): `None` for the
@@ -213,10 +230,11 @@ fn delivered(http_status: u16) -> String {
 
 /// Run the listener with `envelope` as its body, chaining what it publishes
 /// from the event, `ctx.delivery` set to `info`. A send runs as `person` when
-/// one was stood up for it (`sender::person_for`), else as the system.
+/// one was stood up for it (`sender::person_for`), else as the system, and is
+/// told of the `files` that came with it.
 async fn run_listener(
     job: &JobArgs,
-    envelope: &oxy_custom_apps_data::events::OxyEvent,
+    (envelope, files): (&OxyEvent, Vec<HandedFile>),
     info: &deliveries::DeliveryInfo,
     person: Option<Person>,
 ) -> Result<FunctionRun, String> {
@@ -241,6 +259,7 @@ async fn run_listener(
                 function: target.caller_function.clone(),
                 invocation_id,
                 actor: sender.clone(),
+                files,
             },
         );
     let event = crate::custom_apps_functions::EventRun {
@@ -349,5 +368,6 @@ impl FunctionRun {
 }
 
 mod admit;
+mod files;
 #[cfg(test)]
 mod tests;

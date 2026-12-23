@@ -29,6 +29,11 @@ pub const MAX_CALL_ERROR_CHARS: usize = 500;
 pub const BUDGET_MARGIN: Duration = Duration::from_millis(250);
 /// The prefix of the outbox name a `ctx.apps.send` is written under.
 pub const SEND_NAME_PREFIX: &str = "call:";
+/// The prefix of a send that carries files, whose stored body is the files'
+/// list beside the sent one (`oxy_custom_apps_data::events::sent_files`). A
+/// name of its own, so a server from before files refuses the event where a
+/// person can see it, rather than run the callee without them.
+pub const SEND_FILES_NAME_PREFIX: &str = "call-files:";
 
 /// Why a call did not return the callee's answer. The label heads the text the
 /// caller's isolate sees (`<Label>: <text>`), which the SDK turns into
@@ -228,6 +233,15 @@ pub fn function_callable(entry: Option<&Value>) -> bool {
         .unwrap_or(false)
 }
 
+/// Whether a function's manifest entry declares `storage.read`: what a function
+/// needs to be handed files.
+pub fn function_reads_storage(entry: Option<&Value>) -> bool {
+    entry
+        .and_then(|e| e.pointer("/storage/read"))
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+}
+
 /// The budget a callee gets: the smallest of what the caller asked (`asked`),
 /// the callee function's own timeout and what remains of the caller's budget
 /// less [`BUDGET_MARGIN`]. `None` when nothing is left, which is a timeout
@@ -252,18 +266,28 @@ pub fn send_name(app: &str, function: &str, caller_function: &str) -> String {
     format!("{SEND_NAME_PREFIX}{app}:{function}:{caller_function}")
 }
 
-/// The target and caller a [`send_name`] names.
+/// [`send_name`] for a send that carries files.
+pub fn send_files_name(app: &str, function: &str, caller_function: &str) -> String {
+    format!("{SEND_FILES_NAME_PREFIX}{app}:{function}:{caller_function}")
+}
+
+/// The target and caller a [`send_name`] or [`send_files_name`] names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SendTarget {
     pub app: String,
     pub function: String,
     pub caller_function: String,
+    /// Whether the send carries files.
+    pub with_files: bool,
 }
 
 impl SendTarget {
     /// `None` when `name` is not a send's.
     pub fn parse(name: &str) -> Option<Self> {
-        let rest = name.strip_prefix(SEND_NAME_PREFIX)?;
+        let (rest, with_files) = match name.strip_prefix(SEND_NAME_PREFIX) {
+            Some(rest) => (rest, false),
+            None => (name.strip_prefix(SEND_FILES_NAME_PREFIX)?, true),
+        };
         let mut parts = rest.split(':');
         let (app, function, caller_function) = (parts.next()?, parts.next()?, parts.next()?);
         if parts.next().is_some() || !slug_ok(app) || !function_name_ok(function) {
@@ -276,6 +300,7 @@ impl SendTarget {
             app: app.into(),
             function: function.into(),
             caller_function: caller_function.into(),
+            with_files,
         })
     }
 }
@@ -342,6 +367,15 @@ mod tests {
             ("bookkeeping", "get-mappings")
         );
         assert_eq!(t.caller_function, "poster");
+        assert!(!t.with_files);
+        let files = SendTarget::parse(&send_files_name("bookkeeping", "get-mappings", "poster"));
+        assert_eq!(
+            files,
+            Some(SendTarget {
+                with_files: true,
+                ..t
+            })
+        );
         assert!(SendTarget::parse("statement.uploaded").is_none());
         assert!(SendTarget::parse("call:a:b").is_none());
         assert!(SendTarget::parse("call:a:b:c:d").is_none());
@@ -356,5 +390,10 @@ mod tests {
         assert!(function_callable(Some(&json!({ "callable": true }))));
         assert!(!function_callable(Some(&json!({ "callable": "yes" }))));
         assert!(!function_callable(None));
+        let reads = |entry: Value| function_reads_storage(Some(&entry));
+        assert!(reads(json!({ "storage": { "read": true } })));
+        assert!(!reads(json!({ "storage": { "write": true } })));
+        assert!(!reads(json!({ "storage": { "read": "yes" } })));
+        assert!(!function_reads_storage(None));
     }
 }

@@ -127,6 +127,83 @@ describe("createTestContext apps", () => {
     expect(t.callsTo("apps.send")).toHaveLength(2);
   });
 
+  describe("files", () => {
+    const readsStorage = {
+      ...manifest,
+      functions: { place: { route: true, storage: { read: true } } }
+    };
+
+    /** A context whose storage holds `a.pdf`; its key. */
+    function withFile(m: ManifestLike = readsStorage) {
+      const seen: unknown[] = [];
+      const t = make({ "billing/charge": (_, opts) => void seen.push(opts) }, m);
+      const key = t.storageKey("mail/a.pdf");
+      const at = { contentType: "application/pdf", lastModified: "2026-01-01T00:00:00.000Z" };
+      t.state.storage.set(key, { key, body: "YQ==", size: 1, ...at });
+      return { t, key, seen };
+    }
+
+    it("go with a call and a send, by the key they have here", async () => {
+      const { t, key, seen } = withFile();
+      await t.ctx.apps.call("billing", "charge", null, { files: [key] });
+      expect(seen).toEqual([{ files: [key] }]);
+      await t.ctx.apps.send("billing", "charge", null, { files: [key] });
+      expect(t.state.apps.sent[0]?.files).toEqual([key]);
+      expect(t.callsTo("apps.send")[0]?.args).toMatchObject({ files: [key] });
+    });
+
+    it("absent and empty are no files, and need no storage capability", async () => {
+      const { t } = withFile(manifest);
+      await t.ctx.apps.send("billing", "charge", null, { files: [] });
+      await t.ctx.apps.send("billing", "charge", null, {});
+      expect(t.state.apps.sent.map((s) => "files" in s)).toEqual([false, false]);
+    });
+
+    it("refuse in the host's words, and send nothing", async () => {
+      const { t, key } = withFile();
+      const missing = t.storageKey("mail/none.pdf");
+      for (const [files, words] of [
+        ["mail/a.pdf", "`files` must be a list of storage keys"],
+        [[1], "`files` must be a list of storage keys"],
+        [[""], "`files` must be a list of storage keys"],
+        [Array(21).fill(key), "21 files; at most 20 files go with one call"],
+        [
+          ["customer-app-storage/other/a.pdf"],
+          "the files were not sent: storage access denied: key 'customer-app-storage/other/a.pdf' is outside this app's storage"
+        ],
+        [
+          [key, missing],
+          `the files were not sent: storage object not found: '${missing}' is not in this app's storage`
+        ]
+      ] as const) {
+        const err = await fail(
+          t.ctx.apps.send("billing", "charge", null, { files: files as unknown as string[] })
+        );
+        expect([err.kind, err.message]).toEqual(["refused", words]);
+      }
+      const big = t.state.storage.get(key) as { size: number };
+      big.size = 26 * 1024 * 1024;
+      const err = await fail(t.ctx.apps.call("billing", "charge", null, { files: [key, key] }));
+      expect(err.message).toContain("at most 52428800 bytes (50 MiB) go with one call");
+      expect(t.state.apps.sent).toEqual([]);
+    });
+
+    it("need this function's storage.read", async () => {
+      const { t, key } = withFile(manifest);
+      await expect(t.ctx.apps.call("billing", "charge", null, { files: [key] })).rejects.toThrow(
+        /StorageCapabilityMissing/
+      );
+    });
+
+    it("are what the callee finds on ctx.caller", () => {
+      const file = { key: "k", name: "a.pdf", contentType: "application/pdf", size: 1 };
+      const caller = { app: "x", function: "y", invocationId: "i", actor: null, files: [file] };
+      const t = createTestContext(manifest, { function: "place", caller });
+      expect(t.ctx.caller?.files).toEqual([file]);
+      expect(t.ctx.caller?.files?.[0]).not.toBe(file);
+    });
+  });
+
   it("ctx.caller defaults to null and takes the option", () => {
     expect(make().ctx.caller).toBeNull();
     const caller = { app: "x", function: "y", invocationId: "i", actor: null };

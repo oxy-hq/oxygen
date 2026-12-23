@@ -440,6 +440,15 @@ const ALLOWED: &[(&str, &str)] = &[
          lands even when the caller's future is dropped mid-await. Sub-second, one row",
     ),
     (
+        "@ca/custom_apps_functions/handoff.rs",
+        "the copies of one app call's files, awaited by the call that starts them: a task \
+         so that a caller who stops waiting cannot leave a copy landing after the cleanup. \
+         The file's other spawn (`runtime.spawn`, which this scan does not match) deletes \
+         the copies of a call that was dropped; a replica that dies there leaves at most one \
+         call's files (50 MiB), which only a retention rule of the callee's over `from/` \
+         removes",
+    ),
+    (
         "@ca/custom_apps_functions/mod.rs",
         "the invocation's cancellation watchdog: polls `cancel_requested_at` for the \
          life of one function invocation and ends with it",

@@ -128,6 +128,7 @@ Assert the verdict the platform gives, not the one you hoped for:
 | `ctx.airhouse` | writes run to a sibling schema; reads see production | `airhouse=branch` to read your own writes back |
 | `ctx.storage` | runs, in the sandbox's own files; a read falls back to production's file of the same key | `storage=empty` to see only its own; a presigned upload works only to a public HTTPS store |
 | `ctx.llm.complete` | runs for real on the workspace's model and **spends real tokens** (counted in the app's Model calls; an admin's pause refuses it, `LlmPaused`). A `document` or `image` block reads the sandbox's own file, falling back to production's | already runs; keep the prompt small, assert the shape of `json`, never the wording; a `storageKey` the sandbox lacks is `LlmBadRequest` |
+| `ctx.apps.call`, `ctx.apps.send` | runs the other app in the **same** sandbox name, never its production: without a build there, `AppCallNotDeployed`. Files sent with it are copied into the other app's sandbox files | publish the other app to the same `dev-<handle>`, then assert what it stored and `ctx.caller.files` |
 | `ctx.secrets.set`, `ctx.env` | runs, in the sandbox's own path (reads fall back to staging's, then production's `shared` keys) | `secrets=empty` to prove the app needs nothing it was not given |
 | `ctx.email.send`, `ctx.notify` | sent to the caller only | `messages=capture` and read `env outbox` (**captured**) |
 | a mutating `ctx.fetch` | **held** | `--fetch-host` for a registered provider sandbox |

@@ -33,6 +33,10 @@
 //! that calls on is refused at once (`AppCallBusy`), so no run waits for
 //! capacity that only a run like it can free and a chain cannot park the pool.
 //!
+//! **Files.** `{ files }` names keys of this app's storage (`host::apps_files`);
+//! the run's [`AppCalls`] copies them into the callee's storage once the callee
+//! is admitted, and the callee finds them in `ctx.caller.files`.
+//!
 //! **The answer** is the callee's response body parsed as JSON (empty is
 //! `null`), under [`MAX_CALL_BODY_BYTES`]. Anything else is an error whose text
 //! starts with an `AppCall…` label ([`CallErrorKind`]); a callee's thrown
@@ -49,7 +53,7 @@ use tokio_util::sync::CancellationToken;
 
 use super::ProjectFunctionHost;
 use entity::apps;
-use oxy_custom_apps_runtime::app_calls::{AppCall, AppCallReport, AppCalls};
+use oxy_custom_apps_runtime::app_calls::{AppCall, AppCallReport, AppCalls, NamedFiles};
 use oxy_custom_apps_runtime::env_policy::HostOp;
 use oxy_custom_apps_runtime::function_ctx::CtxCaller;
 use oxy_custom_apps_runtime::function_ctx::EventCause;
@@ -203,10 +207,11 @@ impl ProjectFunctionHost {
         let host_op = HostOp::sub_op("apps", op)
             .ok_or_else(|| HostError::backend(format!("unknown op '{op}'")))?;
         let target = self.check_target(&payload).map_err(HostError::backend)?;
+        let files = self.files_of(&payload)?;
         match host_op {
-            HostOp::AppsCall => self.call(target, &payload).await,
+            HostOp::AppsCall => self.call((target, files), &payload).await,
             HostOp::AppsSend => self
-                .send(host_op, target, &payload)
+                .send(host_op, (target, files), &payload)
                 .await
                 .map_err(HostError::from),
             _ => Err(HostError::backend(format!("unknown op '{op}'"))),
@@ -265,6 +270,14 @@ impl ProjectFunctionHost {
             .ok_or_else(|| CallErrorKind::NotFound.message(format!("this org has no app `{slug}`")))
     }
 
+    /// Who runs this run's calls and copies its sends' files.
+    pub(super) fn app_calls(&self) -> Result<&Arc<dyn AppCalls>, String> {
+        let calls = self.chain_scope.calls.as_ref();
+        calls
+            .map(|CallsPort(calls)| calls)
+            .ok_or_else(|| CallErrorKind::Failed.message("app calls are not available here"))
+    }
+
     /// May the person this run is for open `app` in this run's environment?
     /// Asked by the run's [`AppCalls`]; a run with no person is the system
     /// and is not asked.
@@ -285,7 +298,11 @@ impl ProjectFunctionHost {
     /// arguments, the cycle and the target app are checked here; whether the
     /// run's person may open it, the chain's capacity and the run itself are
     /// the run's [`AppCalls`].
-    async fn call(&self, target: Target, payload: &Value) -> Result<Value, HostError> {
+    async fn call(
+        &self,
+        (target, files): (Target, Option<NamedFiles>),
+        payload: &Value,
+    ) -> Result<Value, HostError> {
         let asked = timeout_of(payload).map_err(HostError::backend)?;
         let path = self.call_path();
         if let Some(refusal) = cycle_refusal(&path, (&target.app, &target.function)) {
@@ -295,9 +312,7 @@ impl ProjectFunctionHost {
             .find_target_app(&target.app)
             .await
             .map_err(HostError::backend)?;
-        let CallsPort(calls) = self.chain_scope.calls.as_ref().ok_or_else(|| {
-            HostError::backend(CallErrorKind::Failed.message("app calls are not available here"))
-        })?;
+        let calls = self.app_calls().map_err(HostError::backend)?;
         let chain = self.chain();
         // Ends the callee when this call is dropped (the caller's isolate was
         // stopped) as well as when the caller's run ends.
@@ -313,7 +328,9 @@ impl ProjectFunctionHost {
                     function: self.identity.function_name.clone(),
                     invocation_id: self.identity.invocation_id,
                     actor: chain.actor.clone(),
+                    files: Vec::new(),
                 },
+                files,
                 position: next_depth(chain.position),
                 root: chain.root,
                 asked,

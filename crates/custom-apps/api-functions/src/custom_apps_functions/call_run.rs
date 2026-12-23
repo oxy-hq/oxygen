@@ -11,19 +11,26 @@
 //! invocation as its parent. It runs as the chain's person when there is one
 //! (their credential's ceiling included, after `Action::AppCall` allowed it
 //! at the host), else as the system. Its output never enters Oxy's Postgres.
+//!
+//! Files that come with the call (`{ files }`) are copied into the callee's
+//! storage once it is admitted and prepared, out of the call's own budget
+//! (`handoff`), and the callee finds them in `ctx.caller.files`.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use entity::apps;
 use oxy_custom_apps::calls::{CallErrorKind, callee_budget};
-use oxy_custom_apps_runtime::app_calls::{AppCall, AppCallReport, AppCalls, ChainPlace};
+use oxy_custom_apps_runtime::app_calls::{
+    AppCall, AppCallReport, AppCalls, ChainPlace, HandedOver, NamedFiles, SentFiles,
+};
 use oxy_custom_apps_runtime::function_host_factory::Person;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
 use uuid::Uuid;
 
 use super::call_limits::{self, ChainBudget, ChainRefusal, NestedRefusal};
+use super::handoff::{Callee, Copies, Order};
 use super::pipeline::{self, PrepareError};
 use super::queued_admission::{QueuedRefusal, QueuedTrigger};
 use super::run_hosts::Hosts;
@@ -47,6 +54,8 @@ pub(crate) struct ChainStart {
 pub(crate) struct CallRun {
     /// What the callee's `ctx.caller` reports.
     pub caller: oxy_custom_apps_runtime::function_ctx::CtxCaller,
+    /// The files the call names, copied for the callee before it runs.
+    pub files: Option<NamedFiles>,
     /// The callee's depth: its caller's next depth.
     pub position: i32,
     /// The first event or invocation of the chain.
@@ -102,7 +111,7 @@ pub(crate) struct CallFailure {
 }
 
 impl CallFailure {
-    fn of(kind: CallErrorKind, message: impl Into<String>) -> Self {
+    pub(super) fn of(kind: CallErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -169,12 +178,8 @@ pub(crate) async fn run_call(
         return Err(CallFailure::of(CallErrorKind::Refused, why));
     }
     let own = super::resolve_timeout(&admitted.manifest);
-    call.budget = callee_budget(call.asked, own, call.remaining).ok_or_else(|| {
-        CallFailure::of(
-            CallErrorKind::Timeout,
-            "the caller has no time left to wait for an answer",
-        )
-    })?;
+    let admitted_at = Instant::now();
+    call.budget = budget_after(&call, own, Duration::ZERO)?;
     let admission = admitted.admission.clone();
     let prepared = pipeline::prepare(
         (db, &hosts.env_homes),
@@ -188,6 +193,17 @@ pub(crate) async fn run_call(
     let owner_id = oxy_custom_apps::org_owner::org_owner(db, app.org_id)
         .await
         .map_err(|e| CallFailure::of(CallErrorKind::Failed, e))?;
+    // The last step before the callee's row: a call refused by anything above
+    // copied nothing.
+    let callee = Callee {
+        db,
+        app,
+        environment,
+        function,
+        manifest: &admitted.manifest,
+        build_manifest: prepared.build.manifest_json.as_ref(),
+    };
+    let handed = take_files(&callee, &mut call, (own, admitted_at), &cancel).await?;
     let queued = QueuedBy {
         mode: "call",
         trigger: QueuedTrigger::Call,
@@ -219,7 +235,64 @@ pub(crate) async fn run_call(
         event_run: None,
         call: Some(call),
     };
-    Ok(super::run_queued(run, prepared, input, None).await)
+    let report = super::run_queued(run, prepared, input, None).await;
+    super::handoff::after_run(&report.status, handed).await;
+    Ok(report)
+}
+
+/// What the callee may spend ([`callee_budget`]) once `spent` has gone from
+/// what the call asked for and what its caller has.
+fn budget_after(call: &CallRun, own: Duration, spent: Duration) -> Result<Duration, CallFailure> {
+    let asked = call.asked.map(|asked| asked.saturating_sub(spent));
+    callee_budget(asked, own, call.remaining.saturating_sub(spent)).ok_or_else(|| {
+        CallFailure::of(
+            CallErrorKind::Timeout,
+            "the caller has no time left to wait for an answer",
+        )
+    })
+}
+
+/// Copy the call's files, when it names any, and tell the callee of them in
+/// `call.caller`; their keys. The time it took since `admitted_at` is the
+/// call's, whose `budget` is what is left of it.
+async fn take_files(
+    callee: &Callee<'_>,
+    call: &mut CallRun,
+    (own, admitted_at): (Duration, Instant),
+    cancel: &tokio_util::sync::CancellationToken,
+) -> Result<Vec<String>, CallFailure> {
+    let Some(files) = call.files.take() else {
+        return Ok(Vec::new());
+    };
+    let copies = hand_over_within(callee, files, call, cancel).await?;
+    // With no time left the copies are dropped here, and so deleted.
+    call.budget = budget_after(call, own, admitted_at.elapsed())?;
+    call.caller.files = copies.keep();
+    Ok(call.caller.files.iter().map(|f| f.key.clone()).collect())
+}
+
+/// Copy the call's `files` to the callee within the call's budget, and only
+/// while its caller still waits.
+async fn hand_over_within(
+    callee: &Callee<'_>,
+    files: NamedFiles,
+    call: &CallRun,
+    cancel: &tokio_util::sync::CancellationToken,
+) -> Result<Copies, CallFailure> {
+    let order = Order {
+        files,
+        sender: call.caller.app.clone(),
+        id: Uuid::new_v4(),
+        repeats: false,
+    };
+    let timeout = |text: &str| Err(CallFailure::of(CallErrorKind::Timeout, text));
+    tokio::select! {
+        copies = super::handoff::hand_over(callee, order) => copies,
+        () = tokio::time::sleep(call.budget) => {
+            timeout("the files were not copied in the time the call has")
+        }
+        () = cancel.cancelled() => timeout("the caller stopped while its files were copied"),
+    }
 }
 
 /// One run's [`AppCalls`]: what every call the run makes shares, so the host
@@ -249,6 +322,7 @@ impl AppCalls for RunAppCalls {
             .map_err(|e| CallErrorKind::Refused.message(e.to_string()))?;
         let run = CallRun {
             caller: call.caller,
+            files: call.files,
             position: call.position,
             root: call.root,
             asked: call.asked,
@@ -305,6 +379,13 @@ impl AppCalls for RunAppCalls {
                 app.slug
             )))
         }
+    }
+
+    async fn hand_over(&self, send: SentFiles) -> Result<HandedOver, String> {
+        let for_a_person = self.person.is_some();
+        super::handoff::hand_over_send(&self.db, &self.environment, for_a_person, send)
+            .await
+            .map_err(|f| f.kind.message(f.message))
     }
 }
 

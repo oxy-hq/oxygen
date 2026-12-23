@@ -48,11 +48,19 @@
 //! a row whose invoker MAC is missing or not the host's is still the host's
 //! row, delivered as the system ([`verified_invoker`]). Only a verified
 //! invoker MAC makes a delivery run as a person, and a v1-only row never does.
+//!
+//! **What a send's files are: a third MAC.** A `ctx.apps.send` with files keeps
+//! their list in its stored body, which none of the above covers but by size.
+//! The host signs the list with the event it goes with (`sent_files`), and a
+//! delivery whose list does not verify never runs.
 
 use hmac::{Hmac, KeyInit, Mac};
+use oxy_shared::custom_apps_planes::storage::handoff::HandedFile;
 use oxy_shared::oltp_writer::OutboxRow;
 use sha2::Sha256;
 use uuid::Uuid;
+
+use super::sent_files::SentWith;
 
 type HmacSha256 = Hmac<Sha256>;
 
@@ -69,6 +77,9 @@ const MESSAGE_DOMAIN: &[u8] = b"oxy-app-events-provenance:v1\0";
 /// invoker ([`sign_invoker`]). A domain of its own, so neither MAC can ever
 /// pass for the other.
 const MESSAGE_DOMAIN_V2: &[u8] = b"oxy-app-events-provenance:v2\0";
+/// What the MAC over a send's list of files starts with (`sent_files`): a
+/// third domain, so it can never pass for either of the other two.
+const MESSAGE_DOMAIN_FILES: &[u8] = b"oxy-app-events-provenance:files:v1\0";
 
 /// Who a `ctx.apps.send`'s run ran as, when it ran directly as a person: the
 /// credential the person ran under, by reference, which a delivery re-reads
@@ -240,6 +251,22 @@ fn verified_invoker_with(
     verify_over(master, org_id, &message, row.invoker_provenance.as_deref()).then_some(invoker)
 }
 
+/// The host's MAC over the `files` of the send `with` names (`sent_files`).
+pub(super) fn sign_files(master: &[u8; 32], with: &SentWith<'_>, files: &[HandedFile]) -> [u8; 32] {
+    mac_over(master, with.org_id, &files_message(with, files))
+}
+
+/// Whether `mac` is [`sign_files`]' over `with` and `files`, compared in
+/// constant time.
+pub(super) fn verify_files(
+    master: &[u8; 32],
+    with: &SentWith<'_>,
+    files: &[HandedFile],
+    mac: &[u8],
+) -> bool {
+    verify_over(master, with.org_id, &files_message(with, files), Some(mac))
+}
+
 /// Whether a stored event's `relay_error` is a provenance refusal.
 pub fn is_unverified(relay_error: &str) -> bool {
     relay_error.starts_with(UNVERIFIED_PROVENANCE)
@@ -331,6 +358,24 @@ fn message_v2(fields: &Provenance<'_>, invoker: Invoker) -> Vec<u8> {
     field(&mut out, invoker.kind().as_bytes());
     let token = invoker.token_id();
     optional(&mut out, token.as_ref().map(|id| &id.as_bytes()[..]));
+    out
+}
+
+/// The files MAC's message: its own domain, the event, how many files, then
+/// each file's fields in order.
+fn files_message(with: &SentWith<'_>, files: &[HandedFile]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(256);
+    out.extend_from_slice(MESSAGE_DOMAIN_FILES);
+    field(&mut out, with.event_id.as_bytes());
+    field(&mut out, with.environment.as_bytes());
+    field(&mut out, with.event_type.as_bytes());
+    out.extend_from_slice(&(files.len() as u64).to_be_bytes());
+    for file in files {
+        field(&mut out, file.key.as_bytes());
+        field(&mut out, file.name.as_bytes());
+        field(&mut out, file.content_type.as_bytes());
+        out.extend_from_slice(&file.size.to_be_bytes());
+    }
     out
 }
 

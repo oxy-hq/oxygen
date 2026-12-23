@@ -15,7 +15,8 @@ import type { ManifestIssue } from "./manifest-validate";
 /**
  * `functions.<name>.mail`: receive inbound email. A message sent to the app's
  * address (`<org>--<app>@<mail domain>`) starts the function, with the message
- * handed over as storage keys (see `OxyMailInput`, `mailFromRequest`).
+ * handed over as storage keys (see `OxyMailInput`, `mailFromRequest`). The app
+ * whose slug is `inbox` also gets the org's own address, `<org>@<mail domain>`.
  *
  * Like `webhook`, a surface of its own; the platform checks the sender before
  * the function runs. At most one function per app declares it, it must declare

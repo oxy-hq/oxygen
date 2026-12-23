@@ -201,7 +201,9 @@ a formula of your own.
    `retries` block, so be idempotent on `mail.id`: `"retries": { "maxAttempts": 1 }` runs it
    once. The same message received twice starts one run. If the app answers mail, never
    answer one whose `mail.autoSubmitted` is true (an out-of-office, a bounce, a list). Import `createMailRequest` from `@oxy-hq/sdk/testing` to test it.
-   `ctx.mail?.address` is the app's own address. Try it with `oxyc mail deliver`: it goes
+   `ctx.mail?.address` is the app's own address. An app whose slug is `inbox` also gets the
+   mail sent to the org's one address, `<org>@<mail domain>`: use it to take every document
+   in one place and hand each to the right app. Try it with `oxyc mail deliver`: it goes
    through the sender policy too, so a From address outside the org, `allowFrom` and the added
    senders is held. Mail from outside reaches the same address once the deployment receives it. A held
    message's reason is `spam`, `dmarc`, `sender_not_allowed`, `ambiguous_sender` (two From
@@ -1373,6 +1375,6 @@ the sandbox with `--semantic-branch <branch>`, or set the planes above — see
 | [references/verifying-in-the-browser.md](references/verifying-in-the-browser.md) | You changed something a person sees (`src/**`, or a function a card calls) and need to prove it on the published page. |
 | [references/reading-data.md](references/reading-data.md) | You need a deployment's live data while building: an agent's own `--agent` token, `oxyc api` / `routes` / `schema`, and `oxyc proxy` for `pnpm dev` against cloud data. |
 | [references/performance-and-usage.md](references/performance-and-usage.md) | You write an Oxy Function, a bulk action, caching or idempotency keys — or need to know what Oxy does for load speed and usage tracking, and the opt-outs. |
-| [references/app-calls.md](references/app-calls.md) | One app needs another app's data or rule: `callable`, `calls`, `ctx.apps.call` / `send`, `ctx.caller`, `AppCallError`, the same-environment rule, limits and testing. |
+| [references/app-calls.md](references/app-calls.md) | One app needs another app's data or rule: `callable`, `calls`, `ctx.apps.call` / `send`, sending files with them, `ctx.caller`, `AppCallError`, the same-environment rule, limits and testing. |
 | [references/phone-layout.md](references/phone-layout.md) | A screen people open on a phone: when to build a phone view, the `usePhoneLayout()` pattern, what each desktop part becomes, and how to check it. |
 | [references/minimal-starter.md](references/minimal-starter.md) | You are writing an app by hand instead of scaffolding it, or need the smallest correct layout. |

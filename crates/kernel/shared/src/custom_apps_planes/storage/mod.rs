@@ -4,6 +4,7 @@
 //! [`validate_in`]). Pure: the object stores that act on these keys, the
 //! quota, metering and retention, are `oxy_custom_apps::storage`'s.
 
+pub mod handoff;
 pub mod silo;
 
 use uuid::Uuid;
@@ -46,6 +47,13 @@ pub enum StorageError {
 /// Sanitize one path segment: keep `[A-Za-z0-9._-]`, collapse anything else to
 /// `_`, strip leading dots (no `..` or hidden-file surprises), bound the length.
 fn sanitize_segment(segment: &str) -> String {
+    let mut out = clean_segment(segment);
+    out.truncate(120);
+    out
+}
+
+/// [`sanitize_segment`] before its length is bounded.
+fn clean_segment(segment: &str) -> String {
     let mut out: String = segment
         .chars()
         .map(|c| {
@@ -59,7 +67,6 @@ fn sanitize_segment(segment: &str) -> String {
     while out.starts_with('.') {
         out.remove(0);
     }
-    out.truncate(120);
     out
 }
 

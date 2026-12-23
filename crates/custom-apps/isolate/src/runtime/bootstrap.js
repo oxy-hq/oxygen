@@ -243,6 +243,15 @@ const __appsOp = async (op, fields) => {
   }
 };
 
+// `ctx.caller`, frozen through its files, so nothing in the handler can change
+// who called or which files came.
+const __callerOf = (caller) => {
+  if (!caller) return null;
+  if (!caller.files) return Object.freeze({ ...caller });
+  const files = Object.freeze(caller.files.map((file) => Object.freeze({ ...file })));
+  return Object.freeze({ ...caller, files });
+};
+
 // The fields of an events.publish(type, data, opts?) the host reads, and no
 // others: `opts` contributes `key` and `delaySeconds` alone, so an option named
 // `type` or `id` cannot change what is published or where. An option left out
@@ -386,11 +395,12 @@ globalThis.__buildCtx = (ctxData) => ({
   // differently. Set only on an event run; the host's facts, frozen like
   // `app`.
   delivery: ctxData.delivery ? Object.freeze({ ...ctxData.delivery }) : undefined,
-  // Who called this function — { app, function, invocationId, actor } — when
-  // another app's ctx.apps.call or ctx.apps.send started this run, else null.
+  // Who called this function — { app, function, invocationId, actor, files? } —
+  // when another app's ctx.apps.call or ctx.apps.send started this run, else
+  // null. `files` are the copies that came with it, in this app's storage.
   // The host's facts, frozen. Attribution only: `ctx.user` is the system
   // identity on such a run, never the caller's user.
-  caller: ctxData.caller ? Object.freeze({ ...ctxData.caller }) : null,
+  caller: __callerOf(ctxData.caller),
   // The task that started this run — { key, ref, attempt, enqueuedBy:
   // { function, invocationId } } — when the app queued it with
   // ctx.tasks.enqueue, else undefined. The host's facts, frozen.
@@ -536,14 +546,22 @@ globalThis.__buildCtx = (ctxData) => ({
     publish: (type, data, opts) =>
       __wrapOp("op_ctx_events")("publish", __publishFields(type, data, opts)),
   },
-  // apps.call(app, fn, body?, { timeoutMs? }) runs another app's function, as
-  // that app, in this run's environment, and resolves its JSON answer.
-  // apps.send(app, fn, body?, { delaySeconds?, key? }) queues the call instead
-  // and resolves { eventId }. Both need the pair under `calls` in oxy-app.json.
+  // apps.call(app, fn, body?, { timeoutMs?, files? }) runs another app's
+  // function, as that app, in this run's environment, and resolves its JSON
+  // answer. apps.send(app, fn, body?, { delaySeconds?, key?, files? }) queues the
+  // call instead and resolves { eventId }. Both need the pair under `calls` in
+  // oxy-app.json. `files` are keys of this app's storage, copied into the other
+  // app's; a list left out never crosses.
   // A refusal or the callee's failure throws an AppCallError with a `kind`.
   apps: {
     call: (app, fn, body, opts) =>
-      __appsOp("call", { app, function: fn, body: body ?? null, timeoutMs: opts?.timeoutMs }),
+      __appsOp("call", {
+        app,
+        function: fn,
+        body: body ?? null,
+        timeoutMs: opts?.timeoutMs,
+        files: opts?.files,
+      }),
     send: (app, fn, body, opts) =>
       __appsOp("send", {
         app,
@@ -551,6 +569,7 @@ globalThis.__buildCtx = (ctxData) => ({
         body: body ?? null,
         delaySeconds: opts?.delaySeconds,
         key: opts?.key,
+        files: opts?.files,
       }),
   },
   // tables.changes(event, opts?) — the rows the snapshot of the table event

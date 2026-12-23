@@ -130,6 +130,14 @@ export const REFUSALS = {
     source: "host/apps_op.rs",
     refusal: "AppCallRefused: `app` and `function` must be non-empty strings"
   },
+  appCallFiles: {
+    source: "host/apps_files.rs",
+    refusal: "AppCallRefused: `files` must be a list of storage keys"
+  },
+  appCallTooManyFiles: {
+    source: "host/apps_files.rs",
+    refusal: "AppCallRefused: {count} files; at most {max} files go with one call"
+  },
   eventKeyInvalid: {
     source: "host/events_op.rs",
     refusal: "EventKeyInvalid: `key` must be 1–200 characters"

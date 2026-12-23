@@ -29,10 +29,15 @@
 //! The target is resolved when the event is relayed, so the delivery goes to
 //! the build that is live then; an app, function or build that is missing, or a
 //! function not marked `"callable": true`, is stored as the event's relay error
-//! and delivered to nobody (the events API shows it).
+//! and delivered to nobody (the events API shows it). So is a send that carries
+//! files (`call-files:<app>:<function>:<caller function>`) to a function that
+//! does not declare `storage.read`. The relay never reads the files' list: the
+//! delivery does (`app_function_executor::delivery::files`).
 
 use entity::{app_builds, app_functions, apps};
-use oxy_custom_apps::calls::{DeclaredCalls, SendTarget, function_callable};
+use oxy_custom_apps::calls::{
+    DeclaredCalls, SendTarget, function_callable, function_reads_storage,
+};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 use uuid::Uuid;
@@ -78,12 +83,7 @@ pub async fn resolve(
             )
         })?;
     let manifest = function.manifest_json.unwrap_or(serde_json::Value::Null);
-    if !function_callable(Some(&manifest)) {
-        return Err(format!(
-            "{}/{} is not marked `\"callable\": true`",
-            target.app, target.function
-        ));
-    }
+    takes(target, &manifest)?;
     Ok(Listener {
         app_id: app.id,
         workspace_id: app.project_id,
@@ -93,6 +93,23 @@ pub async fn resolve(
         environment: environment.to_string(),
         function_manifest: manifest,
     })
+}
+
+/// Whether the function `manifest` describes takes this send: callable, and able
+/// to read the files that came with it.
+fn takes(target: &SendTarget, manifest: &serde_json::Value) -> Result<(), String> {
+    let (app, function) = (&target.app, &target.function);
+    if !function_callable(Some(manifest)) {
+        return Err(format!(
+            "{app}/{function} is not marked `\"callable\": true`"
+        ));
+    }
+    if target.with_files && !function_reads_storage(Some(manifest)) {
+        return Err(format!(
+            "{app}/{function} does not declare `storage.read`, so it cannot be sent files"
+        ));
+    }
+    Ok(())
 }
 
 /// The publisher's side: its build serving `env` has the function the row names

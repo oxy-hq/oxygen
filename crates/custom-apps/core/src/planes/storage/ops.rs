@@ -131,7 +131,7 @@ pub(super) async fn get_key(key: &str) -> Result<Option<(Vec<u8>, Option<String>
     }
 }
 
-async fn head_key(key: &str) -> Result<Option<StoredObject>, StorageError> {
+pub(super) async fn head_key(key: &str) -> Result<Option<StoredObject>, StorageError> {
     match bucket() {
         Some(bucket) => s3::head(&bucket, key).await,
         None => local::head(key).await,

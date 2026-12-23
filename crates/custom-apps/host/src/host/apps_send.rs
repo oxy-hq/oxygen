@@ -16,6 +16,14 @@
 //! caller's `key` when given (a repeat of one is the same send), else a new one
 //! per send; `delaySeconds` is 0 to 86 400 as for any event.
 //!
+//! **Files** (`{ files }`, `host::apps_files`) are copied into the target's
+//! storage now, so the source may go before the delivery. The copies' place is
+//! made from the event's id, which the same `key` gives again: a repeat finds
+//! them and copies nothing. The row is then named [`send_files_name`], and its
+//! data holds the body beside the signed list (`sent_files`). A copy that was
+//! made stays when the row could not be written: that answer may be wrong (a
+//! lost commit), and a delivery must never find its files gone.
+//!
 //! **Who it is delivered as.** A run that runs as a person (a route call, or a
 //! call or send from one, which run as that person) sends as them: the row
 //! records the credential they ran under ([`send_invoker`]: their login
@@ -27,15 +35,18 @@
 //! a send delivered as the system) records none, whatever `actor` its chain
 //! carried, so its sends run as the system.
 
-use oxy_custom_apps::calls::send_name;
+use entity::apps;
+use oxy_custom_apps::calls::{send_files_name, send_name};
 use oxy_custom_apps_data::events::{MAX_KEY_LEN, MAX_PAYLOAD_BYTES, jsonb_text_len};
 use oxy_oltp::events::PUBLISH_WITH_INVOKER_SQL;
 use serde_json::{Value, json};
 
 use super::ProjectFunctionHost;
+use super::apps_files::fits_with_files;
 use super::apps_op::Target;
 use super::events_op::{Checked, delay_seconds, holds_nul};
 use oxy_custom_apps_data::events::provenance::Invoker;
+use oxy_custom_apps_runtime::app_calls::{HandedOver, NamedFiles, SentFiles};
 use oxy_custom_apps_runtime::env_policy::HostOp;
 use oxy_custom_apps_runtime::function_host_factory::Person;
 
@@ -46,10 +57,10 @@ impl ProjectFunctionHost {
     pub(super) async fn send(
         &self,
         host_op: HostOp,
-        target: Target,
+        (target, files): (Target, Option<NamedFiles>),
         payload: &Value,
     ) -> Result<Value, String> {
-        let checked = self.check_send(&target, payload).await?;
+        let (app, mut checked) = self.check_send(&target, payload, files.as_ref()).await?;
         let invoker = send_invoker(self.person.as_ref(), self.chain().actor.as_deref());
         delay_within_credential(
             invoker.as_ref(),
@@ -60,6 +71,22 @@ impl ProjectFunctionHost {
         let decided = self.policy.decide(host_op);
         let outbox = self.admit_publish(host_op, decided, &checked.name).await?;
         let conn = self.publish_writer(host_op, &outbox).await?;
+        // Last, so a send refused for any other reason copied nothing.
+        if let Some(files) = files {
+            let event_id = self.row_of(&checked).id;
+            let sent = SentFiles {
+                app,
+                function: target.function,
+                sender: self.identity.app_slug.clone(),
+                event_id,
+                keyed: given_key(payload).is_some(),
+                files,
+            };
+            match self.app_calls()?.hand_over(sent).await? {
+                HandedOver::AlreadySent => return Ok(json!({ "eventId": event_id.to_string() })),
+                HandedOver::Copied(files) => self.seal_files(&mut checked, files),
+            }
+        }
         let (id, params) = self.publish_params_with_invoker(&checked, &conn.role, invoker);
         self.publish_alone(&outbox, &conn, PUBLISH_WITH_INVOKER_SQL, &params)
             .await?;
@@ -68,14 +95,19 @@ impl ProjectFunctionHost {
     }
 
     /// The checks a send adds to a call's: the callee app exists, the key and
-    /// delay are in bounds and the body fits an event.
-    async fn check_send(&self, target: &Target, payload: &Value) -> Result<Checked, String> {
+    /// delay are in bounds and the body fits an event, its files' list beside it.
+    async fn check_send(
+        &self,
+        target: &Target,
+        payload: &Value,
+        files: Option<&NamedFiles>,
+    ) -> Result<(apps::Model, Checked), String> {
         let app = self.find_target_app(&target.app).await?;
         // A person is asked now, and again at delivery (`sender`): the
         // credential or the app's access may change between the two.
         self.authorize_target(&app).await?;
-        let key = match payload.get("key") {
-            None | Some(Value::Null) => uuid::Uuid::new_v4().to_string(),
+        let key = match given_key(payload) {
+            None => uuid::Uuid::new_v4().to_string(),
             Some(Value::String(key))
                 if (1..=MAX_KEY_LEN).contains(&key.chars().count()) && !key.contains('\0') =>
             {
@@ -92,15 +124,30 @@ impl ProjectFunctionHost {
                  of JSON without U+0000 (this one is {bytes} bytes)"
             ));
         }
-        Ok(Checked {
-            name: send_name(&target.app, &target.function, &self.identity.function_name),
+        let name = if files.is_some() {
+            send_files_name
+        } else {
+            send_name
+        };
+        let checked = Checked {
+            name: name(&target.app, &target.function, &self.identity.function_name),
             key,
             data: target.body.clone(),
             delay_seconds,
             data_bytes: bytes,
             revision: None,
-        })
+        };
+        if let Some(files) = files {
+            let row = self.row_of(&checked);
+            fits_with_files(&checked.data, &row.sent_with(self.org_id), &files.keys)?;
+        }
+        Ok((app, checked))
     }
+}
+
+/// The send's `key` when the caller gave one.
+fn given_key(payload: &Value) -> Option<&Value> {
+    payload.get("key").filter(|key| !key.is_null())
 }
 
 /// Who a send from a run is sent as: the person the run runs as, by the

@@ -1,7 +1,9 @@
 //! The address mail comes in at: `<org>--<app>@<domain>` for production,
 //! `staging--<org>--<app>@<domain>` and `<dev-handle>--<org>--<app>@<domain>`
 //! for the other environments (`internal-docs/2026-12-11-document-intake-design.md`
-//! §5.3).
+//! §5.3). One app has a shorter one: an org's app named [`INBOX_APP_SLUG`] also
+//! gets the mail sent to `<org>@<domain>`, the one address a customer has to
+//! remember, and hands each document to the app it belongs to.
 //!
 //! The local part is the first label of the app's host, so it is split by the
 //! same code (`app_host::parse_app_label`), and a deployment's `<domain>`
@@ -10,6 +12,10 @@
 
 use super::app_host::{MAX_HOST_LABEL_LEN, environment_host_label, parse_app_label};
 use crate::custom_app_environment::AppEnvironment;
+
+/// The slug of the app that takes the mail sent to an org's own address,
+/// `<org>@<domain>`. An org without such an app has no address of its own.
+pub const INBOX_APP_SLUG: &str = "inbox";
 
 /// The app environment, org slug and app slug an address names.
 pub type MailTarget = (AppEnvironment, String, String);
@@ -32,12 +38,26 @@ pub fn parse_mail_address(addr: &str, domain: &str) -> Option<MailTarget> {
     if !plain || local.len() > MAX_HOST_LABEL_LEN {
         return None;
     }
+    if is_org_label(&local) {
+        return Some((
+            AppEnvironment::Production,
+            local,
+            INBOX_APP_SLUG.to_string(),
+        ));
+    }
     let parsed = parse_app_label(&local)?;
     Some((parsed.environment, parsed.org_slug, parsed.app_slug))
 }
 
+/// Whether a local part is an org's slug alone: one segment, so it cannot be
+/// read as an app's `<org>--<app>` label too.
+fn is_org_label(local: &str) -> bool {
+    !local.is_empty() && local.len() <= MAX_HOST_LABEL_LEN && !local.contains("--")
+}
+
 /// The address `environment` of `org_slug/app_slug` receives mail at on
-/// `domain`. `None` when the local part would not fit in a DNS label
+/// `domain`: the org's own for production's [`INBOX_APP_SLUG`], whose
+/// `<org>--inbox@` spelling keeps working. `None` when the local part would not fit in a DNS label
 /// ([`MAX_HOST_LABEL_LEN`]), as an environment's host has none then.
 pub fn mail_address(
     environment: &AppEnvironment,
@@ -45,6 +65,10 @@ pub fn mail_address(
     app_slug: &str,
     domain: &str,
 ) -> Option<String> {
+    let is_inbox = *environment == AppEnvironment::Production && app_slug == INBOX_APP_SLUG;
+    if is_inbox && is_org_label(org_slug) {
+        return Some(format!("{org_slug}@{}", domain.trim()));
+    }
     let local = environment_host_label(environment, org_slug, app_slug)?;
     Some(format!("{local}@{}", domain.trim()))
 }
@@ -103,7 +127,9 @@ mod tests {
         for addr in [
             "madyolks--receipts@other.example.com",
             "madyolks--receipts@in.example.com.evil.test",
-            "madyolks@in.example.com",
+            "@in.example.com",
+            "mady olks@in.example.com",
+            "madyolks@other.example.com",
             "production--madyolks--receipts@in.example.com",
             "a--b--c--d@in.example.com",
             "madyolks--receipts",
@@ -115,6 +141,44 @@ mod tests {
             assert_eq!(parse_mail_address(addr, d), None, "{addr:?}");
         }
         assert_eq!(parse_mail_address("a--b@in.example.com", ""), None);
+    }
+
+    #[test]
+    fn an_orgs_own_address_is_its_inbox_apps() {
+        let d = "in.example.com";
+        let inbox = Some((
+            AppEnvironment::Production,
+            "poke-house".to_string(),
+            "inbox".to_string(),
+        ));
+        assert_eq!(parse_mail_address("Poke-House@in.example.com", d), inbox);
+        assert_eq!(
+            parse_mail_address("poke-house--inbox@in.example.com", d),
+            inbox
+        );
+        assert_eq!(
+            mail_address(&AppEnvironment::Production, "poke-house", "inbox", d),
+            Some("poke-house@in.example.com".to_string())
+        );
+    }
+
+    /// Only production has the short address: `staging@` is an org's slug, not
+    /// an environment of one.
+    #[test]
+    fn a_test_environment_of_the_inbox_keeps_its_long_address() {
+        let d = "in.example.com";
+        assert_eq!(
+            mail_address(&AppEnvironment::Staging, "acme", "inbox", d),
+            Some("staging--acme--inbox@in.example.com".to_string())
+        );
+        assert_eq!(
+            mail_address(&dev("a1"), "acme", "inbox", d),
+            Some("dev-a1--acme--inbox@in.example.com".to_string())
+        );
+        assert_eq!(
+            mail_address(&AppEnvironment::Production, "acme", "inbox-two", d),
+            Some("acme--inbox-two@in.example.com".to_string())
+        );
     }
 
     #[test]
@@ -156,7 +220,7 @@ mod tests {
         fn an_address_round_trips(
             env in environment(),
             org in slug(),
-            app in slug(),
+            app in prop_oneof![slug(), Just(INBOX_APP_SLUG.to_string())],
             domain in "[a-z]{1,8}\\.example\\.com",
         ) {
             let address = mail_address(&env, &org, &app, &domain).expect("short slugs fit");

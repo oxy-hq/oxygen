@@ -36,6 +36,7 @@ mod airhouse_ops;
 mod airhouse_overlay;
 mod airhouse_overlay_copy;
 pub mod app_access_op;
+mod apps_files;
 pub(crate) mod apps_op;
 mod apps_send;
 mod capability_refusals;

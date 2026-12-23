@@ -6,10 +6,46 @@
 
 use std::time::{Duration, Instant};
 
+use oxy_shared::custom_apps_planes::storage::Silo;
+use oxy_shared::custom_apps_planes::storage::handoff::HandedFile;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::function_ctx::CtxCaller;
+
+/// The files a call or send names (`{ files }`), as the host checked them
+/// against the caller's own storage: at least one, each a key of `source`.
+#[derive(Debug, Clone)]
+pub struct NamedFiles {
+    /// The caller's silo, read as its `ctx.storage.get` reads it.
+    pub source: Silo,
+    pub keys: Vec<String>,
+}
+
+/// The files of one `ctx.apps.send`, to copy before it is queued.
+#[derive(Debug, Clone)]
+pub struct SentFiles {
+    /// The target app, among the caller's org's apps.
+    pub app: entity::apps::Model,
+    pub function: String,
+    /// The sending app's slug.
+    pub sender: String,
+    /// The event's id, which a repeat of the same `key` has again.
+    pub event_id: Uuid,
+    /// Whether the caller gave the `key`, so the send may be a repeat.
+    pub keyed: bool,
+    pub files: NamedFiles,
+}
+
+/// What became of a send's files.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HandedOver {
+    /// They are in the target's storage; the event names them.
+    Copied(Vec<HandedFile>),
+    /// The event was already relayed under this id: the send is a repeat, and
+    /// nothing was copied or needs writing.
+    AlreadySent,
+}
 
 /// One call the host admitted: what the callee runs.
 #[derive(Debug, Clone)]
@@ -20,8 +56,10 @@ pub struct AppCall {
     pub function: String,
     /// The callee's request body.
     pub body: serde_json::Value,
-    /// What the callee's `ctx.caller` reports.
+    /// What the callee's `ctx.caller` reports; its files are set once copied.
     pub caller: CtxCaller,
+    /// The files to copy into the callee's storage before it runs.
+    pub files: Option<NamedFiles>,
     /// The callee's depth: its caller's next depth.
     pub position: i32,
     /// The first event or invocation of the chain.
@@ -78,4 +116,8 @@ pub trait AppCalls: Send + Sync {
     /// first, and a send (`ctx.apps.send`) asks before it queues. `Err` is the
     /// refusal text; a run with no person is not asked.
     async fn authorize(&self, app: &entity::apps::Model) -> Result<(), String>;
+    /// Copy a send's files into its target's storage, once the target is found
+    /// able to read them. Asked last of a send's checks, so a refused send
+    /// copies nothing. `Err` is the refusal text, its `AppCall*` label first.
+    async fn hand_over(&self, send: SentFiles) -> Result<HandedOver, String>;
 }

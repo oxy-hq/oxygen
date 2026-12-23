@@ -17,6 +17,7 @@
 // }
 // ```
 
+import type { OxyAppsApi, OxyCallerInfo } from "./apps-api";
 import type { OxyEmailApi } from "./email-api";
 import type { OxyFunctionDevice } from "./function-device";
 import type { OxyPosition } from "./function-position";
@@ -312,47 +313,6 @@ export interface OxyEventsApi {
     data: T,
     options: { key: string; delaySeconds?: number }
   ): Promise<{ eventId: string }>;
-}
-
-/** `ctx.apps` — call or message a `callable` function of another app. */
-export interface OxyAppsApi {
-  /**
-   * Call `fn` of app `app` and wait for its JSON answer. The pair must be
-   * listed in `oxy-app.json`'s top-level `calls`. Runs the target's build in
-   * this environment (production calls production, staging calls staging, a
-   * sandbox the target's same sandbox). Throws `AppCallError`
-   * (`@oxy-hq/sdk/apps`) on failure. `timeoutMs` caps the wait; the callee's
-   * budget is the smaller of it, the callee function's own timeout and this
-   * invocation's remaining time.
-   */
-  call<T = unknown>(
-    app: string,
-    fn: string,
-    body?: unknown,
-    opts?: { timeoutMs?: number }
-  ): Promise<T>;
-  /**
-   * Fire and forget: queue a call to `fn` of `app` and return at once.
-   * `key` makes a repeated send the same one; `delaySeconds` holds it back.
-   */
-  send(
-    app: string,
-    fn: string,
-    body?: unknown,
-    opts?: { delaySeconds?: number; key?: string }
-  ): Promise<{ eventId: string }>;
-}
-
-/** Who started this invocation, on `ctx.caller`, when another app's call or send did. */
-export interface OxyCallerInfo {
-  /** The calling app's slug. */
-  app: string;
-  /** The calling function's name. */
-  function: string;
-  /** The calling invocation's id. */
-  invocationId: string;
-  /** The caller's verified actor, for attribution only (never authorization). */
-  actor: string | null;
 }
 
 /**

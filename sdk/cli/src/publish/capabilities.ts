@@ -224,6 +224,9 @@ export const GATED_CAPABILITIES: readonly GatedCapability[] = (
   Object.keys(ENTRIES) as GateField[]
 ).map((hostField) => ({ hostField, ...ENTRIES[hostField] }));
 
+/** What `{ files }` on an app call needs besides `calls`: they are read from this app's storage. */
+export const STORAGE_READ = ENTRIES.storage_read;
+
 /**
  * The `ctx.warehouse` / `ctx.tx` writes, which also need the database in the
  * function's `destinations` — `write_destinations` on the host, checked by

@@ -3,7 +3,9 @@
 //! (`app_events::provenance`): the row's own, and for a send the invoker's
 //! (message domain v2).
 
-use oxy_custom_apps_data::events::{event_id, qualified_type};
+use oxy_custom_apps_data::events::sent_files::{SentWith, seal};
+use oxy_custom_apps_data::events::{event_id, jsonb_text_len, qualified_type};
+use oxy_shared::custom_apps_planes::storage::handoff::HandedFile;
 use serde_json::{Value, json};
 
 use super::ProjectFunctionHost;
@@ -86,8 +88,22 @@ impl ProjectFunctionHost {
         (id, params)
     }
 
-    /// What this run writes on a row for `checked`, beside its own fields.
-    fn row_of(&self, checked: &Checked) -> RowOf {
+    /// Put `files` beside the sent body, signed with the event they go with.
+    pub(super) fn seal_files(&self, checked: &mut Checked, files: Vec<HandedFile>) {
+        let row = self.row_of(checked);
+        let body = std::mem::take(&mut checked.data);
+        checked.data = seal(
+            &crate::master_key(),
+            &row.sent_with(self.org_id),
+            body,
+            files,
+        );
+        checked.data_bytes = jsonb_text_len(&checked.data);
+    }
+
+    /// What this run writes on a row for `checked`, beside its own fields. Its
+    /// id does not depend on the data.
+    pub(super) fn row_of(&self, checked: &Checked) -> RowOf {
         let environment = self.policy.environment().name();
         let event_type = qualified_type(&self.identity.app_slug, &checked.name);
         let chain = self.chain();
@@ -108,8 +124,8 @@ impl ProjectFunctionHost {
 
 /// The fields of a row this run writes beyond the publish's own: what
 /// [`ProjectFunctionHost::publish_params`] passes and the MACs sign.
-struct RowOf {
-    id: Uuid,
+pub(super) struct RowOf {
+    pub(super) id: Uuid,
     environment: String,
     event_type: String,
     actor: Option<String>,
@@ -121,6 +137,16 @@ struct RowOf {
 }
 
 impl RowOf {
+    /// The event a list of files is signed with.
+    pub(super) fn sent_with(&self, org_id: Uuid) -> SentWith<'_> {
+        SentWith {
+            org_id,
+            event_id: self.id,
+            environment: &self.environment,
+            event_type: &self.event_type,
+        }
+    }
+
     /// Every field of the row the relay trusts, as the MACs sign them.
     fn signed<'a>(&'a self, checked: &'a Checked, writer_role: &'a str) -> Provenance<'a> {
         Provenance {

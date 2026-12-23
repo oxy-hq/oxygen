@@ -329,6 +329,28 @@ pub(super) async fn copy(
             "'{to}' already exists; pass allowOverwrite to replace it"
         )));
     }
+    copy_object(bucket, from, to, None).await
+}
+
+/// Copy `from` to `to`, another app's silo: the copy answers to that app's
+/// retention, so it carries `tagging` (its class) or no tag at all, never the
+/// source's. A plain [`copy`] stays in one app and keeps the source's tags.
+pub(super) async fn copy_into_silo(
+    bucket: &str,
+    from: &str,
+    to: &str,
+    tagging: Option<&str>,
+) -> Result<(), StorageError> {
+    copy_object(bucket, from, to, Some(tagging.unwrap_or_default())).await
+}
+
+/// `CopyObject`; `tags` replaces the source's tags when given (`""`: none).
+async fn copy_object(
+    bucket: &str,
+    from: &str,
+    to: &str,
+    tags: Option<&str>,
+) -> Result<(), StorageError> {
     // CopySource is `<bucket>/<key>`; the key must be URL-encoded per the S3 API.
     // Encode per path segment so the `/` separators survive. A no-op for today's
     // sanitized keys, but correct if the key scheme ever loosens.
@@ -337,22 +359,25 @@ pub(super) async fn copy(
         .map(urlencoding::encode)
         .collect::<Vec<_>>()
         .join("/");
-    client()
+    let mut request = client()
         .await
         .copy_object()
         .bucket(bucket)
         .key(to)
-        .copy_source(format!("{bucket}/{source_key}"))
-        .send()
-        .await
-        .map_err(|err| {
-            let code = err.as_service_error().and_then(ProvideErrorMetadata::code);
-            if copy_source_missing(code) {
-                StorageError::NotFound(format!("copy source '{from}' does not exist"))
-            } else {
-                StorageError::S3(format!("copy_object {from} -> {to}: {err}"))
-            }
-        })?;
+        .copy_source(format!("{bucket}/{source_key}"));
+    if let Some(tags) = tags {
+        request = request
+            .tagging_directive(aws_sdk_s3::types::TaggingDirective::Replace)
+            .tagging(tags);
+    }
+    request.send().await.map_err(|err| {
+        let code = err.as_service_error().and_then(ProvideErrorMetadata::code);
+        if copy_source_missing(code) {
+            StorageError::NotFound(format!("copy source '{from}' does not exist"))
+        } else {
+            StorageError::S3(format!("copy_object {from} -> {to}: {err}"))
+        }
+    })?;
     Ok(())
 }
 

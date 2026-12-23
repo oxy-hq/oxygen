@@ -45,7 +45,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
-import { capabilitiesFor, WRITE_OPS } from "./capabilities.js";
+import { capabilitiesFor, type GatedCapability, STORAGE_READ, WRITE_OPS } from "./capabilities.js";
 import { functionEntry } from "./manifest.js";
 import type { PlacementIssue } from "./placement.js";
 import { lineAt, literalString, maskJs, splitArgs } from "./placement-scan.js";
@@ -79,6 +79,8 @@ export interface CtxCall {
   database?: string;
   /** `ctx.apps.call` / `send`: the app and function when both arguments are string literals. */
   appTarget?: { app: string; fn: string };
+  /** `ctx.apps.call` / `send` whose options, written in place, name `files`. */
+  sendsFiles?: boolean;
   /** `ctx.tasks.enqueue`: the target function when the first argument is a string literal. */
   taskTarget?: string;
   /**
@@ -296,16 +298,26 @@ const HANDLE_EVENTS_PUBLISH =
   /(?<![\w$])(?!ctx\b)([A-Za-z_$][\w$]*)\s*\??\.\s*events\s*\??\.\s*publish\s*\(/g;
 
 /**
+ * An object literal with a `files` key, `{ files: [key] }` or `{ files }`. Not an
+ * empty list, which is no files.
+ */
+const NAMES_FILES = /^\s*\{(?:[\s\S]*,)?\s*files\s*(?:[,}]|:(?!\s*(?:\[\s*\]|undefined\b|null\b)))/;
+
+/**
  * The string-literal arguments a later rule reads off a call: the database of a
  * write, the app and function of `ctx.apps.call`/`send`, the function of
- * `ctx.tasks.enqueue`. `argsAt` is where the call's argument list starts.
+ * `ctx.tasks.enqueue`; and whether an app call's options name `files`. `argsAt`
+ * is where the call's argument list starts.
  */
 function readLiteralTargets(call: CtxCall, file: SourceFile, masked: string, argsAt: number): void {
   // Split only for a member read here: a scan of the rest of the file.
   let args: ReturnType<typeof splitArgs> | null = null;
-  const literalAt = (i: number): string | undefined => {
+  const argAt = (i: number) => {
     args ??= splitArgs(masked, argsAt);
-    const arg = args?.[i];
+    return args?.[i];
+  };
+  const literalAt = (i: number): string | undefined => {
+    const arg = argAt(i);
     return arg ? literalString(file.source.slice(arg.start, arg.end).trim()) : undefined;
   };
   const { member } = call;
@@ -316,6 +328,10 @@ function readLiteralTargets(call: CtxCall, file: SourceFile, masked: string, arg
   if (member === "apps.call" || member === "apps.send") {
     const [app, name] = [literalAt(0), literalAt(1)];
     if (app !== undefined && name !== undefined) call.appTarget = { app, fn: name };
+    const options = argAt(3);
+    if (options && NAMES_FILES.test(masked.slice(options.start, options.end))) {
+      call.sendsFiles = true;
+    }
   }
   if (member === "tasks.enqueue") {
     const target = literalAt(0);
@@ -439,6 +455,25 @@ function absentGlobals(fn: string, file: SourceFile, masked: string): FunctionLi
 
 // ── capabilities and destinations ────────────────────────────────────────────
 
+/** `written`, in the function `call` is in, needs `cap`, which its entry lacks. */
+function undeclaredCapability(
+  call: CtxCall,
+  cap: Pick<GatedCapability, "manifest" | "declare">,
+  written: string
+): FunctionLintIssue {
+  return {
+    rule: "capability",
+    fn: call.fn,
+    level: "error",
+    file: call.file,
+    path: `line ${call.line}`,
+    message:
+      `\`${written}\` needs the \`${cap.manifest}\` capability, which function ` +
+      `\`${call.fn}\` does not declare — the host refuses the call (fail-closed); add ` +
+      `${cap.declare} to functions.${call.fn} in ${MANIFEST}`
+  };
+}
+
 function capabilityIssues(
   spec: Record<string, unknown>,
   call: CtxCall,
@@ -463,19 +498,15 @@ function capabilityIssues(
       });
       continue;
     }
-    issues.push({
-      rule: "capability",
-      fn: call.fn,
-      level: "error",
-      file: call.file,
-      path: `line ${call.line}`,
-      message:
-        `\`${call.call}\` needs the \`${cap.manifest}\` capability, which function ` +
-        `\`${call.fn}\` does not declare — the host refuses the call (fail-closed); add ` +
-        `${cap.declare} to functions.${call.fn} in ${MANIFEST}`
-    });
+    issues.push(undeclaredCapability(call, cap, call.call));
   }
   return issues;
+}
+
+/** An app call with `files` from a function that may not read the storage they are in. */
+function filesWithoutStorage(spec: Record<string, unknown>, call: CtxCall): FunctionLintIssue[] {
+  if (!call.sendsFiles || STORAGE_READ.declares(spec)) return [];
+  return [undeclaredCapability(call, STORAGE_READ, `${call.call}…, { files })`)];
 }
 
 /** A `ctx.apps.call("app", "fn")` naming a pair the top-level `calls` does not list. */
@@ -672,6 +703,7 @@ export function lintAppFunctions(
         result.issues.push(
           ...capabilityIssues(spec, call, manifest),
           ...undeclaredCall(manifest, call),
+          ...filesWithoutStorage(spec, call),
           ...undeclaredTask(manifest, call)
         );
         const destination = destinationIssue(spec, call);

@@ -77,6 +77,10 @@ pub struct CtxCaller {
     #[serde(rename = "invocationId")]
     pub invocation_id: uuid::Uuid,
     pub actor: Option<String>,
+    /// The files that came with the call, as copies in this app's own storage.
+    /// Absent from `ctx.caller` when none did.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<oxy_shared::custom_apps_planes::storage::handoff::HandedFile>,
 }
 
 /// `ctx.task`: the task that started an invocation, as the app queued it

@@ -12,12 +12,12 @@
 // would reply, not the value the ctx member returns.
 
 import * as nodeCryptoImport from "node:crypto";
+import type { OxyCallerInfo } from "../custom-app/apps-api";
 import type {
   LlmCompleteRequest,
   LlmCompleteResult,
   NotifyResult,
   NotifyTarget,
-  OxyCallerInfo,
   OxyFrontlineApi,
   OxyFunctionApp,
   OxyFunctionContext,
@@ -41,6 +41,7 @@ import type { OxyTaskHoldApi, OxyTaskInfo, OxyTasksApi } from "../custom-app/tas
 import {
   callerFrom,
   checkAppCall,
+  checkFiles,
   createTestApps,
   recordSend,
   runAppCall,
@@ -790,23 +791,41 @@ export function createTestContext(
         ) as Promise<{ eventId: string }>
     },
     apps: {
-      call: (async (app: string, fn: string, body?: unknown, opts?: { timeoutMs?: number }) =>
-        op("apps.call", { app, function: fn, body, timeoutMs: opts?.timeoutMs }, async () => {
+      call: (async (
+        app: string,
+        fn: string,
+        body?: unknown,
+        opts?: { timeoutMs?: number; files?: string[] }
+      ) => {
+        const files = opts?.files ? { files: opts.files } : {};
+        const fields = { app, function: fn, body, timeoutMs: opts?.timeoutMs, ...files };
+        return op("apps.call", fields, async () => {
           const [a, f] = checkAppCall(gates, app, fn);
+          checkFiles({ gates, objects: state.storage }, opts?.files);
           return runAppCall(options.apps ?? {}, a, f, body, opts);
-        })) as OxyFunctionContext["apps"]["call"],
+        });
+      }) as OxyFunctionContext["apps"]["call"],
       send: (app, fn, body, opts) =>
         op(
           "apps.send",
-          { app, function: fn, body, key: opts?.key, delaySeconds: opts?.delaySeconds },
+          {
+            app,
+            function: fn,
+            body,
+            key: opts?.key,
+            delaySeconds: opts?.delaySeconds,
+            ...(opts?.files ? { files: opts.files } : {})
+          },
           () => {
             const [a, f] = checkAppCall(gates, app, fn);
+            const files = checkFiles({ gates, objects: state.storage }, opts?.files);
             return recordSend(state.apps, ctx.user.orgId, ctx.environment, {
               app: a,
               function: f,
               body: body === undefined ? null : body,
               key: opts?.key ?? null,
-              delaySeconds: opts?.delaySeconds ?? 0
+              delaySeconds: opts?.delaySeconds ?? 0,
+              ...(files ? { files } : {})
             });
           }
         ) as Promise<{ eventId: string }>
