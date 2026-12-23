@@ -103,7 +103,7 @@ pub const REFUSED_WRITES: &[(&str, &str)] = &[
 ///
 /// A token **granted an app's staging** is admitted to that staging by these
 /// and no more: P1 for a draft (`agent_draft::admit_agent_draft`, never a
-/// promote), C2 for a check, and the mail writes (M2 and M4 to M7), by C2's
+/// promote), C2 for a check, and the mail writes (M2, M4 to M8, M11 and M13), by C2's
 /// admission. The others stay a sandbox's alone, each by its own check and not
 /// by the model: E2 and E3 never create or delete staging (`handlers::opens`,
 /// `ops::require_sandbox`), E4 and E5 take the delete door, which refuses a
@@ -164,6 +164,21 @@ pub const ENVIRONMENT_DECIDED: &[(&str, &str, &str)] = &[
         "DELETE",
         "/customer-apps/{id}/mail/senders/{sender_id}",
         "M7: mail::remove_sender admits through environment_scope::resolve",
+    ),
+    (
+        "POST",
+        "/customer-apps/{id}/mail/messages/search",
+        "M8: mail::search_messages admits through environment_scope::resolve",
+    ),
+    (
+        "POST",
+        "/customer-apps/{id}/mail/messages/{mail_id}/run",
+        "M11: mail::run_message admits through environment_scope::resolve",
+    ),
+    (
+        "POST",
+        "/customer-apps/{id}/mail/senders/check",
+        "M13: mail::check_sender admits through environment_scope::resolve",
     ),
     (
         "POST",

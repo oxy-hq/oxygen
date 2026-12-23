@@ -13,6 +13,7 @@
 //! Environments are told apart by the `~<env>` in the prefix, production's as
 //! `~production`, so a sandbox's held mail is never production's.
 
+use futures::{StreamExt, TryStreamExt};
 use oxy_shared::custom_app_environment::AppEnvironment;
 use uuid::Uuid;
 
@@ -26,7 +27,10 @@ pub const HELD_ROOT: &str = "customer-app-mail-held/";
 pub const MAX_HELD_BYTES: usize = 40 * 1024 * 1024;
 
 /// The most held messages one listing returns.
-const MAX_LISTED: usize = 200;
+const MAX_LISTED: usize = MAX_HELD_PER_ENVIRONMENT;
+
+/// How many held messages' metas are read at once.
+const READS: usize = 16;
 
 /// Keys asked of the store per page.
 const PAGE_SIZE: usize = 1000;
@@ -244,13 +248,17 @@ async fn list_meta_paged(
     }
     keys.sort_unstable_by(|a, b| b.cmp(a));
     keys.truncate(max_listed);
-    let mut metas = Vec::with_capacity(keys.len());
-    for key in keys {
-        if let Some((bytes, _)) = ops::get_key(&key).await? {
-            metas.push(bytes);
-        }
-    }
-    Ok(metas)
+    // One that was released since it was listed is `None`.
+    let metas: Vec<Option<_>> = futures::stream::iter(keys)
+        .map(|key| async move { ops::get_key(&key).await })
+        .buffered(READS)
+        .try_collect()
+        .await?;
+    Ok(metas
+        .into_iter()
+        .flatten()
+        .map(|(bytes, _)| bytes)
+        .collect())
 }
 
 /// Remove message `id` (both objects). Idempotent.
@@ -295,7 +303,8 @@ pub async fn sweep_expired(
 }
 
 /// [`sweep_expired`] over any root laid out as held mail is
-/// (`<root><app>~<env>/<mail id>/<file>`): the mail receipts' too.
+/// (`<root><app>~<env>/<mail id>/<file>`): the mail receipts' too, and the
+/// log's, whose folders put a time before the id (`<time>-<mail id>`).
 pub(super) async fn sweep_root(
     root: &str,
     cutoff: chrono::DateTime<chrono::Utc>,
@@ -332,11 +341,16 @@ fn message_prefixes(root: &str, objects: &[super::StoredObject]) -> Vec<String> 
             continue;
         };
         let message = format!("{root}{env}/{id}/");
-        if is_mail_id(id) && seen.last() != Some(&message) {
+        if is_mail_id(mail_id_of(id)) && seen.last() != Some(&message) {
             seen.push(message);
         }
     }
     seen
+}
+
+/// The mail id a message's folder names: all of it, or what follows the time.
+fn mail_id_of(folder: &str) -> &str {
+    folder.rsplit('-').next().unwrap_or(folder)
 }
 
 async fn is_expired(
@@ -348,7 +362,7 @@ async fn is_expired(
         .rsplit('/')
         .next()
         .unwrap_or("");
-    if let Some(millis) = id_millis(id) {
+    if let Some(millis) = id_millis(mail_id_of(id)) {
         return Ok(millis < cutoff.timestamp_millis());
     }
     let Some((meta, _)) = ops::get_key(&format!("{message}{META}")).await? else {

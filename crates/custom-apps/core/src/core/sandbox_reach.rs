@@ -114,7 +114,8 @@ pub const SANDBOX_ALLOWED: &[Allowed] = &[
     ),
     // Inbound mail of a sandbox it created: the address and the function that
     // takes it, a test delivery, the held messages with their release and
-    // discard, and the senders allowed beside the manifest's. Every handler admits the token to its own sandbox only
+    // discard, the senders allowed beside the manifest's, and the list of every
+    // message with what was done with it. Every handler admits the token to its own sandbox only
     // (`environment_scope::resolve`); a test delivery never goes to production.
     row("M1", "GET", "/customer-apps/{id}/mail"),
     row("M2", "POST", "/customer-apps/{id}/mail"),
@@ -131,6 +132,20 @@ pub const SANDBOX_ALLOWED: &[Allowed] = &[
         "DELETE",
         "/customer-apps/{id}/mail/senders/{sender_id}",
     ),
+    row("M8", "POST", "/customer-apps/{id}/mail/messages/search"),
+    row("M9", "GET", "/customer-apps/{id}/mail/messages/{mail_id}"),
+    row(
+        "M10",
+        "GET",
+        "/customer-apps/{id}/mail/messages/{mail_id}/attachments/{n}",
+    ),
+    row(
+        "M11",
+        "POST",
+        "/customer-apps/{id}/mail/messages/{mail_id}/run",
+    ),
+    row("M12", "GET", "/customer-apps/{id}/mail/counts"),
+    row("M13", "POST", "/customer-apps/{id}/mail/senders/check"),
     row("S1", "POST", "/customer-apps/{id}/secrets"),
     row("S2", "DELETE", "/customer-apps/{id}/secrets/{key}"),
     row("S3", "GET", "/customer-apps/{id}/secrets"),

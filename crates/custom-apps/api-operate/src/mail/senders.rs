@@ -75,7 +75,7 @@ fn pattern_for(from: Option<&str>, allow: Allow) -> Result<String, ScopeError> {
     checked(&raw)
 }
 
-fn checked(raw: &str) -> Result<String, ScopeError> {
+pub(super) fn checked(raw: &str) -> Result<String, ScopeError> {
     mail_senders::parse_pattern(raw).map_err(|refusal| {
         let code = match refusal {
             PatternRefusal::Malformed => "invalid_sender",

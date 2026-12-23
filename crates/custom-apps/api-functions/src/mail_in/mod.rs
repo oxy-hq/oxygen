@@ -12,6 +12,8 @@
 //!   [`MailIntake`](oxy_custom_apps_runtime::mail_intake::MailIntake) port's
 //!   adapter, wired by `oxy-server` into the staff routes;
 //! - [`audit`]: one row per outcome, ids and reason only; [`metrics`] counts them;
+//! - [`log`]: what became of each message, for the console's list; [`open`]: one
+//!   message, read by a person;
 //! - [`reader`]: real mail from the SES queue to the pipeline, behind a port
 //!   `oxy-server` implements with SQS and S3.
 
@@ -19,7 +21,9 @@ mod attachment_risk;
 mod audit;
 mod input;
 pub(crate) mod limits;
+mod log;
 mod metrics;
+mod open;
 mod parse;
 mod pipeline;
 mod policy;

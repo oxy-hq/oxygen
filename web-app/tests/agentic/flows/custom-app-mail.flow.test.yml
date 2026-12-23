@@ -1,0 +1,99 @@
+# yaml-language-server: $schema=../../../../json-schemas/flow-test.json
+#
+# The Mail page of a custom app's console, end to end on staging: a test from a
+# sender nobody allowed is held with its reason, can be opened and read, and
+# leaves the Held list when a person releases it.
+#
+# WHY THIS FLOW EXISTS. Vitest holds each piece (the filters, the message built
+# in the browser, the sheet, the confirms) against a mocked API. What it cannot
+# hold is that the message this page builds is one the server reads: the sender
+# it holds on, the subject it lists and the text it shows all come back out of
+# the raw message the dialog sent.
+#
+# THE FIXTURE IT NEEDS. `local/pulse-demo` (`oxy dev seed --fixtures`), whose
+# STAGING build (r5) must declare a function with a `mail` block. A build with no
+# such function has no "Send a test" button, so the first wait fails for $0:
+# that means the seed, not the page. The bundle is
+# `customer-apps/examples/pulse-demo/` (`base/` and the overlays `r2/`..`r5/`).
+# `allowFrom` there must not cover `unknown.test`, or nothing is held.
+#
+# IDENTITY. Staff, like the other console flows: `global-admin@oxy.local` via
+# `OXY_FLOW_EMAIL`. The dialog fills in that person's address, so the flow types
+# another: `stranger@unknown.test` is no member of any org.
+#
+# WHAT IT WRITES. One test message in the fixture app's staging environment, and
+# one run of its mail function there. No email is sent and nothing leaves the
+# backend. The message is released at the end, so a second run starts from the
+# same Held list. A run that stopped half way leaves one held message with this
+# subject; discard it on the page before the next run, or the last assert fails.
+#
+# NOT IN `ci-buckets.json`: UNRECORDED and UNRUN. It has been validated with
+# `--dry-run` only.
+#
+# NAVIGATION. By URL: the console's own page rail is hidden at this width (see
+# `custom-app-console-health`). The message's id is made by the server, so no
+# step names a row; the dialog's "Open the message" opens the one it sent.
+#
+# ANCHORS (web-app/src/pages/admin/AdminCustomApps/components/AppConsole/Mail/):
+#   apps-console-mail-test                          "Send a test", never in production
+#   apps-console-mail-test-<from|subject|message|send|result|open>   its dialog
+#   apps-console-panel-mail-messages                the list, narrowed by ?state=
+#   apps-console-mail-sheet, -sheet-state, -sheet-body   the open message
+#   apps-console-mail-release, -release-dialog-confirm
+
+name: custom app mail holds an unknown sender until a person releases it
+target: custom-app
+
+settings:
+  runs: 1
+  trace: on-failure
+  cache_actions: true
+  # The longest act is three fields and a click.
+  max_steps: 12
+
+setup:
+  - "goto:/admin/apps/local/pulse-demo/mail?env=staging&state=held"
+
+cases:
+  - name: a test from an unknown sender is held, read and released
+    tags: [custom-apps, console, mail, critical]
+    steps:
+      - wait_for: "selector:[data-testid=apps-console-main][data-page=mail];timeout_ms=30000"
+      - wait_for: "selector:[data-testid=apps-console-mail-test];timeout_ms=30000"
+
+      - act: |
+          Click "Send a test" [data-testid=apps-console-mail-test].
+      - wait_for: "selector:[data-testid=apps-console-mail-test-from]"
+
+      - act: |
+          Fill in the "Send a test" dialog with browser_type, then send it:
+          1. [data-testid=apps-console-mail-test-from]: replace what is there with "stranger@unknown.test".
+          2. [data-testid=apps-console-mail-test-subject]: "Agentic flow invoice".
+          3. [data-testid=apps-console-mail-test-message]: "Total due is 42 dollars."
+          4. browser_click [data-testid=apps-console-mail-test-send].
+      - wait_for: "selector:[data-testid=apps-console-mail-test-result]:has-text('Held: sender is not on the list.');timeout_ms=30000"
+
+      - act: |
+          Click "Open the message" [data-testid=apps-console-mail-test-open].
+      # Its state and reason, and the text as it was typed.
+      - wait_for: "selector:[data-testid=apps-console-mail-sheet-state]:has-text('Held: Sender is not on the list');timeout_ms=30000"
+      - wait_for: "selector:[data-testid=apps-console-mail-sheet-body]:has-text('Total due is 42 dollars.')"
+      # Behind the sheet, the Held list has it.
+      - wait_for: "selector:[data-testid=apps-console-mail-messages] [data-mail-state=held]:has-text('Agentic flow invoice')"
+
+      - act: |
+          Release the open message:
+          1. browser_click [data-testid=apps-console-mail-release].
+          2. browser_click [data-testid=apps-console-mail-release-dialog-confirm].
+      # A held message is the only one with a Release button.
+      - wait_for: "selector_hidden:[data-testid=apps-console-mail-release];timeout_ms=30000"
+
+      - act: |
+          Close the message: browser_press_key "Escape".
+      - wait_for: "selector_hidden:[data-testid=apps-console-mail-sheet]"
+      - wait_for: "selector_hidden:[data-testid=apps-console-mail-messages] [data-mail-state=held]:has-text('Agentic flow invoice')"
+
+    expect:
+      - assert: "selector [data-testid=apps-console-mail-filter-held] has attribute data-state=on"
+      - assert: "selector [data-testid=apps-console-panel-mail-messages] does not contain text \"Agentic flow invoice\""
+      - assert: "selector [data-testid=apps-console-main] [data-testid=admin-async-error] is not visible"

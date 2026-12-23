@@ -209,6 +209,9 @@ a formula of your own.
    (over 300 an hour from one sender, 1,000 to one environment), `storage_full` or `paused` (the
    app or function is paused: release it when the pause ends). An environment holds at most 500
    held messages, the next is dropped as `held_full`, and held mail is deleted after 30 days.
+   Staff see every message of the last 60 days on the app's **Mail** page in the admin console:
+   what became of it, its text and files, and the function's error when it failed. They can run
+   a failed one again there, so a mail function meets the same `mail.id` more than once.
 
    `ctx` bridges to the data plane: `ctx.query` / `ctx.queryStream`,
    `ctx.semantic.query`, `ctx.warehouse.query`,

@@ -22,7 +22,7 @@ use crate::custom_app_functions_fixture::{Tenant, seeded_tenant};
 use crate::mail_in::{deliver, mailed_app, message, passing, use_a_scratch_object_store};
 
 /// The guest, staff by `OXY_OWNER`, who may act in the app's staging.
-fn person(t: &Tenant) -> RequestActor {
+pub(crate) fn person(t: &Tenant) -> RequestActor {
     RequestActor::session(AuthenticatedUser {
         id: t.guest_id,
         email: Some(LOCAL_GUEST_EMAIL.to_string()),
@@ -33,7 +33,7 @@ fn person(t: &Tenant) -> RequestActor {
     })
 }
 
-async fn staged_app(slug: &str) -> (Tenant, apps::Model) {
+pub(crate) async fn staged_app(slug: &str) -> (Tenant, apps::Model) {
     use_a_scratch_object_store();
     let t = seeded_tenant().await;
     // After the seed, which leaves `OXY_OWNER` unset.
@@ -43,7 +43,7 @@ async fn staged_app(slug: &str) -> (Tenant, apps::Model) {
     (t, app)
 }
 
-fn staging() -> Query<MailQuery> {
+pub(crate) fn staging() -> Query<MailQuery> {
     Query(MailQuery {
         environment: Some("staging".to_string()),
     })

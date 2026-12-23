@@ -235,14 +235,14 @@ fn is_change_stream_route(path: &str) -> bool {
     matches!(app_route_segments(path), Some((_, Some("oltp-changes"), _)))
 }
 
-/// `/customer-apps/{id}/mail/held` and anything under it: the messages the
-/// intake would not deliver, with senders and subjects. A person's to read,
-/// release or discard, so no token reaches it. (`GET …/mail` stays readable:
+/// `/customer-apps/{id}/mail/held`, `…/messages` and `…/counts`, and anything
+/// under them: other people's messages, with senders and subjects, delivered or
+/// not. A person's to read, release or discard, so no token reaches them. (`GET …/mail` stays readable:
 /// the address, the function and `allowFrom`, without the added senders.)
 fn is_held_mail_route(path: &str) -> bool {
     matches!(
         app_route_segments(path),
-        Some((_, Some("mail"), Some("held")))
+        Some((_, Some("mail"), Some("held" | "messages" | "counts")))
     )
 }
 
@@ -368,14 +368,13 @@ mod tests {
     }
 
     #[test]
-    fn refuses_held_mail_but_not_the_mail_address() {
-        for path in [
-            "/customer-apps/3f2504e0/mail/held",
-            "/customer-apps/3f2504e0/mail/held/m_01HX",
-            "/customer-apps/3f2504e0/mail/held/m_01HX/release",
-        ] {
+    fn refuses_peoples_mail_but_not_the_mail_address() {
+        let tails = "held held/m_01HX held/m_01HX/release counts messages/search \
+                     messages/m_01HX messages/m_01HX/run messages/m_01HX/attachments/1";
+        for tail in tails.split_whitespace() {
+            let path = format!("/customer-apps/3f2504e0/mail/{tail}");
             for method in [Method::GET, Method::HEAD, Method::POST, Method::DELETE] {
-                assert!(!is_allowed(&method, path), "{method} {path}");
+                assert!(!is_allowed(&method, &path), "{method} {path}");
             }
         }
         assert!(is_allowed(&Method::GET, "/customer-apps/3f2504e0/mail"));

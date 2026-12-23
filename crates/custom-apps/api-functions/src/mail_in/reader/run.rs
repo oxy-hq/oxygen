@@ -1,11 +1,11 @@
 //! The reader's process-lifetime loop: poll, handle, and once an hour sweep
-//! held mail and receipts past their age. Stops on shutdown.
+//! held mail, receipts and the log past their age. Stops on shutdown.
 
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 use oxy_custom_apps::storage::held_mail::SweepPass;
-use oxy_custom_apps::storage::{held_mail, mail_receipts};
+use oxy_custom_apps::storage::{held_mail, mail_log, mail_receipts};
 use oxy_shared::custom_apps_planes::storage::StorageError;
 use sea_orm::DatabaseConnection;
 use tokio_util::sync::CancellationToken;
@@ -58,9 +58,34 @@ impl Sweeper {
     }
 }
 
+/// What is swept, each at its own pace.
+#[derive(Debug, Default)]
+struct Sweepers {
+    held: Sweeper,
+    receipts: Sweeper,
+    log: Sweeper,
+}
+
+impl Sweepers {
+    async fn pass(&mut self, now: DateTime<Utc>) {
+        if self.held.due(now) {
+            let pass = held_mail::sweep_expired(now, self.held.resume.take()).await;
+            self.held.finished(now, "held", pass);
+        }
+        if self.receipts.due(now) {
+            let pass = mail_receipts::sweep_expired(now, self.receipts.resume.take()).await;
+            self.receipts.finished(now, "receipts", pass);
+        }
+        if self.log.due(now) {
+            let pass = mail_log::sweep_expired(now, self.log.resume.take()).await;
+            self.log.finished(now, "log", pass);
+        }
+    }
+}
+
 /// Run until `shutdown`. A failed poll is logged and retried.
 pub async fn run(db: DatabaseConnection, reader: MailReader, shutdown: CancellationToken) {
-    let (mut held, mut receipts) = (Sweeper::default(), Sweeper::default());
+    let mut sweepers = Sweepers::default();
     loop {
         let polled = tokio::select! {
             _ = shutdown.cancelled() => return,
@@ -86,15 +111,7 @@ pub async fn run(db: DatabaseConnection, reader: MailReader, shutdown: Cancellat
                 }
             }
         }
-        let now = Utc::now();
-        if held.due(now) {
-            let pass = held_mail::sweep_expired(now, held.resume.take()).await;
-            held.finished(now, "held", pass);
-        }
-        if receipts.due(now) {
-            let pass = mail_receipts::sweep_expired(now, receipts.resume.take()).await;
-            receipts.finished(now, "receipts", pass);
-        }
+        sweepers.pass(Utc::now()).await;
     }
 }
 

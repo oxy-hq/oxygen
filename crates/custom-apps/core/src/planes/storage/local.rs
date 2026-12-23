@@ -90,11 +90,7 @@ pub(super) fn list(
     limit: usize,
     cursor: Option<String>,
 ) -> Result<ListPage, StorageError> {
-    let root = state_root();
-    let mut keys = Vec::new();
-    collect(&root, &root.join(prefix), &mut keys)?;
-    keys.sort_by(|a, b| a.key.cmp(&b.key));
-
+    let keys = sorted_keys(prefix)?;
     let offset: usize = cursor
         .as_deref()
         .filter(|c| !c.is_empty())
@@ -108,6 +104,34 @@ pub(super) fn list(
         cursor: has_more.then(|| end.to_string()),
         has_more,
     })
+}
+
+/// [`list`] from just past the key `after`.
+pub(super) fn list_after(
+    prefix: &str,
+    limit: usize,
+    after: Option<String>,
+) -> Result<ListPage, StorageError> {
+    let mut keys = sorted_keys(prefix)?;
+    if let Some(after) = after {
+        keys.retain(|o| o.key > after);
+    }
+    let has_more = keys.len() > limit;
+    keys.truncate(limit);
+    Ok(ListPage {
+        objects: keys,
+        cursor: None,
+        has_more,
+    })
+}
+
+/// Every file under `prefix`, in key order.
+fn sorted_keys(prefix: &str) -> Result<Vec<StoredObject>, StorageError> {
+    let root = state_root();
+    let mut keys = Vec::new();
+    collect(&root, &root.join(prefix), &mut keys)?;
+    keys.sort_by(|a, b| a.key.cmp(&b.key));
+    Ok(keys)
 }
 
 /// Walk `dir` collecting every file as a key relative to `root`.

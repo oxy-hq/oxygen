@@ -15,6 +15,8 @@ use sea_orm::DatabaseConnection;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::mail_record::{MailFile, OpenedMail};
+
 /// One SES-style verdict. A test delivery checks nothing: every verdict is
 /// [`Verdict::NotChecked`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -237,13 +239,20 @@ pub enum MailError {
     /// No held message of that id in the environment.
     #[error("no held message {0}")]
     NotHeld(String),
+    /// The message, or the part of it asked for, is not kept any more.
+    #[error("message {0} is not kept")]
+    NotKept(String),
+    /// The attachment is given to nobody, for the reason named.
+    #[error("the attachment is not given out: {0}")]
+    Blocked(String),
     /// Holds only a kind of failure, never message content.
     #[error("the mail intake failed: {0}")]
     Failed(String),
 }
 
 /// The mail intake, as callers reach it: one entry for a delivery, one for the
-/// release of a held message. Listing and discarding held mail touch only the
+/// release of a held message, and what a person does with one message: open it,
+/// take a file from it, run the function on it again. Listing and discarding held mail touch only the
 /// held store (`oxy_custom_apps::storage::held_mail`) and need no port.
 #[async_trait::async_trait]
 pub trait MailIntake: Send + Sync {
@@ -264,5 +273,32 @@ pub trait MailIntake: Send + Sync {
         target: (Uuid, &AppEnvironment),
         id: &str,
         released_by: Uuid,
+    ) -> Result<MailOutcome, MailError>;
+
+    /// Message `id` of the environment, held or handed over, with its body as
+    /// plain text; `None` when nothing is known of it.
+    async fn open(
+        &self,
+        target: (Uuid, &AppEnvironment),
+        id: &str,
+    ) -> Result<Option<OpenedMail>, MailError>;
+
+    /// Attachment `n` (from 1) of message `id`: [`MailError::Blocked`] for one
+    /// nobody is given.
+    async fn attachment(
+        &self,
+        target: (Uuid, &AppEnvironment),
+        id: &str,
+        n: usize,
+    ) -> Result<MailFile, MailError>;
+
+    /// Give the function message `id` again, as it was given the first time. The
+    /// pauses still apply. The caller has seen its last run fail; a run still
+    /// live is answered instead of a second one being started.
+    async fn run_again(
+        &self,
+        db: &DatabaseConnection,
+        target: (Uuid, &AppEnvironment),
+        id: &str,
     ) -> Result<MailOutcome, MailError>;
 }

@@ -50,6 +50,16 @@
       "email": {
         "send": true
       }
+    },
+    "receipt": {
+      "mail": {
+        "allowFrom": ["*@costco.example"]
+      },
+      "timeoutSeconds": 30,
+      "storage": {
+        "read": true,
+        "write": true
+      }
     }
   },
   "insights": {

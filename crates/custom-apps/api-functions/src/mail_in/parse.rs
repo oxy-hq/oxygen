@@ -416,6 +416,7 @@ mod tests {
             "From: eve@evil.test\r\nFrom: ana@oxy.tech\r\nSubject: x\r\n\r\nb",
             "From: ana@oxy.tech\r\nSubject: x\r\nfrom: eve@evil.test\r\n\r\nb",
             "From: team: ana@oxy.tech, eve@evil.test;\r\nSubject: x\r\n\r\nb",
+            "From: ana@oxy.tech\r\nFrom:\r\nSubject: x\r\n\r\nb",
         ] {
             let m = parse(raw.as_bytes(), MAX).expect("parses");
             assert!(m.ambiguous_from, "{raw:?}");

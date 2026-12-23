@@ -1,74 +1,40 @@
 // @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { AxiosError } from "axios";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppMailService } from "@/services/api/appMail";
-import type { HeldMail, MailInfo } from "@/types/appMail";
-import type { CustomApp } from "@/types/apps";
+import { mailCounts, mailInfo, mockMail, refused, renderMail } from "./mailTestHarness";
 
-vi.mock("@/services/api/appMail", () => ({
-  AppMailService: {
-    info: vi.fn(),
-    held: vi.fn(),
-    allow: vi.fn(),
-    removeSender: vi.fn(),
-    release: vi.fn(),
-    discard: vi.fn()
-  }
+vi.mock("@/services/api/appMail");
+vi.mock("sonner", () => ({
+  toast: { success: vi.fn(), info: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
 vi.mock("@/hooks/api/customApps/useCustomApps", () => ({
   useAdminAppOrgs: () => ({ data: [{ org_slug: "acme", org_name: "Acme Foods" }] })
 }));
+vi.mock("@/hooks/api/users/useCurrentUser", () => ({
+  default: () => ({ data: { email: "me@oxy.test" } })
+}));
 
-import { MailPage } from "./index";
-
-const app = { id: "app-1", name: "Invoices", org_slug: "acme", slug: "invoices" } as CustomApp;
-
-const info: MailInfo = {
-  address: "staging--acme--invoices@mail.test",
-  function: "receive",
-  allow_from: ["*@costco.com"],
-  added_senders: [{ id: "s-1", pattern: "ap@food.test", added_by: "u", added_at: "2026-12-01" }]
-};
-
-const message: HeldMail = {
-  id: "m_1",
-  from: "billing@vendor.test",
-  from_name: null,
-  subject: "Invoice 42",
-  received_at: "2026-12-01T10:00:00Z",
-  reason: "sender_not_allowed",
-  verdicts: { spf: "pass", dkim: "pass", dmarc: "pass", spam: "pass", virus: "pass" },
-  to: "staging--acme--invoices@mail.test",
-  test: false,
-  size: 10,
-  attachment_count: 2
-};
-
-const renderPage = () =>
-  render(
-    <QueryClientProvider
-      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-    >
-      <MailPage app={app} environment='staging' scope={{ label: "Staging", warn: true }} />
-    </QueryClientProvider>
-  );
-
-beforeEach(() => {
-  vi.mocked(AppMailService.info).mockResolvedValue(info);
-  vi.mocked(AppMailService.held).mockResolvedValue([message]);
-});
-
+beforeEach(mockMail);
 afterEach(() => {
   cleanup();
   vi.resetAllMocks();
 });
 
+const allow = async (pattern: string) => {
+  const input = await screen.findByTestId("apps-console-mail-allow-input");
+  fireEvent.change(input, { target: { value: pattern } });
+  fireEvent.click(screen.getByTestId("apps-console-mail-allow"));
+  await screen.findByTestId("apps-console-mail-allow-dialog");
+  return input as HTMLInputElement;
+};
+
 describe("MailPage", () => {
-  it("shows the address, who can send and what is held, for the console's environment", async () => {
-    renderPage();
-    expect((await screen.findByTestId("apps-console-mail-address")).textContent).toBe(info.address);
+  it("shows the address and who can send, for the console's environment", async () => {
+    renderMail();
+    expect((await screen.findByTestId("apps-console-mail-address")).textContent).toBe(
+      mailInfo.address
+    );
     expect(screen.getByTestId("apps-console-mail-members").textContent).toBe(
       "Members of Acme Foods"
     );
@@ -78,100 +44,104 @@ describe("MailPage", () => {
     expect(screen.getByTestId("apps-console-mail-sender-s-1").textContent).toContain(
       "ap@food.test"
     );
-    const row = await screen.findByTestId("apps-console-mail-held-m_1");
-    expect(row.textContent).toContain("Sender is not on the list");
-    expect(row.textContent).toContain("Invoice 42");
-    expect(row.textContent).toContain("2 files");
-    expect(AppMailService.held).toHaveBeenCalledWith("app-1", "staging");
+    expect(AppMailService.info).toHaveBeenCalledWith("app-1", "staging");
   });
 
-  it("says so when the deployment receives no mail, and when nothing is held", async () => {
-    vi.mocked(AppMailService.info).mockResolvedValue({ ...info, address: null });
-    vi.mocked(AppMailService.held).mockResolvedValue([]);
-    renderPage();
+  it("says so when the deployment receives no mail", async () => {
+    vi.mocked(AppMailService.info).mockResolvedValue({ ...mailInfo, address: null });
+    renderMail();
     expect((await screen.findByTestId("apps-console-mail-no-address")).textContent).toBe(
       "This deployment does not receive mail yet."
     );
     expect(screen.queryByTestId("apps-console-mail-copy")).toBeNull();
-    expect((await screen.findByTestId("apps-console-mail-held-empty")).textContent).toContain(
-      "No mail is held."
-    );
   });
 
-  it("asks before releasing, and releases only on the confirm", async () => {
-    vi.mocked(AppMailService.release).mockResolvedValue({ id: "m_1", outcome: "delivered" });
-    renderPage();
-    fireEvent.click(await screen.findByTestId("apps-console-mail-held-m_1-release"));
-    expect(AppMailService.release).not.toHaveBeenCalled();
-    expect(screen.getByTestId("apps-console-mail-release-dialog").textContent).toContain(
-      "Deliver 'Invoice 42' to receive in Staging?"
-    );
-    fireEvent.click(screen.getByTestId("apps-console-mail-release-dialog-cancel"));
-    expect(AppMailService.release).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("apps-console-mail-held-m_1-release"));
-    fireEvent.click(screen.getByTestId("apps-console-mail-release-dialog-confirm"));
-    await waitFor(() =>
-      expect(AppMailService.release).toHaveBeenCalledWith("app-1", "staging", "m_1", undefined)
-    );
+  it("offers a test everywhere but in production, which refuses one", async () => {
+    renderMail();
+    expect(await screen.findByTestId("apps-console-mail-test")).toBeTruthy();
+    cleanup();
+    renderMail("", "production");
+    await screen.findByTestId("apps-console-mail-address");
+    expect(screen.queryByTestId("apps-console-mail-test")).toBeNull();
+  });
+});
+
+describe("the counts", () => {
+  const cell = (id: string) => screen.getByTestId(`apps-console-mail-counts-${id}`).textContent;
+
+  it("leads with the last day and keeps the last 7 days under it", async () => {
+    renderMail();
+    await waitFor(() => expect(cell("received")).toBe("Received524h · 1,240 in 7 days"));
+    expect(cell("held")).toBe("Held124h · 3 in 7 days");
+    expect(cell("rejected")).toBe("Rejected024h · 4 in 7 days");
+    expect(cell("failed")).toBe("Failed224h · 6 in 7 days");
   });
 
-  it("asks before releasing and allowing the sender, then the row leaves", async () => {
-    vi.mocked(AppMailService.release).mockImplementation(async () => {
-      vi.mocked(AppMailService.held).mockResolvedValue([]);
-      return { id: "m_1", outcome: "delivered" };
-    });
-    renderPage();
-    const allow = await screen.findByTestId("apps-console-mail-held-m_1-release-allow");
-    expect(allow.textContent).toBe("Release and always allow billing@vendor.test");
-    fireEvent.click(allow);
-    expect(AppMailService.release).not.toHaveBeenCalled();
-    expect(screen.getByTestId("apps-console-mail-release-dialog").textContent).toContain(
-      "Deliver 'Invoice 42' and always allow billing@vendor.test in Staging?"
-    );
-    fireEvent.click(screen.getByTestId("apps-console-mail-release-dialog-confirm"));
-    await screen.findByTestId("apps-console-mail-held-empty");
-    expect(AppMailService.release).toHaveBeenCalledWith("app-1", "staging", "m_1", "sender");
+  it("says at least when there were too many to count", async () => {
+    vi.mocked(AppMailService.counts).mockResolvedValue({ ...mailCounts, capped: true });
+    renderMail();
+    await waitFor(() => expect(cell("received")).toBe("Received5+24h · 1,240+ in 7 days"));
   });
 
-  it("asks before discarding", async () => {
-    vi.mocked(AppMailService.discard).mockResolvedValue();
-    renderPage();
-    fireEvent.click(await screen.findByTestId("apps-console-mail-held-m_1-discard"));
-    expect(AppMailService.discard).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByTestId("apps-console-mail-discard-confirm"));
-    await waitFor(() =>
-      expect(AppMailService.discard).toHaveBeenCalledWith("app-1", "staging", "m_1")
-    );
+  it("shows a dash, never a zero, when the count did not come", async () => {
+    vi.mocked(AppMailService.counts).mockRejectedValue(new Error("down"));
+    renderMail();
+    await waitFor(() => expect(cell("received")).toBe("Received—Couldn't count"));
   });
+});
 
+describe("who can send", () => {
   it("shows the server's refusal under the input and keeps what was typed", async () => {
     vi.mocked(AppMailService.allow).mockRejectedValue(
-      new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, undefined, {
-        data: { error: "public_domain", message: "allow the exact address instead" },
-        status: 422,
-        statusText: "",
-        headers: {},
-        config: {} as never
-      })
+      refused("public_domain", "allow the exact address instead", 422)
     );
-    renderPage();
-    const input = await screen.findByTestId("apps-console-mail-allow-input");
-    fireEvent.change(input, { target: { value: "*@gmail.com" } });
-    fireEvent.click(screen.getByTestId("apps-console-mail-allow"));
-    const dialog = await screen.findByTestId("apps-console-mail-allow-dialog");
-    expect(dialog.textContent).toContain("Allow *@gmail.com in Staging?");
+    renderMail();
+    const input = await allow("*@gmail.com");
+    expect(screen.getByTestId("apps-console-mail-allow-dialog").textContent).toContain(
+      "Allow *@gmail.com in Staging?"
+    );
     expect(AppMailService.allow).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId("apps-console-mail-allow-dialog-confirm"));
     expect((await screen.findByTestId("apps-console-mail-allow-error")).textContent).toBe(
       "allow the exact address instead"
     );
-    expect((input as HTMLInputElement).value).toBe("*@gmail.com");
+    expect(input.value).toBe("*@gmail.com");
     expect(AppMailService.allow).toHaveBeenCalledWith("app-1", "staging", "*@gmail.com");
+  });
+
+  it("warns about a sender anyone can pretend to be, and still lets the person go on", async () => {
+    vi.mocked(AppMailService.checkSender).mockResolvedValue({
+      warning: { code: "no_dmarc", message: "Anyone can send as vendor.test." }
+    });
+    vi.mocked(AppMailService.allow).mockResolvedValue([]);
+    renderMail();
+    await allow("*@vendor.test");
+    expect((await screen.findByTestId("apps-console-mail-sender-warning")).textContent).toBe(
+      "Anyone can send as vendor.test."
+    );
+    expect(AppMailService.checkSender).toHaveBeenCalledWith("app-1", "staging", "*@vendor.test");
+    fireEvent.click(screen.getByTestId("apps-console-mail-allow-dialog-confirm"));
+    await waitFor(() =>
+      expect(AppMailService.allow).toHaveBeenCalledWith("app-1", "staging", "*@vendor.test")
+    );
+  });
+
+  it("says nothing when the check itself fails, and the person can go on", async () => {
+    vi.mocked(AppMailService.checkSender).mockRejectedValue(new Error("down"));
+    vi.mocked(AppMailService.allow).mockResolvedValue([]);
+    renderMail();
+    await allow("ap@vendor.test");
+    const dialog = screen.getByTestId("apps-console-mail-allow-dialog");
+    await waitFor(() => expect(AppMailService.checkSender).toHaveBeenCalled());
+    await waitFor(() => expect(dialog.textContent).not.toContain("Checking"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByTestId("apps-console-mail-allow-dialog-confirm"));
+    await waitFor(() => expect(AppMailService.allow).toHaveBeenCalled());
   });
 
   it("asks before removing an added sender", async () => {
     vi.mocked(AppMailService.removeSender).mockResolvedValue();
-    renderPage();
+    renderMail();
     fireEvent.click(await screen.findByTestId("apps-console-mail-sender-s-1-remove"));
     expect(AppMailService.removeSender).not.toHaveBeenCalled();
     expect(screen.getByTestId("apps-console-mail-remove-dialog").textContent).toContain(
@@ -217,8 +187,8 @@ describe("a closing confirm keeps saying what was asked", () => {
 
   it.each(["cancel", "confirm"])("release and allow, after %s", async (button) => {
     vi.mocked(AppMailService.release).mockResolvedValue({ id: "m_1", outcome: "delivered" });
-    renderPage();
-    fireEvent.click(await screen.findByTestId("apps-console-mail-held-m_1-release-allow"));
+    renderMail("?message=m_1");
+    fireEvent.click(await screen.findByTestId("apps-console-mail-release-allow-sender"));
     fireEvent.click(screen.getByTestId(`apps-console-mail-release-dialog-${button}`));
     const text = await closing("apps-console-mail-release-dialog");
     expect(text).toContain("Deliver 'Invoice 42' and always allow billing@vendor.test in Staging?");
@@ -227,11 +197,8 @@ describe("a closing confirm keeps saying what was asked", () => {
 
   it.each(["cancel", "confirm"])("allow, after %s", async (button) => {
     vi.mocked(AppMailService.allow).mockResolvedValue([]);
-    renderPage();
-    const input = await screen.findByTestId("apps-console-mail-allow-input");
-    fireEvent.change(input, { target: { value: "ap@vendor.test" } });
-    fireEvent.click(screen.getByTestId("apps-console-mail-allow"));
-    await screen.findByTestId("apps-console-mail-allow-dialog");
+    renderMail();
+    await allow("ap@vendor.test");
     fireEvent.click(screen.getByTestId(`apps-console-mail-allow-dialog-${button}`));
     expect(await closing("apps-console-mail-allow-dialog")).toContain(
       "Allow ap@vendor.test in Staging?"
@@ -240,7 +207,7 @@ describe("a closing confirm keeps saying what was asked", () => {
 
   it.each(["cancel", "confirm"])("remove, after %s", async (button) => {
     vi.mocked(AppMailService.removeSender).mockResolvedValue();
-    renderPage();
+    renderMail();
     fireEvent.click(await screen.findByTestId("apps-console-mail-sender-s-1-remove"));
     fireEvent.click(screen.getByTestId(`apps-console-mail-remove-dialog-${button}`));
     expect(await closing("apps-console-mail-remove-dialog")).toContain(

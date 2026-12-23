@@ -99,6 +99,32 @@ impl MailIntake for FakeIntake {
     ) -> Result<MailOutcome, MailError> {
         unreachable!("the reader never releases")
     }
+
+    async fn open(
+        &self,
+        _target: (Uuid, &oxy_shared::custom_app_environment::AppEnvironment),
+        _id: &str,
+    ) -> Result<Option<oxy_custom_apps_runtime::mail_record::OpenedMail>, MailError> {
+        unreachable!("the reader never opens")
+    }
+
+    async fn attachment(
+        &self,
+        _target: (Uuid, &oxy_shared::custom_app_environment::AppEnvironment),
+        _id: &str,
+        _n: usize,
+    ) -> Result<oxy_custom_apps_runtime::mail_record::MailFile, MailError> {
+        unreachable!("the reader never opens")
+    }
+
+    async fn run_again(
+        &self,
+        _db: &DatabaseConnection,
+        _target: (Uuid, &oxy_shared::custom_app_environment::AppEnvironment),
+        _id: &str,
+    ) -> Result<MailOutcome, MailError> {
+        unreachable!("the reader never runs again")
+    }
 }
 
 struct Rig {

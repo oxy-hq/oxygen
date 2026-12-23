@@ -126,7 +126,7 @@ pub(super) fn plan(silo: &Silo, id: &str, parsed: &ParsedMail) -> Plan {
 }
 
 /// The bytes to store of the `n`th attachment (from 0), or why it is skipped.
-fn admitted(n: usize, attachment: &ParsedAttachment) -> Result<&[u8], &'static str> {
+pub(super) fn admitted(n: usize, attachment: &ParsedAttachment) -> Result<&[u8], &'static str> {
     if n >= MAX_ATTACHMENTS {
         return Err(TOO_MANY);
     }

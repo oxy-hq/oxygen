@@ -9,6 +9,7 @@ use std::time::Duration;
 use aws_config::BehaviorVersion;
 use aws_sdk_s3::Client as S3Client;
 use aws_sdk_s3::error::ProvideErrorMetadata;
+use aws_sdk_s3::operation::list_objects_v2::builders::ListObjectsV2FluentBuilder;
 use aws_sdk_s3::presigning::PresigningConfig;
 use aws_sdk_s3::primitives::{ByteStream, DateTimeFormat};
 
@@ -224,16 +225,38 @@ pub(super) async fn list(
     limit: usize,
     cursor: Option<String>,
 ) -> Result<ListPage, StorageError> {
-    let mut req = client()
+    let token = cursor.filter(|c| !c.is_empty());
+    list_page(bucket, prefix, |req| {
+        req.max_keys(limit as i32).set_continuation_token(token)
+    })
+    .await
+}
+
+/// [`list`] from just past the key `after`.
+pub(super) async fn list_after(
+    bucket: &str,
+    prefix: &str,
+    limit: usize,
+    after: Option<String>,
+) -> Result<ListPage, StorageError> {
+    list_page(bucket, prefix, |req| {
+        req.max_keys(limit as i32).set_start_after(after)
+    })
+    .await
+}
+
+/// One page, of the size and from the place `placed` sets.
+async fn list_page(
+    bucket: &str,
+    prefix: &str,
+    placed: impl FnOnce(ListObjectsV2FluentBuilder) -> ListObjectsV2FluentBuilder,
+) -> Result<ListPage, StorageError> {
+    let req = client()
         .await
         .list_objects_v2()
         .bucket(bucket)
-        .prefix(prefix)
-        .max_keys(limit as i32);
-    if let Some(token) = cursor.filter(|c| !c.is_empty()) {
-        req = req.continuation_token(token);
-    }
-    let resp = req
+        .prefix(prefix);
+    let resp = placed(req)
         .send()
         .await
         .map_err(|e| StorageError::S3(format!("list_objects_v2 {prefix}: {e}")))?;

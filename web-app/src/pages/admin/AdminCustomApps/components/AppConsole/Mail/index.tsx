@@ -2,13 +2,14 @@ import { useAppMail } from "@/hooks/api/customApps/useAppMail";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import type { CustomApp } from "@/types/apps";
 import type { Scope } from "../pages/layout";
-import { HeldMailPanel } from "./HeldMailPanel";
 import { MailAddressPanel } from "./MailAddressPanel";
+import { MailCountsStrip } from "./MailCountsStrip";
 import { MailSendersPanel } from "./MailSendersPanel";
+import { MessagesPanel } from "./MessagesPanel";
 
 /**
- * An app's inbound mail in the console's environment: the address, who can send
- * to it, and the messages held for a person.
+ * An app's inbound mail in the console's environment: the address, how much came in,
+ * every message with what became of it, and who can send.
  */
 export const MailPage = ({
   app,
@@ -22,15 +23,21 @@ export const MailPage = ({
   const mail = useAppMail(app.id, environment);
   return (
     <div className='flex flex-col gap-3' data-testid='apps-console-page-mail'>
-      <AdminAsync query={mail} noun="this app's mail" rows={3}>
+      <AdminAsync query={mail} noun="this app's mail" rows={2}>
         {(info) => (
-          <>
-            <MailAddressPanel info={info} scope={scope} />
-            <MailSendersPanel app={app} environment={environment} scope={scope} info={info} />
-          </>
+          <MailAddressPanel appId={app.id} environment={environment} info={info} scope={scope} />
         )}
       </AdminAsync>
-      <HeldMailPanel app={app} environment={environment} scope={scope} />
+      <MailCountsStrip appId={app.id} environment={environment} />
+      <MessagesPanel
+        appId={app.id}
+        environment={environment}
+        receiver={mail.data?.function ?? null}
+        scope={scope}
+      />
+      {mail.data ? (
+        <MailSendersPanel app={app} environment={environment} scope={scope} info={mail.data} />
+      ) : null}
     </div>
   );
 };

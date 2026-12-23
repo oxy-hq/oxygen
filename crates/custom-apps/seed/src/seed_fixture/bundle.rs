@@ -56,6 +56,7 @@ const R4: &[File] = &[bundle_file!("r4", "functions/store.js")];
 const R5: &[File] = &[
     bundle_file!("r5", "oxy-app.json"),
     bundle_file!("r5", "functions/store.js"),
+    bundle_file!("r5", "functions/receipt.js"),
 ];
 
 /// The overlays in release order; release `k` is `BASE` plus the first `k - 1`.

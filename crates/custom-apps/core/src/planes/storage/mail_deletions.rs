@@ -2,8 +2,8 @@
 //! `app_mail_deletions` rows name (a trigger on `apps` writes one for every
 //! deleted app, whichever delete took it).
 //!
-//! Only mail: the held messages, the receipts, the allowed senders, and what
-//! was delivered under `mail/` in each of the app's silos. The rest of a
+//! Only mail: the held messages, the receipts, the log, the allowed senders, and
+//! what was delivered under `mail/` in each of the app's silos. The rest of a
 //! deleted org's files is not this sweep's.
 //!
 //! It removes only apps this database recorded as deleted. Deployments may
@@ -16,8 +16,9 @@ use uuid::Uuid;
 
 use super::environments::{local_folders, silo_roots};
 use super::held_mail::{self, HELD_ROOT};
+use super::mail_log::{self, LOG_ROOT};
 use super::mail_receipts::{self, RECEIPTS_ROOT};
-use super::{StorageError, bucket, local, mail_senders, ops, s3};
+use super::{ListPage, StorageError, bucket, local, mail_senders, ops, s3};
 
 /// Apps cleared per pass.
 const BATCH: i64 = 20;
@@ -63,7 +64,7 @@ pub async fn delete_app_mail(app_id: Uuid) -> Result<(), StorageError> {
 
 /// The part of [`delete_app_mail`] outside the app's silos.
 pub(super) async fn delete_app_intake(app_id: Uuid) -> Result<(), StorageError> {
-    for root in [HELD_ROOT, RECEIPTS_ROOT] {
+    for root in [HELD_ROOT, RECEIPTS_ROOT, LOG_ROOT] {
         for prefix in environment_folders(&format!("{root}{app_id}~")).await? {
             delete_under(&prefix).await?;
         }
@@ -87,19 +88,24 @@ async fn silos(app_id: Uuid) -> Result<Vec<String>, StorageError> {
         if root.ends_with('/') {
             silos.push(root);
         } else {
-            silos.extend(folders_under(&root).await?);
+            let page = |cursor| ops::list_raw(&root, 1000, cursor);
+            silos.extend(folders_under(&root, page).await?);
         }
     }
     Ok(silos)
 }
 
 /// The distinct `<stem><env>/` folders among the keys under the raw prefix
-/// `stem`, paged to the end.
-async fn folders_under(stem: &str) -> Result<Vec<String>, StorageError> {
+/// `stem`, which `list` answers a page of from a cursor, paged to the end.
+async fn folders_under<F, Fut>(stem: &str, list: F) -> Result<Vec<String>, StorageError>
+where
+    F: Fn(Option<String>) -> Fut,
+    Fut: Future<Output = Result<ListPage, StorageError>>,
+{
     let mut folders: Vec<String> = Vec::new();
     let mut cursor = None;
     loop {
-        let page = ops::list_raw(stem, 1000, cursor.take()).await?;
+        let page = list(cursor.take()).await?;
         for object in &page.objects {
             let Some((env, _)) = object.key[stem.len()..].split_once('/') else {
                 continue;
@@ -116,7 +122,7 @@ async fn folders_under(stem: &str) -> Result<Vec<String>, StorageError> {
     }
 }
 
-/// Remove one environment's held mail, receipts and allowed senders (a sandbox
+/// Remove one environment's held mail, receipts, log and allowed senders (a sandbox
 /// is being torn down).
 pub(super) async fn delete_environment_intake(
     app_id: Uuid,
@@ -124,6 +130,7 @@ pub(super) async fn delete_environment_intake(
 ) -> Result<(), StorageError> {
     delete_under(&held_mail::prefix(app_id, environment)).await?;
     delete_under(&mail_receipts::prefix(app_id, environment)).await?;
+    delete_under(&mail_log::prefix(app_id, environment)).await?;
     mail_senders::delete_environment(app_id, environment).await
 }
 

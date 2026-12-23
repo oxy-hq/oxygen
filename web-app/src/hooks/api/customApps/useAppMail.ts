@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { settleLimited } from "@/libs/utils/settleLimited";
 import { AppMailService } from "@/services/api/appMail";
 import type { MailAllow } from "@/types/appMail";
 import { mailKeys } from "./mailKeys";
@@ -17,7 +18,11 @@ export const useHeldMail = (id: string, environment: string, enabled = true) =>
     enabled
   });
 
-/** Every write re-reads the app's mail when it settles: a refused or raced one too. */
+/**
+ * Every write re-reads the app's mail when it settles: a refused or raced one too. The write
+ * does not wait for that. The new rows often take away the button that was pressed, and a
+ * component that is gone never runs its `mutate` callbacks: no toast, and nothing closes.
+ */
 function useMailMutation<TVariables, TData>(
   id: string,
   mutationFn: (variables: TVariables) => Promise<TData>
@@ -25,7 +30,9 @@ function useMailMutation<TVariables, TData>(
   const qc = useQueryClient();
   return useMutation({
     mutationFn,
-    onSettled: () => qc.invalidateQueries({ queryKey: mailKeys.app(id) })
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: mailKeys.app(id) });
+    }
   });
 }
 
@@ -42,3 +49,27 @@ export const useReleaseMail = (id: string, environment: string) =>
 
 export const useDiscardMail = (id: string, environment: string) =>
   useMailMutation(id, (mailId: string) => AppMailService.discard(id, environment, mailId));
+
+export const useSendTestMail = (id: string, environment: string) =>
+  useMailMutation(id, (raw: string) => AppMailService.sendTest(id, environment, raw));
+
+export const useRunMailAgain = (id: string, environment: string) =>
+  useMailMutation(id, (mailId: string) => AppMailService.runAgain(id, environment, mailId));
+
+/** How many held messages are released or discarded at once. */
+const BULK_AT_ONCE = 4;
+
+/** Release many held messages, each on its own: one refusal does not stop the others. */
+export const useBulkReleaseMail = (id: string, environment: string) =>
+  useMailMutation(id, (mailIds: string[]) =>
+    settleLimited(mailIds, BULK_AT_ONCE, (mailId) =>
+      AppMailService.release(id, environment, mailId)
+    )
+  );
+
+export const useBulkDiscardMail = (id: string, environment: string) =>
+  useMailMutation(id, (mailIds: string[]) =>
+    settleLimited(mailIds, BULK_AT_ONCE, (mailId) =>
+      AppMailService.discard(id, environment, mailId)
+    )
+  );

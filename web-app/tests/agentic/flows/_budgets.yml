@@ -56,6 +56,14 @@
   cold_usd: 0.40
   warm_usd: 0.02
 
+- flow: custom-app-mail
+  # One case: fill in a short form, send it, open the message it made, release
+  # it, close it. Four acts, the first of them three fields; the rest is waits
+  # and $0 asserts, and no judge. An ESTIMATE: this flow has not been run (its
+  # header says why).
+  cold_usd: 0.40
+  warm_usd: 0.005
+
 # ── data pipeline ────────────────────────────────────────────────────────────
 
 - flow: pipeline-data-flow

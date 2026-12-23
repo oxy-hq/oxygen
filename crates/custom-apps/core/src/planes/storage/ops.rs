@@ -264,6 +264,20 @@ pub(super) async fn list_raw(
     }
 }
 
+/// [`list_raw`] from just past the key `after` (`None`: from the start), for a
+/// caller that keeps its place by key and not by the store's own token.
+pub(super) async fn list_after(
+    prefix: &str,
+    limit: usize,
+    after: Option<String>,
+) -> Result<ListPage, StorageError> {
+    let limit = limit.clamp(1, MAX_LIST_LIMIT);
+    match bucket() {
+        Some(bucket) => s3::list_after(&bucket, prefix, limit, after).await,
+        None => local::list_after(prefix, limit, after),
+    }
+}
+
 /// Delete one or more assets of `silo`. A production key named outside
 /// production is re-rooted, so this never deletes a production object from
 /// another environment. Idempotent: deleting an absent key is not an error.

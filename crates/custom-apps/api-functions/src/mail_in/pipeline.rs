@@ -11,18 +11,21 @@
 //! 6. a delivered one is stored in the silo and queued once per mail id, and
 //!    leaves a receipt. A message with a receipt stops at step 1: `Duplicate`.
 //!
-//! A person's release runs step 6 on a held message, with no policy.
+//! A person's release runs step 6 on a held message, with no policy. What became
+//! of each message is said in the console's [`log`].
 
 use std::sync::Arc;
 
 use agentic_core::task_queue::TaskQueue;
 use async_trait::async_trait;
+use oxy_custom_apps::storage::mail_log::LogState;
 use oxy_custom_apps::storage::{RetentionPolicy, held_mail, mail_receipts, mail_senders};
 use oxy_custom_apps_runtime::function_trigger::{Asked, FunctionJobTrigger, TriggerError};
 use oxy_custom_apps_runtime::mail_intake::{
     DropReason, HeldMail, HoldReason, MailError, MailIntake, MailOutcome, MailRequest, Verdict,
     Verdicts,
 };
+use oxy_custom_apps_runtime::mail_record::{MailFile, OpenedMail};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, DatabaseTransaction};
 use uuid::Uuid;
@@ -32,7 +35,7 @@ use super::parse::{self, ParsedMail};
 use super::policy::{self, Decision, Sender};
 use super::resolve::{self, Resolved};
 use super::store::{self, MAX_PART_BYTES, StoreError};
-use super::{audit, limits, metrics};
+use super::{audit, limits, log, metrics, open};
 use crate::custom_apps_functions::check_run;
 use crate::webhooks::{refuse_while_function_paused, refuse_while_paused};
 
@@ -70,6 +73,36 @@ impl MailIntake for QueuedMailIntake {
         };
         release(&env, (app_id, environment), id, released_by).await
     }
+
+    async fn open(
+        &self,
+        target: (Uuid, &AppEnvironment),
+        id: &str,
+    ) -> Result<Option<OpenedMail>, MailError> {
+        open::open(target, id).await
+    }
+
+    async fn attachment(
+        &self,
+        target: (Uuid, &AppEnvironment),
+        id: &str,
+        n: usize,
+    ) -> Result<MailFile, MailError> {
+        open::attachment(target, id, n).await
+    }
+
+    async fn run_again(
+        &self,
+        db: &DatabaseConnection,
+        target: (Uuid, &AppEnvironment),
+        id: &str,
+    ) -> Result<MailOutcome, MailError> {
+        let env = Env {
+            db,
+            queue: self.queue.as_ref(),
+        };
+        run_again(&env, target, id).await
+    }
 }
 
 struct Env<'a> {
@@ -78,22 +111,22 @@ struct Env<'a> {
 }
 
 /// One message on its way to a function: everything step 6 and a hold need.
-struct Delivery<'a> {
-    target: &'a Resolved,
-    admitted: &'a Admitted,
-    id: String,
-    to: String,
-    parsed: &'a ParsedMail,
-    raw: &'a [u8],
-    meta: Meta,
+pub(super) struct Delivery<'a> {
+    pub target: &'a Resolved,
+    pub admitted: &'a Admitted,
+    pub id: String,
+    pub to: String,
+    pub parsed: &'a ParsedMail,
+    pub raw: &'a [u8],
+    pub meta: Meta,
 }
 
 /// What a delivery carries beside the message.
-struct Meta {
-    received_at: chrono::DateTime<chrono::Utc>,
-    verdicts: Verdicts,
-    test: bool,
-    released_by: Option<Uuid>,
+pub(super) struct Meta {
+    pub received_at: chrono::DateTime<chrono::Utc>,
+    pub verdicts: Verdicts,
+    pub test: bool,
+    pub released_by: Option<Uuid>,
 }
 
 async fn receive(env: &Env<'_>, request: MailRequest<'_>) -> Result<MailOutcome, MailError> {
@@ -104,6 +137,7 @@ async fn receive(env: &Env<'_>, request: MailRequest<'_>) -> Result<MailOutcome,
                 None => receive_at(env, &target, &request).await?,
             };
             audit::record(env.db, (&target.app, &target.environment), &outcome).await;
+            log_refusal(env, &target, &request, &outcome).await;
             outcome
         }
         None => MailOutcome::NoSuchAddress,
@@ -112,6 +146,17 @@ async fn receive(env: &Env<'_>, request: MailRequest<'_>) -> Result<MailOutcome,
         metrics::outcome(&outcome);
     }
     Ok(outcome)
+}
+
+/// Say a refused message in the log; it is the last thing done with it.
+async fn log_refusal(
+    env: &Env<'_>,
+    target: &Resolved,
+    request: &MailRequest<'_>,
+    outcome: &MailOutcome,
+) {
+    let to = to_of(env, target, request).await.unwrap_or_default();
+    log::rejected(env.db, target, (request, to), outcome).await;
 }
 
 /// The run this same message started before, when the receiving service shows
@@ -133,8 +178,8 @@ async fn delivered_before(
 /// What steps 2-6 find for a resolved target: the function that takes its
 /// mail, its sender policy and the build's retention.
 #[derive(Default)]
-struct Admitted {
-    function: String,
+pub(super) struct Admitted {
+    pub function: String,
     allow_from: Vec<String>,
     retention: RetentionPolicy,
 }
@@ -344,10 +389,13 @@ async fn hold(d: &Delivery<'_>, reason: HoldReason) -> Result<MailOutcome, MailE
         tracing::warn!(app_id = %app, mail_id = %d.id, "mail in: held mail is full; dropped");
     }
     Ok(match put {
-        held_mail::Held::Stored => MailOutcome::Held {
-            id: d.id.clone(),
-            reason,
-        },
+        held_mail::Held::Stored => {
+            log::held(d, reason).await;
+            MailOutcome::Held {
+                id: d.id.clone(),
+                reason,
+            }
+        }
         held_mail::Held::Full => MailOutcome::Dropped {
             id: d.id.clone(),
             reason: DropReason::HeldFull,
@@ -380,33 +428,93 @@ async fn deliver(env: &Env<'_>, d: &Delivery<'_>) -> Result<MailOutcome, MailErr
         test: d.meta.test,
         released_by: d.meta.released_by,
     };
+    let input = input::function_input(&mail);
+    let function = &d.admitted.function;
+    let outcome = queue(env, (d.target, function), &d.id, input.clone()).await?;
+    if let Some(run_id) = outcome.run_id() {
+        leave_receipt(d, run_id).await;
+        log::delivered(d, input, run_id).await;
+    }
+    Ok(outcome)
+}
+
+/// Start `function` on `input`, once per mail id while a run of it is live.
+async fn queue(
+    env: &Env<'_>,
+    (target, function): (&Resolved, &str),
+    id: &str,
+    input: serde_json::Value,
+) -> Result<MailOutcome, MailError> {
     let asked = Asked {
         trigger: FunctionJobTrigger::Mail,
-        environment: &d.target.environment,
+        environment: &target.environment,
         credential_token_id: None,
     };
-    let queued = check_run::trigger_once(
-        (env.db, env.queue),
-        (d.target.app.id, &d.admitted.function),
-        input::function_input(&mail),
-        (asked, &d.id),
-    )
-    .await;
+    let to = (target.app.id, function);
+    let queued = check_run::trigger_once((env.db, env.queue), to, input, (asked, id)).await;
     match queued {
-        Ok(queued) => {
-            let run_id = queued.run_id().to_string();
-            leave_receipt(d, &run_id).await;
-            Ok(MailOutcome::Delivered {
-                id: d.id.clone(),
-                run_id,
-            })
-        }
+        Ok(queued) => Ok(MailOutcome::Delivered {
+            id: id.to_string(),
+            run_id: queued.run_id().to_string(),
+        }),
         // The build moved to one without the mail function since step 2.
         Err(TriggerError::NoMail { .. } | TriggerError::FunctionNotFound(_)) => {
             Ok(MailOutcome::NoSuchAddress)
         }
         Err(e) => Err(MailError::Failed(e.to_string())),
     }
+}
+
+/// Give the function a delivered message again: what it was given, read back
+/// from the log, to whichever function takes the mail now.
+async fn run_again(
+    env: &Env<'_>,
+    (app_id, environment): (Uuid, &AppEnvironment),
+    id: &str,
+) -> Result<MailOutcome, MailError> {
+    let not_kept = || MailError::NotKept(id.to_string());
+    let Some((LogState::Delivered { .. }, record)) =
+        open::logged((app_id, environment), id).await?
+    else {
+        return Err(not_kept());
+    };
+    let input = record.input.clone().ok_or_else(not_kept)?;
+    let target = oxy_custom_apps_runtime::mail_intake::MailTarget::Environment {
+        app_id,
+        environment: environment.clone(),
+    };
+    let Some(target) = resolve::resolve(env.db, &target).await? else {
+        return Ok(MailOutcome::NoSuchAddress);
+    };
+    let admitted = match admit(env, &target).await? {
+        Ok(admitted) => admitted,
+        Err(outcome) => return Ok(outcome),
+    };
+    let outcome = queue(env, (&target, &admitted.function), id, input).await?;
+    if let Some(run_id) = outcome.run_id() {
+        let ran = (admitted.function.clone(), run_id);
+        log::run_again((app_id, environment), record, ran).await;
+    }
+    Ok(outcome)
+}
+
+/// A release that ends in a refusal (a paused message that turned out to hold a
+/// virus); [`hold`] and [`deliver`] have said the rest.
+async fn log_release(env: &Env<'_>, d: &Delivery<'_>, outcome: &MailOutcome) {
+    let MailOutcome::Dropped { .. } = outcome else {
+        return;
+    };
+    let request = MailRequest {
+        target: oxy_custom_apps_runtime::mail_intake::MailTarget::Address(d.to.clone()),
+        raw: d.raw,
+        verdicts: d.meta.verdicts,
+        source_id: None,
+        received_at: d.meta.received_at,
+        test: d.meta.test,
+        released_by: d.meta.released_by,
+        hold_when_paused: false,
+    };
+    log::rejected(env.db, d.target, (&request, d.to.clone()), outcome).await;
 }
 
 /// Best effort: the run is queued, and failing the delivery now would only
@@ -434,7 +542,9 @@ async fn release(
     let Some(target) = resolve::resolve(env.db, &target).await? else {
         return Ok(MailOutcome::NoSuchAddress);
     };
-    let held = read_held(app_id, environment, id).await?;
+    let held = open::held_message((app_id, environment), id)
+        .await?
+        .ok_or_else(|| MailError::NotHeld(id.to_string()))?;
     let admitted = match admit(env, &target).await? {
         Ok(admitted) => admitted,
         Err(outcome) => return Ok(outcome),
@@ -485,33 +595,9 @@ async fn release(
             .await
             .map_err(|e| MailError::Failed(format!("removing the held message failed: {e}")))?;
     }
+    log_release(env, &delivery, &outcome).await;
     audit::record(env.db, (&target.app, &target.environment), &outcome).await;
     Ok(outcome)
-}
-
-struct HeldMessage {
-    raw: Vec<u8>,
-    meta: HeldMail,
-}
-
-async fn read_held(
-    app_id: Uuid,
-    environment: &AppEnvironment,
-    id: &str,
-) -> Result<HeldMessage, MailError> {
-    let not_held = || MailError::NotHeld(id.to_string());
-    let failed =
-        |e: oxy_shared::custom_apps_planes::storage::StorageError| MailError::Failed(e.to_string());
-    let raw = held_mail::get_raw(app_id, environment, id)
-        .await
-        .map_err(failed)?
-        .ok_or_else(not_held)?;
-    let meta = held_mail::get_meta(app_id, environment, id)
-        .await
-        .map_err(failed)?
-        .ok_or_else(not_held)?;
-    let meta = serde_json::from_slice(&meta).map_err(|e| MailError::Failed(e.to_string()))?;
-    Ok(HeldMessage { raw, meta })
 }
 
 #[cfg(test)]

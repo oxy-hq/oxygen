@@ -223,6 +223,46 @@ mod tests {
         assert_eq!(refusal("a.zip", &zip(&many)), Some(ARCHIVE_TOO_LARGE));
     }
 
+    /// A limit is the most that is let through, not the first that is refused.
+    #[test]
+    fn an_archive_at_a_limit_is_stored_and_one_past_it_is_not() {
+        let most = MAX_EXPANDED_BYTES as u32;
+        assert_eq!(refusal("a.zip", &zip(&[("a", most - 1), ("b", 1)])), None);
+        assert_eq!(
+            refusal("a.zip", &zip(&[("a", most), ("b", 1)])),
+            Some(ARCHIVE_TOO_LARGE)
+        );
+        assert_eq!(refusal("a.gz", &gzip(most)), None);
+        assert_eq!(refusal("a.gz", &gzip(most + 1)), Some(ARCHIVE_TOO_LARGE));
+        let many: Vec<(&str, u32)> = vec![("f", 0); MAX_ARCHIVE_ENTRIES];
+        assert_eq!(refusal("a.zip", &zip(&many)), None);
+    }
+
+    /// Real archives carry an extra field and a comment on each entry, and a
+    /// comment on the archive: a program after them is still found.
+    #[test]
+    fn a_program_behind_extra_fields_and_comments_is_found() {
+        let mut bytes = b"PK\x03\x04".to_vec();
+        let start = bytes.len() as u32;
+        for (name, extra, comment) in [("readme.txt", 7u16, 5u16), ("setup.exe", 0, 0)] {
+            let mut entry = vec![0u8; 46];
+            entry[..4].copy_from_slice(b"PK\x01\x02");
+            entry[28..30].copy_from_slice(&(name.len() as u16).to_le_bytes());
+            entry[30..32].copy_from_slice(&extra.to_le_bytes());
+            entry[32..34].copy_from_slice(&comment.to_le_bytes());
+            bytes.extend(entry);
+            bytes.extend(name.as_bytes());
+            bytes.extend(vec![b'x'; usize::from(extra + comment)]);
+        }
+        let mut end = vec![0u8; 22];
+        end[..4].copy_from_slice(b"PK\x05\x06");
+        end[16..20].copy_from_slice(&start.to_le_bytes());
+        end[20..22].copy_from_slice(&u16::MAX.to_le_bytes());
+        bytes.extend(end);
+        bytes.extend(vec![b'c'; usize::from(u16::MAX)]);
+        assert_eq!(refusal("a.zip", &bytes), Some(BLOCKED_TYPE));
+    }
+
     proptest! {
         /// The bytes are a stranger's: nothing they say may panic the reader.
         #[test]

@@ -9,6 +9,12 @@
 //! GET    /{id}/mail/held                    held messages, newest first
 //! POST   /{id}/mail/held/{mail_id}/release  deliver a held message ({"allow"?})
 //! DELETE /{id}/mail/held/{mail_id}          discard one
+//! POST   /{id}/mail/messages/search         every message, by state or words
+//! GET    /{id}/mail/messages/{mail_id}      one message, as plain text
+//! GET    /{id}/mail/messages/{mail_id}/attachments/{n}  one file of it
+//! POST   /{id}/mail/messages/{mail_id}/run  run the function on it again
+//! GET    /{id}/mail/counts                  the last day and week
+//! POST   /{id}/mail/senders/check           would this sender's mail be held?
 //! ```
 //!
 //! Every route takes `?environment=` and admits the caller as `POST
@@ -29,8 +35,8 @@ use axum::response::{IntoResponse, Response};
 use entity::apps;
 use oxy_access::platform_access::PlatformActionSpecs;
 use oxy_authn::types::AppPublishTokenAuth;
-use oxy_custom_apps::storage::held_mail;
 use oxy_custom_apps::storage::mail_senders::{self, MailSender};
+use oxy_custom_apps::storage::{held_mail, mail_log};
 use oxy_custom_apps_runtime::function_manifest::function_mail_contract;
 use oxy_custom_apps_runtime::mail_intake::{
     HeldMail, MailError, MailIntake, MailOutcome, MailRequest, MailTarget, Verdicts, address_of,
@@ -43,8 +49,20 @@ use uuid::Uuid;
 
 use crate::environment_scope::{self, ScopeError};
 
+mod counts;
+mod listing;
+mod messages;
+mod runs;
+mod sender_check;
 mod senders;
 
+pub use counts::{MailCounts, Tally};
+pub use listing::{Filter, Found, MailMessage, State as MessageState};
+pub use messages::{
+    MailDetail, Search, count_messages, download_attachment, open_message, run_message,
+    search_messages,
+};
+pub use sender_check::{SenderCheck, check_sender};
 pub use senders::{AddSender, Allow, add_sender, remove_sender};
 
 /// The largest message a test delivery takes.
@@ -130,6 +148,7 @@ fn failed(e: MailError) -> ScopeError {
             format!("no held message {id}"),
         ),
         MailError::Failed(why) => ScopeError::internal("the mail intake failed", why),
+        gone @ (MailError::NotKept(_) | MailError::Blocked(_)) => messages::gone(gone),
     }
 }
 
@@ -150,6 +169,15 @@ pub(crate) fn routes() -> axum::Router<crate::OperateState> {
         .route("/{id}/mail/held", get(list_held))
         .route("/{id}/mail/held/{mail_id}/release", post(release_held))
         .route("/{id}/mail/held/{mail_id}", delete(discard_held))
+        .route("/{id}/mail/senders/check", post(check_sender))
+        .route("/{id}/mail/counts", get(count_messages))
+        .route("/{id}/mail/messages/search", post(search_messages))
+        .route("/{id}/mail/messages/{mail_id}", get(open_message))
+        .route("/{id}/mail/messages/{mail_id}/run", post(run_message))
+        .route(
+            "/{id}/mail/messages/{mail_id}/attachments/{n}",
+            get(download_attachment),
+        )
 }
 
 /// `GET /{id}/mail?environment=`.
@@ -343,6 +371,10 @@ pub async fn discard_held(
     held_mail::delete(app.id, &environment, &mail_id)
         .await
         .map_err(|e| ScopeError::internal("discarding held mail failed", e))?;
+    let discarded = &mail_log::LogState::Discarded;
+    if let Err(e) = mail_log::set_state(app.id, &environment, &mail_id, discarded).await {
+        tracing::warn!(app_id = %app.id, %mail_id, error = %e, "mail in: a discard was not logged");
+    }
     let entry = entry(&actor, "app.mail.discarded", (&app, &environment))
         .metadata(serde_json::json!({ "mail_id": mail_id }));
     audit::record_best_effort(&db, entry).await;

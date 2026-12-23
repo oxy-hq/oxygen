@@ -72,6 +72,7 @@ pub mod held_mail;
 mod lifecycle_key;
 mod local;
 pub mod mail_deletions;
+pub mod mail_log;
 pub mod mail_receipts;
 pub mod mail_senders;
 pub mod metering;

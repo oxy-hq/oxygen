@@ -53,7 +53,8 @@ fn stack_of(row: &str) -> Vec<Decision> {
         "A1" | "A2" => Vec::new(),
         "E1" | "E2" => console((Action::AppNonProduction, On::NewSandbox)),
         "E3" | "E4" | "E5" | "C1" | "C2" | "C3" | "M1" | "M2" | "M3" | "M4" | "M5" | "M6"
-        | "M7" | "R1" | "R2" | "R3" | "R4" | "S1" | "S2" | "S3" => console(own),
+        | "M7" | "M8" | "M9" | "M10" | "M11" | "M12" | "M13" | "R1" | "R2" | "R3" | "R4" | "S1"
+        | "S2" | "S3" => console(own),
         "P1" => vec![own],
         // The tail, and the outbox that keeps what it would have sent: the
         // console's doors, then what L1's handler decides.

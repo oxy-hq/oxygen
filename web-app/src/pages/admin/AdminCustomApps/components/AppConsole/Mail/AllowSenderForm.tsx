@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/shadcn/input";
 import { useAllowSender } from "@/hooks/api/customApps/useAppMail";
 import { environmentLabel } from "../../AppDetail/components/Secrets/environmentLabel";
 import { refusalMessage } from "./mailModel";
+import { SenderWarning } from "./SenderWarning";
 
 /**
  * One input, one button, and a confirm. The server says what a pattern may be; its
@@ -70,6 +71,11 @@ export const AllowSenderForm = ({
         testId='apps-console-mail-allow-dialog'
       >
         <p>Mail that matches starts {receiver ?? "the function"} without being held.</p>
+        <SenderWarning
+          appId={appId}
+          environment={environment}
+          pattern={asked.open ? asked.pattern : null}
+        />
       </ConfirmDialog>
     </form>
   );
