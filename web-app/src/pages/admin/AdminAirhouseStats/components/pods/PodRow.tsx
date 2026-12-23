@@ -68,9 +68,15 @@ export const PodRow = ({
   const { pod, address } = entry;
   const points = pod.series.points;
   return (
-    <div data-testid={`admin-airhouse-monitor-pod-${address}`} className={ROW}>
+    <div data-testid={`admin-airhouse-monitor-pod-${address}`} className={cn(ROW, "@container")}>
       <Header pod={pod} address={address} />
-      <div className='grid gap-4 p-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]'>
+      {/* Side by side only when the card itself has room for both: the page's two
+          sidebars leave it about 33rem in a 64rem window, where the meters (17rem at
+          their narrowest) and the chart (22rem) overlapped. */}
+      <div
+        data-testid={`admin-airhouse-monitor-pod-body-${address}`}
+        className='grid @3xl:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] gap-4 p-3'
+      >
         <div className='space-y-3'>
           <Meters meters={podMeters(pod)} />
           <dl className='flex flex-wrap gap-x-4 gap-y-1'>

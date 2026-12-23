@@ -30,6 +30,21 @@ describe("Data planes", () => {
     expect(screen.getByTestId("admin-airhouse-monitor-pods-scale").textContent).toContain("20");
   });
 
+  // The page's sidebars leave a card far narrower than the window, so a window
+  // breakpoint put the chart over the meters at 64rem. The card measures itself.
+  it("puts the chart beside the meters by the card's own width, not the window's", async () => {
+    serve();
+    renderMonitor(PATH);
+    const pod = await screen.findByTestId("admin-airhouse-monitor-pod-10.0.0.1:8080");
+    expect(pod.className.split(" ")).toContain("@container");
+    const columns = within(pod)
+      .getByTestId("admin-airhouse-monitor-pod-body-10.0.0.1:8080")
+      .className.split(" ")
+      .filter((name) => name.includes("grid-cols-"));
+    expect(columns).toHaveLength(1);
+    expect(columns[0].startsWith("@3xl:")).toBe(true);
+  });
+
   it("takes the warning tone on a meter from 90 percent", async () => {
     serve();
     renderMonitor(PATH);
