@@ -129,6 +129,13 @@ pub const REFUSED: &[(&str, &str, &str)] = &[
     ("*", "/agentic-workflows/{*rest}", "Running an automation"),
     ("*", "/agentic-airway/{*rest}", "Running an Airway pipeline"),
     ("*", "/semantic/anomalies/scan", "Running a monitor scan"),
+    // Queued for a worker, which refits the promoted revision's monitor and
+    // records into the real workspace's Airdynamic worlds.
+    (
+        "*",
+        "/semantic/anomalies/backfill-forecasts",
+        "Backfilling a monitor's forecasts",
+    ),
     (
         "*",
         "/semantic/anomalies/{anomaly_id}/explain",

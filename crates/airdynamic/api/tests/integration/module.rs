@@ -41,13 +41,13 @@ scoring:
   coverage: [0.8]
 "#;
 
-const LIMITS: ModuleLimits = ModuleLimits {
+pub(super) const LIMITS: ModuleLimits = ModuleLimits {
     heap_mb: 64,
     call_secs: 30,
 };
 
 /// The build store in a temp dir of this test's own (nextest runs each test in a process).
-fn store_dir() -> tempfile::TempDir {
+pub(super) fn store_dir() -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     // SAFETY: set before any build-store call, in a process of its own (nextest).
     unsafe {
@@ -58,7 +58,7 @@ fn store_dir() -> tempfile::TempDir {
 }
 
 /// `js` stored as a world build's `world.js`, and that build.
-async fn seeded(js: &str) -> ModuleBuild {
+pub(super) async fn seeded(js: &str) -> ModuleBuild {
     let key = store_key(Uuid::from_u128(0xA1), "toy");
     let id = Uuid::new_v4().to_string();
     let files = vec![(WORLD_MODULE_PATH.to_string(), js.as_bytes().to_vec())];
@@ -72,7 +72,7 @@ async fn seeded(js: &str) -> ModuleBuild {
     }
 }
 
-fn v8(limits: ModuleLimits) -> HostModuleRunner {
+pub(super) fn v8(limits: ModuleLimits) -> HostModuleRunner {
     HostModuleRunner::with_limits(Some(Arc::new(WorldHost::new())), limits)
 }
 
@@ -80,11 +80,15 @@ fn def() -> WorldDef {
     parse_world(WORLD).unwrap()
 }
 
-fn params(json: serde_json::Value) -> WorldParams {
+pub(super) fn params(json: serde_json::Value) -> WorldParams {
     Arc::new(json.as_object().unwrap().clone())
 }
 
-fn call<'a>(def: &'a WorldDef, build: &'a ModuleBuild, params: WorldParams) -> ModuleCall<'a> {
+pub(super) fn call<'a>(
+    def: &'a WorldDef,
+    build: &'a ModuleBuild,
+    params: WorldParams,
+) -> ModuleCall<'a> {
     ModuleCall {
         def,
         build,

@@ -1,0 +1,32 @@
+# The Customer R pilot world: daily net sales per store. Fill each <...> token with the
+# customer's own semantic member (see README.md), then rebuild world.js.
+name: store_sales
+description: Daily net sales per store for a restaurant chain
+module: ./store_sales.world.ts
+params: { closed_dates: "", min_hours: 4 }
+
+stages:
+  - name: daily
+    grain: { entity: <store_dimension>, time: <business_date>, step: day, timezone: <timezone> }
+    group: <chain_dimension>
+    auxiliary: [<hours_traded_measure>]
+
+targets:
+  - { name: net_sales, stage: daily, actual: <net_sales_measure>, support: [0, .inf] }
+
+producers:
+  - name: anomaly_monitor
+    source: push
+    targets: [net_sales]
+    # A monitor row's series is the monitor's `measure`; without this map only a series
+    # literally named `net_sales` would route, and every row would skip `no_target`.
+    from: { net_sales: <net_sales_measure> }
+
+scoring:
+  schedule: "0 5 * * *"
+  observation_lag: 1d
+  settle_after: 3d
+  # The parser refuses horizon 0 and only the maximum is read (the warehouse issue range);
+  # the bars at horizons 0, 6 and 13 read every recorded horizon (D11, T9-a).
+  horizons: [1, 6, 13]
+  coverage: [0.8, 0.95]

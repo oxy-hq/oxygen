@@ -668,8 +668,11 @@ pub const HEALTH_TASK_KINDS: [&str; 1] = ["health_eval_workspace"];
 /// `oxy-api-metric-monitoring`'s since 2026-11-21 (in-tree before), handed in
 /// through [`SurfaceSeams::tasks`]; a test there holds its constant to this
 /// string. Without it a scan would queue deliveries that fail as unknown, and
-/// nobody would be told.
-pub const ANOMALY_TASK_KINDS: [&str; 1] = ["anomaly_notify"];
+/// nobody would be told. And `metric_monitor_backfill`, a recording monitor's
+/// forecast history backfill, which that surface's
+/// `/semantic/anomalies/backfill-forecasts` queues and its executor runs: without
+/// it a backfill would sit queued until it failed as unknown.
+pub const ANOMALY_TASK_KINDS: [&str; 2] = ["anomaly_notify", "metric_monitor_backfill"];
 
 /// The `TaskSpec::Custom` kind workspace previews queue through the seams:
 /// the TTL schema drop. Its executor is `oxy-api-previews`'s since 2026-11-14,

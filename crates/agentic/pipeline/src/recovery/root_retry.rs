@@ -11,6 +11,7 @@
 //! | `compile_git` | a failure the task marks as passing (GitHub or Postgres briefly unavailable) | the retried row keeps its run, and a compile is keyed on its commit |
 //! | `airdynamic_score` | a failure marked `airdynamic:retryable` (a busy lease, a world not compiled yet) | a score is idempotent per request |
 //! | `airdynamic_record` | a failure marked `airdynamic:retryable` (a world not compiled yet) | a prediction is keyed on its producer, issue time and step, so a second write records nothing new |
+//! | `metric_monitor_backfill` | a failure marked `metric_monitor_backfill:retryable` (a semantic or warehouse read, the queue's database), or an old worker's "no executor" | the payload freezes the monitor and its origins, and each command it queues is keyed on its content, so a second attempt queues the same records again and the writer records nothing new |
 //! | `airdynamic_gate` | a failure marked `airdynamic:retryable` (the database or the module host briefly unavailable), or an old worker's "no executor" | the gate writes only its build's report and staging's `served_at`, so a second attempt writes the same verdict again |
 //! | `notification_deliver` | any failure | an attempt re-claims only the deliveries recorded `failed`; one left `claimed` is never resent |
 //! | `notification_quiet_summary` | any failure | the window is marked summarized before the push, so a second attempt finds nothing held and sends nothing |
@@ -43,7 +44,7 @@
 
 use agentic_core::task_kind::{
     AIRDYNAMIC_GATE_SOURCE_TYPE, AIRDYNAMIC_RECORD_SOURCE_TYPE, AIRDYNAMIC_SCORE_SOURCE_TYPE,
-    COMPILE_GIT_SOURCE_TYPE,
+    COMPILE_GIT_SOURCE_TYPE, METRIC_MONITOR_BACKFILL_SOURCE_TYPE,
 };
 use oxy_airconductor::transport::DurableTransport;
 
@@ -51,12 +52,13 @@ use oxy_airconductor::transport::DurableTransport;
 /// three below the constants are written out because this crate sits beside
 /// the crates that own them; `oxy-server`'s `queue_retry_names_the_real_kinds`
 /// holds each to its constant.
-pub const QUEUE_RETRIED_KINDS: [&str; 8] = [
+pub const QUEUE_RETRIED_KINDS: [&str; 9] = [
     crate::app_function_task::APP_FUNCTION_KIND,
     COMPILE_GIT_SOURCE_TYPE,
     AIRDYNAMIC_SCORE_SOURCE_TYPE,
     AIRDYNAMIC_RECORD_SOURCE_TYPE,
     AIRDYNAMIC_GATE_SOURCE_TYPE,
+    METRIC_MONITOR_BACKFILL_SOURCE_TYPE,
     "notification_deliver",
     "notification_quiet_summary",
     "custom_app_replay_forget",

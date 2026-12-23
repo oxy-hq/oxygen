@@ -504,3 +504,61 @@ async fn monitor_and_decision_commands_score_in_one_world() {
     );
     assert_eq!(forward, "6", "the forward rows stay live");
 }
+
+/// Call 66, the horizon mapping: a monitor backfilled at an origin on day 102 at noon in Tokyo
+/// (freshness 1d, so its last trusted bucket is day 100) forecasts from day 101, the spike's
+/// h = 1, and is issued at day 101's start. Built by the monitor's own one-origin builder and
+/// recorded long after, that row scores at Airdynamic horizon 0 and is `backfill = true`.
+#[tokio::test]
+async fn a_backfilled_monitor_row_at_spike_h1_scores_at_horizon_zero() {
+    let s = Stack::new().await;
+    s.compile_world(WORLD, &both_producers_yaml()).await;
+    let origin = chrono::DateTime::from_timestamp_micros(102 * DAY_US + 3 * 3_600_000_000)
+        .expect("noon on day 102 in Tokyo");
+    let mut store_a = monitor_outcomes().remove(0);
+    store_a.holdout.clear();
+    store_a.test_start = None;
+    store_a.ahead = (101..=103).map(|t| point(t, 10.0)).collect();
+
+    let cmds =
+        oxy_metric_monitoring::airdynamic_record::backfill_commands(s.ws, &[store_a], origin);
+    assert_eq!(cmds.len(), 1, "{cmds:?}");
+    assert_eq!(
+        cmds[0].issued_at_us,
+        tokyo_start(101).timestamp_micros(),
+        "issued at the step after the origin's last trusted bucket"
+    );
+    let m = record(&s, &cmds[0]).await;
+    assert_eq!((m.worlds, m.accepted, m.rejected), (1, 3, 0), "{m:?}");
+
+    let first = s.duck(
+        "SELECT CAST(t AS VARCHAR), CAST(horizon AS VARCHAR), CAST(backfill AS VARCHAR) \
+         FROM oxy_airdynamic.predictions WHERE producer = 'anomaly_monitor' ORDER BY t",
+    );
+    let got: Vec<Vec<&str>> = (first.iter())
+        .map(|r| r.iter().map(|c| c.as_deref().unwrap_or("NULL")).collect())
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            vec!["101", "0", "true"],
+            vec!["102", "1", "true"],
+            vec!["103", "2", "true"],
+        ],
+        "spike h = k lands at Airdynamic horizon k - 1, as backfill"
+    );
+
+    s.observe_rows((101..=103).map(|t| ("A", t, Some(11.0))).collect());
+    let outcome = s.run_task().await;
+    assert!(matches!(outcome, TaskOutcome::Done { .. }), "{outcome:?}");
+    let scores = s
+        .read(&format!(
+            "/scores?producer={MONITOR_PRODUCER}&backfill=true"
+        ))
+        .await;
+    let at_zero: u64 = (scores.as_array().expect("an array").iter())
+        .filter(|r| r["horizon"] == 0)
+        .map(|r| r["n"].as_u64().expect("a count"))
+        .sum();
+    assert_eq!(at_zero, 1, "the h = 1 row scores at horizon 0: {scores}");
+}

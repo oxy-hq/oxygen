@@ -205,6 +205,7 @@ pub const FACTORY: &[(&str, &str)] = &[
     ("*", "/semantic/view/{file_path_b64}"),
     ("*", "/semantic/preagg-rebuild"),
     ("*", "/semantic/anomalies/scan"),
+    ("*", "/semantic/anomalies/backfill-forecasts"),
     ("*", "/semantic/anomalies/preview"),
     ("*", "/semantic/monitors"),
     // The World Model panel's "compared to peers".

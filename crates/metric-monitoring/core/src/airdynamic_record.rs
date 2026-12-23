@@ -11,6 +11,9 @@
 //! - [`enqueue_records`] queues each command in a transaction of its own (A6),
 //!   once per content digest while it is live (R15). A record never fails the
 //!   scan: a failed submit is logged and dropped.
+//! - [`backfill_commands`] is [`commands`] for one past origin of a history
+//!   backfill (Call 66, [`crate::backfill`]): forward rows only, issued at the
+//!   first step past the origin's last trusted bucket.
 //!
 //! What cannot be recorded is skipped and counted in one log line per scan:
 //! a month monitor (Airdynamic's `Step` has no month), a week monitor whose
@@ -39,7 +42,8 @@ use uuid::Uuid;
 use crate::config::{Granularity, MonitorEntry, MonitorFilter, WeekStart};
 use crate::detect::{INTERVAL_LEVEL, ScoredPoint};
 use crate::service::{
-    MonitorOutcome, default_test_window, effective_lookback, resolve_local_midnight,
+    MonitorOutcome, default_test_window, effective_lookback, lookback_period,
+    resolve_local_midnight,
 };
 
 /// The model every monitor fits (MSTL + AutoETS "ZZN"), hashed into
@@ -52,7 +56,7 @@ const RUN_NAME: &str = "Airdynamic record";
 
 /// Airdynamic's step for this monitor's grain, when it has one: a day, or a
 /// week starting Monday. `None` for a month or a Sunday week.
-fn step_of(entry: &MonitorEntry) -> Option<Step> {
+pub(crate) fn step_of(entry: &MonitorEntry) -> Option<Step> {
     match (entry.granularity, entry.effective_week_start()) {
         (Granularity::Day, _) => Some(Step::Day),
         (Granularity::Week, WeekStart::Monday) => Some(Step::Week),
@@ -182,6 +186,10 @@ struct Skipped {
     ungrouped: usize,
     /// Rows with a non-finite mean or bound (A5).
     rows: usize,
+    /// A backfill's forward rows for a bucket before its issue step: the
+    /// segment's data ended before the origin's last trusted bucket, so its
+    /// forecast starts early, and those rows would carry a negative horizon.
+    early: usize,
 }
 
 impl Skipped {
@@ -196,13 +204,16 @@ impl Skipped {
             unroutable_filters = self.dims,
             ungrouped = self.ungrouped,
             non_finite_rows = self.rows,
+            early_rows = self.early,
             "airdynamic record: skipped {} monitors Airdynamic's grains cannot take (month, or \
              a week not starting Monday), {} whose filters are not one value each, {} that name \
-             no entity (no group_by, no filter), and {} non-finite rows",
+             no entity (no group_by, no filter), {} non-finite rows and {} backfill rows before \
+             their issue step",
             self.grain,
             self.dims,
             self.ungrouped,
             self.rows,
+            self.early,
         );
     }
 }
@@ -237,21 +248,63 @@ pub fn commands(
     outcomes: &[MonitorOutcome],
     now: DateTime<Utc>,
 ) -> Vec<RecordCommand> {
-    let (cmds, skipped) = build(workspace_id, outcomes, now);
+    let (cmds, skipped) = build(workspace_id, outcomes, Issue::Live(now));
     skipped.log(workspace_id);
     cmds
+}
+
+/// The commands one origin of a history backfill records (Call 66): what
+/// [`commands`] builds from a scan run with `now = origin`, except that the
+/// hold-out rows are left out and every command is issued at the step after
+/// the origin's last trusted bucket, the bucket the scan's own cutoff
+/// (`lookback_period`) leaves out first, in the monitor's zone. So a forecast
+/// `h` steps past the origin's last trusted bucket lands at Airdynamic
+/// horizon `h − 1`. A forward row for a bucket before that step (a segment
+/// whose data ended early) is dropped and counted.
+pub fn backfill_commands(
+    workspace_id: Uuid,
+    outcomes: &[MonitorOutcome],
+    origin: DateTime<Utc>,
+) -> Vec<RecordCommand> {
+    let (cmds, skipped) = build(workspace_id, outcomes, Issue::Backfill(origin));
+    skipped.log(workspace_id);
+    cmds
+}
+
+/// When a command is issued, and which rows it carries.
+#[derive(Debug, Clone, Copy)]
+enum Issue {
+    /// A live scan at `now`: hold-out and forward rows, issued at the step
+    /// holding `now` (R7).
+    Live(DateTime<Utc>),
+    /// A backfill origin: forward rows only, issued at the step after the
+    /// origin's last trusted bucket.
+    Backfill(DateTime<Utc>),
+}
+
+impl Issue {
+    /// The instant a segment's command is issued at.
+    fn at(self, entry: &MonitorEntry, step: Step, tz: Tz) -> DateTime<Utc> {
+        match self {
+            Issue::Live(now) => step_start(now, step, tz),
+            Issue::Backfill(origin) => {
+                let first_untrusted = lookback_period(origin, entry).end;
+                step_start(resolve_local_midnight(first_untrusted, tz), step, tz)
+            }
+        }
+    }
 }
 
 /// [`commands`], and what it skipped, unlogged.
 fn build(
     workspace_id: Uuid,
     outcomes: &[MonitorOutcome],
-    now: DateTime<Utc>,
+    issue: Issue,
 ) -> (Vec<RecordCommand>, Skipped) {
     let mut skipped = Skipped::default();
     let mut monitors: BTreeMap<String, Monitor> = BTreeMap::new();
     for outcome in outcomes.iter().filter(|o| o.entry.records_forecasts()) {
-        let Some(segment) = segment_rows(workspace_id, outcome, now, &mut skipped) else {
+        let Some(segment) = segment_rows(workspace_id, outcome, issue, &mut skipped) else {
             continue;
         };
         // Filtered before the dedupe, so a segment whose rows were all dropped
@@ -333,7 +386,7 @@ impl RowShape<'_> {
 fn segment_rows(
     workspace_id: Uuid,
     outcome: &MonitorOutcome,
-    now: DateTime<Utc>,
+    issue: Issue,
     skipped: &mut Skipped,
 ) -> Option<Segment> {
     let entry = &outcome.entry;
@@ -355,21 +408,15 @@ fn segment_rows(
         dims: &dims,
         tz,
     };
-    // R7: the training cutoff is the first test bucket's start, whether or not
-    // that bucket's point survived.
-    let cutoff = outcome.test_start.map(micros);
-    let held = outcome.holdout.iter().map(|p| shape.row(p, cutoff));
-    let ahead = outcome.ahead.iter().map(|p| shape.row(p, None));
-    let all: Vec<Option<CommandRow>> = held.chain(ahead).collect();
-    let rows: Vec<CommandRow> = all.iter().flatten().cloned().collect();
-    skipped.rows += all.len() - rows.len();
+    let issued_at = issue.at(entry, step, tz);
+    let rows = rows_of(&shape, outcome, issue, issued_at, skipped);
     let (monitor, group_by) = declared(entry);
     let head = RecordCommand {
         workspace_id,
         producer: MONITOR_PRODUCER.to_string(),
         model_version: MODEL_VERSION.to_string(),
         config_hash: config_hash(&monitor, group_by.as_deref()),
-        issued_at_us: micros(step_start(now, step, tz)),
+        issued_at_us: micros(issued_at),
         grain: CommandGrain {
             step,
             timezone: Some(tz.name().to_string()),
@@ -377,6 +424,40 @@ fn segment_rows(
         rows: Vec::new(),
     };
     Some(Segment { head, dims, rows })
+}
+
+/// A segment's rows. Live: its hold-out points, each issued at the training
+/// cutoff, then its forward points. Backfill: its forward points from
+/// `issued_at` on.
+fn rows_of(
+    shape: &RowShape<'_>,
+    outcome: &MonitorOutcome,
+    issue: Issue,
+    issued_at: DateTime<Utc>,
+    skipped: &mut Skipped,
+) -> Vec<CommandRow> {
+    // R7: the training cutoff is the first test bucket's start, whether or not
+    // that bucket's point survived.
+    let cutoff = outcome.test_start.map(micros);
+    let held: &[ScoredPoint] = match issue {
+        Issue::Live(_) => &outcome.holdout,
+        Issue::Backfill(_) => &[],
+    };
+    let ahead: Vec<&ScoredPoint> = match issue {
+        Issue::Live(_) => outcome.ahead.iter().collect(),
+        Issue::Backfill(_) => outcome
+            .ahead
+            .iter()
+            .filter(|p| p.period_start >= issued_at)
+            .collect(),
+    };
+    skipped.early += outcome.ahead.len() - ahead.len();
+    let held = held.iter().map(|p| shape.row(p, cutoff));
+    let ahead = ahead.into_iter().map(|p| shape.row(p, None));
+    let all: Vec<Option<CommandRow>> = held.chain(ahead).collect();
+    let rows: Vec<CommandRow> = all.iter().flatten().cloned().collect();
+    skipped.rows += all.len() - rows.len();
+    rows
 }
 
 /// A week monitor's buckets are labelled by the warehouse dialect, not by
@@ -438,8 +519,9 @@ pub async fn enqueue_records(
 }
 
 /// One command's run and task, in their own transaction: committed when
-/// queued, rolled back when joined or refused.
-async fn submit(
+/// queued, rolled back when joined or refused. The keyed submit the live
+/// scan's [`enqueue_records`] and a backfill ([`crate::backfill`]) share.
+pub(crate) async fn submit(
     db: &DatabaseConnection,
     queue: &dyn RunQueue<DatabaseTransaction>,
     cmd: RecordCommand,

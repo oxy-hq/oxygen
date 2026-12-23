@@ -155,6 +155,11 @@ const ALLOWED: &[(&str, &str)] = &[
          insights delivery under a spawn and reports through the task's channels",
     ),
     (
+        "metric-monitoring/api/src/monitor_backfill.rs",
+        "a queue executor's own task: `MonitorBackfillExecutor::execute` runs one forecast \
+         history backfill under a spawn and reports through the task's channels",
+    ),
+    (
         "metric-monitoring/api/src/anomaly_retention.rs",
         "`spawn` is a fleet job (started on every worker, run by the one that claims \
          the interval in `fleet_job_claims`): the hourly anomaly retention pass; it is \

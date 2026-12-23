@@ -139,6 +139,7 @@ GET	/api/{workspace_id}/analytics/threads/{thread_id}/runs	fleet-ok	Now	same
 *	/api/{workspace_id}/semantic/anomalies	fleet-ok	Now	Postgres read, empty is valid
 *	/api/{workspace_id}/semantic/anomalies/{anomaly_id}/explain	fleet-ok	Fixture	needs a real anomaly id; the semantic model through `resolve_scan`, as `/preview` reads it
 *	/api/{workspace_id}/semantic/anomalies/{anomaly_id}/status	fleet-ok	Fixture	same
+*	/api/{workspace_id}/semantic/anomalies/backfill-forecasts	fleet-ok	Fixture	needs a monitor with `record_forecasts: true` in the compiled `.monitor.yml`; queues one `metric_monitor_backfill` task (Postgres only), which refits the monitor at past origins and queues `airdynamic_record` commands on a worker
 *	/api/{workspace_id}/semantic/anomalies/scan	fleet-ok	Fixture	triggers a real scan against the semantic model + warehouse, reading `.monitor.yml` from the compiled revision (503 until one is compiled); up to ~55s per `local-split-fleet-testing.md`
 *	/api/{workspace_id}/semantic/anomalies/status	fleet-ok	Fixture	bulk status update — needs real anomaly ids from a scan first
 *	/api/{workspace_id}/semantic/compile	fleet-ok	Now	compiles a query plan against real fixture views/topics, read-only in effect

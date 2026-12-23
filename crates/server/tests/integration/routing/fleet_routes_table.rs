@@ -110,10 +110,14 @@ const ANALYTICS_NEST: &str = "/api/{workspace_id}/analytics";
 /// declares it on the workspace seam. (The uniform connect and the two OAuth
 /// callbacks, which left with it, have no rows.)
 ///
+/// Plus one on 2026-12-23 when `/api/{workspace_id}/semantic/anomalies/backfill-forecasts`
+/// got its row: `oxy-api-metric-monitoring` declares it, as it does its sibling anomaly
+/// routes, which are counted here too.
+///
 /// A backlog with a number on it, not an exemption: a new row that matches no
 /// declaration fails here, and so does forgetting to lower this after pruning
 /// one — the role check must not be able to skip rows nobody counted.
-const ROWS_OXY_APP_DOES_NOT_DECLARE: usize = 134;
+const ROWS_OXY_APP_DOES_NOT_DECLARE: usize = 135;
 
 /// Every spelling `RouteRole::as_str` produces.
 const ROLES: [&str; 3] = ["fleet-ok", "ide-only", "worker-only"];

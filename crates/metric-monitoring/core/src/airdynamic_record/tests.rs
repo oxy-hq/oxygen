@@ -336,7 +336,7 @@ fn ungrouped_monitor_has_empty_dims() {
     let at = Utc.with_ymd_and_hms(2026, 12, 1, 0, 0, 0).unwrap();
     assert_eq!(steps_ahead(&bare()), 0, "no forward fit");
     let ungrouped = outcome(bare(), vec![point(at, 1.0)], vec![point(at, 2.0)]);
-    let (cmds, skipped) = build(Uuid::nil(), &[ungrouped], at);
+    let (cmds, skipped) = build(Uuid::nil(), &[ungrouped], super::Issue::Live(at));
     assert!(cmds.is_empty(), "{cmds:?}");
     assert_eq!(
         skipped,

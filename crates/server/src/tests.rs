@@ -163,6 +163,24 @@ fn the_composition_registers_airdynamic_gate() {
     );
 }
 
+/// The monitoring route queues a forecast history backfill as a `metric_monitor_backfill`
+/// task; with no executor, nothing runs it, and the queue's root retry must name the kind or
+/// an old worker's refusal during a rolling deploy ends the backfill for good.
+#[test]
+fn the_composition_registers_metric_monitor_backfill() {
+    let seams = surface_seams();
+    let kinds: Vec<&str> = seams.tasks.iter().map(|t| t.kind).collect();
+    assert!(
+        kinds.contains(&"metric_monitor_backfill"),
+        "no executor for `metric_monitor_backfill`: {kinds:?}"
+    );
+    assert!(
+        agentic_pipeline::recovery::QUEUE_RETRIED_KINDS
+            .contains(&oxy_metric_monitoring::backfill::METRIC_MONITOR_BACKFILL_SOURCE_TYPE),
+        "the queue does not retry `metric_monitor_backfill`"
+    );
+}
+
 /// The weekly custom-app usage report's pass reached the global driver
 /// from inside `oxy-app` (`router::recovery` called it inline) until the
 /// report's surface moved to `oxy-api-billing`; now only this composition

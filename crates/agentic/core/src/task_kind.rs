@@ -143,6 +143,13 @@ pub const AIRDYNAMIC_RECORD_SOURCE_TYPE: &str = "airdynamic_record";
 /// root-retry opt-in names it, and its policy retries a failure its text marks retryable.
 pub const AIRDYNAMIC_GATE_SOURCE_TYPE: &str = "airdynamic_gate";
 
+/// The `source_type` (and `Custom` kind) of an anomaly monitor's forecast history backfill
+/// (`oxy_metric_monitoring::backfill`): the monitor refit at past origins, recorded through
+/// `airdynamic_record`. Spelled here for the same reason as [`AIRDYNAMIC_SCORE_SOURCE_TYPE`]:
+/// the pipeline's root-retry opt-in names it, and its policy retries a failure its text marks
+/// retryable.
+pub const METRIC_MONITOR_BACKFILL_SOURCE_TYPE: &str = "metric_monitor_backfill";
+
 /// The agent id the removed builder copilot ran under; its runs are stamped
 /// `builder` so recovery can refuse them by name.
 const BUILDER_AGENT_ID: &str = "__builder__";

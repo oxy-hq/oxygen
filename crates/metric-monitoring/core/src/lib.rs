@@ -4,6 +4,9 @@
 //! - [`airdynamic_record`] — a monitor with `record_forecasts: true` as an
 //!   Airdynamic producer: each scan's scored points become queued
 //!   `airdynamic_record` commands.
+//! - [`backfill`] — a recording monitor's forecast history: the monitor refit
+//!   at past origins, each origin's forward rows queued as `airdynamic_record`
+//!   commands by one `metric_monitor_backfill` task.
 //! - [`config`] — `.monitor.yml` parser; per-workspace list of monitored
 //!   (measure, time-dim, granularity) tuples.
 //! - [`detect`] — MSTL + AutoETS detector that flags anomalies in a tail
@@ -45,6 +48,7 @@
 //! [`MetricTreeRunner`]: oxy_airlayer_compat::MetricTreeRunner
 
 pub mod airdynamic_record;
+pub mod backfill;
 pub mod config;
 pub mod detect;
 pub use oxy_forecast::{forecast, gates};

@@ -10,6 +10,7 @@
 mod first_seen;
 mod rerun;
 mod reversion;
+mod unsettled;
 
 use crate::fakes::{
     Appended, FakeClock, FakeDefinitions, FakeEffects, FakeLedger, FakeModule, FakeRegistry,

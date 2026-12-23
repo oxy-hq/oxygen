@@ -236,10 +236,13 @@ fn a_missing_anomaly_kind_is_a_startup_error_that_names_it() {
     assert!(seams.require_custom_apps().is_err());
 }
 
-/// The persisted task-queue contract for the insights delivery.
+/// The persisted task-queue contract for the insights delivery and the monitor backfill.
 #[test]
-fn the_anomaly_task_kind_is_the_one_the_queue_holds() {
-    assert_eq!(ANOMALY_TASK_KINDS, ["anomaly_notify"]);
+fn the_anomaly_task_kinds_are_the_ones_the_queue_holds() {
+    assert_eq!(
+        ANOMALY_TASK_KINDS,
+        ["anomaly_notify", "metric_monitor_backfill"]
+    );
 }
 
 /// Workspace previews' kinds are `oxy-api-previews`' since 2026-11-14; a

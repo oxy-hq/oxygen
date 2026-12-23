@@ -43,12 +43,15 @@ pub fn tasks() -> Vec<TaskSeam> {
 
 #[cfg(test)]
 mod tests {
-    /// The kind string is the persisted task-queue contract, and `oxy-app`
-    /// requires it by string (`ANOMALY_TASK_KINDS`), since it cannot name this
-    /// crate's constant.
+    /// The kind strings are the persisted task-queue contract, and `oxy-app`
+    /// requires them by string (`ANOMALY_TASK_KINDS`), since it cannot name this
+    /// crate's constants: insights delivery here, and the surface's whole list
+    /// with the forecast history backfill (`crate::tasks`).
     #[test]
     fn the_task_kind_is_the_one_oxy_app_requires() {
         let kinds: Vec<&str> = super::tasks().iter().map(|t| t.kind).collect();
-        assert_eq!(kinds, oxy_surface_core::seams::ANOMALY_TASK_KINDS);
+        assert_eq!(kinds, oxy_surface_core::seams::ANOMALY_TASK_KINDS[..1]);
+        let all: Vec<&str> = crate::tasks().iter().map(|t| t.kind).collect();
+        assert_eq!(all, oxy_surface_core::seams::ANOMALY_TASK_KINDS);
     }
 }

@@ -1,0 +1,6 @@
+{ "producer": "anomaly_monitor", "target": "net_sales", "backfill": true, "level": 0.95,
+  "horizons": [
+    { "horizon": 0,  "spike_h": 1,  "vwe": [0.092, 0.132], "coverage": [0.903, 0.963] },
+    { "horizon": 6,  "spike_h": 7,  "vwe": [0.088, 0.128], "coverage": [0.933, 0.993] },
+    { "horizon": 13, "spike_h": 14, "vwe": [0.092, 0.132], "coverage": [0.954, 1.0] } ],
+  "min_n": 400 }

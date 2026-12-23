@@ -121,6 +121,11 @@ pub fn customer_run_sql(alias: &str) -> String {
 /// tenant made.
 /// Nor `airdynamic_gate` (`task_kind::AIRDYNAMIC_GATE_SOURCE_TYPE`), the platform's replay
 /// of a published build: its verdict is on the build, and a failed gate is not a failed run.
+/// Nor `metric_monitor_backfill` (`task_kind::METRIC_MONITOR_BACKFILL_SOURCE_TYPE`), staff
+/// refitting a monitor at past origins to give an Airdynamic world its history: unlike
+/// `monitor_scan`, no `.monitor.yml` asks for it, and it fails on an old worker during a
+/// rolling deploy as readily as on the monitor; the workspace's own monitor health is its
+/// scans'.
 const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "health_eval_workspace",
     "preagg_cycle",
@@ -147,6 +152,7 @@ const NON_WORKSPACE_RUN_SOURCES: &[&str] = &[
     "airdynamic_score",
     "airdynamic_record",
     "airdynamic_gate",
+    "metric_monitor_backfill",
 ];
 
 /// SQL predicate excluding `NON_WORKSPACE_RUN_SOURCES`, for a table aliased
@@ -194,6 +200,7 @@ mod tests {
     use super::*;
     use crate::task_kind::{
         AIRDYNAMIC_GATE_SOURCE_TYPE, AIRDYNAMIC_RECORD_SOURCE_TYPE, AIRDYNAMIC_SCORE_SOURCE_TYPE,
+        METRIC_MONITOR_BACKFILL_SOURCE_TYPE,
     };
 
     /// A background score run is the platform's, not the tenant's: its failure (a module world
@@ -217,5 +224,13 @@ mod tests {
     fn airdynamic_gate_runs_are_not_customer_runs() {
         assert!(NON_WORKSPACE_RUN_SOURCES.contains(&AIRDYNAMIC_GATE_SOURCE_TYPE));
         assert!(exclude_daemon_runs("r.").contains("'airdynamic_gate'"));
+    }
+
+    /// A forecast history backfill is staff filling an Airdynamic world's history, not a run
+    /// the workspace asked for: its failure must not count against Workspace Health.
+    #[test]
+    fn monitor_backfill_runs_are_not_customer_runs() {
+        assert!(NON_WORKSPACE_RUN_SOURCES.contains(&METRIC_MONITOR_BACKFILL_SOURCE_TYPE));
+        assert!(exclude_daemon_runs("r.").contains("'metric_monitor_backfill'"));
     }
 }

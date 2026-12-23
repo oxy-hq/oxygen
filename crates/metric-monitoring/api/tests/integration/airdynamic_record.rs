@@ -24,7 +24,7 @@ use uuid::Uuid;
 
 /// Daily buckets with a weekly shape, ending the day before the requested
 /// window's end.
-struct Warehouse;
+pub(crate) struct Warehouse;
 
 #[async_trait::async_trait]
 impl MetricTreeRunner for Warehouse {
@@ -97,7 +97,7 @@ impl MetricTreeRunner for Warehouse {
     }
 }
 
-async fn seed_workspace(db: &DatabaseConnection) -> Uuid {
+pub(crate) async fn seed_workspace(db: &DatabaseConnection) -> Uuid {
     let now = Utc::now().fixed_offset();
     let org_id = Uuid::new_v4();
     organizations::ActiveModel {

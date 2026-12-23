@@ -503,14 +503,14 @@ fn monitor_filters_to_query_filters(
 
 /// The resolved scan window, as **local** dates in the monitor's timezone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct ScanWindow {
+pub(crate) struct ScanWindow {
     /// Inclusive first local date of the window.
     start: NaiveDate,
     /// Exclusive end — the start of the current (incomplete) period, aligned
     /// to the *config's* `week_start`. Used only to bound the request and to
     /// derive `start`; it must NOT be used to trim buckets, because the
     /// warehouse dialect (not the config) decides where a week bucket starts.
-    end: NaiveDate,
+    pub(crate) end: NaiveDate,
     /// Local date of `now - freshness` — the freshness watermark. A period is
     /// trusted only once it has fully elapsed as of this date.
     watermark: NaiveDate,
@@ -533,7 +533,7 @@ struct ScanWindow {
 /// The watermark is returned rather than recomputed at the trim site: a second
 /// copy of `now - freshness` is exactly how the window and the trim would drift
 /// apart again.
-fn lookback_period(now: DateTime<Utc>, entry: &MonitorEntry) -> ScanWindow {
+pub(crate) fn lookback_period(now: DateTime<Utc>, entry: &MonitorEntry) -> ScanWindow {
     use chrono::Datelike;
     let tz = entry.effective_timezone();
     let watermark = now.with_timezone(&tz) - entry.effective_freshness();

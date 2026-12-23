@@ -16,6 +16,7 @@
 //! (Named in prose rather than linked: the modules are private, and an
 //! intra-doc link to a private item is a rustdoc warning.)
 
+mod backfill;
 mod cap;
 mod error;
 mod explain;
@@ -24,6 +25,7 @@ mod preview;
 mod scan;
 mod status;
 
+pub use backfill::{BackfillAccepted, backfill_forecasts, start_backfill};
 pub use error::AnomalyError;
 pub use explain::explain_anomaly;
 pub use list::{list_anomalies, list_monitors};

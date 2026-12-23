@@ -37,7 +37,9 @@
 //! Insights delivery is split by layer: the enqueue a scan calls is
 //! `oxy_metric_monitoring::notify::enqueue_if_due`, and its task's executor is
 //! [`anomaly_notify`], handed to the global-run driver through [`tasks`]
-//! (`SurfaceSeams::tasks`).
+//! (`SurfaceSeams::tasks`). So is a recording monitor's forecast history
+//! backfill: `/semantic/anomalies/backfill-forecasts` queues it and
+//! [`monitor_backfill`] runs it.
 //!
 //! The inbox's retention is a fleet job, [`anomaly_retention`], handed in
 //! through [`fleet_jobs`] (`SurfaceSeams::fleet_jobs`): a closed insight goes
@@ -55,15 +57,23 @@ pub mod metric_exec;
 pub mod metric_tree;
 pub mod metric_tree_probe;
 pub mod metric_tree_projection;
+pub mod monitor_backfill;
 mod state;
 
 use axum::Router;
 use axum::routing::{get, post};
 use oxy_shared::fleet_role::{RouteRole, RouteRoleDecl};
 
-pub use anomaly_notify::tasks;
 pub use anomaly_retention::fleet_jobs;
 pub use state::MetricMonitoringState;
+
+/// The task kinds this surface runs, for `SurfaceSeams::tasks`: insights delivery and the
+/// forecast history backfill.
+pub fn tasks() -> Vec<oxy_surface_core::seams::TaskSeam> {
+    let mut tasks = anomaly_notify::tasks();
+    tasks.push(monitor_backfill::task());
+    tasks
+}
 
 /// The workspace seam's share: merged inside `/api/{workspace_id}`.
 ///
@@ -78,6 +88,13 @@ pub fn workspace_routes(state: MetricMonitoringState) -> Router {
         // `/semantic/monitors` is merged rather than nested: nesting would also
         // answer on `/semantic/monitors/`, which nothing calls.
         .route("/semantic/monitors", get(metric_anomalies::list_monitors))
+        // Queues a recording monitor's forecast history backfill; the refit runs
+        // on a worker in system mode. On this tree only, not the external
+        // API-key tree `anomaly_routes` also rides.
+        .route(
+            "/semantic/anomalies/backfill-forecasts",
+            post(metric_anomalies::backfill_forecasts),
+        )
         .nest("/semantic/anomalies", anomaly_routes())
         .with_state(state)
 }
@@ -209,6 +226,7 @@ const WORKSPACE_ROUTE_ROLES: &[RouteRoleDecl] = &[
     fleet("/semantic/monitors"),
     fleet("/semantic/anomalies"),
     fleet("/semantic/anomalies/scan"),
+    fleet("/semantic/anomalies/backfill-forecasts"),
     fleet("/semantic/anomalies/preview"),
     fleet("/semantic/anomalies/status"),
     fleet("/semantic/anomalies/{anomaly_id}/status"),
@@ -250,7 +268,7 @@ mod tests {
     #[test]
     fn every_route_is_declared_fleet_ok_exactly_once() {
         let declared = workspace_route_roles();
-        assert_eq!(declared.len(), 17, "10 metric-tree + monitors + 6 inbox");
+        assert_eq!(declared.len(), 18, "10 metric-tree + monitors + 7 inbox");
         for decl in declared {
             let same = declared
                 .iter()
@@ -278,6 +296,10 @@ mod tests {
             .collect();
         for (method, uri) in [
             ("POST", "/api/d9830be4-c6a4/semantic/anomalies/scan"),
+            (
+                "POST",
+                "/api/d9830be4-c6a4/semantic/anomalies/backfill-forecasts",
+            ),
             ("GET", "/api/d9830be4-c6a4/semantic/anomalies"),
             ("POST", "/api/d9830be4-c6a4/semantic/anomalies/abc/explain"),
             ("GET", "/api/d9830be4-c6a4/semantic/monitors"),
@@ -362,19 +384,26 @@ mod tests {
             assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED, "{path} not mounted");
         }
         // And nothing else: the metric tree and `/semantic/monitors` were never
-        // on the external tree.
-        let status = router
-            .oneshot(
-                Request::builder()
-                    .method(Method::TRACE)
-                    .uri("/semantic/monitors")
-                    .body(Body::empty())
-                    .unwrap(),
-            )
-            .await
-            .unwrap()
-            .status();
-        assert_eq!(status, StatusCode::NOT_FOUND);
+        // on the external tree, and the forecast backfill (a system-mode write
+        // into Airdynamic) is the workspace tree's only.
+        for path in [
+            "/semantic/monitors",
+            "/semantic/anomalies/backfill-forecasts",
+        ] {
+            let status = router
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::TRACE)
+                        .uri(path)
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap()
+                .status();
+            assert_eq!(status, StatusCode::NOT_FOUND, "{path}");
+        }
     }
 }
 
