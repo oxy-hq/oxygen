@@ -34,7 +34,7 @@ function innerWidth(el: HTMLElement): number {
 export function useStripFits<T extends HTMLElement>(watch: unknown, enabled = true) {
   const strip = useRef<T>(null);
   const select = useRef<HTMLSelectElement>(null);
-  // The width the strip needs, once it did not fit; null while it is drawn.
+  // The width the room needs, once the strip did not fit; null while it is drawn.
   const [need, setNeed] = useState<number | null>(null);
   const room = useRef<HTMLElement | null>(null);
 
@@ -46,8 +46,14 @@ export function useStripFits<T extends HTMLElement>(watch: unknown, enabled = tr
     if (!el) return;
     const check = () => {
       if (el.scrollWidth > el.clientWidth + 1) {
-        room.current = el.parentElement;
-        setNeed(el.scrollWidth);
+        const parent = el.parentElement;
+        room.current = parent;
+        // The room must grow by what the strip lacked. Its whole width is not the strip's to
+        // take: a strip that shares its row (tabs beside a toolbar) gets only part of it, so
+        // "the room is as wide as the strip" came back true at once and the two swapped
+        // forever (React's "Maximum update depth exceeded" on a phone).
+        const lacked = el.scrollWidth - el.clientWidth;
+        setNeed(parent ? innerWidth(parent) + lacked : el.scrollWidth);
       }
     };
     check();

@@ -92,6 +92,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `system` prompt shorter than the model's minimum cacheable length is not cached at all,
   as before.
 
+### Fixed
+
+- **A tab strip that shares its row no longer loops between strip and select.** `DefaultTabs`
+  and `Segmented` swap a strip too wide for its room to a select, and swapped back once the
+  room was as wide as the strip. A strip beside a toolbar gets only part of its row, so on a
+  phone that test came back true at once and the two swapped forever (React's "Maximum update
+  depth exceeded"). `useStripFits` now waits until the room has grown by what the strip
+  lacked (`DefaultTabs.test.tsx`, "stays a select while a row it shares is still too narrow
+  for it").
+
 ## [2.39.0] - 2026-12-19
 
 Everything since 2.38.0 on main: app function tasks (`ctx.tasks.enqueue`, `ctx.task`;

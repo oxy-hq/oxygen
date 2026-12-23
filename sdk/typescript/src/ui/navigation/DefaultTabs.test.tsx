@@ -211,6 +211,35 @@ describe("DefaultTabs: a strip wider than its room", () => {
     }
   });
 
+  it("stays a select while a row it shares is still too narrow for it", async () => {
+    // A strip beside a 180px toolbar gets the row less 180, so the row being wider than the
+    // strip's need is not room enough: swapping back on that loops forever.
+    const ro = fakeResizeObserver();
+    try {
+      room = 500;
+      stubLayout({
+        scrollWidth: (el) => (el.classList.contains("oxy-ui-default-tabs") ? NEED : undefined),
+        clientWidth: (el) =>
+          el.classList.contains("oxy-ui-default-tabs")
+            ? Math.min(room - 180, NEED)
+            : el.dataset.testid === "room"
+              ? room
+              : undefined
+      });
+      await mount({ value: "open" });
+      expect($("select")).not.toBeNull();
+      await ro.resize();
+      expect($("select")).not.toBeNull();
+
+      room = 600;
+      await ro.resize();
+      expect($("select")).toBeNull();
+      expect($('[role="tablist"]')).not.toBeNull();
+    } finally {
+      ro.uninstall();
+    }
+  });
+
   it("chooses from the select as it does from the strip", async () => {
     room = 300;
     layout();
