@@ -2,8 +2,10 @@
 //! names, the function that takes its mail, and whether its sender is a member
 //! of the app's org.
 
-use entity::{app_functions, apps, org_members, organizations, users};
+use entity::{app_builds, app_functions, apps, org_members, organizations, users};
 use oxy_custom_apps::env_resolve::resolve_function_environment;
+use oxy_custom_apps::manifest::retention_policy_from_build_manifest;
+use oxy_custom_apps::storage::RetentionPolicy;
 use oxy_custom_apps_runtime::function_trigger::MailContract;
 use oxy_custom_apps_runtime::mail_intake::{MailError, MailTarget, address_of};
 use oxy_shared::hosts::mail_address::parse_mail_address;
@@ -87,13 +89,22 @@ pub(super) async fn address_for(
         .unwrap_or_default())
 }
 
+/// The function that takes an environment's mail.
+pub(super) struct MailFunction {
+    pub name: String,
+    pub contract: MailContract,
+    /// The build's `storage.retention`, which what is delivered follows as
+    /// anything the app writes does.
+    pub retention: RetentionPolicy,
+}
+
 /// The function of the build `target`'s environment serves that declares
-/// `mail`, with its contract. `None` when the environment serves no build or
+/// `mail`. `None` when the environment serves no build or
 /// none of its functions takes mail.
 pub(super) async fn mail_function(
     db: &DatabaseConnection,
     target: &Resolved,
-) -> Result<Option<(String, MailContract)>, MailError> {
+) -> Result<Option<MailFunction>, MailError> {
     let resolved = resolve_function_environment(db, &target.app, &target.environment)
         .await
         .map_err(|e| db_err("environment lookup", e))?;
@@ -105,9 +116,22 @@ pub(super) async fn mail_function(
         .all(db)
         .await
         .map_err(|e| db_err("function lookup", e))?;
-    Ok(functions.into_iter().find_map(|f| {
+    let found = functions.into_iter().find_map(|f| {
         let contract = function_mail_contract(f.manifest_json.as_ref()?)?;
         Some((f.name, contract))
+    });
+    let Some((name, contract)) = found else {
+        return Ok(None);
+    };
+    let manifest = app_builds::Entity::find_by_id(build_id)
+        .one(db)
+        .await
+        .map_err(|e| db_err("build lookup", e))?
+        .and_then(|build| build.manifest_json);
+    Ok(Some(MailFunction {
+        name,
+        contract,
+        retention: retention_policy_from_build_manifest(manifest.as_ref(), target.app.id),
     }))
 }
 

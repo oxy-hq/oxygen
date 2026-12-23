@@ -2,7 +2,7 @@
 //! reason only: never the sender, the subject or any of the message.
 
 use entity::apps;
-use oxy_custom_apps_runtime::mail_intake::MailOutcome;
+use oxy_custom_apps_runtime::mail_intake::{DropReason, MailOutcome};
 use oxy_surface_core::audit::{self, ActorType, AuditEntry};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::DatabaseConnection;
@@ -11,12 +11,16 @@ use sea_orm::DatabaseConnection;
 const ACTOR: &str = "system:mail-in";
 
 /// `app.mail.received`: one row per outcome that named an app. Best effort:
-/// the message is already stored, queued or refused.
+/// the message is already stored, queued or refused. Mail dropped over the
+/// hourly limit writes none: a flood must not become one row a message.
 pub(super) async fn record(
     db: &DatabaseConnection,
     (app, environment): (&apps::Model, &AppEnvironment),
     outcome: &MailOutcome,
 ) {
+    if !is_recorded(outcome) {
+        return;
+    }
     let mut entry = AuditEntry::new(ACTOR, "app.mail.received");
     entry.actor_type = ActorType::System;
     let entry = entry
@@ -26,6 +30,16 @@ pub(super) async fn record(
         .environment(environment.name())
         .metadata(metadata(outcome));
     audit::record_best_effort(db, entry).await;
+}
+
+fn is_recorded(outcome: &MailOutcome) -> bool {
+    !matches!(
+        outcome,
+        MailOutcome::Dropped {
+            reason: DropReason::RateLimited,
+            ..
+        }
+    )
 }
 
 /// What the row records of an outcome.
@@ -43,6 +57,17 @@ mod tests {
     use oxy_custom_apps_runtime::mail_intake::HoldReason;
 
     use super::*;
+
+    #[test]
+    fn only_a_flood_goes_unrecorded() {
+        let dropped = |reason| MailOutcome::Dropped {
+            id: "m_1".into(),
+            reason,
+        };
+        assert!(!is_recorded(&dropped(DropReason::RateLimited)));
+        assert!(is_recorded(&dropped(DropReason::Virus)));
+        assert!(is_recorded(&dropped(DropReason::HeldFull)));
+    }
 
     #[test]
     fn a_row_holds_ids_and_the_outcome_and_nothing_of_the_message() {

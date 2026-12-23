@@ -28,6 +28,7 @@ const FUNCTION: &str = "oxy.function";
 const OUTCOME: &str = "oxy.outcome";
 const STATUS: &str = "http.response.status_code";
 const REASON: &str = "oxy.reason";
+const RESULT: &str = "oxy.result";
 const SOURCE: &str = "oxy.source";
 const ROUTE: &str = "http.route";
 
@@ -96,6 +97,30 @@ pub const HTTP_ADMISSION_SHED_REASONS: [&str; 4] = [
     HTTP_ADMISSION_SHED_STREAM_WORKSPACE,
 ];
 
+/// Every (outcome, reason) an inbound email can end in; no reason is the empty
+/// string. Closed, so each series exists from the first scrape.
+pub const MAIL_IN_OUTCOMES: [(&str, &str); 16] = [
+    ("delivered", ""),
+    ("duplicate", ""),
+    ("held", "spam"),
+    ("held", "dmarc"),
+    ("held", "sender_not_allowed"),
+    ("held", "ambiguous_sender"),
+    ("held", "not_scanned"),
+    ("held", "rate_limited"),
+    ("held", "storage_full"),
+    ("held", "paused"),
+    ("dropped", "virus"),
+    ("dropped", "held_full"),
+    ("dropped", "rate_limited"),
+    ("no_such_address", ""),
+    ("unreadable", ""),
+    ("paused", ""),
+];
+
+/// How the reader's handling of one queue message, or one poll, ended.
+pub const MAIL_IN_READER_RESULTS: [&str; 4] = ["handled", "kept", "panicked", "poll_failed"];
+
 /// Give the synchronous counters an alert can be written against a sample at
 /// zero, at install time.
 ///
@@ -149,6 +174,31 @@ pub(super) fn seed_zero_series(i: &Instruments) {
             .admission_shed
             .add(0, &[KeyValue::new(REASON, reason)]);
     }
+    for (outcome, reason) in MAIL_IN_OUTCOMES {
+        i.mail_in.messages.add(0, &mail_in_labels(outcome, reason));
+    }
+    for result in MAIL_IN_READER_RESULTS {
+        i.mail_in.reader.add(0, &[KeyValue::new(RESULT, result)]);
+    }
+}
+
+fn mail_in_labels(outcome: &'static str, reason: &'static str) -> [KeyValue; 2] {
+    [
+        KeyValue::new(OUTCOME, outcome),
+        KeyValue::new(REASON, reason),
+    ]
+}
+
+/// One inbound email's outcome, one of [`MAIL_IN_OUTCOMES`]. No app or org
+/// label: a stranger picks the address, so the audit log says whose it was.
+pub fn mail_in_message(outcome: &'static str, reason: &'static str) {
+    with_instruments(|i| i.mail_in.messages.add(1, &mail_in_labels(outcome, reason)));
+}
+
+/// One queue message or failed poll of the mail reader, by one of
+/// [`MAIL_IN_READER_RESULTS`].
+pub fn mail_in_reader(result: &'static str) {
+    with_instruments(|i| i.mail_in.reader.add(1, &[KeyValue::new(RESULT, result)]));
 }
 
 /// One request refused by the admission layer with `503 + Retry-After`.
@@ -508,6 +558,8 @@ mod tests {
         custom_app_request("org", "app", "html", 200, 0.1);
         custom_app_function("org", "app", "fn", "ok", 0.5, Some(0.006), 3);
         custom_app_function("org", "app", "fn", "error", 0.5, None, 0);
+        mail_in_message("held", "spam");
+        mail_in_reader("handled");
         custom_app_heap_termination("org");
         custom_app_cpu_termination("org");
         custom_app_admission_wait("org", 0.0);

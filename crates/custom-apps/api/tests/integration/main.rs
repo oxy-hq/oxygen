@@ -228,6 +228,7 @@ mod invocation_queries;
 mod kill_switches;
 mod llm_usage_admin;
 mod mail_in;
+mod mail_in_hardening;
 mod mail_senders;
 mod me_apps;
 mod nonprod_function_uploads;

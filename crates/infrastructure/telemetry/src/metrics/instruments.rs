@@ -242,6 +242,8 @@ pub struct Instruments {
     /// ([`super::app_cache_instruments`]).
     pub app_cache: super::app_cache_instruments::AppCacheInstruments,
 
+    /// Inbound mail's counters ([`super::mail_in_instruments`]).
+    pub mail_in: super::mail_in_instruments::MailInInstruments,
     /// The Oxy Function sandbox's instruments
     /// ([`super::sandbox_instruments`]).
     pub sandbox: super::sandbox_instruments::SandboxInstruments,
@@ -403,6 +405,7 @@ impl Instruments {
             read_plane: super::read_plane_instruments::ReadPlaneInstruments::new(meter),
             skew: super::skew_instruments::SkewInstruments::new(meter),
             app_cache: super::app_cache_instruments::AppCacheInstruments::new(meter),
+            mail_in: super::mail_in_instruments::MailInInstruments::new(meter),
             sandbox: super::sandbox_instruments::SandboxInstruments::new(meter),
             isolation: super::isolation_instruments::IsolationInstruments::new(meter),
 

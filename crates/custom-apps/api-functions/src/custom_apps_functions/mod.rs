@@ -129,6 +129,16 @@ pub(crate) fn function_task_policy(
     >(manifest)
 }
 
+/// [`function_task_policy`] for a run an email started, which is retried
+/// unless the manifest says otherwise.
+pub(crate) fn mail_task_policy(
+    manifest: &serde_json::Value,
+) -> Option<agentic_core::delegation::TaskPolicy> {
+    oxy_custom_apps_runtime::function_manifest::mail_task_policy::<
+        oxy_access::platform_access::PlatformActionSpecs,
+    >(manifest)
+}
+
 /// The concurrency group of a queued function run, from its raw manifest
 /// JSON, parsed as [`function_task_policy`] parses it.
 pub(crate) fn function_concurrency(

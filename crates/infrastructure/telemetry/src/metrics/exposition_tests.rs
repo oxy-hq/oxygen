@@ -289,6 +289,8 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
     i.custom_app_function_invocations.add(1, &[]);
     i.custom_app_heap_terminations.add(1, &[]);
     i.custom_app_cpu_terminations.add(1, &[]);
+    i.mail_in.messages.add(1, &[]);
+    i.mail_in.reader.add(1, &[]);
     i.sandbox.spawns.add(1, &[]);
     i.sandbox.fallbacks.add(1, &[]);
     i.sandbox.crashes.add(1, &[]);
@@ -334,6 +336,9 @@ fn every_instrument_renders_with_its_intended_prometheus_type() {
         ("oxy_custom_app_isolates_abandoned_total", "counter"),
         ("oxy_custom_app_isolates_heap_terminations_total", "counter"),
         ("oxy_custom_app_isolates_cpu_terminations_total", "counter"),
+        // The mail-in alerts (infrastructure) name these two.
+        ("oxy_mail_in_messages_total", "counter"),
+        ("oxy_mail_in_reader_batches_total", "counter"),
         ("oxy_custom_app_sandbox_spawns_total", "counter"),
         ("oxy_custom_app_sandbox_fallbacks_total", "counter"),
         ("oxy_custom_app_sandbox_crashes_total", "counter"),

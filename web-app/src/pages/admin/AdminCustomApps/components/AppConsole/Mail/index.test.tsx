@@ -39,6 +39,7 @@ const message: HeldMail = {
   subject: "Invoice 42",
   received_at: "2026-12-01T10:00:00Z",
   reason: "sender_not_allowed",
+  verdicts: { spf: "pass", dkim: "pass", dmarc: "pass", spam: "pass", virus: "pass" },
   to: "staging--acme--invoices@mail.test",
   test: false,
   size: 10,

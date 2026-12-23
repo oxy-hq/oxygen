@@ -18,14 +18,14 @@ pub(super) async fn silo_roots(app_id: Uuid) -> Result<Vec<String>, StorageError
     let mut roots = vec![Silo::production(app_id).prefix()];
     match bucket() {
         Some(_) => roots.push(silo::environment_silos_prefix(app_id)),
-        None => roots.extend(local_environment_silos(app_id).await?),
+        None => roots.extend(local_folders(&silo::environment_silos_prefix(app_id)).await?),
     }
     Ok(roots)
 }
 
-/// Each `customer-app-storage/<app_id>~<env>/` directory on disk.
-async fn local_environment_silos(app_id: Uuid) -> Result<Vec<String>, StorageError> {
-    let raw = silo::environment_silos_prefix(app_id);
+/// Each directory on disk whose path starts with the raw prefix `raw`
+/// (`customer-app-storage/<app_id>~`, giving one entry per environment).
+pub(super) async fn local_folders(raw: &str) -> Result<Vec<String>, StorageError> {
     let Some((root, stem)) = raw.rsplit_once('/') else {
         return Ok(Vec::new());
     };

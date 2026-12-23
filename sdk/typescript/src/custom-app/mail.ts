@@ -41,7 +41,9 @@ export interface OxyMailSkipped {
   size: number;
   /**
    * Why it was left out: `"too_large"` when it exceeds the storage object limit
-   * (6 MiB), `"too_many"` for every attachment after the 50th a message carries.
+   * (6 MiB), `"too_many"` for every attachment after the 50th a message carries,
+   * `"blocked_type"` for a program (an `.exe`, a script, or a zip holding one), and
+   * `"archive_too_large"` for an archive that says it expands past 200 MiB.
    */
   reason: string;
 }
@@ -78,6 +80,11 @@ export interface OxyInboundMail {
   attachments: OxyMailAttachment[];
   skipped: OxyMailSkipped[];
   verdicts: OxyMailVerdicts;
+  /**
+   * A machine sent it: an out-of-office, a bounce, a mailing list. Never answer such a
+   * message, or two robots mail each other forever. Absent when the server predates it.
+   */
+  autoSubmitted?: boolean;
   /** `true` for a delivery made with `oxyc mail deliver`. */
   test: boolean;
   /** The user id of the person who released a held message; otherwise `null`. */

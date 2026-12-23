@@ -228,6 +228,9 @@ pub struct RetriesSpec {
 /// can't wedge the queue re-running a persistently-failing function forever.
 pub const MAX_JOB_RETRIES: u32 = 10;
 
+/// How often a mail function is tried when its manifest has no `retries`.
+pub const MAIL_ATTEMPTS: u32 = 3;
+
 #[derive(Debug, Deserialize, Default, Clone)]
 pub struct CacheSpec {
     #[serde(rename = "ttlSeconds")]
@@ -595,6 +598,33 @@ pub fn function_task_policy<Oxygen: serde::de::DeserializeOwned>(
     let retry = entry.retry_policy()?;
     Some(agentic_core::delegation::TaskPolicy {
         retry: Some(retry),
+        fallback_targets: Vec::new(),
+    })
+}
+
+/// [`function_task_policy`] for a run an email started: a function that says
+/// nothing about `retries` is tried [`MAIL_ATTEMPTS`] times, seconds apart.
+///
+/// Nobody is waiting on the other end to send the message again, so a model
+/// timeout or a restart must not lose it. A function that must run once says so
+/// (`"retries": { "maxAttempts": 1 }`).
+pub fn mail_task_policy<Oxygen: serde::de::DeserializeOwned>(
+    manifest: &serde_json::Value,
+) -> Option<agentic_core::delegation::TaskPolicy> {
+    use agentic_core::delegation::{BackoffStrategy, RetryPolicy, TaskPolicy};
+    let entry: FunctionManifestEntry<Oxygen> = serde_json::from_value(manifest.clone()).ok()?;
+    if entry.retries.is_some() {
+        return function_task_policy::<Oxygen>(manifest);
+    }
+    Some(TaskPolicy {
+        retry: Some(RetryPolicy {
+            max_retries: MAIL_ATTEMPTS - 1,
+            backoff: BackoffStrategy::Exponential {
+                initial_delay_ms: 5_000,
+                max_delay_ms: 60_000,
+            },
+            retry_on: Vec::new(),
+        }),
         fallback_targets: Vec::new(),
     })
 }

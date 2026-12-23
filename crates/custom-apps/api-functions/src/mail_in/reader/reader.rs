@@ -11,14 +11,18 @@
 //! Logs carry ids, counts and outcome names. Never a subject, an address or
 //! any of the message.
 
+use std::collections::BTreeSet;
+use std::panic::AssertUnwindSafe;
 use std::sync::Arc;
 
+use futures::FutureExt as _;
 use oxy_custom_apps::storage::held_mail::MAX_HELD_BYTES;
 use oxy_custom_apps_runtime::mail_intake::{
     MailError, MailIntake, MailOutcome, MailRequest, MailTarget,
 };
 use sea_orm::DatabaseConnection;
 
+use super::super::metrics;
 use super::notice::{self, Notice};
 use super::source::{MailSource, ObjectRead, QueueMessage, SourceError};
 
@@ -84,12 +88,24 @@ impl MailReader {
     ) -> BatchReport {
         let mut report = BatchReport::default();
         for message in batch {
-            match self.handle(db, message).await {
-                Ok(()) => report.deleted += 1,
-                Err(why) => {
-                    report.kept += 1;
+            // A message is a stranger's bytes: one that panics the parser must
+            // cost that message, not the loop every other app's mail is read by.
+            let handled = AssertUnwindSafe(self.handle(db, message)).catch_unwind();
+            let result = match handled.await {
+                Ok(Ok(())) => "handled",
+                Ok(Err(why)) => {
                     tracing::warn!(error = %why, "mail in: left on the queue, it will come back");
+                    "kept"
                 }
+                Err(_) => {
+                    tracing::error!("mail in: reading a message panicked; left on the queue");
+                    "panicked"
+                }
+            };
+            metrics::reader(result);
+            match result {
+                "handled" => report.deleted += 1,
+                _ => report.kept += 1,
             }
         }
         report
@@ -126,6 +142,7 @@ impl MailReader {
             }
             ObjectRead::TooLarge => {
                 tracing::warn!(message_id = %notice.message_id, "mail in: over the size limit, unreadable; deleted");
+                metrics::outcome(&MailOutcome::Unreadable);
                 return self.finish(&notice, &message.receipt).await;
             }
         };
@@ -147,15 +164,19 @@ impl MailReader {
         notice: &Notice,
         raw: &[u8],
     ) -> Result<Vec<MailOutcome>, MailError> {
-        let mut outcomes = Vec::new();
-        for recipient in notice
+        // An address is one address however it is written: two spellings in one
+        // message are one delivery.
+        let recipients: BTreeSet<String> = notice
             .recipients
             .iter()
             .filter(|r| notice::is_on_domain(r, &self.config.domain))
-        {
+            .map(|r| r.trim().to_ascii_lowercase())
+            .collect();
+        let mut outcomes = Vec::new();
+        for recipient in recipients {
             let source_id = format!("{}:{recipient}", notice.message_id);
             let request = MailRequest {
-                target: MailTarget::Address(recipient.trim().to_ascii_lowercase()),
+                target: MailTarget::Address(recipient),
                 raw,
                 verdicts: notice.verdicts,
                 source_id: Some(&source_id),

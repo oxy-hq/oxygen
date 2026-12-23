@@ -165,6 +165,10 @@ const TABLES: &[(&str, Placement)] = &[
         Control("Airhouse tenant registry and sealed service account"),
     ),
     (
+        "app_mail_deletions",
+        Control("deleted apps whose inbound mail is still to be removed: ids and a time"),
+    ),
+    (
         "airway_deployment_config",
         Control("Airway global operating config"),
     ),

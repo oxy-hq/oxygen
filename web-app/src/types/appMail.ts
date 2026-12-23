@@ -18,7 +18,20 @@ export interface MailInfo {
   added_senders: MailSender[];
 }
 
-export type MailHoldReason = "spam" | "dmarc" | "sender_not_allowed" | "storage_full" | "paused";
+export type MailHoldReason =
+  | "spam"
+  | "dmarc"
+  | "sender_not_allowed"
+  | "ambiguous_sender"
+  | "not_scanned"
+  | "rate_limited"
+  | "storage_full"
+  | "paused";
+
+export type MailVerdict = "pass" | "fail" | "gray" | "not_checked";
+
+/** What the receiving service said about a message. */
+export type MailVerdicts = Record<"spf" | "dkim" | "dmarc" | "spam" | "virus", MailVerdict>;
 
 export interface HeldMail {
   id: string;
@@ -27,6 +40,7 @@ export interface HeldMail {
   subject: string;
   received_at: string;
   reason: MailHoldReason;
+  verdicts: MailVerdicts;
   to: string;
   test: boolean;
   size: number;

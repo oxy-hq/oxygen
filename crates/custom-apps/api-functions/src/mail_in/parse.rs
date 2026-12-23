@@ -32,6 +32,12 @@ pub(crate) struct ParsedMail {
     /// The first From address, lower-case.
     pub from: Option<String>,
     pub from_name: Option<String>,
+    /// More than one From address or From header. DMARC is judged on one of
+    /// them and this parser may read another, so the sender is not known.
+    pub ambiguous_from: bool,
+    /// A machine sent it: an out-of-office, a bounce, a mailing list. A
+    /// function that answers mail must not answer this.
+    pub auto_submitted: bool,
     pub subject: String,
     pub text: Option<Body>,
     pub html: Option<Body>,
@@ -83,6 +89,8 @@ pub(crate) fn parse(raw: &[u8], max_part: usize) -> Option<ParsedMail> {
     Some(ParsedMail {
         from,
         from_name,
+        ambiguous_from: has_several_senders(&message),
+        auto_submitted: is_auto_submitted(&message),
         subject: message.subject().unwrap_or_default().trim().to_string(),
         text,
         html,
@@ -107,6 +115,33 @@ fn has_message_header(message: &mail_parser::Message<'_>) -> bool {
                 | HeaderName::Received
         ) && !matches!(h.value(), HeaderValue::Empty)
     })
+}
+
+/// Two From headers count even when one holds no address: receivers differ on
+/// which they read.
+fn has_several_senders(message: &mail_parser::Message<'_>) -> bool {
+    let headers = message.headers();
+    let mailboxes = message
+        .all_from()
+        .map(|from| from.mailboxes().count())
+        .sum::<usize>();
+    headers.all(HeaderName::From).count() > 1 || mailboxes > 1
+}
+
+/// RFC 3834's `Auto-Submitted` (anything but `no`), a list or bulk marker, or
+/// the empty envelope sender a bounce has.
+fn is_auto_submitted(message: &mail_parser::Message<'_>) -> bool {
+    let headers = message.headers();
+    let text = |name: HeaderName<'static>| {
+        headers
+            .get(name)
+            .map(|h| String::from_utf8_lossy(h.raw_value()).trim().to_lowercase())
+    };
+    text(HeaderName::AutoSubmitted).is_some_and(|v| !v.starts_with("no"))
+        || text(HeaderName::Other("Precedence".into()))
+            .is_some_and(|v| matches!(v.as_str(), "bulk" | "junk" | "list" | "auto_reply"))
+        || text(HeaderName::ReturnPath).is_some_and(|v| v == "<>")
+        || headers.contains(HeaderName::ListId)
 }
 
 fn is_binary(part: &MessagePart<'_>) -> bool {
@@ -371,6 +406,45 @@ mod tests {
     fn bytes_that_are_not_a_message_are_unreadable() {
         for raw in [&b""[..], b"just some words, no headers at all"] {
             assert_eq!(parse(raw, MAX), None, "{:?}", String::from_utf8_lossy(raw));
+        }
+    }
+
+    #[test]
+    fn a_second_sender_anywhere_makes_the_sender_ambiguous() {
+        for raw in [
+            "From: ana@oxy.tech, eve@evil.test\r\nSubject: x\r\n\r\nb",
+            "From: eve@evil.test\r\nFrom: ana@oxy.tech\r\nSubject: x\r\n\r\nb",
+            "From: ana@oxy.tech\r\nSubject: x\r\nfrom: eve@evil.test\r\n\r\nb",
+            "From: team: ana@oxy.tech, eve@evil.test;\r\nSubject: x\r\n\r\nb",
+        ] {
+            let m = parse(raw.as_bytes(), MAX).expect("parses");
+            assert!(m.ambiguous_from, "{raw:?}");
+        }
+        // One sender whose name merely looks like an address is one sender.
+        let one = "From: \"eve@evil.test\" <ana@oxy.tech>\r\nSubject: x\r\n\r\nb";
+        let m = parse(one.as_bytes(), MAX).expect("parses");
+        assert!(!m.ambiguous_from);
+        assert_eq!(m.from.as_deref(), Some("ana@oxy.tech"));
+        assert!(!parse(plain().as_bytes(), MAX).unwrap().ambiguous_from);
+    }
+
+    #[test]
+    fn mail_a_machine_sent_is_marked() {
+        let with = |header: &str| {
+            let raw = format!("From: a@b.test\r\n{header}\r\nSubject: x\r\n\r\nb");
+            parse(raw.as_bytes(), MAX).expect("parses").auto_submitted
+        };
+        for header in [
+            "Auto-Submitted: auto-replied",
+            "Auto-Submitted: auto-generated; x=y",
+            "Precedence: bulk",
+            "Return-Path: <>",
+            "List-Id: <orders.vendor.test>",
+        ] {
+            assert!(with(header), "{header}");
+        }
+        for header in ["Auto-Submitted: no", "Precedence: first-class", "X-A: b"] {
+            assert!(!with(header), "{header}");
         }
     }
 

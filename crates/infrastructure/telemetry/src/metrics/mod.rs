@@ -52,6 +52,7 @@ mod http_instruments;
 pub mod instruments;
 mod isolation_instruments;
 mod label_budget;
+mod mail_in_instruments;
 mod read_plane_instruments;
 pub mod record;
 mod relay_instruments;

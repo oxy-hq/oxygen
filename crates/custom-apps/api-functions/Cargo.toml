@@ -63,6 +63,7 @@ uuid = { workspace = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
+proptest = { workspace = true }
 # The host's own types its integration cases name (`HostPorts`, the org
 # directory; custom-apps functions split F5). Never a normal dependency: the
 # surface builds a run's host through the `FunctionHostFactory` port oxy-server

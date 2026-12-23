@@ -31,6 +31,7 @@ export function createMailRequest(mail: Partial<OxyInboundMail> = {}): OxyFuncti
       spam: NOT_CHECKED,
       virus: NOT_CHECKED
     },
+    autoSubmitted: false,
     test: true,
     releasedBy: null,
     ...mail

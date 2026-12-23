@@ -4,7 +4,7 @@ import { TableCell, TableRow } from "@/components/ui/shadcn/table";
 import { timeAgo } from "@/libs/utils/date";
 import type { HeldMail } from "@/types/appMail";
 import { DiscardMailButton } from "./DiscardMailButton";
-import { holdReason } from "./mailModel";
+import { failedChecks, holdReason } from "./mailModel";
 import { type Asked, ReleaseConfirm } from "./ReleaseConfirm";
 
 const ACTION = "h-7 px-2 text-xs";
@@ -23,6 +23,7 @@ export const HeldMailRow = ({
 }) => {
   const [asked, setAsked] = useState<Asked>({ open: false });
   const testId = `apps-console-mail-held-${message.id}`;
+  const failed = failedChecks(message.verdicts);
 
   return (
     <TableRow className='border-border-subtle align-top text-xs' data-testid={testId}>
@@ -38,6 +39,11 @@ export const HeldMailRow = ({
       </TableCell>
       <TableCell className='whitespace-nowrap py-2'>
         <div>{holdReason(message.reason)}</div>
+        {failed ? (
+          <div className='text-muted-foreground' data-testid={`${testId}-checks`}>
+            {failed}
+          </div>
+        ) : null}
         <div
           className='text-muted-foreground'
           title={new Date(message.received_at).toLocaleString()}

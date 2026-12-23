@@ -3,38 +3,59 @@
 //!
 //! Order matters, worst first: a virus is dropped (never held: nothing about
 //! an infected message is worth a person's time or the store's space); then
-//! spam, then DMARC, then the sender. The first that applies names the hold.
+//! spam, then who it is from: one sender, vouched for by DMARC, whom the app
+//! takes mail from. The first that applies names the hold.
+//!
+//! **The From header alone is never believed.** DMARC passes only when SPF or
+//! DKIM passed *for the From header's own domain*, so a member or a listed
+//! sender is recognised only when that domain vouched for the message. Mail
+//! forwarded by a mailbox rule keeps its From and loses SPF, and passes on
+//! the original sender's DKIM signature or is held.
 
-use oxy_custom_apps_runtime::mail_intake::{HoldReason, Verdict, Verdicts};
+use oxy_custom_apps_runtime::mail_intake::{DropReason, HoldReason, Verdict, Verdicts};
 
 /// What the intake does with a message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Decision {
     Deliver,
     Hold(HoldReason),
-    Drop,
+    Drop(DropReason),
 }
 
-/// Decide a message's fate. `sender_is_member` is whether the From address is
-/// an org member's email (the I/O layer looks it up); `allow_from` is the
-/// function's `mail.allowFrom` and the senders a person added, lower-case.
-pub(crate) fn decide(
-    verdicts: &Verdicts,
-    from: Option<&str>,
-    sender_is_member: bool,
-    allow_from: &[String],
-) -> Decision {
+/// Who a message says it is from, as the policy reads it.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Sender<'a> {
+    /// The From address, lower-case.
+    pub from: Option<&'a str>,
+    /// The message names more than one: which one DMARC vouched for is not
+    /// known, so none is believed.
+    pub ambiguous: bool,
+    /// Whether `from` is an org member's email (the I/O layer looks it up).
+    pub is_member: bool,
+}
+
+/// Decide a message's fate. `allow_from` is the function's `mail.allowFrom` and
+/// the senders a person added, lower-case.
+pub(crate) fn decide(verdicts: &Verdicts, sender: Sender<'_>, allow_from: &[String]) -> Decision {
     if verdicts.virus == Verdict::Fail {
-        return Decision::Drop;
+        return Decision::Drop(DropReason::Virus);
     }
     if verdicts.spam == Verdict::Fail {
         return Decision::Hold(HoldReason::Spam);
     }
+    if sender.ambiguous {
+        return Decision::Hold(HoldReason::AmbiguousSender);
+    }
     if !matches!(verdicts.dmarc, Verdict::Pass | Verdict::NotChecked) {
         return Decision::Hold(HoldReason::Dmarc);
     }
-    match from {
-        Some(from) if sender_is_member || sender_matches(from, allow_from) => Decision::Deliver,
+    match sender.from {
+        Some(_) if sender.is_member => Decision::Deliver,
+        // A listed outsider's files are taken only once they were scanned.
+        Some(from) if sender_matches(from, allow_from) => match verdicts.virus {
+            Verdict::Gray => Decision::Hold(HoldReason::NotScanned),
+            _ => Decision::Deliver,
+        },
         _ => Decision::Hold(HoldReason::SenderNotAllowed),
     }
 }
@@ -59,6 +80,7 @@ pub(crate) fn sender_matches(from: &str, allow_from: &[String]) -> bool {
 mod tests {
     use super::*;
     use Verdict::{Fail, Gray, NotChecked, Pass};
+    use proptest::prelude::*;
 
     fn verdicts(spam: Verdict, dmarc: Verdict, virus: Verdict) -> Verdicts {
         Verdicts {
@@ -78,6 +100,7 @@ mod tests {
     #[test]
     fn the_policy_table() {
         use Decision::*;
+        use DropReason::Virus;
         use HoldReason::*;
         let cases: Vec<(Verdicts, Option<&str>, bool, Vec<String>, Decision, &str)> = vec![
             (
@@ -109,7 +132,7 @@ mod tests {
                 Some("ana@oxy.tech"),
                 true,
                 list(&[]),
-                Drop,
+                Drop(Virus),
                 "a virus is dropped",
             ),
             (
@@ -117,7 +140,7 @@ mod tests {
                 Some("ana@oxy.tech"),
                 true,
                 list(&[]),
-                Drop,
+                Drop(Virus),
                 "a virus beats spam",
             ),
             (
@@ -127,6 +150,14 @@ mod tests {
                 list(&[]),
                 Deliver,
                 "a gray virus verdict is not a virus",
+            ),
+            (
+                verdicts(Pass, Pass, Gray),
+                Some("x@costco.com"),
+                false,
+                list(&["*@costco.com"]),
+                Hold(NotScanned),
+                "an outsider's mail is taken only once it was scanned",
             ),
             (
                 verdicts(Fail, Pass, Pass),
@@ -234,7 +265,52 @@ mod tests {
             ),
         ];
         for (v, from, member, allow, expected, why) in cases {
-            assert_eq!(decide(&v, from, member, &allow), expected, "{why}");
+            let sender = Sender {
+                from,
+                ambiguous: false,
+                is_member: member,
+            };
+            assert_eq!(decide(&v, sender, &allow), expected, "{why}");
+        }
+    }
+
+    #[test]
+    fn a_message_with_two_senders_is_held_whoever_they_are() {
+        let sender = Sender {
+            from: Some("ana@oxy.tech"),
+            ambiguous: true,
+            is_member: true,
+        };
+        assert_eq!(
+            decide(
+                &verdicts(Pass, Pass, Pass),
+                sender,
+                &list(&["ana@oxy.tech"])
+            ),
+            Decision::Hold(HoldReason::AmbiguousSender)
+        );
+    }
+
+    fn any_verdict() -> impl Strategy<Value = Verdict> {
+        prop_oneof![Just(Pass), Just(Fail), Just(Gray), Just(NotChecked)]
+    }
+
+    proptest! {
+        /// Whatever else a message has going for it, a From header nobody
+        /// vouched for never starts a function: not a member's, not a listed
+        /// one's, and not with SPF and DKIM passing for some other domain.
+        #[test]
+        fn nothing_is_delivered_without_one_vouched_for_sender(
+            (spf, dkim, dmarc) in (any_verdict(), any_verdict(), any_verdict()),
+            (spam, virus) in (any_verdict(), any_verdict()),
+            (ambiguous, is_member) in any::<(bool, bool)>(),
+        ) {
+            let v = Verdicts { spf, dkim, dmarc, spam, virus };
+            let sender = Sender { from: Some("x@costco.com"), ambiguous, is_member };
+            if decide(&v, sender, &list(&["*@costco.com"])) == Decision::Deliver {
+                prop_assert!(matches!(dmarc, Pass | NotChecked));
+                prop_assert!(!ambiguous && spam != Fail && virus != Fail);
+            }
         }
     }
 

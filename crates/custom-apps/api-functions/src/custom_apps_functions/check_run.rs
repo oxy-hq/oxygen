@@ -34,7 +34,7 @@ use super::environment_gate::{self, Admission, Entrance, EnvironmentRefused};
 use super::queued_admission::{
     self, Declared, EnvironmentState, QueuedRefusal, QueuedRefused, QueuedTrigger,
 };
-use super::{function_concurrency, function_task_policy};
+use super::{function_concurrency, function_task_policy, mail_task_policy};
 use oxy_custom_apps::env_resolve::{ResolvedEnvironment, resolve_function_environment};
 use oxy_custom_apps_runtime::function_trigger::FunctionJobTrigger;
 
@@ -308,7 +308,10 @@ async fn seed_for(
         .ok_or(TriggerError::AppNotFound)?;
     let function = runnable_function(db, &app, environment, function_name, asked.trigger).await?;
     let manifest = function.manifest_json.as_ref();
-    let policy = manifest.and_then(function_task_policy);
+    let policy = manifest.and_then(match asked.trigger {
+        FunctionJobTrigger::Mail => mail_task_policy,
+        _ => function_task_policy,
+    });
     let concurrency = manifest.and_then(function_concurrency);
     let mut task =
         agentic_runtime::app_function_task::AppFunctionTask::new(app_id.to_string(), function_name);

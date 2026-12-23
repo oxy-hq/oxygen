@@ -18,7 +18,12 @@ async fn judge(app: Uuid, from: &str, manifest: &[String]) -> Decision {
     let allowed = allowed_senders((app, &environment), Some(from), manifest)
         .await
         .expect("the store answers");
-    policy::decide(&Verdicts::default(), Some(from), false, &allowed)
+    let sender = Sender {
+        from: Some(from),
+        ambiguous: false,
+        is_member: false,
+    };
+    policy::decide(&Verdicts::default(), sender, &allowed)
 }
 
 #[tokio::test]

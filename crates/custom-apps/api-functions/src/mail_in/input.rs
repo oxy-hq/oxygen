@@ -122,6 +122,7 @@ pub(crate) struct MailInput {
     pub attachments: Vec<StoredAttachment>,
     pub skipped: Vec<SkippedPart>,
     pub verdicts: Verdicts,
+    pub auto_submitted: bool,
     pub test: bool,
     pub released_by: Option<Uuid>,
 }
@@ -150,6 +151,7 @@ pub(crate) fn function_input(mail: &MailInput) -> Value {
                 "name": s.name, "contentType": s.content_type, "size": s.size, "reason": s.reason,
             })).collect::<Vec<_>>(),
             "verdicts": mail.verdicts,
+            "autoSubmitted": mail.auto_submitted,
             "test": mail.test,
             "releasedBy": mail.released_by.map(|id| id.to_string()),
         }
@@ -274,6 +276,7 @@ mod tests {
                 spam: Verdict::Pass,
                 ..Verdicts::default()
             },
+            auto_submitted: true,
             test: false,
             released_by: None,
         }
@@ -302,6 +305,7 @@ mod tests {
         );
         assert_eq!(m["verdicts"]["spam"], "pass");
         assert_eq!(m["verdicts"]["virus"], "not_checked");
+        assert_eq!(m["autoSubmitted"], true);
         assert_eq!(m["test"], false);
         assert_eq!(m["releasedBy"], Value::Null);
     }

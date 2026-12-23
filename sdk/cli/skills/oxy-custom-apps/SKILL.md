@@ -194,14 +194,20 @@ a formula of your own.
    value from the `@oxy-hq/sdk` root in a function, it pulls React into the isolate), then fetch the body and each
    attachment by key with `ctx.storage.get`: the input holds full storage keys (pass
    one as it is), names, sizes, the sender and the subject, never the content. A part
-   over 6 MiB is listed in `skipped` as `too_large`, and attachments past the 50th as
-   `too_many`. A later repeat of the same message starts another run, so be idempotent
-   on `mail.id`. Import `createMailRequest` from `@oxy-hq/sdk/testing` to test it.
+   over 6 MiB is listed in `skipped` as `too_large`, attachments past the 50th as
+   `too_many`, a program (or a zip holding one) as `blocked_type`, and an archive that
+   declares more than 200 MiB as `archive_too_large`: tell the person which file was left out.
+   **A failed mail run is tried 3 times** (seconds apart) unless the function has its own
+   `retries` block, so be idempotent on `mail.id`: `"retries": { "maxAttempts": 1 }` runs it
+   once. The same message received twice starts one run. If the app answers mail, never
+   answer one whose `mail.autoSubmitted` is true (an out-of-office, a bounce, a list). Import `createMailRequest` from `@oxy-hq/sdk/testing` to test it.
    `ctx.mail?.address` is the app's own address. Try it with `oxyc mail deliver`: it goes
    through the sender policy too, so a From address outside the org, `allowFrom` and the added
    senders is held. Mail from outside reaches the same address once the deployment receives it. A held
-   message's reason is `spam`, `dmarc`, `sender_not_allowed`, `storage_full` or `paused` (the app
-   or function is paused: release it when the pause ends). An environment holds at most 500
+   message's reason is `spam`, `dmarc`, `sender_not_allowed`, `ambiguous_sender` (two From
+   addresses), `not_scanned` (an outsider's mail the virus scan did not finish), `rate_limited`
+   (over 300 an hour from one sender, 1,000 to one environment), `storage_full` or `paused` (the
+   app or function is paused: release it when the pause ends). An environment holds at most 500
    held messages, the next is dropped as `held_full`, and held mail is deleted after 30 days.
 
    `ctx` bridges to the data plane: `ctx.query` / `ctx.queryStream`,

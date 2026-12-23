@@ -1,4 +1,4 @@
-use super::function_task_policy;
+use super::{function_task_policy, mail_task_policy};
 use agentic_core::delegation::BackoffStrategy;
 use serde_json::json;
 
@@ -57,4 +57,19 @@ fn caps_runaway_retry_count() {
         policy.retry.unwrap().max_retries,
         oxy_custom_apps_runtime::function_manifest::MAX_JOB_RETRIES
     );
+}
+
+#[test]
+fn a_mail_run_is_retried_unless_the_manifest_says_how_often() {
+    let retries = |manifest| {
+        mail_task_policy(&manifest)
+            .and_then(|policy| policy.retry)
+            .map(|retry| retry.max_retries)
+    };
+    let mail = json!({ "allowFrom": ["*@costco.com"] });
+    assert_eq!(retries(json!({ "mail": mail })), Some(2), "three attempts");
+    let once = json!({ "mail": mail, "retries": { "maxAttempts": 1 } });
+    assert_eq!(retries(once), None, "a function may say it must run once");
+    let five = json!({ "mail": mail, "retries": { "maxAttempts": 5 } });
+    assert_eq!(retries(five), Some(4));
 }

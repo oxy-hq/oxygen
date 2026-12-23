@@ -337,11 +337,23 @@ pub fn spawn_periodic_sweep(
                 interval(),
                 Box::new(move || -> super::fleet_claims::Pass {
                     let db = pass_db.clone();
-                    Box::pin(async move { sweep_and_log(&db).await })
+                    Box::pin(async move {
+                        clear_deleted_apps_mail(&db).await;
+                        sweep_and_log(&db).await
+                    })
                 }),
             )
             .await;
     });
+}
+
+/// The inbound mail of apps deleted since the last pass, removed.
+async fn clear_deleted_apps_mail(db: &DatabaseConnection) {
+    match super::mail_deletions::sweep(db).await {
+        Ok(0) => {}
+        Ok(cleared) => tracing::info!(cleared, "deleted apps' inbound mail removed"),
+        Err(e) => tracing::warn!(error = %e, "could not read the deleted apps' mail to remove"),
+    }
 }
 
 /// One periodic pass, logged. `None` scope — the periodic sweep runs with no

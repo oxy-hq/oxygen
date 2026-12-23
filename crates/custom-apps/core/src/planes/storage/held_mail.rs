@@ -80,7 +80,11 @@ fn key(
     Ok(format!("{}{id}/{file}", prefix(app_id, environment)))
 }
 
-async fn put_key(key: &str, body: Vec<u8>, content_type: &str) -> Result<(), StorageError> {
+pub(super) async fn put_key(
+    key: &str,
+    body: Vec<u8>,
+    content_type: &str,
+) -> Result<(), StorageError> {
     if body.len() > MAX_HELD_BYTES {
         return Err(StorageError::TooLarge(format!(
             "a held message is capped at {MAX_HELD_BYTES} bytes"
@@ -287,12 +291,21 @@ pub async fn sweep_expired(
     now: chrono::DateTime<chrono::Utc>,
     resume: Option<String>,
 ) -> Result<SweepPass, StorageError> {
-    let cutoff = now - MAX_HELD_AGE;
+    sweep_root(HELD_ROOT, now - MAX_HELD_AGE, resume).await
+}
+
+/// [`sweep_expired`] over any root laid out as held mail is
+/// (`<root><app>~<env>/<mail id>/<file>`): the mail receipts' too.
+pub(super) async fn sweep_root(
+    root: &str,
+    cutoff: chrono::DateTime<chrono::Utc>,
+    resume: Option<String>,
+) -> Result<SweepPass, StorageError> {
     let mut pass = SweepPass::default();
     let mut cursor = resume;
     for _ in 0..SWEEP_PAGES {
-        let page = ops::list_raw(HELD_ROOT, PAGE_SIZE, cursor.take()).await?;
-        for message in message_prefixes(&page.objects) {
+        let page = ops::list_raw(root, PAGE_SIZE, cursor.take()).await?;
+        for message in message_prefixes(root, &page.objects) {
             if is_expired(&message, cutoff).await? {
                 delete_message(&message).await?;
                 pass.deleted += 1;
@@ -307,18 +320,18 @@ pub async fn sweep_expired(
     Ok(pass)
 }
 
-/// The prefix (`<held root><app>~<env>/<id>/`) of each message in a page of keys.
-fn message_prefixes(objects: &[super::StoredObject]) -> Vec<String> {
+/// The prefix (`<root><app>~<env>/<id>/`) of each message in a page of keys.
+fn message_prefixes(root: &str, objects: &[super::StoredObject]) -> Vec<String> {
     let mut seen: Vec<String> = Vec::new();
     for o in objects {
-        let Some(rest) = o.key.strip_prefix(HELD_ROOT) else {
+        let Some(rest) = o.key.strip_prefix(root) else {
             continue;
         };
         let mut parts = rest.splitn(3, '/');
         let (Some(env), Some(id), Some(_file)) = (parts.next(), parts.next(), parts.next()) else {
             continue;
         };
-        let message = format!("{HELD_ROOT}{env}/{id}/");
+        let message = format!("{root}{env}/{id}/");
         if is_mail_id(id) && seen.last() != Some(&message) {
             seen.push(message);
         }
@@ -373,7 +386,7 @@ pub fn id_millis(id: &str) -> Option<i64> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     #[test]
@@ -536,7 +549,7 @@ mod tests {
 
     /// A mail id made at `millis`, as the intake makes one: `m_` and 26
     /// Crockford characters of `millis << 80 | tail`.
-    fn id_at(millis: i64, tail: u64) -> String {
+    pub(in super::super) fn id_at(millis: i64, tail: u64) -> String {
         const CROCKFORD: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
         let n = ((millis as u128) << 80) | u128::from(tail);
         let body: String = (0..26)

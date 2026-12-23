@@ -50,6 +50,14 @@ pub enum HoldReason {
     /// The app's storage is over its limit, so the message's parts cannot be
     /// stored where the function reads them.
     StorageFull,
+    /// The message names more than one sender (several From addresses, or
+    /// several From headers), so what DMARC vouched for may not be who the
+    /// message is judged as.
+    AmbiguousSender,
+    /// From outside the org, and the virus scan did not finish.
+    NotScanned,
+    /// The sender, the app or the org is over its hourly limit.
+    RateLimited,
     /// The app or its function is paused and the delivery asked to be held
     /// ([`MailRequest::hold_when_paused`]): the queue reader does, so nothing
     /// waits on the queue and a person releases it when the pause ends.
@@ -63,6 +71,9 @@ impl HoldReason {
             Self::Dmarc => "dmarc",
             Self::SenderNotAllowed => "sender_not_allowed",
             Self::StorageFull => "storage_full",
+            Self::AmbiguousSender => "ambiguous_sender",
+            Self::NotScanned => "not_scanned",
+            Self::RateLimited => "rate_limited",
             Self::Paused => "paused",
         }
     }
@@ -77,6 +88,8 @@ pub enum DropReason {
     /// (`held_mail::MAX_HELD_PER_ENVIRONMENT`): held mail is outside mail's, and
     /// outside mail is unbounded.
     HeldFull,
+    /// The environment has held its hourly limit of messages already.
+    RateLimited,
 }
 
 impl DropReason {
@@ -84,6 +97,7 @@ impl DropReason {
         match self {
             Self::Virus => "virus",
             Self::HeldFull => "held_full",
+            Self::RateLimited => "rate_limited",
         }
     }
 }
@@ -127,10 +141,13 @@ pub struct MailRequest<'a> {
 pub enum MailOutcome {
     /// The function was queued; `run_id` is its run.
     Delivered { id: String, run_id: String },
+    /// This same message was delivered before and started `run_id`; nothing was
+    /// started now.
+    Duplicate { id: String, run_id: String },
     /// Stored outside the app's reach for a person to release or discard.
     Held { id: String, reason: HoldReason },
-    /// Refused: a virus verdict of `fail`, or the environment's held mail is
-    /// full. Nothing stored.
+    /// Refused, nothing stored: a virus verdict of `fail`, or the environment's
+    /// held mail is full or over its hourly limit.
     Dropped { id: String, reason: DropReason },
     /// The org, the app or the function is paused: the caller retries later.
     /// Nothing stored.
@@ -146,6 +163,7 @@ impl MailOutcome {
     pub fn label(&self) -> &'static str {
         match self {
             Self::Delivered { .. } => "delivered",
+            Self::Duplicate { .. } => "duplicate",
             Self::Held { .. } => "held",
             Self::Dropped { .. } => "dropped",
             Self::Paused => "paused",
@@ -156,9 +174,10 @@ impl MailOutcome {
 
     pub fn id(&self) -> Option<&str> {
         match self {
-            Self::Delivered { id, .. } | Self::Held { id, .. } | Self::Dropped { id, .. } => {
-                Some(id)
-            }
+            Self::Delivered { id, .. }
+            | Self::Duplicate { id, .. }
+            | Self::Held { id, .. }
+            | Self::Dropped { id, .. } => Some(id),
             _ => None,
         }
     }
@@ -173,7 +192,7 @@ impl MailOutcome {
 
     pub fn run_id(&self) -> Option<&str> {
         match self {
-            Self::Delivered { run_id, .. } => Some(run_id),
+            Self::Delivered { run_id, .. } | Self::Duplicate { run_id, .. } => Some(run_id),
             _ => None,
         }
     }

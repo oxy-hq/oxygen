@@ -12,8 +12,9 @@ use oxy_custom_apps::storage::{
 use oxy_shared::custom_apps_planes::storage::{Silo, StorageError};
 use sea_orm::DatabaseConnection;
 
+use super::attachment_risk;
 use super::input::{SkippedPart, StoredAttachment, StoredPart, attachment_key, html_key, text_key};
-use super::parse::ParsedMail;
+use super::parse::{ParsedAttachment, ParsedMail};
 use super::resolve::Resolved;
 
 /// Why a message was not stored.
@@ -52,8 +53,8 @@ const TOO_MANY: &str = "too_many";
 pub(super) const MAX_ATTACHMENTS: usize = 50;
 
 /// What to write for `parsed` as mail `id` in `silo`: a part over the
-/// single-object limit (`too_large`), or past the 50th attachment (`too_many`),
-/// is skipped, named and sized, never cut.
+/// single-object limit (`too_large`), past the 50th attachment (`too_many`), or
+/// that [`attachment_risk`] refuses is skipped, named and sized, never cut.
 pub(super) fn plan(silo: &Silo, id: &str, parsed: &ParsedMail) -> Plan {
     let mut plan = Plan::default();
     for (body, relative, content_type, name) in [
@@ -96,23 +97,17 @@ pub(super) fn plan(silo: &Silo, id: &str, parsed: &ParsedMail) -> Plan {
         });
     }
     for (n, attachment) in parsed.attachments.iter().enumerate() {
-        if n >= MAX_ATTACHMENTS {
-            plan.skipped.push(SkippedPart {
-                name: attachment.name.clone(),
-                content_type: attachment.content_type.clone(),
-                size: attachment.size,
-                reason: TOO_MANY,
-            });
-            continue;
-        }
-        let Some(bytes) = attachment.bytes.clone() else {
-            plan.skipped.push(SkippedPart {
-                name: attachment.name.clone(),
-                content_type: attachment.content_type.clone(),
-                size: attachment.size,
-                reason: TOO_LARGE,
-            });
-            continue;
+        let bytes = match admitted(n, attachment) {
+            Ok(bytes) => bytes.to_vec(),
+            Err(reason) => {
+                plan.skipped.push(SkippedPart {
+                    name: attachment.name.clone(),
+                    content_type: attachment.content_type.clone(),
+                    size: attachment.size,
+                    reason,
+                });
+                continue;
+            }
         };
         let relative = attachment_key(id, n + 1, &attachment.name);
         plan.attachments.push(StoredAttachment {
@@ -130,17 +125,29 @@ pub(super) fn plan(silo: &Silo, id: &str, parsed: &ParsedMail) -> Plan {
     plan
 }
 
+/// The bytes to store of the `n`th attachment (from 0), or why it is skipped.
+fn admitted(n: usize, attachment: &ParsedAttachment) -> Result<&[u8], &'static str> {
+    if n >= MAX_ATTACHMENTS {
+        return Err(TOO_MANY);
+    }
+    let bytes = attachment.bytes.as_deref().ok_or(TOO_LARGE)?;
+    match attachment_risk::refusal(&attachment.name, bytes) {
+        Some(reason) => Err(reason),
+        None => Ok(bytes),
+    }
+}
+
 /// The most one part is stored at: the storage plane's single-object limit.
 pub(super) const MAX_PART_BYTES: usize = INLINE_BLOB_MAX_BYTES;
 
 /// Write `parsed` as mail `id` into `target`'s silo, after the quota admits it.
 /// An overwrite is allowed: a retried delivery of the same id rewrites the
-/// same keys.
+/// same keys. `retention` is the build's own policy.
 pub(super) async fn store(
     db: &DatabaseConnection,
     target: &Resolved,
-    id: &str,
-    parsed: &ParsedMail,
+    (id, parsed): (&str, &ParsedMail),
+    retention: &RetentionPolicy,
 ) -> Result<Plan, StoreError> {
     let silo = Silo::for_environment(target.app.id, &target.environment);
     let plan = plan(&silo, id, parsed);
@@ -155,7 +162,6 @@ pub(super) async fn store(
         Err(StorageError::TooLarge(_)) => return Err(StoreError::Full),
         Err(e) => return Err(StoreError::Failed(e.to_string())),
     }
-    let retention = RetentionPolicy::default();
     for write in &plan.writes {
         let options = PutOptions {
             content_type: Some(write.content_type.clone()),
@@ -167,7 +173,7 @@ pub(super) async fn store(
             &write.pathname,
             write.bytes.clone(),
             options,
-            &retention,
+            retention,
         )
         .await
         .map_err(|e| StoreError::Failed(e.to_string()))?;
@@ -179,7 +185,7 @@ pub(super) async fn store(
 mod tests {
     use uuid::Uuid;
 
-    use super::super::parse::{Body, ParsedAttachment};
+    use super::super::parse::Body;
     use super::*;
 
     fn silo() -> Silo {
@@ -190,6 +196,8 @@ mod tests {
         ParsedMail {
             from: Some("a@b.test".into()),
             from_name: None,
+            ambiguous_from: false,
+            auto_submitted: false,
             subject: "s".into(),
             text: Some(Body {
                 size: 2,
@@ -257,6 +265,18 @@ mod tests {
         // the number counts the skipped part too, so a key never moves when a
         // limit changes
         assert!(plan.writes.iter().any(|w| w.pathname == "mail/m_1/3-c.png"));
+    }
+
+    #[test]
+    fn a_program_is_skipped_and_the_rest_of_the_message_is_not() {
+        let mut parsed = mail();
+        parsed.attachments[0].name = "invoice.exe".into();
+        let plan = plan(&silo(), "m_1", &parsed);
+        assert_eq!(plan.skipped[0].name, "invoice.exe");
+        assert_eq!(plan.skipped[0].reason, "blocked_type");
+        assert!(plan.text.is_some());
+        assert_eq!(plan.attachments.len(), 1);
+        assert_eq!(plan.attachments[0].name, "c.png");
     }
 
     #[test]

@@ -88,7 +88,7 @@ pub(crate) async fn deliver(
 }
 
 /// `deliver`, as the queue reader (`hold_when_paused`) or as a test delivery.
-async fn deliver_as(
+pub(crate) async fn deliver_as(
     db: &DatabaseConnection,
     app: &apps::Model,
     raw: &[u8],
@@ -117,7 +117,7 @@ async fn deliver_as(
 }
 
 /// The mail tasks queued for `app`, as their `input`.
-async fn queued_mail(db: &DatabaseConnection, app: Uuid) -> Vec<Value> {
+pub(crate) async fn queued_mail(db: &DatabaseConnection, app: Uuid) -> Vec<Value> {
     let rows = db
         .query_all_raw(Statement::from_sql_and_values(
             DatabaseBackend::Postgres,
@@ -150,11 +150,11 @@ async fn an_allowed_sender_starts_the_function_once_however_often_it_is_delivere
     let again = deliver(&t.db, &app, &raw, (passing(), Some("ses-1"))).await;
     assert_eq!(
         again,
-        MailOutcome::Delivered {
+        MailOutcome::Duplicate {
             id: id.clone(),
             run_id: run_id.clone()
         },
-        "a repeat delivery of the same source id joins the live run"
+        "a repeat delivery of the same source id names the run it started"
     );
 
     let queued = queued_mail(&t.db, app.id).await;
@@ -353,7 +353,7 @@ async fn a_mail_function_is_not_served_at_fn_unless_it_says_route_true() {
     assert_eq!(served.status, axum::http::StatusCode::OK, "{}", served.raw);
 }
 
-async fn set_paused(db: &DatabaseConnection, app: Uuid, paused: bool) {
+pub(crate) async fn set_paused(db: &DatabaseConnection, app: Uuid, paused: bool) {
     db.execute_raw(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         "UPDATE apps SET functions_paused = $2 WHERE id = $1",

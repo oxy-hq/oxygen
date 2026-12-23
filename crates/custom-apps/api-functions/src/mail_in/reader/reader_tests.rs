@@ -25,6 +25,7 @@ const KEY: &str = "raw/d6iitobk75ur44p8kdnnp7g2n800";
 struct FakeIntake {
     calls: Mutex<Vec<Call>>,
     answers: Mutex<Vec<(String, Result<MailOutcome, String>)>>,
+    panics_on: Mutex<Option<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +46,10 @@ impl FakeIntake {
             .lock()
             .unwrap()
             .push((recipient.to_string(), answer.map_err(str::to_string)));
+    }
+
+    fn panic_on(&self, recipient: String) {
+        *self.panics_on.lock().unwrap() = Some(recipient);
     }
 
     fn calls(&self) -> Vec<Call> {
@@ -72,6 +77,8 @@ impl MailIntake for FakeIntake {
             verdicts_dmarc: request.verdicts.dmarc,
             raw: request.raw.to_vec(),
         });
+        let panics = self.panics_on.lock().unwrap().as_deref() == Some(to.as_str());
+        assert!(!panics, "a message the parser cannot survive");
         let answers = self.answers.lock().unwrap();
         match answers.iter().find(|(r, _)| *r == to) {
             Some((_, Err(why))) => Err(MailError::Failed(why.clone())),
@@ -154,11 +161,11 @@ async fn one_message_to_two_apps_is_two_deliveries_and_one_object_delete() {
     assert_eq!(
         sources,
         [
+            "d6iitobk75ur44p8kdnnp7g2n800:acme--orders@in.example.com",
             "d6iitobk75ur44p8kdnnp7g2n800:acme--receipts@in.example.com",
-            "d6iitobk75ur44p8kdnnp7g2n800:Acme--Orders@IN.example.com",
         ]
     );
-    assert_eq!(calls[1].to, "acme--orders@in.example.com");
+    assert_eq!(calls[0].to, "acme--orders@in.example.com");
     assert!(calls.iter().all(|c| !c.test && c.hold_when_paused));
     assert!(calls.iter().all(|c| c.raw == b"raw message"));
     assert_eq!(rig.source.deleted_objects(), [KEY]);
@@ -319,6 +326,39 @@ async fn a_missing_object_deletes_the_queue_message_only() {
     assert_eq!(rig.source.deleted_messages(), ["rcpt-1"]);
     assert!(rig.source.deleted_objects().is_empty());
     assert!(rig.intake.calls().is_empty());
+}
+
+#[tokio::test]
+async fn one_address_written_two_ways_is_one_delivery() {
+    let rig = rig();
+    let mut m = ses_notification();
+    m["receipt"]["recipients"] = json!([
+        "acme--receipts@in.example.com",
+        "ACME--Receipts@in.example.com"
+    ]);
+    rig.source.push("rcpt-1", envelope(&m));
+    rig.source.put_object(KEY, b"raw");
+    rig.run_pass().await;
+    assert_eq!(rig.intake.calls().len(), 1);
+}
+
+#[tokio::test]
+async fn a_message_that_panics_is_kept_and_the_next_one_is_still_read() {
+    let rig = rig();
+    rig.intake
+        .panic_on("acme--orders@in.example.com".to_string());
+    rig.source.push("bad", envelope(&two_recipients()));
+    rig.source.push("good", envelope(&ses_notification()));
+    rig.source.put_object(KEY, b"raw");
+    let report = rig.run_pass().await;
+    assert_eq!(
+        report,
+        BatchReport {
+            deleted: 1,
+            kept: 1
+        }
+    );
+    assert_eq!(rig.source.deleted_messages(), ["good"]);
 }
 
 #[tokio::test]

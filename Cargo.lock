@@ -8295,6 +8295,7 @@ dependencies = [
  "oxy-test-utils",
  "oxy-workspace-runtime",
  "parking_lot 0.13.0",
+ "proptest",
  "sea-orm",
  "sentry",
  "serde",
