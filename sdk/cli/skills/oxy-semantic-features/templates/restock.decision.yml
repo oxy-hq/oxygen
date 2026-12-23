@@ -1,0 +1,66 @@
+# When to reorder each item and how much. Copy it with its module, restock.decision.ts,
+# and rename the topic, measures and dimensions to your own.
+#
+# Each morning: the delivery arrives, the day sells, the policy may place an order that
+# arrives `lead_days` later. Two settings are tuned: `safety_days` and `cover_days`.
+name: restock
+module: restock.decision.ts          # relative to this file
+entities:
+  topic: inventory                   # one simulated item per distinct key
+  key: item_id
+  filter: has_enough_history         # one item under 56 days of history fails the run
+horizon: { step: day, length: 42 }   # several lead times long
+scenarios: 200                       # possible futures each candidate is tried on
+seed: 42
+
+inputs:
+  demand:
+    source: projection
+    measure: inventory_daily.units_sold
+    time_dimension: day
+    lookback: 365
+    floor: 0
+    fit_only_when: in_stock          # inventory_daily has one row per item per day
+    censored: per_entity_nearest
+    regressors: [item_events.promo]  # delete if you have no event calendar
+
+state:
+  on_hand: number
+  cum_demand: number                 # demand so far: the range of a multi-day total
+  in_transit: delay                  # orders placed during the simulation; starts empty
+
+policies:
+  - export: reorderPolicy
+
+parameters:
+  safety_days: { type: number, min: 0, max: 7, step: 0.5, default: 2 }
+  cover_days: { type: int, min: 1, max: 21, default: 7 }
+
+outputs: [sold, unmet, held]
+
+# A bare name is a state, input, output or attribute (from `initialState`), or a
+# value set on an earlier line. `action.` is what the policy answered this step.
+business_logic:
+  - "on_hand += in_transit.arrive() + action.open_arrival"
+  - "sold = min(demand, on_hand);  on_hand -= sold"
+  - "unmet = demand - sold"
+  - "held = on_hand"
+  - "cum_demand += demand"
+  - "in_transit.schedule(action.order, after: lead_days)"
+
+# Each is summed over every item and day of one scenario.
+metrics:
+  lost_margin: { sum: "unmet * unit_margin" }
+  holding: { sum: "held * holding_cost" }
+  cost: { sum: "unmet * unit_margin + held * holding_cost" }
+  short_item_days: { count_steps: "unmet > 0" }
+
+goal:
+  minimize: "p50(cost)"
+
+search: { budget: 60 }               # candidate settings to try
+
+# What a backtest compares the simulation with.
+backtest:
+  time_dimension: day
+  compare: { sold: inventory_daily.units_sold }

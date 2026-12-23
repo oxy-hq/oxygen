@@ -29,6 +29,10 @@ from one production workspace's 39 views and 23 topics.
   starting points for a new view or topic.
 - [references/warehouse-casts.md](references/warehouse-casts.md) — the
   per-warehouse cast for a date column that is not stored as a date.
+- The `oxy-semantic-features` skill — what a finished model gives you: forecasts,
+  reorder and staffing decisions, what-ifs, root cause, anomaly monitors and
+  experiments, and what each needs the model to declare (daily rows with zeros, an
+  in-stock flag, `drivers`).
 
 ## View anatomy
 

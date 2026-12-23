@@ -50,6 +50,12 @@ default — `functions`, `dashboard`, `single-store`; `-t functions` adds Oxy
 Functions). The platform is kit-agnostic (any bundle with a correct base path
 works), but hand-rolling means owning the base-path + dev-proxy wiring yourself.
 
+**Predicting, explaining or deciding something?** Demand, sales or usage ahead, when
+to reorder and how much, why a number moved, a what-if, whether a change worked:
+Oxygen already ships these on the semantic model (`useProjection`, `ctx.math`,
+`useExplain`, `usePredict`, experiments). Read `oxy-semantic-features` before writing
+a formula of your own.
+
 ## Three rules
 
 1. **`oxy-app.json` (project root, not `public/`) is identity only.**
