@@ -126,7 +126,7 @@ jobs:
           run_install: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@v7.2.0
         with:
           # Node >= 22.14.0 is required for npm OIDC trusted publishing; 24.x
           # satisfies it. `registry-url` writes a project-local .npmrc pointing
