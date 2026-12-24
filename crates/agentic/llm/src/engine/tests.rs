@@ -368,6 +368,29 @@ async fn transcript_renders_tool_results_through_the_provider() {
     assert_eq!(seen.lock().unwrap().messages[0], expected);
 }
 
+/// A stream with no content at all is a reply that holds nothing. When the
+/// run goes on after it, the next request leaves it out: the API rejects a
+/// message with no content.
+#[tokio::test]
+async fn an_empty_reply_is_left_out_of_the_next_request() {
+    let (e, seen) = engine(
+        vec![
+            Round::Chunks(vec![done(StopReason::EndTurn)]),
+            Round::Chunks(vec![text("hi"), done(StopReason::EndTurn)]),
+        ],
+        EngineConfig::default(),
+    );
+    let mut t = question("q");
+    let empty = reply(decide(&e, &t).await.0);
+    assert_eq!(empty.text, "");
+    t.entries.push(Entry::Assistant(empty));
+    t.entries.push(Entry::User("go on".into()));
+    decide(&e, &t).await.0.unwrap();
+    let user = |text: &str| json!({"role": "user", "content": text});
+    let seen = seen.lock().unwrap();
+    assert_eq!(seen.messages.last().unwrap(), &[user("q"), user("go on")]);
+}
+
 #[tokio::test]
 async fn a_seeded_assistant_turn_with_null_native_renders_as_text() {
     let prior = [PriorTurn {

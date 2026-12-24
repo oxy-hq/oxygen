@@ -695,6 +695,7 @@ pub(crate) async fn compile_files(
     }
     batch.warnings.extend(agent_ref_warnings(&batch.rows));
     batch.warnings.iter().for_each(ClassicAgentWarning::log);
+    crate::unsupported_database::warn_unsupported(&batch.rows);
     if refusals.classic_agents {
         let refused = batch.warnings.iter().filter(|w| w.refusable);
         batch

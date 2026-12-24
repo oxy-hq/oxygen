@@ -179,6 +179,7 @@ fn analytics() -> ReactAnalytics {
         advisor: false,
         preagg: None,
         can_ask: true,
+        sql_only: None,
     })
 }
 

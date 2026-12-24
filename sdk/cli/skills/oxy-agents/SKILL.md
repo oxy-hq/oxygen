@@ -55,14 +55,23 @@ model. **Use a verified query** (a `.sql` file with an `oxy:` header, below)
 when one question must always get exactly the same SQL. **Use an automation**
 when the steps are fixed and need no LLM to choose between them.
 
-## Runtime: react is the default, and it ignores the pipeline tuning
+## Runtime: react, which ignores the pipeline tuning
 
-Agents run on the **react** runtime by default: one model in a tool loop
+Agents run on the **react** runtime: one model in a tool loop
 (`search`, `read`, `query`, `chart`, `ask_user` and a few analysis tools)
 that answers from the semantic model, verified queries and raw SQL. The staged pipeline described
-under "How a question flows" (`runtime: fsm`) is being removed. In a chat, the
-runtime is chosen by the org's rollout, not by the agent's `runtime:` key, so
-`runtime: fsm` is not a way to keep the keys below working.
+under "How a question flows" is being removed, and an agent's `runtime:` key is
+ignored: remove it.
+
+**The database must be one Oxygen can open read-only.** An agent on any other
+answers with an error that names the database; the file still compiles, with
+only a warning in the server's log. Supported: Postgres,
+ClickHouse, the workspace's Airhouse. Not supported: BigQuery, Snowflake,
+Redshift, MySQL, Domo, MotherDuck. A Postgres login must be a least-privilege
+role, not a superuser. The exception is an automation step with
+`output: { mode: sql }`: on an unsupported database it can still return SQL that
+the semantic model or a verified query gives, but not SQL the model wrote, which
+Oxygen first checks with an empty (`LIMIT 0`) run.
 
 React **ignores** these keys. They still parse; the run goes on without them,
 and the server logs a warning and records them on a chat's run as
@@ -73,6 +82,7 @@ and the server logs a warning and records them on a chat's run as
 | `states.<any>.instructions` | ignored: put the guidance in top-level `instructions` |
 | `states.<any>.max_retries` | ignored: the loop has its own turn and cost budgets |
 | `states.<not solving>.model`, `.thinking` | ignored: only `states.solving.model` / `.thinking` apply (prefer `llm.model` / top-level `thinking`) |
+| `runtime` | ignored: every agent runs on react |
 | `validation` | ignored: no result checks run |
 | `semantic_engine` | ignored: queries go only to the views in `context:` |
 | `llm.max_tokens`, `llm.advisor` | applied on Anthropic models; ignored on OpenAI and OpenAI-compatible |
@@ -106,8 +116,8 @@ with no error.
 
 ## How a question flows (FSM only)
 
-This section and the next describe the `runtime: fsm` pipeline, which react
-replaces. On react there are no states; the model calls tools until it can
+This section and the next describe the old staged pipeline, which react
+replaces and `runtime: fsm` no longer selects. On react there are no states; the model calls tools until it can
 answer.
 
 ```

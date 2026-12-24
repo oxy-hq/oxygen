@@ -45,6 +45,8 @@ mod query_tests;
 #[cfg(test)]
 mod rollup_tests;
 #[cfg(test)]
+mod submit_sql_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod usage_tests;

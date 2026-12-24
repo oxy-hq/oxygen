@@ -461,6 +461,13 @@ impl DatabaseConnector for PostgresConnector {
         self.string_literal
     }
 
+    fn product_name(&self) -> &'static str {
+        match self.redshift {
+            true => "Redshift",
+            false => self.dialect().as_str(),
+        }
+    }
+
     /// Postgres only: Redshift shares the connector but not the backstop.
     fn supports_read_only(&self) -> bool {
         !self.redshift

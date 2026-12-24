@@ -111,11 +111,10 @@ cases:
 - **`asks_user: true`** makes a clarifying question a graded outcome: the question becomes the
   record's `actual_output`, the answer text is not judged, and the case passes. A run that
   answers instead fails. Without it, a question is still a run error.
-- **Evals run an agent on react by default**, as chats do. An agent react cannot serve (no
-  database, `semantic_only` with no views, a database with no read-only connection) runs on
-  the older FSM runtime instead, and `runtime: fsm` in the `.agentic.yml` pins it there;
-  each record's `runtime` (`react` or `fsm`) says which one ran. Tool names differ between the
-  two, so prefer the flags to `tools:` when a case must hold for both.
+- **Evals run every agent on react**, as chats do, whatever its `runtime:` key says. An agent
+  react cannot serve (no database, `semantic_only` with no views, a database Oxygen cannot
+  open read-only) fails the case with that reason. Records made before this may say
+  `runtime: fsm`, the older pipeline: its tool names differ.
 - What the run did is in every agentic record's `observed` object, met or not; check it when
   writing an expectation.
 
@@ -340,7 +339,7 @@ the project exports traces to Oxy's observability, the run's trace shows the sam
 | B. Missing or unfindable measure | `source: llm` where a measure should have answered, or arithmetic done in the answer | a measure, or its name and description |
 | C. Instructions vague or misdirecting | wrong interpretation, varying definitions across runs | `instructions:` or a `.md` context doc |
 | D. Canonical answer exists as SQL | the same question keeps producing different SQL | a Verified Query |
-| E. Validation rejects a correct result (`runtime: fsm` only) | `analytics_validation_failed` loops, `max iterations exceeded` | `validation:` |
+| E. Validation rejects a correct result (the old pipeline only; react runs no validation) | `analytics_validation_failed` loops, `max iterations exceeded` | `validation:` |
 | F. Judge false negative | `cot` agrees with the expected answer, `choice` is FAIL | report it. Don't touch the agent |
 | G. Prompt underspecified | clarifying-question errors, different readings across runs | report it, and propose a sharper prompt |
 | H. Data unavailable | no view or table holds it | report it. Don't fake support |
@@ -367,7 +366,7 @@ Symptoms, evidence, and a worked fix for each:
    runtime ignores `states.<state>.instructions:`, so put every rule at the top level.
    Write general rules ("revenue means net of refunds", "rank by units unless asked
    otherwise"). Never put the expected answer, or a number from it, into instructions.
-4. **Validation** (`runtime: fsm` only; react ignores it): the `validation:` block **replaces** the 15 default rules rather than
+4. **Validation** (the old pipeline only; react, which every eval runs, ignores it): the `validation:` block **replaces** the 15 default rules rather than
    adjusting them. To switch off or retune one rule, list every rule that should still run.
    An empty `validation: {}` disables them all.
 

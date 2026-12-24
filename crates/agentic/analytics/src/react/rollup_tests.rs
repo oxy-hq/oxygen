@@ -17,7 +17,7 @@ use serde_json::{Value, json};
 
 use super::files::{FileEntry, FileKind, WorkspaceFiles};
 use super::query_tests::{Fake, cx};
-use super::tools::{QueryDeps, QueryTool, RollupPlan, RollupReader, Rollups};
+use super::tools::{QueryDeps, QueryTool, RollupPlan, RollupReader, Rollups, SubmitSqlTool};
 use super::verified::VerifiedQueries;
 use crate::SemanticCatalog;
 
@@ -212,6 +212,22 @@ fn tool(db: &Arc<Fake>, schema: &str, rollups: Option<Rollups>) -> QueryTool {
     tool_with(db, schema, rollups, VerifiedQueries::default())
 }
 
+fn deps_with(
+    connectors: HashMap<String, Arc<dyn DatabaseConnector>>,
+    schema: &str,
+    rollups: Option<Rollups>,
+    verified: VerifiedQueries,
+) -> QueryDeps {
+    QueryDeps {
+        connectors,
+        catalog: Some(Arc::new(catalog(schema))),
+        default_connector: None,
+        semantic_only: false,
+        verified: Arc::new(verified),
+        rollups,
+    }
+}
+
 fn tool_with(
     db: &Arc<Fake>,
     schema: &str,
@@ -222,14 +238,7 @@ fn tool_with(
         "local".to_string(),
         db.clone() as Arc<dyn DatabaseConnector>,
     )]);
-    QueryTool::new(QueryDeps {
-        connectors,
-        catalog: Some(Arc::new(catalog(schema))),
-        default_connector: None,
-        semantic_only: false,
-        verified: Arc::new(verified),
-        rollups,
-    })
+    QueryTool::new(deps_with(connectors, schema, rollups, verified))
 }
 
 fn rollups(scratch: &Scratch, reader: &Arc<Reader>) -> Option<Rollups> {
@@ -374,6 +383,25 @@ async fn raw_sql_and_verified_queries_never_read_a_rollup() {
     assert!(!is_preagg(&sql) && !is_preagg(&ver));
     assert_eq!(reader.reads(), 0);
     assert_eq!(db.seen().len(), 2);
+}
+
+/// `submit_sql` gives back the warehouse's SQL for a query a live rollup
+/// covers: the step that runs it cannot read the rollup's files.
+#[tokio::test]
+async fn a_semantic_submission_is_warehouse_sql_with_a_rollup_live() {
+    let scratch = Scratch::built_from(ORDERS_V1);
+    let (db, reader) = (Fake::new(3), Reader::new(false));
+    let live = rollups(&scratch, &reader);
+    let answered = call(&tool(&db, ORDERS_V1, live.clone()), covered()).await;
+    assert!(is_preagg(&answered), "the rollup covers this query");
+
+    let connectors = HashMap::from([("local".to_string(), db.clone() as _)]);
+    let deps = deps_with(connectors, ORDERS_V1, live, VerifiedQueries::default());
+    let submit = SubmitSqlTool::new(deps, HashMap::new());
+    let reply = submit.call(covered(), &cx()).await.unwrap();
+    assert_eq!(reply.text, answered.value["sql"]);
+    assert!(!reply.text.contains("read_parquet"), "{}", reply.text);
+    assert_eq!(db.seen().len(), 0, "compiled SQL is not run");
 }
 
 /// No preagg context: the covered query runs on the warehouse, and the

@@ -332,6 +332,12 @@ impl DatabaseConnector for AirhouseConnector {
         SqlDialect::DuckDb
     }
 
+    /// The managed kind is opened read-only through another connector, so a
+    /// person who meets this one has a hand-configured Airhouse.
+    fn product_name(&self) -> &'static str {
+        "static Airhouse"
+    }
+
     /// The one transaction a shared session runs: it begins and ends inside
     /// one message, so nothing of it reaches the next requester ([`drop_batch`]).
     #[tracing::instrument(

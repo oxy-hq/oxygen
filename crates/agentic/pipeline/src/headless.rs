@@ -21,9 +21,10 @@ use agentic_core::orchestrator::OrchestratorError;
 use crate::agent_definition::{self, AgentDefinitionError};
 use crate::context_documents;
 use crate::platform::{self, PlatformContext};
+use crate::react_mode::RunMode;
 pub use crate::react_run::memory::EvalMemory;
 use crate::react_run::{
-    self, EVAL_ENTRY_REACT, HARNESS_ENTRY_REACT, HeadlessReact, ReactPolicy, STREAMING_ENTRY_REACT,
+    self, EVAL_ENTRY_REACT, HARNESS_ENTRY_REACT, ReactPolicy, STREAMING_ENTRY_REACT,
 };
 pub use memory_merge::merge_eval_notes;
 
@@ -191,14 +192,11 @@ pub async fn run_agentic_streaming(
 /// `Done`, ...). Opt-in, so existing streaming surfaces (Slack, documents, the
 /// health probe) keep receiving exactly what they did. Used by the eval
 /// harness to time each pipeline state.
-/// It is the one headless entry that reads the agent's `runtime:` key
-/// ([`HARNESS_ENTRY_REACT`]), and it ignores the org's flag; the others follow
-/// the flag and ignore the key. An agent with no key runs on react, and on
-/// the FSM only when react refuses it; `runtime: fsm` runs the FSM. Either
-/// runtime's first event is `RuntimeSelected`, so the harness records the one
-/// that ran.
-/// `memory` is the eval's notes ([`EvalMemory`]): only a react run reads or
-/// writes them, and an FSM run ignores them.
+/// It always runs react ([`HARNESS_ENTRY_REACT`]), whatever the org's flag;
+/// the other headless entries follow the flag. An agent's `runtime:` key is
+/// ignored. The first event is `RuntimeSelected`.
+/// `memory` is the eval's notes ([`EvalMemory`]): the run reads and
+/// writes them.
 pub async fn run_agentic_streaming_with_states(
     platform: Arc<dyn PlatformContext>,
     agent_ref: &str,
@@ -235,18 +233,18 @@ async fn run_agentic_headless(
     let base_dir = ctx_root.path().to_path_buf();
 
     let (config, domain_docs) = load_agent(&*platform, agent_ref, &base_dir).await?;
+    if agentic_analytics::is_brief_agent(&config) {
+        return crate::brief_run::run_headless(&platform, config, agent_ref, prompt).await;
+    }
     let agent = (&config, agent_ref);
-    let (picked, ctx) = pick_runtime(&*platform, agent, domain_docs, &base_dir, react).await;
-    if let Some(picked) = picked {
+    let (mode, ctx) = pick_runtime(&*platform, agent, domain_docs, &base_dir, react).await;
+    if let Some(mode) = mode {
         let memory = memory.cloned().unwrap_or_default();
         let run = react_run::HeadlessRun {
             agent_ref,
             base_dir: base_dir.as_path(),
             memory: &memory,
-            can_ask: picked.can_ask,
-            // `pick_runtime` already ran `preflight` on `ctx` for a run that
-            // falls back, and kept it on react only because it passed.
-            preflighted: picked.falls_back,
+            mode,
         };
         return react_run::run_headless(&*platform, &config, ctx, run, prompt, destination).await;
     }
@@ -299,40 +297,21 @@ fn announce_fsm(events: &EventStream<AnalyticsEvent>) {
     }
 }
 
-/// Which runtime the run takes ([`react_run::picks_react`]), and the context
-/// built for it: the react connectors for a react run, the FSM's otherwise.
-/// Under the flag, and on the harness for an agent with no `runtime:` key, an
-/// agent the react build would refuse (no database, `semantic_only` with no
-/// views, no read-only path: [`react_run::preflight`]; a key react ignores is
-/// no refusal) runs on the FSM with the FSM's connectors and the reason
-/// logged, as a served chat does (`react_served::serves_react`), so react as
-/// the default never breaks an agent react cannot serve yet.
+/// Which runtime the run takes ([`react_run::picks_react`]; `None` is the
+/// FSM), and the context built for it: the read-only connectors for a react
+/// run, the FSM's otherwise. An agent react cannot serve fails with the
+/// reason when the run is built.
 async fn pick_runtime(
     platform: &dyn PlatformContext,
     (config, agent_ref): (&AgentConfig, &str),
     domain_docs: Option<Vec<String>>,
     base_dir: &Path,
     policy: ReactPolicy,
-) -> (Option<HeadlessReact>, BuildContext) {
-    let picked = react_run::picks_react(platform, config, policy, agent_ref).await;
-    let react = picked.is_some();
-    let ctx = build_context(platform, config, domain_docs.clone(), base_dir, react).await;
-    let Some(fallible) = picked.filter(|p| p.falls_back) else {
-        return (picked, ctx);
-    };
-    match react_run::refusal(config, &ctx, base_dir).await {
-        Ok(()) => (Some(fallible), ctx),
-        Err(why) => {
-            tracing::info!(
-                agent_ref,
-                reason = %why,
-                "react cannot serve this agent; it runs on the fsm"
-            );
-            react_run::count_refused(platform, policy, agent_ref, &why);
-            let fsm = build_context(platform, config, domain_docs, base_dir, false).await;
-            (None, fsm)
-        }
-    }
+) -> (Option<RunMode>, BuildContext) {
+    let mode = react_run::picks_react(platform, policy, agent_ref).await;
+    let react = mode.is_some();
+    let ctx = build_context(platform, config, domain_docs, base_dir, react).await;
+    (mode, ctx)
 }
 
 /// The agent's definition and the context documents it names.

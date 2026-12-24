@@ -48,12 +48,21 @@ pub struct SuspendInfo {
     pub suggestions: Vec<String>,
 }
 
-/// What one turn's dispatch produced: the results recorded before any suspend
-/// (in call order) and the suspend, if one stopped the turn.
+/// What one turn's dispatch produced: the results recorded before the turn
+/// stopped (in call order) and what stopped it, if anything did.
 #[derive(Debug, Default)]
 pub struct Dispatched {
     pub entries: Vec<Entry>,
     pub suspended: Option<SuspendInfo>,
+    /// The reply of a successful `Finish` tool: the run's answer.
+    pub finished: Option<String>,
+}
+
+impl Dispatched {
+    /// Whether a call ended the turn, so nothing after it may run.
+    pub(super) fn stopped(&self) -> bool {
+        self.suspended.is_some() || self.finished.is_some()
+    }
 }
 
 type CallOutcome = Result<(ToolReply, Effect), ToolFailure>;
@@ -65,7 +74,7 @@ pub async fn dispatch_turn(
 ) -> Dispatched {
     let mut out = Dispatched::default();
     for batch in batches(toolset, calls) {
-        // The first suspend ends the turn: nothing after it runs.
+        // The first suspend or finish ends the turn: nothing after it runs.
         for call in batch {
             // A suspend's ToolCall row has no ToolResult: the call stays open
             // while the run is parked, which is how the UI shows "waiting".
@@ -81,6 +90,7 @@ pub async fn dispatch_turn(
                 emit_react(cx.ev, ReactEvent::ReactSuspended { call_id }).await;
                 return out;
             }
+            out.finished = finished_text(&outcome);
             let artifacts = take_artifacts(&mut outcome);
             out.entries
                 .push(record(&cx, call, outcome, duration_ms).await);
@@ -88,8 +98,19 @@ pub async fn dispatch_turn(
                 send_row(cx.ev, (a.event_type, a.payload)).await;
             }
         }
+        if out.stopped() {
+            return out;
+        }
     }
     out
+}
+
+/// The answer a successful `Finish` call gives.
+fn finished_text(o: &CallOutcome) -> Option<String> {
+    match o {
+        Ok((reply, Effect::Finish)) => Some(reply.text.clone()),
+        _ => None,
+    }
 }
 
 /// The artifacts of a successful call, taken so they emit after its result rows.
@@ -116,11 +137,11 @@ fn artifact_allowed(a: &Artifact) -> bool {
 
 /// Maximal runs of consecutive parallel-safe calls; every other call alone.
 fn batches<'a>(toolset: &Toolset, calls: &'a [ToolCallReq]) -> Vec<&'a [ToolCallReq]> {
-    // A `Suspend` tool is never batched, whatever its `parallel_safe` says:
-    // the batch would drop its batch-mates' results.
-    let safe = |c: &ToolCallReq| {
-        find(toolset, &c.name).is_some_and(|t| t.parallel_safe() && t.effect() != Effect::Suspend)
-    };
+    // A tool that stops the turn is never batched, whatever its
+    // `parallel_safe` says: the batch would drop its batch-mates' results.
+    let stops = |t: &dyn Tool| matches!(t.effect(), Effect::Suspend | Effect::Finish);
+    let safe =
+        |c: &ToolCallReq| find(toolset, &c.name).is_some_and(|t| t.parallel_safe() && !stops(t));
     let mut out = Vec::new();
     let mut i = 0;
     while i < calls.len() {

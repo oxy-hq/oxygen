@@ -50,7 +50,9 @@ pub(super) struct Spent<'a> {
 
 /// Makes the final call and ends the run: `Done` with its reply, `Failed`
 /// with the budget message when the call errs, asks for tools anyway or
-/// replies with no text, `Cancelled` when cancelled first. No reflection
+/// replies with no text, `Cancelled` when cancelled first. A run that must end
+/// through a tool (`LoopConfig::must_finish`) fails with no call at all, since
+/// this one may not call it. No reflection
 /// follows: the answer is partial, and a reflection turn would spend past
 /// the budget that just ran out.
 pub(super) async fn answer_on_budget(
@@ -69,6 +71,10 @@ pub(super) async fn answer_on_budget(
     let failed = LoopOutcome::Failed {
         message: message.clone(),
     };
+    if let Some(must) = &cfg.must_finish {
+        tracing::warn!(%message, "react: budget spent before the run finished");
+        return finish(ev, cfg, must.failed()).await;
+    }
     if already_made {
         return finish(ev, cfg, failed).await;
     }

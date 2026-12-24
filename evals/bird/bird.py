@@ -12,7 +12,8 @@ from birdlib import fetch as fetch_mod  # noqa: E402
 
 
 # The arm `gen-cases` and `report` default to: react, as `oxy test` does for an agent
-# with no `runtime:` key. The FSM arm is `--runtime fsm` (its agents say `runtime: fsm`).
+# with no `runtime:` key. `--runtime fsm` no longer reaches the FSM (the key
+# is ignored, so it scores react); it stays to read the archived FSM results.
 DEFAULT_RUNTIME = "react"
 
 

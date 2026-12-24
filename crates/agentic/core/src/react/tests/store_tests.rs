@@ -31,6 +31,7 @@ async fn drive(engine: &ScriptedEngine) -> Vec<(String, Value)> {
         on_done: None,
         nudge: None,
         reflect: None,
+        must_finish: None,
     };
     let (tx, mut rx) = mpsc::channel(256);
     run_loop(

@@ -258,6 +258,6 @@ async fn react_resume_rebuild_failure_writes_one_error_row() {
     assert_eq!(count(&rows, "done"), 0, "{rows:?}");
     let error = &rows.iter().find(|(t, _)| t == "error").unwrap().1;
     let message = error["message"].as_str().unwrap_or_default();
-    assert!(message.contains("no databases configured"), "{message}");
+    assert!(message.contains("Oxygen couldn't connect to"), "{message}");
     assert!(host.seen().is_empty());
 }

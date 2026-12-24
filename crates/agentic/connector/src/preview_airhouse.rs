@@ -167,6 +167,10 @@ impl DatabaseConnector for PreviewAirhouseConnector {
         SqlDialect::DuckDb
     }
 
+    fn product_name(&self) -> &'static str {
+        "Airhouse"
+    }
+
     fn string_literal(&self) -> StringLiteral {
         self.dialect().string_literal()
     }

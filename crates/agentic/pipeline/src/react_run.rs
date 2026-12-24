@@ -11,7 +11,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use agentic_analytics::AnalyticsEvent;
-use agentic_analytics::config::{AgentConfig, AgentRuntime, BuildContext, ConfigError};
+use agentic_analytics::config::{AgentConfig, BuildContext, ConfigError};
+use agentic_analytics::react::VerifiedQueries;
 use agentic_analytics::react::date_hint;
 use agentic_analytics::react::run::{
     AnswerFinisher, ReactAnalytics, ReactInputs, emit_runtime_selected,
@@ -27,7 +28,7 @@ use agentic_runtime::react::{
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use crate::fsm_fallback::{self, Entry, Fallback, Reason, Refusal, Site};
+use crate::fsm_fallback::{self, Entry, Site};
 use crate::headless::{CLARIFYING_QUESTION_PREFIX, EventDestination, HeadlessError};
 use crate::platform::PlatformContext;
 use crate::react_config::{
@@ -35,6 +36,8 @@ use crate::react_config::{
     warn_ignored,
 };
 use crate::react_context;
+use crate::react_mode::{RunMode, nothing_to_submit, set_aside_unverified};
+use crate::react_refusal::refusal;
 
 /// Everything one react analytics question runs on.
 pub(crate) struct ReactRun {
@@ -87,39 +90,20 @@ pub(crate) fn omit_notes(trace: &agentic_llm::TraceRedaction, memory: &RunMemory
     }
 }
 
-/// Whether `config` says `runtime: react`. Read only to log an opt-in a
-/// flagged entry does not honor; the harness reads the key in
-/// [`harness_pick`].
-fn runs_react(config: &AgentConfig) -> bool {
-    config.runtime == Some(AgentRuntime::React)
-}
-
-/// Whether a headless entry point may run react, and on what. Each entry
-/// states its own; there is no default, so a new caller has to choose.
+/// Whether a headless entry point runs react. Each entry states its own; there
+/// is no default, so a new caller has to choose.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ReactPolicy {
-    /// The eval harness (`oxy test`, the eval route): the agent's `runtime:`
-    /// key decides, and no flag ([`harness_pick`]). React is the default;
-    /// `ask_user` stays, because the harness grades a run that asked
+    /// The eval harness (`oxy test`, the eval route): always react, whatever
+    /// the org's flag or the agent's `runtime:` key says. `ask_user` stays,
+    /// because the harness grades a run that asked
     /// ([`CLARIFYING_QUESTION_PREFIX`]).
     Harness,
     /// Follow the org's `react_runtime` flag, as a served chat does
-    /// (`react_served::picks_served`), whatever the agent's `runtime:` key
-    /// says. The run has no person to ask, so it gets no `ask_user`; an agent
-    /// react cannot serve runs on the FSM, with the reason logged (Slack, the
-    /// Workspace Health probe). It names the entry its FSM runs are counted
-    /// under ([`fsm_fallback`]).
+    /// (`react_served::picks_served`): Slack, the Workspace Health probe. The
+    /// run has no person to ask, so it gets no `ask_user`. It names the entry
+    /// its FSM runs are counted under ([`fsm_fallback`]).
     Flag(Entry),
-}
-
-impl ReactPolicy {
-    /// The entry this policy's FSM runs are counted under.
-    fn entry(self) -> Entry {
-        match self {
-            Self::Harness => Entry::Harness,
-            Self::Flag(entry) => entry,
-        }
-    }
 }
 
 /// [`crate::run_agentic_eval`]'s policy: the Workspace Health probe follows
@@ -130,135 +114,30 @@ pub(crate) const EVAL_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag(Entry::Health
 /// answer, so it gets no `ask_user` either.
 pub(crate) const STREAMING_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag(Entry::Slack);
 /// [`crate::run_agentic_streaming_with_states`]'s policy: the eval harness
-/// reads the agent's `runtime:` key, react by default.
+/// runs react.
 pub(crate) const HARNESS_ENTRY_REACT: ReactPolicy = ReactPolicy::Harness;
 
-/// How a headless run that [`picks_react`] sends to react is built.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct HeadlessReact {
-    /// A person can answer `ask_user` ([`build_react_run_for`]). Only the
-    /// harness: its clarifying question is graded.
-    pub can_ask: bool,
-    /// An agent the react build would refuse runs on the FSM instead
-    /// ([`preflight`]), as a served chat does: under the flag, and on the
-    /// harness for an agent with no `runtime:` key. An explicit
-    /// `runtime: react` asked for react, so the harness reports its refusal.
-    /// A key react ignores is no refusal: the agent runs on react without it.
-    pub falls_back: bool,
-}
-
-/// The harness's pick from the agent's `runtime:` key alone:
-///
-/// | `runtime:` | runs on | a preflight refusal |
-/// |---|---|---|
-/// | unset | react | falls back to the FSM, counted with its reason |
-/// | `react` | react | is the run's error |
-/// | `fsm` | the FSM, counted as `agent_runtime_fsm` | - |
-fn harness_pick(config: &AgentConfig) -> Option<HeadlessReact> {
-    let falls_back = match config.runtime {
-        Some(AgentRuntime::Fsm) => return None,
-        Some(AgentRuntime::React) => false,
-        None => true,
-    };
-    Some(HeadlessReact {
-        can_ask: true,
-        falls_back,
-    })
-}
-
-/// Whether this headless run goes to react under the entry's `policy`, and
-/// how. `Harness`: the agent's key ([`harness_pick`]). `Flag`: the org's flag
-/// is on. An opt-in a flagged entry does not run on react is logged, so a
-/// react agent answering on the FSM is visible rather than silent.
+/// The mode of this headless run on react under the entry's `policy`, or
+/// `None` for the FSM: the org's flag is off. That is counted.
 pub(crate) async fn picks_react(
-    platform: &dyn PlatformContext,
-    config: &AgentConfig,
-    policy: ReactPolicy,
-    agent_ref: &str,
-) -> Option<HeadlessReact> {
-    let picked = match policy {
-        ReactPolicy::Harness => harness_pick(config),
-        ReactPolicy::Flag(_) => {
-            let on = crate::react_served::picks_served(platform, agent_ref, false).await;
-            on.then_some(HeadlessReact {
-                can_ask: false,
-                falls_back: true,
-            })
-        }
-    };
-    if picked.is_none() {
-        count_unpicked(platform, policy, agent_ref);
-    }
-    if picked.is_none() && runs_react(config) {
-        tracing::info!(
-            agent_ref,
-            "agent opts into runtime: react; the org's react_runtime flag is off, so this \
-             entry runs the fsm"
-        );
-    }
-    picked
-}
-
-/// Counts a headless run [`picks_react`] did not send to react: the
-/// harness's agent says `runtime: fsm`; a flagged entry's flag is off.
-fn count_unpicked(platform: &dyn PlatformContext, policy: ReactPolicy, agent: &str) {
-    let fallback = match policy {
-        ReactPolicy::Harness => Fallback::because(Reason::AgentRuntimeFsm),
-        ReactPolicy::Flag(_) => Fallback::because(Reason::FlagOff),
-    };
-    let site = Site {
-        entry: policy.entry(),
-        agent,
-        run_id: None,
-    };
-    fsm_fallback::emit(platform, site, &fallback);
-}
-
-/// Counts a headless run that falls back after [`refusal`]: a flagged entry,
-/// or the harness on an agent with no `runtime:` key.
-pub(crate) fn count_refused(
     platform: &dyn PlatformContext,
     policy: ReactPolicy,
     agent: &str,
-    refused: &Refusal,
-) {
+) -> Option<RunMode> {
+    let entry = match policy {
+        ReactPolicy::Harness => return Some(RunMode::answers(true)),
+        ReactPolicy::Flag(entry) => entry,
+    };
+    if crate::react_served::picks_served(platform).await {
+        return Some(RunMode::answers(false));
+    }
     let site = Site {
-        entry: policy.entry(),
+        entry,
         agent,
         run_id: None,
     };
-    fsm_fallback::emit(platform, site, &Fallback::refused_on(platform, refused));
-}
-
-/// The refusals a react build makes before any model work: no database,
-/// `semantic_only` with no semantic model under `base_dir`
-/// ([`require_views`]), or a database with no read-only path (or one whose
-/// login role the path refuses). A key react does not honor is not refused:
-/// the build ignores it and logs it ([`ignored_keys`]). The served pick runs
-/// the same function on the same context, and a start it lets through builds
-/// on that checked context without running it again
-/// (`react_served::serves_react`, [`build_react_run_checked`]).
-pub(crate) async fn preflight(
-    config: &AgentConfig,
-    ctx: &BuildContext,
-    base_dir: &Path,
-) -> Result<(), String> {
-    refusal(config, ctx, base_dir).await.map_err(String::from)
-}
-
-/// [`preflight`], typed: the case a fallback's reason is read from
-/// ([`crate::fsm_fallback::Fallback::refused`]).
-pub(crate) async fn refusal(
-    config: &AgentConfig,
-    ctx: &BuildContext,
-    base_dir: &Path,
-) -> Result<(), Refusal> {
-    if ctx.extra_connectors.is_empty() {
-        return Err(Refusal::NoDatabases);
-    }
-    require_views(config, ctx, base_dir)?;
-    require_read_only(ctx)?;
-    require_read_only_ready(ctx).await
+    fsm_fallback::emit(platform, site);
+    None
 }
 
 /// Assembles a react run from the same inputs the FSM's solver build reads:
@@ -272,48 +151,54 @@ pub(crate) async fn build_react_run(
     ctx: BuildContext,
     base_dir: &Path,
 ) -> Result<ReactRun, String> {
-    build_react_run_for(platform, config, ctx, base_dir, true).await
+    build_react_run_for(platform, config, ctx, base_dir, RunMode::answers(true)).await
 }
 
-/// [`build_react_run`] for a run that `can_ask` a person or not. `false`:
-/// no `ask_user` in the toolset, so the run never suspends, and a prompt
-/// that says to pick the most likely reading and state it
-/// (`ReactInputs::can_ask`).
+/// [`build_react_run`] for a run in `mode`: refused here, before any model
+/// work, when the agent cannot run ([`refusal`]). The context, catalog and
+/// files come from `ctx.resolved_context` and the per-revision cache where
+/// they can ([`react_context::load`]).
 pub(crate) async fn build_react_run_for(
     platform: &dyn PlatformContext,
     config: &AgentConfig,
     mut ctx: BuildContext,
     base_dir: &Path,
-    can_ask: bool,
+    mode: RunMode,
 ) -> Result<ReactRun, String> {
-    preflight(config, &ctx, base_dir).await?;
-    build_react_run_checked(platform, config, ctx, base_dir, can_ask).await
-}
-
-/// [`build_react_run_for`] for a caller that has already run [`preflight`]
-/// on this same `ctx` and seen it pass (the served start's check, the
-/// headless pick under the flag), so the read-only readiness round trips run
-/// once per run, not twice. The context, catalog and files come from
-/// `ctx.resolved_context` and the per-revision cache where they can
-/// ([`react_context::load`]).
-pub(crate) async fn build_react_run_checked(
-    platform: &dyn PlatformContext,
-    config: &AgentConfig,
-    mut ctx: BuildContext,
-    base_dir: &Path,
-    can_ask: bool,
-) -> Result<ReactRun, String> {
+    if let Err(why) = refusal(config, &ctx, base_dir, mode).await {
+        why.log(platform.workspace_id(), ctx.genai.agent_name.as_deref());
+        return Err(why.to_string());
+    }
     let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
     fill_workspace_id(platform, &mut ctx);
     let (ignored, advisor) = ignored_and_advisor(platform, config, &ctx, base_dir);
     let react_context::Loaded { catalog, files } =
         react_context::load(config, &ctx, base_dir).await?;
     let tz = config.effective_timezone(ctx.timezone).map_err(fail)?;
+    let sql_only = match mode.sql_only {
+        true => Some(set_aside_unverified(&mut ctx).await),
+        false => None,
+    };
+    if let Some(sql) = &sql_only {
+        let queries = catalog.is_some() || !VerifiedQueries::from_files(&files).is_empty();
+        if let Some(why) = nothing_to_submit(&ctx, sql, queries) {
+            tracing::info!(
+                workspace_id = %platform.workspace_id(),
+                agent = ctx.genai.agent_name.as_deref(),
+                reason = "nothing_to_submit",
+                "agent refused"
+            );
+            return Err(why);
+        }
+    }
     let default = default_connector(&ctx);
+    // A run that returns SQL states no figures, so it needs no coverage line,
+    // whose probes would query every view's database.
+    let covered = catalog.as_deref().filter(|_| !mode.sql_only);
     let hint = dynamic_hint(
         date_hint(tz),
         &format!("{}|{}", platform.workspace_id(), base_dir.display()),
-        catalog.as_deref(),
+        covered,
         &ctx.extra_connectors,
         &default,
     )
@@ -335,9 +220,14 @@ pub(crate) async fn build_react_run_checked(
         semantic_only: config.semantic_only,
         advisor,
         preagg: ctx.preagg,
-        can_ask,
+        can_ask: mode.can_ask,
+        sql_only,
     });
-    let analytics = with_platform_tools(analytics, platform);
+    // Those tools answer questions about a metric; none of them gives SQL.
+    let analytics = match mode.sql_only {
+        true => analytics,
+        false => with_platform_tools(analytics, platform),
+    };
     Ok(ReactRun {
         engine,
         system: analytics.toolset.system_prompt.clone(),
@@ -402,72 +292,6 @@ fn fill_workspace_id(platform: &dyn PlatformContext, ctx: &mut BuildContext) {
     }
 }
 
-/// Why a `semantic_only` agent with no semantic model is refused.
-pub(crate) const NO_VIEWS: &str = "semantic_only: true needs a semantic model, and this agent has no \
-                        views; add views to its context or drop semantic_only";
-
-/// A `semantic_only` agent must reach a semantic file: with none, its query
-/// tool could answer nothing. Checked in [`preflight`], so under the flag an
-/// agent whose model lives in a vendor engine (`semantic_engine`, which react
-/// ignores) falls back to the FSM rather than failing. The rule is
-/// [`react_context::catalog_of`]'s `None` (no semantic file), read without
-/// compiling; a `context:` that does not resolve is left to the build to
-/// report.
-fn require_views(config: &AgentConfig, ctx: &BuildContext, base_dir: &Path) -> Result<(), Refusal> {
-    if !config.semantic_only {
-        return Ok(());
-    }
-    match react_context::resolved(config, ctx, base_dir) {
-        Ok(resolved) if resolved.semantic_files.is_empty() => Err(Refusal::NoViews),
-        _ => Ok(()),
-    }
-}
-
-/// Every database the agent reaches must run its queries behind a
-/// database-level read-only guarantee
-/// (`DatabaseConnector::supports_read_only`): the `query` tool's gate is the
-/// fast refusal, not the guarantee. Names are checked in order, so the
-/// refusal names the same database every time.
-fn require_read_only(ctx: &BuildContext) -> Result<(), Refusal> {
-    let mut names: Vec<&String> = ctx.extra_connectors.keys().collect();
-    names.sort_unstable();
-    match names
-        .into_iter()
-        .find(|n| !ctx.extra_connectors[*n].supports_read_only())
-    {
-        Some(name) => Err(Refusal::NoReadOnly {
-            name: name.clone(),
-            dialect: ctx.extra_connectors[name].dialect().to_string(),
-        }),
-        None => Ok(()),
-    }
-}
-
-/// Each database's read-only path must also accept this connection
-/// (`DatabaseConnector::read_only_ready`): a Postgres login role that can
-/// reach server files would have every query refused, so the run refuses at
-/// its start with the reason, before any model call. Checked after
-/// [`require_read_only`]. The probes run at once, each a round trip to its
-/// own database, but the refusal names the first failing database in name
-/// order, so it is the same database every time whichever probe answers
-/// first.
-async fn require_read_only_ready(ctx: &BuildContext) -> Result<(), Refusal> {
-    let mut names: Vec<&String> = ctx.extra_connectors.keys().collect();
-    names.sort_unstable();
-    let probes = names
-        .iter()
-        .map(|name| ctx.extra_connectors[*name].read_only_ready());
-    let answers = futures::future::join_all(probes).await;
-    match names.into_iter().zip(answers).find(|(_, a)| a.is_err()) {
-        Some((name, Err(e))) => Err(Refusal::NotReady {
-            name: name.clone(),
-            dialect: ctx.extra_connectors[name].dialect().to_string(),
-            error: e.to_string(),
-        }),
-        _ => Ok(()),
-    }
-}
-
 /// The semantic catalog over the agent's `context:` semantic files, compiled
 /// with the dialects of the injected connectors (the FSM's default-connector
 /// rule). `None` when the globs reach no semantic file. The build's own step
@@ -503,18 +327,22 @@ pub(crate) async fn run_react(
 }
 
 /// The loop's config for `run`: its budgets and result store, with the
-/// [`AnswerFinisher`] done hook. Shared by a start and a resume, so a resumed
+/// [`AnswerFinisher`] done hook (none for a run that returns SQL, which
+/// must come back as submitted). Shared by a start and a resume, so a resumed
 /// run finishes its answer the same way.
 pub(crate) fn loop_config(run: &ReactRun, run_id: String) -> LoopConfig {
+    let answers = run.analytics.must_finish.is_none();
     LoopConfig {
         budgets: run.analytics.budgets.clone(),
         run_id,
         results: run.analytics.results.clone(),
-        on_done: Some(Arc::new(AnswerFinisher {
-            results: run.analytics.results.clone(),
-        })),
+        on_done: answers.then(|| {
+            let results = run.analytics.results.clone();
+            Arc::new(AnswerFinisher { results }) as _
+        }),
         nudge: run.analytics.nudge.clone(),
         reflect: run.analytics.reflect.clone(),
+        must_finish: run.analytics.must_finish.clone(),
     }
 }
 
@@ -542,15 +370,12 @@ pub(crate) fn row_to_event(event_type: &str, payload: &Value) -> Option<Event<An
 }
 
 /// What [`run_headless`] runs for: the agent, its context root, the eval's
-/// notes, and whether a person can answer `ask_user` ([`HeadlessReact`]).
+/// notes, and how it is built ([`picks_react`]).
 pub(crate) struct HeadlessRun<'a> {
     pub agent_ref: &'a str,
     pub base_dir: &'a Path,
     pub memory: &'a EvalMemory,
-    pub can_ask: bool,
-    /// The caller ran [`preflight`] on this context and it passed
-    /// ([`HeadlessReact::falls_back`]), so the build skips it.
-    pub preflighted: bool,
+    pub mode: RunMode,
 }
 
 /// The headless branch: build the run, add the eval's `memory` (the only
@@ -568,14 +393,10 @@ pub(crate) async fn run_headless(
         agent_ref,
         base_dir,
         memory,
-        can_ask,
-        preflighted,
+        mode,
     } = run;
     ctx.genai.agent_name = Some(agent_ref.to_string());
-    let built = match preflighted {
-        true => build_react_run_checked(platform, config, ctx, base_dir, can_ask).await,
-        false => build_react_run_for(platform, config, ctx, base_dir, can_ask).await,
-    };
+    let built = build_react_run_for(platform, config, ctx, base_dir, mode).await;
     let mut run = built.map_err(HeadlessError::Run)?;
     if !memory.is_off() {
         run = run.with_memory(memory.load().await.map_err(HeadlessError::Run)?);

@@ -6,8 +6,8 @@ use std::sync::Arc;
 use agentic_core::connector::DatabaseConnector;
 use agentic_core::events::Event;
 use agentic_core::react::{
-    AskUser, Budgets, MEMORY_TOOLS, MemoryGate, Nudge, REFLECT_PROMPT, Reflect, ResultStore,
-    RunMemory, memory_tools, notes_section,
+    AskUser, Budgets, MEMORY_TOOLS, MemoryGate, MustFinish, Nudge, REFLECT_PROMPT, Reflect,
+    ResultStore, RunMemory, memory_tools, notes_section,
 };
 use agentic_core::react::{DoneHook, EventSink, Tool, Toolset, Turn};
 use async_trait::async_trait;
@@ -17,7 +17,7 @@ use super::files::WorkspaceFiles;
 use super::prompt::{ADVISOR_NUDGE, PromptInput, system_prompt};
 use super::tools::{
     AnomalyPorts, AnomalyTool, ChartTool, MetricTreeTool, QueryDeps, QueryTool, ReadTool, Rollups,
-    SearchTool, UsageRecorder,
+    SearchTool, SubmitSqlTool, Unverified, UsageRecorder,
 };
 use super::verified::VerifiedQueries;
 use crate::events::AnalyticsEvent;
@@ -44,7 +44,24 @@ pub struct ReactInputs {
     /// the run never suspends, and the prompt says to pick the most likely
     /// reading and state it.
     pub can_ask: bool,
+    /// The caller wants SQL back, not an answer. The run ends only through
+    /// `submit_sql`, and has no `chart` or `ask_user`.
+    pub sql_only: Option<SqlOnly>,
 }
+
+/// What a run that returns SQL has beside [`ReactInputs::databases`].
+pub struct SqlOnly {
+    /// The agent's databases with no usable read-only path. `query` does not
+    /// offer them, and `submit_sql` sends them nothing.
+    pub unverified: HashMap<String, Unverified>,
+}
+
+/// The reminder a run that returns SQL gets after a plain reply.
+const SUBMIT_REMINDER: &str = "Nothing was submitted. Call `submit_sql` with the query that \
+    answers the question.";
+
+/// Such a run's error when it still submits nothing.
+pub const NO_SQL_SUBMITTED: &str = "the agent finished without returning SQL";
 
 /// What the loop needs to run one analytics question.
 pub struct ReactAnalytics {
@@ -59,6 +76,9 @@ pub struct ReactAnalytics {
     pub nudge: Option<Nudge>,
     /// With memory writes on ([`Self::with_memory`]): the reflection turn.
     pub reflect: Option<Reflect>,
+    /// Set for a run that returns SQL ([`ReactInputs::sql_only`]): a plain
+    /// reply does not end it.
+    pub must_finish: Option<MustFinish>,
     /// Where `query` reports the measures and dimensions of each successful
     /// semantic query. A served host attaches its metric sink here
     /// ([`UsageRecorder::attach`]); unattached, nothing is recorded.
@@ -104,6 +124,7 @@ impl ReactAnalytics {
             .collect();
         dbs.sort();
         let verified = Arc::new(VerifiedQueries::from_files(&inputs.files));
+        let submit_only = submit_only(inputs.sql_only.as_ref());
         let system_prompt = system_prompt(PromptInput {
             instructions: &inputs.instructions,
             databases: &dbs,
@@ -112,27 +133,37 @@ impl ReactAnalytics {
             advisor: inputs.advisor,
             verified: verified.as_slice(),
             can_ask: inputs.can_ask,
+            submit_only: submit_only.as_deref(),
         });
         let results = Arc::new(ResultStore::new());
         let usage = Arc::new(UsageRecorder::default());
-        let query = QueryTool::new(QueryDeps {
+        let deps = QueryDeps {
             connectors: inputs.databases,
             catalog: inputs.catalog,
             default_connector: inputs.default_connector,
             semantic_only: inputs.semantic_only,
             verified,
             rollups: inputs.preagg,
+        };
+        let must_finish = inputs.sql_only.is_some().then(|| MustFinish {
+            reminder: SUBMIT_REMINDER.into(),
+            failure: NO_SQL_SUBMITTED.into(),
         });
         let mut tools: Vec<Arc<dyn Tool>> = vec![
             Arc::new(SearchTool::new(inputs.files.clone())),
             Arc::new(ReadTool::new(inputs.files.clone())),
-            Arc::new(query.with_usage(usage.clone())),
-            Arc::new(ChartTool::new(results.clone())),
         ];
-        // No `Suspend` tool at all when no one can answer: a stray
-        // `ask_user` call is an unknown tool, never a parked run.
-        if inputs.can_ask {
-            tools.push(Arc::new(AskUser));
+        match inputs.sql_only {
+            Some(sql) => tools.extend(sql_tools(deps, sql, &usage)),
+            None => {
+                tools.push(Arc::new(QueryTool::new(deps).with_usage(usage.clone())));
+                tools.push(Arc::new(ChartTool::new(results.clone())));
+                // No `Suspend` tool at all when no one can answer: a stray
+                // `ask_user` call is an unknown tool, never a parked run.
+                if inputs.can_ask {
+                    tools.push(Arc::new(AskUser));
+                }
+            }
         }
         Self {
             toolset: Toolset {
@@ -151,6 +182,7 @@ impl ReactAnalytics {
                 text: ADVISOR_NUDGE.into(),
             }),
             reflect: None,
+            must_finish,
             usage,
         }
     }
@@ -180,13 +212,13 @@ impl ReactAnalytics {
     /// takes writes, `remember` and `forget` join the toolset for the whole
     /// run (so the reflection turn reuses the run's prompt cache), and a run
     /// that made [`REFLECT_AFTER_QUERIES`] queries, or had one fail, gets one
-    /// reflection turn.
+    /// reflection turn. A run that returns SQL only reads its notes.
     pub fn with_memory(mut self, memory: RunMemory) -> Self {
         if let Some(section) = notes_section(&memory.notes) {
             self.toolset.system_prompt.push_str("\n\n");
             self.toolset.system_prompt.push_str(&section);
         }
-        if let Some(store) = memory.writes {
+        if let Some(store) = memory.writes.filter(|_| self.must_finish.is_none()) {
             let gate = MemoryGate::default();
             (self.toolset.tools).extend(memory_tools(store, &memory.notes, &gate));
             self.toolset.system_prompt.push_str("\n\n");
@@ -202,6 +234,28 @@ impl ReactAnalytics {
         }
         self
     }
+}
+
+/// `query`, when some database can be opened read-only, and `submit_sql`.
+fn sql_tools(deps: QueryDeps, sql: SqlOnly, usage: &Arc<UsageRecorder>) -> Vec<Arc<dyn Tool>> {
+    let mut tools: Vec<Arc<dyn Tool>> = Vec::new();
+    if !deps.connectors.is_empty() {
+        tools.push(Arc::new(
+            QueryTool::new(deps.clone()).with_usage(usage.clone()),
+        ));
+    }
+    tools.push(Arc::new(SubmitSqlTool::new(deps, sql.unverified)));
+    tools
+}
+
+/// `(name, dialect)` of each database `submit_sql` alone may name; `None` for
+/// a run that answers.
+fn submit_only(sql: Option<&SqlOnly>) -> Option<Vec<(String, String)>> {
+    let dialect = |u: &Unverified| u.connector.dialect().as_str().to_string();
+    let named = sql?.unverified.iter();
+    let mut dbs: Vec<_> = named.map(|(n, u)| (n.clone(), dialect(u))).collect();
+    dbs.sort();
+    Some(dbs)
 }
 
 async fn emit(ev: &EventSink, event: AnalyticsEvent) {
@@ -412,6 +466,7 @@ mod tests {
             advisor: false,
             preagg: None,
             can_ask,
+            sql_only: None,
         })
     }
 

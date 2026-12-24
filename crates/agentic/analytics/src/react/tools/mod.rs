@@ -8,6 +8,7 @@ mod read;
 mod rollup;
 mod search;
 mod semantic;
+mod submit_sql;
 mod usage;
 
 pub use anomaly::{AnomalyPorts, AnomalyTool};
@@ -19,4 +20,5 @@ pub use query::{EVENT_PREVIEW_ROWS, QueryDeps, QueryTool};
 pub use read::ReadTool;
 pub use rollup::{RollupPlan, RollupReader, Rollups};
 pub use search::SearchTool;
+pub use submit_sql::{SUBMIT_SQL, SubmitSqlTool, Unverified};
 pub use usage::UsageRecorder;

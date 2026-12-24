@@ -26,6 +26,7 @@ use crate::airhouse_pool::ceiling::PoolCeiling;
 
 mod airhouse_mint;
 mod read_only;
+mod unavailable;
 pub use airhouse_mint::CredentialUse;
 use airhouse_mint::mint_airhouse_managed_creds;
 pub(crate) use read_only::resolve_read_only_airhouse;

@@ -23,8 +23,9 @@ use super::{
     run_agentic_streaming_with_states,
 };
 use crate::platform::PlatformContext;
+use crate::react_mode::RunMode;
 use crate::react_run::tests::{Five, NoBackstop, call, turn};
-use crate::react_run::{EVAL_ENTRY_REACT, HeadlessReact, STREAMING_ENTRY_REACT, picks_react};
+use crate::react_run::{EVAL_ENTRY_REACT, STREAMING_ENTRY_REACT, picks_react};
 
 const AGENT_REF: &str = "_analytics.agentic.yml";
 const AGENT: &str = "databases:\n  - wh\n";
@@ -190,28 +191,17 @@ fn answers_five() -> Vec<Decision> {
     ]
 }
 
-/// The policy decision: both entries go to react exactly when the flag is
-/// on, whatever the agent's `runtime:` key says, with no `ask_user` and with
-/// the served chat's fallback.
+/// The policy decision: both entries go to react exactly when the flag is on,
+/// with no `ask_user`.
 #[tokio::test]
 async fn the_entries_pick_react_from_the_flag_alone() {
-    let unattended = HeadlessReact {
-        can_ask: false,
-        falls_back: true,
-    };
-    let fsm_agent = agentic_analytics::config::AgentConfig::from_yaml(AGENT).unwrap();
-    let react_agent =
-        agentic_analytics::config::AgentConfig::from_yaml("runtime: react\n").unwrap();
     for policy in [EVAL_ENTRY_REACT, STREAMING_ENTRY_REACT] {
-        for agent in [&fsm_agent, &react_agent] {
-            let on = Org::new(true, None);
-            let off = Org::new(false, None);
-            assert_eq!(
-                picks_react(&on, agent, policy, AGENT_REF).await,
-                Some(unattended)
-            );
-            assert_eq!(picks_react(&off, agent, policy, AGENT_REF).await, None);
-        }
+        let (on, off) = (Org::new(true, None), Org::new(false, None));
+        assert_eq!(
+            picks_react(&on, policy, AGENT_REF).await,
+            Some(RunMode::answers(false))
+        );
+        assert_eq!(picks_react(&off, policy, AGENT_REF).await, None);
     }
 }
 
@@ -268,20 +258,21 @@ async fn flag_off_runs_the_fsm() {
 }
 
 /// Flag on, and react cannot serve the agent (its database has no read-only
-/// path): the run falls back to the FSM, built with the FSM's connectors
-/// rather than the react ones, and never builds react. The reason is logged.
+/// path): the probe reports the reason, which Workspace Health shows as
+/// Broken, and no model is built or fallback counted.
 #[tokio::test]
-async fn an_agent_react_cannot_serve_falls_back_to_the_fsm() {
+async fn the_health_probe_reports_a_refusal() {
+    let (captured, _guard) = crate::fsm_fallback::tests::capture();
     let no_backstop: Arc<dyn DatabaseConnector> = Arc::new(NoBackstop);
     let org = Arc::new(Org::new(true, Some(no_backstop)).scripted(answers_five()));
     let platform: Arc<dyn PlatformContext> = org.clone();
     let err = run_agentic_eval(platform, AGENT_REF, "q".into()).await;
     let Err(HeadlessError::Run(msg)) = err else {
-        panic!("expected the fsm build to fail: {err:?}");
+        panic!("expected the refusal: {err:?}");
     };
-    assert!(msg.contains(FSM_FAILS), "{msg}");
-    assert!(!msg.contains("read-only"), "not react's refusal: {msg}");
+    assert!(msg.starts_with("This agent uses wh (BigQuery)."), "{msg}");
     assert_eq!(org.builds(), 0);
+    assert!(captured.events().is_empty(), "a refusal is no fallback");
 }
 
 /// Slack's entry, flag on: the answer comes back stripped, and the rows Slack
@@ -311,8 +302,7 @@ async fn slack_answers_on_react_and_gets_the_query_event() {
 }
 
 /// Each headless run sent to the FSM counts one `fsm_fallback` under its
-/// entry: the probe and Slack with the flag off, the probe on an agent react
-/// cannot serve. A run that answers on react counts none.
+/// entry: the probe and Slack with the flag off. A run that answers on react counts none.
 #[tokio::test]
 async fn each_fsm_run_counts_once_under_its_entry() {
     use crate::fsm_fallback::tests::capture;
@@ -337,15 +327,6 @@ async fn each_fsm_run_counts_once_under_its_entry() {
     let event = captured.one();
     assert_eq!(event["entry"], "slack");
     assert_eq!(event["reason"], "flag_off");
-
-    let (captured, _guard) = capture();
-    let no_backstop: Arc<dyn DatabaseConnector> = Arc::new(NoBackstop);
-    let refused = Arc::new(Org::new(true, Some(no_backstop)));
-    let _ = run_agentic_eval(refused, AGENT_REF, "q".into()).await;
-    let event = captured.one();
-    assert_eq!(event["entry"], "health");
-    assert_eq!(event["reason"], "no_read_only_connection");
-    assert!(event.contains_key("db_type"), "{event:?}");
 }
 
 // ── the eval harness (`oxy test`, the eval route) ─────────────────────────
@@ -377,100 +358,85 @@ async fn harness(org: Arc<Org>) -> (Result<String, String>, Vec<String>) {
     (result, selected)
 }
 
-/// No `runtime:` key, a database react can serve: the harness answers on
-/// react, the flag off notwithstanding, keeps `ask_user`, says `react`, and
-/// counts nothing.
+/// The harness answers on react whatever the flag and the agent's `runtime:`
+/// key say, keeps `ask_user`, says `react`, and counts nothing.
 #[tokio::test]
-async fn the_harness_runs_an_agent_with_no_runtime_key_on_react() {
-    use crate::fsm_fallback::tests::capture;
-    let (captured, _guard) = capture();
-    let org = Arc::new(Org::new(false, five()).scripted(queries_five()));
-    let (answer, selected) = harness(org.clone()).await;
-    assert_eq!(answer.unwrap(), "5");
-    assert_eq!(selected, vec!["react"]);
-    assert_eq!(org.builds(), 1);
-    assert!(org.offered()[0].contains(&"ask_user".to_string()));
+async fn the_harness_runs_every_agent_on_react() {
+    let (captured, _guard) = crate::fsm_fallback::tests::capture();
+    for key in ["", "runtime: react\n", "runtime: fsm\n"] {
+        let agent = Box::leak(format!("databases:\n  - wh\n{key}").into_boxed_str());
+        let org = Org::new(false, five()).with_agent(agent);
+        let org = Arc::new(org.scripted(queries_five()));
+        let (answer, selected) = harness(org.clone()).await;
+        assert_eq!(answer.unwrap(), "5", "{key}");
+        assert_eq!(selected, vec!["react"], "{key}");
+        assert_eq!(org.builds(), 1, "{key}");
+        assert!(org.offered()[0].contains(&"ask_user".to_string()));
+    }
     assert!(captured.events().is_empty(), "answered on react: no count");
 }
 
-/// No `runtime:` key, and react refuses the agent before any model work: the
-/// harness runs the FSM instead (not react's error), says `fsm`, and counts
-/// one `fsm_fallback` under `harness` with the refusal's reason, for each
-/// refusal the preflight makes.
+/// A refusal is the harness's error, with no run on either runtime.
 #[tokio::test]
-async fn the_harness_falls_back_to_the_fsm_for_each_preflight_refusal() {
-    use crate::fsm_fallback::tests::capture;
-    let not_ready: Arc<dyn DatabaseConnector> = Arc::new(crate::react_config::tests::NotReady);
+async fn the_harness_reports_a_refusal_as_an_error() {
     let no_backstop: Arc<dyn DatabaseConnector> = Arc::new(NoBackstop);
-    let semantic_only = "databases:\n  - wh\nsemantic_only: true\n";
-    let cases = [
-        (Org::new(false, None), "no_databases"),
-        (
-            Org::new(false, five()).with_agent(semantic_only),
-            "no_semantic_views",
-        ),
-        (
-            Org::new(false, Some(no_backstop)),
-            "no_read_only_connection",
-        ),
-        (Org::new(false, Some(not_ready)), "read_only_not_ready"),
-    ];
-    for (org, reason) in cases {
-        let (captured, _guard) = capture();
-        let org = Arc::new(org.scripted(queries_five()));
-        let (result, selected) = harness(org.clone()).await;
-        let msg = result.unwrap_err();
-        assert!(msg.contains(FSM_FAILS), "{reason}: {msg}");
-        assert!(
-            !msg.contains("runtime: react"),
-            "{reason}: not react's: {msg}"
-        );
-        assert_eq!(selected, vec!["fsm"], "{reason}");
-        assert_eq!(org.builds(), 0, "{reason}");
-        let event = captured.one();
-        assert_eq!(event["entry"], "harness", "{reason}");
-        assert_eq!(event["reason"], reason);
-        assert_eq!(event["agent"], AGENT_REF);
+    let org = Arc::new(Org::new(false, Some(no_backstop)));
+    let (result, selected) = harness(org.clone()).await;
+    let msg = result.unwrap_err();
+    assert!(msg.starts_with("This agent uses wh (BigQuery)."), "{msg}");
+    assert!(selected.is_empty(), "neither runtime ran: {selected:?}");
+    assert_eq!(org.builds(), 0);
+}
+
+/// A brief agent (`instructions:` only) whose one model call goes to `uri`.
+fn brief_agent(uri: &str) -> &'static str {
+    let yaml = format!(
+        "llm:\n  vendor: openai_compat\n  model: m\n  api_key: k\n  base_url: {uri}\n\
+         instructions: Write one sentence.\n"
+    );
+    Box::leak(yaml.into_boxed_str())
+}
+
+/// An OpenAI-compatible model that answers `one sentence`.
+async fn brief_model() -> wiremock::MockServer {
+    let body = concat!(
+        "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"one sentence\"},",
+        "\"finish_reason\":\"stop\"}]}\n\n",
+        "data: [DONE]\n\n",
+    );
+    let server = wiremock::MockServer::start().await;
+    wiremock::Mock::given(wiremock::matchers::any())
+        .respond_with(wiremock::ResponseTemplate::new(200).set_body_raw(body, "text/event-stream"))
+        .mount(&server)
+        .await;
+    server
+}
+
+/// A brief agent answers with its one model call, whatever the flag says: it
+/// is checked before a runtime is picked, so it builds no react run and
+/// counts no fallback.
+#[tokio::test]
+async fn a_headless_brief_agent_answers_without_a_pick() {
+    let server = brief_model().await;
+    for flag in [true, false] {
+        let (captured, _guard) = crate::fsm_fallback::tests::capture();
+        let org = Arc::new(Org::new(flag, None).with_agent(brief_agent(&server.uri())));
+        let platform: Arc<dyn PlatformContext> = org.clone();
+        let answer = run_agentic_eval(platform, AGENT_REF, "q".into()).await;
+        assert_eq!(answer.unwrap(), "one sentence", "flag {flag}");
+        assert_eq!(org.builds(), 0, "flag {flag}: no react build");
+        assert!(captured.events().is_empty(), "flag {flag}: no fallback");
     }
 }
 
-/// `runtime: fsm` runs the FSM whatever react could do, says `fsm`, and
-/// counts one `agent_runtime_fsm`.
+/// With no model of its own and none from the host, a brief agent says so.
 #[tokio::test]
-async fn the_harness_runs_runtime_fsm_on_the_fsm() {
-    use crate::fsm_fallback::tests::capture;
-    let (captured, _guard) = capture();
-    let agent = "databases:\n  - wh\nruntime: fsm\n";
-    let org = Arc::new(
-        Org::new(true, five())
-            .with_agent(agent)
-            .scripted(queries_five()),
-    );
-    let (result, selected) = harness(org.clone()).await;
-    assert!(result.unwrap_err().contains(FSM_FAILS));
-    assert_eq!(selected, vec!["fsm"]);
-    assert_eq!(org.builds(), 0);
-    let event = captured.one();
-    assert_eq!(event["entry"], "harness");
-    assert_eq!(event["reason"], "agent_runtime_fsm");
-}
-
-/// `runtime: react` asked for react: a refusal is the run's error, with no
-/// FSM run and no count.
-#[tokio::test]
-async fn the_harness_reports_an_explicit_react_agents_refusal_as_an_error() {
-    use crate::fsm_fallback::tests::capture;
-    let (captured, _guard) = capture();
-    let no_backstop: Arc<dyn DatabaseConnector> = Arc::new(NoBackstop);
-    let agent = "databases:\n  - wh\nruntime: react\n";
-    let org = Arc::new(Org::new(false, Some(no_backstop)).with_agent(agent));
-    let (result, selected) = harness(org.clone()).await;
-    let msg = result.unwrap_err();
-    assert!(
-        msg.starts_with("runtime: react needs a read-only connection"),
-        "{msg}"
-    );
-    assert!(selected.is_empty(), "neither runtime ran: {selected:?}");
-    assert_eq!(org.builds(), 0);
-    assert!(captured.events().is_empty(), "a refusal is no fallback");
+async fn a_brief_agent_with_no_model_fails_with_the_config_error() {
+    let org = Org::new(true, None).with_agent("instructions: Write one sentence.\n");
+    let answer = run_agentic_eval(Arc::new(org), AGENT_REF, "q".into()).await;
+    let Err(HeadlessError::Run(message)) = answer else {
+        panic!("expected a run error, got {answer:?}");
+    };
+    let config = agentic_analytics::config::ConfigError::MissingLlmConfig.to_string();
+    assert!(message.contains(&config), "{message}");
 }

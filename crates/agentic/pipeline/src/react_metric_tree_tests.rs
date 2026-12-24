@@ -268,8 +268,8 @@ pub(super) async fn served(host: TreeHost) -> ReactRun {
         domain_docs: None,
         thinking_mode: ThinkingMode::Auto,
         can_ask: true,
+        sql_only: false,
         context: Default::default(),
-        preflighted: false,
     };
     // Memory is off on this host, so the build never reads the database.
     let db = sea_orm::DatabaseConnection::default();
@@ -329,8 +329,7 @@ pub(super) async fn headless_on(
         agent_ref: "a.agentic.yml",
         base_dir: dir.path(),
         memory: &memory,
-        can_ask: true,
-        preflighted: false,
+        mode: crate::react_mode::RunMode::answers(true),
     };
     let destination = EventDestination::Forward(tx);
     let answer = run_headless(host, &react_config(), ctx, run, "q".into(), destination).await;

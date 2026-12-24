@@ -3,6 +3,7 @@ mod budget_final_tests;
 mod dispatch_tests;
 mod done_hook_tests;
 mod loop_tests;
+mod must_finish_tests;
 mod reflect_tests;
 mod results_tests;
 mod resume_guard_tests;

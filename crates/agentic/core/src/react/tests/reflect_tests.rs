@@ -32,6 +32,7 @@ fn setup(store: Arc<VecStore>) -> (Toolset, LoopConfig) {
         results: Arc::new(NoResults),
         on_done: None,
         nudge: None,
+        must_finish: None,
         reflect: Some(Reflect {
             only: MEMORY_TOOLS.map(String::from).to_vec(),
             query_tool: "echo".into(),

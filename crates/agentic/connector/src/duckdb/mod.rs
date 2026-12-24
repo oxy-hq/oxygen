@@ -75,6 +75,7 @@ mod conversion;
 mod dir_cache;
 mod loading;
 mod locked;
+pub(crate) mod open;
 mod parse_check;
 mod read_only;
 mod sample;
@@ -96,6 +97,8 @@ pub struct DuckDbConnector {
     /// `Some` for a connector built from a directory: the locked database
     /// `execute_query_read_only` runs on (see [`locked`]).
     read_only: Option<locked::ReadOnlyPath>,
+    /// What this database is called to a person (see [`Self::named`]).
+    product: &'static str,
 }
 
 // ── Constructors ──────────────────────────────────────────────────────────────
@@ -116,7 +119,16 @@ impl DuckDbConnector {
             loaded_tables,
             result_cap: ResultCap::default(),
             read_only: None,
+            product: "DuckDB",
         }
+    }
+
+    /// Names the product behind the connection. A directory of files is plain
+    /// "DuckDB" and answers questions; the other kinds do not, so they must not
+    /// be refused under that name.
+    pub fn named(mut self, product: &'static str) -> Self {
+        self.product = product;
+        self
     }
 
     /// With the read-only path over `dir`'s files.
@@ -137,6 +149,7 @@ impl DuckDbConnector {
             loaded_tables,
             result_cap: ResultCap::default(),
             read_only,
+            product: "DuckDB",
         }
     }
 
@@ -256,6 +269,10 @@ fn ensure_icu(conn: &Connection) {
 impl DatabaseConnector for DuckDbConnector {
     fn dialect(&self) -> crate::connector::SqlDialect {
         crate::connector::SqlDialect::DuckDb
+    }
+
+    fn product_name(&self) -> &'static str {
+        self.product
     }
 
     fn supports_read_only(&self) -> bool {

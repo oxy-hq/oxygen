@@ -50,6 +50,7 @@ async fn drive_with(
         on_done: None,
         nudge,
         reflect: None,
+        must_finish: None,
     };
     let t = Transcript {
         system: "sys".into(),

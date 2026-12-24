@@ -21,12 +21,14 @@ pub mod backfill;
 pub mod backfill_host;
 pub mod backfill_task;
 pub mod bi_queries;
+mod brief_run;
 mod context_documents;
 mod db_transient;
 pub mod drivers;
 use agentic_runtime::drive_policy;
 pub mod executor;
 mod fsm_fallback;
+mod fsm_resume;
 use agentic_runtime::function_schedule;
 mod headless;
 mod lane_lease;
@@ -37,6 +39,8 @@ pub use agentic_runtime::queued_answer;
 pub mod queued_run;
 mod react_config;
 mod react_context;
+mod react_mode;
+mod react_refusal;
 mod react_resume;
 mod react_run;
 mod react_served;
@@ -368,8 +372,9 @@ impl PipelineBuilder {
 
     /// Resume a suspended run with the user's answer.
     ///
-    /// Rebuilds the solver + orchestrator from config, then calls
-    /// `orchestrator.resume(resume_data, answer)` instead of `run(intent)`.
+    /// Rebuilds the run from its log and continues it. One paused on the old
+    /// engine ends with [`executor::OLD_ENGINE_RUN`], unless the org's flag
+    /// still selects that engine.
     /// Does NOT insert a new run record — the existing run is reused.
     ///
     /// `source_type` must be `"analytics"`.
@@ -421,6 +426,12 @@ impl PipelineBuilder {
         let (config, domain_docs) =
             load_analytics_agent(self.platform.as_ref(), agent_id, base_dir).await?;
 
+        if agentic_analytics::is_brief_agent(&config) {
+            return self
+                .start_brief(db, run_id, agent_id, skip_db_insert, config)
+                .await;
+        }
+
         // Decided before the insert (`react_served::decide`).
         let pick = react_served::decide(react_served::PickInput {
             platform: self.platform.as_ref(),
@@ -434,34 +445,9 @@ impl PipelineBuilder {
         })
         .await?;
 
-        // Insert run + extension (skipped for delegation children — the
-        // coordinator already created the run via insert_run_with_parent).
-        let source_type = "analytics";
         if !skip_db_insert {
-            let mut metadata = serde_json::json!({
-                "agent_id": agent_id,
-                "thinking_mode": self.thinking_mode.to_db(),
-            });
-            if let Some(patch) = &pick.runtime_patch {
-                react_served::stamp_runtime(&mut metadata, patch);
-            }
-            // A run started in a workspace preview is never picked up outside
-            // one: recovery and a cold resume retire it instead.
-            platform::preview_stamp::stamp(self.platform.as_ref(), &mut metadata);
-            run_metadata::merge(&mut metadata, &self.run_metadata);
-            agentic_runtime::crud::insert_run(
-                db,
-                run_id,
-                &self.question,
-                self.thread_id,
-                source_type,
-                Some(metadata),
-                self.workspace_id,
-            )
-            .await?;
-            agentic_analytics::insert_run_meta(db, run_id, agent_id, self.thinking_mode.to_db())
+            self.insert_row(db, run_id, agent_id, pick.runtime_patch.as_ref())
                 .await?;
-            stamp_starting_lease(db, run_id, self.starting_driver.as_deref()).await;
         }
 
         // Resolve project model + connectors via the platform port.
@@ -471,7 +457,6 @@ impl PipelineBuilder {
             .await;
 
         if pick.react {
-            // Read-only connectors; the FSM's are built below if react declines.
             let (databases, connectors, context) =
                 platform::react_connectors(&*self.platform, &config, base_dir, root.revision())
                     .await;
@@ -480,31 +465,22 @@ impl PipelineBuilder {
                 workspace_id: self.workspace_id,
                 connectors,
                 databases,
-                project_model: project_model.clone(),
-                domain_docs: domain_docs.clone(),
+                project_model,
+                domain_docs,
                 thinking_mode: self.thinking_mode,
                 can_ask: self.human_input.is_none(),
+                sql_only: self.analytics_sql_mode,
                 context,
-                preflighted: false,
             };
             let platform = self.platform.as_ref();
-            let check = react_served::ServeCheck {
-                platform,
-                config: &config,
-                inputs,
-                base_dir,
+            let run = react_served::ServedRun {
+                run_id,
+                thread_id: self.thread_id,
+                question: self.question,
             };
-            if let Some(inputs) = react_served::serves_react(db, run_id, &pick, check).await {
-                let run = react_served::ServedRun {
-                    run_id,
-                    thread_id: self.thread_id,
-                    question: self.question,
-                };
-                let log = pick.log.unwrap_or_else(|| Ok(Vec::new()));
-                let started =
-                    react_served::start(platform, db, &config, inputs, base_dir, run, log);
-                return Ok(started.await);
-            }
+            let log = pick.log.unwrap_or_else(|| Ok(Vec::new()));
+            let started = react_served::start(platform, db, &config, inputs, base_dir, run, log);
+            return Ok(started.await);
         }
         let (effective_databases, connectors) =
             platform::fsm_connectors(&*self.platform, &config, base_dir).await;
@@ -557,30 +533,83 @@ impl PipelineBuilder {
             preagg: crate::rollup_reads::rollups(self.platform.preagg_context()),
         };
 
-        // Start pipeline. Connector-less narrative-wrapper agents
-        // (`databases: []`, `context: []`, no `states:` overrides,
-        // just `instructions:`) take the brief one-shot LLM path
-        // instead of the full Clarifying → … → Interpreting FSM —
-        // the FSM is overhead for "format these numbers" prompts and
-        // can spawn an unbounded subrun chain when `instructions:` is
-        // ever empty. Detection is on the parsed config, no flag in
-        // the automation YAML required.
-        let handle = if agentic_analytics::is_brief_agent(&params.config) {
-            agentic_analytics::start_brief_pipeline(params)
-                .await
-                .map_err(|e| PipelineError::Build(format!("{e}")))?
-        } else {
-            agentic_analytics::start_pipeline(params)
-                .await
-                .map_err(|e| PipelineError::Build(format!("{e}")))?
-        };
+        let handle = agentic_analytics::start_pipeline(params)
+            .await
+            .map_err(|e| PipelineError::Build(format!("{e}")))?;
 
         Ok(StartedPipeline {
             run_id: run_id.to_string(),
-            source_type: source_type.to_string(),
+            source_type: "analytics".to_string(),
             inner: ErasedHandle::Analytics(handle),
             starting_driver: None,
         })
+    }
+
+    /// A brief agent's start ([`brief_run`]): one model call, no runtime pick.
+    async fn start_brief(
+        self,
+        db: &DatabaseConnection,
+        run_id: &str,
+        agent_id: &str,
+        existing_run: bool,
+        config: AgentConfig,
+    ) -> Result<StartedPipeline, PipelineError> {
+        match existing_run {
+            true => brief_run::stamp_existing(db, run_id).await,
+            false => {
+                let stamp = brief_run::stamp();
+                self.insert_row(db, run_id, agent_id, Some(&stamp)).await?;
+            }
+        }
+        let run = brief_run::BriefRun {
+            agent_id,
+            workspace_id: self.workspace_id,
+            question: self.question,
+        };
+        let handle = brief_run::start(&self.platform, config, run).await?;
+        Ok(StartedPipeline {
+            run_id: run_id.to_string(),
+            source_type: "analytics".to_string(),
+            inner: ErasedHandle::Analytics(handle),
+            starting_driver: None,
+        })
+    }
+
+    /// Inserts the run and its analytics extension, with `runtime` (the
+    /// stamp) in its metadata. Not called for a delegation child or a queued
+    /// chat, whose row exists already.
+    async fn insert_row(
+        &self,
+        db: &DatabaseConnection,
+        run_id: &str,
+        agent_id: &str,
+        runtime: Option<&serde_json::Value>,
+    ) -> Result<(), PipelineError> {
+        let mut metadata = serde_json::json!({
+            "agent_id": agent_id,
+            "thinking_mode": self.thinking_mode.to_db(),
+        });
+        if let Some(patch) = runtime {
+            react_served::stamp_runtime(&mut metadata, patch);
+        }
+        // A run started in a workspace preview is never picked up outside
+        // one: recovery and a cold resume retire it instead.
+        platform::preview_stamp::stamp(self.platform.as_ref(), &mut metadata);
+        run_metadata::merge(&mut metadata, &self.run_metadata);
+        agentic_runtime::crud::insert_run(
+            db,
+            run_id,
+            &self.question,
+            self.thread_id,
+            "analytics",
+            Some(metadata),
+            self.workspace_id,
+        )
+        .await?;
+        agentic_analytics::insert_run_meta(db, run_id, agent_id, self.thinking_mode.to_db())
+            .await?;
+        stamp_starting_lease(db, run_id, self.starting_driver.as_deref()).await;
+        Ok(())
     }
 
     async fn resume_analytics(
@@ -592,6 +621,14 @@ impl PipelineBuilder {
         resume_data: agentic_core::human_input::SuspendedRunData,
         answer: String,
     ) -> Result<StartedPipeline, PipelineError> {
+        // Before the agent is read: a run paused on the old engine ends the same
+        // way whatever its agent says now. While the flag is off that engine
+        // still runs, so its runs still resume (`fsm_resume`).
+        let react = react_resume::is_react(&resume_data);
+        if !react && react_served::picks_served(&*self.platform).await {
+            let ended = react_resume::end_old_run(db, run_id, self.question);
+            return Ok(ended.await);
+        }
         let base_dir = root.path();
         // Defense: an empty `agent_id` would resolve `base_dir.join("")`
         // to the workspace root (a directory), and `from_file` would
@@ -626,98 +663,47 @@ impl PipelineBuilder {
             .resolve_model(config.llm.model_ref.as_deref(), config.llm.model.is_some())
             .await;
 
-        // A react run resumes on react, decided by what the run persisted
-        // (`react_resume`), never by the agent's `runtime:` key or the flag.
-        if react_resume::resumes_react(&*self.platform, (run_id, agent_id), &resume_data) {
-            let input = react_resume::resume_input(run_id, &resume_data, &answer);
-            let (databases, connectors, context) =
-                platform::react_connectors(&*self.platform, &config, base_dir, root.revision())
-                    .await;
-            // Rebuilt as it started: its thinking mode, and no `ask_user`
-            // for a run no person can answer (this builder has no
-            // human-input provider whoever the run was for).
-            let started = react_resume::started_with(db, run_id).await;
-            let inputs = react_served::ServedInputs {
-                agent_id: agent_id.to_string(),
-                workspace_id: self.workspace_id,
-                connectors,
-                databases,
-                project_model,
-                domain_docs,
-                thinking_mode: started.thinking_mode,
-                can_ask: started.can_ask,
-                context,
-                preflighted: false,
-            };
-            let run = react_served::ServedRun {
+        if !react {
+            let paused = fsm_resume::Paused {
                 run_id,
-                thread_id: self.thread_id,
-                question: self.question,
+                agent_id,
+                base_dir,
+                config,
+                domain_docs,
+                project_model,
+                data: resume_data,
+                answer,
             };
-            let resumed =
-                react_resume::resume(&*self.platform, db, &config, inputs, base_dir, run, input);
-            return Ok(resumed.await);
+            return self.resume_fsm(db, paused).await;
         }
-        let (effective_databases, connectors) =
-            platform::fsm_connectors(&*self.platform, &config, base_dir).await;
 
-        // Automation runner.
-        //
-        // Only injected when the agent's `context:` glob actually
-        // resolves to automation files. Without an explicit declaration
-        // we don't hand the FSM a SubrunRunner at all — an empty list
-        // would cause `OxyAutomationRunner::search()` to fall back to
-        // `workspace.list_automation_files()` (every automation in the
-        // project), and a misparsed/empty agent would then chain
-        // `search_automations` → arbitrary automation → another agent
-        // step → another empty agent → recursion. The previous
-        // behavior was "always inject and let the runner fall back"
-        // — unwound here so an agent only sees automations it asked for.
-        // Never on a workspace-preview platform — see the gate.
-        let subrun_runner = config.resolve_context(base_dir).ok().and_then(|ctx| {
-            platform::preview::automation_subrun_runner(&self.platform, ctx.automation_files)
-        });
-
-        let history = thread_history::fsm_history(db, self.thread_id).await;
-
-        let params = agentic_analytics::PipelineParams {
-            domain_docs,
-            config,
-            base_dir: base_dir.to_path_buf(),
+        let input = react_resume::resume_input(run_id, &resume_data, &answer);
+        let (databases, connectors, context) =
+            platform::react_connectors(&*self.platform, &config, base_dir, root.revision()).await;
+        // Rebuilt as it started: its thinking mode, and no `ask_user`
+        // for a run no person can answer (this builder has no
+        // human-input provider whoever the run was for).
+        let started = react_resume::started_with(db, run_id).await?;
+        let inputs = react_served::ServedInputs {
             agent_id: agent_id.to_string(),
-            connectors,
-            default_connector: effective_databases.first().cloned(),
-            question: self.question,
-            history,
-            prior_spec_hint: None,
-            project_model,
-            timezone: self.platform.timezone(),
-            use_extended_thinking: self.thinking_mode.is_extended(),
-            subrun_runner,
-            metric_tree_runner: self.platform.metric_tree_runner(),
-            anomaly_store: self.platform.anomaly_store(),
             workspace_id: self.workspace_id,
-            metric_sink: self.platform.metric_sink(),
-            human_input: self.human_input.clone(),
-            sql_generation_mode: self.analytics_sql_mode,
-            // The kernel chat factory (domain R7): this facade wires the
-            // adapter, behind the platform's call gate (G3).
-            llm: run_llm::shared_factory(&self.platform),
-            // Forward the platform's preagg wiring so the analytics
-            // Specifying stage can short-circuit to local Parquet.
-            preagg: crate::rollup_reads::rollups(self.platform.preagg_context()),
+            connectors,
+            databases,
+            project_model,
+            domain_docs,
+            thinking_mode: started.thinking_mode,
+            can_ask: started.can_ask,
+            sql_only: started.sql_only,
+            context,
         };
-
-        let handle = agentic_analytics::resume_pipeline(params, resume_data, answer)
-            .await
-            .map_err(|e| PipelineError::Build(format!("{e}")))?;
-
-        Ok(StartedPipeline {
-            run_id: run_id.to_string(),
-            source_type: "analytics".to_string(),
-            inner: ErasedHandle::Analytics(handle),
-            starting_driver: None,
-        })
+        let run = react_served::ServedRun {
+            run_id,
+            thread_id: self.thread_id,
+            question: self.question,
+        };
+        let resumed =
+            react_resume::resume(&*self.platform, db, &config, inputs, base_dir, run, input);
+        Ok(resumed.await)
     }
 }
 

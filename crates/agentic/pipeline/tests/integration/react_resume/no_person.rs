@@ -17,7 +17,11 @@ fn unattended() -> Value {
 }
 
 /// A child run row as the coordinator inserts one: no metadata.
-async fn child_row(db: &DatabaseConnection, ws: Uuid, metadata: Option<Value>) -> String {
+pub(super) async fn child_row(
+    db: &DatabaseConnection,
+    ws: Uuid,
+    metadata: Option<Value>,
+) -> String {
     let run_id = format!("child-{}", Uuid::new_v4());
     crud::insert_run(db, &run_id, QUESTION, None, "analytics", metadata, ws)
         .await
@@ -28,7 +32,7 @@ async fn child_row(db: &DatabaseConnection, ws: Uuid, metadata: Option<Value>) -
 /// Claims `run_id` as an automation step's agent task, the way the
 /// coordinator hands a child to the executor (`parent_task_id` set, so the
 /// executor injects `NoClarificationProvider`).
-async fn execute_child(
+pub(super) async fn execute_child(
     db: &DatabaseConnection,
     host: &Arc<Host>,
     run_id: &str,
@@ -59,7 +63,7 @@ async fn execute_child(
 }
 
 /// The task's first outcome and every row it forwarded.
-async fn finish(mut task: ExecutingTask) -> (TaskOutcome, Vec<(String, Value)>) {
+pub(super) async fn finish(mut task: ExecutingTask) -> (TaskOutcome, Vec<(String, Value)>) {
     let outcome = task.outcomes.recv().await.expect("an outcome");
     let mut rows = Vec::new();
     while let Some(row) = task.events.recv().await {
@@ -131,29 +135,63 @@ async fn react_child_runs_with_no_ask_user_and_answers_text() {
     assert_eq!(metadata["can_ask"], false);
 }
 
-/// An automation step that asks for SQL back (`output: { mode: sql }`) stays
-/// on the FSM with the flag on: only the FSM returns SQL without running it.
+/// An automation step that asks for SQL back (`output: { mode: sql }`) runs on
+/// react and answers with the SQL it submits. Its row records the mode.
 #[tokio::test(flavor = "multi_thread")]
-async fn react_child_wanting_sql_back_stays_on_the_fsm() {
+async fn a_sql_step_is_stamped_and_answers_with_its_sql() {
     let db = db().await;
-    let ws = Uuid::new_v4();
-    let run_id = child_row(&db, ws, None).await;
-    let host = Host::new(true, vec![]);
+    let run_id = child_row(&db, Uuid::new_v4(), None).await;
+    let host = Host::new(true, vec![submit("select 5 as n")]);
     let extra = json!({ "output_mode": "sql" });
     let task = execute_child(&db, &host, &run_id, Some(extra)).await;
-    task.cancel.cancel();
+    let (outcome, rows) = finish(task).await;
 
-    assert_eq!(
-        host.engines_built.load(Ordering::SeqCst),
-        0,
-        "no react build"
-    );
-    assert!(
-        host.fsm_params.load(Ordering::SeqCst) > 0,
-        "the fsm was built"
-    );
+    assert_sql(&outcome, "select 5 as n");
+    assert_eq!(count(&rows, "done"), 1, "{rows:?}");
+    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
     let row = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert_eq!(row.metadata.unwrap()["runtime"], "fsm");
+    let metadata = row.metadata.unwrap();
+    assert_eq!(metadata["runtime"], "react");
+    assert_eq!(metadata["output_mode"], "sql");
+}
+
+/// A SQL step that replied in prose and then died is recovered as a SQL step:
+/// the recorded prose is not its answer, and the model is asked to submit.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_recovered_sql_step_never_answers_with_prose() {
+    let db = db().await;
+    let ws = Uuid::new_v4();
+    let mut metadata = unattended();
+    metadata["output_mode"] = json!("sql");
+    let run_id = child_row(&db, ws, Some(metadata)).await;
+    let prose = ReactEvent::ReactTurn {
+        turn: turn("You could use select 1.", vec![]),
+    };
+    append(&db, &run_id, &[prose.to_row()]).await;
+    lapse(&db, &run_id).await;
+
+    let host = Host::new(true, vec![submit("select 1")]);
+    recover_stranded(&db, ws, &host).await;
+    let run = until(&db, &run_id, "the recovered step never ended", ended).await;
+    assert_eq!(run.task_status.as_deref(), Some("done"));
+    assert_eq!(run.answer.as_deref(), Some("select 1"));
+    assert_eq!(host.seen().len(), 1, "one model call: the submission");
+}
+
+fn submit(sql: &str) -> Decision {
+    let call = ToolCallReq {
+        id: "s1".into(),
+        name: "submit_sql".into(),
+        input: json!({ "sql": sql }),
+    };
+    Decision::CallTools(turn("", vec![call]))
+}
+
+fn assert_sql(outcome: &TaskOutcome, sql: &str) {
+    let TaskOutcome::Done { answer, .. } = outcome else {
+        panic!("expected done, got {outcome:?}");
+    };
+    assert_eq!(answer, sql);
 }
 
 fn query(id: &str) -> ToolCallReq {

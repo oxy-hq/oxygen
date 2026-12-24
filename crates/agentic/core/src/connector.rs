@@ -845,6 +845,15 @@ pub trait DatabaseConnector: Send + Sync {
         sample_limit: u64,
     ) -> Result<ExecutionResult, ConnectorError>;
 
+    /// What to call this database to a person: the dialect's name, unless the
+    /// connector speaks one product's dialect to another.
+    fn product_name(&self) -> &'static str {
+        match self.dialect() {
+            SqlDialect::Other("DOMO") => "Domo",
+            dialect => dialect.as_str(),
+        }
+    }
+
     /// Whether [`execute_query_read_only`] runs SQL behind a database-level
     /// guarantee that it cannot write. `false` unless a connector overrides
     /// both methods; the react runtime refuses an agent with any database

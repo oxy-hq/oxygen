@@ -215,6 +215,7 @@ cases:
 | Message | Fix |
 | --- | --- |
 | `no databases configured` | name a database in `databases:`, or give context views a `datasource` |
+| `Oxygen couldn't connect to <name>` | the database is named but did not open: check its host, credentials and network in config.yml |
 | `YAML parse error: …` | malformed YAML, a duplicate key, `thinking: false`, or an unknown `semantic_engine.vendor` |
 | `validation config error: unknown <stage> rule: '…'` | fix the rule name or move it to its stage |
 | `validation config error: invalid params for rule '…'` | fix the parameter's type |

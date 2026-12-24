@@ -2,7 +2,8 @@
 //! `react_runtime` flag is on, the only switch (`pick::picks_served`). A chat,
 //! and a run no person can answer (an auto-accept chat, an automation step, a
 //! scheduled or backfill run), which runs with no `ask_user` and so never
-//! suspends. Only an automation step that wants SQL back stays on the FSM.
+//! suspends. An automation step that wants SQL back gets it through `submit_sql`
+//! ([`crate::react_mode`]).
 //!
 //! The run is built inside `start_analytics` (the context root it reads dies
 //! when the start returns) and the loop runs on its own task behind a
@@ -36,7 +37,8 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 
 use crate::platform::PlatformContext;
-use crate::react_run::{ReactRun, build_react_run_checked, build_react_run_for, run_react};
+use crate::react_mode::RunMode;
+use crate::react_run::{ReactRun, build_react_run_for, run_react};
 use crate::{ErasedHandle, StartedPipeline, ThinkingMode};
 
 /// The run metadata key a recovery with no suspension routes on.
@@ -57,8 +59,8 @@ mod memory;
 #[path = "react_served_pick.rs"]
 mod pick;
 #[cfg(test)]
-pub(crate) use pick::{Pick, cannot_serve, runtime_patch};
-pub(crate) use pick::{PickInput, ServeCheck, decide, picks_served, serves_react, stamp_runtime};
+pub(crate) use pick::{Pick, runtime_patch};
+pub(crate) use pick::{PickInput, decide, picks_served, stamp_runtime};
 
 /// What `start_analytics` resolved for the FSM, handed to the react build.
 #[derive(Clone)]
@@ -78,14 +80,21 @@ pub(crate) struct ServedInputs {
     /// A start knows it from the builder; a resume reads what the start
     /// recorded ([`crate::react_resume::started_with`]).
     pub can_ask: bool,
+    /// The caller wants the run's SQL back ([`RunMode::sql_only`]). Recorded
+    /// and restored as `can_ask` is.
+    pub sql_only: bool,
     /// The agent's `context:` as the start read it
-    /// ([`crate::platform::react_connectors`]), for the checks and the build.
+    /// ([`crate::platform::react_connectors`]).
     pub context: crate::react_context::ContextScan,
-    /// The start's check ([`pick::serves_react`]) ran the build's preflight
-    /// on these inputs, already given their read-only connectors, and it
-    /// passed: the build does neither again. `false` for a resume and a
-    /// continued start, whose builds run both.
-    pub preflighted: bool,
+}
+
+impl ServedInputs {
+    pub(crate) fn mode(&self) -> RunMode {
+        RunMode {
+            can_ask: self.can_ask,
+            sql_only: self.sql_only,
+        }
+    }
 }
 
 /// The question a served run answers, and where.
@@ -116,6 +125,7 @@ pub(crate) async fn start(
     };
     let (run_id, question) = (run.run_id.to_string(), run.question);
     let owner = RunOwner::of(&inputs);
+    let sql_only = inputs.sql_only;
     let handle = match log {
         Err(e) => {
             let refused = Err(format!("cannot read the run's event log: {e}"));
@@ -134,6 +144,7 @@ pub(crate) async fn start(
                     run_id: run_id.clone(),
                     question,
                     prior,
+                    sql_only,
                 };
                 crate::react_resume::serve_resumed(built, db, resumed, &log, None)
             } else {
@@ -153,9 +164,7 @@ pub(crate) async fn start(
 /// platform's read-only one for that database, where it has one
 /// ([`PlatformContext::read_only_connector`]: an `airhouse_managed` database
 /// over a credential Airhouse confirmed read-only). React queries only
-/// through these; the FSM keeps the originals. Every react entry runs it
-/// once: the start's check ([`pick::serves_react`]), whose inputs the start's
-/// build keeps, or else the build ([`build_served`]).
+/// through these.
 pub(crate) async fn read_only_inputs(
     platform: &dyn PlatformContext,
     mut inputs: ServedInputs,
@@ -267,8 +276,7 @@ fn run_span(platform: &dyn PlatformContext, owner: &RunOwner, question: &str) ->
 }
 
 /// The react run a served start or resume runs, with the requesting user's
-/// memory ([`memory::served_memory`]). Inputs the start's check already
-/// preflighted ([`ServedInputs::preflighted`]) are built as they are.
+/// memory ([`memory::served_memory`]).
 pub(crate) async fn build_served(
     platform: &dyn PlatformContext,
     db: &DatabaseConnection,
@@ -276,18 +284,11 @@ pub(crate) async fn build_served(
     inputs: ServedInputs,
     base_dir: &Path,
 ) -> Result<ReactRun, String> {
-    let preflighted = inputs.preflighted;
-    let inputs = match preflighted {
-        true => inputs,
-        false => read_only_inputs(platform, inputs).await,
-    };
+    let inputs = read_only_inputs(platform, inputs).await;
     let (workspace_id, agent_id) = (inputs.workspace_id, inputs.agent_id.clone());
-    let can_ask = inputs.can_ask;
+    let mode = inputs.mode();
     let ctx = build_context(platform, config, inputs);
-    let built = match preflighted {
-        true => build_react_run_checked(platform, config, ctx, base_dir, can_ask).await?,
-        false => build_react_run_for(platform, config, ctx, base_dir, can_ask).await?,
-    };
+    let built = build_react_run_for(platform, config, ctx, base_dir, mode).await?;
     let memory = memory::served_memory(platform, db, workspace_id).await;
     let owner = (memory.writes.is_some())
         .then(|| platform.requester())

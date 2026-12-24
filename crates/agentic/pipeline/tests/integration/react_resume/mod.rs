@@ -12,8 +12,10 @@
 //! Run:
 //!   cargo nextest run -p agentic-pipeline --test integration -E 'test(react_resume)'
 
+mod brief;
 mod host;
 mod no_person;
+mod paused_fsm;
 mod prior_turns;
 mod read_only_swap;
 mod readiness;
@@ -315,69 +317,4 @@ async fn react_crash_recovery_passes_no_answer() {
     let rows = rows(&db, &run_id).await;
     assert_eq!(count(&rows, "done"), 1, "{rows:?}");
     assert_eq!(count(&rows, "error"), 0, "{rows:?}");
-}
-
-/// A suspension from the FSM's `clarifying` state resumes on the FSM, even
-/// on a run whose metadata says react: the suspension's `from_state` wins.
-/// The host has no warehouse, so the FSM's build refuses before any model.
-#[tokio::test(flavor = "multi_thread")]
-async fn fsm_resume_is_unchanged() {
-    let db = db().await;
-    let ws = Uuid::new_v4();
-    let run_id = format!("fsm-resume-{}", Uuid::new_v4());
-    let metadata = json!({ "agent_id": AGENT, "runtime": "react" });
-    crud::insert_run(
-        &db,
-        &run_id,
-        QUESTION,
-        None,
-        "analytics",
-        Some(metadata),
-        ws,
-    )
-    .await
-    .unwrap();
-    let clarifying = SuspendedRunData {
-        from_state: "clarifying".into(),
-        original_input: QUESTION.into(),
-        trace_id: run_id.clone(),
-        stage_data: json!({}),
-        question: "Which year?".into(),
-        suggestions: vec![],
-    };
-    crud::upsert_suspension(&db, &run_id, "Which year?", &[], &clarifying)
-        .await
-        .unwrap();
-    crud::update_task_status(&db, &run_id, "awaiting_input", None)
-        .await
-        .unwrap();
-    assert_eq!(
-        queue_answer(&db, &run_id, "2024").await.unwrap(),
-        QueuedAnswer::Queued
-    );
-
-    let host = Arc::new(Host {
-        warehouse: false,
-        ..Host::build(true, vec![])
-    });
-    latency_pass(&db, ws, &host).await;
-    let run = until(&db, &run_id, "the fsm resume never ended", ended).await;
-
-    assert!(
-        host.fsm_params.load(Ordering::SeqCst) > 0,
-        "the fsm's resume_pipeline params were built"
-    );
-    assert_eq!(
-        host.engines_built.load(Ordering::SeqCst),
-        0,
-        "no react build"
-    );
-    assert_eq!(run.task_status.as_deref(), Some("failed"));
-    let message = run.error_message.unwrap_or_default();
-    assert!(message.contains("no databases configured"), "{message}");
-    let rows = rows(&db, &run_id).await;
-    assert!(
-        !rows.iter().any(|(t, _)| t.starts_with("react_")),
-        "{rows:?}"
-    );
 }

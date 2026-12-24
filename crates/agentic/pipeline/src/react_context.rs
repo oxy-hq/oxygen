@@ -26,7 +26,7 @@ use oxy_airlayer_compat::DatasourceDialectMap;
 use uuid::Uuid;
 
 use crate::react_config::default_connector;
-use crate::react_run::NO_VIEWS;
+use crate::react_refusal::NO_VIEWS;
 
 /// How many entries each per-revision cache keeps.
 const CAPACITY: usize = 16;

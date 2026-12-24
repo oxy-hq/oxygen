@@ -109,16 +109,9 @@ fn count(rows: &[(String, Value)], t: &str) -> usize {
 /// says so.
 #[tokio::test]
 async fn react_start_follows_the_flag_alone() {
-    assert!(!picks_served(&Flagged(false), "a", false).await);
-    assert!(
-        !picks_served(&NoPlatform, "a", false).await,
-        "the trait default is off"
-    );
-    assert!(picks_served(&Flagged(true), "a", false).await);
-    assert!(
-        !picks_served(&Flagged(true), "a", true).await,
-        "a run that wants SQL back (output: sql) stays on the fsm"
-    );
+    assert!(!picks_served(&Flagged(false)).await);
+    assert!(!picks_served(&NoPlatform).await, "the trait default is off");
+    assert!(picks_served(&Flagged(true)).await);
 
     let dir = tempfile::tempdir().unwrap();
     let script = vec![Decision::Reply(turn("hello", vec![]))];
@@ -169,12 +162,12 @@ async fn fresh_pick(flag: bool, can_ask: bool, sql_mode: bool) -> Pick {
 /// A run no person can answer (an auto-accept chat; a delegation child or a
 /// scheduled run once its row exists) goes to react when the flag is on, as
 /// a chat does, and its stamp records `can_ask: false` for a resume. Flag
-/// off it stays on the FSM, and a run that wants SQL back stays on the FSM
-/// with the flag on.
+/// off it stays on the FSM. A run that wants SQL back goes to react too, and
+/// its stamp says so.
 #[tokio::test]
 async fn a_run_no_person_can_answer_follows_the_flag_too() {
     let unattended = fresh_pick(true, false, false).await;
-    assert!(unattended.react && !unattended.continued);
+    assert!(unattended.react);
     assert_eq!(
         unattended.runtime_patch,
         Some(json!({ "runtime": "react", "can_ask": false }))
@@ -192,14 +185,14 @@ async fn a_run_no_person_can_answer_follows_the_flag_too() {
         "a run a person can answer records no can_ask key"
     );
 
-    for can_ask in [true, false] {
-        let sql = fresh_pick(true, can_ask, true).await;
-        assert!(
-            !sql.react,
-            "output: sql stays on the fsm (can_ask {can_ask})"
-        );
-        assert_eq!(sql.runtime_patch, None);
-    }
+    let sql = fresh_pick(true, false, true).await;
+    assert!(sql.react);
+    assert_eq!(
+        sql.runtime_patch,
+        Some(json!({ "runtime": "react", "can_ask": false, "output_mode": "sql" }))
+    );
+    let off = fresh_pick(false, false, true).await;
+    assert_eq!((off.react, off.runtime_patch), (false, None));
 }
 
 /// A served run no person can answer, driven as the coordinator drives a
@@ -295,7 +288,8 @@ async fn react_build_failure_writes_an_error_row() {
     assert!(built.is_err(), "the build must refuse");
 
     let (rows, outcome) = drive(built).await;
-    let message = "runtime: react needs a read-only connection; bq (BigQuery) has none yet";
+    let message = "This agent uses bq (BigQuery). Oxygen can only answer questions over a \
+                   database it can open read-only, and BigQuery isn't supported yet.";
     assert_eq!(count(&rows, "error"), 1, "rows: {rows:?}");
     assert_eq!(count(&rows, "done"), 0);
     let error = &rows.iter().find(|(t, _)| t == "error").unwrap().1;
@@ -368,8 +362,8 @@ fn inputs(thinking_mode: ThinkingMode) -> ServedInputs {
         domain_docs: None,
         thinking_mode,
         can_ask: true,
+        sql_only: false,
         context: Default::default(),
-        preflighted: false,
     }
 }
 
@@ -390,67 +384,62 @@ fn react_build_context_follows_the_extended_thinking_toggle() {
     assert!(ctx.model_override.is_none() && ctx.thinking_override.is_none());
 }
 
-/// With the flag the only switch, an agent the react build would refuse
-/// falls back to the FSM instead of failing, for every refusal the build
-/// makes: no database (a brief agent), a database with no read-only path, a
-/// read-only path whose login role it refuses, and `semantic_only` with no
-/// views (a vendor-engine agent's case). An agent react can serve has no
-/// reason, and a key react ignores is no reason either: that agent is served
-/// without it.
+/// Every refusal the build makes ends the run with one `error` row that
+/// carries its text, before any model call: no database, a database with no
+/// read-only path, one whose login role the path refuses, and `semantic_only`
+/// with no views. A key react ignores refuses nothing.
 #[tokio::test]
-async fn an_agent_react_cannot_serve_runs_on_the_fsm() {
+async fn a_refused_start_ends_with_one_error_row() {
     use crate::react_config::tests::NotReady;
     use crate::react_run::tests::Five;
+    let db = sea_orm::DatabaseConnection::default();
+    let here = std::path::Path::new(".");
     let with = |dbs: Vec<(&str, Arc<dyn DatabaseConnector>)>| ServedInputs {
         connectors: dbs.into_iter().map(|(n, c)| (n.to_string(), c)).collect(),
         ..inputs(ThinkingMode::Auto)
     };
-    async fn why(config: &AgentConfig, inputs: &ServedInputs) -> Option<String> {
-        let check = ServeCheck {
-            platform: &NoPlatform,
-            config,
-            inputs: inputs.clone(),
-            base_dir: std::path::Path::new("."),
-        };
-        cannot_serve(check).await
-    }
-    let plain = || AgentConfig::from_yaml("instructions: hi\n").unwrap();
     let five = || Arc::new(Five) as Arc<dyn DatabaseConnector>;
-    assert_eq!(why(&plain(), &with(vec![("pg", five())])).await, None);
-    let ignored_key = AgentConfig::from_yaml("validation: {}\n").unwrap();
-    assert_eq!(why(&ignored_key, &with(vec![("pg", five())])).await, None);
     let vendor = "semantic_engine:\n  vendor: cube\n  base_url: http://x\n";
-    let engine_only = AgentConfig::from_yaml(vendor).unwrap();
-    assert_eq!(why(&engine_only, &with(vec![("pg", five())])).await, None);
-    // Its model lives in the vendor engine react ignores, so with
-    // `semantic_only` it has no views here: the FSM answers it.
-    let engine_views_only = format!("semantic_only: true\n{vendor}");
-    let cases: Vec<(AgentConfig, ServedInputs, &str)> = vec![
-        (plain(), with(vec![]), "no database"),
+    for served in ["instructions: hi\n", "validation: {}\n", vendor] {
+        let config = AgentConfig::from_yaml(served).unwrap();
+        let built = build_served(&NoPlatform, &db, &config, with(vec![("pg", five())]), here);
+        assert!(built.await.is_ok(), "{served}");
+    }
+    let plain = "instructions: hi\n".to_string();
+    let views_only = format!("semantic_only: true\n{vendor}");
+    let cases = [
         (
-            AgentConfig::from_yaml(&engine_views_only).unwrap(),
+            plain.clone(),
+            with(vec![]),
+            "failed to build agentic solver: no databases configured".to_string(),
+        ),
+        (
+            views_only,
             with(vec![("pg", five())]),
-            "semantic_only",
+            crate::react_refusal::NO_VIEWS.to_string(),
         ),
         (
-            plain(),
+            plain.clone(),
             with(vec![("pg", five()), ("wh", Arc::new(NoBackstop))]),
-            "wh",
+            "This agent uses wh (BigQuery). Oxygen can only answer questions over a database it \
+             can open read-only, and BigQuery isn't supported yet."
+                .to_string(),
         ),
         (
-            plain(),
+            plain,
             with(vec![("pg", Arc::new(NotReady))]),
-            "least-privilege",
+            "Oxygen couldn't confirm that pg is read-only: connect as a least-privilege role"
+                .to_string(),
         ),
     ];
-    for (config, inputs, expected) in cases {
-        let reason = why(&config, &inputs)
-            .await
-            .unwrap_or_else(|| panic!("{expected}: no reason"));
-        assert!(
-            reason.to_lowercase().contains(&expected.to_lowercase()),
-            "{expected}: {reason}"
-        );
+    for (yaml, inputs, expected) in cases {
+        let config = AgentConfig::from_yaml(&yaml).unwrap();
+        let built = build_served(&NoPlatform, &db, &config, inputs, here).await;
+        let (rows, outcome) = drive(built).await;
+        let errors: Vec<_> = rows.iter().filter(|(t, _)| t == "error").collect();
+        assert_eq!(errors.len(), 1, "{expected}: {rows:?}");
+        assert_eq!(errors[0].1["message"], expected);
+        assert!(matches!(outcome, TaskOutcome::Failed(m) if m == expected));
     }
 }
 
@@ -479,133 +468,29 @@ async fn an_agent_with_automations_in_its_context_is_served_on_react() {
         ..inputs(ThinkingMode::Auto)
     };
     let config = AgentConfig::from_yaml("context:\n  - ./*.automation.yml\n  - ./*.sql\n").unwrap();
-    let check = ServeCheck {
-        platform: &NoPlatform,
-        config: &config,
-        inputs: inputs.clone(),
-        base_dir: dir.path(),
-    };
-    assert_eq!(cannot_serve(check).await, None);
-    let built = crate::react_run::build_react_run_for(
-        &NoPlatform,
-        &config,
-        super::build_context(&NoPlatform, &config, inputs.clone()),
-        dir.path(),
-        true,
-    )
-    .await
-    .unwrap_or_else(|e| panic!("served on react: {e}"));
+    let db = sea_orm::DatabaseConnection::default();
+    let built = build_served(&NoPlatform, &db, &config, inputs, dir.path())
+        .await
+        .unwrap_or_else(|e| panic!("served on react: {e}"));
     let ignored: Vec<&str> = built.ignored.iter().map(|k| k.key.as_str()).collect();
     assert_eq!(ignored, ["context (automations)"]);
 }
 
-/// A served start counts one `fsm_fallback` per run it sends to the FSM: at
-/// the pick (`flag_off`, `sql_mode`) or at the refusal after the connectors
-/// are built, never both, and none for a run that stays on react.
+/// A served start counts one `fsm_fallback` for a run it sends to the FSM,
+/// and none for one that goes to react.
 #[tokio::test]
 async fn a_served_start_counts_each_fsm_run_once() {
     use crate::fsm_fallback::tests::capture;
-    use crate::react_run::tests::Five;
     let (captured, _guard) = capture();
-    let react = fresh_pick(true, true, false).await;
-    assert!(react.react);
+    assert!(fresh_pick(true, true, false).await.react);
     assert!(captured.events().is_empty(), "react picked: no count");
 
-    let off = fresh_pick(false, true, false).await;
-    assert!(!off.react);
+    assert!(!fresh_pick(false, true, false).await.react);
     let event = captured.one();
     assert_eq!(event["entry"], "served_start");
     assert_eq!(event["reason"], "flag_off");
     assert_eq!(event["agent"], "a");
     assert_eq!(event["run_id"], RUN_ID);
-
-    let (captured, _guard) = capture();
-    assert!(!fresh_pick(true, false, true).await.react);
-    assert_eq!(captured.one()["reason"], "sql_mode");
-
-    let (captured, _guard) = capture();
-    let db = sea_orm::DatabaseConnection::default();
-    let config = AgentConfig::from_yaml("instructions: hi\n").unwrap();
-    let serve = |inputs: ServedInputs| {
-        let (db, config, pick) = (&db, &config, &react);
-        async move {
-            let check = ServeCheck {
-                platform: &Flagged(true),
-                config,
-                inputs,
-                base_dir: std::path::Path::new("."),
-            };
-            serves_react(db, RUN_ID, pick, check).await.is_some()
-        }
-    };
-    let five: Arc<dyn DatabaseConnector> = Arc::new(Five);
-    let served = ServedInputs {
-        connectors: HashMap::from([("pg".to_string(), five)]),
-        ..inputs(ThinkingMode::Auto)
-    };
-    assert!(serve(served).await, "react serves it");
-    assert!(captured.events().is_empty(), "served on react: no count");
-    assert!(!serve(inputs(ThinkingMode::Auto)).await, "no database");
-    let event = captured.one();
-    assert_eq!(event["entry"], "served_start");
-    assert_eq!(event["reason"], "no_databases");
-    assert_eq!(event["run_id"], RUN_ID);
-}
-
-/// A staff dry run's agent step, once picked (the preview platform reads the
-/// org's flag): served on react through a connector with a read-only path,
-/// as a held Postgres or ClickHouse is and the preview's Airhouse now is, and
-/// counted nowhere. One with none stays on the FSM, counted `preview` with
-/// its kind. The preview's Airhouse on an Airhouse that withholds the
-/// `read_only` claim refuses react's readiness: FSM, `read_only_not_ready`
-/// with `db_type: duckdb`, not `preview`.
-#[tokio::test]
-async fn a_dry_run_agent_step_is_served_on_react_where_it_can_be() {
-    use crate::executor::preview_hold_tests::{PreviewAirwayPlatform, preview_scope};
-    use crate::fsm_fallback::tests::capture;
-    use crate::react_run::tests::{Five, WithheldClaim};
-    let preview = PreviewAirwayPlatform {
-        scope: Some(preview_scope()),
-        request_preview: false,
-        yaml_reads: Default::default(),
-    };
-    let (db, pick) = (
-        sea_orm::DatabaseConnection::default(),
-        fresh_pick(true, false, false).await,
-    );
-    let config = AgentConfig::from_yaml("instructions: hi\n").unwrap();
-    let serve = |connector: Arc<dyn DatabaseConnector>| {
-        let (db, config, pick, preview) = (&db, &config, &pick, &preview);
-        async move {
-            let inputs = ServedInputs {
-                connectors: HashMap::from([("wh".to_string(), connector)]),
-                ..inputs(ThinkingMode::Auto)
-            };
-            let check = ServeCheck {
-                platform: preview,
-                config,
-                inputs,
-                base_dir: std::path::Path::new("."),
-            };
-            serves_react(db, RUN_ID, pick, check).await.is_some()
-        }
-    };
-    let (captured, _guard) = capture();
-    assert!(serve(Arc::new(Five)).await, "a read-only path: react");
-    assert!(captured.events().is_empty(), "served on react: no count");
-    assert!(!serve(Arc::new(NoBackstop)).await, "no read-only path: fsm");
-    let event = captured.one();
-    assert_eq!(event["reason"], "preview");
-    assert_eq!(
-        event["db_type"],
-        NoBackstop.dialect().to_string().to_ascii_lowercase()
-    );
-
-    let (captured, _guard) = capture();
-    assert!(!serve(Arc::new(WithheldClaim)).await, "claim withheld: fsm");
-    let event = captured.one();
-    assert_eq!(event["reason"], "read_only_not_ready");
-    assert_eq!(event["db_type"], "duckdb");
 }
 
 #[path = "react_served_read_only_tests.rs"]

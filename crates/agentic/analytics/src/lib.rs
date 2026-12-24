@@ -77,7 +77,7 @@ pub use agentic_core::subrun::{SubrunError, SubrunOutput, SubrunRef, SubrunRunne
 
 // ── Pipeline facade ─────────────────────────────────────────────────────────
 
-pub use brief::{is_brief_agent, start_brief_pipeline};
+pub use brief::{BriefParams, is_brief_agent, start_brief_pipeline};
 pub use pipeline::{PipelineParams, resume_pipeline, start_pipeline};
 
 // ── Rollups ─────────────────────────────────────────────────────────────────

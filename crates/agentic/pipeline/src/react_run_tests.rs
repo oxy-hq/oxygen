@@ -5,7 +5,6 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use agentic_analytics::AnalyticsEvent;
-use agentic_analytics::config::{AgentConfig, AgentRuntime};
 use agentic_analytics::react::WorkspaceFiles;
 use agentic_analytics::react::run::{ReactAnalytics, ReactInputs};
 use agentic_connector::{
@@ -37,6 +36,10 @@ impl Engine for Scripted {
         let next = self.0.lock().unwrap().pop_front();
         Ok(next.expect("scripted engine ran past its script"))
     }
+}
+
+pub(crate) fn scripted(script: Vec<Decision>) -> Box<dyn Engine> {
+    Box::new(Scripted(Mutex::new(script.into())))
 }
 
 /// One table, one row: `n = 5`.
@@ -226,9 +229,10 @@ pub(crate) fn react_run_for(
         advisor: false,
         preagg: None,
         can_ask,
+        sql_only: None,
     });
     ReactRun {
-        engine: Box::new(Scripted(Mutex::new(script.into()))),
+        engine: scripted(script),
         system: analytics.toolset.system_prompt.clone(),
         analytics,
         after_done: None,
@@ -336,18 +340,6 @@ async fn headless_react_suspend_fails_like_the_fsm() {
     }
 }
 
-#[test]
-fn only_an_explicit_react_key_is_an_opt_in() {
-    let unset = AgentConfig::from_yaml("instructions: hi\n").unwrap();
-    assert_eq!(unset.runtime, None);
-    assert!(!runs_react(&unset));
-    let fsm = AgentConfig::from_yaml("runtime: fsm\n").unwrap();
-    assert_eq!(fsm.runtime, Some(AgentRuntime::Fsm));
-    assert!(!runs_react(&fsm));
-    let react = AgentConfig::from_yaml("runtime: react\n").unwrap();
-    assert!(runs_react(&react));
-}
-
 /// Slack and the health probe follow the org's flag (the policy decision
 /// itself is pinned with a flagged host in `headless_flag_tests`).
 #[test]
@@ -358,35 +350,15 @@ fn the_slack_and_health_probe_entries_follow_the_flag() {
     assert_eq!(EVAL_ENTRY_REACT, ReactPolicy::Flag(Entry::Health));
 }
 
-/// The harness reads the agent's key and no flag (the trait default's flag
-/// is off): no key runs react with the fallback, `runtime: react` runs react
-/// with none, and `runtime: fsm` runs the FSM, counted once. Every react pick
-/// keeps `ask_user`.
+/// The harness runs react with `ask_user` and reads no flag (the trait
+/// default's is off), so it counts nothing.
 #[tokio::test]
-async fn the_harness_picks_from_the_runtime_key_with_react_the_default() {
-    use super::{HARNESS_ENTRY_REACT, HeadlessReact};
-    assert_eq!(HARNESS_ENTRY_REACT, ReactPolicy::Harness);
-    async fn pick(yaml: &str) -> Option<HeadlessReact> {
-        let config = AgentConfig::from_yaml(yaml).unwrap();
-        picks_react(&NoPlatform, &config, HARNESS_ENTRY_REACT, "a.agentic.yml").await
-    }
+async fn the_harness_always_runs_react() {
+    use super::HARNESS_ENTRY_REACT;
     let (captured, _guard) = crate::fsm_fallback::tests::capture();
-    let unset = HeadlessReact {
-        can_ask: true,
-        falls_back: true,
-    };
-    assert_eq!(pick("instructions: hi\n").await, Some(unset));
-    let explicit = HeadlessReact {
-        can_ask: true,
-        falls_back: false,
-    };
-    assert_eq!(pick("runtime: react\n").await, Some(explicit));
-    assert!(captured.events().is_empty(), "a react pick counts nothing");
-    assert_eq!(pick("runtime: fsm\n").await, None);
-    let event = captured.one();
-    assert_eq!(event["entry"], "harness");
-    assert_eq!(event["reason"], "agent_runtime_fsm");
-    assert_eq!(event["agent"], "a.agentic.yml");
+    let mode = picks_react(&NoPlatform, HARNESS_ENTRY_REACT, "a.agentic.yml").await;
+    assert_eq!(mode, Some(RunMode::answers(true)));
+    assert!(captured.events().is_empty());
 }
 
 #[test]

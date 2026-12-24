@@ -111,6 +111,7 @@ fn the_prompt_lists_verified_queries_and_query_offers_them() {
             advisor: false,
             preagg: None,
             can_ask: true,
+            sql_only: None,
         })
     };
     let with = build(files());

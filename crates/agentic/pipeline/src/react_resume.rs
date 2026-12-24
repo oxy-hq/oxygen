@@ -30,8 +30,8 @@ use sea_orm::DatabaseConnection;
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
-use crate::fsm_fallback::{self, Entry, Fallback, Reason, Site};
 use crate::platform::PlatformContext;
+use crate::react_mode::recorded_sql_only;
 use crate::react_run::{ReactRun, loop_config};
 use crate::react_served::{
     REACT, RUNTIME_KEY, RowHandle, ServedInputs, ServedRun, build_served, prior_turns, serve_with,
@@ -44,29 +44,35 @@ pub(crate) fn is_react(data: &SuspendedRunData) -> bool {
     data.from_state == REACT
 }
 
-/// [`is_react`] for a resume, counting one that goes to the FSM: the run
-/// started there (`fsm_fallback`, `fsm_resume`).
-pub(crate) fn resumes_react(
-    platform: &dyn PlatformContext,
-    (run_id, agent): (&str, &str),
-    data: &SuspendedRunData,
-) -> bool {
-    let react = is_react(data);
-    if !react {
-        let site = Site {
-            entry: Entry::ServedResume,
-            agent,
-            run_id: Some(run_id),
-        };
-        fsm_fallback::emit(platform, site, &Fallback::because(Reason::FsmResume));
+/// Ends a run that was paused on the engine react replaced: one `error` row
+/// that says to ask again, or nothing when the run already ended. A started
+/// run rather than a resume error, so whoever answered sees the row.
+pub(crate) async fn end_old_run(
+    db: &DatabaseConnection,
+    run_id: &str,
+    question: String,
+) -> StartedPipeline {
+    tracing::info!(run_id, "a run paused on the old analytics engine ends here");
+    let log = read_log(db, run_id).await.unwrap_or_default();
+    let run = Resumed {
+        run_id: run_id.to_string(),
+        question,
+        prior: Vec::new(),
+        sql_only: false,
+    };
+    let refused = Err(crate::executor::OLD_ENGINE_RUN.to_string());
+    StartedPipeline {
+        run_id: run_id.to_string(),
+        source_type: "analytics".to_string(),
+        inner: ErasedHandle::React(serve_resumed(refused, db, run, &log, None)),
+        starting_driver: None,
     }
-    react
 }
 
 /// The resume a run with no suspension gets when its metadata says its
 /// latest attempt ran react: a react suspension naming no call, so the
 /// resume is a crash recovery (`answer: None`). `None` for any other run,
-/// which stays on the FSM's path.
+/// which has no checkpoint.
 pub(crate) fn recovery_data(run: &agentic_core::run_ledger::LedgerRun) -> Option<SuspendedRunData> {
     let runtime = run.metadata.as_ref()?.get(RUNTIME_KEY)?.as_str()?;
     (runtime == REACT).then(|| SuspendedRunData {
@@ -101,6 +107,8 @@ pub(crate) struct Started {
     pub thinking_mode: ThinkingMode,
     /// Whether a person can answer the run's `ask_user` ([`recorded_can_ask`]).
     pub can_ask: bool,
+    /// Whether the run returns SQL ([`recorded_sql_only`]).
+    pub sql_only: bool,
 }
 
 /// What `run_id` started with, from its metadata. A resume rebuilds on the
@@ -108,23 +116,14 @@ pub(crate) struct Started {
 /// replay into the model that wrote them. It rebuilds with the start's
 /// `ask_user` too: a resume is driven with no human-input provider, so a run
 /// no person can answer would otherwise get one back and could park. An
-/// unreadable row resumes at `Auto`, with no `ask_user`: a run that cannot
-/// say whether a person is there never parks.
-pub(crate) async fn started_with(db: &DatabaseConnection, run_id: &str) -> Started {
-    match agentic_runtime::crud::get_run(db, run_id).await {
-        Ok(run) => recorded_start(run.and_then(|r| r.metadata).as_ref()),
-        Err(e) => {
-            tracing::warn!(
-                run_id,
-                error = %e,
-                "react resume: run row unreadable; thinking auto, no ask_user"
-            );
-            Started {
-                thinking_mode: ThinkingMode::Auto,
-                can_ask: false,
-            }
-        }
-    }
+/// unreadable row fails the resume: guessing could hand a step that expects
+/// SQL a reply in prose.
+pub(crate) async fn started_with(
+    db: &DatabaseConnection,
+    run_id: &str,
+) -> Result<Started, sea_orm::DbErr> {
+    let run = agentic_runtime::crud::get_run(db, run_id).await?;
+    Ok(recorded_start(run.and_then(|r| r.metadata).as_ref()))
 }
 
 /// [`started_with`] from a row's metadata.
@@ -132,6 +131,7 @@ pub(crate) fn recorded_start(metadata: Option<&Value>) -> Started {
     Started {
         thinking_mode: recorded_thinking_mode(metadata),
         can_ask: recorded_can_ask(metadata),
+        sql_only: recorded_sql_only(metadata),
     }
 }
 
@@ -182,6 +182,7 @@ pub(crate) async fn resume(
     input: ResumeInput,
 ) -> StartedPipeline {
     let owner = crate::react_served::RunOwner::of(&inputs);
+    let sql_only = inputs.sql_only;
     let built = build_served(platform, db, config, inputs, base_dir).await;
     let built = crate::react_served::with_archive(platform, built, run.run_id);
     let built = crate::react_served::observed(platform, built, &owner, &run.question);
@@ -196,6 +197,7 @@ pub(crate) async fn resume(
         run_id: run.run_id.to_string(),
         question: run.question,
         prior,
+        sql_only,
     };
     let handle = serve_resumed(built, db, resumed, &log, Some(input));
     StartedPipeline {
@@ -294,6 +296,8 @@ pub(crate) struct Resumed {
     pub run_id: String,
     pub question: String,
     pub prior: Vec<PriorTurn>,
+    /// The run returns SQL, so its text is never edited.
+    pub sql_only: bool,
 }
 
 /// Serves a continuation of `run` from its log. `input` is the resume's
@@ -319,6 +323,7 @@ pub(crate) fn serve_resumed(
         run_id,
         question,
         prior,
+        sql_only,
     } = run;
     let asked = question.clone();
     serve_with(built, run_id, asked, move |built, ev, cancel| async move {
@@ -329,7 +334,10 @@ pub(crate) fn serve_resumed(
             }
             Err(reason) => recorded.unwrap_or(LoopOutcome::Refused { reason }),
         };
-        without_markers(outcome)
+        match sql_only {
+            true => outcome,
+            false => without_markers(outcome),
+        }
     })
 }
 

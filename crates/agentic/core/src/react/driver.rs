@@ -14,6 +14,7 @@ use super::budget_final::{Spent, answer_on_budget};
 use super::dispatch::{DispatchCx, Dispatched, dispatch_turn};
 use super::events::{emit_core, emit_turn};
 use super::memory::{Reflect, reflect};
+use super::must_finish::{MustFinish, end_with, on_reply};
 use super::nudge::{Nudge, NudgeState};
 
 /// Limits on one run, enforced by [`BudgetMeter`] between model turns.
@@ -47,6 +48,9 @@ pub struct LoopConfig {
     /// One turn after a hard-won answer that may save notes for later runs.
     /// `None`: no memory writes.
     pub reflect: Option<Reflect>,
+    /// The run may end only through a `Finish` tool, never with a plain
+    /// reply. `None`: a reply is the answer.
+    pub must_finish: Option<MustFinish>,
 }
 
 #[derive(Debug)]
@@ -154,11 +158,11 @@ pub(super) async fn run_loop_from(
         match decision {
             Decision::Reply(turn) => {
                 emit_turn(ev, &turn, decide_ms).await;
-                if meter.exceeded().is_none() {
-                    let cx = DispatchCx::new(cfg, ev, cancel);
-                    reflect((engine, toolset), cx, &transcript, &turn).await;
+                let cx = DispatchCx::new(cfg, ev, cancel);
+                let model = (engine, toolset);
+                if let Some(end) = replied(model, cx, &mut transcript, &mut meter, turn).await {
+                    return end;
                 }
-                return finish(ev, cfg, LoopOutcome::Done { answer: turn }).await;
             }
             Decision::CallTools(turn) => {
                 meter.charge(&turn.usage);
@@ -177,7 +181,7 @@ pub(super) async fn run_loop_from(
                     _ = cancel.cancelled() => return LoopOutcome::Cancelled,
                     d = dispatch_turn(toolset, &calls, cx) => d,
                 };
-                if let Some(s) = suspended(&mut transcript, dispatched) {
+                if let Some(s) = stopped(&mut transcript, dispatched, cfg, ev).await {
                     return s;
                 }
             }
@@ -185,9 +189,39 @@ pub(super) async fn run_loop_from(
     }
 }
 
-/// Appends the turn's results; `Some` when a suspend stopped it.
-pub(super) fn suspended(transcript: &mut Transcript, d: Dispatched) -> Option<LoopOutcome> {
+/// A turn with no tool call: the run's answer, or, for a run that must end
+/// through a tool, a turn like any other until its reminder is spent (`None`:
+/// the run goes on).
+async fn replied(
+    model: (&dyn Engine, &Toolset),
+    cx: DispatchCx<'_>,
+    transcript: &mut Transcript,
+    meter: &mut BudgetMeter,
+    turn: Turn,
+) -> Option<LoopOutcome> {
+    let (cfg, ev) = (cx.cfg, cx.ev);
+    if let Some(must) = &cfg.must_finish {
+        meter.charge(&turn.usage);
+        let failed = on_reply(transcript, turn, must)?;
+        return Some(finish(ev, cfg, failed).await);
+    }
+    if meter.exceeded().is_none() {
+        reflect(model, cx, transcript, &turn).await;
+    }
+    Some(finish(ev, cfg, LoopOutcome::Done { answer: turn }).await)
+}
+
+/// Appends the turn's results; `Some` when a suspend or a finish stopped it.
+pub(super) async fn stopped(
+    transcript: &mut Transcript,
+    d: Dispatched,
+    cfg: &LoopConfig,
+    ev: &EventSink,
+) -> Option<LoopOutcome> {
     transcript.entries.extend(d.entries);
+    if let Some(text) = d.finished {
+        return Some(end_with(ev, cfg, text).await);
+    }
     d.suspended.map(|s| LoopOutcome::Suspended {
         call_id: s.call_id,
         question: s.question,

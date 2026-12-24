@@ -86,6 +86,10 @@ impl DatabaseConnector for Batches {
         self.inner.dialect()
     }
 
+    fn product_name(&self) -> &'static str {
+        self.inner.product_name()
+    }
+
     fn string_literal(&self) -> StringLiteral {
         self.inner.string_literal()
     }

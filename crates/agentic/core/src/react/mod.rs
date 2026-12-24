@@ -18,6 +18,7 @@ mod dispatch;
 mod driver;
 mod events;
 mod memory;
+mod must_finish;
 mod nudge;
 mod results;
 mod resume;
@@ -49,6 +50,7 @@ pub use memory::{
     MergeReport, Note, NoteFact, NoteOp, REFLECT_PROMPT, REFLECT_STATE, Reflect, RunMemory, fits,
     latest, memory_tools, merge_notes, notes_listed, notes_section, plan_merge,
 };
+pub use must_finish::MustFinish;
 pub use nudge::Nudge;
 pub use results::{DEFAULT_PREVIEW_ROWS, MEMORY_ROWS, Preview, ResultStore, StoredResult};
 pub use resume::{ResumeInput, SuspensionInput, resume_loop, suspension_data};

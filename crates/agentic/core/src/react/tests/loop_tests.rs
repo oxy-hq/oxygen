@@ -26,6 +26,7 @@ fn cfg() -> LoopConfig {
         on_done: None,
         nudge: None,
         reflect: None,
+        must_finish: None,
     }
 }
 

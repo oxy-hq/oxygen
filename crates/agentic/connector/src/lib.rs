@@ -227,17 +227,7 @@ pub fn build_connector(cfg: ConnectorConfig) -> Result<Box<dyn DatabaseConnector
         ConnectorConfig::DuckDbRaw(c) => {
             #[cfg(feature = "duckdb")]
             {
-                use crate::duckdb::DuckDbConnector;
-
-                // A connector's own database: transient (`oxy_duckdb_limits`).
-                let conn = oxy_duckdb_limits::open_in_memory_transient()
-                    .map_err(|e| ConnectorError::ConnectionError(e.to_string()))?;
-                for stmt in &c.init_statements {
-                    conn.execute_batch(stmt).map_err(|e| {
-                        ConnectorError::query_failed(c.redact(stmt), c.redact(&e.to_string()))
-                    })?;
-                }
-                Ok(Box::new(DuckDbConnector::new(conn)))
+                Ok(Box::new(crate::duckdb::open::from_statements(&c)?))
             }
             #[cfg(not(feature = "duckdb"))]
             {
@@ -252,21 +242,7 @@ pub fn build_connector(cfg: ConnectorConfig) -> Result<Box<dyn DatabaseConnector
         ConnectorConfig::DuckDbUrl(c) => {
             #[cfg(feature = "duckdb")]
             {
-                use crate::duckdb::DuckDbConnector;
-                use ::duckdb::Connection;
-
-                // Bounded as every server-side DuckDB is (`oxy_duckdb_limits`).
-                let config = oxy_duckdb_limits::config().and_then(|config| {
-                    if c.read_only {
-                        config.access_mode(::duckdb::AccessMode::ReadOnly)
-                    } else {
-                        Ok(config)
-                    }
-                });
-                let conn = config
-                    .and_then(|config| Connection::open_with_flags(&c.url, config))
-                    .map_err(|e| ConnectorError::ConnectionError(c.redact(&e.to_string())))?;
-                Ok(Box::new(DuckDbConnector::new(conn)))
+                Ok(Box::new(crate::duckdb::open::from_url(&c)?))
             }
             #[cfg(not(feature = "duckdb"))]
             {

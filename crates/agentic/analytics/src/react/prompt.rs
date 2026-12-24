@@ -76,6 +76,50 @@ pub(crate) const ADVISOR_NUDGE: &str = "[Note from the runtime: you ran 3 querie
     failed. Unless these results already answer the question, call the advisor before your \
     next query.]";
 
+/// For a run that returns SQL: what ends it, in place of the answer, ask and
+/// chart rules.
+const SUBMIT_RULES: &str = "- This run returns a query, not an answer. When you have the query \
+    that answers the question, call `submit_sql` with it, and the run ends. Do not write an \
+    answer in text.\n\
+    - Another program runs the query you submit, so submit one complete read-only statement. \
+    Do not put a row limit on it unless the question asks for one.\n\
+    - No one can answer a question during this run. When the question can be read more than \
+    one way, submit the query for the most likely reading.";
+
+/// Such a run, when it can query too.
+const CHECK_FIRST_RULE: &str = "- Use `query` to check names, values and joins before you \
+    submit.";
+
+const SUBMIT_SOURCE_RULE: &str = "- Prefer a `semantic` query when a view covers the question; \
+    write raw `sql` only for what it cannot express.";
+
+const SUBMIT_SEMANTIC_ONLY_RULE: &str = "- Write `semantic` queries only: raw `sql` is refused.";
+
+const SUBMIT_VERIFIED_RULE: &str = "- Check the verified queries first. When one answers the \
+    question, submit it with `verified` set to its id. Do not copy its SQL into `sql` or edit \
+    it.";
+
+/// The rules of a run that returns SQL.
+fn submit_rules(p: &PromptInput<'_>) -> String {
+    let source = match p.semantic_only {
+        true => SUBMIT_SEMANTIC_ONLY_RULE,
+        false => SUBMIT_SOURCE_RULE,
+    };
+    let optional = [
+        (!p.verified.is_empty(), SUBMIT_VERIFIED_RULE),
+        (true, source),
+        (!p.databases.is_empty(), CHECK_FIRST_RULE),
+        (true, SUBMIT_RULES),
+        (p.advisor, ADVISOR_RULE),
+    ];
+    let mut rules = format!("How to work:\n{LOOK_RULE}");
+    for (_, rule) in optional.iter().filter(|(on, _)| *on) {
+        rules.push('\n');
+        rules.push_str(rule);
+    }
+    rules
+}
+
 /// Which rules a run gets, from its [`PromptInput`].
 #[derive(Clone, Copy)]
 struct RuleSet {
@@ -122,6 +166,9 @@ pub struct PromptInput<'a> {
     /// most likely reading and state it, and the run offers no `ask_user`
     /// (`ReactInputs::can_ask`).
     pub can_ask: bool,
+    /// Set for a run that returns SQL: the databases, `(name, dialect)`, that
+    /// it may submit a query for and cannot query.
+    pub submit_only: Option<&'a [(String, String)]>,
 }
 
 fn kind_label(k: FileKind) -> &'static str {
@@ -135,6 +182,18 @@ fn kind_label(k: FileKind) -> &'static str {
 
 fn databases_section(databases: &[(String, String)]) -> String {
     let mut s = String::from("Databases (read-only):\n");
+    for (name, dialect) in databases {
+        let _ = writeln!(s, "- {name} ({dialect})");
+    }
+    s
+}
+
+/// The databases a run that returns SQL cannot query.
+fn submit_only_section(databases: &[(String, String)]) -> String {
+    let mut s = String::from(
+        "Databases you cannot query (submit a `semantic` or `verified` query for them, never \
+         raw `sql`):\n",
+    );
     for (name, dialect) in databases {
         let _ = writeln!(s, "- {name} ({dialect})");
     }
@@ -191,11 +250,20 @@ pub fn system_prompt(p: PromptInput<'_>) -> String {
     if !p.instructions.trim().is_empty() {
         parts.push(p.instructions.trim().to_string());
     }
-    parts.push(databases_section(p.databases));
+    if !p.databases.is_empty() || p.submit_only.is_none() {
+        parts.push(databases_section(p.databases));
+    }
+    if let Some(dbs) = p.submit_only.filter(|dbs| !dbs.is_empty()) {
+        parts.push(submit_only_section(dbs));
+    }
     parts.push(files_section(p.files));
     let has_verified = !p.verified.is_empty();
     if has_verified {
         parts.push(verified_section(p.verified));
+    }
+    if p.submit_only.is_some() {
+        parts.push(submit_rules(&p));
+        return parts.join("\n\n");
     }
     parts.push(tool_rules(RuleSet {
         semantic_only: p.semantic_only,
@@ -220,6 +288,7 @@ mod tests {
             advisor: false,
             verified: &[],
             can_ask: true,
+            submit_only: None,
         }
     }
 

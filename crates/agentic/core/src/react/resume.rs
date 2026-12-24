@@ -11,7 +11,8 @@ use serde_json::json;
 use super::budget::BudgetMeter;
 use super::budget_final::already_made;
 use super::dispatch::{DispatchCx, Dispatched, dispatch_turn, record_text};
-use super::driver::{LoopConfig, LoopOutcome, LoopStart, finish, run_loop_from, suspended};
+use super::driver::{LoopConfig, LoopOutcome, LoopStart, finish, run_loop_from, stopped};
+use super::must_finish;
 use super::nudge::NudgeState;
 use super::resume_guard::{already_terminal, parked_call, pending_write, unfinished_reply};
 use super::store::{TranscriptStore, rebuild};
@@ -57,6 +58,9 @@ pub struct ResumeInput {
 ///   (`Done` with the last recorded turn, or `Failed` with its message) and
 ///   writes nothing, so a duplicate or stale resume cannot flip the run.
 /// - Crashed after its reply: emits only `done`; the model is not called.
+/// - Crashed after a `Finish` call succeeded: ends `Done` with its text.
+/// - A run that must finish through a tool, crashed after a plain reply: that
+///   reply is not an answer, so the run goes on with the reminder.
 /// - An answer with no parked call, or for a call it is not parked on:
 ///   `Refused`, no row written.
 /// - A `Write` call left unrecorded by a crash: `Failed` (an `error` row).
@@ -77,10 +81,14 @@ pub async fn resume_loop(
         return ended;
     }
     let seed_len = seed.entries.len();
-    let rebuilt = match rebuild(seed, &rows, Some(cfg.results.as_ref())) {
+    let mut rebuilt = match rebuild(seed, &rows, Some(cfg.results.as_ref())) {
         Ok(r) => r,
         Err(e) => return fail(ev, cfg, e.to_string()).await,
     };
+    if let Some(ended) = must_finish::resumed(toolset, &mut rebuilt.transcript, seed_len, &cx).await
+    {
+        return ended;
+    }
     if let Some(answer) = unfinished_reply(&rebuilt.transcript, seed_len) {
         return finish(ev, cfg, LoopOutcome::Done { answer }).await;
     }
@@ -134,8 +142,8 @@ async fn continue_run(
         _ = cancel.cancelled() => return LoopOutcome::Cancelled,
         d = run_pending(toolset, &p.calls, &p.parked, &p.answer, &cx) => d,
     };
-    if let Some(stopped) = suspended(&mut start.transcript, d) {
-        return stopped;
+    if let Some(end) = stopped(&mut start.transcript, d, cfg, ev).await {
+        return end;
     }
     run_loop_from(engine, toolset, start, cfg, ev, cancel).await
 }
@@ -163,7 +171,7 @@ async fn run_pending(
         return dispatch_turn(toolset, pending, again()).await;
     };
     let mut out = dispatch_turn(toolset, &pending[..pos], again()).await;
-    if out.suspended.is_some() {
+    if out.stopped() {
         return out;
     }
     let text = answer.clone().unwrap_or_default();
@@ -172,6 +180,7 @@ async fn run_pending(
     let rest = dispatch_turn(toolset, &pending[pos + 1..], again()).await;
     out.entries.extend(rest.entries);
     out.suspended = rest.suspended;
+    out.finished = rest.finished;
     out
 }
 

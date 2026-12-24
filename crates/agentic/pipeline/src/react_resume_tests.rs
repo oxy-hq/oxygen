@@ -200,8 +200,8 @@ fn react_resume_keeps_the_started_thinking_mode() {
         domain_docs: None,
         thinking_mode: recorded_thinking_mode(Some(&extended)),
         can_ask: true,
+        sql_only: false,
         context: Default::default(),
-        preflighted: false,
     };
     let ctx =
         crate::react_served::build_context(&crate::react_run::tests::NoPlatform, &config, inputs);
@@ -234,7 +234,8 @@ fn react_resume_keeps_a_run_no_person_can_answer_without_ask_user() {
         recorded_start(Some(&unattended)),
         Started {
             thinking_mode: ThinkingMode::Auto,
-            can_ask: false
+            can_ask: false,
+            sql_only: false
         }
     );
     let chat = json!({ "agent_id": "a", "runtime": "react", "thinking_mode": "extended_thinking" });
@@ -242,8 +243,14 @@ fn react_resume_keeps_a_run_no_person_can_answer_without_ask_user() {
         recorded_start(Some(&chat)),
         Started {
             thinking_mode: ThinkingMode::ExtendedThinking,
-            can_ask: true
+            can_ask: true,
+            sql_only: false
         }
+    );
+    let step = json!({ "runtime": "react", "can_ask": false, "output_mode": "sql" });
+    assert!(
+        recorded_start(Some(&step)).sql_only,
+        "a sql step resumes as one"
     );
     assert!(recorded_can_ask(None), "no metadata: the run can ask");
 }
@@ -335,26 +342,4 @@ async fn react_runtime_of_uses_what_the_driver_read() {
         Some("react")
     );
     assert_eq!(crate::queued_run::recorded_runtime(None), None);
-}
-
-/// A resume counts one `fsm_fallback` (`fsm_resume`) when the run started on
-/// the FSM, and none when it resumes react.
-#[test]
-fn an_fsm_resume_is_counted_once_and_a_react_one_never() {
-    use crate::fsm_fallback::tests::capture;
-    use crate::react_run::tests::NoPlatform;
-    let (captured, _guard) = capture();
-    let site = ("run-1", "agents/a.agentic.yml");
-    assert!(resumes_react(&NoPlatform, site, &suspended(Some("c1"))));
-    assert!(captured.events().is_empty(), "react resumes: no count");
-    let fsm = SuspendedRunData {
-        from_state: "interpreting".into(),
-        ..suspended(None)
-    };
-    assert!(!resumes_react(&NoPlatform, site, &fsm));
-    let event = captured.one();
-    assert_eq!(event["entry"], "served_resume");
-    assert_eq!(event["reason"], "fsm_resume");
-    assert_eq!(event["agent"], "agents/a.agentic.yml");
-    assert_eq!(event["run_id"], "run-1");
 }

@@ -198,19 +198,15 @@ pub struct AgentConfig {
     #[serde(default)]
     pub semantic_engine: Option<SemanticEngineConfig>,
 
-    /// Which runtime `oxy test` and the eval route run this agent on. Unset
-    /// runs `react` (the tool-calling loop), falling back to the FSM only
-    /// when react cannot serve the agent; `react` runs react and reports a
-    /// refusal as an error; `fsm` runs the staged FSM pipeline. Served chats,
-    /// Slack and the health probe follow the org's flag and ignore this key.
-    /// A typo is a parse error.
+    /// Which runtime this agent asks for. Ignored: every agent runs on react,
+    /// and `fsm` is logged as an ignored key. Remove it. A typo is a parse
+    /// error.
     #[serde(default)]
     pub runtime: Option<AgentRuntime>,
 
-    /// React runtime only: the `query` tool accepts semantic-model queries
-    /// and refuses raw `sql`, so every number comes from SQL the semantic
-    /// model compiled. A react run of an agent with no semantic model refuses
-    /// to start. The FSM ignores it.
+    /// The `query` tool accepts semantic-model queries and refuses raw `sql`,
+    /// so every number comes from SQL the semantic model compiled. An agent
+    /// with no semantic model refuses to start.
     #[serde(default)]
     pub semantic_only: bool,
 }

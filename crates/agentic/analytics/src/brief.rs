@@ -1,9 +1,8 @@
 //! "Brief" pipeline — one-shot LLM call for connector-less analytics agents.
 //!
 //! When an agent's YAML declares no `databases:`, no `context:` glob, no
-//! per-state overrides, and provides explicit `instructions:`, the
-//! Clarifying → Specifying → Solving → Executing → Interpreting FSM is
-//! useless overhead. Such agents are pure text-shaping prompts —
+//! per-state overrides, and provides explicit `instructions:`, a tool loop
+//! is useless overhead. Such agents are pure text-shaping prompts —
 //! "format these numbers into one sentence" — that receive structured
 //! data in the prompt itself and need only a single LLM round-trip.
 //!
@@ -15,7 +14,7 @@
 //!
 //! Detection lives in [`is_brief_agent`] and is intentionally
 //! conservative — anything that asks for any DB, any context file, or
-//! any FSM stage override runs the full pipeline. Loosen later if a
+//! any stage override runs the full agent. Loosen later if a
 //! valid brief shape ends up routed through analytics by mistake.
 
 use agentic_core::hub_task::spawn_with_hub;
@@ -28,15 +27,26 @@ use agentic_core::handle::{PipelineHandle, PipelineOutcome};
 
 use crate::config::{AgentConfig, ConfigError, resolve_vendor};
 use crate::events::AnalyticsEvent;
-use crate::llm::{AnalyticsChat, ClientSpec};
-use crate::pipeline::PipelineParams;
+use crate::llm::{AnalyticsChat, AnalyticsChatFactory, ClientSpec};
+
+/// What one brief run needs: no connectors, catalog or history.
+pub struct BriefParams {
+    pub config: AgentConfig,
+    /// The agent's workspace ref, on the run's root span.
+    pub agent_id: String,
+    pub workspace_id: uuid::Uuid,
+    pub question: String,
+    /// The model the host resolved from the agent's `llm.ref:`.
+    pub project_model: Option<agentic_core::llm::ResolvedModelInfo>,
+    pub llm: AnalyticsChatFactory,
+}
 
 /// `true` when an agent opts into the one-shot LLM brief path.
 ///
 /// Conservative — only fires on the unambiguous narrative-wrapping
 /// shape: empty `databases`, empty `context`, empty `states`, and a
 /// non-empty `instructions`. Anything that declares connector access,
-/// context globs, or per-stage overrides keeps the full FSM path.
+/// context globs, or per-stage overrides runs the full agent.
 pub fn is_brief_agent(config: &AgentConfig) -> bool {
     let has_instructions = config
         .instructions
@@ -52,15 +62,14 @@ pub fn is_brief_agent(config: &AgentConfig) -> bool {
 /// Run a connector-less analytics agent as a single LLM call.
 ///
 /// Skips solver build, connector resolution, semantic catalog load, and
-/// FSM orchestration. The spawned task does exactly one
+/// the tool loop. The spawned task does exactly one
 /// [`crate::llm::LlmChat::complete`] and emits a terminal outcome.
 ///
-/// Returns the same [`PipelineHandle<AnalyticsEvent>`] as the FSM
-/// starter so callers don't branch on which path was used. The events
-/// channel never receives any [`AnalyticsEvent`] — domain events are
-/// FSM-specific — and is closed immediately after spawn.
+/// Returns a [`PipelineHandle<AnalyticsEvent>`] so callers don't branch on which path was used. The events
+/// channel never receives any [`AnalyticsEvent`] and is closed immediately
+/// after spawn.
 pub async fn start_brief_pipeline(
-    params: PipelineParams,
+    params: BriefParams,
 ) -> Result<PipelineHandle<AnalyticsEvent>, ConfigError> {
     let client = brief_llm_client(&params)?;
 
@@ -78,7 +87,7 @@ pub async fn start_brief_pipeline(
 
     // Parent: None so the brief run gets its own root span (mirrors
     // `start_pipeline`). The "brief" suffix lets observability filters
-    // distinguish FSM vs one-shot agent invocations.
+    // tell one-shot agent invocations apart.
     let run_span = tracing::info_span!(
         parent: None,
         "analytics.run.brief",
@@ -127,18 +136,18 @@ pub async fn start_brief_pipeline(
 /// Build the brief path's chat through `params.llm` (the factory the
 /// composition root hands in).
 ///
-/// Resolution order (matches the FSM path's solver build):
+/// Resolution order (the one every agent uses):
 ///   1. If `params.config.llm` has explicit `api_key` + `model`, use them.
 ///   2. If `params.project_model` is `Some`, use that — the host already
 ///      resolved vendor / api_key / base_url / azure_* from `config.yml`
 ///      based on the agent's `llm.ref:`.
 ///   3. Otherwise error: the caller hasn't given the brief path enough
 ///      to talk to a model.
-fn brief_llm_client(params: &PipelineParams) -> Result<AnalyticsChat, ConfigError> {
+fn brief_llm_client(params: &BriefParams) -> Result<AnalyticsChat, ConfigError> {
     let cfg = &params.config.llm;
 
     // Vendor resolves independently of which branch supplies the key/model, and
-    // mirrors the FSM path: an explicitly-written `llm.vendor` wins over the one
+    // an explicitly-written `llm.vendor` wins over the one
     // inherited from `llm.ref:`. Branch (2) previously always took the ref's
     // vendor, so a `ref` + `vendor:` override silently lost its override here.
     let vendor = resolve_vendor(

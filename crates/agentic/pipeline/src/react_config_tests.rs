@@ -19,7 +19,7 @@ use crate::react_run::tests::{Five, NoBackstop, NoPlatform};
 /// The keys a react run of `yaml` ignores, outside a preview, in a directory
 /// with no files.
 fn ignored(yaml: &str) -> Vec<String> {
-    let config = AgentConfig::from_yaml(&format!("runtime: react\n{yaml}")).unwrap();
+    let config = AgentConfig::from_yaml(yaml).unwrap();
     let dir = tempfile::tempdir().unwrap();
     keys(&ignored_keys(
         &config,
@@ -47,7 +47,7 @@ fn one_database() -> BuildContext {
 /// `yaml` built as a react run over [`one_database`] in `dir`: it must
 /// build, ignored keys or not.
 async fn built(yaml: &str, dir: &std::path::Path) -> crate::react_run::ReactRun {
-    let config = AgentConfig::from_yaml(&format!("runtime: react\n{yaml}")).unwrap();
+    let config = AgentConfig::from_yaml(yaml).unwrap();
     match build_react_run(&NoPlatform, &config, one_database(), dir).await {
         Ok(run) => run,
         Err(e) => panic!("the build must serve {yaml:?}: {e}"),
@@ -75,7 +75,7 @@ async fn build_ignores_semantic_engine() {
 
 /// With a vendor engine and `semantic_only`, react has no views to query, so
 /// the build still refuses, as for any `semantic_only` agent with no views;
-/// the refusal is `preflight`'s, so under the flag the FSM takes the agent.
+/// the refusal is `react_refusal`'s.
 #[tokio::test]
 async fn semantic_engine_with_semantic_only_and_no_views_still_refuses() {
     let dir = tempfile::tempdir().unwrap();
@@ -89,6 +89,14 @@ async fn semantic_engine_with_semantic_only_and_no_views_still_refuses() {
         err.starts_with("semantic_only: true needs a semantic model"),
         "{err}"
     );
+}
+
+/// Every agent runs on react, so a `runtime: fsm` left in a file is ignored
+/// and listed; `runtime: react` asks for what happens anyway.
+#[test]
+fn runtime_fsm_is_ignored_with_a_warning() {
+    assert_eq!(ignored("runtime: fsm\n"), ["runtime"]);
+    assert!(ignored("runtime: react\n").is_empty());
 }
 
 #[tokio::test]
@@ -365,7 +373,8 @@ async fn build_refuses_a_database_without_read_only() {
     };
     assert_eq!(
         err,
-        "runtime: react needs a read-only connection; aa_bq (BigQuery) has none yet"
+        "This agent uses aa_bq (BigQuery). Oxygen can only answer questions over a database it \
+         can open read-only, and BigQuery isn't supported yet."
     );
 }
 
@@ -418,7 +427,7 @@ async fn build_refuses_a_database_whose_read_only_path_is_not_ready() {
     };
     assert_eq!(
         err,
-        "runtime: react cannot use pg (PostgreSQL): connect as a least-privilege role"
+        "Oxygen couldn't confirm that pg is read-only: connect as a least-privilege role"
     );
 }
 

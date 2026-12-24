@@ -8,7 +8,9 @@ use std::sync::Arc;
 
 use agentic_analytics::SemanticCatalog;
 use agentic_analytics::compute_freshness_hint;
-use agentic_analytics::config::{AgentConfig, BuildContext, LlmConfigYaml, StateConfig};
+use agentic_analytics::config::{
+    AgentConfig, AgentRuntime, BuildContext, LlmConfigYaml, StateConfig,
+};
 use agentic_connector::DatabaseConnector;
 use agentic_core::llm::LlmVendor;
 use agentic_llm::engine::EngineConfig;
@@ -162,7 +164,7 @@ fn unsupported_agent_keys(config: &AgentConfig, ctx: &BuildContext) -> Vec<Ignor
         thinking: _,      // solving_thinking
         validation,       // ignored: react runs no validation rules
         semantic_engine,  // ignored: react routes only through airlayer
-        runtime: _,       // what picked react
+        runtime,          // `fsm` is ignored: there is no choice of runtime
         semantic_only: _, // the query tool and prompt (ReactInputs.semantic_only)
     } = config;
     let LlmConfigYaml {
@@ -177,6 +179,12 @@ fn unsupported_agent_keys(config: &AgentConfig, ctx: &BuildContext) -> Vec<Ignor
         advisor,              // react_client_spec and the prompt; Anthropic only
     } = llm;
     let mut found = Vec::new();
+    if *runtime == Some(AgentRuntime::Fsm) {
+        found.push(IgnoredKey::new(
+            "runtime",
+            "agents no longer choose a runtime; remove the key",
+        ));
+    }
     if semantic_engine.is_some() {
         found.push(IgnoredKey::new(
             "semantic_engine",

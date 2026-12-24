@@ -45,6 +45,7 @@ pub(super) fn cfg(max_turns: u32) -> LoopConfig {
         on_done: None,
         nudge: None,
         reflect: None,
+        must_finish: None,
     }
 }
 

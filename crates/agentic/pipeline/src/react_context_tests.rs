@@ -102,5 +102,5 @@ async fn a_cached_load_still_refuses_semantic_only_without_views() {
     let Err(err) = load(&strict, &ctx(&scan), dir.path()).await else {
         panic!("semantic_only with no view must refuse");
     };
-    assert_eq!(err, crate::react_run::NO_VIEWS);
+    assert_eq!(err, crate::react_refusal::NO_VIEWS);
 }

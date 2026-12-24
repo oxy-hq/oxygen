@@ -10,7 +10,10 @@ use crate::{ContentBlock, LlmProvider};
 /// - `Assistant` is its `native` value, verbatim; a `Null` native (a turn
 ///   seeded from thread history) is rendered from its text instead;
 /// - a run of consecutive `ToolResult`s is one `tool_result_messages` call,
-///   so Anthropic gets every result of a batch in one user message.
+///   so Anthropic gets every result of a batch in one user message;
+/// - an assistant turn with no content at all is left out: the API rejects
+///   an empty message, and a run that must end on a tool call goes on after
+///   an empty reply.
 pub(super) fn render(p: &dyn LlmProvider, t: &Transcript) -> Vec<Value> {
     let mut out = Vec::with_capacity(t.entries.len());
     let mut results: Vec<(String, String, bool)> = Vec::new();
@@ -27,12 +30,19 @@ pub(super) fn render(p: &dyn LlmProvider, t: &Transcript) -> Vec<Value> {
         flush(p, &mut results, &mut out);
         match entry {
             Entry::User(text) => out.push(json!({"role": "user", "content": text})),
+            Entry::Assistant(turn) if says_nothing(turn) => {}
             Entry::Assistant(turn) => out.push(assistant(p, turn)),
             Entry::ToolResult { .. } => unreachable!("handled above"),
         }
     }
     flush(p, &mut results, &mut out);
     out
+}
+
+fn says_nothing(turn: &Turn) -> bool {
+    let content = turn.native.get("content").and_then(Value::as_array);
+    let no_blocks = turn.native.is_null() || content.is_some_and(Vec::is_empty);
+    turn.text.is_empty() && turn.tool_calls.is_empty() && no_blocks
 }
 
 fn assistant(p: &dyn LlmProvider, turn: &Turn) -> Value {

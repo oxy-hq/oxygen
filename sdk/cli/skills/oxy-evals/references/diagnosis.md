@@ -148,8 +148,8 @@ that end in `max iterations exceeded`, or answers that drift away from the right
 retry. Common causes: `non_empty`, when "none" is a correct answer; `outlier_detection` on
 naturally spiky data; and `freshness_check` on a source that loads late.
 
-**Fix:** this applies to `runtime: fsm` agents only; the default (react) runtime runs no
-validation rules and ignores `validation:`. On the FSM, retune the rule. The `validation:` block **replaces** the default set, so list every
+**Fix:** this applies to the old staged pipeline only. Evals run react, which runs no
+validation rules and ignores `validation:` and `runtime:`. On the old pipeline, retune the rule. The `validation:` block **replaces** the default set, so list every
 rule that should still run. A stage you leave out isn't checked at all, and a misspelled rule
 name stops the agent from loading. The 15 defaults:
 

@@ -393,7 +393,7 @@ async fn a_resume_that_fails_ends_the_stream_in_error() {
         .await
         .expect("park the run");
     let suspended = agentic_core::human_input::SuspendedRunData {
-        from_state: "clarifying".into(),
+        from_state: "react".into(),
         original_input: "Which stores sell the most?".into(),
         trace_id: run_id.clone(),
         stage_data: json!({}),

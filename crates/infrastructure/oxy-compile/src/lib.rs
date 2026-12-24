@@ -86,6 +86,7 @@ pub mod semantic_gate;
 pub mod servability;
 /// Which revisions are in use (domain wave S6).
 pub mod served_revision;
+mod unsupported_database;
 pub mod walker;
 pub mod workspace_path;
 pub mod writer;

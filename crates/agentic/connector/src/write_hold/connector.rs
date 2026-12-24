@@ -271,6 +271,10 @@ impl DatabaseConnector for HoldingConnector {
         self.inner.execute_query(sql, sample_limit).await
     }
 
+    fn product_name(&self) -> &'static str {
+        self.inner.product_name()
+    }
+
     fn supports_read_only(&self) -> bool {
         self.inner.supports_read_only()
     }

@@ -369,6 +369,11 @@ pub const BUILDER_AGENT_ID: &str = "__builder__";
 /// the HTTP `builder_removed` code; this is the run's terminal error text.
 pub(crate) const BUILDER_RUN_REMOVED: &str = "the builder was removed; this run can't continue";
 
+/// How a run paused on the engine react replaced ends when it is answered or
+/// recovered (`react_resume::end_old_run`). A person reads it in the chat.
+pub(crate) const OLD_ENGINE_RUN: &str =
+    "This question was paused on an older version of the assistant. Please ask it again.";
+
 /// Kept out of the main `impl` below, which is already over the method-count
 /// limit.
 impl PipelineTaskExecutor {

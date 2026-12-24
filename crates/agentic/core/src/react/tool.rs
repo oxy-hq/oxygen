@@ -19,6 +19,11 @@ pub enum Effect {
     /// Pauses the run for human input. By convention the tool puts
     /// `{"question": str, "suggestions": [str]}` in `ToolReply.value`.
     Suspend,
+    /// Ends the run: a successful reply's `text` is the answer, word for
+    /// word, and no later call of the turn runs. A failed call goes back to
+    /// the model like any other. Runs alone. See
+    /// [`MustFinish`](super::MustFinish) for a run that may end no other way.
+    Finish,
 }
 
 /// Storage for query results, so tools pass ids rather than rows. Implemented
@@ -144,6 +149,7 @@ mod tests {
         assert!(T(Effect::Read).parallel_safe());
         assert!(!T(Effect::Write).parallel_safe());
         assert!(!T(Effect::Suspend).parallel_safe());
+        assert!(!T(Effect::Finish).parallel_safe());
     }
 
     #[test]

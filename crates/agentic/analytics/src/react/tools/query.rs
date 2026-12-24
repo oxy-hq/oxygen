@@ -51,6 +51,7 @@ const MIN_SIMILARITY: f64 = 0.7;
 const VERIFIED_REFUSED_HINT: &str = "this verified query cannot run here; answer with your \
     own `sql` or `semantic` query";
 
+#[derive(Clone)]
 pub struct QueryDeps {
     pub connectors: HashMap<String, Arc<dyn DatabaseConnector>>,
     pub catalog: Option<Arc<SemanticCatalog>>,
@@ -76,9 +77,9 @@ pub struct QueryTool {
 }
 
 /// The statement to run and the provenance its `query_executed` row records.
-struct Prepared {
-    sql: String,
-    source: QuerySource,
+pub(super) struct Prepared {
+    pub(super) sql: String,
+    pub(super) source: QuerySource,
     /// The connector the statement must run on: a semantic query's views'
     /// datasource, or a verified query's `database:`. `None` for raw `sql`
     /// and when neither names one.
@@ -128,6 +129,41 @@ impl QueryTool {
     pub fn with_usage(mut self, usage: Arc<UsageRecorder>) -> Self {
         self.usage = usage;
         self
+    }
+
+    /// The statement `args` asks for and the connector it belongs to, past the
+    /// read-only gate. Nothing has run. `submit_sql` shares it.
+    pub(super) fn resolve(
+        &self,
+        args: &Value,
+    ) -> Result<(Prepared, &Arc<dyn DatabaseConnector>), ToolFailure> {
+        let prepared = self.prepare(args)?;
+        let requested = args.get("database").and_then(Value::as_str);
+        let connector = self.pick_connector(&prepared, requested)?;
+        // A temporary: `dyn Dialect` is not `Send`, so it must not live across
+        // a caller's await.
+        gate(
+            &prepared.sql,
+            sqlparser_dialect(connector.dialect()).as_ref(),
+        )
+        .map_err(|r| gate_failure(&prepared, &r))?;
+        Ok((prepared, connector))
+    }
+
+    /// The arguments that name a statement: `semantic`, `database`, `sql`
+    /// unless the agent is `semantic_only`, and `verified` when it has any.
+    pub(super) fn statement_parameters(&self) -> Value {
+        let mut properties = json!({
+            "semantic": semantic_parameter(),
+            "database": {"type": "string", "description": "Required when there are several"}
+        });
+        if !self.deps.semantic_only {
+            properties["sql"] = json!({"type": "string"});
+        }
+        if !self.deps.verified.is_empty() {
+            properties["verified"] = verified_parameter();
+        }
+        properties
     }
 
     /// The connector a statement runs on. A semantic query's views' datasource,
@@ -495,17 +531,10 @@ fn failed_reply(p: Prepared, error: String, duration_ms: u64) -> ToolReply {
 #[async_trait]
 impl Tool for QueryTool {
     fn def(&self) -> ToolDef {
-        let mut properties = json!({
-            "sql": {"type": "string"},
-            "semantic": semantic_parameter(),
-            "database": {"type": "string", "description": "Required when there are several"},
-            "limit": {"type": "integer", "description": "Rows shown (default 20, max 100)"}
-        });
-        if !self.deps.verified.is_empty() {
-            properties["verified"] = verified_parameter();
-        }
+        let mut properties = self.statement_parameters();
+        properties["limit"] =
+            json!({"type": "integer", "description": "Rows shown (default 20, max 100)"});
         let description = if self.deps.semantic_only {
-            properties.as_object_mut().map(|p| p.remove("sql"));
             "Run one read-only semantic-model query against a warehouse: `semantic` names \
              members as `view.member`. Raw SQL is not accepted. The full result is stored as \
              `r<N>`; you see its first `limit` rows."
@@ -528,17 +557,8 @@ impl Tool for QueryTool {
     }
 
     async fn call(&self, args: Value, cx: &ToolCx) -> Result<ToolReply, ToolFailure> {
-        let mut prepared = self.prepare(&args)?;
         let limit = shown_limit(&args)?;
-        let connector =
-            self.pick_connector(&prepared, args.get("database").and_then(Value::as_str))?;
-        // A temporary: `dyn Dialect` is not `Send`, so it must not live across
-        // the await below.
-        gate(
-            &prepared.sql,
-            sqlparser_dialect(connector.dialect()).as_ref(),
-        )
-        .map_err(|r| gate_failure(&prepared, &r))?;
+        let (mut prepared, connector) = self.resolve(&args)?;
         let start = Instant::now();
         let result = self.execute(&mut prepared, connector).await;
         let duration_ms = start.elapsed().as_millis() as u64;

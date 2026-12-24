@@ -71,8 +71,9 @@ pub fn is_preview(platform: &dyn PlatformContext) -> bool {
 /// run against production. Without a runner the agent answers without
 /// delegating, as it does with no builder bridges.
 ///
-/// Every analytics start and resume, and the headless runner, go through
-/// here; `tests::no_runner_is_built_outside_the_gate` keeps it that way.
+/// Every analytics start, the old engine's resume (`fsm_resume`) and the
+/// headless runner go through here;
+/// `tests::no_runner_is_built_outside_the_gate` keeps it that way.
 /// Public so a host can assert the gate against its own platform.
 pub fn automation_subrun_runner(
     platform: &Arc<dyn PlatformContext>,
@@ -152,8 +153,8 @@ mod tests {
         );
         assert_eq!(
             lib.matches("automation_subrun_runner(").count(),
-            3,
-            "start_analytics, resume_analytics and run_agentic_headless each go through the gate"
+            2,
+            "start_analytics and run_agentic_headless each go through the gate"
         );
     }
 }
