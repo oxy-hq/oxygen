@@ -102,7 +102,7 @@ runs:
     # included: x86 went from 22–33 min to 44–71 min the day the toolchain moved
     # to 1.100 (2026-11-18). A healthy run compiles only the ~87 workspace crates.
     - name: Setup Rust cache
-      uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+      uses: Swatinem/rust-cache@df37377b3192c40600c03a34012e0a8131f55926 # v2
       with:
         shared-key: build-cli-${{ inputs.cache_os }}-${{ inputs.target }}
         save-if: ${{ github.ref == 'refs/heads/main' }}
