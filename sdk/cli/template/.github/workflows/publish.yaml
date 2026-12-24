@@ -287,7 +287,7 @@ jobs:
       # `version:` input, on purpose: the action installs the pnpm that
       # package.json's `packageManager` pins, and it fails this step
       # ("Multiple versions of pnpm specified") when a `version:` differs from
-      # that pin — `12` against `12.29.0` included. A package.json with no pin
+      # that pin — `12` against `12.30.1` included. A package.json with no pin
       # fails here too ("No pnpm version is specified"); the fix is the
       # template's `packageManager` line, which `oxyc update` shows in its
       # package.json diff, not a `version:` in this managed file.

@@ -26,7 +26,7 @@ packages:
 # this file used to carry, and ignores it without a word: with esbuild listed
 # there, pnpm 11.22.0 and later still fail an app's install on `Ignored build scripts:
 # esbuild@0.28.2`. pnpm 10.33 reads `allowBuilds` too, though it rarely gets
-# the chance: package.json pins pnpm 12.29.0 (`packageManager`), and a pnpm 10
+# the chance: package.json pins pnpm 12.30.1 (`packageManager`), and a pnpm 10
 # switches itself to that version before installing anything.
 allowBuilds:
   esbuild: true

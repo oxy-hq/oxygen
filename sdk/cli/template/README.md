@@ -504,7 +504,7 @@ Use **pnpm**, never npm or yarn — there is no `package-lock.json` here and
 there should not be one.
 
 pnpm is **pinned**, not just floored: `packageManager` in `package.json` names
-pnpm 12.29.0, and that one line decides the pnpm everywhere. `corepack enable
+pnpm 12.30.1, and that one line decides the pnpm everywhere. `corepack enable
 pnpm` installs exactly it; a pnpm 10 already on your PATH switches itself to
 it; CI's `pnpm/action-setup` installs it — which is why the workflow carries
 no `version:` of its own: the action refuses to run with two. To move to

@@ -73,7 +73,7 @@ ENV PATH=/home/runner/.local/bin:/home/runner/.cargo/bin:${PATH}
 
 # pnpm at the version the repo pins (package.json "packageManager"), installed into the image so a
 # pod never has to download it. corepack would fetch it lazily at first use, which a pod cannot.
-ARG PNPM_VERSION=12.29.0
+ARG PNPM_VERSION=12.30.1
 RUN npm install -g --prefix /home/runner/.local "pnpm@${PNPM_VERSION}" && pnpm --version
 
 # The tree. Copied before the fetch/build so a layer cache that reuses the dependency layers
