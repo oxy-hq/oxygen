@@ -68,8 +68,8 @@ defaults:
 
 env:
   LOAD_ENV: ci-arm64-8x
-  K6_VERSION: v2.3.0
-  K6_SHA256: 5ca3433e8201da72a284aaa241a1bb5fb47f4abb4e384d39410ddd8062f49b90
+  K6_VERSION: v2.4.0
+  K6_SHA256: 7bb415f59d81ad649a86f6da6b3e1bd2e4e64e84909deef13e9bca70608abccb
 
 jobs:
   plan:
