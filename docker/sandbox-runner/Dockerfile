@@ -13,7 +13,7 @@
 # tarball (the registry's `dist.integrity`, hex). The linux-arm64 package is
 # one native binary (~340 MB), smaller than node + npm + the JS bundle, and it
 # needs no Node at run time. Bump all three together.
-ARG BASE=debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
+ARG BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 FROM ${BASE} AS fetch
 ARG CLAUDE_VERSION=2.1.351
