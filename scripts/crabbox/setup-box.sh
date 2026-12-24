@@ -7,7 +7,7 @@
 #   node 26             <- .node-version (CI: actions/setup-node node-version: 26)
 #   pnpm 12.30.1        <- package.json "packageManager" (via corepack)
 #   python 3.14 pinned in .python-version, but scripts only need python3 (CI uses the OS one)
-#   mold 2.42.0         <- .github/actions/setup-mold/action.yaml (optional, best effort)
+#   mold 3.1.0          <- .github/actions/setup-mold/action.yaml (optional, best effort)
 #   nextest 0.9.154     <- .github/workflows/ci.yaml env NEXTEST_VERSION (the just test recipes need it)
 #   postgres:18-alpine  <- crates/composition/commands/src/docker.rs
 #
@@ -25,9 +25,9 @@ set -euo pipefail
 RUST_VERSION=1.100.0
 NODE_MAJOR=26
 PNPM_VERSION=12.30.1
-MOLD_VERSION=2.42.0
+MOLD_VERSION=3.1.0
 NEXTEST_VERSION=0.9.154
-MOLD_SHA256_AARCH64=3c9a0a3624aac8a2007569ae50c33b3129a0f0ae8bcc974aeee2f8939d295190
+MOLD_SHA256_AARCH64=0d909d590c4e4bdba49722cf7a6c5afabc1475823d27e5af677eb58bb8f4118e
 # Where `corepack enable` and `npm install -g` put their links.
 SHIM_DIR=${CRABBOX_SETUP_SHIM_DIR:-/usr/bin}
 # The .pid, .status and .log of the background copy (prepare-workdir.sh writes them).

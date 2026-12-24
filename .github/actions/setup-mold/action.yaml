@@ -1,6 +1,6 @@
 name: Set up mold (best effort)
 description: >-
-  Installs mold 2.42.0 as the default linker (/usr/bin/ld) on Linux. The release
+  Installs mold 3.1.0 as the default linker (/usr/bin/ld) on Linux. The release
   tarball is cached by version and arch, so a cache hit never touches github.com
   releases. If the download fails the step only warns and the job links with the
   system linker: slower, but the same result. No cargo config names mold, so
@@ -15,7 +15,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/.cache/mold-tarball
-        key: mold-2.42.0-${{ runner.arch }}
+        key: mold-3.1.0-${{ runner.arch }}
 
     - name: Download mold
       if: runner.os == 'Linux' && steps.mold-cache.outputs.cache-hit != 'true'
@@ -26,18 +26,18 @@ runs:
         set -euo pipefail
         dir="$HOME/.cache/mold-tarball"
         mkdir -p "$dir"
-        # Digests of the release tarballs as validated on 2026-11-09. mold
-        # publishes no checksum file, so these pin what we checked, not a
+        # The release assets' SHA-256 digests as GitHub reports them, read
+        # 2026-12-24. mold publishes no checksum file, so these are not a
         # publisher signature. A mismatch fails this step: nothing is cached.
         case "$(uname -m)" in
-          aarch64) sha=3c9a0a3624aac8a2007569ae50c33b3129a0f0ae8bcc974aeee2f8939d295190 ;;
-          x86_64) sha=f5ed2f6e31d1ada4f07fe766fe0de7a73104d1c5cdc59086fcecc16a43720b6d ;;
+          aarch64) sha=0d909d590c4e4bdba49722cf7a6c5afabc1475823d27e5af677eb58bb8f4118e ;;
+          x86_64) sha=9254744b9abdc64614d3a1fdd9b651344f5e41d2519e1a17dc41ff65a37bd76d ;;
           *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
         esac
         # Retry inside the step: release downloads time out intermittently.
         for attempt in 1 2 3; do
           if wget --quiet --timeout=30 -O "$dir/mold.tar.gz.part" \
-            "https://github.com/rui314/mold/releases/download/v2.42.0/mold-2.42.0-$(uname -m)-linux.tar.gz"; then
+            "https://github.com/rui314/mold/releases/download/v3.1.0/mold-3.1.0-$(uname -m)-linux.tar.gz"; then
             echo "$sha  $dir/mold.tar.gz.part" | sha256sum -c -
             mv "$dir/mold.tar.gz.part" "$dir/mold.tar.gz"
             exit 0
@@ -52,7 +52,7 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
       with:
         path: ~/.cache/mold-tarball
-        key: mold-2.42.0-${{ runner.arch }}
+        key: mold-3.1.0-${{ runner.arch }}
 
     - name: Install mold
       if: runner.os == 'Linux' && (steps.mold-cache.outputs.cache-hit == 'true' || steps.mold-download.outcome == 'success')
@@ -63,8 +63,8 @@ runs:
         set -euo pipefail
         # Re-verify: the file may have come from the cache, not the step above.
         case "$(uname -m)" in
-          aarch64) sha=3c9a0a3624aac8a2007569ae50c33b3129a0f0ae8bcc974aeee2f8939d295190 ;;
-          x86_64) sha=f5ed2f6e31d1ada4f07fe766fe0de7a73104d1c5cdc59086fcecc16a43720b6d ;;
+          aarch64) sha=0d909d590c4e4bdba49722cf7a6c5afabc1475823d27e5af677eb58bb8f4118e ;;
+          x86_64) sha=9254744b9abdc64614d3a1fdd9b651344f5e41d2519e1a17dc41ff65a37bd76d ;;
           *) echo "unsupported arch: $(uname -m)" >&2; exit 1 ;;
         esac
         echo "$sha  $HOME/.cache/mold-tarball/mold.tar.gz" | sha256sum -c -

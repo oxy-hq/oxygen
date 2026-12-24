@@ -102,7 +102,7 @@ STUB
 stub rustc <<<'echo "rustc 1.100.0"'
 stub rustup <<<'exit 0'
 stub cargo <<<'echo "cargo-nextest 0.9.154"'
-stub mold <<<'echo "mold 2.42.0"'
+stub mold <<<'echo "mold 3.1.0"'
 stub just <<<'exit 0'
 
 # What `corepack enable` leaves in the shim directory. STUB_PNPM_BROKEN=1: a pnpm that is not there.
