@@ -58,6 +58,7 @@ pub(super) fn cred(role: &str, write_schemas: Option<Vec<String>>) -> EphemeralC
         shared_session: false,
         uncached_reads: false,
         read_only: false,
+        quack_token: None,
     }
 }
 

@@ -12,6 +12,7 @@
 #   export AIRHOUSE_ADMIN_TOKEN=airhouse-local-token
 #   export AIRHOUSE_WIRE_HOST=localhost
 #   export AIRHOUSE_WIRE_PORT=5445
+#   export AIRHOUSE_QUACK_PORT=9494   # optional: DuckDB clients attach here
 #   cargo run -p oxy-server -- serve
 #
 # Verify connectivity:
@@ -179,8 +180,13 @@ services:
       AIRHOUSE_PER_USER_MAX_CONCURRENT: "8"
       AIRHOUSE_QUERY_TIMEOUT_SECS: "120"
       AIRHOUSE_MEMORY_PER_SESSION_GB: "2"
+      # The governed Quack endpoint, for DuckDB clients
+      # (ATTACH 'quack:localhost:9494'). A release without it ignores both.
+      AIRHOUSE_QUACK_ENABLED: "true"
+      AIRHOUSE_QUACK_PORT: "9494"
     ports:
       - "8081:8081"
+      - "127.0.0.1:9494:9494"
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8081/healthz"]
       interval: 5s

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use super::super::{NETWORK, POSTGRES_CONTAINER_NAME, POSTGRES_PASSWORD, POSTGRES_USERNAME};
 use super::{
     ADMIN_PORT, ADMIN_TOKEN, BUCKET, CATALOG_ADMIN_DATABASE, CP_CONTAINER_NAME, CP_DATABASE,
-    DP_CONTAINER_NAME, MINIO_CONTAINER_NAME, MINIO_PASSWORD, MINIO_USER, WIRE_PORT,
+    DP_CONTAINER_NAME, MINIO_CONTAINER_NAME, MINIO_PASSWORD, MINIO_USER, QUACK_PORT, WIRE_PORT,
     create_and_start,
 };
 
@@ -33,11 +33,11 @@ impl Plane {
         }
     }
 
-    /// The container port this plane serves on, and where it is on the host.
-    fn ports(self) -> (&'static str, u16) {
+    /// The container ports this plane serves on, and where each is on the host.
+    fn ports(self) -> Vec<(&'static str, u16)> {
         match self {
-            Plane::Control => ("8080/tcp", ADMIN_PORT),
-            Plane::Data => ("5446/tcp", WIRE_PORT),
+            Plane::Control => vec![("8080/tcp", ADMIN_PORT)],
+            Plane::Data => vec![("5446/tcp", WIRE_PORT), ("9494/tcp", QUACK_PORT)],
         }
     }
 
@@ -62,6 +62,10 @@ impl Plane {
                 "AIRHOUSE_PER_USER_MAX_CONCURRENT=8".to_string(),
                 "AIRHOUSE_QUERY_TIMEOUT_SECS=120".to_string(),
                 "AIRHOUSE_MEMORY_PER_SESSION_GB=2".to_string(),
+                // The governed Quack endpoint, for DuckDB clients. A release
+                // without it ignores both.
+                "AIRHOUSE_QUACK_ENABLED=true".to_string(),
+                "AIRHOUSE_QUACK_PORT=9494".to_string(),
             ],
         }
     }
@@ -110,14 +114,19 @@ pub(super) async fn start_plane(
 ) -> Result<(), OxyError> {
     let mut env = shared_env();
     env.extend(plane.env());
-    let (container_port, host_port) = plane.ports();
-    let port_bindings = HashMap::from([(
-        container_port.to_string(),
-        Some(vec![PortBinding {
-            host_ip: Some("127.0.0.1".to_string()),
-            host_port: Some(host_port.to_string()),
-        }]),
-    )]);
+    let port_bindings: HashMap<_, _> = plane
+        .ports()
+        .into_iter()
+        .map(|(container_port, host_port)| {
+            (
+                container_port.to_string(),
+                Some(vec![PortBinding {
+                    host_ip: Some("127.0.0.1".to_string()),
+                    host_port: Some(host_port.to_string()),
+                }]),
+            )
+        })
+        .collect();
     let config = ContainerCreateBody {
         image: Some(image.to_string()),
         cmd: Some(vec!["server".to_string(), plane.role().to_string()]),

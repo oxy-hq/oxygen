@@ -157,6 +157,12 @@ pub struct EphemeralCredential {
     /// why a caller that asked must refuse a credential without it.
     #[serde(default)]
     pub read_only: bool,
+    /// The same credential as one string, for a DuckDB client attaching to
+    /// Airhouse's Quack endpoint (`ATTACH 'quack:host:port' AS wh (TYPE quack,
+    /// TOKEN '…')`). `None` from an Airhouse that predates the endpoint. As
+    /// secret as `password`, which it carries.
+    #[serde(default)]
+    pub quack_token: Option<String>,
 }
 
 /// Auth selector for the per-token revoke endpoint.

@@ -88,6 +88,8 @@ fn set_airhouse_env(server: &MockServer) {
         std::env::set_var("AIRHOUSE_ADMIN_TOKEN", ADMIN_TOKEN);
         std::env::set_var("AIRHOUSE_WIRE_HOST", "airhouse.test");
         std::env::set_var("AIRHOUSE_WIRE_PORT", "5445");
+        // Where DuckDB clients attach; the host is the wire host's.
+        std::env::set_var("AIRHOUSE_QUACK_PORT", "9494");
     }
 }
 
@@ -401,6 +403,7 @@ async fn full_lifecycle_provision_to_deprovision() {
                 "role": body["role"],
                 "expires_at": (chrono::Utc::now() + chrono::Duration::hours(24)).to_rfc3339(),
                 "service_account_id": "sa_test",
+                "quack_token": "ahq1.dGVzdA",
             }))
         })
         .expect(1)
@@ -479,6 +482,11 @@ async fn full_lifecycle_provision_to_deprovision() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["dbname"], tenant_id);
     assert_eq!(body["is_provisioned"], true);
+    // Where a DuckDB client attaches, and no credential with it.
+    assert_eq!(
+        body["quack"],
+        json!({ "host": "airhouse.test", "port": 9494 })
+    );
 
     // ── 4. /credentials mints fresh; cache hits on second call ───────────
     let (status, creds1) = get_json(
@@ -499,6 +507,14 @@ async fn full_lifecycle_provision_to_deprovision() {
         .to_string();
     assert!(creds1["expires_at"].is_string(), "expires_at on response");
     assert_eq!(creds1["dbname"], tenant_id);
+    // The same credential as a DuckDB client takes it: Airhouse's token in
+    // one statement to paste.
+    assert_eq!(creds1["quack"]["token"], "ahq1.dGVzdA");
+    assert_eq!(
+        creds1["quack"]["attach_sql"],
+        "INSTALL quack; LOAD quack;\nATTACH 'quack:airhouse.test:9494' AS airhouse \
+         (TYPE quack, TOKEN 'ahq1.dGVzdA');"
+    );
 
     // Second call within the broker's freshness window MUST return the same
     // cached credential — wiremock's .expect(1) on /tokens enforces it.
@@ -514,6 +530,7 @@ async fn full_lifecycle_provision_to_deprovision() {
         "broker cache should return same credential within freshness window"
     );
     assert_eq!(creds2["password"].as_str().unwrap(), first_pw);
+    assert_eq!(creds2["quack"], creds1["quack"], "the cached one too");
 
     // ── 5. user-initiated revoke ─────────────────────────────────────────
     let status = delete_request(

@@ -36,6 +36,7 @@ fn cred(read_only: bool) -> EphemeralCredential {
         shared_session: true,
         uncached_reads: false,
         read_only,
+        quack_token: None,
     }
 }
 

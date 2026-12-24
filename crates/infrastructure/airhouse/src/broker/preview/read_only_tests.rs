@@ -30,6 +30,7 @@ fn plain_subject(ws: Uuid) -> BrokerSubject {
 fn reader(read_only: bool) -> EphemeralCredential {
     EphemeralCredential {
         read_only,
+        quack_token: None,
         ..cred("reader", None)
     }
 }

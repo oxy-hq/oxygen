@@ -77,6 +77,10 @@ pub mod metrics;
 #[cfg(feature = "admin")]
 pub mod config;
 
+/// Airhouse's Quack endpoint: where it is, and what a DuckDB client runs to attach.
+#[cfg(feature = "admin")]
+pub mod quack;
+
 #[cfg(feature = "admin")]
 pub mod provisioner;
 
@@ -129,6 +133,11 @@ pub use config::{
     AIRHOUSE_BASE_URL_VAR, AIRHOUSE_CATALOG_VAR, AIRHOUSE_WIRE_HOST_VAR, AIRHOUSE_WIRE_PORT_VAR,
     AirhouseConfig, AirhouseRuntimeConfig, LOCAL_ORG_ID, REQUIRED_VARS, WireEndpoint,
     analytics_wire_endpoint, ducklake_catalog, provisioner_for, token_broker, wire_endpoint,
+};
+
+#[cfg(feature = "admin")]
+pub use quack::{
+    AIRHOUSE_QUACK_HOST_VAR, AIRHOUSE_QUACK_PORT_VAR, QuackAccess, quack_access, quack_endpoint,
 };
 
 #[cfg(feature = "admin")]

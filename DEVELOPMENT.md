@@ -458,6 +458,7 @@ Postgres. It is `docker-compose.airhouse.yml` without its HAProxy and its own Po
 | Containers | `oxy-airhouse-cp` (control plane), `oxy-airhouse-dp` (data plane), `oxy-airhouse-minio` (its files) |
 | Admin API | `http://localhost:8080`, token `airhouse-local-token` |
 | Wire | `localhost:5445` (Postgres protocol, DuckDB SQL) |
+| DuckDB clients | `localhost:9494` (Quack, read-only), from an Airhouse release that serves it; Settings → Airhouse → **Connect from DuckDB** gives the statement to paste |
 | Catalogs | the `airhouse_cp` and `airhouse` databases in `oxy-postgres`, and one database per tenant |
 | Data | the `oxy-airhouse-minio-data` volume and the Postgres volume — `--clean` wipes both |
 

@@ -241,11 +241,16 @@ async fn start_airhouse(skip: bool, clean: bool) -> Result<String, OxyError> {
             ::airhouse::AIRHOUSE_WIRE_PORT_VAR,
             airhouse::WIRE_PORT.to_string(),
         );
+        std::env::set_var(
+            ::airhouse::AIRHOUSE_QUACK_PORT_VAR,
+            airhouse::QUACK_PORT.to_string(),
+        );
     }
     Ok(format!(
-        "local — admin {}, wire localhost:{} (`oxy start --no-airhouse` to skip)",
+        "local — admin {}, wire localhost:{}, DuckDB clients localhost:{} (`oxy start --no-airhouse` to skip)",
         airhouse::admin_url(),
-        airhouse::WIRE_PORT
+        airhouse::WIRE_PORT,
+        airhouse::QUACK_PORT
     ))
 }
 

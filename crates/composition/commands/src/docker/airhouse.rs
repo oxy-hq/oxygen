@@ -47,6 +47,11 @@ pub(super) const CONTAINER_NAMES: [&str; 3] =
 pub const ADMIN_PORT: u16 = 8080;
 /// The data plane's Postgres wire protocol on the host.
 pub const WIRE_PORT: u16 = 5445;
+/// The data plane's Quack endpoint on the host, where DuckDB clients attach
+/// (`ATTACH 'quack:localhost:9494'`). An Airhouse release that predates the
+/// endpoint listens on nothing here and mints no Quack token, so Oxy offers
+/// none.
+pub const QUACK_PORT: u16 = 9494;
 /// Not a secret: the token `docker-compose.airhouse.yml` uses, for an Airhouse
 /// that listens only on this machine.
 pub const ADMIN_TOKEN: &str = "airhouse-local-token";
@@ -262,7 +267,7 @@ async fn create_and_start(
         .map_err(|e| {
             OxyError::InitializationError(format!(
                 "Failed to start container '{name}': {e}\n\
-                 If port {ADMIN_PORT} or {WIRE_PORT} is taken, stop what holds it, or run \
+                 If port {ADMIN_PORT}, {WIRE_PORT} or {QUACK_PORT} is taken, stop what holds it, or run \
                  `oxy start --no-airhouse`."
             ))
         })?;

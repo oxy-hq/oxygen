@@ -18,6 +18,23 @@ export type AirhouseConnectionInfo = {
   /** Mapped airhouse role for the caller — `"reader" | "writer" | "admin"`. */
   role: string;
   is_provisioned: boolean;
+  /**
+   * Where DuckDB clients attach (Airhouse's Quack endpoint). Absent when the
+   * deployment offers none. Carries no credential: mint a token for that.
+   */
+  quack?: { host: string; port: number };
+};
+
+/**
+ * A minted credential as a DuckDB client takes it. `attach_sql` is ready to
+ * paste into DuckDB 2.0 or later and holds the token, which is as secret as
+ * the password. Over this connection the credential reads and nothing more.
+ */
+export type AirhouseQuackAccess = {
+  host: string;
+  port: number;
+  token: string;
+  attach_sql: string;
 };
 
 /**
@@ -35,6 +52,8 @@ export type AirhouseEphemeralToken = {
   role: string;
   /** ISO-8601 timestamp; the credential stops authenticating past this. */
   expires_at: string;
+  /** Absent when the deployment or its Airhouse has no Quack endpoint. */
+  quack?: AirhouseQuackAccess;
 };
 
 /**

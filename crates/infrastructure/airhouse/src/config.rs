@@ -59,6 +59,7 @@ pub const LOCAL_DEFAULT_BASE_URL: &str = "http://localhost:8080";
 pub const LOCAL_DEFAULT_ADMIN_TOKEN: &str = "airhouse-local-token";
 pub const LOCAL_DEFAULT_WIRE_HOST: &str = "localhost";
 pub const LOCAL_DEFAULT_WIRE_PORT: &str = "5445";
+pub const LOCAL_DEFAULT_QUACK_PORT: &str = "9494";
 
 /// Names of all required Airhouse env vars. Used in error messages.
 pub const REQUIRED_VARS: &[&str] = &[
@@ -275,6 +276,12 @@ pub async fn autodetect_local_airhouse() -> bool {
         std::env::set_var(AIRHOUSE_ADMIN_TOKEN_VAR, LOCAL_DEFAULT_ADMIN_TOKEN);
         std::env::set_var(AIRHOUSE_WIRE_HOST_VAR, LOCAL_DEFAULT_WIRE_HOST);
         std::env::set_var(AIRHOUSE_WIRE_PORT_VAR, LOCAL_DEFAULT_WIRE_PORT);
+        if std::env::var(crate::quack::AIRHOUSE_QUACK_PORT_VAR).is_err() {
+            std::env::set_var(
+                crate::quack::AIRHOUSE_QUACK_PORT_VAR,
+                LOCAL_DEFAULT_QUACK_PORT,
+            );
+        }
     }
     tracing::info!(
         base_url = LOCAL_DEFAULT_BASE_URL,

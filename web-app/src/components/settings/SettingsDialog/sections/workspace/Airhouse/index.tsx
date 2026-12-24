@@ -8,8 +8,7 @@ import useCurrentOrg from "@/stores/useCurrentOrg";
 import useCurrentWorkspace from "@/stores/useCurrentWorkspace";
 import { SectionActions } from "../../../components/SectionChrome";
 import { AirhouseVersionBadge } from "./components/AirhouseVersionBadge";
-import { CatalogIndexes } from "./components/CatalogIndexes";
-import { ConnectionDetails } from "./components/ConnectionDetails";
+import { Provisioned } from "./components/Provisioned";
 import { ProvisionPrompt } from "./components/ProvisionPrompt";
 
 function statusFromError(err: unknown): number | undefined {
@@ -84,14 +83,7 @@ const Airhouse: React.FC = () => {
       );
     }
     return (
-      <>
-        <ConnectionDetails connection={connection} />
-        {/* Both catalog-index routes are org-admin-gated server-side
-            (`require_workspace_admin`), the GET included — so a non-admin can't
-            read this state at all. Rendering it anyway fired a 403 on every
-            open and tripped the global denial toast. */}
-        {workspaceId && canProvision && <CatalogIndexes workspaceId={workspaceId} />}
-      </>
+      <Provisioned connection={connection} workspaceId={workspaceId} canProvision={canProvision} />
     );
   };
 

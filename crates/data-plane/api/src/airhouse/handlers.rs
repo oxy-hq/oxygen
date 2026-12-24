@@ -36,6 +36,7 @@ use ::airhouse::config::{admin_client, provisioner_for, token_broker, wire_endpo
 use ::airhouse::entity::Tenants as AirhouseTenants;
 use ::airhouse::entity::tenants::{self as airhouse_tenants, TenantStatus};
 use ::airhouse::provisioner::ProvisionerError;
+use ::airhouse::quack::{QuackAccess, quack_access, quack_endpoint};
 
 /// Bridges the entity-level `OrgRole` to the workspace-level `WorkspaceRole`
 /// the broker's `airhouse_role_for` mapping accepts. Mirrors the trivial
@@ -108,6 +109,25 @@ pub struct ConnectionInfoResponse {
     /// airhouse side. Until this flips the UI should hide the "get token"
     /// affordance and show the "provision" CTA.
     pub is_provisioned: bool,
+    /// Where DuckDB clients attach (Airhouse's Quack endpoint), when this
+    /// deployment offers one. Absent otherwise. Carries no credential: the
+    /// token comes with `/credentials`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quack: Option<QuackEndpointInfo>,
+}
+
+/// Host and port of Airhouse's Quack endpoint.
+#[derive(Serialize)]
+pub struct QuackEndpointInfo {
+    pub host: String,
+    pub port: u16,
+}
+
+fn quack_endpoint_info() -> Option<QuackEndpointInfo> {
+    quack_endpoint().map(|e| QuackEndpointInfo {
+        host: e.host,
+        port: e.port,
+    })
 }
 
 #[derive(Serialize)]
@@ -121,6 +141,12 @@ pub struct EphemeralTokenResponse {
     pub dbname: String,
     pub role: String,
     pub expires_at: chrono::DateTime<chrono::Utc>,
+    /// The same credential for a DuckDB client: the Quack endpoint, the token
+    /// and the statement that attaches the lake. Reads only, whatever `role`
+    /// says. Absent when the deployment offers no Quack endpoint or its
+    /// Airhouse predates it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quack: Option<QuackAccess>,
 }
 
 /// Resolve `(org_id, oxy role)` for the caller in the workspace's org. The
@@ -254,6 +280,7 @@ pub async fn get_connection(
         dbname: dbname.unwrap_or_default(),
         role: role.as_str().to_string(),
         is_provisioned,
+        quack: quack_endpoint_info(),
     }))
 }
 
@@ -309,6 +336,7 @@ pub async fn get_credentials(
         })?;
 
     Ok(Json(EphemeralTokenResponse {
+        quack: quack_access(&cred),
         username: cred.username,
         password: cred.password,
         host: endpoint.host,
@@ -389,6 +417,7 @@ pub async fn provision(
         dbname: tenant.id,
         role: airhouse_role.as_str().to_string(),
         is_provisioned: true,
+        quack: quack_endpoint_info(),
     }))
 }
 
