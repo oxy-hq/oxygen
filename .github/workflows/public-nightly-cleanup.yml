@@ -27,7 +27,7 @@ jobs:
         run: |
           sudo apt-get update -y
           sudo apt-get install -y jq
-          curl -sL https://github.com/cli/cli/releases/download/v2.62.0/gh_2.62.0_linux_amd64.deb -o gh.deb
+          curl -sL https://github.com/cli/cli/releases/download/v2.108.0/gh_2.108.0_linux_amd64.deb -o gh.deb
           sudo dpkg -i gh.deb
 
       - name: Delete nightly releases in oxy-nightly older than cutoff
