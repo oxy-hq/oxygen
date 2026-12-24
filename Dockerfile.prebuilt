@@ -1,9 +1,10 @@
 # Dockerfile for using pre-built binaries (faster CI builds)
 # This expects the oxy binary to be passed via build context
-# Note: Binaries are built on Ubuntu 22.04 (glibc 2.35), compatible with Debian 12+
+# Note: Binaries are built on Ubuntu 22.04 (glibc 2.35), compatible with Debian 12+. The base
+# names its release so a new Debian stable does not move the image by itself.
 
 # Stage 1: Runtime image
-FROM debian:stable-slim AS runtime
+FROM debian:trixie-slim AS runtime
 WORKDIR /app
 
 RUN apt-get update && \
