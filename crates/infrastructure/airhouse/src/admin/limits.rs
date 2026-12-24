@@ -126,17 +126,17 @@ fn check(name: &str, value: Option<i64>, bound: i64) -> Result<(), String> {
 
 /// The longest engine text kept in an error: enough for its message, not a
 /// whole HTML error page.
-const MAX_MESSAGE_LEN: usize = 300;
+pub(crate) const MAX_MESSAGE_LEN: usize = 300;
 
 /// The engine's `{"error": "..."}` text, if the body is that shape.
-fn json_error(body: &str) -> Option<String> {
+pub(crate) fn json_error(body: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(body).ok()?;
     v.get("error")?.as_str().map(str::to_string)
 }
 
 /// The text to show for a body: the engine's `error`, else the raw text,
 /// bounded.
-fn message_of(body: &str) -> String {
+pub(crate) fn message_of(body: &str) -> String {
     let text = json_error(body).unwrap_or_else(|| body.trim().to_string());
     text.chars().take(MAX_MESSAGE_LEN).collect()
 }

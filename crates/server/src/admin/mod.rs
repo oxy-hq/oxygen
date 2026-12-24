@@ -110,6 +110,9 @@ use oxy_surface_core::seams::SectionReach;
 ///   - POST   /admin/workspaces/{workspace_id}/airhouse/rotate-sa
 ///   - GET    /admin/workspaces/{workspace_id}/airhouse/limits
 ///   - PUT    /admin/workspaces/{workspace_id}/airhouse/limits
+///   - GET    /admin/workspaces/{workspace_id}/airhouse/maintenance
+///   - PUT    /admin/workspaces/{workspace_id}/airhouse/maintenance
+///   - POST   /admin/workspaces/{workspace_id}/airhouse/maintenance/run
 ///   - GET    /admin/workspaces/{workspace_id}/airhouse/diagnostics
 ///   - POST   /admin/workspaces/{workspace_id}/airhouse/diagnostics
 ///   - DELETE /admin/workspaces/{workspace_id}/airhouse/diagnostics

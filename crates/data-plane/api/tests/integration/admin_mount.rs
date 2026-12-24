@@ -133,6 +133,18 @@ async fn airhouse_admin_routes_are_mounted_on_the_real_router() {
         ("POST", format!("/admin/workspaces/{ws}/airhouse/rotate-sa")),
         ("POST", "/admin/airhouse/activity/q-1/cancel".to_string()),
         ("GET", format!("/admin/workspaces/{ws}/airhouse/limits")),
+        (
+            "GET",
+            format!("/admin/workspaces/{ws}/airhouse/maintenance"),
+        ),
+        (
+            "PUT",
+            format!("/admin/workspaces/{ws}/airhouse/maintenance"),
+        ),
+        (
+            "POST",
+            format!("/admin/workspaces/{ws}/airhouse/maintenance/run"),
+        ),
         ("PUT", format!("/admin/workspaces/{ws}/airhouse/limits")),
         (
             "GET",

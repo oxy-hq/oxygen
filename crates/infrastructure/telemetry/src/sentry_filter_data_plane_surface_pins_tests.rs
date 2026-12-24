@@ -25,6 +25,7 @@ fn the_data_plane_surface_keeps_its_sentry_class_after_the_move() {
         "oxy_api_data_plane::admin::airhouse::inner",
         "oxy_api_data_plane::admin::airhouse::inner::rotate_sa",
         "oxy_api_data_plane::admin::airhouse::inner::limits",
+        "oxy_api_data_plane::admin::airhouse::inner::maintenance",
         "oxy_api_data_plane::oltp",
         "oxy_api_data_plane::oltp::admin",
         "oxy_api_data_plane::oltp::erd",

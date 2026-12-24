@@ -1534,6 +1534,24 @@ const ADMIN_SPLIT_PR4_ROUTES: &[(&str, &str, Option<u16>)] = &[
     // on both, before any tenant or engine is read; the `{}` a PUT sends parses.
     ("GET", "/admin/workspaces/{w}/airhouse/limits", Some(404)),
     ("PUT", "/admin/workspaces/{w}/airhouse/limits", Some(404)),
+    // A workspace's tenant maintenance: read, pause or resume, run first. The shim's
+    // 404 on the read and the run; the `{}` a PUT sends names no `paused`, so it is the
+    // JSON extractor's 422.
+    (
+        "GET",
+        "/admin/workspaces/{w}/airhouse/maintenance",
+        Some(404),
+    ),
+    (
+        "PUT",
+        "/admin/workspaces/{w}/airhouse/maintenance",
+        Some(422),
+    ),
+    (
+        "POST",
+        "/admin/workspaces/{w}/airhouse/maintenance/run",
+        Some(404),
+    ),
     // A workspace's tenant diagnosis logs: read, switch on, switch off. The shim's
     // 404 on all three, before any tenant or pod is read; the `{}` a POST sends parses.
     (
@@ -1564,7 +1582,7 @@ const ADMIN_SPLIT_PR4_ROUTES: &[(&str, &str, Option<u16>)] = &[
 /// its 404 before the body is read, so those three are 404 too.
 const ADMIN_SPLIT_PR4_OUT_OF_SCOPE: &[u16] = &[
     200, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 200, 404, 404, 422, 404, 404,
-    404, 404, 404,
+    404, 404, 404, 404, 404, 404,
 ];
 
 /// What an App Operator bounded to another org gets on each route, for the same
@@ -1574,7 +1592,7 @@ const ADMIN_SPLIT_PR4_OUT_OF_SCOPE: &[u16] = &[
 /// fence's 404, which runs before the capability guard on the console (#5026).
 const ADMIN_SPLIT_PR4_OPERATOR_OUT_OF_SCOPE: &[u16] = &[
     403, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 404, 403, 404, 404, 403, 404, 404,
-    404, 404, 404,
+    404, 404, 404, 404, 404, 404,
 ];
 
 /// Assert a bounded caller's answers about another org against the table for its

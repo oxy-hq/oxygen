@@ -123,12 +123,12 @@ pub(super) fn tenant_of_row(row: Option<(String, TenantStatus)>) -> Result<Strin
     }
 }
 
-fn internal(e: impl std::fmt::Display) -> LimitsFailure {
+pub(super) fn internal(e: impl std::fmt::Display) -> LimitsFailure {
     tracing::error!("airhouse limits: {e}");
     (StatusCode::INTERNAL_SERVER_ERROR, "internal error".into())
 }
 
-fn client() -> Result<AirhouseAdminClient, LimitsFailure> {
+pub(super) fn client() -> Result<AirhouseAdminClient, LimitsFailure> {
     ::airhouse::config::admin_client().ok_or((
         StatusCode::SERVICE_UNAVAILABLE,
         "Airhouse is not configured on this deployment".into(),

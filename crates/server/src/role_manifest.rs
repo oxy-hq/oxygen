@@ -49,5 +49,9 @@ mod airhouse_cancel_tests;
 mod airhouse_limits_tests;
 
 #[cfg(test)]
+#[path = "role_manifest_airhouse_maintenance_tests.rs"]
+mod airhouse_maintenance_tests;
+
+#[cfg(test)]
 #[path = "role_manifest_airhouse_diagnostics_tests.rs"]
 mod airhouse_diagnostics_tests;

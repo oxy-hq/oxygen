@@ -7,6 +7,7 @@
 mod client;
 mod error;
 pub mod limits;
+pub mod maintenance;
 mod types;
 
 pub use client::{AirhouseAdminClient, Capabilities, MintClaims};

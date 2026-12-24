@@ -2,15 +2,19 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import queryKeys from "@/hooks/api/queryKey";
 import type { LimitValues } from "@/pages/admin/AdminAirhouse/limitsModel";
+import type { MaintenanceChange } from "@/pages/admin/AdminAirhouse/maintenanceModel";
 import {
   type CancelStatementRequest,
   cancelAirhouseStatement,
   getAirhouseDiagnosis,
   getAirhouseLimits,
+  getAirhouseMaintenance,
   listAirhouseFleet,
   provisionAirhouseTenant,
   rotateAirhouseServiceAccount,
+  runAirhouseMaintenance,
   setAirhouseLimits,
+  setAirhouseMaintenance,
   startAirhouseDiagnosis,
   stopAirhouseDiagnosis
 } from "@/services/api/airhouseAdmin";
@@ -145,6 +149,36 @@ export function useSetAirhouseDiagnosis(workspaceId: string) {
       qc.setQueryData(queryKeys.airhouse.adminDiagnosis(workspaceId), diagnosis);
       void qc.invalidateQueries({ queryKey: queryKeys.airhouse.adminDiagnosis(workspaceId) });
     }
+  });
+}
+
+/**
+ * Whether the workspace's tenant maintenance is paused. No retry: an Airhouse build with
+ * no such route answers the same way every time.
+ */
+export function useAirhouseMaintenance(workspaceId: string) {
+  return useQuery({
+    queryKey: queryKeys.airhouse.adminMaintenance(workspaceId),
+    queryFn: () => getAirhouseMaintenance(workspaceId),
+    retry: false,
+    staleTime: 15_000
+  });
+}
+
+/**
+ * Pause, resume or ask to run first. The panel shows the engine's answer at once; a
+ * refusal reads the state again, since it means the panel was behind (paused meanwhile).
+ */
+export function useChangeAirhouseMaintenance(workspaceId: string) {
+  const qc = useQueryClient();
+  const queryKey = queryKeys.airhouse.adminMaintenance(workspaceId);
+  return useMutation({
+    mutationFn: (change: MaintenanceChange | "run") =>
+      change === "run"
+        ? runAirhouseMaintenance(workspaceId)
+        : setAirhouseMaintenance(workspaceId, change),
+    onSuccess: (state) => qc.setQueryData(queryKey, state),
+    onSettled: () => void qc.invalidateQueries({ queryKey })
   });
 }
 

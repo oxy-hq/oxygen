@@ -33,6 +33,9 @@ pub mod inner;
 /// The audit row of a limits change, built apart from the handler so it is tested alone.
 mod limits_audit;
 
+/// The audit rows of pausing, resuming and moving up a tenant's maintenance.
+mod maintenance_audit;
+
 /// The audit rows of switching a tenant's diagnosis logs on and off.
 mod diagnosis_audit;
 
@@ -67,6 +70,14 @@ where
         .route(
             "/workspaces/{workspace_id}/airhouse/limits",
             get(get_limits).put(put_limits),
+        )
+        .route(
+            "/workspaces/{workspace_id}/airhouse/maintenance",
+            get(get_maintenance).put(put_maintenance),
+        )
+        .route(
+            "/workspaces/{workspace_id}/airhouse/maintenance/run",
+            post(run_maintenance),
         )
         .route(
             "/workspaces/{workspace_id}/airhouse/diagnostics",
@@ -316,6 +327,67 @@ pub async fn put_limits(
     audit::record_best_effort(&db, entry).await;
 
     out.map(|change| Json(change.now))
+}
+
+/// Whether the workspace's tenant maintenance is paused. Fenced as [`get_limits`]
+/// is; read-only, so nothing is audited.
+pub async fn get_maintenance(
+    _user: oxy_surface_core::audit::RequestActor,
+    scope: AdminScope,
+    Path(workspace_id): Path<Uuid>,
+) -> Result<Json<::airhouse::admin::maintenance::TenantMaintenance>, (StatusCode, String)> {
+    let db = conn().await.map_err(msg)?;
+    let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
+    inner::get_maintenance(workspace_id).await.map(Json)
+}
+
+/// Pause the workspace's tenant maintenance, or resume it. Fenced and audited as
+/// [`put_limits`] is. The engine records the staff member as who paused it.
+pub async fn put_maintenance(
+    user: oxy_surface_core::audit::RequestActor,
+    scope: AdminScope,
+    Path(workspace_id): Path<Uuid>,
+    Json(body): Json<inner::MaintenanceBody>,
+) -> Result<Json<::airhouse::admin::maintenance::TenantMaintenance>, (StatusCode, String)> {
+    let db = conn().await.map_err(msg)?;
+    let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
+
+    let intent = maintenance_audit::Intent::of(&body);
+    let out = inner::put_maintenance(workspace_id, body, user.user.label()).await;
+    let entry = maintenance_audit::maintenance_entry(&user, workspace_id, org_id, &intent, &out);
+    audit::record_best_effort(&db, entry).await;
+    out.map(Json)
+}
+
+/// Move the workspace's tenant to the front of the next maintenance cycle (202;
+/// nothing runs in the request). Fenced and audited as [`put_maintenance`] is.
+pub async fn run_maintenance(
+    user: oxy_surface_core::audit::RequestActor,
+    scope: AdminScope,
+    Path(workspace_id): Path<Uuid>,
+) -> Result<
+    (
+        StatusCode,
+        Json<::airhouse::admin::maintenance::TenantMaintenance>,
+    ),
+    (StatusCode, String),
+> {
+    let db = conn().await.map_err(msg)?;
+    let org_id = workspace_org(&db, workspace_id).await.map_err(msg)?;
+    scope.require_opt(org_id).map_err(msg)?;
+
+    let out = inner::run_maintenance(workspace_id).await;
+    let entry = maintenance_audit::maintenance_entry(
+        &user,
+        workspace_id,
+        org_id,
+        &maintenance_audit::Intent::Run,
+        &out,
+    );
+    audit::record_best_effort(&db, entry).await;
+    out.map(|state| (StatusCode::ACCEPTED, Json(state)))
 }
 
 /// Whether the workspace's tenant has structured engine logs on, on each pod.

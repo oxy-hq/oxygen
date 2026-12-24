@@ -41,6 +41,11 @@ pub use rotate_sa::{RotatedSa, rotate_service_account};
 mod limits;
 pub use limits::{LimitsBody, LimitsChange, LimitsFailure, get_limits, put_limits};
 
+/// `GET|PUT /admin/workspaces/{workspace_id}/airhouse/maintenance` and
+/// `POST .../run`: pause, resume or move up a tenant's maintenance.
+mod maintenance;
+pub use maintenance::{MaintenanceBody, get_maintenance, put_maintenance, run_maintenance};
+
 /// `GET /admin/airhouse/stats`: what Airhouse reports about itself (storage,
 /// file health, compaction, the data-plane pods), joined to workspaces.
 mod stats;

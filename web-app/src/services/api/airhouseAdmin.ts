@@ -1,5 +1,9 @@
 import type { Diagnosis } from "@/pages/admin/AdminAirhouse/diagnosisModel";
 import type { LimitValues, TenantLimits } from "@/pages/admin/AdminAirhouse/limitsModel";
+import type {
+  MaintenanceChange,
+  TenantMaintenance
+} from "@/pages/admin/AdminAirhouse/maintenanceModel";
 import { apiClient } from "./axios";
 
 /** One workspace on the Airhouse fleet list, with its tenant if it has one. */
@@ -194,4 +198,30 @@ export async function startAirhouseDiagnosis(
 export async function stopAirhouseDiagnosis(workspaceId: string): Promise<Diagnosis> {
   const response = await apiClient.delete(`/admin/workspaces/${workspaceId}/airhouse/diagnostics`);
   return response.data as Diagnosis;
+}
+
+/** Whether the workspace's tenant maintenance is paused, and any pending run request. */
+export async function getAirhouseMaintenance(workspaceId: string): Promise<TenantMaintenance> {
+  const response = await apiClient.get(`/admin/workspaces/${workspaceId}/airhouse/maintenance`);
+  return response.data as TenantMaintenance;
+}
+
+/** Pause with a reason, or resume. */
+export async function setAirhouseMaintenance(
+  workspaceId: string,
+  change: MaintenanceChange
+): Promise<TenantMaintenance> {
+  const response = await apiClient.put(
+    `/admin/workspaces/${workspaceId}/airhouse/maintenance`,
+    change
+  );
+  return response.data as TenantMaintenance;
+}
+
+/** Ask for the tenant to be maintained first in the next cycle. Starts nothing by itself. */
+export async function runAirhouseMaintenance(workspaceId: string): Promise<TenantMaintenance> {
+  const response = await apiClient.post(
+    `/admin/workspaces/${workspaceId}/airhouse/maintenance/run`
+  );
+  return response.data as TenantMaintenance;
 }

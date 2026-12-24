@@ -10,6 +10,7 @@ import { AirhouseFacts } from "../../AirhouseFleetRowDetail";
 import { AirhouseTenantActions } from "../../AirhouseTenantActions";
 import { AirhouseTenantDiagnosis } from "../../AirhouseTenantDiagnosis";
 import { AirhouseTenantLimits } from "../../AirhouseTenantLimits";
+import { AirhouseTenantMaintenance } from "../../AirhouseTenantMaintenance";
 import { ProvisionConfirmDialog } from "../../ProvisionConfirmDialog";
 
 /**
@@ -89,6 +90,7 @@ export const AirhouseWorkspaceDetail = ({ row }: { row: AirhouseFleetRow }) => {
 
       {row.status !== "pending_delete" && <AirhouseTenantLimits row={row} />}
       {row.status !== "pending_delete" && <AirhouseTenantDiagnosis row={row} />}
+      {row.status !== "pending_delete" && <AirhouseTenantMaintenance row={row} />}
 
       <AirhouseFacts row={row} className='border-t pt-3 xl:grid-cols-3' />
     </div>
