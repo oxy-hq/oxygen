@@ -12,8 +12,10 @@ ARG EDGE_MIN_SERVER_VERSION=0.0.0
 
 # Cosign version bundled into the image. Pinned for reproducibility;
 # update intentionally rather than chasing latest. Tag check upstream
-# on a new release before bumping.
-ARG COSIGN_VERSION=2.4.1
+# on a new release before bumping. Keep the major at or above the one
+# edge-image.yaml signs with (cosign-installer's default): 2.4.1 answers
+# "no signatures found" for a cosign 3 signature, so no update is pulled.
+ARG COSIGN_VERSION=3.1.7
 
 WORKDIR /app
 
