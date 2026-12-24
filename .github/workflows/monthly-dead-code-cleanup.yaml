@@ -62,7 +62,7 @@ jobs:
       # knip: remove unused files, strip unused exports, remove unused npm deps
       - name: Run knip --fix
         working-directory: web-app
-        run: pnpm dlx knip@6.13.1 --fix
+        run: pnpm dlx knip@6.58.0 --fix
         continue-on-error: true # knip exits 1 when issues are found, even after fixing
 
       # Sync lockfile after knip removed packages from package.json
