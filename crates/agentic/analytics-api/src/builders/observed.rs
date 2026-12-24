@@ -8,7 +8,7 @@ use oxy_exec_types::exec_types::RunObserved;
 
 use super::run_timing::source_name;
 
-/// The FSM's `ChartRendered` also carries plain tables; those are not charts.
+/// `ChartRendered` also carries plain tables; those are not charts.
 const TABLE_CHART_TYPE: &str = "table";
 
 #[derive(Default)]

@@ -20,11 +20,10 @@
 //! | `AnalyticsEvent::ChartRendered`                | `AnswerContent::Chart` after writing JSON   |
 //! | `AnalyticsEvent::ResultChart` (react)          | `AnswerContent::Chart` after writing JSON   |
 //!
-//! A run on the react runtime (the org's `react_runtime` flag) reports its
-//! queries as the FSM does, as `QueryExecuted` with its source, so the SQL
-//! artifacts and the verified badge need nothing new. Its chart is its own
+//! A run reports its queries as `QueryExecuted` with their source, which the
+//! SQL artifacts and the verified badge read. Its chart is its own
 //! row, `ResultChart`, drawn by `super::result_chart`. Its `ResultTable` /
-//! `AnswerResult` rows are dropped, as the FSM's rows are: Slack posts the
+//! `AnswerResult` rows are dropped: Slack posts the
 //! answer text and no result table.
 //!
 //! Dropped events:

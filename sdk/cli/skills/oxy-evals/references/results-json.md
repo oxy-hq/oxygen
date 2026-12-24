@@ -138,13 +138,10 @@ diagnosis:
 
 | `event_type` | What to read in `payload` |
 | --- | --- |
-| `semantic_shortcut_attempted` / `semantic_shortcut_resolved` | whether the semantic model answered directly |
-| `spec_resolved` | the tables, joins and assumptions the agent settled on |
-| `query_generated` | SQL the model wrote |
-| `query_executed` | `query`, `row_count` (the full count), `rows` (a preview: a react run sends the first 10), `error`, and `source`: `semantic`, `llm`, `verified_sql` or `vendor` |
-| `result_table` | a react run only: the answer's result, its first 50 `rows`, `columns`, `column_kinds`, and `row_count` |
-| `result_chart` | a react run only: a chart the agent drew, `kind`, `x`, `y`, `series`, and its own `rows` as `[x, series?, y…]` |
-| `analytics_validation_failed` | `state`, `reason`: a check that sent the agent back to retry |
+| `tool_call` / `tool_result` | each tool the agent called, its input and what it got back |
+| `query_executed` | `query`, `row_count` (the full count), `rows` (a preview: the first 10), `error`, and `source`: `semantic`, `llm` or `verified_sql` |
+| `result_table` | the answer's result, its first 50 `rows`, `columns`, `column_kinds`, and `row_count` |
+| `result_chart` | a chart the agent drew, `kind`, `x`, `y`, `series`, and its own `rows` as `[x, series?, y…]` |
 
 Run it two or three times for a flaky case. Different `source` values or different SQL across
 runs is the flakiness, made visible.

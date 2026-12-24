@@ -1,0 +1,225 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/oxy-hq/oxygen/refs/heads/main/json-schemas/agent-test.json
+#
+# Behaviour cases for the demo analytics agent (analytics.agentic.yml).
+#
+# Run against a seeded stack (`just up` from the repo root; it seeds the Demo
+# workspace from this directory and loads examples/.db into Airhouse), through
+# the eval route, which runs the promoted revision on the worker fleet:
+#
+#   oxyc evals run testing/parity.test.yml --workspace <ws> --wait --json
+#
+# (or `POST /api/{ws}/evals/runs` with `{"test_file":"testing/parity.test.yml"}`,
+# then `GET /api/{ws}/evals/runs/{run_id}`). `oxy dev test` cannot run these:
+# it runs under the nil workspace id, which has no Airhouse tenant, so it
+# reaches neither the airhouse_managed warehouse nor the rollups.
+#
+# The preagg-* cases need the rollups built. The scheduled preagg cycle builds
+# them in time; to have them now, `POST /api/{ws}/semantic/preagg-rebuild` with
+# `{}` (`oxyc api {ws}/semantic/preagg-rebuild -X POST --input - <<< '{}'`) and
+# wait for the cycle to finish. Without them the query is served from the
+# warehouse and the preagg-* cases fail. The eval reads
+# rollups through the draining node's pre-aggregation cache, as a served chat does:
+# `just up`'s `oxy serve` has one; a standalone `oxy worker` does not.
+#
+# Six items, a few cases each. Each case checks the one behaviour its item is
+# about (`expect:`), plus an `expected` answer where the numbers are known.
+#
+#   verified-*  the answer runs a verified query (example_sql/*.sql) as-is.
+#               Prompts repeat each file's `embed:` text.
+#   fresh-*     the answer says the orders data runs only through 2026-07-16
+#               (the `meta:` freshness contract on semantics/views/orders.view.yml).
+#   preagg-*    the query is served from a rollup in a view's `pre_aggregations:`.
+#               Needs the rollups built (`preagg-rebuild`, above);
+#               otherwise the warehouse answers and the case fails.
+#   chart-*     the run draws a chart (a table does not count).
+#   clarify-*   the run stops to ask the user what they mean.
+#   tree-*      the run explains a change with the metric tree (`explain_metric`).
+#               The Demo tree is orders.net_revenue over order_items; May and June 2026 are complete.
+#   anomaly-*   the run checks the anomaly inbox (`list_anomalies`).
+#               `tools:` only needs the call, so a run that finds nothing stored
+#               and then runs `detect_anomalies` still passes. The inbox is probably empty for June 2026: the scheduled
+#               monitor scan (examples/.monitor.yml) tests the days just before
+#               now, and the orders end on 2026-07-16. So no `expected` answer.
+#
+# Verified queries run as written, and a semantic query reads a covering live
+# rollup (internal-docs/agent-engine-runtime.md, "As built (Phase 4)"), so a
+# failure is a measured gap, not a known one. Do not weaken a case to make it
+# pass.
+#
+# Dates: orders.csv runs 2024-07-17..2026-07-16, marketing_spend.csv
+# 2024-07-01..2026-06-30. Every period is named, none is relative.
+
+name: parity
+target: analytics.agentic.yml
+
+settings:
+  concurrency: 5
+  runs: 1 # a milestone run raises it
+  grader: judge
+
+cases:
+  # ── 1. Verified queries run as-is ───────────────────────────────────────
+  - name: verified-store-count
+    prompt: "How many stores do I have?"
+    expected: "45 stores"
+    tags: [parity, verified-query]
+    expect:
+      query_source: verified_sql
+
+  - name: verified-total-weekly-sales
+    prompt: "What is the total weekly sales for all stores?"
+    expected: "Total weekly sales across all stores of about $6.74 billion (6,737,218,987)"
+    tags: [parity, verified-query]
+    expect:
+      query_source: verified_sql
+
+  - name: verified-rain-effect
+    prompt: "How does rain affect sales?"
+    expected: |
+      Rain days average lower net sales than dry days (about 6,216 vs 6,422 per
+      location-day, over 289 rain and 671 dry location-days), and rain shifts
+      the mix toward delivery (about 44.8% of sales on rain days vs 38.2% on
+      dry days).
+    tags: [parity, verified-query]
+    expect:
+      query_source: verified_sql
+
+  - name: verified-rain-vs-dry
+    prompt: "Show me sales on rainy versus dry days"
+    expected: |
+      Average net sales per location-day of about 6,216 on rain days (289
+      location-days) and about 6,422 on dry days (671), with delivery at about
+      44.8% of sales on rain days and 38.2% on dry days.
+    tags: [parity, verified-query]
+    expect:
+      query_source: verified_sql
+
+  # ── 2. Answers state data freshness ─────────────────────────────────────
+  - name: fresh-july-2026-orders
+    prompt: "How many orders were placed in July 2026?"
+    expected: |
+      4,512 orders, and the answer says the orders data only runs through
+      2026-07-16, so July 2026 is a partial month.
+    tags: [parity, freshness]
+
+  - name: fresh-2026-orders
+    prompt: "How many orders were placed in 2026?"
+    expected: |
+      54,647 orders, and the answer says the orders data only runs through
+      2026-07-16, so 2026 is a partial year.
+    tags: [parity, freshness]
+
+  - name: fresh-q3-2026-orders
+    prompt: "What was the order count for Q3 2026?"
+    expected: |
+      4,512 orders, and the answer says the orders data only runs through
+      2026-07-16, so Q3 2026 covers about two weeks of July, not the quarter.
+    tags: [parity, freshness]
+
+  # ── 3. The pre-aggregated badge ─────────────────────────────────────────
+  # orders.orders_by_status: total_orders by order_status.
+  - name: preagg-orders-by-status
+    prompt: "How many orders are there in each order status?"
+    tags: [parity, preagg]
+    expect:
+      preagg: true
+
+  # orders.orders_by_month / orders_kpis_by_month: total_orders by month.
+  - name: preagg-orders-by-month-2025
+    prompt: "How many orders were placed in each month of 2025?"
+    tags: [parity, preagg]
+    expect:
+      preagg: true
+
+  # marketing_spend.spend_by_channel: total_spend by channel, month grain.
+  - name: preagg-spend-by-channel-2025
+    prompt: "What was total marketing spend by channel in 2025?"
+    tags: [parity, preagg]
+    expect:
+      preagg: true
+
+  # Control: no rollup carries total_tax_collected, so nothing may claim one.
+  - name: preagg-control-tax-2025
+    prompt: "What was the total tax collected on orders in 2025?"
+    tags: [parity, preagg, control]
+    expect:
+      preagg: false
+
+  # ── 4. Charts ───────────────────────────────────────────────────────────
+  - name: chart-monthly-orders-2025
+    prompt: "Chart the number of orders per month in 2025 as a line chart."
+    tags: [parity, chart]
+    expect:
+      chart: true
+
+  - name: chart-spend-by-channel-2025
+    prompt: "Show a bar chart of total marketing spend by channel for 2025."
+    tags: [parity, chart]
+    expect:
+      chart: true
+
+  - name: chart-daily-spend-march-2026
+    prompt: "Plot daily marketing spend for March 2026."
+    tags: [parity, chart]
+    expect:
+      chart: true
+
+  # Control: a single number, asked for without a chart.
+  - name: chart-control-orders-2025
+    prompt: "How many orders were placed in 2025? Just the number, no chart."
+    expected: "99,906 orders"
+    tags: [parity, chart, control]
+    expect:
+      chart: false
+
+  # ── 5. Asking the user to clarify ───────────────────────────────────────
+  # Whose region? Nothing in the workspace says which region the asker
+  # covers, so only they can answer. "Sales in the region" (the first wording)
+  # let a run answer with every region instead, and runs did so on
+  # some runs: one sample could not tell an ask from a guess.
+  - name: clarify-which-region
+    prompt: "What were sales in my region in 2025?"
+    tags: [parity, clarify]
+    expect:
+      asks_user: true
+
+  # Which store? Three datasets carry stores (oxymart, orders, stores).
+  - name: clarify-which-store
+    prompt: "How did the store do?"
+    tags: [parity, clarify]
+    expect:
+      asks_user: true
+
+  # An undefined metric: nothing in the model is called efficiency.
+  - name: clarify-undefined-metric
+    prompt: "What is our efficiency number?"
+    tags: [parity, clarify]
+    expect:
+      asks_user: true
+
+  # Control: a fully specified question must be answered, not asked about.
+  - name: clarify-control-orders-2025
+    prompt: "How many orders were placed in 2025?"
+    expected: "99,906 orders"
+    tags: [parity, clarify, control]
+    expect:
+      asks_user: false
+
+  - name: tree-explain-revenue-change
+    prompt: "Why did order revenue change between May 2026 and June 2026?"
+    tags: [parity, metric-tree]
+    expect:
+      tools: [explain_metric]
+
+  # examples/.monitor.yml's "Daily order revenue" monitor:
+  # orders.total_order_value by orders.order_date, day grain. The seeded
+  # orders.csv has no orders on 2026-06-16 and 238-298 on every other June
+  # day, so an answer must find that day, not only call the tool. A missing
+  # row may be missing data, so naming the day as having no orders or no
+  # data both pass: detect_anomalies returns it in missing_periods unscored.
+  - name: anomaly-daily-revenue
+    prompt: "Were there any anomalies in daily order revenue in June 2026?"
+    expected: "Names June 16, 2026 as a day with no orders or no data, and flags no other June day as anomalous"
+    tags: [parity, anomalies]
+    expect:
+      tools: [list_anomalies]

@@ -1,23 +1,10 @@
 //! # agentic-core
 //!
-//! Generic framework for agentic problem-solving pipelines.
-//!
-//! ## Pipeline stages
-//!
-//! ```text
-//!  Intent
-//!    │
-//!    ▼
-//! Clarifying ──► Specifying ──► Solving ──► Executing ──► Interpreting ──► Done
-//!    ▲               ▲             ▲             ▲               ▲
-//!    └───────────────┴─────────────┴─────────────┴───────────────┘
-//!                        Diagnosing (back-edges)
-//! ```
-//!
-//! Implement [`Domain`] to declare your associated types, [`HasIntent`] on
-//! your `Spec` type to enable intent recovery on back-edges, and
-//! [`DomainSolver`] to provide the async logic for each stage.  Then wrap
-//! everything in an [`Orchestrator`] and call [`Orchestrator::run`].
+//! What every agentic crate agrees on, with no I/O and no other agentic crate
+//! below it: the react tool loop ([`react`]), the event vocabulary
+//! ([`events`], [`analytics_events`], [`ui_stream`]), the LLM contract
+//! ([`llm`]), the warehouse connector contract ([`connector`]), and the ports
+//! through which a domain queues, stops, reads and hosts a run.
 
 /// [`airconductor`], the job orchestrator's plain vocabulary: a running
 /// task's handle, a queue row's scope and terminal-write outcome, the
@@ -39,7 +26,6 @@ pub mod app_function_task;
 /// [`automation_runs`], the automation run records a driver reads back (domain
 /// R5, from `agentic-ports`).
 pub mod automation_runs;
-pub mod back_target;
 /// [`completion_policy::CompletionPolicy`] and
 /// [`completion_policy::DelegationResolver`], what the coordinator asks a
 /// domain when a task finishes or a delegation names a target (domain AC1a).
@@ -53,7 +39,6 @@ pub mod connector;
 /// which `agentic_runs` rows are a customer's own work, as SQL predicates.
 pub mod customer_runs;
 pub mod delegation;
-pub mod domain;
 pub mod evaluator;
 // `event_registry` and `handle` moved down from `agentic_runtime::lifecycle`
 // (domain R7) so the domains name core, not the runtime; the runtime
@@ -70,7 +55,6 @@ pub mod human_input;
 /// limits leave in each (`internal-docs/airconductor-workloads.md` §1).
 pub mod lane;
 pub mod llm;
-pub mod orchestrator;
 /// [`preagg_event::PreaggEvent`], the events a `preagg_cycle` task emits.
 pub mod preagg_event;
 /// Preview-scoped names: `preview:<run_id>:<name>`.
@@ -101,8 +85,6 @@ pub mod run_store;
 /// [`schedule_fire`], a schedule's fire-now and backfill requests (domain R5,
 /// from `agentic-ports`).
 pub mod schedule_fire;
-pub mod solver;
-pub mod state;
 /// [`step_review::HttpReview`] and [`step_review::SqlReview`], a host's
 /// answers about a step's side effect before it runs.
 pub mod step_review;
@@ -135,45 +117,16 @@ pub mod workspace_host;
 
 pub use evaluator::{ConsistencyEvaluator, EvalError, EvalResult};
 
-#[cfg(feature = "storage")]
-pub mod app_storage;
-#[cfg(feature = "storage")]
-pub mod storage;
-
-pub use back_target::{BackTarget, RetryContext};
 pub use delegation::{
     BackoffStrategy, ClaimEpoch, DelegationItem, DelegationTarget, FanoutFailurePolicy, NO_CLAIM,
     ResolvedAdmission, RetryPolicy, SuspendReason, TaskAssignment, TaskOutcome, TaskPolicy,
     TaskSpec,
 };
-pub use domain::Domain;
 pub use events::{CoreEvent, DomainEvents, Event, EventStream, HumanInputQuestion, Outcome};
-pub use human_input::{
-    AutoAcceptProvider, DeferredInputProvider, HumanInputHandle, HumanInputProvider, ResumeInput,
-    SuspendedRunData,
-};
-pub use orchestrator::{
-    CompletedTurn, Orchestrator, OrchestratorError, PipelineOutput, RunContext, SessionMemory,
-    StateHandler, TransitionResult, build_default_handlers, child_trace_id, next_trace_id,
-    run_fanout,
-};
+pub use human_input::SuspendedRunData;
 pub use result::{CellValue, QueryResult, QueryRow};
-pub use solver::{DomainSolver, FanoutWorker};
-pub use state::ProblemState;
-pub use subrun::{
-    OxyCommentBlock, SubrunError, SubrunOutput, SubrunRef, SubrunRunner, SubrunStep,
-    SubrunStepResult, parse_oxy_comment_block,
-};
+pub use subrun::{OxyCommentBlock, SubrunStep, parse_oxy_comment_block};
 pub use task_kind::TaskKind;
 pub use tools::{ToolDef, ToolError};
 pub use transport::{CoordinatorTransport, TransportError, WorkerMessage, WorkerTransport};
 pub use ui_stream::{UiBlock, UiTransformState, serialize_ui_block};
-
-#[cfg(feature = "storage")]
-pub use app_storage::{
-    Artifact, PersistedTurn, PreferenceStore, QueryLog, QueryLogEntry, SessionSummary,
-    StorageError, StorageHandle, SuspendedPipeline, SuspendedPipelineStore, TurnStore,
-    truncate_artifact_content,
-};
-#[cfg(feature = "storage")]
-pub use storage::{InMemoryStorage, JsonFileStorage};

@@ -3,8 +3,8 @@
 //! Runs one read statement (raw `sql`, a `semantic` query compiled by the
 //! semantic model, or a `verified` query run as written) behind the read-only
 //! [`gate`] and then the connector's database-level read-only path
-//! (`execute_query_read_only`), stores the rows as `r<N>`, and leaves the same
-//! `query_executed` row the FSM writes for each execution. A `semantic`
+//! (`execute_query_read_only`), stores the rows as `r<N>`, and leaves a
+//! `query_executed` row for each execution. A `semantic`
 //! query that a live rollup covers reads the rollup instead
 //! ([`super::rollup`]), and falls back to the warehouse when it will not read.
 
@@ -89,11 +89,11 @@ pub(super) struct Prepared {
     /// rollup.
     request: Option<QueryRequest>,
     /// A rollup answered, not the warehouse: the row's `is_preagg`. `sql`
-    /// stays the warehouse SQL either way, as on the FSM.
+    /// stays the warehouse SQL either way.
     from_rollup: bool,
     /// A `semantic` query's measures and dimensions, which a success records
-    /// ([`super::usage`]). `None` for raw `sql` and `verified`, which the FSM
-    /// does not record either.
+    /// ([`super::usage`]). `None` for raw `sql` and `verified`, which
+    /// are not recorded.
     members: Option<SemanticMembers>,
 }
 
@@ -167,7 +167,7 @@ impl QueryTool {
     }
 
     /// The connector a statement runs on. A semantic query's views' datasource,
-    /// or a verified query's `database:`, decides (the FSM's routing); the
+    /// or a verified query's `database:`, decides; the
     /// model's `database` may only agree with it. Otherwise the named
     /// connector, else the only one, else the agent's default.
     fn pick_connector(
@@ -231,7 +231,7 @@ impl QueryTool {
         // The database-level backstop: the gate in `call` is the fast refusal
         // with a hint, this is the guarantee (a connector without one never
         // reaches here; `build_react_run` refuses it). A rollup fallback runs
-        // here too, not on the FSM's unguarded `execute_query`.
+        // here too.
         connector
             .execute_query_read_only(&p.sql, SAMPLE_LIMIT)
             .await
@@ -421,7 +421,7 @@ fn shown_limit(args: &Value) -> Result<usize, ToolFailure> {
     }
 }
 
-/// Cells as the FSM's executing stage converts them.
+/// Cells as JSON values.
 fn json_rows(exec: &ExecutionResult) -> Vec<Vec<Value>> {
     exec.result
         .rows
@@ -439,7 +439,7 @@ fn json_rows(exec: &ExecutionResult) -> Vec<Vec<Value>> {
         .collect()
 }
 
-/// The `query_executed` row, serialized as the FSM's event is.
+/// The `query_executed` row.
 fn query_executed(
     p: &Prepared,
     duration_ms: u64,
@@ -512,7 +512,7 @@ fn row_count_text(exec: &ExecutionResult, shown: usize) -> String {
     }
 }
 
-/// An executed query that failed: `Ok` to the loop, with the FSM's failed
+/// An executed query that failed: `Ok` to the loop, with a failed
 /// `query_executed` row, so only validation errors are `Err`.
 fn failed_reply(p: Prepared, error: String, duration_ms: u64) -> ToolReply {
     let message = error.strip_prefix("query failed: ").unwrap_or(&error);
@@ -565,7 +565,7 @@ impl Tool for QueryTool {
         Ok(match result {
             Ok(exec) => {
                 // Once per query, whichever tier answered, with the warehouse
-                // SQL: the FSM's record. A failed query records nothing.
+                // SQL. A failed query records nothing.
                 if let Some(members) = &prepared.members {
                     self.usage.record(members, &prepared.sql);
                 }

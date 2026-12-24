@@ -358,7 +358,7 @@ pub async fn build_connector_async(
 ///
 /// Individual connector failures are logged and skipped — only successfully
 /// opened connectors appear in the returned map.  An empty map is perfectly
-/// valid (the solver will catch it as `ConfigError::NoDatabases`).
+/// valid (an analytics run with none is refused: `ConfigError::NoDatabases`).
 ///
 /// The connectors open at once, each against its own database, so a run
 /// waits for the slowest rather than for their sum. Their answers are taken

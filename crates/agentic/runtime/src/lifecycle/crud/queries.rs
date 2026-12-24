@@ -264,8 +264,8 @@ pub async fn fetch_duration_baselines(
 ///
 /// Two emitters report input in two places, and the react one fills both:
 ///
-/// - the FSM tool loop (`run_with_tools`) puts a prompt-size estimate on
-///   `llm_start.prompt_tokens` and always writes `llm_end.input_tokens: 0`;
+/// - runs from before the react loop have a prompt-size estimate on
+///   `llm_start.prompt_tokens` and `llm_end.input_tokens: 0`;
 /// - the react driver puts the provider's uncached input on
 ///   `llm_end.input_tokens`, while its engine still emits an `llm_start`
 ///   with a characters/4 estimate of the whole prompt.
@@ -373,8 +373,8 @@ pub async fn llm_usage_for_run(
     let row = LlmTokenSummary::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         // `llm_end` carries output + cache counts + the model id, and the
-        // provider's input on a react run; `llm_start` carries the FSM's
-        // input estimate (see [`RUN_INPUT_TOKENS`]). Summing both event
+        // provider's input on a react run; `llm_start` carries an
+        // input estimate, the only one on runs from before the react loop (see [`RUN_INPUT_TOKENS`]). Summing both event
         // types in one pass keeps this to a single query per run.
         //
         // Each SUM is cast back to bigint — Postgres widens `SUM(bigint)`

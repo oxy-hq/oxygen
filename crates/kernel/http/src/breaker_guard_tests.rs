@@ -23,9 +23,6 @@ use std::fs;
 /// Files still sending with plain `.send()`, and how many: the backlog of
 /// G4 (internal-docs/2026-12-13-reference-architecture-review.md).
 const UNGUARDED: &[(&str, usize)] = &[
-    // `ping`, a reachability probe: through the breaker it would report a
-    // recovered Cube as down for up to 30 s. `execute` is guarded.
-    ("crates/agentic/analytics/src/engine/cube.rs", 1),
     // `hls_fetch`: LL-HLS blocking playlist reloads hold a request open by
     // design, so five of them timing out would pause the edge box's
     // snapshots and recordings too. The other three are guarded per workspace.

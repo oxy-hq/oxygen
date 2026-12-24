@@ -32,7 +32,8 @@ pub struct TargetOutput {
     pub llm_rounds: u32,
     /// Wall-time breakdown of the run (agentic eval target only).
     pub timing: Option<super::RunTiming>,
-    /// Agent runtime that produced the run (`react` / `fsm`); eval target only.
+    /// Agent runtime that produced the run (`react`; older records may say
+    /// `fsm`); eval target only.
     pub runtime: Option<String>,
     /// Model the run's LLM calls reported (first `LlmEnd`); eval target only.
     pub model: Option<String>,

@@ -6,7 +6,7 @@
 //! a miss-configured database only surfaced an error at query time, not at
 //! connector-build time.
 //!
-//! `execute_query` (analytics FSM) still uses the temp-table approach for
+//! `execute_query` still uses the temp-table approach for
 //! bounded sampling + per-column statistics.  `execute_query_full` (IDE path)
 //! uses `prepare` + an inline cast subquery — no temp tables, no round-trips
 //! to `pg_attribute`.  Non-preparable statements (DDL, `SHOW`, `SET`) fall
@@ -64,7 +64,7 @@ fn pg_text_to_cell(opt: Option<String>) -> CellValue {
 
 // ── Connector ─────────────────────────────────────────────────────────────────
 
-/// PostgreSQL-backed connector for the agentic analytics FSM.
+/// PostgreSQL-backed connector for agentic runs.
 ///
 /// The client is created lazily on the first query so that a misconfigured
 /// database only surfaces an error at query time, not at connector-build time.

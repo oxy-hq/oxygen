@@ -45,10 +45,6 @@ pub trait FeatureFlags: Send + Sync {
     fn rollout_on(&self, flag: &'static str) -> bool;
 }
 
-/// The react analytics runtime, per org. On by default; off, a served chat
-/// runs on the FSM. Read for the workspace's org (`OxyProjectContext`).
-pub const REACT_RUNTIME: &str = "react_runtime";
-
 /// Per-user memory for react runs, per org. Read for the workspace's org
 /// (`OxyProjectContext::react_memory_enabled`).
 pub const REACT_MEMORY: &str = "react_memory";

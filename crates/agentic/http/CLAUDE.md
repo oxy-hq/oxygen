@@ -54,7 +54,7 @@ Per-request workspace state arrives as `Extension<Arc<dyn PlatformContext>>`
   `oxy-surface-core`'s `AppState` can hold it without depending on this crate or the pipeline) and
   defines `AgenticRoutes { state, drivers }`, the routers' axum state.
 - `routes/run.rs` starts and resumes through `AnalyticsRuns` (`StartAnalytics`, `ResumeAnalytics`,
-  `StartedRun::drive`) — no inline config/solver setup.
+  `StartedRun::drive`) — no inline config or run setup.
 - **A caller-supplied `thread_id` is checked before a run starts on it** (`run_scope::ensure_thread_access`):
   404 for a missing thread or one in another workspace, 403 for another user's. The pipeline reads
   the thread's history into the run and appends the run to it, so an unchecked id is a read of

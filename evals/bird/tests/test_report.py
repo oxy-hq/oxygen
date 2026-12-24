@@ -297,6 +297,7 @@ class SettingsTests(unittest.TestCase):
                              {"a": results(with_model([rec()], "m"))}, "m", 1.0, 1.0)
         self.assertIn("solving state:", out)
         self.assertIn("from the agent files in this checkout", out)
+        self.assertIn("the archived FSM agent files are no longer in this checkout", out)
 
     def test_report_prints_the_recorded_model(self):
         res = {"a": results(with_model([rec()], "model-x"))}
@@ -337,7 +338,15 @@ class CliTests(unittest.TestCase):
         self.assertEqual(parser.parse_args(["gen-cases"]).runtime, "react")
         argv = ["report", "--model", "m", "--price-in", "1", "--price-out", "1"]
         self.assertEqual(parser.parse_args(argv).runtime, "react")
-        self.assertEqual(parser.parse_args(["gen-cases", "--runtime", "fsm"]).runtime, "fsm")
+        self.assertEqual(parser.parse_args(argv + ["--runtime", "fsm"]).runtime, "fsm")
+
+    def test_gen_cases_cannot_run_the_fsm(self):
+        import contextlib
+        import io
+
+        import bird
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            bird.build_parser().parse_args(["gen-cases", "--runtime", "fsm"])
 
 
 class QuerySourceTests(unittest.TestCase):

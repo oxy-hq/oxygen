@@ -11,7 +11,6 @@ pub use agentic_core::preview_names;
 pub mod ports;
 pub(crate) mod render;
 pub mod resolve;
-pub mod runner;
 pub mod semantic_bridge;
 pub mod step_decider;
 pub mod step_executor;
@@ -49,7 +48,6 @@ pub use error::AutomationError;
 pub use extension::AutomationMigrator;
 pub use ports::StepPorts;
 pub use resolve::{build_subrun_steps, resolve_sub_automations};
-pub use runner::OxyAutomationRunner;
 pub use step_decider::{AutomationDecider, AutomationDecision};
 pub use step_executor::{extract_automation_steps, run_automation_step};
 pub use step_orchestrator::AutomationStepOrchestrator;
@@ -57,7 +55,7 @@ pub use workspace::WorkspaceContext;
 
 // ── Back-compat aliases (Procedures/Workflows → Automations rename) ───────────
 // The canonical types above are now `Automation*`. These aliases keep the old
-// `Workflow*` / `OxyProcedureRunner` names resolving for external callers
+// `Workflow*` names resolving for external callers
 // (`agentic-pipeline`, `app`) and any other consumer during the deprecation
 // window. `extension::WorkflowRunState` has its own alias in that module.
 pub use completion_policy::AutomationCompletionPolicy as WorkflowCompletionPolicy;
@@ -65,7 +63,6 @@ pub use completion_policy::AutomationDelegationResolver as WorkflowDelegationRes
 pub use config::AutomationConfig as WorkflowConfig;
 pub use error::AutomationError as WorkflowError;
 pub use extension::AutomationMigrator as WorkflowMigrator;
-pub use runner::OxyAutomationRunner as OxyProcedureRunner;
 pub use step_decider::{
     AutomationDecider as WorkflowDecider, AutomationDecision as WorkflowDecision,
 };

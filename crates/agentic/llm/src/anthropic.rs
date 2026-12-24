@@ -267,7 +267,7 @@ pub struct AnthropicProvider {
     headers: HashMap<String, String>,
     client: reqwest::Client,
     /// Latches the first "your thinking config was rewritten" warning, so a
-    /// tool loop says it once rather than once per HTTP round.
+    /// run says it once rather than once per HTTP round.
     ///
     /// ONE latch covers all three rewrite arms in [`Self::resolve_thinking`],
     /// because they partition on the MODEL and the model is fixed for the life
@@ -291,8 +291,8 @@ pub struct AnthropicProvider {
     /// (`Off`), and sharing would let a run mixing `Off` states with
     /// a translated `Manual` one silence one of the two messages.
     disabled_warned: AtomicBool,
-    /// The advisor declared on every request, when set (react only: the FSM
-    /// tool loop does not resume a `pause_turn`).
+    /// The advisor declared on every request, when set (the engine resumes the
+    /// `pause_turn` it can stop on).
     advisor: Option<AdvisorConfig>,
 }
 
@@ -525,7 +525,7 @@ impl AnthropicProvider {
             // Mark the last tool with cache_control so the system + tools
             // prefix is cached.  Synthetic structured-response tools are
             // appended deterministically per state, so the array stays
-            // byte-stable across rounds within one run_with_tools call.
+            // byte-stable across rounds within one run.
             if let Some(last) = tools_json.last_mut() {
                 last["cache_control"] = json!({"type": "ephemeral"});
             }

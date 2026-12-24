@@ -41,7 +41,7 @@ fn files() -> WorkspaceFiles {
         sql_entry(STORES_PATH, &stores_sql()),
         // No header: an example, not a verified query.
         sql_entry("example_sql/plain.sql", "SELECT 1"),
-        // An `embed:`-only header opts nothing in, as on the FSM.
+        // An `embed:`-only header opts nothing in.
         sql_entry(
             "example_sql/embed_only.sql",
             "/*\n  oxy:\n    embed:\n      - Anything\n*/\nSELECT 2",

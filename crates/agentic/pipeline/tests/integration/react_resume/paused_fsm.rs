@@ -1,13 +1,12 @@
 //! A run paused on the engine react replaced: answering or recovering it ends
-//! it with one row that says to ask again. Nothing is rebuilt. With the org's
-//! flag off that engine still runs, so the run resumes on it.
+//! it with one row that says to ask again. Nothing is rebuilt.
 
 use super::*;
 
 const ASK_AGAIN: &str =
     "This question was paused on an older version of the assistant. Please ask it again.";
 
-/// A run the FSM parked on a question, awaiting its answer.
+/// A run from before the react loop, parked on a question, awaiting its answer.
 async fn paused(db: &DatabaseConnection, ws: Uuid) -> String {
     let run_id = format!("paused-fsm-{}", Uuid::new_v4());
     let metadata = Some(json!({ "agent_id": AGENT }));
@@ -50,7 +49,6 @@ async fn assert_ended_once(db: &DatabaseConnection, run_id: &str, host: &Host) {
     let errors: Vec<_> = rows.iter().filter(|(t, _)| t == "error").collect();
     assert_eq!(errors.len(), 1, "{rows:?}");
     assert_eq!(errors[0].1["message"], ASK_AGAIN);
-    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "no fsm");
     assert_eq!(host.engines_built.load(Ordering::SeqCst), 0, "no react");
 }
 
@@ -58,7 +56,7 @@ async fn assert_ended_once(db: &DatabaseConnection, run_id: &str, host: &Host) {
 async fn answering_a_paused_fsm_run_starts_and_ends_with_one_error_row() {
     let (db, ws) = (db().await, Uuid::new_v4());
     let run_id = paused(&db, ws).await;
-    let host = Host::new(true, vec![]);
+    let host = Host::new(vec![]);
     answer(&db, ws, &run_id, &host).await;
     assert_ended_once(&db, &run_id, &host).await;
 }
@@ -69,7 +67,7 @@ async fn answering_a_paused_fsm_run_starts_and_ends_with_one_error_row() {
 async fn a_second_answer_writes_no_second_row() {
     let (db, ws) = (db().await, Uuid::new_v4());
     let run_id = paused(&db, ws).await;
-    let host = Host::new(true, vec![]);
+    let host = Host::new(vec![]);
     answer(&db, ws, &run_id, &host).await;
     park(&db, &run_id).await;
     answer(&db, ws, &run_id, &host).await;
@@ -84,23 +82,8 @@ async fn recovery_ends_a_paused_fsm_run_the_same_way() {
     let run_id = paused(&db, ws).await;
     crud::update_run_running(&db, &run_id).await.unwrap();
     lapse(&db, &run_id).await;
-    let host = Host::new(true, vec![]);
+    let host = Host::new(vec![]);
     recover_stranded(&db, ws, &host).await;
     until(&db, &run_id, "the recovered run never ended", ended).await;
     assert_ended_once(&db, &run_id, &host).await;
-}
-
-/// The rollback: with the flag off a start still runs the old engine, so its
-/// question must be answerable.
-#[tokio::test(flavor = "multi_thread")]
-async fn with_the_flag_off_a_paused_fsm_run_resumes_on_the_fsm() {
-    let (db, ws) = (db().await, Uuid::new_v4());
-    let run_id = paused(&db, ws).await;
-    let host = Host::new(false, vec![]);
-    answer(&db, ws, &run_id, &host).await;
-    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 1, "the old engine");
-    assert_eq!(host.engines_built.load(Ordering::SeqCst), 0, "no react");
-    let rows = rows(&db, &run_id).await;
-    let told_to_ask_again = rows.iter().any(|(_, p)| p["message"] == ASK_AGAIN);
-    assert!(!told_to_ask_again, "{rows:?}");
 }

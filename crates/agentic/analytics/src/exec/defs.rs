@@ -1,5 +1,6 @@
-//! [`ToolDef`]s for the metric-tree and anomaly tools, which both the FSM and
-//! the react runtime offer under the same names.
+//! [`ToolDef`]s for the metric-tree and anomaly tools: what the model reads
+//! about each one. `strict` is off throughout: descriptions drive selection, and
+//! `ToolError::BadParams` catches a malformed call at dispatch.
 
 use agentic_core::tools::ToolDef;
 use serde_json::json;
@@ -14,53 +15,32 @@ use serde_json::json;
 // - `find_opportunities` — segment opportunity sizing
 // - `metric_sensitivity` — rank declared drivers of a measure
 // - `predict_impact`     — propagate hypothetical deltas through the tree
-//
-// Tool descriptions point the LLM at the right tool for the question
-// type: "why did X drop / change / spike" → explain_metric; "where can we
-// grow X / which segments underperform" → find_opportunities;
-// "what drives X" → metric_sensitivity; "if Y went up by 10% what
-// happens to Z" → predict_impact.
 
-const EXPLAIN_METRIC_DESC: &str = "Explain WHY a metric changed between two time periods. Use this for \
-     questions like 'why did revenue drop in Q1?', 'what caused the spike \
-     in churn last week?', 'what's behind the slowdown in signups?'. \
-     Walks the metric tree to find the smallest (component, dimension-segment) \
-     combinations that account for the change. Returns a ranked tree of \
-     splits with per-node concentration, plus driver attribution and warnings \
-     about Simpson's paradox / opposing offsets / non-additive measures.";
+const TARGET_DESC: &str = "The measure as `view.measure`, for example `orders.net_revenue`. \
+    Find it with `search` or `read` in the view files.";
 
-const OPPORTUNITY_DESC: &str = "Size the upside opportunity for a metric. For each viable \
-     dimension of the target's view, picks a benchmark (best-performing peer \
-     for small dimensions, P75 once there are >=8 segments), measures every \
-     segment's gap to that benchmark, and ranks dimensions by total match-the-best \
-     upside. Use for 'how do we make more money?', 'where can we grow X?', \
-     'which segments underperform?'. Returns the top-K dimensions x top-K \
-     segments (with the long tail trimmed), each segment's gap and weighted \
-     upside, plus downstream effects propagated via the metric tree. \
-     High-cardinality dimensions (customer_id, order_id, etc.) and flat \
-     distributions are excluded automatically and reported in skipped_dimensions \
-     so you can describe what was and wasn't analysed.";
+const EXPLAIN_METRIC_DESC: &str = "Explain why a measure changed between two periods. Use it for \
+    questions like \"why did revenue drop in June?\" or \"what is behind the change in \
+    orders from May to June?\". It splits the change into the parts of the measure and the \
+    segments that caused it, and returns how much of the change each one explains. Give \
+    both periods as dates.";
 
-const SENSITIVITY_DESC: &str = "List the declared drivers of a metric, ranked by influence. Use for \
-     questions like 'what drives revenue?', 'what affects churn?', 'what \
-     levers move X?'. Uses the metric tree's component + driver edges \
-     (with declared coefficients and functional forms) — does NOT fit \
-     coefficients from data. Returns each driver's path, effective \
-     coefficient (chain rule along the path), direction, strength, \
-     and lag.";
+const OPPORTUNITY_DESC: &str = "Find where a measure can grow. Use it for questions like \
+    \"where can we grow revenue?\" or \"which segments underperform?\". For each dimension \
+    of the measure's view, it compares every segment with a benchmark segment and returns \
+    the segments with the largest gap, with what closing the gap is worth.";
 
-const PREDICT_IMPACT_DESC: &str = "Propagate hypothetical changes through the metric tree. Use for \
-     'if we improve X by 10%, what happens to Y?' / 'what's the impact \
-     of cutting fuel cost by 5% on profit?'. Takes one or more (measure, \
-     delta) pairs and returns predicted impacts on every downstream \
-     measure, marked as 'exact' (component edges) or 'estimated' (driver \
-     edges with declared coefficients).";
+const SENSITIVITY_DESC: &str = "List what drives a measure, strongest first. Use it for \
+    questions like \"what drives revenue?\". It reads the drivers the semantic model \
+    declares; it does not query data.";
 
-/// `ToolDef`s for the four metric-tree analysis tools.
-///
-/// Returned only when both a semantic model and a `MetricTreeRunner`
-/// are present. The caller (`specifying_tools` / `clarifying_tools`)
-/// concatenates these into the per-state tool list.
+const PREDICT_DESC: &str = "Estimate what a change to one or more measures does to the \
+    measures built from them. Use it for questions like \"if order volume rises 10%, what \
+    happens to revenue?\". Give each change as a measure and a delta. It does not query \
+    data.";
+
+/// The four metric-tree tools. Offered only when the host has a
+/// `MetricTreeRunner`.
 pub fn metric_tree_tools() -> Vec<ToolDef> {
     vec![
         ToolDef {
@@ -71,7 +51,7 @@ pub fn metric_tree_tools() -> Vec<ToolDef> {
                 "properties": {
                     "target": {
                         "type": "string",
-                        "description": "Fully qualified measure id, e.g. 'orders.revenue'. Must come from search_catalog results."
+                        "description": TARGET_DESC
                     },
                     "time_dimension": {
                         "type": "string",
@@ -101,16 +81,10 @@ pub fn metric_tree_tools() -> Vec<ToolDef> {
                 "required": [
                     "target", "time_dimension",
                     "current_period_start", "current_period_end",
-                    "previous_period_start", "previous_period_end",
-                    "deep"
+                    "previous_period_start", "previous_period_end"
                 ],
                 "additionalProperties": false
             }),
-            // strict=false: the four metric-tree tool schemas combined
-            // push the strict-mode compiled grammar past OpenAI's size
-            // cap on the specifying state's tool list. Descriptions still
-            // drive selection; runtime ToolError::BadParams catches any
-            // shape drift at dispatch.
             strict: false,
             ..Default::default()
         },
@@ -122,7 +96,7 @@ pub fn metric_tree_tools() -> Vec<ToolDef> {
                 "properties": {
                     "target": {
                         "type": "string",
-                        "description": "Fully qualified measure id to optimize."
+                        "description": TARGET_DESC
                     },
                     "time_dimension": {
                         "type": "string",
@@ -151,7 +125,7 @@ pub fn metric_tree_tools() -> Vec<ToolDef> {
                 "properties": {
                     "target": {
                         "type": "string",
-                        "description": "Fully qualified measure id whose drivers should be ranked."
+                        "description": TARGET_DESC
                     }
                 },
                 "required": ["target"],
@@ -162,7 +136,7 @@ pub fn metric_tree_tools() -> Vec<ToolDef> {
         },
         ToolDef {
             name: "predict_impact",
-            description: PREDICT_IMPACT_DESC,
+            description: PREDICT_DESC,
             parameters: json!({
                 "type": "object",
                 "properties": {
@@ -189,34 +163,46 @@ pub fn metric_tree_tools() -> Vec<ToolDef> {
     ]
 }
 
-/// Tool names exposed by [`metric_tree_tools`]. Routing in the solver
-/// uses this to detect a metric-tree dispatch without string-matching
-/// every call site.
-pub const METRIC_TREE_TOOL_NAMES: &[&str] = &[
-    "explain_metric",
-    "find_opportunities",
-    "metric_sensitivity",
-    "predict_impact",
-];
+// ── Anomaly tools ────────────────────────────────────────────────────────────
 
-/// True when `name` is one of the four metric-tree tool names.
-pub fn is_metric_tree_tool(name: &str) -> bool {
-    METRIC_TREE_TOOL_NAMES.contains(&name)
-}
+const MEASURE_DESC: &str = "The measure as `view.measure`, for example \
+    `orders.total_order_value`. Find it with `search` or `read` in the view files.";
 
-/// Tools for anomaly discovery and explanation, used inside the `RootCause` inquiry loop.
+const TIME_DIMENSION_DESC: &str = "The measure's time dimension as `view.dimension`, for \
+    example `orders.order_date`.";
+
+const LIST_DESC: &str = "List the anomalies already found for a measure in a period: the \
+    monitors' scheduled scans and earlier `detect_anomalies` calls store them. Use it first \
+    for questions like \"were there any anomalies in daily revenue in June?\" or \"is order \
+    count behaving unusually?\". Give the measure, its time dimension, the grain and the \
+    period as dates (`YYYY-MM-DD`, the end date included). It returns the anomalies whose \
+    bucket starts in that period. An empty list means nothing was stored for that period, \
+    not that the period was normal.";
+
+const DETECT_DESC: &str = "Check a measure for anomalies now, and store what it finds. \
+    Use it when `list_anomalies` returns nothing for a period you must answer about. It \
+    scores every bucket from `period_start` to `period_end` against the history before \
+    `period_start`, which it fetches itself, so give the period the question asks about. \
+    When the history is too short, it returns a message that there is not enough data. \
+    Buckets with no row at all are not scored: they come back in `missing_periods`, and \
+    the answer must name them.";
+
+const EXPLAIN_ANOMALY_DESC: &str = "Explain what caused one anomaly: which parts of the measure and \
+    which segments moved, compared with the same bucket one seasonal cycle earlier. Give as \
+    `anomaly_id` the `id` of an anomaly that `list_anomalies` or `detect_anomalies` returned.";
+
+/// The three anomaly tools. Offered only when the host has both an anomaly
+/// store and a `MetricTreeRunner`.
 pub fn anomaly_tools() -> Vec<ToolDef> {
     vec![
         ToolDef {
             name: "list_anomalies",
-            description: "Check the anomaly inbox for previously detected anomalies matching \
-                          the given metric and time range. Call this first before running \
-                          on-the-fly detection.",
+            description: LIST_DESC,
             parameters: json!({
                 "type": "object",
                 "properties": {
-                    "measure": { "type": "string", "description": "Measure name from the semantic model" },
-                    "time_dimension": { "type": "string", "description": "Time dimension field" },
+                    "measure": { "type": "string", "description": MEASURE_DESC },
+                    "time_dimension": { "type": "string", "description": TIME_DIMENSION_DESC },
                     "granularity": {
                         "type": "string",
                         "enum": ["day", "week", "month", "quarter"],
@@ -228,18 +214,17 @@ pub fn anomaly_tools() -> Vec<ToolDef> {
                 "required": ["measure", "time_dimension", "granularity", "period_start", "period_end"],
                 "additionalProperties": false
             }),
+            strict: false,
             ..Default::default()
         },
         ToolDef {
             name: "detect_anomalies",
-            description: "Run anomaly detection on every bucket from period_start to period_end; the tool \
-                          fetches the history before it. Use when the inbox is empty or the period is not yet \
-                          scanned. Results go to the inbox. Report each bucket listed in missing_periods.",
+            description: DETECT_DESC,
             parameters: json!({
                 "type": "object",
                 "properties": {
-                    "measure": { "type": "string", "description": "Measure name from the semantic model" },
-                    "time_dimension": { "type": "string", "description": "Time dimension field" },
+                    "measure": { "type": "string", "description": MEASURE_DESC },
+                    "time_dimension": { "type": "string", "description": TIME_DIMENSION_DESC },
                     "granularity": {
                         "type": "string",
                         "enum": ["day", "week", "month", "quarter"],
@@ -251,13 +236,12 @@ pub fn anomaly_tools() -> Vec<ToolDef> {
                 "required": ["measure", "time_dimension", "granularity", "period_start", "period_end"],
                 "additionalProperties": false
             }),
+            strict: false,
             ..Default::default()
         },
         ToolDef {
             name: "explain_anomaly",
-            description: "Run root-cause analysis on a specific anomaly using the metric tree. \
-                          Returns contributing dimensions and their impact magnitude. \
-                          Uses a cached result when available.",
+            description: EXPLAIN_ANOMALY_DESC,
             parameters: json!({
                 "type": "object",
                 "properties": {
@@ -269,6 +253,7 @@ pub fn anomaly_tools() -> Vec<ToolDef> {
                 "required": ["anomaly_id"],
                 "additionalProperties": false
             }),
+            strict: false,
             ..Default::default()
         },
     ]

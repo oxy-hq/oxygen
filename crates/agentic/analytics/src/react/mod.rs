@@ -4,7 +4,7 @@
 //! globs is reachable. The read-only gate is the write boundary: `query` runs
 //! one read statement. With a host's metric-tree runner, the metric-tree tools
 //! (`tools::MetricTreeTool`) also query, but only with SQL airlayer generates
-//! over the compiled semantic model, as on the FSM. With a host's anomaly store
+//! over the compiled semantic model. With a host's anomaly store
 //! as well, the anomaly tools (`tools::AnomalyTool`) read the same way, and
 //! write only to that store (detected anomalies, the explain cache), never to
 //! a warehouse.

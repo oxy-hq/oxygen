@@ -83,15 +83,6 @@ pub async fn insert_run_meta(
     crud::insert_extension(db, run_id, agent_id, thinking_mode).await
 }
 
-/// Update the spec_hint on the extension row after pipeline completion.
-pub async fn update_run_spec_hint(
-    db: &DatabaseConnection,
-    run_id: &str,
-    hint: Value,
-) -> Result<(), DbErr> {
-    crud::update_spec_hint(db, run_id, hint).await
-}
-
 pub async fn update_run_thinking_mode(
     db: &DatabaseConnection,
     run_id: &str,

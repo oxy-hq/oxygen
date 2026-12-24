@@ -22,17 +22,15 @@ fn is_false(b: &bool) -> bool {
 
 /// Why a pipeline suspended.
 ///
-/// Carried by [`BackTarget::Suspend`] and [`PipelineOutcome::Suspended`] to
+/// Carried by [`PipelineOutcome::Suspended`](crate::handle::PipelineOutcome) to
 /// tell the coordinator how to fulfil the suspension: either present questions
 /// to a human or spawn a child task.
-///
-/// [`BackTarget::Suspend`]: crate::back_target::BackTarget::Suspend
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum SuspendReason {
     /// The LLM invoked `ask_user` — a human must answer.
     HumanInput { questions: Vec<HumanInputQuestion> },
-    /// The solver requested delegation to another agent or automation.
+    /// The run requested delegation to another agent or automation.
     Delegation {
         target: DelegationTarget,
         /// The question/instruction for the delegate.
@@ -45,7 +43,7 @@ pub enum SuspendReason {
         #[serde(skip_serializing_if = "Option::is_none", default)]
         policy: Option<TaskPolicy>,
     },
-    /// The solver requested parallel delegation to multiple targets.
+    /// The run requested parallel delegation to multiple targets.
     ParallelDelegation {
         targets: Vec<DelegationItem>,
         /// How to handle partial failures.

@@ -41,8 +41,7 @@ export const Waterfall: React.FC<{ events: RunEventEntry[] }> = ({ events }) => 
   if (model.phases.length === 0) {
     return (
       <div className='px-4 py-10 text-center text-muted-foreground text-md'>
-        No phase transitions captured for this run yet. Once the agent enters its first FSM state,
-        bars will appear here.
+        This run recorded no phases to draw. See the Events tab for what it did.
       </div>
     );
   }

@@ -20,6 +20,7 @@ pub(crate) struct RunMode {
     pub sql_only: bool,
 }
 
+#[cfg(test)]
 impl RunMode {
     /// A run that answers.
     pub(crate) fn answers(can_ask: bool) -> Self {
@@ -36,16 +37,13 @@ impl RunMode {
 const OUTPUT_MODE_KEY: &str = "output_mode";
 const SQL: &str = "sql";
 
-/// `patch` (a `runtime` stamp) with the output mode added when the run is on
-/// react and returns SQL.
-pub(crate) fn sql_stamp(patch: Option<Value>, react: bool, sql_only: bool) -> Option<Value> {
-    match (patch, react && sql_only) {
-        (Some(Value::Object(mut keys)), true) => {
-            keys.insert(OUTPUT_MODE_KEY.into(), SQL.into());
-            Some(Value::Object(keys))
-        }
-        (patch, _) => patch,
+/// `patch` (a `runtime` stamp) with the output mode added when the run
+/// returns SQL.
+pub(crate) fn sql_stamp(mut patch: Value, sql_only: bool) -> Value {
+    if sql_only {
+        patch[OUTPUT_MODE_KEY] = SQL.into();
     }
+    patch
 }
 
 /// Whether the run's metadata records [`sql_stamp`].

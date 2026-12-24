@@ -83,7 +83,7 @@ impl TraceRedaction {
     }
 
     /// [`Self::messages`] serialized, without copying the history when there
-    /// is nothing to redact (every FSM call).
+    /// is nothing to redact.
     pub fn messages_json(&self, messages: &[Value]) -> String {
         let nothing = {
             let rules = self.lock();

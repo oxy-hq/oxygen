@@ -10,8 +10,7 @@ use super::redact::TraceRedaction;
 ///
 /// Every field is optional: the client is built in several places and not
 /// all of them know the run. Set what is known with
-/// [`super::LlmChat::with_genai_context`]; absent fields are simply not
-/// recorded.
+/// `LlmClient::with_genai_context`; absent fields are simply not recorded.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct GenAiContext {
     /// `gen_ai.conversation.id` — the thread / run the messages belong to.

@@ -8,10 +8,9 @@ tier: standard
 ---
 
 An **Agent** in Oxygen is a multi-step reasoning agent, defined in a
-`.agentic.yml` file. Unlike a single LLM call, an agent runs a fixed
-**pipeline** — a finite state machine — that grounds a natural-language question
-in your [World Model](/guide/build/world-model), generates and runs SQL,
-validates the result, and explains it back in plain language.
+`.agentic.yml` file. Unlike a single LLM call, an agent works in steps: it grounds a
+natural-language question in your [World Model](/guide/build/world-model), runs
+queries, reads the results, and explains the answer in plain language.
 
 <Note>
 The classic `.agent.yml` format is retired. Run `oxy migrate-agents` (add
@@ -25,7 +24,7 @@ reported and left in place.
 
 An Oxygen agent is defined less by its prompt than by its **context**. You point
 an agent at a set of files — semantic views, example queries, domain docs,
-verified queries, automations — and each kind of context grants the agent a
+verified queries — and each kind of context grants the agent a
 specific **affordance**: a capability it can use while reasoning.
 
 - Give it your **semantic model** (`.view.yml` / `.topic.yml`) and the agent can
@@ -34,49 +33,17 @@ specific **affordance**: a capability it can use while reasoning.
 - Give it **verified queries** (`.sql`) and it can run a trusted, pre-approved
   query as-is when a question matches.
 - Give it **domain docs** (`.md`) and it inherits your business terminology.
-- Give it **automations** (`.automation.yml`) and it can discover and delegate to
-  them. The default runtime ignores automations in `context:`.
 
 The agent's behavior — which tools it can call, which shortcuts it can take — is
 a direct function of the context you provide. This is why an agent is only as
 good as the [World Model](/guide/build/world-model) beneath it. See
 [Context & affordances](/guide/build/agents/provide-context) for the full map.
 
-## The pipeline
+## How it answers
 
-Every agent moves through the same stages. It doesn't invent its own control
-flow — it advances through a state machine, and when a check fails it loops back
-to an earlier stage rather than pushing a bad answer forward.
-
-<Steps>
-  <Step title="Clarify">
-    Triage the question and resolve the metrics and dimensions it refers to
-    against your semantic model — asking a follow-up question if the request is
-    ambiguous.
-  </Step>
-  <Step title="Specify">
-    Turn the intent into a concrete query spec: measures, dimensions, filters,
-    and the joins between them. If the semantic model can compile the spec
-    directly, the next stage is skipped.
-  </Step>
-  <Step title="Solve">
-    Generate SQL from the spec. Skipped when the semantic model already compiled
-    the query — no hand-written SQL needed.
-  </Step>
-  <Step title="Execute">
-    Run the query against a configured database and validate the shape of the
-    result.
-  </Step>
-  <Step title="Interpret">
-    Turn raw rows into a natural-language answer and, when useful, a chart.
-  </Step>
-</Steps>
-
-For the full state machine — how stages loop back on failure, retry, and pause
-for human input — see [How the pipeline works](/guide/build/agents/pipeline).
-
-The built-in **analytics agent** runs this pipeline to answer business
-questions from your semantic model.
+An agent is a model with tools. It searches its context, queries your data, looks
+at the result, and repeats until it can answer. When a request is ambiguous, it
+asks you. See [How an agent works](/guide/build/agents/pipeline).
 
 ## A minimal agent
 
@@ -104,39 +71,10 @@ The file stem is the agent's ID — `analytics.agentic.yml` is referenced as
 | --- | --- |
 | `databases` | Connector names from `config.yml` the agent can query. |
 | `llm` | Model configuration — usually a `ref` to a named model in `config.yml`. |
-| `context` | Globs, relative to the workspace root, that ground the agent and grant affordances: `*.view.yml` / `*.topic.yml` (semantic model), `*.sql` (example or verified queries), `*.md` (domain docs), `*.automation.yml` (discoverable automations; ignored by the default runtime). See [Context & affordances](/guide/build/agents/provide-context). |
-| `instructions` | A system prompt injected across stages — persona, domain conventions, terminology. |
-| `states` | Per-stage overrides (see below). |
+| `context` | Globs, relative to the workspace root, that ground the agent and grant affordances: `*.view.yml` / `*.topic.yml` (semantic model), `*.sql` (example or verified queries), `*.md` (domain docs). See [Context & affordances](/guide/build/agents/provide-context). |
+| `instructions` | The system prompt — persona, domain conventions, terminology. |
 | `thinking` | Reasoning mode: `adaptive`, `disabled`, `{ effort: <level> }` (`low`, `medium`, `high`, `xhigh`, or `max`), or `{ budget_tokens: N }` (Claude 4.6 and earlier only — prefer `effort`). Never `thinking: false` — use `thinking: disabled`. |
 | `timezone` | IANA timezone (e.g. `America/Los_Angeles`) for resolving relative dates like "yesterday". Overrides the project-wide `timezone` in `config.yml`; defaults to UTC. |
-| `validation` | Tune or disable the built-in result checks, e.g. `validation: { rules: { solved: [ { name: outlier_detection, threshold_sigma: 3.0 } ] } }`. All rules run with defaults when omitted. Ignored by the default runtime. |
-
-### Per-stage overrides
-
-<Note>
-  The default runtime ignores `states:` tuning (except `solving`'s `model` and `thinking`) and `validation`; it uses the top-level `instructions`, `llm` and `thinking`.
-</Note>
-
-Each stage — `clarifying`, `specifying`, `solving`, `executing`,
-`interpreting` — can be tuned independently. Use a cheap model for triage and a
-stronger one for SQL, cap retries, or disable reasoning where it isn't needed:
-
-```yaml
-llm:
-  ref: claude-sonnet-4-6
-  extended_thinking:        # activated by the UI "extended thinking" toggle
-    model: claude-opus-4-6
-    thinking: adaptive
-
-states:
-  specifying:
-    max_retries: 10         # give disambiguation more attempts
-  interpreting:
-    thinking: disabled       # prose generation needs no reasoning
-```
-
-See [How the pipeline works](/guide/build/agents/pipeline) for what each stage
-does and every override it accepts.
 
 ## Using an agent in chat
 
@@ -146,7 +84,7 @@ does and every override it accepts.
    chat panel mode toggle to **Ask**, then type your question in plain language.
 2. Submitting creates a **Thread** — a conversation you can return to and keep
    refining.
-3. The selected agent runs its pipeline: it resolves the relevant tables and
+3. The selected agent goes to work: it resolves the relevant tables and
    [semantic model](/guide/build/semantic-model/simple-model) definitions,
    generates a query, and runs it.
 4. Results stream back inline. Every answer that ran SQL includes an
@@ -171,8 +109,7 @@ instructions from the IDE.
 
 <CardGroup cols={1}>
   <Card title=".agentic.yml — Agent" icon="robot">
-    Multi-step reasoning grounded in the semantic model. Routing between
-    specialized behaviors is handled inside the pipeline. **Use this for
+    Multi-step reasoning grounded in the semantic model. **Use this for
     conversational data Q&A.**
   </Card>
   <Card title=".automation.yml — Automation" icon="diagram-subtask" href="/guide/build/automations">
@@ -184,8 +121,8 @@ instructions from the IDE.
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="How the pipeline works" icon="diagram-project" href="/guide/build/agents/pipeline">
-    The FSM in depth — stages, back-edges, retries, and suspension
+  <Card title="How an agent works" icon="diagram-project" href="/guide/build/agents/pipeline">
+    The loop, its tools, and when it asks you
   </Card>
   <Card title="Context & affordances" icon="database" href="/guide/build/agents/provide-context">
     Every context type and the capability it grants

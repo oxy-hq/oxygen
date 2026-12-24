@@ -18,7 +18,7 @@ call between domains is shaped, is stated once in
   runtime, connector, llm, semantic (infrastructure)
        │
        ▼
-  core (pure FSM)
+  core (contracts, react loop)
 ```
 
 | Layer | Crates | May depend on | Must NOT depend on |
@@ -37,27 +37,23 @@ adapter (T2): inner tiers take ports from `oxy-config` (or `agentic-runtime`), a
 pipeline and the transport are T2 beside it, so the tiers refuse them `oxy` too.
 
 `agentic-automation` is a sibling domain alongside analytics — no
-domain imports another. The cross-domain "subrun" contract
-(`SubrunRunner`, `SubrunStep`, `OxyCommentBlock`,
-`parse_oxy_comment_block`) lives in `agentic-core::subrun` so any
-delegating domain can discover and invoke any executor without taking
-a dep on it. `agentic-pipeline` is the only place that wires a
-concrete `dyn SubrunRunner` (automation's `OxyAutomationRunner`) into
-the analytics solver.
+domain imports another. What they share
+about one another's runs (`SubrunStep`, `OxyCommentBlock`, `parse_oxy_comment_block`) lives
+in `agentic-core::subrun`; a run one domain hands another is a queued `TaskSpec`.
 
 ## Crate Responsibilities
 
 | Crate | What it owns | Key types |
 | ------- | ------------- | ----------- |
-| `core` | FSM framework + cross-domain subrun contract + the runtime vocabulary (`workspace_host`, `step_review`, `requester`, `preview_scope`, `preview_names`, `airway_request`, `preagg_event`, `customer_runs`; domain R1, re-exported at their `agentic_runtime::` paths) + the LLM contract (`llm`: `LlmProvider`, its request/response types, `LlmError`, `ModelResolver`, `ResolvedModelInfo`, `LlmVendor`; domain R4, re-exported at their `agentic_llm::` paths) + the warehouse connector contract (`connector`, domain R3) + the `RunQueue` port a domain queues its own run through (`run_queue`, domain R2; adapter `agentic_runtime::run_queue::DurableRunQueue`) + the react loop (`react`: driver, dispatch, budgets, resume, memory across runs, the result store; its stores that do I/O, `DbMemoryStore`/`FileMemoryStore`/`DbTranscriptStore`, stay in the runtime) and the run's `handle` and `event_registry` (domain R7, all re-exported at their `agentic_runtime::` paths) | `Domain`, `DomainSolver`, `Orchestrator`, `ProblemState`, `CoreEvent`, `UiBlock`, `SubrunRunner`, `SubrunStep`, `OxyCommentBlock`, `connector::DatabaseConnector` |
+| `core` | The react loop + the event vocabulary + the runtime vocabulary (`workspace_host`, `step_review`, `requester`, `preview_scope`, `preview_names`, `airway_request`, `preagg_event`, `customer_runs`; domain R1, re-exported at their `agentic_runtime::` paths) + the LLM contract (`llm`: `LlmProvider`, its request/response types, `LlmError`, `ModelResolver`, `ResolvedModelInfo`, `LlmVendor`; domain R4, re-exported at their `agentic_llm::` paths) + the warehouse connector contract (`connector`, domain R3) + the `RunQueue` port a domain queues its own run through (`run_queue`, domain R2; adapter `agentic_runtime::run_queue::DurableRunQueue`) + the react loop (`react`: driver, dispatch, budgets, resume, memory across runs, the result store; its stores that do I/O, `DbMemoryStore`/`FileMemoryStore`/`DbTranscriptStore`, stay in the runtime) and the run's `handle` and `event_registry` (domain R7, all re-exported at their `agentic_runtime::` paths) | `react::{Engine, Tool, Transcript}`, `CoreEvent`, `UiBlock`, `SubrunStep`, `OxyCommentBlock`, `connector::DatabaseConnector` |
 | `runtime` | [`lifecycle`] (run row, events, suspensions, SSE plumbing — `RuntimeState`; `PipelineHandle` and `EventRegistry` re-exported from core), the run ports' adapters (`DurableRunLedger`, `DurableRunQueue`), the queue reads and the driver ports. The orchestrator left in the Airconductor lift (AC1) for two T1 infrastructure crates, not agentic ones, under `crates/infrastructure/airconductor/`: the durable task queue and its transports (`oxy-airconductor`, `queue/`) and the coordinator and worker pool (`oxy-airconductor-worker`, `worker/`). The runtime meets both through the agentic-core ports. Only the composition names the worker; the composition, the queue consoles and the LISTEN helper's users name the queue. Top-level re-exports keep legacy flat paths working. Also the routes' shared state (`agentic_state::AgenticState`, `ThreadOwnerLookup`). | `agentic_state::AgenticState`, `lifecycle::state::RuntimeState`, `lifecycle::handle::PipelineHandle`, `lifecycle::event_registry::EventRegistry` (the worker's `Coordinator` and `Worker` are `oxy_airconductor_worker::{coordinator, worker}`'s) |
 | `pipeline` | The composition (T2, used by `oxy-server` alone): pipeline setup, config resolution, type erasure, the executor dispatch, recovery, the schedule ticks, the event registry, and `PipelineDrivers`, the driver ports' one implementation; builds the routes' shared state | `PipelineBuilder`, `StartedPipeline`, `PipelineDrivers`, `new_agentic_state`, `PlatformAsWorkspace` |
 | `ports` | What surfaces name to enter agentic behaviour (depth agentic-4): the driver ports, the platform handle made of the T1 pieces only, and the domain-free run vocabulary | `AgenticDrivers`, `AnalyticsRuns`, `AutomationRuns`, `AirwayRuns`, `ScheduleFire`, `ProjectContext`, `PlatformContext`, `RunPlatformResolver`, `ThinkingMode` |
-| `analytics` | Analytics solver, semantic model, extension table | `AnalyticsSolver`, `AnalyticsEvent`, `SchemaCatalog`, `AnalyticsMigrator` |
+| `analytics` | The agent config, the react toolset, the semantic catalog, the extension table | `AgentConfig`, `react::ReactAnalytics`, `AnalyticsEvent`, `SemanticCatalog`, `AnalyticsMigrator` |
 | `connector` | Database backends behind `agentic_core::connector` | `ConnectorConfig`, `build_connector`, `DuckDbConnector`, `AsArrowConnector` |
 | `llm` | LLM providers implementing `agentic_core::llm` (re-exported at the old paths), and the adapters of its chat port: `LlmClient` as `LlmChat`, `ProviderClientFactory` (domain R7) | `LlmClient`, `AnthropicProvider`, `OpenAiProvider`, `LlmEngine`, `ProviderClientFactory`, `client_for_spec` |
 | `http` | Axum route handlers, over the driver ports | `router(state, drivers)`, `automation_router`, `airway_router`, `AgenticRoutes`, route handlers (`AgenticState` re-exported from `agentic_runtime`; no re-export of `new_agentic_state`) |
-| `automation` | Sibling domain: stateless workflow runner + procedure execution + extension table. Implements `agentic_core::subrun::SubrunRunner` via `OxyAutomationRunner` (alias `OxyProcedureRunner`). | `WorkflowDecider`, `WorkflowRunState`, `commit_decision`, `WorkflowMigrator`, `OxyAutomationRunner`, `WorkflowEventBridge` |
+| `automation` | Sibling domain: stateless workflow runner + procedure execution + extension table | `WorkflowDecider`, `WorkflowRunState`, `commit_decision`, `WorkflowMigrator`, `WorkflowEventBridge` |
 
 ## Migration Strategy
 
@@ -91,10 +87,10 @@ New domains add their own extension table with their own migrator. The runtime t
 
 ## Adding a New Domain
 
-For a quick FSM-style domain that fits the analytics shape:
+For a domain that is an agent, as analytics is:
 
-1. Create `crates/agentic/<domain>/` implementing `DomainSolver` from `core`
-2. Add `start_pipeline()` returning `runtime::lifecycle::handle::PipelineHandle`
+1. Create `crates/agentic/<domain>/` with a `Toolset` for the react loop (`agentic_core::react`)
+2. Assemble its run in `agentic-pipeline`, as `react_run` does for analytics
 3. Register event handler via `event_handler()` returning `DomainHandler`
 4. (Optional) Add extension table with own migrator
 5. Wire into `agentic-pipeline`: add to `PipelineBuilder` + `ErasedHandle` + `build_event_registry()`. If a surface starts it, add the operation to a driver port in `agentic_runtime::drivers` and implement it in `PipelineDrivers`

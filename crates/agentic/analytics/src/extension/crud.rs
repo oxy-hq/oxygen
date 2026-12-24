@@ -5,7 +5,6 @@ use sea_orm::{
     ActiveValue::*, ColumnTrait, ConnectionTrait, DatabaseConnection, DbErr, EntityTrait,
     QueryFilter,
 };
-use serde_json::Value;
 
 use super::entity;
 
@@ -38,21 +37,6 @@ pub async fn insert_extension(
         Ok(_) | Err(DbErr::RecordNotInserted) => Ok(()),
         Err(e) => Err(e),
     }
-}
-
-/// Update the spec_hint on the extension row after pipeline completion.
-pub async fn update_spec_hint(
-    db: &DatabaseConnection,
-    run_id: &str,
-    spec_hint: Value,
-) -> Result<(), DbErr> {
-    let model = entity::ActiveModel {
-        run_id: Set(run_id.to_string()),
-        spec_hint: Set(Some(spec_hint)),
-        ..Default::default()
-    };
-    entity::Entity::update(model).exec(db).await?;
-    Ok(())
 }
 
 pub async fn update_thinking_mode(

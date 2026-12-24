@@ -166,7 +166,7 @@ async fn recover_stranded(db: &DatabaseConnection, ws: Uuid, host: &Arc<Host>) {
 /// and waits until it is parked with nothing driving it.
 async fn parked_react_run(db: &DatabaseConnection, ws: Uuid) -> String {
     let run_id = queued_chat(db, ws).await;
-    let starter = Host::new(true, vec![ask_user()]);
+    let starter = Host::new(vec![ask_user()]);
     latency_pass(db, ws, &starter).await;
     until(db, &run_id, "the react run never parked", |r| {
         r.task_status.as_deref() == Some("awaiting_input") && r.driver_id.is_none()
@@ -236,12 +236,8 @@ async fn assert_resumed_with_the_answer(db: &DatabaseConnection, run_id: &str, h
         run.error_message
     );
     assert_eq!(host.engines_built.load(Ordering::SeqCst), 1, "rebuilt once");
-    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
     let sink_reads = host.sink_reads.load(Ordering::SeqCst);
-    assert!(
-        sink_reads > 0,
-        "react asks for the metric sink, as the fsm does"
-    );
+    assert!(sink_reads > 0, "react asks for the metric sink");
     let seen = host.seen();
     assert_eq!(seen.len(), 1, "one model call after the answer");
     let answer = Entry::ToolResult {
@@ -266,19 +262,17 @@ async fn assert_resumed_with_the_answer(db: &DatabaseConnection, run_id: &str, h
 
 #[tokio::test(flavor = "multi_thread")]
 async fn react_run_resumes_with_the_answer_after_a_restart() {
-    let resumer = Host::new(true, vec![reply()]);
+    let resumer = Host::new(vec![reply()]);
     let (db, run_id, resumer) = answered_after_a_restart(resumer).await;
     assert_resumed_with_the_answer(&db, &run_id, &resumer).await;
 }
 
-/// Only where a run starts reads the flag and the agent's `runtime:` key:
-/// on a process whose flag is off, with an agent that no longer opts in, a
-/// parked react run still finishes on react.
+/// A parked run finishes on react though its agent no longer opts in.
 #[tokio::test(flavor = "multi_thread")]
-async fn react_resume_ignores_the_flag() {
+async fn react_resume_ignores_the_agent_key() {
     let resumer = Arc::new(Host {
         agent: "databases: [warehouse]\n",
-        ..Host::build(false, vec![reply()])
+        ..Host::build(vec![reply()])
     });
     let (db, run_id, resumer) = answered_after_a_restart(resumer).await;
     assert_resumed_with_the_answer(&db, &run_id, &resumer).await;
@@ -298,7 +292,7 @@ async fn react_crash_recovery_passes_no_answer() {
     let run_id = seed_react_run(&db, ws, &[reply.to_row()]).await;
     lapse(&db, &run_id).await;
 
-    let host = Host::new(true, vec![]);
+    let host = Host::new(vec![]);
     recover_stranded(&db, ws, &host).await;
     let run = until(&db, &run_id, "the recovered run never ended", ended).await;
 

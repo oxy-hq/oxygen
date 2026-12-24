@@ -1,6 +1,6 @@
 //! Integration tests for agentic-pipeline against a real PostgreSQL database.
 //!
-//! Tests the pipeline-level facades: insert_run, update_run_done,
+//! Tests the pipeline-level facades: insert_run,
 //! get_thread_history, analytics extensions, event registry construction.
 //!
 //! Uses testcontainers to automatically spin up Postgres. To use an external DB:
@@ -9,7 +9,7 @@
 
 use agentic_pipeline::{
     build_event_registry, get_analytics_extension, get_analytics_extensions, insert_run,
-    update_run_done, update_run_thinking_mode,
+    update_run_thinking_mode,
 };
 use agentic_runtime::crud;
 use agentic_runtime::migration::RuntimeMigrator;
@@ -112,51 +112,6 @@ async fn test_insert_run_with_thinking_mode() {
         .unwrap()
         .unwrap();
     assert_eq!(ext.thinking_mode.as_deref(), Some("extended_thinking"));
-}
-
-// ── update_run_done tests ───────────────────────────────────────────────────
-
-#[tokio::test]
-async fn test_update_run_done_with_spec_hint() {
-    let Some(db) = test_db().await else { return };
-    let run_id = test_run_id();
-
-    insert_run(&db, &run_id, "agent", "Q", None, None, uuid::Uuid::nil())
-        .await
-        .unwrap();
-
-    let spec_hint = json!({"measures": ["revenue"], "dimensions": ["region"]});
-    update_run_done(&db, &run_id, "The answer is 42", Some(spec_hint.clone()))
-        .await
-        .unwrap();
-
-    let run = crud::get_run(&db, &run_id).await.unwrap().unwrap();
-    assert_eq!(crud::user_facing_status(run.task_status.as_deref()), "done");
-    assert_eq!(run.answer.as_deref(), Some("The answer is 42"));
-
-    // Verify spec_hint on extension.
-    let ext = get_analytics_extension(&db, &run_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert_eq!(ext.spec_hint.unwrap(), spec_hint);
-}
-
-#[tokio::test]
-async fn test_update_run_done_without_spec_hint() {
-    let Some(db) = test_db().await else { return };
-    let run_id = test_run_id();
-
-    insert_run(&db, &run_id, "agent", "Q", None, None, uuid::Uuid::nil())
-        .await
-        .unwrap();
-    update_run_done(&db, &run_id, "Done", None).await.unwrap();
-
-    let ext = get_analytics_extension(&db, &run_id)
-        .await
-        .unwrap()
-        .unwrap();
-    assert!(ext.spec_hint.is_none());
 }
 
 // ── update_run_thinking_mode test ───────────────────────────────────────────

@@ -28,7 +28,7 @@ class CasesTests(unittest.TestCase):
 
     def test_render_header(self):
         out = cases.render_test_file("financial", ROWS, set())
-        for s in ["target: financial.agentic.yml", "grader: execution",
+        for s in ["target: financial.react.agentic.yml", "grader: execution",
                   "database: bird_financial", "runs: 1",
                   'name: "bird-1"', 'prompt: "q1?"', 'expected_sql: "SELECT 1"',
                   'tags: ["simple", "financial"]']:
@@ -49,7 +49,12 @@ class CasesTests(unittest.TestCase):
     def test_half_file_names(self):
         self.assertEqual(cases.test_file("financial", "semantic", "a"),
                          "financial.semantic.half-a.test.yml")
-        self.assertEqual(cases.test_file("financial"), "financial.test.yml")
+        self.assertEqual(cases.test_file("financial"), "financial.react.test.yml")
+
+    def test_fsm_keeps_the_archived_file_name_and_cannot_be_generated(self):
+        self.assertEqual(cases.test_file("financial", "fsm"), "financial.test.yml")
+        with self.assertRaisesRegex(ValueError, "cannot run"):
+            cases.render_test_file("financial", ROWS, set(), runtime="fsm")
 
     def test_disputed_entries_accept_ids_and_objects(self):
         self.assertEqual(cases.disputed_ids([1, {"question_id": 2, "reason": "x"}]), {1, 2})
@@ -58,26 +63,9 @@ class CasesTests(unittest.TestCase):
         self.assertIn("runs: 3", cases.render_test_file("financial", ROWS, set(), runs=3))
 
     def test_gen_cases_react_targets_the_react_agent(self):
-        fsm = cases.render_test_file("financial", ROWS, set())
         react = cases.render_test_file("financial", ROWS, set(), runtime="react")
         self.assertIn("target: financial.react.agentic.yml", react)
         self.assertIn('name: "bird-react-financial"', react)
-        names = lambda t: [l for l in t.splitlines() if l.strip().startswith("- name:")]
-        self.assertEqual(names(react), names(fsm))
-        # Everything but the suite name and target is identical.
-        body = lambda t: t.split("settings:", 1)[1]
-        self.assertEqual(body(react), body(fsm))
-
-    def test_react_agents_differ_only_by_runtime(self):
-        # The FSM arm says `runtime: fsm`: the harness runs an agent with no key on react.
-        root = Path(__file__).resolve().parent.parent
-        for db in config.DBS:
-            fsm = (root / f"{db}.agentic.yml").read_text().splitlines()
-            react = (root / f"{db}.react.agentic.yml").read_text().splitlines()
-            self.assertEqual(react.count("runtime: react"), 1, db)
-            self.assertEqual(fsm.count("runtime: fsm"), 1, db)
-            swapped = ["runtime: fsm" if l == "runtime: react" else l for l in react]
-            self.assertEqual(swapped, fsm, db)
 
     def test_semantic_agents_differ_from_react_only_by_semantic_only(self):
         root = Path(__file__).resolve().parent.parent

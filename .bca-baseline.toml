@@ -85,436 +85,10 @@ metric = "nargs"
 value = 10.0
 
 [[entry]]
-path = "crates/agentic/analytics/src/catalog/helpers.rs"
-qualified = "db_type_to_semantic"
-metric = "cyclomatic"
-value = 26.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/catalog/schema.rs"
-qualified = "SchemaCatalog"
-metric = "nom"
-value = 43.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/catalog/schema.rs"
-qualified = "SchemaCatalog"
-metric = "wmc"
-value = 63.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/catalog/schema_trait.rs"
-qualified = "SchemaCatalog::get_context"
-metric = "cognitive"
-value = 19.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/catalog/traits.rs"
-qualified = "Catalog::search_catalog"
-metric = "abc"
-value = 42.34383071948026
-
-[[entry]]
-path = "crates/agentic/analytics/src/catalog/traits.rs"
-qualified = "Catalog::search_catalog"
-metric = "cognitive"
-value = 49.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/catalog/traits.rs"
-qualified = "Catalog::search_catalog"
-metric = "cyclomatic"
-value = 20.0
-
-[[entry]]
 path = "crates/agentic/analytics/src/config/mod.rs"
 qualified = "AgentConfig::build_solver_with_context"
 metric = "abc"
 value = 71.48426400264607
-
-[[entry]]
-path = "crates/agentic/analytics/src/engine/translate.rs"
-qualified = "parse_looker_filters"
-metric = "cognitive"
-value = 23.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/hybrid.rs"
-qualified = "HybridCatalog::columns_of"
-metric = "cognitive"
-value = 24.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/hybrid.rs"
-qualified = "HybridCatalog::semantic_field_exists"
-metric = "cognitive"
-value = 24.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/pipeline.rs"
-qualified = "resume_pipeline"
-metric = "abc"
-value = 53.04714883949938
-
-[[entry]]
-path = "crates/agentic/analytics/src/pipeline.rs"
-qualified = "start_pipeline"
-metric = "abc"
-value = 55.21775076911409
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/filters.rs"
-qualified = "SemanticCatalog::parse_single_filter"
-metric = "abc"
-value = 67.4166151627327
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/filters.rs"
-qualified = "format_filter_as_sql"
-metric = "abc"
-value = 42.23742416388575
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/filters.rs"
-qualified = "format_filter_as_sql"
-metric = "cyclomatic"
-value = 37.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/helpers.rs"
-qualified = "SemanticCatalog"
-metric = "nom"
-value = 33.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/helpers.rs"
-qualified = "SemanticCatalog"
-metric = "wmc"
-value = 67.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/helpers.rs"
-qualified = "SemanticCatalog::qualify_names::<anon@L146>"
-metric = "abc"
-value = 51.778373863998475
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/helpers.rs"
-qualified = "SemanticCatalog::qualify_names::<anon@L146>"
-metric = "cognitive"
-value = 51.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/helpers.rs"
-qualified = "SemanticCatalog::qualify_names::<anon@L146>"
-metric = "cyclomatic"
-value = 19.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/mod.rs"
-qualified = "SemanticCatalog"
-metric = "nom"
-value = 41.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/trait_impl.rs"
-qualified = "SemanticCatalog"
-metric = "nom"
-value = 64.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/trait_impl.rs"
-qualified = "SemanticCatalog"
-metric = "wmc"
-value = 92.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/trait_impl.rs"
-qualified = "SemanticCatalog::get_context"
-metric = "cognitive"
-value = 19.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/translation.rs"
-qualified = "SemanticCatalog::translate_to_raw_context"
-metric = "abc"
-value = 82.61961026293939
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/translation.rs"
-qualified = "SemanticCatalog::translate_to_raw_context"
-metric = "cognitive"
-value = 34.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/semantic/translation.rs"
-qualified = "SemanticCatalog::translate_to_raw_context"
-metric = "cyclomatic"
-value = 18.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/clarifying/mod.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 774.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/clarifying/mod.rs"
-qualified = "AnalyticsSolver::clarify_impl"
-metric = "abc"
-value = 110.24518130059019
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/clarifying/mod.rs"
-qualified = "AnalyticsSolver::clarify_impl"
-metric = "cognitive"
-value = 20.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/clarifying/mod.rs"
-qualified = "AnalyticsSolver::clarify_impl"
-metric = "cyclomatic"
-value = 16.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/clarifying/mod.rs"
-qualified = "build_clarifying_handler::<anon@L736>"
-metric = "cyclomatic"
-value = 17.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/diagnosing.rs"
-qualified = "diagnose_impl"
-metric = "abc"
-value = 77.80102827083971
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/diagnosing.rs"
-qualified = "diagnose_impl"
-metric = "cognitive"
-value = 23.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/diagnosing.rs"
-qualified = "diagnose_impl"
-metric = "cyclomatic"
-value = 48.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/executing/mod.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 966.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/executing/mod.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1253.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/executing/mod.rs"
-qualified = "AnalyticsSolver::execute_solution"
-metric = "abc"
-value = 144.71351008112546
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/executing/mod.rs"
-qualified = "AnalyticsSolver::execute_solution"
-metric = "cognitive"
-value = 27.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/executing/mod.rs"
-qualified = "AnalyticsSolver::execute_solution"
-metric = "cyclomatic"
-value = 26.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/executing/mod.rs"
-qualified = "build_executing_handler::<anon@L841>"
-metric = "abc"
-value = 105.64563407921787
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/executing/mod.rs"
-qualified = "build_executing_handler::<anon@L841>"
-metric = "cognitive"
-value = 51.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/executing/mod.rs"
-qualified = "build_executing_handler::<anon@L841>"
-metric = "cyclomatic"
-value = 25.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/fanout_worker.rs"
-qualified = "AnalyticsFanoutWorker::execute_solution"
-metric = "abc"
-value = 54.49770637375485
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/fanout_worker.rs"
-qualified = "AnalyticsFanoutWorker::solve_and_execute"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/fanout_worker.rs"
-qualified = "AnalyticsFanoutWorker::solve_spec"
-metric = "abc"
-value = 44.78839135311738
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/interpreting/mod.rs"
-qualified = "AnalyticsSolver::interpret_impl"
-metric = "abc"
-value = 71.28113354878694
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/interpreting/mod.rs"
-qualified = "AnalyticsSolver::interpret_impl"
-metric = "cognitive"
-value = 16.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/interpreting/prompts.rs"
-qualified = "build_interpret_user_prompt"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/interpreting/prompts.rs"
-qualified = "format_result_set::<anon@L63>"
-metric = "cognitive"
-value = 18.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/prompts.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 1015.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/solver.rs"
-qualified = "AnalyticsSolver"
-metric = "nom"
-value = 38.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/solver.rs"
-qualified = "AnalyticsSolver::build_system_prompt"
-metric = "cognitive"
-value = 19.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/solving.rs"
-qualified = "AnalyticsSolver::solve_impl"
-metric = "abc"
-value = 125.12793453102309
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/solving.rs"
-qualified = "AnalyticsSolver::solve_impl"
-metric = "cyclomatic"
-value = 16.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/solving.rs"
-qualified = "build_solve_user_prompt"
-metric = "cognitive"
-value = 23.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/solving.rs"
-qualified = "build_solving_handler::<anon@L532>"
-metric = "abc"
-value = 54.817880294662984
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/solving.rs"
-qualified = "build_solving_handler::<anon@L532>"
-metric = "cognitive"
-value = 19.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 1338.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "<file>"
-metric = "loc.sloc"
-value = 1649.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "AnalyticsSolver"
-metric = "nom"
-value = 32.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "AnalyticsSolver"
-metric = "wmc"
-value = 85.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "AnalyticsSolver::specify_impl"
-metric = "abc"
-value = 60.18305409332431
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "AnalyticsSolver::specify_impl_query_request"
-metric = "abc"
-value = 50.57667446560717
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "AnalyticsSolver::specifying_primary"
-metric = "abc"
-value = 110.11357772772621
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "AnalyticsSolver::specifying_primary"
-metric = "cognitive"
-value = 18.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "build_specifying_handler::<anon@L1420>"
-metric = "abc"
-value = 72.6773692424265
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "build_specifying_handler::<anon@L1420>"
-metric = "cognitive"
-value = 48.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/specifying/mod.rs"
-qualified = "build_specifying_handler::<anon@L1420>"
-metric = "cyclomatic"
-value = 17.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/solver/tests/mod.rs"
-qualified = "ScriptedProvider::stream"
-metric = "nargs"
-value = 7.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/tools/interpreting.rs"
-qualified = "execute_interpreting_tool_inner"
-metric = "abc"
-value = 43.8520238985614
 
 [[entry]]
 path = "crates/agentic/analytics/src/exec/metric_tree.rs"
@@ -527,30 +101,6 @@ path = "crates/agentic/analytics/src/exec/metric_tree.rs"
 qualified = "LayerOnlyRunner::run_time_series"
 metric = "nargs"
 value = 6.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/tools/specifying.rs"
-qualified = "execute_specifying_tool_inner"
-metric = "abc"
-value = 56.94734409961539
-
-[[entry]]
-path = "crates/agentic/analytics/src/tools/specifying.rs"
-qualified = "sample_single_column"
-metric = "abc"
-value = 86.78133439859057
-
-[[entry]]
-path = "crates/agentic/analytics/src/tools/specifying.rs"
-qualified = "sample_single_column"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/tools/tests.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 1020.0
 
 [[entry]]
 path = "crates/agentic/analytics/src/exec/anomalies_tests.rs"
@@ -575,60 +125,6 @@ path = "crates/agentic/analytics/src/exec/anomalies_tests.rs"
 qualified = "list_anomalies_returns_empty_for_null_store::NullRunner::run_time_series"
 metric = "nargs"
 value = 6.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/types/query_request.rs"
-qualified = "parse_filter_operator"
-metric = "cyclomatic"
-value = 21.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/validation/mod.rs"
-qualified = "extract_table_column_refs"
-metric = "abc"
-value = 56.08029957123981
-
-[[entry]]
-path = "crates/agentic/analytics/src/validation/mod.rs"
-qualified = "extract_table_column_refs"
-metric = "cognitive"
-value = 64.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/validation/mod.rs"
-qualified = "extract_table_column_refs"
-metric = "cyclomatic"
-value = 27.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/validation/solved/rules.rs"
-qualified = "NoNanInfRule::check"
-metric = "cognitive"
-value = 20.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/validation/solved/rules.rs"
-qualified = "OutlierDetectionRule::check"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/validation/solved/tests.rs"
-qualified = "<file>"
-metric = "loc.ploc"
-value = 700.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/validation/specified/mod.rs"
-qualified = "validate_filters"
-metric = "cognitive"
-value = 24.0
-
-[[entry]]
-path = "crates/agentic/analytics/src/validation/specified/mod.rs"
-qualified = "validate_metrics"
-metric = "cognitive"
-value = 27.0
 
 [[entry]]
 path = "crates/agentic/automation/src/extension/crud.rs"
@@ -665,12 +161,6 @@ path = "crates/agentic/automation/src/resolve.rs"
 qualified = "resolve_tasks"
 metric = "cognitive"
 value = 16.0
-
-[[entry]]
-path = "crates/agentic/automation/src/runner.rs"
-qualified = "filter_automation_paths::<anon@L224>"
-metric = "cognitive"
-value = 18.0
 
 [[entry]]
 path = "crates/agentic/automation/src/step_decider.rs"
@@ -1147,54 +637,6 @@ metric = "cyclomatic"
 value = 24.0
 
 [[entry]]
-path = "crates/agentic/core/src/orchestrator/fanout.rs"
-qualified = "run_fanout"
-metric = "abc"
-value = 52.640288753007425
-
-[[entry]]
-path = "crates/agentic/core/src/orchestrator/fanout.rs"
-qualified = "run_fanout"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/agentic/core/src/orchestrator/fanout.rs"
-qualified = "run_fanout_concurrent"
-metric = "abc"
-value = 45.13313638558703
-
-[[entry]]
-path = "crates/agentic/core/src/orchestrator/fanout.rs"
-qualified = "run_fanout_concurrent"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
-path = "crates/agentic/core/src/orchestrator/fanout.rs"
-qualified = "run_fanout_concurrent"
-metric = "nargs"
-value = 8.0
-
-[[entry]]
-path = "crates/agentic/core/src/orchestrator/run_loop.rs"
-qualified = "Orchestrator<D, S, Ev>::run_pipeline_inner"
-metric = "abc"
-value = 180.23595645708434
-
-[[entry]]
-path = "crates/agentic/core/src/orchestrator/run_loop.rs"
-qualified = "Orchestrator<D, S, Ev>::run_pipeline_inner"
-metric = "cognitive"
-value = 133.0
-
-[[entry]]
-path = "crates/agentic/core/src/orchestrator/run_loop.rs"
-qualified = "Orchestrator<D, S, Ev>::run_pipeline_inner"
-metric = "cyclomatic"
-value = 52.0
-
-[[entry]]
 path = "crates/agentic/core/src/ui_stream/mod.rs"
 qualified = "serialize_ui_block"
 metric = "cyclomatic"
@@ -1205,18 +647,6 @@ path = "crates/agentic/core/src/ui_stream/transform.rs"
 qualified = "UiTransformState<D>::process_core"
 metric = "cyclomatic"
 value = 24.0
-
-[[entry]]
-path = "crates/agentic/core/tests/orchestrator_tests.rs"
-qualified = "GenericMockFanoutWorker::solve_and_execute"
-metric = "nargs"
-value = 6.0
-
-[[entry]]
-path = "crates/agentic/core/tests/orchestrator_tests.rs"
-qualified = "RetryMockFanoutWorker::solve_and_execute"
-metric = "nargs"
-value = 6.0
 
 [[entry]]
 path = "crates/agentic/http/src/coordinator.rs"
@@ -1337,30 +767,6 @@ path = "crates/agentic/llm/src/client/mod.rs"
 qualified = "find_all_unmatched_tool_ids"
 metric = "cyclomatic"
 value = 36.0
-
-[[entry]]
-path = "crates/agentic/llm/src/client/tool_loop.rs"
-qualified = "LlmClient::run_with_tools"
-metric = "abc"
-value = 184.04890654388578
-
-[[entry]]
-path = "crates/agentic/llm/src/client/tool_loop.rs"
-qualified = "LlmClient::run_with_tools"
-metric = "cognitive"
-value = 122.0
-
-[[entry]]
-path = "crates/agentic/llm/src/client/tool_loop.rs"
-qualified = "LlmClient::run_with_tools"
-metric = "cyclomatic"
-value = 49.0
-
-[[entry]]
-path = "crates/agentic/llm/src/client/tool_loop.rs"
-qualified = "LlmClient::run_with_tools"
-metric = "nargs"
-value = 6.0
 
 [[entry]]
 path = "crates/agentic/llm/src/engine/mock.rs"
@@ -2377,12 +1783,6 @@ metric = "abc"
 value = 52.1344415909483
 
 [[entry]]
-path = "crates/composition/commands/src/local_seed.rs"
-qualified = "ensure_local_org_seeded"
-metric = "abc"
-value = 74.30343195303969
-
-[[entry]]
 path = "crates/infrastructure/airhouse/src/preview_sql/registry.rs"
 qualified = "record_step"
 metric = "nargs"
@@ -2591,12 +1991,6 @@ path = "crates/custom-apps/api/src/admin/apps/storage.rs"
 qualified = "fleet"
 metric = "abc"
 value = 61.424750711744856
-
-[[entry]]
-path = "crates/custom-apps/api/src/admin/apps/test_notification.rs"
-qualified = "send_test"
-metric = "nargs"
-value = 6.0
 
 [[entry]]
 path = "crates/custom-apps/api/src/admin/oxy_access.rs"
@@ -13261,18 +12655,6 @@ metric = "cyclomatic"
 value = 17.0
 
 [[entry]]
-path = "web-app/src/pages/admin/AdminInternalJobs/components/JobsConsole/JobRow.tsx"
-qualified = "JobRow"
-metric = "abc"
-value = 50.57667446560717
-
-[[entry]]
-path = "web-app/src/pages/admin/AdminInternalJobs/components/JobsConsole/JobRow.tsx"
-qualified = "JobRow"
-metric = "cognitive"
-value = 17.0
-
-[[entry]]
 path = "web-app/src/pages/admin/AdminInternalJobs/components/JobsConsole/index.tsx"
 qualified = "JobsConsole::runBulk"
 metric = "cognitive"
@@ -14999,24 +14381,6 @@ path = "web-app/src/pages/ide/observability/utils/SpanIcon.tsx"
 qualified = "SpanIcon"
 metric = "cyclomatic"
 value = 37.0
-
-[[entry]]
-path = "web-app/src/pages/launcher/useWorkspaceReadiness.ts"
-qualified = "useWorkspaceReadiness"
-metric = "abc"
-value = 76.55716818169282
-
-[[entry]]
-path = "web-app/src/pages/launcher/useWorkspaceReadiness.ts"
-qualified = "useWorkspaceReadiness"
-metric = "cognitive"
-value = 39.0
-
-[[entry]]
-path = "web-app/src/pages/launcher/useWorkspaceReadiness.ts"
-qualified = "useWorkspaceReadiness"
-metric = "cyclomatic"
-value = 61.0
 
 [[entry]]
 path = "web-app/src/pages/login/CrewRosterPicker.tsx"

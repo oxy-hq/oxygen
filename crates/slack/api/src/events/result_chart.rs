@@ -1,7 +1,6 @@
 //! A react run's chart (`AnalyticsEvent::ResultChart`, the `chart` tool's
 //! row) as the simplified echarts spec `chart_render::build_render_html`
-//! draws, so a Slack answer on react uploads its chart as an FSM answer
-//! uploads its `ChartRendered` one.
+//! draws, so a Slack answer uploads its chart.
 //!
 //! The row carries its own points, `[x, series?, y…]` per result row as the
 //! query returned them. The chart tool refused a repeated x (per series) for

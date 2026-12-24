@@ -17,9 +17,7 @@ use serde::Deserialize;
 use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
-use agentic_runtime::drivers::{
-    AutoAcceptInputProvider, DriveArgs, ResumeAnalytics, StartAnalytics,
-};
+use agentic_runtime::drivers::{DriveArgs, ResumeAnalytics, StartAnalytics};
 use agentic_runtime::errors::PipelineError;
 use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::queued_answer::{QueuedAnswer, close_if_undriven, queue_answer};
@@ -282,10 +280,8 @@ async fn create_run_on(
     }
     start.thread_id = thread_id_uuid;
 
-    // The caller asked for no HITL: every question is accepted.
-    if body.auto_accept {
-        start.human_input = Some(Arc::new(AutoAcceptInputProvider));
-    }
+    // The caller asked for no questions back.
+    start.can_ask = !body.auto_accept;
 
     // Awaited here, in this request's future, never spawned
     // (`AnalyticsRuns::start`): a request that is dropped mid-start drops the

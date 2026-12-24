@@ -15,7 +15,7 @@ Unified LLM provider abstraction with token-level streaming and extended thinkin
 The contract this crate implements lives in `agentic_core::llm`
 (`crates/agentic/core/src/llm/`, domain R4): `LlmProvider`, `StreamRequest`,
 `ThinkingConfig` / `ReasoningEffort`, `Chunk`, `ContentBlock`, `Usage`,
-`LlmOutput`, `ToolLoopConfig`, `InitialMessages`, `LlmError`, the
+`LlmError`, the
 `ModelResolver` port, `ResolvedModelInfo` and `LlmVendor`. This crate
 re-exports them at the old `agentic_llm::` paths. Its own types are
 `LlmClient`, `LlmEngine` and the providers above. A crate that needs only the
@@ -29,10 +29,8 @@ pub trait LlmProvider: Send + Sync {
 }
 
 // agentic_llm (this crate)
-pub struct LlmClient {
-    // Wraps a provider with tool-loop orchestration
-    pub async fn run_with_tools(&self, ...) -> Result<LlmOutput>;
-}
+pub struct LlmClient { .. }  // one-shot completions over a provider, observed and metered
+pub struct LlmEngine { .. }  // agentic_core::react::Engine: one turn of an agent run
 
 // agentic_core::llm
 pub enum ThinkingConfig {
@@ -51,7 +49,7 @@ pick the variant that expresses intent, not the one the model happens to take.
 
 `Disabled` omits the `thinking` field, and on the Claude 5 models a missing
 field means adaptive thinking, paid out of `max_tokens`. The tool-using callers
-(tool loop and engine defaults, the analytics solvers, `single_turn`) still send
+(engine default, `single_turn`) still send
 `Disabled`; whether agents should turn thinking off is an open decision. `Off`
 is the explicit switch, sent by the no-tools calls (one-shot, images, the plain
 completions in `client/mod.rs`): below 5 (and for an unparseable id) it is the
@@ -64,12 +62,11 @@ turn thinking off and get `output_config.effort: "low"`. Table:
 
 Extended thinking (reasoning) uses opaque encrypted blobs:
 
-- **Must** be passed back verbatim in subsequent tool-use loops
-- **Must NOT** cross FSM state boundaries (discarded on state transition)
-- The react runtime deliberately persists provider thinking blocks verbatim in `Turn.native` so they survive resume (spec: `internal-docs/agent-engine-runtime.md`, Layer 2)
+- **Must** go back verbatim on every later request of the run
+- The react loop persists provider thinking blocks verbatim in `Turn.native` so they survive resume (spec: `internal-docs/agent-engine-runtime.md`, Layer 2)
 - Controlled by `ThinkingConfig` from the agent YAML
 
-## Advisor (Anthropic, react only)
+## Advisor (Anthropic)
 
 `AnthropicProvider::with_advisor(AdvisorConfig)` declares Anthropic's advisor
 tool (beta `advisor-tool-2026-03-01`): a stronger model the executor consults
@@ -79,9 +76,8 @@ mid-turn. `advisor.rs` carries the tool JSON and the usage parsing.
   `ContentBlock::ServerTool` and **must** go back verbatim, in stream order:
   the react fold keeps stream order for any turn holding one.
 - `StopReason::PauseTurn` means the advisor call is still pending. The react
-  engine resends with the response appended and no user message. The FSM tool
-  loop does not, so only react declares an advisor (`.agentic.yml`
-  `llm.advisor`).
+  engine resends with the response appended and no user message. An agent
+  declares it with `llm.advisor` in its `.agentic.yml`.
 - Advisor tokens are only in `usage.iterations`; `Usage.advisor` carries them,
   priced at the advisor model's rates in `TurnUsage.cost_usd`, and reported on
   `LlmEnd.advisor_*`. An advisor model the price table does not know (or an
@@ -92,7 +88,7 @@ mid-turn. `advisor.rs` carries the tool JSON and the usage parsing.
 
 ## Events
 
-`LlmClient::run_with_tools` emits events through `EventStream`:
+`LlmEngine` and the react loop emit events through the run's log:
 
 - `CoreEvent::LlmStart` / `LlmToken` / `LlmEnd` — per HTTP round (each provider.stream() call)
 - `CoreEvent::ThinkingStart` / `ThinkingToken` / `ThinkingEnd` — per thinking block
@@ -132,7 +128,7 @@ upstream rename is a deliberate edit here.
 ## The call gate (one way to a provider)
 
 Every `provider.stream()` call in `client/` goes through `LlmClient::gated`
-(`client/metering.rs`): the tool loop and plain completions, the round barred
+(`client/metering.rs`): the engine's turns, plain completions, the round barred
 from tool calls, the one-shot request and the request with pictures. With a
 gate (`LlmClient::with_call_gate(gate, caller)`, the kernel's
 `agentic_core::llm::LlmCallGate`) the request is asked about first, and a
@@ -150,8 +146,7 @@ world-model voice proxy).
 
 `LlmClient::complete_with_images(&ImageRequest)` sends one user message that
 carries pictures and then text, and returns the assistant's text. No tool
-loop, no history. Nothing else in the crate changed for it: `LlmProvider`,
-the three providers and the tool loop are as they were. Which wire a
+loop, no history. Which wire a
 provider's pictures travel on (`ImageWire`) is decided from the provider's
 type when the client is built; a provider this crate does not know has none
 unless the builder names one (`LlmClient::with_image_wire`).

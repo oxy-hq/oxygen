@@ -13,21 +13,17 @@
 //!   synchronously and any I/O must be dispatched async without
 //!   blocking the analytics pipeline.
 //! - Implementations resolve `trace_id` from the current tracing span
-//!   context (`oxy_observability::current_trace_id`). The analytics
-//!   solver calls this while the `analytics.tool_call` span is
-//!   entered, so `Span::current()` points at a span whose parent chain
-//!   reaches `analytics.run`. The react runtime's `query` tool
-//!   (`react::tools::UsageRecorder`) calls it inside the loop that
-//!   `agentic-pipeline` drives under its own `analytics.run` root.
+//!   context (`oxy_observability::current_trace_id`). The `query` tool
+//!   (`react::tools::UsageRecorder`) calls this inside the loop that
+//!   `agentic-pipeline` drives under its own `analytics.run` root, so
+//!   `Span::current()` points at a span whose parent chain reaches it.
 //! - Errors must be logged and swallowed, not propagated, so metrics
 //!   failures never break a run.
 
 use std::sync::Arc;
 
-/// Shared handle passed to the `AnalyticsSolver` and
-/// `AnalyticsFanoutWorker` (and attached to a react run's
-/// `UsageRecorder`) so every connector execution can record which
-/// measures and dimensions were touched.
+/// Shared handle attached to a react run's `UsageRecorder`, so each semantic
+/// query can record which measures and dimensions were touched.
 pub type SharedMetricSink = Arc<dyn AnalyticsMetricSink>;
 
 pub trait AnalyticsMetricSink: Send + Sync + std::fmt::Debug {

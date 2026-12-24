@@ -98,7 +98,7 @@ pub trait ProjectContext: Send + Sync {
     /// that is reading one.
     ///
     /// - `Ok(None)` — this host does not answer (the default: test fakes, a
-    ///   host with no compile boundary). The solver then globs the context
+    ///   host with no compile boundary). The build then globs the context
     ///   root for them, as it did before this port existed.
     /// - `Ok(Some(documents))` — the answer, in the agent's pattern order. An
     ///   empty list is an answer too: this agent reads no documents.
@@ -166,8 +166,7 @@ pub trait ProjectContext: Send + Sync {
     /// observability backend return an adapter that writes into it;
     /// hosts without one (tests, embedded use) return `None` and
     /// metric recording is a silent no-op. Read by every served analytics
-    /// run, on the FSM (`PipelineParams`) and on react
-    /// (`react_served::observed`); never by a headless one.
+    /// run (`react_served::observed`); never by a headless one.
     ///
     /// Default impl returns `None` so existing platform adapters keep
     /// compiling unchanged.
@@ -177,7 +176,7 @@ pub trait ProjectContext: Send + Sync {
 
     /// Optional runner powering the analytics agent's metric-tree tools
     /// (`explain_metric`, `find_opportunities`, `metric_sensitivity`,
-    /// `predict_impact`), on the FSM and on react. When `None` those tools
+    /// `predict_impact`). When `None` those tools
     /// are not exposed to the LLM. Hosts with a semantic model
     /// + connector pool return a runner that loads the layer and executes
     /// airlayer-compiled SQL through their connectors.
@@ -195,9 +194,8 @@ pub trait ProjectContext: Send + Sync {
     }
 
     /// Optional anomaly store powering the `list_anomalies` / `detect_anomalies` /
-    /// `explain_anomaly` tools: in the FSM's `RootCause` inquiry loop, and on
-    /// react. Both runtimes offer them only with a [`Self::metric_tree_runner`]
-    /// too, which their executor reads through. When `None` those tools are
+    /// `explain_anomaly` tools, offered only with a
+    /// [`Self::metric_tree_runner`] too, which their executor reads through. When `None` those tools are
     /// not exposed to the LLM. Default impl returns `None`.
     fn anomaly_store(&self) -> Option<Arc<dyn oxy_airlayer_compat::anomaly_store::AnomalyStore>> {
         None
@@ -258,16 +256,6 @@ pub trait ProjectContext: Send + Sync {
         None
     }
 
-    /// Whether the per-org `react_runtime` flag is on for this workspace's
-    /// org. With it on, a served chat runs on the react runtime, whatever the
-    /// agent's `runtime:` key says, and so does a staff dry run's agent step
-    /// (the preview platform reads the previewed org's flag). `false`, the
-    /// default and the answer of any host that cannot tell, keeps it on the
-    /// FSM.
-    async fn react_runtime_enabled(&self) -> bool {
-        false
-    }
-
     /// Whether the per-org `react_memory` flag is on for this workspace's
     /// org. With it on, a served react run reads and writes the requesting
     /// user's notes. `false`, the default and the answer of any host that
@@ -284,8 +272,8 @@ pub trait ProjectContext: Send + Sync {
     /// request, a staging ask) hands it out held. `None`, the default and the
     /// answer of any host that cannot (a staff dry run), leaves the database
     /// as it is: react queries it through the host's own connector when that
-    /// has a read-only path (a held Postgres or ClickHouse does), and keeps
-    /// the agent on the FSM when it has none.
+    /// has a read-only path (a held Postgres or ClickHouse does), and refuses
+    /// the agent when it has none.
     async fn read_only_connector(&self, _db_name: &str) -> Option<Arc<dyn DatabaseConnector>> {
         None
     }
@@ -450,10 +438,6 @@ where
 
     fn llm_call_gate(&self) -> Option<Arc<dyn agentic_core::llm::LlmCallGate>> {
         Some(ProjectHost::llm_call_gate(self))
-    }
-
-    async fn react_runtime_enabled(&self) -> bool {
-        ProjectHost::react_runtime_enabled(self).await
     }
 
     async fn react_memory_enabled(&self) -> bool {

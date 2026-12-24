@@ -385,9 +385,6 @@ pub fn error_type(err: &LlmError) -> &'static str {
         LlmError::RateLimit { .. } => "rate_limit",
         LlmError::Parse(_) => "parse",
         LlmError::EmptyResponse { .. } => "empty_response",
-        LlmError::Suspended { .. } => "suspended",
-        LlmError::MaxTokensReached { .. } => "max_tokens",
-        LlmError::MaxToolRoundsReached { .. } => "max_tool_rounds",
         LlmError::Refused(_) => "refused",
     }
 }

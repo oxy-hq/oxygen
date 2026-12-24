@@ -23,7 +23,7 @@ export const THREAD_STATUSES: FilterOption[] = [
   { value: "done", label: "Completed" }
 ];
 
-/** Known `agentic_runs.task_status` values, including transient FSM states. */
+/** Known `agentic_runs.task_status` values, including transient ones. */
 export const RUN_STATUSES: FilterOption[] = [
   { value: ALL, label: "All statuses" },
   { value: "running", label: "Running" },

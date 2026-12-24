@@ -17,7 +17,7 @@ async fn a_start_on_a_superuser_warehouse_fails_with_the_reason() {
     let warehouse = PostgresConnector::from_dsn(&url, false).expect("the test server's DSN");
     let host = Arc::new(Host {
         connector: Some(Arc::new(warehouse) as Arc<dyn DatabaseConnector>),
-        ..Host::build(true, vec![])
+        ..Host::build(vec![])
     });
     let ws = Uuid::new_v4();
     let run_id = queued_chat(&db, ws).await;
@@ -34,6 +34,5 @@ async fn a_start_on_a_superuser_warehouse_fails_with_the_reason() {
         "{message}"
     );
     assert_eq!(host.engines_built.load(Ordering::SeqCst), 0);
-    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
     assert_eq!(count(&rows, "react_turn"), 0, "{rows:?}");
 }

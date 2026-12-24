@@ -454,17 +454,15 @@ async fn build_refuses_semantic_only_without_a_semantic_model() {
     );
 }
 
-const DEMO_FSM: &str = include_str!("../../../../examples/analytics.agentic.yml");
-const DEMO_REACT: &str = include_str!("../../../../examples/analytics.react.agentic.yml");
+const DEMO: &str = include_str!("../../../../examples/analytics.agentic.yml");
 
-/// The Demo workspace's react eval twin (the parity cases'
-/// `examples/testing/parity.react.test.yml` target) sets no key react
-/// ignores, and its `context:` globs, resolved in `examples/`, reach no
-/// automation file, so a parity run compares the runtimes on equal configs.
+/// The Demo workspace's analytics agent (the target of
+/// `examples/testing/parity.test.yml`) sets no key a run ignores, and its
+/// `context:` globs, resolved in `examples/`, reach no automation file.
 #[test]
-fn the_demo_react_twin_is_accepted() {
-    let config = AgentConfig::from_yaml(DEMO_REACT).unwrap();
-    assert_eq!(config.runtime, Some(AgentRuntime::React));
+fn the_demo_agent_sets_no_key_a_run_ignores() {
+    let config = AgentConfig::from_yaml(DEMO).unwrap();
+    assert_eq!(config.runtime, None);
     let ctx = BuildContext::default();
     let examples = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples");
     // The check passes a context that does not resolve, so prove this one does.
@@ -472,45 +470,6 @@ fn the_demo_react_twin_is_accepted() {
     assert!(!resolved.semantic_files.is_empty(), "examples/ not found");
     let found = ignored_keys(&config, &ctx, &examples, false);
     assert!(found.is_empty(), "{found:?}");
-}
-
-/// The twin is the FSM agent minus its `states:` block (react ignores those
-/// keys) and its automation glob (react cannot run an automation as an
-/// answer), with `runtime: react` for the FSM agent's `runtime: fsm` (the
-/// harness runs an agent with no key on react, so the oracle says so), each
-/// below a header comment. Any other drift would make a parity difference the
-/// config's, not the runtime's.
-#[test]
-fn the_demo_react_twin_differs_from_the_fsm_agent_only_by_runtime() {
-    let mut in_states = false;
-    let fsm: Vec<&str> = DEMO_FSM
-        .lines()
-        .skip_while(|l| l.starts_with('#'))
-        .collect();
-    assert_eq!(fsm.iter().filter(|l| **l == "runtime: fsm").count(), 1);
-    let fsm: Vec<&str> = fsm
-        .into_iter()
-        .filter(|l| *l != "runtime: fsm")
-        .filter(|l| {
-            if l.starts_with("states:") {
-                in_states = true;
-            } else if !l.starts_with(' ') {
-                in_states = false;
-            }
-            !in_states && !l.trim_end().ends_with(".automation.yml")
-        })
-        .collect();
-    let react: Vec<&str> = DEMO_REACT
-        .lines()
-        .skip_while(|l| l.starts_with('#'))
-        .collect();
-    assert_eq!(react.iter().filter(|l| **l == "runtime: react").count(), 1);
-    let react: Vec<&str> = react
-        .into_iter()
-        .filter(|l| *l != "runtime: react")
-        .collect();
-    assert_eq!(react, fsm);
-    assert!(!fsm.iter().any(|l| l.starts_with("runtime:")));
 }
 
 /// The automation entry [`ignored_keys`] lists for `context` resolved in a
@@ -538,7 +497,7 @@ fn automations(files: &[&str], context: &[&str], preview: bool) -> Option<String
         .map(|k| k.reason)
 }
 
-/// An automation the FSM could answer with is ignored, naming the file and
+/// An automation in `context:` is ignored, naming the file and
 /// why, whichever accepted extension it has.
 #[test]
 fn build_ignores_automation_files_in_context() {
@@ -580,7 +539,7 @@ async fn an_agent_with_automations_in_its_context_is_served_without_them() {
     );
 }
 
-/// Verified `.sql` files are the FSM's automation list too, but react runs
+/// Verified `.sql` files sit in `context:` beside automations, but a run uses
 /// them (`react::verified`), so they are not listed; nor is a plain `.sql`
 /// example, or a context that reaches no automation at all (an automation
 /// beside it that no glob names included).
@@ -596,9 +555,7 @@ fn build_allows_a_context_without_automation_files() {
     assert_eq!(automations(&[], &[], false), None);
 }
 
-/// In a workspace preview the FSM has no automation runner either
-/// (`platform::preview::automation_subrun_runner`), so react loses nothing
-/// and lists nothing.
+/// A workspace preview runs no automation, so nothing is listed.
 #[test]
 fn build_allows_automation_files_in_a_workspace_preview() {
     let files = ["weekly.automation.yml"];

@@ -70,12 +70,8 @@ async fn assert_continued(db: &DatabaseConnection, run_id: &str, host: &Host) {
         run.error_message
     );
     assert_eq!(run.metadata.unwrap()["runtime"], "react");
-    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
     let sink_reads = host.sink_reads.load(Ordering::SeqCst);
-    assert!(
-        sink_reads > 0,
-        "react asks for the metric sink, as the fsm does"
-    );
+    assert!(sink_reads > 0, "react asks for the metric sink");
     let seen = host.seen();
     assert_eq!(seen.len(), 1, "one model call, after the pending query");
     let t = &seen[0];
@@ -113,19 +109,19 @@ async fn assert_continued(db: &DatabaseConnection, run_id: &str, host: &Host) {
 /// A re-driven start finds the react log and continues it.
 #[tokio::test(flavor = "multi_thread")]
 async fn react_redrive_continues_the_log_it_finds() {
-    let host = Host::new(true, vec![reply()]);
+    let host = Host::new(vec![reply()]);
     let (db, run_id) = redriven(&host).await;
     assert_continued(&db, &run_id, &host).await;
 }
 
-/// The log, not the flag or the agent's key, decides a re-drive: rolled back
-/// (flag off, the agent no longer opting in), an in-flight react run still
-/// finishes on react and stays stamped `runtime: react`.
+/// The log, not the agent's key, decides a re-drive: an in-flight react run
+/// whose agent no longer opts in still finishes on react and stays stamped
+/// `runtime: react`.
 #[tokio::test(flavor = "multi_thread")]
-async fn react_redrive_ignores_the_flag_and_the_agent_key() {
+async fn react_redrive_ignores_the_agent_key() {
     let host = Arc::new(Host {
         agent: "databases: [warehouse]\n",
-        ..Host::build(false, vec![reply()])
+        ..Host::build(vec![reply()])
     });
     let (db, run_id) = redriven(&host).await;
     assert_continued(&db, &run_id, &host).await;
@@ -152,7 +148,7 @@ async fn recovered_after_a_recorded_done(
 
     let host = Arc::new(Host {
         warehouse,
-        ..Host::build(true, vec![])
+        ..Host::build(vec![])
     });
     recover_stranded(&db, ws, &host).await;
     let run = until(&db, &run_id, "the recovered run never ended", ended).await;
@@ -209,7 +205,7 @@ async fn react_relaunched_parked_run_asks_again() {
     let run_id = parked_react_run(&db, ws).await;
     lapse(&db, &run_id).await;
 
-    let host = Host::new(true, vec![]);
+    let host = Host::new(vec![]);
     recover_stranded(&db, ws, &host).await;
     until(&db, &run_id, "the relaunched run never parked again", |r| {
         r.task_status.as_deref() == Some("awaiting_input")
@@ -247,7 +243,7 @@ async fn react_resume_rebuild_failure_writes_one_error_row() {
     );
     let host = Arc::new(Host {
         warehouse: false,
-        ..Host::build(true, vec![reply()])
+        ..Host::build(vec![reply()])
     });
     latency_pass(&db, ws, &host).await;
     let run = until(&db, &run_id, "the resumed run never ended", ended).await;

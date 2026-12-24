@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use agentic_core::airconductor::ExecutingTask;
-use agentic_core::human_input::{HumanInputHandle, SuspendedRunData};
+use agentic_core::human_input::SuspendedRunData;
 use async_trait::async_trait;
 use futures::future::BoxFuture;
 use sea_orm::DbErr;
@@ -48,12 +48,12 @@ pub struct StartAnalytics {
     /// Host keys merged into the run's `metadata` at insert. Ignored when
     /// [`Self::existing_run`] is set.
     pub run_metadata: Map<String, Value>,
-    /// Overrides the default human-input provider.
-    pub human_input: Option<HumanInputHandle>,
+    /// Whether a person can answer the run's questions.
+    pub can_ask: bool,
     /// Start on this run id and insert nothing: the row already exists.
     pub existing_run: Option<String>,
     pub recorded_runtime: RecordedRuntime,
-    /// End the analytics FSM once SQL is produced.
+    /// The run returns SQL instead of an answer.
     pub analytics_sql_mode: bool,
 }
 
@@ -68,7 +68,7 @@ impl StartAnalytics {
             thread_id: None,
             thinking_mode: ThinkingMode::Auto,
             run_metadata: Map::new(),
-            human_input: None,
+            can_ask: true,
             existing_run: None,
             recorded_runtime: RecordedRuntime::Unread,
             analytics_sql_mode: false,
@@ -249,14 +249,6 @@ pub trait AnalyticsRuns: Send + Sync {
 
     /// `agentic_pipeline::insert_run`: the run row and its extension row.
     async fn insert_run(&self, run: InsertRun) -> Result<(), DbErr>;
-
-    /// `agentic_pipeline::update_run_done`.
-    async fn update_run_done(
-        &self,
-        run_id: &str,
-        answer: &str,
-        spec_hint: Option<Value>,
-    ) -> Result<(), DbErr>;
 
     /// `agentic_pipeline::update_run_thinking_mode`.
     async fn update_run_thinking_mode(

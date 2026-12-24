@@ -487,7 +487,7 @@ why = "It is the process's one outbound HTTP client and its SSRF guard (domain K
 
 [kernel.exceptions.agentic-core]
 crates = ["async-stream", "sentry-core", "tokio", "tokio-util"]
-why = "It is the FSM runtime framework: async execution, cancellation and its error capture, so it takes tokio past base's sync/rt."
+why = "It is the agent runtime framework: async execution, cancellation and its error capture, so it takes tokio past base's sync/rt."
 
 [kernel.exceptions.oxy-simulation]
 crates = ["statrs"]
@@ -559,7 +559,7 @@ platform = ["oxy-config-loader", "oxy-config", "oxy-shared"]
 # S7-1.) The rule that goes the other way, `config-adapter-names-no-domain`,
 # holds what `oxy` itself may name.
 
-# The pure FSM framework. Zero agentic dependencies, by design.
+# The pure agent framework. Zero agentic dependencies, by design.
 agentic_core = ["agentic-core"]
 
 # Execution infrastructure: run rows, events, suspensions, the task queue.
@@ -648,7 +648,7 @@ why = "Platform crates must never import any agentic-* crate (shipped graph; dev
 name = "core-is-pure"
 from = "agentic_core"
 forbid = ["*agentic"]
-why = "Core is the pure FSM framework — zero agentic dependencies."
+why = "Core is the pure agent framework — zero agentic dependencies."
 
 [[rules]]
 name = "runtime-above-core-only"

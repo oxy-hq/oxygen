@@ -1,5 +1,5 @@
 //! `query`'s metric usage records, against a recording sink and the fake
-//! connector: the FSM's rule (`solver/executing`), one record per successful
+//! connector: one record per successful
 //! semantic query, and none for raw `sql` or a failed query. The rollup tier's
 //! cases are in `rollup_tests`.
 
@@ -67,7 +67,7 @@ fn strings(names: &[&str]) -> Vec<String> {
 }
 
 /// The agent id, the question, the measures and dimensions as named (not the
-/// time dimensions, which the FSM leaves out too), and the SQL that ran.
+/// time dimensions, which are left out), and the SQL that ran.
 #[tokio::test]
 async fn a_semantic_query_records_its_members_and_sql() {
     let db = Fake::new(3);
@@ -111,7 +111,7 @@ async fn the_flattened_semantic_form_records_the_same() {
     assert_eq!(records[0].sql, reply.value["sql"].as_str().unwrap());
 }
 
-/// The FSM records only a semantic-layer solution: raw SQL names no members.
+/// Only a semantic query is recorded: raw SQL names no members.
 #[tokio::test]
 async fn raw_sql_records_nothing() {
     let db = Fake::new(3);
@@ -123,7 +123,7 @@ async fn raw_sql_records_nothing() {
     assert!(sink.records().is_empty(), "{:?}", sink.records());
 }
 
-/// The FSM records in its `Ok` arm only.
+/// Only a query that ran successfully is recorded.
 #[tokio::test]
 async fn a_failed_semantic_query_records_nothing() {
     let db = Fake::failing("relation \"account\" does not exist");

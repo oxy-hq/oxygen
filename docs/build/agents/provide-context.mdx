@@ -17,7 +17,6 @@ context:
   - ./semantics/**/*.topic.yml      # topics
   - ./example_sql/*.sql             # example / verified queries
   - ./docs/*.md                     # domain documentation
-  - ./workflows/**/*.automation.yml # discoverable automations
 ```
 
 The `context:` block is a list of **glob patterns**, not named objects — the
@@ -28,11 +27,10 @@ affordance automatically.
 
 | Context type | File pattern | Affordance it grants |
 | --- | --- | --- |
-| **Semantic model** | `*.view.yml`, `*.topic.yml` | The agent resolves questions against defined **measures** and **dimensions** and lets the semantic engine compile SQL and resolve joins — so it can skip hand-writing SQL. Raw-schema tools are hidden to keep it grounded. |
-| **Example queries** | `*.sql` (plain) | Injected into the SQL-generation stage as style examples, teaching the agent your codebase's SQL conventions. |
-| **Verified queries** | `*.sql` (marked verified) | Discoverable and run **as-is** when a question matches — bypassing SQL generation and earning a **Verified** badge. |
-| **Domain docs** | `*.md` | Injected as business context, giving the agent your terminology and metric definitions. |
-| **Automations** | `*.automation.yml` | Made discoverable so the agent can find and **delegate** to a trusted, pre-built [automation](/guide/build/automations). |
+| **Semantic model** | `*.view.yml`, `*.topic.yml` | The agent resolves questions against defined **measures** and **dimensions** and lets the semantic engine compile SQL and resolve joins — so it can skip hand-writing SQL. |
+| **Example queries** | `*.sql` (plain) | Example SQL the agent can search and read, teaching it your SQL conventions. |
+| **Verified queries** | `*.sql` (marked verified) | Listed for the agent and run **as-is** when a question matches — bypassing SQL generation and earning a **Verified** badge. |
+| **Domain docs** | `*.md` | Notes the agent can search and read, giving it your terminology and metric definitions. |
 
 ## Semantic model — the primary affordance
 
@@ -42,11 +40,8 @@ is the highest-leverage context you can add. With it, the agent:
 - **Resolves by name.** It searches your catalog for the measures and dimensions
   a question needs, instead of guessing at raw columns.
 - **Compiles deterministically.** When the request maps cleanly onto defined
-  measures, the semantic engine compiles the SQL directly — the SQL-generation
-  stage is skipped, and joins and fan-out are handled for you.
-- **Stays grounded.** When a semantic model is present, the agent's raw
-  `list_tables` / `describe_table` tools are withheld so it doesn't drift from
-  your definitions.
+  measures, the semantic engine compiles the SQL directly, and joins and fan-out
+  are handled for you.
 
 This is why an agent is only as good as the [World
 Model](/guide/build/world-model) beneath it: richer semantic context means more
@@ -72,24 +67,16 @@ Both come from `*.sql` files, but they grant different affordances:
 
 ## Domain docs
 
-Plain-Markdown files under your `context:` globs are injected as domain context,
-so the agent inherits your business vocabulary — what "active customer" means,
-how a fiscal quarter is defined, which segment names are canonical. This mostly
-shapes the **Clarify** and **Interpret** stages, where the agent is mapping human
-language to metrics and back.
-
-## Automations
-
-Point an agent at `*.automation.yml` files and it can **discover** them and
-delegate a matching request to a pre-built [automation](/guide/build/automations)
-instead of solving from scratch — useful when a trusted multi-step pipeline
-already answers a class of questions.
+Plain-Markdown files under your `context:` globs are there for the agent to search and read,
+so it picks up your business vocabulary — what "active customer" means,
+how a fiscal quarter is defined, which segment names are canonical. Put a rule
+every answer must follow in the agent's `instructions` instead.
 
 ## Next steps
 
 <CardGroup cols={2}>
-  <Card title="How the pipeline works" icon="diagram-project" href="/guide/build/agents/pipeline">
-    See which stage each affordance affects
+  <Card title="How an agent works" icon="diagram-project" href="/guide/build/agents/pipeline">
+    The loop, its tools, and when it asks you
   </Card>
   <Card title="Build a semantic model" icon="cube" href="/guide/build/semantic-model/simple-model">
     The context that matters most

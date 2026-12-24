@@ -34,15 +34,14 @@ python3 -m unittest discover -s evals/bird/tests -t evals/bird
 
 `evals/bird/` is itself an Oxy workspace: `config.yml` declares the four
 `bird_<db>` Postgres databases (read-only role `bird_ro`, loopback port 15433) and one
-model, `eval-model`. Each `<db>.agentic.yml` is the FSM arm: an analytics agent on that
-database with `llm.ref: eval-model`, no FSM overrides and `runtime: fsm` (without the key,
-`oxy test` runs an agent on react). Semantic models go in `evals/bird/<db>/`.
+model, `eval-model`. Each `<db>.react.agentic.yml` is an analytics agent on that database with
+`llm.ref: eval-model`. Semantic models go in `evals/bird/<db>/`.
 
 ```bash
 export BIRD_PG_PASSWORD=bird_ro
 export ANTHROPIC_API_KEY=...
-python3 evals/bird/bird.py gen-cases --runtime fsm   # rewrites <db>.test.yml (1 run per case)
-cd evals/bird && ../../target/debug/oxy dev test financial.test.yml --case 0 --format json
+python3 evals/bird/bird.py gen-cases   # rewrites <db>.react.test.yml (1 run per case)
+cd evals/bird && ../../target/debug/oxy dev test financial.react.test.yml --case 0 --format json
 ```
 
 - `eval-model` is `claude-sonnet-5-5`, which is `agentic_llm::constants::DEFAULT_MODEL`: what an
@@ -51,18 +50,15 @@ cd evals/bird && ../../target/debug/oxy dev test financial.test.yml --case 0 --f
 - The answer judge sets no model, so it uses the workspace default: `judge-model`, the first entry
   in `config.yml`, kept on `claude-opus-4-8` so grading stays the same across reports. Keep it
   first.
-- The `<db>.test.yml` files are generated and committed; do not edit them. Cases listed in
+- The `<db>.react.test.yml` and `<db>.semantic.test.yml` files are generated and committed; do not edit them. Cases listed in
   `disputed.json` (question ids) are left out. A milestone run regenerates with
   `gen-cases --runs 3` and does not commit that.
 - BIRD's `evidence` field is never written into a test file: the agent gets the bare question.
 
-## The react arm and the comparison
+## The arms and the comparison
 
-**`gen-cases` and `report` default to the react arm**, as `oxy test` defaults to react;
-`--runtime fsm` selects the FSM arm. `<db>.react.agentic.yml` is its FSM file with
-`runtime: react` in place of `runtime: fsm` (a test checks that nothing else differs).
-`gen-cases` (or `--runtime react`) writes only `<db>.react.test.yml` (suite `bird-react-<db>`,
-same cases); the FSM files stay as they are. Run it the same way, from `evals/bird`:
+**`gen-cases` and `report` default to the `react` arm** (suite `bird-react-<db>`). Run it from
+`evals/bird`:
 
 ```bash
 ../../target/debug/oxy dev test financial.react.test.yml --output-json   # -> financial.react.test.results.json
@@ -70,29 +66,32 @@ python3 evals/bird/bird.py report --dir <dir> --model ... --price-in ... --price
 python3 evals/bird/bird.py compare --fsm-dir <dir> --react-dir <dir> --model ... --price-in ... --price-out ...
 ```
 
+The `fsm` engine is deleted and cannot be run. `report --runtime fsm` and `compare --fsm-dir` read
+its archived results (`<db>.test.results.json`), whose thinking settings are reported as not read.
+
 - The semantic arm: `<db>.semantic.agentic.yml` is the react file plus `semantic_only: true`
   (a test pins that), so react may run only SQL the semantic model compiles. `gen-cases
   --runtime semantic` writes `<db>.semantic.test.yml`; `report --runtime semantic`, and
-  `compare --react-arm semantic --react-dir <dir>` against the FSM. Its records say `react`.
-- Every record carries `runtime`, read from the run's `RuntimeSelected` event, which both
-  runtimes send on the harness: it is the runtime that ran, so an agent with no `runtime:` key
-  that fell back to the FSM records `fsm`. A record without the field is `fsm`, which is how the
-  archived baseline loads.
+  `compare --react-arm semantic --react-dir <dir>` against the archived FSM. Its records say
+  `react`.
+- Every record carries `runtime`, read from the run's `RuntimeSelected` event: it is the engine
+  that ran. A record without the field is `fsm`, which is how the archived baseline loads.
   `load_results` raises when a record disagrees with the requested runtime; a run that failed
   before answering records none and is exempt.
 - A react run's answer SQL is its `AnswerResult` (the result the answer cites), which arrives
-  after the core `Done`; it pins `final_sql`. The FSM keeps the last successful query.
+  after the core `Done`; it pins `final_sql`. An archived FSM record pins the last successful query.
 - Turns and tokens: "turns" is the LLM calls per question (one `LlmStart` each) for both runtimes:
-  an FSM question runs several states and tool rounds, a react question one call per loop turn.
+  an archived FSM question ran several states and tool rounds; a react question is one call per
+  loop turn.
   Median turns is over runs that produced a measurement. Output and cache tokens come from
   `LlmEnd` in both. Input: a react `LlmEnd` carries the provider's uncached input (`input_tokens`),
-  and the react `LlmStart` estimate is not counted; the FSM reports prompt size on `LlmStart`
+  and the react `LlmStart` estimate is not counted; the FSM reported prompt size on `LlmStart`
   (an estimate on the first round, then the previous round's provider uncached input plus its
   output plus an estimate for the tool results), so the two inputs are close, not identical in
   meaning. The react `LlmEnd.duration_ms` is the model call's wall time (retry backoff included), so the
   Timing section works; TTFT shows `n/a (react)` when no round streamed a token.
 - Each record carries the `model` its LLM calls reported. `report` and `compare` print it, the
-  judge model, and the `thinking:` keys in the agent files and `config.yml` (none set means the
+  judge model, and the `thinking:` keys in the arm's agent files and `config.yml` (none set means the
   solving state's default, adaptive; read from this checkout, not from the run). `report` and
   `compare` refuse when any recorded model differs from `--model`; `compare` also refuses when the
   arms' recorded models differ. Archived records have none and read `unrecorded`, which passes
@@ -102,8 +101,7 @@ python3 evals/bird/bird.py compare --fsm-dir <dir> --react-dir <dir> --model ...
 
 ## Frozen FSM references
 
-Two FSM artifacts stay as they are until the FSM is deleted (Phase 5 of
-`internal-docs/agent-engine-runtime.md`). Do not regenerate or edit them:
+Two artifacts of the deleted FSM engine stay as they are. Do not regenerate or edit them:
 
 - `reports/2026-11-18-fsm-baseline.md`, the FSM baseline every later report compares against.
 - `tests/fixtures/fsm_archive/`, three FSM records in the shape that run wrote (no `runtime`
@@ -149,6 +147,6 @@ and the judge run; the cost is the judge calls (about 160 for the full suite), n
 Results files are overwritten by `--output-json`, so regrade from a copy:
 
 ```bash
-cd evals/bird && ../../target/debug/oxy dev test financial.test.yml \
-  --regrade ~/somewhere/financial.test.results.json --output-json
+cd evals/bird && ../../target/debug/oxy dev test financial.react.test.yml \
+  --regrade ~/somewhere/financial.react.test.results.json --output-json
 ```

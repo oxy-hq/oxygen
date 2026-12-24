@@ -1,5 +1,5 @@
 //! The anomaly tools on react: offered exactly when a store and a runner are
-//! given, described for react, and run through the FSM's executor over both,
+//! given, described for react, and run through `execute_anomaly_tool` over both,
 //! scoped to the host's workspace.
 
 use std::collections::HashMap;
@@ -210,7 +210,7 @@ fn june(measure: &str) -> Value {
     })
 }
 
-/// Without the ports, no tools and no rule; with them, the FSM's three names
+/// Without the ports, no tools and no rule; with them, the three tool names
 /// and the rule, and nothing else changes.
 #[test]
 fn the_anomaly_tools_are_offered_exactly_when_the_ports_are_given() {

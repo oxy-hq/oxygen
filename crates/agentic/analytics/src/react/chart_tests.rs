@@ -176,7 +176,7 @@ fn a_pie_refuses_a_repeated_label() {
     assert!(err.hint.unwrap().contains("GROUP BY"));
 }
 
-/// A checked spec becomes one `result_chart` row the FSM's event type reads
+/// A checked spec becomes one `result_chart` row `AnalyticsEvent` reads
 /// back; a bad spec or an unknown result is a failure the model can fix.
 #[tokio::test]
 async fn the_tool_emits_a_result_chart_row() {

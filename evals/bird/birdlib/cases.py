@@ -10,22 +10,26 @@ def _q(s: str) -> str:
     return json.dumps(s, ensure_ascii=False)
 
 
-# Arms. `semantic` is the react runtime with `semantic_only: true`: its records say `react`.
-RUNTIMES = ("fsm", "react", "semantic")
+# Arms that can run. `semantic` is react with `semantic_only: true`: its records say `react`.
+RUN_ARMS = ("react", "semantic")
+
+# Arms whose results can be read: `fsm` is the deleted engine's archived results.
+RUNTIMES = ("fsm", *RUN_ARMS)
 
 # The `runtime` an arm's records carry.
 RECORDED_RUNTIME = {"fsm": "fsm", "react": "react", "semantic": "react"}
 
 
-def agent_file(db: str, runtime: str = "fsm") -> str:
-    return f"{db}.agentic.yml" if runtime == "fsm" else f"{db}.{runtime}.agentic.yml"
+def agent_file(db: str, runtime: str = "react") -> str:
+    return f"{db}.{runtime}.agentic.yml"
 
 
 # Halves for the memory transfer pass: learn on one, test on the other.
 HALVES = ("a", "b")
 
 
-def test_file(db: str, runtime: str = "fsm", half: str | None = None) -> str:
+def test_file(db: str, runtime: str = "react", half: str | None = None) -> str:
+    """`fsm` has the unsuffixed name, which the archived results files carry."""
     stem = db if runtime == "fsm" else f"{db}.{runtime}"
     return f"{stem}.test.yml" if half is None else f"{stem}.half-{half}.test.yml"
 
@@ -39,8 +43,10 @@ def pick_half(rows: list[dict], half: str | None) -> list[dict]:
 
 
 def render_test_file(db: str, rows: list[dict], disputed: set[int], runs: int = 1,
-                     runtime: str = "fsm", half: str | None = None) -> str:
-    suite = "bird-" + db if runtime == "fsm" else f"bird-{runtime}-{db}"
+                     runtime: str = "react", half: str | None = None) -> str:
+    if runtime not in RUN_ARMS:
+        raise ValueError(f"cannot run runtime {runtime!r}")
+    suite = f"bird-{runtime}-{db}"
     if half is not None:
         suite += f"-half-{half}"
     out = [
@@ -75,7 +81,7 @@ def disputed_ids(entries: list) -> set[int]:
     return {e["question_id"] if isinstance(e, dict) else e for e in entries}
 
 
-def gen_cases(runs: int = 1, runtime: str = "fsm", half: str | None = None) -> None:
+def gen_cases(runs: int = 1, runtime: str = "react", half: str | None = None) -> None:
     root = Path(__file__).resolve().parent.parent
     disputed = disputed_ids(json.loads((root / "disputed.json").read_text()))
     rows = load_rows()

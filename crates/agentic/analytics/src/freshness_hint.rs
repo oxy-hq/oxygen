@@ -2,16 +2,13 @@
 //! source's data boundary, injected into every LLM call as part of the same
 //! uncached dynamic suffix that carries the "Today is ..." date hint.
 //!
-//! This is the zero-diligence complement to the `check_data_freshness` tool
-//! (model-initiated, arbitrary depth) and the `freshness_check` solved rule
-//! (post-execution guard): every state already knows how far each source's
-//! data extends before writing a token, so recent-edge questions get scoped
-//! correctly the first time - including scalar aggregates (YTD totals) whose
-//! results carry no dates for the solved rule to inspect.
+//! The model knows how far each source's data extends before it writes a
+//! token, so recent-edge questions get scoped correctly the first time -
+//! including scalar aggregates (YTD totals) whose results carry no dates.
 //!
-//! Probes are `MAX(<watermark>)` per view - the same resolution the tool
-//! uses (`Catalog::resolve_freshness_target`). Failures are swallowed: the
-//! hint is best-effort and must never block the pipeline.
+//! Probes are `MAX(<watermark>)` per view
+//! ([`SemanticCatalog::freshness_targets`]). Failures are swallowed: the hint
+//! is best-effort and must never block the run.
 //!
 //! Answers are cached process-wide, stale-while-revalidate, so a run never
 //! waits on a warehouse round trip it can avoid:
@@ -36,8 +33,7 @@
 //!
 //! Opt-in: only views that DECLARE a freshness contract in `meta:` are
 //! included, so a workspace pays nothing (no probes, no tokens) until it
-//! flags the views it deems freshness-sensitive. The tool keeps the
-//! first-date-dimension fallback for explicit on-demand use.
+//! flags the views it deems freshness-sensitive.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
@@ -48,8 +44,8 @@ use agentic_core::hub_task::spawn_with_hub;
 use tokio::sync::watch;
 use tokio::time::Instant;
 
-use crate::catalog::{Catalog, FreshnessTarget};
 use crate::connectors::lookup_connector;
+use crate::semantic::{FreshnessTarget, SemanticCatalog};
 
 /// Maximum number of views named in the hint (declared-contract views only).
 const MAX_HINT_VIEWS: usize = 10;
@@ -109,11 +105,12 @@ struct Probe {
 /// younger than [`HINT_LAST_RESORT`] is held.
 pub async fn compute_freshness_hint(
     workspace_key: &str,
-    catalog: &dyn Catalog,
+    catalog: &SemanticCatalog,
     connectors: &HashMap<String, Arc<dyn DatabaseConnector>>,
     default_connector: &str,
 ) -> Option<String> {
-    let targets = hint_targets(catalog);
+    let mut targets = catalog.freshness_targets();
+    targets.truncate(MAX_HINT_VIEWS);
     if targets.is_empty() {
         return None;
     }
@@ -133,31 +130,6 @@ pub async fn compute_freshness_hint(
             }
         }
     }
-}
-
-/// The views the hint names, in view order.
-fn hint_targets(catalog: &dyn Catalog) -> Vec<FreshnessTarget> {
-    // Ambient hint = opt-in via a DECLARED meta contract only. The tool keeps
-    // resolve_freshness_target's first-date-dimension fallback for explicit
-    // on-demand use, but the always-on hint holds itself to a higher bar: a
-    // workspace pays nothing (no probes, no tokens) until it declares
-    // freshness_watermark_column on the views it deems freshness-sensitive,
-    // and every line the model sees then carries real cadence context.
-    let mut targets: Vec<_> = catalog
-        .table_names()
-        .iter()
-        .filter_map(|n| catalog.resolve_freshness_target(n))
-        .filter(|t| t.declared)
-        // A `sql:` view names no relation to read MAX(watermark) from, and
-        // running its whole SQL once per chat to find one date is not a cost
-        // this best-effort line may take. Skipped before the cap, so the cap
-        // spends its slots on views it can measure.
-        .filter(|t| !t.sql_defined)
-        .collect();
-    targets.sort_by(|a, b| a.view.cmp(&b.view));
-    targets.dedup_by(|a, b| a.view == b.view);
-    targets.truncate(MAX_HINT_VIEWS);
-    targets
 }
 
 /// The cache key: the workspace, the connectors (name and dialect), and each
@@ -304,7 +276,7 @@ impl Probe {
             },
             None => lookup_connector(&self.connectors, &self.default_connector).map(|(_, c)| c)?,
         };
-        let table_sql = crate::catalog::relation::quote_relation(&t.table);
+        let table_sql = quote_relation(&t.table);
         let sql = format!("SELECT MAX({}) FROM {table_sql}", t.watermark_expr);
         let res = connector.execute_query(&sql, 1).await.ok()?;
         let cell = res.result.rows.first().and_then(|row| row.0.first())?;
@@ -314,6 +286,23 @@ impl Probe {
             None => Some(format!("{} through {through}", t.view)),
         }
     }
+}
+
+/// `name` as a quoted SQL relation, one identifier per dot-separated part:
+/// `amazon_sp.fba_inventory` becomes `"amazon_sp"."fba_inventory"`. Quoting
+/// the whole dotted name as one identifier names a table whose name contains
+/// a dot, which does not exist, and DuckDB then tries it as a file path.
+/// airlayer splits `table:` on dots the same way when it builds a semantic
+/// query, so a probe reads the relation the view's queries read.
+///
+/// A name without a dot, or one that already carries a `"`, is quoted whole:
+/// a dot inside an author's own quotes is not a separator.
+fn quote_relation(name: &str) -> String {
+    let quote = |part: &str| format!("\"{}\"", part.replace('"', "\"\""));
+    if name.contains('"') || !name.contains('.') {
+        return quote(name);
+    }
+    name.split('.').map(quote).collect::<Vec<_>>().join(".")
 }
 
 /// The date a `MAX(watermark)` cell names: a text's first ten characters, or

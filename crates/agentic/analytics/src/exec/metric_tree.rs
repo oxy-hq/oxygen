@@ -19,14 +19,14 @@ use std::sync::Arc;
 
 use agentic_core::tools::ToolError;
 use oxy_airlayer_compat::engine::metric_tree_ops::{self, ExplainConfig};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::metric_tree_runner::MetricTreeRunner;
 
 use super::{emit_tool_error, emit_tool_input, emit_tool_output};
 
-/// Dispatch a metric-tree tool call. Tool name must be one of
-/// [`super::METRIC_TREE_TOOL_NAMES`].
+/// Dispatch a metric-tree tool call. An unknown name
+/// is refused.
 #[tracing::instrument(
     skip(runner, params),
     fields(oxy.name = "analytics.tool", oxy.span_type = "analytics", tool = %name)
@@ -184,25 +184,6 @@ fn required_str<'a>(params: &'a Value, key: &str) -> Result<&'a str, ToolError> 
         .ok_or_else(|| ToolError::BadParams(format!("missing '{key}' string")))
 }
 
-/// Stub result returned by a metric-tree tool when the workspace has no
-/// runner wired up. Tools should not be exposed in that case, but the
-/// safety net keeps the agent honest if the LLM hallucinates a call.
-pub fn no_runner_error() -> ToolError {
-    ToolError::Execution(
-        "metric-tree tools are not available: no metric_tree_runner is \
-         configured for this workspace"
-            .into(),
-    )
-}
-
-/// JSON payload returned when a metric-tree call surfaces a non-error result
-/// that the LLM should still treat as a soft failure (empty tree, no drivers,
-/// etc.). Kept here so handlers stay terse.
-#[allow(dead_code)]
-pub fn empty_result(reason: &str) -> Value {
-    json!({ "ok": false, "reason": reason })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -211,6 +192,7 @@ mod tests {
     use oxy_airlayer_compat::SemanticLayer;
     use oxy_airlayer_compat::engine::metric_tree_ops::{ExplainResult, OpportunityResult};
     use oxy_airlayer_compat::engine::query::QueryFilter;
+    use serde_json::json;
 
     /// A runner that only knows how to hand back a layer. The pure ops
     /// (`sensitivity`, `predict`) never touch a warehouse, so every

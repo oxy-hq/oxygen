@@ -129,8 +129,8 @@ export type FanOutGroup = {
 };
 
 /**
- * A react run has no steps: its items sit at the top level, in order. An FSM run
- * never yields one.
+ * A react run has no steps: its items sit at the top level, in order. Runs from
+ * before the react loop keep their items inside steps.
  */
 export type StepOrGroup = AnalyticsStep | FanOutGroup | TraceItem;
 

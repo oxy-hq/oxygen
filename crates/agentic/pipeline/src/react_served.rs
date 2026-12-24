@@ -1,6 +1,5 @@
-//! Analytics on the react runtime, served: a run on an org where the
-//! `react_runtime` flag is on, the only switch (`pick::picks_served`). A chat,
-//! and a run no person can answer (an auto-accept chat, an automation step, a
+//! Analytics on the react runtime, served: a chat, and a run no person can
+//! answer (an auto-accept chat, an automation step, a
 //! scheduled or backfill run), which runs with no `ask_user` and so never
 //! suspends. An automation step that wants SQL back gets it through `submit_sql`
 //! ([`crate::react_mode`]).
@@ -10,11 +9,11 @@
 //! [`RowHandle`]. `into_executing_task` forwards its rows as they are, so the
 //! coordinator persists exactly what the runtime wrote.
 //!
-//! Row ownership matches the FSM's: the coordinator writes only the run's
+//! Row ownership: the coordinator writes only the run's
 //! status and suspension, never an event. The runtime writes the one `done`
 //! or `error` of a finished loop; this module writes the rows the loop
 //! cannot: an `error` when the build fails or a start is refused, and the
-//! FSM's `awaiting_input` on a suspend (which writes no terminal row).
+//! `awaiting_input` row on a suspend (which writes no terminal row).
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -44,7 +43,6 @@ use crate::{ErasedHandle, StartedPipeline, ThinkingMode};
 /// The run metadata key a recovery with no suspension routes on.
 pub(crate) const RUNTIME_KEY: &str = "runtime";
 pub(crate) const REACT: &str = "react";
-pub(crate) const FSM: &str = "fsm";
 
 /// A served react run: its rows, its outcome, and the task running it.
 pub(crate) struct RowHandle {
@@ -58,11 +56,9 @@ pub(crate) struct RowHandle {
 mod memory;
 #[path = "react_served_pick.rs"]
 mod pick;
-#[cfg(test)]
-pub(crate) use pick::{Pick, runtime_patch};
-pub(crate) use pick::{PickInput, decide, picks_served, stamp_runtime};
+pub(crate) use pick::{PickInput, decide, stamp_runtime};
 
-/// What `start_analytics` resolved for the FSM, handed to the react build.
+/// What `start_analytics` resolved, handed to the react build.
 #[derive(Clone)]
 pub(crate) struct ServedInputs {
     pub agent_id: String,
@@ -72,7 +68,7 @@ pub(crate) struct ServedInputs {
     pub databases: Vec<String>,
     pub project_model: Option<ResolvedModelInfo>,
     pub domain_docs: Option<Vec<String>>,
-    /// The user's extended-thinking toggle, applied as the FSM applies it.
+    /// The user's extended-thinking toggle.
     pub thinking_mode: ThinkingMode,
     /// A person can answer the run's `ask_user`. `false` (an auto-accept
     /// chat, a delegation child, a scheduled or backfill run): the run gets
@@ -214,8 +210,8 @@ pub(crate) fn with_archive(
     built
 }
 
-/// Whose a served run is: the agent and workspace the FSM's `PipelineParams`
-/// carry for the same run (`start_analytics`, `resume_analytics`).
+/// Whose a served run is: its agent and workspace (`start_analytics`,
+/// `resume_analytics`).
 pub(crate) struct RunOwner {
     pub agent_id: String,
     pub workspace_id: uuid::Uuid,
@@ -230,14 +226,12 @@ impl RunOwner {
     }
 }
 
-/// `built` observed as the FSM's served run is
-/// (`agentic_analytics::start_pipeline`): its loop runs inside an
+/// `built` observed: its loop runs inside an
 /// `analytics.run` root span stamped with the workspace, and the platform's
 /// metric sink, when it has one, records each successful semantic query for
 /// the agent's Metrics tab, under the agent's id and `question`, in that
-/// span's trace. A start and a resume both call it, as the FSM opens a root
-/// and passes its sink on both. A headless run never does: the FSM's headless
-/// run has neither (`headless::FsmTools`).
+/// span's trace. A start and a resume both call it. A headless run never
+/// does, so it has neither.
 pub(crate) fn observed(
     platform: &dyn PlatformContext,
     built: Result<ReactRun, String>,
@@ -252,7 +246,7 @@ pub(crate) fn observed(
     Ok(run)
 }
 
-/// The FSM's `analytics.run` root, with the same fields: `parent: None` so the
+/// The `analytics.run` root: `parent: None` so the
 /// console lists it, the workspace stamped at creation so every span under it
 /// is that workspace's, and a link to whatever started the run. The workspace
 /// is the platform's when the run's own is unset (a resume can leave it so).
@@ -306,9 +300,9 @@ pub(crate) async fn build_served(
     Ok(built)
 }
 
-/// The FSM solver's build context, from the same resolved inputs (the
-/// headless rule for the default: the first declared database that built),
-/// with the same extended-thinking overrides `start_pipeline` applies, and
+/// The build context from the resolved inputs (the headless rule for the
+/// default: the first declared database that built), with the
+/// extended-thinking overrides when the chat asked for them, and
 /// the agent's `context:` as the start read it.
 pub(crate) fn build_context(
     platform: &dyn PlatformContext,
@@ -335,8 +329,7 @@ pub(crate) fn build_context(
         model_override,
         timezone: platform.timezone(),
         domain_docs: inputs.domain_docs,
-        // The platform's rollups, as the FSM's served chat forwards them
-        // (`start_analytics`): `query` reads a covering live one.
+        // The platform's rollups: `query` reads a covering live one.
         preagg: crate::rollup_reads::rollups(platform.preagg_context()),
         resolved_context: inputs.context.resolved,
         context_revision: inputs.context.revision,
@@ -344,8 +337,8 @@ pub(crate) fn build_context(
     }
 }
 
-/// The thread's finished turns from before this run started (up to ten,
-/// read as the FSM reads them): only runs created before `run_id`, so a turn
+/// The thread's finished turns from before this run started (up to ten):
+/// only runs created before `run_id`, so a turn
 /// that finished while this run was parked never becomes its prior turn on
 /// a resume. A read that fails is logged and gives no prior turns.
 pub(crate) async fn prior_turns(
@@ -495,7 +488,7 @@ pub(crate) struct Parked<'a> {
     pub suggestions: &'a [String],
 }
 
-/// Emits the FSM's `awaiting_input` row and returns the suspend outcome whose
+/// Emits the `awaiting_input` row and returns the suspend outcome whose
 /// resume data names the parked call (`from_state: react`).
 pub(crate) async fn suspend(ev: &EventSink, p: Parked<'_>, original: &str) -> PipelineOutcome {
     let questions = vec![HumanInputQuestion {
@@ -535,7 +528,7 @@ async fn emit(ev: &EventSink, e: CoreEvent) {
 
 /// The React arm of `into_executing_task`: rows forwarded as they are (the
 /// runtime already dropped any reserved tag a tool tried to write), the
-/// outcome through the FSM's own forwarder, cancellation passed down.
+/// outcome through [`crate::forward_outcomes`], cancellation passed down.
 pub(crate) fn spawn_forwarders(
     handle: RowHandle,
     event_tx: mpsc::Sender<(String, Value)>,

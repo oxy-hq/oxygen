@@ -150,7 +150,7 @@ async fn read_only_refuses_writes_on_postgres() {
     );
 
     // Same connector, after every refusal: no transaction was left open
-    // or aborted, on the read-only path or the FSM's temp-table path.
+    // or aborted, on the read-only path or the temp-table path.
     let again = c
         .execute_query_read_only(&count, 10)
         .await
@@ -159,7 +159,7 @@ async fn read_only_refuses_writes_on_postgres() {
     assert_eq!(
         scalar(&c, "SELECT current_setting('transaction_read_only')").await,
         CellValue::Text("off".into()),
-        "the FSM path runs outside any read-only transaction"
+        "`execute_query` runs outside any read-only transaction"
     );
     f.cleanup().await;
 }

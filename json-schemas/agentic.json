@@ -43,7 +43,7 @@
       ]
     },
     "semantic_engine": {
-      "description": "Optional vendor semantic engine configuration.\n\nWhen absent, the solver routes exclusively through the internal semantic model and LLM paths (identical to today's behaviour).",
+      "description": "A vendor's semantic engine. Ignored: a run compiles semantic queries with the workspace's own model. Remove the section.",
       "anyOf": [
         {
           "$ref": "#/definitions/SemanticEngineConfig"
@@ -85,7 +85,7 @@
       ]
     },
     "validation": {
-      "description": "Validation rule configuration.\n\nWhen absent, the 15 default rules run with their default parameters ([`ValidationConfig::default_all_rules`]). When present, it **replaces** that set rather than adjusting it: only the rules it lists, and does not mark `enabled: false`, run. A stage it lists no rules for is not checked at all, and an empty section (`validation: {}`) runs no rules. To switch off one rule or tune its parameters, list every rule that should still run. This, for example, runs outlier detection with a tighter threshold and nothing else:\n\n```yaml validation: rules: solved: - name: outlier_detection enabled: true threshold_sigma: 3.0 min_rows: 6 ```",
+      "description": "Validation rules. Ignored: no run checks them. Remove the section.",
       "default": null,
       "anyOf": [
         {
@@ -133,10 +133,10 @@
       "additionalProperties": false
     },
     "AgentRuntime": {
-      "description": "The runtime an `.agentic.yml` opts into.",
+      "description": "The runtime an `.agentic.yml` names. Ignored; see [`AgentConfig::runtime`].",
       "oneOf": [
         {
-          "description": "The staged FSM pipeline.",
+          "description": "The staged pipeline, removed. Parsed so an old agent file still loads.",
           "type": "string",
           "enum": [
             "fsm"
@@ -180,7 +180,7 @@
       "type": "object",
       "properties": {
         "advisor": {
-          "description": "React runtime, Anthropic only: a stronger model the agent consults mid-turn for a plan or a check (Anthropic's advisor tool, beta). Its tokens are billed at the advisor model's rates. The FSM ignores it.\n\n```yaml llm: model: claude-sonnet-5-5 advisor: model: claude-opus-5-5 ```",
+          "description": "React runtime, Anthropic only: a stronger model the agent consults mid-turn for a plan or a check (Anthropic's advisor tool, beta). Its tokens are billed at the advisor model's rates.\n\n```yaml llm: model: claude-sonnet-5-5 advisor: model: claude-opus-5-5 ```",
           "anyOf": [
             {
               "$ref": "#/definitions/AdvisorYaml"
@@ -294,7 +294,7 @@
       ]
     },
     "RuleEntry": {
-      "description": "One entry in a rule list.\n\nExtra TOML/YAML keys beyond `name` and `enabled` are collected into `params` via `#[serde(flatten)]`.  Each rule's constructor deserialises `params` into its own typed struct using [`serde_json::from_value`].\n\n# Example YAML ```yaml - name: outlier_detection enabled: true threshold_sigma: 3.0 min_rows: 6 ```",
+      "description": "One entry in a rule list; its other keys are the rule's own parameters.",
       "type": "object",
       "required": [
         "name"
@@ -310,11 +310,10 @@
       }
     },
     "RuleSetConfig": {
-      "description": "Rules grouped by pipeline stage.",
+      "description": "Rules grouped by the stage they applied to.",
       "type": "object",
       "properties": {
         "solvable": {
-          "description": "Rules applied after the **Solve** stage.",
           "default": [],
           "type": "array",
           "items": {
@@ -322,7 +321,6 @@
           }
         },
         "solved": {
-          "description": "Rules applied after the **Execute** stage.",
           "default": [],
           "type": "array",
           "items": {
@@ -330,7 +328,6 @@
           }
         },
         "specified": {
-          "description": "Rules applied after the **Specify** stage.",
           "default": [],
           "type": "array",
           "items": {
@@ -340,7 +337,7 @@
       }
     },
     "SemanticEngineConfig": {
-      "description": "Configuration for an external vendor semantic engine.\n\n```yaml semantic_engine: vendor: cube base_url: https://cube.example.com api_token: \"${CUBE_API_TOKEN}\"\n\n# — OR for Looker — semantic_engine: vendor: looker base_url: https://myco.looker.com client_id: \"${LOOKER_CLIENT_ID}\" client_secret: \"${LOOKER_CLIENT_SECRET}\" ```",
+      "description": "The agent file's `semantic_engine:` section. No run delegates to a vendor's engine any more; the shape stays so a file that has it still parses.\n\n```yaml semantic_engine: vendor: cube base_url: https://cube.example.com api_token: \"${CUBE_API_TOKEN}\"\n\n# — OR for Looker — semantic_engine: vendor: looker base_url: https://myco.looker.com client_id: \"${LOOKER_CLIENT_ID}\" client_secret: \"${LOOKER_CLIENT_SECRET}\" ```",
       "type": "object",
       "required": [
         "base_url",
@@ -348,7 +345,7 @@
       ],
       "properties": {
         "api_token": {
-          "description": "API token (Cube).  Supports `\"${ENV_VAR}\"` interpolation.",
+          "description": "API token (Cube).",
           "default": null,
           "type": [
             "string",
@@ -457,7 +454,7 @@
       ]
     },
     "ValidationConfig": {
-      "description": "Validation section of the agent YAML config.",
+      "description": "Validation section of the agent YAML config. Ignored.",
       "type": "object",
       "properties": {
         "rules": {
@@ -475,7 +472,7 @@
       }
     },
     "VendorKind": {
-      "description": "Vendor identifier for bundled semantic engine adapters.\n\nInternal to the config layer — never part of the `SemanticEngine` public API.",
+      "description": "The vendor a `semantic_engine:` section names.",
       "type": "string",
       "enum": [
         "cube",

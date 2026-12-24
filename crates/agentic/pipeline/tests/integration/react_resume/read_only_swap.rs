@@ -8,7 +8,7 @@ use super::*;
 fn airhouse_like(script: Vec<Decision>) -> Arc<Host> {
     Arc::new(Host {
         airhouse_like: true,
-        ..Host::build(true, script)
+        ..Host::build(script)
     })
 }
 

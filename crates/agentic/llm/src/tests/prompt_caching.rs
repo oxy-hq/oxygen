@@ -156,68 +156,6 @@ fn build_request_body_emits_only_uncached_date_block_when_static_empty() {
     );
 }
 
-/// `Usage` cache fields must round-trip through `CoreEvent::LlmEnd` so
-/// callers (frontend, tracing, DB) can compute hit ratios.  Uses the
-/// existing mock-provider plumbing instead of a real HTTP server.
-#[tokio::test]
-async fn cache_tokens_propagate_from_provider_to_llm_end_event() {
-    let provider = MockProvider::new(vec![vec![
-        Ok(Chunk::Text(String::new())),
-        Ok(Chunk::Text("hello".into())),
-        Ok(Chunk::Done(Usage {
-            input_tokens: 100,
-            output_tokens: 20,
-            cache_creation_input_tokens: 1234,
-            cache_read_input_tokens: 5678,
-            stop_reason: StopReason::EndTurn,
-            advisor: Default::default(),
-        })),
-    ]]);
-    let client = LlmClient::with_provider(provider);
-
-    let (tx, rx) = mpsc::channel::<Event<()>>(64);
-    let events: Option<EventStream<()>> = Some(tx);
-
-    let _ = client
-        .run_with_tools::<(), _>(
-            "system prompt",
-            "hi",
-            &[],
-            |_, _| Box::pin(async { Ok(Box::new(Value::Null) as Box<dyn ToolOutput>) }),
-            &events,
-            ToolLoopConfig {
-                max_tool_rounds: 1,
-                state: "test".into(),
-                ..Default::default()
-            },
-        )
-        .await
-        .expect("run_with_tools should succeed");
-    drop(events);
-
-    let mut creation_seen = 0usize;
-    let mut read_seen = 0usize;
-    let mut llm_end_seen = false;
-    let mut rx = rx;
-    while let Some(ev) = rx.recv().await {
-        if let Event::Core(CoreEvent::LlmEnd {
-            cache_creation_input_tokens,
-            cache_read_input_tokens,
-            output_tokens,
-            ..
-        }) = ev
-        {
-            creation_seen = cache_creation_input_tokens;
-            read_seen = cache_read_input_tokens;
-            assert_eq!(output_tokens, 20);
-            llm_end_seen = true;
-        }
-    }
-    assert!(llm_end_seen, "expected at least one LlmEnd event");
-    assert_eq!(creation_seen, 1234);
-    assert_eq!(read_seen, 5678);
-}
-
 // ── Per-round message-level cache breakpoint ──────────────────────────────
 
 /// `build_request_body` must mark the last content block of the last
@@ -445,7 +383,7 @@ async fn plain_completions_cache_the_system_prompt_only() {
     assert_eq!(sent[1]["max_tokens"], 7);
 }
 
-/// The eval judges and the solver send an empty system prompt: then no
+/// The eval judges send an empty system prompt: then no
 /// breakpoint is placed at all.
 #[tokio::test]
 async fn a_plain_completion_with_no_system_prompt_caches_nothing() {

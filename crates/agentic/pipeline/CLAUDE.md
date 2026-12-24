@@ -26,11 +26,10 @@ started_pipeline.drive(db, state, answer_rx, cancel_rx).await;
 
 | Function | What it does |
 | ---------- | ------------- |
-| `PipelineBuilder::start()` | Config loading + connector resolution + solver building + DB insert + pipeline startup |
-| `StartedPipeline::drive()` | Type-erased `drive_pipeline()` call — works for any domain |
+| `PipelineBuilder::start()` | Config loading + connector resolution + run assembly + DB insert + pipeline startup |
+| `StartedPipeline::drive()` | Drives the run to its end — works for any domain |
 | `build_event_registry()` | Creates `EventRegistry` with all domains pre-registered |
 | `insert_run()` | Runtime run insert + analytics extension insert |
-| `update_run_done()` | Runtime update + analytics spec_hint extension |
 | `update_run_thinking_mode()` | Analytics extension update |
 | `get_thread_history()` | Runtime query + analytics extension join |
 | `get_analytics_extension[s]()` | Extension table queries |

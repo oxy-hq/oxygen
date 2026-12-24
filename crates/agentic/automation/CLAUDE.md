@@ -1,6 +1,6 @@
 # agentic-automation
 
-Sibling domain alongside `agentic-analytics`. Owns two surfaces:
+Sibling domain alongside `agentic-analytics`. Owns:
 
 1. The **stateless decision runner** — Temporal-style: a single `WorkflowDecider::decide`
    call computes the next action from durable state, and `commit_decision` atomically
@@ -8,18 +8,9 @@ Sibling domain alongside `agentic-analytics`. Owns two surfaces:
    No long-lived in-memory channels survive a decision boundary, so crashes resume
    from the DB cleanly.
 
-2. The **subrun search adapter** (`OxyAutomationRunner`; `OxyProcedureRunner`
-   is a back-compat `pub use` alias) — concrete impl of
-   `agentic_core::subrun::SubrunRunner` used by the analytics domain to
-   discover `.procedure.yml` / `.automation.yml` / `.sql` files that match a
-   user question. Execution itself goes through the coordinator/worker
-   path, not the trait.
-
-The cross-domain contract (`SubrunRunner`, `SubrunStep`, `SubrunRef`,
-`OxyCommentBlock`, `parse_oxy_comment_block`) lives in
-`agentic_core::subrun`. `agentic-pipeline` is the only crate that
-wires this concrete impl into other domains — workflow itself doesn't
-know which domains consume it.
+2. The **subrun vocabulary it emits**: `SubrunStep`, `OxyCommentBlock` and
+   `parse_oxy_comment_block` live in `agentic_core::subrun`, so a UI draws an automation's
+   steps without depending on this crate.
 
 ## Key Types
 
@@ -54,14 +45,7 @@ pub async fn commit_decision(db: &DatabaseConnection, commit: DecisionCommit)
     -> Result<CommitOutcome, DbErr>;
 ```
 
-### Subrun search adapter
-
-```rust
-pub struct OxyAutomationRunner { /* … */ }
-impl agentic_core::subrun::SubrunRunner for OxyAutomationRunner {
-    async fn search(&self, query: &str) -> Vec<SubrunRef>;
-}
-```
+### Subrun events
 
 Subrun lifecycle events are emitted directly by `WorkflowStepOrchestrator`
 on the coordinator event channel:
@@ -151,5 +135,4 @@ pre-materialised prior-cache snapshot.
 - Migrator is independent (`seaql_migrations_workflow`) so the workflow schema
   evolves without coordinating with runtime/analytics migrations.
 - Used by `agentic-pipeline` directly (via `WorkflowDecider` +
-  `commit_decision`) and indirectly by analytics (pipeline injects
-  `OxyAutomationRunner` into `AnalyticsSolver` via `with_subrun_runner`).
+  `commit_decision`).

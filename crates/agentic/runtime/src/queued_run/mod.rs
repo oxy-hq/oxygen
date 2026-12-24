@@ -95,7 +95,7 @@ pub struct ChatStart {
 
 /// The `runtime` key a run row's metadata records: `react` when the run's
 /// latest attempt ran react (stamped before any react row is written),
-/// `fsm` when an opted-in agent's attempt ran the FSM, else absent. A driver
+/// rows of runs from before the react loop hold `fsm` or no key. A driver
 /// that read the row hands it to `agentic_pipeline::PipelineBuilder::recorded_runtime`,
 /// so a start on a run that never ran react reads nothing more.
 pub fn recorded_runtime(metadata: Option<&serde_json::Value>) -> Option<String> {

@@ -1,98 +1,12 @@
-//! Subrun-runner contract + shared helpers for cross-domain sub-execution.
+//! What the domains share about a "subrun", an execution one domain hands to
+//! another (an automation, a verified SQL file).
 //!
-//! A "subrun" is an execution that one domain delegates to another. The
-//! analytics domain, for example, can hand off to an automation
-//! when it determines a verified multi-step path exists. The types in
-//! this module form the abstract contract between the delegating domain
-//! and the executing one — they live in core so that no domain has to
-//! depend on another domain to talk about subruns.
-//!
-//! - [`SubrunRunner`] — adapter trait that delegating domains use to
-//!   discover available subruns (search). Execution itself goes through
-//!   the coordinator/worker path, not this trait.
-//! - [`SubrunRef`] / [`SubrunOutput`] / [`SubrunStepResult`] /
-//!   [`SubrunError`] — value types crossing the trait boundary.
-//! - [`SubrunStep`] — the lightweight step descriptor that executors
-//!   emit in the `subrun_started` event so consuming UIs can render the
-//!   full DAG before per-step events arrive.
-//! - [`OxyCommentBlock`] / [`parse_oxy_comment_block`] — the leading
-//!   `/* oxy: ... */` block parser shared between the subrun search
-//!   path (ranking verified SQL files) and any future caller that
-//!   needs to read the same convention.
-
-use std::path::PathBuf;
+//! - [`SubrunStep`]: the step descriptor carried by the `subrun_started`
+//!   event, so a UI can draw the whole DAG before any step reports.
+//! - [`OxyCommentBlock`] / [`parse_oxy_comment_block`]: the leading
+//!   `/* oxy: ... */` block of a SQL file.
 
 use serde::{Deserialize, Serialize};
-
-// ── Subrun-runner I/O ──────────────────────────────────────────────────────
-
-/// A reference to a discoverable subrun file (e.g. a `.procedure.yml`).
-#[derive(Debug, Clone)]
-pub struct SubrunRef {
-    /// Display name (typically the file stem, e.g. `"monthly_revenue"`).
-    pub name: String,
-    /// **Workspace-relative** path to the subrun file, e.g.
-    /// `"workflows/sales/monthly_revenue.procedure.yml"`. The downstream
-    /// `DelegationTarget::Automation { workflow_ref }` +
-    /// `WorkspaceContext::resolve_automation_yaml` contract both reject
-    /// absolute paths (containment guard against `..`-traversal), so
-    /// callers that synthesize `SubrunRef`s must strip any workspace
-    /// prefix before populating this field.
-    pub path: PathBuf,
-    /// Short human-readable description scraped from the file, if available.
-    pub description: String,
-}
-
-/// Pre-extracted result for a single subrun step.
-///
-/// Table steps carry real columns and typed rows; non-table steps carry a
-/// single `"result"` column with the text representation. Rows are
-/// `Vec<Vec<serde_json::Value>>` so numeric columns survive as JSON
-/// numbers rather than strings.
-#[derive(Debug, Clone)]
-pub struct SubrunStepResult {
-    /// Task name from the subrun definition.
-    pub step_name: String,
-    /// Column names — single element `["result"]` for non-table steps.
-    pub columns: Vec<String>,
-    /// Typed row data (already truncated by the runner).
-    pub rows: Vec<Vec<serde_json::Value>>,
-    /// Whether the table rows were truncated by the runner.
-    pub truncated: bool,
-    /// Total number of rows (equals `rows.len()` when not truncated).
-    pub total_row_count: u64,
-}
-
-/// Raw output returned by the runner after executing a subrun.
-#[derive(Debug, Clone)]
-pub struct SubrunOutput {
-    /// One entry per top-level step in execution order.
-    pub steps: Vec<SubrunStepResult>,
-}
-
-/// Error returned by the runner.
-#[derive(Debug)]
-pub struct SubrunError(pub String);
-
-impl std::fmt::Display for SubrunError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "subrun runner error: {}", self.0)
-    }
-}
-
-impl std::error::Error for SubrunError {}
-
-/// Adapter for subrun search and discovery.
-///
-/// Delegating domains use this to find existing subruns (e.g. via a
-/// `search_automations` tool). Subrun *execution* is delegated to the
-/// coordinator-worker architecture, not this trait.
-#[async_trait::async_trait]
-pub trait SubrunRunner: Send + Sync {
-    /// Search for existing subruns matching `query`. Returns an empty
-    /// `Vec` when no runner is configured or no matches are found.
-    async fn search(&self, query: &str) -> Vec<SubrunRef>;
-}
 
 // ── Step-info event payload ────────────────────────────────────────────────
 
@@ -128,7 +42,7 @@ pub struct SubrunStep {
 /// Both fields are optional; missing or empty values become `None`.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct OxyCommentBlock {
-    /// Human-readable description used by subrun search to rank the file.
+    /// Human-readable description of what the file answers.
     pub description: Option<String>,
     /// Logical connector name to execute the SQL against, overriding the
     /// agent's default connector.

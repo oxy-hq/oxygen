@@ -59,7 +59,7 @@ impl OxyProjectContext {
     /// context holds writes, as minted otherwise. Held, it passes two fences:
     /// the hold's classifier sends only reads, and the credential Airhouse
     /// confirmed read-only refuses any write that gets past it. It reads the
-    /// production tables the FSM's held connector reads: these hosts have no
+    /// production tables the held connector reads: these hosts have no
     /// preview copy of a table, and a staff dry run, which has one, runs on
     /// `PreviewPlatformContext`, not here.
     pub(super) async fn read_only_from<F, Fut>(

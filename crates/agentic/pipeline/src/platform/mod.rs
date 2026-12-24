@@ -24,7 +24,7 @@ pub mod preview_stamp;
 #[cfg(test)]
 mod project_forwarding_tests;
 
-pub(crate) use agent_connectors::{fsm_connectors, react_connectors};
+pub(crate) use agent_connectors::react_connectors;
 pub use as_workspace::{PlatformAsWorkspace, workspace_of};
 pub use preview::{AirwayStepMode, IdentityResolver, PreviewScope, RunPlatformResolver};
 

@@ -373,7 +373,7 @@ impl LlmProvider for OpenAiProvider {
                     Ok(b) => b,
                     Err(e) => {
                         // A network error mid-stream is transient — surface it
-                        // as such so the solver can retry on the backoff path.
+                        // as such so the caller can retry on the backoff path.
                         yield Err(LlmError::Transient(e.to_string()));
                         return;
                     }

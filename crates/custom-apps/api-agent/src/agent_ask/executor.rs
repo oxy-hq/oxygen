@@ -13,7 +13,7 @@
 //! the one definition both build from, so a queued ask carries its thread and
 //! can stop to ask its user a question exactly as a handler-driven one does.
 //! (`TaskSpec::Agent`, what the scheduler seeds, does neither: it never sets
-//! the thread and it installs `NoClarificationProvider`.) What differs is who
+//! the thread and tells the builder nobody can answer.) What differs is who
 //! runs it and what they know:
 //!
 //! * **Identity is rebuilt, not inherited.** An executor is handed an

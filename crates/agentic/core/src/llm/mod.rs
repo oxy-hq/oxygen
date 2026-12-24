@@ -3,16 +3,16 @@
 //! resolved project model it returns, so a domain names the contract rather than
 //! the providers.
 //!
-//! The chat port (domain R7): [`LlmChat`], the tool loop and one-shot
-//! completion a domain runs, built by a [`LlmClientFactory`] from a
+//! The chat port (domain R7): [`LlmChat`], the one-shot completion a domain
+//! runs, built by a [`LlmClientFactory`] from a
 //! [`ClientSpec`], with the data a client carries ([`GenAiContext`],
 //! [`AdvisorConfig`]) and the provider-neutral helpers ([`retry`],
-//! [`build_continue_messages`], [`inject_additional_properties_false`]).
+//! [`inject_additional_properties_false`]).
 //!
 //! The call gate: [`LlmCallGate`], which a model call asks before it runs and
 //! tells what it used (`call_gate`).
 //!
-//! The providers (Anthropic, OpenAI, OpenAI-compatible), the tool-loop client
+//! The providers (Anthropic, OpenAI, OpenAI-compatible), the client
 //! and the engine stay in `agentic-llm`, which implements this trait and
 //! re-exports everything here at its old paths (`agentic_llm::LlmProvider`,
 //! `agentic_llm::LlmError`, …).
@@ -34,9 +34,7 @@ pub use advisor_config::AdvisorConfig;
 pub use call_gate::{
     LlmCallGate, LlmCallSource, LlmCallUsage, LlmCaller, LlmRecordError, LlmRefusal,
 };
-pub use chat::{
-    ClientSpec, LlmChat, LlmClientFactory, ToolExecutor, ToolFuture, build_continue_messages,
-};
+pub use chat::{ClientSpec, LlmChat, LlmClientFactory};
 pub use error::LlmError;
 pub use genai_context::GenAiContext;
 pub use model_info::{LlmVendor, ResolvedModelInfo};

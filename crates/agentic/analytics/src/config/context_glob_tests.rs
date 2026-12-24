@@ -1,6 +1,6 @@
-//! `context:` globs reach only files under `base_dir`, on the FSM as on
-//! react. React's loader (`WorkspaceFiles::load`) is the oracle: for every
-//! pattern here the FSM keeps exactly the files react keeps.
+//! `context:` globs reach only files under `base_dir`. The two readers of the
+//! globs, `resolve_context` and the run's file loader
+//! (`WorkspaceFiles::load`), keep exactly the same files.
 
 use std::fs;
 use std::path::Path;
@@ -52,16 +52,16 @@ fn sorted(mut v: Vec<String>) -> Vec<String> {
     v
 }
 
-/// The FSM's markdown and react's markdown for the same patterns, by content.
-fn fsm_and_react_docs(base: &Path, patterns: &[String]) -> (Vec<String>, Vec<String>) {
-    let fsm = resolve(base, patterns).domain_docs;
-    let react = WorkspaceFiles::load(base, patterns, None)
+/// The markdown each reader keeps for the same patterns, by content.
+fn resolved_and_loaded_docs(base: &Path, patterns: &[String]) -> (Vec<String>, Vec<String>) {
+    let resolved = resolve(base, patterns).domain_docs;
+    let loaded = WorkspaceFiles::load(base, patterns, None)
         .unwrap()
         .entries()
         .filter(|e| e.kind == FileKind::Doc)
         .map(|e| e.content.clone())
         .collect();
-    (sorted(fsm), sorted(react))
+    (sorted(resolved), sorted(loaded))
 }
 
 #[test]
@@ -73,11 +73,10 @@ fn an_absolute_pattern_outside_the_workspace_reads_nothing() {
     ];
     let ctx = resolve(&l.ws(), &patterns);
     assert!(ctx.domain_docs.is_empty(), "{:?}", ctx.domain_docs);
-    assert!(ctx.sql_examples.is_empty(), "{:?}", ctx.sql_examples);
     assert!(ctx.automation_files.is_empty());
     assert!(ctx.referenced_databases.is_empty());
-    let (fsm, react) = fsm_and_react_docs(&l.ws(), &patterns);
-    assert_eq!(fsm, react);
+    let (resolved, react) = resolved_and_loaded_docs(&l.ws(), &patterns);
+    assert_eq!(resolved, react);
 }
 
 #[test]
@@ -98,10 +97,9 @@ fn a_parent_dir_pattern_reads_nothing() {
             "{pattern}: {:?}",
             ctx.domain_docs
         );
-        assert!(ctx.sql_examples.is_empty(), "{pattern}");
         assert!(ctx.automation_files.is_empty(), "{pattern}");
-        let (fsm, react) = fsm_and_react_docs(&l.ws(), &patterns);
-        assert_eq!(fsm, react, "{pattern}");
+        let (resolved, react) = resolved_and_loaded_docs(&l.ws(), &patterns);
+        assert_eq!(resolved, react, "{pattern}");
     }
 }
 
@@ -131,10 +129,9 @@ fn a_symlink_out_of_the_workspace_is_excluded() {
             "{pattern}: {:?}",
             ctx.domain_docs
         );
-        assert!(ctx.sql_examples.is_empty(), "{pattern}");
         assert!(ctx.automation_files.is_empty(), "{pattern}");
-        let (fsm, react) = fsm_and_react_docs(&l.ws(), &patterns);
-        assert_eq!(fsm, react, "{pattern}");
+        let (resolved, react) = resolved_and_loaded_docs(&l.ws(), &patterns);
+        assert_eq!(resolved, react, "{pattern}");
     }
 }
 
@@ -145,8 +142,8 @@ fn a_symlink_that_stays_inside_the_workspace_is_kept() {
     std::os::unix::fs::symlink(l.ws().join("ok.md"), l.ws().join("alias.md")).unwrap();
     let patterns = vec!["alias.md".to_string()];
     assert_eq!(resolve(&l.ws(), &patterns).domain_docs, vec!["inside doc"]);
-    let (fsm, react) = fsm_and_react_docs(&l.ws(), &patterns);
-    assert_eq!(fsm, react);
+    let (resolved, react) = resolved_and_loaded_docs(&l.ws(), &patterns);
+    assert_eq!(resolved, react);
 }
 
 #[test]
@@ -159,21 +156,21 @@ fn relative_globs_resolve_as_before() {
         ("sub/nested.md", vec!["nested doc"]),
     ] {
         let patterns = vec![pattern.to_string()];
-        let (fsm, react) = fsm_and_react_docs(&l.ws(), &patterns);
-        assert_eq!(fsm, want, "{pattern}");
-        assert_eq!(fsm, react, "{pattern}");
+        let (resolved, react) = resolved_and_loaded_docs(&l.ws(), &patterns);
+        assert_eq!(resolved, want, "{pattern}");
+        assert_eq!(resolved, react, "{pattern}");
     }
 }
 
 /// React always admitted an absolute pattern that names files under
-/// `base_dir`, so the FSM does too.
+/// `base_dir`, so `resolve_context` does too.
 #[test]
 fn an_absolute_pattern_inside_the_workspace_is_kept() {
     let l = Layout::new();
     let patterns = vec![format!("{}/**/*.md", l.ws().display())];
-    let (fsm, react) = fsm_and_react_docs(&l.ws(), &patterns);
-    assert_eq!(fsm, vec!["inside doc", "nested doc"]);
-    assert_eq!(fsm, react);
+    let (resolved, react) = resolved_and_loaded_docs(&l.ws(), &patterns);
+    assert_eq!(resolved, vec!["inside doc", "nested doc"]);
+    assert_eq!(resolved, react);
 }
 
 #[test]
@@ -194,7 +191,7 @@ fn a_base_dir_written_with_parent_dirs_still_resolves() {
     let l = Layout::new();
     let base = l.ws().join("sub").join("..");
     let patterns = vec!["*.md".to_string()];
-    let (fsm, react) = fsm_and_react_docs(&base, &patterns);
-    assert_eq!(fsm, vec!["inside doc"]);
-    assert_eq!(fsm, react);
+    let (resolved, react) = resolved_and_loaded_docs(&base, &patterns);
+    assert_eq!(resolved, vec!["inside doc"]);
+    assert_eq!(resolved, react);
 }

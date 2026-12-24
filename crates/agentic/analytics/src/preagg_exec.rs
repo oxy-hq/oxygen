@@ -1,5 +1,4 @@
-//! The rollup tier's port: reading a `SolutionPayload::Preaggregation` (FSM)
-//! or a [`RollupPlan`] (react) from the rollup's Parquet.
+//! The rollup tier's port: reading a [`RollupPlan`] from the rollup's Parquet.
 //!
 //! The read itself is `agentic_connector::rollup` (out of
 //! `agentic_semantic::preagg` in domain R6), infrastructure this domain may
@@ -12,8 +11,8 @@
 //! What stays here is the shape of the answer ([`rollup_execution_result`]):
 //! the reader samples with a `LIMIT` pushed into the SQL, and only a sample
 //! that fills the limit pays for a separate `COUNT(*)`, which is what lets the
-//! interpreting prompt and the UI report the true cardinality and badge the
-//! result as truncated.
+//! answer and the UI report the true cardinality and badge the result as
+//! truncated.
 
 use std::sync::Arc;
 
@@ -38,27 +37,6 @@ pub struct RollupPlan {
 #[async_trait]
 pub trait RollupReader: Send + Sync {
     async fn read(&self, plan: RollupPlan, limit: u64) -> Result<ExecutionResult, String>;
-}
-
-/// What a rollup read answers on a run with no rollup tier, which has no
-/// reader: a rollup payload that reached such a run (resumed under a host
-/// without one) is refused, never read some other way.
-pub(crate) const NO_ROLLUP_READER: &str = "this run has no rollup reader";
-
-/// The FSM's rollup read: `(preagg_sql, source)`, as a
-/// `SolutionPayload::Preaggregation` carries them, through the run's reader,
-/// up to `limit` rows. A run with no rollup tier answers [`NO_ROLLUP_READER`],
-/// which every caller treats as any failed read: it falls back to the
-/// warehouse SQL the payload carried.
-pub(crate) async fn read_rollup(
-    rollups: &Option<Rollups>,
-    (sql, source): (String, PreaggSource),
-    limit: u64,
-) -> Result<ExecutionResult, String> {
-    let Some(rollups) = rollups else {
-        return Err(NO_ROLLUP_READER.to_string());
-    };
-    rollups.reader.read(RollupPlan { sql, source }, limit).await
 }
 
 /// A run's rollup tier: where to look for a rollup, and how to read one.
@@ -149,33 +127,11 @@ impl RollupReader for DuckDbRollupsForTests {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// Fail closed: a rollup payload on a run with no rollup tier is refused,
-    /// so the caller takes the warehouse, never an empty answer.
-    #[tokio::test]
-    async fn a_run_without_a_rollup_tier_reads_nothing() {
-        let plan = (
-            "SELECT 1".to_string(),
-            PreaggSource::Local("/no/rollup.parquet".into()),
-        );
-        let refused = read_rollup(&None, plan, 10)
-            .await
-            .expect_err("no reader, no rows");
-        assert_eq!(refused, NO_ROLLUP_READER);
-    }
-}
-
 /// The tests' `RollupManifests`: it reads the process-wide state dir the way
 /// `oxy_workspace_runtime::preagg_context::StateDirRollups` does, so the
 /// fixtures that write there are found. The adapter itself sits in a crate
 /// that depends on this one, so a test here cannot take it; its own tests
 /// are beside it.
-///
-/// Here, under `preagg_exec`, because a react test names it and
-/// `react_boundary_guard` allows react this module.
 #[cfg(test)]
 pub(crate) mod test_rollups {
     use std::path::PathBuf;

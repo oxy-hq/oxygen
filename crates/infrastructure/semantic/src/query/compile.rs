@@ -250,7 +250,7 @@ fn compile_against(
 /// Resolve a query against this workspace's rollups: local Parquet first, the
 /// blob store second, the warehouse if neither covers it.
 ///
-/// Extracted so the analytics solver can reuse the freshness/seed dance
+/// Extracted so the analytics `query` tool can reuse the freshness/seed dance
 /// without duplicating the manifest-loading code.
 ///
 /// The two-tier source is what makes this work on a fleet. Only the node that

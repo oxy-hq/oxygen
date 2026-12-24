@@ -1,6 +1,5 @@
-//! The scripted provider the engine tests run against: a copy of
-//! `crate::tests::MockProvider`, extended to fail at open and to record what
-//! it was sent. Test-only, not exported; the image input tests script it too
+//! The scripted provider the engine tests run against: it can fail at open and
+//! records what it was sent. Test-only, not exported; the image input tests script it too
 //! (`crate::images::tests`), as a provider that has no image input.
 
 use std::collections::VecDeque;
@@ -13,7 +12,7 @@ use serde_json::{Value, json};
 
 use crate::{Chunk, ContentBlock, LlmError, LlmProvider, ResponseSchema, ThinkingConfig};
 
-// ── MockProvider (copied from `crate::tests`, extended; not exported) ──────
+// ── MockProvider ───────────────────────────────────────────────────────────
 
 /// One scripted `stream` call: fail at open, or yield these chunks.
 pub(crate) enum Round {

@@ -420,12 +420,6 @@ impl ProjectHost for OxyProjectContext {
         self.host.llm_call_gate()
     }
 
-    /// The `react_runtime` flag for the workspace's org; `false` when the
-    /// org cannot be read.
-    async fn react_runtime_enabled(&self) -> bool {
-        self.react_runtime_flag().await
-    }
-
     /// The `react_memory` flag for the workspace's org; `false` when the org
     /// cannot be read.
     async fn react_memory_enabled(&self) -> bool {

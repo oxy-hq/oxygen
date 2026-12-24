@@ -1,13 +1,9 @@
 //! Shared retry policy for LLM calls.
 //!
-//! The analytics and builder solvers both retry LLM failures on the same two
-//! independent budgets — rate limits (429) and transient transport errors
-//! (connection reset, timeout, HTTP 5xx). The caps, backoff bases, and the
-//! jittered backoff function used to be copy-pasted into each solver, so a
-//! policy fix to one never propagated to the other. They live here now, in the
-//! infrastructure crate both domains already depend on, so there is exactly
-//! one definition. It moved to agentic-core (domain R7) so analytics reads it
-//! without the LLM clients; `agentic_llm::retry` re-exports it.
+//! LLM failures are retried on two independent budgets: rate limits (429) and
+//! transient transport errors (connection reset, timeout, HTTP 5xx). It lives
+//! in agentic-core (domain R7) so a domain reads it without the LLM clients;
+//! `agentic_llm::retry` re-exports it.
 //!
 //! This module owns the *policy numbers and delay math* only — the retry
 //! control flow (which back-target to re-enter, which suspension to raise)

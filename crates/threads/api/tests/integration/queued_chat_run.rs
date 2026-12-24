@@ -341,7 +341,7 @@ async fn a_claimed_chat_starts_with_what_the_handler_started_it_with() {
         assert_eq!(start.thinking_mode, mode);
         assert_eq!(start.recorded_runtime, RecordedRuntime::Read(runtime));
         assert_eq!(start.existing_run.as_deref(), Some("run-1"));
-        assert!(start.human_input.is_none());
+        assert!(start.can_ask);
         assert!(start.run_metadata.is_empty());
         assert!(!start.analytics_sql_mode);
     }

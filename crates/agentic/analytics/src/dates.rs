@@ -1,6 +1,4 @@
-//! The "Today is ..." date hint both runtimes append to the system prompt.
-//!
-//! Shared by the FSM solver and the react runtime, so neither owns it.
+//! The "Today is ..." date hint a run appends to the system prompt.
 
 use chrono_tz::Tz;
 

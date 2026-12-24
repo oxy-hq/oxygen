@@ -471,11 +471,11 @@ crates/agentic/airway-api/                         @hotay @luong-komorebi
 # The eval context: `oxy dev test`, its event handler, reporters and engine, out of
 # crates/app (S10, 2026-11-20). Tay drove the eval harness, Luong backs up.
 crates/agentic/analytics-api/                      @hotay @luong-komorebi
-# The BIRD benchmark harness (#4204): FSM vs React analytics arms, semantic-only
-# arms and their reports. All Tay's, uncovered until 2026-11-23.
+# The BIRD benchmark harness (#4204): the analytics agent's arms, semantic-only
+# ones and their reports. All Tay's, uncovered until 2026-11-23.
 evals/                                             @hotay @luong-komorebi
 
-# Agentic runtime + FSM framework
+# Agentic runtime + core contracts
 crates/agentic/runtime/                            @hotay @luong-komorebi
 # Airconductor, the task queue and (next) the worker, out of agentic-runtime's
 # orchestrator (AC1).

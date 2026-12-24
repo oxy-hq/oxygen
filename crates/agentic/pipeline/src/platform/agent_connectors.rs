@@ -31,21 +31,9 @@ fn agent_databases(config: &AgentConfig, resolved: Option<&ResolvedContext>) -> 
 }
 
 /// The agent's effective databases ([`agent_databases`]) and a connector for
-/// each that resolved, as the FSM queries them: over the requester's role.
-pub(crate) async fn fsm_connectors(
-    platform: &dyn PlatformContext,
-    config: &AgentConfig,
-    base_dir: &Path,
-) -> (Vec<String>, Connectors) {
-    let databases = agent_databases(config, config.resolve_context(base_dir).ok().as_ref());
-    let connectors = role_connectors(platform, &databases).await;
-    (databases, connectors)
-}
-
-/// The agent's effective databases ([`agent_databases`]) and a connector for
 /// each that resolved, as a react run queries them: the platform's read-only
-/// one where it has one ([`PlatformContext::read_only_connector`]), else the
-/// FSM's.
+/// one where it has one ([`PlatformContext::read_only_connector`]), else one
+/// over the requester's role.
 ///
 /// The read-only connector is asked for first so a database that has one
 /// never builds the role connection too. Built and then swapped, as before,

@@ -9,8 +9,11 @@
 //! - **no row** (the agent is missing, or could not be read right now): the
 //!   start's own answer is the end — `400` or a retryable `503` — and no run
 //!   exists, so there is no stream to leave hanging;
-//! - **a row, then a failure** (the agent's database has no connector): the
-//!   start marks its run failed, and `GET /runs/{id}/events` ends with `error`;
+//! - **a row, then a failure** (a one-call agent with no model to call): the
+//!   start answers `400`, marks its run failed, and `GET /runs/{id}/events`
+//!   ends with `error`;
+//! - **a run that cannot be built** (the agent's database has no connector):
+//!   the start succeeds, and the stream itself ends with `error`;
 //! - **a dropped start** (the request's future goes mid-start): the start ran
 //!   in that future, so its guard marks the run failed and the stream ends
 //!   with `error`;
@@ -56,9 +59,12 @@ enum Agent {
     Missing,
     /// The workspace could not look right now (not compiled yet).
     Unavailable,
-    /// Defined, on a database no connector serves: the start fails after it
-    /// inserted its run.
+    /// Defined, on a database no connector serves: the start succeeds, and
+    /// its run ends in an error.
     OnAMissingDatabase,
+    /// A one-call agent, in a workspace with no model: the start fails after
+    /// it inserted its run.
+    WithNoModel,
 }
 
 /// Workspace `workspace_id`. When `held` is set, the start's connector lookup
@@ -83,6 +89,7 @@ impl ProjectContext for Platform {
             Agent::Missing => Err(WorkspaceReadError::Missing(format!("no agent {agent_id}"))),
             Agent::Unavailable => Err(WorkspaceReadError::Unavailable("not compiled yet".into())),
             Agent::OnAMissingDatabase => Ok(Some("databases:\n  - warehouse\n".into())),
+            Agent::WithNoModel => Ok(Some("instructions: Say it in one sentence.\n".into())),
         }
     }
     async fn resolve_model(
@@ -306,7 +313,7 @@ async fn a_start_that_fails_after_its_insert_ends_the_stream_in_error() {
     let (db, ws, user) = fixture("built").await;
     let platform = Platform {
         workspace_id: ws,
-        agent: Agent::OnAMissingDatabase,
+        agent: Agent::WithNoModel,
         held: None,
     };
     let router = routers_as(&db, platform, &user);
@@ -318,6 +325,30 @@ async fn a_start_that_fails_after_its_insert_ends_the_stream_in_error() {
     assert_eq!(row.task_status.as_deref(), Some("failed"));
     let cause = row.error_message.expect("the cause is on the row");
     assert_stream_ends_in_error(&router, &run_id, &cause).await;
+}
+
+/// A run that cannot be built is not a failed start: the answer names the run,
+/// and its stream ends with the reason.
+#[tokio::test]
+async fn a_run_whose_database_has_no_connector_ends_the_stream_in_error() {
+    let (db, ws, user) = fixture("unbuilt").await;
+    let platform = Platform {
+        workspace_id: ws,
+        agent: Agent::OnAMissingDatabase,
+        held: None,
+    };
+    let router = routers_as(&db, platform, &user);
+
+    let (status, body) = send(&router, start_request()).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let run_id = run_id_in(&body).expect("the answer names the run");
+    assert_stream_ends_in_error(
+        &router,
+        &run_id,
+        "Oxygen couldn't connect to warehouse. Try again, and check the connection's settings \
+         if it keeps failing.",
+    )
+    .await;
 }
 
 /// The start runs in the request's future (`AnalyticsRuns::start` spawns

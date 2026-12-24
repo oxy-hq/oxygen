@@ -11,7 +11,9 @@ use agentic_core::connector::{ConnectorError, DatabaseConnector, ExecutionResult
 use agentic_core::result::{CellValue, QueryRow};
 use tokio::time::Instant;
 
-use super::{COLD_BUDGET, HINT_LAST_RESORT, HINT_MAX_AGE, HINT_TTL, compute_freshness_hint};
+use super::{
+    COLD_BUDGET, HINT_LAST_RESORT, HINT_MAX_AGE, HINT_TTL, compute_freshness_hint, quote_relation,
+};
 
 /// Answers `MAX(watermark)` with its current date after its current delay,
 /// counting the probes it is sent.
@@ -181,4 +183,11 @@ fn assert_about(waited: Duration, expected: Duration) {
         waited >= expected && waited <= expected + tick,
         "waited {waited:?}, expected {expected:?}"
     );
+}
+
+#[test]
+fn a_relation_is_quoted_part_by_part_unless_the_author_quoted_it() {
+    assert_eq!(quote_relation("orders"), "\"orders\"");
+    assert_eq!(quote_relation("db.sch.t"), "\"db\".\"sch\".\"t\"");
+    assert_eq!(quote_relation("my\"t.x"), "\"my\"\"t.x\"");
 }

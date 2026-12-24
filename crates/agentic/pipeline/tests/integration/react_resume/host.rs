@@ -133,16 +133,11 @@ impl DatabaseConnector for Writable {
 // ── The host ────────────────────────────────────────────────────────────────
 
 /// One process's platform: the agent (`agent`: [`REACT_AGENT`] unless a test
-/// says otherwise), the org's `react_runtime` flag, and the scripted engine every react build
-/// on it gets. `engines_built` counts react builds; `fsm_params` counts the
-/// FSM's pipeline params being assembled: its `anomaly_store` reads. A served
-/// react run reads `metric_sink` too (`react_served::observed`), so that port
-/// no longer tells the runtimes apart; react reads `anomaly_store` only beside
-/// a metric-tree runner, which this host has none of. `sink_reads` counts
-/// `metric_sink` reads, which every served run makes, on either runtime.
+/// says otherwise) and the scripted engine every react build on it gets.
+/// `engines_built` counts react builds; `sink_reads` counts `metric_sink`
+/// reads, which every served run makes.
 pub(super) struct Host {
     pub dir: tempfile::TempDir,
-    pub flag: bool,
     pub warehouse: bool,
     /// The connector `warehouse` resolves to; `None`: the scripted
     /// [`ReadOnly`] one.
@@ -157,7 +152,6 @@ pub(super) struct Host {
     pub agent: &'static str,
     pub script: Script,
     pub engines_built: AtomicUsize,
-    pub fsm_params: AtomicUsize,
     pub sink_reads: AtomicUsize,
 }
 
@@ -165,14 +159,13 @@ pub(super) struct Host {
 pub(super) const REACT_AGENT: &str = "runtime: react\ndatabases: [warehouse]\n";
 
 impl Host {
-    pub(super) fn new(flag: bool, script: Vec<Decision>) -> Arc<Self> {
-        Arc::new(Self::build(flag, script))
+    pub(super) fn new(script: Vec<Decision>) -> Arc<Self> {
+        Arc::new(Self::build(script))
     }
 
-    pub(super) fn build(flag: bool, script: Vec<Decision>) -> Self {
+    pub(super) fn build(script: Vec<Decision>) -> Self {
         Self {
             dir: tempfile::tempdir().unwrap(),
-            flag,
             warehouse: true,
             connector: None,
             airhouse_like: false,
@@ -183,7 +176,6 @@ impl Host {
                 ..Script::default()
             },
             engines_built: AtomicUsize::new(0),
-            fsm_params: AtomicUsize::new(0),
             sink_reads: AtomicUsize::new(0),
         }
     }
@@ -222,10 +214,9 @@ impl agentic_pipeline::platform::ProjectContext for Host {
         (self.airhouse_like && name == "warehouse").then(|| Arc::new(ReadOnly) as _)
     }
 
-    /// A model at an address nothing listens on: a run that falls back to
-    /// the FSM fails its first model call at once, and no test can reach a
-    /// live model whatever key the environment holds. React runs use the
-    /// script ([`Self::react_engine`]).
+    /// A model at an address nothing listens on, so no test can reach a live
+    /// model whatever key the environment holds. Runs use the script
+    /// ([`Self::react_engine`]).
     async fn resolve_model(
         &self,
         _: Option<&str>,
@@ -253,18 +244,9 @@ impl agentic_pipeline::platform::ProjectContext for Host {
         None
     }
 
-    async fn react_runtime_enabled(&self) -> bool {
-        self.flag
-    }
-
     fn react_engine(&self) -> Option<Box<dyn Engine>> {
         self.engines_built.fetch_add(1, Ordering::SeqCst);
         Some(Box::new(self.script.clone()))
-    }
-
-    fn anomaly_store(&self) -> Option<Arc<dyn agentic_analytics::anomaly_store::AnomalyStore>> {
-        self.fsm_params.fetch_add(1, Ordering::SeqCst);
-        None
     }
 
     fn metric_sink(&self) -> Option<agentic_analytics::SharedMetricSink> {

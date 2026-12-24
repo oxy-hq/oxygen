@@ -1,5 +1,5 @@
 //! Folds the agentic event stream of one eval target run into a [`RunTiming`]:
-//! where a question's wall time went (BIRD baseline — "the FSM is slow").
+//! where a question's wall time went.
 //!
 //! Pure: the caller stamps each event with its receipt [`Instant`] and hands it
 //! to [`TimingAccumulator::observe`], so the arithmetic is testable with no
@@ -47,8 +47,7 @@ impl TimingAccumulator {
     }
 
     pub(super) fn observe(&mut self, at: Instant, ev: &AgenticEvent<AnalyticsEvent>) {
-        // `RuntimeSelected` only names the runtime: the harness's FSM run sends
-        // it before its solver build, so it does not end startup.
+        // `RuntimeSelected` only names the runtime, so it does not end startup.
         if !matches!(
             ev,
             AgenticEvent::Domain(AnalyticsEvent::RuntimeSelected { .. })
@@ -232,28 +231,10 @@ fn implies_fanout(ev: &AgenticEvent<AnalyticsEvent>) -> bool {
 /// queries: `wall − startup − llm − tool − query`, floored at 0; `None` under
 /// fan-out, where concurrent sub-specs make the sums exceed wall time.
 ///
-/// Subtracting all four is sound because, outside fan-out, the measured spans
-/// are disjoint (verified at the emitters, branch `feat/bird-eval-harness`):
-/// - `LlmEnd.duration_ms` is `round_start.elapsed()` taken right after the
-///   provider stream ends (`crates/agentic/llm/src/client/tool_loop.rs:302`),
-///   before any tool of that round runs.
-/// - `ToolResult.duration_ms` times only `tool_executor(..)` (`tool_loop.rs:578-580`),
-///   tools run sequentially, and no analytics tool executor calls an LLM or
-///   emits `QueryExecuted` (`crates/agentic/analytics/src/tools/*`). The
-///   synthetic `compile_semantic_query` results in
-///   `crates/agentic/analytics/src/solver/specifying/mod.rs:763-957` time a
-///   local airlayer compile done after the LLM round, outside any tool.
-/// - `QueryExecuted` is emitted only by `execute_solution`
-///   (`crates/agentic/analytics/src/solver/executing/mod.rs:244-404, 617-652`;
-///   fan-out copy `solver/fanout_worker.rs:591-620`), called from the executing
-///   state handler (`executing/mod.rs:987`) and `domain_solver.rs:238` — never
-///   from inside a tool, so query time is not inside any `ToolResult`.
-///
-/// `startup_ms` and LLM time are disjoint only because the orchestrator's
-/// `StateEnter` arrives before the first `LlmStart`: the eval target uses
-/// `run_agentic_streaming_with_states` for that. On a stream without state
-/// events the first event is an `LlmStart` whose round began at `round_start`
-/// (`tool_loop.rs:103`, emitted at `:153`), so a sliver would be counted twice.
+/// Subtracting all four assumes the measured spans are disjoint. On the react
+/// loop they are not: a query runs inside its `query` tool call, so its time is
+/// in both `tool_ms` and `query_ms`, and each call of a parallel batch reports
+/// the whole batch's duration. `other_ms` then reads low (floored at 0).
 fn other_ms(t: &RunTiming) -> Option<u64> {
     if t.fanout {
         return None;

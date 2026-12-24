@@ -83,11 +83,9 @@ impl Refusal {
 impl std::fmt::Display for Refusal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::NoDatabases => write!(
-                f,
-                "failed to build agentic solver: {}",
-                ConfigError::NoDatabases
-            ),
+            Self::NoDatabases => {
+                write!(f, "failed to build the agent: {}", ConfigError::NoDatabases)
+            }
             Self::NoneOpened { names } => {
                 write!(
                     f,

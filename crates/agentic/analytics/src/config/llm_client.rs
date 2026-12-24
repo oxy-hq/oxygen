@@ -1,8 +1,5 @@
-//! The agent's model and thinking settings, resolved once for both runtimes.
-//!
-//! The FSM solver and the react loop read the same `AgentConfig` through these
-//! functions, so the comparison between them runs on one model, one key and
-//! one thinking setting by construction.
+//! The agent's model and thinking settings, resolved from its YAML, the
+//! project's model and the UI's overrides.
 
 use chrono_tz::Tz;
 
@@ -11,7 +8,6 @@ use super::{
     resolve_timezone, resolve_vendor,
 };
 use crate::llm::{ClientSpec, DEFAULT_MODEL, ThinkingConfig};
-use crate::solver::select_thinking;
 
 impl AgentConfig {
     /// The model the agent's primary client talks to.
@@ -61,43 +57,26 @@ impl AgentConfig {
         }
     }
 
-    /// A state's own `model:` override. The FSM's per-state clients are built
-    /// from it, and so is the react client (through [`Self::state_model`]).
-    pub(crate) fn state_own_model(&self, state: &str) -> Option<&str> {
-        self.states.get(state).and_then(|c| c.model.as_deref())
-    }
-
-    /// The model a state's client calls: the UI override (which replaces
-    /// every per-state client, `with_client_override`), else the state's own
-    /// `model:`, else `None` (the agent's model).
-    pub(crate) fn state_model<'a>(&'a self, state: &str, ctx: &'a BuildContext) -> Option<&'a str> {
-        ctx.model_override
-            .as_deref()
-            .or_else(|| self.state_own_model(state))
-    }
-
-    /// What the FSM's `solving` state calls: the effective model with the
-    /// solving state's model applied ([`Self::state_model`]).
+    /// The model a run calls: the UI override, else `states.solving.model`,
+    /// else [`Self::effective_model_info`]'s.
     pub fn solving_model_info(&self, ctx: &BuildContext) -> ResolvedModelInfo {
         let mut info = self.effective_model_info(ctx.project_model_info.as_ref());
-        if let Some(model) = self.state_model("solving", ctx) {
-            info.model = model.to_string();
+        let own = self.states.get("solving").and_then(|c| c.model.as_ref());
+        if let Some(model) = ctx.model_override.as_ref().or(own) {
+            info.model = model.clone();
         }
         info
     }
 
-    /// The spec of the client the FSM's `solving` state calls
-    /// (`client_for_state`). The caller builds it and stamps `ctx.genai`
-    /// (domain R7: this crate names no client).
+    /// The spec of a client for [`Self::solving_model_info`]. The caller builds
+    /// it and stamps `ctx.genai` (domain R7: this crate names no client).
     pub fn solving_client_spec(&self, ctx: &BuildContext) -> ClientSpec {
         ClientSpec::from_model_info(&self.solving_model_info(ctx))
     }
 
-    /// The spec of the react loop's client: [`Self::solving_client_spec`]
-    /// plus the `llm.advisor`, which only react declares (the FSM tool loop
-    /// does not resume a turn paused on the advisor). Only the Anthropic
-    /// provider declares it; on another vendor the react build lists
-    /// `llm.advisor` as an ignored key and leaves it out of the prompt.
+    /// The spec of the run's own client: [`Self::solving_client_spec`] plus
+    /// the `llm.advisor`. Only the Anthropic provider declares the advisor; on another vendor the react build lists `llm.advisor` as an
+    /// ignored key and leaves it out of the prompt.
     pub fn react_client_spec(&self, ctx: &BuildContext) -> ClientSpec {
         ClientSpec {
             advisor: self.llm.advisor.as_ref().map(AdvisorYaml::to_config),
@@ -105,9 +84,10 @@ impl AgentConfig {
         }
     }
 
-    /// The thinking setting the FSM's `solving` state runs with: the UI
-    /// override, then `states.solving.thinking`, then `llm.thinking` /
-    /// top-level `thinking`, then adaptive.
+    /// The run's thinking setting. With the UI's extended-thinking toggle on,
+    /// the agent-wide setting (or the toggle's own) wins outright; else
+    /// `states.solving.thinking`, then `llm.thinking` / top-level `thinking`,
+    /// then adaptive.
     pub fn solving_thinking(&self, ctx: &BuildContext) -> ThinkingConfig {
         let extended = ctx.thinking_override.is_some() || ctx.model_override.is_some();
         let global = ctx
@@ -119,14 +99,17 @@ impl AgentConfig {
             .get("solving")
             .and_then(|c| c.thinking.as_ref())
             .map(|t| t.to_thinking_config());
-        select_thinking(extended, state, global.as_ref(), ThinkingConfig::Adaptive)
+        let chosen = match extended {
+            true => global.or(state),
+            false => state.or(global),
+        };
+        chosen.unwrap_or(ThinkingConfig::Adaptive)
     }
 
     /// The `(thinking_override, model_override)` a run with the UI's
     /// extended-thinking toggle on applies: the agent's
     /// `llm.extended_thinking.{thinking, model}`. Both `None` when the toggle
-    /// is off or the agent declares no `extended_thinking`. The FSM's
-    /// `start_pipeline` and the served react build both read it.
+    /// is off or the agent declares no `extended_thinking`.
     pub fn extended_thinking_overrides(
         &self,
         extended: bool,
@@ -147,7 +130,7 @@ impl AgentConfig {
     }
 
     /// The date-hint timezone: the agent's `timezone:`, else the project's.
-    /// An invalid agent value is an error, as it is for the FSM.
+    /// An invalid agent value is an error.
     pub fn effective_timezone(&self, project: Option<Tz>) -> Result<Option<Tz>, ConfigError> {
         resolve_timezone(self.timezone.as_deref(), project)
     }
@@ -179,7 +162,7 @@ mod tests {
     }
 
     #[test]
-    fn solving_thinking_defaults_to_adaptive_like_the_fsm_solving_state() {
+    fn solving_thinking_defaults_to_adaptive() {
         let ctx = BuildContext::default();
         assert!(matches!(
             agent("").solving_thinking(&ctx),

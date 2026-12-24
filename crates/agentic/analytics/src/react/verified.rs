@@ -1,6 +1,6 @@
 //! Verified queries: hand-written `.sql` files in the agent's `context:` that
-//! open with a `/* oxy: … */` header. The FSM's rule decides which files count
-//! ([`parse_oxy_comment_block`] reads a `description:` or `database:`); a
+//! open with a `/* oxy: … */` header. A file counts when
+//! [`parse_oxy_comment_block`] reads a `description:` or `database:` from it; a
 //! `.sql` file without one is only an example. The system prompt lists them
 //! with their `embed:` questions, and `query {"verified": "<id>"}` runs one as
 //! written, tagged `verified_sql`.
@@ -136,7 +136,7 @@ fn first_block(content: &str) -> Option<(usize, usize)> {
 
 /// The header's `embed:` list; empty when it has none or it is not a list of
 /// strings. `parse_oxy_comment_block` does not carry it, and adding it there
-/// would change which files the FSM treats as verified.
+/// would change which files count as verified.
 fn embed_questions(content: &str) -> Vec<String> {
     #[derive(Deserialize)]
     struct Inner {

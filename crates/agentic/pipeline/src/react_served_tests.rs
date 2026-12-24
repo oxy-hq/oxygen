@@ -16,68 +16,6 @@ use super::*;
 use crate::react_run::build_react_run;
 use crate::react_run::tests::{NoBackstop, NoPlatform, call, react_run, react_run_for, turn};
 
-/// [`NoPlatform`] with the `react_runtime` flag set to `.0`.
-struct Flagged(bool);
-
-#[async_trait::async_trait]
-impl crate::platform::ProjectContext for Flagged {
-    async fn resolve_connector(&self, _: &str) -> Option<agentic_connector::ConnectorConfig> {
-        None
-    }
-    async fn resolve_model(
-        &self,
-        _: Option<&str>,
-        _: bool,
-    ) -> Option<agentic_core::llm::ResolvedModelInfo> {
-        None
-    }
-    async fn resolve_secret(&self, _: &str) -> Option<String> {
-        None
-    }
-    async fn react_runtime_enabled(&self) -> bool {
-        self.0
-    }
-}
-
-#[async_trait::async_trait]
-impl crate::platform::ConnectorProvider for Flagged {
-    async fn get_connector(&self, name: &str) -> Result<Arc<dyn DatabaseConnector>, String> {
-        Err(format!("no connector {name}"))
-    }
-}
-
-impl crate::platform::SemanticWorkspace for Flagged {
-    /// No rollup tier: a test host runs no rebuild worker.
-    fn rollup_manifests(
-        &self,
-    ) -> Option<std::sync::Arc<dyn oxy_airlayer_compat::query::RollupManifests>> {
-        None
-    }
-
-    fn database_configs(&self) -> Vec<oxy_airlayer_compat::DatabaseConfig> {
-        vec![]
-    }
-}
-
-#[async_trait::async_trait]
-impl crate::platform::WorkspaceHost for Flagged {
-    fn workspace_path(&self) -> Option<&std::path::Path> {
-        None
-    }
-    async fn get_integration(
-        &self,
-        name: &str,
-    ) -> Result<agentic_core::workspace_host::IntegrationConfig, String> {
-        Err(format!("no integration {name}"))
-    }
-    async fn list_automation_files(&self) -> Result<Vec<std::path::PathBuf>, String> {
-        Ok(vec![])
-    }
-    async fn resolve_automation_yaml(&self, _: &str) -> Result<String, crate::WorkspaceReadError> {
-        Err("unused".into())
-    }
-}
-
 const RUN_ID: &str = "run-1";
 
 /// Serves `built` and drives it through `into_executing_task`, returning
@@ -103,16 +41,10 @@ fn count(rows: &[(String, Value)], t: &str) -> usize {
     rows.iter().filter(|(et, _)| et == t).count()
 }
 
-/// The org's flag is the only switch: flag off, every agent runs on the FSM;
-/// flag on, a served run starts on react (`runtime_selected`, then the loop's
-/// `react_turn`) whatever the agent's `runtime:` key says, and its run row
-/// says so.
+/// A served run starts with `runtime_selected`, then the loop's `react_turn`,
+/// and its run row says which runtime it ran on.
 #[tokio::test]
-async fn react_start_follows_the_flag_alone() {
-    assert!(!picks_served(&Flagged(false)).await);
-    assert!(!picks_served(&NoPlatform).await, "the trait default is off");
-    assert!(picks_served(&Flagged(true)).await);
-
+async fn a_served_run_says_it_ran_on_react() {
     let dir = tempfile::tempdir().unwrap();
     let script = vec![Decision::Reply(turn("hello", vec![]))];
     let (rows, outcome) = drive(Ok(react_run(script, dir.path()))).await;
@@ -125,74 +57,46 @@ async fn react_start_follows_the_flag_alone() {
     );
 
     let mut metadata = json!({ "agent_id": "a" });
-    stamp_runtime(&mut metadata, &runtime_patch(true, false).unwrap());
+    stamp_runtime(&mut metadata, &fresh_stamp(true, false).await);
     assert_eq!(metadata, json!({ "agent_id": "a", "runtime": "react" }));
-    assert_eq!(
-        runtime_patch(false, false),
-        None,
-        "a fresh fsm run carries no key"
-    );
-    assert_eq!(
-        runtime_patch(false, true),
-        Some(json!({ "runtime": "fsm" })),
-        "a re-driven row is re-stamped"
-    );
 }
 
-/// What [`decide`] picks for a fresh run (no row yet, so nothing is read:
-/// the connection is disconnected) on a platform whose flag is `flag`.
-async fn fresh_pick(flag: bool, can_ask: bool, sql_mode: bool) -> Pick {
+/// What [`decide`] stamps on a fresh run (no row yet, so nothing is read or
+/// written: the connection is disconnected).
+async fn fresh_stamp(can_ask: bool, sql_mode: bool) -> Value {
     let db = sea_orm::DatabaseConnection::default();
     let recorded = crate::react_resume::RecordedRuntime::Unread;
     let input = PickInput {
-        platform: &Flagged(flag),
         db: &db,
-        agent_id: "a",
         run_id: RUN_ID,
         can_ask,
         sql_mode,
         existing_run: false,
         recorded: &recorded,
     };
-    decide(input)
-        .await
-        .expect("a fresh pick reads and writes nothing")
+    let pick = decide(input).await;
+    pick.expect("a fresh run reads and writes nothing")
+        .runtime_patch
 }
 
 /// A run no person can answer (an auto-accept chat; a delegation child or a
-/// scheduled run once its row exists) goes to react when the flag is on, as
-/// a chat does, and its stamp records `can_ask: false` for a resume. Flag
-/// off it stays on the FSM. A run that wants SQL back goes to react too, and
-/// its stamp says so.
+/// scheduled run once its row exists) records `can_ask: false`, and one that
+/// wants SQL back records that too, so a resume rebuilds the same run.
 #[tokio::test]
-async fn a_run_no_person_can_answer_follows_the_flag_too() {
-    let unattended = fresh_pick(true, false, false).await;
-    assert!(unattended.react);
+async fn the_stamp_records_what_a_resume_rebuilds() {
     assert_eq!(
-        unattended.runtime_patch,
-        Some(json!({ "runtime": "react", "can_ask": false }))
-    );
-
-    let off = fresh_pick(false, false, false).await;
-    assert!(!off.react);
-    assert_eq!(off.runtime_patch, None, "a fresh fsm run carries no key");
-
-    let asked = fresh_pick(true, true, false).await;
-    assert!(asked.react);
-    assert_eq!(
-        asked.runtime_patch,
-        Some(json!({ "runtime": "react" })),
+        fresh_stamp(true, false).await,
+        json!({ "runtime": "react" }),
         "a run a person can answer records no can_ask key"
     );
-
-    let sql = fresh_pick(true, false, true).await;
-    assert!(sql.react);
     assert_eq!(
-        sql.runtime_patch,
-        Some(json!({ "runtime": "react", "can_ask": false, "output_mode": "sql" }))
+        fresh_stamp(false, false).await,
+        json!({ "runtime": "react", "can_ask": false })
     );
-    let off = fresh_pick(false, false, true).await;
-    assert_eq!((off.react, off.runtime_patch), (false, None));
+    assert_eq!(
+        fresh_stamp(false, true).await,
+        json!({ "runtime": "react", "can_ask": false, "output_mode": "sql" })
+    );
 }
 
 /// A served run no person can answer, driven as the coordinator drives a
@@ -229,7 +133,7 @@ async fn a_run_no_person_can_answer_never_suspends() {
     );
 }
 
-/// A suspend writes the FSM's `awaiting_input` row and no terminal row, and
+/// A suspend writes the `awaiting_input` row and no terminal row, and
 /// records what a resume routes on: `from_state: react` and the parked call.
 #[tokio::test]
 async fn react_suspend_writes_awaiting_input() {
@@ -265,10 +169,6 @@ async fn react_suspend_writes_awaiting_input() {
     assert_eq!(resume_data.stage_data["run_id"], RUN_ID);
     assert_eq!(resume_data.original_input, "q");
     assert_eq!(trace_id, RUN_ID);
-
-    let mut metadata = json!({});
-    stamp_runtime(&mut metadata, &runtime_patch(true, false).unwrap());
-    assert_eq!(metadata["runtime"], "react");
 }
 
 /// A build the runtime refuses (a database with no read-only path) still
@@ -368,7 +268,7 @@ fn inputs(thinking_mode: ThinkingMode) -> ServedInputs {
 }
 
 /// An extended-thinking served chat runs react on the agent's
-/// `llm.extended_thinking` model and thinking, as the FSM does.
+/// `llm.extended_thinking` model and thinking.
 #[test]
 fn react_build_context_follows_the_extended_thinking_toggle() {
     let config = AgentConfig::from_yaml(
@@ -411,7 +311,7 @@ async fn a_refused_start_ends_with_one_error_row() {
         (
             plain.clone(),
             with(vec![]),
-            "failed to build agentic solver: no databases configured".to_string(),
+            "failed to build the agent: no databases configured".to_string(),
         ),
         (
             views_only,
@@ -443,8 +343,7 @@ async fn a_refused_start_ends_with_one_error_row() {
     }
 }
 
-/// An agent whose globs reach an automation file is served on react, not
-/// sent to the FSM: react ignores the automation (it cannot run one as an
+/// An agent whose globs reach an automation file is served: react ignores the automation (it cannot run one as an
 /// answer), and the build lists it (`react_config::ignored_keys`).
 #[tokio::test]
 async fn an_agent_with_automations_in_its_context_is_served_on_react() {
@@ -474,23 +373,6 @@ async fn an_agent_with_automations_in_its_context_is_served_on_react() {
         .unwrap_or_else(|e| panic!("served on react: {e}"));
     let ignored: Vec<&str> = built.ignored.iter().map(|k| k.key.as_str()).collect();
     assert_eq!(ignored, ["context (automations)"]);
-}
-
-/// A served start counts one `fsm_fallback` for a run it sends to the FSM,
-/// and none for one that goes to react.
-#[tokio::test]
-async fn a_served_start_counts_each_fsm_run_once() {
-    use crate::fsm_fallback::tests::capture;
-    let (captured, _guard) = capture();
-    assert!(fresh_pick(true, true, false).await.react);
-    assert!(captured.events().is_empty(), "react picked: no count");
-
-    assert!(!fresh_pick(false, true, false).await.react);
-    let event = captured.one();
-    assert_eq!(event["entry"], "served_start");
-    assert_eq!(event["reason"], "flag_off");
-    assert_eq!(event["agent"], "a");
-    assert_eq!(event["run_id"], RUN_ID);
 }
 
 #[path = "react_served_read_only_tests.rs"]

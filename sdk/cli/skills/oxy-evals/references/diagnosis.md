@@ -5,8 +5,8 @@ Diagnose before editing. For every failing or flaky case, collect:
 1. Every run's `actual_output`, `cot` and `choice` from the results JSON
    ([results-json.md](results-json.md)).
 2. The route the agent took, from `oxyc agentic run <agent> -q "<prompt>" --json --workspace <id>`.
-   It runs the deployed (pushed) agent, as `oxyc evals run` does. Run it two or three times if the case is flaky. Read `query_executed.source` and `query`, and any
-   `analytics_validation_failed` events.
+   It runs the deployed (pushed) agent, as `oxyc evals run` does. Run it two or three times if the case is flaky. Read `query_executed.source` and `query`, and the
+   `tool_call` / `tool_result` pairs before it.
 3. The files the agent actually loads: the `context:` globs in its `.agentic.yml`, resolved
    relative to the workspace root (not that file's directory). A view, doc or SQL file
    outside those globs doesn't exist for this agent.
@@ -65,9 +65,9 @@ the wrong date column (record-created rather than order date), and the measure's
 Fix the definition, not the answer.
 
 **Can't be found.** The measure exists but the agent never uses it (`source: llm`, or "I
-don't have that data"). The analytics agent's catalog search matches a measure's `name`, its
-`description` and its view's name, and **does not read `synonyms:`**. Put the user's words
-(the ones in the failing prompt) into the measure's `description`.
+don't have that data"). The agent's search is a plain text match over every line of the
+files its `context:` matches. Put the user's words (the ones in the failing prompt) into the
+measure's `description` or `synonyms:`.
 
 **A dimension that exists but never gets used.** Check three things: its view is matched by
 `context:`; the views are linked by entities (a `primary` entity on one, a `foreign` entity
@@ -94,10 +94,10 @@ convention.
 
 **Fix, by where the knowledge belongs:**
 
-- **A definition or a business fact** goes in a `.md` doc matched by `context:`. Docs are
-  injected into the prompts that clarify the question and write the answer.
-- **A rule** goes in top-level `instructions:`. The default (react) runtime reads guidance
-  from there only and ignores `states.<state>.instructions`, so don't put it per stage.
+- **A definition or a business fact** goes in a `.md` doc matched by `context:`. The agent
+  searches and reads them.
+- **A rule** goes in top-level `instructions:`. It is the only place an agent
+  reads guidance from; `states.<state>.instructions` is ignored.
 
 ```yaml
 instructions: |
@@ -136,53 +136,12 @@ WHERE status = 'active'
 GROUP BY department
 ```
 
-When the agent's search matches the file's name or `description`, the SQL runs **verbatim**.
+The agent's prompt lists it by `description`; when the agent chooses it, the SQL runs **verbatim**.
 Nothing is substituted into it, so it only fits questions whose answer is exactly that query.
-It's no use for "…in a given month". A `.sql` file without the `oxy:` block is only a style
-example for the SQL the model writes.
+It's no use for "…in a given month". A `.sql` file without the `oxy:` block is only an
+example the agent can read.
 
-## E. Validation rejects a correct result
-
-**Evidence:** `analytics_validation_failed` events repeating on a result that was right, runs
-that end in `max iterations exceeded`, or answers that drift away from the right one after a
-retry. Common causes: `non_empty`, when "none" is a correct answer; `outlier_detection` on
-naturally spiky data; and `freshness_check` on a source that loads late.
-
-**Fix:** this applies to the old staged pipeline only. Evals run react, which runs no
-validation rules and ignores `validation:` and `runtime:`. On the old pipeline, retune the rule. The `validation:` block **replaces** the default set, so list every
-rule that should still run. A stage you leave out isn't checked at all, and a misspelled rule
-name stops the agent from loading. The 15 defaults:
-
-```yaml
-validation:
-  rules:
-    specified:
-      - name: metric_resolves
-      - name: join_key_exists
-      - name: filter_unambiguous
-    solvable:
-      - name: sql_syntax
-      - name: tables_exist_in_catalog
-      - name: spec_tables_present
-      - name: column_refs_valid
-      - name: timeseries_order_by_check
-    solved:
-      - name: non_empty
-        enabled: false               # "none" is a valid answer for this agent
-      - name: truncation_warning
-      - name: no_nan_inf
-      - name: outlier_detection
-        threshold_sigma: 4.0         # looser than the default for spiky daily data
-        min_rows: 12
-      - name: null_ratio_check
-      - name: duplicate_row_check
-      - name: freshness_check
-```
-
-Loosen only the rule the evidence names. Validation is what stops wrong answers. Don't switch
-it off to make a test pass.
-
-## F. Judge false negative (not an agent problem)
+## E. Judge false negative (not an agent problem)
 
 **Evidence:** the answer is correct when you read it, the `cot` reasoning says so, and
 `choice` is still `FAIL`. Usually the verdict line is missing from the last five lines of the
@@ -196,7 +155,7 @@ A false **positive** (an answer that is wrong but PASSed) is the dangerous one. 
 means `expected` is too vague to contradict anything. Report it, and propose a sharper
 `expected` to the user. Don't change it yourself.
 
-## G. The prompt is underspecified
+## F. The prompt is underspecified
 
 **Evidence:** runs that end in `agentic pipeline asked a clarifying question: …`, or runs
 that answer different reasonable readings of the prompt.
@@ -208,7 +167,7 @@ that answer different reasonable readings of the prompt.
   wants one (for example, "when no region is named, report all regions"). That's a legitimate
   agent repair.
 
-## H. The data isn't there
+## G. The data isn't there
 
 **Evidence:** no view or table holds the needed facts, and every run declines or answers
 around it.
@@ -230,8 +189,7 @@ that make the agent sound as if it can answer.
 
 1. Semantic model: measures, dimensions, entities, descriptions.
 2. Context: `.md` definitions, Verified Queries, and the `context:` globs themselves.
-3. Instructions: global first, then per-state.
-4. Validation tuning.
+3. Top-level `instructions:`.
 
 After each change, `oxyc validate --file <edited file>`, push it, and once the deployment has
 compiled it re-run the case at least twice

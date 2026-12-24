@@ -2,10 +2,10 @@
 
 ## Overview
 
-Events flow from the domain FSM through a batched DB write pipeline and out to SSE subscribers. Domain-specific payloads are processed by a registry at the HTTP boundary so the runtime and transport layers never import domain types.
+Events flow from a run through a batched DB write pipeline and out to SSE subscribers. Domain-specific payloads are processed by a registry at the HTTP boundary so the runtime and transport layers never import domain types.
 
 ```
-Domain Solver
+A run (react loop)
     │ emits Event<Ev>
     ▼
 EventStream<Ev>  (mpsc channel)
@@ -38,7 +38,7 @@ Frontend (SSE stream)
 
 Events are split into two layers:
 
-**`CoreEvent`** ([core/src/events.rs](core/src/events.rs)) — framework-level lifecycle events emitted by the orchestrator:
+**`CoreEvent`** ([core/src/events.rs](core/src/events.rs)) — framework-level lifecycle events. Runs from before the react loop hold the stage ones (`BackEdge`, `FanOut`, `SubSpec*`, `Validation*`), which nothing emits now:
 - `StateEnter { state, revision, trace_id, sub_spec_index }`
 - `StateExit { state, outcome, trace_id, sub_spec_index }`
 - `BackEdge { from, to, reason, trace_id }`
@@ -52,7 +52,7 @@ Events are split into two layers:
 - `ValidationPass / ValidationFail`
 
 **`DomainEvents`** trait — domain enum types. Concrete impls:
-- `AnalyticsEvent` ([analytics/src/events.rs](analytics/src/events.rs)): `TriageCompleted`, `IntentClarified`, `SpecResolved`, `SemanticShortcutAttempted/Resolved`, `QueryGenerated`, `QueryExecuted`, `AnalysisComplete`, `ProposedChart`, `AutomationStarted/StepStarted/Completed`, `ToolUsed`
+- `AnalyticsEvent` ([analytics/src/events.rs](analytics/src/events.rs)): `QueryExecuted`, `AnswerResult`, `ResultTable`, `ResultChart`, `SubrunStarted/StepStarted/Completed`, and the stage events of old runs (its doc comment lists them)
 
 **Unified wrapper**:
 ```rust
@@ -66,13 +66,7 @@ Both flavors implement `.serialize() -> (event_type: String, payload: Value)` so
 
 ### EventStream
 
-`EventStream<Ev> = mpsc::Sender<Event<Ev>>`. Passed as `Option<EventStream<Ev>>` to every solver method. `None` means "not streaming" (used in unit tests).
-
-Solvers emit via convenience macros:
-```rust
-emit_core!(events, StateEnter { state: "clarifying", ... });
-emit_domain!(events, AnalyticsEvent::IntentClarified { ... });
-```
+`EventStream<Ev> = mpsc::Sender<Event<Ev>>`. Passed as `Option<EventStream<Ev>>` to whatever a run calls. `None` means "not streaming" (used in unit tests).
 
 Sender clones are cheap; fan-out workers each get their own clone.
 
@@ -226,8 +220,7 @@ The SSE handler on the root run transparently unwraps `delegation_event` payload
 Extended-thinking content requires special handling:
 
 - **`ThinkingStart` / `ThinkingToken` / `ThinkingEnd`** events stream through the pipeline like `LlmToken`, one block per thinking segment.
-- **Encrypted thinking blobs** returned by the LLM are preserved **within a tool loop** (sent back on the next turn to continue the reasoning chain).
-- **Never cross state boundaries** — discarded on `StateEnter` of a new state. The FSM state transition is the reasoning boundary.
+- **Encrypted thinking blobs** returned by the LLM are stored with their turn and sent back verbatim on every later request of the run, a resume included.
 - **Controlled by `ThinkingConfig`** from the agent YAML (`thinking_mode: auto | extended_thinking`), stored on `analytics_run_extensions.thinking_mode`.
 
 ## Recovery & Event Dedup
@@ -280,6 +273,6 @@ Blocks are framework-agnostic JSON; the React client renders them via type-drive
 
 8. **Thinking blobs don't cross state boundaries.** State transitions are the reasoning boundary. Preserving thinking across Clarifying → Specifying would leak prior-stage context into prompts that shouldn't see it.
 
-9. **UI blocks, not events, cross the wire.** The StreamProcessor transforms raw events into UI-shaped blocks. Frontend renders blocks; it never deserializes raw CoreEvent/DomainEvent variants. This lets the UI contract evolve independently from the FSM.
+9. **UI blocks, not events, cross the wire.** The StreamProcessor transforms raw events into UI-shaped blocks. Frontend renders blocks; it never deserializes raw CoreEvent/DomainEvent variants. This lets the UI contract evolve independently of the engine.
 
 10. **`sub_spec_index` on every event.** Fan-out branches tag every event with their index, so the frontend can render N cards in parallel without the bridge tracking which events belong to which branch.

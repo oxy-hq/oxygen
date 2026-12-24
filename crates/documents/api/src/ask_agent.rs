@@ -196,7 +196,7 @@ impl DocumentSearch for DocumentAgent {
     ) -> Result<Option<Answer>, OxyError> {
         let prompt = build_prompt(question, candidates, bodies, history);
         // `HeadlessMode::Answer` (`run_agentic_answer`), not `Eval`. The latter drives the
-        // analytics FSM, which refuses to build a solver without a warehouse
+        // analytics agent, which is refused without a warehouse
         // connector — `no databases configured`, raised before it reads a word
         // of the prompt. Satisfying it would mean handing a documents question
         // the ability to run SQL, which is the one thing this design is built

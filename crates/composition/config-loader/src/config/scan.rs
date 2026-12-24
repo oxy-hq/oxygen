@@ -684,8 +684,8 @@ pub async fn materialise_agent_context<S: DiskSlot>(
     // spent.
     //
     // Automations + verified `.sql` complete the agent's `context:` set: the
-    // solver globs them from `base_dir`, and a matched verified query is read
-    // back by path at run time (`solver/specifying`). Without these in the
+    // run's build globs them from `base_dir` and reads the verified queries
+    // there (`react::verified`). Without these in the
     // tempdir the run still hits the real FS for them — the leak this closes.
     //
     // Concurrent: four independent reads of the same revision, so serialising

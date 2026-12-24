@@ -31,7 +31,7 @@ pub(super) async fn child_row(
 
 /// Claims `run_id` as an automation step's agent task, the way the
 /// coordinator hands a child to the executor (`parent_task_id` set, so the
-/// executor injects `NoClarificationProvider`).
+/// executor says nobody can answer).
 pub(super) async fn execute_child(
     db: &DatabaseConnection,
     host: &Arc<Host>,
@@ -99,7 +99,7 @@ fn ask_then_reply() -> Vec<Decision> {
     ]
 }
 
-/// An automation step on a flagged org runs on react: its row is stamped
+/// An automation step runs on react: its row is stamped
 /// `runtime: react, can_ask: false`, a stray `ask_user` is an unknown tool,
 /// and the outcome is what the automation parent reads (`step_decider` folds
 /// `answer` alone): `Done` with the answer text, markers stripped.
@@ -108,7 +108,7 @@ async fn react_child_runs_with_no_ask_user_and_answers_text() {
     let db = db().await;
     let ws = Uuid::new_v4();
     let run_id = child_row(&db, ws, None).await;
-    let host = Host::new(true, ask_then_reply());
+    let host = Host::new(ask_then_reply());
     let (outcome, rows) = finish(execute_child(&db, &host, &run_id, None).await).await;
 
     let TaskOutcome::Done { answer, metadata } = outcome else {
@@ -116,12 +116,8 @@ async fn react_child_runs_with_no_ask_user_and_answers_text() {
     };
     assert_eq!(answer, "2024 sold most.");
     assert_eq!(metadata, None);
-    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
     let sink_reads = host.sink_reads.load(Ordering::SeqCst);
-    assert!(
-        sink_reads > 0,
-        "react asks for the metric sink, as the fsm does"
-    );
+    assert!(sink_reads > 0, "react asks for the metric sink");
     assert_never_asked(&host, &rows);
     assert_eq!(count(&rows, "done"), 1, "{rows:?}");
     let refused = rows
@@ -141,14 +137,13 @@ async fn react_child_runs_with_no_ask_user_and_answers_text() {
 async fn a_sql_step_is_stamped_and_answers_with_its_sql() {
     let db = db().await;
     let run_id = child_row(&db, Uuid::new_v4(), None).await;
-    let host = Host::new(true, vec![submit("select 5 as n")]);
+    let host = Host::new(vec![submit("select 5 as n")]);
     let extra = json!({ "output_mode": "sql" });
     let task = execute_child(&db, &host, &run_id, Some(extra)).await;
     let (outcome, rows) = finish(task).await;
 
     assert_sql(&outcome, "select 5 as n");
     assert_eq!(count(&rows, "done"), 1, "{rows:?}");
-    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
     let row = crud::get_run(&db, &run_id).await.unwrap().unwrap();
     let metadata = row.metadata.unwrap();
     assert_eq!(metadata["runtime"], "react");
@@ -170,7 +165,7 @@ async fn a_recovered_sql_step_never_answers_with_prose() {
     append(&db, &run_id, &[prose.to_row()]).await;
     lapse(&db, &run_id).await;
 
-    let host = Host::new(true, vec![submit("select 1")]);
+    let host = Host::new(vec![submit("select 1")]);
     recover_stranded(&db, ws, &host).await;
     let run = until(&db, &run_id, "the recovered step never ended", ended).await;
     assert_eq!(run.task_status.as_deref(), Some("done"));
@@ -212,28 +207,23 @@ fn first_attempt() -> Vec<(String, Value)> {
     ]
 }
 
-/// An automation step whose claim went back to the queue is claimed again,
-/// on a host whose flag is now off: its log holds a react attempt, so it
-/// continues on react, still with no `ask_user`.
+/// An automation step whose claim went back to the queue is claimed again:
+/// its log holds a react attempt, so it continues that, still with no `ask_user`.
 #[tokio::test(flavor = "multi_thread")]
 async fn react_redriven_child_stays_on_react_with_no_ask_user() {
     let db = db().await;
     let ws = Uuid::new_v4();
     let run_id = child_row(&db, ws, Some(unattended())).await;
     append(&db, &run_id, &first_attempt()).await;
-    let host = Host::new(false, ask_then_reply());
+    let host = Host::new(ask_then_reply());
     let (outcome, rows) = finish(execute_child(&db, &host, &run_id, None).await).await;
 
     assert!(
         matches!(outcome, TaskOutcome::Done { ref answer, .. } if answer == "2024 sold most."),
         "{outcome:?}"
     );
-    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "not the fsm");
     let sink_reads = host.sink_reads.load(Ordering::SeqCst);
-    assert!(
-        sink_reads > 0,
-        "react asks for the metric sink, as the fsm does"
-    );
+    assert!(sink_reads > 0, "react asks for the metric sink");
     assert_eq!(host.engines_built.load(Ordering::SeqCst), 1);
     assert_eq!(count(&rows, "runtime_selected"), 0, "continued: {rows:?}");
     assert_never_asked(&host, &rows);
@@ -258,7 +248,7 @@ async fn react_recovered_run_no_person_can_answer_never_parks() {
     append(&db, &run_id, &first_attempt()).await;
     lapse(&db, &run_id).await;
 
-    let host = Host::new(true, ask_then_reply());
+    let host = Host::new(ask_then_reply());
     recover_stranded(&db, ws, &host).await;
     let run = until(&db, &run_id, "the recovered run never ended", ended).await;
 

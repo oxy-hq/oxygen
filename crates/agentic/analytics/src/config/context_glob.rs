@@ -1,11 +1,11 @@
 //! Expanding an agent's `context:` globs, confined to the workspace.
 //!
-//! Both runtimes resolve `context:` through [`resolve_context_pattern`]: the
-//! FSM's [`AgentConfig::resolve_context`](super::AgentConfig::resolve_context)
-//! (and the name-only
+//! Every reader of `context:` goes through [`resolve_context_pattern`]:
+//! [`AgentConfig::resolve_context`](super::AgentConfig::resolve_context) (and
+//! the name-only
 //! [`context_automation_yamls`](super::AgentConfig::context_automation_yamls))
-//! and react's `WorkspaceFiles::load`. A pattern can therefore reach only
-//! files whose real location is under `base_dir`, on either runtime.
+//! and the run's `WorkspaceFiles::load`. A pattern can therefore reach only
+//! files whose real location is under `base_dir`.
 
 use std::path::{Component, Path, PathBuf};
 

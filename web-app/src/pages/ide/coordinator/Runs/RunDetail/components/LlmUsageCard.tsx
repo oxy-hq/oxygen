@@ -40,8 +40,8 @@ export const LlmUsageCard: React.FC<{
           {events !== undefined &&
             (events.length === 0 ? (
               <p>
-                No structural events of any kind were persisted. The agent likely errored before any
-                FSM transition, or the bridge dropped them. Check the server log.
+                No structural events of any kind were persisted. The agent likely errored before its
+                first step, or the bridge dropped them. Check the server log.
               </p>
             ) : (
               <p>

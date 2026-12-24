@@ -310,7 +310,7 @@ function getToolDisplay(item: ArtifactItem): ToolDisplay {
 
     // ── Ask user ──────────────────────────────────────────────────────────────
     case "ask_user": {
-      // The react tool's argument is `question`; the FSM's is `prompt`.
+      // `ask_user` takes `question`; rows from before the react loop hold `prompt`.
       const asked = input?.question ?? input?.prompt;
       const prompt = typeof asked === "string" ? asked : "Asking user…";
       const output = tryParseJson(item.toolOutput ?? "");

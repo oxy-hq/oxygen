@@ -37,7 +37,7 @@ fn builder_for(start: StartAnalytics) -> PipelineBuilder {
         thread_id,
         thinking_mode,
         run_metadata,
-        human_input,
+        can_ask,
         existing_run,
         recorded_runtime,
         analytics_sql_mode,
@@ -52,8 +52,8 @@ fn builder_for(start: StartAnalytics) -> PipelineBuilder {
     for (key, value) in run_metadata {
         builder = builder.run_metadata(&key, value);
     }
-    if let Some(provider) = human_input {
-        builder = builder.human_input(provider);
+    if !can_ask {
+        builder = builder.nobody_to_ask();
     }
     if let Some(run_id) = existing_run {
         builder = builder.existing_run(run_id);
@@ -267,15 +267,6 @@ impl AnalyticsRuns for PipelineDrivers {
             run.workspace_id,
         )
         .await
-    }
-
-    async fn update_run_done(
-        &self,
-        run_id: &str,
-        answer: &str,
-        spec_hint: Option<serde_json::Value>,
-    ) -> Result<(), DbErr> {
-        crate::update_run_done(self.db(), run_id, answer, spec_hint).await
     }
 
     async fn update_run_thinking_mode(

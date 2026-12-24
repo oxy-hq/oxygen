@@ -161,7 +161,7 @@ async fn read_only_airhouse(
 
 /// Held, the managed Airhouse keeps its read-only path, so react serves its
 /// agent: a read is sent on the read-only credential, and a write is refused
-/// by the hold before anything is sent, as the FSM's held connector refuses
+/// by the hold before anything is sent, as the held connector refuses
 /// it. A database that is not `airhouse_managed` gets none here: a held
 /// ClickHouse keeps its own read-only path through `resolve_pre_built_connector`.
 #[tokio::test]

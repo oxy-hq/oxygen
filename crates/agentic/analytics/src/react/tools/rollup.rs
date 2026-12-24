@@ -1,8 +1,7 @@
 //! `query`'s rollup tier: a `semantic` query that a live pre-aggregation
 //! covers is answered from the rollup's Parquet instead of the warehouse.
 //!
-//! The rule is the FSM's (`AnalyticsSolver::build_semantic_payload`):
-//! [`try_resolve_preagg`] with the catalog's live rollups, so a manifest row
+//! The rule is [`try_resolve_preagg`] with the catalog's live rollups, so a manifest row
 //! built from a since-edited definition is declined rather than served. Raw
 //! `sql` and `verified` queries never reach here; nothing the model wrote is
 //! matched against a rollup.
@@ -17,8 +16,7 @@ use oxy_airlayer_compat::engine::query::QueryRequest;
 use oxy_airlayer_compat::query::compile::{CompiledQuery, try_resolve_preagg};
 
 use crate::SemanticCatalog;
-// The tier's types live in `preagg_exec`, which the FSM shares; react names
-// them here, where it always has.
+// The tier's types live in `preagg_exec`; react names them here.
 pub use crate::preagg_exec::{RollupPlan, RollupReader, Rollups};
 use crate::react::read_only::{gate, sqlparser_dialect};
 

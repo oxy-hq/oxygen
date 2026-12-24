@@ -1,4 +1,4 @@
-//! Connector lookup shared by the FSM solver and the react runtime.
+//! Connector lookup for a run.
 //!
 //! Neutral ground: neither runtime owns it, so deleting one leaves the other
 //! compiling.

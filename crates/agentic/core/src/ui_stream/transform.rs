@@ -201,8 +201,8 @@ impl<D: DomainEvents> UiTransformState<D> {
 }
 
 /// One round's input: the provider's count when the emitter reports one on
-/// `LlmEnd` (react), else the `LlmStart` estimate (the FSM tool loop, whose
-/// `LlmEnd` reports 0). React emits both, so they are never added.
+/// `LlmEnd`, else the `LlmStart` estimate (rows of runs from before the react
+/// loop, whose `LlmEnd` reports 0). React emits both, so they are never added.
 fn round_input_tokens(reported: usize, estimate: usize) -> usize {
     if reported > 0 { reported } else { estimate }
 }

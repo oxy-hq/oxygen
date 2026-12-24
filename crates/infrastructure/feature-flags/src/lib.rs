@@ -102,17 +102,6 @@ pub use oxy_shared::feature_flags::APP_EVENTS;
 /// store connection for it.
 pub use oxy_shared::feature_flags::OLTP_CHANGES;
 
-/// The react analytics runtime, per org, and its only switch: where this serves
-/// `on`, a served analytics chat runs on the react runtime (an agent react
-/// cannot serve, with no database or none with a read-only path, stays on the
-/// FSM). On by default, so every org runs react unless an admin
-/// switches it off (an org override to `off`, or the kill switch for all). An
-/// agent's `runtime:` key is read by `oxy test` alone. Read with
-/// [`is_enabled_for`] and the workspace's org
-/// (`OxyProjectContext::react_runtime_enabled`); off, every chat answers on the
-/// FSM, with no pull request needed.
-pub use oxy_shared::feature_flags::REACT_RUNTIME;
-
 /// The promote checks gate, per org (`internal-docs/custom-app-sandboxes.md`
 /// section 5.9): where this serves `on`, a staging attempt also has `smoke` and
 /// `changes`, and the checks an app requires hold a promote to production
@@ -123,8 +112,7 @@ pub use oxy_shared::feature_flags::PROMOTE_CHECKS_GATE;
 
 /// Per-user memory for react runs, per org: a served react run reads the
 /// requesting user's notes for the workspace and may save new ones in a
-/// reflection turn, only where this serves `on` (and [`REACT_RUNTIME`] put
-/// the run on react). Read with [`is_enabled_for`] and the workspace's org
+/// reflection turn, only where this serves `on`. Read with [`is_enabled_for`] and the workspace's org
 /// (`OxyProjectContext::react_memory_enabled`).
 pub use oxy_shared::feature_flags::REACT_MEMORY;
 
@@ -213,13 +201,7 @@ mod port_tests {
     fn global_and_org_reads_are_the_direct_functions() {
         let flags = port();
         let org_id = uuid::Uuid::new_v4();
-        for key in [
-            REACT_RUNTIME,
-            REACT_MEMORY,
-            APP_EVENTS,
-            OLTP_CHANGES,
-            APP_SHELL_ASK,
-        ] {
+        for key in [REACT_MEMORY, APP_EVENTS, OLTP_CHANGES, APP_SHELL_ASK] {
             assert_eq!(
                 flags.enabled(key, FlagScope::Global),
                 is_enabled(key),
@@ -235,16 +217,12 @@ mod port_tests {
 
     /// The defaults the domain callers rely on, as this binary serves them
     /// (it never loads the cache, so the registry default is what serves):
-    /// react on, react memory and the shell's Ask off, whatever the scope.
+    /// react memory and the shell's Ask off, whatever the scope.
     #[test]
     fn the_registry_defaults_serve_through_the_port() {
         let flags = port();
         let org_id = uuid::Uuid::new_v4();
-        for (key, default) in [
-            (REACT_RUNTIME, true),
-            (REACT_MEMORY, false),
-            (APP_SHELL_ASK, false),
-        ] {
+        for (key, default) in [(REACT_MEMORY, false), (APP_SHELL_ASK, false)] {
             let def = registry::get(key).expect("registered");
             assert_eq!(def.default_enabled, default, "{key}");
             assert_eq!(flags.enabled(key, FlagScope::Global), default, "{key}");

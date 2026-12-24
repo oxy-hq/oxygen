@@ -552,7 +552,7 @@ pub async fn execute_semantic_query(
 
     let query = payload.query;
     // Compile through the same preagg-aware path the automation runtime
-    // and analytics solver use. When a preagg cache is attached and a
+    // and the analytics `query` tool use. When a preagg cache is attached and a
     // rollup covers the request, `compiled` will be `LocalParquet` and
     // we serve from the on-disk Parquet via DuckDB instead of round-
     // tripping to the warehouse.

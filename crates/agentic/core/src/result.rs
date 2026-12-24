@@ -3,7 +3,7 @@
 //! Two parallel shapes coexist here:
 //!
 //! 1. [`CellValue`] + [`QueryResult`] — bounded, string-or-number rows used
-//!    by the solver when sampling for the LLM. Loses type fidelity by design;
+//!    when sampling for the LLM. Loses type fidelity by design;
 //!    the LLM only ever sees text representations.
 //! 2. [`TypedValue`] + [`ColumnSpec`] + [`TypedRowStream`] — full, typed,
 //!    streaming rows used by consumers that persist results (e.g. to Parquet)

@@ -1,75 +1,22 @@
-//! The chat port (domain R7): how a domain runs a tool loop or a one-shot
-//! completion against a model without depending on the LLM clients.
+//! The chat port (domain R7): how a domain runs a one-shot completion against
+//! a model without depending on the LLM clients.
 //!
-//! The analytics domain used to build `agentic_llm::LlmClient` itself, which
-//! meant naming the concrete providers (and so `reqwest`) from a domain. It
-//! now asks a [`LlmClientFactory`] for an `Arc<dyn LlmChat<Ev>>` from a
+//! A domain asks a [`LlmClientFactory`] for an `Arc<dyn LlmChat>` from a
 //! [`ClientSpec`]; `agentic-llm` implements both over `LlmClient`, and the
-//! composition root hands the factory in as a required value. The tool loop,
-//! the inference spans and the HTTP clients stay in `agentic-llm`.
+//! composition root hands the factory in as a required value. The inference
+//! spans and the HTTP clients stay in `agentic-llm`. A tool loop is
+//! [`crate::react`]'s, over an `Engine`.
 
 use std::collections::HashMap;
-use std::future::Future;
-use std::pin::Pin;
 use std::sync::Arc;
 
-use serde_json::{Value, json};
+use super::{AdvisorConfig, LlmError, LlmVendor, ResolvedModelInfo};
 
-use super::{AdvisorConfig, GenAiContext, InitialMessages, LlmError, LlmOutput, LlmVendor};
-use super::{ResolvedModelInfo, ToolLoopConfig};
-use crate::events::{DomainEvents, EventStream};
-use crate::tools::{ToolDef, ToolError, ToolOutput};
-
-/// What a tool call's executor returns: the tool's output, or why it failed.
-pub type ToolFuture = Pin<Box<dyn Future<Output = Result<Box<dyn ToolOutput>, ToolError>> + Send>>;
-
-/// The caller's tool executor, boxed so [`LlmChat`] stays object-safe: given a
-/// tool's name and its arguments, the future of its result. Catalog-only tools
-/// wrap a synchronous result in `Box::pin(async move { .. })`.
-pub type ToolExecutor<'a> = Box<dyn FnMut(String, Value) -> ToolFuture + Send + 'a>;
-
-/// A model a domain talks to, for events of type `Ev`.
+/// A model a domain talks to.
 #[async_trait::async_trait]
-pub trait LlmChat<Ev: DomainEvents>: Send + Sync {
-    /// Run the tool-use loop: call the model, run each tool it asks for
-    /// through `executor`, feed the results back, until it answers without a
-    /// tool call (or a limit in `config` is reached). Progress goes to
-    /// `events`.
-    async fn run_with_tools(
-        &self,
-        system: &str,
-        initial: InitialMessages,
-        tools: &[ToolDef],
-        executor: ToolExecutor<'_>,
-        events: &Option<EventStream<Ev>>,
-        config: ToolLoopConfig,
-    ) -> Result<LlmOutput, LlmError>;
-
+pub trait LlmChat: Send + Sync {
     /// A single-turn completion: the assistant's text.
     async fn complete(&self, system: &str, user: &str) -> Result<String, LlmError>;
-
-    /// This chat, with `ctx` stamped on every inference span it opens.
-    fn with_genai_context(&self, ctx: GenAiContext) -> Arc<dyn LlmChat<Ev>>;
-
-    /// The history to resume a tool loop suspended on `ask_user`: the prior
-    /// messages with the user's `answer` appended as the tool results, in the
-    /// provider's wire shape (hence a method, not a free function).
-    fn build_resume_messages(
-        &self,
-        prior_messages: &[Value],
-        question: &str,
-        suggestions: &[String],
-        answer: &str,
-    ) -> Vec<Value>;
-}
-
-/// The history to resume after a `MaxTokensReached` or
-/// `MaxToolRoundsReached` suspension: the prior messages plus a user
-/// "please continue". Provider-neutral, so a free function.
-pub fn build_continue_messages(prior_messages: &[Value]) -> Vec<Value> {
-    let mut msgs = prior_messages.to_vec();
-    msgs.push(json!({"role": "user", "content": "Please continue."}));
-    msgs
 }
 
 /// Everything a [`LlmClientFactory`] needs to build a client: the resolved
@@ -107,8 +54,8 @@ impl ClientSpec {
 /// Builds the chat a [`ClientSpec`] names. Implemented in `agentic-llm` over
 /// its providers and handed to the domain by the composition root as a
 /// required value.
-pub trait LlmClientFactory<Ev: DomainEvents>: Send + Sync {
-    fn build(&self, spec: &ClientSpec) -> Arc<dyn LlmChat<Ev>>;
+pub trait LlmClientFactory: Send + Sync {
+    fn build(&self, spec: &ClientSpec) -> Arc<dyn LlmChat>;
 }
 
 #[cfg(test)]
@@ -119,45 +66,16 @@ mod tests {
     struct Echo(String);
 
     #[async_trait::async_trait]
-    impl LlmChat<()> for Echo {
-        async fn run_with_tools(
-            &self,
-            _system: &str,
-            _initial: InitialMessages,
-            _tools: &[ToolDef],
-            _executor: ToolExecutor<'_>,
-            _events: &Option<EventStream<()>>,
-            _config: ToolLoopConfig,
-        ) -> Result<LlmOutput, LlmError> {
-            // bca: suppress(nargs) -- the LlmChat trait fixes this signature
-            Err(LlmError::Parse("not scripted".into()))
-        }
-
+    impl LlmChat for Echo {
         async fn complete(&self, _system: &str, _user: &str) -> Result<String, LlmError> {
             Ok(self.0.clone())
-        }
-
-        fn with_genai_context(&self, _ctx: GenAiContext) -> Arc<dyn LlmChat<()>> {
-            Arc::new(Echo(self.0.clone()))
-        }
-
-        fn build_resume_messages(
-            &self,
-            prior: &[Value],
-            _question: &str,
-            _suggestions: &[String],
-            answer: &str,
-        ) -> Vec<Value> {
-            let mut msgs = prior.to_vec();
-            msgs.push(json!({ "answer": answer }));
-            msgs
         }
     }
 
     struct Factory;
 
-    impl LlmClientFactory<()> for Factory {
-        fn build(&self, spec: &ClientSpec) -> Arc<dyn LlmChat<()>> {
+    impl LlmClientFactory for Factory {
+        fn build(&self, spec: &ClientSpec) -> Arc<dyn LlmChat> {
             Arc::new(Echo(spec.model.clone()))
         }
     }
@@ -166,7 +84,7 @@ mod tests {
     /// model its spec named.
     #[tokio::test]
     async fn a_domain_builds_and_calls_a_chat_through_the_ports() {
-        let factory: Arc<dyn LlmClientFactory<()>> = Arc::new(Factory);
+        let factory: Arc<dyn LlmClientFactory> = Arc::new(Factory);
         let info = ResolvedModelInfo {
             model: "m".into(),
             vendor: LlmVendor::Anthropic,
@@ -176,11 +94,8 @@ mod tests {
             azure_api_version: None,
             headers: None,
         };
-        let chat = factory
-            .build(&ClientSpec::from_model_info(&info))
-            .with_genai_context(GenAiContext::default());
+        let chat = factory.build(&ClientSpec::from_model_info(&info));
         assert_eq!(chat.complete("s", "u").await.unwrap(), "m");
-        assert_eq!(chat.build_resume_messages(&[], "q", &[], "a").len(), 1);
     }
 
     /// A missing key becomes the empty string the providers send.
@@ -200,13 +115,5 @@ mod tests {
         assert_eq!(spec.base_url.as_deref(), Some("http://x"));
         assert_eq!(spec.azure_api_version.as_deref(), Some("v"));
         assert!(spec.advisor.is_none());
-    }
-
-    /// Continue appends exactly one user turn.
-    #[test]
-    fn continue_appends_one_user_turn() {
-        let msgs = build_continue_messages(&[json!({"role": "assistant"})]);
-        assert_eq!(msgs.len(), 2);
-        assert_eq!(msgs[1]["role"], "user");
     }
 }

@@ -9,7 +9,7 @@ use super::*;
 fn a_refusal_says_what_to_do() {
     assert_eq!(
         Refusal::NoDatabases.to_string(),
-        "failed to build agentic solver: no databases configured"
+        "failed to build the agent: no databases configured"
     );
     assert_eq!(
         Refusal::NoViews.to_string(),

@@ -1012,8 +1012,7 @@ enum StepKind {
         #[allow(dead_code)]
         consistency_prompt: Option<String>,
         /// Output mode for the analytics agent path. When set to
-        /// `"sql"`, the analytics FSM terminates after producing SQL
-        /// instead of running execute + interpret.
+        /// `"sql"`, the analytics run returns the SQL instead of an answer.
         output_mode: Option<&'static str>,
     },
     SubAutomation {

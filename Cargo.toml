@@ -648,8 +648,8 @@ aho-corasick = "1.1"
 #   * **`None` and an empty `LiveRollups` are opposites.** `None` means "don't
 #     check liveness" and keeps the old name-only matching; an EMPTY set declines
 #     every rollup (`719228c`). Oxy passes a real set everywhere the semantic
-#     layer is in scope, the analytics solver included — it passes the catalog's
-#     set via `SemanticCatalog::live_rollups()`, not its vendor `engine`.
+#     layer is in scope, the analytics `query` tool included — it passes the
+#     catalog's set via `SemanticCatalog::live_rollups()`.
 #
 #   * **One upstream fragility found landing this, worth knowing before the next
 #     bump.** `aa4bf15` wraps a rollup's stored time bucket in
@@ -1505,10 +1505,9 @@ unused_must_use = "deny"
 # Off: how code reads, not whether it is right. rustfmt owns layout.
 style = { level = "allow", priority = -1 }
 complexity = { level = "allow", priority = -1 }
-# Off, by name: 162 hits that come from a handful of types — an axum `Response`
-# as a handler's `Err` (74), `ConnectorError` (44), the analytics
-# `(Error, BackTarget)` pair. The fix is boxing inside those types, not
-# anything at a call site, so per-site warnings only bury the other 26.
+# Off, by name: the hits come from a handful of types — an axum `Response`
+# as a handler's `Err`, `ConnectorError`. The fix is boxing inside those types,
+# not anything at a call site, so per-site warnings only bury the rest.
 result_large_err = "allow"
 # Errors: code that compiles and is probably wrong. `correctness` is already
 # `deny` by default; the rest of `perf` is left at its default `warn`.

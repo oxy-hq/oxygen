@@ -15,7 +15,8 @@ use uuid::Uuid;
 pub(crate) mod fixture;
 use fixture::{reply, scope_of, world};
 
-/// One run with one LLM call, in `workspace`, as the FSM records it: input on
+/// One run with one LLM call, in `workspace`, as runs from before the react loop
+/// recorded it: input on
 /// `llm_start`, none on `llm_end`.
 async fn llm_run(db: &DatabaseConnection, workspace: Uuid) {
     let events = [

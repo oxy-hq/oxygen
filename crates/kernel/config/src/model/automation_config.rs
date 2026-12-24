@@ -257,8 +257,7 @@ tasks:
     }
 
     /// `output: { mode: sql }` round-trips through the agent task
-    /// config so the analytics pipeline can shortcut the FSM after
-    /// SQL is produced.
+    /// config so the analytics run can return the SQL instead of an answer.
     #[test]
     fn test_parse_agent_output_sql_mode() {
         let yaml = r#"

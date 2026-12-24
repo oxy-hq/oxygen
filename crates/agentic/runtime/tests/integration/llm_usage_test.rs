@@ -2,8 +2,8 @@
 //! a run's input tokens from wherever its emitter put them, and never from
 //! both places at once.
 //!
-//! - The FSM tool loop reports a prompt estimate on `llm_start.prompt_tokens`
-//!   and `llm_end.input_tokens: 0`.
+//! - Runs from before the react loop hold a prompt estimate on
+//!   `llm_start.prompt_tokens` and `llm_end.input_tokens: 0`.
 //! - The react driver reports the provider's uncached input on
 //!   `llm_end.input_tokens`; its engine also emits an `llm_start` with a
 //!   characters/4 estimate, which must not be added on top. A quiet memory
@@ -114,7 +114,7 @@ async fn react_run_without_llm_start_reports_input() {
     assert_usage(&db, &run, (900, 50, 2), "react without llm_start").await;
 }
 
-/// The FSM: input lives on `llm_start.prompt_tokens`; its `llm_end` reports
+/// Runs from before the react loop: input is on `llm_start.prompt_tokens`; `llm_end` reports
 /// 0, or (rows from before the field existed) no `input_tokens` key at all.
 #[tokio::test]
 async fn fsm_run_counts_the_llm_start_estimate() {

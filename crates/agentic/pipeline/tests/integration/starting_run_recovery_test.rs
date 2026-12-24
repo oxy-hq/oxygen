@@ -174,25 +174,20 @@ async fn the_startup_pass_leaves_a_run_that_is_still_starting_alone() {
         row.driver_id
     );
 
-    // The start goes on. With no connector it fails as a start does, and
-    // that write frees the lease.
+    // The start goes on to the end, over the same run: a run with no connector
+    // reports that when it is driven, not from its start.
     gate.notify_one();
-    let result = tokio::time::timeout(Duration::from_secs(30), start)
+    let started = tokio::time::timeout(Duration::from_secs(30), start)
         .await
         .expect("the start finished")
         .expect("no panic");
-    assert!(result.is_err(), "no database: the start fails");
+    assert_eq!(started.ok(), Some(run_id.clone()));
     let row = crud::get_run(&db, &run_id).await.unwrap().expect("run");
-    assert_eq!(row.task_status.as_deref(), Some("failed"));
-    assert!(
-        !row.error_message
-            .as_deref()
-            .unwrap_or_default()
-            .contains("recovery failed"),
-        "failed by its own start, not by recovery: {:?}",
-        row.error_message
+    assert_eq!(
+        (row.task_status.as_deref(), row.error_message.as_deref()),
+        (Some("running"), None),
+        "the pass left nothing on the run for its driver to trip on"
     );
-    assert_eq!(row.driver_id, None, "a terminal write clears the lease");
 }
 
 /// A start whose caller stops waiting — the request's `TimeoutLayer` firing,

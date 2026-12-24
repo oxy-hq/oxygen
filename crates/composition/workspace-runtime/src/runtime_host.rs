@@ -71,7 +71,7 @@ pub struct RuntimeHost {
     /// pool, in production.
     local_duckdb: &'static dyn LocalDuckDb,
     /// The feature-flags port a context reads its per-org flags through
-    /// (`react_runtime`, `react_memory`; domain K7). `oxy-feature-flags`'
+    /// (`react_memory`; domain K7). `oxy-feature-flags`'
     /// adapter in production (`crates/server/src/workspace_ports.rs`).
     feature_flags: &'static dyn FeatureFlags,
     /// Where a context's analytics runs record their metric usage (domain S3

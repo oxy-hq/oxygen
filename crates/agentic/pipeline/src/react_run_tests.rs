@@ -340,27 +340,6 @@ async fn headless_react_suspend_fails_like_the_fsm() {
     }
 }
 
-/// Slack and the health probe follow the org's flag (the policy decision
-/// itself is pinned with a flagged host in `headless_flag_tests`).
-#[test]
-fn the_slack_and_health_probe_entries_follow_the_flag() {
-    use super::{EVAL_ENTRY_REACT, STREAMING_ENTRY_REACT};
-    use crate::fsm_fallback::Entry;
-    assert_eq!(STREAMING_ENTRY_REACT, ReactPolicy::Flag(Entry::Slack));
-    assert_eq!(EVAL_ENTRY_REACT, ReactPolicy::Flag(Entry::Health));
-}
-
-/// The harness runs react with `ask_user` and reads no flag (the trait
-/// default's is off), so it counts nothing.
-#[tokio::test]
-async fn the_harness_always_runs_react() {
-    use super::HARNESS_ENTRY_REACT;
-    let (captured, _guard) = crate::fsm_fallback::tests::capture();
-    let mode = picks_react(&NoPlatform, HARNESS_ENTRY_REACT, "a.agentic.yml").await;
-    assert_eq!(mode, Some(RunMode::answers(true)));
-    assert!(captured.events().is_empty());
-}
-
 #[test]
 fn headless_result_maps_failed_refused_and_cancelled_to_run_errors() {
     let text = |o: LoopOutcome| match headless_result(o) {

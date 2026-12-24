@@ -1,11 +1,5 @@
 //! Folding one provider stream into the parts of a [`Turn`].
 //!
-//! This mirrors the per-round fold in `crate::client::tool_loop`
-//! (`run_with_tools`); keep the two in step. It is a copy rather than a shared
-//! helper because the tool loop's fold also emits its own `LlmEnd`, suppresses
-//! tokens under a response schema and writes to a typed `EventStream`, none
-//! of which the react engine wants.
-//!
 //! [`Turn`]: agentic_core::react::Turn
 
 use agentic_core::events::{CoreEvent, Event};
@@ -34,8 +28,9 @@ pub(super) struct Folded {
 
 impl Folded {
     /// The assistant blocks, text first and then the stream-ordered blocks,
-    /// under the same rule as `tool_loop.rs` (Anthropic wants text before
-    /// tool_use; OpenAI's `assistant_message` reorders text itself).
+    /// as Anthropic wants text before tool_use (OpenAI's `assistant_message`
+    /// flushes text itself, and needs each reasoning item followed by its own
+    /// call, which stream order keeps).
     ///
     /// A stream with advisor blocks keeps its own order instead: a paused
     /// turn must come back unchanged, and text written after the advice
@@ -160,8 +155,7 @@ fn thinking_end() -> CoreEvent {
     }
 }
 
-/// Rough prompt-token estimate for `LlmStart` (characters / 4), the same
-/// heuristic `run_with_tools` uses.
+/// Rough prompt-token estimate for `LlmStart` (characters / 4).
 pub(super) fn estimate_prompt_tokens(system: &str, messages: &[Value]) -> usize {
     let body: usize = messages.iter().map(|m| m.to_string().len()).sum();
     (system.len() + body) / 4

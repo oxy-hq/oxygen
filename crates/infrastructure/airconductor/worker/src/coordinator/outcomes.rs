@@ -412,9 +412,9 @@ fn chain_label(spec: &TaskSpec) -> &'static str {
     spec.chain_label()
 }
 
-/// Is this failure the solver stopping to ask the user a question?
+/// Is this failure a run stopping to ask the user a question?
 ///
-/// The analytics solver reports `NeedsUserInput` as a fatal failure — the
+/// Such a run reports `NeedsUserInput` as a fatal failure — the
 /// runtime receives `fatal: NeedsUserInput { prompt: .. }` from
 /// `format!("fatal: {e:?}")` and, being domain-agnostic, only that string. It
 /// is an expected outcome rather than a fault, and its prompt can quote the

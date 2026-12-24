@@ -1,6 +1,5 @@
-//! A staff dry run's agent steps on react: the platform reads the previewed
-//! org's `react_runtime` flag, hands react the held connectors it hands the
-//! FSM (Postgres and ClickHouse keep their read-only path, and a write
+//! A staff dry run's agent steps: react gets the preview's held connectors
+//! (Postgres and ClickHouse keep their read-only path, and a write
 //! through them is refused before anything is sent), and the managed
 //! Airhouse's preview connector has its own: the run's verifier and overlay
 //! on a credential Airhouse confirmed read-only. Memory, metrics and the
@@ -70,23 +69,6 @@ fn count(lake: &Mutex<duckdb::Connection>, table: &str) -> i64 {
         .unwrap()
         .query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
         .unwrap()
-}
-
-/// The seeded workspace has no org, so it gets what every org no override
-/// names gets: react, the flag's default (this binary loads no flag cache).
-/// A platform that cannot read its org reads off, as a served chat's does.
-#[tokio::test]
-async fn a_dry_run_reads_the_previewed_orgs_react_flag() {
-    let parts = offline_ctx(HashSet::new()).await;
-    assert!(
-        !parts.react_runtime_enabled().await,
-        "no database to read the org in: off"
-    );
-    let Some(db) = test_db().await else {
-        eprintln!("{SKIP_MSG}");
-        return;
-    };
-    assert!(dry_run(&db).await.react_runtime_enabled().await);
 }
 
 /// What react must not do in a preview stays off whatever the org's flags
@@ -206,7 +188,7 @@ async fn a_react_step_after_a_write_step_reads_the_steps_copy() {
 
 /// An Airhouse that withholds the `read_only` claim: the platform's connector
 /// still says it has the path, and its readiness, react's preflight, refuses
-/// with the broker's reason, so the agent step runs on the FSM
+/// with the broker's reason, so the agent step is refused
 /// (`read_only_not_ready`).
 #[tokio::test]
 async fn a_withheld_read_only_claim_fails_react_readiness_in_a_dry_run() {

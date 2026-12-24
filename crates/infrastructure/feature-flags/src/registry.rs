@@ -112,25 +112,6 @@ pub static FLAGS: &[FlagDef] = &[
         sunset: None,
     },
     FlagDef {
-        key: super::REACT_RUNTIME,
-        description: "Run served analytics chats, Slack and the Workspace Health probe on \
-                      the react runtime. On by default: every org runs react unless it is \
-                      switched off here (an org override to off), and an org switched off \
-                      stays on the FSM. An agent react cannot serve (no read-only database, \
-                      an automation step asking for SQL back) falls back to the FSM either \
-                      way. The default applies only where no rules are saved: saved rules \
-                      serve their own Everyone-else value. The agent's runtime: key is \
-                      ignored here; only oxy test reads it.",
-        default_enabled: true,
-        variants: BOOLEAN,
-        unit: Unit::Org,
-        // Read by the served chat start with the workspace's org (`is_enabled_for`).
-        per_org: true,
-        client: false,
-        kind: FlagKind::Product,
-        sunset: None,
-    },
-    FlagDef {
         key: super::PROMOTE_CHECKS_GATE,
         description: "Promote checks gate for an org: a custom app's promote to production \
                       waits for the staging checks the app requires, unless overridden with \
@@ -148,7 +129,7 @@ pub static FLAGS: &[FlagDef] = &[
         key: super::REACT_MEMORY,
         description: "Give react runs per-user memory: the user's notes for the workspace in \
                       the prompt, and a reflection turn that may save new ones (one extra \
-                      model turn after an answer that took 3+ queries). Needs react_runtime. \
+                      model turn after an answer that took 3+ queries). \
                       Internal and benchmark orgs only.",
         default_enabled: false,
         variants: BOOLEAN,
@@ -471,18 +452,6 @@ mod tests {
             assert!(!flag.client, "{key}: server-only");
             assert!(matches!(flag.kind, FlagKind::Product), "{key}: no sunset");
         }
-    }
-
-    #[test]
-    fn react_runtime_flag_is_registered_per_org_and_on() {
-        let flag = get(super::super::REACT_RUNTIME).expect("react_runtime is declared");
-        assert_eq!(flag.key, "react_runtime");
-        assert!(flag.per_org, "read with the workspace's org");
-        assert!(
-            flag.default_enabled,
-            "react is the default: on for every org not switched off"
-        );
-        assert!(!flag.client, "server-only");
     }
 
     #[test]

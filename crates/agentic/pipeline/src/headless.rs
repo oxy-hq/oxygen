@@ -12,35 +12,37 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use agentic_analytics::AnalyticsEvent;
 use agentic_analytics::config::{AgentConfig, BuildContext};
-use agentic_analytics::{AnalyticsDomain, AnalyticsEvent, AnalyticsIntent, QuestionType};
-use agentic_core::events::{Event, EventStream};
-use agentic_core::hub_task::spawn_with_hub;
-use agentic_core::orchestrator::OrchestratorError;
+use agentic_core::events::Event;
 
 use crate::agent_definition::{self, AgentDefinitionError};
 use crate::context_documents;
 use crate::platform::{self, PlatformContext};
 use crate::react_mode::RunMode;
+use crate::react_run;
 pub use crate::react_run::memory::EvalMemory;
-use crate::react_run::{
-    self, EVAL_ENTRY_REACT, HARNESS_ENTRY_REACT, ReactPolicy, STREAMING_ENTRY_REACT,
-};
 pub use memory_merge::merge_eval_notes;
 
-/// What to do with each `Event<AnalyticsEvent>` the pipeline emits during a
-/// headless run. `Drain` discards them (eval / fire-and-forget); `Forward`
-/// forwards them to a caller-owned sink without ever blocking the solver.
-/// `ForwardWithStates` forwards the same way and also wires the orchestrator's
-/// own events (`StateEnter` / `StateExit` / `FanOut` / `SubSpec*`), which
-/// `Forward` never carries on an FSM run — the eval harness's timing breakdown
-/// needs them. On a react run (the harness's default, or Slack and the health
-/// probe under the org's flag), every row that maps to an event is forwarded,
-/// core `done` / `error` included, whichever destination it is.
+/// The runs of Slack and the Workspace Health probe: no person can answer one,
+/// so it states the reading it chose instead of asking.
+const NOBODY_TO_ASK: RunMode = RunMode {
+    can_ask: false,
+    sql_only: false,
+};
+/// The eval harness's runs (`oxy test`, the eval route): `ask_user` stays,
+/// because the harness grades a run that asked ([`CLARIFYING_QUESTION_PREFIX`]).
+const HARNESS: RunMode = RunMode {
+    can_ask: true,
+    sql_only: false,
+};
+
+/// What to do with each `Event<AnalyticsEvent>` a headless run emits. `Drain`
+/// discards them; `Forward` hands every row that maps to an event, core
+/// `done` / `error` included, to a caller-owned sink and never blocks the run.
 pub(crate) enum EventDestination {
     Drain,
     Forward(tokio::sync::mpsc::Sender<Event<AnalyticsEvent>>),
-    ForwardWithStates(tokio::sync::mpsc::Sender<Event<AnalyticsEvent>>),
 }
 
 /// The headless run's errors and its clarifying-question prefix:
@@ -56,11 +58,8 @@ pub use agentic_runtime::errors::{CLARIFYING_QUESTION_PREFIX, HeadlessError};
 /// tests) reads its working copy. The Workspace Health agent probe calls this
 /// from fleet pods that have no files to read.
 ///
-/// The org's `react_runtime` flag picks the runtime ([`EVAL_ENTRY_REACT`]):
-/// on, the probe runs react with no `ask_user` (it states an assumption
-/// rather than asking) and no memory; an agent react cannot serve runs on the
-/// FSM. Either way the verdict reads only this result: `Ok` passes, and a
-/// failed run is [`HeadlessError::Run`].
+/// It gets no `ask_user` and no memory. The verdict reads only this result:
+/// `Ok` passes, and a failed run is [`HeadlessError::Run`].
 pub async fn run_agentic_eval(
     platform: Arc<dyn PlatformContext>,
     agent_ref: &str,
@@ -72,18 +71,17 @@ pub async fn run_agentic_eval(
         agent_ref,
         prompt,
         destination,
-        (EVAL_ENTRY_REACT, None),
+        (NOBODY_TO_ASK, None),
     )
     .await
 }
 
-/// Run ONE turn against an agent's instructions — no tools, no databases, no FSM.
+/// Run ONE turn against an agent's instructions — no tools, no databases.
 ///
 /// # Why this exists beside [`run_agentic_eval`]
 ///
-/// `run_agentic_eval` drives the analytics FSM, and that FSM is a warehouse
-/// agent: `build_solver_with_context` returns `ConfigError::NoDatabases` before
-/// it reads a word of the prompt if no connector was injected. That is correct
+/// `run_agentic_eval` drives a warehouse agent: it is refused before it reads a
+/// word of the prompt if it has no database (`react_refusal`). That is correct
 /// for an agent whose job is to write SQL, and it makes the same entry point
 /// unusable for an agent whose job is to read what it was handed.
 ///
@@ -95,7 +93,7 @@ pub async fn run_agentic_eval(
 ///
 /// So this is the narrow door: resolve the model the agent's `llm:` block
 /// names, take `instructions:` as the system prompt, send one message, return
-/// the text. Everything the FSM adds — states, tools, retrieval, subruns — is
+/// the text. Everything an analytics run adds — tools, retrieval, subruns — is
 /// absent by construction rather than by configuration.
 ///
 /// The agent is named by a workspace ref and read the way every other run
@@ -158,7 +156,7 @@ pub async fn run_agentic_answer(
 /// Used by surfaces that want to render intermediate events (Slack SQL
 /// artifact capture, chart uploads, etc.) instead of only the final text.
 /// Forwarding uses `try_send` so a closed / full caller sink never stalls
-/// the solver — events are dropped (with a warn log) on full, which is the
+/// the run — events are dropped (with a warn log) on full, which is the
 /// right tradeoff for unfanout-able surfaces like Slack where chart render
 /// latency can dwarf typical event burst rates.
 ///
@@ -166,10 +164,8 @@ pub async fn run_agentic_answer(
 /// picker or a saved preference holds, and on a fleet pod that resolves
 /// against the compiled revision, never a file.
 ///
-/// Follows the org's `react_runtime` flag as [`run_agentic_eval`] does
-/// ([`STREAMING_ENTRY_REACT`]): a react run gets no `ask_user` and no memory,
-/// and its rows arrive as the FSM's events (`query_executed`) plus react's
-/// own (`result_chart`, `result_table`, `answer_result`).
+/// The run gets no `ask_user` and no memory. Its rows arrive as events:
+/// `query_executed`, `result_chart`, `result_table`, `answer_result`.
 pub async fn run_agentic_streaming(
     platform: Arc<dyn PlatformContext>,
     agent_ref: &str,
@@ -181,19 +177,14 @@ pub async fn run_agentic_streaming(
         agent_ref,
         prompt,
         EventDestination::Forward(event_sink),
-        (STREAMING_ENTRY_REACT, None),
+        (NOBODY_TO_ASK, None),
     )
     .await
     .map_err(|e| e.to_string())
 }
 
-/// [`run_agentic_streaming`] that also forwards the orchestrator's state and
-/// fan-out events (`StateEnter`, `StateExit`, `FanOut`, `SubSpecStart/End`,
-/// `Done`, ...). Opt-in, so existing streaming surfaces (Slack, documents, the
-/// health probe) keep receiving exactly what they did. Used by the eval
-/// harness to time each pipeline state.
-/// It always runs react ([`HARNESS_ENTRY_REACT`]), whatever the org's flag;
-/// the other headless entries follow the flag. An agent's `runtime:` key is
+/// [`run_agentic_streaming`] for the eval harness: the run may ask a question,
+/// which the harness grades, and it has notes. An agent's `runtime:` key is
 /// ignored. The first event is `RuntimeSelected`.
 /// `memory` is the eval's notes ([`EvalMemory`]): the run reads and
 /// writes them.
@@ -208,26 +199,22 @@ pub async fn run_agentic_streaming_with_states(
         platform,
         agent_ref,
         prompt,
-        EventDestination::ForwardWithStates(event_sink),
-        (HARNESS_ENTRY_REACT, Some(memory)),
+        EventDestination::Forward(event_sink),
+        (HARNESS, Some(memory)),
     )
     .await
     .map_err(|e| e.to_string())
 }
 
 /// Shared body of [`run_agentic_eval`] and the streaming variants.
-/// Loads the agent, resolves connectors, builds the solver, spawns the event
-/// pump matching `destination`, then runs the orchestrator.
+/// Loads the agent, resolves connectors and runs react.
 async fn run_agentic_headless(
     platform: Arc<dyn PlatformContext>,
     agent_ref: &str,
     prompt: String,
     destination: EventDestination,
-    (react, memory): (ReactPolicy, Option<&EvalMemory>),
+    (mode, memory): (RunMode, Option<&EvalMemory>),
 ) -> Result<String, HeadlessError> {
-    use agentic_analytics::build_analytics_handlers;
-    use agentic_core::orchestrator::Orchestrator;
-
     let ctx_root = platform.context_root().await;
     // See `start_analytics`: keep `ctx_root` alive across context resolution.
     let base_dir = ctx_root.path().to_path_buf();
@@ -236,82 +223,15 @@ async fn run_agentic_headless(
     if agentic_analytics::is_brief_agent(&config) {
         return crate::brief_run::run_headless(&platform, config, agent_ref, prompt).await;
     }
-    let agent = (&config, agent_ref);
-    let (mode, ctx) = pick_runtime(&*platform, agent, domain_docs, &base_dir, react).await;
-    if let Some(mode) = mode {
-        let memory = memory.cloned().unwrap_or_default();
-        let run = react_run::HeadlessRun {
-            agent_ref,
-            base_dir: base_dir.as_path(),
-            memory: &memory,
-            mode,
-        };
-        return react_run::run_headless(&*platform, &config, ctx, run, prompt, destination).await;
-    }
-
-    let wire_orchestrator = matches!(destination, EventDestination::ForwardWithStates(_));
-    let events = spawn_event_pump(destination);
-    if wire_orchestrator {
-        announce_fsm(&events);
-    }
-    let (solver, automation_files) = config
-        .build_solver_with_context(&base_dir, ctx, &crate::run_llm::client_factory(&*platform))
-        .await
-        .map_err(|e| HeadlessError::Run(format!("failed to build agentic solver: {e}")))?;
-
-    let solver = FsmTools::of(&*platform).equip(solver.with_events(events.clone()));
-    // Same rule as the two PipelineBuilder sites: only inject a
-    // automation runner when the agent's `context:` actually resolved
-    // some files. An empty list would fall through to
-    // `workspace.list_automation_files()` (full project scan), giving
-    // the FSM access to every automation in the project — which has
-    // caused a runaway subrun chain when a misparsed agent had no
-    // concrete instructions.
-    // Never on a workspace-preview platform — see the gate.
-    let solver = match platform::preview::automation_subrun_runner(&platform, automation_files) {
-        Some(runner) => solver.with_subrun_runner(runner),
-        None => solver,
+    let ctx = build_context(&*platform, &config, domain_docs, &base_dir).await;
+    let memory = memory.cloned().unwrap_or_default();
+    let run = react_run::HeadlessRun {
+        agent_ref,
+        base_dir: base_dir.as_path(),
+        memory: &memory,
+        mode,
     };
-
-    let mut orchestrator = Orchestrator::new(solver).with_handlers(build_analytics_handlers());
-    if wire_orchestrator {
-        orchestrator = orchestrator.with_events(events);
-    }
-    orchestrator
-        .run(headless_intent(prompt))
-        .await
-        .map(|answer| answer.text)
-        .map_err(|e| HeadlessError::Run(orchestrator_error_text(e)))
-}
-
-/// The harness's FSM run says so first, as a react run does
-/// (`emit_runtime_selected`), so the eval records the runtime that ran rather
-/// than assuming one. Only on the harness's destination: Slack and the probe
-/// receive exactly what they always did.
-fn announce_fsm(events: &EventStream<AnalyticsEvent>) {
-    let selected = Event::Domain(AnalyticsEvent::RuntimeSelected {
-        runtime: crate::react_served::FSM.into(),
-    });
-    if events.try_send(selected).is_err() {
-        tracing::warn!("agentic event sink full; dropping the fsm's runtime_selected");
-    }
-}
-
-/// Which runtime the run takes ([`react_run::picks_react`]; `None` is the
-/// FSM), and the context built for it: the read-only connectors for a react
-/// run, the FSM's otherwise. An agent react cannot serve fails with the
-/// reason when the run is built.
-async fn pick_runtime(
-    platform: &dyn PlatformContext,
-    (config, agent_ref): (&AgentConfig, &str),
-    domain_docs: Option<Vec<String>>,
-    base_dir: &Path,
-    policy: ReactPolicy,
-) -> (Option<RunMode>, BuildContext) {
-    let mode = react_run::picks_react(platform, policy, agent_ref).await;
-    let react = mode.is_some();
-    let ctx = build_context(platform, config, domain_docs, base_dir, react).await;
-    (mode, ctx)
+    react_run::run_headless(&*platform, &config, ctx, run, prompt, destination).await
 }
 
 /// The agent's definition and the context documents it names.
@@ -347,10 +267,9 @@ async fn load_agent(
     Ok((config, docs))
 }
 
-/// The solver's build context: model, timezone, and the connectors for the
-/// agent's databases plus any its `context:` references.
-/// The run's context. A react run gets the platform's read-only connector
-/// where it has one, as a served react chat does
+/// The run's context: model, timezone, and the connectors for the agent's
+/// databases plus any its `context:` references. It gets the platform's
+/// read-only connector where it has one, as a served chat does
 /// ([`platform::react_connectors`]); without it, an `airhouse_managed`
 /// database has only the role connection, which react refuses.
 async fn build_context(
@@ -358,7 +277,6 @@ async fn build_context(
     config: &AgentConfig,
     domain_docs: Option<Vec<String>>,
     base_dir: &Path,
-    runs_react: bool,
 ) -> BuildContext {
     let mut ctx = BuildContext {
         domain_docs,
@@ -372,16 +290,11 @@ async fn build_context(
     // so an eval can be answered from a pre-aggregation.
     ctx.preagg = crate::rollup_reads::rollups(platform.preagg_context());
 
-    let (effective_databases, connectors) = if runs_react {
-        // Read once for the pick's check and the build; no revision, so
-        // nothing read here outlives the run.
-        let (databases, connectors, context) =
-            platform::react_connectors(platform, config, base_dir, None).await;
-        context.onto(&mut ctx);
-        (databases, connectors)
-    } else {
-        platform::fsm_connectors(platform, config, base_dir).await
-    };
+    // Read once for the checks and the build; no revision, so nothing read here
+    // outlives the run.
+    let (effective_databases, connectors, context) =
+        platform::react_connectors(platform, config, base_dir, None).await;
+    context.onto(&mut ctx);
     ctx.extra_default_connector = effective_databases
         .iter()
         .find(|name| connectors.contains_key(*name))
@@ -390,120 +303,13 @@ async fn build_context(
     ctx
 }
 
-/// The tools a served FSM chat puts on its solver beyond the build context
-/// (`agentic_analytics::start_pipeline`), so a headless run of the same agent
-/// can call them too: the metric-tree tools (`explain`, `opportunity`,
-/// `sensitivity`, `predict`) and the anomaly tools (`list_anomalies`,
-/// `detect_anomalies`, `explain_anomaly`), the latter scoped to the platform's
-/// workspace. Each is present only when the platform provides it: an eval run
-/// gets the runner because it carries the caller's subject and role, and a
-/// Workspace Health probe, which carries no subject, does not.
-///
-/// FSM only. A react run gets the same tools from the same ports where it is
-/// built (`react_run::build_react_run_for`), for every react host.
-///
-/// The served chat's metric sink is not here: it records the measures a run
-/// touched for the agent's Metrics tab, keyed by the run's `analytics.run`
-/// trace, which a headless run does not open. Forwarded, it would either skip
-/// every record or count an eval's or a probe's questions as the agent's use.
-struct FsmTools {
-    metric_tree_runner: Option<Arc<dyn agentic_analytics::MetricTreeRunner>>,
-    anomaly_store: Option<Arc<dyn agentic_analytics::anomaly_store::AnomalyStore>>,
-    workspace_id: uuid::Uuid,
-}
-
-impl FsmTools {
-    fn of(platform: &dyn PlatformContext) -> Self {
-        Self {
-            metric_tree_runner: platform.metric_tree_runner(),
-            anomaly_store: platform.anomaly_store(),
-            workspace_id: platform.workspace_id(),
-        }
-    }
-
-    /// Hands the tools to the solver. A tool the platform does not provide
-    /// stays off the solver, so the model is not offered it.
-    fn equip(
-        self,
-        solver: agentic_analytics::AnalyticsSolver,
-    ) -> agentic_analytics::AnalyticsSolver {
-        let solver = solver.with_workspace_id(self.workspace_id);
-        let solver = match self.metric_tree_runner {
-            Some(runner) => solver.with_metric_tree_runner(runner),
-            None => solver,
-        };
-        match self.anomaly_store {
-            Some(store) => solver.with_anomaly_store(store),
-            None => solver,
-        }
-    }
-}
-
-/// The solver's event stream, pumped into `destination` on its own task.
-fn spawn_event_pump(destination: EventDestination) -> EventStream<AnalyticsEvent> {
-    let (event_tx, mut event_rx) = tokio::sync::mpsc::channel::<Event<AnalyticsEvent>>(256);
-    spawn_with_hub(async move {
-        match destination {
-            EventDestination::Drain => while event_rx.recv().await.is_some() {},
-            EventDestination::Forward(sink) | EventDestination::ForwardWithStates(sink) => {
-                while let Some(ev) = event_rx.recv().await {
-                    // `try_send` so a slow / closed consumer never stalls
-                    // the solver. Full / closed channels drop the event;
-                    // a closed sink also breaks the loop so we don't burn
-                    // CPU forwarding into the void.
-                    match sink.try_send(ev) {
-                        Ok(()) => {}
-                        Err(tokio::sync::mpsc::error::TrySendError::Full(_)) => {
-                            tracing::warn!("agentic event sink full; dropping event");
-                        }
-                        Err(tokio::sync::mpsc::error::TrySendError::Closed(_)) => break,
-                    }
-                }
-            }
-        }
-    });
-    event_tx
-}
-
-fn headless_intent(prompt: String) -> AnalyticsIntent {
-    AnalyticsIntent {
-        raw_question: prompt,
-        summary: String::new(),
-        question_type: QuestionType::SingleValue,
-        metrics: vec![],
-        dimensions: vec![],
-        filters: vec![],
-        history: vec![],
-        spec_hint: None,
-        selected_automation: None,
-        semantic_query: Default::default(),
-        semantic_confidence: 0.0,
-    }
-}
-
-fn orchestrator_error_text(e: OrchestratorError<AnalyticsDomain>) -> String {
-    match e {
-        OrchestratorError::Suspended { reason, .. } => {
-            let questions = match reason {
-                agentic_core::SuspendReason::HumanInput { questions } => questions,
-                _ => vec![],
-            };
-            let prompts: Vec<_> = questions.iter().map(|q| q.prompt.as_str()).collect();
-            format!("{CLARIFYING_QUESTION_PREFIX}{}", prompts.join("; "))
-        }
-        OrchestratorError::MaxIterationsExceeded => "max iterations exceeded".into(),
-        OrchestratorError::ResumeNotSupported => "resume not supported".into(),
-        OrchestratorError::Fatal(e) => format!("fatal: {e:?}"),
-    }
-}
-
 #[cfg(test)]
 #[path = "headless_tests.rs"]
 mod tests;
 
 #[cfg(test)]
-#[path = "headless_flag_tests.rs"]
-mod flag_tests;
+#[path = "headless_run_tests.rs"]
+mod run_tests;
 
 #[path = "react_memory_merge.rs"]
 pub(crate) mod memory_merge;

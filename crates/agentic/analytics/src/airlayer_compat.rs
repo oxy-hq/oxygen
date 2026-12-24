@@ -39,7 +39,7 @@ pub fn convert_dialect(
     result
 }
 
-/// Build an [`oxy_airlayer_compat::DatasourceDialectMap`] from the solver's connector map.
+/// Build an [`oxy_airlayer_compat::DatasourceDialectMap`] from a run's connector map.
 ///
 /// Each connector's logical name is mapped to its SQL dialect.  The `default`
 /// connector's dialect is set as the map's default for views that don't specify

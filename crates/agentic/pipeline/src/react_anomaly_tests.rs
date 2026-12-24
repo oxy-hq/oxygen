@@ -1,6 +1,6 @@
 //! The anomaly tools on both react hosts: a served build and a headless run
 //! offer them exactly when the platform has an anomaly store and a
-//! metric-tree runner (the FSM's executor needs both), and a headless call
+//! metric-tree runner (their executor needs both), and a headless call
 //! reaches the store in the platform's workspace. A scripted engine stands in
 //! for the model; the host is the metric-tree tests' (`TreeHost`).
 

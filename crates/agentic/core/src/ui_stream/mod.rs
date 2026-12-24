@@ -1,8 +1,8 @@
 //! UI-facing event stream.
 //!
-//! Transforms raw [`Event<D>`] events emitted by the orchestrator into
+//! Transforms raw [`Event<D>`] events of a run into
 //! [`UiBlock<D>`] values suitable for direct consumption by a frontend or
-//! terminal renderer.  Internal FSM details (`StateEnter`, `StateExit`,
+//! terminal renderer.  Internal details (`StateEnter`, `StateExit`,
 //! `BackEdge`, `ValidationPass/Fail`, `LlmStart/End`) are either mapped to
 //! user-friendly equivalents or dropped entirely.
 //!
@@ -13,7 +13,7 @@
 //! use agentic_core::events::Event;
 //!
 //! let mut state: UiTransformState<()> = UiTransformState::new();
-//! // for each event received from the orchestrator / read from DB:
+//! // for each event received from a run / read from DB:
 //! // let blocks: Vec<UiBlock<()>> = state.process(event);
 //! ```
 
@@ -26,7 +26,7 @@ use crate::events::{DomainEvents, Event, HumanInputQuestion, Outcome};
 /// A user-facing event block, derived from one or more raw [`Event`]s.
 ///
 /// These are the only event types that reach the frontend or terminal renderer.
-/// The variants deliberately avoid FSM terminology.
+/// The variants deliberately avoid the raw events' terminology.
 #[derive(Debug)]
 pub enum UiBlock<D: DomainEvents = ()> {
     /// A logical pipeline step has started.

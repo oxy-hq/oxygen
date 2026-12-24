@@ -1,5 +1,5 @@
-//! A react run builds no role connection for a database the platform has a
-//! read-only connector for; the FSM builds the role connection as before.
+//! A run builds no role connection for a database the platform has a
+//! read-only connector for.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use agentic_analytics::config::AgentConfig;
 use agentic_connector::DatabaseConnector;
 
-use super::{fsm_connectors, react_connectors};
+use super::react_connectors;
 use crate::react_run::tests::{Five, NoBackstop};
 
 /// A host with a read-only connector for one database, as for an
@@ -114,16 +114,4 @@ async fn react_builds_no_role_connection_where_a_read_only_one_exists() {
     );
     assert!(connectors["wh"].supports_read_only());
     assert!(!connectors["pg"].supports_read_only(), "pg keeps its own");
-}
-
-#[tokio::test]
-async fn the_fsm_builds_the_role_connection_for_every_database() {
-    let host = Host::new("wh");
-    let (databases, connectors) = fsm_connectors(&host, &agent(), Path::new(".")).await;
-    assert_eq!(databases, names(&["wh", "pg"]));
-    assert_eq!(host.built(), names(&["wh", "pg"]));
-    assert!(
-        !connectors["wh"].supports_read_only(),
-        "the role connection"
-    );
 }

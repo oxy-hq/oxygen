@@ -89,12 +89,6 @@ const SANCTIONED: &[&str] = &[
 /// entry either does not touch the filesystem at all, or is on a path that
 /// provably only runs where the files exist.
 const ALLOWED: &[(&str, &str)] = &[
-    // Arithmetic only. `make_workspace_relative` returns a relative path
-    // unchanged, so an absent root is the identity — there is nothing to open.
-    (
-        "agentic/automation/src/runner.rs",
-        "strip_prefix arithmetic only; never opens the path",
-    ),
     // Serialised into a render context for templates to interpolate. Reading
     // it is the template's business, and the automation that does so is
     // already covered wherever it actually opens something.

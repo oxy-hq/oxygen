@@ -1,7 +1,7 @@
 //! Event system for the agentic pipeline.
 //!
-//! Every state transition, LLM call, tool invocation, and validation result is
-//! observable through an [`EventStream`].  Domain implementations can extend
+//! Every LLM call, tool call and result of a run is observable through an
+//! [`EventStream`].  Domain implementations can extend
 //! the event vocabulary by implementing [`DomainEvents`] and wrapping their
 //! events in [`Event::Domain`].
 //!
@@ -12,7 +12,7 @@
 //! use agentic_core::events::{Event, EventStream};
 //!
 //! let (tx, mut rx): (EventStream, _) = mpsc::channel(256);
-//! // pass `tx` to `Orchestrator::with_events`
+//! // hand `tx` to whatever runs, and read `rx`
 //! ```
 
 use serde::{Deserialize, Serialize};
@@ -59,7 +59,11 @@ pub enum Outcome {
 
 // ── CoreEvent ─────────────────────────────────────────────────────────────────
 
-/// Built-in orchestrator and worker events emitted on every run.
+/// Built-in events of a run.
+///
+/// Nothing emits `BackEdge`, `ValidationPass`, `ValidationFail`, `FanOut`,
+/// `SubSpecStart` or `SubSpecEnd` any more: old runs hold them, and
+/// `agentic-analytics`' `stored_events_tests` replays them.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(tag = "event_type", rename_all = "snake_case")]
 pub enum CoreEvent {
@@ -119,8 +123,8 @@ pub enum CoreEvent {
         state: String,
         output_tokens: usize,
         /// Provider-reported uncached input tokens of this round (cache reads and
-        /// writes excluded). 0 when the emitter does not report it: the FSM tool
-        /// loop reports prompt size on `LlmStart`; the react driver reports it here.
+        /// writes excluded). 0 on rows written before the react loop reported it,
+        /// which carry the prompt size on `LlmStart` instead.
         #[serde(default)]
         input_tokens: usize,
         /// Tokens written to the prompt cache on this round (Anthropic only).
@@ -196,8 +200,6 @@ pub enum CoreEvent {
     ValidationFail { state: String, errors: Vec<String> },
 
     /// The specifying stage produced multiple independent specs (fan-out).
-    ///
-    /// Emitted once per `run()` call when `specify()` returns N > 1 specs.
     FanOut { spec_count: usize, trace_id: String },
 
     /// A fan-out sub-spec solve+execute is starting.
@@ -216,19 +218,13 @@ pub enum CoreEvent {
     /// The run ended with an error.
     Error { message: String, trace_id: String },
 
-    /// The pipeline suspended because the LLM called `ask_user` and a
-    /// [`DeferredInputProvider`] is wired.
+    /// The run paused on a question for a person. A [`SuspendedRunData`] is
+    /// stored beside it, and the run resumes with the answer.
     ///
-    /// The caller should persist the accompanying [`SuspendedRunData`],
-    /// present the `questions` to the user, and call
-    /// [`Orchestrator::resume`] with the user's answer on the next turn.
-    ///
-    /// [`DeferredInputProvider`]: crate::human_input::DeferredInputProvider
     /// [`SuspendedRunData`]: crate::human_input::SuspendedRunData
-    /// [`Orchestrator::resume`]: crate::orchestrator::Orchestrator::resume
     #[serde(rename = "awaiting_input")]
     AwaitingHumanInput {
-        /// One or more questions the LLM posed (triage may produce multiple).
+        /// The questions the LLM posed.
         questions: Vec<HumanInputQuestion>,
         /// The pipeline stage that suspended.
         from_state: String,
@@ -312,7 +308,7 @@ impl DomainEvents for () {}
 ///
 /// `D` defaults to `()` for pipelines that don't need domain-specific events.
 pub enum Event<D: DomainEvents = ()> {
-    /// A built-in orchestrator or worker event.
+    /// A built-in event.
     Core(CoreEvent),
     /// A domain-specific event emitted by a worker implementation.
     Domain(D),
@@ -393,11 +389,7 @@ fn split_tagged(v: serde_json::Value) -> (String, serde_json::Value) {
 
 /// The sender half of an event channel.
 ///
-/// Pass a clone to the [`Orchestrator`] (via [`Orchestrator::with_events`]) and
-/// another clone to each worker that should emit domain events.
-///
-/// [`Orchestrator`]: crate::orchestrator::Orchestrator
-/// [`Orchestrator::with_events`]: crate::orchestrator::Orchestrator::with_events
+/// Pass a clone to each worker that should emit events.
 pub type EventStream<D = ()> = mpsc::Sender<Event<D>>;
 
 #[cfg(test)]

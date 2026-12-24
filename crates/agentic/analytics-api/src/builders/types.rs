@@ -281,7 +281,8 @@ pub struct Record {
     /// Per-question wall-time breakdown (agentic target runs only).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub timing: Option<oxy_exec_types::exec_types::RunTiming>,
-    /// Which agent runtime answered: `react` or `fsm`. Absent in records written before the field.
+    /// Which agent runtime answered: `react`, or `fsm` in records of runs from
+    /// before the react loop. Absent in records written before the field.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub runtime: Option<String>,
     /// The model the agent's LLM calls reported.

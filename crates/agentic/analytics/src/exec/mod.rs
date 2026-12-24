@@ -1,10 +1,7 @@
-//! Tool executors the FSM solver and the react runtime share: the metric-tree
-//! ops (`explain_metric`, `find_opportunities`, `metric_sensitivity`,
-//! `predict_impact`) and the anomaly tools (`list_anomalies`,
-//! `detect_anomalies`, `explain_anomaly`), with their [`ToolDef`]s.
-//!
-//! Neutral ground: `crate::tools` (the FSM) and `crate::react::tools` both
-//! call in here, so deleting the FSM leaves react compiling.
+//! The metric-tree ops (`explain_metric`, `find_opportunities`,
+//! `metric_sensitivity`, `predict_impact`) and the anomaly tools
+//! (`list_anomalies`, `detect_anomalies`, `explain_anomaly`): their executors
+//! and their [`ToolDef`]s. `crate::react::tools` offers them to the model.
 //!
 //! [`ToolDef`]: agentic_core::tools::ToolDef
 
@@ -19,8 +16,7 @@ pub(crate) mod metric_tree;
 mod anomalies_tests;
 
 pub use anomalies::{AnomalyToolContext, execute_anomaly_tool};
-#[allow(unused_imports)]
-pub use defs::{METRIC_TREE_TOOL_NAMES, anomaly_tools, is_metric_tree_tool, metric_tree_tools};
+pub use defs::{anomaly_tools, metric_tree_tools};
 pub use metric_tree::execute_metric_tree_tool;
 
 // ── Shared observability helpers ─────────────────────────────────────────────

@@ -1,15 +1,15 @@
 //! Database connector abstraction.
 //!
-//! The FSM sends SQL to a [`DatabaseConnector`] and gets back bounded
+//! A run sends SQL to a [`DatabaseConnector`] and gets back bounded
 //! results + summary stats in a single call. The database does the heavy
 //! lifting. Rust holds only a capped sample.
 //!
 //! # Schema introspection
 //!
 //! Every connector that supports it can implement [`DatabaseConnector::introspect_schema`]
-//! to return a vendor-neutral [`SchemaInfo`].  Callers (e.g. `AgentConfig::build_solver`)
-//! use this to populate a `SchemaCatalog` with real column types, MIN/MAX bounds,
-//! and sample values without knowing which database is behind the trait object.
+//! to return a vendor-neutral [`SchemaInfo`].  Callers
+//! read real column types, MIN/MAX bounds and sample values from it without
+//! knowing which database is behind the trait object.
 //! Connectors that do not implement it return an empty [`SchemaInfo`] by default.
 //!
 //! # Contract here, backends in `agentic-connector`
@@ -55,8 +55,8 @@ pub use transaction::{SqlTransaction, TxParams};
 
 /// The SQL dialect spoken by a connector.
 ///
-/// Used by the solver to inject dialect-specific instructions into the LLM
-/// system prompt (e.g. "Use DuckDB SQL syntax").  Each connector returns its
+/// Used to put dialect-specific instructions in the LLM system prompt (e.g.
+/// "Use DuckDB SQL syntax").  Each connector returns its
 /// own variant from [`DatabaseConnector::dialect`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SqlDialect {
@@ -819,9 +819,8 @@ pub fn read_only_unsupported(dialect: SqlDialect) -> ConnectorError {
 pub trait DatabaseConnector: Send + Sync {
     /// The SQL dialect this connector speaks.
     ///
-    /// Used by the solver to inject dialect-specific instructions into the LLM
-    /// prompts.  Every implementation must return a stable value — the solver
-    /// reads it once at query time and does not cache it separately.
+    /// Used to put dialect-specific instructions in the LLM prompts. Every
+    /// implementation must return a stable value.
     fn dialect(&self) -> SqlDialect;
 
     /// How this connector's engine reads a `'…'` literal — what a caller

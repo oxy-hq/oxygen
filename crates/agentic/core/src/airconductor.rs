@@ -1,5 +1,4 @@
-//! Airconductor's plain vocabulary (domain AC1a), the job orchestrator's (not
-//! the FSM [`crate::orchestrator`]): what a worker hands the
+//! Airconductor's plain vocabulary (domain AC1a), the job orchestrator's: what a worker hands the
 //! coordinator for a running task, the ownership regime and terminal-write
 //! outcome of a queue row, the worker's heartbeat and the coordinator's
 //! delegation timeout, and the run-event wake contract between the run record

@@ -456,16 +456,12 @@ impl PipelineTaskExecutor {
         // (existing_run_id is set → the coordinator created this
         // task). The parent automation's SSE stream doesn't yet
         // surface child-run events, so a nested suspension leaves
-        // the automation UI looking hung. A directive string ("proceed
-        // with best interpretation") is more useful than a literal
-        // `Accept` as the answer to an `ask_user` call.
+        // the automation UI looking hung.
         //
         // Lift this gate once the automation run page streams nested
         // analytics events (see the streaming-children audit).
         if existing_run_id.is_some() {
-            let provider: agentic_core::human_input::HumanInputHandle =
-                std::sync::Arc::new(agentic_core::human_input::NoClarificationProvider);
-            builder = builder.human_input(provider);
+            builder = builder.nobody_to_ask();
         }
 
         let started = builder

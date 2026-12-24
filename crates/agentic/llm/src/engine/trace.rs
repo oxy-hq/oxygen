@@ -1,7 +1,5 @@
-//! The `llm.usage` / `llm.output` events `run_with_tools` emits per round
-//! (`client/tool_loop.rs`), with the same names and fields, so a react run
-//! reads like an FSM run in the trace detail view. Emitted inside the
-//! inference span, one pair per provider stream.
+//! The `llm.usage` / `llm.output` events the trace detail view reads. Emitted
+//! inside the inference span, one pair per provider stream.
 
 use super::fold::Folded;
 use crate::client::LLM_OUTPUT_PREVIEW_MAX_CHARS;

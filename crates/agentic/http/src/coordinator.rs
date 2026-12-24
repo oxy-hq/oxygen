@@ -169,7 +169,7 @@ fn is_preagg_event(event_type: &str) -> bool {
 fn is_waterfall_event(event_type: &str) -> bool {
     matches!(
         event_type,
-        // Core FSM lifecycle.
+        // Core run events.
         "state_enter"
             | "state_exit"
             | "back_edge"

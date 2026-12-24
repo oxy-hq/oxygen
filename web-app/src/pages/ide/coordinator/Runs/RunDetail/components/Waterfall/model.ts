@@ -6,7 +6,7 @@ import type { RunEventEntry } from "@/services/api/coordinator";
  * first event; durations span the wall-clock window of the matching
  * start/end pair.
  *
- * Phases come from `state_enter` / `state_exit` pairs (one per FSM
+ * Phases come from `state_enter` / `state_exit` pairs (one per
  * state visit; multiple visits to the same state — e.g. Solving
  * re-entered after Diagnosing — produce separate phase entries).
  * Child spans are the LLM rounds, thinking blocks, and tool calls
@@ -24,7 +24,7 @@ export interface WaterfallModel {
 }
 
 export interface PhaseSpan {
-  /** FSM state name, e.g. "clarifying". */
+  /** State name, e.g. "clarifying". */
   state: string;
   /** Sequential index across all phase entries — used as a stable
    *  React key when the same state is visited twice. */
@@ -66,7 +66,7 @@ export interface ChildSpan {
     output: unknown;
     error?: string;
   };
-  /** For thinking spans — the FSM state the model was reasoning in. */
+  /** For thinking spans — the state the model was reasoning in. */
   thinking?: {
     state: string;
   };
@@ -145,8 +145,8 @@ const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 /**
  * One LLM round's input: the provider's count when llm_end reports one
- * (react), else the paired llm_start estimate (the FSM, whose llm_end reports
- * 0). React emits both, so they are never added.
+ * (react), else the paired llm_start estimate (runs from before the react loop,
+ * whose llm_end reports 0). React emits both, so they are never added.
  */
 const llmInputTokens = (
   end: Record<string, unknown>,
@@ -541,7 +541,7 @@ export const buildWaterfall = (events: RunEventEntry[]): WaterfallModel => {
   };
 };
 
-/** FSM phase → the sequential chart ramp through the happy path,
+/** Phase → the sequential chart ramp through the happy path,
  *  with `diagnosing` (the back-edge / recovery state) called out in
  *  destructive tone since it represents a retry rather than forward
  *  progress.

@@ -89,16 +89,10 @@ async fn sql_execute(
 }
 
 /// The platform the middleware installs is the one `POST /analytics/runs`
-/// builds its run on. Reports whether the pipeline's gate would give it an
-/// automation runner, then runs the branch procedure on it the way a
-/// delegated child would — on a spawned task, off the request's, where the
+/// builds its run on. Runs the branch procedure on it the way a delegated
+/// child would — on a spawned task, off the request's, where the
 /// run is driven.
 async fn delegation_probe(Extension(platform): Extension<Arc<dyn PlatformContext>>) -> Json<Value> {
-    let runner = agentic_pipeline::platform::preview::automation_subrun_runner(
-        &platform,
-        vec![PathBuf::from(PROCEDURE)],
-    )
-    .is_some();
     let preview = platform.is_workspace_preview();
     // The metadata a chat run started on this platform is inserted with.
     let mut stamp = json!({});
@@ -109,7 +103,6 @@ async fn delegation_probe(Extension(platform): Extension<Arc<dyn PlatformContext
         Err(e) => format!("not in this revision: {e}"),
     };
     Json(json!({
-        "runner": runner,
         "preview": preview,
         "delegated": delegated,
         "stamp": stamp,
@@ -147,10 +140,10 @@ async fn staging(fx: &Fx) -> Uuid {
     revision_of(&ready_preview(fx).await)
 }
 
-/// (a) + (d): chat in a preview cannot reach a branch automation, and what a
-/// delegation would run holds its write; production still delegates.
+/// (a) + (d): an automation run on a preview's platform holds its write;
+/// production's platform is no preview and stamps nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn chat_in_a_preview_cannot_delegate_a_write() {
+async fn an_automation_in_a_preview_cannot_write() {
     let fx = setup().await;
     let _worker = worker::start(&fx).await;
     let staging = staging(&fx).await;
@@ -159,11 +152,6 @@ async fn chat_in_a_preview_cannot_delegate_a_write() {
     let pinned = call(&fx.staff, "GET", probe.clone(), None, Some(staging)).await;
     assert_eq!(pinned.status, StatusCode::OK, "{}", pinned.body);
     assert_eq!(pinned.body["preview"], true, "{}", pinned.body);
-    assert_eq!(
-        pinned.body["runner"], false,
-        "an agent in a preview gets no automation runner: {}",
-        pinned.body
-    );
     let delegated = pinned.body["delegated"].as_str().unwrap();
     assert!(
         delegated.contains("cannot be written in a workspace preview"),
@@ -188,11 +176,10 @@ async fn chat_in_a_preview_cannot_delegate_a_write() {
         pinned.body
     );
 
-    // (d) Production: no header, the same platform delegates as before.
+    // (d) Production: no header.
     let live = call(&fx.staff, "GET", probe, None, None).await;
     assert_eq!(live.status, StatusCode::OK, "{}", live.body);
     assert_eq!(live.body["preview"], false);
-    assert_eq!(live.body["runner"], true, "production still delegates");
     assert_eq!(
         live.body["stamp"],
         json!({}),

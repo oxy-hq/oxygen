@@ -27,8 +27,8 @@ use crate::llm_pricing::cost_for_call;
 ///
 /// Input is decided per run, as `agentic_runtime`'s `llm_usage_for_run` does:
 /// the provider's `llm_end.input_tokens` sum when above 0 (a react run), else
-/// the `llm_start.prompt_tokens` estimate (the FSM tool loop, whose `llm_end`
-/// always reports 0). A react run emits both, so adding them would count its
+/// the `llm_start.prompt_tokens` estimate (runs from before the react loop,
+/// whose `llm_end` reports 0). A react run emits both, so adding them would count its
 /// input twice. The rule needs the per-run grouping every reader already has.
 pub const RUN_TOKENS: &str = "\
     max(e.payload->>'model') FILTER (WHERE e.event_type = 'llm_end') AS model, \

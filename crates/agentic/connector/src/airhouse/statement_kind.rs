@@ -51,7 +51,7 @@ mod tests {
     use super::{StatementKind, classify};
 
     /// `examples/example_sql/total_number_of_store.sql`, byte for byte: the
-    /// verified query the FSM answered "no rows" for while Airhouse logged
+    /// verified query once answered "no rows" for while Airhouse logged
     /// `rows=1`.
     const VERIFIED_QUERY_FILE: &str = "/*\n  oxy:\n    database: local\n    embed:\n      \
         - How many stores do I have\n*/\nSELECT COUNT(DISTINCT Store) AS number_of_stores\n\

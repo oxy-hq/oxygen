@@ -37,7 +37,7 @@
 //! one `SELECT` by DuckDB's own parser ([`Shadow::one_select`]). That check
 //! binds the statement, and binding opens the files and URLs it names, so it
 //! runs on a shadow locked the same way before its first bind
-//! ([`Shadow::lock_down`]), never on the FSM's unlocked one; then it runs
+//! ([`Shadow::lock_down`]), never on the connector's unlocked one; then it runs
 //! through the shared sampler ([`super::sample`]) between `BEGIN TRANSACTION`
 //! and `ROLLBACK`, so a write to the catalog that got past every check is
 //! still undone.

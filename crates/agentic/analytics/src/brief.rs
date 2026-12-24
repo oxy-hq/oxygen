@@ -7,7 +7,7 @@
 //! data in the prompt itself and need only a single LLM round-trip.
 //!
 //! [`start_brief_pipeline`] returns the same [`PipelineHandle`] shape as
-//! [`crate::pipeline::start_pipeline`] so the automation-step executor
+//! an agent run so the automation-step executor
 //! doesn't branch on which path produced the answer: events channel,
 //! outcomes channel, cancel token, join handle. It just emits one
 //! `PipelineOutcome::Done` (or `Failed`/`Cancelled`) and closes.
@@ -16,6 +16,8 @@
 //! conservative — anything that asks for any DB, any context file, or
 //! any stage override runs the full agent. Loosen later if a
 //! valid brief shape ends up routed through analytics by mistake.
+
+use std::sync::Arc;
 
 use agentic_core::hub_task::spawn_with_hub;
 use tokio::sync::mpsc;
@@ -27,7 +29,7 @@ use agentic_core::handle::{PipelineHandle, PipelineOutcome};
 
 use crate::config::{AgentConfig, ConfigError, resolve_vendor};
 use crate::events::AnalyticsEvent;
-use crate::llm::{AnalyticsChat, AnalyticsChatFactory, ClientSpec};
+use crate::llm::{AnalyticsChatFactory, ClientSpec, LlmChat};
 
 /// What one brief run needs: no connectors, catalog or history.
 pub struct BriefParams {
@@ -61,8 +63,7 @@ pub fn is_brief_agent(config: &AgentConfig) -> bool {
 
 /// Run a connector-less analytics agent as a single LLM call.
 ///
-/// Skips solver build, connector resolution, semantic catalog load, and
-/// the tool loop. The spawned task does exactly one
+/// Skips connector resolution, semantic catalog load, and the tool loop. The spawned task does exactly one
 /// [`crate::llm::LlmChat::complete`] and emits a terminal outcome.
 ///
 /// Returns a [`PipelineHandle<AnalyticsEvent>`] so callers don't branch on which path was used. The events
@@ -85,8 +86,8 @@ pub async fn start_brief_pipeline(
     let cancel = CancellationToken::new();
     let cancel_child = cancel.clone();
 
-    // Parent: None so the brief run gets its own root span (mirrors
-    // `start_pipeline`). The "brief" suffix lets observability filters
+    // Parent: None so the brief run gets its own root span (as an
+    // agent run does). The "brief" suffix lets observability filters
     // tell one-shot agent invocations apart.
     let run_span = tracing::info_span!(
         parent: None,
@@ -94,7 +95,7 @@ pub async fn start_brief_pipeline(
         oxy.name = "analytics.run.brief",
         oxy.span_type = "analytics",
         oxy.agent.ref = %params.agent_id,
-        // See `start_pipeline` in `pipeline.rs`.
+        // The product console lists a trace by the workspace on its root.
         oxy.workspace_id = %params.workspace_id,
         agent.prompt = %params.question,
         question = %params.question,
@@ -143,7 +144,7 @@ pub async fn start_brief_pipeline(
 ///      based on the agent's `llm.ref:`.
 ///   3. Otherwise error: the caller hasn't given the brief path enough
 ///      to talk to a model.
-fn brief_llm_client(params: &BriefParams) -> Result<AnalyticsChat, ConfigError> {
+fn brief_llm_client(params: &BriefParams) -> Result<Arc<dyn LlmChat>, ConfigError> {
     let cfg = &params.config.llm;
 
     // Vendor resolves independently of which branch supplies the key/model, and
@@ -164,7 +165,7 @@ fn brief_llm_client(params: &BriefParams) -> Result<AnalyticsChat, ConfigError> 
 
     // (1) Explicit per-agent override on the YAML.
     if let (Some(api_key), Some(model)) = (cfg.api_key.as_deref(), cfg.model.as_deref()) {
-        return Ok(AnalyticsChat::new(params.llm.build(&ClientSpec {
+        return Ok(params.llm.build(&ClientSpec {
             vendor: vendor.clone(),
             api_key: api_key.to_string(),
             model: model.to_string(),
@@ -173,15 +174,15 @@ fn brief_llm_client(params: &BriefParams) -> Result<AnalyticsChat, ConfigError> 
             azure_api_version: None,
             headers: headers.cloned(),
             advisor: None,
-        })));
+        }));
     }
 
     // (2) Project-resolved model from `config.yml`.
     if let Some(info) = params.project_model.as_ref() {
-        return Ok(AnalyticsChat::new(params.llm.build(&ClientSpec {
+        return Ok(params.llm.build(&ClientSpec {
             vendor: vendor.clone(),
             ..ClientSpec::from_model_info(info)
-        })));
+        }));
     }
 
     // (3) Nothing to build with.

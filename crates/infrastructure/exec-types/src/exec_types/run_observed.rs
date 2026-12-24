@@ -5,8 +5,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RunObserved {
     /// Every tool call's name, in call order (a tool called twice is listed
-    /// twice). Names are the runtime's own: react and the FSM name tools
-    /// differently.
+    /// twice). Names are the runtime's own, so records of runs from before the
+    /// react loop name tools differently.
     #[serde(default)]
     pub tools: Vec<String>,
     /// `source` of each successful query, in order (`semantic`, `llm`,
@@ -19,7 +19,7 @@ pub struct RunObserved {
     /// A successful query was served from a pre-aggregation.
     #[serde(default)]
     pub preagg: bool,
-    /// Charts drawn: react's `ResultChart`, the FSM's non-table `ChartRendered`.
+    /// Charts drawn: `ResultChart`, or a non-table `ChartRendered`.
     #[serde(default)]
     pub charts: u32,
     /// The clarifying question the run stopped on; `None` when it answered.

@@ -17,10 +17,8 @@ use uuid::Uuid;
 
 use super::archive::{ArchiveKey, ArchivedResult, ColumnKind, ResultArchive, column_kinds};
 
-/// Default preview row cap. There is no named preview constant in
-/// `agentic-analytics` (`QueryExecuted` carries all rows, fetched up to
-/// `DEFAULT_SAMPLE_LIMIT` = 1000 in `solver/executing/mod.rs`; its tracing
-/// preview is 5), so this is the plan's example cap.
+/// Default preview row cap. `QueryExecuted` carries every row fetched, up to the
+/// query tool's sample limit; this caps only what the model reads.
 pub const DEFAULT_PREVIEW_ROWS: usize = 100;
 
 /// The part of a `ToolReply.value` that may reach the event log: exactly

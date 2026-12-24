@@ -24,8 +24,7 @@ pub trait MetricWorkspace: Send + Sync {
     /// observability backend return an adapter that writes into it;
     /// hosts without one (tests, embedded use) return `None` and
     /// metric recording is a silent no-op. Read by every served analytics
-    /// run, on the FSM (`PipelineParams`) and on react
-    /// (`react_served::observed`); never by a headless one.
+    /// run (`react_served::observed`); never by a headless one.
     ///
     /// Default impl returns `None` so existing platform adapters keep
     /// compiling unchanged.
@@ -35,7 +34,7 @@ pub trait MetricWorkspace: Send + Sync {
 
     /// Optional runner powering the analytics agent's metric-tree tools
     /// (`explain_metric`, `find_opportunities`, `metric_sensitivity`,
-    /// `predict_impact`), on the FSM and on react. When `None` those tools
+    /// `predict_impact`). When `None` those tools
     /// are not exposed to the LLM. Hosts with a semantic model
     /// + connector pool return a runner that loads the layer and executes
     /// airlayer-compiled SQL through their connectors.
@@ -53,9 +52,8 @@ pub trait MetricWorkspace: Send + Sync {
     }
 
     /// Optional anomaly store powering the `list_anomalies` / `detect_anomalies` /
-    /// `explain_anomaly` tools: in the FSM's `RootCause` inquiry loop, and on
-    /// react. Both runtimes offer them only with a [`Self::metric_tree_runner`]
-    /// too, which their executor reads through. When `None` those tools are
+    /// `explain_anomaly` tools, offered only with a
+    /// [`Self::metric_tree_runner`] too, which their executor reads through. When `None` those tools are
     /// not exposed to the LLM. Default impl returns `None`.
     fn anomaly_store(&self) -> Option<Arc<dyn AnomalyStore>> {
         None

@@ -54,7 +54,7 @@ fn query() -> Decision {
 fn host(archive: Arc<dyn ResultArchive>, script: Vec<Decision>) -> Arc<Host> {
     Arc::new(Host {
         archive: Some(archive),
-        ..Host::build(true, script)
+        ..Host::build(script)
     })
 }
 

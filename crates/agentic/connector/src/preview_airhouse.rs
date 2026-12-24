@@ -27,7 +27,7 @@
 //! `read_only` claim (#256) and was refused unless Airhouse echoed it
 //! (`AirhouseTokenBroker::mint_read_only_for_preview`). `read_only_ready`
 //! asks for that connection, so an Airhouse that withholds the claim refuses
-//! react's start (`read_only_not_ready`) and the step runs on the FSM.
+//! react's start (`read_only_not_ready`) and the step is refused.
 //!
 //! Reads get the overlay (D6): a read of `S.t` goes to the preview's copy when
 //! the run's [`ShadowMap`] has one, unless the run reads live only. The reads

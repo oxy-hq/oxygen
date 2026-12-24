@@ -26,15 +26,12 @@ allowed = [
   "agentic-runtime <- agentic_core::workspace_host",
   "agentic-runtime::airway <- agentic_core::airway_reset as reset",
   "agentic-runtime::automation_run <- agentic_core::automation_runs::SOURCE_TYPE",
-  "agentic-runtime::drivers <- agentic_core::human_input::AutoAcceptInputProvider",
   "agentic-runtime::react <- agentic_core::react::ArchiveError",
   "agentic-runtime::react <- agentic_core::react::ArchiveKey",
   "agentic-runtime::react <- agentic_core::react::PageRequest",
   "agentic-runtime::react <- agentic_core::react::page",
   # agentic-analytics -> agentic-llm (2): T2 over T1, for this crate's own tests.
   # Remove: `pub(crate) use`, or import in the test.
-  "agentic-analytics::llm <- agentic_llm::LlmClient",
-  "agentic-analytics::llm <- agentic_llm::ProviderClientFactory",
   # agentic-http -> agentic-runtime (1): `agentic_http::AgenticState` is named by
   # oxy-server and its integration tests. Remove: they import
   # `agentic_runtime::agentic_state::AgenticState`.

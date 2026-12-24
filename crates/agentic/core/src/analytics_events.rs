@@ -27,7 +27,13 @@ pub enum QuerySource {
     VerifiedSql,
 }
 
-/// Events emitted by analytics workers.
+/// Events of an analytics run.
+///
+/// Nothing emits `SchemaResolved`, `TriageCompleted`,
+/// `SemanticShortcutAttempted`, `SemanticShortcutResolved`, `IntentClarified`,
+/// `SpecResolved`, `QueryGenerated`, `ValidationFailed`, `ChartRendered` or
+/// `ExecutionFailed` any more: old runs hold them, and `agentic-analytics`'
+/// `stored_events_tests` replays them.
 ///
 /// These travel on the same [`EventStream`] as [`CoreEvent`]s, wrapped in
 /// [`Event::Domain`].
@@ -39,7 +45,7 @@ pub enum QuerySource {
 #[serde(tag = "event_type", rename_all = "snake_case")]
 pub enum AnalyticsEvent {
     /// Which runtime is running this question. Emitted once, first, by a
-    /// react run; an FSM run emits nothing.
+    /// react run; runs from before the react loop have none.
     RuntimeSelected { runtime: String },
 
     /// The result the answer rests on: the primary cited result, else the
@@ -258,8 +264,7 @@ pub enum AnalyticsEvent {
 
     /// A step within a subrun started execution.
     ///
-    /// Emitted by the automation step orchestrator when the analytics
-    /// pipeline delegates execution to a subrun and an individual step
+    /// Emitted by the automation step orchestrator when an individual step
     /// begins. Lets the frontend show per-step progress during
     /// multi-step subrun runs.
     SubrunStepStarted {

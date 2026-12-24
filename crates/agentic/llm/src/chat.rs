@@ -5,48 +5,16 @@
 
 use std::sync::Arc;
 
-use agentic_core::events::{DomainEvents, EventStream};
 use agentic_core::llm::{
-    ClientSpec, GenAiContext, InitialMessages, LlmCallGate, LlmCaller, LlmChat, LlmClientFactory,
-    LlmError, LlmOutput, LlmVendor, ToolExecutor, ToolLoopConfig,
+    ClientSpec, LlmCallGate, LlmCaller, LlmChat, LlmClientFactory, LlmError, LlmVendor,
 };
-use agentic_core::tools::ToolDef;
-use serde_json::Value;
 
 use crate::{AnthropicProvider, LlmClient, OpenAiCompatProvider, OpenAiProvider};
 
 #[async_trait::async_trait]
-impl<Ev: DomainEvents> LlmChat<Ev> for LlmClient {
-    async fn run_with_tools(
-        &self,
-        system: &str,
-        initial: InitialMessages,
-        tools: &[ToolDef],
-        executor: ToolExecutor<'_>,
-        events: &Option<EventStream<Ev>>,
-        config: ToolLoopConfig,
-    ) -> Result<LlmOutput, LlmError> {
-        // bca: suppress(nargs) -- the LlmChat trait fixes this signature, the
-        // one `LlmClient::run_with_tools` (baselined) already has
-        LlmClient::run_with_tools(self, system, initial, tools, executor, events, config).await
-    }
-
+impl LlmChat for LlmClient {
     async fn complete(&self, system: &str, user: &str) -> Result<String, LlmError> {
         LlmClient::complete(self, system, user).await
-    }
-
-    fn with_genai_context(&self, ctx: GenAiContext) -> Arc<dyn LlmChat<Ev>> {
-        Arc::new(self.clone().with_genai_context(ctx))
-    }
-
-    fn build_resume_messages(
-        &self,
-        prior_messages: &[Value],
-        question: &str,
-        suggestions: &[String],
-        answer: &str,
-    ) -> Vec<Value> {
-        LlmClient::build_resume_messages(self, prior_messages, question, suggestions, answer)
     }
 }
 
@@ -81,8 +49,8 @@ impl ProviderClientFactory {
     }
 }
 
-impl<Ev: DomainEvents> LlmClientFactory<Ev> for ProviderClientFactory {
-    fn build(&self, spec: &ClientSpec) -> Arc<dyn LlmChat<Ev>> {
+impl LlmClientFactory for ProviderClientFactory {
+    fn build(&self, spec: &ClientSpec) -> Arc<dyn LlmChat> {
         Arc::new(self.client(spec))
     }
 }

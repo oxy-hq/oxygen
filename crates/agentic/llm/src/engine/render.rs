@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use crate::{ContentBlock, LlmProvider};
 
 /// The provider messages for `t`, in order:
-/// - `User` is a plain user message (the shape `run_with_tools` sends);
+/// - `User` is a plain user message;
 /// - `Assistant` is its `native` value, verbatim; a `Null` native (a turn
 ///   seeded from thread history) is rendered from its text instead;
 /// - a run of consecutive `ToolResult`s is one `tool_result_messages` call,

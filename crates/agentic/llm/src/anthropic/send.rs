@@ -40,7 +40,7 @@ impl AnthropicProvider {
         }
         if status == reqwest::StatusCode::TOO_MANY_REQUESTS {
             // Capture the provider's `Retry-After` hint before consuming the
-            // body — the solver prefers it over blind exponential backoff.
+            // body — the run loop prefers it over blind exponential backoff.
             let retry_after = parse_retry_after(response.headers());
             let text = response.text().await.unwrap_or_default();
             return Err(LlmError::RateLimit {
@@ -89,7 +89,7 @@ impl AnthropicProvider {
                     Ok(b) => b,
                     Err(e) => {
                         // A network error mid-stream is transient — surface it
-                        // as such so the solver can retry on the backoff path.
+                        // as such so the caller can retry on the backoff path.
                         yield Err(LlmError::Transient(e.to_string()));
                         return;
                     }

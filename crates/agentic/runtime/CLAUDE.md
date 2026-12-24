@@ -67,11 +67,11 @@ queue-driven pattern below), follow the walkthrough in
 [`internal-docs/agentic-runtime-integration.md`](../../../internal-docs/agentic-runtime-integration.md).
 It covers three patterns:
 
-- **Pipeline-style** (analytics) — `DomainSolver` +
+- **Agent-style** (analytics) — a react toolset and
   `PipelineHandle`. Lifecycle only; no orchestrator queue.
 - **One-shot queue work** (per-workspace health eval) —
   `TaskSpec::Custom { kind }` + a `CustomTaskRegistry` executor registered by
-  the host. One durable unit, no FSM, no resume.
+  the host. One durable unit, no resume.
 - **Queue-driven** (automation and airway; airform still to come) — dedicated
   `TaskSpec` variants drained off the durable task queue; coordinator does the
   fan-out + resume. The worker dispatches each claimed task by its

@@ -7,13 +7,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from birdlib import config  # noqa: E402
-from birdlib.cases import HALVES, RUNTIMES  # noqa: E402
+from birdlib.cases import HALVES, RUN_ARMS, RUNTIMES  # noqa: E402
 from birdlib import fetch as fetch_mod  # noqa: E402
 
 
-# The arm `gen-cases` and `report` default to: react, as `oxy test` does for an agent
-# with no `runtime:` key. `--runtime fsm` no longer reaches the FSM (the key
-# is ignored, so it scores react); it stays to read the archived FSM results.
+# The arm `gen-cases` and `report` default to. `report` also takes `fsm`, to read the
+# archived results of the deleted engine; nothing can run it.
 DEFAULT_RUNTIME = "react"
 
 
@@ -24,16 +23,16 @@ def build_parser() -> argparse.ArgumentParser:
     load = sub.add_parser("load", help="split the dump and load the 4 DBs into Docker Postgres")
     load.add_argument("--fresh", action="store_true", help="drop and re-create existing DBs")
     sub.add_parser("smoke", help="check row counts, read-only role, and gold SQL")
-    gen = sub.add_parser("gen-cases", help="write <db>.test.yml files from the cached questions")
+    gen = sub.add_parser("gen-cases", help="write <db>.<runtime>.test.yml files from the cached questions")
     gen.add_argument("--runs", type=int, default=1, help="runs per case (default 1)")
-    gen.add_argument("--runtime", choices=RUNTIMES, default=DEFAULT_RUNTIME,
+    gen.add_argument("--runtime", choices=RUN_ARMS, default=DEFAULT_RUNTIME,
                      help="react (default) writes <db>.react.test.yml against "
-                     "<db>.react.agentic.yml; fsm writes <db>.test.yml against <db>.agentic.yml; "
-                     "semantic (react with semantic_only) writes <db>.semantic.test.yml")
+                     "<db>.react.agentic.yml; semantic (react with semantic_only) writes "
+                     "<db>.semantic.test.yml")
     gen.add_argument("--half", choices=HALVES, default=None,
                      help="only the first (a) or second (b) half of each db's questions by id, "
-                     "written to <db>[.<runtime>].half-<a|b>.test.yml (memory transfer pass)")
-    rp = sub.add_parser("report", help="render the report from <db>[.react].test.results.json")
+                     "written to <db>.<runtime>.half-<a|b>.test.yml (memory transfer pass)")
+    rp = sub.add_parser("report", help="render the report from <db>[.<runtime>].test.results.json")
     rp.add_argument("--runtime", choices=RUNTIMES, default=DEFAULT_RUNTIME)
     rp.add_argument("--dir", default=None, help="results directory (default evals/bird)")
     cp = sub.add_parser("compare", help="FSM vs react tables from two results directories")

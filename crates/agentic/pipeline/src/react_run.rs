@@ -1,11 +1,10 @@
 //! Analytics on the react runtime: the one place a react run is assembled
 //! ([`build_react_run_for`], shared by the headless and served paths), the run
 //! itself ([`run_react`]), and the headless branch that turns its outcome
-//! into the FSM's answer-or-error contract.
+//! into the headless answer-or-error contract.
 //!
 //! A react run takes its model, thinking and date hint from the same
-//! `AgentConfig` readers the FSM's solver uses, so a comparison of the two
-//! runtimes runs on one model by construction.
+//! `AgentConfig` readers.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -28,7 +27,6 @@ use agentic_runtime::react::{
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use crate::fsm_fallback::{self, Entry, Site};
 use crate::headless::{CLARIFYING_QUESTION_PREFIX, EventDestination, HeadlessError};
 use crate::platform::PlatformContext;
 use crate::react_config::{
@@ -53,7 +51,7 @@ pub(crate) struct ReactRun {
     /// The `analytics.run` root a served run's loop runs inside
     /// (`react_served::observed`), so its spans and its metric records share
     /// one workspace-stamped trace. `Span::none()` elsewhere: a headless run
-    /// opens no root, as the FSM's headless run opens none.
+    /// opens no root.
     pub span: tracing::Span,
     /// What the run's inference spans leave out (`TraceRedaction`), shared
     /// with its engine's client: [`Self::with_memory`] adds the requester's
@@ -90,58 +88,7 @@ pub(crate) fn omit_notes(trace: &agentic_llm::TraceRedaction, memory: &RunMemory
     }
 }
 
-/// Whether a headless entry point runs react. Each entry states its own; there
-/// is no default, so a new caller has to choose.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum ReactPolicy {
-    /// The eval harness (`oxy test`, the eval route): always react, whatever
-    /// the org's flag or the agent's `runtime:` key says. `ask_user` stays,
-    /// because the harness grades a run that asked
-    /// ([`CLARIFYING_QUESTION_PREFIX`]).
-    Harness,
-    /// Follow the org's `react_runtime` flag, as a served chat does
-    /// (`react_served::picks_served`): Slack, the Workspace Health probe. The
-    /// run has no person to ask, so it gets no `ask_user`. It names the entry
-    /// its FSM runs are counted under ([`fsm_fallback`]).
-    Flag(Entry),
-}
-
-/// [`crate::run_agentic_eval`]'s policy: the Workspace Health probe follows
-/// the flag, with no person to ask.
-pub(crate) const EVAL_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag(Entry::Health);
-/// [`crate::run_agentic_streaming`]'s policy: Slack follows the flag. A Slack
-/// run has no run row to park and no path that takes a thread reply as an
-/// answer, so it gets no `ask_user` either.
-pub(crate) const STREAMING_ENTRY_REACT: ReactPolicy = ReactPolicy::Flag(Entry::Slack);
-/// [`crate::run_agentic_streaming_with_states`]'s policy: the eval harness
-/// runs react.
-pub(crate) const HARNESS_ENTRY_REACT: ReactPolicy = ReactPolicy::Harness;
-
-/// The mode of this headless run on react under the entry's `policy`, or
-/// `None` for the FSM: the org's flag is off. That is counted.
-pub(crate) async fn picks_react(
-    platform: &dyn PlatformContext,
-    policy: ReactPolicy,
-    agent: &str,
-) -> Option<RunMode> {
-    let entry = match policy {
-        ReactPolicy::Harness => return Some(RunMode::answers(true)),
-        ReactPolicy::Flag(entry) => entry,
-    };
-    if crate::react_served::picks_served(platform).await {
-        return Some(RunMode::answers(false));
-    }
-    let site = Site {
-        entry,
-        agent,
-        run_id: None,
-    };
-    fsm_fallback::emit(platform, site);
-    None
-}
-
-/// Assembles a react run from the same inputs the FSM's solver build reads:
-/// the context globs, the injected connectors, the semantic files, and the
+/// Assembles a react run from the context globs, the injected connectors, the semantic files, and the
 /// agent's model, thinking and timezone. A run a person can answer (the
 /// tests); a served run and a headless one say ([`build_react_run_for`]).
 #[cfg(test)]
@@ -169,7 +116,7 @@ pub(crate) async fn build_react_run_for(
         why.log(platform.workspace_id(), ctx.genai.agent_name.as_deref());
         return Err(why.to_string());
     }
-    let fail = |e: ConfigError| format!("failed to build agentic solver: {e}");
+    let fail = |e: ConfigError| format!("failed to build the agent: {e}");
     fill_workspace_id(platform, &mut ctx);
     let (ignored, advisor) = ignored_and_advisor(platform, config, &ctx, base_dir);
     let react_context::Loaded { catalog, files } =
@@ -258,11 +205,10 @@ fn ignored_and_advisor(
 
 /// `analytics` with the tools the platform's ports power, else unchanged:
 /// the metric-tree tools when it has a runner
-/// (`PlatformContext::metric_tree_runner`, the one the FSM's served chat
-/// attaches), and the anomaly tools when it has that runner and an anomaly
+/// (`PlatformContext::metric_tree_runner`), and the anomaly tools when it has that runner and an anomaly
 /// store (`PlatformContext::anomaly_store`), scoped to its workspace. The
-/// anomaly tools need the runner too: the FSM's executor reads series and runs
-/// explains through it, and the FSM offers them only beside the tree tools.
+/// anomaly tools need the runner too: their executor reads series and runs
+/// explains through it.
 /// Every react host builds here, so a served start, a resume and a headless
 /// run get the same tools.
 fn with_platform_tools(
@@ -293,8 +239,7 @@ fn fill_workspace_id(platform: &dyn PlatformContext, ctx: &mut BuildContext) {
 }
 
 /// The semantic catalog over the agent's `context:` semantic files, compiled
-/// with the dialects of the injected connectors (the FSM's default-connector
-/// rule). `None` when the globs reach no semantic file. The build's own step
+/// with the dialects of the injected connectors. `None` when the globs reach no semantic file. The build's own step
 /// is [`react_context::load`]; this is it alone, on this thread.
 #[cfg(test)]
 pub(crate) fn load_catalog(
@@ -346,9 +291,9 @@ pub(crate) fn loop_config(run: &ReactRun, run_id: String) -> LoopConfig {
     }
 }
 
-/// A runtime row as the event the FSM's consumers read: the payload re-tagged
+/// A runtime row as the event analytics consumers read: the payload re-tagged
 /// with its type, tried as a [`CoreEvent`] and then as an
-/// [`AnalyticsEvent`]. The loop's own `react_*` rows have no FSM shape.
+/// [`AnalyticsEvent`]. The loop's own `react_*` rows are skipped.
 pub(crate) fn row_to_event(event_type: &str, payload: &Value) -> Option<Event<AnalyticsEvent>> {
     if event_type.starts_with("react_") {
         return None;
@@ -362,15 +307,15 @@ pub(crate) fn row_to_event(event_type: &str, payload: &Value) -> Option<Event<An
     match serde_json::from_value::<AnalyticsEvent>(tagged) {
         Ok(domain) => Some(Event::Domain(domain)),
         Err(e) => {
-            // A runtime row with no FSM shape: payload drift, made visible.
-            tracing::warn!(event_type, error = %e, "react row matches no FSM event; dropped");
+            // A runtime row no event type reads: payload drift, made visible.
+            tracing::warn!(event_type, error = %e, "react row matches no analytics event; dropped");
             None
         }
     }
 }
 
 /// What [`run_headless`] runs for: the agent, its context root, the eval's
-/// notes, and how it is built ([`picks_react`]).
+/// notes, and how it is built.
 pub(crate) struct HeadlessRun<'a> {
     pub agent_ref: &'a str,
     pub base_dir: &'a Path,
@@ -405,7 +350,7 @@ pub(crate) async fn run_headless(
 }
 
 /// Runs `run` with no prior turns, pumping its rows into `destination`, and
-/// maps the outcome to the FSM's headless contract.
+/// maps the outcome to the headless answer or error.
 pub(crate) async fn run_react_headless(
     run: ReactRun,
     prompt: String,
@@ -438,7 +383,7 @@ pub(crate) fn headless_result(outcome: LoopOutcome) -> Result<String, HeadlessEr
 }
 
 /// Always drains `rx` (the loop awaits each send), forwarding what maps to an
-/// FSM event. Forwarding is `try_send`, as for the FSM's pump: a full or
+/// event. Forwarding is `try_send`: a full or
 /// closed sink never stalls the run.
 async fn pump_rows(
     mut rx: tokio::sync::mpsc::Receiver<(String, Value)>,
@@ -446,7 +391,7 @@ async fn pump_rows(
 ) {
     let sink = match destination {
         EventDestination::Drain => None,
-        EventDestination::Forward(s) | EventDestination::ForwardWithStates(s) => Some(s),
+        EventDestination::Forward(s) => Some(s),
     };
     while let Some((event_type, payload)) = rx.recv().await {
         let Some(sink) = &sink else { continue };

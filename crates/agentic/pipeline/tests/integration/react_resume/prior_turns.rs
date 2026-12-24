@@ -54,7 +54,7 @@ async fn react_resume_keeps_the_prior_turns_the_run_started_with() {
     let thread = new_thread(&db).await;
     finished_turn(&db, ws, thread, "earlier?", "-1 hour").await;
     let run_id = queued_chat_on(&db, ws, Some(thread)).await;
-    let starter = Host::new(true, vec![ask_user()]);
+    let starter = Host::new(vec![ask_user()]);
     latency_pass(&db, ws, &starter).await;
     until(&db, &run_id, "the react run never parked", |r| {
         r.task_status.as_deref() == Some("awaiting_input") && r.driver_id.is_none()
@@ -64,7 +64,7 @@ async fn react_resume_keeps_the_prior_turns_the_run_started_with() {
     finished_turn(&db, ws, thread, "later?", "1 hour").await;
 
     queue_answer(&db, &run_id, "2024").await.unwrap();
-    let resumer = Host::new(true, vec![Decision::Reply(turn("2024", vec![]))]);
+    let resumer = Host::new(vec![Decision::Reply(turn("2024", vec![]))]);
     latency_pass(&db, ws, &resumer).await;
     let run = until(&db, &run_id, "the resumed run never ended", ended).await;
     assert_eq!(

@@ -587,8 +587,7 @@ fn resolve_vendor_falls_back_to_ref_then_default() {
 
 // ── runtime key ───────────────────────────────────────────────────────────
 
-/// No key is told apart from `runtime: fsm`: the harness runs the first on
-/// react and the second on the FSM.
+/// No key is told apart from `runtime: fsm`, which is logged as ignored.
 #[test]
 fn runtime_is_unset_without_the_key() {
     let config = AgentConfig::from_yaml("instructions: hi\n").unwrap();

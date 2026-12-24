@@ -53,7 +53,11 @@ pub(crate) async fn end_old_run(
     question: String,
 ) -> StartedPipeline {
     tracing::info!(run_id, "a run paused on the old analytics engine ends here");
-    let log = read_log(db, run_id).await.unwrap_or_default();
+    // Unread, it counts as not ended: at worst a second `error` row.
+    let log = read_log(db, run_id).await.unwrap_or_else(|error| {
+        tracing::warn!(run_id, error, "could not read an old run's log");
+        Vec::new()
+    });
     let run = Resumed {
         run_id: run_id.to_string(),
         question,
@@ -147,17 +151,14 @@ pub(crate) fn recorded_can_ask(metadata: Option<&Value>) -> bool {
 /// (`can_ask: false`), stamped beside `runtime: react`.
 pub(crate) const CAN_ASK_KEY: &str = "can_ask";
 
-/// `patch` (a `runtime` stamp) with `can_ask: false` added when the run is
-/// on react and no person can answer it, so a resume rebuilds it without
-/// `ask_user` ([`started_with`]). Any other patch is returned as it is.
-pub(crate) fn no_person_stamp(patch: Option<Value>, react: bool, can_ask: bool) -> Option<Value> {
-    match (patch, react && !can_ask) {
-        (Some(Value::Object(mut keys)), true) => {
-            keys.insert(CAN_ASK_KEY.into(), Value::Bool(false));
-            Some(Value::Object(keys))
-        }
-        (patch, _) => patch,
+/// `patch` (a `runtime` stamp) with `can_ask: false` added when no person can
+/// answer the run, so a resume rebuilds it without `ask_user`
+/// ([`started_with`]).
+pub(crate) fn no_person_stamp(mut patch: Value, can_ask: bool) -> Value {
+    if !can_ask {
+        patch[CAN_ASK_KEY] = Value::Bool(false);
     }
+    patch
 }
 
 /// `metadata.thinking_mode`: `extended_thinking`, else `Auto`.
@@ -227,9 +228,8 @@ pub(crate) enum RecordedRuntime {
 
 /// The existing run's recorded `runtime`: what the driver read, else one
 /// primary-key lookup. A lookup that fails reads as no record: the start
-/// then decides as a first attempt does (`react_served::decide`), so an
-/// unreadable-metadata run whose agent no longer opts in runs the FSM. A
-/// read error never forces or stamps react.
+/// then decides as a first attempt does (`react_served::decide`), without
+/// reading the run's log.
 pub(crate) async fn runtime_of(
     db: &DatabaseConnection,
     run_id: &str,
@@ -263,20 +263,7 @@ where
     }
 }
 
-/// Whether a start continues a react attempt, whatever the flag or the
-/// agent's key now say: its log holds `react_*` rows. Asked only of a run
-/// recorded `react` ([`prior_log`]); there an unreadable log counts, so the
-/// start fails closed on react (one `error` row) instead of running a fresh
-/// FSM over rows it could not see. An FSM `done`/`error` alone does not.
-pub(crate) fn holds_react(log: &PriorLog) -> bool {
-    match log {
-        Ok(rows) => has_react_rows(rows),
-        Err(_) => true,
-    }
-}
-
-/// The `runtime` stamp of a run that continues a react attempt: `react`,
-/// whatever the agent's key or the flag now say.
+/// The `runtime` stamp of every run that is not a brief one.
 pub(crate) fn react_stamp() -> Value {
     serde_json::json!({ RUNTIME_KEY: REACT })
 }

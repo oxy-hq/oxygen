@@ -29,7 +29,7 @@ pub struct StreamRequest<'a> {
 ///
 /// [`stream`] returns a pinned [`Stream`] of [`Chunk`] items, consuming the
 /// provider's SSE response.  The message-formatting helpers are called by
-/// `agentic_llm::LlmClient::run_with_tools` to build the conversation history.
+/// `agentic_llm::LlmEngine` to build the conversation history.
 ///
 /// [`stream`]: LlmProvider::stream
 #[async_trait]
@@ -116,7 +116,7 @@ pub trait LlmProvider: Send + Sync {
 
     /// Serialise `blocks` as a provider-native assistant message JSON value.
     ///
-    /// Called by `run_with_tools` to append the assistant turn (including
+    /// Called by `agentic_llm::LlmEngine` to append the assistant turn (including
     /// thinking blocks) to the conversation before the next user turn.
     fn assistant_message(&self, blocks: &[ContentBlock]) -> Value;
 

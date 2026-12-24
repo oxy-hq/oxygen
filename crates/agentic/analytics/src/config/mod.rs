@@ -1,8 +1,5 @@
-//! Configuration layer for [`AnalyticsSolver`].
-//!
-//! Loads an agent YAML config file, resolves context globs (`.view.yml`,
-//! `.topic.yml`, `.sql`, `.md`), builds the semantic catalog, constructs
-//! the LLM client, and wires everything into an [`AnalyticsSolver`].
+//! The agent's YAML file and what its `context:` reaches: parsing, glob
+//! expansion, and the model, thinking and timezone settings a run reads.
 //!
 //! # Example YAML
 //!
@@ -12,8 +9,7 @@
 //!   Always report currency in USD.
 //!
 //! databases:
-//!   - type: duckdb
-//!     path: ./data/warehouse.duckdb
+//!   - warehouse
 //!
 //! llm:
 //!   model: claude-opus-4-6
@@ -24,48 +20,12 @@
 //!   - ./semantics/*.topic.yml
 //!   - ./example_sql/*.sql
 //!   - ./docs/*.md
-//!   - ./procedures/**/*.procedure.yml
-//!
-//! # Optional: delegate query execution to a vendor semantic engine.
-//! # When present, the engine path is tried first (highest priority).
-//! # Omit this section entirely to use the internal compiler + LLM only.
-//!
-//! # Cube:
-//! semantic_engine:
-//!   vendor: cube
-//!   base_url: https://cube.example.com
-//!   api_token: "${CUBE_API_TOKEN}"
-//!
-//! # Looker:
-//! # semantic_engine:
-//! #   vendor: looker
-//! #   base_url: https://myco.looker.com
-//! #   client_id: "${LOOKER_CLIENT_ID}"
-//! #   client_secret: "${LOOKER_CLIENT_SECRET}"
-//!
-//! states:
-//!   clarifying:
-//!     instructions: |
-//!       "Last quarter" means the most recent completed fiscal quarter.
-//!     thinking: adaptive
-//!     max_retries: 3
-//!     model: claude-haiku-4-5   # fast/cheap model for triage
-//!   solving:
-//!     instructions: Prefer CTEs over subqueries.
-//!     thinking:
-//!       budget_tokens: 10000
-//!     max_retries: 2
-//!     model: claude-opus-4-6    # powerful model for SQL generation
-//!   # Reasoning effort (shorthand or map form). On Claude this is
-//!   # `output_config.effort` with adaptive thinking, and on 4.7+ it is the
-//!   # only way to ask for less thinking -- `budget_tokens` is rejected there.
-//!   # Levels: low | medium | high | xhigh | max.
-//!   diagnosing:
-//!     thinking: "effort:high"
-//!   interpreting:
-//!     thinking:
-//!       effort: medium
+//!   - ./automations/**/*.automation.yml
 //! ```
+//!
+//! `states:`, `validation:` and `semantic_engine:` still parse. Of `states:`
+//! only `solving`'s `model` and `thinking` are read (`solving_model_info`,
+//! `solving_thinking`); a run lists the other keys as ignored.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -73,26 +33,18 @@ use std::sync::Arc;
 
 use chrono_tz::Tz;
 
-use crate::engine::cube::CubeEngine;
-use crate::engine::looker::LookerEngine;
-use crate::engine::{EngineError, SemanticEngine};
-use crate::events::AnalyticsEvent;
 #[cfg(test)]
 use crate::llm::ReasoningEffort;
-use crate::llm::{AnalyticsChat, ClientSpec, LlmClientFactory, ThinkingConfig};
-use crate::semantic::SemanticCatalog;
-use crate::solver::AnalyticsSolver;
-use crate::validation::Validator;
+use crate::llm::ThinkingConfig;
 
 mod context_glob;
 pub mod error;
 mod llm_client;
+mod validation;
 pub mod yaml;
 
 #[cfg(test)]
 mod context_glob_tests;
-#[cfg(test)]
-mod domain_docs_tests;
 #[cfg(test)]
 mod tests;
 
@@ -108,16 +60,10 @@ pub use yaml::{
 pub struct ResolvedContext {
     /// `.view.yml` and `.topic.yml` files for the semantic catalog.
     pub semantic_files: Vec<PathBuf>,
-    /// `.sql` example files to inject into the Solving prompt.
-    pub sql_examples: Vec<String>,
-    /// `.md` documentation files to inject into Clarifying and Interpreting.
+    /// The `.md` files' contents.
     pub domain_docs: Vec<String>,
     /// `.procedure.yml`, `.procedure.yaml`, `.automation.yml`, `.automation.yaml`,
-    /// and `.sql` files discovered via context globs.
-    ///
-    /// When non-empty, the HTTP layer wires an `OxyAutomationRunner` initialised
-    /// with these paths so the `search_automations` tool can locate them without
-    /// scanning the entire project directory.
+    /// and verified-query `.sql` files the globs matched.
     pub automation_files: Vec<PathBuf>,
     /// Database names discovered in context files:
     ///
@@ -190,21 +136,17 @@ impl ResolvedContext {
         Ok(())
     }
 
-    /// A `/* oxy: ... */` header opts the SQL file in as a verified query —
-    /// searchable via `search_automations` and executed verbatim. Files
-    /// without the header stay as LLM style examples only, so users can drop
-    /// reference SQL into `context` without it becoming an authoritative
-    /// answer for some unrelated question.
+    /// A `/* oxy: ... */` header opts the SQL file in as a verified query, run
+    /// as written. A file without one is not listed here: the agent can still
+    /// search and read it, so reference SQL in `context` never becomes an
+    /// authoritative answer to some unrelated question.
     fn take_sql(&mut self, path: PathBuf) -> Result<(), ConfigError> {
         let content = std::fs::read_to_string(&path).map_err(ConfigError::Io)?;
-        match parse_oxy_comment_block(&content) {
-            Some(block) => {
-                if let Some(db) = block.database {
-                    push_unique(&mut self.referenced_databases, db);
-                }
-                self.automation_files.push(path);
+        if let Some(block) = parse_oxy_comment_block(&content) {
+            if let Some(db) = block.database {
+                push_unique(&mut self.referenced_databases, db);
             }
-            None => self.sql_examples.push(content),
+            self.automation_files.push(path);
         }
         Ok(())
     }
@@ -289,11 +231,7 @@ use agentic_core::llm::{LlmVendor, ResolvedModelInfo};
 
 // ── BuildContext ──────────────────────────────────────────────────────────────
 
-/// Project-level context passed to [`AgentConfig::build_solver_with_context`].
-///
-/// Constructed by the HTTP layer from `WorkspaceManager` so that
-/// `agentic-analytics` itself does not need a hard dependency on the `oxy`
-/// crate.
+/// What the host resolved for one run of an agent, beside its YAML.
 #[derive(Default)]
 pub struct BuildContext {
     /// Pre-built database connectors keyed by logical name.
@@ -312,7 +250,7 @@ pub struct BuildContext {
     /// The local-rollup short-circuit and the reader that serves it. `None`
     /// when no rebuild worker is running (CLI, tests).
     pub preagg: Option<crate::preagg_exec::Rollups>,
-    /// Stamped on every inference span the solver's clients open — the
+    /// Stamped on every inference span the run's client opens — the
     /// agent, tenant and conversation for per-tenant accounting in the
     /// platform trace store. See `agentic_llm::genai`.
     pub genai: crate::llm::GenAiContext,
@@ -336,37 +274,6 @@ pub struct BuildContext {
     pub context_revision: Option<uuid::Uuid>,
 }
 
-// ── AgentConfig methods ───────────────────────────────────────────────────────
-
-// ── Engine factory ────────────────────────────────────────────────────────────
-
-/// Build a bundled [`SemanticEngine`] adapter from the YAML `semantic_engine` block.
-///
-/// Covers the two bundled adapters (Cube, Looker).  External engines are
-/// supplied programmatically via [`AnalyticsSolverBuilder::engine_arc`] and
-/// never pass through this factory.
-///
-/// Does **not** call `ping()` — the caller is responsible for the startup
-/// health-check so it can map [`EngineError::EngineUnreachable`] to
-/// [`ConfigError::EngineConnectionError`].
-fn build_engine(cfg: &SemanticEngineConfig) -> Result<Box<dyn SemanticEngine>, ConfigError> {
-    match cfg.vendor {
-        VendorKind::Cube => {
-            let token = cfg.resolved_api_token()?;
-            Ok(Box::new(CubeEngine::new(cfg.base_url.clone(), token)))
-        }
-        VendorKind::Looker => {
-            let client_id = cfg.resolved_client_id()?;
-            let client_secret = cfg.resolved_client_secret()?;
-            Ok(Box::new(LookerEngine::new(
-                cfg.base_url.clone(),
-                client_id,
-                client_secret,
-            )))
-        }
-    }
-}
-
 /// Resolve which vendor an agent talks to.
 ///
 /// Precedence: an explicitly-written `llm.vendor` → the vendor inherited from
@@ -377,8 +284,7 @@ fn build_engine(cfg: &SemanticEngineConfig) -> Result<Box<dyn SemanticEngine>, C
 /// only way to reach an OpenAI-compatible gateway that serves
 /// `/chat/completions` but 404s on `/responses`.
 ///
-/// Shared by the FSM path and the brief path; both computed it inline before,
-/// and they had already drifted apart.
+/// Shared by the agent run and the brief path.
 pub(crate) fn resolve_vendor<'a>(
     yaml_vendor: Option<&'a LlmVendor>,
     ref_vendor: Option<&'a LlmVendor>,
@@ -391,7 +297,7 @@ pub(crate) fn resolve_vendor<'a>(
 ///
 /// Returns `Ok(None)` when unset (callers fall back to UTC). An unrecognized
 /// name yields [`ConfigError::InvalidTimezone`] so misconfiguration fails at
-/// solver-build time rather than silently resolving relative dates to the
+/// build time rather than silently resolving relative dates to the
 /// wrong day.
 pub(crate) fn parse_timezone(name: Option<&str>) -> Result<Option<Tz>, ConfigError> {
     match name {
@@ -415,8 +321,7 @@ pub(crate) fn resolve_timezone(
     Ok(parse_timezone(agent_tz)?.or(project_tz))
 }
 
-/// Whether `name` is an automation file the FSM can run as an answer
-/// (`.automation.yml`, or the legacy `.procedure.yml`, either with `.yaml`).
+/// Whether `name` is an automation file (`.automation.yml`, or the legacy `.procedure.yml`, either with `.yaml`).
 fn is_automation_yaml(name: &str) -> bool {
     [
         ".procedure.yml",
@@ -470,190 +375,4 @@ impl AgentConfig {
     pub fn resolve_context(&self, base_dir: &Path) -> Result<ResolvedContext, ConfigError> {
         ResolvedContext::resolve(&self.context, base_dir)
     }
-
-    /// Build a fully configured [`AnalyticsSolver`] using only the inline config.
-    ///
-    /// Delegates to [`Self::build_solver_with_context`] with a default
-    /// [`BuildContext`].  Use `build_solver_with_context` directly when you
-    /// want to inject project-level databases or model overrides.
-    pub async fn build_solver(
-        &self,
-        base_dir: &Path,
-        llm: &dyn LlmClientFactory<AnalyticsEvent>,
-    ) -> Result<(AnalyticsSolver, Vec<PathBuf>), ConfigError> {
-        self.build_solver_with_context(base_dir, BuildContext::default(), llm)
-            .await
-    }
-
-    /// Build a fully configured [`AnalyticsSolver`] using connectors supplied
-    /// by the HTTP layer via [`BuildContext`].
-    ///
-    /// # Steps
-    ///
-    /// 1. Resolve context globs → [`ResolvedContext`].
-    /// 2. Load semantic files → `Option<SemanticCatalog>`.
-    /// 3. Merge [`BuildContext::extra_connectors`] and their introspected schemas.
-    /// 4. Build [`SemanticCatalog`] from semantic + merged schema.
-    /// 5. Build the chat through `llm` (the [`LlmClientFactory`] the
-    ///    composition root hands in) with project/env-var fallbacks.
-    /// 6. Construct [`AnalyticsSolver`] with context and global thinking.
-    ///
-    /// Returns `(solver, automation_files)` where `automation_files` is the list
-    /// of `.procedure.yml` paths discovered via `context` globs.
-    pub async fn build_solver_with_context(
-        &self,
-        base_dir: &Path,
-        build_ctx: BuildContext,
-        llm: &dyn LlmClientFactory<AnalyticsEvent>,
-    ) -> Result<(AnalyticsSolver, Vec<PathBuf>), ConfigError> {
-        // 1. Resolve context.
-        let ctx = self.resolve_context(base_dir)?;
-        // 2. Merge connectors injected by the HTTP layer from `databases:` names.
-        if build_ctx.extra_connectors.is_empty() {
-            return Err(ConfigError::NoDatabases);
-        }
-
-        let mut connectors: HashMap<String, Arc<dyn agentic_core::connector::DatabaseConnector>> =
-            HashMap::new();
-
-        for (name, connector) in build_ctx.extra_connectors {
-            connectors.insert(name, connector);
-        }
-
-        let default_connector = build_ctx
-            .extra_default_connector
-            // `min()`, not `next()`: HashMap order is nondeterministic, and an
-            // arbitrary-but-stable default beats a different one per process.
-            // Unreachable on the main path, but it is the same tail
-            // `resolve_solution_connector` deletes one crate over.
-            .or_else(|| connectors.keys().min().cloned())
-            .unwrap_or_default();
-
-        // 3. Load semantic catalog (after connectors so we have dialect info).
-        //    Schema introspection is no longer done eagerly — the LLM uses
-        //    `list_tables` / `describe_table` tools on demand.
-        let dialect_map =
-            crate::airlayer_compat::build_dialect_map(&connectors, &default_connector);
-        let catalog = if ctx.semantic_files.is_empty() {
-            SemanticCatalog::empty()
-        } else {
-            SemanticCatalog::load_files(&ctx.semantic_files, dialect_map)
-                .map_err(ConfigError::SemanticError)?
-        };
-
-        // 5. Build LLM client: the agent's YAML `llm:` fields over the project
-        //    model over env vars / defaults (`effective_model_info`, which the
-        //    react runtime reads too).
-        let effective = self.effective_model_info(build_ctx.project_model_info.as_ref());
-        let spec = ClientSpec::from_model_info(&effective);
-        let chat_for = |model: &str| -> AnalyticsChat {
-            AnalyticsChat::new(llm.build(&ClientSpec {
-                model: model.to_string(),
-                ..spec.clone()
-            }))
-            .with_genai_context(build_ctx.genai.clone())
-        };
-        let client = chat_for(&spec.model);
-
-        // Build per-state clients for states that declare a `model:` override.
-        // Inherits vendor / api_key / base_url / headers / azure from the global config.
-        let state_clients: std::collections::HashMap<String, AnalyticsChat> = self
-            .states
-            .keys()
-            .filter_map(|state_name| {
-                // The UI override replaces these clients wholesale below
-                // (`with_client_override`); see `AgentConfig::state_model`.
-                self.state_own_model(state_name)
-                    .map(|state_model| (state_name.clone(), chat_for(state_model)))
-            })
-            .collect();
-
-        // 6. Build validator from config (defaults to all rules enabled).
-        let validator = match &self.validation {
-            Some(cfg) => Validator::from_config(cfg)
-                .map_err(|e| ConfigError::ValidationError(e.to_string()))?,
-            None => Validator::default_validator(),
-        };
-
-        // 7. Build and health-check the vendor engine (if configured).
-        let engine: Option<Arc<dyn SemanticEngine>> =
-            if let Some(engine_cfg) = &self.semantic_engine {
-                let engine = build_engine(engine_cfg)?;
-                engine.ping().await.map_err(|e| match e {
-                    EngineError::EngineUnreachable(msg) => ConfigError::EngineConnectionError(msg),
-                    other => ConfigError::EngineConnectionError(other.to_string()),
-                })?;
-                Some(Arc::from(engine))
-            } else {
-                None
-            };
-
-        // 8. Construct solver with all connectors.
-        // Per-agent `.agentic.yml` `timezone:` wins; otherwise fall back to
-        // the project-level `config.yml` timezone threaded in via BuildContext;
-        // otherwise UTC. An invalid per-agent value hard-errors.
-        let timezone = resolve_timezone(self.timezone.as_deref(), build_ctx.timezone)?;
-        let mut solver = AnalyticsSolver::new_multi(client, catalog, connectors, default_connector)
-            .with_global_instructions(self.instructions.clone())
-            .with_timezone(timezone)
-            .with_sql_examples(ctx.sql_examples)
-            .with_domain_docs(build_ctx.domain_docs.unwrap_or(ctx.domain_docs))
-            .with_state_configs(self.states.clone())
-            .with_state_clients(state_clients)
-            .with_validator(validator)
-            .with_max_tokens(self.llm.max_tokens)
-            .with_workspace_path(base_dir.to_path_buf());
-
-        // Ambient data-freshness hint: probe each view's watermark once per
-        // build (TTL-cached process-wide) so every state's dynamic system
-        // suffix carries live coverage boundaries beside the date hint.
-        // Best-effort: `None` (no targets / probes failed) means the suffix
-        // is the date hint alone, exactly as before.
-        solver.freshness_hint = crate::freshness_hint::compute_freshness_hint(
-            &base_dir.display().to_string(),
-            &*solver.catalog,
-            &solver.connectors,
-            &solver.default_connector,
-        )
-        .await;
-
-        // Wire global thinking config: llm.thinking > top-level thinking.
-        if let Some(thinking) = self.global_thinking() {
-            solver = solver.with_global_thinking(thinking);
-        }
-
-        // Apply runtime overrides from the UI "extended thinking" mode toggle.
-        // These override *all* config — including per-state thinking and
-        // model overrides — so the extended thinking preset wins unconditionally.
-        let extended_thinking_active =
-            build_ctx.thinking_override.is_some() || build_ctx.model_override.is_some();
-        if let Some(thinking) = build_ctx.thinking_override {
-            solver = solver.with_global_thinking(thinking);
-        }
-        if let Some(ref override_model) = build_ctx.model_override {
-            solver = solver.with_client_override(chat_for(override_model));
-        }
-        // `with_client_override` already sets `extended_thinking_active = true`
-        // when a model override is present.  Handle the case where only a
-        // thinking override is provided (no model override).
-        if extended_thinking_active && !solver.extended_thinking_active {
-            solver.extended_thinking_active = true;
-        }
-
-        if let Some(e) = engine {
-            solver = solver.with_engine(e);
-        }
-
-        // Layer-1 preagg wiring: when the host provides a cache and a scan
-        // path, the Specifying stage will short-circuit successful airlayer
-        // compiles to `SolutionPayload::Preaggregation` whenever a built
-        // rollup covers the request, and the Executing stage runs DuckDB
-        // against the cached Parquet instead of round-tripping to the
-        // warehouse.
-        solver = solver.with_preagg(build_ctx.preagg);
-
-        Ok((solver, ctx.automation_files))
-    }
 }
-
-// ── Tests ─────────────────────────────────────────────────────────────────────

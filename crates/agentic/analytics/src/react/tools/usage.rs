@@ -1,8 +1,7 @@
 //! `query`'s report of which measures and dimensions a run touched: the
-//! agent's Metrics tab, through the host's [`AnalyticsMetricSink`], as the
-//! FSM's executing stage reports them.
+//! agent's Metrics tab, through the host's [`AnalyticsMetricSink`].
 //!
-//! The FSM's rule, kept as it is: one record per **successful semantic**
+//! One record per **successful semantic**
 //! query, naming its `measures` and `dimensions` (not its time dimensions)
 //! and the warehouse SQL it compiled to, also when a rollup answered. Raw
 //! `sql`, a `verified` query and a query that failed record nothing. The
@@ -11,7 +10,7 @@
 //!
 //! A host attaches the sink after the run is built ([`UsageRecorder::attach`]),
 //! because the question is known only then. A run with none attached (a
-//! headless run, a test) records nothing, as a headless FSM run does. The
+//! headless run, a test) records nothing. The
 //! sink reads `trace_id` from the current span, so a host that attaches one
 //! must also drive the loop inside the run's root span.
 
@@ -71,7 +70,7 @@ impl UsageRecorder {
     }
 }
 
-/// What a semantic query named, as the FSM's `QueryRequestItem` records it.
+/// What a semantic query named.
 pub(super) struct SemanticMembers {
     pub measures: Vec<String>,
     pub dimensions: Vec<String>,

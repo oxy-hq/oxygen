@@ -17,7 +17,7 @@ use oxy_shared::pin_scope::current_staging_pin;
 
 impl OxyProjectContext {
     /// Always `Ok(Some(_))` unless the read failed: this host answers on every
-    /// role, so the solver never falls back to globbing the context root for
+    /// role, so the run's build never falls back to globbing the context root for
     /// markdown. That fallback is what read nothing on a pod with no working
     /// copy.
     pub(super) async fn context_documents(

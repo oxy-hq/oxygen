@@ -119,7 +119,7 @@ fn answer_source_follows_the_cited_result() {
     );
 }
 
-/// Without an `AnswerResult` (the FSM), the last successful execution decides;
+/// Without an `AnswerResult`, the last successful execution decides;
 /// a failed one does not.
 #[test]
 fn answer_source_without_answer_result_is_last_success() {
@@ -189,8 +189,7 @@ fn selected_fsm() -> AgenticEvent<AnalyticsEvent> {
     })
 }
 
-/// The recorded runtime is the one the stream names, never assumed: an
-/// agent with no `runtime:` key may run on either.
+/// The recorded runtime is the one the stream names, never assumed.
 #[test]
 fn the_recorded_runtime_is_the_one_the_run_selected() {
     assert_eq!(RunUsage::default().runtime, None);
@@ -200,7 +199,7 @@ fn the_recorded_runtime_is_the_one_the_run_selected() {
 }
 
 #[test]
-fn fsm_run_keeps_last_successful_sql() {
+fn a_run_without_an_answer_result_keeps_the_last_successful_sql() {
     let usage = observe_all(&[
         selected_fsm(),
         executed("a", true),

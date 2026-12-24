@@ -65,7 +65,7 @@ pub const OPPORTUNITY_MIN_SUPPORT: usize = 1;
 #[async_trait::async_trait]
 pub trait MetricTreeRunner: Send + Sync {
     /// Load the workspace's semantic model (the same scan path used by the
-    /// analytics solver's catalog).
+    /// analytics agent's catalog).
     async fn load_layer(&self) -> Result<SemanticLayer, MetricTreeRunnerError>;
 
     /// List configured warehouse databases (used by airlayer to resolve dialects).

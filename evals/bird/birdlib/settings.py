@@ -35,6 +35,8 @@ def check_declared(results: dict, model: str, arm: str) -> None:
 def thinking_settings(runtime: str, root: Path = report.ROOT) -> str:
     """The `thinking:` keys in the runtime's agent files and `config.yml`; none set means the
     solving state's default (adaptive)."""
+    if runtime == "fsm":
+        return "not read: the archived FSM agent files are no longer in this checkout"
     files = [cases.agent_file(db, runtime) for db in report.config.DBS] + ["config.yml"]
     lines = set()
     for name in files:
@@ -42,7 +44,7 @@ def thinking_settings(runtime: str, root: Path = report.ROOT) -> str:
             if re.match(r"\s*thinking\s*:", line):
                 lines.add(line.strip())
     got = ", ".join(sorted(lines)) if lines else "default (adaptive): no `thinking:` key set"
-    # The FSM's per-state `states.<state>.thinking` keys also match; the default is for the
+    # Per-state `states.<state>.thinking` keys also match; the default is for the
     # solving state, the one that answers.
     return f"solving state: {got} (from the agent files in this checkout, not from the run)"
 

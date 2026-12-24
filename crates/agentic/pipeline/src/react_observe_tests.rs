@@ -1,5 +1,5 @@
-//! `observed`: a served react run gets the platform's metric sink, as the
-//! FSM's served run gets it in `PipelineParams`, and a platform without one
+//! `observed`: a served react run gets the platform's metric sink, and a
+//! platform without one
 //! leaves the run unattached. The records themselves are
 //! `agentic_analytics::react::usage_tests`'.
 

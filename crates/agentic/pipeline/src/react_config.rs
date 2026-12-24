@@ -1,4 +1,4 @@
-//! What a react run does with the `.agentic.yml` keys the FSM reads: the keys
+//! What a react run does with `.agentic.yml` keys it does not use: the keys
 //! it cannot honor are listed as ignored (and logged) before any connector or
 //! model work, and the data-freshness hint it can honor is computed here.
 
@@ -36,9 +36,7 @@ impl IgnoredKey {
 }
 
 /// The keys this agent sets that a react run ignores. An agent that sets
-/// them is still served on react, without their effect: the analytics FSM is
-/// being removed (`internal-docs/agent-engine-runtime.md`, Phase 5), and no
-/// key here stops an answer. Keys come in a fixed order (state names sorted,
+/// them is still served, without their effect: no key here stops an answer. Keys come in a fixed order (state names sorted,
 /// then the automation files) so the list reads the same every time. Every
 /// other key is honored; the full list, key by key, is in
 /// `internal-docs/agent-engine-runtime.md` ("Config keys under react").
@@ -93,23 +91,18 @@ pub(crate) fn ignored_patch(ignored: &[IgnoredKey]) -> Option<serde_json::Value>
 /// The run metadata key [`ignored_patch`] writes.
 pub(crate) const IGNORED_KEYS: &str = "ignored_keys";
 
-/// The automation files this agent's `context:` reaches, the FSM's
-/// "automations as answers": its `search_automations` stage can answer by
-/// running one, and react has no such stage, so the agent stops answering
-/// that way. React's file tools never list them (`react::files`). The list
-/// is the FSM's own, by name ([`AgentConfig::context_automation_yamls`]: the
-/// YAML part of `resolve_context`'s `automation_files`, reading no file), so
-/// the two runtimes cannot disagree about which files count; its verified
-/// `.sql` files are left out, because react runs those (`react::verified`).
+/// The automation files this agent's `context:` reaches. React cannot run an
+/// automation as an answer, and its file tools never list them
+/// (`react::files`), so they are reported. The list is by name
+/// ([`AgentConfig::context_automation_yamls`]: the YAML part of
+/// `resolve_context`'s `automation_files`, reading no file); verified `.sql`
+/// files are left out, because react runs those (`react::verified`).
 ///
-/// Not listed, as the FSM has no automation runner either:
+/// Nothing is listed:
 /// - in a workspace `preview` (`platform::preview::is_preview`, which
-///   includes a custom app's staging ask, where the org's flag can pick
-///   react): the FSM's runner is withheld there
-///   (`platform::preview::automation_subrun_runner`);
-/// - a `context:` glob that does not parse: the FSM's served path then
-///   builds no runner (`resolve_context(..).ok()`), and the react build
-///   reports the bad pattern itself when it reads the files.
+///   includes a custom app's staging ask), which runs no automation;
+/// - for a `context:` glob that does not parse: the react build reports the
+///   bad pattern itself when it reads the files.
 fn ignored_automations(
     config: &AgentConfig,
     ctx: &BuildContext,
@@ -218,7 +211,7 @@ fn unsupported_agent_keys(config: &AgentConfig, ctx: &BuildContext) -> Vec<Ignor
 }
 
 /// The keys of `states.<name>` react ignores. The react loop is one model
-/// client, the FSM's `solving` one, so only `solving`'s `model` and
+/// client, built from the `solving` state, so only `solving`'s `model` and
 /// `thinking` reach it; `instructions` and `max_retries` reach it on no
 /// state (its prompt is the top-level `instructions`, its loop has its own
 /// budgets). Destructured whole, so a new state key has to be placed here.
@@ -268,7 +261,7 @@ pub(crate) fn engine_config(
 }
 
 /// The connector `query` uses when it is given no `database`: the agent's
-/// `extra_default_connector`, else the first name in order (the FSM's rule).
+/// `extra_default_connector`, else the first name in order.
 pub(crate) fn default_connector(ctx: &BuildContext) -> String {
     ctx.extra_default_connector
         .clone()
@@ -277,8 +270,7 @@ pub(crate) fn default_connector(ctx: &BuildContext) -> String {
 }
 
 /// The dynamic system suffix: the date hint, and the data-coverage line
-/// beside it when the catalog declares freshness views, as the FSM's
-/// `system_hint` does. Kept out of the cached prefix.
+/// beside it when the catalog declares freshness views. Kept out of the cached prefix.
 pub(crate) async fn dynamic_hint(
     date: String,
     workspace_key: &str,

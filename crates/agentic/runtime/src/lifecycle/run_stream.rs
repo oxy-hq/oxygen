@@ -19,8 +19,8 @@
 /// The SSE contract is that the stream closes only after a terminal event
 /// (`done`/`error`/`cancelled`). That contract used to depend on *some*
 /// code path remembering to persist a terminal event row — which it does
-/// not when a run dies *before* the orchestrator loop starts (e.g. a
-/// broken semantics file fails solver construction). The single source of
+/// not when a run dies *before* its loop starts (e.g. a
+/// broken semantics file fails the run's build). The single source of
 /// truth for run lifecycle is the `task_status` column, so when a stream
 /// is about to close without having emitted a terminal event we derive
 /// one from the run row instead of letting the client hang.

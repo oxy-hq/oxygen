@@ -3,11 +3,10 @@
 //! # Streaming
 //!
 //! [`LlmProvider::stream`] returns a [`Stream`](futures_core::Stream) of [`Chunk`] items.
-//! [`LlmClient::run_with_tools`] consumes the stream and emits granular
+//! [`LlmEngine`] folds the stream into one turn and emits granular
 //! [`CoreEvent`](agentic_core::CoreEvent)s:
 //! [`LlmStart`](agentic_core::CoreEvent::LlmStart),
 //! [`LlmToken`](agentic_core::CoreEvent::LlmToken),
-//! [`LlmEnd`](agentic_core::CoreEvent::LlmEnd),
 //! [`ThinkingStart`](agentic_core::CoreEvent::ThinkingStart),
 //! [`ThinkingToken`](agentic_core::CoreEvent::ThinkingToken),
 //! [`ThinkingEnd`](agentic_core::CoreEvent::ThinkingEnd).
@@ -15,11 +14,8 @@
 //! # Thinking support
 //!
 //! Both Anthropic and OpenAI use encrypted opaque blobs for reasoning
-//! continuity.  These blobs **must** be passed back verbatim during tool-use
-//! loops within a single FSM state via [`ContentBlock::Thinking`] /
-//! [`ContentBlock::RedactedThinking`].  They **never** cross FSM state
-//! boundaries — the orchestrator discards [`LlmOutput::raw_content_blocks`]
-//! on every state transition.
+//! continuity. These blobs **must** go back verbatim on every later request of
+//! the run, as [`ContentBlock::Thinking`] / [`ContentBlock::RedactedThinking`].
 
 mod constants;
 pub use constants::DEFAULT_MODEL;

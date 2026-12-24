@@ -148,9 +148,8 @@ const ALLOWED: &[(&str, &str)] = &[
          layer, and never cacheable as one.",
     ),
     (
-        "crates/agentic/analytics/src/semantic/mod.rs",
-        "`SemanticCatalog::empty()` builds over zero views (nothing to cache), \
-         and `load_files` takes an arbitrary path set with dialects derived \
+        "crates/agentic/analytics/src/semantic.rs",
+        "`load_files` takes an arbitrary path set with dialects derived \
          from live connectors rather than config.",
     ),
     (

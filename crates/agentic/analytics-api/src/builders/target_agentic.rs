@@ -241,8 +241,7 @@ struct RunUsage {
     output_tokens: i32,
     final_sql: Option<String>,
     llm_rounds: u32,
-    /// What the run's `RuntimeSelected` event names: the harness sends one on
-    /// either runtime (`react` or `fsm`), so this is the runtime that ran,
+    /// What the run's `RuntimeSelected` event names: the runtime that ran,
     /// not a default. `None` only for a stream that never said.
     runtime: Option<String>,
     /// The model of the first `LlmEnd` that names one.
@@ -330,9 +329,10 @@ impl RunUsage {
 /// Per-event token delta `(input, output)` — the same match arms target.rs uses,
 /// extracted so it is unit-testable without a live pipeline.
 ///
-/// The FSM reports input on `LlmStart.prompt_tokens` (its `LlmEnd.input_tokens` is 0).
 /// A react run reports the provider's uncached input on `LlmEnd.input_tokens`; its
-/// `LlmStart` size is a characters/4 estimate and is not counted.
+/// `LlmStart` size is a characters/4 estimate and is not counted. For a stream that
+/// did not say `react`, `LlmStart.prompt_tokens` is counted: runs from before the
+/// react loop reported input there.
 fn usage_delta(ev: &AgenticEvent<AnalyticsEvent>, react: bool) -> (i32, i32) {
     if let AgenticEvent::Core(core) = ev {
         match core {

@@ -1,5 +1,5 @@
 //! The metric-tree tools on react: offered exactly when a runner is given,
-//! described for react, and run through the FSM's executor over the runner.
+//! described for react, and run through `execute_metric_tree_tool` over the runner.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -16,12 +16,18 @@ use super::files::WorkspaceFiles;
 use super::query_tests::cx;
 use super::run::{ReactAnalytics, ReactInputs};
 use super::tools::MAX_TREE_REPLY_CHARS;
-use crate::exec::METRIC_TREE_TOOL_NAMES;
 use crate::metric_tree_runner::{MetricTreeRunner, MetricTreeRunnerError};
 
 /// A runner that only hands back a layer: `predict_impact` and
 /// `metric_sensitivity` are pure ops over it, so nothing here queries.
 struct LayerOnly(SemanticLayer);
+
+const METRIC_TREE_TOOL_NAMES: &[&str] = &[
+    "explain_metric",
+    "find_opportunities",
+    "metric_sensitivity",
+    "predict_impact",
+];
 
 fn unused() -> MetricTreeRunnerError {
     MetricTreeRunnerError::Op("not called in these tests".into())
@@ -125,7 +131,7 @@ fn tool(run: &ReactAnalytics, name: &str) -> Arc<dyn Tool> {
     found.expect("the tool is offered").clone()
 }
 
-/// No runner, no tools and no rule; a runner adds the FSM's four names and
+/// No runner, no tools and no rule; a runner adds the four tool names and
 /// the rule, and changes nothing else.
 #[test]
 fn the_tree_tools_are_offered_exactly_when_a_runner_is_given() {
@@ -181,7 +187,7 @@ fn the_tree_tools_are_described_for_react() {
     );
 }
 
-/// The call runs the FSM's op over the runner's layer: a change to revenue
+/// The call runs the op over the runner's layer: a change to revenue
 /// reaches profit.
 #[tokio::test]
 async fn predict_impact_runs_through_the_runner() {

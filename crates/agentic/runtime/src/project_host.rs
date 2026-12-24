@@ -87,7 +87,7 @@ pub trait ProjectHost: Send + Sync {
     /// that is reading one.
     ///
     /// - `Ok(None)` — this host does not answer (`ProjectContext`'s default
-    ///   for test fakes, a host with no compile boundary). The solver then
+    ///   for test fakes, a host with no compile boundary). The build then
     ///   globs the context root for them, as it did before this port existed.
     /// - `Ok(Some(documents))` — the answer, in the agent's pattern order. An
     ///   empty list is an answer too: this agent reads no documents.
@@ -218,16 +218,6 @@ pub trait ProjectHost: Send + Sync {
     /// No default (B16): an ungated client is the open answer, so a host
     /// that forgot it would keep spending a stopped org's model budget.
     fn llm_call_gate(&self) -> Arc<dyn LlmCallGate>;
-
-    /// Whether the per-org `react_runtime` flag is on for this workspace's
-    /// org. With it on, a served chat runs on the react runtime, whatever the
-    /// agent's `runtime:` key says, and so does a staff dry run's agent step
-    /// (the preview platform reads the previewed org's flag). `false`, the
-    /// default and the answer of any host that cannot tell, keeps it on the
-    /// FSM.
-    async fn react_runtime_enabled(&self) -> bool {
-        false
-    }
 
     /// Whether the per-org `react_memory` flag is on for this workspace's
     /// org. With it on, a served react run reads and writes the requesting

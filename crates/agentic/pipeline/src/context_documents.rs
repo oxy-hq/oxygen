@@ -1,7 +1,7 @@
 //! An analytics agent's markdown context documents, asked of the host before
-//! the solver is built.
+//! the run is built.
 //!
-//! The solver used to find them itself, by globbing the agent's `context:`
+//! The build once to find them itself, by globbing the agent's `context:`
 //! under the context root. That root is the working copy on a node that has
 //! one and a materialised copy of the compiled revision elsewhere, and
 //! markdown was never in the second: a run on a pod with no working copy
@@ -18,7 +18,7 @@ use crate::PipelineError;
 use crate::platform::ProjectContext;
 
 /// The documents `config`'s `context:` reaches, or `None` when the host does
-/// not answer and the solver should read them from the context root.
+/// not answer and the build should read them from the context root.
 ///
 /// An error stops the run from being built. Starting without documents the
 /// agent may have is the outcome this exists to rule out, so "could not find

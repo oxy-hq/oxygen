@@ -26,7 +26,7 @@ async fn brief_host() -> (wiremock::MockServer, Arc<Host>) {
     );
     let host = Host {
         agent: Box::leak(agent.into_boxed_str()),
-        ..Host::build(true, vec![])
+        ..Host::build(vec![])
     };
     (server, Arc::new(host))
 }
@@ -51,5 +51,4 @@ async fn a_brief_step_is_stamped_and_starts_over_when_reclaimed() {
         assert_eq!(row.metadata.unwrap()["runtime"], "brief");
     }
     assert_eq!(host.engines_built.load(Ordering::SeqCst), 0, "no react");
-    assert_eq!(host.fsm_params.load(Ordering::SeqCst), 0, "no fsm");
 }

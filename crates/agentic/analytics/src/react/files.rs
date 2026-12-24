@@ -69,8 +69,7 @@ impl WorkspaceFiles {
     }
 
     /// Reads every file the `globs` resolve (the same resolution
-    /// `AgentConfig::resolve_context` uses), keeping only the kinds the FSM
-    /// context keeps: views, topics, `.sql` and `.md`. `*.test.*` files are
+    /// `AgentConfig::resolve_context` uses), keeping only these kinds: views, topics, `.sql` and `.md`. `*.test.*` files are
     /// dropped. `docs` are host-resolved markdown with no path, named
     /// `docs/context_<n>.md`; `Some` replaces any `.md` the globs found (even
     /// when empty), `None` keeps them. A file whose real path is not under
@@ -168,7 +167,7 @@ fn relative_path(base_dir: &Path, path: &Path) -> Option<String> {
 /// Largest file the snapshot will hold.
 const MAX_FILE_BYTES: u64 = 1024 * 1024;
 
-/// Whether the FSM context would keep a file of this name.
+/// Whether the snapshot keeps a file of this name.
 fn admitted(name: &str) -> bool {
     !name.contains(".test.")
         && (FileKind::from_name(name) != FileKind::Doc || name.ends_with(".md"))

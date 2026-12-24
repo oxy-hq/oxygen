@@ -43,8 +43,8 @@ pub trait ProjectConnectors: Send + Sync {
     /// request, a staging ask) hands it out held. `None`, the default and the
     /// answer of any host that cannot (a staff dry run), leaves the database
     /// as it is: react queries it through the host's own connector when that
-    /// has a read-only path (a held Postgres or ClickHouse does), and keeps
-    /// the agent on the FSM when it has none.
+    /// has a read-only path (a held Postgres or ClickHouse does), and
+    /// refuses the agent when it has none.
     async fn read_only_connector(&self, _db_name: &str) -> Option<Arc<dyn DatabaseConnector>> {
         None
     }

@@ -11,14 +11,13 @@
 # Every key is optional. Unknown keys, at any level, are ignored without a
 # warning by the runtime and by both validators, so spell them exactly.
 #
-# This file uses only keys the default (react) runtime honours. It ignores
-# `states:` tuning other than `solving`'s model and thinking, `validation:`,
-# `semantic_engine:` and automation files in `context:` (SKILL.md, "Runtime").
+# This file uses only keys that do something. Older files may hold ones that are
+# now ignored: SKILL.md, "How an agent answers", lists them.
 
 # -- Instructions --------------------------------------------------------------
 # The agent's system prompt. Put the persona, business conventions, term
 # definitions and the views/topics to prefer here: it is the only place the
-# default runtime reads guidance from (per-state `instructions` are ignored).
+# agent reads guidance from.
 instructions: |
   You are a revenue analytics assistant for Acme Corp.
   Report currency in USD and dates as ISO 8601.
@@ -48,8 +47,8 @@ databases:
 #                                         and run verbatim when chosen
 #   *.sql without that header             example SQL the agent can search/read
 #   *.md                                  notes the agent can search/read
-# Don't list automations (*.automation.yml, *.procedure.yml): the default
-# runtime cannot run one as an answer and leaves them out. Anything else is
+# Don't list automations (*.automation.yml, *.procedure.yml): an agent
+# cannot run one as an answer and leaves them out. Anything else is
 # ignored.
 context:
   - ./semantics/**/*.view.yml

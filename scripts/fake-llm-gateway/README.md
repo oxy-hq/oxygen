@@ -75,7 +75,7 @@ vendor inherited from `llm.ref:`, so a `config.yml` model can supply the managed
 secret and `api_url` while the agent picks the wire protocol.
 
 > **The agent run itself will usually fail after the HTTP call.** The gateway
-> returns canned prose rather than tool calls, so the analytics FSM won't get
+> returns canned prose rather than tool calls, so an analytics agent won't get
 > far. That's expected — this tool tests transport, not reasoning. To exercise
 > the full pipeline over Chat Completions, point `api_url` at a local Ollama
 > (`http://localhost:11434/v1`) instead; Ollama runs real inference but ignores

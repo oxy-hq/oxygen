@@ -1,6 +1,5 @@
 //! `query`'s rollup tier, with no Parquet and no warehouse: a manifest and
-//! stand-in files in a scratch cache directory (as the FSM's
-//! `preagg_liveness_tests` do), a fake connector, and a fake rollup reader.
+//! stand-in files in a scratch cache directory, a fake connector, and a fake rollup reader.
 //! Which tier answers is decided before a byte of Parquet is read, and these
 //! check that decision and what the `query_executed` row says about it.
 
@@ -255,7 +254,7 @@ fn is_preagg(reply: &ToolReply) -> bool {
 
 /// A covered semantic query is answered by the rollup, the warehouse is not
 /// asked, and the row badges it. The stored result and the reply carry the
-/// warehouse SQL, as the FSM's `query_executed` row does.
+/// warehouse SQL, not the Parquet read.
 #[tokio::test]
 async fn a_covered_semantic_query_is_served_from_the_rollup() {
     let scratch = Scratch::built_from(ORDERS_V1);
@@ -421,7 +420,7 @@ async fn without_rollups_nothing_changes() {
 }
 
 /// Metric usage on the rollup tier: one record per query whichever tier
-/// answered, with the warehouse SQL, as the FSM records `warehouse_sql`.
+/// answered, with the warehouse SQL.
 mod usage {
     use super::super::usage_tests::{AGENT, QUESTION, recorded};
     use super::*;
@@ -441,7 +440,7 @@ mod usage {
             (AGENT, QUESTION)
         );
         assert_eq!(r.measures, vec!["orders.total_amount".to_string()]);
-        // The time dimension is not a dimension here, as on the FSM.
+        // The time dimension is not recorded as a dimension.
         assert_eq!(r.dimensions, vec!["orders.status".to_string()]);
         assert_eq!(r.sql, reply.value["sql"].as_str().unwrap());
         assert!(!r.sql.contains("read_parquet"), "{}", r.sql);

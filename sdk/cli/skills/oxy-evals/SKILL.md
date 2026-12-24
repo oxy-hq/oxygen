@@ -102,7 +102,7 @@ cases:
     expect:
       chart: true                # a chart was drawn (a plain table does not count)
       preagg: true               # a successful query was served from a pre-aggregation
-      query_source: semantic     # the answer's query: semantic | llm | vendor | verified_sql
+      query_source: semantic     # the answer's query: semantic | llm | verified_sql
       tools: [query]             # tools that must be called, by the runtime's own names
 ```
 
@@ -111,10 +111,10 @@ cases:
 - **`asks_user: true`** makes a clarifying question a graded outcome: the question becomes the
   record's `actual_output`, the answer text is not judged, and the case passes. A run that
   answers instead fails. Without it, a question is still a run error.
-- **Evals run every agent on react**, as chats do, whatever its `runtime:` key says. An agent
-  react cannot serve (no database, `semantic_only` with no views, a database Oxygen cannot
+- **Evals run an agent exactly as chats do.** An agent Oxygen
+  cannot serve (no database, `semantic_only` with no views, a database Oxygen cannot
   open read-only) fails the case with that reason. Records made before this may say
-  `runtime: fsm`, the older pipeline: its tool names differ.
+  `runtime: fsm`, an engine that has been removed: its tool names differ.
 - What the run did is in every agentic record's `observed` object, met or not; check it when
   writing an expectation.
 
@@ -259,7 +259,7 @@ judge's full response), `choice` (`PASS`/`FAIL`) and `score`. The JSON doesn't i
 SQL or the tool calls. Three things to check first:
 
 - **`actual_output` starting with `[ERROR]`** is a run that never produced an answer: a
-  clarifying question, `max iterations exceeded`, a connector failure, a timeout. Its error
+  clarifying question, `budget exceeded: …`, a connector failure, a timeout. Its error
   text is also in the top-level `errors` array. Errored runs are appended at the **end** of
   `records`, not next to their case, so group records by `prompt`.
 - **An answer with no numbers, or rows whose metric values are all empty,** is a failed
@@ -325,10 +325,10 @@ oxyc agentic run <path/to/agent.agentic.yml> -q "<the case's prompt>" --json --w
 
 This runs the deployed agent, as the evals do, and streams the run's events as JSON lines. Look at
 `query_executed`: its `query`, its `rows`, its `row_count` and its `source`. `rows` is only a
-preview (a react run sends the first 10; `row_count` is the full count), so judge a result's
+preview (the first 10; `row_count` is the full count), so judge a result's
 size by `row_count`, not by counting `rows`. `source` is `semantic` (compiled
-by the semantic model), `llm` (SQL the model wrote), `verified_sql` (a Verified Query), or
-`vendor`. Also look at `analytics_validation_failed`, the checks that bounced the agent. If
+by the semantic model), `llm` (SQL the model wrote) or `verified_sql` (a Verified Query).
+Also look at `tool_call` and `tool_result`: what the agent searched for, read and got back. If
 the project exports traces to Oxy's observability, the run's trace shows the same steps.
 
 ### 3. Classify the root cause before editing anything
@@ -339,10 +339,9 @@ the project exports traces to Oxy's observability, the run's trace shows the sam
 | B. Missing or unfindable measure | `source: llm` where a measure should have answered, or arithmetic done in the answer | a measure, or its name and description |
 | C. Instructions vague or misdirecting | wrong interpretation, varying definitions across runs | `instructions:` or a `.md` context doc |
 | D. Canonical answer exists as SQL | the same question keeps producing different SQL | a Verified Query |
-| E. Validation rejects a correct result (the old pipeline only; react runs no validation) | `analytics_validation_failed` loops, `max iterations exceeded` | `validation:` |
-| F. Judge false negative | `cot` agrees with the expected answer, `choice` is FAIL | report it. Don't touch the agent |
-| G. Prompt underspecified | clarifying-question errors, different readings across runs | report it, and propose a sharper prompt |
-| H. Data unavailable | no view or table holds it | report it. Don't fake support |
+| E. Judge false negative | `cot` agrees with the expected answer, `choice` is FAIL | report it. Don't touch the agent |
+| F. Prompt underspecified | clarifying-question errors, different readings across runs | report it, and propose a sharper prompt |
+| G. Data unavailable | no view or table holds it | report it. Don't fake support |
 
 Symptoms, evidence, and a worked fix for each:
 [references/diagnosis.md](references/diagnosis.md).
@@ -351,24 +350,19 @@ Symptoms, evidence, and a worked fix for each:
 
 1. **Semantic model** (`.view.yml` / `.topic.yml` matched by the agent's `context:` globs):
    add the missing measure or dimension, or fix an aggregation or an entity. The agent's
-   catalog search matches a measure's **name**, its **description** and its **view name**. It
-   doesn't read `synonyms:`, so the words users ask with belong in the description. A view
+   search is a plain text match over every line of the files it can see, so put the words
+   users ask with in the measure's name, `description:` or `synonyms:`. A view
    that no `context:` glob matches doesn't exist as far as the agent is concerned.
 2. **Context** (`context:` globs, relative to the workspace root):
-   - **`.md` docs** go into the prompts for clarifying the question and writing the answer.
-     Use them for business definitions: the fiscal calendar, what "active customer" means,
+   - **`.md` docs** are notes the agent can search and read. Use them for business definitions: the fiscal calendar, what "active customer" means,
      which of two similar measures to use.
    - **Verified Queries**: a `.sql` file with a `/* oxy: … */` comment block at the top that
-     carries a `description:`. When the agent's search matches its file name or description,
-     the SQL runs verbatim, with no SQL generation. A `.sql` file **without** that block is
-     only a style example for SQL generation, and is never run as an answer.
-3. **Instructions:** top-level `instructions:` reaches every LLM call. The default (react)
-   runtime ignores `states.<state>.instructions:`, so put every rule at the top level.
+     carries a `description:`. They are listed in the agent's prompt; when it chooses one,
+     the SQL runs verbatim. A `.sql` file **without** that block is
+     only example SQL the agent can search and read, and is never run as an answer.
+3. **Instructions:** top-level `instructions:` is the agent's system prompt. `states.<state>.instructions:` is ignored, so put every rule at the top level.
    Write general rules ("revenue means net of refunds", "rank by units unless asked
    otherwise"). Never put the expected answer, or a number from it, into instructions.
-4. **Validation** (the old pipeline only; react, which every eval runs, ignores it): the `validation:` block **replaces** the 15 default rules rather than
-   adjusting them. To switch off or retune one rule, list every rule that should still run.
-   An empty `validation: {}` disables them all.
 
 Make the smallest fix that generalizes. If the same logical gap exists in several views, fix
 all of them. Preserve the file's existing style. Explain the root cause alongside the edit.

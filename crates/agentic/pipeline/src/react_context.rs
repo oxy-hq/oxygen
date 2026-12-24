@@ -118,7 +118,7 @@ pub(crate) struct Loaded {
 /// The catalog and the files, read on a blocking thread, or from the cache
 /// when `ctx.context_revision` names a compiled revision. The errors, and
 /// their order, are the build's: the context or the catalog (`failed to
-/// build agentic solver`), then [`NO_VIEWS`], then the files.
+/// build the agent`), then [`NO_VIEWS`], then the files.
 pub(crate) async fn load(
     config: &AgentConfig,
     ctx: &BuildContext,
@@ -147,7 +147,7 @@ pub(crate) async fn load(
 
 /// How the build words a failure to read the context or compile the catalog.
 fn solver_failed(e: &dyn std::fmt::Display) -> String {
-    format!("failed to build agentic solver: {e}")
+    format!("failed to build the agent: {e}")
 }
 
 /// [`load`]'s reads, owned for the blocking thread.

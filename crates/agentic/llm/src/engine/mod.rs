@@ -49,6 +49,8 @@ mod tests;
 mod tests_advisor;
 #[cfg(test)]
 mod tests_ids;
+#[cfg(test)]
+mod tests_wire;
 mod trace;
 
 use call::{Attempt, RetryBudget};
@@ -63,8 +65,7 @@ pub struct EngineConfig {
     pub max_rate_limit_retries: u32,
     pub max_transient_retries: u32,
     /// Dynamic system-prompt suffix kept out of the Anthropic cache prefix
-    /// (`Today is YYYY-MM-DD.`); the same value `run_with_tools` takes as
-    /// `ToolLoopConfig::system_date_hint`.
+    /// (`Today is YYYY-MM-DD.`).
     pub system_date_hint: Option<String>,
     /// The agent's `llm.max_tokens`: the output cap of every request, in place
     /// of the provider's default. `None` keeps the default. The one retry on a
@@ -173,8 +174,8 @@ impl LlmEngine {
         Ok(())
     }
 
-    /// Appends the thinking-only turn and a "Continue." nudge, as
-    /// `tool_loop.rs` does. Anthropic rejects an assistant message whose last
+    /// Appends the thinking-only turn and a "Continue." nudge.
+    /// Anthropic rejects an assistant message whose last
     /// block is thinking, so an empty text block closes it.
     fn continue_thinking(&self, run: &mut TurnRun, f: Folded) {
         let mut blocks = f.ordered;

@@ -66,7 +66,7 @@ fn react_resume_reads_a_blank_answer_as_none() {
 }
 
 /// A run with no suspension is recovered on react only when its metadata
-/// says its latest attempt ran react; `fsm`, or no key, stays on the FSM.
+/// says its latest attempt ran react; `fsm`, or no key, does not.
 #[test]
 fn react_resume_recovery_routes_on_the_run_metadata_only() {
     let react = run_row(Some(json!({ "agent_id": "a", "runtime": "react" })));
@@ -210,24 +210,19 @@ fn react_resume_keeps_the_started_thinking_mode() {
 
 /// A run no person can answer is stamped `can_ask: false` beside its react
 /// stamp, and a resume rebuilds it with no `ask_user`. A row with no key (every
-/// react run recorded before it, every chat) can ask; an FSM stamp never
-/// carries the key.
+/// run recorded before it, every chat) can ask.
 #[test]
 fn react_resume_keeps_a_run_no_person_can_answer_without_ask_user() {
-    let react = || Some(json!({ "runtime": "react" }));
-    let stamped = no_person_stamp(react(), true, false);
+    let react = || json!({ "runtime": "react" });
     assert_eq!(
-        stamped,
-        Some(json!({ "runtime": "react", "can_ask": false }))
+        no_person_stamp(react(), false),
+        json!({ "runtime": "react", "can_ask": false })
     );
     assert_eq!(
-        no_person_stamp(react(), true, true),
+        no_person_stamp(react(), true),
         react(),
         "a person can answer"
     );
-    let fsm = Some(json!({ "runtime": "fsm" }));
-    assert_eq!(no_person_stamp(fsm.clone(), false, false), fsm);
-    assert_eq!(no_person_stamp(None, false, false), None);
 
     let unattended = json!({ "agent_id": "a", "runtime": "react", "can_ask": false });
     assert_eq!(
@@ -272,22 +267,6 @@ fn react_redrive_continues_only_a_log_with_an_attempt() {
     assert!(!continues(&[]));
 }
 
-/// A start stays on react when its log holds a react attempt, and fails
-/// closed on react when the log cannot be read; an FSM end alone is no
-/// react attempt.
-#[test]
-fn react_redrive_is_decided_by_react_rows_in_the_log() {
-    let turn_row = ReactEvent::ReactTurn {
-        turn: turn("", vec![ask("c1")]),
-    }
-    .to_row();
-    let done = ("done".to_string(), json!({ "trace_id": "run-1" }));
-    assert!(holds_react(&Ok(vec![turn_row])));
-    assert!(holds_react(&Err("db down".into())));
-    assert!(!holds_react(&Ok(vec![done])));
-    assert!(!holds_react(&Ok(vec![])));
-}
-
 /// A failing log reader that counts its calls.
 fn failing_reader(
     calls: &std::sync::atomic::AtomicUsize,
@@ -299,8 +278,7 @@ fn failing_reader(
 }
 
 /// A run never recorded `react` (no key, or `fsm`) reads no log, so a
-/// failing log store cannot touch its start; a run recorded `react` reads
-/// it and fails closed on react.
+/// failing log store cannot touch its start; a run recorded `react` reads it.
 #[tokio::test]
 async fn react_redrive_reads_the_log_only_of_a_run_recorded_react() {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -317,10 +295,7 @@ async fn react_redrive_reads_the_log_only_of_a_run_recorded_react() {
 
     let log = prior_log(Some("react"), || failing_reader(&calls)).await;
     assert_eq!(calls.load(Ordering::SeqCst), 1);
-    assert!(
-        log.as_ref().is_some_and(holds_react),
-        "fails closed on react"
-    );
+    assert!(matches!(log, Some(Err(_))), "the start sees the failure");
 }
 
 /// The recorded runtime comes from what the driver read, without a lookup

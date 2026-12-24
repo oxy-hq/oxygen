@@ -2,7 +2,7 @@
 //!
 //! `snowflake-api` returns query results as Arrow `RecordBatch`es. The
 //! bounded-sample path in `conversion.rs` already decodes those into
-//! [`CellValue`] for the solver; this module provides the full-fidelity
+//! [`CellValue`] for agent runs; this module provides the full-fidelity
 //! [`TypedValue`] variant used by `execute_query_full` (typed Parquet,
 //! typed grid rendering).
 //!

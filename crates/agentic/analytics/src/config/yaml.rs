@@ -7,16 +7,12 @@ use std::collections::HashMap;
 use schemars::JsonSchema;
 use serde::Deserialize;
 
+use super::validation::ValidationConfig;
 use crate::llm::{ReasoningEffort, ThinkingConfig};
-use crate::validation::ValidationConfig;
-
-use super::ConfigError;
 
 // ── YAML deserialization types ─────────────────────────────────────────────────
 
-/// Vendor identifier for bundled semantic engine adapters.
-///
-/// Internal to the config layer — never part of the `SemanticEngine` public API.
+/// The vendor a `semantic_engine:` section names.
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum VendorKind {
@@ -24,7 +20,8 @@ pub enum VendorKind {
     Looker,
 }
 
-/// Configuration for an external vendor semantic engine.
+/// The agent file's `semantic_engine:` section. No run delegates to a vendor's
+/// engine any more; the shape stays so a file that has it still parses.
 ///
 /// ```yaml
 /// semantic_engine:
@@ -43,7 +40,7 @@ pub enum VendorKind {
 pub struct SemanticEngineConfig {
     pub vendor: VendorKind,
     pub base_url: String,
-    /// API token (Cube).  Supports `"${ENV_VAR}"` interpolation.
+    /// API token (Cube).
     #[serde(default)]
     pub api_token: Option<String>,
     /// OAuth client ID (Looker).
@@ -52,61 +49,6 @@ pub struct SemanticEngineConfig {
     /// OAuth client secret (Looker).
     #[serde(default)]
     pub client_secret: Option<String>,
-}
-
-impl SemanticEngineConfig {
-    /// Resolve `api_token`, interpolating `${VAR}` from the environment.
-    ///
-    /// When the field is absent from the YAML (`None`), returns `Ok("")`.
-    /// `interpolate_env` only errors when a `${VAR}` placeholder is present
-    /// *and* the referenced variable is unset — an absent or empty field is
-    /// accepted here and validated downstream by the engine client (e.g. Cube
-    /// returns a 401 on first request if the token is wrong).
-    pub fn resolved_api_token(&self) -> Result<String, ConfigError> {
-        let raw = self.api_token.as_deref().unwrap_or("");
-        interpolate_env(raw)
-    }
-
-    pub fn resolved_client_id(&self) -> Result<String, ConfigError> {
-        let raw = self.client_id.as_deref().unwrap_or("");
-        interpolate_env(raw)
-    }
-
-    pub fn resolved_client_secret(&self) -> Result<String, ConfigError> {
-        let raw = self.client_secret.as_deref().unwrap_or("");
-        interpolate_env(raw)
-    }
-}
-
-/// Interpolate `${VAR_NAME}` placeholders with environment variable values.
-///
-/// Returns [`ConfigError::MissingEnvVar`] when a referenced variable is absent,
-/// so misconfigured deployments fail at startup rather than silently sending
-/// empty credentials.
-///
-/// Expansion is **single-pass** — the substituted value is emitted verbatim and
-/// is not rescanned for further `${…}` placeholders. An env var whose value
-/// happens to contain `${SOMETHING}` will be treated as a literal, not
-/// expanded recursively.
-fn interpolate_env(s: &str) -> Result<String, ConfigError> {
-    let mut result = String::with_capacity(s.len());
-    let mut cursor = 0;
-    while let Some(rel_start) = s[cursor..].find("${") {
-        let start = cursor + rel_start;
-        // No closing `}` — treat the rest as literal and stop.
-        let Some(rel_end) = s[start..].find('}') else {
-            break;
-        };
-        let end = start + rel_end;
-        let var_name = &s[start + 2..end];
-        let value = std::env::var(var_name)
-            .map_err(|_| ConfigError::MissingEnvVar(var_name.to_string()))?;
-        result.push_str(&s[cursor..start]);
-        result.push_str(&value);
-        cursor = end + 1;
-    }
-    result.push_str(&s[cursor..]);
-    Ok(result)
 }
 
 /// Top-level agent configuration.
@@ -167,34 +109,12 @@ pub struct AgentConfig {
     #[serde(default)]
     pub thinking: Option<ThinkingConfigYaml>,
 
-    /// Validation rule configuration.
-    ///
-    /// When absent, the 15 default rules run with their default parameters
-    /// ([`ValidationConfig::default_all_rules`]). When present, it **replaces**
-    /// that set rather than adjusting it: only the rules it lists, and does not
-    /// mark `enabled: false`, run. A stage it lists no rules for is not checked
-    /// at all, and an empty section (`validation: {}`) runs no rules. To switch
-    /// off one rule or tune its parameters, list every rule that should still
-    /// run.
-    /// This, for example, runs outlier detection with a tighter threshold and
-    /// nothing else:
-    ///
-    /// ```yaml
-    /// validation:
-    ///   rules:
-    ///     solved:
-    ///       - name: outlier_detection
-    ///         enabled: true
-    ///         threshold_sigma: 3.0
-    ///         min_rows: 6
-    /// ```
+    /// Validation rules. Ignored: no run checks them. Remove the section.
     #[serde(default)]
     pub validation: Option<ValidationConfig>,
 
-    /// Optional vendor semantic engine configuration.
-    ///
-    /// When absent, the solver routes exclusively through the internal
-    /// semantic model and LLM paths (identical to today's behaviour).
+    /// A vendor's semantic engine. Ignored: a run compiles semantic queries
+    /// with the workspace's own model. Remove the section.
     #[serde(default)]
     pub semantic_engine: Option<SemanticEngineConfig>,
 
@@ -211,11 +131,11 @@ pub struct AgentConfig {
     pub semantic_only: bool,
 }
 
-/// The runtime an `.agentic.yml` opts into.
+/// The runtime an `.agentic.yml` names. Ignored; see [`AgentConfig::runtime`].
 #[derive(Deserialize, JsonSchema, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "snake_case")]
 pub enum AgentRuntime {
-    /// The staged FSM pipeline.
+    /// The staged pipeline, removed. Parsed so an old agent file still loads.
     Fsm,
     /// The react tool-calling loop.
     React,
@@ -481,7 +401,7 @@ pub struct LlmConfigYaml {
 
     /// React runtime, Anthropic only: a stronger model the agent consults
     /// mid-turn for a plan or a check (Anthropic's advisor tool, beta). Its
-    /// tokens are billed at the advisor model's rates. The FSM ignores it.
+    /// tokens are billed at the advisor model's rates.
     ///
     /// ```yaml
     /// llm:

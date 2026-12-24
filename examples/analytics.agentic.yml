@@ -1,6 +1,3 @@
-# `runtime: fsm` (last line) is ignored: `oxy test` and the eval route run
-# react whatever it says, so testing/parity.fsm.test.yml scores react too. It
-# goes, with that suite, when the FSM is deleted.
 llm:
   # A model this config.yml declares. `claude` is demo_project's name for it,
   # and this file was copied from there: here it failed at run time with
@@ -20,11 +17,4 @@ context:
   # postgres_managed connector always resolves the analyst role.
   - ./oltp_semantics/**/*
   - ./enrichment_semantics/**/*
-  - ./workflows/**/*.automation.yml
   - ./example_sql/*.sql
-states:
-  specifying:
-    max_retries: 10
-  interpreting:
-    thinking: disabled
-runtime: fsm

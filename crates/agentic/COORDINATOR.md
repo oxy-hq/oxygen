@@ -165,7 +165,7 @@ When an analytics question triggers an agent pipeline:
        ├─ Worker.run()           ← handles child tasks via queue
        └─ Coordinator.run()      ← main event loop
               │
-4. Analytics Orchestrator runs: Clarify → Specify → Solve → Execute → Interpret
+4. The react loop runs: model turn → tool calls → … → answer (`agentic_core::react`)
        │
        ├─ Events stream to coordinator → DB → SSE → Frontend
        │
@@ -175,13 +175,13 @@ When an analytics question triggers an agent pipeline:
        │     → HTTP delivers answer
        │     → Coordinator resumes via TaskSpec::Resume
        │
-       ├─ [If solver delegates to another agent]
+       ├─ [If a run delegates to another agent]
        │     TaskOutcome::Suspended { reason: Delegation { target: Agent } }
        │     → Coordinator spawns child task via queue
        │     → Worker claims from queue, executes child
        │     → Child completes → Coordinator resumes parent
        │
-       └─ [If solver delegates to workflow/automation]
+       └─ [If a run delegates to workflow/automation]
              TaskOutcome::Suspended { reason: Delegation { target: Workflow } }
              → Coordinator spawns child task via queue
              → See "Automation Flow" below

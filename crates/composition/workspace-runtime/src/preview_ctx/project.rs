@@ -69,7 +69,7 @@ impl ModelResolver for PreviewPlatformContext {
 }
 
 impl MetricWorkspace for PreviewPlatformContext {
-    /// Off, for the FSM and react alike: usage metrics would be attributed to
+    /// Off: usage metrics would be attributed to
     /// the workspace production runs.
     fn metric_sink(&self) -> Option<SharedMetricSink> {
         None
@@ -187,28 +187,6 @@ impl ProjectHost for PreviewPlatformContext {
         None
     }
 
-    /// The previewed org's `react_runtime` flag, read as a served chat reads
-    /// it: a dry run's agent steps run on react, by default, wherever react
-    /// can serve the agent. An org that cannot be read reads off.
-    ///
-    /// What react reaches here is what the FSM reaches: every connector comes
-    /// from [`Self::resolve_pre_built_connector`], held. A held connector
-    /// keeps its warehouse's own read-only path (`HoldingConnector::
-    /// supports_read_only` forwards it), so Postgres and ClickHouse serve
-    /// react behind the classifier, the read-only session and the
-    /// warehouse's read-only query. The managed Airhouse's preview connector
-    /// has its own read-only scope; an Airhouse that withholds the
-    /// `read_only` claim fails react's readiness, and the agent stays on the
-    /// FSM (`read_only_not_ready`).
-    async fn react_runtime_enabled(&self) -> bool {
-        crate::project_ctx::react_flag::react_runtime_for(
-            self.inner.runtime_host().feature_flags(),
-            self.flag_db.as_ref(),
-            self.workspace_id,
-        )
-        .await
-    }
-
     /// The previewed workspace's host's gate: a dry run's agent step spends
     /// the previewed org's model budget, so that org's kill switch stops it.
     fn llm_call_gate(&self) -> Arc<dyn agentic_core::llm::LlmCallGate> {
@@ -222,8 +200,7 @@ impl ProjectHost for PreviewPlatformContext {
         false
     }
 
-    /// `None`: a preview's query results are not archived. The FSM keeps no
-    /// copy of them either; a react run keeps its rows in the run's memory
+    /// `None`: a preview's query results are not archived. A react run keeps its rows in the run's memory
     /// and the capped previews in its events, as on every host with no
     /// archive.
     fn result_archive(&self) -> Option<Arc<dyn agentic_runtime::react::ResultArchive>> {

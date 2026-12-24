@@ -189,7 +189,7 @@ impl ReactAnalytics {
 
     /// Adds the metric-tree tools over `runner` ([`MetricTreeTool::all`]) and
     /// the prompt rule that says when to use them. A host with no runner does
-    /// not call this, so the run has neither, as on the FSM.
+    /// not call this, so the run has neither.
     pub fn with_metric_tree(mut self, runner: Arc<dyn MetricTreeRunner>) -> Self {
         (self.toolset.tools).extend(MetricTreeTool::all(runner));
         self.toolset.system_prompt.push_str("\n\n");
@@ -199,8 +199,8 @@ impl ReactAnalytics {
 
     /// Adds the anomaly tools over `ports` ([`AnomalyTool::all`]) and the
     /// prompt rule that says when to use them. A host calls this only when it
-    /// has both an anomaly store and a metric-tree runner (the FSM's executor
-    /// needs both), so a run without them has neither, as on the FSM.
+    /// has both an anomaly store and a metric-tree runner (the executor needs
+    /// both), so a run without them has neither.
     pub fn with_anomalies(mut self, ports: AnomalyPorts) -> Self {
         (self.toolset.tools).extend(AnomalyTool::all(ports));
         self.toolset.system_prompt.push_str("\n\n");

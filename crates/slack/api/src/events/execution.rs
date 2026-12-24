@@ -259,9 +259,8 @@ async fn run_agentic_for_slack(
     // Without the node's cache the agent still answers correctly, it just
     // compiles every semantic query to warehouse SQL rather than reading a
     // rollup, so an absent cache is a slowdown and never a wrong result.
-    // The installation's org is named so the org's `react_runtime` flag reads
-    // for it: this context has no database to look the org up in, and with
-    // the flag on the run answers on react (no `ask_user`, no memory).
+    // The installation's org is named so the per-org flags read for it: this
+    // context has no database to look the org up in.
     let platform: Arc<dyn agentic_runtime::platform::PlatformContext> = preagg.contexts.context(
         opened.source(),
         opened.secret_writes(),

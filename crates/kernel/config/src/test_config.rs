@@ -245,27 +245,12 @@ mod tests {
         assert!(cfg.validate_grading().is_ok());
     }
 
-    /// The FSM-vs-react parity files run the same cases against the two
-    /// runtimes, so a result difference is the runtime's, not the case's.
     #[test]
-    fn parity_cases_are_the_same_for_both_runtimes() {
-        let fsm = parse(include_str!(
-            "../../../../examples/testing/parity.fsm.test.yml"
-        ));
-        let react = parse(include_str!(
-            "../../../../examples/testing/parity.react.test.yml"
-        ));
-        assert_eq!(fsm.target.as_deref(), Some("analytics.agentic.yml"));
-        assert_eq!(react.target.as_deref(), Some("analytics.react.agentic.yml"));
-        for cfg in [&fsm, &react] {
-            assert!(cfg.validate_grading().is_ok());
-            assert_eq!(cfg.settings.runs, fsm.settings.runs);
-            assert_eq!(cfg.settings.grader, Grader::Judge);
-        }
-        assert!(fsm.cases.len() >= 15, "{} cases", fsm.cases.len());
-        assert_eq!(
-            serde_json::to_value(&fsm.cases).unwrap(),
-            serde_json::to_value(&react.cases).unwrap()
-        );
+    fn the_parity_cases_parse_and_target_the_demo_agent() {
+        let cfg = parse(include_str!("../../../../examples/testing/parity.test.yml"));
+        assert_eq!(cfg.target.as_deref(), Some("analytics.agentic.yml"));
+        assert_eq!(cfg.settings.grader, Grader::Judge);
+        assert!(cfg.validate_grading().is_ok());
+        assert!(cfg.cases.len() >= 15, "{} cases", cfg.cases.len());
     }
 }

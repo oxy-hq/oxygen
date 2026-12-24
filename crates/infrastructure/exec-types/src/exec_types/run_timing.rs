@@ -109,7 +109,7 @@ pub struct RunTiming {
     #[serde(default)]
     pub queries_by_source: BTreeMap<String, u64>,
     /// `source` of the execution whose SQL is the run's `final_sql` (the SQL a
-    /// react answer cites, else the FSM's last successful query). `None` when
+    /// react answer cites, else the last successful query). `None` when
     /// the run has no final SQL, and in records written before the field.
     #[serde(default)]
     pub answer_source: Option<String>,
