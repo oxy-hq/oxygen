@@ -2,6 +2,139 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.5.166] - 2026-12-24
+
+### 🚀 Features
+
+- Airway-only worker pool, and a dedicated mode that keeps airway off every other node (#5427)
+- Airway runner subcommand and frame wire (loopback) (#5431)
+- Airway runs in an agent sandbox behind airway_sandbox (#5433)
+- Isolation PublicAnd intent, public+airhouse profile, and a model-proxy template that allows one ip:port (#5429)
+- Isolated agent task runs the claude cli through a model proxy with no key in the guest (#5428)
+- Isolation port gets a Bedrock AgentCore Code Interpreter backend (trial) (#5430)
+- Custom apps, a queued run trigger task for app function tasks (b1 pr 1) (#5436)
+- Custom apps, ctx.tasks.enqueue for app function tasks (b1 pr 2) (#5438)
+- Custom apps, cap app tasks at 16 live and 8 per invocation, delay task-run enqueues by 5 s (#5439)
+- Airdynamic storage, postgres ledger and airhouse store behind the engine's ports (#5440)
+- Admin sandboxes page and isolation metrics for refused acquires and provider refusals (#5446)
+- Isolated agent runs wait for a sandbox instead of failing, and isolation scaling metrics (#5449)
+- Internal jobs operator control plane with task history, pause, worker registry and queue scaling fixes (#5450)
+- Custom apps read the caller's positions, limit a function to app admins, and try a call as a member (#5453)
+- Custom apps staff see every failing function and can pause one function or schedule (#5451)
+- Staff can see who holds what access, why, and until when (#5452)
+- Staff console: a Roles page on each org shows who holds what across its apps (#5455)
+- Isolated airway runs wait for a sandbox, and an org can hold at most a set number of sandboxes (#5463)
+- Queue lanes with a fleet-wide limit per lane and per workspace, set from the internal jobs console (#5454)
+- Airhouse console rotates a service account and repairs a tenant, broker mints once per key (#5462)
+- Org settings: a Roles page shows owners and admins who holds what across their apps (#5464)
+- Airdynamic scores worlds on schedule and reads back through routes (#5448)
+- Airhouse console cancels a running statement, shows the deletion backlog, pool and broker export metrics (#5470)
+- Airhouse console shows and edits a tenant's query limits (#5472)
+- Web-app settings is nine pages in three groups, merged pages keep each part's gate (#5476)
+- Queue tasks get an execution limit per attempt, three more kinds retry per their policy (#5484)
+- Airhouse console shows statement cost and progress, and switches a tenant's diagnosis logs (#5479)
+- Ctx.llm.complete reads a stored pdf or picture by storage key (#5488)
+- Airdynamic takes forecasts from oxygen's producers through a queued record command (#5482)
+- Airconductor pause scope app, an app environment's queued runs held by not selecting them (b2 pr 2a) (#5478)
+- Queue selection and lease read a run's concurrency group (#5480)
+- Ctx.tasks.hold, release and held (b2 pr 2b) (#5481)
+- Staff copy a workspace secret to another workspace on the server, and oxyc secrets copy (#5496)
+- App functions name a concurrency group, and both writers stamp it (#5483)
+- Anomaly monitors and decision runs record their forecasts into airdynamic worlds (#5498)
+- An operator's function pause holds the function's queued runs instead of failing them (b2 pr 2c) (#5499)
+- Mail in, an email address per custom app that starts a function (#5505)
+- Mail in reads real mail from the receiving queue (#5506)
+- *(custom-apps)* The app and org pauses hold queued runs, with a discard on lift (#5504)
+- Airdynamic module worlds run their typescript through v8 (#5508)
+- Custom apps held mail gets a console page and senders can be allowed there (#5511)
+- Airdynamic builds publish to staging, pass a replay gate and promote to production (#5512)
+- The airdynamic store_sales pilot: template, monitor backfill, report and runbook (#5513)
+- Mail in is safe to leave on: limits, retries, one run per message, risky files refused, deletion (#5524)
+- The mail page lists, opens, releases and runs again every message an app received (#5525)
+- One mail address per customer, and files that go with an app call (#5527)
+- Airhouse settings give a DuckDB client its attach statement, over airhouse's quack endpoint (#5491)
+- Airhouse console pauses, resumes and moves up a tenant's maintenance (#5539)
+- Agentic every analytics run uses react, and agents it can't serve say why (#5558)
+
+### 🐛 Bug Fixes
+
+- Isolated agent cli runs its tools without asking, the run read shows its report, and a provider refusal is logged (#5442)
+- Admin cost panel counts sandbox and custom-app llm spend (#5441)
+- Isolation probe read shows the executor's report, as the agent read does (#5444)
+- The demo seed re-dates its anomalies without colliding with its own rows (#5458)
+- An isolated exec on a node that just joined waits for its kubelet instead of failing (#5457)
+- Custom apps a server's own cache drop counts as an echo, and one failure reads as one failure (#5465)
+- An isolated claim waits 90 s for a cold sandbox, not 60 (#5467)
+- Agentic analytics duckdb binder-error tests compile and run in ci (#5468)
+- Llm one-shot calls cache the system prompt only, not the per-call message (#5456)
+- Llm single-message helpers cache the system prompt only, not the per-call message (#5474)
+- Lane limit changes fill the audit log's before and after columns (#5477)
+- One-shot queue tasks stop when cancelled, eleven more kinds observe their token (#5486)
+- Sdk testing storage fake returns and requires full silo keys (#5490)
+- Ctx.llm.complete labels a refused storage key as a bad request (#5492)
+- Session insights counts, heatmaps, forms, masking and console after the first production day (#5418)
+- Serve boots when kubernetes injects a service variable named like the model proxy port (#5497)
+- Three dead ends a new custom app hits (stale manifest warnings, missing oltp writer, openai schema) (#5500)
+- Decision input bootstrap wraps round the history and keeps the hour of day (de-18) (#5502)
+- Preagg leftover sweep lists names from the catalog a page at a time and drops a batch in one transaction (#5509)
+- Tenancy reserves the org slug in, the production mail-in domain (#5510)
+- Airhouse console pod card lays out by its own width, so the chart no longer covers the meters (#5514)
+- Airhouse credential revoke accepts the usernames airhouse mints, not hex only (#5515)
+- The worker logs what kind of task it took, not what the task was given (#5526)
+- Sdk strip-to-select swap no longer loops when the strip shares its row (#5494)
+- Tenancy admin delete answers 409 for a RESTRICT violation on PostgreSQL 18 (#5557)
+- A file handed from one app to another keeps its original name (#5550)
+
+### 💼 Other
+
+- Drop the rolldown-plugin-dts override so the sdk builds on typescript 7.1 (#5556)
+
+### 🚜 Refactor
+
+- Agentic llm and analytics solver tests split into topic modules (#5466)
+- Agentic deletes the old chat analytics engine (#5559)
+
+### 📚 Documentation
+
+- The isolated agent guest runs as uid 65532, not 1000 (#5443)
+- App function tasks design, an app queues its own function on airconductor (#5435)
+- Airdynamic phase 1a plan 3, storage adapters and the surface (#5437)
+- Refresh ownership matrix + CODEOWNERS (weekly) (#5361)
+- Llm cost doc re-checks bedrock for the product and corrects the cache-point claim (#5460)
+- Airdynamic phase 1a plan 4, oxygen's producers record through a queued command (#5471)
+- App task groups design, b2 moves an app's job queue features onto airconductor (#5473)
+- Crabbox skill drops the interim 4-box rule now that ferret's usage check is deployed (#5493)
+- Airdynamic phase-1a plan 5, the customer r pilot (#5501)
+- Mail in reader's list permission is on the bucket, with no prefix condition (#5507)
+- A cli skill for the features built on the semantic model (#5520)
+
+### ⚡ Performance
+
+- Decision step loop reuses its buffers and keeps delay lines in a ring (de-20) (#5503)
+
+### 🧪 Testing
+
+- Airway wire round trip never generates a null snapshot schema (#5447)
+
+### ⚙️ Miscellaneous Tasks
+
+- Main requires one check, ci passed, and the merge train is removed (#5434)
+- Sdk 2.39.0 (#5445)
+- Crabbox up.sh drops the box caps for a ferret incident, rjust and the skill pick the box size by job (#5485)
+- Bump pnpm to 12.30.1 (#5542)
+- Bump cargo-nextest to 0.9.154 (#5548)
+- Bump trivy to 0.77.0 (#5549)
+- Bump the video poc edge gateway to nginx 1.30 (#5555)
+- Bump the gh cli used by the nightly cleanup to 2.108.0 (#5552)
+- Bump k6 to 2.4.0 (#5551)
+- Bump ast-grep for the claude search tools action to 0.51.4 (#5554)
+- Bump knip in the monthly dead code cleanup to 6.58.0 (#5553)
+- Pin the prebuilt runtime image to debian trixie (#5546)
+- Refresh the debian trixie digest of the sandbox runner (#5544)
+- Bump claude code in the sandbox runner to 2.1.352 (#5543)
+- Bump cosign in the edge image to 3.1.7 so it can verify our signatures (#5541)
+- Bump mold to 3.1.0 (#5547)
+
 ## [0.5.165] - 2026-12-17
 
 ### 🚀 Features
@@ -188,6 +321,7 @@ All notable changes to this project will be documented in this file.
 - Migration drops stripe_webhook_events, unused since billing was removed (#5392)
 - Daily check that the v8 running oxy functions is within a 14-day patch window (#5397)
 - Review proof runs end as an experiment, switched off; the smoke needs only the claimer role (#5421)
+- Release 0.5.165 (#5356)
 
 ## [0.5.164] - 2026-12-09
 
