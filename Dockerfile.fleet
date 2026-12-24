@@ -8,7 +8,7 @@
 # ---------------------------------------------------------------------------------
 
 # Base image for Rust and Cargo Chef
-FROM lukemathwalker/cargo-chef:latest-rust-1.100.0-bookworm AS chef
+FROM lukemathwalker/cargo-chef:latest-rust-1.100.0-trixie AS chef
 WORKDIR /app
 
 # `cargo chef cook` runs BEFORE `COPY . .`, so the repo's `.cargo/config.toml`
@@ -66,7 +66,7 @@ COPY --from=web-builder /app/web-app/dist /app/crates/server/dist
 RUN cargo build --release
 
 # Stage 4: Runtime image
-FROM debian:bookworm-slim AS runtime
+FROM debian:trixie-slim AS runtime
 WORKDIR /app
 
 RUN apt-get update && \
