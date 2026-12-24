@@ -49,7 +49,7 @@ env:
   # One nextest for `cargo-test-archive` (which writes the test archive) and
   # every `cargo-test-partition` (which reads it): an archive is only promised
   # to work with the version that made it.
-  NEXTEST_VERSION: "0.9.148"
+  NEXTEST_VERSION: "0.9.154"
 
 # A run on main gets its own group, per commit, and is never cancelled.
 #

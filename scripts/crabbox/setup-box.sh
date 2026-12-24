@@ -8,7 +8,7 @@
 #   pnpm 12.30.1        <- package.json "packageManager" (via corepack)
 #   python 3.14 pinned in .python-version, but scripts only need python3 (CI uses the OS one)
 #   mold 2.42.0         <- .github/actions/setup-mold/action.yaml (optional, best effort)
-#   nextest 0.9.148     <- .github/workflows/ci.yaml env NEXTEST_VERSION (the just test recipes need it)
+#   nextest 0.9.154     <- .github/workflows/ci.yaml env NEXTEST_VERSION (the just test recipes need it)
 #   postgres:18-alpine  <- crates/composition/commands/src/docker.rs
 #
 # The Node step checks what it left behind, and a failure fails this script, so it is never recorded as
@@ -26,7 +26,7 @@ RUST_VERSION=1.100.0
 NODE_MAJOR=26
 PNPM_VERSION=12.30.1
 MOLD_VERSION=2.42.0
-NEXTEST_VERSION=0.9.148
+NEXTEST_VERSION=0.9.154
 MOLD_SHA256_AARCH64=3c9a0a3624aac8a2007569ae50c33b3129a0f0ae8bcc974aeee2f8939d295190
 # Where `corepack enable` and `npm install -g` put their links.
 SHIM_DIR=${CRABBOX_SETUP_SHIM_DIR:-/usr/bin}

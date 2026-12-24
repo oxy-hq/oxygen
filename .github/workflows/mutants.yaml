@@ -36,7 +36,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  NEXTEST_VERSION: "0.9.148"
+  NEXTEST_VERSION: "0.9.154"
 
 defaults:
   run:
