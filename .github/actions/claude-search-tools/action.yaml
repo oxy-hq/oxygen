@@ -27,7 +27,7 @@ inputs:
       skew changes which patterns parse, and a rule that silently stops matching
       reads as "no findings".
     required: false
-    default: "0.45.0"
+    default: "0.51.4"
   skills-ref:
     description: >-
       Pinned commit of ast-grep/agent-skill. Fetched rather than vendored so
