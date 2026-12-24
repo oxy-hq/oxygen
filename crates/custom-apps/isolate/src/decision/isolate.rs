@@ -248,7 +248,7 @@ impl DecisionIsolate {
     /// ceiling (whose callback terminates it the same way).
     ///
     /// `terminate_execution` cannot stop everything: code with no interrupt
-    /// check (a V8 150.4 TurboFan loop, see `limits_tests`) runs on. Past the
+    /// check (a long native call, see `limits_tests`) runs on. Past the
     /// grace the call answers `Terminated` and the thread is left to finish
     /// on its own, counted as abandoned — the function runtime's broker does
     /// the same.

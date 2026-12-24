@@ -2,11 +2,13 @@
 //! platform.
 //!
 //! V8 flags are process-wide and frozen once V8 initializes, so they must be
-//! set before the first isolate exists. Every path in this crate that creates
+//! set before the first isolate exists: setting one afterwards aborts the
+//! process (`Check failed: !IsFrozen()`). Every path in this crate that creates
 //! one comes through [`init`] first — the snapshot builder
-//! (`snapshot::build`) and `DenoEngine::create_with`, which every engine,
-//! warm-pool slot and test isolate is made by — so there is no isolate that
-//! runs without them.
+//! (`snapshot::build`), `DenoEngine::create_with`, which every engine,
+//! warm-pool slot and test isolate is made by, and the decision isolate
+//! (`decision::session`), which world modules run on too. A new path must call
+//! it as well.
 
 use std::sync::OnceLock;
 
@@ -41,7 +43,7 @@ const FALLBACK_FLAGS: &[&str] = &["--no-turbofan"];
 /// renamed or removed one; then [`FALLBACK_FLAGS`] are set instead and the
 /// refusal is logged as an error. Initializing here also keeps V8 out of
 /// snapshot mode (see `snapshot`), whichever path touches it first.
-pub(super) fn init() -> &'static [String] {
+pub(crate) fn init() -> &'static [String] {
     static UNRECOGNISED: OnceLock<Vec<String>> = OnceLock::new();
     UNRECOGNISED.get_or_init(|| {
         let unrecognised = set_flags(V8_FLAGS);

@@ -72,9 +72,9 @@ use oxy_custom_apps_runtime::function_ctx::RuntimeError;
 
 pub(super) mod deno;
 
-/// What the decision isolate borrows from the deno engine: its ops extension
-/// and the near-heap-limit termination.
-pub(crate) use deno::{DecisionCtx, oxy_decision_ext, terminate_near_heap_limit};
+/// What the decision isolate borrows from the deno engine: its ops extension,
+/// V8's process-wide setup and the near-heap-limit termination.
+pub(crate) use deno::{DecisionCtx, init_v8, oxy_decision_ext, terminate_near_heap_limit};
 /// The bootstrap snapshot a sandbox parent hands its children
 /// (`runtime::sandbox`).
 #[cfg(unix)]

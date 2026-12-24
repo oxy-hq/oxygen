@@ -9,16 +9,29 @@ use oxy_surface_core::decision_seam::DecisionCallError;
 
 use super::IsolateOpts;
 use super::tests::{batch, column, open, open_with};
-use crate::runtime::TIMEOUT_GRACE;
+use crate::runtime::{TIMEOUT_GRACE, abandoned_isolates};
 
-/// A loop TurboFan compiles with no interrupt check on V8 150.4 (see
-/// `decision_turbofan_fill_loop_terminates`), with bounded memory.
-const UNSTOPPABLE: &str = r#"export function grow(b) {
+/// A loop V8 compiles with no interrupt check unless the process runs under
+/// `--no-turboshaft-loop-unrolling` (`v8_platform`), with bounded memory.
+const FILL_LOOP: &str = r#"export function grow(b) {
     const keep = [];
     for (let i = 0;; i++) {
         keep.push(new Array(64).fill(i));
         if (keep.length > 20000) keep.length = 0;
     }
+}"#;
+
+/// The same loop keeping everything, so it runs into the heap ceiling.
+const UNBOUNDED_FILL_LOOP: &str = r#"export function grow(b) {
+    const keep = [];
+    for (let i = 0;; i++) keep.push(new Array(64).fill(i));
+}"#;
+
+/// One native call that runs for minutes: `lastIndexOf` compares every position
+/// against a needle that differs only in its last character, in C++ code that
+/// never looks at an interrupt. No flag makes it stoppable.
+const UNSTOPPABLE: &str = r#"export function grow(b) {
+    return "a".repeat(1 << 21).lastIndexOf("a".repeat(1 << 20) + "b");
 }"#;
 
 fn opts(heap_mb: u32) -> IsolateOpts {
@@ -126,6 +139,7 @@ fn terminate_abandons_a_call_that_does_not_stop() {
     );
     let bound = Duration::from_millis(1000) + TIMEOUT_GRACE + Duration::from_secs(2);
     assert!(started.elapsed() < bound, "{:?}", started.elapsed());
+    assert_eq!(abandoned_isolates(), 1, "the call stopped by itself");
     let again = Instant::now();
     let input = batch(0.0, 1, &[]);
     assert_eq!(
@@ -138,21 +152,24 @@ fn terminate_abandons_a_call_that_does_not_stop() {
     );
 }
 
-/// KNOWN GAP, not a contract: on V8 150.4 the TurboFan-optimized code of this
-/// loop has no interrupt check, so neither the near-heap-limit termination nor
-/// `terminate()` from another thread ever lands. With heap pressure V8 then
-/// aborts the process (`Fatal JavaScript out of memory`); without it the
-/// thread spins forever. `--no-turbofan` makes it terminate. Un-ignore when
-/// the platform has a fix (V8 bump or a flag decision).
-#[test]
-#[ignore = "V8 150.4 TurboFan drops this loop's interrupt check; terminate never lands"]
-fn decision_turbofan_fill_loop_terminates() {
-    std::thread::spawn(|| {
-        std::thread::sleep(Duration::from_secs(8));
+/// Fail, rather than hang the run, if a call never comes back.
+fn exit_after(limit: Duration) {
+    std::thread::spawn(move || {
+        std::thread::sleep(limit);
         eprintln!("the isolate was never stopped");
         std::process::exit(3);
     });
-    let iso = Arc::new(open_with(UNSTOPPABLE, opts(2048)));
+}
+
+/// `terminate()` lands in an optimized allocating loop. V8 can drop the
+/// interrupt check from one; the flag `v8_platform::init` sets keeps it, and a
+/// decision isolate has to set it itself: here, as in a process that has run no
+/// function yet, it is the first isolate. An abandoned call answers
+/// `Terminated` too, so the count is what tells a stop from a leaked thread.
+#[test]
+fn decision_turbofan_fill_loop_terminates() {
+    exit_after(Duration::from_secs(20));
+    let iso = Arc::new(open_with(FILL_LOOP, opts(2048)));
     let stopper = Arc::clone(&iso);
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(1000));
@@ -163,6 +180,25 @@ fn decision_turbofan_fill_loop_terminates() {
         iso.call("grow", input.0, input.1),
         Err(DecisionCallError::Terminated)
     );
+    assert_eq!(
+        abandoned_isolates(),
+        0,
+        "the isolate thread was left spinning"
+    );
+}
+
+/// The heap ceiling lands in the same loop. Without the flag V8 aborts the
+/// whole process here (`Fatal JavaScript out of memory`).
+#[test]
+fn decision_turbofan_fill_loop_hits_the_heap_limit() {
+    exit_after(Duration::from_secs(40));
+    let iso = open_with(UNBOUNDED_FILL_LOOP, opts(128));
+    let input = batch(0.0, 1, &[]);
+    assert_eq!(
+        iso.call("grow", input.0, input.1),
+        Err(DecisionCallError::HeapLimit)
+    );
+    assert_eq!(abandoned_isolates(), 0);
 }
 
 /// One probe per check, each `1` when it holds.

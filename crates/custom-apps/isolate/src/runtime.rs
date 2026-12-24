@@ -88,7 +88,7 @@ mod warm_pool_tests;
 /// For the decision isolate (`crate::decision`), which runs on
 /// `deno_core` directly rather than through the function warm pool.
 pub(crate) use decision_bridge::{HostCallSender, serve_host_calls};
-pub(crate) use engine::{DecisionCtx, oxy_decision_ext, terminate_near_heap_limit};
+pub(crate) use engine::{DecisionCtx, init_v8, oxy_decision_ext, terminate_near_heap_limit};
 pub(crate) use isolate_limits::{MIN_SESSION_HEAP_MB, TIMEOUT_GRACE, session_heap_limit_bytes};
 
 #[cfg(test)]

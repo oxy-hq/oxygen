@@ -24,6 +24,8 @@ pub(crate) use decision_ops::{DecisionCtx, oxy_decision_ext};
 /// child installs it (`runtime::sandbox`).
 #[cfg(unix)]
 pub(in crate::runtime) use snapshot::{bootstrap_snapshot, install_bootstrap_snapshot};
+/// V8's process-wide setup, which the decision isolate runs before it starts.
+pub(crate) use v8_platform::init as init_v8;
 
 /// How much headroom the near-limit callback grants so V8 can finish unwinding.
 ///

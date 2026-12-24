@@ -18,7 +18,9 @@ use super::buffer_budget::budgeted_allocator;
 use super::glue::{as_function, bind_module, load_module, text};
 use super::seed::{RowDraws, call_seed};
 use super::transport::{DecisionIo, check_answer_in, check_call};
-use crate::runtime::{DecisionCtx, HostCallSender, oxy_decision_ext, terminate_near_heap_limit};
+use crate::runtime::{
+    DecisionCtx, HostCallSender, init_v8, oxy_decision_ext, terminate_near_heap_limit,
+};
 
 const BOOTSTRAP_JS: &str = include_str!("bootstrap.js");
 /// World mode's half of the dispatcher, spliced into [`BOOTSTRAP_JS`] at [`WORLD_MODE`].
@@ -165,6 +167,9 @@ impl Session {
         let create_params = v8::CreateParams::default()
             .heap_limits(0, start.heap_bytes)
             .array_buffer_allocator(budgeted_allocator(start.heap_bytes));
+        // V8's flags, before this or any isolate exists: this one may be the
+        // process's first.
+        init_v8();
         let mut runtime = JsRuntime::try_new(RuntimeOptions {
             extensions: vec![oxy_decision_ext::init()],
             create_params: Some(create_params),

@@ -87,7 +87,8 @@ const COMPUTE: &str = r#"export default async () => {
 const BENCH: [(&str, &str); 3] = [("trivial", TRIVIAL), ("rows", ROWS), ("compute", COMPUTE)];
 const BENCH_RUNS: usize = 15;
 
-/// Selects the child's artifact (`bounded` / `unbounded`); unset in a normal run.
+/// Selects the child's artifact (`bounded` / `unbounded`, or `after_decision`:
+/// `bounded` once a decision isolate has started V8); unset in a normal run.
 const CHILD_ENV: &str = "OXY_TERMINATE_GAP_CHILD";
 /// Space-separated V8 flags the child sets before its first isolate.
 const FLAGS_ENV: &str = "OXY_TERMINATE_GAP_V8_FLAGS";
@@ -248,6 +249,20 @@ fn unbounded_alloc_loop_is_refused_without_aborting_the_process() {
     assert_eq!(child.get("alive_s"), Some("10"), "{why}");
 }
 
+/// Case (iii): the first isolate in the process is a decision's. V8's flags
+/// freeze when it starts, so that isolate has to set them for the functions
+/// that follow it: a function that sets one later aborts the process
+/// (`Check failed: !IsFrozen()`).
+#[test]
+fn bounded_alloc_loop_stops_when_a_decision_isolate_came_first() {
+    let child = run_child("after_decision", "128", None);
+    let why = child.describe();
+    assert!(child.status.is_some_and(|s| s.success()), "{why}");
+    assert_eq!(child.get("result"), Some("Err(Timeout)"), "{why}");
+    assert_eq!(child.get("abandoned"), Some("0"), "{why}");
+    assert_eq!(child.get("live_after_grace"), Some("0"), "{why}");
+}
+
 /// The flags that close the gap: TurboFan off, or only Turboshaft's loop
 /// unrolling off (the one production sets).
 const CLOSING_FLAGS: [&str; 2] = ["--no-turbofan", "--no-turboshaft-loop-unrolling"];
@@ -321,12 +336,27 @@ fn terminate_gap_child() {
     }
     let (artifact, timeout) = match case.as_str() {
         "bounded" => (BOUNDED, TIMEOUT),
+        "after_decision" => {
+            open_a_decision_isolate();
+            (BOUNDED, TIMEOUT)
+        }
         "unbounded" => (UNBOUNDED, HEAP_LIMIT_TIMEOUT),
         other => panic!("unknown case {other}"),
     };
     rt.block_on(child_body(artifact, timeout));
     // The abandoned isolate thread would keep the process alive forever.
     std::process::exit(0);
+}
+
+/// Start V8 with a decision isolate, and drop it.
+fn open_a_decision_isolate() {
+    let opts = crate::decision::IsolateOpts {
+        seed: 1,
+        heap_mb: 128,
+        read_ctx: None,
+    };
+    crate::decision::DecisionIsolate::spawn("export function a(b) {}".into(), opts)
+        .expect("the decision isolate opens");
 }
 
 async fn child_body(artifact: &str, timeout: Duration) {
