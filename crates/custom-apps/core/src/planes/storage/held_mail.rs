@@ -101,7 +101,7 @@ pub(super) async fn put_key(
     };
     match bucket() {
         Some(bucket) => s3::put(&bucket, key, body, content_type, &opts, None).await,
-        None => local::put(key, body, true).await,
+        None => local::put(key, body, true, None).await,
     }
 }
 

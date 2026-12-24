@@ -76,7 +76,7 @@ export default async (req, ctx) => {
 - At most 20 files and 50 MiB go with one call or send, and they count toward storage as the other app's own writes do. A missing key, a key of another app, or anything over a limit refuses the whole call (`refused`) with nothing copied.
 - The copies are the other app's: it keeps or deletes them. They sit under `from/<your app>/`, so `"storage": { "retention": [{ "prefix": "from/", "expireAfter": "30d" }] }` in its `oxy-app.json` expires them. Without such a rule they stay until the app deletes them.
 - A `send` copies at once, so you may delete the source right after it. Give it a `key`: a repeat copies nothing again. The same `key` with other files is refused.
-- `name` is the last part of the source key, so an email's attachment arrives as `1-receipt.pdf`. Pass the original name in the body if you show it to people.
+- `name` is the file's original name, an email attachment's as the sender named it (`statement december.pdf`), while `key` holds a safe form of it. A file uploaded from the browser (presigned URL) has no name kept, so `name` is the last part of its key; so does a file stored before names were kept.
 - `ctx.caller.files` is absent when none came. If your function needs a file, treat that as an error, as above.
 
 ## Same environment, never production by fallback

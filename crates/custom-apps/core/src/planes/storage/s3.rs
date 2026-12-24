@@ -9,11 +9,37 @@ use std::time::Duration;
 use aws_config::BehaviorVersion;
 use aws_sdk_s3::Client as S3Client;
 use aws_sdk_s3::error::ProvideErrorMetadata;
+use aws_sdk_s3::operation::head_object::HeadObjectOutput;
 use aws_sdk_s3::operation::list_objects_v2::builders::ListObjectsV2FluentBuilder;
 use aws_sdk_s3::presigning::PresigningConfig;
 use aws_sdk_s3::primitives::{ByteStream, DateTimeFormat};
 
 use super::{ListPage, PutOptions, StorageError, StoredObject};
+
+/// The user metadata a file's kept name is stored as ([`PutOptions::name`]).
+const NAME_METADATA: &str = "oxy-name";
+/// The most bytes its encoded value takes: S3 holds all of an object's user
+/// metadata to 2 KB.
+const MAX_ENCODED_NAME: usize = 1800;
+
+/// `name` percent-encoded, since S3 metadata is ASCII, and cut between
+/// characters to fit.
+fn encode_name(name: &str) -> String {
+    let mut encoded = String::new();
+    for c in name.chars() {
+        let next = urlencoding::encode(c.encode_utf8(&mut [0; 4])).into_owned();
+        if encoded.len() + next.len() > MAX_ENCODED_NAME {
+            break;
+        }
+        encoded.push_str(&next);
+    }
+    encoded
+}
+
+/// `None` for a value that is not UTF-8 once decoded.
+fn decode_name(encoded: &str) -> Option<String> {
+    urlencoding::decode(encoded).ok().map(|n| n.into_owned())
+}
 
 /// Build an S3 client, honoring `AWS_ENDPOINT_URL` (LocalStack/MinIO) with
 /// path-style addressing — identical to the build store's client.
@@ -116,6 +142,9 @@ pub(super) async fn put(
     if let Some(max_age) = opts.cache_control_max_age {
         req = req.cache_control(format!("max-age={max_age}"));
     }
+    if let Some(name) = &opts.name {
+        req = req.metadata(NAME_METADATA, encode_name(name));
+    }
     // Retention class, resolved from the app's manifest by the caller. Absent →
     // no tag → no lifecycle rule matches → the object never expires.
     if let Some(tagging) = tagging {
@@ -198,6 +227,10 @@ pub async fn head(bucket: &str, key: &str) -> Result<Option<StoredObject>, Stora
             last_modified: resp
                 .last_modified()
                 .and_then(|t| t.fmt(DateTimeFormat::DateTime).ok()),
+            name: resp
+                .metadata()
+                .and_then(|m| m.get(NAME_METADATA))
+                .and_then(|n| decode_name(n)),
         })),
         Err(err) => {
             // HeadObject returns a bare 404 with no modeled NoSuchKey body.
@@ -271,6 +304,7 @@ async fn list_page(
                 last_modified: o
                     .last_modified()
                     .and_then(|t| t.fmt(DateTimeFormat::DateTime).ok()),
+                name: None,
             })
         })
         .collect();
@@ -329,7 +363,27 @@ pub(super) async fn copy(
             "'{to}' already exists; pass allowOverwrite to replace it"
         )));
     }
-    copy_object(bucket, from, to, None).await
+    let renamed = match super::renames(from, to) {
+        true => without_name(bucket, from).await?,
+        false => None,
+    };
+    copy_object(bucket, from, to, (None, renamed)).await
+}
+
+/// What a copy of `key` under another file name says of itself: `key`'s headers
+/// and metadata less the kept name, which is the old file's. `None` when no name
+/// is kept: S3's own copy of them is right.
+async fn without_name(bucket: &str, key: &str) -> Result<Option<HeadObjectOutput>, StorageError> {
+    let source = client().await.head_object().bucket(bucket).key(key);
+    // A source that cannot be read is the copy's to report.
+    let Ok(mut source) = source.send().await else {
+        return Ok(None);
+    };
+    let kept = source
+        .metadata
+        .as_mut()
+        .and_then(|m| m.remove(NAME_METADATA));
+    Ok(kept.map(|_| source))
 }
 
 /// Copy `from` to `to`, another app's silo: the copy answers to that app's
@@ -341,15 +395,18 @@ pub(super) async fn copy_into_silo(
     to: &str,
     tagging: Option<&str>,
 ) -> Result<(), StorageError> {
-    copy_object(bucket, from, to, Some(tagging.unwrap_or_default())).await
+    let tags = Some(tagging.unwrap_or_default());
+    copy_object(bucket, from, to, (tags, None)).await
 }
 
 /// `CopyObject`; `tags` replaces the source's tags when given (`""`: none).
+/// The source's headers and user metadata, its kept name with them, go with the
+/// copy, which is S3's default, unless `described` replaces them.
 async fn copy_object(
     bucket: &str,
     from: &str,
     to: &str,
-    tags: Option<&str>,
+    (tags, described): (Option<&str>, Option<HeadObjectOutput>),
 ) -> Result<(), StorageError> {
     // CopySource is `<bucket>/<key>`; the key must be URL-encoded per the S3 API.
     // Encode per path segment so the `/` separators survive. A no-op for today's
@@ -369,6 +426,16 @@ async fn copy_object(
         request = request
             .tagging_directive(aws_sdk_s3::types::TaggingDirective::Replace)
             .tagging(tags);
+    }
+    if let Some(described) = described {
+        request = request
+            .metadata_directive(aws_sdk_s3::types::MetadataDirective::Replace)
+            .set_metadata(described.metadata)
+            .set_content_type(described.content_type)
+            .set_cache_control(described.cache_control)
+            .set_content_disposition(described.content_disposition)
+            .set_content_encoding(described.content_encoding)
+            .set_content_language(described.content_language);
     }
     request.send().await.map_err(|err| {
         let code = err.as_service_error().and_then(ProvideErrorMetadata::code);
@@ -428,7 +495,32 @@ pub(super) async fn delete_prefix(bucket: &str, prefix: &str) -> Result<(), Stor
 
 #[cfg(test)]
 mod tests {
-    use super::copy_source_missing;
+    use super::{MAX_ENCODED_NAME, copy_source_missing, decode_name, encode_name};
+
+    #[test]
+    fn a_kept_name_is_ascii_in_the_store_and_reads_back() {
+        for name in [
+            "statement december.pdf",
+            "hóa đơn №5 (final).pdf",
+            "receipt \u{1F9FE}.png",
+            "say \"100%\".txt",
+        ] {
+            let encoded = encode_name(name);
+            assert!(encoded.is_ascii() && !encoded.contains(' '), "{encoded}");
+            assert_eq!(decode_name(&encoded).as_deref(), Some(name));
+        }
+        assert_eq!(decode_name("%FF"), None);
+    }
+
+    #[test]
+    fn a_very_long_name_is_cut_between_characters_to_fit() {
+        for name in ["x".repeat(4000), "a\u{1F9FE}é".repeat(500)] {
+            let encoded = encode_name(&name);
+            assert!(encoded.len() <= MAX_ENCODED_NAME, "{}", encoded.len());
+            let kept = decode_name(&encoded).expect("whole characters");
+            assert!(name.starts_with(&kept) && !kept.is_empty());
+        }
+    }
 
     /// The code decides, not the status: a missing bucket is a 404 as well,
     /// and that one must stay an error.

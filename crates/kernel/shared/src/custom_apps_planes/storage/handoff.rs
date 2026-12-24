@@ -43,7 +43,8 @@ const MAX_EXTENSION: usize = 16;
 pub struct HandedFile {
     /// The key the callee reads it by.
     pub key: String,
-    /// The last part of the key the sender named.
+    /// What the file is called ([`shown_name`]): the name kept with the sender's
+    /// object, else the last part of the key the sender named.
     pub name: String,
     pub content_type: String,
     pub size: u64,
@@ -97,13 +98,24 @@ impl Handoff {
     }
 }
 
-/// What the callee is told the file is called: the last part of the sender's
-/// key, cut to a length worth showing.
-pub fn shown_name(source_key: &str) -> String {
-    match last_part(source_key).trim() {
-        "" => "file".to_string(),
+/// What the callee is told a file is called. `given` is the name kept with the
+/// sender's object, else the sender's key. Either is the sender's to choose, so
+/// control characters are dropped (`jsonb` holds no NUL), only what follows the
+/// last `/` or `\` is left, and it is cut to a length worth showing.
+pub fn shown_name(given: &str) -> String {
+    let clean: String = given.chars().filter(|c| !c.is_control()).collect();
+    let last = clean.rsplit(['/', '\\']).next().unwrap_or_default();
+    match last.trim() {
+        "" | "." | ".." => "file".to_string(),
         name => name.chars().take(MAX_SHOWN_NAME).collect(),
     }
+}
+
+/// A [`shown_name`] that takes the most room as JSON, for measuring a list
+/// before its files are read: [`MAX_SHOWN_NAME`] characters of four bytes. What
+/// JSON writes longer than that, a control character's escape, is never kept.
+pub fn longest_shown_name() -> String {
+    "\u{10000}".repeat(MAX_SHOWN_NAME)
 }
 
 fn last_part(key: &str) -> &str {

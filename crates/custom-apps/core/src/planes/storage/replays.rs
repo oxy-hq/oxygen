@@ -108,7 +108,7 @@ pub async fn put_chunk(key: &str, gzipped: Vec<u8>) -> Result<(), StorageError> 
             };
             s3::put(&bucket, key, gzipped, "application/gzip", &opts, None).await
         }
-        None => local::put(key, gzipped, true).await,
+        None => local::put(key, gzipped, true, None).await,
     }
 }
 

@@ -32,6 +32,8 @@ pub(super) struct Write {
     pub pathname: String,
     pub bytes: Vec<u8>,
     pub content_type: String,
+    /// The sender's own name for an attachment, which its key cannot say.
+    pub name: Option<String>,
 }
 
 /// What a message becomes in storage.
@@ -94,6 +96,7 @@ pub(super) fn plan(silo: &Silo, id: &str, parsed: &ParsedMail) -> Plan {
             pathname: relative,
             bytes,
             content_type: content_type.to_string(),
+            name: None,
         });
     }
     for (n, attachment) in parsed.attachments.iter().enumerate() {
@@ -120,6 +123,7 @@ pub(super) fn plan(silo: &Silo, id: &str, parsed: &ParsedMail) -> Plan {
             pathname: relative,
             bytes,
             content_type: attachment.content_type.clone(),
+            name: Some(attachment.name.clone()),
         });
     }
     plan
@@ -166,6 +170,7 @@ pub(super) async fn store(
         let options = PutOptions {
             content_type: Some(write.content_type.clone()),
             allow_overwrite: true,
+            name: write.name.clone(),
             ..PutOptions::default()
         };
         oxy_custom_apps::storage::put(
@@ -248,6 +253,8 @@ mod tests {
             plan.attachments[0].name, "a b.pdf",
             "the name shown is the sender's"
         );
+        let names: Vec<Option<&str>> = plan.writes.iter().map(|w| w.name.as_deref()).collect();
+        assert_eq!(names, [None, Some("a b.pdf"), Some("c.png")]);
     }
 
     #[test]

@@ -277,7 +277,7 @@ async fn odd_names_arrive_and_never_collide() {
         let functions = [function("take", takes_files(), TAKE_JS)];
         let p = pair(&fx, &functions, json!({}), CALLER_JS).await;
         let long = format!("{}.pdf", "x".repeat(110));
-        let mut named = Vec::new();
+        let (mut named, mut given) = (Vec::new(), Vec::new());
         for (path, body) in [
             ("a/bill.pdf", "one"),
             ("b/bill.pdf", "two"),
@@ -286,6 +286,7 @@ async fn odd_names_arrive_and_never_collide() {
             (long.as_str(), "five"),
         ] {
             named.push(put(p.caller_id, path, body.as_bytes()).await);
+            given.push(path.rsplit('/').next().unwrap().to_string());
         }
         let got = p.call(&fx, "take", json!(named)).await;
         assert_eq!(
@@ -293,14 +294,39 @@ async fn odd_names_arrive_and_never_collide() {
             json!(["one", "two", "three", "four", "five"]),
             "{got}"
         );
-        let last = |key: &String| key.rsplit('/').next().unwrap().to_string();
-        for (file, source) in got["ok"]["files"].as_array().unwrap().iter().zip(&named) {
-            assert_eq!(file["name"], json!(last(source)), "{file}");
+        for (file, name) in got["ok"]["files"].as_array().unwrap().iter().zip(&given) {
+            assert_eq!(file["name"], json!(name), "{file}");
         }
         assert_eq!(keys(p.callee_id).await.len(), 5);
         // The same key named twice is two copies too.
         let got = p.call(&fx, "take", json!([named[0], named[0]])).await;
         assert_eq!(got["ok"]["texts"], json!(["one", "one"]), "{got}");
+    })
+    .await;
+}
+
+/// A file the caller's storage holds under a safe key still arrives by the name
+/// it was written with.
+#[tokio::test]
+async fn a_called_function_sees_the_files_own_name() {
+    with_fx(|fx| async move {
+        let functions = [function("take", takes_files(), TAKE_JS)];
+        let p = pair(&fx, &functions, json!({}), CALLER_JS).await;
+        let key = put(p.caller_id, "mail/1/statement december.pdf", b"pdf").await;
+        assert!(key.ends_with("/statement_december.pdf"), "{key}");
+        // A copy in another folder keeps it; one under another name is renamed.
+        let silo = Silo::for_environment(p.caller_id, &AppEnvironment::Production);
+        let mut named = vec![key];
+        for to in ["old/statement_december.pdf", "old/renamed.pdf"] {
+            let copy = storage::copy(&silo, &named[0], to, false).await;
+            named.push(copy.expect("copied").key);
+        }
+        let got = p.call(&fx, "take", json!(named)).await;
+        let files = got["ok"]["files"].as_array().expect("files");
+        let names: Vec<&Value> = files.iter().map(|f| &f["name"]).collect();
+        let own = "statement december.pdf";
+        assert_eq!(names, [own, own, "renamed.pdf"], "{got}");
+        assert!(files.iter().all(|f| f["contentType"] == "application/pdf"));
     })
     .await;
 }

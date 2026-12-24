@@ -31,10 +31,45 @@ fn path_for(key: &str) -> PathBuf {
     state_root().join(key)
 }
 
+/// Where a key's kept name is ([`super::PutOptions::name`]): a tree of its own,
+/// under no key prefix, so no listing, meter or sweep sees it.
+fn name_path(key: &str) -> PathBuf {
+    state_root().join("custom-app-storage-names").join(key)
+}
+
+/// Keep `name` for `key`, or drop the one kept.
+pub(super) async fn keep_name(key: &str, name: Option<&str>) -> Result<(), StorageError> {
+    let path = name_path(key);
+    let kept = match name {
+        Some(name) => {
+            if let Some(parent) = path.parent() {
+                tokio::fs::create_dir_all(parent)
+                    .await
+                    .map_err(|e| StorageError::Io(format!("mkdir {}: {e}", parent.display())))?;
+            }
+            tokio::fs::write(&path, name).await
+        }
+        None => match tokio::fs::remove_file(&path).await {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            removed => removed,
+        },
+    };
+    kept.map_err(|e| StorageError::Io(format!("name of {key}: {e}")))
+}
+
+async fn kept_name(key: &str) -> Result<Option<String>, StorageError> {
+    match tokio::fs::read_to_string(name_path(key)).await {
+        Ok(name) => Ok(Some(name)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(StorageError::Io(format!("name of {key}: {e}"))),
+    }
+}
+
 pub(super) async fn put(
     key: &str,
     body: Vec<u8>,
     allow_overwrite: bool,
+    name: Option<&str>,
 ) -> Result<(), StorageError> {
     let dest = path_for(key);
     if !allow_overwrite && tokio::fs::try_exists(&dest).await.unwrap_or(false) {
@@ -50,7 +85,8 @@ pub(super) async fn put(
     }
     tokio::fs::write(&dest, body)
         .await
-        .map_err(|e| StorageError::Io(format!("write {}: {e}", dest.display())))
+        .map_err(|e| StorageError::Io(format!("write {}: {e}", dest.display())))?;
+    keep_name(key, name).await
 }
 
 pub(super) async fn get(key: &str) -> Result<Option<(Vec<u8>, Option<String>)>, StorageError> {
@@ -76,6 +112,7 @@ pub(super) async fn head(key: &str) -> Result<Option<StoredObject>, StorageError
                 .modified()
                 .ok()
                 .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339()),
+            name: kept_name(key).await?,
         })),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(StorageError::Io(format!("stat {}: {e}", dest.display()))),
@@ -158,6 +195,7 @@ fn collect(root: &Path, dir: &Path, out: &mut Vec<StoredObject>) -> Result<(), S
                     .ok()
                     .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339()),
                 key,
+                name: None,
             });
         }
     }
@@ -175,6 +213,7 @@ pub(super) async fn delete(keys: &[String]) -> Result<usize, StorageError> {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => deleted += 1,
             Err(e) => return Err(StorageError::Io(format!("remove {key}: {e}"))),
         }
+        keep_name(key, None).await?;
     }
     Ok(deleted)
 }
@@ -201,7 +240,7 @@ pub(super) async fn copy(from: &str, to: &str, allow_overwrite: bool) -> Result<
             }
             _ => StorageError::Io(format!("copy {from} -> {to}: {e}")),
         })?;
-    Ok(())
+    keep_name(to, kept_name(from).await?.as_deref()).await
 }
 
 /// The names of the directories directly under `prefix`. Empty when `prefix`
@@ -228,7 +267,11 @@ pub(super) async fn child_dirs(prefix: &str) -> Result<Vec<String>, StorageError
 }
 
 pub(super) async fn delete_prefix(prefix: &str) -> Result<(), StorageError> {
-    let dir = state_root().join(prefix);
+    remove_tree(path_for(prefix)).await?;
+    remove_tree(name_path(prefix)).await
+}
+
+async fn remove_tree(dir: PathBuf) -> Result<(), StorageError> {
     match tokio::fs::remove_dir_all(&dir).await {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),

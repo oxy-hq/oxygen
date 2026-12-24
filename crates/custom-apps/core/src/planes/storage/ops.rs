@@ -163,13 +163,22 @@ async fn refuse_shadowing(
 
 // ── Server-side asset operations (S3 or local filesystem) ─────────────────────
 
+/// The last segment of `pathname` as given, where making it a key changed it.
+/// Read without a random suffix, which alone is no change of name.
+fn unsaid_name(silo: &Silo, pathname: &str) -> Option<String> {
+    let key = normalize_in(silo, pathname, false).ok()?;
+    let mut segments = pathname.trim().split('/');
+    let given = segments.rfind(|s| !s.is_empty() && *s != ".")?;
+    (key.rsplit('/').next() != Some(given)).then(|| given.to_string())
+}
+
 /// Write a **generated** asset into `silo`. Takes raw bytes, so binary output
 /// (PDF, PNG, Parquet) is first-class rather than text-only.
 pub async fn put(
     silo: &Silo,
     pathname: &str,
     body: Vec<u8>,
-    opts: PutOptions,
+    mut opts: PutOptions,
     retention: &RetentionPolicy,
 ) -> Result<PutResult, StorageError> {
     if body.len() > INLINE_BLOB_MAX_BYTES {
@@ -180,6 +189,7 @@ pub async fn put(
     }
     let key = normalize_in(silo, pathname, opts.add_random_suffix)?;
     refuse_shadowing(silo, &key, opts.allow_overwrite).await?;
+    opts.name = opts.name.take().or_else(|| unsaid_name(silo, pathname));
     let content_type = opts
         .content_type
         .clone()
@@ -203,7 +213,7 @@ pub async fn put(
         // asset never expires. Stated here rather than left implicit: it is a real
         // dev/prod divergence, and `spawn_lifecycle_verify` logs the same fact
         // at boot so nobody concludes retention is broken in prod from a local run.
-        None => local::put(&key, body, opts.allow_overwrite).await?,
+        None => local::put(&key, body, opts.allow_overwrite, opts.name.as_deref()).await?,
     }
     Ok(PutResult {
         key,
@@ -319,7 +329,8 @@ pub(super) async fn delete_raw(keys: &[String]) -> Result<usize, StorageError> {
 
 /// Server-side copy into `silo` — no bytes through the isolate. The source is
 /// read like [`get`] (outside production, production's object when the
-/// environment has no copy); the destination is always in `silo`.
+/// environment has no copy); the destination is always in `silo`. A copy under
+/// another file name goes by that name, not the one kept with the source.
 pub async fn copy(
     silo: &Silo,
     from_key: &str,
@@ -336,7 +347,12 @@ pub async fn copy(
     }
     match bucket() {
         Some(bucket) => s3::copy(&bucket, &from, &to, allow_overwrite).await?,
-        None => local::copy(&from, &to, allow_overwrite).await?,
+        None => {
+            local::copy(&from, &to, allow_overwrite).await?;
+            if super::renames(&from, &to) {
+                local::keep_name(&to, None).await?;
+            }
+        }
     }
     let meta = head_key(&to).await?;
     Ok(PutResult {

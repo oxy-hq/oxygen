@@ -18,7 +18,7 @@ use oxy_custom_apps_runtime::app_calls::NamedFiles;
 use oxy_custom_apps_runtime::env_policy::HostOp;
 use oxy_custom_apps_runtime::host_error::HostError;
 use oxy_shared::custom_apps_planes::storage::handoff::{
-    HandedFile, Handoff, MAX_CONTENT_TYPE_CHARS, MAX_HANDED_FILES, shown_name,
+    HandedFile, Handoff, MAX_CONTENT_TYPE_CHARS, MAX_HANDED_FILES, longest_shown_name,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -65,7 +65,7 @@ fn keys_of(files: Option<&Value>) -> Result<Option<Vec<String>>, String> {
 
 /// Whether `body` fits an event with the list of these files beside it, asked
 /// before anything is copied: the list is measured at its longest, since a
-/// file's type and size are not read yet.
+/// file's name, type and size are not read yet.
 pub(super) fn fits_with_files(
     body: &Value,
     with: &SentWith<'_>,
@@ -78,7 +78,7 @@ pub(super) fn fits_with_files(
     let to = Handoff::new(Uuid::nil(), &environment, sender, with.event_id);
     let listed = (1..).zip(keys).map(|(n, key)| HandedFile {
         key: to.key(n, key),
-        name: shown_name(key),
+        name: longest_shown_name(),
         content_type: "x".repeat(MAX_CONTENT_TYPE_CHARS),
         size: u64::MAX,
     });
@@ -95,6 +95,7 @@ pub(super) fn fits_with_files(
 
 #[cfg(test)]
 mod tests {
+    use oxy_shared::custom_apps_planes::storage::handoff::shown_name;
     use serde_json::json;
 
     use super::*;
@@ -159,7 +160,8 @@ mod tests {
             .zip(&keys)
             .map(|(n, key)| HandedFile {
                 key: to.key(n, key),
-                name: shown_name(key),
+                // The longest a kept name is shown as, whatever the key says.
+                name: shown_name(&"\u{1F4C4}".repeat(500)),
                 content_type: "application/pdf".into(),
                 size: 6_000_000,
             })

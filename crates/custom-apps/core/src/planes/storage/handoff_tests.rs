@@ -88,6 +88,92 @@ async fn copies_land_in_the_callees_silo_and_outlive_the_source() {
     );
 }
 
+async fn write_named(silo: &Silo, pathname: &str, name: Option<&str>) -> String {
+    let opts = PutOptions {
+        allow_overwrite: true,
+        name: name.map(str::to_string),
+        ..Default::default()
+    };
+    let none = RetentionPolicy::default();
+    let made = put(silo, pathname, b"x".to_vec(), opts, &none).await;
+    made.expect("put").key
+}
+
+fn names(files: &[HandedFile]) -> Vec<&str> {
+    files.iter().map(|f| f.name.as_str()).collect()
+}
+
+/// A file arrives under the name kept with it, not its key's: the one it was put
+/// with, else the pathname as written where the key could not say it.
+#[tokio::test]
+async fn a_file_keeps_its_own_name() {
+    let pair = pair(&AppEnvironment::Production);
+    let sender = &pair.sender;
+    let keys = [
+        write_named(sender, "mail/m_1/1-x", Some("statement december.pdf")).await,
+        write_named(sender, "mail/m_1/2-x", Some("hóa đơn №5.pdf")).await,
+        write_named(sender, "reports/a b.pdf", None).await,
+    ];
+    let expected = ["statement december.pdf", "hóa đơn №5.pdf", "a b.pdf"];
+    let files = hand(&pair, &keys, true).await.expect("handed");
+    assert_eq!(names(&files), expected);
+    assert!(
+        files[2].key.ends_with("/3-a_b.pdf"),
+        "the key stays safe: {}",
+        files[2].key
+    );
+
+    delete(sender, &keys).await.expect("the sources go");
+    let again = hand(&pair, &keys, true).await.expect("again");
+    assert_eq!(names(&again), expected, "the copies hold the names");
+
+    // Handed on by the callee to a third app.
+    let third = Handoff::new(
+        Uuid::new_v4(),
+        &AppEnvironment::Production,
+        "books",
+        Uuid::new_v4(),
+    );
+    let callee_keys: Vec<String> = files.into_iter().map(|f| f.key).collect();
+    let onward = plan(pair.to.silo(), &callee_keys, &third, false)
+        .await
+        .expect("onward");
+    let onward = carry_out(&onward, &third, &RetentionPolicy::default())
+        .await
+        .expect("handed on");
+    assert_eq!(names(&onward), expected);
+}
+
+#[tokio::test]
+async fn an_overwrite_or_a_copy_without_a_name_drops_the_old_one() {
+    let pair = pair(&AppEnvironment::Production);
+    let sender = &pair.sender;
+    let key = write_named(sender, "a.txt", Some("old name.txt")).await;
+    let other = write_named(sender, "b.txt", Some("other name.txt")).await;
+    write_named(sender, "a.txt", None).await;
+    let files = hand(&pair, std::slice::from_ref(&key), false)
+        .await
+        .expect("handed");
+    assert_eq!(names(&files), ["a.txt"]);
+    copy(sender, &key, &other, true).await.expect("copy");
+    let found = head(sender, &other).await.expect("head").expect("there");
+    assert_eq!(found.name, None);
+}
+
+/// An app that copies a file under another name renamed it; one that moves it to
+/// another folder did not.
+#[tokio::test]
+async fn a_copy_under_another_name_goes_by_that_name() {
+    let pair = pair(&AppEnvironment::Production);
+    let sender = &pair.sender;
+    let key = write_named(sender, "mail/m_1/1-x.txt", Some("bill december.txt")).await;
+    let moved = copy(sender, &key, "archive/1-x.txt", false).await;
+    let renamed = copy(sender, &key, "archive/renamed.txt", false).await;
+    let keys = [moved.expect("moved").key, renamed.expect("renamed").key];
+    let files = hand(&pair, &keys, false).await.expect("handed");
+    assert_eq!(names(&files), ["bill december.txt", "renamed.txt"]);
+}
+
 /// What a sender may name is what its own `ctx.storage.get` reads: nothing of
 /// another app, another environment, or outside its storage. And a key that
 /// holds nothing fails the whole handoff before anything is copied.

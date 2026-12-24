@@ -158,6 +158,25 @@ async fn a_sends_files_outlive_their_source_and_a_retry() {
     .await;
 }
 
+/// The name a file was written with waits with its copy and is told at delivery,
+/// the source gone by then.
+#[tokio::test]
+async fn a_delivered_send_sees_the_files_own_name() {
+    with_fx(|fx| async move {
+        let p = senders(&fx, vec![]).await;
+        let source = put(p.caller_id, "mail/1/statement december.pdf", b"pdf").await;
+        let opts = json!({ "files": [source] });
+        let id = sent(&send(&fx, &p, ("go", "take"), opts).await);
+        remove(p.caller_id, &[source]).await;
+        let delivery = relay(&fx, id).await.remove(0);
+        // The first attempt fails by design; what it saw is what is read.
+        fx.run(&delivery).await;
+        let seen = &fx.reported().await["seen-1"];
+        assert_eq!(seen["files"][0]["name"], "statement december.pdf", "{seen}");
+    })
+    .await;
+}
+
 /// A send without files is stored as it was before files existed, to the byte:
 /// its name and its body.
 #[tokio::test]

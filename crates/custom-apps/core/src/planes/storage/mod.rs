@@ -328,6 +328,10 @@ pub struct StoredObject {
     pub size: i64,
     pub content_type: Option<String>,
     pub last_modified: Option<String>,
+    /// What the file is called, where its key cannot say it
+    /// ([`PutOptions::name`]). Server side only, and never set by a listing.
+    #[serde(skip)]
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -339,6 +343,12 @@ pub struct ListPage {
     pub has_more: bool,
 }
 
+/// Whether a copy from `from` to `to` gives the file another name: its key's
+/// last segment is another one. The name kept with the source is then not its.
+fn renames(from: &str, to: &str) -> bool {
+    from.rsplit('/').next() != to.rsplit('/').next()
+}
+
 /// Options for [`put`].
 #[derive(Debug, Default)]
 pub struct PutOptions {
@@ -348,6 +358,10 @@ pub struct PutOptions {
     /// `Cache-Control: max-age=<secs>` stored on the object, so a generated asset
     /// served through a presigned GET is cacheable by the browser.
     pub cache_control_max_age: Option<u64>,
+    /// What the file is called when its key cannot say it, kept with the
+    /// object. `None`: [`put`] keeps the pathname's last segment if making the
+    /// key safe changed it.
+    pub name: Option<String>,
 }
 
 fn expires_at(ttl: Duration) -> String {

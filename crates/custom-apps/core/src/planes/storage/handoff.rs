@@ -127,7 +127,7 @@ fn handed(key: String, source_key: &str, object: &StoredObject) -> HandedFile {
         .unwrap_or_else(|| guess_content_type(&key).to_string());
     HandedFile {
         key,
-        name: shown_name(source_key),
+        name: shown_name(object.name.as_deref().unwrap_or(source_key)),
         content_type,
         size: u64::try_from(object.size).unwrap_or(0),
     }

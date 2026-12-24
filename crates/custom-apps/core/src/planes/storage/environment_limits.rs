@@ -204,6 +204,7 @@ mod tests {
             size: 1,
             content_type: None,
             last_modified: Some(at.to_rfc3339()),
+            name: None,
         }
     }
 

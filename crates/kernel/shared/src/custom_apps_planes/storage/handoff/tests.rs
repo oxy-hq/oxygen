@@ -83,6 +83,24 @@ fn a_file_is_shown_by_the_senders_own_name_for_it() {
     assert_eq!(shown_name("mail/m_1/1-a b.pdf"), "1-a b.pdf");
     assert_eq!(shown_name("mail/"), "file");
     assert_eq!(shown_name(&"é".repeat(500)).chars().count(), MAX_SHOWN_NAME);
+    assert_eq!(
+        shown_name("statement december.pdf"),
+        "statement december.pdf"
+    );
+}
+
+/// A name is the sender's to choose: no path, no control character, never a
+/// step up or in place.
+#[test]
+fn a_chosen_name_is_made_safe_to_show() {
+    assert_eq!(shown_name("../../etc/passwd"), "passwd");
+    assert_eq!(shown_name("C:\\Users\\a b.pdf"), "a b.pdf");
+    assert_eq!(shown_name(" a\0b\r\n.pdf\u{7f} "), "ab.pdf");
+    for nothing in ["", "  ", ".", "..", "a/..", "a\\.", "\0"] {
+        assert_eq!(shown_name(nothing), "file", "{nothing:?}");
+    }
+    assert_eq!(longest_shown_name().len(), 4 * MAX_SHOWN_NAME);
+    assert_eq!(shown_name(&longest_shown_name()), longest_shown_name());
 }
 
 proptest! {

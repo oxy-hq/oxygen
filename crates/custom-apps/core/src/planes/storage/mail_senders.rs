@@ -178,7 +178,7 @@ async fn write(key: &str, body: Vec<u8>) -> Result<(), StorageError> {
     };
     match bucket() {
         Some(bucket) => s3::put(&bucket, key, body, content_type, &opts, None).await,
-        None => local::put(key, body, true).await,
+        None => local::put(key, body, true, None).await,
     }
 }
 

@@ -148,6 +148,7 @@ async fn every_page_of_an_apps_folders_is_read_once() {
             size: 1,
             content_type: None,
             last_modified: None,
+            name: None,
         });
         // The last page still names a cursor: only `has_more` says to go on.
         std::future::ready(Ok(ListPage {

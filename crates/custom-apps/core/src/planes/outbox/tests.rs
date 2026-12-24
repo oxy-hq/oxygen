@@ -245,6 +245,7 @@ impl Store {
                 size: 1,
                 content_type: None,
                 last_modified: None,
+                name: None,
             })
             .collect();
         let has_more = end < self.keys.len();

@@ -48,7 +48,12 @@ export interface OxyAppsApi {
 export interface OxyHandedFile {
   /** The copy's key, for `ctx.storage.get`, `getDownloadUrl` and the rest. */
   key: string;
-  /** The file's name in the calling app's storage, e.g. `receipt.pdf`. */
+  /**
+   * The file's original name, e.g. `statement december.pdf`: an email
+   * attachment's as the sender named it. A file uploaded from the browser
+   * (presigned URL), or stored before names were kept, has the last part of its
+   * key.
+   */
   name: string;
   /** The type the calling app stored it with. */
   contentType: string;

@@ -1750,6 +1750,7 @@ impl FunctionHost for ProjectFunctionHost {
                         add_random_suffix: bool_field("addRandomSuffix"),
                         allow_overwrite: bool_field("allowOverwrite"),
                         cache_control_max_age: u64_field("cacheControlMaxAge"),
+                        name: None,
                     },
                     &self.caps.storage_retention,
                 )
