@@ -7,7 +7,7 @@
 # memory-backed emptyDir, so the image copies nothing at start.
 #
 #   docker buildx build --platform linux/arm64 -f docker/sandbox-runner/Dockerfile \
-#     -t <ecr>/oxy-sandbox-runner:claude-2.1.351 docker/sandbox-runner
+#     -t <ecr>/oxy-sandbox-runner:claude-2.1.352 docker/sandbox-runner
 #
 # Pinned: the base by digest, the CLI by version and by the SHA-512 of the npm
 # tarball (the registry's `dist.integrity`, hex). The linux-arm64 package is
@@ -16,8 +16,8 @@
 ARG BASE=debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979
 
 FROM ${BASE} AS fetch
-ARG CLAUDE_VERSION=2.1.351
-ARG CLAUDE_SHA512=13424b1205cfc5ea9522e9304fb3f346779c603004adf43e3bc49c3518c963615f1f88fa6f6fdbf8e693defacf6ac20be88a17e2258f6fbf5d7bc390b5931a81
+ARG CLAUDE_VERSION=2.1.352
+ARG CLAUDE_SHA512=3bcd73e440d6cc2ac9e9d1c5e77a8348e0eb0f7636c275f62e435a9efaf24bd7b79245d76101e25f891d5101200f3e5a8c34fffac2f55d94a98b0ee7048b7b11
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
