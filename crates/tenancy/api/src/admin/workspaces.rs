@@ -22,6 +22,7 @@ use sea_orm::{
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::admin::destructive::map_destructive_db_err;
 use oxy_access::staff::admin_scope::AdminScope;
 use oxy_surface_core::audit::{self, RequestActor};
 
@@ -685,22 +686,6 @@ fn status_label(status: &WorkspaceStatus) -> String {
 pub(super) fn internal<E: std::fmt::Display>(e: E) -> StatusCode {
     tracing::error!("workspaces_admin internal error: {e}");
     StatusCode::INTERNAL_SERVER_ERROR
-}
-
-/// Map a DbErr from a destructive admin operation to a StatusCode. Only
-/// foreign-key violations yield 409 — they indicate that other rows
-/// (memberships, audit records, etc.) still reference this one. Connection
-/// / SQL / type errors map to 500 via `internal` so we don't lie about the
-/// cause to operators reading logs.
-fn map_destructive_db_err(e: sea_orm::DbErr) -> StatusCode {
-    use sea_orm::SqlErr;
-    match e.sql_err() {
-        Some(SqlErr::ForeignKeyConstraintViolation(msg)) => {
-            tracing::warn!("destructive admin op blocked by FK constraint: {msg}");
-            StatusCode::CONFLICT
-        }
-        _ => internal(e),
-    }
 }
 
 /// The workspace-name search: a substring match that ignores case, so "ledger" finds

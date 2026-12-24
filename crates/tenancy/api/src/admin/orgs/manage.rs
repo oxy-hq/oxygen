@@ -3,6 +3,7 @@
 use super::dto::{AdminOrgMeta, OrgPartnerRef, RenameOrgBody, TransferOwnershipBody};
 use super::list::{lookup_owner_email, lookup_partners_for_orgs, partner_grant_ids};
 use super::support::internal;
+use crate::admin::destructive::map_destructive_db_err;
 use crate::organizations::is_reserved_slug;
 use axum::Json;
 use axum::extract::Path;
@@ -322,22 +323,6 @@ async fn seat_owner(
     active.updated_at = Set(now);
     active.update(tx).await.map_err(internal)?;
     Ok(())
-}
-
-/// Map a DbErr from a destructive admin operation (DELETE / UPDATE) to a
-/// StatusCode. Only foreign-key violations yield 409 — they indicate that
-/// other rows still reference this one and the operator must clean those up
-/// first. Every other error (connection failures, internal SQL bugs, type
-/// errors) is mapped to 500 via `internal` so we don't lie about the cause.
-pub(super) fn map_destructive_db_err(e: sea_orm::DbErr) -> StatusCode {
-    use sea_orm::SqlErr;
-    match e.sql_err() {
-        Some(SqlErr::ForeignKeyConstraintViolation(msg)) => {
-            tracing::warn!("destructive admin op blocked by FK constraint: {msg}");
-            StatusCode::CONFLICT
-        }
-        _ => internal(e),
-    }
 }
 
 /// Pure helper that captures the role-transition logic for
