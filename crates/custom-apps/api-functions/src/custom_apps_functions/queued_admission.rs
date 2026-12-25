@@ -15,6 +15,7 @@
 //! | **task** (the app's own `ctx.tasks.enqueue`) | it declares `"task": true` (production included), and a sandbox is not past its idle expiry |
 //! | **mail** (an inbound email, `mail_in`) | it declares a `mail` block (production included), and a sandbox is not past its idle expiry |
 //! | **call** (another app's `ctx.apps.call`) | it declares `"callable": true` (production included), and a sandbox is not past its idle expiry |
+//! | **pipeline** (a page of an Airconductor pipeline) | never, production included: only the pipeline's page executor invokes a source |
 //! | **unknown** (a label this release does not know) | never |
 //!
 //! "Declares" is read from the build the runner resolved, never trusted from
@@ -109,6 +110,7 @@ pub(crate) enum QueuedRefusal {
     NotCallable,
     NotATask,
     NoMail,
+    PipelineOnly,
     UnknownTrigger,
     Expired,
 }
@@ -161,6 +163,10 @@ impl QueuedRefused {
             QueuedRefusal::NoMail => format!(
                 "the function declares no `mail` block in the build the {env} environment serves"
             ),
+            QueuedRefusal::PipelineOnly => format!(
+                "a pipeline page runs only from its pipeline's page executor, never as a \
+                 queued function run ({env})"
+            ),
             QueuedRefusal::UnknownTrigger => {
                 "this release does not know what queued the run".to_string()
             }
@@ -184,7 +190,7 @@ pub(crate) fn decide(
     let state = state.unwrap_or_default();
     let refuse_unless = |ok: bool, why| if ok { Ok(()) } else { Err(why) };
     match trigger {
-        QueuedTrigger::Unknown => Err(QueuedRefusal::UnknownTrigger),
+        QueuedTrigger::Unknown | QueuedTrigger::Pipeline => Err(refused_everywhere(trigger)),
         QueuedTrigger::ScheduleNow => refuse_unless(declared.schedule, QueuedRefusal::NotScheduled),
         // Callable everywhere it runs, production included; only a sandbox's
         // expiry is read from the environment.
@@ -221,6 +227,19 @@ pub(crate) fn decide(
             refuse_unless(state.events_enabled, QueuedRefusal::EventsOff)?;
             refuse_unless(!state.expired, QueuedRefusal::Expired)
         }
+    }
+}
+
+/// Why a run queued by `trigger` is refused in every environment, production
+/// included: a label this release does not know, or a pipeline page. A
+/// pipeline's source is invoked by its page executor, which loads what it
+/// returns and moves the cursor (pipelines design §3.2). Run as a queued
+/// function, a page would be pulled and then dropped.
+fn refused_everywhere(trigger: QueuedTrigger) -> QueuedRefusal {
+    if trigger == QueuedTrigger::Pipeline {
+        QueuedRefusal::PipelineOnly
+    } else {
+        QueuedRefusal::UnknownTrigger
     }
 }
 

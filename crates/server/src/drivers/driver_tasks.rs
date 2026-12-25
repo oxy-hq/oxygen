@@ -13,7 +13,9 @@
 //! the workspace preview's Airway sample (B4); a scheduled or manual Oxy
 //! Function run (B4b); the workspace preview's change check and compare, which
 //! read the workspace's Airhouse through the previews' context port (domain
-//! S3-7).
+//! S3-7); and the Airconductor pipeline kinds, whose page executor will invoke
+//! source functions through the same function hosts (pipelines phase 2b,
+//! `super::pipeline_tasks`).
 
 use std::sync::Arc;
 
@@ -28,7 +30,7 @@ use oxy_workspace_runtime::runtime_host::RuntimeHost;
 /// `agentic_task_queue` rows. The composition's seams must not carry any of
 /// them ([`require_task_kinds`] refuses to start), and the registry holds
 /// every one with no seam at all (`recovery`'s `seam_tests`).
-pub(crate) const KINDS: [&str; 10] = [
+pub(crate) const KINDS: [&str; 13] = [
     "health_eval_workspace",
     "eval_run",
     "analytics_chat_run",
@@ -39,6 +41,9 @@ pub(crate) const KINDS: [&str; 10] = [
     "app_function",
     "preview_analyze",
     "preview_compare",
+    "pipeline_page",
+    "pipeline_page_builtin",
+    "pipeline_control",
 ];
 
 /// The rollup cycle's kind, which `build_custom_task_registry` registers
@@ -101,6 +106,9 @@ pub(super) fn register(
     drivers: &AgenticDrivers,
 ) {
     register_agent_runs(reg, deps, drivers);
+    // The Airconductor pipeline kinds, known one release before anything
+    // queues them: each refuses its task until its executor lands (phase 2b).
+    super::pipeline_tasks::register(reg);
     // A custom app's automation run, queued by its start
     // (`automation_run::start_automation_run`). It builds its own context from
     // the caller the request authenticated, never from this driver's platform,
@@ -270,6 +278,9 @@ mod tests {
                 agentic_runtime::app_function_task::APP_FUNCTION_KIND,
                 oxy_previews::queue::analyze::PREVIEW_ANALYZE_KIND,
                 oxy_previews::queue::compare::PREVIEW_COMPARE_KIND,
+                agentic_core::pipeline_task::PIPELINE_PAGE_KIND,
+                agentic_core::pipeline_task::PIPELINE_PAGE_BUILTIN_KIND,
+                agentic_core::pipeline_task::PIPELINE_CONTROL_KIND,
             ]
         );
     }

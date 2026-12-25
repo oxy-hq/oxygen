@@ -33,6 +33,7 @@ pub(crate) mod driver_tasks;
 pub(crate) mod fleet_jobs;
 pub(crate) mod function_hold_reconcile;
 pub(crate) mod periodic;
+pub(crate) mod pipeline_tasks;
 pub(crate) mod recovery;
 mod statement_report;
 #[cfg(test)]

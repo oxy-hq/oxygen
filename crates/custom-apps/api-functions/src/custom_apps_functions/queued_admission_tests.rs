@@ -454,6 +454,33 @@ fn task_is_read_from_the_manifest_as_a_boolean() {
     assert!(!Declared::of(Some(&json!({}))).task);
 }
 
+/// A pipeline page is never admitted as a queued function run, in production
+/// or outside it, whatever the function declares: only the pipeline's page
+/// executor invokes a source, and it loads what the source returns.
+#[test]
+fn a_pipeline_page_is_never_a_queued_run() {
+    let everything = Declared {
+        check: true,
+        schedule: true,
+        webhook: true,
+        on: true,
+        callable: true,
+        task: true,
+        mail: true,
+    };
+    for production in [true, false] {
+        for declared in [Declared::default(), everything] {
+            for state in [None, state(true, false), state(false, true)] {
+                assert_eq!(
+                    decide(QueuedTrigger::Pipeline, declared, production, state),
+                    Err(QueuedRefusal::PipelineOnly),
+                    "production={production} declared={declared:?}"
+                );
+            }
+        }
+    }
+}
+
 fn mailing() -> Declared {
     Declared {
         mail: true,

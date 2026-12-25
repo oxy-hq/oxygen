@@ -55,6 +55,10 @@ pub mod human_input;
 /// limits leave in each (`internal-docs/airconductor-workloads.md` §1).
 pub mod lane;
 pub mod llm;
+/// The task kinds of an Airconductor pipeline (`pipeline_page`,
+/// `pipeline_page_builtin`, `pipeline_control`), their payloads and the
+/// pipeline's concurrency group (pipelines design §3.1–§3.2, phase 2b).
+pub mod pipeline_task;
 /// [`preagg_event::PreaggEvent`], the events a `preagg_cycle` task emits.
 pub mod preagg_event;
 /// Preview-scoped names: `preview:<run_id>:<name>`.

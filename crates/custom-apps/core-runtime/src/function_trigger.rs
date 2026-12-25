@@ -104,6 +104,12 @@ pub enum QueuedTrigger {
     Task,
     /// An inbound email delivered to the function that declares `mail` (`mail`).
     Mail,
+    /// A page of an Airconductor pipeline, pulled from the function that is
+    /// the pipeline's source (`pipeline`; pipelines design §3.2). Only the
+    /// pipeline's page executor invokes a source, so the queued function path
+    /// refuses this label (`queued_admission::decide`). Known one release
+    /// before anything writes it, as `task` was.
+    Pipeline,
     /// A label this release does not know: queued by a newer one. Never run
     /// (`app_function_executor::read_task` refuses it) — an unknown label used
     /// to read as a cron fire, which ran a function under rules it was not
@@ -124,6 +130,7 @@ impl QueuedTrigger {
             Some("call") => Self::Call,
             Some("task") => Self::Task,
             Some("mail") => Self::Mail,
+            Some("pipeline") => Self::Pipeline,
             None | Some("scheduled") => Self::Cron,
             Some(_) => Self::Unknown,
         }
@@ -247,6 +254,23 @@ mod tests {
         assert_eq!(FunctionJobTrigger::Mail.as_str(), "mail");
         assert_eq!(FunctionJobTrigger::Mail.queued(), QueuedTrigger::Mail);
         assert_eq!(QueuedTrigger::from_label(Some("mail")), QueuedTrigger::Mail);
+    }
+
+    /// `pipeline` is known, and has no [`FunctionJobTrigger`]: no caller
+    /// queues a source function through the function runtime.
+    #[test]
+    fn pipeline_is_a_known_label() {
+        assert_eq!(
+            QueuedTrigger::from_label(Some("pipeline")),
+            QueuedTrigger::Pipeline
+        );
+        for label in ["Pipeline", "pipeline_page", "pipelines"] {
+            assert_eq!(
+                QueuedTrigger::from_label(Some(label)),
+                QueuedTrigger::Unknown,
+                "{label:?}"
+            );
+        }
     }
 
     #[test]

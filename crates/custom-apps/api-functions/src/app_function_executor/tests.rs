@@ -101,6 +101,12 @@ fn every_trigger_label_maps_to_its_own_mode() {
     }
 }
 
+/// A pipeline page's label is its own mode, never the `schedule` fallback.
+#[test]
+fn a_pipeline_label_reports_mode_pipeline() {
+    assert_eq!(invocation_mode(Some("pipeline")), "pipeline");
+}
+
 #[test]
 fn an_event_run_reports_mode_event() {
     assert_eq!(invocation_mode(Some("event")), "event");

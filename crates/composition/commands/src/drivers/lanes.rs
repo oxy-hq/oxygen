@@ -8,8 +8,9 @@
 //! | lane | kinds | why they share a lane |
 //! | --- | --- | --- |
 //! | `interactive` | a custom app's agent ask and procedure run | a person is waiting |
-//! | `heavy` | an Airway pipeline run and a backfill range | hours long, memory-hungry |
+//! | `heavy` | an Airway pipeline run, a backfill range, and a page from a built-in connector | hours long, memory-hungry |
 //! | `js` | a custom-app function | runs in a V8 isolate |
+//! | `pipeline` | a page from a pipeline's source function, and a pipeline's reset or rewind | a backfill queues thousands of pages, which must not take `js` places from function work |
 //! | `sandbox` | an isolated agent run, the isolation probe | each holds one sandbox for its whole life |
 //! | `compile` | the working-copy compile | needs the Factory's checkout |
 //! | `default` | everything else, and any kind added later | |
@@ -18,12 +19,20 @@
 //! (`oxy_airconductor::crud::lanes`), and nothing else: which node takes a
 //! run is still [`super::drive_policy`]'s answer. The preview Airway sample
 //! is in `default`, as D2 has it, though the airway pool takes it.
+//!
+//! The pipeline kinds (`agentic_core::pipeline_task`, pipelines design §3.1)
+//! are placed one release before anything queues them. A built-in page is in
+//! `heavy` but not yet in the airway pool's kinds (`AIRWAY_KINDS`): the
+//! built-in page adapter is a later phase, and the drive policy moves with it.
 
 use std::sync::LazyLock;
 
 use agentic_core::airconductor::StuckRun;
 use agentic_core::app_function_task::APP_FUNCTION_KIND;
 use agentic_core::lane::LaneMap;
+use agentic_core::pipeline_task::{
+    PIPELINE_CONTROL_KIND, PIPELINE_PAGE_BUILTIN_KIND, PIPELINE_PAGE_KIND,
+};
 use agentic_core::task_kind::{AIRWAY_SOURCE_TYPE, COMPILE_SOURCE_TYPE};
 use agentic_runtime::airway::backfill::AIRWAY_BACKFILL_RANGE_KIND;
 
@@ -40,8 +49,16 @@ const ISOLATION_PROBE_KIND: &str = "isolation_probe";
 static LANES: LazyLock<LaneMap> = LazyLock::new(|| {
     LaneMap::new(&[
         ("interactive", &[AGENT_ASK_KIND, PROCEDURE_RUN_KIND]),
-        ("heavy", &[AIRWAY_SOURCE_TYPE, AIRWAY_BACKFILL_RANGE_KIND]),
+        (
+            "heavy",
+            &[
+                AIRWAY_SOURCE_TYPE,
+                AIRWAY_BACKFILL_RANGE_KIND,
+                PIPELINE_PAGE_BUILTIN_KIND,
+            ],
+        ),
         ("js", &[APP_FUNCTION_KIND]),
+        ("pipeline", &[PIPELINE_PAGE_KIND, PIPELINE_CONTROL_KIND]),
         ("sandbox", &[ISOLATION_AGENT_KIND, ISOLATION_PROBE_KIND]),
         ("compile", &[COMPILE_SOURCE_TYPE]),
     ])
@@ -130,6 +147,9 @@ mod tests {
         assert_eq!(lanes.lane_of(Some(AIRWAY_SOURCE_TYPE)), "heavy");
         assert_eq!(lanes.lane_of(Some(AIRWAY_BACKFILL_RANGE_KIND)), "heavy");
         assert_eq!(lanes.lane_of(Some(APP_FUNCTION_KIND)), "js");
+        assert_eq!(lanes.lane_of(Some(PIPELINE_PAGE_KIND)), "pipeline");
+        assert_eq!(lanes.lane_of(Some(PIPELINE_CONTROL_KIND)), "pipeline");
+        assert_eq!(lanes.lane_of(Some(PIPELINE_PAGE_BUILTIN_KIND)), "heavy");
         assert_eq!(lanes.lane_of(Some(COMPILE_SOURCE_TYPE)), "compile");
         assert_eq!(lanes.lane_of(Some("workflow")), "default");
         assert_eq!(lanes.lane_of(None), "default");
@@ -141,6 +161,7 @@ mod tests {
                 "heavy",
                 "interactive",
                 "js",
+                "pipeline",
                 "sandbox"
             ]
         );

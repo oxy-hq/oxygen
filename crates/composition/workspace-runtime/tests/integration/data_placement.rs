@@ -857,6 +857,20 @@ const TABLES: &[(&str, Placement)] = &[
     ("partner_orgs", Control("partner to client mapping")),
     ("partner_publish_consent", Control("client publish consent")),
     ("partner_role_bindings", Control("partner operators")),
+    (
+        "pipeline_pages",
+        Control(
+            "an Airconductor pipeline page's identity, load id, rows per table, timing and \
+             status: ids and counts; the rows themselves are in the app's Airhouse",
+        ),
+    ),
+    (
+        "pipeline_runs",
+        Control(
+            "an Airconductor pipeline run's status, counts, position and backfill cursor (a \
+             position, capped by the host at 16 KiB), and an error code with a 300-character line",
+        ),
+    ),
     ("quickbooks_oauth_states", Control("OAuth CSRF state")),
     (
         "rate_limit_windows",

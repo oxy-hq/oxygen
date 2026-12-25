@@ -430,6 +430,10 @@ fn invocation_mode(trigger: Option<&str>) -> String {
         // An inbound email for the function that declares `mail`: its own
         // mode, so a function can tell a message from a cron tick.
         Some("mail") => "mail",
+        // A page of an Airconductor pipeline. The queued path refuses the
+        // label (`queued_admission::decide`); mapped so it is never recorded
+        // as a cron fire.
+        Some("pipeline") => "pipeline",
         _ => "schedule",
     }
     .to_string()

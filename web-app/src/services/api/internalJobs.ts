@@ -248,7 +248,7 @@ export interface CreatePauseBody {
 
 /** One queue lane: a group of run kinds that need the same thing, with its limits and load. */
 export interface Lane {
-  /** "compile" | "default" | "heavy" | "interactive" | "js" | "sandbox"; open-ended. */
+  /** "compile" | "default" | "heavy" | "interactive" | "js" | "pipeline" | "sandbox"; open-ended. */
   lane: string;
   /** Run kinds in the lane; empty for "default" (every kind not listed elsewhere). */
   kinds: string[];
