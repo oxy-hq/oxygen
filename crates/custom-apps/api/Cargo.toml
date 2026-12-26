@@ -153,6 +153,8 @@ agentic-http = { workspace = true }
 # usage history, for the tests of the Activity tab's reads and the backfill.
 oxy-custom-apps = { workspace = true, features = ["test-fixtures"] }
 tower = { workspace = true, features = ["util"] }
+# The browser's end of a realtime room (`custom_app_rooms`).
+tokio-tungstenite = { workspace = true }
 # The router the integration tests drive (`oxy_server::router::{api_router,
 # external_auth_layers, flat_api_surface}` and
 # `router::middlewares::app_publish_token_scope`), up from oxy-app's

@@ -2,6 +2,7 @@
 //! name is classified by method, and the manifest's short name and icon.
 
 use super::*;
+use crate::client::short_name_for;
 
 /// The monogram must be classified, not fall through to the bundle — the
 /// whole point of the reserved namespace.
@@ -163,4 +164,15 @@ fn the_fn_events_stream_is_a_get_only_reserved_path() {
         classify_reserved("fn-events/x", &Method::GET),
         Reserved::Unknown
     );
+}
+
+/// A room's name is whatever follows `rooms/`; the socket checks it.
+#[test]
+fn a_room_is_classified_with_its_name() {
+    let get = |name| classify_reserved(name, &Method::GET);
+    assert_eq!(get("rooms/lobby"), Reserved::Room("lobby"));
+    assert_eq!(get("rooms/"), Reserved::Room(""));
+    assert_eq!(get("rooms"), Reserved::Unknown);
+    let post = classify_reserved("rooms/lobby", &Method::POST);
+    assert_eq!(post, Reserved::Unknown);
 }

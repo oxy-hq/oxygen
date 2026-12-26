@@ -143,6 +143,34 @@ pub fn monogram_svg(app_name: &str) -> String {
     )
 }
 
+/// A home-screen label, which has room for far less than a name.
+///
+/// Truncated on a word boundary rather than swapped for the slug: the slug is
+/// not reliably shorter (`"Store Operations"` and `"store-operations"` are the
+/// same length), so falling back to it traded the capitals for nothing.
+pub(crate) fn short_name_for(name: &str) -> String {
+    const MAX: usize = 12;
+    if name.chars().count() <= MAX {
+        return name.to_string();
+    }
+    let mut out = String::new();
+    for word in name.split_whitespace() {
+        let sep = usize::from(!out.is_empty());
+        if out.chars().count() + sep + word.chars().count() > MAX {
+            break;
+        }
+        if sep == 1 {
+            out.push(' ');
+        }
+        out.push_str(word);
+    }
+    if out.is_empty() {
+        // One long word, so there is no boundary to cut on.
+        out = name.chars().take(MAX).collect();
+    }
+    out
+}
+
 /// Build the manifest for one app on one surface.
 ///
 /// `page_scope` is where the app's PAGES live — `/` on a custom-app subdomain,

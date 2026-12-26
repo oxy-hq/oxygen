@@ -99,6 +99,11 @@ pub const FN_READ_PLANE: &str = "fn_read_plane";
 /// routing isolate engine. Its kill switch returns every org to `off`.
 pub const FN_SANDBOX: &str = "fn_sandbox";
 
+/// Realtime rooms in custom apps, per org (`internal-docs/custom-app-rooms.md`):
+/// `off` answers `404` at `__oxy/rooms/<room>`; `on` lets an app's people open a
+/// WebSocket there. Read with the app's org by the serve route.
+pub const APP_ROOMS: &str = "app_rooms";
+
 /// The isolation probe, per org (`internal-docs/isolation-port.md`):
 /// `off` refuses staff's request to run it for that org's workspaces; `on` lets
 /// staff queue an `isolation_probe` task, which acquires an isolated

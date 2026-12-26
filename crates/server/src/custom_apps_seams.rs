@@ -779,39 +779,15 @@ pub(crate) fn background() -> Vec<BackgroundSeam> {
                 ))
             },
         },
-        // The custom-app log tail's listener rides the task router's connection
-        // settings, for the same reason chat's does. Installed, not started: the
-        // connection opens on this process's first tail, and most processes never
-        // hold one.
-        BackgroundSeam {
-            name: "custom_app_tail_listener",
-            start: |deps| {
-                use crate::listener::{
-                    listener_factory_from_env, listener_tls_verification_from_env,
-                };
-                match (
-                    listener_factory_from_env(),
-                    listener_tls_verification_from_env(),
-                ) {
-                    (Ok(factory), Ok(tls)) => {
-                        oxy_api_custom_apps_serve::custom_apps_tail::listener::install(
-                            factory,
-                            tls,
-                            deps.shutdown.clone(),
-                        )
-                    }
-                    (Err(e), _) | (_, Err(e)) => {
-                        tracing::warn!(error = %e, "custom-app log tail listener not installed")
-                    }
-                }
-                None
-            },
-        },
+        // The custom-app log tail's listener, opened on the first tail.
+        crate::custom_apps_read_plane::tail_listener_seam(),
         // The read plane's listener, opened at boot (rule 13).
         crate::custom_apps_read_plane::listener_seam(),
         // The sending half of the app resolution cache's fan-out: a publish,
         // pause or rename here reaches the other servers in about a second.
         crate::custom_apps_read_plane::app_cache_broadcast_seam(),
+        // The realtime rooms' word to the other servers.
+        crate::custom_apps_read_plane::rooms_seam(),
         // The automation runs' TTL sweep: terminal rows out after a day, a
         // cross-replica cancel reconciled, a row its driver abandoned closed.
         // Every replica runs it, as it did inside `api_router` (idempotent

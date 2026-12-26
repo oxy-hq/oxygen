@@ -6,7 +6,8 @@
 //! The same connection also carries `LISTEN oxy_app_cache`: the app resolution
 //! cache drops the other servers announce
 //! (`oxy_custom_apps::planes::app_cache_notify`). One connection per process,
-//! because connections are scarce; the notification's channel says which is
+//! because connections are scarce; the realtime rooms (`crate::rooms`) ride it
+//! too, as `LISTEN oxy_app_rooms`. The notification's channel says which is
 //! which ([`dispatch`]).
 //! Modelled on the log tail's (`custom_apps_tail::listener`), with two
 //! differences:
@@ -20,7 +21,7 @@
 //!   `oxy-server` hands [`install`] (custom-apps split C7-prep).
 
 use std::sync::{Arc, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use oxy_airconductor::router::{ListenerConfigFactory, TlsVerification};
 use oxy_custom_apps::cache_broadcast::{self, CacheDrop};
@@ -36,6 +37,7 @@ use uuid::Uuid;
 use oxy_custom_apps_runtime::read_plane::ReadPlaneCache;
 
 use super::bus;
+use crate::rooms;
 
 /// Whether this process is listening, and how many times anything may have
 /// been missed: bumped on every attach, and on a payload no project can be
@@ -64,6 +66,9 @@ pub enum Signal {
     /// This server's own drop, heard back: it already dropped what it
     /// announced, so there is nothing to apply.
     AppCacheEcho,
+    /// Another server's word about the realtime rooms, unread
+    /// ([`crate::rooms::hub::Hub::hear`]).
+    Rooms(String),
 }
 
 /// Where a listener's signals go.
@@ -143,6 +148,7 @@ fn process_sink(cache: &dyn ReadPlaneCache, signal: Signal) {
             // Anything the app cache was told while detached is lost.
             cache_broadcast::apply(&CacheDrop::All);
             cache.set_listener_attached(true);
+            rooms::process_hub().reattached(Instant::now());
             link.send_modify(|l| {
                 l.attached = true;
                 l.epoch += 1;
@@ -170,6 +176,7 @@ fn process_sink(cache: &dyn ReadPlaneCache, signal: Signal) {
             record_cache_broadcast(BroadcastOutcome::Received);
         }
         Signal::AppCacheEcho => record_cache_broadcast(BroadcastOutcome::Echoed),
+        Signal::Rooms(payload) => rooms::process_hub().hear(&payload, Instant::now()),
     }
 }
 
@@ -302,9 +309,12 @@ struct Heard {
 }
 
 /// What a notification on `channel` says to the server `me`: the app cache's
-/// own channel is a [`CacheDrop`] (an echo when `me` sent it), any other is the
-/// read plane's ([`read`]).
+/// own channel is a [`CacheDrop`] (an echo when `me` sent it), the rooms' is
+/// theirs to read, any other is the read plane's ([`read`]).
 fn dispatch(me: Uuid, channel: &str, payload: &str) -> Signal {
+    if channel == rooms::wire::NOTIFY_CHANNEL {
+        return Signal::Rooms(payload.to_string());
+    }
     if channel != cache_broadcast::NOTIFY_CHANNEL {
         return read(payload);
     }
@@ -355,9 +365,9 @@ async fn attach(
     // The read plane's `LISTEN` goes last: a connection that has attached shows
     // as `LISTEN oxy_fn_read_plane` in `pg_stat_activity`, which the fan-out
     // test finds it by.
-    client
-        .batch_execute(&format!("LISTEN {}", cache_broadcast::NOTIFY_CHANNEL))
-        .await?;
+    for channel in [cache_broadcast::NOTIFY_CHANNEL, rooms::wire::NOTIFY_CHANNEL] {
+        client.batch_execute(&format!("LISTEN {channel}")).await?;
+    }
     client
         .batch_execute(&format!("LISTEN {NOTIFY_CHANNEL}"))
         .await?;

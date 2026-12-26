@@ -388,6 +388,13 @@ const ALLOWED: &[(&str, &str)] = &[
          queue is in this process's memory), a one-statement send, not queueable",
     ),
     (
+        "@ca/rooms/bus.rs",
+        "the sender of the realtime rooms' fan-out, started once per process by the \
+         `custom_app_rooms` background seam: it drains what this process's people did \
+         and `NOTIFY`s it. Per-process by nature (the rooms are in this process's \
+         memory), a one-statement send, not queueable",
+    ),
+    (
         "@ca/fn_events/listener.rs",
         "process-wide read-plane LISTEN/NOTIFY listener, started once per process by \
          the `custom_app_fn_events_listener` background seam, plus the tokio_postgres \

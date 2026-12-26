@@ -4,7 +4,7 @@
 //! serve process opens at boot, the lake sweep, and the lake-write observer a
 //! finished airway load announces through.
 //!
-//! `custom_apps_seams` lists the two seams here among the others;
+//! `custom_apps_seams` lists the seams here among the others;
 //! `runtime_host::run_observers` hands [`lake_writes`] to every run.
 
 use std::sync::{Arc, OnceLock};
@@ -94,6 +94,35 @@ pub(crate) fn listener_seam() -> BackgroundSeam {
     }
 }
 
+/// The custom-app log tail's listener rides the task router's connection
+/// settings, for the same reason chat's does. Installed, not started: the
+/// connection opens on this process's first tail, and most processes never
+/// hold one.
+pub(crate) fn tail_listener_seam() -> BackgroundSeam {
+    BackgroundSeam {
+        name: "custom_app_tail_listener",
+        start: |deps| {
+            use crate::listener::{listener_factory_from_env, listener_tls_verification_from_env};
+            match (
+                listener_factory_from_env(),
+                listener_tls_verification_from_env(),
+            ) {
+                (Ok(factory), Ok(tls)) => {
+                    oxy_api_custom_apps_serve::custom_apps_tail::listener::install(
+                        factory,
+                        tls,
+                        deps.shutdown.clone(),
+                    )
+                }
+                (Err(e), _) | (_, Err(e)) => {
+                    tracing::warn!(error = %e, "custom-app log tail listener not installed")
+                }
+            }
+            None
+        },
+    }
+}
+
 /// The sending half of the app resolution cache's fan-out
 /// (`oxy_custom_apps::cache_broadcast`): the one task that turns the drops this
 /// process's mutations queue into `NOTIFY`s. Every serve process runs it, since
@@ -112,6 +141,24 @@ pub(crate) fn app_cache_broadcast_seam() -> BackgroundSeam {
                 deps.db.clone(),
                 deps.shutdown.clone(),
                 rx,
+            ))
+        },
+    }
+}
+
+/// The sending half of the realtime rooms
+/// (`oxy_api_custom_apps_serve::rooms`): what this server's people do, told to
+/// the other servers. The hearing half is the listener above. It sends nothing
+/// while nobody is in a room here.
+pub(crate) fn rooms_seam() -> BackgroundSeam {
+    BackgroundSeam {
+        name: "custom_app_rooms",
+        start: |deps| {
+            use oxy_api_custom_apps_serve::rooms::{bus, process_hub};
+            Some(bus::spawn(
+                process_hub().clone(),
+                Arc::new(bus::PgRoomBus(deps.db.clone())),
+                deps.shutdown.clone(),
             ))
         },
     }

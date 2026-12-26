@@ -225,7 +225,7 @@ oxy-world-model = { path = "crates/world-model/core" }
 # a pod with no cache or egress cannot do: Airhouse imports of `.parquet`
 # uploads failed on staging while CSV (built in) loaded.
 duckdb = { version = "=1.10501.0", features = ["bundled", "parquet"] }
-axum = { version = "0.8.9", features = ["macros", "http2"] }
+axum = { version = "0.8.9", features = ["macros", "http2", "ws"] }
 axum-server = { version = "0.9.2", features = ["tls-rustls"] }
 # Not `"*"`. A wildcard accepts *any* release, so a routine `cargo update`
 # would pull a future breaking chrono (0.5, 1.0) into the build with no

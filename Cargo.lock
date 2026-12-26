@@ -2092,6 +2092,7 @@ checksum = "31b698c5f9a010f6573133b09e0de5408834d0c82f8d7475a89fc1867a71cd90"
 dependencies = [
  "axum-core",
  "axum-macros",
+ "base64 0.22.1",
  "bytes",
  "form_urlencoded",
  "futures-util",
@@ -2111,8 +2112,10 @@ dependencies = [
  "serde_json",
  "serde_path_to_error",
  "serde_urlencoded",
+ "sha1 0.10.7",
  "sync_wrapper",
  "tokio",
+ "tokio-tungstenite 0.29.0",
  "tower 0.5.3",
  "tower-layer",
  "tower-service",
@@ -6216,7 +6219,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "tokio",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.30.0",
  "tokio-util",
  "tower 0.5.3",
  "tower-http 0.7.1",
@@ -8039,6 +8042,7 @@ dependencies = [
  "testcontainers-modules",
  "tokio",
  "tokio-postgres",
+ "tokio-tungstenite 0.30.0",
  "tokio-util",
  "tower 0.5.3",
  "tracing",
@@ -9202,7 +9206,7 @@ dependencies = [
  "serde_urlencoded",
  "sha2 0.11.2",
  "tokio",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.30.0",
  "tower 0.5.3",
  "tracing",
  "urlencoding",
@@ -15463,6 +15467,18 @@ dependencies = [
 
 [[package]]
 name = "tokio-tungstenite"
+version = "0.29.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f72a05e828585856dacd553fba484c242c46e391fb0e58917c942ee9202915c"
+dependencies = [
+ "futures-util",
+ "log",
+ "tokio",
+ "tungstenite 0.29.0",
+]
+
+[[package]]
+name = "tokio-tungstenite"
 version = "0.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "17a073bfed563fa236697a068031408a93cd9522e08abf9933ead3e73411bd71"
@@ -17023,7 +17039,6 @@ dependencies = [
  "ctutils",
  "darling 0.20.11",
  "darling_core 0.20.11",
- "data-encoding",
  "der 0.7.10",
  "deranged",
  "derive_more",
@@ -17166,7 +17181,7 @@ dependencies = [
  "tokio-postgres",
  "tokio-rustls 0.26.6",
  "tokio-stream",
- "tokio-tungstenite",
+ "tokio-tungstenite 0.30.0",
  "tokio-util",
  "tower 0.5.3",
  "tower-http 0.6.11",
@@ -17175,6 +17190,7 @@ dependencies = [
  "tracing-core",
  "tracing-log",
  "tracing-subscriber",
+ "tungstenite 0.29.0",
  "tungstenite 0.30.0",
  "twox-hash",
  "typenum",

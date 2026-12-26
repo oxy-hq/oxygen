@@ -21,7 +21,7 @@ pub(super) fn reserved_platform_path(rest: &str) -> Option<&str> {
 
 /// What a request inside the platform-reserved `__oxy/` namespace is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Reserved {
+pub(super) enum Reserved<'a> {
     /// `GET __oxy/sw.js` — the platform service worker.
     ServiceWorker,
     /// `POST __oxy/beacon` — the client runtime's telemetry batch.
@@ -39,6 +39,9 @@ pub(super) enum Reserved {
     /// `GET __oxy/fn-events` — the read plane's invalidation stream (H6).
     /// See `fn_events`.
     FnEvents,
+    /// `GET __oxy/rooms/<room>` — a realtime room's WebSocket; the room's name,
+    /// not yet checked. See `rooms`.
+    Room(&'a str),
     /// A platform object that lives *inside the build* rather than being
     /// synthesised here — today only the asset manifest. Falls through to the
     /// ordinary source dispatch.
@@ -55,15 +58,20 @@ pub(super) enum Reserved {
 /// __oxy/sw.js` is not "the worker, wrong method", it is a request for something
 /// that does not exist, and answering it the same way as any other unknown
 /// reserved path keeps the surface from advertising which verbs it takes.
-pub(super) fn classify_reserved(name: &str, method: &axum::http::Method) -> Reserved {
+pub(super) fn classify_reserved<'a>(name: &'a str, method: &axum::http::Method) -> Reserved<'a> {
+    let rooms = crate::rooms::wire::ROOMS_PATH
+        .trim_start_matches(oxy_custom_apps::asset_manifest::RESERVED_PLATFORM_PREFIX);
+    if let (Some(room), &axum::http::Method::GET) = (name.strip_prefix(rooms), method) {
+        return Reserved::Room(room);
+    }
     match super::insights::classify(name, method) {
         Some(path) => Reserved::Insights(path),
         None => classify_platform(name, method),
     }
 }
 
-/// [`classify_reserved`] for every name but the session insights' own.
-fn classify_platform(name: &str, method: &axum::http::Method) -> Reserved {
+/// [`classify_reserved`] for every name but a room and the session insights' own.
+fn classify_platform(name: &str, method: &axum::http::Method) -> Reserved<'static> {
     let prefix = oxy_custom_apps::asset_manifest::RESERVED_PLATFORM_PREFIX;
     let sw = crate::client::SERVICE_WORKER_PATH.trim_start_matches(prefix);
     let beacon = crate::client::BEACON_PATH.trim_start_matches(prefix);

@@ -93,9 +93,9 @@ fn the_task_kinds_are_exactly_these_fifteen() {
 /// sweeper, the lifecycle check and the backfill sweep left this list for
 /// `fleet_jobs` (2026-11-16): they were gated to the singleton pod, which
 /// prod scaled to zero. `SurfaceSeams::require_custom_apps` refuses to start
-/// without the nine it names.
+/// without the ten it names.
 #[test]
-fn the_background_jobs_are_exactly_the_nine_every_serve_starts() {
+fn the_background_jobs_are_exactly_the_ten_every_serve_starts() {
     let mut names: Vec<&str> = background().iter().map(|b| b.name).collect();
     names.sort_unstable();
     assert_eq!(
@@ -106,6 +106,7 @@ fn the_background_jobs_are_exactly_the_nine_every_serve_starts() {
             "custom_app_fn_events_listener",
             "custom_app_function_hold_reconcile",
             "custom_app_function_limits",
+            "custom_app_rooms",
             "custom_app_sandbox_maintenance",
             "custom_app_tail_listener",
             "custom_app_tracking_retention",

@@ -251,6 +251,21 @@ pub static FLAGS: &[FlagDef] = &[
         sunset: Some("2027-09-30"),
     },
     FlagDef {
+        key: super::APP_ROOMS,
+        description: "Realtime rooms in an org's custom apps. on: a signed-in person who may \
+                      open the app may open a WebSocket at __oxy/rooms/<room>, see who else \
+                      is there and exchange small messages. off: that path answers 404. \
+                      Turning it off refuses new connections at once; open ones end within \
+                      15 minutes (internal-docs/custom-app-rooms.md).",
+        default_enabled: false,
+        variants: &["off", "on"],
+        unit: Unit::Org,
+        per_org: true,
+        client: false,
+        kind: FlagKind::Rollout,
+        sunset: Some("2027-12-31"),
+    },
+    FlagDef {
         key: super::ISOLATION_PROBE,
         description: "The isolation probe for an org's workspaces. on: staff can run the \
                       isolation probe for them: a queued task acquires an isolated \

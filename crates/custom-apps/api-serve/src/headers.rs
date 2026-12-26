@@ -279,7 +279,7 @@ pub(crate) use oxy_surface_core::http_cache::wants_html;
 /// matches what the *browser* sees (which can differ from how oxy is
 /// configured behind a reverse proxy). Falls back to `Host` and finally
 /// `http://localhost:3000` (tests / direct-bind setups).
-fn base_url(headers: &HeaderMap) -> String {
+pub(crate) fn base_url(headers: &HeaderMap) -> String {
     let scheme = headers
         .get("x-forwarded-proto")
         .and_then(|v| v.to_str().ok())

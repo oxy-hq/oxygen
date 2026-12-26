@@ -101,6 +101,8 @@ mod insights_http;
 pub(crate) mod invocation_placement;
 /// Session replay: the recorder, its ingest, and the reads the console makes.
 pub mod replay;
+/// Realtime rooms: `GET __oxy/rooms/<room>`.
+pub mod rooms;
 /// Session insights' console reads: recordings, heatmaps, forms, model notes.
 pub mod session_insights_routes;
 // The served request's and the beacon's wide events (custom-apps split C7-prep,
@@ -229,7 +231,7 @@ pub async fn serve_dispatch(
     Path(path): Path<String>,
     request: axum::extract::Request,
 ) -> Response {
-    let (parts, body) = request.into_parts();
+    let (parts, body) = rooms::split(request).await;
     // Set by the host dispatcher when the request arrived on a verified
     // customer-owned domain (`oxy_host_dispatch::custom_domain_host`).
     let custom_domain = parts.extensions.get::<CustomDomainCtx>().cloned();
@@ -287,7 +289,7 @@ pub async fn serve_dispatch(
         if function_name.is_empty() || function_name.contains('/') {
             return StatusCode::NOT_FOUND.into_response();
         }
-        let body_bytes = match axum::body::to_bytes(body, FUNCTION_BODY_LIMIT).await {
+        let body_bytes = match axum::body::to_bytes(body.body, FUNCTION_BODY_LIMIT).await {
             Ok(b) => b,
             Err(_) => {
                 // The bare status, but for a sandbox agent token (its one body).
@@ -369,7 +371,7 @@ pub(crate) async fn serve_pretty(
     app_slug: &str,
     rest: String,
     request: ServeRequest,
-    body: axum::body::Body,
+    body: rooms::Incoming,
 ) -> Response {
     let ctx = match ServeContext::prepare(org_slug, app_slug, rest, request).await {
         Ok(ctx) => ctx,
@@ -530,7 +532,7 @@ impl ServeContext {
     /// *classified* here, so a name nobody claims 404s rather than reaching
     /// the bundle. That is what makes the namespace reserved rather than
     /// merely conventional. `None` means "not reserved, serve the bundle".
-    async fn answer_reserved(&self, body: axum::body::Body) -> Option<Response> {
+    async fn answer_reserved(&self, incoming: rooms::Incoming) -> Option<Response> {
         let name = reserved_platform_path(&self.rest)?;
         let app = &self.request.app;
         let user = &self.request.user;
@@ -556,6 +558,7 @@ impl ServeContext {
             Reserved::FnEvents => {
                 fn_events::handler::open(app, &self.environment.name(), &self.headers).await
             }
+            Reserved::Room(room) => rooms::answer(self, room, incoming.upgrade).await,
             // The checker's beacon is how its page says it is ready, read by
             // the runner in its own browser; a monitor's is nobody's visit.
             // Taken and dropped: no row.
@@ -570,12 +573,12 @@ impl ServeContext {
                 };
                 // A page shown from a prefetch reports its own open; it is
                 // written exactly as a served page's would be.
-                ingest_beacon(body, &self.headers, origin, |referrer| {
+                ingest_beacon(incoming.body, &self.headers, origin, |referrer| {
                     self.record_view(referrer)
                 })
                 .await
             }
-            Reserved::Insights(path) => self.answer_insights(path, body).await,
+            Reserved::Insights(path) => self.answer_insights(path, incoming.body).await,
             // A real object inside the build, written at publish — fall
             // through to the ordinary dispatch so it rides the same LRU,
             // pre-compression, and absence caching as every other asset.
@@ -1205,7 +1208,7 @@ async fn web_manifest_for(
 
     let body = crate::client::web_manifest_json(
         &app.name,
-        &short_name_for(&app.name),
+        &crate::client::short_name_for(&app.name),
         app.id,
         page_scope,
         &icons,
@@ -1231,34 +1234,6 @@ async fn web_manifest_for(
         body,
     )
         .into_response()
-}
-
-/// A home-screen label, which has room for far less than a name.
-///
-/// Truncated on a word boundary rather than swapped for the slug: the slug is
-/// not reliably shorter (`"Store Operations"` and `"store-operations"` are the
-/// same length), so falling back to it traded the capitals for nothing.
-fn short_name_for(name: &str) -> String {
-    const MAX: usize = 12;
-    if name.chars().count() <= MAX {
-        return name.to_string();
-    }
-    let mut out = String::new();
-    for word in name.split_whitespace() {
-        let sep = usize::from(!out.is_empty());
-        if out.chars().count() + sep + word.chars().count() > MAX {
-            break;
-        }
-        if sep == 1 {
-            out.push(' ');
-        }
-        out.push_str(word);
-    }
-    if out.is_empty() {
-        // One long word, so there is no boundary to cut on.
-        out = name.chars().take(MAX).collect();
-    }
-    out
 }
 
 /// Serve the platform monogram — the icon every app is guaranteed to have.

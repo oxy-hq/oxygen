@@ -126,6 +126,11 @@ pub use oxy_shared::feature_flags::FN_READ_PLANE;
 /// (`internal-docs/custom-app-function-sandbox.md` §6). A rollout gate read
 /// through the port with the app's org (`RoutingIsolateEngine`).
 pub use oxy_shared::feature_flags::FN_SANDBOX;
+
+/// Realtime rooms in an org's custom apps (`internal-docs/custom-app-rooms.md`).
+/// Read with [`is_enabled_for`] and the app's org by the serve route.
+pub use oxy_shared::feature_flags::APP_ROOMS;
+
 pub use oxy_shared::feature_flags::ISOLATION_AGENT;
 pub use oxy_shared::feature_flags::ISOLATION_PROBE;
 

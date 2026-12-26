@@ -700,7 +700,7 @@ pub const CHAT_BACKGROUND_JOBS: [&str; 1] = ["chat_delivery_listener"];
 /// sandbox expiry, retention). Without the usage drain, page views and events
 /// queue until the bounded queue sheds them. The storage measurement and the
 /// lifecycle check are fleet jobs ([`CUSTOM_APP_FLEET_JOBS`]).
-pub const CUSTOM_APP_BACKGROUND_JOBS: [&str; 9] = [
+pub const CUSTOM_APP_BACKGROUND_JOBS: [&str; 10] = [
     "custom_app_sandbox_maintenance",
     "custom_app_tracking_retention",
     "custom_app_usage_drain",
@@ -711,6 +711,9 @@ pub const CUSTOM_APP_BACKGROUND_JOBS: [&str; 9] = [
     // Without it a publish, pause or rename here reaches the other servers
     // only when their 60 s resolution cache entry ends.
     "custom_app_cache_broadcast",
+    // Without it, people in one realtime room on different servers never see
+    // each other: invisible on one box, half the room on a fleet.
+    "custom_app_rooms",
     "custom_app_function_limits",
     "custom_app_automation_run_sweep",
     // Without it, a function resumed by a build that does not write the
