@@ -72,6 +72,9 @@ pub enum FromBrowser {
     /// What is true of me now. Only the newest matters, so another
     /// server may skip some; who joins later is told the last.
     State { d: Value },
+    /// How far away are you? Answered to this browser alone, with its `n`.
+    /// It cannot see the protocol's own pings.
+    Ping { n: u32 },
 }
 
 /// Why a browser's frame was refused.
@@ -87,12 +90,15 @@ pub fn read_browser(text: &str) -> Result<FromBrowser, BadFrame> {
         return Err(BadFrame::TooLarge);
     }
     let frame: FromBrowser = serde_json::from_str(text).map_err(|_| BadFrame::Unreadable)?;
-    let (FromBrowser::Msg { d } | FromBrowser::State { d }) = &frame;
     // Measured as it will be sent: re-encoding may be longer than what came.
-    if d.to_string().len() > MAX_DATA_BYTES {
-        return Err(BadFrame::TooLarge);
+    match &frame {
+        FromBrowser::Msg { d } | FromBrowser::State { d }
+            if d.to_string().len() > MAX_DATA_BYTES =>
+        {
+            Err(BadFrame::TooLarge)
+        }
+        _ => Ok(frame),
     }
-    Ok(frame)
 }
 
 /// What a browser is told.
@@ -117,6 +123,10 @@ pub enum ToBrowser {
     State {
         from: Uuid,
         d: Value,
+    },
+    /// The answer to a ping.
+    Pong {
+        n: u32,
     },
 }
 
@@ -229,12 +239,18 @@ mod tests {
             read_browser(r#"{"t":"state","d":{"x":1}}"#),
             Ok(FromBrowser::State { d: json!({"x": 1}) })
         );
+        assert_eq!(
+            read_browser(r#"{"t":"ping","n":7}"#),
+            Ok(FromBrowser::Ping { n: 7 })
+        );
         // Nobody says who they are, or speaks for somebody else.
         for bad in [
             "",
             "[]",
             r#"{"t":"open"}"#,
             r#"{"t":"msg"}"#,
+            r#"{"t":"ping"}"#,
+            r#"{"t":"ping","n":1,"d":"x"}"#,
             r#"{"t":"msg","d":1,"from":"x"}"#,
         ] {
             assert_eq!(read_browser(bad), Err(BadFrame::Unreadable), "{bad}");

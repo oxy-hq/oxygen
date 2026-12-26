@@ -263,6 +263,8 @@ impl Hub {
                 );
                 inner.states.insert(id, (key.clone(), d));
             }
+            // Between one browser and its server: nobody else hears it.
+            FromBrowser::Ping { .. } => return,
         }
         drop(guard);
         self.mail.notify_one();

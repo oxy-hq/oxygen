@@ -274,6 +274,10 @@ async fn two_people_on_two_servers_share_a_room() {
         trips[10], trips[19]
     );
 
+    // A ping is answered to the one who asked, and Bo never hears of it.
+    say(&mut ann, json!({ "t": "ping", "n": 7 })).await;
+    assert_eq!(told(&mut ann).await, ToBrowser::Pong { n: 7 });
+
     ann.close(None).await.expect("close");
     assert_eq!(heard(&mut at_other).await, ToBrowser::Leave { id: ann_id });
 }

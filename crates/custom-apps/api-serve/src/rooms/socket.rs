@@ -23,7 +23,7 @@ use uuid::Uuid;
 
 use super::hub::{Frame, Full, Hub};
 use super::process_hub;
-use super::wire::{self, BadFrame, MAX_FRAME_BYTES, Member, RoomKey};
+use super::wire::{self, BadFrame, FromBrowser, MAX_FRAME_BYTES, Member, RoomKey, ToBrowser};
 use crate::fn_events::listener;
 
 /// How long one connection lasts before the browser comes back through the
@@ -50,6 +50,7 @@ type End = (u16, &'static str);
 const BYE: End = (close_code::AWAY, "come back");
 const BEHIND: End = (close_code::AGAIN, "fell behind");
 const GONE: End = (close_code::AWAY, "no answer");
+/// The SDK reads this reason (`room-link.ts`): it comes back from this one, and from no other 1008.
 const TOO_FAST: End = (close_code::POLICY, "too many messages");
 const TOO_LARGE: End = (close_code::SIZE, "message too large");
 const UNREADABLE: End = (close_code::POLICY, "unreadable message");
@@ -216,7 +217,8 @@ async fn converse(
                 heard = Instant::now();
                 match said {
                     Some(Ok(message)) => match hear(seat, &mut pace, message) {
-                        Ok(()) => continue,
+                        Ok(None) => continue,
+                        Ok(Some(answer)) => answer,
                         Err(end) => return end,
                     },
                     // Gone, or a frame past the size limit.
@@ -232,8 +234,8 @@ async fn converse(
     }
 }
 
-/// One message from the browser.
-fn hear(seat: &Seat, pace: &mut Pace, message: Message) -> Result<(), Option<End>> {
+/// One message from the browser, and what to answer it with.
+fn hear(seat: &Seat, pace: &mut Pace, message: Message) -> Result<Option<Message>, Option<End>> {
     if matches!(message, Message::Close(_)) {
         return Err(None);
     }
@@ -244,13 +246,16 @@ fn hear(seat: &Seat, pace: &mut Pace, message: Message) -> Result<(), Option<End
     let Message::Text(text) = message else {
         return match message {
             Message::Binary(_) => Err(Some(UNREADABLE)),
-            _ => Ok(()),
+            _ => Ok(None),
         };
     };
     match wire::read_browser(&text) {
+        Ok(FromBrowser::Ping { n }) => Ok(serde_json::to_string(&ToBrowser::Pong { n })
+            .ok()
+            .map(|text| Message::Text(text.into()))),
         Ok(frame) => {
             seat.hub.say(&seat.key, seat.id, frame);
-            Ok(())
+            Ok(None)
         }
         Err(BadFrame::TooLarge) => Err(Some(TOO_LARGE)),
         Err(BadFrame::Unreadable) => Err(Some(UNREADABLE)),

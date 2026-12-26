@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.40.0] - 2026-12-26
+
 ### Added
 
+- **Rooms: people in the app at the same time (preview).** `useRoom(name, { onMessage })`
+  gives `members` (who is here, with the name and id of their session and the last state
+  they set), `send` for a passing message, `setState` for what is true of you now, `status`
+  and `ping`. `joinRoom(name, handlers)` is the same without React, for a game or a canvas.
+  The connection is shared by the page, comes back by itself after a deploy and says your
+  last state again. A message or a state is at most 1 KB, and nothing is stored: a record is
+  still written by a function. Rooms are off unless Oxygen has turned them on for the
+  organization; `status` is then `"unavailable"`, as it is in `pnpm dev`.
 - **Files go with an app call.** `ctx.apps.call` and `ctx.apps.send` take `files`, keys of this
   app's storage. Each is copied into the other app's storage under `from/<this app>/`, and its
   function finds the copies in `ctx.caller.files` (`OxyHandedFile`: `key`, `name`,

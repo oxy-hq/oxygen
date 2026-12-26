@@ -267,6 +267,8 @@ export {
   useSemanticQuery,
   useTrackEvent
 } from "./react";
+export type { Room, RoomHandlers, RoomMember, RoomSnapshot, RoomStatus } from "./rooms";
+export { ROOM_MAX_DATA_BYTES } from "./rooms";
 export type { OxyReplayApi, OxySessionTags } from "./session-tags";
 export { tagSession } from "./session-tags";
 // World-model hooks (graph / instances / driver-tree)
@@ -290,6 +292,8 @@ export {
 } from "./updates";
 export type { UseFunctionQueryResult } from "./use-function-query";
 export { useFunctionQuery } from "./use-function-query";
+export type { UseRoomOptions, UseRoomResult } from "./use-room";
+export { joinRoom, useRoom } from "./use-room";
 // Home widgets: the manifest block's types and the view a widget function
 // returns (`import type { WidgetView } from "@oxy-hq/sdk"`). The checks are
 // `@oxy-hq/sdk/manifest`.
