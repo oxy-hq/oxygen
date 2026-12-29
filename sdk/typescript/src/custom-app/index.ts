@@ -229,6 +229,22 @@ export type { NotificationsBellProps } from "./notifications-bell";
 export { NotificationsBell } from "./notifications-bell";
 export type { UseNotificationsOptions, UseNotificationsResult } from "./notifications-hooks";
 export { useNotifications } from "./notifications-hooks";
+// Pipeline sources. A function imports them from `@oxy-hq/sdk/pipelines`, never
+// a runtime value from this root (it pulls React into the isolate).
+export type {
+  PipelinePage,
+  PipelinePageInput,
+  PipelinePageLimits,
+  PipelinePageRequest,
+  PipelineRecord,
+  PipelineResourceHandler,
+  PipelineSourceDefinition
+} from "./pipeline-source";
+export {
+  DEFAULT_PIPELINE_PAGE_LIMITS,
+  definePipelineSource,
+  PipelineSourceError
+} from "./pipeline-source";
 export type {
   AgentArtifact,
   AgentRunEvent,

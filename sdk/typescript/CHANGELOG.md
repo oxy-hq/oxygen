@@ -9,6 +9,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`definePipelineSource` for a pipeline source function** (`@oxy-hq/sdk/pipelines`). Give it
+  one handler per resource, `(ctx, { resource, cursor, limits, deadline, timeLeft })` returning
+  `{ records, cursor, hasMore }`. It reads the host's `{ resource, cursor, limits }` request
+  (the handler is told the default limits, 5,000 records / 8 MiB / 4 KiB, for any the request
+  lacks), and checks the page as the host will before answering: every record a JSON object, the record count,
+  the records' bytes and the cursor's bytes within the limits. A page over a limit is refused
+  naming the limit (`limits.recordsPerPage`, `limits.pageBytes`, `limits.cursorBytes`). A limit
+  the request does not carry is checked at the ceiling (25,000 / 16 MiB / 16 KiB), since the
+  pipeline may have raised it; the host has the last word. An
+  undeclared resource, a page over a limit, a record that is not an object and a thrown
+  `PipelineSourceError` are answered so the host does not retry them, with the message in the
+  pipeline's run record; any other throw is retried. `deadline` is the function's
+  `timeoutSeconds` (pass the same as `oxy-app.json`'s; default 10, the host's) less a margin of
+  a tenth, 1-30 s: a timestamp, since the isolate has no timers.
+- **`runPipelineSource` in `@oxy-hq/sdk/testing`**, and `t.runPipelineSource(handler, options)`
+  on `createTestContext`: drives a source page by page as the host does, carrying each page's
+  cursor into the next call while `hasMore`, and returns the pages, the records, the cursor the
+  host would store and, when a page would be refused, the host's code (`source_failed`,
+  `source_page_invalid`, `page_too_large`, `cursor_too_large`, `record_not_object`). `limits:
+  null` sends none, as an older host did, and `hostLimits` sets what the host enforces. The handler is called directly, not under `t.run`
+  (Node's `Response.json` needs the `Buffer` that `t.run` removes); the pipelines entry is held to
+  the isolate's globals by its own test.
 - **Pipelines in the manifest.** `OxyAppManifest` has `pipelines` (`OxyAppPipelineManifest`:
   `source`, `resources`, and optional `sourceConfig`, `destination`, `schedule`, `timezone`,
   `limits`, `concurrency`) and a function entry has `pipelineSource`, and the JSON Schema

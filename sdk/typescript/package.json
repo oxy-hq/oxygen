@@ -71,6 +71,16 @@
         "default": "./dist/events.cjs"
       }
     },
+    "./pipelines": {
+      "import": {
+        "types": "./dist/pipelines.d.mts",
+        "default": "./dist/pipelines.mjs"
+      },
+      "require": {
+        "types": "./dist/pipelines.d.cts",
+        "default": "./dist/pipelines.cjs"
+      }
+    },
     "./apps": {
       "import": {
         "types": "./dist/apps.d.mts",

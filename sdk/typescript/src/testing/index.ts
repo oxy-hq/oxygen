@@ -84,6 +84,14 @@ export {
   threadKey
 } from "./inbox";
 export { createMailRequest } from "./mail";
+export {
+  type PipelineSourceContext,
+  type PipelineSourceRun,
+  type PulledPage,
+  type PullRefusal,
+  type RunPipelineSourceOptions,
+  runPipelineSource
+} from "./pipeline-source";
 export { isolateAtob, isolateBtoa, runWithoutIsolateGlobals } from "./run";
 // The no-copy guard for an app's src/: no component named like an @oxy-hq/sdk/ui piece, unless a
 // `// oxy-ui-local: <Name> -- <why>` line keeps it (sdkUiCopies.ts).

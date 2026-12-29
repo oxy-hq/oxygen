@@ -69,6 +69,9 @@ export default defineConfig({
     // `@oxy-hq/sdk/apps` — `AppCallError` and `isAppCallError` for a function
     // that calls another app. Pure TS, no React.
     apps: "src/apps/index.ts",
+    // `@oxy-hq/sdk/pipelines` — `definePipelineSource` for a pipeline source
+    // function. Pure TS, no React, no timers or `TextEncoder`.
+    pipelines: "src/pipelines/index.ts",
     // `@oxy-hq/sdk/ui` — the desk UI: the gallery's components, the recipes
     // (`ui`), tones and icons. React; its styles are `ui.css` (built below),
     // so an app that never imports the entry carries none of it.

@@ -21,6 +21,7 @@ import type {
   OxyFrontlineApi,
   OxyFunctionApp,
   OxyFunctionContext,
+  OxyFunctionHandler,
   OxyFunctionRow,
   OxyFunctionUser,
   OxyKioskDevice,
@@ -67,6 +68,11 @@ import { type DecisionsState, emptyDecisions, fakeMath } from "./math";
 export type { DecisionStart, DecisionsState } from "./math";
 
 import { fakeLlm } from "./llm";
+import {
+  type PipelineSourceRun,
+  type RunPipelineSourceOptions,
+  runPipelineSource
+} from "./pipeline-source";
 import { runWithoutIsolateGlobals } from "./run";
 import { fakeStorage } from "./storage-fake";
 import { normalizeKey } from "./storage-keys";
@@ -272,6 +278,15 @@ export interface TestContext {
   storageKey(pathname: string): string;
   /** Evaluate `fn` with the isolate's absent globals absent (`run.ts`). */
   run<T>(fn: () => Promise<T> | T): Promise<T>;
+  /**
+   * Drive a pipeline source function page by page on this context, as the
+   * host's page task does: `runPipelineSource(handler, this, options)`
+   * (`pipeline-source.ts`).
+   */
+  runPipelineSource(
+    handler: OxyFunctionHandler,
+    options: RunPipelineSourceOptions
+  ): Promise<PipelineSourceRun>;
   readonly state: TestState;
   readonly gates: FunctionGates;
 }
@@ -1124,6 +1139,7 @@ export function createTestContext(
       overrides.set(name, impl);
     },
     run: runWithoutIsolateGlobals,
+    runPipelineSource: (handler, options) => runPipelineSource(handler, ctx, options),
     state,
     gates
   };
