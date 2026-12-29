@@ -125,8 +125,8 @@ impl DecisionRunExecutor {
             ports: self.ports.clone(),
             run_queue: self.run_queue.clone(),
             fault: Fault {
-                crash_after_saves: self.fault.crash_after_saves,
                 crashed: Default::default(),
+                ..self.fault.clone()
             },
             memory_budget: None,
         }
@@ -142,10 +142,14 @@ impl DecisionRunExecutor {
     /// nothing, leaving its row `running`, as a worker that died there would.
     #[doc(hidden)]
     pub fn crash_after_saved_batches(mut self, saves: usize) -> Self {
-        self.fault = Fault {
-            crash_after_saves: Some(saves),
-            crashed: Default::default(),
-        };
+        self.fault.crash_after_saves = Some(saves);
+        self
+    }
+
+    /// Test-only: a run's stored per-entity levels may take `bytes`, not `MAX_LEVEL_BYTES`.
+    #[doc(hidden)]
+    pub fn with_max_level_bytes(mut self, bytes: usize) -> Self {
+        self.fault.max_level_bytes = Some(bytes);
         self
     }
 }

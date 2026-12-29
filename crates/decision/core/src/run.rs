@@ -269,7 +269,7 @@ fn simulate(
         scenarios: &scenarios,
         keep_detail,
         keyed: true,
-        per_entity: false,
+        level: None,
     };
     let mut progress = batches::Progress::default();
     let scored = batches::run(&mut input, &plan, &prep.fixed, &run, &mut progress)?;
@@ -343,7 +343,7 @@ pub fn optimize(mut input: RunInput, keep_detail: bool) -> Result<OptimizeResult
             scenarios: &work.scenarios,
             keep_detail: false,
             keyed: true,
-            per_entity: false,
+            level: None,
         };
         let scored = batches::run(&mut input, &plan, &prep.fixed, &batch, &mut progress)?;
         for (&id, s) in work.candidates.iter().zip(scored) {

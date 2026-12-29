@@ -242,7 +242,7 @@ fn holdout(
         scenarios: &scenarios,
         keep_detail: false,
         keyed: false,
-        per_entity: false,
+        level: None,
     };
     let scored = batches::run(input, &plan, &prep.fixed, &work, progress)?;
     if progress.stopped {
@@ -340,7 +340,7 @@ fn pinned_score(
         scenarios: &scenarios,
         keep_detail: false,
         keyed: false,
-        per_entity: false,
+        level: None,
     };
     let scored = batches::run(input, &plan, &prep.fixed, &work, progress)?;
     let totals = &scored.first().expect("one candidate in, one out").totals;
@@ -374,7 +374,7 @@ fn detail_rows(
         scenarios: &scenarios,
         keep_detail: true,
         keyed: false,
-        per_entity: false,
+        level: None,
     };
     let scored = batches::run(input, &plan, &prep.fixed, &work, progress)?;
     if progress.stopped {

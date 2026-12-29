@@ -11,13 +11,11 @@
 //! [`BatchKey`]; after running one it hands them to [`RunHooks::save`]. A batch whose totals
 //! load is not run again. A resume may cut its batches differently (another
 //! `max_rows_per_batch`), so a store answers per `(candidate, scenario)` pair, not per batch;
-//! a batch only partly stored is run again whole. Only scoring batches are checkpoints:
-//! sensitivity re-runs (an edge pinned at one end of its range) and batches of a run that
-//! keeps detail are neither loaded nor saved, and a resume recomputes them.
-//!
-//! **A per-entity run saves only its baseline** (DE-24): its shared search holds every
-//! parameter, so the baseline is the one candidate it scores. A resume recomputes the
-//! per-entity levels, the chosen vector and the holdout, on the original wall clock.
+//! a batch only partly stored is run again whole. The checkpoints are the scoring batches and
+//! a per-entity search's levels ([`RunHooks::load_level`], DE-24). A resume recomputes the
+//! rest: sensitivity re-runs (an edge pinned at one end of its range), batches of a run that
+//! keeps detail, and a per-entity search's last three simulations (the chosen vector and the
+//! holdout).
 
 use std::collections::BTreeMap;
 
@@ -42,6 +40,19 @@ pub struct BatchKey {
     pub scenarios: Vec<u32>,
 }
 
+/// One step-loop batch of a per-entity search's level (`run::per_entity`): every entity at
+/// its `level`-th level, on these scenarios. As with [`BatchKey`], what to look up, not an
+/// identity: the scenarios may have been saved in other batches.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct LevelKey {
+    pub level: usize,
+    pub scenarios: Vec<u32>,
+}
+
+/// Scenario id → metric → each entity's total over steps, in the run's entity order. Only
+/// the metrics the goal and its constraints read: all the search ranks on.
+pub type LevelTotals = BTreeMap<u32, BTreeMap<String, Vec<f64>>>;
+
 /// Candidate id → scenario id → metric → the total over entities and steps.
 ///
 /// A pair whose `multiply` causal edge was floored at 0 (`crate::causal`) also carries
@@ -52,9 +63,9 @@ pub type BatchTotals = BTreeMap<usize, Totals>;
 /// The [`BatchTotals`] key prefix of a causal edge's floor count.
 pub const FLOOR_HITS_PREFIX: &str = "causal_floor_hits:";
 
-/// Only scoring batches are checkpoints. A run that keeps detail resumes by recomputing
-/// those batches (detail is derived output, never stored here), and sensitivity re-runs are
-/// recomputed too; neither reaches [`RunHooks::load`] or [`RunHooks::save`].
+/// Scoring batches and per-entity levels are checkpoints. A run that keeps detail resumes by
+/// recomputing its batches (detail is derived output, never stored here), and sensitivity
+/// re-runs are recomputed too; neither reaches these hooks.
 pub trait RunHooks {
     /// Checked before every step.
     fn stop(&self) -> Option<Stop>;
@@ -65,6 +76,18 @@ pub trait RunHooks {
 
     /// A batch finished; `Err` fails the run (`DecisionError::Hook`).
     fn save(&mut self, key: &BatchKey, totals: &BatchTotals) -> Result<(), String>;
+
+    /// The totals of a level finished earlier, on every scenario of `key`. One missing a
+    /// scenario, a metric or an entity is run again.
+    fn load_level(&mut self, _: &LevelKey) -> Option<LevelTotals> {
+        None
+    }
+
+    /// A batch of a level finished. Best effort, unlike [`RunHooks::save`]: a store may keep
+    /// none of it and answer `Ok`, and a resume runs it again. `Err` fails the run.
+    fn save_level(&mut self, _: &LevelKey, _: &LevelTotals) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// Never stops, loads nothing, saves nothing.

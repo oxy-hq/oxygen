@@ -410,6 +410,7 @@ impl Attempt<'_> {
             batches_planned,
             loaded: 0,
             saves: 0,
+            level_bytes: None,
             fault: self.deps.fault.clone(),
             engine_started: self.engine_started.clone(),
         }

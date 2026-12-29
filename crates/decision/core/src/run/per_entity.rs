@@ -13,10 +13,13 @@
 //! with fewer levels at its live one), per-entity totals kept. So the cost is the most
 //! levels any entity has, not their product over entities. Hand overrides are applied
 //! last and an overridden (entity, parameter) has its override as its one level.
+//!
+//! Each level is a checkpoint (DE-24): a resume loads the ones that finished. The chosen
+//! vector's simulation and the holdout, three simulations in all, run again.
 
 use std::collections::BTreeMap;
 
-use super::batches::{self, Progress, Work};
+use super::batches::{self, Level, Progress, Work};
 use super::prepare::{Held, HeldValues, Prepared};
 use super::{RunInput, results};
 use crate::DecisionError;
@@ -187,13 +190,18 @@ pub(super) fn search(
     let spec = input.spec;
     let scenarios: Vec<u32> = (0..spec.scenarios).collect();
     let mut contributions = Contributions::new(&prep.goal, &scenarios, levels.live.clone());
+    let metrics = prep.goal.reads();
     for k in 0..levels.width() {
         let pick = |e: usize| match k < levels.per_entity[e].len() {
             true => k,
             false => levels.live[e],
         };
         let rows = rows_at(levels, pick);
-        let Some(by_entity) = simulate(input, prep, (&rows, &scenarios), true, progress)? else {
+        let level = Some(Level {
+            index: k,
+            metrics: &metrics,
+        });
+        let Some(by_entity) = simulate(input, prep, (&rows, &scenarios), level, progress)? else {
             return Ok(None);
         };
         // Packed as it arrives: every level's maps at once could take a gigabyte (DE-22).
@@ -205,7 +213,7 @@ pub(super) fn search(
     }
     let ascent = ascend(&contributions, &prep.goal);
     let chosen = rows_at(levels, |e| ascent.choice[e]);
-    let Some(simulated) = simulate(input, prep, (&chosen, &scenarios), false, progress)? else {
+    let Some(simulated) = simulate(input, prep, (&chosen, &scenarios), None, progress)? else {
         return Ok(None);
     };
     let score = prep.goal.score(&simulated.totals);
@@ -229,7 +237,7 @@ fn simulate(
     input: &mut RunInput,
     prep: &Prepared,
     (rows, scenarios): (&[Held], &[u32]),
-    per_entity: bool,
+    level: Option<Level>,
     progress: &mut Progress,
 ) -> Result<Option<batches::Scored>, DecisionError> {
     let held: Vec<Held> = (prep.entity_live.iter())
@@ -244,7 +252,7 @@ fn simulate(
         scenarios,
         keep_detail: false,
         keyed: false,
-        per_entity,
+        level,
     };
     let mut scored = batches::run(input, &plan, &held, &work, progress)?;
     match progress.stopped {
@@ -265,8 +273,8 @@ fn holdout(
     let live = rows_at(levels, |e| levels.live[e]);
     let chosen = rows_at(levels, |e| choice[e]);
     let (Some(base), Some(picked)) = (
-        simulate(input, prep, (&live, &scenarios), false, progress)?,
-        simulate(input, prep, (&chosen, &scenarios), false, progress)?,
+        simulate(input, prep, (&live, &scenarios), None, progress)?,
+        simulate(input, prep, (&chosen, &scenarios), None, progress)?,
     ) else {
         return Ok(vec![]);
     };

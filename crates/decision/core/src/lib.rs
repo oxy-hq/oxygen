@@ -34,7 +34,7 @@ pub use compare::{EdgeEnds, EdgeSensitivity, MetricDiff, ParameterSensitivity};
 pub use detail::{DetailRow, summarize_detail};
 pub use frame::Frame;
 pub use goal::{Score, Violation};
-pub use hooks::{BatchKey, BatchTotals, NoHooks, RunHooks, Stop};
+pub use hooks::{BatchKey, BatchTotals, LevelKey, LevelTotals, NoHooks, RunHooks, Stop};
 pub use inputs::{FixedPaths, InputError, InputSource, ScenarioPaths};
 pub use metrics::MetricSummary;
 pub use module::{Forecast, History, InitialState, Module, ModuleError, PolicyBatch};

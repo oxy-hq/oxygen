@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use oxy_api_decision::decision::store::{self, Claim, NewCandidate, NewRun, Outcome};
-use oxy_decision::hooks::{BatchKey, BatchTotals};
+use oxy_decision::hooks::{BatchKey, BatchTotals, LevelKey, LevelTotals};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -328,4 +328,77 @@ async fn a_stop_closes_a_run_whoever_holds_it() {
         store::mark_running(&db, who).await.unwrap(),
         Claim::AlreadyClosed
     );
+}
+
+/// Two entities' totals of `profit` on each of `scenarios`, different everywhere.
+fn level(scenarios: &[u32]) -> LevelTotals {
+    (scenarios.iter())
+        .map(|s| {
+            // Values single precision would mangle, and one with no decimal form.
+            let values = vec![0.1 + 0.2 + f64::from(*s), 1e-300];
+            (*s, BTreeMap::from([("profit".to_string(), values)]))
+        })
+        .collect()
+}
+
+fn level_key(level: usize, scenarios: &[u32]) -> LevelKey {
+    LevelKey {
+        level,
+        scenarios: scenarios.to_vec(),
+    }
+}
+
+/// DE-24: a level loads bit for bit, whatever batches it was saved in; what is not stored is
+/// left out. Its rows are no candidate's, whose id may be the level's number.
+#[tokio::test]
+async fn a_level_loads_per_scenario() {
+    let (db, _) = fresh_db(Schema::Central).await;
+    let run = new_run();
+    let id = run.run_id;
+    let who = store::Claimant::no_claim(id);
+    store::queue_run(&db, run).await.unwrap();
+    for scenarios in [[1, 2], [3, 4], [3, 4]] {
+        let saved = store::save_level(&db, who, 5, &level(&scenarios)).await;
+        assert!(saved.unwrap());
+    }
+    let load = async |at: usize, scenarios: &[u32]| {
+        let key = level_key(at, scenarios);
+        store::load_level(&db, id, &key).await.unwrap()
+    };
+    assert_eq!(load(5, &[1, 2, 3, 4]).await, level(&[1, 2, 3, 4]));
+    assert_eq!(load(5, &[2, 3]).await, level(&[2, 3]));
+    assert_eq!(load(5, &[4, 9]).await, level(&[4]), "9 was never saved");
+    assert_eq!(load(4, &[1]).await, LevelTotals::new());
+    let candidate = store::load_batch(&db, id, &key(&[5], &[1])).await.unwrap();
+    assert_eq!(candidate, None);
+    let past = store::save_level(&db, who, usize::MAX, &level(&[1])).await;
+    assert!(past.is_err(), "no id for it");
+}
+
+/// DE-07 with DE-24: an attempt a later claim took over saves no level, and a refused close
+/// removes none of the holder's.
+#[tokio::test]
+async fn a_superseded_claim_touches_no_level() {
+    let (db, _) = fresh_db(Schema::Central).await;
+    let run = new_run();
+    let id = run.run_id;
+    store::queue_run(&db, run).await.unwrap();
+    let claim = |claim| store::Claimant { run_id: id, claim };
+    let (old, new) = (claim(1), claim(2));
+    store::mark_running(&db, old).await.unwrap();
+    store::mark_running(&db, new).await.unwrap();
+    let stored = async || {
+        let key = level_key(0, &[1]);
+        store::load_level(&db, id, &key).await.unwrap()
+    };
+    assert!(!store::save_level(&db, old, 0, &level(&[1])).await.unwrap());
+    assert_eq!(stored().await, LevelTotals::new());
+    assert!(store::save_level(&db, new, 0, &level(&[1])).await.unwrap());
+    assert!(!store::fail_held(&db, old, "stale".into()).await.unwrap());
+    assert!(!store::cancel_held(&db, old).await.unwrap());
+    let refused = store::finish_run(&db, old, Outcome::default()).await;
+    assert!(!refused.unwrap());
+    assert_eq!(stored().await, level(&[1]));
+    assert!(store::fail_held(&db, new, "broke".into()).await.unwrap());
+    assert_eq!(stored().await, LevelTotals::new());
 }

@@ -319,6 +319,7 @@ mod m20261220_000100_org_team_members_orphan_cleanup;
 mod m20261220_000200_access_changed_notify;
 mod m20261221_000100_decision_runs_issued_at;
 mod m20261223_000100_app_mail_deletions;
+mod m20261223_000100_decision_level_checkpoints;
 
 mod exported_sql;
 pub use exported_sql::*;
@@ -651,6 +652,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261220_000200_access_changed_notify::Migration),
             Box::new(m20261221_000100_decision_runs_issued_at::Migration),
             Box::new(m20261223_000100_app_mail_deletions::Migration),
+            Box::new(m20261223_000100_decision_level_checkpoints::Migration),
         ]
     }
 

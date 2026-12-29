@@ -14,7 +14,7 @@ use entity::{decision_run_candidates, decision_runs};
 use sea_orm::sea_query::{Expr, Func, OnConflict};
 use sea_orm::{
     ActiveValue::Set, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection, DbErr,
-    EntityTrait, QueryFilter, QueryOrder, TransactionTrait, UpdateMany,
+    EntityTrait, QueryFilter, QueryOrder, TransactionSession, TransactionTrait, UpdateMany,
 };
 use serde_json::Value;
 use uuid::Uuid;
@@ -22,10 +22,13 @@ use uuid::Uuid;
 mod checkpoint;
 mod pin;
 
-pub use checkpoint::{load_batch, save_batch};
+use checkpoint::drop_levels;
+pub use checkpoint::{
+    level_bytes, load_batch, load_level, save_batch, save_level, stored_level_bytes,
+};
 pub use pin::{PinnedInputs, pin_entities, pin_inputs, pinned_entities};
 
-/// Rows per `INSERT` for the totals table (5 bind parameters each, well under Postgres' 65535).
+/// Rows per `INSERT` for the totals table (6 bind parameters each, well under Postgres' 65535).
 const TOTALS_CHUNK: usize = 5000;
 
 /// Everything the handler knows when it queues a run.
@@ -297,6 +300,7 @@ async fn close(
         return Ok(false);
     }
     insert_candidates(&txn, run_id, outcome.candidates).await?;
+    drop_levels(&txn, run_id).await?;
     txn.commit().await?;
     Ok(true)
 }
@@ -356,12 +360,14 @@ pub async fn finish_partial(
     close(db, who, "partial", Some(reason), outcome).await
 }
 
+/// Close `run_id` by `update`, which says who may, with nothing it produced.
 async fn close_bare(
-    db: &impl ConnectionTrait,
-    update: UpdateMany<decision_runs::Entity>,
+    db: &impl TransactionTrait,
+    (run_id, update): (Uuid, UpdateMany<decision_runs::Entity>),
     status: &str,
     error: Option<String>,
 ) -> Result<bool, DbErr> {
+    let txn = db.begin().await?;
     let moved = update
         .col_expr(decision_runs::Column::Status, Expr::value(status))
         .col_expr(decision_runs::Column::Error, Expr::value(error))
@@ -369,19 +375,26 @@ async fn close_bare(
             decision_runs::Column::FinishedAt,
             Expr::value(Utc::now().fixed_offset()),
         )
-        .exec(db)
+        .exec(&txn)
         .await?;
-    Ok(moved.rows_affected > 0)
+    if moved.rows_affected == 0 {
+        txn.rollback().await?;
+        return Ok(false);
+    }
+    drop_levels(&txn, run_id).await?;
+    txn.commit().await?;
+    Ok(true)
 }
 
-fn any_claim(run_id: Uuid) -> UpdateMany<decision_runs::Entity> {
-    guarded().filter(decision_runs::Column::RunId.eq(run_id))
+fn any_claim(run_id: Uuid) -> (Uuid, UpdateMany<decision_runs::Entity>) {
+    let run = guarded().filter(decision_runs::Column::RunId.eq(run_id));
+    (run_id, run)
 }
 
 /// Close a run `failed`, whoever holds it: for a run whose task is gone (`reconcile`). Its
 /// stored batches stay, as evidence: `failed` is not claimable, so nothing resumes from them.
 pub async fn fail_run(
-    db: &impl ConnectionTrait,
+    db: &impl TransactionTrait,
     run_id: Uuid,
     error: String,
 ) -> Result<bool, DbErr> {
@@ -399,12 +412,12 @@ pub async fn fail_held(
     who: Claimant,
     error: String,
 ) -> Result<bool, DbErr> {
-    close_bare(db, held(who), "failed", Some(error)).await
+    close_bare(db, (who.run_id, held(who)), "failed", Some(error)).await
 }
 
 /// Close `who`'s run `cancelled`, only while `who` holds it.
 pub async fn cancel_held(db: &DatabaseConnection, who: Claimant) -> Result<bool, DbErr> {
-    close_bare(db, held(who), "cancelled", None).await
+    close_bare(db, (who.run_id, held(who)), "cancelled", None).await
 }
 
 pub async fn get_run(

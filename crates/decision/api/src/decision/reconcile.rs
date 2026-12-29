@@ -23,7 +23,7 @@ use std::future::Future;
 
 use chrono::{Duration, Utc};
 use entity::decision_runs;
-use sea_orm::{ConnectionTrait, DbErr, Statement};
+use sea_orm::{ConnectionTrait, DbErr, Statement, TransactionTrait};
 use uuid::Uuid;
 
 use super::start::IN_FLIGHT_MAX_AGE_HOURS;
@@ -69,7 +69,7 @@ fn lost_error(reason: Option<String>) -> String {
 
 /// Close every lost run of `workspace_id` (or only `run_id`) `failed`; how many closed.
 pub async fn close_lost(
-    db: &impl ConnectionTrait,
+    db: &(impl ConnectionTrait + TransactionTrait),
     workspace_id: Uuid,
     run_id: Option<Uuid>,
 ) -> Result<u64, DbErr> {
@@ -80,7 +80,7 @@ pub async fn close_lost(
 }
 
 /// Close every lost run of every workspace `failed`, up to [`SWEEP_BATCH`]; how many closed.
-pub async fn sweep(db: &impl ConnectionTrait) -> Result<u64, DbErr> {
+pub async fn sweep(db: &(impl ConnectionTrait + TransactionTrait)) -> Result<u64, DbErr> {
     close(db, Scope::All).await
 }
 
@@ -88,7 +88,7 @@ pub async fn sweep(db: &impl ConnectionTrait) -> Result<u64, DbErr> {
 /// them are closed first and `reload` reads them again, so no reader sees a lost run as live.
 /// What `read::load_run` and the series and comparison reads go through.
 pub async fn closing_lost<F, Fut>(
-    db: &impl ConnectionTrait,
+    db: &(impl ConnectionTrait + TransactionTrait),
     workspace_id: Uuid,
     runs: Vec<decision_runs::Model>,
     reload: F,
@@ -107,7 +107,10 @@ where
     reload().await
 }
 
-async fn close(db: &impl ConnectionTrait, scope: Scope<'_>) -> Result<u64, DbErr> {
+async fn close(
+    db: &(impl ConnectionTrait + TransactionTrait),
+    scope: Scope<'_>,
+) -> Result<u64, DbErr> {
     let (workspace_id, runs, sql) = match scope {
         Scope::All => (None, None, format!("{LOST_RUNS} LIMIT {SWEEP_BATCH}")),
         Scope::Workspace(ws) => (Some(ws), None, LOST_RUNS.to_string()),
@@ -141,7 +144,7 @@ fn uuid_array(ids: &[Uuid]) -> String {
 
 /// One pass of the sweep for the global driver; how many runs it closed. A failed pass is
 /// logged and the next one tries again.
-pub async fn sweep_tick(db: &impl ConnectionTrait) -> usize {
+pub async fn sweep_tick(db: &(impl ConnectionTrait + TransactionTrait)) -> usize {
     match sweep(db).await {
         Ok(closed) => closed as usize,
         Err(e) => {

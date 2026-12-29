@@ -35,6 +35,7 @@ fn hooks(handle: tokio::runtime::Handle) -> DbHooks {
         batches_planned: None,
         loaded: 0,
         saves: 0,
+        level_bytes: None,
         fault: Fault::default(),
         engine_started: Arc::default(),
     }

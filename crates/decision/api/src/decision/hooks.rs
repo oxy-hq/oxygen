@@ -1,5 +1,6 @@
 //! The engine's [`RunHooks`] over the run's row: stop on cancel or wall time, and checkpoint
-//! every finished scoring batch in `decision_run_scenario_metrics` (ruling R-a4).
+//! every finished scoring batch, and every finished level of a per-entity search (DE-24), in
+//! `decision_run_scenario_metrics` (ruling R-a4).
 //!
 //! The engine runs on a blocking thread and the store is async, so every load and save goes
 //! through `Handle::block_on`. A failed load is a miss (the batch is recomputed); a failed
@@ -8,15 +9,19 @@
 //! claim fence refuses (DE-07) ends the attempt instead: [`DbHooks::superseded`] is set and
 //! the engine is cancelled, and the attempt writes nothing more.
 //!
-//! Only scoring batches reach `load` / `save`; a run that keeps detail recomputes its batches
-//! on resume (ruling R9, `oxy_decision::hooks`).
+//! **A level's save is best effort**, unlike a batch's: one that fails is logged and the run
+//! goes on, and past [`MAX_LEVEL_BYTES`] no more are saved. A resume runs again what is not
+//! stored. The claim fence holds for it as for a batch.
+//!
+//! A run that keeps detail recomputes its batches on resume (ruling R9,
+//! `oxy_decision::hooks`).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use oxy_decision::{BatchKey, BatchTotals, RunHooks, Stop};
-use sea_orm::DatabaseConnection;
+use oxy_decision::{BatchKey, BatchTotals, LevelKey, LevelTotals, RunHooks, Stop};
+use sea_orm::{DatabaseConnection, DbErr};
 use tokio::runtime::Handle;
 use tokio::sync::Notify;
 use tokio_util::sync::CancellationToken;
@@ -32,11 +37,19 @@ pub const TERMINATE_GRACE: Duration = Duration::from_secs(5);
 /// re-claim keeps what was stored while a hung loader is still cut (review I1).
 pub const LOADER_ALLOWANCE: Duration = Duration::from_secs(300);
 
-/// A simulated crash, for tests (ruling R6): after this many saved batches the run stops with
-/// no terminal write, leaving its row `running` and claimable.
+/// The most a run's stored levels may take ([`store::level_bytes`]), whichever attempts stored
+/// them. They are per-entity
+/// numbers in Oxy's Postgres, so they are kept few and only while the run is open.
+pub const MAX_LEVEL_BYTES: usize = 256 << 20;
+
+/// What tests change of a run: a simulated crash (ruling R6), and the levels' limit.
 #[derive(Clone, Debug, Default)]
 pub struct Fault {
+    /// After this many saves (batches and levels) the run stops with no terminal write,
+    /// leaving its row `running` and claimable.
     pub crash_after_saves: Option<usize>,
+    /// In place of [`MAX_LEVEL_BYTES`].
+    pub max_level_bytes: Option<usize>,
     pub crashed: Arc<AtomicBool>,
 }
 
@@ -60,7 +73,10 @@ pub struct DbHooks {
     pub batches_planned: Option<i32>,
     /// Batches this attempt loaded rather than ran: an earlier attempt drew their inputs.
     pub loaded: usize,
+    /// Batches and levels this attempt saved.
     pub saves: usize,
+    /// What the run's stored levels take, counted at the first save and added to since.
+    pub level_bytes: Option<usize>,
     pub fault: Fault,
     /// Told at every stop check: the watchdog's deadline arm waits for the first ([`Arming`]).
     pub engine_started: Arc<Notify>,
@@ -79,6 +95,31 @@ impl DbHooks {
                 tracing::warn!(%run_id, error = %e, "decision run: progress not recorded");
             }
         }
+    }
+
+    /// A checkpoint was saved: crash here when the test asked for it.
+    fn saved(&mut self) {
+        self.saves += 1;
+        if self.fault.crash_after_saves == Some(self.saves) {
+            self.fault.crashed.store(true, Ordering::SeqCst);
+        }
+    }
+
+    /// [`store::save_level`], or `None` when the run's stored levels leave no room for it.
+    fn store_level(&mut self, level: usize, totals: &LevelTotals) -> Result<Option<bool>, DbErr> {
+        let stored = match self.level_bytes {
+            Some(bytes) => bytes,
+            None => (self.handle).block_on(store::stored_level_bytes(&self.db, self.who.run_id))?,
+        };
+        let with_this = stored.saturating_add(store::level_bytes(totals));
+        self.level_bytes = Some(stored);
+        if with_this > self.fault.max_level_bytes.unwrap_or(MAX_LEVEL_BYTES) {
+            return Ok(None);
+        }
+        let saved = store::save_level(&self.db, self.who, level, totals);
+        let saved = self.handle.block_on(saved)?;
+        self.level_bytes = Some(with_this);
+        Ok(Some(saved))
     }
 
     /// The fence refused a write: stop the engine, and end the attempt with no more writes.
@@ -133,7 +174,7 @@ impl RunHooks for DbHooks {
             Ok(true) => {}
             Ok(false) => {
                 self.refused();
-                return Err("a later claim holds the run; this attempt saves nothing more".into());
+                return Err(SUPERSEDED.into());
             }
             Err(e) => {
                 // Logged here, under the run's id: the run stores only that the save failed.
@@ -142,14 +183,45 @@ impl RunHooks for DbHooks {
                 return Err(e.to_string());
             }
         }
-        self.saves += 1;
         self.progress();
-        if self.fault.crash_after_saves == Some(self.saves) {
-            self.fault.crashed.store(true, Ordering::SeqCst);
-        }
+        self.saved();
         Ok(())
     }
+
+    fn load_level(&mut self, key: &LevelKey) -> Option<LevelTotals> {
+        let run_id = self.who.run_id;
+        let found = store::load_level(&self.db, run_id, key);
+        (self.handle.block_on(found))
+            .inspect_err(|e| {
+                tracing::warn!(%run_id, level = key.level, error = %e, "decision run: level lookup failed; recomputing it");
+            })
+            .ok()
+    }
+
+    fn save_level(&mut self, key: &LevelKey, totals: &LevelTotals) -> Result<(), String> {
+        let (run_id, level) = (self.who.run_id, key.level);
+        match self.store_level(level, totals) {
+            Ok(Some(true)) => {
+                self.saved();
+                Ok(())
+            }
+            Ok(Some(false)) => {
+                self.refused();
+                Err(SUPERSEDED.into())
+            }
+            Ok(None) => {
+                tracing::debug!(%run_id, level, "decision run: its stored levels are at their limit; not saved");
+                Ok(())
+            }
+            Err(e) => {
+                tracing::warn!(%run_id, level, error = %e, "decision run: level not saved; a resume would recompute it");
+                Ok(())
+            }
+        }
+    }
 }
+
+const SUPERSEDED: &str = "a later claim holds the run; this attempt saves nothing more";
 
 /// When the watchdog's deadline arm fires (review I1).
 pub struct Arming {

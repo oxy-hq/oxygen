@@ -18,14 +18,14 @@
 //! loaded, before its totals are scored, and add up in [`Progress::floor_hits`]. A
 //! sensitivity or detail re-run's are not counted: they repeat candidates already scored.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::prepare::{Held, HeldValues};
 use super::{Partial, RunInput};
 use crate::DecisionError;
 use crate::causal::FloorHits;
 use crate::frame::{BatchShape, Frame};
-use crate::hooks::{BatchKey, BatchTotals, FLOOR_HITS_PREFIX, Stop};
+use crate::hooks::{BatchKey, BatchTotals, FLOOR_HITS_PREFIX, LevelKey, LevelTotals, Stop};
 use crate::inputs::{InputError, materialize};
 use crate::metrics::Totals;
 use crate::module::ModuleError;
@@ -46,9 +46,17 @@ pub(super) struct Work<'w> {
     /// it in `batches_done`. The search's batches and `evaluate`'s; not a sensitivity
     /// re-run's (an edge pinned, so not the candidate's own totals).
     pub keyed: bool,
-    /// Keep each entity's totals too ([`Scored::entities`]): a per-entity search's
-    /// contributions. Never loaded or saved, as detail is not.
-    pub per_entity: bool,
+    /// Keep each entity's totals ([`Scored::entities`]): this work is one level of a
+    /// per-entity search, one candidate, loaded and saved by its own key ([`LevelKey`]) and
+    /// not counted in `batches_done`.
+    pub level: Option<Level<'w>>,
+}
+
+/// A level of a per-entity search, and the metrics its ascent ranks on: what is stored.
+#[derive(Clone, Copy)]
+pub(super) struct Level<'w> {
+    pub index: usize,
+    pub metrics: &'w BTreeSet<&'w str>,
 }
 
 /// How far a run's batches have come, and what one hands the next: one per run.
@@ -118,7 +126,8 @@ impl Progress {
 pub(super) struct Scored {
     pub totals: Totals,
     pub detail: Option<Detail>,
-    /// Per entity (the run's order), its own totals, when [`Work::per_entity`].
+    /// Per entity (the run's order), its own totals, when [`Work::level`]. A level that was
+    /// loaded has these alone (no `totals`), and only [`Level::metrics`].
     pub entities: Vec<Totals>,
 }
 
@@ -211,19 +220,12 @@ fn batch(
     }
     // Detail is derived output, not a checkpoint: a batch that keeps it is neither loaded
     // nor saved, and a resume recomputes it.
-    let key = (ctx.work.keyed && !ctx.work.keep_detail && !ctx.work.per_entity).then(|| BatchKey {
+    let key = (ctx.work.keyed && !ctx.work.keep_detail).then(|| BatchKey {
         candidates: ids.to_vec(),
         scenarios: scenarios.to_vec(),
     });
-    if let Some(key) = &key
-        && let Some(mut stored) = ctx.input.hooks.load(key)
-    {
-        let hits = take_floor_hits(&mut stored);
-        if let Some(scored) = loaded(stored, key) {
-            ctx.progress.batches_done += 1;
-            ctx.progress.count_floors(hits);
-            return Ok(Some(scored));
-        }
+    if let Some(finished) = finished_earlier(ctx, key.as_ref(), scenarios) {
+        return Ok(Some(finished));
     }
     let Some(out) = simulate(ctx, (ids, candidates), scenarios)? else {
         ctx.progress.stopped = true;
@@ -235,6 +237,10 @@ fn batch(
     put_floor_hits(&mut totals, out.floor_hits, ids);
     if let Some(key) = &key {
         (ctx.input.hooks.save(key, &totals)).map_err(DecisionError::Hook)?;
+    }
+    if let (Some(level), Some(entities)) = (ctx.work.level, out.entity_totals.first()) {
+        let (key, kept) = (level.key(scenarios), level.pack(entities, scenarios));
+        (ctx.input.hooks.save_level(&key, &kept)).map_err(DecisionError::Hook)?;
     }
     let hits = take_floor_hits(&mut totals);
     if ctx.work.keyed {
@@ -252,6 +258,77 @@ fn batch(
             })
             .collect(),
     ))
+}
+
+/// The batch as an earlier attempt finished it: a scoring batch by its `key`, a level by its
+/// own. `None` when it has neither, or is not stored whole.
+fn finished_earlier(
+    ctx: &mut Ctx,
+    key: Option<&BatchKey>,
+    scenarios: &[u32],
+) -> Option<Vec<Scored>> {
+    if let Some(level) = ctx.work.level {
+        let stored = ctx.input.hooks.load_level(&level.key(scenarios))?;
+        let entities = level.unpack(&stored, scenarios, ctx.input.entities.len())?;
+        return Some(vec![Scored {
+            entities,
+            ..Scored::default()
+        }]);
+    }
+    let key = key?;
+    let mut stored = ctx.input.hooks.load(key)?;
+    let hits = take_floor_hits(&mut stored);
+    let scored = loaded(stored, key)?;
+    ctx.progress.batches_done += 1;
+    ctx.progress.count_floors(hits);
+    Some(scored)
+}
+
+impl Level<'_> {
+    fn key(&self, scenarios: &[u32]) -> LevelKey {
+        LevelKey {
+            level: self.index,
+            scenarios: scenarios.to_vec(),
+        }
+    }
+
+    /// `entities`' totals as they are stored: this level's metrics only.
+    fn pack(&self, entities: &[Totals], scenarios: &[u32]) -> LevelTotals {
+        let per_entity = |s: &u32, metric: &str| {
+            (entities.iter())
+                .filter_map(|totals| totals.get(s)?.get(metric).copied())
+                .collect()
+        };
+        (scenarios.iter())
+            .map(|s| {
+                let metrics = self.metrics.iter();
+                let packed = metrics.map(|m| (m.to_string(), per_entity(s, m)));
+                (*s, packed.collect())
+            })
+            .collect()
+    }
+
+    /// [`Self::pack`] undone, for `entities` entities; `None` when a scenario, a metric or
+    /// an entity is missing (the batch is run again).
+    fn unpack(
+        &self,
+        stored: &LevelTotals,
+        scenarios: &[u32],
+        entities: usize,
+    ) -> Option<Vec<Totals>> {
+        let mut out = vec![Totals::new(); entities];
+        for s in scenarios {
+            let metrics = stored.get(s)?;
+            for metric in self.metrics {
+                let values = metrics.get(*metric).filter(|v| v.len() == entities)?;
+                for (totals, v) in out.iter_mut().zip(values) {
+                    let at = totals.entry(*s).or_default();
+                    at.insert(metric.to_string(), *v);
+                }
+            }
+        }
+        Some(out)
+    }
 }
 
 /// One `run_batch_until` call, its errors naming the run's candidate ids.
@@ -273,7 +350,7 @@ fn simulate(
         shape,
         parameters: parameters(spec, shape, candidates, ctx.held),
         scenarios: scenarios.to_vec(),
-        per_entity_totals: ctx.work.per_entity,
+        per_entity_totals: ctx.work.level.is_some(),
     };
     let (module, hooks) = (&mut *input.module, &*input.hooks);
     let (initial, entities) = (&input.initial, &input.entities);

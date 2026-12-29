@@ -515,7 +515,8 @@ const TABLES: &[(&str, Placement)] = &[
     (
         "decision_run_scenario_metrics",
         Backlog {
-            holds: "candidate × scenario metric totals; the run's resume checkpoint",
+            holds: "candidate × scenario metric totals, and an open run's per-entity totals per \
+                    level (deleted when it closes); the run's resume checkpoint",
             belongs: "the workspace's Airhouse",
         },
     ),

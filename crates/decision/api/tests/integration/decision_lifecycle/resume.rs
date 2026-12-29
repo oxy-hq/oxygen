@@ -16,7 +16,7 @@ use super::harness::{executor, payload, row, run, setup, start};
 use super::seed;
 
 /// Move the run's first start back by `hours`: wall time counts from it (ruling R16).
-async fn started_hours_ago(db: &DatabaseConnection, run_id: Uuid, hours: u32) {
+pub(super) async fn started_hours_ago(db: &DatabaseConnection, run_id: Uuid, hours: u32) {
     db.execute_raw(Statement::from_string(
         db.get_database_backend(),
         format!(
