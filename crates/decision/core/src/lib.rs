@@ -42,7 +42,7 @@ pub use oxy_simulation::Rng;
 pub use run::{
     Budgets, CODED_BUSINESS_LOGIC, CandidateResult, EvaluateResult, OptimizeResult, Override,
     Partial, PerEntityChoice, PerEntityResult, RunInput, entity_live_problem, evaluate, optimize,
-    override_problem, scenarios_drawn,
+    override_problem, replay, scenarios_drawn,
 };
 pub use search::Candidate;
 pub use spec::{DecisionSpec, EdgeSource, SpecError, parse};

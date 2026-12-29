@@ -580,7 +580,7 @@ async fn run_engine_phase(
         current,
         mode: p.mode,
         candidates: prep.candidates,
-        keep_detail,
+        keep_detail: airdynamic_record::reads_rows(p, &prep.def.spec),
         caps: prep.caps,
         sources,
         forecast,

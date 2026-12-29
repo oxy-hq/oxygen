@@ -287,7 +287,7 @@ impl CompiledMetrics {
             return Vec::new();
         }
         let shape = buf.shape;
-        let mut out: EntityTotals = vec![vec![BTreeMap::new(); shape.entities]; shape.candidates];
+        let mut out: EntityTotals = vec![vec![Totals::new(); shape.entities]; shape.candidates];
         for (row, sums) in buf.sums.chunks_exact(buf.metrics.max(1)).enumerate() {
             let (c, s, e) = shape.parts(row);
             let cell = out[c][e].entry(scenarios[s]).or_default();
@@ -299,8 +299,12 @@ impl CompiledMetrics {
     }
 }
 
-/// Per candidate, per entity: scenario id → metric → that entity's total over steps.
-pub type EntityTotals = Vec<Vec<BTreeMap<u32, BTreeMap<String, f64>>>>;
+/// Scenario id → metric → total: one candidate's over entities and steps, or one entity's
+/// over steps.
+pub type Totals = BTreeMap<u32, BTreeMap<String, f64>>;
+
+/// Per candidate, per entity: that entity's totals.
+pub type EntityTotals = Vec<Vec<Totals>>;
 
 fn non_finite(metric: &str, row: usize) -> MetricError {
     MetricError::NonFinite(NonFiniteMetric {
@@ -354,7 +358,7 @@ impl MetricStep<'_> {
 
 /// Per candidate, per scenario index, per metric: the total over entities and steps.
 #[derive(Clone, PartialEq, Debug, Default)]
-pub struct ScenarioTotals(pub BTreeMap<usize, BTreeMap<u32, BTreeMap<String, f64>>>);
+pub struct ScenarioTotals(pub BTreeMap<usize, Totals>);
 
 impl ScenarioTotals {
     /// Every `(candidate, scenario)` of a batch keyed, with no metric yet.
@@ -393,7 +397,7 @@ pub struct MetricSummary {
 /// quantile that overflows is [`DecisionError::NonFiniteSummary`] (naming candidate 0: the
 /// caller knows which candidate this is and says so).
 pub fn summarize(
-    per_scenario: &BTreeMap<u32, BTreeMap<String, f64>>,
+    per_scenario: &Totals,
     quantiles: &[f64],
 ) -> Result<BTreeMap<String, MetricSummary>, DecisionError> {
     let mut by_metric: BTreeMap<&str, Vec<f64>> = BTreeMap::new();

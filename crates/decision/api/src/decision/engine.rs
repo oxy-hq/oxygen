@@ -8,7 +8,7 @@ use oxy_decision::causal::CoefficientRange;
 use oxy_decision::spec::InputSourceKind;
 use oxy_decision::{
     Budgets, Candidate, DecisionError, DecisionSpec, EvaluateResult, Forecast, InitialState,
-    InputSource, Module, OptimizeResult, Partial, RunInput, Stop, evaluate, optimize,
+    InputSource, Module, OptimizeResult, Partial, RunInput, Stop, evaluate, optimize, replay,
 };
 use oxy_surface_core::decision_seam::{DecisionCallError, DecisionModuleSession};
 use serde_json::Value;
@@ -30,6 +30,7 @@ pub struct EngineArgs {
     pub current: CurrentParameters,
     pub mode: Mode,
     pub candidates: Vec<Candidate>,
+    /// Whether the run's detail rows are read ([`super::airdynamic_record::reads_rows`]).
     pub keep_detail: bool,
     pub caps: Caps,
     /// The platform inputs' sources, built from the semantic layer before the run
@@ -155,8 +156,9 @@ pub fn run_engine(
     };
     let end = match mode {
         Mode::Evaluate => evaluate(input, &candidates, keep_detail).map(EngineEnd::Evaluated),
-        // The report reads each entity's outputs from the detail, so a backtest keeps it.
-        Mode::Backtest => evaluate(input, &candidates, true).map(EngineEnd::Evaluated),
+        // The report reads each entity's outputs from the raw detail, so a backtest always
+        // keeps that; its rows only when asked.
+        Mode::Backtest => replay(input, &candidates, keep_detail).map(EngineEnd::Evaluated),
         Mode::Optimize => optimize(input, keep_detail).map(|r| EngineEnd::Optimized(Box::new(r))),
     };
     end.map_err(EngineError::Engine)

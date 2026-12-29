@@ -4,8 +4,6 @@ use super::*;
 use crate::Rng;
 use crate::spec::{GoalSpec, ParameterSpec};
 
-type Totals = BTreeMap<u32, BTreeMap<String, f64>>;
-
 mod levels;
 mod trace;
 

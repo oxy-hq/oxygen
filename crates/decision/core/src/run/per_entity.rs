@@ -23,7 +23,7 @@ use crate::DecisionError;
 use crate::compare::{MetricDiff, adjust_holm, compare};
 use crate::goal::Score;
 use crate::metrics::{MetricSummary, summarize};
-use crate::search::per_entity::{Contributions, Totals, ascend};
+use crate::search::per_entity::{Contributions, ascend};
 use crate::search::{Candidate, Evaluated, ParameterSpace, searched_per_entity};
 use crate::spec::{DecisionSpec, SpecError};
 
@@ -186,7 +186,7 @@ pub(super) fn search(
 ) -> Result<Option<PerEntityResult>, DecisionError> {
     let spec = input.spec;
     let scenarios: Vec<u32> = (0..spec.scenarios).collect();
-    let mut per_entity: Vec<Vec<Totals>> = vec![vec![]; input.entities.len()];
+    let mut contributions = Contributions::new(&prep.goal, &scenarios, levels.live.clone());
     for k in 0..levels.width() {
         let pick = |e: usize| match k < levels.per_entity[e].len() {
             true => k,
@@ -196,16 +196,13 @@ pub(super) fn search(
         let Some(by_entity) = simulate(input, prep, (&rows, &scenarios), true, progress)? else {
             return Ok(None);
         };
-        for (e, totals) in by_entity.entities.into_iter().enumerate() {
+        // Packed as it arrives: every level's maps at once could take a gigabyte (DE-22).
+        for (e, totals) in by_entity.entities.iter().enumerate() {
             if k < levels.per_entity[e].len() {
-                per_entity[e].push(totals);
+                contributions.push(e, totals);
             }
         }
     }
-    let contributions = Contributions {
-        per_entity,
-        live: levels.live.clone(),
-    };
     let ascent = ascend(&contributions, &prep.goal);
     let chosen = rows_at(levels, |e| ascent.choice[e]);
     let Some(simulated) = simulate(input, prep, (&chosen, &scenarios), false, progress)? else {

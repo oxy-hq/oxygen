@@ -7,6 +7,7 @@
 //! so the engine runs on a blocking thread.
 
 use std::cell::{OnceCell, RefCell};
+use std::collections::HashMap;
 
 use oxy_decision::module::{BusinessLogicBatch, BusinessLogicOut};
 use oxy_decision::{Frame, InputError, InputSource, Module, ModuleError, PolicyBatch, Rng};
@@ -99,6 +100,8 @@ pub struct SamplerSource<'s> {
     session: &'s SharedSession,
     input: String,
     entities: Vec<String>,
+    /// Each entity's position in `entities`: a path is asked for per entity and scenario.
+    index: HashMap<String, usize>,
     scenarios: u32,
     steps: usize,
     seed: u64,
@@ -117,6 +120,7 @@ impl<'s> SamplerSource<'s> {
             session,
             input: input.to_string(),
             entities: entities.to_vec(),
+            index: (entities.iter().cloned()).zip(0..).collect(),
             scenarios,
             steps,
             seed,
@@ -175,7 +179,7 @@ impl InputSource for SamplerSource<'_> {
         };
         let paths = self.paths.get_or_init(|| self.sample()).as_ref();
         let paths = paths.map_err(|why| err(why.clone()))?;
-        let e = (self.entities.iter().position(|x| x == entity))
+        let e = (self.index.get(entity).copied())
             .ok_or_else(|| err("the sampler was not asked for this entity".into()))?;
         if scenario >= self.scenarios || steps != self.steps {
             return Err(err(format!(

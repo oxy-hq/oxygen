@@ -2,9 +2,10 @@
 //!
 //! A batch holds whole candidates (all the work's scenarios) while one candidate fits in
 //! `max_rows_per_batch`; otherwise each candidate runs alone, its scenarios split. Each
-//! batch materializes only its own scenarios' inputs and samples only their coefficients;
-//! both are keyed by scenario id, so the split never changes a number the engine draws. A
-//! module's own draws (`batch.random(row)`) are keyed by entity and scenario too
+//! batch reads only its own scenarios' inputs (drawn again only when the scenarios change:
+//! [`BaseInputs`]) and samples only their coefficients; both are keyed by scenario id, so
+//! the split never changes a number the engine draws. A module's own draws
+//! (`batch.random(row)`) are keyed by entity and scenario too
 //! ([`crate::seed::module_stream`]), so neither does a module's (review M3).
 //!
 //! Every batch asks the run's hooks to stop before each step. A keyed batch (the search's,
@@ -25,16 +26,14 @@ use crate::DecisionError;
 use crate::causal::FloorHits;
 use crate::frame::{BatchShape, Frame};
 use crate::hooks::{BatchKey, BatchTotals, FLOOR_HITS_PREFIX, Stop};
-use crate::inputs::materialize;
+use crate::inputs::{InputError, materialize};
+use crate::metrics::Totals;
 use crate::module::ModuleError;
 use crate::search::Candidate;
 use crate::spec::DecisionSpec;
 use crate::step::{
     BatchInput, BatchOutcome, BatchRun, Detail, StepPlan, StepRecord, run_batch_until,
 };
-
-/// Per scenario id, per metric: the total over entities and steps.
-pub(super) type Totals = BTreeMap<u32, BTreeMap<String, f64>>;
 
 /// Candidates (each complete) to run on `scenarios`, each with the id an error names: the
 /// position in `evaluate`'s results, the search's id in `optimize` (the baseline is 0).
@@ -52,7 +51,7 @@ pub(super) struct Work<'w> {
     pub per_entity: bool,
 }
 
-/// How far a run's batches have come.
+/// How far a run's batches have come, and what one hands the next: one per run.
 #[derive(Default)]
 pub(super) struct Progress {
     /// Scoring batches (`Work::keyed`) finished, run or loaded, saved or not.
@@ -62,6 +61,40 @@ pub(super) struct Progress {
     /// Per `multiply` causal edge, the row-steps its factor was floored at 0 over the
     /// scoring batches finished, run or loaded (non-zero only).
     pub floor_hits: BTreeMap<String, u64>,
+    base: BaseInputs,
+}
+
+/// The input paths of the last scenarios simulated, which the next batch usually reads too: a
+/// search's next candidates, a per-entity level, an edge's re-run (DE-29). A run fixes its
+/// seed, sources, entities and steps, so the scenario ids are the whole key. One slot: a
+/// candidate split over its scenarios never holds more paths than one batch reads.
+#[derive(Default)]
+struct BaseInputs {
+    scenarios: Vec<u32>,
+    /// `None` until drawn for `scenarios`.
+    paths: Option<BTreeMap<String, Vec<Vec<f64>>>>,
+}
+
+impl BaseInputs {
+    fn of(
+        &mut self,
+        input: &RunInput,
+        scenarios: &[u32],
+    ) -> Result<&BTreeMap<String, Vec<Vec<f64>>>, InputError> {
+        if self.scenarios != scenarios {
+            // Dropped before the next are drawn, so two slices are never held at once.
+            self.paths = None;
+            self.scenarios = scenarios.to_vec();
+        }
+        let paths = match self.paths.take() {
+            Some(paths) => paths,
+            None => {
+                let (steps, seed) = (input.spec.horizon.length, input.spec.seed);
+                materialize(&input.inputs, &input.entities, scenarios, steps, seed)?
+            }
+        };
+        Ok(self.paths.insert(paths))
+    }
 }
 
 impl Progress {
@@ -234,8 +267,7 @@ fn simulate(
         scenarios: scenarios.len(),
         entities: input.entities.len(),
     };
-    let steps = spec.horizon.length;
-    let base = materialize(&input.inputs, &input.entities, scenarios, steps, spec.seed)?;
+    let base = ctx.progress.base.of(input, scenarios)?;
     let coefficients = plan.causal.sample(spec.seed, scenarios);
     let run = BatchRun {
         shape,
@@ -248,7 +280,7 @@ fn simulate(
     let batch = BatchInput {
         initial,
         entities,
-        base_inputs: &base,
+        base_inputs: base,
         coefficients: &coefficients,
         batch: &run,
         keep_detail: ctx.work.keep_detail,

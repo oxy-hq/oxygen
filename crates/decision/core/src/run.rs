@@ -212,10 +212,49 @@ pub fn scenarios_drawn(spec: &DecisionSpec, optimizing: bool) -> u32 {
 /// Out of wall time, the result is [`Partial`]: every candidate is still listed, each
 /// summarizing the scenarios that finished (none for one never reached).
 pub fn evaluate(
-    mut input: RunInput,
+    input: RunInput,
     candidates: &[Candidate],
     keep_detail: bool,
 ) -> Result<EvaluateResult, DecisionError> {
+    let keep = match keep_detail {
+        true => Keep::DetailAndRows,
+        false => Keep::Nothing,
+    };
+    simulate(input, candidates, keep)
+}
+
+/// [`evaluate`] for a caller that reads the raw [`EvaluateResult::detail`] itself, as a
+/// backtest's report does: that is always kept, and [`EvaluateResult::detail_rows`] are built
+/// only when `summarize` asks. With one scenario they are nearly one row per detail value,
+/// about 60 times the raw detail's memory.
+pub fn replay(
+    input: RunInput,
+    candidates: &[Candidate],
+    summarize: bool,
+) -> Result<EvaluateResult, DecisionError> {
+    let keep = match summarize {
+        true => Keep::DetailAndRows,
+        false => Keep::Detail,
+    };
+    simulate(input, candidates, keep)
+}
+
+/// What a run keeps of its steps besides the metrics.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Keep {
+    Nothing,
+    /// [`EvaluateResult::detail`].
+    Detail,
+    /// That and [`EvaluateResult::detail_rows`].
+    DetailAndRows,
+}
+
+fn simulate(
+    mut input: RunInput,
+    candidates: &[Candidate],
+    keep: Keep,
+) -> Result<EvaluateResult, DecisionError> {
+    let keep_detail = keep != Keep::Nothing;
     let spec = input.spec;
     let prep = prepare::prepare(&input)?;
     let all = prep.with_baseline(spec, candidates)?;
@@ -234,7 +273,7 @@ pub fn evaluate(
     };
     let mut progress = batches::Progress::default();
     let scored = batches::run(&mut input, &plan, &prep.fixed, &run, &mut progress)?;
-    let (evaluated, details): (Vec<Evaluated>, Vec<Option<Detail>>) = (all.into_iter())
+    let (evaluated, details): (Vec<Evaluated>, Vec<Detail>) = (all.into_iter())
         .zip(scored)
         .enumerate()
         .map(|(id, (candidate, s))| {
@@ -245,23 +284,18 @@ pub fn evaluate(
                 score: prep.goal.score(&s.totals),
                 per_scenario: s.totals,
             };
-            (e, s.detail)
+            (e, s.detail.unwrap_or_default())
         })
         .unzip();
     let baseline = &evaluated[0];
-    let detail_rows = (keep_detail && progress.partial().is_none()).then(|| {
-        let all: Vec<Detail> = details
-            .iter()
-            .map(|d| d.clone().unwrap_or_default())
-            .collect();
-        summarize_detail(spec, &input.entities, &all, &spec.quantiles)
-    });
+    let detail_rows = (keep == Keep::DetailAndRows && progress.partial().is_none())
+        .then(|| summarize_detail(spec, &input.entities, &details, &spec.quantiles));
     Ok(EvaluateResult {
         candidates: (evaluated.iter())
             .map(|e| results::candidate(spec, e, baseline))
             .collect::<Result<_, _>>()?,
         detail_rows,
-        detail: keep_detail.then(|| details.into_iter().map(Option::unwrap_or_default).collect()),
+        detail: keep_detail.then_some(details),
         partial: progress.partial(),
         causal_floor_hits: progress.floor_hits,
     })

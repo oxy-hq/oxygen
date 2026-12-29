@@ -1,6 +1,7 @@
 //! Detail summaries of the baseline and the top candidates.
 
 use super::*;
+use crate::alloc_count::counted;
 use crate::detail::summarize_detail;
 
 fn rows_of(rows: &[crate::DetailRow], candidate: usize, field: &str) -> Vec<f64> {
@@ -139,4 +140,58 @@ fn detail_rerun_is_neither_saved_nor_loaded() -> Result<(), DecisionError> {
     );
     assert_eq!(first.detail, second.detail);
     Ok(())
+}
+
+/// Kept detail is copied out of each batch once: summarizing it borrows it rather than
+/// copying it again (DE-23).
+#[test]
+fn kept_detail_is_summarized_without_a_copy() {
+    let mut spec = unit();
+    spec.scenarios = 64;
+    let names: Vec<String> = (0..64).map(|e| format!("e{e:02}")).collect();
+    let entities: Vec<&str> = names.iter().map(String::as_str).collect();
+    let half_a_column = 64 * 64 * size_of::<f64>() / 2;
+    let large = |keep: bool| {
+        let mut m = Knob::default();
+        let run = input(&spec, &mut m, &entities);
+        let (out, allocs) = counted(half_a_column, || evaluate(run, &[], keep));
+        assert_eq!(out.unwrap().detail.is_some(), keep);
+        allocs.large
+    };
+    // 12 steps of 5 columns. The step loop records them and each candidate's slice copies
+    // them (at most 2 × 60), plus the growing list of summary rows; a third copy is 60 more.
+    let added = large(true) - large(false);
+    assert!(added < 140, "{added} large allocations to keep detail");
+}
+
+/// A replay keeps raw detail as `evaluate` does, and its summary rows (several allocations
+/// each, and with one scenario one row per value) are built only when asked for.
+#[test]
+fn replay_builds_detail_rows_only_when_asked() {
+    let mut spec = unit();
+    spec.scenarios = 1;
+    let names: Vec<String> = (0..64).map(|e| format!("e{e:02}")).collect();
+    let entities: Vec<&str> = names.iter().map(String::as_str).collect();
+    let run = |f: &dyn Fn(RunInput) -> Result<EvaluateResult, DecisionError>| {
+        let mut m = Knob::default();
+        let run = input(&spec, &mut m, &entities);
+        let (out, allocs) = counted(usize::MAX, || f(run));
+        (out.unwrap(), allocs.all)
+    };
+    let (_, bare) = run(&|r| evaluate(r, &[], false));
+    let (detailed, _) = run(&|r| evaluate(r, &[], true));
+    let (raw, raw_allocs) = run(&|r| replay(r, &[], false));
+    let (asked, _) = run(&|r| replay(r, &[], true));
+
+    let rows = asked.detail_rows.as_ref().map_or(0, Vec::len) as u64;
+    assert_eq!(rows, 64 * 12 * 4, "entities × steps × fields");
+    let added = raw_allocs - bare;
+    assert!(added < rows, "{added} allocations to keep raw detail");
+
+    assert_eq!(asked, detailed);
+    let without_rows = EvaluateResult {
+        detail_rows: None,
+        ..detailed
+    };
+    assert_eq!(raw, without_rows);
 }

@@ -8,6 +8,7 @@ use crate::inputs::{InputError, InputSource};
 use crate::module::{BusinessLogicBatch, BusinessLogicOut, ModuleError, PolicyBatch};
 use crate::spec::{self, RangeSpec, SearchMethod};
 
+mod base_inputs;
 mod detail;
 mod floor;
 mod held;

@@ -299,7 +299,7 @@ fn a_metric_reading_an_action_no_policy_set_is_an_error_not_zero() {
 
 #[test]
 fn summaries_have_mean_and_keyed_quantiles() {
-    let per: BTreeMap<u32, BTreeMap<String, f64>> = (0..5u32)
+    let per: Totals = (0..5u32)
         .map(|s| (s, BTreeMap::from([("m".to_string(), f64::from(s) * 10.0)])))
         .collect();
     let s = summarize(&per, &[0.05, 0.5, 0.95]).unwrap();
@@ -318,7 +318,7 @@ fn summaries_have_mean_and_keyed_quantiles() {
 
 #[test]
 fn totals_near_max_refuse_mean_before_overflow() {
-    let t: BTreeMap<u32, BTreeMap<String, f64>> = (0..2u32)
+    let t: Totals = (0..2u32)
         .map(|s| (s, BTreeMap::from([("m".to_string(), 1.5e308)])))
         .collect();
     assert!(matches!(
@@ -330,7 +330,7 @@ fn totals_near_max_refuse_mean_before_overflow() {
 #[test]
 fn a_quantile_that_overflows_is_refused() {
     // Interpolating between -1.7e308 and 1.7e308 overflows the span.
-    let t: BTreeMap<u32, BTreeMap<String, f64>> = [-1.7e308, 1.7e308]
+    let t: Totals = [-1.7e308, 1.7e308]
         .into_iter()
         .enumerate()
         .map(|(s, v)| (s as u32, BTreeMap::from([("m".to_string(), v)])))

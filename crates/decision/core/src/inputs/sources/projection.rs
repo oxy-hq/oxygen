@@ -51,7 +51,8 @@ impl ProjectionSource {
     }
 
     /// Drawn values below zero (before any floor), counted once per (entity, scenario): the
-    /// engine re-materializes the same paths for each batch, so repeats are not recounted.
+    /// engine draws a path again when a later batch returns to its scenario, and such a
+    /// repeat is not recounted.
     /// A resumed run counts only the scenarios it materialized in that attempt.
     pub fn negative_draws(&self) -> u64 {
         self.negative.total()

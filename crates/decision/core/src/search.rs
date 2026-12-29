@@ -25,6 +25,7 @@
 use std::collections::BTreeMap;
 
 use crate::goal::{Goal, Score, rank};
+use crate::metrics::Totals;
 use crate::seed::search_stream;
 use crate::spec::{SearchMethod, SearchSpec};
 
@@ -38,8 +39,6 @@ pub use trace::{SearchTrace, TraceEntry, TraceRound, search_trace};
 /// Parameter values by name: number and int as is, bool 0/1, enum the index into
 /// `values`.
 pub type Candidate = BTreeMap<String, f64>;
-
-type Totals = BTreeMap<u32, BTreeMap<String, f64>>;
 
 /// Halving's first round uses at least this many scenarios (or all, when fewer).
 const MIN_FIRST_ROUND: u32 = 20;

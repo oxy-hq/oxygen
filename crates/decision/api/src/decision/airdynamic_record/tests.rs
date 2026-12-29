@@ -16,7 +16,7 @@ use oxy_decision::{DecisionSpec, DetailRow, parse};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use super::{issued_at, keep_detail, record_policy, recording, records};
+use super::{issued_at, keep_detail, reads_rows, record_policy, recording, records};
 use crate::decision::definition::{from_rows, hash_json};
 use crate::decision::payload::{DecisionRunPayload, Mode, RequestBudgets, RunEnvironment};
 
@@ -185,6 +185,10 @@ fn backtest_and_unflagged_runs_record_nothing() {
         &spec(true),
         true
     ));
+    // The backtest's report reads the raw detail, so its rows are for a run that asked.
+    assert!(!reads_rows(&payload(Mode::Backtest, false), &spec(true)));
+    assert!(reads_rows(&payload(Mode::Backtest, true), &spec(true)));
+    assert!(reads_rows(&payload(Mode::Evaluate, false), &spec(true)));
 }
 
 /// A7: `spec_hash` hashes the file as compiled, so one without the key hashes exactly as

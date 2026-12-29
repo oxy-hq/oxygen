@@ -8,13 +8,11 @@
 //! With no scenarios nothing can be
 //! evaluated: `value` is `None` and no constraint is violated (`feasible: true`).
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 
 use crate::expr::{CallSet, CmpOp, Compiled, Expr, Path, compile, parse};
-use crate::metrics::quantile;
+use crate::metrics::{Totals, quantile};
 use crate::spec::{GoalSpec, SpecError};
-
-type Totals = BTreeMap<u32, BTreeMap<String, f64>>;
 
 /// A compiled goal with its constraints.
 #[derive(Clone, Debug)]
@@ -98,6 +96,15 @@ impl Goal {
         }
     }
 
+    /// The metrics the goal and its constraints read: all [`Goal::score`] looks at.
+    pub fn reads(&self) -> BTreeSet<&str> {
+        let sides = (self.constraints.iter()).flat_map(|c| [&c.lhs, &c.rhs]);
+        std::iter::once(&self.objective)
+            .chain(sides)
+            .flat_map(|side| side.reads.iter().map(|(_, metric)| metric.as_str()))
+            .collect()
+    }
+
     pub fn score(&self, per_scenario: &Totals) -> Score {
         if per_scenario.is_empty() {
             return Score {
@@ -174,14 +181,12 @@ impl Side {
 }
 
 fn read(totals: &Totals, q: Option<f64>, metric: &str) -> Option<f64> {
-    let mut vals: Vec<f64> = totals
-        .values()
-        .filter_map(|m| m.get(metric).copied())
-        .collect();
+    let mut vals = Vec::with_capacity(totals.len());
+    vals.extend(totals.values().filter_map(|m| m.get(metric).copied()));
     if vals.is_empty() {
         return None;
     }
-    vals.sort_by(f64::total_cmp);
+    vals.sort_unstable_by(f64::total_cmp);
     match q {
         Some(q) => quantile(&vals, q),
         None => Some(vals.iter().sum::<f64>() / vals.len() as f64),

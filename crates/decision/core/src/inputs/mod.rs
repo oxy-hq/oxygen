@@ -19,6 +19,8 @@ pub struct InputError {
 
 pub trait InputSource {
     /// One path of `steps` values. `rng` is `input_stream(seed, input, entity, scenario)`.
+    /// The answer must depend on these arguments and `rng` only: a run may ask once and read
+    /// the path in many batches, or ask again and expect the same one.
     fn path(
         &self,
         input: &str,

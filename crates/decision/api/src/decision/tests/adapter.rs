@@ -13,7 +13,7 @@ use super::super::module::{IsolateModule, SamplerSource};
 use super::{Seen, pack, session, spec};
 
 /// The restock policy and its coded business logic, over the wire.
-fn restock(export: &str, seen: Seen) -> (String, Vec<u8>) {
+pub(super) fn restock(export: &str, seen: Seen) -> (String, Vec<u8>) {
     let g = &seen.groups;
     if export == "restockPolicy" {
         let qty = &g["parameters"]["ship_qty"];
@@ -50,20 +50,26 @@ fn restock(export: &str, seen: Seen) -> (String, Vec<u8>) {
     ])
 }
 
+/// Each entity reads its own part of the sampler's answer: B sells twice what A does.
 #[test]
 fn sampler_paths_feed_inputs() {
     let mut spec = spec();
     spec.history = None;
-    let entities = vec!["B0-RESTOCK".to_string()];
+    let entities = vec!["A".to_string(), "B".to_string()];
     let (s, json_calls) = session(
         Box::new(restock),
         Box::new(|export, args| {
             assert_eq!(export, "sampler");
             let a = &args[0];
-            let n = (a["scenarios"].as_u64().unwrap() * a["steps"].as_u64().unwrap()) as usize;
-            assert_eq!(a["entities"], json!(["B0-RESTOCK"]));
-            let v = if a["input"] == "demand" { 10.0 } else { 8.0 };
-            json!(vec![v; n])
+            let steps = a["steps"].as_u64().unwrap() as usize;
+            assert_eq!(a["entities"], json!(["A", "B"]));
+            let each = if a["input"] == "demand" {
+                [10.0, 20.0]
+            } else {
+                [8.0, 8.0]
+            };
+            let scenario = each.map(|v| vec![v; steps]).concat();
+            json!(scenario.repeat(a["scenarios"].as_u64().unwrap() as usize))
         }),
     );
     let sampler = |input: &str| {
@@ -77,7 +83,7 @@ fn sampler_paths_feed_inputs() {
     let initial = codec::initial_state_from_json(
         &spec,
         &entities,
-        &json!({ "state": { "warehouse": [1000], "fba_stock": [40] } }),
+        &json!({ "state": { "warehouse": [1000, 1000], "fba_stock": [40, 200] } }),
     )
     .unwrap();
     let mut module = IsolateModule::new(&s, Contract::of(&spec));
@@ -103,7 +109,9 @@ fn sampler_paths_feed_inputs() {
     let lost: Vec<Option<f64>> = (result.candidates.iter())
         .map(|c| c.metrics["lost"].mean)
         .collect();
-    assert_eq!(lost, [Some(80.0), Some(40.0)]);
+    // Unshipped, A loses 120 - 40 and B 240 - 200; a shipment at step 8 saves half of A's
+    // and all of B's. Read the other way round, A alone would lose 200.
+    assert_eq!(lost, [Some(120.0), Some(40.0)]);
     // One sampler call per input, however many batches and candidates read it.
     assert_eq!(json_calls.load(Ordering::SeqCst), 2);
 }

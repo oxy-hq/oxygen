@@ -3,7 +3,7 @@
 //! `outputs.*` as `airdynamic_record` tasks, which Airdynamic's executor routes into every
 //! world declaring the producer `decision_<name>`.
 //!
-//! - [`records`] and [`keep_detail`]: such a run keeps its detail rows, so the existing
+//! - [`records`] and [`reads_rows`]: such a run keeps its detail rows, so the existing
 //!   caps apply to it. A backtest never records: it is hindsight.
 //! - [`recording`] keeps the baseline's output rows on the run's outcome, and [`record`]
 //!   turns them into [`commands`] (built in the decision core, `oxy-decision`) once the run's
@@ -43,10 +43,15 @@ pub fn records(spec: &DecisionSpec, mode: Mode, environment: RunEnvironment) -> 
         && environment == RunEnvironment::Production
 }
 
-/// Whether the engine keeps the run's detail rows: asked for, a backtest's report, or a run
-/// that records (whose caps then count the detail, as for one that asked).
+/// Whether the run holds its raw detail, so its caps count it: its rows are read
+/// ([`reads_rows`]), or a backtest's report reads the raw detail.
 pub fn keep_detail(p: &DecisionRunPayload, spec: &DecisionSpec, backtest: bool) -> bool {
-    p.keep_detail || backtest || records(spec, p.mode, p.environment)
+    backtest || reads_rows(p, spec)
+}
+
+/// Whether anything reads the run's detail rows: asked for, or a run that records.
+pub fn reads_rows(p: &DecisionRunPayload, spec: &DecisionSpec) -> bool {
+    p.keep_detail || records(spec, p.mode, p.environment)
 }
 
 /// When a run's inputs were read: the newest loader `read_at` among `inputs_as_of`, else

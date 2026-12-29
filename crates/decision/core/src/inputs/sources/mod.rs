@@ -39,10 +39,10 @@ pub(super) fn refuse(input: &str, entity: &str, why: String) -> InputError {
 }
 
 /// Negative draws, counted once per (entity, scenario): the first computation of a path
-/// counts, a repeat (the engine re-materializes the paths for each batch) does not (B7). Held
-/// as one key per entity, one bit per (entity, scenario) counted and a running total (review
-/// I6): never a key per (entity, scenario), which the view's up-front sampling of every
-/// scenario would grow to entities × scenarios cloned keys.
+/// counts, a repeat (the engine draws a path again when a later batch returns to its
+/// scenario) does not (B7). Held as one key per entity, one bit per (entity, scenario)
+/// counted and a running total (review I6): never a key per (entity, scenario), which the
+/// view's up-front sampling of every scenario would grow to entities × scenarios cloned keys.
 #[derive(Default)]
 pub(super) struct Negatives(Mutex<Counted>);
 

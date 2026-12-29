@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use super::*;
 
 fn totals(cols: &[(&str, &[f64])]) -> Totals {
@@ -201,4 +203,19 @@ fn unevaluable_constraint_has_no_sentinels() {
     assert!(!sc.feasible);
     let v = &sc.violations[0];
     assert_eq!((v.lhs, v.rhs, v.margin), (None, Some(2.0), None));
+}
+
+#[test]
+fn reads_names_every_metric_of_the_goal_and_its_constraints_once() {
+    let m = names(&["cost", "revenue", "stockout_days", "units"]);
+    let g = Goal::compile(
+        &max("mean(revenue) - p90(cost)"),
+        &["p95(stockout_days) <= mean(revenue)".into()],
+        &m,
+    )
+    .unwrap();
+    assert_eq!(
+        g.reads().into_iter().collect::<Vec<_>>(),
+        ["cost", "revenue", "stockout_days"]
+    );
 }

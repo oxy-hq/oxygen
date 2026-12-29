@@ -16,13 +16,14 @@ use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement};
 use serde_json::{Map, Value, json};
 
 use oxy_api_decision::decision::DecisionRunExecutor;
-use oxy_api_decision::decision::detail::NoDetailSink;
+use oxy_api_decision::decision::detail::{DetailFilter, DetailSink, DetailStatus, NoDetailSink};
 use oxy_api_decision::decision::entities::EntityLister;
+use oxy_decision::DetailRow;
 use oxy_decision::spec::EntitiesSpec;
 use uuid::Uuid;
 
 use super::fake::{FakeHost, Script};
-use super::harness::{candidates, executor, payload, row, run, setup};
+use super::harness::{Lister, candidates, executor, payload, row, run, setup};
 use super::seed::{self, World};
 
 fn today() -> NaiveDateTime {
@@ -195,6 +196,76 @@ async fn backtest_on_actuals_reports_simulated_vs_actual() {
     let r = row(&db, run_id).await;
     assert_eq!(r.batches_planned, Some(1), "one scenario of one candidate");
     assert_eq!(r.inputs_as_of["backtest.as_of"], json!(as_of));
+}
+
+/// A sink that keeps what each run wrote.
+#[derive(Default)]
+struct Written(std::sync::Mutex<Vec<(Uuid, Vec<DetailRow>)>>);
+
+#[async_trait::async_trait]
+impl DetailSink for Written {
+    async fn write(
+        &self,
+        _: Uuid,
+        run_id: Uuid,
+        rows: &[DetailRow],
+    ) -> Result<DetailStatus, String> {
+        self.0.lock().unwrap().push((run_id, rows.to_vec()));
+        Ok(DetailStatus::Written { rows: rows.len() })
+    }
+
+    async fn read(&self, _: Uuid, _: Uuid, _: DetailFilter) -> Result<Vec<DetailRow>, String> {
+        unreachable!("write only")
+    }
+}
+
+/// A backtest that asked for detail writes its rows; one that did not writes none, and its
+/// report is the same.
+#[tokio::test(flavor = "multi_thread")]
+async fn backtest_writes_detail_rows_only_when_asked() {
+    let (db, w) = setup().await;
+    with_backtest(&db, &w).await;
+    let script = Arc::new(Script::default());
+    *script.initial_stock.lock().unwrap() = 5.0;
+    let sink = Arc::new(Written::default());
+    let x = DecisionRunExecutor::new(
+        db.clone(),
+        Arc::new(FakeHost(script.clone())),
+        sink.clone(),
+        Arc::new(Lister),
+        crate::no_runtime::ports(),
+    )
+    .with_run_queue(crate::durable_run_queue::run_queue_arc())
+    .with_series_readers(readers());
+    let mut ended = vec![];
+    for asked in [false, true] {
+        let run_id = seed::queue(&db, &w, "backtest").await;
+        let mut p = backtest_payload(&w, run_id);
+        p.keep_detail = asked;
+        let outcome = run(&x, &p).await;
+        assert!(matches!(outcome, TaskOutcome::Done { .. }), "{outcome:?}");
+        ended.push(row(&db, run_id).await);
+    }
+    let [plain, asked] = &ended[..] else {
+        panic!("two runs")
+    };
+    assert!(plain.backtest.is_some());
+    assert_eq!(plain.backtest, asked.backtest);
+    assert_eq!(plain.detail_status, None);
+
+    let written = sink.0.lock().unwrap();
+    let [(run_id, rows)] = &written[..] else {
+        panic!("one run writes detail, not {}", written.len())
+    };
+    assert_eq!(*run_id, asked.run_id);
+    let status = format!("written: {} rows", rows.len());
+    assert_eq!(asked.detail_status, Some(status));
+    // A sells 2 + 2 + 1 + 0 of its stock of 5 (one scenario: every quantile is the value).
+    let sold: Vec<f64> = (rows.iter())
+        .filter(|r| r.entity == "A" && r.field == "outputs.sold")
+        .map(|r| r.quantiles["p50"].unwrap())
+        .collect();
+    assert_eq!(sold, [2.0, 2.0, 1.0, 0.0]);
 }
 
 /// `ship_qty: 8` against the then-live 0, on the same actuals: it sells all 20 against

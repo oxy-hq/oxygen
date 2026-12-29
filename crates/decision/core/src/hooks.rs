@@ -21,6 +21,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::metrics::Totals;
+
 /// Why a run should stop.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stop {
@@ -45,7 +47,7 @@ pub struct BatchKey {
 /// A pair whose `multiply` causal edge was floored at 0 (`crate::causal`) also carries
 /// `causal_floor_hits:<edge>` → the floored row-steps, so a resumed run reports the counts
 /// the original batches saw. The `:` keeps the key off every metric name (an identifier).
-pub type BatchTotals = BTreeMap<usize, BTreeMap<u32, BTreeMap<String, f64>>>;
+pub type BatchTotals = BTreeMap<usize, Totals>;
 
 /// The [`BatchTotals`] key prefix of a causal edge's floor count.
 pub const FLOOR_HITS_PREFIX: &str = "causal_floor_hits:";

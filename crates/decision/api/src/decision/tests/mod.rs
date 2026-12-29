@@ -16,6 +16,7 @@ use serde_json::Value;
 use super::module::SharedSession;
 
 mod adapter;
+mod backtest_rows;
 mod batch_bytes;
 mod codec;
 mod detail;

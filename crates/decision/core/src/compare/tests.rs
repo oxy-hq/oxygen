@@ -1,6 +1,7 @@
 use super::*;
 use crate::DecisionError;
 use crate::goal::Score;
+use crate::metrics::Totals;
 use oxy_simulation::race::NoInference;
 use std::collections::BTreeMap;
 
@@ -11,7 +12,7 @@ fn ev(
     f: impl Fn(u32) -> f64,
     goal: f64,
 ) -> Evaluated {
-    let per_scenario: BTreeMap<u32, BTreeMap<String, f64>> = (0..scenarios)
+    let per_scenario: Totals = (0..scenarios)
         .map(|s| (s, BTreeMap::from([("profit".to_string(), f(s))])))
         .collect();
     Evaluated {

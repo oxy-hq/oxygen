@@ -15,26 +15,64 @@
 //! [`MAX_PASSES`]). Each move must be strictly better by [`rank`], so it never ends worse
 //! than live. For a `mean`-type goal with no constraint the problem is separable and one
 //! pass reaches the optimum; for a quantile goal or a constraint over totals it is a local
-//! optimum, which [`Ascent::separable`] says the caller cannot rule out.
-
-use std::collections::BTreeMap;
+//! optimum.
+//!
+//! **Cost** (DE-22): contributions are kept as numbers, only the metrics the goal reads, and
+//! every level is scored through one scratch [`Totals`] overwritten in place, so a pass
+//! copies no map and no metric name.
 
 use crate::goal::{Goal, Score, rank};
-
-/// Scenario id → metric → total.
-pub type Totals = BTreeMap<u32, BTreeMap<String, f64>>;
+use crate::metrics::Totals;
 
 /// The most passes over the entities before the ascent stops where it is.
 pub const MAX_PASSES: usize = 20;
 
-/// Each entity's contribution under each of its levels.
-#[derive(Clone, Debug, Default, PartialEq)]
+/// Each entity's contribution under each of its levels, packed: one number per scenario and
+/// metric the goal reads.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Contributions {
-    /// `[entity][level]`: that entity's totals with its values at that level. An entity
+    /// Every scenario with every metric the goal reads, at 0: what the packed numbers
+    /// stand for, in this map's own order.
+    blank: Totals,
+    /// `[entity][level]`: that entity's numbers with its values at that level. An entity
     /// may have fewer levels than another.
-    pub per_entity: Vec<Vec<Totals>>,
+    per_entity: Vec<Vec<Vec<f64>>>,
     /// Each entity's live level: where the ascent starts.
-    pub live: Vec<usize>,
+    live: Vec<usize>,
+}
+
+impl Contributions {
+    /// No levels yet, for one entity per `live` level, scored by `goal` on `scenarios`.
+    pub fn new(goal: &Goal, scenarios: &[u32], live: Vec<usize>) -> Self {
+        let reads = goal.reads();
+        let zeros = || reads.iter().map(|m| (m.to_string(), 0.0)).collect();
+        Self {
+            blank: scenarios.iter().map(|&s| (s, zeros())).collect(),
+            per_entity: vec![vec![]; live.len()],
+            live,
+        }
+    }
+
+    /// `entity`'s next level: its totals over the run's scenarios, of which only what the
+    /// goal reads is kept. The step loop totals every metric on every scenario, so a
+    /// missing one is a caller bug; it counts as 0.
+    pub fn push(&mut self, entity: usize, totals: &Totals) {
+        let mut packed = Vec::with_capacity(self.cells());
+        for (scenario, metrics) in &self.blank {
+            let from = totals.get(scenario);
+            for metric in metrics.keys() {
+                let v = from.and_then(|m| m.get(metric)).copied();
+                debug_assert!(v.is_some(), "no `{metric}` on scenario {scenario}");
+                packed.push(v.unwrap_or(0.0));
+            }
+        }
+        self.per_entity[entity].push(packed);
+    }
+
+    /// The numbers in one level.
+    fn cells(&self) -> usize {
+        self.blank.values().map(|metrics| metrics.len()).sum()
+    }
 }
 
 /// Where the ascent ended.
@@ -42,83 +80,126 @@ pub struct Contributions {
 pub struct Ascent {
     /// Each entity's chosen level.
     pub choice: Vec<usize>,
-    /// The joint totals of `choice`, and its score.
-    pub totals: Totals,
+    /// The score of `choice`'s joint totals.
     pub score: Score,
     /// Passes run, the last changing nothing unless `converged` is false.
     pub passes: usize,
     pub converged: bool,
 }
 
-/// The joint totals of one level per entity.
-pub fn joint(c: &Contributions, choice: &[usize]) -> Totals {
-    let mut t = Totals::new();
-    for (e, &k) in choice.iter().enumerate() {
-        add(&mut t, &c.per_entity[e][k], 1.0);
-    }
-    t
-}
-
 /// Coordinate ascent from `c.live` on `goal`.
 pub fn ascend(c: &Contributions, goal: &Goal) -> Ascent {
-    let mut choice = c.live.clone();
+    ascend_within(c, goal, MAX_PASSES)
+}
+
+fn ascend_within(c: &Contributions, goal: &Goal, max_passes: usize) -> Ascent {
+    let mut at = Position {
+        c,
+        goal,
+        choice: c.live.clone(),
+        totals: vec![0.0; c.cells()],
+        scratch: c.blank.clone(),
+    };
     let mut passes = 0;
     let mut converged = false;
-    while passes < MAX_PASSES {
+    while passes < max_passes && !converged {
         passes += 1;
-        // Fresh each pass, so the running sums' rounding never accumulates.
-        let mut totals = joint(c, &choice);
-        let mut score = goal.score(&totals);
-        let mut changed = false;
-        for (e, levels) in c.per_entity.iter().enumerate() {
-            let current = choice[e];
-            let mut best = None;
-            for (k, contribution) in levels.iter().enumerate().filter(|(k, _)| *k != current) {
-                let mut moved = totals.clone();
-                add(&mut moved, &levels[current], -1.0);
-                add(&mut moved, contribution, 1.0);
-                let s = goal.score(&moved);
-                let incumbent = best
-                    .as_ref()
-                    .map_or(&score, |(_, b, _): &(usize, Score, Totals)| b);
-                if better(&s, incumbent) {
-                    best = Some((k, s, moved));
-                }
-            }
-            if let Some((k, s, moved)) = best {
-                choice[e] = k;
-                (score, totals) = (s, moved);
-                changed = true;
-            }
-        }
-        if !changed {
-            converged = true;
-            break;
-        }
+        converged = !at.pass();
     }
-    let totals = joint(c, &choice);
-    let score = goal.score(&totals);
+    // Rebuilt even so: a last pass that moved leaves running totals with its own rounding.
+    let score = at.rebuild();
     Ascent {
-        choice,
-        totals,
+        choice: at.choice,
         score,
         passes,
         converged,
     }
 }
 
+/// Where the ascent stands.
+struct Position<'a> {
+    c: &'a Contributions,
+    goal: &'a Goal,
+    choice: Vec<usize>,
+    /// The joint totals of `choice`, packed as the contributions are.
+    totals: Vec<f64>,
+    /// What the goal reads: every score overwrites its values.
+    scratch: Totals,
+}
+
+impl Position<'_> {
+    /// One pass over the entities; whether any moved.
+    fn pass(&mut self) -> bool {
+        // Fresh each pass, so the running sums' rounding never accumulates.
+        let mut score = self.rebuild();
+        let mut changed = false;
+        for e in 0..self.choice.len() {
+            if let Some((k, s)) = self.best_move(e, &score) {
+                self.accept(e, k);
+                score = s;
+                changed = true;
+            }
+        }
+        changed
+    }
+
+    /// Sum `choice`'s contributions from 0, in entity order, and score them.
+    fn rebuild(&mut self) -> Score {
+        self.totals.fill(0.0);
+        for (levels, &k) in self.c.per_entity.iter().zip(&self.choice) {
+            for (t, v) in self.totals.iter_mut().zip(&levels[k]) {
+                *t += v;
+            }
+        }
+        overwrite(&mut self.scratch, self.totals.iter().copied());
+        self.goal.score(&self.scratch)
+    }
+
+    /// Entity `e`'s best level other than its current one, with every other entity fixed,
+    /// when it is strictly ahead of `score`.
+    fn best_move(&mut self, e: usize, score: &Score) -> Option<(usize, Score)> {
+        let (levels, current) = (&self.c.per_entity[e], self.choice[e]);
+        let mut best: Option<(usize, Score)> = None;
+        for (k, level) in levels.iter().enumerate().filter(|(k, _)| *k != current) {
+            let cells = self.totals.iter().zip(&levels[current]).zip(level);
+            let moved = cells.map(|((&t, &old), &new)| swapped(t, old, new));
+            overwrite(&mut self.scratch, moved);
+            let s = self.goal.score(&self.scratch);
+            if better(&s, best.as_ref().map_or(score, |(_, b)| b)) {
+                best = Some((k, s));
+            }
+        }
+        best
+    }
+
+    /// Move entity `e` to level `k`.
+    fn accept(&mut self, e: usize, k: usize) {
+        let levels = &self.c.per_entity[e];
+        let cells = levels[self.choice[e]].iter().zip(&levels[k]);
+        for (t, (&old, &new)) in self.totals.iter_mut().zip(cells) {
+            *t = swapped(*t, old, new);
+        }
+        self.choice[e] = k;
+    }
+}
+
+/// A joint total with one entity's contribution replaced. Scoring a move and taking it
+/// must round the same way, so both go through here.
+fn swapped(total: f64, old: f64, new: f64) -> f64 {
+    total - old + new
+}
+
+/// Every value of `into`, in order, from `values`.
+fn overwrite(into: &mut Totals, values: impl Iterator<Item = f64>) {
+    let cells = into.values_mut().flat_map(|metrics| metrics.values_mut());
+    for (cell, v) in cells.zip(values) {
+        *cell = v;
+    }
+}
+
 /// `a` strictly ahead of `b` by [`rank`] (a tie keeps `b`).
 fn better(a: &Score, b: &Score) -> bool {
     rank(&[b.clone(), a.clone()])[0] == 1
-}
-
-fn add(into: &mut Totals, from: &Totals, sign: f64) {
-    for (s, metrics) in from {
-        let cell = into.entry(*s).or_default();
-        for (m, v) in metrics {
-            *cell.entry(m.clone()).or_insert(0.0) += sign * v;
-        }
-    }
 }
 
 #[cfg(test)]
