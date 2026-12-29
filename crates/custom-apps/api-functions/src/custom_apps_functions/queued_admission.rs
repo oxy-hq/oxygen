@@ -15,8 +15,16 @@
 //! | **task** (the app's own `ctx.tasks.enqueue`) | it declares `"task": true` (production included), and a sandbox is not past its idle expiry |
 //! | **mail** (an inbound email, `mail_in`) | it declares a `mail` block (production included), and a sandbox is not past its idle expiry |
 //! | **call** (another app's `ctx.apps.call`) | it declares `"callable": true` (production included), and a sandbox is not past its idle expiry |
-//! | **pipeline** (a page of an Airconductor pipeline) | never, production included: only the pipeline's page executor invokes a source |
+//! | **pipeline** (a page of an Airconductor pipeline) | it declares `"pipelineSource": true` (production included), and a sandbox is not past its idle expiry |
 //! | **unknown** (a label this release does not know) | never |
+//!
+//! **A pipeline source is started by nothing else.** A function that says
+//! `"pipelineSource": true` is refused under every other trigger, production
+//! included (pipelines design §3.2): run any other way, a page would be pulled
+//! and dropped. Publish refuses its other triggers too; this holds for a build
+//! published before that check. And only the host's page executor queues a
+//! `pipeline` run: the `app_function` executor refuses the label
+//! (`app_function_executor::read_task`).
 //!
 //! "Declares" is read from the build the runner resolved, never trusted from
 //! whoever queued the task: the environment's pointer may have moved while the
@@ -49,6 +57,8 @@ pub(crate) struct Declared {
     pub task: bool,
     /// A `mail` block: the function takes the app's inbound email.
     pub mail: bool,
+    /// `"pipelineSource": true`: the function is a pipeline's source.
+    pub pipeline_source: bool,
 }
 
 impl Declared {
@@ -71,6 +81,10 @@ impl Declared {
                 .and_then(serde_json::Value::as_bool)
                 .unwrap_or(false),
             mail: manifest.and_then(super::function_mail_contract).is_some(),
+            pipeline_source: manifest
+                .and_then(|m| m.get("pipelineSource"))
+                .and_then(serde_json::Value::as_bool)
+                .unwrap_or(false),
         }
     }
 }
@@ -111,6 +125,7 @@ pub(crate) enum QueuedRefusal {
     NotATask,
     NoMail,
     PipelineOnly,
+    NotAPipelineSource,
     UnknownTrigger,
     Expired,
 }
@@ -164,8 +179,12 @@ impl QueuedRefused {
                 "the function declares no `mail` block in the build the {env} environment serves"
             ),
             QueuedRefusal::PipelineOnly => format!(
-                "a pipeline page runs only from its pipeline's page executor, never as a \
-                 queued function run ({env})"
+                "the function is a pipeline source (`\"pipelineSource\": true`) in the build the \
+                 {env} environment serves, so only its pipeline runs it"
+            ),
+            QueuedRefusal::NotAPipelineSource => format!(
+                "a pipeline page runs only a function its build marks `\"pipelineSource\": true`, \
+                 and the build the {env} environment serves does not"
             ),
             QueuedRefusal::UnknownTrigger => {
                 "this release does not know what queued the run".to_string()
@@ -188,9 +207,21 @@ pub(crate) fn decide(
     state: Option<EnvironmentState>,
 ) -> Result<(), QueuedRefusal> {
     let state = state.unwrap_or_default();
+    pipeline_rule(trigger, declared, production, state)
+        .unwrap_or_else(|| decide_others(trigger, declared, production, state))
+}
+
+/// [`decide`] for every trigger but a pipeline's, of a function that is no
+/// pipeline source.
+fn decide_others(
+    trigger: QueuedTrigger,
+    declared: Declared,
+    production: bool,
+    state: EnvironmentState,
+) -> Result<(), QueuedRefusal> {
     let refuse_unless = |ok: bool, why| if ok { Ok(()) } else { Err(why) };
     match trigger {
-        QueuedTrigger::Unknown | QueuedTrigger::Pipeline => Err(refused_everywhere(trigger)),
+        QueuedTrigger::Unknown | QueuedTrigger::Pipeline => Err(QueuedRefusal::UnknownTrigger),
         QueuedTrigger::ScheduleNow => refuse_unless(declared.schedule, QueuedRefusal::NotScheduled),
         // Callable everywhere it runs, production included; only a sandbox's
         // expiry is read from the environment.
@@ -230,17 +261,26 @@ pub(crate) fn decide(
     }
 }
 
-/// Why a run queued by `trigger` is refused in every environment, production
-/// included: a label this release does not know, or a pipeline page. A
-/// pipeline's source is invoked by its page executor, which loads what it
-/// returns and moves the cursor (pipelines design §3.2). Run as a queued
-/// function, a page would be pulled and then dropped.
-fn refused_everywhere(trigger: QueuedTrigger) -> QueuedRefusal {
-    if trigger == QueuedTrigger::Pipeline {
-        QueuedRefusal::PipelineOnly
-    } else {
-        QueuedRefusal::UnknownTrigger
+/// The pipeline rule, in every environment (module docs): a `pipeline` run
+/// needs a pipeline source, and a pipeline source takes no other run. `None`
+/// when neither side is a pipeline's, and the other rules decide.
+fn pipeline_rule(
+    trigger: QueuedTrigger,
+    declared: Declared,
+    production: bool,
+    state: EnvironmentState,
+) -> Option<Result<(), QueuedRefusal>> {
+    let pipeline = trigger == QueuedTrigger::Pipeline;
+    if !pipeline && !declared.pipeline_source {
+        return None;
     }
+    Some(match (pipeline, declared.pipeline_source) {
+        (true, false) => Err(QueuedRefusal::NotAPipelineSource),
+        (false, _) if trigger != QueuedTrigger::Unknown => Err(QueuedRefusal::PipelineOnly),
+        (false, _) => Err(QueuedRefusal::UnknownTrigger),
+        (true, true) if !production && state.expired => Err(QueuedRefusal::Expired),
+        (true, true) => Ok(()),
+    })
 }
 
 /// The environment's state, for a cron fire, a webhook or an event outside
@@ -261,6 +301,7 @@ pub(crate) async fn environment_state<C: ConnectionTrait>(
                 | QueuedTrigger::Call
                 | QueuedTrigger::Task
                 | QueuedTrigger::Mail
+                | QueuedTrigger::Pipeline
         )
     {
         return Ok(None);

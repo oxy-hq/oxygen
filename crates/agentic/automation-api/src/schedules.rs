@@ -16,6 +16,11 @@
 //! update, delete, run-now or backfill by its id answers `404` as an id in
 //! another workspace does, and create and update refuse a `function` ref
 //! naming an environment.
+//!
+//! **Nor are an app pipeline's cron rows** (`target_kind = 'pipeline'`,
+//! `agentic_runtime::pipeline_schedule`), in any environment: the app's
+//! publish writes them from its manifest (pipelines design §5.4). They are
+//! hidden and refused the same way.
 
 use std::sync::Arc;
 
@@ -35,6 +40,7 @@ use agentic_runtime::function_schedule::FunctionScheduleRef;
 use agentic_runtime::lifecycle::crud::runs::{
     insert_run_with_schedule, update_run_done, update_run_failed,
 };
+use agentic_runtime::pipeline_schedule::PIPELINE_TARGET_KIND;
 use agentic_runtime::platform::PlatformContext;
 use agentic_runtime::schedule_fire::{BackfillRequest, BackfillResult};
 use agentic_runtime::schedules::{
@@ -66,7 +72,7 @@ fn names_environment(target_kind: &str, target_ref: &str) -> bool {
 }
 
 fn is_environment_row(row: &schedule::Model) -> bool {
-    names_environment(&row.target_kind, &row.target_ref)
+    row.target_kind == PIPELINE_TARGET_KIND || names_environment(&row.target_kind, &row.target_ref)
 }
 
 /// The tenant's schedule `id`: an environment's row is `NotFound`, the answer
@@ -83,8 +89,15 @@ async fn tenant_schedule(
     Ok(row)
 }
 
-/// Refuse an input whose `function` ref names an environment.
+/// Refuse an input whose `function` ref names an environment, and any
+/// pipeline row.
 fn tenant_input(input: &ScheduleInput) -> Result<(), ScheduleError> {
+    if input.target_kind == PIPELINE_TARGET_KIND {
+        return Err(ScheduleError::Invalid(
+            "a pipeline's schedule comes from its app's manifest: publish the app to change it"
+                .into(),
+        ));
+    }
     if names_environment(&input.target_kind, &input.target_ref) {
         return Err(ScheduleError::Invalid(
             "a function schedule's target_ref is '<app_id>/<function_name>': a custom app's \

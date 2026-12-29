@@ -40,11 +40,26 @@ fn assignment(kind: &str, payload: Value) -> TaskAssignment {
     }
 }
 
-/// The error `kind`'s registered executor fails `assignment` with. It must
-/// fail: a pipeline task never completes in this release.
-async fn refusal(kind: &str, assignment: TaskAssignment) -> String {
+/// An executor standing in for the page executor, which needs a database.
+struct NeverRuns;
+
+#[async_trait]
+impl TaskExecutor for NeverRuns {
+    async fn execute(&self, _: TaskAssignment) -> Result<ExecutingTask, String> {
+        Err("never runs".into())
+    }
+}
+
+fn registry() -> CustomTaskRegistry {
     let mut reg = CustomTaskRegistry::new();
-    register(&mut reg);
+    register(&mut reg, Arc::new(NeverRuns));
+    reg
+}
+
+/// The error `kind`'s registered executor fails `assignment` with. It must
+/// fail: a built-in page or a control task never completes in this release.
+async fn refusal(kind: &str, assignment: TaskAssignment) -> String {
+    let reg = registry();
     let exec = reg.get(kind).expect("the kind is registered");
     match exec.execute(assignment).await {
         Ok(_) => panic!("`{kind}` ran a task; this release must refuse it"),
@@ -53,8 +68,8 @@ async fn refusal(kind: &str, assignment: TaskAssignment) -> String {
 }
 
 #[tokio::test]
-async fn every_pipeline_kind_is_registered_and_refuses_a_well_formed_task() {
-    for kind in KINDS {
+async fn the_refused_kinds_refuse_a_well_formed_task() {
+    for kind in REFUSED {
         let payload = if kind == PIPELINE_CONTROL_KIND {
             control_payload()
         } else {
@@ -74,7 +89,6 @@ async fn a_task_whose_payload_does_not_parse_says_so() {
     let mut no_epoch = page_payload();
     no_epoch.as_object_mut().unwrap().remove("epoch");
     for (kind, payload) in [
-        (PIPELINE_PAGE_KIND, no_epoch.clone()),
         (PIPELINE_PAGE_BUILTIN_KIND, no_epoch),
         // A page payload is not a control payload.
         (PIPELINE_CONTROL_KIND, page_payload()),
@@ -85,6 +99,18 @@ async fn a_task_whose_payload_does_not_parse_says_so() {
             "{why}"
         );
     }
+}
+
+#[test]
+fn every_pipeline_kind_is_registered() {
+    let reg = registry();
+    for kind in KINDS {
+        assert!(reg.get(kind).is_some(), "`{kind}` is not registered");
+    }
+    assert!(
+        !REFUSED.contains(&PIPELINE_PAGE_KIND),
+        "the page kind runs now"
+    );
 }
 
 #[test]

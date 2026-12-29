@@ -1,0 +1,419 @@
+//! The `pipeline_page` executor (`internal-docs/2026-12-24-airconductor-pipelines-design.md`
+//! §5.2, phase 2c): one page of an app pipeline, its steps run by
+//! `agentic_airway::pages::run` behind this root's three ports.
+//!
+//! | Port | Here |
+//! | --- | --- |
+//! | source | [`FunctionSource`]: the app's source function under the `pipeline` trigger (`oxy_api_custom_apps_functions::pipeline_source`) |
+//! | loader | `agentic_airway::pages::loader::AirhouseLoader` into the app's schema, minted as the app's pipeline loader ([`LoaderDsn`]) |
+//! | run record | [`RunStore`]: `agentic_runtime::pipeline_run_store` and the kernel task queue |
+//!
+//! **What the task reports.** A page never puts the source's output in its
+//! outcome or its events: those are kept in Oxy's Postgres, and a page is org
+//! data (§10). `Done` carries the page's ending code; a failure carries its
+//! code and a message the run record also keeps (300 characters). A failure
+//! the policy retries starts with `PIPELINE_RETRY_MARKER`.
+//!
+//! Registered by the root, because it runs the source through the same
+//! function hosts as `app_function`, which a seam cannot carry.
+
+use std::sync::Arc;
+
+use agentic_airway::pages::loader::AirhouseLoader;
+use agentic_airway::pages::run::{
+    Commit, PageDeps, PageEnd, PageFailure, PageJob, PageSource, Pulled, RunEnding, RunRecord,
+    RunView, run_page,
+};
+use agentic_core::airconductor::ExecutingTask;
+use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::pipeline_task::{PIPELINE_PAGE_KIND, PIPELINE_RETRY_MARKER, PipelinePageTask};
+use agentic_core::task_executor::TaskExecutor;
+use agentic_core::task_queue::TaskQueue;
+use agentic_runtime::pipeline_run_store::{self as store, PageCommit, Position, RunEnd};
+use async_trait::async_trait;
+use oxy_api_custom_apps_functions::custom_apps_functions::run_hosts::Hosts;
+use oxy_api_custom_apps_functions::pipeline_source::{
+    ResolveError, ResolvedPipeline, SourceFunction, pull_page, resolve_pipeline,
+};
+use oxy_surface_core::custom_app_environment::AppEnvironment;
+use sea_orm::{DatabaseConnection, DatabaseTransaction};
+use tokio::sync::mpsc;
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+/// The `pipeline_page` executor.
+pub(crate) struct PipelinePageExecutor {
+    pub(crate) db: DatabaseConnection,
+    pub(crate) hosts: Hosts,
+    pub(crate) queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
+}
+
+/// The page task's payload, or why it cannot be run.
+pub(crate) fn read_page(spec: &TaskSpec) -> Result<PipelinePageTask, String> {
+    match spec {
+        TaskSpec::Custom { kind, payload } if kind == PIPELINE_PAGE_KIND => {
+            serde_json::from_value(payload.clone())
+                .map_err(|e| format!("{PIPELINE_PAGE_KIND}: the payload does not parse: {e}"))
+        }
+        TaskSpec::Custom { kind, .. } => {
+            Err(format!("{PIPELINE_PAGE_KIND}: the task is a `{kind}` task"))
+        }
+        _ => Err(format!(
+            "{PIPELINE_PAGE_KIND}: the task is not a custom task"
+        )),
+    }
+}
+
+#[async_trait]
+impl TaskExecutor for PipelinePageExecutor {
+    async fn execute(&self, assignment: TaskAssignment) -> Result<ExecutingTask, String> {
+        let task = read_page(&assignment.spec)?;
+        let (event_tx, event_rx) = mpsc::channel(4);
+        let (outcome_tx, outcome_rx) = mpsc::channel(2);
+        let cancel = CancellationToken::new();
+        let job = PageRun {
+            db: self.db.clone(),
+            hosts: self.hosts.clone(),
+            queue: self.queue.clone(),
+            task,
+            task_id: assignment.task_id.parse().ok(),
+            cancel: cancel.clone(),
+        };
+        let span = tracing::info_span!(
+            "pipeline_page",
+            otel.name = "pipeline page",
+            app_id = %job.task.app_id,
+            pipeline = %job.task.pipeline,
+            resource = %job.task.resource,
+            page_seq = job.task.page_seq,
+        );
+        tokio::spawn(tracing::Instrument::instrument(
+            async move {
+                let outcome = job.run().await;
+                let _ = event_tx
+                    .send((
+                        "pipeline_page_finished".to_string(),
+                        outcome_event(&outcome),
+                    ))
+                    .await;
+                let _ = outcome_tx.send(outcome).await;
+            },
+            span,
+        ));
+        Ok(ExecutingTask {
+            events: event_rx,
+            outcomes: outcome_rx,
+            cancel,
+            answers: None,
+        })
+    }
+}
+
+/// The event a page leaves on its run: how it ended, no data.
+fn outcome_event(outcome: &TaskOutcome) -> serde_json::Value {
+    match outcome {
+        TaskOutcome::Done { answer, .. } => serde_json::json!({ "status": "done", "end": answer }),
+        TaskOutcome::Failed(why) => serde_json::json!({ "status": "failed", "error": why }),
+        _ => serde_json::json!({ "status": "other" }),
+    }
+}
+
+/// One page on its spawned task.
+struct PageRun {
+    db: DatabaseConnection,
+    hosts: Hosts,
+    queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
+    task: PipelinePageTask,
+    task_id: Option<Uuid>,
+    cancel: CancellationToken,
+}
+
+impl PageRun {
+    async fn run(self) -> TaskOutcome {
+        let t = &self.task;
+        let resolved = match resolve_pipeline(&self.db, t.app_id, &t.env, &t.pipeline).await {
+            Ok(r) => r,
+            // The build no longer runs this pipeline: the run cannot go on.
+            Err(ResolveError::Gone(why)) => {
+                return self
+                    .fail(PageFailure::refuse("pipeline_not_in_build", why))
+                    .await;
+            }
+            Err(ResolveError::Transient(why)) => {
+                return failed(PageFailure::retry("pipeline_lookup", why));
+            }
+        };
+        let loader = match loader_for(&resolved).await {
+            Ok(l) => l,
+            Err(failure) => return self.fail(failure).await,
+        };
+        let source = FunctionSource {
+            db: self.db.clone(),
+            hosts: self.hosts.clone(),
+            app_id: t.app_id,
+            environment: resolved.environment.clone(),
+            function: resolved.source_function.clone(),
+            cancel: self.cancel.clone(),
+        };
+        let runs = RunStore {
+            db: self.db.clone(),
+            queue: self.queue.clone(),
+            workspace_id: resolved.workspace_id,
+            source_function: resolved.source_function.clone(),
+            task_id: self.task_id,
+        };
+        let deps = PageDeps {
+            db: &self.db,
+            source: &source,
+            loader: &loader,
+            runs: &runs,
+        };
+        let job = PageJob {
+            workspace_id: resolved.workspace_id,
+            task: t,
+            spec: &resolved.spec,
+        };
+        outcome(run_page(&deps, &job).await)
+    }
+}
+
+impl PageRun {
+    /// Fail the page before `run_page` took it. A failure that is not
+    /// retried ends the run too, with its code, as `run_page` does for its
+    /// own: otherwise the run would stay live with no page queued until the
+    /// next fire found it stalled.
+    async fn fail(&self, failure: PageFailure) -> TaskOutcome {
+        if let Some(end) = run_end_for(&failure) {
+            let _ = store::end_run(&self.db, self.task.run_id, end).await;
+        }
+        failed(failure)
+    }
+}
+
+/// How a failure before `run_page` ends the run: `None` when the page is
+/// retried, so the run stays live for the retry.
+pub(crate) fn run_end_for(failure: &PageFailure) -> Option<RunEnd> {
+    (!failure.retryable).then(|| RunEnd::failed(failure.code, &failure.message))
+}
+
+/// The task's outcome for a page's ending (module docs).
+pub(crate) fn outcome(end: PageEnd) -> TaskOutcome {
+    let done = |code: &str| TaskOutcome::Done {
+        answer: code.to_string(),
+        metadata: None,
+    };
+    match end {
+        PageEnd::Committed { has_more: true, .. } => done("committed"),
+        PageEnd::Committed {
+            has_more: false, ..
+        } => done("resource_done"),
+        PageEnd::RunSucceeded { .. } => done("run_succeeded"),
+        PageEnd::AlreadyPassed => done("already_passed"),
+        PageEnd::Superseded { code } => done(&format!("superseded:{code}")),
+        PageEnd::Failed(failure) => failed(failure),
+    }
+}
+
+fn failed(failure: PageFailure) -> TaskOutcome {
+    let PageFailure {
+        code,
+        message,
+        retryable,
+    } = failure;
+    if retryable {
+        TaskOutcome::Failed(format!("{PIPELINE_RETRY_MARKER} {code}: {message}"))
+    } else {
+        TaskOutcome::Failed(format!("{code}: {message}"))
+    }
+}
+
+/// The schema an app's pipeline pages land in: the app's own
+/// (`app_<writer>`) in production, its sibling (`app_<writer>__<label>`)
+/// elsewhere, as `ctx.airhouse` writes there.
+pub(crate) fn dataset_for(app_slug: &str, environment: &AppEnvironment) -> Result<String, String> {
+    let schema = oxy_custom_apps::app_migrations::airhouse_rules::airhouse_schema_for(app_slug)
+        .map_err(|e| e.to_string())?;
+    match environment.schema_label() {
+        None => Ok(schema),
+        Some(label) => airhouse::app_schema::environment_schema(&schema, &label).ok_or_else(|| {
+            format!(
+                "the {} environment names no sibling of {schema}",
+                environment.name()
+            )
+        }),
+    }
+}
+
+async fn loader_for(resolved: &ResolvedPipeline) -> Result<AirhouseLoader, PageFailure> {
+    use agentic_airway::CredentialProvider as _;
+    let dataset = dataset_for(&resolved.app_slug, &resolved.environment)
+        .map_err(|e| PageFailure::refuse("no_dataset", e))?;
+    let provider = Arc::new(LoaderDsn {
+        workspace_id: resolved.workspace_id,
+        app_slug: resolved.app_slug.clone(),
+        schema: dataset.clone(),
+    });
+    let dsn = provider
+        .connection_string()
+        .await
+        .map_err(|e| PageFailure::retry("loader_credential", e))?;
+    Ok(AirhouseLoader::new(&dsn, &dataset, provider))
+}
+
+/// The app's pipeline loader credential, minted on every (re)connect
+/// (`AirhouseTokenBroker::mint_for_app_loader`): a Writer confined to the
+/// dataset and its `_raw` sibling.
+struct LoaderDsn {
+    workspace_id: Uuid,
+    app_slug: String,
+    schema: String,
+}
+
+#[async_trait]
+impl agentic_airway::CredentialProvider for LoaderDsn {
+    async fn connection_string(&self) -> Result<String, String> {
+        let endpoint = airhouse::wire_endpoint()
+            .ok_or("pipeline loader: AIRHOUSE_WIRE_HOST is not configured")?;
+        let broker = airhouse::token_broker()
+            .ok_or("pipeline loader: the Airhouse token broker is not initialised")?;
+        let cred = broker
+            .mint_for_app_loader(
+                self.workspace_id,
+                &self.app_slug,
+                &self.schema,
+                airhouse::DEFAULT_INTERNAL_TTL,
+            )
+            .await
+            .map_err(|e| format!("pipeline loader: mint failed: {e}"))?;
+        if cred.write_schemas.is_none() {
+            tracing::warn!(
+                workspace_id = %self.workspace_id,
+                app = %self.app_slug,
+                schema = %self.schema,
+                "Airhouse returned an unscoped Writer for this app's pipeline loader (it predates \
+                 write_schemas)"
+            );
+        }
+        Ok(oxy_workspace_runtime::connector::pg_wire_dsn(
+            &cred.username,
+            &cred.password,
+            &endpoint.host,
+            endpoint.port,
+            &cred.tenant,
+        ))
+    }
+}
+
+/// The source port over the app's source function.
+struct FunctionSource {
+    db: DatabaseConnection,
+    hosts: Hosts,
+    app_id: Uuid,
+    environment: AppEnvironment,
+    function: String,
+    cancel: CancellationToken,
+}
+
+#[async_trait]
+impl PageSource for FunctionSource {
+    async fn pull(
+        &self,
+        resource: &str,
+        cursor: Option<&serde_json::Value>,
+    ) -> Result<Pulled, PageFailure> {
+        let source = SourceFunction {
+            app_id: self.app_id,
+            environment: &self.environment,
+            function: &self.function,
+        };
+        let page = pull_page(
+            (&self.db, self.hosts.clone()),
+            source,
+            (resource, cursor),
+            self.cancel.clone(),
+        )
+        .await
+        .map_err(|f| {
+            if f.retryable {
+                PageFailure::retry(f.code, f.message)
+            } else {
+                PageFailure::refuse(f.code, f.message)
+            }
+        })?;
+        Ok(Pulled {
+            records: page.records,
+            cursor: page.cursor,
+            has_more: page.has_more,
+        })
+    }
+}
+
+/// The run-record port over `agentic_runtime::pipeline_run_store`.
+struct RunStore {
+    db: DatabaseConnection,
+    queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
+    workspace_id: Uuid,
+    source_function: String,
+    task_id: Option<Uuid>,
+}
+
+#[async_trait]
+impl RunRecord for RunStore {
+    async fn read(&self, run_id: Uuid) -> Result<Option<RunView>, String> {
+        let row = store::read_run(&self.db, run_id)
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(row.map(|r| RunView {
+            live: r.is_live(),
+            run_seq: r.run_seq,
+            epochs_at_start: r.epochs_at_start,
+            current_resource: r.current_resource,
+            current_page_seq: r.current_page_seq,
+            pages_done: r.pages_done,
+            age_secs: r.age_secs,
+        }))
+    }
+
+    async fn commit_in(
+        &self,
+        txn: &DatabaseTransaction,
+        commit: Commit<'_>,
+    ) -> Result<bool, String> {
+        let page = PageCommit {
+            run_id: commit.run_id,
+            resource: commit.resource,
+            chunk: 0,
+            page_seq: commit.page_seq,
+            load_id: commit.load_id,
+            task_id: self.task_id,
+            rows: commit.rows,
+            position: Position {
+                resource: commit.current_resource,
+                chunk: None,
+                page_seq: commit.current_page_seq,
+            },
+            next: commit.next.as_ref(),
+            workspace_id: self.workspace_id,
+            source_function: &self.source_function,
+        };
+        store::commit_page_in(txn, self.queue.as_ref(), page)
+            .await
+            .map_err(|e| e.to_string())
+    }
+
+    async fn end(&self, run_id: Uuid, ending: RunEnding) -> Result<(), String> {
+        let end = match &ending {
+            RunEnding::Succeeded => RunEnd::succeeded(),
+            RunEnding::Failed { code, text } => RunEnd::failed(code, text),
+            RunEnding::Superseded { code, text } => RunEnd::superseded(code, text),
+        };
+        store::end_run(&self.db, run_id, end)
+            .await
+            .map(drop)
+            .map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+#[path = "pipeline_page_tests.rs"]
+mod tests;

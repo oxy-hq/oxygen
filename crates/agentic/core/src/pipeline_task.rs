@@ -130,6 +130,97 @@ pub fn pipeline_group(app_scope: &str, pipeline: &str) -> Option<ConcurrencyGrou
     })
 }
 
+/// What every app pipeline's state row key starts with (design §5.5, §10).
+/// A `.airway.yml` pipeline name may not start with it
+/// (`oxy_config::airway_spec::APP_PIPELINE_NAME_PREFIX`), so the two key
+/// spaces never meet.
+pub const APP_PIPELINE_STATE_PREFIX: &str = "app:";
+
+/// A pipeline's key across the host: `<app_id>/<env>/<pipeline>`. It scopes
+/// the page `load_id`s (§5.2 step 2) and every resource's state row.
+pub fn pipeline_key(app_id: Uuid, env: &str, pipeline: &str) -> String {
+    format!("{app_id}/{env}/{pipeline}")
+}
+
+/// The `airway_workspace_pipeline_state.pipeline_name` of one resource of an
+/// app pipeline: `app:<app_id>/<env>/<pipeline>/<resource>` (§5.5). With an
+/// empty `resource`, the prefix every resource row of the pipeline shares.
+pub fn resource_state_name(app_id: Uuid, env: &str, pipeline: &str, resource: &str) -> String {
+    format!(
+        "{APP_PIPELINE_STATE_PREFIX}{}/{resource}",
+        pipeline_key(app_id, env, pipeline)
+    )
+}
+
+/// The text a page task's retryable failure starts with. The page task's
+/// retry policy retries only a failure carrying it ([`page_retry_policy`]):
+/// a page the source refused, or whose state CAS conflicted, is not retried
+/// (§5.5, §11.2).
+pub const PIPELINE_RETRY_MARKER: &str = "[pipeline:retry]";
+
+/// Retries of one page task: a failure marked [`PIPELINE_RETRY_MARKER`] is
+/// retried five times, from 5 s doubling to 2 min. A retried page reads its
+/// state again and finds its own ledger row if its load committed.
+pub fn page_retry_policy() -> crate::delegation::RetryPolicy {
+    crate::delegation::RetryPolicy {
+        max_retries: 5,
+        backoff: crate::delegation::BackoffStrategy::Exponential {
+            initial_delay_ms: 5_000,
+            max_delay_ms: 120_000,
+        },
+        retry_on: vec![PIPELINE_RETRY_MARKER.to_string()],
+    }
+}
+
+impl PipelinePageTask {
+    /// The page as a queued task's spec.
+    pub fn spec(&self) -> crate::delegation::TaskSpec {
+        crate::delegation::TaskSpec::Custom {
+            kind: PIPELINE_PAGE_KIND.to_string(),
+            payload: serde_json::to_value(self).unwrap_or(serde_json::Value::Null),
+        }
+    }
+
+    /// The page's dedupe key, unique to its identity (§5.2 step 7):
+    /// `…:<app_id>:<env>:<pipeline>:run:<run_id>:<resource>:<chunk>:<page_seq>`.
+    /// A running page absorbs an enqueue of its own key, so the next page's
+    /// key must differ from this one's.
+    pub fn dedupe_key(&self) -> crate::task_queue::DedupeKey {
+        let (chunk, page_seq) = (self.chunk.to_string(), self.page_seq.to_string());
+        let run = self.run_id.to_string();
+        let app = self.app_id.to_string();
+        crate::task_queue::DedupeKey::for_spec(
+            &self.spec(),
+            &[
+                &app,
+                &self.env,
+                &self.pipeline,
+                "run",
+                &run,
+                &self.resource,
+                &chunk,
+                &page_seq,
+            ],
+        )
+    }
+
+    /// The prefix every page key of run `run_id` shares: a run with no live
+    /// task under it has stalled (§11.10).
+    pub fn run_scope(
+        app_id: Uuid,
+        env: &str,
+        pipeline: &str,
+        run_id: Uuid,
+    ) -> crate::task_queue::DedupeKey {
+        let spec = crate::delegation::TaskSpec::Custom {
+            kind: PIPELINE_PAGE_KIND.to_string(),
+            payload: serde_json::Value::Null,
+        };
+        let (app, run) = (app_id.to_string(), run_id.to_string());
+        crate::task_queue::DedupeKey::for_spec(&spec, &[&app, env, pipeline, "run", &run])
+    }
+}
+
 #[cfg(test)]
 #[path = "pipeline_task_tests.rs"]
 mod tests;

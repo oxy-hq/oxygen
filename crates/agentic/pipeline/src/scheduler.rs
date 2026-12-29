@@ -668,6 +668,56 @@ pub enum FireOutcome {
     SkippedAlreadyRunning(String),
 }
 
+/// A custom app's row: a `function` or a `pipeline` one.
+async fn fire_app(
+    db: &DatabaseConnection,
+    s: &schedule::Model,
+    trigger: &str,
+) -> Result<FireOutcome, String> {
+    if s.target_kind == "pipeline" {
+        fire_pipeline(db, s, trigger).await
+    } else {
+        fire_function(db, s, trigger).await
+    }
+}
+
+/// A scheduled custom-app Oxy Function, in production or in a
+/// non-production environment the row's `target_ref` names. The host-side
+/// `AppFunctionTaskExecutor` (Custom-task registry) runs it under the
+/// org-owner identity, after admitting it there; this arm stays entity/oxy-free
+/// (`function_schedule`). While the app environment is held, a fire whose
+/// predecessor is still waiting joins it: no new run, so it reads as skipped.
+async fn fire_function(
+    db: &DatabaseConnection,
+    s: &schedule::Model,
+    trigger: &str,
+) -> Result<FireOutcome, String> {
+    use crate::function_schedule::{Fire, fire};
+    Ok(
+        match fire(db, crate::drivers::TASK_QUEUE, s, trigger).await? {
+            Fire::Queued(run_id) => FireOutcome::Seeded(run_id),
+            Fire::Waiting(run_id) => FireOutcome::SkippedAlreadyRunning(run_id),
+        },
+    )
+}
+
+/// A pipeline row's fire: a new incremental run and its first page, or the
+/// live run absorbs it, which then reads as skipped. The host's page executor
+/// runs the pages; this arm stays entity/oxy-free.
+async fn fire_pipeline(
+    db: &DatabaseConnection,
+    s: &schedule::Model,
+    trigger: &str,
+) -> Result<FireOutcome, String> {
+    use agentic_runtime::pipeline_schedule::{Fire, fire};
+    Ok(
+        match fire(db, crate::drivers::TASK_QUEUE, s, trigger).await? {
+            Fire::Started(id) => FireOutcome::Seeded(id.to_string()),
+            Fire::Joined(id) => FireOutcome::SkippedAlreadyRunning(id.to_string()),
+        },
+    )
+}
+
 /// Seed a `TaskScope::Global` run for `s`. Shared by the tick and run-now;
 /// caller picks the trigger label so the run log can distinguish
 /// `scheduled` / `manual` / `backfill` at a glance.
@@ -779,23 +829,8 @@ async fn fire_schedule(
             .map(FireOutcome::Seeded)
             .map_err(|e| e.to_string())
         }
-        "function" => {
-            // A scheduled custom-app Oxy Function, in production or in a
-            // non-production environment the row's `target_ref` names. The
-            // host-side `AppFunctionTaskExecutor` (Custom-task registry) runs
-            // it under the org-owner identity, after admitting it there; this
-            // arm stays entity/oxy-free (`function_schedule`).
-            // While the app environment is held, a fire whose predecessor is
-            // still waiting joins it: no new run, so it reads as skipped.
-            crate::function_schedule::fire(db, crate::drivers::TASK_QUEUE, s, trigger)
-                .await
-                .map(|fired| match fired {
-                    crate::function_schedule::Fire::Queued(run_id) => FireOutcome::Seeded(run_id),
-                    crate::function_schedule::Fire::Waiting(run_id) => {
-                        FireOutcome::SkippedAlreadyRunning(run_id)
-                    }
-                })
-        }
+        // A custom app's rows: a function's cron, or a pipeline's.
+        "function" | "pipeline" => fire_app(db, s, trigger).await,
         // The per-workspace pre-aggregation cycle. Unlike `monitor_scan` /
         // `health_eval` — which the host runs inline and therefore special-cases
         // in its run-now handler — a preagg cycle is already a durable Custom
@@ -910,6 +945,16 @@ pub async fn backfill_schedule(
     // Rejected up front, with the reason, rather than reaching
     // `seed_backfill_occurrence` and failing there as an unknown kind (a 500
     // that reads like a bug). `Run now` is the operation these kinds do have.
+    // An app pipeline replays history through its own backfill route, which
+    // walks windows of the cursor, never cron occurrences (pipelines design
+    // §5.3); its rows are not the tenant's either.
+    if s.target_kind == "pipeline" {
+        return Err(ScheduleError::Invalid(
+            "backfill is not supported for pipeline schedules: a pipeline replays history \
+             through its own backfill, by cursor window"
+                .into(),
+        ));
+    }
     if matches!(
         s.target_kind.as_str(),
         "monitor_scan" | "health_eval" | "preagg_cycle"

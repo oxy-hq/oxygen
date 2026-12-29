@@ -14,7 +14,7 @@
 use uuid::Uuid;
 
 /// The prefix of every page-path state row's `pipeline_name`.
-pub const APP_PIPELINE_PREFIX: &str = "app:";
+pub const APP_PIPELINE_PREFIX: &str = agentic_core::pipeline_task::APP_PIPELINE_STATE_PREFIX;
 
 /// One pipeline of one app environment.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,12 +37,17 @@ impl PipelineRef {
     /// `<app_id>/<env>/<pipeline>`: what the page ledger's `load_id` is keyed
     /// by.
     pub fn pipeline_key(&self) -> String {
-        format!("{}/{}/{}", self.app_id, self.env, self.pipeline)
+        agentic_core::pipeline_task::pipeline_key(self.app_id, &self.env, &self.pipeline)
     }
 
     /// `app:<app_id>/<env>/<pipeline>/<resource>`: the resource's state row.
     pub fn resource_state_name(&self, resource: &str) -> String {
-        format!("{APP_PIPELINE_PREFIX}{}/{resource}", self.pipeline_key())
+        agentic_core::pipeline_task::resource_state_name(
+            self.app_id,
+            &self.env,
+            &self.pipeline,
+            resource,
+        )
     }
 
     /// `<app_id>/<env>`: the runs' `agentic_runs.app_scope`.

@@ -15,13 +15,27 @@
 //! row twice. The runner decides again when a row fires
 //! (`custom_apps_functions::queued_admission`), so a row this left a moment
 //! too long never runs where the rule says it may not.
+//!
+//! **An app pipeline's cron rows follow the same facts**
+//! (`target_kind = 'pipeline'`, `agentic_runtime::pipeline_schedule`;
+//! pipelines design §5.4): one per pipeline of the build that declares a
+//! `schedule`, `<app_id>[/<env>]/<pipeline>`, carrying the source function and
+//! the resources in run order. Each kind is reconciled apart, so a function
+//! row is never retired for a pipeline's sake. Production's pipelines follow
+//! the build production serves once the pointer moved; a reconcile given no
+//! functions (an app's removal) retires them too, since a pipeline's source is
+//! a function and a build with pipelines always has one.
 
 use std::collections::HashSet;
 
+use agentic_core::pipeline_manifest::{PipelineSpec, pipeline_from_manifest};
 use agentic_runtime::entity::schedule;
 use agentic_runtime::function_schedule::FunctionScheduleRef;
+use agentic_runtime::pipeline_schedule::{
+    FireVariables, PIPELINE_TARGET_KIND, PipelineScheduleRef,
+};
 use agentic_runtime::schedules::{self as scheduler, ScheduleInput};
-use entity::{app_environments, app_functions, apps};
+use entity::{app_builds, app_environments, app_functions, apps};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 use uuid::Uuid;
@@ -49,6 +63,106 @@ impl<'a> Scope<'a> {
     pub(super) fn owns(&self, app_id: &str, target: &FunctionScheduleRef<'_>) -> bool {
         target.app_id == app_id && target.environment == self.environment()
     }
+
+    pub(super) fn owns_pipeline(&self, app_id: &str, target: &PipelineScheduleRef<'_>) -> bool {
+        target.app_id == app_id && target.environment == self.environment()
+    }
+}
+
+/// Which rows one apply keeps: a function's crons or a pipeline's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Kind {
+    Function,
+    Pipeline,
+}
+
+impl Kind {
+    fn target_kind(self) -> &'static str {
+        match self {
+            Kind::Function => "function",
+            Kind::Pipeline => PIPELINE_TARGET_KIND,
+        }
+    }
+
+    fn owns(self, scope: Scope<'_>, app_id: &str, target_ref: &str) -> bool {
+        match self {
+            Kind::Function => {
+                FunctionScheduleRef::parse(target_ref).is_some_and(|t| scope.owns(app_id, &t))
+            }
+            Kind::Pipeline => PipelineScheduleRef::parse(target_ref)
+                .is_some_and(|t| scope.owns_pipeline(app_id, &t)),
+        }
+    }
+}
+
+/// The rows the pipelines of a build's manifest want in `scope`: one per
+/// pipeline with a function source that declares a `schedule` (module docs).
+///
+/// The manifest is stored, so a newer release may have written it: each
+/// pipeline is read as `pipeline_from_manifest` reads it, past keys this
+/// release does not know. One this release cannot read at all is an error,
+/// never "no pipelines": the caller then registers and retires nothing, and
+/// every pipeline keeps the cadence it had.
+pub(super) fn wanted_pipelines(
+    app_id: Uuid,
+    scope: Scope<'_>,
+    manifest: Option<&serde_json::Value>,
+) -> Result<Vec<ScheduleInput>, String> {
+    let app = app_id.to_string();
+    let names = match manifest.and_then(|m| m.get("pipelines")) {
+        None | Some(serde_json::Value::Null) => return Ok(Vec::new()),
+        Some(serde_json::Value::Object(block)) => block.keys(),
+        Some(_) => return Err("the build's `pipelines` block is not an object".into()),
+    };
+    let mut rows = Vec::new();
+    for name in names {
+        let spec = pipeline_from_manifest(manifest, name)
+            .map_err(|problem| problem.message)?
+            .ok_or_else(|| format!("pipeline {name:?} vanished from the manifest"))?;
+        rows.extend(pipeline_row(&app, scope, name, &spec));
+    }
+    Ok(rows)
+}
+
+/// The warning when a build's pipelines cannot be read for their schedules.
+fn unreadable_pipelines(why: &str) -> String {
+    tracing::warn!("pipeline schedules: the build's pipelines cannot be read: {why}");
+    format!(
+        "this app's pipelines could not be read for their schedules ({why}), so no pipeline \
+         schedule was registered or retired; they keep their previous cadence"
+    )
+}
+
+fn pipeline_row(
+    app: &str,
+    scope: Scope<'_>,
+    name: &str,
+    spec: &PipelineSpec,
+) -> Option<ScheduleInput> {
+    let cron = spec.schedule.as_deref()?;
+    let target = PipelineScheduleRef {
+        app_id: app,
+        environment: scope.environment(),
+        pipeline: name,
+    };
+    let variables = FireVariables {
+        source_function: spec.source_function()?.to_string(),
+        resources: spec
+            .resource_order()
+            .into_iter()
+            .map(str::to_string)
+            .collect(),
+    };
+    Some(ScheduleInput {
+        name: target.schedule_name(),
+        target_kind: PIPELINE_TARGET_KIND.to_string(),
+        target_ref: target.target_ref(),
+        question: None,
+        variables: serde_json::to_value(&variables).ok(),
+        cron_expr: cron.to_string(),
+        timezone: spec.timezone.as_deref().unwrap_or("UTC").to_string(),
+        enabled: true,
+    })
 }
 
 /// What one reconcile did: its warnings, and how many rows it retired.
@@ -125,13 +239,79 @@ pub async fn reconcile_production(
     specs: &[(String, serde_json::Value)],
 ) -> Vec<String> {
     let rows = wanted(app_id, Scope::Production, specs);
-    match apply(db, workspace_id, app_id, Scope::Production, rows).await {
+    let mut warnings = match apply(
+        db,
+        (workspace_id, app_id),
+        (Scope::Production, Kind::Function),
+        rows,
+    )
+    .await
+    {
         Ok(applied) => applied.warnings,
         Err(e) => vec![format!(
-            "this app's schedules could not be read ({e}), so none was registered or retired; \
-             they keep their previous cadence until the next successful publish"
+            "this app's schedules could not be read ({e}), so none was registered or \
+                 retired; they keep their previous cadence until the next successful publish"
+        )],
+    };
+    warnings
+        .extend(reconcile_production_pipelines(db, app_id, workspace_id, specs.is_empty()).await);
+    warnings
+}
+
+/// Production's pipeline rows, from the build production serves (module
+/// docs); none when `retire_all`.
+async fn reconcile_production_pipelines(
+    db: &DatabaseConnection,
+    app_id: Uuid,
+    workspace_id: Uuid,
+    retire_all: bool,
+) -> Vec<String> {
+    let manifest = if retire_all {
+        Ok(None)
+    } else {
+        served_manifest(db, app_id, &AppEnvironment::Production).await
+    };
+    let applied = match manifest {
+        Ok(manifest) => match wanted_pipelines(app_id, Scope::Production, manifest.as_ref()) {
+            Ok(rows) => {
+                apply(
+                    db,
+                    (workspace_id, app_id),
+                    (Scope::Production, Kind::Pipeline),
+                    rows,
+                )
+                .await
+            }
+            Err(why) => return vec![unreadable_pipelines(&why)],
+        },
+        Err(e) => Err(e),
+    };
+    match applied {
+        Ok(applied) => applied.warnings,
+        Err(e) => vec![format!(
+            "this app's pipeline schedules could not be read ({e}), so none was registered or \
+             retired; they keep their previous cadence until the next successful publish"
         )],
     }
+}
+
+/// The manifest of the build `environment` serves, if any.
+async fn served_manifest(
+    db: &DatabaseConnection,
+    app_id: Uuid,
+    environment: &AppEnvironment,
+) -> Result<Option<serde_json::Value>, DbErr> {
+    let Some(app) = apps::Entity::find_by_id(app_id).one(db).await? else {
+        return Ok(None);
+    };
+    let resolved = resolve_function_environment(db, &app, environment).await?;
+    let Some(build_id) = resolved.build_id else {
+        return Ok(None);
+    };
+    Ok(app_builds::Entity::find_by_id(build_id)
+        .one(db)
+        .await?
+        .and_then(|b| b.manifest_json))
 }
 
 /// An environment's reconcile: the rows its switch, its state and its build
@@ -143,43 +323,66 @@ pub async fn reconcile_environment(
 ) -> Result<Vec<String>, DbErr> {
     let name = environment.name();
     let lock = super::lock::ReconcileLock::acquire(db, app.id, &name).await?;
-    let applied = match wanted_specs(db, app, environment).await {
-        Ok(specs) => {
-            let rows = wanted(app.id, Scope::Environment(&name), &specs);
-            apply(db, app.project_id, app.id, Scope::Environment(&name), rows).await
-        }
-        Err(e) => Err(e),
-    };
+    let applied = reconcile_environment_locked(db, app, environment, &name).await;
     lock.release().await;
-    Ok(applied?.warnings)
+    applied
 }
 
-/// The `(name, manifest)` of the functions an environment's rows should
-/// follow: none while its switch is off, it is being deleted, or it serves no
-/// build; otherwise every function of the build it serves.
+async fn reconcile_environment_locked(
+    db: &DatabaseConnection,
+    app: &apps::Model,
+    environment: &AppEnvironment,
+    name: &str,
+) -> Result<Vec<String>, DbErr> {
+    let scope = Scope::Environment(name);
+    let (specs, manifest) = wanted_specs(db, app, environment).await?;
+    let rows = wanted(app.id, scope, &specs);
+    let mut warnings = apply(db, (app.project_id, app.id), (scope, Kind::Function), rows)
+        .await?
+        .warnings;
+    match wanted_pipelines(app.id, scope, manifest.as_ref()) {
+        Ok(rows) => warnings.extend(
+            apply(db, (app.project_id, app.id), (scope, Kind::Pipeline), rows)
+                .await?
+                .warnings,
+        ),
+        Err(why) => warnings.push(unreadable_pipelines(&why)),
+    }
+    Ok(warnings)
+}
+
+/// The functions an environment's rows should follow, as `(name,
+/// manifest)`, and the build's manifest for its pipelines: none while its
+/// switch is off, it is being deleted, or it serves no build; otherwise those
+/// of the build it serves.
 async fn wanted_specs(
     db: &DatabaseConnection,
     app: &apps::Model,
     environment: &AppEnvironment,
-) -> Result<Vec<(String, serde_json::Value)>, DbErr> {
+) -> Result<(Vec<(String, serde_json::Value)>, Option<serde_json::Value>), DbErr> {
     let row = app_environments::Entity::find_by_id((app.id, environment.name()))
         .one(db)
         .await?;
     if !row.is_some_and(|row| row.schedules_enabled && row.deleting_at.is_none()) {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     }
     let resolved = resolve_function_environment(db, app, environment).await?;
     let Some(build_id) = resolved.build_id else {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), None));
     };
     let functions = app_functions::Entity::find()
         .filter(app_functions::Column::BuildId.eq(build_id))
         .all(db)
         .await?;
-    Ok(functions
+    let manifest = app_builds::Entity::find_by_id(build_id)
+        .one(db)
+        .await?
+        .and_then(|b| b.manifest_json);
+    let specs = functions
         .into_iter()
         .filter_map(|f| Some((f.name, f.manifest_json?)))
-        .collect())
+        .collect();
+    Ok((specs, manifest))
 }
 
 /// Remove every row of `environment` of `app_id`: its teardown, which runs
@@ -197,20 +400,31 @@ pub async fn retire_environment(
     let lock = super::lock::ReconcileLock::acquire(db, app_id, &name)
         .await
         .map_err(|e| e.to_string())?;
-    let applied = apply(
+    let scope = Scope::Environment(&name);
+    let functions = apply(
         db,
-        workspace_id,
-        app_id,
-        Scope::Environment(&name),
+        (workspace_id, app_id),
+        (scope, Kind::Function),
+        Vec::new(),
+    )
+    .await;
+    let pipelines = apply(
+        db,
+        (workspace_id, app_id),
+        (scope, Kind::Pipeline),
         Vec::new(),
     )
     .await;
     lock.release().await;
-    let applied = applied.map_err(|e| format!("could not read its schedules: {e}"))?;
-    match applied.warnings.into_iter().next() {
-        None => Ok(applied.retired),
-        Some(first) => Err(first),
+    let mut retired = 0;
+    for applied in [functions, pipelines] {
+        let applied = applied.map_err(|e| format!("could not read its schedules: {e}"))?;
+        if let Some(first) = applied.warnings.into_iter().next() {
+            return Err(first);
+        }
+        retired += applied.retired;
     }
+    Ok(retired)
 }
 
 /// The `function` rows of `workspace_id` that `scope` of `app_id` owns.
@@ -220,17 +434,26 @@ pub(super) async fn owned(
     app_id: Uuid,
     scope: Scope<'_>,
 ) -> Result<Vec<schedule::Model>, DbErr> {
+    owned_of(db, workspace_id, app_id, scope, Kind::Function).await
+}
+
+/// The `kind` rows of `workspace_id` that `scope` of `app_id` owns.
+async fn owned_of(
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+    app_id: Uuid,
+    scope: Scope<'_>,
+    kind: Kind,
+) -> Result<Vec<schedule::Model>, DbErr> {
     let app = app_id.to_string();
     let rows = schedule::Entity::find()
         .filter(schedule::Column::WorkspaceId.eq(workspace_id))
-        .filter(schedule::Column::TargetKind.eq("function"))
+        .filter(schedule::Column::TargetKind.eq(kind.target_kind()))
         .all(db)
         .await?;
     Ok(rows
         .into_iter()
-        .filter(|row| {
-            FunctionScheduleRef::parse(&row.target_ref).is_some_and(|t| scope.owns(&app, &t))
-        })
+        .filter(|row| kind.owns(scope, &app, &row.target_ref))
         .collect())
 }
 
@@ -243,12 +466,11 @@ pub(super) async fn owned(
 /// create duplicates and retire nothing.
 async fn apply(
     db: &DatabaseConnection,
-    workspace_id: Uuid,
-    app_id: Uuid,
-    scope: Scope<'_>,
+    (workspace_id, app_id): (Uuid, Uuid),
+    (scope, kind): (Scope<'_>, Kind),
     rows: Vec<ScheduleInput>,
 ) -> Result<Applied, DbErr> {
-    let existing = owned(db, workspace_id, app_id, scope)
+    let existing = owned_of(db, workspace_id, app_id, scope, kind)
         .await
         .inspect_err(|e| {
             tracing::warn!(%app_id, error = %e, "function schedules: could not list the rows");
@@ -269,7 +491,7 @@ async fn apply(
         if let Err(e) = result {
             applied
                 .warnings
-                .push(register_warning(&target_ref, scope, &e.to_string()));
+                .push(register_warning(kind, &target_ref, scope, &e.to_string()));
         }
     }
     let duplicates_go = matches!(scope, Scope::Environment(_));
@@ -287,14 +509,15 @@ async fn apply(
     Ok(applied)
 }
 
-fn register_warning(target_ref: &str, scope: Scope<'_>, error: &str) -> String {
-    tracing::warn!("function schedules: failed to register {target_ref}: {error}");
+fn register_warning(kind: Kind, target_ref: &str, scope: Scope<'_>, error: &str) -> String {
+    let what = kind.target_kind();
+    tracing::warn!("{what} schedules: failed to register {target_ref}: {error}");
     let function = target_ref.rsplit('/').next().unwrap_or(target_ref);
     let place = scope
         .environment()
         .map_or(String::new(), |name| format!(" in {name}"));
     format!(
-        "function '{function}' was published but its schedule{place} could not be registered \
+        "{what} '{function}' was published but its schedule{place} could not be registered \
          ({error}); it will not fire on its cron until the next successful publish"
     )
 }

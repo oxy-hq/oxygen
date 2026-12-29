@@ -106,9 +106,20 @@ pub(super) fn register(
     drivers: &AgenticDrivers,
 ) {
     register_agent_runs(reg, deps, drivers);
-    // The Airconductor pipeline kinds, known one release before anything
-    // queues them: each refuses its task until its executor lands (phase 2b).
-    super::pipeline_tasks::register(reg);
+    // The Airconductor pipeline kinds: the page executor runs an app
+    // pipeline's pages through the same function hosts as `app_function`
+    // (phase 2c); the built-in page and the control kind still refuse.
+    super::pipeline_tasks::register(
+        reg,
+        Arc::new(super::pipeline_page::PipelinePageExecutor {
+            db: deps.db.clone(),
+            hosts: crate::custom_apps_seams::custom_apps_function_hosts(
+                crate::custom_apps_seams::query_executor(drivers),
+                deps.preagg.clone(),
+            ),
+            queue: Arc::clone(deps.task_queue),
+        }),
+    );
     // A custom app's automation run, queued by its start
     // (`automation_run::start_automation_run`). It builds its own context from
     // the caller the request authenticated, never from this driver's platform,

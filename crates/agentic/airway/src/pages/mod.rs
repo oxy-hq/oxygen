@@ -10,10 +10,17 @@
 //!   caller's transaction (§5.5, §5.2 step 7).
 //! - [`limits`]: the page limits the host enforces on what a source returns
 //!   (§5.3).
+//! - [`normalize`]: a page's records as tables, with each table's hints (step 5).
+//! - [`run`]: one page, steps 1 to 8, behind the host's ports.
+//! - [`loader`]: the Airhouse side of a page, as the app's pipeline loader.
 //!
 //! Nothing here queues a task or reads an app's manifest: the host does
-//! both, and hands this module the ids and the parsed pipeline.
+//! both, through [`run`]'s ports, and hands this module the ids and the
+//! parsed pipeline.
 
 pub mod key;
 pub mod limits;
+pub mod loader;
+pub mod normalize;
+pub mod run;
 pub mod state;

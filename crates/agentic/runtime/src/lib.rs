@@ -63,6 +63,9 @@ pub mod lifecycle;
 pub mod migration;
 /// [`monitor_scan::MonitorScanPort`], the host port a workspace anomaly scan runs through.
 pub mod monitor_scan;
+/// An Airconductor pipeline's run record and its page tasks (pipelines design §5.6).
+pub mod pipeline_run_store;
+pub mod pipeline_schedule;
 /// The platform handle a run is given: [`platform::ProjectContext`],
 /// [`platform::PlatformContext`] and [`platform::RunPlatformResolver`]
 /// (domain R5, from `agentic-ports`).

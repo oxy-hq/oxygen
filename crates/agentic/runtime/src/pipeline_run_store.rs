@@ -1,0 +1,538 @@
+//! An Airconductor pipeline's run record and its page tasks
+//! (`internal-docs/2026-12-24-airconductor-pipelines-design.md` §5.6, §5.2
+//! step 7, §10).
+//!
+//! - [`start_incremental_run`]: a cron fire creates a `pipeline_runs` row and
+//!   queues its first page in **one** transaction, so no crash leaves a run
+//!   with no page. A fire that meets a live run records itself on it
+//!   (`coalesced_fires + 1`) and queues nothing, unless that run has stalled
+//!   (no live page task), which it fails first.
+//! - [`seed_page_in`]: one page task, as a root run of its own, stamped with
+//!   its app scope, the pipeline's concurrency group (`max: 1`) and the source
+//!   function's name (so an app hold or a function pause holds it), and queued
+//!   under the page's identity key.
+//! - [`commit_page_in`]: the run record's side of a page's state save: its
+//!   progress, the page's `pipeline_pages` row and the next page, on the
+//!   caller's transaction.
+//! - [`end_run`]: a run's last word, written once.
+//!
+//! Nothing here is org data: ids, counts and table names only (§10).
+
+use std::collections::BTreeMap;
+
+use agentic_core::airconductor::TaskScope;
+use agentic_core::delegation::TaskPolicy;
+use agentic_core::pipeline_task::{
+    PIPELINE_PAGE_KIND, PipelinePageTask, page_retry_policy, pipeline_group, resource_state_name,
+};
+use agentic_core::task_queue::{Enqueued, NewTask, TaskQueue};
+use sea_orm::{
+    ConnectionTrait, DatabaseBackend, DatabaseConnection, DatabaseTransaction, DbErr, QueryResult,
+    Statement, TransactionTrait, Value,
+};
+use uuid::Uuid;
+
+/// The statuses of a live run.
+pub const LIVE: [&str; 2] = ["queued", "running"];
+
+/// A run is called stalled only once it is this old: a run whose first page
+/// is being queued in the same transaction is never judged.
+const STALL_GRACE_SECS: i64 = 60;
+
+/// One `pipeline_runs` row, as the page executor reads it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RunRow {
+    pub id: Uuid,
+    pub workspace_id: Uuid,
+    pub app_id: Uuid,
+    pub environment: String,
+    pub pipeline: String,
+    pub kind: String,
+    pub status: String,
+    pub run_seq: i64,
+    pub epochs_at_start: BTreeMap<String, i64>,
+    pub current_resource: Option<String>,
+    pub current_chunk: Option<i32>,
+    pub current_page_seq: i32,
+    pub pages_done: i32,
+    pub rows_by_table: BTreeMap<String, i64>,
+    /// Seconds since the run started (its first page), or since it was
+    /// created when no page has started.
+    pub age_secs: i64,
+}
+
+impl RunRow {
+    pub fn is_live(&self) -> bool {
+        LIVE.contains(&self.status.as_str())
+    }
+}
+
+fn db_err(e: impl std::fmt::Display) -> DbErr {
+    DbErr::Custom(e.to_string())
+}
+
+fn json_map<T: serde::de::DeserializeOwned + Default>(
+    row: &QueryResult,
+    col: &str,
+) -> Result<T, DbErr> {
+    let v: serde_json::Value = row.try_get("", col)?;
+    if v.is_null() {
+        return Ok(T::default());
+    }
+    serde_json::from_value(v).map_err(db_err)
+}
+
+fn stmt(sql: &str, values: Vec<Value>) -> Statement {
+    Statement::from_sql_and_values(DatabaseBackend::Postgres, sql, values)
+}
+
+const RUN_COLUMNS: &str = "id, workspace_id, app_id, environment, pipeline, kind, status, run_seq, \
+     epochs_at_start, current_resource, current_chunk, current_page_seq, pages_done, \
+     rows_by_table, \
+     CAST(EXTRACT(EPOCH FROM now() - coalesce(started_at, created_at)) AS bigint) AS age_secs";
+
+fn run_row(row: &QueryResult) -> Result<RunRow, DbErr> {
+    Ok(RunRow {
+        id: row.try_get("", "id")?,
+        workspace_id: row.try_get("", "workspace_id")?,
+        app_id: row.try_get("", "app_id")?,
+        environment: row.try_get("", "environment")?,
+        pipeline: row.try_get("", "pipeline")?,
+        kind: row.try_get("", "kind")?,
+        status: row.try_get("", "status")?,
+        run_seq: row.try_get("", "run_seq")?,
+        epochs_at_start: json_map(row, "epochs_at_start")?,
+        current_resource: row.try_get("", "current_resource")?,
+        current_chunk: row.try_get("", "current_chunk")?,
+        current_page_seq: row.try_get("", "current_page_seq")?,
+        pages_done: row.try_get("", "pages_done")?,
+        rows_by_table: json_map(row, "rows_by_table")?,
+        age_secs: row.try_get("", "age_secs")?,
+    })
+}
+
+/// The run `run_id`, if it exists.
+pub async fn read_run<C: ConnectionTrait>(db: &C, run_id: Uuid) -> Result<Option<RunRow>, DbErr> {
+    let sql = format!("SELECT {RUN_COLUMNS} FROM pipeline_runs WHERE id = $1");
+    db.query_one_raw(stmt(&sql, vec![run_id.into()]))
+        .await?
+        .map(|r| run_row(&r))
+        .transpose()
+}
+
+/// Each resource's epoch now, 0 for a resource with no state row yet: the
+/// run's `epochs_at_start` (§5.6). Read in the transaction that creates the
+/// run.
+pub async fn read_epochs<C: ConnectionTrait>(
+    db: &C,
+    workspace_id: Uuid,
+    (app_id, env, pipeline): (Uuid, &str, &str),
+    resources: &[String],
+) -> Result<BTreeMap<String, i64>, DbErr> {
+    let prefix = resource_state_name(app_id, env, pipeline, "");
+    let rows = db
+        .query_all_raw(stmt(
+            "SELECT pipeline_name, epoch FROM airway_workspace_pipeline_state \
+             WHERE workspace_id = $1 AND starts_with(pipeline_name, $2)",
+            vec![workspace_id.into(), prefix.clone().into()],
+        ))
+        .await?;
+    let mut found = BTreeMap::new();
+    for row in rows {
+        let name: String = row.try_get("", "pipeline_name")?;
+        let epoch: i64 = row.try_get("", "epoch")?;
+        if let Some(resource) = name.strip_prefix(&prefix) {
+            found.insert(resource.to_string(), epoch);
+        }
+    }
+    Ok(resources
+        .iter()
+        .map(|r| (r.clone(), found.get(r).copied().unwrap_or(0)))
+        .collect())
+}
+
+/// A page to queue, and what its root run is stamped with.
+pub struct PageSeed<'a> {
+    pub workspace_id: Uuid,
+    /// The pipeline's source function: an operator's pause of it holds its
+    /// pages (`crate::function_hold`).
+    pub source_function: &'a str,
+    pub task: &'a PipelinePageTask,
+}
+
+/// Queue one page (module docs). `Joined` when a live task already holds the
+/// page's key: a reclaimed claim queued it first. The caller keeps its
+/// transaction either way: a join must never roll back the state save it
+/// rides with.
+pub async fn seed_page_in(
+    txn: &DatabaseTransaction,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    seed: PageSeed<'_>,
+) -> Result<Enqueued, DbErr> {
+    let task = seed.task;
+    let scope = crate::app_hold::app_scope(&task.app_id.to_string(), Some(&task.env));
+    let group = pipeline_group(&scope, &task.pipeline).ok_or_else(|| {
+        db_err(format!(
+            "pipeline {:?} has no concurrency group",
+            task.pipeline
+        ))
+    })?;
+    let spec = task.spec();
+    let key = task.dedupe_key();
+    // One row per page: a joined enqueue must not leave it behind, and the
+    // key is the page's identity, so a savepoint keeps the outer save.
+    let inner = txn.begin().await?;
+    let run_id = Uuid::new_v4().to_string();
+    let mut metadata = serde_json::json!({
+        "trigger": "pipeline",
+        "pipeline": task.pipeline,
+        "pipeline_run_id": task.run_id,
+        "resource": task.resource,
+        "page_seq": task.page_seq,
+    });
+    metadata[crate::crud::RUN_ENVIRONMENT_KEY] = serde_json::Value::String(task.env.clone());
+    crate::crud::insert_run(
+        &inner,
+        &run_id,
+        &format!("pipeline:{}/{}/{}", task.app_id, task.env, task.pipeline),
+        None,
+        PIPELINE_PAGE_KIND,
+        Some(metadata),
+        seed.workspace_id,
+    )
+    .await?;
+    crate::app_hold::stamp_app_scope(&inner, &run_id, &scope, seed.source_function).await?;
+    inner
+        .execute_raw(stmt(
+            "UPDATE agentic_runs SET concurrency_key = $1, concurrency_max = $2 WHERE id = $3",
+            vec![
+                group.key.into(),
+                i32::try_from(group.max).unwrap_or(1).into(),
+                run_id.clone().into(),
+            ],
+        ))
+        .await?;
+    let policy = TaskPolicy {
+        retry: Some(page_retry_policy()),
+        fallback_targets: Vec::new(),
+    };
+    let new_task = NewTask {
+        task_id: &run_id,
+        run_id: &run_id,
+        parent_task_id: None,
+        spec: &spec,
+        policy: Some(&policy),
+        scope: TaskScope::Global,
+        available_at: None,
+    };
+    let enqueued = queue
+        .enqueue_once(&inner, new_task, &key)
+        .await
+        .map_err(db_err)?;
+    match enqueued {
+        Enqueued::Queued => inner.commit().await?,
+        Enqueued::Joined { .. } => inner.rollback().await?,
+    }
+    Ok(enqueued)
+}
+
+/// A cron fire's request for an incremental run.
+pub struct NewRun<'a> {
+    pub workspace_id: Uuid,
+    pub app_id: Uuid,
+    pub environment: &'a str,
+    pub pipeline: &'a str,
+    /// `scheduled` for a cron fire.
+    pub trigger: &'a str,
+    /// The pipeline's resources, in the order the run walks them.
+    pub resources: &'a [String],
+    pub source_function: &'a str,
+}
+
+/// What [`start_incremental_run`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunStart {
+    /// A run was created and its first page queued.
+    Created(Uuid),
+    /// A live run absorbed the fire.
+    Coalesced(Uuid),
+}
+
+/// Create an incremental run and queue its first page, or join the live one
+/// (module docs).
+pub async fn start_incremental_run(
+    db: &DatabaseConnection,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    new: NewRun<'_>,
+) -> Result<RunStart, DbErr> {
+    let Some(first) = new.resources.first() else {
+        return Err(db_err(format!(
+            "pipeline {:?} has no resources",
+            new.pipeline
+        )));
+    };
+    let txn = db.begin().await?;
+    if let Some(live) = live_run(&txn, &new).await? {
+        if !stalled(&txn, queue, &live).await? {
+            txn.execute_raw(stmt(
+                "UPDATE pipeline_runs SET coalesced_fires = coalesced_fires + 1 WHERE id = $1",
+                vec![live.id.into()],
+            ))
+            .await?;
+            txn.commit().await?;
+            return Ok(RunStart::Coalesced(live.id));
+        }
+        end_run_in(
+            &txn,
+            live.id,
+            RunEnd::failed(
+                "stalled",
+                "the run had no page queued or running; a later fire replaced it",
+            ),
+        )
+        .await?;
+    }
+    let (run_id, epochs) = insert_incremental_run(&txn, &new, first).await?;
+    let task = PipelinePageTask {
+        app_id: new.app_id,
+        env: new.environment.to_string(),
+        pipeline: new.pipeline.to_string(),
+        run_id,
+        resource: first.clone(),
+        chunk: 0,
+        page_seq: 1,
+        epoch: epochs.get(first).copied().unwrap_or(0),
+    };
+    let seed = PageSeed {
+        workspace_id: new.workspace_id,
+        source_function: new.source_function,
+        task: &task,
+    };
+    let _ = seed_page_in(&txn, queue, seed).await?;
+    txn.commit().await?;
+    Ok(RunStart::Created(run_id))
+}
+
+/// Insert a queued incremental run whose `epochs_at_start` are the
+/// resources' epochs now, read on the same transaction (§5.6).
+async fn insert_incremental_run(
+    txn: &DatabaseTransaction,
+    new: &NewRun<'_>,
+    first: &str,
+) -> Result<(Uuid, BTreeMap<String, i64>), DbErr> {
+    let epochs = read_epochs(
+        txn,
+        new.workspace_id,
+        (new.app_id, new.environment, new.pipeline),
+        new.resources,
+    )
+    .await?;
+    let run_id = Uuid::new_v4();
+    let epochs_json = serde_json::to_value(&epochs).map_err(db_err)?;
+    txn.execute_raw(stmt(
+        "INSERT INTO pipeline_runs \
+           (id, workspace_id, app_id, environment, pipeline, kind, trigger, status, \
+            epochs_at_start, current_resource, current_page_seq) \
+         VALUES ($1, $2, $3, $4, $5, 'incremental', $6, 'queued', $7, $8, 0)",
+        vec![
+            run_id.into(),
+            new.workspace_id.into(),
+            new.app_id.into(),
+            new.environment.into(),
+            new.pipeline.into(),
+            new.trigger.into(),
+            epochs_json.into(),
+            first.into(),
+        ],
+    ))
+    .await?;
+    Ok((run_id, epochs))
+}
+
+async fn live_run(txn: &DatabaseTransaction, new: &NewRun<'_>) -> Result<Option<RunRow>, DbErr> {
+    let sql = format!(
+        "SELECT {RUN_COLUMNS} FROM pipeline_runs \
+         WHERE app_id = $1 AND environment = $2 AND pipeline = $3 AND kind = 'incremental' \
+           AND status IN ('queued', 'running') FOR UPDATE"
+    );
+    txn.query_one_raw(stmt(
+        &sql,
+        vec![
+            new.app_id.into(),
+            new.environment.into(),
+            new.pipeline.into(),
+        ],
+    ))
+    .await?
+    .map(|r| run_row(&r))
+    .transpose()
+}
+
+/// A live run with no live page task, past its grace: its last page
+/// dead-lettered or was never queued (§11.10). The sweeper is phase 2d; until
+/// then the next fire judges it.
+async fn stalled(
+    txn: &DatabaseTransaction,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    run: &RunRow,
+) -> Result<bool, DbErr> {
+    if run.age_secs < STALL_GRACE_SECS {
+        return Ok(false);
+    }
+    let scope = PipelinePageTask::run_scope(run.app_id, &run.environment, &run.pipeline, run.id);
+    let live = queue.count_live_under(txn, &scope).await.map_err(db_err)?;
+    Ok(live == 0)
+}
+
+/// Where a committed page leaves its run.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Position {
+    /// `None`: every resource is done.
+    pub resource: Option<String>,
+    pub chunk: Option<i32>,
+    pub page_seq: i32,
+}
+
+/// The run record's side of one committed page.
+pub struct PageCommit<'a> {
+    pub run_id: Uuid,
+    pub resource: &'a str,
+    pub chunk: i32,
+    pub page_seq: i32,
+    pub load_id: &'a str,
+    /// The queue task that ran the page.
+    pub task_id: Option<Uuid>,
+    /// Rows this page wrote, per table (0 for a replayed load).
+    pub rows: &'a BTreeMap<String, i64>,
+    pub position: Position,
+    /// The next page, when there is one.
+    pub next: Option<&'a PipelinePageTask>,
+    pub workspace_id: Uuid,
+    pub source_function: &'a str,
+}
+
+/// Write the page's progress, its `pipeline_pages` row and its successor, on
+/// the transaction that saves its state (§5.2 step 7). `false` when the run
+/// is no longer live: the caller rolls the whole transaction back.
+pub async fn commit_page_in(
+    txn: &DatabaseTransaction,
+    queue: &dyn TaskQueue<DatabaseTransaction>,
+    commit: PageCommit<'_>,
+) -> Result<bool, DbErr> {
+    let rows = serde_json::to_value(commit.rows).map_err(db_err)?;
+    let advanced = txn
+        .execute_raw(stmt(
+            "UPDATE pipeline_runs SET \
+               status = 'running', started_at = coalesce(started_at, now()), \
+               pages_done = pages_done + 1, \
+               rows_by_table = (SELECT coalesce(jsonb_object_agg(k, v), '{}'::jsonb) FROM ( \
+                   SELECT k, sum(v::bigint) AS v FROM ( \
+                     SELECT key AS k, value::text AS v FROM jsonb_each(rows_by_table) \
+                     UNION ALL SELECT key, value::text FROM jsonb_each($2::jsonb)) t \
+                   GROUP BY k) s), \
+               current_resource = $3, current_chunk = $4, current_page_seq = $5 \
+             WHERE id = $1 AND status IN ('queued', 'running')",
+            vec![
+                commit.run_id.into(),
+                rows.clone().into(),
+                commit.position.resource.clone().into(),
+                commit.position.chunk.into(),
+                commit.position.page_seq.into(),
+            ],
+        ))
+        .await?;
+    if advanced.rows_affected() == 0 {
+        return Ok(false);
+    }
+    txn.execute_raw(stmt(
+        "INSERT INTO pipeline_pages \
+           (run_id, resource, chunk, page_seq, load_id, task_id, rows_by_table, status, \
+            started_at, finished_at) \
+         VALUES ($1, $2, $3, $4, $5::uuid, $6, $7, 'committed', now(), now()) \
+         ON CONFLICT (run_id, resource, chunk, page_seq) DO UPDATE SET \
+           load_id = excluded.load_id, task_id = excluded.task_id, \
+           rows_by_table = excluded.rows_by_table, status = 'committed', finished_at = now()",
+        vec![
+            commit.run_id.into(),
+            commit.resource.into(),
+            commit.chunk.into(),
+            commit.page_seq.into(),
+            commit.load_id.into(),
+            commit.task_id.into(),
+            rows.into(),
+        ],
+    ))
+    .await?;
+    if let Some(next) = commit.next {
+        let seed = PageSeed {
+            workspace_id: commit.workspace_id,
+            source_function: commit.source_function,
+            task: next,
+        };
+        let _ = seed_page_in(txn, queue, seed).await?;
+    }
+    Ok(true)
+}
+
+/// How a run ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunEnd {
+    /// `succeeded`, `failed` or `superseded`.
+    pub status: &'static str,
+    pub error_code: Option<String>,
+    /// Capped at 300 characters when written.
+    pub error_text: Option<String>,
+}
+
+impl RunEnd {
+    pub fn succeeded() -> Self {
+        Self {
+            status: "succeeded",
+            error_code: None,
+            error_text: None,
+        }
+    }
+
+    pub fn failed(code: &str, text: &str) -> Self {
+        Self {
+            status: "failed",
+            error_code: Some(code.to_string()),
+            error_text: Some(text.to_string()),
+        }
+    }
+
+    pub fn superseded(code: &str, text: &str) -> Self {
+        Self {
+            status: "superseded",
+            ..Self::failed(code, text)
+        }
+    }
+}
+
+/// End `run_id` with `end`, if it is still live. `true` when this call ended
+/// it: a run ends once.
+pub async fn end_run(db: &DatabaseConnection, run_id: Uuid, end: RunEnd) -> Result<bool, DbErr> {
+    end_run_in(db, run_id, end).await
+}
+
+async fn end_run_in<C: ConnectionTrait>(db: &C, run_id: Uuid, end: RunEnd) -> Result<bool, DbErr> {
+    let text: Option<String> = end.error_text.map(|t| t.chars().take(300).collect());
+    let done = db
+        .execute_raw(stmt(
+            "UPDATE pipeline_runs SET status = $2, error_code = $3, error_text = $4, \
+               finished_at = now() \
+             WHERE id = $1 AND status IN ('queued', 'running')",
+            vec![
+                run_id.into(),
+                end.status.into(),
+                end.error_code.into(),
+                text.into(),
+            ],
+        ))
+        .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+#[cfg(test)]
+#[path = "pipeline_run_store_tests.rs"]
+mod tests;

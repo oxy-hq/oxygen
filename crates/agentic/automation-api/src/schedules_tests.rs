@@ -43,3 +43,23 @@ fn a_tenant_cannot_create_an_environments_row() {
     ));
     assert!(tenant_input(&input(format!("{APP}/refresh"))).is_ok());
 }
+
+/// An app pipeline's cron row is never the tenant's, in production either:
+/// hidden, and refused at create and update.
+#[test]
+fn a_pipeline_row_is_never_the_tenants() {
+    let input = ScheduleInput {
+        name: "x".into(),
+        target_kind: "pipeline".into(),
+        target_ref: format!("{APP}/github"),
+        question: None,
+        variables: None,
+        cron_expr: "0 * * * *".into(),
+        timezone: "UTC".into(),
+        enabled: true,
+    };
+    assert!(matches!(
+        tenant_input(&input),
+        Err(ScheduleError::Invalid(_))
+    ));
+}

@@ -73,6 +73,27 @@ fn task_ctx(
     })
 }
 
+/// The trigger an `app_function` task may run under.
+///
+/// - A label this release does not know was queued by a newer one: fail the
+///   attempt, which the queue retries (likely on a newer pod), rather than run
+///   the function as something it was not queued as.
+/// - A pipeline page is queued only by the host's page executor, which loads
+///   what the source returns and moves the cursor (pipelines design §3.2): an
+///   `app_function` task naming the label would pull a page and drop it.
+fn task_trigger(label: Option<&str>) -> Result<QueuedTrigger, String> {
+    match QueuedTrigger::from_label(label) {
+        QueuedTrigger::Unknown => Err(format!(
+            "this worker does not know the trigger `{}`; it was queued by a newer release",
+            label.unwrap_or_default()
+        )),
+        QueuedTrigger::Pipeline => Err("an app_function task names the `pipeline` trigger; \
+                                        only a pipeline page runs a pipeline source"
+            .to_string()),
+        trigger => Ok(trigger),
+    }
+}
+
 /// Read an `app_function` task.
 ///
 /// **The environment is carried, never dropped.** A worker that ignored it
@@ -116,16 +137,7 @@ fn read_task(spec: &TaskSpec) -> Result<JobRequest, String> {
     };
     let credential_token_id =
         crate::app_function_agent::token_of(task.credential_token_id.as_deref())?;
-    let trigger = QueuedTrigger::from_label(task.trigger.as_deref());
-    // A label this release does not know was queued by a newer one: fail the
-    // attempt, which the queue retries (likely on a newer pod), rather than
-    // run the function as something it was not queued as.
-    if trigger == QueuedTrigger::Unknown {
-        return Err(format!(
-            "this worker does not know the trigger `{}`; it was queued by a newer release",
-            task.trigger.as_deref().unwrap_or_default()
-        ));
-    }
+    let trigger = task_trigger(task.trigger.as_deref())?;
     // An event run answers for its delivery: without one there is nothing to
     // record the attempt on, and no event to hand the listener.
     // A directed event (`ctx.apps.send`) is a call that rides an event's

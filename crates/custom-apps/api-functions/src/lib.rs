@@ -49,6 +49,8 @@ pub(crate) mod custom_apps_telemetry;
 pub(crate) mod kill_switch;
 /// Inbound email for an app's `mail` function: the pure steps and the pipeline.
 pub mod mail_in;
+/// An app pipeline's source, as its page executor reaches it (pipelines design §5.2 step 3).
+pub mod pipeline_source;
 /// The provider webhooks that queue a function run (out of the `events` group
 /// with custom-apps split C5-prep: they read the function's webhook contract
 /// and enqueue through `FunctionRuns`, nothing of app events).

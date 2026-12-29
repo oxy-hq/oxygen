@@ -137,6 +137,70 @@ fn app_function_roots_carry_their_scope() {
     );
 }
 
+/// The one file that inserts an app pipeline's page root
+/// (`internal-docs/2026-12-24-airconductor-pipelines-design.md` §3.2), under
+/// `crates/`.
+const PAGE_WRITERS: [&str; 1] = ["agentic/runtime/src/pipeline_run_store.rs"];
+
+/// Does this file's production code insert a `pipeline_page` root?
+fn inserts_page_root(code: &str) -> bool {
+    let names = |text: &str| {
+        text.contains("PIPELINE_PAGE_KIND")
+            || text.contains("\"pipeline_page\"")
+            || text.contains("'pipeline_page'")
+    };
+    INSERTS
+        .iter()
+        .flat_map(|callee| call_args(code, callee))
+        .any(|args| names(&args))
+        || string_literals(code)
+            .iter()
+            .any(|l| l.contains("INSERT INTO agentic_runs") && names(l))
+}
+
+/// **Every page root of an app pipeline is written with its scope**, as an
+/// `app_function` root is: its `app_scope` (an app hold finds it) and its
+/// `app_function_name`, the source function (an operator's pause of it
+/// holds the pipeline), through `stamp_app_scope`; and its concurrency group,
+/// one page of a pipeline at a time (`concurrency_key`, `concurrency_max`).
+/// The group is not an `app_function` group, so it is written by the page
+/// writer's own SQL, never `stamp_concurrency_group`.
+#[test]
+fn pipeline_page_roots_carry_their_scope() {
+    let crates = crate::crates_root();
+    let mut found = BTreeSet::new();
+    let mut unstamped = Vec::new();
+    visit(&crates, &mut |path, text| {
+        let code = strip_comments(&production_code(text));
+        if !inserts_page_root(&code) {
+            return;
+        }
+        let rel = relative(&crates, path);
+        if call_args(&code, "stamp_app_scope").is_empty() {
+            unstamped.push(format!("{rel} (stamp_app_scope)"));
+        }
+        let groups = string_literals(&code)
+            .iter()
+            .any(|l| l.contains("SET concurrency_key = ") && l.contains("concurrency_max = "));
+        if !groups {
+            unstamped.push(format!("{rel} (concurrency_key, concurrency_max)"));
+        }
+        found.insert(rel);
+    });
+    let expected: BTreeSet<String> = PAGE_WRITERS.iter().map(|w| w.to_string()).collect();
+    assert_eq!(
+        found, expected,
+        "a `pipeline_page` root is inserted outside {PAGE_WRITERS:?}, or that writer moved: \
+         queue pages through `pipeline_run_store::seed_page_in`"
+    );
+    assert!(
+        unstamped.is_empty(),
+        "these files insert a `pipeline_page` root without its scope or its group: \
+         {unstamped:?}. The page would run through its app's hold, or two pages of one \
+         pipeline at once."
+    );
+}
+
 /// The scan's matchers, on inline fixtures: a guard whose matcher stops
 /// matching passes by reading nothing.
 #[test]
@@ -149,6 +213,10 @@ fn the_matchers_see_each_way_to_insert_a_root() {
     }
     let other = "crate::crud::insert_run(db, &id, &q, None, \"automation\", None, ws).await";
     assert!(!inserts_app_function_root(other));
+    assert!(!inserts_page_root(other));
+    let page = "crate::crud::insert_run(&inner, &id, &q, None, PIPELINE_PAGE_KIND, m, ws).await";
+    assert!(inserts_page_root(page));
+    assert!(!inserts_app_function_root(page));
     let [scope, group] = STAMPS;
     let scope_call = "crate::app_hold::stamp_app_scope(&txn, &run_id, &scope, &f)";
     let group_call = "stamp_concurrency_group(db, &run_id, &scope, g)";

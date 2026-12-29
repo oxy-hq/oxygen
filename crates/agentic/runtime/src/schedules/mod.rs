@@ -104,10 +104,11 @@ pub fn validate_input(input: &ScheduleInput) -> Result<(), ScheduleError> {
             | "health_eval"
             | "preagg_cycle"
             | "function"
+            | "pipeline"
     ) {
         return Err(ScheduleError::Invalid(format!(
             "target_kind must be 'workflow', 'airway', 'agent', 'monitor_scan', \
-             'health_eval', 'preagg_cycle', or 'function', got {:?}",
+             'health_eval', 'preagg_cycle', 'function', or 'pipeline', got {:?}",
             input.target_kind
         )));
     }

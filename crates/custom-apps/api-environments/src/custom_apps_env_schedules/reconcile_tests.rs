@@ -153,3 +153,84 @@ fn the_concurrency_group_rides_the_row() {
     );
     assert_eq!(variables("odd"), None);
 }
+
+fn pipelines_manifest() -> serde_json::Value {
+    json!({
+        "pipelines": {
+            "github": {
+                "source": "pull-github",
+                "schedule": "*/15 * * * *",
+                "resources": {
+                    "pulls": { "disposition": "append" },
+                    "issues": { "disposition": "merge", "primaryKey": ["id"] }
+                }
+            },
+            "on_demand": {
+                "source": "pull-x",
+                "resources": { "rows": { "disposition": "append" } }
+            }
+        }
+    })
+}
+
+/// A pipeline that declares a `schedule` gets one row, `pl:`-named, with
+/// its source and its resources in run (name) order; one without gets none.
+#[test]
+fn a_scheduled_pipeline_gets_one_row_in_each_scope() {
+    let manifest = pipelines_manifest();
+    let rows = wanted_pipelines(APP, Scope::Production, Some(&manifest)).unwrap();
+    assert_eq!(rows.len(), 1);
+    let row = &rows[0];
+    assert_eq!(row.target_kind, "pipeline");
+    assert_eq!(row.target_ref, format!("{APP}/github"));
+    assert_eq!(row.name, format!("pl:{APP}/github"));
+    assert_eq!(row.cron_expr, "*/15 * * * *");
+    assert_eq!(row.timezone, "UTC");
+    let vars: FireVariables = serde_json::from_value(row.variables.clone().unwrap()).unwrap();
+    assert_eq!(vars.source_function, "pull-github");
+    assert_eq!(vars.resources, vec!["issues", "pulls"]);
+    let env = wanted_pipelines(APP, Scope::Environment("dev-a1"), Some(&manifest)).unwrap();
+    assert_eq!(env[0].target_ref, format!("{APP}/dev-a1/github"));
+    assert!(
+        wanted_pipelines(APP, Scope::Production, None)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+/// A stored manifest a newer release wrote: a key this release does not know
+/// is read past, and a pipeline it cannot read at all is an error (the
+/// caller then retires nothing), never "no pipelines".
+#[test]
+fn a_newer_manifest_keeps_its_pipeline_schedules() {
+    let mut manifest = pipelines_manifest();
+    manifest["pipelines"]["github"]["description"] = json!("from a newer release");
+    manifest["pipelines"]["github"]["resources"]["pulls"]["retention"] = json!("30d");
+    let rows = wanted_pipelines(APP, Scope::Production, Some(&manifest)).unwrap();
+    assert_eq!(rows.len(), 1, "the scheduled pipeline is still wanted");
+    assert_eq!(rows[0].target_ref, format!("{APP}/github"));
+
+    let mut newer = pipelines_manifest();
+    newer["pipelines"]["on_demand"]["resources"]["rows"]["disposition"] = json!("scd2");
+    let why = wanted_pipelines(APP, Scope::Production, Some(&newer)).unwrap_err();
+    assert!(why.contains("on_demand"), "{why}");
+    let broken = json!({ "pipelines": { "x": 1 } });
+    assert!(wanted_pipelines(APP, Scope::Production, Some(&broken)).is_err());
+    let not_a_block = json!({ "pipelines": [] });
+    assert!(wanted_pipelines(APP, Scope::Production, Some(&not_a_block)).is_err());
+}
+
+/// Each kind's apply sees only its own rows: a pipeline ref is never a
+/// function's, nor another scope's.
+#[test]
+fn a_pipeline_row_is_owned_by_its_kind_and_scope() {
+    let app = APP.to_string();
+    let prod = format!("{APP}/github");
+    let env = format!("{APP}/dev-a1/github");
+    assert!(Kind::Pipeline.owns(Scope::Production, &app, &prod));
+    assert!(!Kind::Pipeline.owns(Scope::Production, &app, &env));
+    assert!(Kind::Pipeline.owns(Scope::Environment("dev-a1"), &app, &env));
+    assert!(!Kind::Pipeline.owns(Scope::Production, "other", &prod));
+    assert_eq!(Kind::Pipeline.target_kind(), "pipeline");
+    assert_eq!(Kind::Function.target_kind(), "function");
+}

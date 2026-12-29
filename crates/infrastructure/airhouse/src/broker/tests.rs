@@ -153,6 +153,43 @@ fn an_app_mint_is_cached_per_schema() {
     );
 }
 
+/// A pipeline loader asks for its schema and the `_raw` sibling, audits as
+/// the app's pipeline, and never shares `ctx.airhouse`'s cache entry.
+#[test]
+fn an_app_loader_mint_adds_the_raw_schema_and_keeps_its_own_entry() {
+    let ws = Uuid::nil();
+    let loader = BrokerSubject::AppLoader {
+        workspace_id: ws,
+        app_slug: "store-ops".into(),
+        schema: "app_store_ops".into(),
+    };
+    let app = BrokerSubject::App {
+        workspace_id: ws,
+        app_slug: "store-ops".into(),
+        schema: "app_store_ops".into(),
+    };
+    assert_eq!(
+        loader.write_schemas(UserRole::Writer),
+        Some(vec![
+            "app_store_ops".to_string(),
+            "app_store_ops_raw".to_string()
+        ])
+    );
+    assert_eq!(
+        app.write_schemas(UserRole::Writer),
+        Some(vec!["app_store_ops".to_string()]),
+        "the app's own credential is not widened"
+    );
+    assert_eq!(
+        loader.audit_subject(),
+        format!("system:workspace:{ws}:app:store-ops:pipeline")
+    );
+    assert_ne!(
+        cache_key(ws, &loader, UserRole::Writer),
+        cache_key(ws, &app, UserRole::Writer)
+    );
+}
+
 #[test]
 fn airhouse_role_mapping_matches_user_provisioner() {
     assert_eq!(airhouse_role_for(WorkspaceRole::Owner), UserRole::Admin);

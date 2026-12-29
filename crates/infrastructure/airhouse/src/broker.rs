@@ -174,6 +174,17 @@ pub enum BrokerSubject {
         app_slug: String,
         schema: String,
     },
+    /// An app's pipeline loader (Airconductor pipelines design §6.1): the
+    /// app's Writer confined to its schema **and** that schema's `_raw`
+    /// sibling, where Airway's `replacing` buffer lives. Audited as
+    /// `system:workspace:<uuid>:app:<slug>:pipeline`, its own cache entry, so
+    /// `ctx.airhouse`'s credential is never widened. See
+    /// [`AirhouseTokenBroker::mint_for_app_loader`].
+    AppLoader {
+        workspace_id: Uuid,
+        app_slug: String,
+        schema: String,
+    },
     /// A workspace preview: reads anything its role can, writes only its own
     /// schemas (`preview_<key>__<live schema>`). Audited as
     /// `system:workspace:<uuid>:preview:<key>`. Every mint for it is checked
@@ -331,6 +342,11 @@ impl BrokerSubject {
                 app_slug,
                 ..
             } => format!("system:workspace:{workspace_id}:app:{app_slug}"),
+            BrokerSubject::AppLoader {
+                workspace_id,
+                app_slug,
+                ..
+            } => format!("system:workspace:{workspace_id}:app:{app_slug}:pipeline"),
             #[cfg(feature = "preview-sql")]
             BrokerSubject::Preview {
                 workspace_id,
@@ -346,6 +362,9 @@ impl BrokerSubject {
     fn write_schemas(&self, role: UserRole) -> Option<Vec<String>> {
         match (self, role) {
             (BrokerSubject::App { schema, .. }, UserRole::Writer) => Some(vec![schema.clone()]),
+            (BrokerSubject::AppLoader { schema, .. }, UserRole::Writer) => {
+                Some(vec![schema.clone(), format!("{schema}_raw")])
+            }
             #[cfg(feature = "preview-sql")]
             (BrokerSubject::Preview { schemas, .. }, UserRole::Writer) => Some(schemas.clone()),
             _ => None,
@@ -400,7 +419,8 @@ impl BrokerSubject {
         match self {
             BrokerSubject::User(_) => None,
             BrokerSubject::System { workspace_id, .. }
-            | BrokerSubject::App { workspace_id, .. } => Some(*workspace_id),
+            | BrokerSubject::App { workspace_id, .. }
+            | BrokerSubject::AppLoader { workspace_id, .. } => Some(*workspace_id),
             #[cfg(feature = "preview-sql")]
             BrokerSubject::Preview { workspace_id, .. } => Some(*workspace_id),
         }
@@ -451,6 +471,7 @@ fn cache_key(workspace_id: Uuid, subject: &BrokerSubject, role: UserRole) -> Cac
     };
     let keyed = match subject {
         BrokerSubject::App { schema, .. } => format!("{scoped}#schema={schema}"),
+        BrokerSubject::AppLoader { schema, .. } => format!("{scoped}#loader={schema}"),
         #[cfg(feature = "preview-sql")]
         BrokerSubject::Preview {
             read_only: true, ..
@@ -572,6 +593,33 @@ impl AirhouseTokenBroker {
                 schema: schema.to_string(),
             },
             role,
+            ttl,
+        )
+        .await
+    }
+
+    /// Mint (or reuse) an app's **pipeline loader** credential: a Writer asked
+    /// to confine writes to `schema` and `<schema>_raw`, the two schemas an
+    /// Airway load writes (Airconductor pipelines design §6.1). Its own cache
+    /// entry and audit subject ([`BrokerSubject::AppLoader`]); `mint_for_app`
+    /// keeps its one schema. An Airhouse older than scoped credentials ignores
+    /// the scope, as for `mint_for_app`.
+    #[instrument(skip(self), fields(workspace_id = %workspace_id, app = %app_slug))]
+    pub async fn mint_for_app_loader(
+        &self,
+        workspace_id: Uuid,
+        app_slug: &str,
+        schema: &str,
+        ttl: Duration,
+    ) -> Result<EphemeralCredential, BrokerError> {
+        self.mint(
+            workspace_id,
+            BrokerSubject::AppLoader {
+                workspace_id,
+                app_slug: app_slug.to_string(),
+                schema: schema.to_string(),
+            },
+            UserRole::Writer,
             ttl,
         )
         .await

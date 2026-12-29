@@ -34,7 +34,7 @@ pub trait CredentialProvider: Send + Sync {
 
 /// Bridges a host [`CredentialProvider`] (String error) onto airway's
 /// `CredentialProvider` (AirwayError) so the destination can drive it.
-struct AirwayCredentialProvider(Arc<dyn CredentialProvider>);
+pub(crate) struct AirwayCredentialProvider(pub(crate) Arc<dyn CredentialProvider>);
 
 #[async_trait]
 impl airway::CredentialProvider for AirwayCredentialProvider {

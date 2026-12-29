@@ -101,6 +101,18 @@ fn every_trigger_label_maps_to_its_own_mode() {
     }
 }
 
+/// Only the page executor queues a pipeline source: an `app_function` task
+/// that names the `pipeline` trigger is refused before anything runs.
+#[test]
+fn an_app_function_task_may_not_name_the_pipeline_trigger() {
+    let err = read_task(&spec(json!({
+        "app_id": APP, "function_name": "pull-github", "trigger": "pipeline",
+    })))
+    .err()
+    .expect("refused");
+    assert!(err.contains("pipeline"), "{err}");
+}
+
 /// A pipeline page's label is its own mode, never the `schedule` fallback.
 #[test]
 fn a_pipeline_label_reports_mode_pipeline() {

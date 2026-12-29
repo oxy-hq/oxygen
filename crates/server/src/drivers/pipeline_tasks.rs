@@ -1,11 +1,10 @@
-//! The Airconductor pipeline kinds, registered with executors that refuse
-//! every task (`internal-docs/2026-12-24-airconductor-pipelines-design.md`
-//! §3.2, phase 2b).
+//! The Airconductor pipeline kinds and their executors
+//! (`internal-docs/2026-12-24-airconductor-pipelines-design.md` §3.2).
 //!
-//! Nothing queues a pipeline task in this release. The kinds are registered
-//! now so a worker knows them one release before a writer exists, as the
-//! `task` trigger was. The page executor is phase 2c and the control executor
-//! is phase 2d; each replaces its [`RefusingPipelineExecutor`] here.
+//! `pipeline_page` runs (phase 2c, `super::pipeline_page`). The built-in
+//! page (phase 6) and the control kind (phase 2d) still refuse every task:
+//! nothing queues them yet, and each replaces its [`RefusingPipelineExecutor`]
+//! here when its executor lands.
 //!
 //! A refused task fails. It never completes: a page that "succeeded" without
 //! loading anything would let its run move on with nothing loaded, which is
@@ -29,18 +28,25 @@ use async_trait::async_trait;
 
 /// The pipeline kinds this root registers, in [`super::driver_tasks::KINDS`]
 /// order.
+#[cfg(test)]
 pub(crate) const KINDS: [&str; 3] = [
     PIPELINE_PAGE_KIND,
     PIPELINE_PAGE_BUILTIN_KIND,
     PIPELINE_CONTROL_KIND,
 ];
 
-/// Register a refusing executor for each pipeline kind.
-pub(super) fn register(reg: &mut CustomTaskRegistry) {
-    for kind in KINDS {
+/// Register the page executor (phase 2c) and a refusing executor for the
+/// built-in page and the control kinds, whose executors are later phases.
+pub(super) fn register(reg: &mut CustomTaskRegistry, page: Arc<dyn TaskExecutor>) {
+    reg.register(PIPELINE_PAGE_KIND, page);
+    for kind in REFUSED {
         reg.register(kind, Arc::new(RefusingPipelineExecutor { kind }));
     }
 }
+
+/// The kinds this release still refuses: a built-in source's page (phase 6)
+/// and a reset or rewind (phase 2d).
+pub(crate) const REFUSED: [&str; 2] = [PIPELINE_PAGE_BUILTIN_KIND, PIPELINE_CONTROL_KIND];
 
 /// An executor for a pipeline kind whose real executor is not in this
 /// release: it reads the task's payload, then fails the task.

@@ -172,3 +172,41 @@ fn a_pipeline_name_that_would_break_the_key_has_no_group() {
     assert_eq!(pipeline_group(&scope, ""), None);
     assert_eq!(pipeline_group(&scope, "a/b"), None);
 }
+
+#[test]
+fn a_resource_state_name_is_the_pipeline_key_under_the_app_prefix() {
+    let app = Uuid::nil();
+    assert_eq!(
+        resource_state_name(app, "production", "github", "issues"),
+        format!("app:{app}/production/github/issues")
+    );
+    assert!(
+        resource_state_name(app, "production", "github", "issues")
+            .starts_with(&resource_state_name(app, "production", "github", ""))
+    );
+}
+
+#[test]
+fn a_pages_key_is_its_identity_and_sits_under_its_runs_scope() {
+    let p = page();
+    let next = PipelinePageTask {
+        page_seq: p.page_seq + 1,
+        ..p.clone()
+    };
+    assert_ne!(p.dedupe_key().as_str(), next.dedupe_key().as_str());
+    let scope = PipelinePageTask::run_scope(p.app_id, &p.env, &p.pipeline, p.run_id);
+    assert!(
+        p.dedupe_key()
+            .as_str()
+            .starts_with(&format!("{}:", scope.as_str()))
+    );
+    let other = PipelinePageTask::run_scope(p.app_id, &p.env, &p.pipeline, Uuid::new_v4());
+    assert!(!p.dedupe_key().as_str().starts_with(other.as_str()));
+}
+
+#[test]
+fn the_page_policy_retries_only_a_marked_failure() {
+    let policy = page_retry_policy();
+    assert_eq!(policy.retry_on, vec![PIPELINE_RETRY_MARKER.to_string()]);
+    assert!(policy.max_retries > 0);
+}

@@ -1350,11 +1350,15 @@ async fn run_queued(
     let owner_id = run.person().map_or(run.owner_id, |p| p.user_id);
     // An event's delivery keeps no output and only a capped error: what a
     // listener returns or throws may carry the event's body, which never
-    // enters Oxy's Postgres (app events design §6.6). Every other queued run
-    // keeps both as they are, the output for the run detail.
+    // enters Oxy's Postgres (app events design §6.6). A pipeline page's output
+    // is the page itself, org data that goes only to Airhouse (pipelines design
+    // §10). Every other queued run keeps both as they are, the output for the
+    // run detail.
     let event = matches!(
         run.queued.trigger,
-        queued_admission::QueuedTrigger::Event | queued_admission::QueuedTrigger::Call
+        queued_admission::QueuedTrigger::Event
+            | queued_admission::QueuedTrigger::Call
+            | queued_admission::QueuedTrigger::Pipeline
     );
     let run_outcome = run_stage(system_run_args(run, prepared, input, &clock)).await;
     let finished = pipeline::Finished {

@@ -20,6 +20,7 @@ fn declared(check: bool, schedule: bool, webhook: bool) -> Declared {
         callable: false,
         task: false,
         mail: false,
+        pipeline_source: false,
     }
 }
 
@@ -454,12 +455,8 @@ fn task_is_read_from_the_manifest_as_a_boolean() {
     assert!(!Declared::of(Some(&json!({}))).task);
 }
 
-/// A pipeline page is never admitted as a queued function run, in production
-/// or outside it, whatever the function declares: only the pipeline's page
-/// executor invokes a source, and it loads what the source returns.
-#[test]
-fn a_pipeline_page_is_never_a_queued_run() {
-    let everything = Declared {
+fn everything() -> Declared {
+    Declared {
         check: true,
         schedule: true,
         webhook: true,
@@ -467,17 +464,83 @@ fn a_pipeline_page_is_never_a_queued_run() {
         callable: true,
         task: true,
         mail: true,
+        pipeline_source: false,
+    }
+}
+
+/// A pipeline page runs only a pipeline source, in every environment, and
+/// not in an expired sandbox; whatever else the function declares does not
+/// admit it.
+#[test]
+fn a_pipeline_page_runs_only_a_pipeline_source() {
+    let source = Declared {
+        pipeline_source: true,
+        ..Declared::default()
     };
     for production in [true, false] {
-        for declared in [Declared::default(), everything] {
+        for declared in [Declared::default(), everything()] {
             for state in [None, state(true, false), state(false, true)] {
                 assert_eq!(
                     decide(QueuedTrigger::Pipeline, declared, production, state),
-                    Err(QueuedRefusal::PipelineOnly),
+                    Err(QueuedRefusal::NotAPipelineSource),
                     "production={production} declared={declared:?}"
                 );
             }
         }
+        assert_eq!(
+            decide(
+                QueuedTrigger::Pipeline,
+                source,
+                production,
+                state(false, false)
+            ),
+            Ok(())
+        );
+    }
+    let expired = Some(EnvironmentState {
+        expired: true,
+        ..EnvironmentState::default()
+    });
+    assert_eq!(
+        decide(QueuedTrigger::Pipeline, source, false, expired),
+        Err(QueuedRefusal::Expired)
+    );
+    assert_eq!(
+        decide(QueuedTrigger::Pipeline, source, true, expired),
+        Ok(())
+    );
+}
+
+/// A pipeline source is started by nothing but its pipeline, production
+/// included, even when its build (published before the publish check)
+/// declares another trigger.
+#[test]
+fn a_pipeline_source_takes_no_other_run() {
+    let source = Declared {
+        pipeline_source: true,
+        ..everything()
+    };
+    for production in [true, false] {
+        for trigger in [
+            QueuedTrigger::Manual,
+            QueuedTrigger::ScheduleNow,
+            QueuedTrigger::Cron,
+            QueuedTrigger::Webhook,
+            QueuedTrigger::Event,
+            QueuedTrigger::Task,
+            QueuedTrigger::Mail,
+            QueuedTrigger::Call,
+        ] {
+            assert_eq!(
+                decide(trigger, source, production, state(true, true)),
+                Err(QueuedRefusal::PipelineOnly),
+                "{trigger:?} production={production}"
+            );
+        }
+        assert_eq!(
+            decide(QueuedTrigger::Unknown, source, production, None),
+            Err(QueuedRefusal::UnknownTrigger)
+        );
     }
 }
 

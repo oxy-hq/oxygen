@@ -165,6 +165,40 @@ pub async fn epochs<C: ConnectionTrait>(
         .collect())
 }
 
+/// Which resource of `pipeline` owns each table its rows' schemas name
+/// (§5.5, "Tables have one owner"). A resource's own tables are in the map
+/// too; the caller skips them.
+pub async fn owned_tables<C: ConnectionTrait>(
+    db: &C,
+    workspace_id: Uuid,
+    pipeline: &PipelineRef,
+) -> Result<BTreeMap<String, String>, DbErr> {
+    let prefix = pipeline.resource_state_name("");
+    let rows = db
+        .query_all_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT pipeline_name, schema_json FROM airway_workspace_pipeline_state \
+              WHERE workspace_id = $1 AND starts_with(pipeline_name, $2)",
+            [workspace_id.into(), prefix.clone().into()],
+        ))
+        .await?;
+    let mut owners = BTreeMap::new();
+    for row in rows {
+        let name: String = row.try_get("", "pipeline_name")?;
+        let schema: Option<serde_json::Value> = row.try_get("", "schema_json")?;
+        let (Some(resource), Some(schema)) = (name.strip_prefix(&prefix), schema) else {
+            continue;
+        };
+        let Ok(schema) = serde_json::from_value::<Schema>(schema) else {
+            continue;
+        };
+        for table in schema.tables.keys() {
+            owners.insert(table.clone(), resource.to_string());
+        }
+    }
+    Ok(owners)
+}
+
 /// One page's state save (§5.2 step 7).
 #[derive(Debug)]
 pub struct ResourceSave<'a> {

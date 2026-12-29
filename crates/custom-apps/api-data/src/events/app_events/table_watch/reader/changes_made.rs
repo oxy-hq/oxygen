@@ -187,6 +187,25 @@ mod tests {
         );
     }
 
+    /// A pipeline page that migrates its tables (Airconductor pipelines
+    /// design §7) commits DDL-only snapshots: they wake no watch on the
+    /// table, which only a row change does. Its row snapshot still does.
+    #[test]
+    fn a_pages_ddl_snapshot_wakes_no_watch() {
+        for ddl in [
+            "altered_table:5",
+            "created_table:\"app_x\".\"issues\"",
+            "created_schema:\"app_x_raw\",created_table:\"app_x_raw\".\"issues\"",
+            "dropped_table:5",
+            "merge_adjacent:5,rewrite_delete:5",
+        ] {
+            assert!(!changes_rows_of(ddl, 5), "{ddl}");
+        }
+        assert!(changes_rows_of("altered_table:5,inserted_into_table:5", 5));
+        assert!(changes_rows_of("inlined_insert:5", 5));
+        assert!(!changes_rows_of("inserted_into_table:6", 5));
+    }
+
     /// A quoted name keeps its commas, dots and doubled quotes.
     #[test]
     fn a_created_name_is_read_whole() {

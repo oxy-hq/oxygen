@@ -199,6 +199,7 @@ fn refused(why: QueuedRefusal, function: &str, environment: &AppEnvironment) -> 
         | QueuedRefusal::NotCallable
         | QueuedRefusal::NotATask
         | QueuedRefusal::PipelineOnly
+        | QueuedRefusal::NotAPipelineSource
         | QueuedRefusal::UnknownTrigger
         | QueuedRefusal::Expired => TriggerError::NotACheck {
             function,

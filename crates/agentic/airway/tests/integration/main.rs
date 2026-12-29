@@ -9,6 +9,7 @@
 
 mod cursor_reset_test;
 mod harness;
+mod page_run_test;
 mod page_state_test;
 mod pipeline_lease_test;
 mod reset_test;
