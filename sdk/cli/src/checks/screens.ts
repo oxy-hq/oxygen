@@ -58,27 +58,29 @@ export function screenPath(href: string, app: AppBase): string | undefined {
   return NEVER_A_SCREEN.test(path) ? undefined : path;
 }
 
+/** A hash that is a screen, for an app that routes in it (`#/kpi`), and no place on a page (`#top`). */
+const HASH_ROUTE = /#!?\/.+$/;
+
 /**
  * The screen a declared entry names: its path by {@link screenPath}'s rule,
- * with the entry's query kept as it was written. `undefined` when the path is
- * no screen of this app.
+ * with the entry's query and hash route kept as they were written. `undefined`
+ * when the path is no screen of this app.
  */
 function declaredScreen(entry: string, app: AppBase): string | undefined {
   // App-relative: a leading slash would name the origin's root, not the app's.
   const relative = entry.replace(/^\/+/, "");
-  const at = relative.indexOf("?");
-  const path = screenPath(at < 0 ? relative : relative.slice(0, at), app);
+  const [route = ""] = HASH_ROUTE.exec(relative) ?? [];
+  const [address = ""] = relative.split("#");
+  const at = address.indexOf("?");
+  const path = screenPath(at < 0 ? address : address.slice(0, at), app);
   if (path === undefined) return undefined;
-  const query = at < 0 ? "" : (relative.slice(at).split("#")[0] ?? "");
+  const query = at < 0 ? "" : address.slice(at);
   // A bare `?` asks for nothing: the path alone.
-  return query.length > 1 ? `${path}${query}` : path;
+  return `${path}${query.length > 1 ? query : ""}${route}`;
 }
 
-/** A screen's path without the query a declared one may carry. */
-function pathOf(screen: string): string {
-  const at = screen.indexOf("?");
-  return at < 0 ? screen : screen.slice(0, at);
-}
+/** A screen's path without the query and hash a declared one may carry. */
+const pathOf = (screen: string): string => screen.replace(/[?#].*$/, "");
 
 /** The first `cap` of `paths`, each once, and how many were left out. */
 function capped(paths: readonly string[], cap: number): Pick<ScreenList, "paths" | "omitted"> {
@@ -121,6 +123,21 @@ export function discoveredScreens(hrefs: readonly string[], app: AppBase, cap: n
     if (path !== undefined && !A_FILE.test(path)) paths.push(path);
   }
   return { ...capped(paths, cap), discovered: true };
+}
+
+/**
+ * The screens `hrefs` name, the root first, each once and WITH ITS QUERY AND HASH
+ * ROUTE: for a check on one machine, which would rather open a filter twice than
+ * miss an app whose every tab is a query. {@link discoveredScreens} drops both.
+ */
+export function linkedScreens(hrefs: readonly string[], app: AppBase): string[] {
+  const paths = hrefs.flatMap((href) => {
+    const path = screenPath(href, app);
+    if (path === undefined || A_FILE.test(path)) return [];
+    const { search, hash } = new URL(href, app.url);
+    return `${path}${search}${HASH_ROUTE.exec(hash)?.[0] ?? ""}`;
+  });
+  return Array.from(new Set(["", ...paths]));
 }
 
 /** The most unlisted screens a check names; the rest are only counted. */

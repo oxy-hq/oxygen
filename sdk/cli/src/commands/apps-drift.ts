@@ -114,15 +114,15 @@ export interface DriftReport {
   commits?: CommitLine[];
 }
 
-const COMMIT_RE = /^[0-9a-f]{7,64}$/i;
+export const COMMIT_RE = /^[0-9a-f]{7,64}$/i;
 const SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
 /** `<owner>/<name>` from what a build recorded: a remote URL, or already a slug. */
-function repoSlugOf(sourceRepo: string): string | undefined {
+export function repoSlugOf(sourceRepo: string): string | undefined {
   return parseRemoteSlug(sourceRepo) ?? (SLUG_RE.test(sourceRepo) ? sourceRepo : undefined);
 }
 
-interface ManifestEntry {
+export interface ManifestEntry {
   /** Path of the `oxy-app.json`, relative to the checkout root. */
   file: string;
   /** The app directory it describes, relative to the checkout root. */
@@ -142,7 +142,7 @@ interface ManifestEntry {
  * Tracked files only (`git ls-files`), which also keeps `node_modules` and
  * build output out without a list of names to skip.
  */
-function appManifests(root: string): ManifestEntry[] {
+export function appManifests(root: string): ManifestEntry[] {
   return trackedFiles(root, ["oxy-app.json", "*/oxy-app.json"]).flatMap((file) => {
     let parsed: unknown;
     try {

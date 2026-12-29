@@ -113,6 +113,7 @@ import { runProxy } from "./commands/proxy.js";
 import { runPublish } from "./commands/publish.js";
 import { runImport, runNew, runRemove } from "./commands/registry.js";
 import { runRepos } from "./commands/repos.js";
+import { registerSdk } from "./commands/sdk-cli.js";
 import { registerSecrets } from "./commands/secrets-cli.js";
 import { runSkillsInstall, runSkillsList } from "./commands/skills.js";
 import { runTokensCreate, runTokensList, runTokensRevoke } from "./commands/tokens.js";
@@ -1585,6 +1586,7 @@ function buildProgram(): Command {
   registerExperiments(program, { withGlobals, globals, collect });
   registerFlags(program, { withGlobals, globals, collect });
   registerSecrets(program, { withGlobals, globals });
+  registerSdk(program, { withGlobals, globals, collect });
   registerHome(program, { withGlobals, globals, collect });
   registerWorkspace(program, { withGlobals, globals, collect });
   registerDecision(program, { withGlobals, globals, collect });

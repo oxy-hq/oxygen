@@ -1092,6 +1092,9 @@ something the move broke** (production has moved; `oxyc rollback <app>
   `oxyc apps builds <org>/<app>` is the history. `oxyc apps drift <org>/<app>`
   lists the commits in your checkout that touch the app after the live build's
   commit — `unknown` there means it could not compare, not that nothing changed.
+- **Moving many apps to a new `@oxy-hq/sdk`:** `oxyc sdk upgrade <version>`, not
+  an edit per app by hand. Read
+  [references/upgrading-the-sdk.md](references/upgrading-the-sdk.md) first.
 - **A customer's own domain** (`app.acme.com`) serves production only:
   `oxyc apps domains add <org>/<app> app.acme.com` prints a CNAME and a TXT
   record for the customer to create, then `oxyc apps domains verify …`. Build
@@ -1377,4 +1380,5 @@ the sandbox with `--semantic-branch <branch>`, or set the planes above — see
 | [references/performance-and-usage.md](references/performance-and-usage.md) | You write an Oxy Function, a bulk action, caching or idempotency keys — or need to know what Oxy does for load speed and usage tracking, and the opt-outs. |
 | [references/app-calls.md](references/app-calls.md) | One app needs another app's data or rule: `callable`, `calls`, `ctx.apps.call` / `send`, sending files with them, `ctx.caller`, `AppCallError`, the same-environment rule, limits and testing. |
 | [references/phone-layout.md](references/phone-layout.md) | A screen people open on a phone: when to build a phone view, the `usePhoneLayout()` pattern, what each desktop part becomes, and how to check it. |
+| [references/upgrading-the-sdk.md](references/upgrading-the-sdk.md) | You are asked to upgrade the SDK in several apps, or `oxyc sdk upgrade` reported an app that is not ready: what the command does, what is yours to fix, where to stop. |
 | [references/minimal-starter.md](references/minimal-starter.md) | You are writing an app by hand instead of scaffolding it, or need the smallest correct layout. |

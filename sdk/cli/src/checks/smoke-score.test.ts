@@ -48,7 +48,8 @@ function pass(
     list: { paths, discovered: true, omitted: 0, ...list },
     visits,
     unvisited: 0,
-    unlisted: { paths: [], total: 0 }
+    unlisted: { paths: [], total: 0 },
+    links: []
   };
 }
 

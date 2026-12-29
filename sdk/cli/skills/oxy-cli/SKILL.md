@@ -228,6 +228,10 @@ app UUID; each command takes `--json`.
     oxyc apps failures             # function failures across the fleet, grouped, worst first (--org, --app, --since)
     oxyc apps pauses <app>         # what is paused: the app, and each function with its reason
 
+`oxyc sdk upgrade <version> [<app>…]` moves apps to an `@oxy-hq/sdk` version in clones of its own
+and reports which still pass typecheck, tests and build, and which screens changed. It publishes
+nothing. The `oxy-custom-apps` skill has the procedure.
+
 `oxyc apps pause <app> --reason "…" [--function <name>] [--schedule-only] [--for 2h]` holds an
 app's functions (or one) with a 503 and `resume` releases them: use it to stop a function that is
 failing in a loop, not a delete.

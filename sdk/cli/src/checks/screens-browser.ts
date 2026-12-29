@@ -77,6 +77,8 @@ export interface ScreensPass {
   unvisited: number;
   /** Screens the opened ones link to (read at desk width) that the list does not hold. */
   unlisted: Unlisted;
+  /** Every link target of the opened screens, as the browser resolves it. */
+  links: string[];
 }
 
 /** One viewport's side of a pass: its guarded context over the target. */
@@ -133,7 +135,8 @@ export async function openScreens(
       list,
       visits: [...first, ...atDesk.visits, ...atPhone.visits],
       unvisited: atDesk.unvisited + atPhone.unvisited,
-      unlisted: unlistedScreens(links, target, [...list.paths, ...declaredAll])
+      unlisted: unlistedScreens(links, target, [...list.paths, ...declaredAll]),
+      links
     };
   } finally {
     await Promise.all(contexts.map((context) => context.close()));

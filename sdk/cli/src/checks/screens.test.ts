@@ -178,13 +178,15 @@ describe("declaredScreens", () => {
     expect(list?.paths).toEqual(["stores", "ok?tab=1"]);
   });
 
-  it("keeps a declared screen's query as it was written, and never its hash", () => {
+  it("keeps a declared screen's query and hash route as they were written, and no other hash", () => {
     const list = declaredScreens(
       [
         "",
         "?module=waste",
         "?module=temps&view=week",
         "stores?tab=open#top",
+        "/#/kpi",
+        "stores?a=1#/kpi?b=2",
         "stores?",
         "fn/x?a=1"
       ],
@@ -196,6 +198,8 @@ describe("declaredScreens", () => {
       "?module=waste",
       "?module=temps&view=week",
       "stores?tab=open",
+      "#/kpi",
+      "stores?a=1#/kpi?b=2",
       "stores"
     ]);
     // Each is opened at the app's own base, its query after it.

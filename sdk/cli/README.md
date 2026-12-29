@@ -1779,6 +1779,126 @@ An app published to two organizations from one directory (a staging org and a
 production org) matches the manifest for only one of them; the other reports
 `app_dir_not_found` and names the manifest it found with the other `orgSlug`.
 
+## SDK upgrades
+
+```bash
+oxyc sdk upgrade <version> [<app>...] [--org <slug>] [--skip <app>] [--dir <path>] [--jobs <n>] [--no-open] [--dry-run] [--json]
+```
+
+Moves `@oxy-hq/sdk` to one version in many apps and says which of them still
+work. It runs **on this machine only**: nothing is committed, pushed or
+published, and every request to the deployment is a GET.
+
+There is no list to keep. The deployment says which apps are live and which
+repository and commit each live build came from; the repository's `oxy-app.json`
+files say which folder. With no `<app>`, every live app you can see is taken.
+
+1. Clones each repository into `~/.oxyc/sdk-upgrade/<version>/repos/` (or
+   `--dir`), never into a checkout you already have. A folder inside a pnpm
+   workspace is refused: pnpm would install that workspace instead.
+2. Changes the one line in each `package.json`, keeping `^` or `~`, and installs
+   exactly `<version>`, not the newest one that range allows.
+3. Runs the app's `typecheck` and `test` scripts and its build, in UTC, and
+   bundles the functions its `oxy-app.json` declares, as `oxyc publish` does.
+4. Runs each step that failed again on the unchanged code, in `before/`, with the
+   SDK it had: the one its lockfile holds, or else the version `package.json`
+   names.
+5. Opens each app that builds in headless Chromium, once built from the
+   unchanged code and once with the upgrade, and compares the two.
+
+A step that fails only with the new SDK, the install aside, is run once more: a
+busy machine fails a test with a time limit too. If it passes then, it counts as
+passed, and `failed_once` on that step keeps what it said the first time.
+
+| `status` | Meaning |
+| --- | --- |
+| `ready` | every step passed |
+| `ready_untested` | every step passed, and the app has no `test` script |
+| `broken_by_upgrade` | a step fails with the new SDK and passes without it |
+| `failing_before` | a step fails with and without it |
+| `failed` | a step fails, and whether the upgrade did it is not known: it could not be run without the upgrade, or the new SDK did not install |
+
+An install that fails is always `failed`, also when the old SDK installs: that one
+is in the lockfile and often on this disk already. The network, a release-age rule
+or an `overrides` entry of the repository stops the new one with nothing wrong in
+the app. `why` quotes pnpm.
+
+An old failure can hide a new one: a typecheck with one old error fails either
+way. For a step that fails both times, `new_errors` on that step quotes the first
+errors that are only there with the new SDK.
+
+**What opening an app finds.** Both builds are served on `127.0.0.1` with no
+data: every API call fails, and the browser can reach nothing else. The screens
+are the manifest's `checks.screens`, or else the root page and what it links to,
+hash routes (`#/orders`) included, at most 30, each at desk and phone width.
+Nothing is clicked.
+
+- A screen that comes up blank, does not load or throws **only with the new
+  SDK** fails the step `open`.
+- A screen that looks or reads differently is **not** a failure, since an SDK
+  may change its look on purpose. It is listed in `screens.changed` with the
+  paths of both pictures and of the pixels that differ, under `screens/`. A
+  person looks at them. Under 0.1% of the pixels is not listed unless its text
+  changed too: one small icon can go unnoticed. `open.log` has the count for
+  every screen.
+- A picture is as tall as the page. What an app scrolls inside a panel is
+  compared by its text only.
+- `screens.not_opened` counts the screens the app names that were not opened.
+  `screens.unjudged` lists the ones that could not be compared, such as a screen
+  that draws nothing without a server, or one the unchanged build had no time
+  left for. `screens.compared` is `false` when the
+  unchanged code does not build.
+
+This step needs Playwright, and the command stops before it clones anything when
+there is none: `npm install -g playwright && playwright install chromium`.
+`--no-open` goes without the step; `screens` is then `null`, and so it is for an
+app that does not build.
+
+**It runs the repositories' own code, as you.** Their install, test and build
+scripts can read any file you can, your stored `oxyc` login included. Run it only
+on repositories you would run `pnpm install` in yourself. To keep a login from
+being used by accident, a step inherits no `OXY_*` variable and none named like a
+token, a secret, a password or an API key (the package registry's stay), and an
+`oxyc` it starts is not signed in.
+
+An app that is left alone is listed with its `reason`: `not_published`,
+`source_unrecorded`, `asked_to_skip`, `app_dir_not_found`, `app_dir_ambiguous`,
+`no_sdk`, `sdk_declared_elsewhere` (`catalog:`, `workspace:`) or `already_there`:
+the SDK it has is that version or a newer one. `from` is that SDK: the one the
+lockfile holds, which can be far past where the range in `package.json` starts.
+
+**`other_sdks`** names the packages of the same repository that ship inside the
+app and stay on another SDK. The command changes the app's `package.json` only,
+since other apps may use that package too. Change it there yourself and run the
+command again, or the app may ship two SDKs.
+
+**`unreleased_files`** counts the files, the app's and those of such packages,
+that differ between its live commit and the default branch. The upgrade starts
+from the default branch, so publishing it ships those too. `null` means the live
+commit could not be read.
+
+**`clones`** says which commit of each repository was tested and how many newer
+ones its default branch has; `null` when GitHub could not be asked.
+
+**A passing run is not proof that nothing broke.** It knows what the app's own
+checks know and how its screens look with no data in them. A wrong number, or a
+button that no longer does anything, passes.
+
+**It installs with pnpm.** An app that keeps `package-lock.json` instead ends up
+with a new `pnpm-lock.yaml` and an unchanged `package-lock.json`. Run
+`npm install` there and leave the pnpm file out before you commit. pnpm 11 and
+newer refuse a dependency's install script that nobody approved, so such an app
+can read `failed` with them (`ERR_PNPM_IGNORED_BUILDS`). For an SDK less than a day
+old they also add a `minimumReleaseAgeExclude` entry to `pnpm-workspace.yaml`.
+
+To fix an app, edit it in the `path` the report names and run the same command
+with that app: the clone is kept as you left it, and the fix is tested whether you
+committed it there or not. Delete the clone to start over.
+
+The report of the last run is also in `report.json` beside `repos/`, every step's
+output in `logs/` (`open.log` says what each screen showed). Exits `9` when an
+app is not ready or a repository could not be cloned.
+
 ## Checks
 
 ```bash

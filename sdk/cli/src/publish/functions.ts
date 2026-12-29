@@ -172,21 +172,31 @@ export function bundleDecisionModule(
   run(`${label}:${source}`, "pnpm", esbuildArgs(source, outfile), cwd);
 }
 
+const BUNDLING = [
+  "--bundle",
+  "--format=esm",
+  // The runtime provides `ctx` / `fetch`, not Node built-ins.
+  "--platform=neutral",
+  // Stack traces remap to the author's `.ts` lines…
+  "--sourcemap=inline",
+  // …without shipping every original source file inside the map.
+  "--sources-content=false"
+];
+
 function esbuildArgs(entry: string, outfile: string): string[] {
-  return [
-    "exec",
-    "esbuild",
-    entry,
-    "--bundle",
-    "--format=esm",
-    // The runtime provides `ctx` / `fetch`, not Node built-ins.
-    "--platform=neutral",
-    // Stack traces remap to the author's `.ts` lines…
-    "--sourcemap=inline",
-    // …without shipping every original source file inside the map.
-    "--sources-content=false",
-    `--outfile=${outfile}`
-  ];
+  return ["exec", "esbuild", entry, ...BUNDLING, `--outfile=${outfile}`];
+}
+
+/**
+ * What {@link bundleFunctions} makes, in one `pnpm` command: for a check, which
+ * wants the errors of every function and not to stop at the first.
+ */
+export function bundlingCommand(
+  entries: Array<{ name: string; entry: string }>,
+  bundleDir: string
+): string[] {
+  const named = entries.map(({ name, entry }) => `${name}=${entry}`);
+  return ["exec", "esbuild", ...named, ...BUNDLING, `--outdir=${join(bundleDir, "functions")}`];
 }
 
 /**
