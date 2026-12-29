@@ -7,15 +7,21 @@
 //! - [`pull_page`]: one run of the source function under the `pipeline`
 //!   trigger, which only a `"pipelineSource": true` function is admitted under
 //!   (`custom_apps_functions::queued_admission`), called with
-//!   [`request_body`]: the resource, its cursor and the page limits the host
-//!   enforces, so the source can size the page. The run keeps no output and
+//!   [`request_body`]: the resource, its cursor, the page limits the host
+//!   enforces, so the source can size the page, and the run's timeout, so it
+//!   can stop paging before the host stops it. The run keeps no output and
 //!   only a capped error (`persist_result = false`): its output is the page,
 //!   org data that goes only to Airhouse (§10). Its log lines are not streamed
 //!   to the run's event log either.
 //!
+//! - [`parse_page`]: the source's 2xx answer as a page, or as the source's
+//!   own refusal (`{ error: { code, message } }`), which is not retried.
+//!
 //! The host's page executor (`oxy-server`'s `drivers::pipeline_tasks`) is the
 //! one caller. An `app_function` task that names the `pipeline` trigger is
 //! refused (`app_function_executor::read_task`).
+
+use std::time::Duration;
 
 use agentic_core::pipeline_manifest::{PageLimits, PipelineSpec, pipeline_from_manifest};
 use entity::{app_builds, apps};
@@ -39,6 +45,10 @@ pub struct ResolvedPipeline {
     pub spec: PipelineSpec,
     /// The source function's name.
     pub source_function: String,
+    /// How long a run of the source function lasts before the host stops it:
+    /// its `timeoutSeconds`, 300 s when it declares none, at most 300 s
+    /// (`custom_apps_functions::resolve_timeout`).
+    pub source_timeout: Duration,
 }
 
 /// Why a page has no pipeline to run.
@@ -113,12 +123,17 @@ pub async fn resolve_pipeline(
             ))
         })?
         .to_string();
+    let source_timeout =
+        crate::custom_apps_functions::queued_run_timeout(db, app.id, build_id, &source_function)
+            .await
+            .map_err(transient("source function"))?;
     Ok(ResolvedPipeline {
         workspace_id: app.project_id,
         app_slug: app.slug,
         environment,
         spec,
         source_function,
+        source_timeout,
     })
 }
 
@@ -133,18 +148,48 @@ pub struct SourcePage {
     pub has_more: bool,
 }
 
+/// The source's 2xx answer: a page, and an `error` that refuses it when it
+/// is not `null` ([`parse_page`]).
+#[derive(Debug, Clone, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SourceAnswer {
+    records: Vec<serde_json::Value>,
+    #[serde(default)]
+    cursor: serde_json::Value,
+    has_more: bool,
+    /// `null` reads as absent.
+    #[serde(default)]
+    error: Option<serde_json::Value>,
+}
+
+/// The `error` of an answer that is not a page; every other field skipped.
+#[derive(Debug, serde::Deserialize)]
+struct ErrorOnly {
+    #[serde(default)]
+    error: Option<serde_json::Value>,
+}
+
 /// Why a pull gave no page.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullFailure {
     /// `source_refused` (not admitted), `source_failed` (it threw, timed
-    /// out, or answered outside 2xx) or `source_page_invalid` (its answer is
-    /// not a page).
+    /// out, or answered outside 2xx), `source_refused_page` (it answered 2xx
+    /// with `error: { code, message }`: the message is `<code>: <message>`)
+    /// or `source_page_invalid` (its answer is not a page, or its `error` is
+    /// not that shape).
     pub code: &'static str,
     pub message: String,
     /// The page task retries it: a failed run, or a refusal that may be
-    /// transient. An answer that is not a page is the source's bug.
+    /// transient. An answer that is not a page is the source's bug, and a
+    /// source's own refusal says the same cursor would fail again.
     pub retryable: bool,
 }
+
+/// The code a source's own refusal fails the page with (§11.8).
+pub const SOURCE_REFUSED_PAGE: &str = "source_refused_page";
+
+/// The longest code a source's refusal keeps.
+const MAX_SOURCE_CODE_CHARS: usize = 64;
 
 /// The longest source error a pull hands on: the run record keeps 300
 /// characters (§10).
@@ -164,15 +209,32 @@ pub struct SourceFunction<'a> {
     /// which `agentic_airway::pages::limits::check_page` is given). The
     /// request carries them so the source can size the page (§5.1).
     pub limits: PageLimits,
+    /// The run's timeout ([`ResolvedPipeline::source_timeout`]). The request
+    /// carries it so the source stops paging before the host stops it.
+    pub timeout: Duration,
 }
 
-/// What a source is called with: `{ resource, cursor, limits }` (§5.1).
+/// What a source is called with: `{ resource, cursor, limits, timeoutSeconds }`
+/// (§5.1).
+///
+/// `timeoutSeconds` is the run's timeout, counted from when the function
+/// starts, not an instant: the host builds this body before the run is
+/// admitted, prepared and given an isolate slot (which can queue), and the
+/// clock starts only once the isolate does. A deadline computed here would
+/// fall early by however long that took; the source's own clock at entry
+/// plus `timeoutSeconds` is the instant to within the isolate's start-up.
 pub fn request_body(
     resource: &str,
     cursor: Option<&serde_json::Value>,
     limits: PageLimits,
+    timeout: Duration,
 ) -> serde_json::Value {
-    serde_json::json!({ "resource": resource, "cursor": cursor, "limits": limits })
+    serde_json::json!({
+        "resource": resource,
+        "cursor": cursor,
+        "limits": limits,
+        "timeoutSeconds": timeout.as_secs(),
+    })
 }
 
 /// Run `source` once for a page of `resource` from `cursor` (module docs).
@@ -187,8 +249,10 @@ pub async fn pull_page(
         environment,
         function,
         limits,
+        timeout,
     } = source;
-    let input = serde_json::to_vec(&request_body(resource, cursor, limits)).unwrap_or_default();
+    let body = request_body(resource, cursor, limits, timeout);
+    let input = serde_json::to_vec(&body).unwrap_or_default();
     let queued = QueuedBy {
         mode: "pipeline",
         trigger: QueuedTrigger::Pipeline,
@@ -229,17 +293,96 @@ pub async fn pull_page(
     parse_page(&report.body)
 }
 
-/// The source's answer as a page.
+/// The source's 2xx answer as a page, or as its own refusal.
+///
+/// - An `error` that is not `null` wins, beside a valid page or not: the
+///   source said this page failed, so nothing it returned is loaded and the
+///   cursor does not move. `{ code: string, message: string }` fails the page
+///   as [`SOURCE_REFUSED_PAGE`] with `<code>: <message>`; any other `error`
+///   as `source_page_invalid`. Neither is retried.
+/// - Otherwise the answer must be `{ records: [...], cursor, hasMore }`, or
+///   the page fails as `source_page_invalid`.
 pub fn parse_page(body: &str) -> Result<SourcePage, PullFailure> {
-    serde_json::from_str(body).map_err(|e| PullFailure {
-        code: "source_page_invalid",
-        message: format!(
-            "the source must return {{ records: [...], cursor, hasMore }}; its answer does not \
-             parse: {}",
-            capped(&e.to_string())
-        ),
-        retryable: false,
-    })
+    match serde_json::from_str::<SourceAnswer>(body) {
+        Ok(SourceAnswer {
+            error: Some(error), ..
+        }) => Err(refusal(&error)),
+        Ok(SourceAnswer {
+            records,
+            cursor,
+            has_more,
+            error: None,
+        }) => Ok(SourcePage {
+            records,
+            cursor,
+            has_more,
+        }),
+        Err(e) => match serde_json::from_str::<ErrorOnly>(body) {
+            Ok(ErrorOnly { error: Some(error) }) => Err(refusal(&error)),
+            _ => Err(PullFailure {
+                code: "source_page_invalid",
+                message: format!(
+                    "the source must return {{ records: [...], cursor, hasMore }}; its answer \
+                     does not parse: {}",
+                    capped(&source_message(&e.to_string()))
+                ),
+                retryable: false,
+            }),
+        },
+    }
+}
+
+/// A source's `error` as the page's failure ([`parse_page`]).
+fn refusal(error: &serde_json::Value) -> PullFailure {
+    let field = |key| error.get(key).and_then(serde_json::Value::as_str);
+    let code = field("code").map(source_code).unwrap_or_default();
+    match field("message") {
+        Some(message) if !code.is_empty() => PullFailure {
+            code: SOURCE_REFUSED_PAGE,
+            message: capped(&format!("{code}: {}", source_message(message))),
+            retryable: false,
+        },
+        _ => PullFailure {
+            code: "source_page_invalid",
+            message: "the source answered with an error that is not \
+                      { code: string, message: string }"
+                .to_string(),
+            retryable: false,
+        },
+    }
+}
+
+/// A source's error code as the run record keeps it: letters, digits, `_`,
+/// `-` and `.`, each other character as `_`, at most 64.
+fn source_code(code: &str) -> String {
+    code.trim()
+        .chars()
+        .take(MAX_SOURCE_CODE_CHARS)
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+/// A source's error message as the run record keeps it: one line, without
+/// the retry marker. The page task retries a failure whose text contains
+/// `PIPELINE_RETRY_MARKER` anywhere, so a message that quoted it would turn
+/// the refusal into a retry.
+fn source_message(message: &str) -> String {
+    use agentic_core::pipeline_task::PIPELINE_RETRY_MARKER;
+    let mut line: String = message
+        .chars()
+        .take(MAX_ERROR_CHARS * 2)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect();
+    while line.contains(PIPELINE_RETRY_MARKER) {
+        line = line.replace(PIPELINE_RETRY_MARKER, "");
+    }
+    line.trim().to_string()
 }
 
 #[cfg(test)]
@@ -272,15 +415,107 @@ mod tests {
     }
 
     #[test]
+    fn a_source_error_is_a_refusal_with_its_code_and_message_not_retried() {
+        let err = parse_page(r#"{"error":{"code":"auth_revoked","message":"token revoked"}}"#)
+            .unwrap_err();
+        assert_eq!(err.code, SOURCE_REFUSED_PAGE);
+        assert_eq!(err.message, "auth_revoked: token revoked");
+        assert!(!err.retryable);
+    }
+
+    #[test]
+    fn the_sdk_workaround_body_lands_as_the_refusal() {
+        // `definePipelineSource` (#5591) puts the message in `records` too,
+        // so a host without the refusal still quoted it.
+        let err = parse_page(
+            r#"{"records":"resource_unknown: no resource `x`","hasMore":false,
+                "error":{"code":"resource_unknown","message":"no resource `x`"}}"#,
+        )
+        .unwrap_err();
+        assert_eq!(err.code, SOURCE_REFUSED_PAGE);
+        assert_eq!(err.message, "resource_unknown: no resource `x`");
+        assert!(!err.retryable);
+    }
+
+    #[test]
+    fn an_error_beside_a_valid_page_wins() {
+        let err = parse_page(
+            r#"{"records":[{"id":1}],"cursor":{"at":1},"hasMore":true,
+                "error":{"code":"partial","message":"upstream cut the page short"}}"#,
+        )
+        .unwrap_err();
+        assert_eq!(err.code, SOURCE_REFUSED_PAGE);
+        assert_eq!(err.message, "partial: upstream cut the page short");
+        // `error: null` is no error.
+        let page = parse_page(r#"{"records":[],"hasMore":false,"error":null}"#).unwrap();
+        assert!(!page.has_more);
+    }
+
+    #[test]
+    fn a_malformed_error_is_an_invalid_page_not_retried() {
+        for body in [
+            r#"{"error":"nope"}"#,
+            r#"{"error":{"code":"x"}}"#,
+            r#"{"error":{"message":"no code"}}"#,
+            r#"{"error":{"code":7,"message":"m"}}"#,
+            r#"{"error":{"code":"  ","message":"m"}}"#,
+            r#"{"records":[],"hasMore":false,"error":{"code":"x","message":1}}"#,
+        ] {
+            let err = parse_page(body).unwrap_err();
+            assert_eq!(err.code, "source_page_invalid", "{body}");
+            assert!(!err.retryable, "{body}");
+        }
+    }
+
+    #[test]
+    fn a_refusal_is_sanitised_and_capped_for_the_run_record() {
+        use agentic_core::pipeline_task::PIPELINE_RETRY_MARKER;
+
+        let body = serde_json::json!({
+            "error": {
+                "code": "bad code/with spaces",
+                "message": format!(
+                    "line one\nline two {PIPELINE_RETRY_MARKER} [pipeline:{PIPELINE_RETRY_MARKER}retry] {}",
+                    "y".repeat(1000)
+                ),
+            }
+        })
+        .to_string();
+        let err = parse_page(&body).unwrap_err();
+        assert_eq!(err.code, SOURCE_REFUSED_PAGE);
+        assert!(
+            err.message
+                .starts_with("bad_code_with_spaces: line one line two")
+        );
+        assert!(
+            !err.message.contains(PIPELINE_RETRY_MARKER),
+            "{}",
+            err.message
+        );
+        assert!(!err.message.contains('\n'));
+        assert_eq!(err.message.chars().count(), MAX_ERROR_CHARS);
+        let long_code = format!(
+            r#"{{"error":{{"code":"{}","message":"m"}}}}"#,
+            "c".repeat(200)
+        );
+        let err = parse_page(&long_code).unwrap_err();
+        assert_eq!(
+            err.message,
+            format!("{}: m", "c".repeat(MAX_SOURCE_CODE_CHARS))
+        );
+    }
+
+    #[test]
     fn the_request_carries_resource_cursor_and_the_enforced_limits() {
         use agentic_core::pipeline_manifest::{DEFAULT_LIMITS, LimitsSpec};
 
         assert_eq!(
-            request_body("issues", None, DEFAULT_LIMITS),
+            request_body("issues", None, DEFAULT_LIMITS, Duration::from_secs(300)),
             serde_json::json!({
                 "resource": "issues",
                 "cursor": null,
                 "limits": { "recordsPerPage": 5000, "pageBytes": 8388608, "cursorBytes": 4096 },
+                "timeoutSeconds": 300,
             })
         );
         // A manifest override wins; what it leaves out stays at the default.
@@ -290,11 +525,17 @@ mod tests {
         }
         .resolve();
         assert_eq!(
-            request_body("issues", Some(&serde_json::json!({"since": "x"})), raised),
+            request_body(
+                "issues",
+                Some(&serde_json::json!({"since": "x"})),
+                raised,
+                Duration::from_secs(60),
+            ),
             serde_json::json!({
                 "resource": "issues",
                 "cursor": { "since": "x" },
                 "limits": { "recordsPerPage": 20000, "pageBytes": 8388608, "cursorBytes": 4096 },
+                "timeoutSeconds": 60,
             })
         );
     }

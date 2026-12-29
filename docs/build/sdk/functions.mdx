@@ -197,7 +197,7 @@ entry doesn't declare.
 
 ## Invocation modes
 
-A function can be reached three ways, each with its own identity and default
+A function can be reached four ways, each with its own identity and default
 timeout (a ceiling; max 300s):
 
 | Mode | Declared as | Identity | Default timeout |
@@ -205,6 +205,7 @@ timeout (a ceiling; max 300s):
 | **Route** | `"route": true` | the visitor | 10s |
 | **Schedule** | `"schedule": "<cron>"` | system | 60s |
 | **Airway step** | used as an Airway transform | system | 300s |
+| **Pipeline source** | `"pipelineSource": true` | system | 300s |
 
 The route endpoint (`POST /customer-apps/<org>/<slug>/fn/<name>`) is **POST-only**
 (405 otherwise), rate-limited per `(user, app, function)`, and every invocation

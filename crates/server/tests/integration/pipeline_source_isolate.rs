@@ -13,6 +13,7 @@
 //! no `result_body`.
 
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::publishing::publish;
 use chrono::Utc;
@@ -36,13 +37,19 @@ use crate::common::{Schema, demo_workspace_id, examples_path, test_db_with};
 const APP: &str = "acme-pulls";
 const FUNCTION: &str = "pull-acme";
 
-/// Two pages of two records each, by cursor; the resource and the limits are
-/// echoed back.
+/// Two pages of two records each, by cursor; the resource, the limits and
+/// the timeout are echoed back. A `refuse` cursor answers with the source's
+/// own refusal.
 const PULL_JS: &str = r#"
 export default async (req, ctx) => {
-  const { resource, cursor, limits } = JSON.parse(req.body);
+  const { resource, cursor, limits, timeoutSeconds } = JSON.parse(req.body);
+  if (cursor?.refuse) {
+    return Response.json({ error: { code: "auth_revoked", message: "the Acme token was revoked" } });
+  }
   const at = cursor?.at ?? 0;
-  const records = [0, 1].map((i) => ({ id: at + i, resource, limits, name: `Acme item ${at + i}` }));
+  const records = [0, 1].map((i) => ({
+    id: at + i, resource, limits, timeoutSeconds, name: `Acme item ${at + i}`,
+  }));
   return Response.json({ records, cursor: { at: at + 2 }, hasMore: at < 2 });
 };
 "#;
@@ -169,6 +176,11 @@ async fn pipeline_source_a_page_is_pulled_through_the_isolate() {
         .await
         .expect("the served build declares the pipeline");
     assert_eq!(resolved.source_function, FUNCTION);
+    assert_eq!(
+        resolved.source_timeout,
+        Duration::from_secs(60),
+        "the source's declared timeoutSeconds"
+    );
     // The executor the scheduled-function worker builds, over detached driver
     // ports: the source seeds no Airway run.
     let executor = oxy_server::surface_contexts::custom_apps::DataPlaneQueryExecutor::new(
@@ -184,6 +196,7 @@ async fn pipeline_source_a_page_is_pulled_through_the_isolate() {
         environment: &resolved.environment,
         function: &resolved.source_function,
         limits: resolved.spec.limits(),
+        timeout: resolved.source_timeout,
     };
 
     let first = pull_page(
@@ -201,11 +214,15 @@ async fn pipeline_source_a_page_is_pulled_through_the_isolate() {
         json!({ "recordsPerPage": 100, "pageBytes": 8388608, "cursorBytes": 4096 }),
         "the source is told the limits the host enforces, the manifest's over the defaults"
     );
+    assert_eq!(
+        first.records[0]["timeoutSeconds"], 60,
+        "the source is told how long its run lasts"
+    );
     assert_eq!(first.cursor, json!({ "at": 2 }));
     assert!(first.has_more);
 
     let second = pull_page(
-        (&db, hosts),
+        (&db, hosts.clone()),
         source,
         ("events", Some(&first.cursor)),
         tokio_util::sync::CancellationToken::new(),
@@ -215,12 +232,24 @@ async fn pipeline_source_a_page_is_pulled_through_the_isolate() {
     assert_eq!(second.records[0]["id"], 2, "the cursor reached the source");
     assert!(!second.has_more);
 
+    let refused = pull_page(
+        (&db, hosts),
+        source,
+        ("events", Some(&json!({ "refuse": true }))),
+        tokio_util::sync::CancellationToken::new(),
+    )
+    .await
+    .expect_err("the source refuses the page");
+    assert_eq!(refused.code, "source_refused_page");
+    assert_eq!(refused.message, "auth_revoked: the Acme token was revoked");
+    assert!(!refused.retryable, "a source's own refusal is not retried");
+
     let rows = app_function_invocations::Entity::find()
         .filter(app_function_invocations::Column::AppId.eq(app))
         .all(&db)
         .await
         .expect("invocations");
-    assert_eq!(rows.len(), 2, "one invocation per page");
+    assert_eq!(rows.len(), 3, "one invocation per pull");
     for row in rows {
         assert_eq!(row.status, "success");
         assert_eq!(row.function_name, FUNCTION);

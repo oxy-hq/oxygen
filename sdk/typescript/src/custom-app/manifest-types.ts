@@ -165,7 +165,7 @@ export interface OxyAppFunctionManifest extends OxyAppPipelineSourceField {
   /** Receive inbound email (a surface like `webhook`): see {@link OxyAppMailManifest}. */
   mail?: OxyAppMailManifest;
   /**
-   * Wall-clock timeout in seconds. Default 30, max 300.
+   * Wall-clock timeout in seconds. Default 10, or 300 for a pipelineSource function; max 300.
    * @asType integer
    * @minimum 1
    * @maximum 300

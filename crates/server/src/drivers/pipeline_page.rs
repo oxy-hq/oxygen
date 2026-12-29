@@ -155,6 +155,7 @@ impl PageRun {
             environment: resolved.environment.clone(),
             function: resolved.source_function.clone(),
             limits: resolved.spec.limits(),
+            timeout: resolved.source_timeout,
             cancel: self.cancel.clone(),
         };
         let runs = RunStore {
@@ -315,6 +316,8 @@ struct FunctionSource {
     function: String,
     /// The limits the page runs under, sent to the source (§5.1).
     limits: PageLimits,
+    /// The source run's timeout, sent to the source (§5.1).
+    timeout: std::time::Duration,
     cancel: CancellationToken,
 }
 
@@ -330,6 +333,7 @@ impl PageSource for FunctionSource {
             environment: &self.environment,
             function: &self.function,
             limits: self.limits,
+            timeout: self.timeout,
         };
         let page = pull_page(
             (&self.db, self.hosts.clone()),

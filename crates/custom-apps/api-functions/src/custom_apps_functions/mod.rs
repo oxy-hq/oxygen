@@ -175,19 +175,49 @@ pub(crate) fn function_mail_contract(manifest: &serde_json::Value) -> Option<Mai
 /// `oxy-custom-apps`' vocabulary since custom-apps split B4.
 use oxy_custom_apps_runtime::function_trigger::{MailContract, WebhookContract};
 
-/// Per-mode default `timeoutSeconds` (design doc §11.11). Route invocations
-/// default to 10s; the manifest's `timeoutSeconds`, if set, is a ceiling
-/// capped at 300 regardless of mode.
+/// Per-mode default `timeoutSeconds` (design doc §11.11). A function defaults
+/// to 10s, except a `"pipelineSource": true` one, which defaults to the
+/// ceiling: a source pages an upstream API, and the page executor tells it
+/// how long it has (`pipeline_source::request_body`). The manifest's
+/// `timeoutSeconds`, if set, wins, capped at 300 regardless of mode.
 const ROUTE_DEFAULT_TIMEOUT_SECS: u64 = 10;
+const PIPELINE_SOURCE_DEFAULT_TIMEOUT_SECS: u64 = TIMEOUT_CEILING_SECS;
 const TIMEOUT_CEILING_SECS: u64 = 300;
 
 fn resolve_timeout(entry: &FunctionManifestEntry) -> Duration {
+    let default = if entry.pipeline_source == Some(true) {
+        PIPELINE_SOURCE_DEFAULT_TIMEOUT_SECS
+    } else {
+        ROUTE_DEFAULT_TIMEOUT_SECS
+    };
     let secs = entry
         .timeout_seconds
         .map(u64::from)
-        .unwrap_or(ROUTE_DEFAULT_TIMEOUT_SECS)
+        .unwrap_or(default)
         .min(TIMEOUT_CEILING_SECS);
     Duration::from_secs(secs)
+}
+
+/// The timeout a queued run of `function_name` in build `build_id` gets: what
+/// [`resolve_timeout`] makes of the function row `pipeline::admit` reads (the
+/// same cached row). A function the build lacks gets the pipeline-source
+/// default; admission refuses its run anyway.
+pub(crate) async fn queued_run_timeout(
+    db: &sea_orm::DatabaseConnection,
+    app_id: Uuid,
+    build_id: Uuid,
+    function_name: &str,
+) -> Result<Duration, sea_orm::DbErr> {
+    let row = function_cache::function_row(db, app_id, build_id, function_name).await?;
+    let Some(row) = row else {
+        return Ok(Duration::from_secs(PIPELINE_SOURCE_DEFAULT_TIMEOUT_SECS));
+    };
+    let entry: FunctionManifestEntry = row
+        .manifest_json
+        .as_ref()
+        .and_then(|j| serde_json::from_value(j.clone()).ok())
+        .unwrap_or_default();
+    Ok(resolve_timeout(&entry))
 }
 
 // ── SSE helpers ──────────────────────────────────────────────────────────
@@ -2129,6 +2159,10 @@ fn sanitize_request_headers(
     }
     out
 }
+
+#[cfg(test)]
+#[path = "mod_tests/timeout_tests.rs"]
+mod timeout_tests;
 
 #[cfg(test)]
 #[path = "mod_tests/event_keys_tests.rs"]

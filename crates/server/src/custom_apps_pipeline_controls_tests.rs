@@ -14,6 +14,7 @@ fn resolved(resources: serde_json::Value) -> ResolvedPipeline {
         environment: AppEnvironment::Production,
         spec,
         source_function: "pull-acme".into(),
+        source_timeout: std::time::Duration::from_secs(300),
     }
 }
 

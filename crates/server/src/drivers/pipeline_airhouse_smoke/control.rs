@@ -57,6 +57,7 @@ impl Smoke {
             environment: oxy_surface_core::custom_app_environment::AppEnvironment::Production,
             spec: spec.clone(),
             source_function: "pull-acme".into(),
+            source_timeout: std::time::Duration::from_secs(300),
         }
     }
 

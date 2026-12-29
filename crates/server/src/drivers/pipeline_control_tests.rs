@@ -105,6 +105,7 @@ fn resolved(workspace_id: uuid::Uuid) -> ResolvedPipeline {
         }))
         .unwrap(),
         source_function: "pull-github".into(),
+        source_timeout: std::time::Duration::from_secs(300),
     }
 }
 

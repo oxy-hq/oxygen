@@ -419,7 +419,7 @@
         },
         "timeoutSeconds": {
           "type": "integer",
-          "description": "Wall-clock timeout in seconds. Default 30, max 300.",
+          "description": "Wall-clock timeout in seconds. Default 10, or 300 for a pipelineSource function; max 300.",
           "minimum": 1,
           "maximum": 300
         },
