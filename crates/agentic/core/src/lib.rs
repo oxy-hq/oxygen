@@ -55,6 +55,9 @@ pub mod human_input;
 /// limits leave in each (`internal-docs/airconductor-workloads.md` §1).
 pub mod lane;
 pub mod llm;
+/// The `pipelines` block of an app's manifest: its parse, the page limits and
+/// the checks that need nothing else (pipelines design §4.1, §5.3).
+pub mod pipeline_manifest;
 /// The task kinds of an Airconductor pipeline (`pipeline_page`,
 /// `pipeline_page_builtin`, `pipeline_control`), their payloads and the
 /// pipeline's concurrency group (pipelines design §3.1–§3.2, phase 2b).

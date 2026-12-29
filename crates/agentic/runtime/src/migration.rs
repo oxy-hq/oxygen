@@ -8,6 +8,7 @@ use sea_orm_migration::prelude::*;
 
 mod agent_memory_notes;
 mod compile_task_backoff_index;
+mod pipeline_run_seq;
 mod pipeline_runs;
 mod queue_app_holds;
 mod queue_app_pauses;
@@ -32,6 +33,7 @@ mod task_queue_run_id_index;
 mod task_queue_scaling_indexes;
 pub use agent_memory_notes::CreateAgentMemoryNotes;
 pub use compile_task_backoff_index::AddCompileTaskBackoffIndex;
+pub use pipeline_run_seq::AddPipelineRunSeq;
 pub use pipeline_runs::CreatePipelineRuns;
 pub use queue_app_holds::AddQueueAppHolds;
 use queue_app_pauses::AddQueueAppPauses;
@@ -113,6 +115,7 @@ impl MigratorTrait for RuntimeMigrator {
             Box::new(AddQueueFunctionPauses),
             Box::new(AddQueueAppPauses),
             Box::new(CreatePipelineRuns),
+            Box::new(AddPipelineRunSeq),
         ]
     }
 

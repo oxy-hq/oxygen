@@ -132,6 +132,9 @@ pub struct RetriesSummary {
 struct ManifestView {
     #[serde(default)]
     route: Option<bool>,
+    /// A pipeline source is never served over HTTP, whatever `route` says.
+    #[serde(default, rename = "pipelineSource")]
+    pipeline_source: Option<bool>,
     #[serde(default)]
     schedule: Option<String>,
     #[serde(default)]
@@ -204,8 +207,10 @@ fn to_summary(name: String, manifest: Option<&serde_json::Value>) -> FunctionSum
     // HTTP-invocable unless it opts out — even a schedule-only one — except one that
     // declares `mail`, which needs an explicit `route: true`. Showing the badge on that
     // case is the honest signal for a debug surface (the operator sees the function is
-    // publicly callable). Both ask `function_served_over_http`.
-    let route = function_served_over_http(m.route, m.mail.is_some());
+    // publicly callable). Both ask `function_served_over_http`. A pipeline source is
+    // never served (`FunctionManifestEntry::served_over_http`).
+    let route =
+        m.pipeline_source != Some(true) && function_served_over_http(m.route, m.mail.is_some());
     let schema = |key| oxy_custom_apps::function_schema::declared(manifest, key);
     let retries = m.retries.and_then(|r| {
         r.max_attempts.filter(|&a| a > 1).map(|a| RetriesSummary {

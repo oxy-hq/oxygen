@@ -29,6 +29,13 @@ pub struct FunctionManifestEntry<Oxygen> {
     /// `route: false`, and the host reads `== Some(true)` itself.
     #[serde(default)]
     pub devices: Option<bool>,
+    /// `"pipelineSource": true`: the function is an Airconductor pipeline's
+    /// source (pipelines design §3.2). Only the pipeline's page executor
+    /// starts it: it is never served over HTTP ([`Self::served_over_http`]),
+    /// publish refuses any other trigger on it, and the queued path admits
+    /// it under the `pipeline` trigger only.
+    #[serde(default, rename = "pipelineSource")]
+    pub pipeline_source: Option<bool>,
     #[serde(default, rename = "timeoutSeconds")]
     pub timeout_seconds: Option<u32>,
     #[serde(default, rename = "rateLimitPerMinute")]
@@ -699,14 +706,34 @@ pub fn function_served_over_http(route: Option<bool>, declares_mail: bool) -> bo
 
 impl<Oxygen> FunctionManifestEntry<Oxygen> {
     /// [`function_served_over_http`] for this entry.
+    /// A pipeline source is never served, whatever `route` says.
     pub fn served_over_http(&self) -> bool {
-        function_served_over_http(self.route, self.mail.is_some())
+        self.pipeline_source != Some(true)
+            && function_served_over_http(self.route, self.mail.is_some())
     }
 }
 
 #[cfg(test)]
 mod served_over_http_tests {
     use super::function_served_over_http as served;
+
+    /// A pipeline source is never served, `route: true` included: only its
+    /// page executor starts it.
+    #[test]
+    fn a_pipeline_source_is_never_served() {
+        for route in [None, Some(true), Some(false)] {
+            let mut json = serde_json::json!({ "pipelineSource": true });
+            if let Some(r) = route {
+                json["route"] = serde_json::json!(r);
+            }
+            let entry: super::FunctionManifestEntry<serde_json::Value> =
+                serde_json::from_value(json).unwrap();
+            assert!(!entry.served_over_http(), "route {route:?}");
+        }
+        let plain: super::FunctionManifestEntry<serde_json::Value> =
+            serde_json::from_value(serde_json::json!({ "pipelineSource": false })).unwrap();
+        assert!(plain.served_over_http());
+    }
 
     #[test]
     fn the_table() {

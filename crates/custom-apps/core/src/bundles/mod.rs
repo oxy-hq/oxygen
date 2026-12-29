@@ -33,6 +33,8 @@ pub mod function_read_plane;
 pub mod function_schema;
 /// `insights` in `oxy-app.json`: session replay, masking, surveys.
 pub mod insights;
+/// The manifest's `pipelines` and the functions it names: what publish refuses.
+pub mod pipelines;
 pub mod precompress;
 /// Every publish, failed ones included, and how long each of its stages took.
 pub mod publish_attempts;

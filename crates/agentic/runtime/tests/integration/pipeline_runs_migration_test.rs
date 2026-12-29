@@ -181,3 +181,52 @@ async fn pages_are_keyed_by_their_identity_and_go_with_their_run() {
         .unwrap();
     assert_eq!(left, 0, "the run's pages outlived it");
 }
+
+async fn run_seq(db: &DatabaseConnection, run: Uuid) -> i64 {
+    let row = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT run_seq FROM pipeline_runs WHERE id = $1",
+            [run.into()],
+        ))
+        .await
+        .expect("read run_seq")
+        .expect("the run");
+    row.try_get("", "run_seq").expect("run_seq")
+}
+
+/// Every run draws a `run_seq` that is above every earlier run's of its
+/// pipeline, and it does not go back when the newest run row is deleted
+/// (`AddPipelineRunSeq`): a dead run's first page must never take a newer
+/// run's `replace` stage.
+#[tokio::test(flavor = "multi_thread")]
+async fn run_seq_increases_and_never_goes_back() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let app = Uuid::new_v4();
+    let first = insert_run(&db, app, "github", "incremental", "succeeded")
+        .await
+        .unwrap();
+    let second = insert_run(&db, app, "github", "incremental", "succeeded")
+        .await
+        .unwrap();
+    let (a, b) = (run_seq(&db, first).await, run_seq(&db, second).await);
+    assert!(b > a, "run_seq {b} is not above {a}");
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "DELETE FROM pipeline_runs WHERE id = $1",
+        [second.into()],
+    ))
+    .await
+    .unwrap();
+    let third = insert_run(&db, app, "github", "incremental", "queued")
+        .await
+        .unwrap();
+    let c = run_seq(&db, third).await;
+    assert!(
+        c > b,
+        "run_seq went back to {c} after the newest run ({b}) was deleted"
+    );
+}

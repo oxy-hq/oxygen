@@ -1468,7 +1468,28 @@ xxhash-rust = "0.8"
 # now refuses it too). #278's `release` shape was already oxy's admission rule,
 # so no oxy pipeline newly fails on it. A Postgres source host is pinned to its
 # first allowed address, so it no longer fails over across its A records.
-airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.73", default-features = false, features = [
+#
+# 0.1.74 carries airway-internal#280, the page load the Airconductor
+# pipelines need (2026-12-24 pipelines design §5.4, §5.7).
+# `AirhouseDestination::load_page` writes one page of a run in one Airhouse
+# transaction: its tables, a ledger row in `_aw_pipeline_pages`, and the page
+# fence `_aw_fence__<pipeline>`, which refuses a page whose epoch a reset or
+# rewind has passed. `read_page_ledger` reads that ledger. A `replace` table
+# is staged: pages append to `<table>__aw_next`, owned by one run, and
+# `swap_replace_stage` swaps it in at the run's end. `with_metadata_in_dataset`
+# (off by default) keeps the manifest, watermark and fold tables in the
+# dataset schema. The DuckLake conflict rule the fence relies on is pinned in
+# Airhouse's CI (oxy-hq/airhouse-internal#420). `git diff --name-only 0.1.73
+# 0.1.74` is `connector/destinations/{airhouse, airhouse/page (new),
+# watermark}.rs`, `connector/sources/sp_api.rs` and `normalizer/relational.rs`
+# (one line each: a clippy fix, `NormalizedOutput` derives `Clone`),
+# `tests/airhouse_page_fence.rs` (new), CHANGELOG and the version lines: no
+# trait change, no new config field, and no new crate here (`uuid` gains
+# feature `v5`, whose `sha1_smol` this lockfile already has). WHO IT MOVES:
+# no one on an existing path. The existing loads write their metadata to
+# `main` as before, and only the pipelines page executor
+# (`agentic_airway::pages`) calls the new API.
+airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.74", default-features = false, features = [
   "duckdb",
   "postgres",
 ] }

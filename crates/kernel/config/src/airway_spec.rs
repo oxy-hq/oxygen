@@ -110,6 +110,17 @@ pub const MAX_CONCURRENCY: usize = 16;
 /// test in `agentic-airway` holds the two equal so they cannot drift.
 pub const RESERVED_NAME_PREFIX: &str = "preview:";
 
+/// Pipeline-name prefix reserved for an app's manifest pipelines.
+///
+/// An Airconductor pipeline keeps one state row per resource in the same
+/// `airway_workspace_pipeline_state` table, keyed
+/// `app:<app_id>/<env>/<pipeline>/<resource>` (pipelines design §5.5, §10).
+/// A YAML `name: app:…` could name one of those rows and run the old runner
+/// over an app's cursor, so [`AirwayPipelineSpec::validate`] refuses the
+/// prefix, as it refuses [`RESERVED_NAME_PREFIX`]. A test in `agentic-airway`
+/// holds it equal to the page path's own constant.
+pub const APP_PIPELINE_NAME_PREFIX: &str = "app:";
+
 fn default_concurrency() -> usize {
     1
 }
@@ -279,6 +290,12 @@ impl AirwayPipelineSpec {
                  that prefix is reserved for workspace previews"
             )));
         }
+        if self.name.starts_with(APP_PIPELINE_NAME_PREFIX) {
+            return Err(AirwaySpecError(format!(
+                "airway pipeline `name` must not start with `{APP_PIPELINE_NAME_PREFIX}`: \
+                 that prefix is reserved for app pipelines' state"
+            )));
+        }
         if self.source.kind == "quickbooks"
             && self.source.config.get("client_id").is_some()
             && self.source.config.get("client_id_var").is_some()
@@ -403,6 +420,17 @@ concurrency: 4
             spec.description.as_deref(),
             Some("Postgres CDC into airhouse")
         );
+    }
+
+    /// `app:` names an app pipeline's state rows, so no YAML may take it.
+    #[test]
+    fn rejects_the_app_pipeline_prefix() {
+        let yaml = "name: \"app:00000000-0000-0000-0000-000000000000/production/gh/issues\"\n\
+                    source:\n  kind: memory\ndestination:\n  kind: memory\n";
+        let err = AirwayPipelineSpec::from_yaml_str(yaml).unwrap_err();
+        assert!(err.to_string().contains("app:"), "{err}");
+        let ok = "name: \"appointments\"\nsource:\n  kind: memory\ndestination:\n  kind: memory\n";
+        AirwayPipelineSpec::from_yaml_str(ok).expect("a name that only starts with `app` parses");
     }
 
     #[test]

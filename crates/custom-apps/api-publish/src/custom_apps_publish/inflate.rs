@@ -120,6 +120,8 @@ async fn check_manifest(
     check_events(manifest)?;
     super::calls::check(manifest, fn_specs)?;
     check_table_watches(manifest)?;
+    oxy_custom_apps::bundles::pipelines::check(manifest, fn_specs)
+        .map_err(PublishError::Invalid)?;
     // A `shared` env key falls back to production's value outside production,
     // so it may not be one an environment must hold its own of.
     super::shared_env_gate::check_publish(

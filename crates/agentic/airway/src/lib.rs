@@ -21,6 +21,7 @@ pub mod egress;
 pub mod error;
 pub mod events;
 pub mod extension;
+pub mod pages;
 pub mod placeholder;
 pub mod ports;
 pub mod preview;
