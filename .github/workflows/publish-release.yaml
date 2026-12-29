@@ -94,7 +94,7 @@ jobs:
         with:
           tool: git-cliff
 
-      - uses: astral-sh/setup-uv@1c37ad07a6a961277cf70c0d37d6f313000f5884 # v10.3.0
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       # What this publish would be called, and how far main has moved past the
       # digest being published. Both go in the summary whether or not we proceed:
