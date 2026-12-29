@@ -26,6 +26,7 @@ use agentic_airway::pages::run::{
 };
 use agentic_core::airconductor::ExecutingTask;
 use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::pipeline_manifest::PageLimits;
 use agentic_core::pipeline_task::{PIPELINE_PAGE_KIND, PIPELINE_RETRY_MARKER, PipelinePageTask};
 use agentic_core::task_executor::TaskExecutor;
 use agentic_core::task_queue::TaskQueue;
@@ -153,6 +154,7 @@ impl PageRun {
             app_id: t.app_id,
             environment: resolved.environment.clone(),
             function: resolved.source_function.clone(),
+            limits: resolved.spec.limits(),
             cancel: self.cancel.clone(),
         };
         let runs = RunStore {
@@ -311,6 +313,8 @@ struct FunctionSource {
     app_id: Uuid,
     environment: AppEnvironment,
     function: String,
+    /// The limits the page runs under, sent to the source (§5.1).
+    limits: PageLimits,
     cancel: CancellationToken,
 }
 
@@ -325,6 +329,7 @@ impl PageSource for FunctionSource {
             app_id: self.app_id,
             environment: &self.environment,
             function: &self.function,
+            limits: self.limits,
         };
         let page = pull_page(
             (&self.db, self.hosts.clone()),

@@ -6,7 +6,9 @@
 //!   declares it, and where its pages land.
 //! - [`pull_page`]: one run of the source function under the `pipeline`
 //!   trigger, which only a `"pipelineSource": true` function is admitted under
-//!   (`custom_apps_functions::queued_admission`). The run keeps no output and
+//!   (`custom_apps_functions::queued_admission`), called with
+//!   [`request_body`]: the resource, its cursor and the page limits the host
+//!   enforces, so the source can size the page. The run keeps no output and
 //!   only a capped error (`persist_result = false`): its output is the page,
 //!   org data that goes only to Airhouse (§10). Its log lines are not streamed
 //!   to the run's event log either.
@@ -15,7 +17,7 @@
 //! one caller. An `app_function` task that names the `pipeline` trigger is
 //! refused (`app_function_executor::read_task`).
 
-use agentic_core::pipeline_manifest::{PipelineSpec, pipeline_from_manifest};
+use agentic_core::pipeline_manifest::{PageLimits, PipelineSpec, pipeline_from_manifest};
 use entity::{app_builds, apps};
 use oxy_surface_core::custom_app_environment::AppEnvironment;
 use sea_orm::{DatabaseConnection, EntityTrait};
@@ -158,6 +160,19 @@ pub struct SourceFunction<'a> {
     pub app_id: Uuid,
     pub environment: &'a AppEnvironment,
     pub function: &'a str,
+    /// The limits the host enforces on the page (`PipelineSpec::limits`,
+    /// which `agentic_airway::pages::limits::check_page` is given). The
+    /// request carries them so the source can size the page (§5.1).
+    pub limits: PageLimits,
+}
+
+/// What a source is called with: `{ resource, cursor, limits }` (§5.1).
+pub fn request_body(
+    resource: &str,
+    cursor: Option<&serde_json::Value>,
+    limits: PageLimits,
+) -> serde_json::Value {
+    serde_json::json!({ "resource": resource, "cursor": cursor, "limits": limits })
 }
 
 /// Run `source` once for a page of `resource` from `cursor` (module docs).
@@ -171,9 +186,9 @@ pub async fn pull_page(
         app_id,
         environment,
         function,
+        limits,
     } = source;
-    let input = serde_json::json!({ "resource": resource, "cursor": cursor });
-    let input = serde_json::to_vec(&input).unwrap_or_default();
+    let input = serde_json::to_vec(&request_body(resource, cursor, limits)).unwrap_or_default();
     let queued = QueuedBy {
         mode: "pipeline",
         trigger: QueuedTrigger::Pipeline,
@@ -254,6 +269,34 @@ mod tests {
             assert_eq!(err.code, "source_page_invalid", "{body}");
             assert!(!err.retryable);
         }
+    }
+
+    #[test]
+    fn the_request_carries_resource_cursor_and_the_enforced_limits() {
+        use agentic_core::pipeline_manifest::{DEFAULT_LIMITS, LimitsSpec};
+
+        assert_eq!(
+            request_body("issues", None, DEFAULT_LIMITS),
+            serde_json::json!({
+                "resource": "issues",
+                "cursor": null,
+                "limits": { "recordsPerPage": 5000, "pageBytes": 8388608, "cursorBytes": 4096 },
+            })
+        );
+        // A manifest override wins; what it leaves out stays at the default.
+        let raised = LimitsSpec {
+            records_per_page: Some(20_000),
+            ..LimitsSpec::default()
+        }
+        .resolve();
+        assert_eq!(
+            request_body("issues", Some(&serde_json::json!({"since": "x"})), raised),
+            serde_json::json!({
+                "resource": "issues",
+                "cursor": { "since": "x" },
+                "limits": { "recordsPerPage": 20000, "pageBytes": 8388608, "cursorBytes": 4096 },
+            })
+        );
     }
 
     #[test]

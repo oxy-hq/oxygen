@@ -36,12 +36,13 @@ use crate::common::{Schema, demo_workspace_id, examples_path, test_db_with};
 const APP: &str = "acme-pulls";
 const FUNCTION: &str = "pull-acme";
 
-/// Two pages of two records each, by cursor; the resource is echoed back.
+/// Two pages of two records each, by cursor; the resource and the limits are
+/// echoed back.
 const PULL_JS: &str = r#"
 export default async (req, ctx) => {
-  const { resource, cursor } = JSON.parse(req.body);
+  const { resource, cursor, limits } = JSON.parse(req.body);
   const at = cursor?.at ?? 0;
-  const records = [0, 1].map((i) => ({ id: at + i, resource, name: `Acme item ${at + i}` }));
+  const records = [0, 1].map((i) => ({ id: at + i, resource, limits, name: `Acme item ${at + i}` }));
   return Response.json({ records, cursor: { at: at + 2 }, hasMore: at < 2 });
 };
 "#;
@@ -55,6 +56,7 @@ fn manifest() -> Value {
             "acme": {
                 "source": FUNCTION,
                 "destination": "airhouse",
+                "limits": { "recordsPerPage": 100 },
                 "resources": { "events": { "disposition": "append" } }
             }
         }
@@ -181,6 +183,7 @@ async fn pipeline_source_a_page_is_pulled_through_the_isolate() {
         app_id: app,
         environment: &resolved.environment,
         function: &resolved.source_function,
+        limits: resolved.spec.limits(),
     };
 
     let first = pull_page(
@@ -193,6 +196,11 @@ async fn pipeline_source_a_page_is_pulled_through_the_isolate() {
     .expect("the first page");
     assert_eq!(first.records.len(), 2);
     assert_eq!(first.records[0]["resource"], "events");
+    assert_eq!(
+        first.records[0]["limits"],
+        json!({ "recordsPerPage": 100, "pageBytes": 8388608, "cursorBytes": 4096 }),
+        "the source is told the limits the host enforces, the manifest's over the defaults"
+    );
     assert_eq!(first.cursor, json!({ "at": 2 }));
     assert!(first.has_more);
 
