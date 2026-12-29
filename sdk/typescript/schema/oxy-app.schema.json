@@ -8,6 +8,10 @@
     "OxyAppManifest": {
       "type": "object",
       "properties": {
+        "pipelines": {
+          "$ref": "#/definitions/OxyAppPipelinesManifest",
+          "description": "The manifest's `pipelines`: each pulls pages from a source function (one that declares `\"pipelineSource\": true`) and loads them into the workspace's Airhouse, moving its cursor page by page. Keyed by pipeline name: a lowercase letter then up to 51 lowercase letters, digits or underscores; at most 8.\n\nA source function is started only by its pipeline: it is never served over HTTP (whatever `route` says), and publish refuses it with `schedule`, `webhook`, `on`, `mail`, `task`, `callable`, `check` or `route: true`.\n\nEach resource is a table the pipeline creates and widens itself, so no `airhouseMigrations` statement may create, alter or drop it (a view over it is fine). A `replace` resource's table changes identity every run, so no function may watch it with `on: { table }`; nor may one watch an `_aw_*` table (the pipeline's ledger and fences).\n\nPublish refuses a key it does not know anywhere in this block, a `builtin:` source, `sourceConfig` beside a function source, a destination other than `\"airhouse\"`, a concurrency other than `\"pipeline\"`, a limit above its ceiling, a pipeline with no resources, `merge` without `primaryKey`, `replace_by_parent` without `mergeKey` or `primaryKey`, and `replacing`. `oxyc validate` and the Vite plugin say so first."
+        },
         "$schema": {
           "type": "string",
           "description": "The schema this file is written against, for editor completion and validation — `https://unpkg.com/@oxy-hq/sdk/schema/oxy-app.schema.json`, or the installed copy at `./node_modules/@oxy-hq/sdk/schema/oxy-app.schema.json`. Ignored by the platform."
@@ -165,6 +169,138 @@
       "additionalProperties": false,
       "description": "Wire shape of `oxy-app.json` (v2 only)."
     },
+    "OxyAppPipelinesManifest": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/OxyAppPipelineManifest"
+      },
+      "description": "The `pipelines` block: each pipeline, keyed by its name."
+    },
+    "OxyAppPipelineManifest": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "string",
+          "description": "The source: the name of a function this manifest declares with `\"pipelineSource\": true`. `builtin:<kind>` sources are refused in this release.",
+          "minLength": 1
+        },
+        "sourceConfig": {
+          "description": "A built-in source's connector config. Refused with a function source, which reads its settings from `ctx.env`."
+        },
+        "destination": {
+          "type": "string",
+          "description": "Where the pipeline loads. Only `\"airhouse\"` (the default)."
+        },
+        "schedule": {
+          "type": "string",
+          "description": "A five-field cron. Absent: the pipeline runs only when asked."
+        },
+        "timezone": {
+          "type": "string",
+          "description": "IANA time zone for `schedule`. Default: `UTC`."
+        },
+        "limits": {
+          "$ref": "#/definitions/OxyAppPipelineLimits",
+          "description": "The page limits, each up to the platform ceiling."
+        },
+        "concurrency": {
+          "type": "string",
+          "description": "How many pages run at once. Only `\"pipeline\"` (the default): one page in flight per pipeline."
+        },
+        "resources": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/OxyAppPipelineResource"
+          },
+          "description": "The tables the pipeline loads, keyed by table name. Run in name order. At least one."
+        }
+      },
+      "required": ["source", "resources"],
+      "additionalProperties": false,
+      "description": "One pipeline: a source function pulls pages, and the platform loads each into Airhouse and moves the cursor."
+    },
+    "OxyAppPipelineLimits": {
+      "type": "object",
+      "properties": {
+        "recordsPerPage": {
+          "type": "integer",
+          "description": "Most records in one page. Default 5000, ceiling 25000.",
+          "minimum": 1,
+          "maximum": 25000
+        },
+        "pageBytes": {
+          "type": "integer",
+          "description": "Most bytes in one page. Default 8 MiB (8388608), ceiling 16 MiB (16777216).",
+          "minimum": 1,
+          "maximum": 16777216
+        },
+        "cursorBytes": {
+          "type": "integer",
+          "description": "Most bytes in the cursor a page hands the next. Default 4 KiB (4096), ceiling 16 KiB (16384).",
+          "minimum": 1,
+          "maximum": 16384
+        }
+      },
+      "additionalProperties": false,
+      "description": "The page limits a pipeline may raise. Each is at least 1 and at most the platform ceiling; one left out takes the default."
+    },
+    "OxyAppPipelineResource": {
+      "type": "object",
+      "properties": {
+        "disposition": {
+          "$ref": "#/definitions/OxyAppPipelineDisposition",
+          "description": "How the resource's rows are written."
+        },
+        "primaryKey": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The key a row is identified by. Required by `merge`."
+        },
+        "mergeKey": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The parent's key columns a `replace_by_parent` resource deletes by."
+        },
+        "versionColumn": {
+          "type": "string",
+          "description": "The column that orders versions of one row (`merge`: the newest wins)."
+        },
+        "businessColumn": {
+          "type": "string",
+          "description": "The column holding the row's business date: a backfill window replaces the rows whose value falls in it."
+        },
+        "columns": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/OxyAppPipelineColumn"
+          },
+          "description": "Type hints by column name."
+        }
+      },
+      "required": ["disposition"],
+      "additionalProperties": false,
+      "description": "One resource of a pipeline: one root table, named by the resource, and the child tables the normalizer makes from it (`<resource>__<child>`)."
+    },
+    "OxyAppPipelineDisposition": {
+      "type": "string",
+      "enum": ["append", "replace", "merge", "replace_by_parent", "replacing"],
+      "description": "How a resource's rows are written: Airway's dispositions.\n\n- `append`: every row is added.\n- `replace`: each run loads a new table and swaps it in at its end.\n- `merge`: rows are upserted on `primaryKey` (needs it).\n- `replace_by_parent`: a child's rows are replaced per parent, deleted by `mergeKey` (or `primaryKey`).\n- `replacing`: not loaded by pipelines yet; publish refuses it."
+    },
+    "OxyAppPipelineColumn": {
+      "type": "object",
+      "properties": {
+        "dataType": {
+          "type": "string",
+          "description": "The column's type, e.g. `\"bigint\"`, so inference does not guess `varchar` for an id."
+        }
+      },
+      "additionalProperties": false,
+      "description": "A column's hint: the type inference should not guess."
+    },
     "OxyAppBuildManifest": {
       "type": "object",
       "properties": {
@@ -198,6 +334,10 @@
     "OxyAppFunctionManifest": {
       "type": "object",
       "properties": {
+        "pipelineSource": {
+          "type": "boolean",
+          "description": "This function is the source of a pipeline under the top-level `pipelines`: the pipeline's page executor calls it for one page at a time and loads what it returns. Only the pipeline starts it: it is never served over HTTP (whatever `route` says), and publish refuses it with `schedule`, `webhook`, `on`, `mail`, `task`, `callable`, `check` or `route: true`. Counts as an invocation surface. Default false."
+        },
         "entry": {
           "type": "string",
           "description": "Source entry, relative to the app dir. Default: `functions/<name>.ts`.",

@@ -22,6 +22,14 @@ import { getOxyAppLogger } from "./logger";
 import type { OxyAppManifest } from "./manifest-types";
 
 export type { OxyAppMailManifest } from "./manifest-mail-rule";
+export type {
+  OxyAppPipelineColumn,
+  OxyAppPipelineDisposition,
+  OxyAppPipelineLimits,
+  OxyAppPipelineManifest,
+  OxyAppPipelineResource,
+  OxyAppPipelinesManifest
+} from "./manifest-pipeline-rule";
 
 import { validateOxyAppManifest } from "./manifest-validate";
 

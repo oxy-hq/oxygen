@@ -36,6 +36,27 @@ export type {
 } from "./custom-app/home-layout";
 export type { OxyAppMailManifest } from "./custom-app/manifest-mail-rule";
 export {
+  checkPipelines,
+  isPipelineSource,
+  isValidPipelineName,
+  isValidPipelineResourceName,
+  MAX_PIPELINE_NAME_LEN,
+  MAX_PIPELINES,
+  MAX_RESOURCE_NAME_LEN,
+  type OxyAppPipelineColumn,
+  type OxyAppPipelineDisposition,
+  type OxyAppPipelineLimits,
+  type OxyAppPipelineManifest,
+  type OxyAppPipelineResource,
+  type OxyAppPipelinesManifest,
+  PIPELINE_CEILING_LIMITS,
+  PIPELINE_DEFAULT_LIMITS,
+  PIPELINE_NAME_PATTERN,
+  type PipelineCheckId,
+  type PipelineFinding,
+  RESOURCE_NAME_PATTERN
+} from "./custom-app/manifest-pipeline-rule";
+export {
   FUNCTION_NAME_PATTERN,
   FUNCTION_NAME_RULE,
   isValidFunctionName,

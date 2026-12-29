@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Pipelines in the manifest.** `OxyAppManifest` has `pipelines` (`OxyAppPipelineManifest`:
+  `source`, `resources`, and optional `sourceConfig`, `destination`, `schedule`, `timezone`,
+  `limits`, `concurrency`) and a function entry has `pipelineSource`, and the JSON Schema
+  carries both. `validateOxyAppManifest` (so `oxyc validate`, `oxyc publish` and the Vite
+  plugin) refuses what publish refuses, in publish's words: more than 8 pipelines, a bad
+  pipeline or resource name, a `builtin:` source, `sourceConfig` beside a function source, a
+  destination other than `"airhouse"`, a concurrency other than `"pipeline"`, a limit outside 1
+  to its ceiling, no resources, `merge` without `primaryKey`, `replace_by_parent` without a key,
+  `replacing`, a source that is not a declared `"pipelineSource": true` function, a source with
+  another trigger or `route: true`, and an `on: { table }` watch on an `_aw_*` table or a
+  `replace` resource's table. An unknown key anywhere under `pipelines` is an error, not a
+  warning. `checkPipelines` returns the same findings with publish's code.
+
+### Fixed
+
+- A `pipelineSource: true` function counts as an invocation surface, and is never taken for
+  HTTP-served: with `route: false` it is no longer refused for having no surface.
+
 ## [2.40.0] - 2026-12-26
 
 ### Added

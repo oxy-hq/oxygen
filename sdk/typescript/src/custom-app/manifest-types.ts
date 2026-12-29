@@ -12,13 +12,13 @@
 // (`@asType integer`, `@minimum`, `@maximum`, `@pattern`, `@minLength`) are
 // read by the generator as constraints — keep them beside the field they bind.
 //
-// No imports beyond the notification catalogue, the widgets file and the insights
-// block (also pure types), and nothing past ES2020: this module is compiled under
-// every package's tsconfig.
+// Imports only pure types from sibling files, and nothing past ES2020: this
+// module is compiled under every package's tsconfig.
 
 import type { OxyAppInsightsManifest } from "./insights-manifest";
 import type { OxyAppConcurrencyManifest } from "./manifest-concurrency-rule";
 import type { OxyAppMailManifest } from "./manifest-mail-rule";
+import type { OxyAppPipelineSourceField, OxyAppPipelinesField } from "./manifest-pipeline-rule";
 import type { OxyAppNotificationsManifest } from "./notification-catalog";
 import type { OxyAppWidget } from "./widgets";
 
@@ -74,7 +74,7 @@ export interface OxyAppEventDeclaration {
  * (`route`, `schedule`, `airwayStep`, `webhook` or `mail`) must be active. Absent =
  * `route: true` (HTTP-invocable via `useFunction`).
  */
-export interface OxyAppFunctionManifest {
+export interface OxyAppFunctionManifest extends OxyAppPipelineSourceField {
   /**
    * Source entry, relative to the app dir. Default: `functions/<name>.ts`.
    * @minLength 1
@@ -656,7 +656,7 @@ export interface OxyAppEnabledCapability {
 }
 
 /** Wire shape of `oxy-app.json` (v2 only). */
-export interface OxyAppManifest {
+export interface OxyAppManifest extends OxyAppPipelinesField {
   /**
    * The schema this file is written against, for editor completion and
    * validation — `https://unpkg.com/@oxy-hq/sdk/schema/oxy-app.schema.json`,

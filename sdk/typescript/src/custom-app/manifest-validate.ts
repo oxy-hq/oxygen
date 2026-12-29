@@ -25,6 +25,7 @@ import { checkFunctionSchemas } from "./function-schema";
 import { accessRule } from "./manifest-access-rule";
 import { concurrencyRule } from "./manifest-concurrency-rule";
 import { mailRule } from "./manifest-mail-rule";
+import { checkPipelines } from "./manifest-pipeline-rule";
 import { readPlaneRule } from "./manifest-read-plane-rule";
 import {
   CALLS_MAX_PAIRS,
@@ -36,6 +37,7 @@ import {
   SLUG_RULE
 } from "./manifest-rules";
 import { type ManifestSchemaNode, OXY_APP_SCHEMA } from "./manifest-schema";
+import { surfaceRule } from "./manifest-surface-rule";
 import { checkNotifications } from "./notification-catalog";
 import { checkWidgets } from "./widgets";
 
@@ -137,10 +139,12 @@ export function validateOxyAppManifest(raw: unknown): ManifestIssue[] {
   // The catalogue's checks know more about `notifications` than the schema does
   // (which categories exist, which kinds a function sends), so where both speak
   // about one path the catalogue's sentence is the one kept.
-  // `checkWidgets` does the same for `widgets`.
+  // `checkWidgets` does the same for `widgets`, and `checkPipelines` for
+  // `pipelines` and the functions they name, in publish's words.
   const catalogue = [
     ...checkNotifications(raw),
     ...checkWidgets(raw),
+    ...checkPipelines(raw),
     ...checkFunctionSchemas(raw)
   ];
   const said = new Set(catalogue.map((f) => f.path));
@@ -173,45 +177,6 @@ function dedupe(issues: ManifestIssue[]): ManifestIssue[] {
       seen.add(issue.path);
     }
     out.push(issue);
-  }
-  return out;
-}
-
-/**
- * At least one of `route` / `schedule` / `airwayStep` / `webhook` / `mail` / `on` / `callable` / `task` must be active
- * — `route` defaults to true only when no other surface is declared. A function
- * nothing can invoke is a bundle entry the author forgot to wire.
- */
-function surfaceRule(raw: Record<string, unknown>): ManifestIssue[] {
-  if (!isRecord(raw.functions)) return [];
-  const out: ManifestIssue[] = [];
-  for (const [name, fn] of Object.entries(raw.functions)) {
-    if (!isRecord(fn)) continue;
-    const other =
-      fn.schedule !== undefined ||
-      fn.airwayStep !== undefined ||
-      fn.webhook !== undefined ||
-      fn.mail !== undefined ||
-      fn.on !== undefined ||
-      fn.callable === true ||
-      fn.task === true;
-    const route = typeof fn.route === "boolean" ? fn.route : !other;
-    if (!route && !other) {
-      out.push({
-        level: "error",
-        path: `functions.${name}`,
-        message: `function ${JSON.stringify(name)} must enable at least one of route/schedule/airwayStep/webhook/mail`
-      });
-    }
-    // A device reaches a function through its route alone, so `devices`
-    // without one would publish an opt-in nothing can use.
-    if (fn.devices === true && !route) {
-      out.push({
-        level: "error",
-        path: `functions.${name}.devices`,
-        message: `function ${JSON.stringify(name)} declares \`devices: true\` but its route is off: a device calls a function through its route`
-      });
-    }
   }
   return out;
 }
@@ -366,6 +331,14 @@ const STRICT_UNKNOWN: ReadonlyArray<{ path: RegExp; because: string }> = [
     path: /^functions\.[^.]+\.concurrency\./,
     because:
       "the platform refuses a key it does not know in a function's `concurrency`; the settings are `group` and `max`"
+  },
+  {
+    // `parse_pipelines` refuses a key the block's types do not name
+    // (`pipelines_invalid`): a misspelt `primaryKey` would leave a `merge`
+    // resource without its key.
+    path: /^pipelines\./,
+    because:
+      "the platform refuses a key it does not know in `pipelines` (pipelines_invalid); check the spelling against the pipelines reference"
   }
 ];
 
