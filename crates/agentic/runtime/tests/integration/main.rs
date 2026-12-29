@@ -20,6 +20,7 @@ mod llm_usage_test;
 mod memory_store_test;
 mod orchestrator_run_columns_test;
 mod pipeline_control_store_test;
+mod pipeline_fence_store_test;
 mod pipeline_run_store_test;
 mod pipeline_runs_migration_test;
 mod queue_availability_test;

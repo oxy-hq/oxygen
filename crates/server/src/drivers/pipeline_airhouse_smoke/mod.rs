@@ -1,8 +1,9 @@
 //! The app pipeline page path against a **real** Airhouse (pipelines design
 //! §5.2–§5.7, §6.1, §8.1): the loader credential, a page, its replay, a
 //! `replace` run's swap, a reset's fence, a control task's reset and rewind
-//! (the fence epoch equals the Postgres epoch after each), and the metadata
-//! option under the app writer's one-schema grant.
+//! (the fence epoch equals the Postgres epoch after each), the metadata
+//! option under the app writer's one-schema grant, and the sweep of a deleted
+//! app's fences.
 //!
 //! What runs is the production code from the loader down: the
 //! `pipeline_page` executor's own credential (`LoaderDsn`, the broker's
@@ -486,4 +487,5 @@ fn rows(ids: std::ops::Range<i64>) -> Vec<Value> {
 }
 
 mod control;
+mod fence_sweep;
 mod pages;

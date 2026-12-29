@@ -36,6 +36,7 @@ pub(crate) mod periodic;
 #[cfg(test)]
 mod pipeline_airhouse_smoke;
 pub(crate) mod pipeline_control;
+pub(crate) mod pipeline_fence_sweep;
 pub(crate) mod pipeline_page;
 pub(crate) mod pipeline_sweep;
 pub(crate) mod pipeline_tasks;

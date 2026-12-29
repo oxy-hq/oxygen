@@ -86,16 +86,22 @@ impl AirhouseFence {
     }
 
     async fn connect(&self) -> Result<Client, String> {
-        let dsn = self.provider.connection_string().await?;
-        let (dsn, tls) = airway::pg_tls::prepare(&dsn)?;
-        let (client, connection) = tokio_postgres::connect(&dsn, tls)
-            .await
-            .map_err(|e| format!("connect to Airhouse: {}", db_message(&e)))?;
-        agentic_core::hub_task::spawn_with_hub(async move {
-            let _ = connection.await;
-        });
-        Ok(client)
+        connect(self.provider.as_ref()).await
     }
+}
+
+/// A connection to Airhouse on `provider`'s credential, its driver task
+/// spawned with the caller's hub.
+pub(crate) async fn connect(provider: &dyn CredentialProvider) -> Result<Client, String> {
+    let dsn = provider.connection_string().await?;
+    let (dsn, tls) = airway::pg_tls::prepare(&dsn)?;
+    let (client, connection) = tokio_postgres::connect(&dsn, tls)
+        .await
+        .map_err(|e| format!("connect to Airhouse: {}", db_message(&e)))?;
+    agentic_core::hub_task::spawn_with_hub(async move {
+        let _ = connection.await;
+    });
+    Ok(client)
 }
 
 /// A Postgres error with the server's message, which carries DuckLake's
@@ -107,11 +113,11 @@ fn db_message(e: &tokio_postgres::Error) -> String {
     }
 }
 
-async fn exec(c: &Client, sql: &str) -> Result<(), String> {
+pub(crate) async fn exec(c: &Client, sql: &str) -> Result<(), String> {
     c.batch_execute(sql).await.map_err(|e| db_message(&e))
 }
 
-async fn rows(c: &Client, sql: &str) -> Result<Vec<Vec<Option<String>>>, String> {
+pub(crate) async fn rows(c: &Client, sql: &str) -> Result<Vec<Vec<Option<String>>>, String> {
     let mut out = Vec::new();
     for m in c.simple_query(sql).await.map_err(|e| db_message(&e))? {
         if let SimpleQueryMessage::Row(r) = m {
@@ -121,7 +127,7 @@ async fn rows(c: &Client, sql: &str) -> Result<Vec<Vec<Option<String>>>, String>
     Ok(out)
 }
 
-fn is_conflict(message: &str) -> bool {
+pub(crate) fn is_conflict(message: &str) -> bool {
     message.to_ascii_lowercase().contains("conflict")
 }
 

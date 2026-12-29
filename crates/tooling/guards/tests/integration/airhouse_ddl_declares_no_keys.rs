@@ -48,6 +48,8 @@ const AIRHOUSE_DDL: &[&str] = &[
     "agentic/airway/src/pages/fence.rs",
     // The pipeline page smoke's write probe, against a real Airhouse.
     "server/src/drivers/pipeline_airhouse_smoke/pages.rs",
+    // The fence sweep smoke's stand-in data table, against a real Airhouse.
+    "server/src/drivers/pipeline_airhouse_smoke/fence_sweep.rs",
 ];
 
 /// Files or directories (a trailing `/`) whose DDL reaches some other store,

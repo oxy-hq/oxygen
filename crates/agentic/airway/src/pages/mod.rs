@@ -17,6 +17,7 @@
 //!   (phase 2d).
 //! - [`fence`]: the Airhouse side of a reset or a rewind: raise the page
 //!   fence, drop a reset's tables (phase 2d).
+//! - [`fence_sweep`]: clear the fences a deleted app left in its schema.
 //!
 //! Nothing here queues a task or reads an app's manifest: the host does
 //! both, through [`run`]'s ports, and hands this module the ids and the
@@ -24,6 +25,7 @@
 
 pub mod control;
 pub mod fence;
+pub mod fence_sweep;
 pub mod key;
 pub mod limits;
 pub mod loader;

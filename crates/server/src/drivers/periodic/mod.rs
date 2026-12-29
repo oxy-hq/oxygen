@@ -242,7 +242,8 @@ fn report_workspace(workspace_id: uuid::Uuid, recovered: usize, fired: usize, mo
 /// evals, pre-aggregation cycles and experiment checks (each a cheap indexed
 /// SELECT of due rows plus a CAS per fire), the compile reconcile (each
 /// check is claimed in Postgres, so it does not matter how many nodes run it),
-/// and the app pipelines' stall sweep (`super::pipeline_sweep`).
+/// the app pipelines' stall sweep (`super::pipeline_sweep`) and the sweep of
+/// deleted apps' fences (`super::pipeline_fence_sweep`, started in its own task).
 async fn tick_global(db: &DatabaseConnection) {
     let health_fired = agentic_pipeline::scheduler::tick_health_schedules(db).await;
     if health_fired > 0 {
@@ -267,6 +268,10 @@ async fn tick_global(db: &DatabaseConnection) {
     if swept > 0 {
         tracing::info!(target: "pipelines", swept, "stall sweep settled runs");
     }
+    // The fences deleted apps left in Airhouse, past their grace period
+    // (§11.12): each debt is claimed under `SKIP LOCKED`, so one node sweeps it.
+    // It talks to Airhouse, so it runs off the tick, at most one per process.
+    super::pipeline_fence_sweep::start(db);
 }
 
 #[cfg(test)]

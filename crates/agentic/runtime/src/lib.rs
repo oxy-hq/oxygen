@@ -66,6 +66,9 @@ pub mod monitor_scan;
 /// An app pipeline's control runs (reset, rewind) and its stall sweeper
 /// (pipelines design §8.1, §11.10).
 pub mod pipeline_control_store;
+/// The page fences a deleted app left in Airhouse, owed a sweep (pipelines
+/// design §5.7, §11.12).
+pub mod pipeline_fence_store;
 /// An Airconductor pipeline's run record and its page tasks (pipelines design §5.6).
 pub mod pipeline_run_store;
 pub mod pipeline_schedule;

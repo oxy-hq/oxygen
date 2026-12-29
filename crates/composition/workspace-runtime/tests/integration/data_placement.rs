@@ -859,6 +859,14 @@ const TABLES: &[(&str, Placement)] = &[
     ("partner_publish_consent", Control("client publish consent")),
     ("partner_role_bindings", Control("partner operators")),
     (
+        "pipeline_fence_debts",
+        Control(
+            "per deleted app, the Airhouse page fences still to be cleared: ids, the app's slug, \
+             environment names, timestamps and a 300-character error line; the fence rows stay \
+             in Airhouse",
+        ),
+    ),
+    (
         "pipeline_pages",
         Control(
             "an Airconductor pipeline page's identity, load id, rows per table, timing and \

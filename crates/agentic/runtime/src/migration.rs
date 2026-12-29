@@ -8,6 +8,7 @@ use sea_orm_migration::prelude::*;
 
 mod agent_memory_notes;
 mod compile_task_backoff_index;
+mod pipeline_fence_debts;
 mod pipeline_run_seq;
 mod pipeline_run_swept_at;
 mod pipeline_runs;
@@ -35,6 +36,7 @@ mod task_queue_run_id_index;
 mod task_queue_scaling_indexes;
 pub use agent_memory_notes::CreateAgentMemoryNotes;
 pub use compile_task_backoff_index::AddCompileTaskBackoffIndex;
+pub use pipeline_fence_debts::CreatePipelineFenceDebts;
 pub use pipeline_run_seq::AddPipelineRunSeq;
 pub use pipeline_run_swept_at::AddPipelineRunSweptAt;
 pub use pipeline_runs::CreatePipelineRuns;
@@ -124,6 +126,7 @@ impl MigratorTrait for RuntimeMigrator {
             Box::new(AddPipelineRunSeq),
             Box::new(AddPipelineRunSweptAt),
             Box::new(AddPipelineRunsOneLiveControl),
+            Box::new(CreatePipelineFenceDebts),
         ]
     }
 
