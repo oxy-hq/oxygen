@@ -1,4 +1,5 @@
 import type {
+  ConstraintViolation,
   DecisionProgress,
   DecisionRunListItem,
   DecisionRunStatus,
@@ -50,6 +51,21 @@ export function formatSigned(n: number | null | undefined): string {
   if (n > 0) return `+${body}`;
   if (n < 0) return `−${body}`;
   return body;
+}
+
+/**
+ * A broken constraint's value against its bound and by how much. A side the server could
+ * not evaluate is `null`, with no margin: say so rather than a distance of 0.
+ */
+export function describeViolation(v: ConstraintViolation): string {
+  if (v.lhs === null) {
+    return v.rhs === null
+      ? "could not be evaluated"
+      : `could not be evaluated (against ${formatNumber(v.rhs)})`;
+  }
+  if (v.rhs === null) return `${formatNumber(v.lhs)} against a bound that could not be evaluated`;
+  const off = v.margin === null ? "" : ` (off by ${formatNumber(Math.abs(v.margin))})`;
+  return `${formatNumber(v.lhs)} against ${formatNumber(v.rhs)}${off}`;
 }
 
 export function formatValue(v: ParameterValue | undefined): string {

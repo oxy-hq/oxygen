@@ -182,6 +182,9 @@ jobs:
               # Read by web-app's railGlyph.drift.test.ts (Web unit tests): an
               # sdk-only edit to the cutter must run the test that compares it.
               - "sdk/typescript/src/shell/railGlyph.ts"
+              # Read by web-app's decision.contract.test.ts (Web unit tests): a
+              # re-bless of the server's runs must run the test that types them.
+              - "sdk/typescript/src/decision/contract/**"
             # The pnpm packages under sdk/, gated on their own so an
             # sdk-only change does not drag the whole web-app pipeline in and,
             # more importantly, so the reverse cannot happen either: the sdk

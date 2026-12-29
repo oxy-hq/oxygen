@@ -1,7 +1,9 @@
 /**
  * The decision engine's run routes (`/api/projects/{id}/decisions/runs*`), as
  * the IDE's Decisions page reads them. The poll shape mirrors the SDK's
- * `@oxy-hq/sdk/decision` `DecisionRun`.
+ * `@oxy-hq/sdk/decision` `DecisionRun` (the fleet image builds the web-app without the
+ * SDK's sources, so it cannot import it), and `decision.contract.test.ts` holds it to the
+ * same runs the server serializes: `sdk/typescript/src/decision/contract/run.*.json`.
  */
 
 export const DECISION_RUN_STATUSES = [
@@ -43,11 +45,17 @@ export interface MetricDiff {
     | { withheld: string };
 }
 
+/**
+ * A constraint the score breaks. A side that could not be evaluated (no values, or not
+ * finite) is `null`, and so is `margin` then: there is no distance to report. An
+ * unevaluable constraint counts as broken.
+ */
 export interface ConstraintViolation {
   constraint: string;
-  lhs: number;
-  rhs: number;
-  margin: number;
+  lhs: number | null;
+  rhs: number | null;
+  /** How far off: > 0, or 0 on a strict tie; `null` when a side is. */
+  margin: number | null;
 }
 
 export interface DecisionScore {
@@ -116,8 +124,15 @@ export interface DecisionCandidate {
   parameters: Record<string, ParameterValue>;
   scenarios_scored: number | null;
   score: DecisionScore | null;
-  metrics: Record<string, { mean: number; quantiles: Record<string, number | null> }> | null;
+  /** A `mean` or quantile is `null` where it was not a finite number. */
+  metrics: Record<string, DecisionMetricSummary> | null;
   vs_baseline: MetricDiff[] | null;
+}
+
+/** One metric's total over the scenarios: its mean and quantiles (`p5`, `p50`, …). */
+export interface DecisionMetricSummary {
+  mean: number | null;
+  quantiles: Record<string, number | null>;
 }
 
 export interface DecisionInputNote {
@@ -130,6 +145,65 @@ export interface DecisionInputNote {
   negative_draws_partial?: true;
   history_steps?: number;
   observable_steps?: number;
+  /**
+   * A `projection`'s regressors: each one's fitted effect (the lift per unit of the
+   * regressor), the mean over the entities. Absent without regressors, and when withheld
+   * from a narrowed caller (`reach`).
+   */
+  regressors?: Record<string, number>;
+}
+
+/** A causal edge a run used: a `fitted` or `measured` edge carries its `fit`. */
+export interface DecisionEdgeUsed {
+  edge: string;
+  source: "assumed" | "fitted" | "measured";
+  fit?:
+    | {
+        coefficient: number;
+        std_error: number;
+        t: number;
+        range: { low: number; likely: number; high: number };
+        observations: number;
+        entities: number;
+        lookback_steps: number;
+        fitted_without_censoring: boolean;
+      }
+    | {
+        coefficient: number;
+        experiments: string[];
+        /** The measured lift per unit of the driver, when the edge reads one. */
+        lift_per_unit?: number;
+      };
+}
+
+/**
+ * `optimize`'s per-entity suggestion, for a decision with `per_entity` parameters: each
+ * entity's live value beside the suggested one. `score`, `metrics`, `predicted`,
+ * `additivity_gap` and `vs_baseline` are over every entity, absent for a caller narrowed
+ * away from any.
+ */
+export interface DecisionPerEntitySuggestion {
+  method: "coordinate_ascent";
+  rows: {
+    entity: string;
+    parameter: string;
+    /** `null` when the value could not be decoded as one the lever takes. */
+    live: ParameterValue | null;
+    suggested: ParameterValue | null;
+  }[];
+  /** The suggested values simulated together on the search's scenarios. */
+  score?: DecisionScore;
+  metrics?: Record<string, DecisionMetricSummary>;
+  /** The score the search ranked by: each entity's contribution summed. */
+  predicted?: DecisionScore;
+  /**
+   * `score` minus `predicted` in the goal's value: about zero when entities add up.
+   * `null` when either has no value. Absent on runs stored before it was recorded.
+   */
+  additivity_gap?: number | null;
+  vs_baseline?: MetricDiff[];
+  passes: number;
+  converged: boolean;
 }
 
 export interface ParameterSensitivity {
@@ -145,9 +219,10 @@ export interface DecisionSensitivity {
     best: { at_low: number | null; at_high: number | null };
     baseline: { at_low: number | null; at_high: number | null };
   }[];
-  edges_used?: { edge: string; source: string }[];
+  edges_used?: DecisionEdgeUsed[];
   overridden?: { entity: string; parameter: string; value: ParameterValue }[];
   causal_floor_hits?: Record<string, number>;
+  per_entity?: DecisionPerEntitySuggestion;
 }
 
 export interface DecisionRunSpan {
@@ -164,6 +239,11 @@ export interface DecisionRunView {
     run_id: string;
     decision: string;
     app: string | null;
+    /**
+     * The apps whose build listed the decision when the run started, and the levers each
+     * owns. Absent when no app listed it.
+     */
+    apps?: { app: string; levers: string[] }[];
     environment: string | null;
     mode: DecisionMode;
     status: DecisionRunStatus;

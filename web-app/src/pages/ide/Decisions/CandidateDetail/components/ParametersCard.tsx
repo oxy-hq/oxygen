@@ -1,6 +1,6 @@
 import { cn } from "@/libs/shadcn/utils";
 import type { ConstraintViolation, DecisionCandidate } from "@/types/decision";
-import { formatNumber, formatValue } from "../../format";
+import { describeViolation, formatNumber, formatValue } from "../../format";
 import { holdoutBreaks } from "../../RunDetail/candidates";
 
 /** The candidate's parameters beside live's, the moved ones marked; then its score. */
@@ -75,8 +75,7 @@ function Violations({
       {violations.map((v) => (
         <li key={v.constraint}>
           Breaks <span className='font-mono'>{v.constraint}</span>
-          {where}: {formatNumber(v.lhs)} against {formatNumber(v.rhs)} (off by{" "}
-          {formatNumber(Math.abs(v.margin))})
+          {where}: {describeViolation(v)}
         </li>
       ))}
     </ul>

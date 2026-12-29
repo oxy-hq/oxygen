@@ -3,6 +3,7 @@ import type { DecisionRunListItem } from "@/types/decision";
 import {
   changedParameters,
   describeChanges,
+  describeViolation,
   duration,
   formatSigned,
   hasDetail,
@@ -93,5 +94,24 @@ describe("decision run formatting", () => {
     expect(hasDetail("unavailable: no airhouse")).toBe(false);
     expect(hasDetail("written: 12 rows")).toBe(true);
     expect(duration("2026-11-10T07:46:00Z", "2026-11-10T07:50:12Z")).toBe("4 min 12 s");
+  });
+});
+
+describe("describeViolation", () => {
+  it("gives the value, the bound and the distance", () => {
+    expect(describeViolation({ constraint: "p95(lost) <= 1", lhs: 2, rhs: 1, margin: 1 })).toBe(
+      "2 against 1 (off by 1)"
+    );
+  });
+
+  it("says a side that could not be evaluated, not a distance of 0", () => {
+    // The server sends `null` for a side with no finite value, and `null` for the
+    // margin then; such a constraint counts as broken.
+    expect(
+      describeViolation({ constraint: "p95(lost) <= 1", lhs: null, rhs: 1, margin: null })
+    ).toBe("could not be evaluated (against 1)");
+    expect(
+      describeViolation({ constraint: "p95(lost) <= x", lhs: 2, rhs: null, margin: null })
+    ).toBe("2 against a bound that could not be evaluated");
   });
 });
