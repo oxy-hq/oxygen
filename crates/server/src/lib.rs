@@ -50,6 +50,7 @@ mod custom_apps_domain_routes;
 mod custom_apps_environment_seams;
 /// The function limits' boot step and the decision host (custom-apps functions split F3b).
 mod custom_apps_function_runtime;
+mod custom_apps_pipeline_controls;
 mod custom_apps_publisher_adapters;
 mod custom_apps_read_plane;
 mod custom_apps_seams;
@@ -158,14 +159,14 @@ pub mod custom_apps_seed_door {
 }
 /// The operate surface (`oxy-api-custom-apps-operate`, custom-apps split
 /// C11b): the read-backs, Run now, the app-data browser, the OLTP change
-/// stream and the operator logs, as `oxy-api-custom-apps`' integration tests
+/// stream, the pipeline control routes and the operator logs, as `oxy-api-custom-apps`' integration tests
 /// reach them: a sibling's tests take `oxy-server` as a dev-dependency, never
 /// the surface itself. A T3 re-export, which the re-export rule allows.
 pub mod custom_apps_operate_door {
     pub use oxy_api_custom_apps_operate::{
         OperateState, environment_scope, function_failures, function_failures_summary, functions,
-        held_writes, invocation_calls, invocations, issues, logs, mail, oltp_changes, releases,
-        run, run_as_schedule,
+        held_writes, invocation_calls, invocations, issues, logs, mail, oltp_changes, pipelines,
+        releases, run, run_as_schedule,
     };
 }
 mod threads_seams;

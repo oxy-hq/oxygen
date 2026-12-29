@@ -51,6 +51,10 @@ mod operating_graph_surfaces;
 // `dev-tools` (on by default) since decompose SD.
 #[cfg(feature = "dev-tools")]
 mod notification_function_action;
+// An app pipeline's source function run through the isolate by `pull_page`
+// (pipelines design §5.2 step 3), on the demo seed like the case above.
+#[cfg(feature = "dev-tools")]
+mod pipeline_source_isolate;
 // `oxy compile`'s two `#[ignore]`d CLI smoke tests, from `oxy-app`'s `platform`
 // group (decompose T-small, 2026-11-24): this crate builds the binary.
 mod compile;

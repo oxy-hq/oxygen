@@ -148,6 +148,11 @@ pub async fn stored_resource_cursors(
 ///
 /// Idempotent: clearing a cursor that is already absent removes nothing and
 /// reports it under [`ClearedCursors::not_held`].
+///
+/// A write moves the row's epoch with its version (pipelines design §8.1), as
+/// [`clear_pipeline_state`](super::clear_pipeline_state) does. An app
+/// pipeline's rewind does not come here: `crate::pages::control` moves its
+/// epoch even when no cursor is held.
 pub async fn clear_pipeline_cursors(
     db: &DatabaseConnection,
     workspace_id: Uuid,
@@ -190,7 +195,7 @@ pub async fn clear_pipeline_cursors(
             DatabaseBackend::Postgres,
             "UPDATE airway_workspace_pipeline_state \
              SET state = jsonb_set(state, '{resource_states}', '{}'::jsonb, true), \
-                 version = version + 1, \
+                 version = version + 1, epoch = epoch + 1, \
                  updated_at = $3 \
              WHERE workspace_id = $1 AND pipeline_name = $2",
             [
@@ -216,7 +221,7 @@ pub async fn clear_pipeline_cursors(
                 DatabaseBackend::Postgres,
                 format!(
                     "UPDATE airway_workspace_pipeline_state \
-                     SET state = {expr}, version = version + 1, updated_at = $3 \
+                     SET state = {expr}, version = version + 1, epoch = epoch + 1, updated_at = $3 \
                      WHERE workspace_id = $1 AND pipeline_name = $2"
                 ),
                 params,

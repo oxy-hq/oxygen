@@ -240,8 +240,9 @@ fn report_workspace(workspace_id: uuid::Uuid, recovered: usize, fired: usize, mo
 
 /// The ticks that need no workspace context, once per pass: due health
 /// evals, pre-aggregation cycles and experiment checks (each a cheap indexed
-/// SELECT of due rows plus a CAS per fire), and the compile reconcile (each
-/// check is claimed in Postgres, so it does not matter how many nodes run it).
+/// SELECT of due rows plus a CAS per fire), the compile reconcile (each
+/// check is claimed in Postgres, so it does not matter how many nodes run it),
+/// and the app pipelines' stall sweep (`super::pipeline_sweep`).
 async fn tick_global(db: &DatabaseConnection) {
     let health_fired = agentic_pipeline::scheduler::tick_health_schedules(db).await;
     if health_fired > 0 {
@@ -260,6 +261,12 @@ async fn tick_global(db: &DatabaseConnection) {
         queue: task_queue.as_ref(),
     };
     oxy_compile_runtime::reconcile::tick(on).await;
+    // App pipeline runs that stalled (§11.10): each row lock decides, so it
+    // does not matter how many nodes sweep.
+    let swept = super::pipeline_sweep::sweep(db).await;
+    if swept > 0 {
+        tracing::info!(target: "pipelines", swept, "stall sweep settled runs");
+    }
 }
 
 #[cfg(test)]

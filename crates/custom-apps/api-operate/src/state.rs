@@ -52,6 +52,11 @@ pub struct OperateState {
     /// (inbound mail): required, and set by `oxy-server` to the one adapter,
     /// the functions surface's `QueuedMailIntake`.
     pub mail_intake: Arc<dyn MailIntake>,
+    /// What an app pipeline's reset, rewind and backfill routes ask
+    /// (`crate::pipelines`, pipelines design §8.1): required, and set by
+    /// `oxy-server` to its one adapter over the build, the state rows and the
+    /// control task.
+    pub pipelines: Arc<dyn crate::pipelines::PipelineControls>,
 }
 
 impl FromRef<OperateState> for PlatformDatabase {
@@ -63,6 +68,12 @@ impl FromRef<OperateState> for PlatformDatabase {
 impl FromRef<OperateState> for Arc<dyn FunctionRuns> {
     fn from_ref(state: &OperateState) -> Self {
         state.function_runs.clone()
+    }
+}
+
+impl FromRef<OperateState> for Arc<dyn crate::pipelines::PipelineControls> {
+    fn from_ref(state: &OperateState) -> Self {
+        state.pipelines.clone()
     }
 }
 

@@ -263,10 +263,10 @@ async fn loader_for(resolved: &ResolvedPipeline) -> Result<AirhouseLoader, PageF
 /// The app's pipeline loader credential, minted on every (re)connect
 /// (`AirhouseTokenBroker::mint_for_app_loader`): a Writer confined to the
 /// dataset and its `_raw` sibling.
-struct LoaderDsn {
-    workspace_id: Uuid,
-    app_slug: String,
-    schema: String,
+pub(crate) struct LoaderDsn {
+    pub(crate) workspace_id: Uuid,
+    pub(crate) app_slug: String,
+    pub(crate) schema: String,
 }
 
 #[async_trait]

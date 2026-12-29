@@ -40,14 +40,12 @@ pub use cursors::{
 use std::sync::Arc;
 
 use airway::state::StateStore;
-use sea_orm::sea_query::{Expr, OnConflict};
-use sea_orm::{ActiveValue, DatabaseConnection, EntityTrait, ExprTrait};
+use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, DbErr, Statement};
 use uuid::Uuid;
 
 use crate::config::DestinationConfig;
 use crate::destination_factory::CredentialProvider;
 use crate::error::AirwayError;
-use crate::extension::workspace_pipeline_state::{self, Entity as PipelineStateEntity};
 use crate::state_store::AirwayPgStateStore;
 
 /// Table names in a pipeline's *stored* schema — the set a reset must drop.
@@ -108,49 +106,50 @@ pub async fn drop_destination_tables(
 /// and the write, and the tombstone would land at exactly the version that
 /// run's next save still expects, handing it permission to write the discarded
 /// cursor straight back.
+///
+/// The epoch moves too (`epoch + 1`), as a reset's must (pipelines design
+/// §8.1): an app pipeline's page saves under a CAS on it. The old runner reads
+/// no epoch, so for its rows the bump changes nothing.
 pub async fn clear_pipeline_state(
     db: &DatabaseConnection,
     workspace_id: Uuid,
     pipeline_name: &str,
 ) -> Result<(), AirwayError> {
-    let empty_state = serde_json::to_value(airway::state::PipelineState::default())
-        .map_err(|e| AirwayError::Other(format!("serialize empty PipelineState: {e}")))?;
-    let tombstone = workspace_pipeline_state::ActiveModel {
-        workspace_id: ActiveValue::Set(workspace_id),
-        pipeline_name: ActiveValue::Set(pipeline_name.to_string()),
-        state: ActiveValue::Set(empty_state),
-        schema_json: ActiveValue::Set(None),
-        // Only the insert path (no row yet) uses this; the conflict path takes
-        // the `value` expression below instead.
-        version: ActiveValue::Set(0),
-        updated_at: ActiveValue::Set(chrono::Utc::now()),
-    };
-    PipelineStateEntity::insert(tombstone)
-        .on_conflict(
-            OnConflict::columns([
-                workspace_pipeline_state::Column::WorkspaceId,
-                workspace_pipeline_state::Column::PipelineName,
-            ])
-            .update_columns([
-                workspace_pipeline_state::Column::State,
-                workspace_pipeline_state::Column::SchemaJson,
-                workspace_pipeline_state::Column::UpdatedAt,
-            ])
-            // The stored value plus one, read and written in the same
-            // statement. Qualified by table, so it is the EXISTING row's
-            // version — `excluded.version` would be the proposed 0 above.
-            .value(
-                workspace_pipeline_state::Column::Version,
-                Expr::col((
-                    workspace_pipeline_state::Entity,
-                    workspace_pipeline_state::Column::Version,
-                ))
-                .add(1),
-            )
-            .to_owned(),
-        )
-        .exec(db)
+    clear_pipeline_state_in(db, workspace_id, pipeline_name, None)
         .await
-        .map_err(|e| AirwayError::Other(format!("tombstone airway pipeline state: {e}")))?;
+        .map_err(|e| AirwayError::Other(format!("tombstone airway pipeline state: {e}")))
+}
+
+/// [`clear_pipeline_state`] on any connection, a transaction included, at
+/// `epoch` when given (what an app pipeline's fence raise returned, design
+/// §5.7), else at the row's epoch + 1. A missing row is inserted at version 0
+/// and that epoch (1 when none is given), so a page queued before the reset
+/// still meets a moved epoch.
+pub async fn clear_pipeline_state_in<C: ConnectionTrait>(
+    db: &C,
+    workspace_id: Uuid,
+    pipeline_name: &str,
+    epoch: Option<i64>,
+) -> Result<(), DbErr> {
+    let empty_state = serde_json::to_value(airway::state::PipelineState::default())
+        .map_err(|e| DbErr::Custom(format!("serialize empty PipelineState: {e}")))?;
+    // The stored values plus one, read and written in the same statement:
+    // `s.version` is the EXISTING row's, `excluded.version` the proposed 0.
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "INSERT INTO airway_workspace_pipeline_state AS s \
+           (workspace_id, pipeline_name, state, schema_json, version, epoch, updated_at) \
+         VALUES ($1, $2, $3, NULL, 0, coalesce($4, 1), now()) \
+         ON CONFLICT (workspace_id, pipeline_name) DO UPDATE SET \
+           state = excluded.state, schema_json = NULL, version = s.version + 1, \
+           epoch = coalesce($4, s.epoch + 1), updated_at = excluded.updated_at",
+        [
+            workspace_id.into(),
+            pipeline_name.into(),
+            empty_state.into(),
+            epoch.into(),
+        ],
+    ))
+    .await?;
     Ok(())
 }

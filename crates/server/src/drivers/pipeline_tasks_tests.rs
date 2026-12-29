@@ -52,12 +52,12 @@ impl TaskExecutor for NeverRuns {
 
 fn registry() -> CustomTaskRegistry {
     let mut reg = CustomTaskRegistry::new();
-    register(&mut reg, Arc::new(NeverRuns));
+    register(&mut reg, Arc::new(NeverRuns), Arc::new(NeverRuns));
     reg
 }
 
 /// The error `kind`'s registered executor fails `assignment` with. It must
-/// fail: a built-in page or a control task never completes in this release.
+/// fail: a built-in page never completes in this release.
 async fn refusal(kind: &str, assignment: TaskAssignment) -> String {
     let reg = registry();
     let exec = reg.get(kind).expect("the kind is registered");
@@ -70,13 +70,8 @@ async fn refusal(kind: &str, assignment: TaskAssignment) -> String {
 #[tokio::test]
 async fn the_refused_kinds_refuse_a_well_formed_task() {
     for kind in REFUSED {
-        let payload = if kind == PIPELINE_CONTROL_KIND {
-            control_payload()
-        } else {
-            page_payload()
-        };
         assert_eq!(
-            refusal(kind, assignment(kind, payload)).await,
+            refusal(kind, assignment(kind, page_payload())).await,
             not_built(kind)
         );
     }
@@ -88,16 +83,24 @@ async fn the_refused_kinds_refuse_a_well_formed_task() {
 async fn a_task_whose_payload_does_not_parse_says_so() {
     let mut no_epoch = page_payload();
     no_epoch.as_object_mut().unwrap().remove("epoch");
-    for (kind, payload) in [
-        (PIPELINE_PAGE_BUILTIN_KIND, no_epoch),
-        // A page payload is not a control payload.
-        (PIPELINE_CONTROL_KIND, page_payload()),
-    ] {
+    for (kind, payload) in [(PIPELINE_PAGE_BUILTIN_KIND, no_epoch)] {
         let why = refusal(kind, assignment(kind, payload)).await;
         assert!(
             why.starts_with(&format!("{kind}: the payload does not parse")),
             "{why}"
         );
+    }
+}
+
+/// The control kind runs the executor the root hands in, not a refusal.
+#[tokio::test]
+async fn the_control_kind_runs_the_executor_handed_in() {
+    let reg = registry();
+    let exec = reg.get(PIPELINE_CONTROL_KIND).expect("registered");
+    let assignment = assignment(PIPELINE_CONTROL_KIND, control_payload());
+    match exec.execute(assignment).await {
+        Err(why) => assert_eq!(why, "never runs"),
+        Ok(_) => panic!("the stand-in never runs"),
     }
 }
 
@@ -107,10 +110,9 @@ fn every_pipeline_kind_is_registered() {
     for kind in KINDS {
         assert!(reg.get(kind).is_some(), "`{kind}` is not registered");
     }
-    assert!(
-        !REFUSED.contains(&PIPELINE_PAGE_KIND),
-        "the page kind runs now"
-    );
+    for runs in [PIPELINE_PAGE_KIND, PIPELINE_CONTROL_KIND] {
+        assert!(!REFUSED.contains(&runs), "`{runs}` runs now");
+    }
 }
 
 #[test]

@@ -24,6 +24,16 @@ use async_trait::async_trait;
 use super::run::PageLoader;
 use crate::destination_factory::{AirwayCredentialProvider, CredentialProvider};
 
+/// The page types [`PageLoader`] speaks, re-exported so a host that wraps a
+/// loader (a test that records what it loads) names them here, not in the
+/// engine: this crate is where other Oxy crates enter Airway.
+pub mod types {
+    pub use airway::Schema;
+    pub use airway::connector::destinations::airhouse::{
+        LedgerEntry, PageLoad, PageOutcome, ResourceLoad, StageSwap, SwapOutcome,
+    };
+}
+
 /// An app pipeline's loader: one per page.
 pub struct AirhouseLoader {
     destination: AirhouseDestination,

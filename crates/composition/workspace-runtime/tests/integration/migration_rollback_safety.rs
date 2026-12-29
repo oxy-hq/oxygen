@@ -227,6 +227,17 @@ const DECLARED: &[(&str, &str, Why)] = &[
     ),
     (
         "runtime",
+        "m20261228_000001_add_pipeline_runs_one_live_control",
+        Why::Phase2 {
+            after: "nothing before it: the unique index covers only live `reset` and \
+                    `rewind` rows of `pipeline_runs`, and the release that adds it is the \
+                    first that writes either kind (the pipeline control routes, phase 2d). \
+                    The previous deploy writes only incremental and backfill runs, which \
+                    are outside the index, so none of its writes can hit it",
+        },
+    ),
+    (
+        "runtime",
         "m20261216_000001_add_task_queue_dedupe_key",
         Why::Phase2 {
             after: "nothing before it: the index covers only `dedupe_key IS NOT NULL`, and \

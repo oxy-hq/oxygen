@@ -68,6 +68,25 @@ fn a_control_payload_is_stored_with_the_designs_keys_and_reads_back() {
     }
 }
 
+/// A control task's key sits under its request's scope, so the sweeper's
+/// live count finds it, and another request's scope does not.
+#[test]
+fn a_control_key_sits_under_its_requests_scope() {
+    let (app, request) = (APP.parse().unwrap(), REQUEST.parse().unwrap());
+    let task = PipelineControlTask {
+        app_id: app,
+        env: "staging".into(),
+        pipeline: "github".into(),
+        action: PipelineControlAction::Reset,
+        request_id: request,
+    };
+    let key = task.dedupe_key();
+    let scope = PipelineControlTask::request_scope(app, "staging", "github", request);
+    assert!(key.as_str().starts_with(&scope.child_prefix()));
+    let other = PipelineControlTask::request_scope(app, "staging", "github", Uuid::new_v4());
+    assert!(!key.as_str().starts_with(&other.child_prefix()));
+}
+
 /// A payload missing a field, or carrying one of the wrong shape, is refused,
 /// never read with a default: a page with no epoch could not be checked
 /// against a reset.

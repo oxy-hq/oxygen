@@ -54,6 +54,8 @@ pub mod mail;
 /// The staff routes over an app's OLTP change stream: resync, interval, sync
 /// now and status.
 pub mod oltp_changes;
+/// An app pipeline's reset, rewind and backfill routes (pipelines design §8.1).
+pub mod pipelines;
 /// Each function's latest recorded traces, digested: the console's app map.
 pub mod recent_traces;
 /// Production's releases over a window, each beside the one before it, and
@@ -161,6 +163,8 @@ pub fn console_routes(state: OperateState) -> Router {
         .route("/{id}/data/tables", get(data::list_tables))
         // One page (`?table=&limit=&offset=&order=&dir=`) of one table.
         .route("/{id}/data/rows", get(data::list_rows))
+        // An app pipeline's reset, rewind and backfill in one environment.
+        .merge(pipelines::routes())
         // Staff only, and off a publish token's allow-list.
         .merge(oltp_changes::routes())
         // Inbound mail: its address, a test delivery and the held messages.

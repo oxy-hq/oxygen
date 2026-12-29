@@ -1,7 +1,7 @@
 //! An app pipeline's run record over the real queue
 //! (`agentic_runtime::pipeline_run_store`, `pipeline_schedule`; pipelines
 //! design §5.2, §5.4): a fire creates a run and its first page or joins the
-//! live run, a stalled run is replaced, a committed page moves the run and
+//! live run (a stalled one too), a committed page moves the run and
 //! queues the next on the same transaction, a page queued twice is one task,
 //! and a run ends once.
 //!
@@ -145,10 +145,10 @@ async fn pipeline_run_store_test_a_fire_creates_a_run_or_joins_the_live_one() {
     assert!(next_seq > run.run_seq, "run_seq only goes up");
 }
 
-/// A live run with no live page past its grace is stalled: the next fire
-/// fails it and starts a new one.
+/// A fire never fails a stalled run: it coalesces into it, and the stall
+/// sweeper (`pipeline_control_store`) settles it.
 #[tokio::test(flavor = "multi_thread")]
-async fn pipeline_run_store_test_a_stalled_run_is_replaced() {
+async fn pipeline_run_store_test_a_fire_coalesces_into_a_stalled_run() {
     let Some(db) = test_db().await else {
         eprintln!("skipping: no DB available");
         return;
@@ -171,16 +171,14 @@ async fn pipeline_run_store_test_a_stalled_run_is_replaced() {
     ))
     .await
     .unwrap();
-    let RunStart::Created(second) = start_incremental_run(&db, &DurableTaskQueue, p.new_run())
+    let start = start_incremental_run(&db, &DurableTaskQueue, p.new_run())
         .await
-        .unwrap()
-    else {
-        panic!("the stalled run is replaced");
-    };
-    assert_ne!(second, run_id);
-    let old = read_run(&db, run_id).await.unwrap().unwrap();
-    assert_eq!(old.status, "failed");
-    assert_eq!(live_pages(&db, second).await, 1);
+        .unwrap();
+    assert_eq!(start, RunStart::Coalesced(run_id));
+    assert_eq!(
+        read_run(&db, run_id).await.unwrap().unwrap().status,
+        "queued"
+    );
 }
 
 /// A committed page moves the run and queues the next page on its

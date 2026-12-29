@@ -277,9 +277,7 @@ async fn tear_down(
         .map_err(|e| not_torn_down(task, "secrets", e.to_string()))?;
     // Its function schedules, before anything slow: a row left would fire
     // into a sandbox that serves nothing.
-    let schedules = retire_environment(db, task.workspace_id, task.app_id, environment)
-        .await
-        .map_err(|e| not_torn_down(task, "schedules", e))?;
+    let schedules = retire_scheduled(db, task, environment).await?;
     let subscriptions = oxy_custom_apps_data::event_store::subscriptions::retire_environment(
         db,
         task.app_id,
@@ -314,6 +312,28 @@ async fn tear_down(
         summary(task, secrets, &dropped, rows),
         oltp_summary(&oltp)
     ))
+}
+
+/// Its schedules (the count retired), then its pipelines' state rows and
+/// runs: the Airhouse step drops the schema, so a cursor left would skip rows
+/// in a sandbox created again under the name.
+async fn retire_scheduled(
+    db: &DatabaseConnection,
+    task: &SandboxTeardownTask,
+    environment: &AppEnvironment,
+) -> Result<usize, String> {
+    let schedules = retire_environment(db, task.workspace_id, task.app_id, environment)
+        .await
+        .map_err(|e| not_torn_down(task, "schedules", e))?;
+    agentic_runtime::pipeline_control_store::delete_environment_pipelines_in(
+        db,
+        task.workspace_id,
+        task.app_id,
+        &environment.name(),
+    )
+    .await
+    .map_err(|e| not_torn_down(task, "pipeline state", e.to_string()))?;
+    Ok(schedules)
 }
 
 /// The OLTP step: drop the sandbox's own schema on the org's staging branch

@@ -33,7 +33,11 @@ pub(crate) mod driver_tasks;
 pub(crate) mod fleet_jobs;
 pub(crate) mod function_hold_reconcile;
 pub(crate) mod periodic;
+#[cfg(test)]
+mod pipeline_airhouse_smoke;
+pub(crate) mod pipeline_control;
 pub(crate) mod pipeline_page;
+pub(crate) mod pipeline_sweep;
 pub(crate) mod pipeline_tasks;
 pub(crate) mod recovery;
 mod statement_report;

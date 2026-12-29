@@ -100,6 +100,11 @@ fn invalidates(source: &str) -> bool {
 /// Files that write one of the rows but cannot invalidate the cache, and why.
 const ALLOWED: &[(&str, &str)] = &[
     (
+        "server/src/drivers/pipeline_airhouse_smoke/mod.rs",
+        "an `#[ignore]` smoke that only CREATES an organization and a workspace in its own \
+         fresh database; a miss is never cached",
+    ),
+    (
         "tenancy/api/src/org_logo.rs",
         "writes only `logo` / `logo_content_type` / `updated_at` — no slug, no \
          deletion, and no field the serve path reads from the cached row",

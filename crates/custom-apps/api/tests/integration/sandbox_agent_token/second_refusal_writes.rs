@@ -33,7 +33,7 @@ use oxy_api_custom_apps::custom_apps_agent_refusal::REFUSED_WRITES;
 use oxy_api_custom_apps::custom_domains_admin as domains;
 use oxy_server::custom_apps_environments_door::custom_apps_env_schedules::handlers as env_schedules;
 use oxy_server::custom_apps_notifications_door::console_test as test_notification;
-use oxy_server::custom_apps_operate_door::oltp_changes;
+use oxy_server::custom_apps_operate_door::{oltp_changes, pipelines};
 use oxy_server::custom_apps_publish_door::custom_apps_promote::handlers as promote;
 use oxy_server::custom_apps_publish_door::custom_apps_publish_oidc::{
     delete_publisher, register_publisher,
@@ -245,6 +245,21 @@ fn fixed_state_writes() -> Vec<Write> {
         ),
         operate_write(
             "POST",
+            "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/reset",
+            post(pipelines::reset_pipeline),
+        ),
+        operate_write(
+            "POST",
+            "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/rewind",
+            post(pipelines::rewind_pipeline),
+        ),
+        operate_write(
+            "POST",
+            "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/backfill",
+            post(pipelines::backfill_pipeline),
+        ),
+        operate_write(
+            "POST",
             "/customer-apps/{id}/oltp-changes/resync",
             post(oltp_changes::resync),
         ),
@@ -332,6 +347,15 @@ fn fixed_body(path: &str) -> Option<Value> {
         "/customer-apps/{id}/environments/{name}/rollback" => json!({}),
         "/customer-apps/{id}/storage/delete" => json!({ "keys": ["uploads/x"] }),
         "/customer-apps/{id}/oltp-changes/resync" => json!({}),
+        "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/reset" => {
+            json!({ "confirm": "acme" })
+        }
+        "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/rewind" => {
+            json!({ "to": { "cursor": null }, "force": true })
+        }
+        "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/backfill" => {
+            json!({ "from": "2026-01-01", "to": "2026-02-01", "period": "week" })
+        }
         "/customer-apps/{id}/oltp-changes/interval" => json!({ "seconds": 300 }),
         "/customer-apps/{id}/publishers" => json!({
             "repo_owner": "acme", "repo_owner_id": 1, "repo_name": "app",
@@ -389,6 +413,7 @@ fn request(
         .replace("{build}", &Uuid::new_v4().to_string())
         .replace("{domain_id}", &Uuid::new_v4().to_string())
         .replace("{function}", "sync-menu")
+        .replace("{pipeline}", "acme")
         .replace("{install_id}", &Uuid::new_v4().to_string());
     let request = Request::builder()
         .method(write.method)

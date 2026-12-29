@@ -49,7 +49,8 @@ async fn set(db: &DatabaseConnection, run: Uuid, assignment: &str) -> Result<(),
 
 /// One incremental and one backfill run may be live per pipeline; a second
 /// of either kind is refused while the first is queued or running, and is
-/// free again once it ends. Reset and rewind are not live runs of a kind.
+/// free again once it ends. Reset and rewind are not live runs of a kind;
+/// one of them may be live per pipeline.
 #[tokio::test(flavor = "multi_thread")]
 async fn one_live_run_per_pipeline_and_kind() {
     let Some(db) = test_db().await else {
@@ -77,14 +78,23 @@ async fn one_live_run_per_pipeline_and_kind() {
             .is_err(),
         "a second live backfill was written"
     );
+    // A reset or rewind is beside the live runs, and one at a time per
+    // pipeline (`pipeline_runs_one_live_control`).
+    let reset = insert_run(&db, app, "github", "reset", "running")
+        .await
+        .expect("a reset beside the live runs");
     for kind in ["reset", "rewind"] {
-        insert_run(&db, app, "github", kind, "running")
-            .await
-            .unwrap_or_else(|e| panic!("{kind}: {e}"));
-        insert_run(&db, app, "github", kind, "running")
-            .await
-            .unwrap_or_else(|e| panic!("a second {kind}: {e}"));
+        assert!(
+            insert_run(&db, app, "github", kind, "queued")
+                .await
+                .is_err(),
+            "a {kind} beside a live reset was written"
+        );
     }
+    set(&db, reset, "status = 'succeeded'").await.unwrap();
+    insert_run(&db, app, "github", "rewind", "queued")
+        .await
+        .expect("an ended reset frees the pipeline for a rewind");
     insert_run(&db, app, "slack", "incremental", "running")
         .await
         .expect("another pipeline's run");

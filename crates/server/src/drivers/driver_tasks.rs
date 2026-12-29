@@ -108,7 +108,8 @@ pub(super) fn register(
     register_agent_runs(reg, deps, drivers);
     // The Airconductor pipeline kinds: the page executor runs an app
     // pipeline's pages through the same function hosts as `app_function`
-    // (phase 2c); the built-in page and the control kind still refuse.
+    // (phase 2c); the control executor runs a reset or a rewind (phase 2d);
+    // the built-in page still refuses.
     super::pipeline_tasks::register(
         reg,
         Arc::new(super::pipeline_page::PipelinePageExecutor {
@@ -118,6 +119,9 @@ pub(super) fn register(
                 deps.preagg.clone(),
             ),
             queue: Arc::clone(deps.task_queue),
+        }),
+        Arc::new(super::pipeline_control::PipelineControlExecutor {
+            db: deps.db.clone(),
         }),
     );
     // A custom app's automation run, queued by its start

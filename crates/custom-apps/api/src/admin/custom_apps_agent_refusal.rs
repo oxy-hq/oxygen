@@ -82,6 +82,22 @@ pub const REFUSED_WRITES: &[(&str, &str)] = &[
     // schedules on costs warehouse reads and third-party calls on a timer;
     // staff flip it, never a token (environments design §4.5, ruling 1).
     ("PUT", "/customer-apps/{id}/environments/{name}/schedules"),
+    // An app pipeline's reset, rewind and backfill (`oxy-api-custom-apps-operate`'s
+    // `pipelines`): a reset drops the pipeline's tables, a rewind re-pulls
+    // from a source on the app's credentials; staff or an app admin ask,
+    // never a token.
+    (
+        "POST",
+        "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/reset",
+    ),
+    (
+        "POST",
+        "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/rewind",
+    ),
+    (
+        "POST",
+        "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/backfill",
+    ),
     ("PUT", "/customer-apps/{id}/access"),
     // Sends as the app to the caller. A sandbox agent is not the person a
     // console test is for, and sends nothing as an app outside its sandbox.

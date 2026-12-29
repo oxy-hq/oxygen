@@ -13,11 +13,17 @@
 //! - [`normalize`]: a page's records as tables, with each table's hints (step 5).
 //! - [`run`]: one page, steps 1 to 8, behind the host's ports.
 //! - [`loader`]: the Airhouse side of a page, as the app's pipeline loader.
+//! - [`control`]: a reset or a rewind: what it touches and its Postgres side
+//!   (phase 2d).
+//! - [`fence`]: the Airhouse side of a reset or a rewind: raise the page
+//!   fence, drop a reset's tables (phase 2d).
 //!
 //! Nothing here queues a task or reads an app's manifest: the host does
 //! both, through [`run`]'s ports, and hands this module the ids and the
 //! parsed pipeline.
 
+pub mod control;
+pub mod fence;
 pub mod key;
 pub mod limits;
 pub mod loader;

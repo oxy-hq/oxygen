@@ -142,12 +142,16 @@ fn app_function_roots_carry_their_scope() {
 /// `crates/`.
 const PAGE_WRITERS: [&str; 1] = ["agentic/runtime/src/pipeline_run_store.rs"];
 
-/// Does this file's production code insert a `pipeline_page` root?
+/// Does this file's production code insert a pipeline root: a page, or a
+/// reset's or rewind's control task? Both are queued through one writer
+/// (`seed_root_in`), whose insert names the run `pipeline:<app>/<env>/<name>`
+/// and takes the kind from its caller.
 fn inserts_page_root(code: &str) -> bool {
     let names = |text: &str| {
         text.contains("PIPELINE_PAGE_KIND")
             || text.contains("\"pipeline_page\"")
             || text.contains("'pipeline_page'")
+            || text.contains("\"pipeline:")
     };
     INSERTS
         .iter()

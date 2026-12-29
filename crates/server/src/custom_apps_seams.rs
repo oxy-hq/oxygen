@@ -32,6 +32,7 @@ use oxy_api_custom_apps::custom_apps_usage_backfill::{self, USAGE_BACKFILL_KIND}
 use oxy_api_custom_apps::custom_apps_usage_purge::{self, USAGE_PURGE_KIND};
 use oxy_api_custom_apps_data::app_events::relay as app_events_relay;
 use oxy_api_custom_apps_data::app_events::table_watch as app_table_watch;
+use oxy_api_custom_apps_data::oltp_changes::PlatformOltpChangeStatus;
 use oxy_api_custom_apps_data::oltp_changes::relay as oltp_changes_relay;
 use oxy_api_custom_apps_environments::custom_apps_env_branch::task as env_branch_task;
 use oxy_api_custom_apps_environments::custom_apps_nonproduction::{
@@ -320,9 +321,10 @@ pub fn custom_apps_state(state: &AppState) -> oxy_api_custom_apps::CustomAppsSta
 /// console port (`app_lifecycle`) that stamps a publish token's run, the usage
 /// sink the release read-back's Web Vitals come from, the API-token usage
 /// counter the log reads charge, the OLTP change stream relay's port
-/// (`PlatformOltpChangeStatus`) and the app-data browser's port
-/// (`app_data_stores`). Public so the surface's tests build the state the
-/// mount builds.
+/// (`PlatformOltpChangeStatus`), the app-data browser's port
+/// (`app_data_stores`) and the pipeline control routes' adapter
+/// (`custom_apps_pipeline_controls`). Public so the surface's tests build the
+/// state the mount builds.
 pub fn custom_apps_operate_state(state: &AppState) -> oxy_api_custom_apps_operate::OperateState {
     oxy_api_custom_apps_operate::OperateState {
         platform: state.platform_db.clone(),
@@ -330,15 +332,14 @@ pub fn custom_apps_operate_state(state: &AppState) -> oxy_api_custom_apps_operat
         lifecycle: crate::custom_apps_console_ports::app_lifecycle(),
         usage_sink: custom_apps_usage_sink(),
         usage_counter: custom_apps_usage_counter(),
-        oltp_status: Arc::new(
-            oxy_api_custom_apps_data::oltp_changes::PlatformOltpChangeStatus {
-                queue: crate::runtime_host::task_queue(),
-            },
-        ),
+        oltp_status: Arc::new(PlatformOltpChangeStatus {
+            queue: crate::runtime_host::task_queue(),
+        }),
         app_data: crate::custom_apps_console_ports::app_data_stores(),
         mail_intake: Arc::new(oxy_api_custom_apps_functions::mail_in::QueuedMailIntake {
             queue: crate::runtime_host::task_queue(),
         }),
+        pipelines: crate::custom_apps_pipeline_controls::queued(),
     }
 }
 

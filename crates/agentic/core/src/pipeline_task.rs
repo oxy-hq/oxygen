@@ -221,6 +221,59 @@ impl PipelinePageTask {
     }
 }
 
+impl PipelineControlTask {
+    /// The task as a queued task's spec.
+    pub fn spec(&self) -> crate::delegation::TaskSpec {
+        crate::delegation::TaskSpec::Custom {
+            kind: PIPELINE_CONTROL_KIND.to_string(),
+            payload: serde_json::to_value(self).unwrap_or(serde_json::Value::Null),
+        }
+    }
+
+    /// The task's dedupe key, one per request:
+    /// `…:<app_id>:<env>:<pipeline>:control:<request_id>:task`, under its
+    /// [`Self::request_scope`]. A second enqueue of the same request joins
+    /// the first.
+    pub fn dedupe_key(&self) -> crate::task_queue::DedupeKey {
+        Self::key(
+            self.app_id,
+            &self.env,
+            &self.pipeline,
+            self.request_id,
+            true,
+        )
+    }
+
+    /// The prefix request `request_id`'s task key sits under, built without
+    /// the task: a request with no live task under it was lost
+    /// (dead-lettered or cancelled), and the sweeper ends it.
+    pub fn request_scope(
+        app_id: Uuid,
+        env: &str,
+        pipeline: &str,
+        request_id: Uuid,
+    ) -> crate::task_queue::DedupeKey {
+        Self::key(app_id, env, pipeline, request_id, false)
+    }
+
+    fn key(
+        app_id: Uuid,
+        env: &str,
+        pipeline: &str,
+        request_id: Uuid,
+        task: bool,
+    ) -> crate::task_queue::DedupeKey {
+        let spec = crate::delegation::TaskSpec::Custom {
+            kind: PIPELINE_CONTROL_KIND.to_string(),
+            payload: serde_json::Value::Null,
+        };
+        let (app, request) = (app_id.to_string(), request_id.to_string());
+        let parts = [app.as_str(), env, pipeline, "control", &request, "task"];
+        let len = if task { parts.len() } else { parts.len() - 1 };
+        crate::task_queue::DedupeKey::for_spec(&spec, &parts[..len])
+    }
+}
+
 #[cfg(test)]
 #[path = "pipeline_task_tests.rs"]
 mod tests;

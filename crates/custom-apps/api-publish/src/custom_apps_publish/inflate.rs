@@ -74,6 +74,14 @@ pub(super) async fn inflate(
     let art_warning =
         oxy_custom_apps::bundle_validation::oversized_art_warning(&files, manifest_json.as_ref());
     let declared = read_declared(manifest_json.as_ref(), &files, &input.app_slug)?;
+    // A pipeline owns its tables: no Airhouse migration may create, alter or
+    // drop one (pipelines design §4.2).
+    oxy_custom_apps::bundles::pipelines::check_migration_overlap(
+        manifest_json.as_ref(),
+        &declared.airhouse,
+        &input.app_slug,
+    )
+    .map_err(PublishError::Invalid)?;
     // Where staging's warehouse writes land: an author error refuses the
     // publish, nothing staging does fails a promoting one.
     let mapping_warning = staging::mapping_warning(

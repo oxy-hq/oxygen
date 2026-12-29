@@ -12,9 +12,9 @@
 //! **A fire is a run, or nothing.** It creates the pipeline's incremental run
 //! and queues its first page, or a live run absorbs it
 //! (`pipeline_run_store::start_incremental_run`): a cron that outruns its
-//! pipeline leaves one run going, never a queue of them. A live run with no
-//! live page for a minute is stalled: the fire ends it `failed` and starts a
-//! new one.
+//! pipeline leaves one run going, never a queue of them, stalled or not. A
+//! stalled run is the sweeper's (`pipeline_control_store::stalled_runs`): it
+//! queues the next page once, and fails the run if it stalls again.
 
 use agentic_core::task_queue::TaskQueue;
 use sea_orm::{DatabaseConnection, DatabaseTransaction};

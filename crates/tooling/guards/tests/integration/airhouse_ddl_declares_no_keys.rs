@@ -44,6 +44,10 @@ const AIRHOUSE_DDL: &[&str] = &[
     "cameras/core/src/airhouse/schema.rs",
     // Custom-app usage events.
     "custom-apps/core/src/usage/usage_airhouse.rs",
+    // An app pipeline's page fence (`_aw_fence__<pipeline>`).
+    "agentic/airway/src/pages/fence.rs",
+    // The pipeline page smoke's write probe, against a real Airhouse.
+    "server/src/drivers/pipeline_airhouse_smoke/pages.rs",
 ];
 
 /// Files or directories (a trailing `/`) whose DDL reaches some other store,

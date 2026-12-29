@@ -318,6 +318,8 @@ pub(super) async fn load_org(
 /// The app's usage facts in its workspace's Airhouse go with it: the purge is
 /// owed in a ledger row and queued in the transaction that deletes the app
 /// ([`usage_purge`]), so an app is never gone without its facts owed a delete.
+/// So do its pipeline rows (state, runs, cron rows), on the same transaction;
+/// its Airhouse tables stay, as `ctx.airhouse` data does.
 pub(super) async fn delete_one(
     db: &DatabaseConnection,
     queue: &dyn TaskQueue<DatabaseTransaction>,
@@ -425,6 +427,10 @@ async fn delete_row_and_queue_purge(
     };
     usage_purge::ledger::record_owed(&txn, &task, row.org_id, chrono::Utc::now()).await?;
     usage_purge::enqueue(&txn, queue, &task).await?;
+    // The app's pipeline rows (state, runs, cron rows) go with it, so a fire
+    // never starts a run of a deleted app and a state row never outlives it.
+    agentic_runtime::pipeline_control_store::delete_app_pipelines_in(&txn, row.project_id, row.id)
+        .await?;
     row.clone().delete(&txn).await?;
     txn.commit().await
 }
