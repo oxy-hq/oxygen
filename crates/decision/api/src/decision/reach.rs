@@ -46,7 +46,9 @@ use super::entities::{load_layer, topic_view};
 use super::read::{CandidateView, RunView};
 
 mod coverage;
+mod scopes;
 pub use coverage::{Coverage, coverage};
+pub use scopes::Scopes;
 
 /// The entities of a run a caller may see in per-entity data.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,14 +139,7 @@ pub struct SemanticEntityPlaces {
 impl EntityPlaces for SemanticEntityPlaces {
     async fn system_of(&self, run: &decision_runs::Model) -> Result<Option<String>, String> {
         let def = super::definition::load(run.revision_id, &run.decision_name).await?;
-        let entities = &def.spec.entities;
-        let layer = load_layer(&self.db, run.workspace_id, &self.ports).await?;
-        let view = topic_view(&layer, entities)?;
-        Ok(bound_system(
-            &oxy_airlayer_compat::bound_views(&layer),
-            &view,
-            entities,
-        ))
+        system_in(&self.db, run.workspace_id, &self.ports, &def.spec.entities).await
     }
 
     /// The keys the run pinned on its first start (`decision_runs.entities`): the entities
@@ -160,7 +155,24 @@ impl EntityPlaces for SemanticEntityPlaces {
     }
 }
 
-/// What `user` may see of `run`'s entities.
+/// The bound system ([`bound_system`]) of `entities` in the workspace's promoted semantic
+/// model.
+pub(super) async fn system_in(
+    db: &DatabaseConnection,
+    workspace_id: Uuid,
+    ports: &oxy_surface_core::decision_ports::DecisionPorts,
+    entities: &EntitiesSpec,
+) -> Result<Option<String>, String> {
+    let layer = load_layer(db, workspace_id, ports).await?;
+    let view = topic_view(&layer, entities)?;
+    Ok(bound_system(
+        &oxy_airlayer_compat::bound_views(&layer),
+        &view,
+        entities,
+    ))
+}
+
+/// What `user` may see of `run`'s entities: [`Scopes::of`] for one run.
 pub async fn entity_scope(
     db: &DatabaseConnection,
     org_id: Uuid,
@@ -168,22 +180,22 @@ pub async fn entity_scope(
     run: &decision_runs::Model,
     places: &dyn EntityPlaces,
 ) -> Result<EntityScope, String> {
-    let reach = caller_reach(places.apps(), db, org_id, user, run).await?;
-    scope_for(db, org_id, run, &reach, places).await
+    Scopes::new(db, (org_id, user), places).of(run).await
 }
 
-/// `user`'s reach on the app `run` ran. `Err` only when the app cannot be looked up; the
-/// reach itself fails closed to nowhere ([`reach_for_viewer`]).
-async fn caller_reach(
+/// `user`'s reach through the app `app` (a slug) of `workspace_id`: the app a run ran, or
+/// the one a live value is written through. `Err` only when the app cannot be looked up;
+/// the reach itself fails closed to nowhere ([`reach_for_viewer`]).
+pub(super) async fn caller_reach(
     apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     org_id: Uuid,
     user: &impl Principal,
-    run: &decision_runs::Model,
+    (workspace_id, app): (Uuid, Option<&str>),
 ) -> Result<Reach, String> {
-    let app_id = match run.app_slug.as_deref() {
+    let app_id = match app {
         Some(slug) => apps::Entity::find()
-            .filter(apps::Column::ProjectId.eq(run.workspace_id))
+            .filter(apps::Column::ProjectId.eq(workspace_id))
             .filter(apps::Column::Slug.eq(slug))
             .one(db)
             .await
@@ -191,7 +203,7 @@ async fn caller_reach(
             .map(|a| a.id),
         None => None,
     };
-    Ok(reach_for_viewer(apps, db, org_id, user, (run.workspace_id, app_id)).await)
+    Ok(reach_for_viewer(apps, db, org_id, user, (workspace_id, app_id)).await)
 }
 
 /// The entities of `run` a caller with `reach` may see. A narrowed caller's needs the bound
@@ -203,10 +215,21 @@ pub(super) async fn scope_for(
     reach: &Reach,
     places: &dyn EntityPlaces,
 ) -> Result<EntityScope, String> {
+    scope_with(db, org_id, reach, async || places.system_of(run).await).await
+}
+
+/// The entities a caller with `reach` may name, when `system` answers the system their keys
+/// are bound to (`None` when they are not). Asked only for a narrowed caller.
+pub(super) async fn scope_with(
+    db: &DatabaseConnection,
+    org_id: Uuid,
+    reach: &Reach,
+    system: impl AsyncFnOnce() -> Result<Option<String>, String>,
+) -> Result<EntityScope, String> {
     if reach.everywhere {
         return Ok(EntityScope::All);
     }
-    let Some(system) = places.system_of(run).await? else {
+    let Some(system) = system().await? else {
         return Ok(EntityScope::Unbound);
     };
     let keys = oxy_surface_core::operating_graph::binding::external_ids_for_locations(
@@ -228,7 +251,7 @@ pub(super) async fn scope_for(
 /// so a progress poll does not load it (review F5). The layer is loaded, and the run's entities read, only when there are
 /// per-entity rows or aggregates to scope. When the scope or that listing cannot be told,
 /// the aggregates are withheld under [`NOTE_AGGREGATES_UNCONFIRMED`] and the rest of the
-/// view (status, progress, error) is still answered.
+/// view (status, progress, error) is still answered. [`Scopes::view`] for one run.
 pub async fn scope_view(
     db: &DatabaseConnection,
     (org_id, user): (Uuid, &impl Principal),
@@ -236,12 +259,8 @@ pub async fn scope_view(
     view: &mut RunView,
     places: &dyn EntityPlaces,
 ) -> Result<(), String> {
-    if !has_span_count(view) && !needs_scope(view) {
-        return Ok(());
-    }
-    let reach = caller_reach(places.apps(), db, org_id, user, run).await;
-    let resolve = async |reach: &Reach| scope_for(db, org_id, run, reach, places).await;
-    scope_view_for(run, view, places, reach, resolve).await
+    let mut scopes = Scopes::new(db, (org_id, user), places);
+    scopes.view(run, view).await
 }
 
 /// [`scope_view`] once the caller's reach is resolved (or failed to be); `resolve` turns it
@@ -515,7 +534,7 @@ pub fn scope_backtest(backtest: &mut Option<Value>, scope: &EntityScope) {
 /// positions they hold, then the rule (`reach_of`). A failed positions read is nowhere.
 /// The same composition as `oxy-api-custom-apps`' `reach_of_viewer`, which a surface
 /// cannot depend on.
-pub(crate) async fn reach_for_viewer(
+async fn reach_for_viewer(
     apps: &dyn oxy_surface_core::decision_ports::DecisionApps,
     db: &DatabaseConnection,
     org_id: Uuid,

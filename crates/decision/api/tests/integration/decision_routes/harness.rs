@@ -1,4 +1,4 @@
-//! The five decision-run routes on a router of their own, over a fresh database: the
+//! The decision-run routes on a router of their own, over a fresh database: the
 //! decision_lifecycle world with its revision promoted, its app published, and the
 //! zero-config guest (what `BuiltInAuthenticator` falls back to when no auth method is
 //! configured) as an org Member, so a request with no credential passes the custom-app gate
@@ -8,20 +8,24 @@
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use chrono::Utc;
 use entity::{apps, org_members, org_members::OrgRole, workspaces};
 use migration::MigratorTrait;
 use oxy_api_decision::api::decision_backtest_series::{
     read_decision_backtest_series, start_decision_backtest_series,
 };
-use oxy_api_decision::api::decision_comparison::start_decision_comparison;
+use oxy_api_decision::api::decision_comparison::{
+    read_decision_comparison, start_decision_comparison,
+};
+use oxy_api_decision::api::decision_live::put_decision_live_parameters;
 use oxy_api_decision::api::decision_run::{
     cancel_decision_run, list_decision_runs, poll_decision_run, read_decision_detail,
     start_decision_run, trace_decision_search,
 };
 use oxy_authn::user::{LOCAL_GUEST_EMAIL, UserService};
 use oxy_authz::Identity;
+use oxy_surface_core::decision_ports::DecisionPorts;
 use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, DatabaseConnection, EntityTrait,
     IntoActiveModel, QueryFilter,
@@ -146,7 +150,18 @@ pub(super) async fn guest_joins(db: &DatabaseConnection, w: &World, workspace: U
     .expect("the guest joins the other org");
 }
 
-fn router() -> Router {
+/// The guest's user id, to give it a position in the world's org.
+pub(super) async fn guest_id(db: &DatabaseConnection, w: &World) -> Uuid {
+    org_members::Entity::find()
+        .filter(org_members::Column::OrgId.eq(w.org))
+        .one(db)
+        .await
+        .unwrap()
+        .expect("the guest's membership")
+        .user_id
+}
+
+fn router(ports: DecisionPorts) -> Router {
     Router::new()
         .route(
             "/projects/{project_id}/decisions/{name}/runs",
@@ -184,11 +199,29 @@ fn router() -> Router {
             "/projects/{project_id}/decisions/{name}/comparisons",
             post(start_decision_comparison),
         )
-        .layer(axum::Extension(crate::no_runtime::ports()))
+        .route(
+            "/projects/{project_id}/decisions/comparisons/{comparison_id}",
+            get(read_decision_comparison),
+        )
+        .route(
+            "/projects/{project_id}/decisions/{name}/live-parameters",
+            put(put_decision_live_parameters),
+        )
+        .layer(axum::Extension(ports))
 }
 
 /// One request; the status and the JSON body (`Null` when there is none).
 pub(super) async fn call(method: Method, uri: &str, body: Option<Value>) -> (StatusCode, Value) {
+    call_with(crate::no_runtime::ports(), method, uri, body).await
+}
+
+/// [`call`] over `ports`.
+pub(super) async fn call_with(
+    ports: DecisionPorts,
+    method: Method,
+    uri: &str,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
     let req = Request::builder()
         .method(method)
         .uri(uri)
@@ -198,7 +231,7 @@ pub(super) async fn call(method: Method, uri: &str, body: Option<Value>) -> (Sta
             None => Body::empty(),
         })
         .unwrap();
-    let resp = router().oneshot(req).await.expect("oneshot");
+    let resp = router(ports).oneshot(req).await.expect("oneshot");
     let status = resp.status();
     let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
         .await

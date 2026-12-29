@@ -118,6 +118,36 @@ async fn load_batch_is_none_when_one_pair_missing() {
     );
 }
 
+/// A key is the set of pairs to look up, not the batch they were saved in: one covering two
+/// saved batches loads both, and one naming part of a saved batch loads that part.
+#[tokio::test]
+async fn load_batch_ignores_how_the_pairs_were_batched() {
+    let (db, _) = fresh_db(Schema::Central).await;
+    let run = new_run();
+    let id = run.run_id;
+    store::queue_run(&db, run).await.unwrap();
+    let first = totals(&[0], &[1, 2], &[("profit", 1.5)]);
+    let second = totals(&[1], &[1, 2], &[("profit", 2.5)]);
+    for batch in [&first, &second] {
+        assert!(
+            store::save_batch(&db, store::Claimant::no_claim(id), batch)
+                .await
+                .unwrap()
+        );
+    }
+    let both: BatchTotals = first.into_iter().chain(second).collect();
+    assert_eq!(
+        store::load_batch(&db, id, &key(&[0, 1], &[1, 2]))
+            .await
+            .unwrap(),
+        Some(both)
+    );
+    assert_eq!(
+        store::load_batch(&db, id, &key(&[1], &[2])).await.unwrap(),
+        Some(totals(&[1], &[2], &[("profit", 2.5)]))
+    );
+}
+
 #[tokio::test]
 async fn save_batch_twice_is_idempotent() {
     let (db, _) = fresh_db(Schema::Central).await;

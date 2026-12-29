@@ -262,32 +262,34 @@ async fn seed_app(db: &DatabaseConnection, org: Uuid, workspace: Uuid) -> Uuid {
     app
 }
 
-/// Queue a run as the start route does: the hashes empty until the executor pins them.
+/// A run of the decision as the start route queues it, the hashes empty until the executor
+/// pins them.
+pub fn new_run(w: &World, mode: &str) -> NewRun {
+    NewRun {
+        run_id: Uuid::new_v4(),
+        workspace_id: w.workspace,
+        revision_id: w.revision,
+        decision_name: DECISION.into(),
+        app_slug: Some(APP.into()),
+        environment: Some("production".into()),
+        mode: mode.into(),
+        seed: 0,
+        spec_hash: String::new(),
+        control_schema_revision: None,
+        module_hash: String::new(),
+        initial_state_hash: String::new(),
+        current_parameters_hash: String::new(),
+        inputs_as_of: json!({}),
+        parameter_space: json!({}),
+        budgets: json!({}),
+        request: json!({}),
+    }
+}
+
+/// Queue [`new_run`].
 pub async fn queue(db: &DatabaseConnection, w: &World, mode: &str) -> Uuid {
-    let run_id = Uuid::new_v4();
-    store::queue_run(
-        db,
-        NewRun {
-            run_id,
-            workspace_id: w.workspace,
-            revision_id: w.revision,
-            decision_name: DECISION.into(),
-            app_slug: Some(APP.into()),
-            environment: Some("production".into()),
-            mode: mode.into(),
-            seed: 0,
-            spec_hash: String::new(),
-            control_schema_revision: None,
-            module_hash: String::new(),
-            initial_state_hash: String::new(),
-            current_parameters_hash: String::new(),
-            inputs_as_of: json!({}),
-            parameter_space: json!({}),
-            budgets: json!({}),
-            request: json!({}),
-        },
-    )
-    .await
-    .expect("queue run");
+    let run = new_run(w, mode);
+    let run_id = run.run_id;
+    store::queue_run(db, run).await.expect("queue run");
     run_id
 }

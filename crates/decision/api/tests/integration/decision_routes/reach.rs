@@ -28,8 +28,11 @@ use uuid::Uuid;
 use super::harness::setup;
 use crate::decision_lifecycle::seed::{self, World};
 
+mod group;
 mod list;
+mod live;
 mod poll;
+mod scopes;
 mod search;
 
 const SYSTEM: &str = "toast";

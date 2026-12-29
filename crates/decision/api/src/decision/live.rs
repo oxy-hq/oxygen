@@ -10,21 +10,19 @@
 
 use std::collections::BTreeSet;
 
-use entity::apps;
 use oxy_access::Caller;
 use oxy_authz::RequestPrincipal;
 use oxy_decision::DecisionSpec;
 use oxy_decision_wire::listing::{Listing, owner_of};
 use oxy_oltp::decision_live::{self, LiveError, LiveKind, LiveValue};
-use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
+use sea_orm::DatabaseConnection;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use super::definition;
-use super::entities::{load_layer, topic_view};
 use super::payload::RunEnvironment;
-use super::reach::{EntityScope, bound_system};
+use super::reach::{EntityScope, caller_reach, scope_with, system_in};
 use super::start::{StartError, listing, may_open, promoted_revision};
 
 /// The live rows `rows` adds to `current` (the loader's answer): one `entity_values` row per
@@ -376,8 +374,9 @@ pub async fn put(
 }
 
 /// The entities `user` may write live values for, as the read routes scope a run's rows
-/// (`reach::entity_scope`): every entity when they reach everywhere through `app`, else the
-/// keys of their locations when the decision's entities are bound to the registry, else none.
+/// (`reach::entity_scope`, of whose steps this is made): every entity when they reach
+/// everywhere through `app`, else the keys of their locations when the decision's entities
+/// are bound to the registry, else none.
 async fn writer_scope(
     db: &DatabaseConnection,
     who: &Writer<'_>,
@@ -390,39 +389,10 @@ async fn writer_scope(
         user,
         ports,
     } = *who;
-    let app_id = apps::Entity::find()
-        .filter(apps::Column::ProjectId.eq(workspace_id))
-        .filter(apps::Column::Slug.eq(app))
-        .one(db)
-        .await
-        .map_err(|e| format!("looking up app `{app}`: {e}"))?
-        .map(|a| a.id);
-    let reach = super::reach::reach_for_viewer(
-        ports.apps.as_ref(),
-        db,
-        org_id,
-        user,
-        (workspace_id, app_id),
-    )
-    .await;
-    if reach.everywhere {
-        return Ok(EntityScope::All);
-    }
-    let layer = load_layer(db, workspace_id, ports).await?;
-    let view = topic_view(&layer, &spec.entities)?;
-    let bound = oxy_airlayer_compat::bound_views(&layer);
-    let Some(system) = bound_system(&bound, &view, &spec.entities) else {
-        return Ok(EntityScope::Unbound);
-    };
-    let keys = oxy_surface_core::operating_graph::binding::external_ids_for_locations(
-        db,
-        org_id,
-        &system,
-        &reach.locations,
-    )
-    .await
-    .map_err(|e| format!("reading the caller's location ids: {e}"))?;
-    Ok(EntityScope::Within(keys.into_iter().collect()))
+    let at = (workspace_id, Some(app));
+    let reach = caller_reach(ports.apps.as_ref(), db, org_id, user, at).await?;
+    let system = async || system_in(db, workspace_id, ports, &spec.entities).await;
+    scope_with(db, org_id, &reach, system).await
 }
 
 #[cfg(test)]

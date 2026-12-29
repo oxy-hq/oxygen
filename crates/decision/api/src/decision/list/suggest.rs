@@ -1,9 +1,9 @@
 //! A listed run's row, and its suggestion: the best `optimize` candidate against the
 //! baseline. The suggestion is a cross-entity aggregate and a ranking, so it is withheld
 //! from a caller the run reaches past (R35, ruling B15), on the same [`coverage`] question
-//! the poll route asks; the scope is resolved once per `(app, revision, decision)` on a page.
+//! the poll route asks, with the scopes resolved once each on a page ([`Scopes`]).
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 
 use entity::{decision_run_candidates, decision_runs};
 use oxy_authz::Principal;
@@ -15,7 +15,7 @@ use uuid::Uuid;
 
 use super::{ListError, RunListItem, internal};
 use crate::decision::detail::DetailStatus;
-use crate::decision::reach::{EntityPlaces, EntityScope, coverage, entity_scope};
+use crate::decision::reach::{EntityPlaces, NOTE_AGGREGATES_UNCONFIRMED, Scopes, coverage};
 use crate::decision::read::Progress;
 
 /// An `optimize`'s best candidate against the baseline.
@@ -92,55 +92,24 @@ async fn candidate_counts(
         .collect())
 }
 
-type ScopeKey = (Option<String>, Uuid, String);
-
-/// The caller's scopes over a page of runs, resolved once per `(app, revision, decision)`:
-/// the reach depends on the app, the entities' binding on the decision at its revision.
-struct Scopes<'a, P: Principal> {
-    db: &'a DatabaseConnection,
-    org_id: Uuid,
-    user: &'a P,
-    places: &'a dyn EntityPlaces,
-    seen: BTreeMap<ScopeKey, Option<EntityScope>>,
-}
-
-impl<P: Principal> Scopes<'_, P> {
-    /// `None` when the scope cannot be told: the suggestion is then withheld.
-    async fn of(&mut self, run: &decision_runs::Model) -> Option<EntityScope> {
-        let key = (
-            run.app_slug.clone(),
-            run.revision_id,
-            run.decision_name.clone(),
-        );
-        if let Some(scope) = self.seen.get(&key) {
-            return scope.clone();
+/// The suggestion `run` may show its caller, or the note that withholds it.
+async fn shown(
+    scopes: &mut Scopes<'_, impl Principal>,
+    run: &decision_runs::Model,
+    suggestion: Suggestion,
+    places: &dyn EntityPlaces,
+) -> (Option<Suggestion>, Option<String>) {
+    let note = match scopes.of(run).await {
+        Ok(scope) => coverage(run, &scope, places).await.note(),
+        Err(why) => {
+            tracing::warn!(run_id = %run.run_id, error = %why,
+                "decision runs list: reach scope failed; suggestion withheld");
+            Some(NOTE_AGGREGATES_UNCONFIRMED)
         }
-        let scope = match entity_scope(self.db, self.org_id, self.user, run, self.places).await {
-            Ok(scope) => Some(scope),
-            Err(why) => {
-                tracing::warn!(run_id = %run.run_id, error = %why,
-                    "decision runs list: reach scope failed; suggestion withheld");
-                None
-            }
-        };
-        self.seen.insert(key, scope.clone());
-        scope
-    }
-
-    /// The suggestion `run` may show, or the note that withholds it.
-    async fn shown(
-        &mut self,
-        run: &decision_runs::Model,
-        suggestion: Suggestion,
-    ) -> (Option<Suggestion>, Option<String>) {
-        let Some(scope) = self.of(run).await else {
-            let note = crate::decision::reach::NOTE_AGGREGATES_UNCONFIRMED;
-            return (None, Some(note.to_string()));
-        };
-        match coverage(run, &scope, self.places).await.note() {
-            None => (Some(suggestion), None),
-            Some(note) => (None, Some(note.to_string())),
-        }
+    };
+    match note {
+        None => (Some(suggestion), None),
+        Some(note) => (None, Some(note.to_string())),
     }
 }
 
@@ -185,18 +154,12 @@ pub(super) async fn items(
     }
     let counts = candidate_counts(db, &ids).await?;
     let mut best = best_pairs(db, &ids).await?;
-    let mut scopes = Scopes {
-        db,
-        org_id,
-        user,
-        places,
-        seen: BTreeMap::new(),
-    };
+    let mut scopes = Scopes::new(db, (org_id, user), places);
     let mut out = Vec::with_capacity(rows.len());
     for run in rows {
         let suggestion = best.remove(&run.run_id);
         let (shown, reach) = match suggestion {
-            Some(s) => scopes.shown(&run, s).await,
+            Some(s) => shown(&mut scopes, &run, s, places).await,
             None => (None, None),
         };
         let count = counts.get(&run.run_id).copied().unwrap_or(0);

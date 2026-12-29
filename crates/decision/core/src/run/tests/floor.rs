@@ -45,7 +45,7 @@ fn floor_counts_survive_batching_and_resume() -> Result<(), DecisionError> {
     let split = optimize(run, false)?;
     assert_eq!(split.causal_floor_hits, whole.causal_floor_hits);
     let saved = (hooks.stored.values())
-        .flat_map(|t| t.values().flat_map(BTreeMap::values))
+        .flat_map(BTreeMap::values)
         .flat_map(BTreeMap::keys)
         .any(|k| k.starts_with(FLOOR_HITS_PREFIX));
     assert!(saved, "the counts ride the saved batch totals");

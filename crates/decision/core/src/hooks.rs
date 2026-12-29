@@ -6,12 +6,18 @@
 //! batch in flight and returns the result built from the batches that finished, marked
 //! [`crate::run::Partial`].
 //!
-//! **Resuming**: the search is deterministic, so a re-run proposes the same batches in the
+//! **Resuming**: the search is deterministic, so a re-run proposes the same work in the
 //! same order. Before running a batch the engine asks [`RunHooks::load`] for its totals by
 //! [`BatchKey`]; after running one it hands them to [`RunHooks::save`]. A batch whose totals
-//! load is not run again. Only scoring batches are checkpoints: sensitivity re-runs (an edge
-//! pinned at one end of its range) and batches of a run that keeps detail are neither loaded
-//! nor saved, and a resume recomputes them.
+//! load is not run again. A resume may cut its batches differently (another
+//! `max_rows_per_batch`), so a store answers per `(candidate, scenario)` pair, not per batch;
+//! a batch only partly stored is run again whole. Only scoring batches are checkpoints:
+//! sensitivity re-runs (an edge pinned at one end of its range) and batches of a run that
+//! keeps detail are neither loaded nor saved, and a resume recomputes them.
+//!
+//! **A per-entity run saves only its baseline** (DE-24): its shared search holds every
+//! parameter, so the baseline is the one candidate it scores. A resume recomputes the
+//! per-entity levels, the chosen vector and the holdout, on the original wall clock.
 
 use std::collections::BTreeMap;
 
@@ -26,7 +32,8 @@ pub enum Stop {
 
 /// One step-loop batch as the step loop runs it (after `max_rows_per_batch` splitting):
 /// the candidates by the id the search gave them (in `evaluate`, the position in its
-/// results, the baseline 0), and the scenario ids.
+/// results, the baseline 0), and the scenario ids. The set of pairs to look up, not an
+/// identity: the pairs may have been saved in other batches.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BatchKey {
     pub candidates: Vec<usize>,

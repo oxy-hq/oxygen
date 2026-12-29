@@ -5,8 +5,8 @@
 //! ([`hooks`]), and what it stores ([`results`], [`store`], [`detail`]). The engine reaches the
 //! module behind the app-core seam through [`module`], over the wire in [`codec`]. A run is
 //! started by [`start`] and read back, cancelled and drilled into by [`read`]: what the public
-//! routes (`api::decision_run`) and `ctx.math` call; the workspace's runs are listed by
-//! [`list`]. A run whose task ended without
+//! routes (`api::decision_run`) and `ctx.math` call; a comparison's or a series' runs are read
+//! together by [`group`]; the workspace's runs are listed by [`list`]. A run whose task ended without
 //! a terminal write is closed by [`reconcile`] when it is read or counted. A `backtest` reads
 //! its window's actuals and reports against them through [`backtest`].
 
@@ -25,6 +25,7 @@ pub mod engine;
 pub mod entities;
 pub mod executor;
 pub mod from_function;
+pub mod group;
 pub mod hooks;
 pub mod inputs;
 pub mod isolation;

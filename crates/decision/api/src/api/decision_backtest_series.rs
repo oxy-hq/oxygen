@@ -16,8 +16,8 @@ use uuid::Uuid;
 use super::decision_run::start_error;
 use crate::api::gates::{check_custom_app_gates, parse_versioned_body};
 use crate::decision::backtest_series;
-use crate::decision::reach::{SemanticEntityPlaces, scope_view};
-use crate::decision::read;
+use crate::decision::group;
+use crate::decision::reach::SemanticEntityPlaces;
 use crate::decision::start::{StartRequest, Starter};
 use crate::decision::{Mode, RequestBudgets, RunEnvironment};
 use oxy_access::Caller;
@@ -116,36 +116,21 @@ pub async fn read_decision_backtest_series(
         err(StatusCode::INTERNAL_SERVER_ERROR, "read failed")
     };
     let runs = match backtest_series::load(&ctx.db, project_id, id).await {
-        Ok(runs) if !runs.is_empty() => runs,
-        Ok(_) => return not_found(),
+        Ok(runs) => runs,
         Err(e) => return failed(e.to_string()),
     };
-    let caller = Caller::from_user(&ctx.user);
     let places = SemanticEntityPlaces {
         db: ctx.db.clone(),
         ports: ports.clone(),
     };
-    let mut windows = Vec::with_capacity(runs.len());
-    for run in &runs {
-        match read::may_see(ports.apps.as_ref(), &ctx.db, &caller, ctx.org_id, run).await {
-            Ok(true) => {}
-            Ok(false) => return not_found(),
-            Err(e) => return failed(e.to_string()),
-        }
-        let mut view = match read::view(&ctx.db, run).await {
-            Ok(v) => v,
-            Err(e) => return failed(e.to_string()),
-        };
-        if let Err(e) = scope_view(&ctx.db, (ctx.org_id, &ctx.user), run, &mut view, &places).await
-        {
-            return failed(e);
-        }
-        windows.push((run.request.get("window").cloned(), view));
-    }
-    let views: Vec<&read::RunView> = windows.iter().map(|(_, v)| v).collect();
-    let pooled = backtest_series::pool(&views);
-    let windows: Vec<_> = (windows.into_iter())
-        .map(|(window, run)| json!({ "window": window, "run": run }))
+    let views = match group::views(&ctx.db, (ctx.org_id, &ctx.user), &runs, &places).await {
+        Ok(Some(views)) => views,
+        Ok(None) => return not_found(),
+        Err(e) => return failed(e),
+    };
+    let pooled = backtest_series::pool(&views.iter().collect::<Vec<_>>());
+    let windows: Vec<_> = (runs.iter().zip(views))
+        .map(|(r, run)| json!({ "window": r.request.get("window"), "run": run }))
         .collect();
     Json(json!({ "series_id": id, "windows": windows, "pooled": pooled })).into_response()
 }

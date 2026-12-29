@@ -31,6 +31,7 @@ struct Fixture {
     done_rx: oneshot::Receiver<Result<FnResponse, RuntimeError>>,
     call_rx: mpsc::UnboundedReceiver<HostCall>,
     logs: Arc<Mutex<Vec<LogLine>>>,
+    meters: InvocationMeters,
     /// Held, as the broker holds it, so the socket stays open.
     _terminate: FrameTerminate,
 }
@@ -40,6 +41,7 @@ fn fixture() -> Fixture {
     let (call_tx, call_rx) = mpsc::unbounded_channel();
     let (done_tx, done_rx) = oneshot::channel();
     let logs = Arc::new(Mutex::new(Vec::new()));
+    let meters = InvocationMeters::start();
     let terminate = start(
         parent_end,
         Invocation {
@@ -50,7 +52,7 @@ fn fixture() -> Fixture {
             call_tx,
             done_tx,
             logs: logs.clone(),
-            meters: InvocationMeters::start(),
+            meters: meters.clone(),
             span: tracing::Span::none(),
             child: None,
             hello: None,
@@ -63,6 +65,7 @@ fn fixture() -> Fixture {
         done_rx,
         call_rx,
         logs,
+        meters,
         _terminate: terminate,
     }
 }
@@ -174,6 +177,41 @@ async fn a_childs_call_reaches_the_broker_and_its_result_the_caller() {
     assert_eq!((result.status, result.body.as_str()), (201, "made"));
     assert!(result.read_flags.clock);
     assert_eq!(logs.lock().unwrap()[0].message, "careful");
+}
+
+/// A child's setup time is rounded, and placed on the parent's clock by when
+/// the parent says it sent `Start`. Either can put the end of setup after the
+/// first call, which only tenant code can make.
+#[tokio::test]
+async fn setup_never_ends_after_the_first_call() {
+    // Before the meters' zero, so a time read from it is never too short.
+    let begun = Instant::now();
+    let mut f = fixture();
+    f.ready().await;
+    let call = WireCall {
+        family: "query".into(),
+        op: None,
+        payload: serde_json::json!("select 1"),
+    };
+    f.write(Frame::Call { id: 1, call }).await;
+    let _call = within(f.call_rx.recv()).await.expect("the call arrives");
+    let arrived_ms = begun.elapsed().as_millis().max(1) as u32;
+    f.write(Frame::Done(Done {
+        outcome: WireOutcome::Response {
+            status: 200,
+            body: "1".into(),
+            read_clock: false,
+            read_random: false,
+        },
+        init_ms: Some(60_000),
+    }))
+    .await;
+    within(&mut f.done_rx).await.unwrap().unwrap();
+    let init_ms = f.meters.init_ms().expect("tenant code ran");
+    assert!(
+        init_ms <= arrived_ms,
+        "setup ended at {init_ms} ms, after a call that had arrived by {arrived_ms} ms"
+    );
 }
 
 /// A call the broker drops unanswered (the run is over) reaches the child as

@@ -17,6 +17,7 @@ mod list;
 mod lost;
 mod reach;
 mod search;
+mod semantics;
 
 use std::sync::Arc;
 

@@ -6,7 +6,8 @@ use std::cell::Cell;
 use super::*;
 use crate::hooks::{BatchKey, BatchTotals, RunHooks, Stop};
 
-/// Stops as told and keeps what is saved; counts every call.
+/// Stops as told and keeps what is saved, per (candidate, scenario) as the database does;
+/// counts every call.
 #[derive(Default)]
 pub(super) struct TestHooks {
     pub(super) stops: Cell<usize>,
@@ -16,7 +17,7 @@ pub(super) struct TestHooks {
     pub(super) wall_on: Option<usize>,
     /// `WallTime` once this many batches are saved.
     pub(super) wall_after_saves: Option<usize>,
-    pub(super) stored: BTreeMap<BatchKey, BatchTotals>,
+    pub(super) stored: BatchTotals,
     pub(super) saves: usize,
 }
 
@@ -35,12 +36,23 @@ impl RunHooks for TestHooks {
     }
 
     fn load(&mut self, key: &BatchKey) -> Option<BatchTotals> {
-        self.stored.get(key).cloned()
+        (key.candidates.iter())
+            .map(|c| {
+                let all = self.stored.get(c)?;
+                let per = (key.scenarios.iter())
+                    .map(|s| Some((*s, all.get(s)?.clone())))
+                    .collect::<Option<_>>()?;
+                Some((*c, per))
+            })
+            .collect()
     }
 
-    fn save(&mut self, key: &BatchKey, totals: &BatchTotals) -> Result<(), String> {
+    fn save(&mut self, _: &BatchKey, totals: &BatchTotals) -> Result<(), String> {
         self.saves += 1;
-        self.stored.insert(key.clone(), totals.clone());
+        for (candidate, per) in totals {
+            let all = self.stored.entry(*candidate).or_default();
+            all.extend(per.clone());
+        }
         Ok(())
     }
 }
@@ -214,6 +226,57 @@ fn loaded_batches_are_not_rerun() -> Result<(), DecisionError> {
     assert_eq!(resumed.saves, all_saves - 2);
     assert_eq!(third, first);
     Ok(())
+}
+
+/// Batches are looked up per (candidate, scenario), so a resume may cut them differently
+/// (another `max_rows_per_batch`): a new batch whose pairs are all stored loads, one only
+/// partly stored runs again whole, and the result is the uninterrupted run's.
+#[test]
+fn a_resume_at_another_batch_size_loads_what_is_stored() -> Result<(), DecisionError> {
+    let spec = unit();
+    // 20 rows a candidate, two candidates a batch: candidates 0 to 3 of 7 are stored.
+    let mut cut = TestHooks {
+        wall_after_saves: Some(2),
+        ..TestHooks::default()
+    };
+    let (partial, _) = optimize_at(&spec, 40, &mut cut)?;
+    assert!(partial.partial.is_some());
+    for (cap, loaded, why) in [
+        (80, 1, "0-3 in one batch"),
+        (20, 4, "one candidate a batch"),
+        (10, 8, "half of a candidate's scenarios a batch"),
+        (60, 1, "0-2 load, 3-5 straddles what is stored"),
+    ] {
+        let mut fresh = TestHooks::default();
+        let (whole, whole_calls) = optimize_at(&spec, cap, &mut fresh)?;
+        let mut resumed = TestHooks {
+            stored: cut.stored.clone(),
+            ..TestHooks::default()
+        };
+        let (out, calls) = optimize_at(&spec, cap, &mut resumed)?;
+        assert_eq!(fresh.saves - resumed.saves, loaded, "cap {cap}: {why}");
+        assert_eq!(
+            whole_calls - calls,
+            loaded * 12,
+            "cap {cap}: the module is not called for a loaded batch"
+        );
+        assert_eq!(out, whole, "cap {cap}");
+    }
+    Ok(())
+}
+
+/// One entity's `optimize` at `cap` rows a batch: its result and its module calls.
+fn optimize_at(
+    spec: &DecisionSpec,
+    cap: usize,
+    hooks: &mut TestHooks,
+) -> Result<(OptimizeResult, usize), DecisionError> {
+    let mut m = Knob::default();
+    let mut run = input(spec, &mut m, &["a"]);
+    run.budgets.max_rows_per_batch = cap;
+    run.hooks = hooks;
+    let out = optimize(run, false)?;
+    Ok((out, m.calls))
 }
 
 /// Fails its policy on in-batch `row` for the candidate whose `knob` is `on`.

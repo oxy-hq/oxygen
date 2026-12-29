@@ -85,6 +85,8 @@ pub(super) fn start(
             heap_limit_bytes: heap_limit.map(|n| n as u64),
         },
     });
+    // Before the first frame is queued: the child may start on it at once.
+    let start_sent = Instant::now();
     let sent = [
         start,
         Frame::Artifact(artifact_js.into_bytes()),
@@ -101,7 +103,8 @@ pub(super) fn start(
         done_tx: Some(done_tx),
         logs,
         meters,
-        start_sent: Instant::now(),
+        start_sent,
+        first_call_at: None,
         span,
         child,
         // Counted here for a child, as `spawn_cold` counts an isolate thread:
@@ -140,6 +143,9 @@ struct Session {
     logs: Arc<Mutex<Vec<LogLine>>>,
     meters: InvocationMeters,
     start_sent: Instant,
+    /// When the child's first call arrived. Only tenant code calls, so setup
+    /// was over by then, whatever the child's rounded `init_ms` says.
+    first_call_at: Option<Instant>,
     span: tracing::Span,
     child: Option<Process>,
     _live: oxy_telemetry::metrics::sources::IsolateGuard,
@@ -195,7 +201,8 @@ impl Session {
             Frame::Done(done) => {
                 let (result, init_ms) = self.relay.done(done)?;
                 if let Some(ms) = init_ms {
-                    let entered = self.start_sent + Duration::from_millis(u64::from(ms));
+                    let reported = self.start_sent + Duration::from_millis(u64::from(ms));
+                    let entered = self.first_call_at.map_or(reported, |at| reported.min(at));
                     self.meters.mark_tenant_code_entered_at(entered);
                 }
                 self.finish(result);
@@ -210,6 +217,7 @@ impl Session {
     /// Hand the call to the broker, and wait for its reply on a task of its
     /// own so the session keeps reading.
     fn on_call(&mut self, id: u32, call: super::wire::WireCall) -> Result<(), Violation> {
+        self.first_call_at.get_or_insert_with(Instant::now);
         let (call, reply): (HostCall, ReplyRx) = self.relay.host_call(id, call)?;
         // A broker that has returned drops the call, and its reply with it:
         // the child hears `Dropped`, as an isolate thread hears a closed channel.

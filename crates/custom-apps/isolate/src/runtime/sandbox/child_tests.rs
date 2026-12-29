@@ -68,7 +68,7 @@ impl Fixture {
             .unwrap();
     }
 
-    async fn invoke(&mut self, artifact: &str) {
+    async fn start(&mut self) {
         let start = Frame::Start(Start {
             ctx: super::super::super::isolate_thread::ctx_json(
                 &super::super::super::tests::test_ctx(),
@@ -81,6 +81,10 @@ impl Fixture {
             },
         });
         self.write(start).await;
+    }
+
+    async fn invoke(&mut self, artifact: &str) {
+        self.start().await;
         self.write(Frame::Artifact(artifact.as_bytes().to_vec()))
             .await;
         self.write(Frame::Body(b"{}".to_vec())).await;
@@ -164,7 +168,8 @@ async fn a_frame_with_no_place_ends_the_child() {
     let mut f = fixture();
     f.read().await;
     f.invoke(SPINS).await;
-    f.invoke(SPINS).await;
+    // `Start` alone: the child ends on it, so a frame after it may find the socket closed.
+    f.start().await;
     let rest = f.rest().await;
     assert!(
         !rest.iter().any(|frame| matches!(frame, Frame::Done(_))),
