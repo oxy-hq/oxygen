@@ -9,6 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **Ready-made pipeline sources** (`@oxy-hq/sdk/sources`): `restSource`, `githubSource` and
+  `slackSource`, each returning `{ resources }` to spread into `definePipelineSource`.
+  `restSource({ baseUrl, auth: { env }, resources })` reads a paginated REST API through
+  `ctx.fetch`, with the credential from `ctx.env` (a header, `Bearer` by default, or a query
+  parameter). It pages by page number, offset, a body token or a body next-URL (a next URL on
+  another origin is refused, so the credential stays with the API). An `incremental` field
+  (`param`, `order: "asc" | "desc"`) makes runs read only what changed: oldest-first APIs paged by
+  number or offset move the watermark every page, newest-first ones stop at the first record
+  older than it, and `partitions` (one per Slack channel) start the next run from this run's
+  clock; a partition appended to the list since the last run is read from `incremental.initial`.
+  Delivery is at least once at the boundary. 408, 429, 500, 502, 503 and 504 throw `RetryableSourceError`, which
+  the host retries; any other non-2xx, or a missing secret, stops the run without a retry. A host
+  page makes up to `requestsPerPage` (4) upstream requests, stopping before `recordsPerPage`,
+  before another response twice the largest so far could pass `pageBytes`, or near the deadline
+  (one response must fit `pageBytes` alone); the cursor holds only a position (a page, a token, a watermark).
+  `githubSource({ owner, repo })` serves airway's `github_source` resources (`issues` with pull
+  requests unless `issuesIncludePulls: false`, `pull_requests`, `comments`, `commits`, `releases`,
+  `tags`, `branches`, `contributors`, `stargazers`, `workflows`), `issues`, `pull_requests` and
+  `comments` incremental, `commits` in full unless `incrementalCommits: true` (which misses
+  commits a merge brings in with older dates), and retries a rate-limit 403. `slackSource({ channels })` serves `channels`, `users` and `messages`
+  (each tagged with its `channel`, incremental by `oldest`); `ok: false` stops the run, except
+  `ratelimited` and Slack's server errors, which are retried. `ctx.fetch` returns no response
+  headers, so neither follows a `Link` header nor reads `Retry-After`.
 - **`definePipelineSource` for a pipeline source function** (`@oxy-hq/sdk/pipelines`). Give it
   one handler per resource, `(ctx, { resource, cursor, limits, deadline, timeLeft })` returning
   `{ records, cursor, hasMore }`. It reads the host's `{ resource, cursor, limits }` request

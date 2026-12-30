@@ -81,6 +81,16 @@
         "default": "./dist/pipelines.cjs"
       }
     },
+    "./sources": {
+      "import": {
+        "types": "./dist/sources.d.mts",
+        "default": "./dist/sources.mjs"
+      },
+      "require": {
+        "types": "./dist/sources.d.cts",
+        "default": "./dist/sources.cjs"
+      }
+    },
     "./apps": {
       "import": {
         "types": "./dist/apps.d.mts",

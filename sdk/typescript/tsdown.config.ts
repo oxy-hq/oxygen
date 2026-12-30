@@ -72,6 +72,10 @@ export default defineConfig({
     // `@oxy-hq/sdk/pipelines` — `definePipelineSource` for a pipeline source
     // function. Pure TS, no React, no timers or `TextEncoder`.
     pipelines: "src/pipelines/index.ts",
+    // `@oxy-hq/sdk/sources` — `restSource`, `githubSource`, `slackSource`:
+    // ready-made handlers for `definePipelineSource`. Pure TS, no React, no
+    // timers, `URL` or `TextEncoder`.
+    sources: "src/sources/index.ts",
     // `@oxy-hq/sdk/ui` — the desk UI: the gallery's components, the recipes
     // (`ui`), tones and icons. React; its styles are `ui.css` (built below),
     // so an app that never imports the entry carries none of it.
