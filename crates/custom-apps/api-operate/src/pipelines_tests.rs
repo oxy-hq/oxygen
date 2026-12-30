@@ -40,3 +40,25 @@ fn the_audit_note_never_carries_a_cursor() {
     );
     assert!(!note.to_string().contains("secret-ish"));
 }
+
+/// A run's answer says whether it joined a live run.
+#[test]
+fn a_run_answer_says_whether_it_joined() {
+    let accepted = RunAccepted {
+        run_id: Uuid::nil(),
+        kind: "incremental",
+        pipeline: "github".into(),
+        environment: "production".into(),
+        joined: true,
+    };
+    assert_eq!(
+        serde_json::to_value(&accepted).unwrap(),
+        json!({
+            "runId": "00000000-0000-0000-0000-000000000000",
+            "kind": "incremental",
+            "pipeline": "github",
+            "environment": "production",
+            "joined": true
+        })
+    );
+}

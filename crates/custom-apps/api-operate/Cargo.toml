@@ -33,7 +33,7 @@ migration = { workspace = true }                # the invocation failure predica
 entity = { workspace = true }
 axum = { workspace = true }
 async-trait = { workspace = true }
-chrono = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
 futures = { workspace = true }
 sea-orm = { workspace = true }
 serde = { workspace = true }

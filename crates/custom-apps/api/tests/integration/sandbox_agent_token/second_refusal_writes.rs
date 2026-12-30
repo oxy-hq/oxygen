@@ -245,6 +245,11 @@ fn fixed_state_writes() -> Vec<Write> {
         ),
         operate_write(
             "POST",
+            "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/run",
+            post(pipelines::run_pipeline),
+        ),
+        operate_write(
+            "POST",
             "/customer-apps/{id}/environments/{name}/pipelines/{pipeline}/reset",
             post(pipelines::reset_pipeline),
         ),

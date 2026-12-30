@@ -4,6 +4,8 @@
 //!
 //! - [`resolve_pipeline`]: the pipeline as the build an environment serves
 //!   declares it, and where its pages land.
+//! - [`served_pipelines`]: every pipeline that build declares, for the
+//!   status route.
 //! - [`pull_page`]: one run of the source function under the `pipeline`
 //!   trigger, which only a `"pipelineSource": true` function is admitted under
 //!   (`custom_apps_functions::queued_admission`), called with
@@ -82,24 +84,8 @@ pub async fn resolve_pipeline(
     pipeline: &str,
 ) -> Result<ResolvedPipeline, ResolveError> {
     let gone = ResolveError::Gone;
-    let environment = AppEnvironment::parse(env)
-        .ok_or_else(|| gone(format!("the page names unknown environment {env:?}")))?;
-    let app = apps::Entity::find_by_id(app_id)
-        .one(db)
-        .await
-        .map_err(transient("app"))?
-        .ok_or_else(|| gone(format!("app {app_id} not found")))?;
-    let resolved = resolve_function_environment(db, &app, &environment)
-        .await
-        .map_err(transient("environment"))?;
-    let build_id = resolved
-        .build_id
-        .ok_or_else(|| gone(format!("the {env} environment serves no build")))?;
-    let build = app_builds::Entity::find_by_id(build_id)
-        .one(db)
-        .await
-        .map_err(transient("build"))?
-        .ok_or_else(|| gone(format!("build {build_id} not found")))?;
+    let (app, environment, build) = served_build(db, app_id, env).await?;
+    let build_id = build.id;
     // A pipeline this release cannot read (a newer release's disposition) is
     // gone for this release too, with the reason kept on the run.
     let spec = pipeline_from_manifest(build.manifest_json.as_ref(), pipeline)
@@ -134,6 +120,73 @@ pub async fn resolve_pipeline(
         spec,
         source_function,
         source_timeout,
+    })
+}
+
+/// The app, the environment and the build it serves.
+async fn served_build(
+    db: &DatabaseConnection,
+    app_id: Uuid,
+    env: &str,
+) -> Result<(apps::Model, AppEnvironment, app_builds::Model), ResolveError> {
+    let gone = ResolveError::Gone;
+    let environment = AppEnvironment::parse(env)
+        .ok_or_else(|| gone(format!("the page names unknown environment {env:?}")))?;
+    let app = apps::Entity::find_by_id(app_id)
+        .one(db)
+        .await
+        .map_err(transient("app"))?
+        .ok_or_else(|| gone(format!("app {app_id} not found")))?;
+    let resolved = resolve_function_environment(db, &app, &environment)
+        .await
+        .map_err(transient("environment"))?;
+    let build_id = resolved
+        .build_id
+        .ok_or_else(|| gone(format!("the {env} environment serves no build")))?;
+    let build = app_builds::Entity::find_by_id(build_id)
+        .one(db)
+        .await
+        .map_err(transient("build"))?
+        .ok_or_else(|| gone(format!("build {build_id} not found")))?;
+    Ok((app, environment, build))
+}
+
+/// Every pipeline the build an environment serves declares, as a status read
+/// lists them.
+#[derive(Debug, Clone)]
+pub struct ServedPipelines {
+    /// The app's workspace (`apps.project_id`): its state rows and runs.
+    pub workspace_id: Uuid,
+    /// By name. A pipeline this release cannot read is `Err` with the reason,
+    /// so a status read still names it.
+    pub pipelines: std::collections::BTreeMap<String, Result<PipelineSpec, String>>,
+}
+
+/// The pipelines of app `app_id` in environment `env`, from the build the
+/// environment serves. An environment that serves no build is `Gone`.
+pub async fn served_pipelines(
+    db: &DatabaseConnection,
+    app_id: Uuid,
+    env: &str,
+) -> Result<ServedPipelines, ResolveError> {
+    let (app, _, build) = served_build(db, app_id, env).await?;
+    let manifest = build.manifest_json.as_ref();
+    let names: Vec<String> = manifest
+        .and_then(|m| m.get("pipelines"))
+        .and_then(|block| block.as_object())
+        .map(|block| block.keys().cloned().collect())
+        .unwrap_or_default();
+    let pipelines = names
+        .into_iter()
+        .filter_map(|name| match pipeline_from_manifest(manifest, &name) {
+            Ok(Some(spec)) => Some((name, Ok(spec))),
+            Ok(None) => None,
+            Err(problem) => Some((name, Err(problem.message))),
+        })
+        .collect();
+    Ok(ServedPipelines {
+        workspace_id: app.project_id,
+        pipelines,
     })
 }
 

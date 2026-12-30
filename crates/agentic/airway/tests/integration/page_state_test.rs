@@ -150,3 +150,47 @@ async fn epochs_reads_each_resource_and_defaults_to_zero() {
     assert_eq!(got["comments"], 0);
     assert_eq!(got.len(), 2);
 }
+
+/// The status read (`pages::status`): each resource's counters and tables,
+/// and its cursor only as a size; another pipeline's rows are not read.
+#[tokio::test(flavor = "multi_thread")]
+async fn page_state_test_the_status_read_sizes_a_cursor_and_names_tables() {
+    use agentic_airway::pages::status::resource_summaries;
+
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let (ws, p) = (Uuid::new_v4(), pipeline());
+    assert!(resource_summaries(&db, ws, &p).await.unwrap().is_empty());
+    save(&db, ws, &p, 12345, (0, 0, true)).await.unwrap();
+    let other = PipelineRef::new(p.app_id, "production", "githubs");
+    save(&db, ws, &other, 1, (0, 0, true)).await.unwrap();
+
+    let mut schema = Schema::new("issues");
+    schema.ensure_table("issues__labels");
+    schema.ensure_table("issues");
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        "UPDATE airway_workspace_pipeline_state SET schema_json = $3 \
+          WHERE workspace_id = $1 AND pipeline_name = $2",
+        [
+            ws.into(),
+            p.resource_state_name("issues").into(),
+            serde_json::to_value(&schema).unwrap().into(),
+        ],
+    ))
+    .await
+    .unwrap();
+
+    let rows = resource_summaries(&db, ws, &p).await.unwrap();
+    let names: Vec<&str> = rows.keys().map(String::as_str).collect();
+    assert_eq!(names, ["issues"], "only this pipeline's rows");
+    let issues = &rows["issues"];
+    assert_eq!(issues.cursor_bytes, Some("12345".len() as u64));
+    assert_eq!(
+        (issues.version, issues.epoch, issues.cursor_version),
+        (1, 0, 1)
+    );
+    assert_eq!(issues.tables, ["issues", "issues__labels"], "in name order");
+}

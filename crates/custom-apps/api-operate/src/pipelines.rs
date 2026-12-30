@@ -1,8 +1,10 @@
 //! An app pipeline's control routes (`internal-docs/2026-12-24-airconductor-pipelines-design.md`
-//! §8.1, phase 2d): reset, rewind and backfill, in one app environment.
+//! §8.1, phases 2d and 3): run, reset, rewind and backfill, in one app
+//! environment. The status reads are [`crate::pipeline_status`]'s.
 //!
 //! | Route | Body | What it does |
 //! | --- | --- | --- |
+//! | `POST …/{id}/environments/{name}/pipelines/{pipeline}/run` | none | starts an incremental run and queues its first page, or joins the live one |
 //! | `POST …/{id}/environments/{name}/pipelines/{pipeline}/reset` | `{"confirm": "<pipeline>"}` | queues a reset: every table dropped, every resource's state cleared, the epochs raised |
 //! | `POST …/rewind` | `{"resources"?: [..], "to": {"cursor": <json>}, "force"?: bool}` | queues a rewind of the named resources (every one when absent); `"cursor": null` clears it |
 //! | `POST …/backfill` | `{"from", "to", "period", "resources"?}` | refused for now (below) |
@@ -16,6 +18,17 @@
 //! neither credential is a person asking for that. Outside production the
 //! caller must be able to open the app's non-production environments, as
 //! every console route that names one (`environment_scope`).
+//!
+//! **Run** starts what a cron fire starts (`pipeline_schedule::fire`): an
+//! incremental run and its first page, in one transaction, with the resources
+//! and the source function of the build the environment serves, so a
+//! pipeline with no schedule runs too. It is single-flight: when an
+//! incremental run is already queued or running, nothing is started and the
+//! route answers `200` with that run's id and `"joined": true` (§5.6: the
+//! request is recorded on the live run, as a coalesced fire is); a new run is
+//! `202` with `"joined": false`. While a reset or rewind is queued or running
+//! it is refused, `409 control_in_progress`: that control would supersede the
+//! new run before its first page. Audited as `app.pipeline_run`.
 //!
 //! **What happens.** The route validates and answers `202` with the request's
 //! run id; the work runs as a `pipeline_control` task in the pipeline's
@@ -59,6 +72,8 @@ use crate::environment_scope::{self, ScopeError};
 pub const PIPELINE_RESET: &str = "app.pipeline_reset";
 /// The audit action of an accepted rewind.
 pub const PIPELINE_REWIND: &str = "app.pipeline_rewind";
+/// The audit action of an accepted run request, new or joined.
+pub const PIPELINE_RUN: &str = "app.pipeline_run";
 
 /// `POST …/reset`.
 #[derive(Debug, Deserialize)]
@@ -144,9 +159,24 @@ pub struct ControlAccepted {
     pub environment: String,
 }
 
-/// The root's side of a control request: resolve the pipeline from the build
+/// What the root did with a run request.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct RunAccepted {
+    /// The new run, or the live run the request joined.
+    pub run_id: Uuid,
+    /// Always `incremental`.
+    pub kind: &'static str,
+    pub pipeline: String,
+    pub environment: String,
+    /// `true`: an incremental run was already queued or running, and no
+    /// second one was started.
+    pub joined: bool,
+}
+
+/// The root's side of a pipeline route: resolve the pipeline from the build
 /// `environment` serves, check the request against it and its state, and
-/// queue the control task. Set by `oxy-server`.
+/// queue the task, or read its status. Set by `oxy-server`.
 #[async_trait]
 pub trait PipelineControls: Send + Sync {
     async fn ask(
@@ -157,6 +187,26 @@ pub trait PipelineControls: Send + Sync {
         pipeline: &str,
         ask: ControlAsk,
     ) -> Result<ControlAccepted, ControlRefusal>;
+
+    /// Start an incremental run of `pipeline`, or join the live one (module
+    /// docs).
+    async fn run(
+        &self,
+        db: &DatabaseConnection,
+        app: &apps::Model,
+        environment: &AppEnvironment,
+        pipeline: &str,
+    ) -> Result<RunAccepted, ControlRefusal>;
+
+    /// Every pipeline the environment's build declares, or only `pipeline`
+    /// (`404 pipeline_not_found` when it declares no such pipeline).
+    async fn status(
+        &self,
+        db: &DatabaseConnection,
+        app: &apps::Model,
+        environment: &AppEnvironment,
+        pipeline: Option<&str>,
+    ) -> Result<Vec<crate::pipeline_status::PipelineStatus>, ControlRefusal>;
 }
 
 /// A control route's error.
@@ -189,12 +239,12 @@ impl IntoResponse for PipelineRouteError {
 }
 
 /// The request's path: app, environment, pipeline.
-type PipelinePath = Path<(Uuid, String, String)>;
+pub(crate) type PipelinePath = Path<(Uuid, String, String)>;
 
-/// Who asks, as every control route takes it.
+/// Who asks, as every pipeline route takes it.
 pub struct Asker {
-    actor: RequestActor,
-    marker: Option<AppPublishTokenAuth>,
+    pub(crate) actor: RequestActor,
+    pub(crate) marker: Option<AppPublishTokenAuth>,
 }
 
 /// Who asks, read from the request's parts: the actor (401 without one) and
@@ -212,10 +262,23 @@ impl<S: Send + Sync> FromRequestParts<S> for Asker {
     }
 }
 
-/// The three routes (pipelines design §8.1): each queues a control task in
-/// the pipeline's group, or refuses. Postgres and the queue — FleetOk.
+/// The routes (pipelines design §8.1): the status reads, then run, reset,
+/// rewind and backfill, each of which queues a task in the pipeline's group,
+/// or refuses. Postgres and the queue — FleetOk.
 pub fn routes() -> axum::Router<crate::OperateState> {
     axum::Router::new()
+        .route(
+            "/{id}/environments/{name}/pipelines",
+            axum::routing::get(crate::pipeline_status::list_pipelines),
+        )
+        .route(
+            "/{id}/environments/{name}/pipelines/{pipeline}",
+            axum::routing::get(crate::pipeline_status::get_pipeline),
+        )
+        .route(
+            "/{id}/environments/{name}/pipelines/{pipeline}/run",
+            axum::routing::post(run_pipeline),
+        )
         .route(
             "/{id}/environments/{name}/pipelines/{pipeline}/reset",
             axum::routing::post(reset_pipeline),
@@ -228,6 +291,32 @@ pub fn routes() -> axum::Router<crate::OperateState> {
             "/{id}/environments/{name}/pipelines/{pipeline}/backfill",
             axum::routing::post(backfill_pipeline),
         )
+}
+
+/// `POST /customer-apps/{id}/environments/{name}/pipelines/{pipeline}/run`:
+/// start an incremental run, or join the live one (module docs). No body.
+pub async fn run_pipeline(
+    _refuse: RefuseSandboxAgent,
+    State(controls): State<Arc<dyn PipelineControls>>,
+    asker: Asker,
+    Path((id, env, pipeline)): PipelinePath,
+) -> Result<(StatusCode, Json<RunAccepted>), PipelineRouteError> {
+    let (db, app, environment) = admit_writer(&asker, id, &env).await?;
+    let accepted = controls.run(&db, &app, &environment, &pipeline).await?;
+    let note = json!({ "action": "run", "joined": accepted.joined });
+    let audited = Audited {
+        action: PIPELINE_RUN,
+        pipeline: &pipeline,
+        run_id: accepted.run_id,
+        request: note,
+    };
+    audit_accepted(&db, &asker, (&app, &environment), audited).await;
+    let status = if accepted.joined {
+        StatusCode::OK
+    } else {
+        StatusCode::ACCEPTED
+    };
+    Ok((status, Json(accepted)))
 }
 
 /// `POST /customer-apps/{id}/environments/{name}/pipelines/{pipeline}/reset`:
@@ -287,6 +376,50 @@ pub async fn backfill_pipeline(
     ask(controls.as_ref(), &asker, target, asked).await
 }
 
+/// The writes' doors: no publish token, then the environment's scope.
+async fn admit_writer(
+    asker: &Asker,
+    id: Uuid,
+    env: &str,
+) -> Result<(DatabaseConnection, apps::Model, AppEnvironment), PipelineRouteError> {
+    if asker.marker.is_some() {
+        return Err(ScopeError::publish_token_refused(env).into());
+    }
+    let db = environment_scope::connect().await?;
+    let (app, environment) =
+        environment_scope::admit(&db, id, &asker.actor.user, None, env).await?;
+    Ok((db, app, environment))
+}
+
+/// What one accepted request's audit row says.
+struct Audited<'a> {
+    action: &'static str,
+    pipeline: &'a str,
+    run_id: Uuid,
+    request: serde_json::Value,
+}
+
+async fn audit_accepted(
+    db: &DatabaseConnection,
+    asker: &Asker,
+    (app, environment): (&apps::Model, &AppEnvironment),
+    audited: Audited<'_>,
+) {
+    audit::record_best_effort(
+        db,
+        AuditEntry::for_request(&asker.actor, audited.action)
+            .org(app.org_id)
+            .target("app", app.id.to_string(), app.slug.clone())
+            .environment(environment.name())
+            .metadata(json!({
+                "pipeline": audited.pipeline,
+                "run_id": audited.run_id,
+                "request": audited.request,
+            })),
+    )
+    .await;
+}
+
 /// The doors, the root's decision, then the audit row.
 async fn ask(
     controls: &dyn PipelineControls,
@@ -294,32 +427,21 @@ async fn ask(
     (id, env, pipeline): (Uuid, &str, &str),
     asked: ControlAsk,
 ) -> Result<(StatusCode, Json<ControlAccepted>), PipelineRouteError> {
-    if asker.marker.is_some() {
-        return Err(ScopeError::publish_token_refused(env).into());
-    }
-    let db = environment_scope::connect().await?;
-    let (app, environment) =
-        environment_scope::admit(&db, id, &asker.actor.user, None, env).await?;
+    let (db, app, environment) = admit_writer(asker, id, env).await?;
     let accepted = controls
         .ask(&db, &app, &environment, pipeline, asked.clone())
         .await?;
     let action = match asked {
         ControlAsk::Reset => PIPELINE_RESET,
-        _ => PIPELINE_REWIND,
+        ControlAsk::Rewind { .. } | ControlAsk::Backfill { .. } => PIPELINE_REWIND,
     };
-    audit::record_best_effort(
-        &db,
-        AuditEntry::for_request(&asker.actor, action)
-            .org(app.org_id)
-            .target("app", app.id.to_string(), app.slug.clone())
-            .environment(environment.name())
-            .metadata(json!({
-                "pipeline": pipeline,
-                "run_id": accepted.run_id,
-                "request": request_note(&asked),
-            })),
-    )
-    .await;
+    let audited = Audited {
+        action,
+        pipeline,
+        run_id: accepted.run_id,
+        request: request_note(&asked),
+    };
+    audit_accepted(&db, asker, (&app, &environment), audited).await;
     Ok((StatusCode::ACCEPTED, Json(accepted)))
 }
 

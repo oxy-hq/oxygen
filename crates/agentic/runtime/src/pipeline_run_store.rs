@@ -299,15 +299,16 @@ pub async fn start_incremental_run(
     };
     let txn = db.begin().await?;
     if let Some(live) = live_run(&txn, &new).await? {
-        txn.execute_raw(stmt(
-            "UPDATE pipeline_runs SET coalesced_fires = coalesced_fires + 1 WHERE id = $1",
-            vec![live.id.into()],
-        ))
-        .await?;
-        txn.commit().await?;
-        return Ok(RunStart::Coalesced(live.id));
+        return coalesce(txn, live.id).await;
     }
-    let (run_id, epochs) = insert_incremental_run(&txn, &new, first).await?;
+    let Some((run_id, epochs)) = insert_incremental_run(&txn, &new, first).await? else {
+        // Two requests sent together both found no live run above; the
+        // index let the other insert, and this statement sees its row.
+        let live = live_run(&txn, &new)
+            .await?
+            .ok_or_else(|| db_err("a concurrent run request ended before it could be read"))?;
+        return coalesce(txn, live.id).await;
+    };
     let task = PipelinePageTask {
         app_id: new.app_id,
         env: new.environment.to_string(),
@@ -328,13 +329,27 @@ pub async fn start_incremental_run(
     Ok(RunStart::Created(run_id))
 }
 
+/// Record a request on the live run `live` and queue nothing.
+async fn coalesce(txn: DatabaseTransaction, live: Uuid) -> Result<RunStart, DbErr> {
+    txn.execute_raw(stmt(
+        "UPDATE pipeline_runs SET coalesced_fires = coalesced_fires + 1 WHERE id = $1",
+        vec![live.into()],
+    ))
+    .await?;
+    txn.commit().await?;
+    Ok(RunStart::Coalesced(live))
+}
+
 /// Insert a queued incremental run whose `epochs_at_start` are the
-/// resources' epochs now, read on the same transaction (§5.6).
+/// resources' epochs now, read on the same transaction (§5.6). `None` when
+/// a concurrent request inserted the live run first: the partial unique
+/// index `pipeline_runs_one_live` refuses a second, and this statement
+/// waits for the other to commit and inserts nothing.
 async fn insert_incremental_run(
     txn: &DatabaseTransaction,
     new: &NewRun<'_>,
     first: &str,
-) -> Result<(Uuid, BTreeMap<String, i64>), DbErr> {
+) -> Result<Option<(Uuid, BTreeMap<String, i64>)>, DbErr> {
     let epochs = read_epochs(
         txn,
         new.workspace_id,
@@ -344,24 +359,28 @@ async fn insert_incremental_run(
     .await?;
     let run_id = Uuid::new_v4();
     let epochs_json = serde_json::to_value(&epochs).map_err(db_err)?;
-    txn.execute_raw(stmt(
-        "INSERT INTO pipeline_runs \
+    let inserted = txn
+        .execute_raw(stmt(
+            "INSERT INTO pipeline_runs \
            (id, workspace_id, app_id, environment, pipeline, kind, trigger, status, \
             epochs_at_start, current_resource, current_page_seq) \
-         VALUES ($1, $2, $3, $4, $5, 'incremental', $6, 'queued', $7, $8, 0)",
-        vec![
-            run_id.into(),
-            new.workspace_id.into(),
-            new.app_id.into(),
-            new.environment.into(),
-            new.pipeline.into(),
-            new.trigger.into(),
-            epochs_json.into(),
-            first.into(),
-        ],
-    ))
-    .await?;
-    Ok((run_id, epochs))
+         VALUES ($1, $2, $3, $4, $5, 'incremental', $6, 'queued', $7, $8, 0) \
+         ON CONFLICT (app_id, environment, pipeline, kind) \
+           WHERE status IN ('queued', 'running') AND kind IN ('incremental', 'backfill') \
+         DO NOTHING",
+            vec![
+                run_id.into(),
+                new.workspace_id.into(),
+                new.app_id.into(),
+                new.environment.into(),
+                new.pipeline.into(),
+                new.trigger.into(),
+                epochs_json.into(),
+                first.into(),
+            ],
+        ))
+        .await?;
+    Ok((inserted.rows_affected() > 0).then_some((run_id, epochs)))
 }
 
 async fn live_run(txn: &DatabaseTransaction, new: &NewRun<'_>) -> Result<Option<RunRow>, DbErr> {

@@ -72,6 +72,9 @@ pub mod pipeline_fence_store;
 /// An Airconductor pipeline's run record and its page tasks (pipelines design §5.6).
 pub mod pipeline_run_store;
 pub mod pipeline_schedule;
+/// What an operator reads of an app pipeline's runs and cron row (pipelines
+/// design §8.1).
+pub mod pipeline_status_store;
 /// The platform handle a run is given: [`platform::ProjectContext`],
 /// [`platform::PlatformContext`] and [`platform::RunPlatformResolver`]
 /// (domain R5, from `agentic-ports`).

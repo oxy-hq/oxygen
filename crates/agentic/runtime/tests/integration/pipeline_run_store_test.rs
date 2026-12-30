@@ -3,7 +3,9 @@
 //! design §5.2, §5.4): a fire creates a run and its first page or joins the
 //! live run (a stalled one too), a committed page moves the run and
 //! queues the next on the same transaction, a page queued twice is one task,
-//! and a run ends once.
+//! and a run ends once. Two requests sent together start one run, and the
+//! status read (`pipeline_status_store`) finds the live and last runs and the
+//! cron row.
 //!
 //!   cargo nextest run -p agentic-runtime --test integration -E 'test(pipeline_run_store_test)'
 
@@ -301,4 +303,153 @@ async fn pipeline_run_store_test_a_page_root_carries_its_scope_and_group() {
     assert!(key.unwrap().contains("github"));
     assert_eq!(max, Some(1), "one page of a pipeline at a time");
     assert_eq!(source_type, "pipeline_page");
+}
+
+/// Two run requests sent together with no live run (a cron fire and a
+/// manual run): one creates the run and its first page, the other joins it,
+/// and neither fails on the one-live-run index.
+#[tokio::test(flavor = "multi_thread")]
+async fn pipeline_run_store_test_two_requests_sent_together_start_one_run() {
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    for _ in 0..5 {
+        let p = Pipeline::new();
+        let manual = NewRun {
+            trigger: "manual",
+            ..p.new_run()
+        };
+        let (a, b) = tokio::join!(
+            start_incremental_run(&db, &DurableTaskQueue, p.new_run()),
+            start_incremental_run(&db, &DurableTaskQueue, manual),
+        );
+        let (created, joined) = match (a.unwrap(), b.unwrap()) {
+            (RunStart::Created(c), RunStart::Coalesced(j))
+            | (RunStart::Coalesced(j), RunStart::Created(c)) => (c, j),
+            other => panic!("one created and one joined, got {other:?}"),
+        };
+        assert_eq!(created, joined, "the joiner names the live run");
+        assert_eq!(live_pages(&db, created).await, 1, "one first page");
+        let runs = count(
+            &db,
+            "SELECT count(*) AS n FROM pipeline_runs WHERE app_id = $1::uuid",
+            p.app_id.to_string(),
+        )
+        .await;
+        assert_eq!(runs, 1);
+    }
+}
+
+async fn exec(db: &DatabaseConnection, sql: &str, values: Vec<sea_orm::Value>) {
+    db.execute_raw(Statement::from_sql_and_values(
+        DatabaseBackend::Postgres,
+        sql,
+        values,
+    ))
+    .await
+    .unwrap();
+}
+
+/// A failed run that wrote 7 rows to `issues`, then a live run and a live
+/// rewind: `(failed, live, rewind)`.
+async fn seed_status_runs(db: &DatabaseConnection, p: &Pipeline) -> (Uuid, Uuid, Uuid) {
+    let first = created(db, p).await;
+    let failed = RunEnd::failed("source_failed", "HTTP 502 from the source");
+    assert!(end_run(db, first, failed).await.unwrap());
+    exec(
+        db,
+        "UPDATE pipeline_runs SET rows_by_table = '{\"issues\": 7}' WHERE id = $1",
+        vec![first.into()],
+    )
+    .await;
+    let second = created(db, p).await;
+    let rewind = Uuid::new_v4();
+    exec(
+        db,
+        "INSERT INTO pipeline_runs \
+           (id, workspace_id, app_id, environment, pipeline, kind, trigger, status, \
+            epochs_at_start) \
+         VALUES ($1, $2, $3, 'production', 'github', 'rewind', 'manual', 'queued', '{}')",
+        vec![rewind.into(), p.workspace_id.into(), p.app_id.into()],
+    )
+    .await;
+    (first, second, rewind)
+}
+
+/// The status read: live runs of every kind, the last ended run with its
+/// error and rows, and a live control's id, in one environment only.
+#[tokio::test(flavor = "multi_thread")]
+async fn pipeline_run_store_test_status_reads_live_and_last_runs() {
+    use agentic_runtime::pipeline_status_store::{live_control_id, pipeline_runs};
+
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let p = Pipeline::new();
+    let target = (p.app_id, "production", "github");
+    let empty = pipeline_runs(&db, target).await.unwrap();
+    assert!(empty.live.is_empty() && empty.last.is_none());
+    assert_eq!(live_control_id(&db, target).await.unwrap(), None);
+
+    let (first, second, rewind) = seed_status_runs(&db, &p).await;
+    let runs = pipeline_runs(&db, target).await.unwrap();
+    let live: Vec<(Uuid, &str)> = runs.live.iter().map(|r| (r.id, r.kind.as_str())).collect();
+    assert_eq!(live, [(second, "incremental"), (rewind, "rewind")]);
+    let last = runs.last.expect("the failed run");
+    assert_eq!((last.id, last.status.as_str()), (first, "failed"));
+    assert_eq!(last.error_code.as_deref(), Some("source_failed"));
+    assert_eq!(last.error_text.as_deref(), Some("HTTP 502 from the source"));
+    assert_eq!(last.rows_by_table, BTreeMap::from([("issues".into(), 7)]));
+    assert!(last.finished_at.is_some());
+    assert_eq!(live_control_id(&db, target).await.unwrap(), Some(rewind));
+    let other_env = pipeline_runs(&db, (p.app_id, "staging", "github"))
+        .await
+        .unwrap();
+    assert!(other_env.live.is_empty() && other_env.last.is_none());
+}
+
+/// The cron row is found by its target, production's two-segment ref apart
+/// from an environment's three.
+#[tokio::test(flavor = "multi_thread")]
+async fn pipeline_run_store_test_status_finds_the_cron_row_by_target() {
+    use agentic_runtime::pipeline_schedule::PipelineScheduleRef;
+    use agentic_runtime::pipeline_status_store::schedule_row;
+
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let p = Pipeline::new();
+    let app = p.app_id.to_string();
+    let sref = PipelineScheduleRef {
+        app_id: &app,
+        environment: None,
+        pipeline: "github",
+    };
+    let found = schedule_row(&db, p.workspace_id, sref).await.unwrap();
+    assert!(found.is_none());
+    exec(
+        &db,
+        "INSERT INTO agentic_schedules \
+           (id, workspace_id, name, target_kind, target_ref, cron_expr, timezone, enabled, \
+            next_run_at, missed_runs, created_at, updated_at) \
+         VALUES ($1, $2, $3, 'pipeline', $4, '0 * * * *', 'UTC', true, now(), 0, now(), now())",
+        vec![
+            Uuid::new_v4().to_string().into(),
+            p.workspace_id.into(),
+            sref.schedule_name().into(),
+            sref.target_ref().into(),
+        ],
+    )
+    .await;
+    let row = schedule_row(&db, p.workspace_id, sref).await.unwrap();
+    assert_eq!(row.expect("the cron row").cron_expr, "0 * * * *");
+    let staging = PipelineScheduleRef {
+        environment: Some("staging"),
+        ..sref
+    };
+    let found = schedule_row(&db, p.workspace_id, staging).await.unwrap();
+    assert!(found.is_none());
 }

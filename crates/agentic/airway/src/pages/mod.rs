@@ -8,6 +8,8 @@
 //! - [`state`]: one `airway_workspace_pipeline_state` row per resource, with
 //!   its `epoch` and `cursor_version`, and the state save that joins a
 //!   caller's transaction (§5.5, §5.2 step 7).
+//! - [`status`]: the state rows as an operator reads them: a cursor's
+//!   presence and size, never its value (§8.1).
 //! - [`limits`]: the page limits the host enforces on what a source returns
 //!   (§5.3).
 //! - [`normalize`]: a page's records as tables, with each table's hints (step 5).
@@ -32,3 +34,4 @@ pub mod loader;
 pub mod normalize;
 pub mod run;
 pub mod state;
+pub mod status;

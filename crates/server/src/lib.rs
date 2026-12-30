@@ -51,6 +51,7 @@ mod custom_apps_environment_seams;
 /// The function limits' boot step and the decision host (custom-apps functions split F3b).
 mod custom_apps_function_runtime;
 mod custom_apps_pipeline_controls;
+mod custom_apps_pipeline_status;
 mod custom_apps_publisher_adapters;
 mod custom_apps_read_plane;
 mod custom_apps_seams;

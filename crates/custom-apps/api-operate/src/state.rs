@@ -52,10 +52,10 @@ pub struct OperateState {
     /// (inbound mail): required, and set by `oxy-server` to the one adapter,
     /// the functions surface's `QueuedMailIntake`.
     pub mail_intake: Arc<dyn MailIntake>,
-    /// What an app pipeline's reset, rewind and backfill routes ask
-    /// (`crate::pipelines`, pipelines design §8.1): required, and set by
-    /// `oxy-server` to its one adapter over the build, the state rows and the
-    /// control task.
+    /// What an app pipeline's status, run, reset, rewind and backfill routes
+    /// ask (`crate::pipelines`, `crate::pipeline_status`, pipelines design
+    /// §8.1): required, and set by `oxy-server` to its one adapter over the
+    /// build, the state rows, the run record and the queue.
     pub pipelines: Arc<dyn crate::pipelines::PipelineControls>,
 }
 
