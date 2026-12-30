@@ -66,6 +66,7 @@ pub mod notify;
 pub mod persist;
 pub mod preview;
 pub mod retention;
+mod scan_summary;
 mod scored;
 pub mod service;
 pub mod store;

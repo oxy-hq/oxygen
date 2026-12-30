@@ -71,28 +71,7 @@ pub fn record_function(event: FunctionEvent<'_>) {
     if !custom_app_sink::is_enabled() {
         return;
     }
-    // A cancellation is not a failure of the app — someone asked for it to
-    // stop. A timeout is. Keeping these apart matters because "user navigated
-    // away mid-invoke" is the single most common non-event on this path, and
-    // counting it would make every chatty app look unreliable.
-    let outcome = match event.status_label {
-        "success" => {
-            if event.duration_ms > SLOW_THRESHOLD_MS {
-                custom_app_outcome::SLOW
-            } else {
-                custom_app_outcome::OK
-            }
-        }
-        "cancelled" => custom_app_outcome::OK,
-        // A shed is the platform declining to start the work for want of a
-        // concurrency permit. Charging it to the app's error rate would dent an
-        // availability verdict with a capacity decision the app had no part in
-        // — the same reasoning that keeps `cancelled` out of it. The platform
-        // counts sheds in `oxy_custom_app_admission_shed_total`, labelled by
-        // which limit bound.
-        "shed" => custom_app_outcome::OK,
-        _ => custom_app_outcome::ERROR,
-    };
+    let outcome = outcome_of(event.status_label, event.mode, event.duration_ms);
     let (trace_id, span_id) = trace_ids();
     custom_app_sink::record_event(CustomAppEventRecord {
         timestamp_ms: now_ms(),
@@ -121,6 +100,38 @@ pub fn record_function(event: FunctionEvent<'_>) {
         span_id,
         environment: event.environment.to_string(),
     });
+}
+
+/// The mode of an invocation a page or another caller is waiting on over HTTP.
+const ROUTE_MODE: &str = "route";
+
+/// What one invocation counts as in the app's availability.
+///
+/// Only a [`ROUTE_MODE`] run can be [`SLOW`](custom_app_outcome::SLOW): the
+/// threshold is how long someone waits for an answer. A scheduled job, an event
+/// handler or a pipeline page has nobody waiting, and one that takes 25 s and
+/// succeeds did its work — counting it as a failure marked an app whose every
+/// run succeeded as failing, and paged about it.
+fn outcome_of(status_label: &str, mode: &str, duration_ms: u32) -> &'static str {
+    match status_label {
+        "success" if mode == ROUTE_MODE && duration_ms > SLOW_THRESHOLD_MS => {
+            custom_app_outcome::SLOW
+        }
+        // A cancellation is not a failure of the app — someone asked for it to
+        // stop. A timeout is. Keeping these apart matters because "user
+        // navigated away mid-invoke" is the single most common non-event on
+        // this path, and counting it would make every chatty app look
+        // unreliable.
+        //
+        // A shed is the platform declining to start the work for want of a
+        // concurrency permit. Charging it to the app's error rate would dent an
+        // availability verdict with a capacity decision the app had no part in
+        // — the same reasoning that keeps `cancelled` out of it. The platform
+        // counts sheds in `oxy_custom_app_admission_shed_total`, labelled by
+        // which limit bound.
+        "success" | "cancelled" | "shed" => custom_app_outcome::OK,
+        _ => custom_app_outcome::ERROR,
+    }
 }
 
 /// Mirror one function invocation into the metrics plane.
@@ -207,4 +218,32 @@ fn trace_ids() -> (String, String) {
 /// that have nothing to do with each other.
 fn opt_id(id: Option<Uuid>) -> String {
     id.map(|v| v.to_string()).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LONG: u32 = SLOW_THRESHOLD_MS + 1;
+
+    #[test]
+    fn only_a_run_someone_waits_on_is_slow() {
+        assert_eq!(outcome_of("success", "route", LONG), "slow");
+        assert_eq!(outcome_of("success", "route", SLOW_THRESHOLD_MS), "ok");
+        for mode in ["schedule", "manual", "event", "pipeline", "airway", "call"] {
+            assert_eq!(outcome_of("success", mode, LONG), "ok", "{mode}");
+        }
+    }
+
+    #[test]
+    fn a_failed_run_counts_in_every_mode() {
+        for mode in ["route", "schedule", "event", "pipeline"] {
+            for status in ["error", "timeout"] {
+                assert_eq!(outcome_of(status, mode, 1), "error", "{status} {mode}");
+            }
+            for status in ["cancelled", "shed"] {
+                assert_eq!(outcome_of(status, mode, LONG), "ok", "{status} {mode}");
+            }
+        }
+    }
 }

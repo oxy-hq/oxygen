@@ -128,7 +128,7 @@ serde_json = { workspace = true, optional = true }
 workspace-hack = { version = "0.1", path = "../../workspace-hack" }
 
 [dev-dependencies]
-tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+tokio = { workspace = true, features = ["io-util", "macros", "net", "rt-multi-thread"] }
 # `tenant`'s env-knob tests call set_var/remove_var, which must serialize
 # against every other test in the binary that touches the env.
 serial_test = { workspace = true }

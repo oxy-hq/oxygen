@@ -508,6 +508,7 @@ fn empty_signals() -> WorkspaceSignals {
         open_high_anomalies: 0,
         open_medium_anomalies: 0,
         dead_letter_count: 0,
+        failing_anomaly_scan: None,
         reconciliation: Vec::new(),
         smoke: Vec::new(),
         custom_apps: Vec::new(),

@@ -13,7 +13,6 @@ use agentic_runtime::project_host::ProjectHost;
 use agentic_runtime::requester::Requester;
 use async_trait::async_trait;
 use oxy_airlayer_compat::query::{MetricWorkspace, SharedMetricSink};
-use oxy_authz::WorkspaceRole;
 use oxy_config::model::DatabaseType;
 
 use crate::preagg_context::RollupFreshness;
@@ -137,23 +136,13 @@ impl MetricWorkspace for OxyProjectContext {
         // different tiers and could write different anomalies for the same
         // monitor and granularity.
         //
-        // Off while holding writes: its callers persist what it computes.
-        if self.holds_writes() {
-            return None;
-        }
-        Some(crate::metric_tree_runner::make_runner(
-            self.workspace_manager.clone(),
-            uuid::Uuid::nil(),
-            WorkspaceRole::Owner,
-            self.runner_preagg(RollupFreshness::RequireFresh),
-            // The compile-boundary scan root when this context carries one.
-            // Without it the runner parses the semantic model out of
-            // `working_copy().root()`, and every caller of this accessor is a
-            // background one that may be running where that directory is not —
-            // or, for workspace health, where it holds edits nobody promoted.
-            self.semantic_scan_root(),
-            crate::connector::ConnectPolicy::new(false, self.host.connect_ports()),
-        ))
+        //
+        // The compile-boundary scan root when this context carries one.
+        // Without it the runner parses the semantic model out of
+        // `working_copy().root()`, and every caller of this accessor is a
+        // background one that may be running where that directory is not —
+        // or, for workspace health, where it holds edits nobody promoted.
+        self.system_runner(self.semantic_scan_root())
     }
 
     /// Off while holding writes: the anomaly tools write anomaly rows.

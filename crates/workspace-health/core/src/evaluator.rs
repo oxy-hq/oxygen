@@ -57,6 +57,10 @@ pub struct WorkspaceSignals {
     pub open_high_anomalies: i64,
     pub open_medium_anomalies: i64,
     pub dead_letter_count: i64,
+    /// Why the workspace's anomaly scans fail, when a schedule's last few all
+    /// did (`scan_failures`). A daily scan is one run among hundreds, so its
+    /// failures never move the run failure rate.
+    pub failing_anomaly_scan: Option<String>,
     pub reconciliation: Vec<DriftVerdict>,
     /// Smoke-probe verdicts. Unlike the other signals these are not gathered
     /// every pass — the smoke test runs on its own slower cadence, and passes in
@@ -84,6 +88,7 @@ impl WorkspaceSignals {
             open_high_anomalies: 0,
             open_medium_anomalies: 0,
             dead_letter_count: 0,
+            failing_anomaly_scan: None,
             reconciliation: Vec::new(),
             smoke: Vec::new(),
             custom_apps: Vec::new(),
@@ -204,7 +209,7 @@ impl WorkspaceHealth {
 /// Pure rollup: evaluate each dimension, take the worst as the workspace status.
 pub fn evaluate(s: &WorkspaceSignals, t: &HealthThresholds) -> WorkspaceHealth {
     let dimensions = vec![
-        eval_job_liveness(s, t),
+        crate::scan_failures::job_liveness(eval_job_liveness(s, t), s),
         eval_pipeline(s),
         eval_queue(s),
         eval_reconciliation(s),
@@ -401,6 +406,7 @@ mod tests {
             open_high_anomalies: 0,
             open_medium_anomalies: 0,
             dead_letter_count: 0,
+            failing_anomaly_scan: None,
             reconciliation: Vec::new(),
             smoke: Vec::new(),
             custom_apps: Vec::new(),

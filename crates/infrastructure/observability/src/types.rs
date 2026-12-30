@@ -320,8 +320,11 @@ pub mod custom_app_outcome {
     /// this is a *failure* threshold, not a performance target, and a false
     /// positive here burns an error budget that should be spent on real outages.
     ///
-    /// One threshold for every row kind (a served request and a function
-    /// invocation alike), so it sits with the outcome it decides.
+    /// One threshold for every row someone waits on (a served request and a
+    /// function a page called alike), so it sits with the outcome it decides.
+    /// A function run in the background (a schedule, an event, a pipeline) is
+    /// never slow: nobody is waiting, and a long run that succeeds is not a
+    /// failure.
     pub const SLOW_THRESHOLD_MS: u32 = 10_000;
 }
 

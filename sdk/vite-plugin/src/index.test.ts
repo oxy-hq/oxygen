@@ -1,8 +1,17 @@
+// The SDK source these tests load reads `window`.
+/// <reference lib="dom" />
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path, { join } from "node:path";
-import type { ConfigEnv, ResolvedConfig, UserConfig } from "vite";
+import { runInNewContext } from "node:vm";
+import type { AddressInfo } from "node:net";
+import { createServer } from "vite";
+import type { ConfigEnv, ResolvedConfig, UserConfig, ViteDevServer } from "vite";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  _resetCustomAppManifestCacheForTest,
+  loadCustomAppManifest
+} from "../../typescript/src/custom-app/manifest.js";
 import oxyApp, { appManifestValidator, manifestWarnings, resolveBase, validateManifest } from "./index.js";
 
 describe("validateManifest", () => {
@@ -394,6 +403,81 @@ describe("the dev project lookup", () => {
     vi.stubEnv("VITEST", undefined);
     await startServer("development");
     expect(fetchMock).toHaveBeenCalledWith(`${TARGET}/api/apps/local/storefront/build-config`);
+  });
+});
+
+// The two halves are separate npm packages, so each can be right by its own
+// tests and still not meet: the shim wrote `appSlug` while the SDK read `slug`,
+// and every app without a workaround 404ed on its own manifest in `pnpm dev`.
+// So this starts a real dev server, runs the page's injected script, and loads
+// the manifest with the SDK's own code.
+describe("the SDK finds its identity in `pnpm dev`", () => {
+  let dir = "";
+  let server: ViteDevServer | undefined;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "oxy-vite-plugin-"));
+    writeFileSync(join(dir, "index.html"), "<html><head></head><body></body></html>");
+    writeFileSync(
+      join(dir, "oxy-app.json"),
+      JSON.stringify({ schemaVersion: 2, slug: "storefront", orgSlug: "local", name: "Storefront" })
+    );
+    for (const key of ["OXY_ORG", "OXY_APP", "OXY_APP_BASE_PATH"]) vi.stubEnv(key, "");
+    vi.stubEnv("OXY_PROJECT", "p-1");
+    _resetCustomAppManifestCacheForTest();
+  });
+  afterEach(async () => {
+    await server?.close();
+    server = undefined;
+    rmSync(dir, { recursive: true, force: true });
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  /** Open the app's page, then load the manifest as the SDK does in it. */
+  const loadInPage = async () => {
+    server = await createServer({
+      root: dir,
+      configFile: false,
+      logLevel: "silent",
+      server: { port: 0, host: "127.0.0.1" },
+      plugins: [oxyApp()]
+    });
+    await server.listen();
+    const { port } = server.httpServer?.address() as AddressInfo;
+    const origin = `http://127.0.0.1:${port}`;
+    const html = await (await fetch(`${origin}${server.config.base}`)).text();
+    const shim = /<script>(window\.__OXY_APP__ = .*?;)<\/script>/.exec(html)?.[1];
+    const page = {} as Window;
+    if (shim) runInNewContext(shim, { window: page });
+    vi.stubGlobal("window", page);
+    const get = globalThis.fetch;
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) => get(`${origin}${url}`, init));
+    return loadCustomAppManifest();
+  };
+
+  test("under the base the manifest gives", async () => {
+    const loaded = await loadInPage();
+    expect(loaded).toMatchObject({ orgSlug: "local", appSlug: "storefront", projectId: "p-1" });
+    expect(loaded.manifest.name).toBe("Storefront");
+  });
+
+  test("under a base of its own", async () => {
+    vi.stubEnv("OXY_APP_BASE_PATH", "/");
+    expect(await loadInPage()).toMatchObject({ orgSlug: "local", appSlug: "storefront" });
+  });
+
+  test("retargeted at another org's app", async () => {
+    vi.stubEnv("OXY_ORG", "acme");
+    vi.stubEnv("OXY_APP", "shop");
+    expect(await loadInPage()).toMatchObject({ orgSlug: "acme", appSlug: "shop" });
+  });
+
+  test("with no project resolved, from the manifest at the root", async () => {
+    vi.stubEnv("OXY_PROJECT", "");
+    vi.stubEnv("VITEST", "true");
+    const loaded = await loadInPage();
+    expect(loaded.manifest).toMatchObject({ orgSlug: "local", slug: "storefront" });
   });
 });
 

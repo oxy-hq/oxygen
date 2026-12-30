@@ -23,8 +23,21 @@
 //! connection; every subsequent write reuses it, so session churn collapses
 //! from N-per-minute to ~1-per-tenant. A dropped connection is re-established
 //! in the background with exponential backoff, **re-minting** the ephemeral
-//! credential through the SA broker on each attempt (pgwire auth happens once
-//! at connect, so a live connection outlives its minting credential's TTL).
+//! credential through the SA broker on each attempt.
+//!
+//! # A connection outlives its credential only once it has been used
+//!
+//! Airhouse checks the password at connect and looks up the credential's role
+//! on the session's FIRST statement, then keeps that role for the session's
+//! life. So a connection that has run a statement outlives its credential, and
+//! one that has not does not: opened (or reopened by the driver) and left idle
+//! past the TTL, its first statement is refused and the session closed.
+//! [`TenantClient::simple_query`] answers that by waiting for the driver's
+//! reconnect, which mints a new credential, and running the statement there.
+//!
+//! Not by running a statement after every connect: the first one also builds
+//! the DuckDB session, so a data plane restart would have every tenant's client
+//! build one at the same moment, whether or not anyone needs it.
 //!
 //! # Liveness
 //!
@@ -43,7 +56,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
-use tokio::sync::{Mutex, OnceCell, RwLock};
+use tokio::sync::{Mutex, OnceCell, watch};
 use tokio_postgres::{Client, NoTls, SimpleQueryMessage};
 use tokio_postgres_rustls::MakeRustlsConnect;
 use uuid::Uuid;
@@ -70,10 +83,10 @@ type CredFn = Arc<
 /// reconnected on drop. Cloneable handle (`Arc`) shared by all callers for
 /// the same `(workspace, role, purpose)`.
 pub struct TenantClient {
-    /// Swapped by the reconnect driver; read-locked only to clone the inner
-    /// `Arc<Client>`, so concurrent queries on the same tenant do not
-    /// serialize on this lock.
-    client: Arc<RwLock<Arc<Client>>>,
+    /// Replaced by the reconnect driver, which holds the sender. Borrowed only
+    /// to clone the inner `Arc<Client>`, so concurrent queries on the same
+    /// tenant do not serialize on it.
+    client: watch::Receiver<Arc<Client>>,
     /// Cleared when the reconnect driver task ends, for **any** reason —
     /// give-up bound, panic, or the runtime dropping the task. It is the
     /// driver, not the inner `Client`, that makes this handle usable: while
@@ -98,12 +111,32 @@ impl TenantClient {
     /// the connection is mid-reconnect the call surfaces the driver error;
     /// the caller retries on its next tick and the background driver will
     /// have re-established the connection by then.
+    ///
+    /// One error is handled here: the session's credential expired before its
+    /// first statement (see the module docs). The refused statement never ran,
+    /// so running it once more on the next connection is safe for a write too.
     pub async fn simple_query(
         &self,
         sql: &str,
     ) -> Result<Vec<SimpleQueryMessage>, tokio_postgres::Error> {
-        let client = Arc::clone(&*self.client.read().await);
-        client.simple_query(sql).await
+        let client = Arc::clone(&self.client.borrow());
+        let refused = match client.simple_query(sql).await {
+            Err(e) if is_role_refusal(&e) => e,
+            answered => return answered,
+        };
+        match self.client_after(&client).await {
+            Some(next) => next.simple_query(sql).await,
+            None => Err(refused),
+        }
+    }
+
+    /// The client the driver connects to replace `old`, or `None` when there is
+    /// none within one connect's bound (or ever: the driver has ended).
+    async fn client_after(&self, old: &Arc<Client>) -> Option<Arc<Client>> {
+        let mut client = self.client.clone();
+        let replaced = client.wait_for(|current| !Arc::ptr_eq(current, old));
+        let next = tokio::time::timeout(super::connect_timeout(), replaced).await;
+        next.ok()?.ok().map(|current| Arc::clone(&current))
     }
 
     /// True while this handle's reconnect driver is still running. Cheap,
@@ -117,6 +150,15 @@ impl TenantClient {
     pub fn is_live(&self) -> bool {
         self.alive.load(Ordering::Acquire)
     }
+}
+
+/// Whether Airhouse closed the session because its credential has no role any
+/// more: it expired, or was revoked, between the connect and the first
+/// statement. Told by the message, as the SQLSTATE is the generic `XX000`
+/// (`role_refused_error` in airhouse-server's `server.rs`).
+fn is_role_refusal(e: &tokio_postgres::Error) -> bool {
+    e.as_db_error()
+        .is_some_and(|db| db.message().contains("refusing to authorize user"))
 }
 
 /// Which airhouse DP pool a client connects to.
@@ -190,9 +232,9 @@ fn registry() -> &'static Mutex<HashMap<Key, Cell>> {
 
 /// Get (or lazily open) the persistent client for a tenant + access pattern.
 ///
-/// `ttl` is the lifetime of each minted credential; reuse of the *connection*
-/// is independent of it (auth is checked once at connect), so a short TTL no
-/// longer forces a reconnect.
+/// `ttl` is the lifetime of each minted credential. It does not bound the
+/// connection: one that has run a statement keeps its role past the TTL, and
+/// one that has not is reconnected on its first (see the module docs).
 pub async fn tenant_client(
     workspace_id: Uuid,
     role: UserRole,
@@ -254,32 +296,48 @@ impl TenantClient {
         // Captured for the driver's lifetime, so reconnects stay on the pool
         // this client was opened against.
         let (host, port) = pool.endpoint(&cfg);
-        let insecure = insecure_from_env();
-        let max_reconnect_attempts = super::max_reconnect_attempts();
-        let get_credentials = make_cred_fn(workspace_id, role, purpose, ttl);
+        Self::open(Endpoint {
+            host,
+            port,
+            insecure: insecure_from_env(),
+            get_credentials: make_cred_fn(workspace_id, role, purpose, ttl),
+        })
+        .await
+    }
 
-        let (user, password, database) = get_credentials().await?;
-        let config = make_pg_config(&host, port, &user, &password, &database);
-        let (client, conn) = try_connect(&config, insecure)
-            .await
-            .map_err(|e| AirhouseError::Connect(e.text()))?;
-
-        let client_ref = Arc::new(RwLock::new(Arc::new(client)));
+    /// Connect to `endpoint` and hand the connection to its reconnect driver.
+    async fn open(endpoint: Endpoint) -> Result<Self, AirhouseError> {
+        let (conn, client) = endpoint.connect().await?;
+        let (client_tx, client) = watch::channel(Arc::new(client));
         let alive = Arc::new(AtomicBool::new(true));
         spawn_driver(DriverCtx {
             conn,
-            client_ref: Arc::clone(&client_ref),
+            client_tx,
             alive: Arc::clone(&alive),
-            host,
-            port,
-            insecure,
-            get_credentials,
-            max_reconnect_attempts,
+            endpoint,
+            max_reconnect_attempts: super::max_reconnect_attempts(),
         });
-        Ok(Self {
-            client: client_ref,
-            alive,
-        })
+        Ok(Self { client, alive })
+    }
+}
+
+/// Where a client connects and how it signs in. The driver holds it, so a
+/// reconnect goes to the same place with a newly minted credential.
+struct Endpoint {
+    host: String,
+    port: u16,
+    insecure: bool,
+    get_credentials: CredFn,
+}
+
+impl Endpoint {
+    async fn connect(&self) -> Result<(BoxConn, Client), AirhouseError> {
+        let (user, password, database) = (self.get_credentials)().await?;
+        let config = make_pg_config(&self.host, self.port, &user, &password, &database);
+        let (client, conn) = try_connect(&config, self.insecure)
+            .await
+            .map_err(|e| AirhouseError::Connect(e.text()))?;
+        Ok((conn, client))
     }
 }
 
@@ -321,13 +379,10 @@ const MIN_STABLE_UPTIME: Duration = Duration::from_secs(30);
 /// call stays under clippy's argument-count limit.
 struct DriverCtx {
     conn: BoxConn,
-    client_ref: Arc<RwLock<Arc<Client>>>,
+    client_tx: watch::Sender<Arc<Client>>,
     /// Cleared via [`AliveGuard`] when this driver task ends.
     alive: Arc<AtomicBool>,
-    host: String,
-    port: u16,
-    insecure: bool,
-    get_credentials: CredFn,
+    endpoint: Endpoint,
     /// Consecutive unhealthy reconnect cycles (connect/auth failures **or**
     /// rapid flaps) tolerated before the driver gives up and evicts the tenant;
     /// `0` means retry forever. Reset whenever a connection stays up past
@@ -380,12 +435,9 @@ impl Drop for AliveGuard {
 fn spawn_driver(ctx: DriverCtx) {
     let DriverCtx {
         mut conn,
-        client_ref,
+        client_tx,
         alive,
-        host,
-        port,
-        insecure,
-        get_credentials,
+        endpoint,
         max_reconnect_attempts,
     } = ctx;
     tokio::spawn(async move {
@@ -422,28 +474,18 @@ fn spawn_driver(ctx: DriverCtx) {
                 // On success, reassign `conn` + `connected_at` and
                 // `continue 'session` adjacently so the borrow checker can prove
                 // `conn` is live at the outer loop's next `conn.await`.
-                match get_credentials().await {
+                match endpoint.connect().await {
+                    Ok((new_conn, new_client)) => {
+                        client_tx.send_replace(Arc::new(new_client));
+                        tracing::info!("cameras airhouse reconnected");
+                        conn = new_conn;
+                        connected_at = Instant::now();
+                        continue 'session; // drive the new connection
+                    }
                     Err(e) => {
                         tracing::warn!(
-                            "cameras airhouse credential refresh failed: {e}, retrying in {delay:?}"
+                            "cameras airhouse reconnect failed: {e}, retrying in {delay:?}"
                         );
-                    }
-                    Ok((user, password, database)) => {
-                        let config = make_pg_config(&host, port, &user, &password, &database);
-                        match try_connect(&config, insecure).await {
-                            Ok((new_client, new_conn)) => {
-                                *client_ref.write().await = Arc::new(new_client);
-                                tracing::info!("cameras airhouse reconnected");
-                                conn = new_conn;
-                                connected_at = Instant::now();
-                                continue 'session; // drive the new connection
-                            }
-                            Err(e) => {
-                                tracing::warn!(
-                                    "cameras airhouse reconnect failed: {e}, retrying in {delay:?}"
-                                );
-                            }
-                        }
                     }
                 }
 
@@ -565,6 +607,9 @@ pub(super) fn tls_connector() -> MakeRustlsConnect {
     })
     .clone()
 }
+
+#[cfg(test)]
+mod role_refusal_tests;
 
 #[cfg(test)]
 mod tests {

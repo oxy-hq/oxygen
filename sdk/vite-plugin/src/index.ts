@@ -37,8 +37,9 @@
  *      it in public/" foot-gun.
  *   5. In dev (buildStart) resolves the app's projectId from oxy's public
  *      build-config endpoint using the manifest's org/app, then injects
- *      `window.__OXY_APP__` into served HTML (transformIndexHtml) so the
- *      SDK has identity in `pnpm dev` with no config file. OXY_* env vars
+ *      `window.__OXY_APP__` into served HTML (transformIndexHtml) and
+ *      serves oxy-app.json where the SDK asks for it (configureServer), so
+ *      the SDK has identity in `pnpm dev` with no config file. OXY_* env vars
  *      still override any field for advanced setups. A manifest with no
  *      `orgSlug` is told exactly which flag fills the gap. A Vitest run
  *      skips the lookup: no test needs a project, nor a request to oxy.
@@ -331,6 +332,25 @@ export default function oxyApp(opts: OxyAppPluginOptions = {}): Plugin {
       resolvedConfig = config;
     },
 
+    // Dev-only: answer the two URLs the SDK loads oxy-app.json from. A build
+    // copies the file into out/ (`closeBundle`); in dev Vite serves it only
+    // under `base`, which an OXY_ORG / OXY_APP / OXY_APP_BASE_PATH override
+    // moves away from the identity the SDK builds its URL from.
+    configureServer(server) {
+      const identityUrl = devIdentity
+        ? `/customer-apps/${encodeURIComponent(devIdentity.orgSlug)}/${encodeURIComponent(devIdentity.appSlug)}/${DEFAULT_MANIFEST}`
+        : null;
+      server.middlewares.use((req, res, next) => {
+        const url = req.url?.split("?")[0];
+        if (url !== `/${DEFAULT_MANIFEST}` && url !== identityUrl) return next();
+        fs.readFile(manifestAbs, "utf8").then((body) => {
+          res.setHeader("content-type", "application/json");
+          res.setHeader("cache-control", "no-cache");
+          res.end(body);
+        }, () => next());
+      });
+    },
+
     // Dev-only: resolve the app's projectId from oxy when it isn't already
     // known, using the PUBLIC (no-auth) build-config endpoint keyed by the
     // org/app slugs from oxy-app.json. This is what lets dev run with NO
@@ -401,6 +421,10 @@ export default function oxyApp(opts: OxyAppPluginOptions = {}): Plugin {
         // regex; mirrors `custom_apps_serve::inject_app_config`.
         const payload = JSON.stringify({
           orgSlug: devIdentity.orgSlug,
+          // `slug` is the name oxy itself injects and the SDK reads
+          // (`OxyInjectedAppConfig`). `appSlug` is what this shim wrote before,
+          // kept for an app that reads it.
+          slug: devIdentity.appSlug,
           appSlug: devIdentity.appSlug,
           projectId: devIdentity.projectId,
           branch: devIdentity.branch

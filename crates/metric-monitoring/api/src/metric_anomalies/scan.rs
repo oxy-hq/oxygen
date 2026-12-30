@@ -259,12 +259,7 @@ pub async fn run_scan(
         .await;
 
         let summary = match &outcome {
-            Ok((result, persisted)) => format!(
-                "scanned={} failed={} persisted={}",
-                result.outcomes.len(),
-                result.failures.len(),
-                persisted
-            ),
+            Ok((result, persisted)) => result.summary(*persisted),
             Err(e) => format!("{e:?}"),
         };
         let has_failures = matches!(&outcome, Ok((r, _)) if !r.failures.is_empty());

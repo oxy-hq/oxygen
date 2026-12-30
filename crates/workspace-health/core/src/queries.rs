@@ -147,10 +147,25 @@ pub async fn gather_signals(
         map.get_mut(&r.workspace_id).unwrap().dead_letter_count = r.dead_letter_count;
     }
 
-    // 4. Airway pipeline status on most-recent run per workspace.
-    apply_airway_status(db, t, &mut map, workspace_id).await?;
+    // 4. Airway pipeline status on most-recent run per workspace, and anomaly
+    // scan schedules whose last few runs all failed.
+    apply_background_work(db, t, &mut map, workspace_id).await?;
 
     Ok(map.into_values().collect())
+}
+
+async fn apply_background_work(
+    db: &DatabaseConnection,
+    t: &HealthThresholds,
+    map: &mut HashMap<Uuid, WorkspaceSignals>,
+    workspace_id: Option<Uuid>,
+) -> Result<(), DbErr> {
+    apply_airway_status(db, t, map, workspace_id).await?;
+    for (ws, error) in crate::scan_failures::failing_scans(db, workspace_id).await? {
+        let signals = map.entry(ws).or_insert_with(|| blank_signals(ws));
+        signals.failing_anomaly_scan = Some(error);
+    }
+    Ok(())
 }
 
 /// Mark the Airway flags from each workspace's most recent Airway run in window.

@@ -111,6 +111,7 @@ mod frontline_pin;
 mod master_key_kms;
 mod migration_rollback_safety;
 mod migration_rollback_tolerance;
+mod monitor_scan_reads_the_revision;
 mod oltp_branches;
 mod oltp_branches_env;
 mod oltp_branches_guards;

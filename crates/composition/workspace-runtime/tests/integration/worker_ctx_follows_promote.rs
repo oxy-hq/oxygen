@@ -22,6 +22,7 @@ use std::sync::Arc;
 
 use agentic_pipeline::pipeline_ref::{PipelineRefError, load_pipeline_yaml};
 use agentic_pipeline::platform::ProjectContext;
+use oxy_airlayer_compat::monitoring::MonitoringAdapters;
 use oxy_config_loader::adapters::workspace::builder::WorkspaceBuilder;
 use oxy_workspace_runtime::driver_ctx::worker_ctx::worker_project_ctx;
 use oxy_workspace_runtime::project_ctx::OxyProjectContext;
@@ -87,6 +88,34 @@ async fn promote_with_pipeline(
     r2
 }
 
+/// The host the background driver builds its contexts over.
+pub(super) fn driver_host(
+    monitoring: Arc<dyn MonitoringAdapters<DatabaseConnection>>,
+) -> oxy_workspace_runtime::runtime_host::RuntimeHost {
+    oxy_workspace_runtime::runtime_host::RuntimeHost::new(
+        oxy_workspace_runtime::runtime_host::RuntimeHostParts {
+            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
+                oxy_airconductor::task_queue::DurableTaskQueue,
+            )),
+            dispatcher: std::sync::Arc::new(
+                crate::compile_dispatcher::OxyCompileDispatcherFactory {
+                    queue: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
+                },
+            ),
+            monitoring,
+            revisions: oxy_compile_runtime::compiled_revisions(),
+            pool_ceiling: oxy_surface_core::config::BootConfig::current()
+                .airhouse_pool
+                .ceiling(),
+            workspace_opener: crate::workspace_ports::workspace_opener(),
+            local_duckdb: crate::workspace_ports::local_duckdb(),
+            feature_flags: crate::workspace_ports::feature_flags(),
+            metric_usage: crate::workspace_ports::metric_usage(),
+            llm_call_gate: crate::open_llm_gate::gate(),
+        },
+    )
+}
+
 /// The workspace context, obtained exactly as the driver's tick obtains it: a
 /// fresh read of the row, then the cache tagged with its promoted revision.
 async fn tick_context(
@@ -100,28 +129,7 @@ async fn tick_context(
         .expect("load workspace")
         .expect("workspace exists");
     let path = row.path.clone().expect("workspace has a path");
-    let host = oxy_workspace_runtime::runtime_host::RuntimeHost::new(
-        oxy_workspace_runtime::runtime_host::RuntimeHostParts {
-            compile: oxy_compile_runtime::reconcile::enqueue::compile_host(std::sync::Arc::new(
-                oxy_airconductor::task_queue::DurableTaskQueue,
-            )),
-            dispatcher: std::sync::Arc::new(
-                crate::compile_dispatcher::OxyCompileDispatcherFactory {
-                    queue: std::sync::Arc::new(oxy_airconductor::task_queue::DurableTaskQueue),
-                },
-            ),
-            monitoring: crate::no_monitoring::adapters(),
-            revisions: oxy_compile_runtime::compiled_revisions(),
-            pool_ceiling: oxy_surface_core::config::BootConfig::current()
-                .airhouse_pool
-                .ceiling(),
-            workspace_opener: crate::workspace_ports::workspace_opener(),
-            local_duckdb: crate::workspace_ports::local_duckdb(),
-            feature_flags: crate::workspace_ports::feature_flags(),
-            metric_usage: crate::workspace_ports::metric_usage(),
-            llm_call_gate: crate::open_llm_gate::gate(),
-        },
-    );
+    let host = driver_host(crate::no_monitoring::adapters());
     let env = oxy_workspace_runtime::driver_ctx::DriverEnv {
         db,
         preagg: &oxy_workspace_runtime::preagg_context::NO_PREAGG,

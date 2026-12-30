@@ -96,12 +96,7 @@ impl MonitoringAdapters<DatabaseConnection> for OxyMonitoring {
         let records = crate::airdynamic_record::commands(workspace_id, &scan.outcomes, now);
         crate::airdynamic_record::log_forward_fit_failures(workspace_id, scan.forward_fit_failures);
         crate::airdynamic_record::enqueue_records(db, self.queue.as_ref(), records).await;
-        let summary = format!(
-            "scanned={} failed={} persisted={}",
-            scan.outcomes.len(),
-            scan.failures.len(),
-            persisted
-        );
+        let summary = scan.summary(persisted);
         if scan.failures.is_empty() {
             Ok(summary)
         } else {

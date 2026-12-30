@@ -37,6 +37,7 @@ pub mod ports;
 pub mod queries;
 pub mod reconcile;
 pub mod rollup;
+mod scan_failures;
 pub mod smoke;
 
 pub use rollup::{SignalsRow, WorkspaceHealthResponse, WorkspaceHealthRow, health_rollup};
