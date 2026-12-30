@@ -7,6 +7,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-30
+
+### Added
+
+Four commands that open a custom app from its checkout, on rows made up from its data model. They
+need no login and no deployment, and none of the customer's data is read.
+
+- **`oxyc demo`** opens the app with its own functions and tables running, so every button works.
+  `--press` has a machine press what can be pressed and says what does not work; `--shots <folder>`
+  saves a picture of the screens, desk and phone.
+- **`oxyc model check`** names the screens that a data model change breaks, with file and line, and
+  the apps that read a number it changes. Exits 9 when a screen will fail.
+- **`oxyc compare [old] [new]`** puts the numbers of two versions of an app side by side.
+- **`oxyc first-user`** has your own Claude do the customer's job on the screen, and says where it
+  got stuck. It uses your Claude plan.
+
+The first run fetches what it needs from npm, about 150 MB, once.
+
+### Changed
+
+- `oxyc demo` was taken as `oxyc launch demo`, a customer called "demo". It is a command now.
+
+### Fixed
+
+- `oxyc` ends only once its answer has left it. On a Mac `oxyc validate --json | ...` was cut at
+  64 KB when it ended with an error.
+
+## [0.15.0] - 2026-12-30
+
 ### Added
 
 - **`oxyc pipeline status | run | reset | rewind`** for an app pipeline (an `oxy-app.json`
