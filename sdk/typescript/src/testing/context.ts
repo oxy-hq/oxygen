@@ -51,7 +51,7 @@ import {
 } from "./apps";
 import { checkNotifyInput, checkSourceReport, newKiosk } from "./arg-checks";
 import { createTestEvents, eventId, recordPublish, type TestEvents } from "./events";
-import { isSafeOutbound } from "./fetch-rules";
+import { isSafeOutbound, responseHeaders } from "./fetch-rules";
 import { type FunctionGates, MAX_SCHEMA_NAME_LEN, type ManifestLike, readGates } from "./gates";
 import {
   DIALECTS,
@@ -74,6 +74,7 @@ import {
   runPipelineSource
 } from "./pipeline-source";
 import { runWithoutIsolateGlobals } from "./run";
+import { createSleep, functionTimeoutMs, type TestSleep } from "./sleep";
 import { fakeStorage } from "./storage-fake";
 import { normalizeKey } from "./storage-keys";
 import { FetchStore, type StoredObject, TableStore, ZooRefusalError } from "./stores";
@@ -172,6 +173,11 @@ export interface TestContextOptions {
     string,
     { inserted?: Array<Record<string, unknown>>; deleted?: Array<Record<string, unknown>> }
   >;
+  /**
+   * What a granted `ctx.sleep(ms)` does; a real wait when omitted. Pass
+   * `async () => {}` for a unit test that should not wait (`sleep.ts`).
+   */
+  sleep?: TestSleep;
 }
 
 /** One host op the function made, as the context recorded it. */
@@ -246,6 +252,8 @@ export interface TestState {
    * another app's rows.
    */
   readonly decisions: DecisionsState;
+  /** Every `ctx.sleep` the context granted, in milliseconds, in order. */
+  readonly sleeps: number[];
 }
 
 /**
@@ -259,6 +267,7 @@ export type TestFunctionContext = OxyFunctionContext & {
   oxygen: OxyOxygenApi;
   tasks: OxyTasksApi & OxyTaskHoldApi;
   app: OxyFunctionApp;
+  sleep: (ms: number) => Promise<void>;
 };
 
 export interface TestContext {
@@ -364,7 +373,8 @@ export function createTestContext(
     apps: createTestApps(),
     tasks: createTestTasks(),
     kiosks: [],
-    uploads: []
+    uploads: [],
+    sleeps: []
   };
 
   const notifyKeys = new Map<string, NotifyResult>();
@@ -696,6 +706,7 @@ export function createTestContext(
       op("fetch", { url, init: init ?? {} }, (a) =>
         fetchOp(String(a.url), (a.init ?? {}) as NonNullable<typeof init>)
       ) as ReturnType<OxyFunctionContext["fetch"]>,
+    sleep: createSleep(functionTimeoutMs(manifest, options.function), state.sleeps, options.sleep),
     warehouse: {
       insert: (database, table, rows) =>
         op("warehouse.insert", { database, table, rows }, (a) => {
@@ -1009,7 +1020,12 @@ export function createTestContext(
       : fixtureIsBase64
         ? base64ToUtf8(fixture)
         : fixture;
-    return { status: reply.status ?? 200, body, encoding: wantBase64 ? "base64" : "utf8" };
+    return {
+      status: reply.status ?? 200,
+      headers: responseHeaders(reply.headers),
+      body,
+      encoding: wantBase64 ? "base64" : "utf8"
+    };
   }
 
   // ── ctx.storage: a Map with an offset cursor, as the canary's fake was ────

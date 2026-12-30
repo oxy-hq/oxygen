@@ -83,7 +83,27 @@ export default async function (req, ctx) {
   - `ctx.oltp` — read and write the app's own records
   - `ctx.storage` — the app's file storage
   - `ctx.airway.run` — kick off an ELT pipeline
-  - `ctx.fetch` — outbound HTTP, SSRF-allowlisted, HTTPS-only, size/time-capped
+  - `ctx.fetch` — outbound HTTP, SSRF-allowlisted, HTTPS-only, size/time-capped.
+    It resolves to `{ status, headers, body, encoding }`. `headers` is a plain
+    object keyed by lower-case name; a header sent more than once (`link`,
+    `vary`) is one entry with its values joined by `", "`. `set-cookie`,
+    hop-by-hop headers (`connection`, `transfer-encoding`, …) and proxy headers
+    (`via`, `proxy-*`) are left out. Header names and values are capped at
+    16 KiB in total, apart from the body's `maxResponseBytes`; a header that
+    would pass the cap is left out whole and the call still succeeds. A server
+    older than January 2027 sends no `headers`, so read
+    `res.headers?.["retry-after"]`
+  - `ctx.sleep(ms)` — wait `ms` milliseconds. The function runtime has no
+    `setTimeout`; this is its timer. It never waits less than asked: a wait
+    that would end within 250 ms of the run's timeout, or is longer than the
+    function's `timeoutSeconds`, throws instead, so check the time you have
+    left before you sleep. `ms` must be a finite number, 0 or more. A
+    cancelled run ends a pending sleep at once. Sleeping counts toward the
+    function's timeout but not its CPU-time limit, and needs no capability.
+    The ready-made sources in `@oxy-hq/sdk/sources` use it to wait out a
+    `Retry-After` that fits the page. A server older than January 2027 has no
+    `ctx.sleep`, so check `typeof ctx.sleep === "function"` if your app may
+    run on one
   - `ctx.env` — per-app secrets; `ctx.secrets.set` writes them back
   - `ctx.email.send` — email the app's users
   - `ctx.org.people()` — the org's people directory, read-only

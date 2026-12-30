@@ -65,6 +65,7 @@ pub(super) async fn start_on_child(
         span,
         // The child has its own; a `Terminate` frame sets it.
         cancelled: _,
+        timeout,
     } = invocation;
     let (call_tx, call_rx) = mpsc::unbounded_channel();
     let (done_tx, done_rx) = oneshot::channel();
@@ -76,6 +77,7 @@ pub(super) async fn start_on_child(
             ctx_json,
             req,
             heap_limit: oxy_custom_apps_runtime::isolate_heap::heap_limit_bytes(),
+            timeout,
             call_tx,
             done_tx,
             logs,

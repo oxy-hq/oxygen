@@ -453,6 +453,18 @@ async fn op_ctx_airway_run(
         .await?)
 }
 
+/// `ctx.sleep(ms)` — see `runtime::sleep`. `ms_json` is the bootstrap's
+/// `JSON.stringify(ms)`, so a NaN arrives as `null` and is refused. Not a host
+/// call: the wait runs here, on the isolate thread, watching the cancel flag.
+#[op2]
+async fn op_ctx_sleep(
+    state: Rc<RefCell<OpState>>,
+    #[string] ms_json: String,
+) -> Result<(), JsErrorBox> {
+    let wait = neutral::sleep_of(state.borrow().try_borrow::<OpContext>(), &ms_json)?;
+    Ok(wait.await?)
+}
+
 /// `ctx.crypto.hmac` — see `runtime::ops::hmac`.
 #[op2]
 #[string]
@@ -504,6 +516,7 @@ deno_core::extension!(
         op_ctx_query,
         op_ctx_query_stream,
         op_ctx_fetch,
+        op_ctx_sleep,
         op_ctx_warehouse,
         op_ctx_secrets_set,
         op_ctx_semantic_query,

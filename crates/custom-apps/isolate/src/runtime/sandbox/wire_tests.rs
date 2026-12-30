@@ -93,7 +93,10 @@ fn to_child() -> impl Strategy<Value = Frame> {
                 ctx,
                 method,
                 headers,
-                limits: Limits { heap_limit_bytes },
+                limits: Limits {
+                    heap_limit_bytes,
+                    timeout_ms: 30_000,
+                },
             })
         });
     prop_oneof![

@@ -15,6 +15,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tokio::sync::{mpsc, oneshot};
 
 use super::host_call::HostCall;
+use super::sleep::{self, RunDeadline};
 use oxy_custom_apps_runtime::host_error::HostError;
 use oxy_custom_apps_runtime::log_line::LogLine;
 
@@ -42,6 +43,10 @@ pub(super) struct OpContext {
     pub call_tx: mpsc::UnboundedSender<HostCall>,
     pub cancelled: Arc<AtomicBool>,
     pub logs: FunctionLogs,
+    /// The run's wall-clock deadline, which `ctx.sleep` may not pass
+    /// (`runtime::sleep`). `None` where there is no `ctx.sleep` (a decision
+    /// session), which refuses every sleep.
+    pub deadline: Option<RunDeadline>,
 }
 
 /// What `op_ctx_log` should do with a line, given how many are already buffered.
@@ -183,6 +188,24 @@ impl OpContext {
         self.check_cancelled()?;
         Ok(HostSender(self.call_tx.clone()))
     }
+}
+
+/// `ctx.sleep(ms)` on `ctx`, up to the point it awaits: the cancellation
+/// check and the plan (`runtime::sleep`), then the wait itself, which takes
+/// only the flag, so an engine can release its borrow of the op state first.
+pub(super) fn sleep_of(
+    ctx: Option<&OpContext>,
+    ms_json: &str,
+) -> Result<impl std::future::Future<Output = Result<(), OpError>> + 'static, OpError> {
+    let ctx = ctx.ok_or_else(|| OpError::new("function host unavailable"))?;
+    ctx.check_cancelled()?;
+    let deadline = ctx
+        .deadline
+        .as_ref()
+        .ok_or_else(|| OpError::new("ctx.sleep is not available here"))?;
+    let wait = sleep::sleep_plan(ms_json, deadline, tokio::time::Instant::now())?;
+    let cancelled = ctx.cancelled.clone();
+    Ok(async move { sleep::sleep(wait, &cancelled).await })
 }
 
 /// [`OpContext::host_sender`] for an op that may run before any invocation is

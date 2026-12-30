@@ -138,6 +138,99 @@ describe("githubSource", () => {
     expect(b.failure).toMatchObject({ retryable: false });
   });
 
+  /** 200 stargazers on GitHub's paging: exactly two full pages, a `Link` header on each. */
+  function stargazersApi(url: string) {
+    const page = Number(paramsOf(url).page);
+    const base = "https://api.github.com/repositories/1/stargazers?per_page=100";
+    const rels = [
+      ...(page < 2 ? [`<${base}&page=${page + 1}>; rel="next"`] : []),
+      `<${base}&page=2>; rel="last"`
+    ];
+    return {
+      body: JSON.stringify(Array.from({ length: 100 }, (_, i) => ({ id: (page - 1) * 100 + i }))),
+      headers: { Link: rels.join(", ") }
+    };
+  }
+
+  it("follows Link rel=next and stops without asking past a full last page", async () => {
+    const { t, handler } = setup({ resources: ["stargazers"] });
+    t.state.fetch.on(/\/stargazers\?/, stargazersApi);
+    const run = await t.runPipelineSource(handler, { resource: "stargazers" });
+    expect(run.failure).toBeUndefined();
+    expect(run.records).toHaveLength(200);
+    // Two requests: page 2's Link has no rel="next". By short pages it took a third.
+    expect(t.state.fetch.received.map((r) => paramsOf(r.url).page)).toEqual(["1", "2"]);
+  });
+
+  it("keeps the page number from the Link URL in a small cursor, and an old cursor resumes", async () => {
+    const { t, handler } = setup({ resources: ["stargazers"] });
+    t.state.fetch.on(/\/stargazers\?/, stargazersApi);
+    // A page of one request ends after page 1, so the cursor is where page 2 starts.
+    const tight = await t.runPipelineSource(handler, {
+      resource: "stargazers",
+      limits: { recordsPerPage: 100 },
+      maxPages: 1
+    });
+    expect(tight.pages[0].cursor).toEqual({ page: 2 });
+    expect(JSON.stringify(tight.pages[0].cursor).length).toBeLessThan(100);
+
+    // A page-number cursor stored before Link was read resumes at that page.
+    const again = setup({ resources: ["stargazers"] });
+    again.t.state.fetch.on(/\/stargazers\?/, stargazersApi);
+    const resumed = await again.t.runPipelineSource(again.handler, {
+      resource: "stargazers",
+      cursor: { page: 2 }
+    });
+    expect(again.t.state.fetch.received.map((r) => paramsOf(r.url).page)).toEqual(["2"]);
+    expect(resumed.records).toHaveLength(100);
+    expect(resumed.cursor).toBeNull();
+  });
+
+  it("issues: Link ends the run, and the watermark still moves every page", async () => {
+    const { t, handler } = setup({ resources: ["issues"] });
+    t.state.fetch.on(/\/issues\?/, (url) => {
+      const answer = issuesApi(url);
+      const full = (JSON.parse(answer.body) as unknown[]).length === 100;
+      const next = full ? `<${url.replace(/page=\d+/, "page=2")}>; rel="next"` : "";
+      return {
+        ...answer,
+        headers: { link: next || '<https://api.github.com/x?page=1>; rel="first"' }
+      };
+    });
+    const run = await t.runPipelineSource(handler, { resource: "issues" });
+    expect(run.failure).toBeUndefined();
+    expect(new Set(run.records.map((r) => r.id)).size).toBe(250);
+    expect(run.cursor).toEqual({ since: ISSUES[249].updated_at });
+  });
+
+  it("refuses a Link next URL on another origin, so the token stays with GitHub", async () => {
+    const { t, handler } = setup({ resources: ["tags"] });
+    t.state.fetch.on(/\/tags\?/, {
+      body: JSON.stringify([{ name: "v1" }]),
+      headers: { link: '<https://evil.example/tags?page=2>; rel="next"' }
+    });
+    const run = await t.runPipelineSource(handler, { resource: "tags" });
+    expect(run.failure).toMatchObject({ retryable: false });
+    expect(run.failure?.message).toContain("Link header");
+  });
+
+  it("falls back to page numbers when the Link next URL carries no page", async () => {
+    const { t, handler } = setup({ resources: ["tags"] });
+    t.state.fetch.on(/\/tags\?/, (url) => {
+      const page = Number(paramsOf(url).page);
+      return {
+        body: JSON.stringify(
+          Array.from({ length: page < 2 ? 100 : 3 }, (_, i) => ({ name: `v${page}.${i}` }))
+        ),
+        headers: { link: '<https://api.github.com/repositories/1/tags?after=abc>; rel="next"' }
+      };
+    });
+    const run = await t.runPipelineSource(handler, { resource: "tags" });
+    expect(run.failure).toBeUndefined();
+    expect(run.records).toHaveLength(103);
+    expect(t.state.fetch.received.map((r) => paramsOf(r.url).page)).toEqual(["1", "2"]);
+  });
+
   it("serves airway's resource names, and refuses an unknown one", () => {
     expect(Object.keys(githubSource({ owner: "a", repo: "b" }).resources)).toEqual([
       "issues",

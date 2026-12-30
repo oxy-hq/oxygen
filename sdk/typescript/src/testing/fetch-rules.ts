@@ -152,3 +152,68 @@ function embeddedV4(seg: number[]): [number, number, number, number] | null {
   if (!compatible && !nat64) return null;
   return [seg[6] >> 8, seg[6] & 0xff, seg[7] >> 8, seg[7] & 0xff];
 }
+
+/**
+ * `fetch_headers.rs`'s cap, in bytes of header names plus values, on what one
+ * `ctx.fetch` hands back. Separate from the body's `maxResponseBytes`.
+ */
+export const FETCH_HEADER_MAX_BYTES = 16 * 1024;
+
+// Made when the module loads: `t.run` hides the isolate's missing globals,
+// `TextEncoder` among them, while a handler runs.
+const encoder = new TextEncoder();
+
+const HOP_BY_HOP = new Set([
+  "connection",
+  "keep-alive",
+  "proxy-connection",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade"
+]);
+
+function alwaysDropped(name: string): boolean {
+  return (
+    HOP_BY_HOP.has(name) ||
+    name === "set-cookie" ||
+    name === "set-cookie2" ||
+    name === "via" ||
+    name.startsWith("proxy-") ||
+    name.startsWith("x-envoy-")
+  );
+}
+
+/**
+ * A fixture's headers as the host's `fetch_headers::response_headers` hands
+ * them to a function: lowercase names, a repeated header (given as an array, or
+ * as two keys differing in case) joined with `", "`, `set-cookie` / hop-by-hop
+ * / proxy headers and those `connection` names left out, and a header that
+ * would pass {@link FETCH_HEADER_MAX_BYTES} left out whole. The host also
+ * drops a value whose bytes are not UTF-8; a fixture string always is UTF-8,
+ * so there is nothing to drop here.
+ */
+export function responseHeaders(
+  given: Record<string, string | readonly string[]> | undefined
+): Record<string, string> {
+  const merged = new Map<string, string[]>();
+  for (const [name, value] of Object.entries(given ?? {})) {
+    const key = name.toLowerCase();
+    const values = typeof value === "string" ? [value] : [...value];
+    merged.set(key, [...(merged.get(key) ?? []), ...values]);
+  }
+  const named = (merged.get("connection") ?? [])
+    .flatMap((v) => v.split(","))
+    .map((n) => n.trim().toLowerCase());
+  const out: Record<string, string> = {};
+  let used = 0;
+  for (const [key, values] of merged) {
+    if (alwaysDropped(key) || named.includes(key)) continue;
+    const value = values.join(", ");
+    const cost = encoder.encode(key).length + encoder.encode(value).length;
+    if (used + cost > FETCH_HEADER_MAX_BYTES) continue;
+    used += cost;
+    out[key] = value;
+  }
+  return out;
+}

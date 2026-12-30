@@ -237,6 +237,19 @@ export interface OxyFetchResult {
   body: string;
   /** Echoes how `body` was encoded (`"utf8"` unless base64 was requested). */
   encoding?: "utf8" | "base64";
+  /**
+   * The response headers, by lowercase name. A header sent more than once
+   * (`link`, `vary`) is one entry with its values joined by `", "`.
+   * `set-cookie`, hop-by-hop headers (`connection`, `transfer-encoding`, …),
+   * proxy headers (`via`, `proxy-*`) and values whose bytes are not UTF-8 are left
+   * out, and the whole object is capped at 16 KiB of names and values (a
+   * header that would pass it is left out, never cut; the call still
+   * succeeds). A held write's 409 has `{}`.
+   *
+   * Optional: a server older than January 2027 does not send it. Read
+   * `res.headers?.["retry-after"]` and treat `undefined` as "not sent".
+   */
+  headers?: Record<string, string>;
 }
 
 /**
@@ -1420,9 +1433,22 @@ export interface OxyFunctionContext extends OxyFunctionTaskMembers {
   /**
    * SSRF-allowlisted outbound HTTP with a response-size cap. Pass
    * `{ encoding: "base64" }` for a binary response — the default UTF-8 decode
-   * corrupts it.
+   * corrupts it. Resolves to `{ status, headers, body, encoding }`; see
+   * {@link OxyFetchResult.headers} for which headers come back.
    */
   fetch(url: string, init?: OxyFetchInit): Promise<OxyFetchResult>;
+  /**
+   * Wait `ms` milliseconds. The function isolate has no `setTimeout`; this is
+   * its timer. It never waits less than asked: a wait that would end within
+   * 250 ms of the run's deadline, or is longer than the function's timeout,
+   * throws instead. `ms` must be a finite number, 0 or more. A cancelled run
+   * ends a pending sleep at once. The wait counts toward the timeout, not
+   * the CPU-time limit, and needs no capability.
+   *
+   * Optional for an older server, which has no binding: there `ctx.sleep` is
+   * `undefined`. On a current server it is always there.
+   */
+  sleep?(ms: number): Promise<void>;
   warehouse: OxyWarehouseApi;
   /**
    * Run several statements atomically on one connection: commits when your

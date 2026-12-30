@@ -118,6 +118,8 @@ impl DecisionCtx {
             call_tx: calls.0,
             cancelled: stopped,
             logs: FunctionLogs(Default::default()),
+            // A decision session has no `ctx.sleep`.
+            deadline: None,
         })
     }
 }

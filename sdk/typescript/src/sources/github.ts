@@ -14,10 +14,12 @@
 //
 // Resource names, paths, `per_page=100` and `state=all` follow airway's
 // `github_source`, so a pipeline moved from the Rust connector keeps its tables.
-// Two differences: pages are numbered (`page=`), not followed by the `Link`
-// header, because `ctx.fetch` returns no response headers; and `issues`,
-// `pull_requests` and `comments` are incremental, where airway reads every
-// resource in full each run. `commits` is read in full, as airway does, unless
+// Pages follow the `Link` header's `rel="next"`, as airway does; the cursor
+// keeps the page number from that URL (`{ page: 3 }`), so it stays small and a
+// cursor stored before `Link` was read resumes as it is. From a server that
+// sends no response headers, paging falls back to stopping on a short page.
+// One difference: `issues`, `pull_requests` and `comments` are incremental,
+// where airway reads every resource in full each run. `commits` is read in full, as airway does, unless
 // `incrementalCommits` is set (see there for what that can miss).
 
 import { RetryableSourceError } from "./http";
@@ -94,7 +96,7 @@ function check({ status, body }: RestErrorContext): void {
   }
 }
 
-const PAGE = { type: "page", size: 100 } as const;
+const PAGE = { type: "page", size: 100, link: true } as const;
 
 function resourcesFor(config: GitHubSourceConfig): Record<GitHubResource, RestResource> {
   const repo = `/repos/${encodeURIComponent(config.owner)}/${encodeURIComponent(config.repo)}`;

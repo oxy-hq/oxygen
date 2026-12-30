@@ -78,6 +78,7 @@ impl Fixture {
             headers: Default::default(),
             limits: Limits {
                 heap_limit_bytes: None,
+                timeout_ms: 10_000,
             },
         });
         self.write(start).await;

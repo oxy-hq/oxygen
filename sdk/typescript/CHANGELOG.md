@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **`ctx.sleep(ms)` in custom-app functions** (`OxyFunctionContext.sleep`), the isolate's timer:
+  it has no `setTimeout`. It never waits less than asked: a wait that would end within 250 ms of
+  the run's deadline, or is longer than the function's timeout, throws instead, and `ms` must be
+  a finite number, 0 or more (a `TypeError` otherwise). A cancelled or stopped run ends a pending
+  sleep at once. The wait counts toward the function's timeout, not its CPU-time limit; it is not
+  a host call, so it needs no capability and is not in the call trace. Optional on the type, since
+  an older server has no binding. `createTestContext` (and so `oxyc fn dev`) waits for real,
+  refuses what the host refuses (except the deadline, which a test has no clock for) and records
+  each wait on `t.state.sleeps`; pass `sleep: async () => {}` in its options for a test that
+  should not wait.
+- **`ctx.fetch` returns the response headers** (`OxyFetchResult.headers`). A plain object keyed by
+  lower-case name, a repeated header (`link`, `vary`) joined with `", "`; `set-cookie`, hop-by-hop
+  and proxy headers, and values whose bytes are not UTF-8, are left out (UTF-8 beyond ASCII is kept). Names plus values are capped at
+  16 KiB, separately from `maxResponseBytes`: a header that would pass the cap is left out whole
+  and the call still succeeds. Optional, since an older server sends none. `createTestContext`
+  (and so `oxyc fn dev`) applies the same rules to a fixture's `headers`, given as the upstream
+  sends them (`t.state.fetch.on(url, { body, headers: { Link: [...] } })`).
 - **Ready-made pipeline sources** (`@oxy-hq/sdk/sources`): `restSource`, `githubSource` and
   `slackSource`, each returning `{ resources }` to spread into `definePipelineSource`.
   `restSource({ baseUrl, auth: { env }, resources })` reads a paginated REST API through
@@ -30,8 +47,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `comments` incremental, `commits` in full unless `incrementalCommits: true` (which misses
   commits a merge brings in with older dates), and retries a rate-limit 403. `slackSource({ channels })` serves `channels`, `users` and `messages`
   (each tagged with its `channel`, incremental by `oldest`); `ok: false` stops the run, except
-  `ratelimited` and Slack's server errors, which are retried. `ctx.fetch` returns no response
-  headers, so neither follows a `Link` header nor reads `Retry-After`.
+  `ratelimited` and Slack's server errors, which are retried. `githubSource` pages by the `Link`
+  header's `rel="next"` (a `page` strategy option, `link: true`, keeping only the page number in
+  the cursor, so a page-number cursor stored earlier resumes as it is; with no `Link` header it
+  stops on a short page). A 429 or 503 with a `Retry-After` the page has time for is waited out
+  with `ctx.sleep` and sent once more inside the page; otherwise (no time for it, `ctx.sleep`
+  refusing it, or an older server with neither `ctx.sleep` nor a timer) it throws
+  `RetryableSourceError` for the host's backoff.
 - **`definePipelineSource` for a pipeline source function** (`@oxy-hq/sdk/pipelines`). Give it
   one handler per resource, `(ctx, { resource, cursor, limits, deadline, timeLeft })` returning
   `{ records, cursor, hasMore }`. It reads the host's `{ resource, cursor, limits }` request
@@ -45,7 +67,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `PipelineSourceError` are answered so the host does not retry them, with the message in the
   pipeline's run record; any other throw is retried. `deadline` is the function's
   `timeoutSeconds` (pass the same as `oxy-app.json`'s; default 10, the host's) less a margin of
-  a tenth, 1-30 s: a timestamp, since the isolate has no timers.
+  a tenth, 1-30 s: a timestamp, to compare with `Date.now()`.
 - **`runPipelineSource` in `@oxy-hq/sdk/testing`**, and `t.runPipelineSource(handler, options)`
   on `createTestContext`: drives a source page by page as the host does, carrying each page's
   cursor into the next call while `hasMore`, and returns the pages, the records, the cursor the

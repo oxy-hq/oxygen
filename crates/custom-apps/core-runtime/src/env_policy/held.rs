@@ -83,6 +83,7 @@ pub fn held_fetch_response(method: &str, host: Option<&str>, held: &str) -> serd
     });
     serde_json::json!({
         "status": 409,
+        "headers": {},
         "body": body.to_string(),
         "encoding": "utf8",
         "held": true,

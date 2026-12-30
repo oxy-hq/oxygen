@@ -125,6 +125,7 @@ fn invocation(
         cpu_wanted: false,
         span: tracing::Span::none(),
         cancelled: Arc::new(AtomicBool::new(false)),
+        timeout: std::time::Duration::from_secs(10),
     }
 }
 

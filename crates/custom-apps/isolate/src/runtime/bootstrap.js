@@ -456,6 +456,19 @@ globalThis.__buildCtx = (ctxData) => ({
     }
   },
   fetch: __wrapOp("op_ctx_fetch"),
+  // sleep(ms) — wait `ms` milliseconds; there is no setTimeout here. Refused
+  // (it throws, it never waits less) when it would end within 250 ms of the
+  // run's deadline or is longer than the function's timeout; a cancelled run
+  // ends it at once (`runtime/sleep.rs`). The op checks `ms` again: NaN and
+  // Infinity cross JSON.stringify as null.
+  sleep: async (ms) => {
+    if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) {
+      throw new TypeError(
+        "ctx.sleep: ms must be a finite number of milliseconds, 0 or more (got " + String(ms) + ")"
+      );
+    }
+    await Deno.core.ops.op_ctx_sleep(JSON.stringify(ms));
+  },
   warehouse: {
     // insert(database, table, rows) / exec(database, sql) /
     // upsert(database, table, rows, conflictColumns) — `op` stays a bare

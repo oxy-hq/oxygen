@@ -1,9 +1,11 @@
 // `restSource` driven the way the host drives it (`runPipelineSource`), against a
 // mocked `ctx.fetch`: nothing reaches the network.
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { definePipelineSource, utf8Length } from "../custom-app/pipeline-source";
 import { createTestContext } from "../testing/context";
+import { retryAfterMs } from "./http";
+import { linkNext } from "./paging";
 import { restSource } from "./rest";
 import type { RestSourceConfig } from "./types";
 import { compareValues, withParam } from "./values";
@@ -16,8 +18,15 @@ const manifest = {
 
 const BASE = "https://api.acme.test/v1";
 
-function setup(config: Omit<RestSourceConfig, "baseUrl"> & { baseUrl?: string }) {
-  const t = createTestContext(manifest, { function: "pull", env: { ACME_TOKEN: "tok-secret" } });
+function setup(
+  config: Omit<RestSourceConfig, "baseUrl"> & { baseUrl?: string },
+  sleep?: (ms: number) => Promise<void>
+) {
+  const t = createTestContext(manifest, {
+    function: "pull",
+    env: { ACME_TOKEN: "tok-secret" },
+    sleep
+  });
   const handler = definePipelineSource({
     timeoutSeconds: 300,
     ...restSource({ baseUrl: BASE, auth: { env: "ACME_TOKEN" }, ...config })
@@ -421,5 +430,118 @@ describe("withParam", () => {
     expect(withParam("https://a.test/x?k=1&b=2#h", "k", "a b")).toBe(
       "https://a.test/x?b=2&k=a%20b"
     );
+  });
+});
+
+describe("restSource Retry-After", () => {
+  // `ctx.sleep` stands in for the wait: nothing here waits for real.
+  const source = (sleep: (ms: number) => Promise<void> = async () => {}) =>
+    setup({ resources: { orders: { path: "/orders", paginate: { type: "page" } } } }, sleep);
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** 429 with `retryAfter` on the first call, then a page of one record. */
+  function limitedOnce(t: ReturnType<typeof source>["t"], status: number, retryAfter: string) {
+    let calls = 0;
+    t.state.fetch.on(/\/orders/, () =>
+      calls++ === 0
+        ? { status, body: '{"message":"slow down"}', headers: { "Retry-After": retryAfter } }
+        : { body: JSON.stringify([{ id: 1 }]) }
+    );
+  }
+
+  it("waits out a 429's Retry-After with ctx.sleep and retries once inside the page", async () => {
+    const { t, handler } = source();
+    limitedOnce(t, 429, "2");
+    const run = await t.runPipelineSource(handler, { resource: "orders" });
+    expect(run.failure).toBeUndefined();
+    expect(run.records.map((r) => r.id)).toEqual([1]);
+    expect(t.state.fetch.received).toHaveLength(2);
+    expect(t.state.sleeps).toEqual([2000]);
+  });
+
+  it("throws RetryableSourceError at once when ctx.sleep refuses the wait", async () => {
+    const { t, handler } = source(async (ms) => {
+      throw new Error(`ctx.sleep: ${ms} ms would end past the run's deadline`);
+    });
+    limitedOnce(t, 429, "2");
+    const run = await t.runPipelineSource(handler, { resource: "orders" });
+    expect(run.failure).toMatchObject({ code: "source_failed", retryable: true });
+    expect(run.failure?.message).toContain("Retry-After: 2");
+    expect(t.state.fetch.received).toHaveLength(1);
+  });
+
+  it("falls back to setTimeout on a context without ctx.sleep (an older server)", async () => {
+    const { t, handler } = source();
+    delete (t.ctx as { sleep?: unknown }).sleep;
+    limitedOnce(t, 429, "0");
+    const run = await t.runPipelineSource(handler, { resource: "orders" });
+    expect(run.failure).toBeUndefined();
+    expect(t.state.fetch.received).toHaveLength(2);
+    expect(t.state.sleeps).toEqual([]);
+  });
+
+  it("does the same for a 503, and retries only once", async () => {
+    const { t, handler } = source();
+    t.state.fetch.on(/\/orders/, {
+      status: 503,
+      body: "down",
+      headers: { "retry-after": "0" }
+    });
+    const run = await t.runPipelineSource(handler, { resource: "orders" });
+    expect(run.failure).toMatchObject({ code: "source_failed", retryable: true });
+    expect(t.state.fetch.received).toHaveLength(2);
+  });
+
+  it("throws RetryableSourceError at once when the wait does not fit timeLeft", async () => {
+    const { t, handler } = source();
+    limitedOnce(t, 429, "3600");
+    const run = await t.runPipelineSource(handler, { resource: "orders" });
+    expect(run.failure).toMatchObject({ code: "source_failed", retryable: true });
+    expect(run.failure?.message).toContain("Retry-After: 3600");
+    expect(t.state.fetch.received).toHaveLength(1);
+  });
+
+  it("throws at once with neither ctx.sleep nor setTimeout (an older server's isolate)", async () => {
+    const { t, handler } = source();
+    delete (t.ctx as { sleep?: unknown }).sleep;
+    limitedOnce(t, 429, "0");
+    vi.stubGlobal("setTimeout", undefined);
+    const run = await t.runPipelineSource(handler, { resource: "orders" });
+    vi.unstubAllGlobals();
+    expect(run.failure).toMatchObject({ code: "source_failed", retryable: true });
+    expect(t.state.fetch.received).toHaveLength(1);
+  });
+
+  it("does not wait on other statuses", async () => {
+    const { t, handler } = source();
+    limitedOnce(t, 500, "0");
+    const run = await t.runPipelineSource(handler, { resource: "orders" });
+    expect(run.failure).toMatchObject({ retryable: true });
+    expect(t.state.fetch.received).toHaveLength(1);
+  });
+
+  it("reads delta-seconds and HTTP-dates", () => {
+    const now = Date.parse("2026-12-30T10:00:00Z");
+    expect(retryAfterMs("7", now)).toBe(7000);
+    expect(retryAfterMs(" 0 ", now)).toBe(0);
+    expect(retryAfterMs("Wed, 30 Dec 2026 10:00:05 GMT", now)).toBe(5000);
+    expect(retryAfterMs("Wed, 30 Dec 2026 09:00:00 GMT", now)).toBe(0);
+    expect(retryAfterMs("soon", now)).toBeUndefined();
+    expect(retryAfterMs(undefined, now)).toBeUndefined();
+  });
+});
+
+describe("linkNext", () => {
+  it("finds rel=next among several links and rel values", () => {
+    expect(
+      linkNext('<https://a.test/x?page=1>; rel="prev", <https://a.test/x?page=3>; rel="next"')
+    ).toBe("https://a.test/x?page=3");
+    expect(linkNext('<https://a.test/x?page=3>; rel="next last"')).toBe("https://a.test/x?page=3");
+    expect(linkNext("<https://a.test/x?page=3>; rel=next")).toBe("https://a.test/x?page=3");
+    expect(linkNext('<https://a.test/x?page=9>; rel="last"')).toBeUndefined();
+    expect(linkNext("")).toBeUndefined();
   });
 });

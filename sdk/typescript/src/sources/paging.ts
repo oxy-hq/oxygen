@@ -1,6 +1,6 @@
 // One upstream response read as records and the next position: the pagination
 // strategies and the incremental watermark. Pure functions of (plan, cursor,
-// body); `rest.ts` makes the requests.
+// body and headers); `rest.ts` makes the requests.
 
 import { type PipelineRecord, PipelineSourceError } from "../custom-app/pipeline-source";
 import type { RestCursor, RestIncremental, RestPagination, RestResource } from "./types";
@@ -156,18 +156,85 @@ function tokenNext(plan: Plan, body: unknown, path: string): string | undefined 
   return token;
 }
 
+/** The `rel="next"` target of a `Link` header (RFC 8288), or `undefined`. */
+export function linkNext(link: string): string | undefined {
+  for (const [, target, params] of link.matchAll(/<([^>]*)>([^<]*)/g)) {
+    const rel = /;\s*rel\s*=\s*(?:"([^"]*)"|([^\s;,]+))/i.exec(params);
+    const names = (rel?.[1] ?? rel?.[2] ?? "").toLowerCase().split(/\s+/);
+    if (names.includes("next")) return target;
+  }
+  return undefined;
+}
+
+/** `text` URL-decoded, or `undefined` when it is not valid percent-encoding. */
+function decoded(text: string): string | undefined {
+  try {
+    return decodeURIComponent(text.replace(/\+/g, " "));
+  } catch {
+    return undefined;
+  }
+}
+
+/** The value of query parameter `name` in `url`, decoded, or `undefined`. */
+function paramOf(url: string, name: string): string | undefined {
+  const search = url.split("#", 1)[0].split("?")[1] ?? "";
+  for (const part of search.split("&")) {
+    const [k, v = ""] = part.split("=", 2);
+    if (decoded(k) === name) return decoded(v);
+  }
+  return undefined;
+}
+
+type PageStrategy = Extract<RestPagination, { type: "page" }>;
+
+/**
+ * `page` with `link`: the next page number is the one in the `Link` header's
+ * `rel="next"` URL, and no `rel="next"` means done. A response with no `Link`
+ * header at all, or a next URL with no later `param` (an endpoint paged by an
+ * opaque cursor), gives `undefined`: the short-page rule, as before `link`. A
+ * next URL on another origin stops the run, so the credential stays with the
+ * API. The cursor keeps the number, not the URL, so it stays small and a
+ * cursor stored before `link` resumes as it is.
+ */
+function linkPaged(
+  plan: Plan,
+  p: PageStrategy,
+  cursor: RestCursor,
+  headers: Record<string, string>
+): { next: RestCursor; done: boolean } | undefined {
+  const link = p.link ? headers.link : undefined;
+  if (link === undefined) return undefined;
+  const target = linkNext(link);
+  if (target === undefined) return { next: cursor, done: true };
+  if (originOf(target) !== originOf(plan.baseUrl)) {
+    throw new PipelineSourceError(
+      `the Link header's next page is not on ${originOf(plan.baseUrl) ?? plan.baseUrl}; it is not followed, so the credential stays with the API`,
+      "source_config"
+    );
+  }
+  const page = Number(paramOf(target, p.param ?? "page"));
+  const later = Number.isInteger(page) && page > (cursor.page ?? p.start ?? 1);
+  return later ? { next: { ...cursor, page }, done: false } : undefined;
+}
+
 /** The position after a response, by strategy, ignoring the watermark. */
 function paged(
   plan: Plan,
   cursor: RestCursor,
-  body: unknown,
+  answer: { body: unknown; headers: Record<string, string> },
   count: number,
   size: number
 ): { next: RestCursor; done: boolean } {
   const p = plan.paginate;
+  const body = answer.body;
   switch (p.type) {
     case "page":
-      return { next: { ...cursor, page: (cursor.page ?? p.start ?? 1) + 1 }, done: count < size };
+      return (
+        linkPaged(plan, p, cursor, answer.headers) ?? {
+          next: { ...cursor, page: (cursor.page ?? p.start ?? 1) + 1 },
+          done: count < size
+        }
+      );
     case "offset":
       return { next: { ...cursor, page: (cursor.page ?? 0) + count }, done: count < size };
     case "token":
@@ -199,10 +266,15 @@ function advanced(plan: Plan, cursor: RestCursor, raw: Record<string, unknown>[]
 }
 
 /** Read one response for `plan` at `cursor` (module docs). */
-export function step(plan: Plan, cursor: RestCursor, body: unknown, size: number): Step {
-  const raw = recordsIn(plan, body);
+export function step(
+  plan: Plan,
+  cursor: RestCursor,
+  answer: { body: unknown; headers: Record<string, string> },
+  size: number
+): Step {
+  const raw = recordsIn(plan, answer.body);
   const inc = plan.incremental;
-  const moved = paged(plan, cursor, body, raw.length, size);
+  const moved = paged(plan, cursor, answer, raw.length, size);
   if (inc === undefined) return { records: raw, ...moved };
   if (plan.advancing) {
     return {

@@ -108,6 +108,7 @@ pub(super) async fn run_in(
             cpu_wanted: limits.cpu.is_some(),
             span: isolate_span,
             cancelled: cancelled.clone(),
+            timeout: limits.wall,
         })
         .await?;
     let Started {

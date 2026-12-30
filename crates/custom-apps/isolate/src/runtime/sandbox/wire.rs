@@ -27,7 +27,8 @@ use tokio::io::{AsyncRead, AsyncReadExt};
 
 /// Sent in `Hello`. A child speaking another version is ended: parent and
 /// child ship in one binary, so a mismatch is a bug, not a negotiation.
-pub(crate) const PROTOCOL_VERSION: u32 = 1;
+/// 2: `Limits` carries `timeout_ms`, for `ctx.sleep`.
+pub(crate) const PROTOCOL_VERSION: u32 = 2;
 
 /// `length`, `kind` and `call id`.
 pub(super) const HEADER_LEN: usize = 9;
@@ -152,6 +153,9 @@ pub(super) struct Start {
 pub(super) struct Limits {
     /// The isolate's heap ceiling; `None` for none (`heap_limit_bytes`).
     pub(super) heap_limit_bytes: Option<u64>,
+    /// The run's wall-clock timeout, which the child's `ctx.sleep` may not
+    /// pass (`runtime::sleep`). The parent still enforces it.
+    pub(super) timeout_ms: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

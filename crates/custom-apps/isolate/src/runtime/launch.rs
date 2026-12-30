@@ -57,6 +57,9 @@ pub(super) struct Invocation {
     /// Set when the broker terminates the run; read by the ops of an isolate
     /// in this process.
     pub(super) cancelled: Arc<AtomicBool>,
+    /// The run's wall-clock timeout, for `ctx.sleep` (`runtime::sleep`). The
+    /// broker enforces it; the isolate only refuses a sleep that would pass it.
+    pub(super) timeout: std::time::Duration,
 }
 
 /// The result channel a started isolate answers on.
@@ -113,6 +116,7 @@ async fn start_on_pool(pool: &Arc<WarmPool>, inv: Invocation) -> Result<Started,
                 logs: inv.logs,
                 meters: inv.meters,
                 cpu_tx: inv.cpu_wanted.then_some(cpu_tx),
+                timeout: inv.timeout,
             },
             handle_tx,
             done_tx,

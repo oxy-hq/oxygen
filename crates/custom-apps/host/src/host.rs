@@ -49,6 +49,7 @@ mod events_op;
 mod events_regrant;
 pub mod factory;
 mod fallback_secrets;
+mod fetch_headers;
 mod held_log;
 mod llm_attachments;
 mod llm_op;
@@ -1122,6 +1123,7 @@ impl FunctionHost for ProjectFunctionHost {
         self.note_if_sent(&method, sandbox.as_ref(), &sent).await;
         let mut resp = sent.map_err(|e| format!("fetch failed: {e}"))?;
         let status = resp.status().as_u16();
+        let headers = fetch_headers::response_headers(resp.headers());
 
         // A function may raise this via `fetch.maxResponseBytes`, clamped to the
         // platform ceiling at manifest-resolve time.
@@ -1158,23 +1160,7 @@ impl FunctionHost for ProjectFunctionHost {
             }
             bytes.extend_from_slice(&chunk);
         }
-        // UTF-8 stays the default for back-compat, but it is lossy: every
-        // non-UTF-8 byte becomes U+FFFD, so fetching a PDF/PNG to attach to an
-        // email silently yields a corrupt file. `encoding: "base64"` is the
-        // only way binary survives the crossing — same contract as
-        // `ctx.storage.get`.
-        let encoding = encoding_or(init.get("encoding").and_then(|e| e.as_str()), "utf8");
-        let body = match encoding {
-            "utf8" => String::from_utf8_lossy(&bytes).into_owned(),
-            "base64" => encode_base64(&bytes),
-            other => {
-                return Err(format!(
-                    "ctx.fetch: unknown encoding '{other}' (expected 'utf8' or 'base64')"
-                )
-                .into());
-            }
-        };
-        Ok(serde_json::json!({ "status": status, "body": body, "encoding": encoding }))
+        fetch_result(status, &headers, &bytes, &init)
     }
 
     async fn semantic_query(
@@ -1858,6 +1844,38 @@ fn decode_base64(s: &str) -> Result<Vec<u8>, base64::DecodeError> {
 fn encode_base64(bytes: &[u8]) -> String {
     use base64::Engine as _;
     base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+/// What `ctx.fetch` resolves to: the status, the response headers
+/// (`fetch_headers`) and the body in the encoding `init` asked for.
+///
+/// UTF-8 stays the default for back-compat, but it is lossy: every non-UTF-8
+/// byte becomes U+FFFD, so fetching a PDF/PNG to attach to an email silently
+/// yields a corrupt file. `encoding: "base64"` is the only way binary survives
+/// the crossing — same contract as `ctx.storage.get`.
+fn fetch_result(
+    status: u16,
+    headers: &serde_json::Value,
+    bytes: &[u8],
+    init: &serde_json::Value,
+) -> Result<serde_json::Value, HostError> {
+    let encoding = encoding_or(init.get("encoding").and_then(|e| e.as_str()), "utf8");
+    let body = match encoding {
+        "utf8" => String::from_utf8_lossy(bytes).into_owned(),
+        "base64" => encode_base64(bytes),
+        other => {
+            return Err(format!(
+                "ctx.fetch: unknown encoding '{other}' (expected 'utf8' or 'base64')"
+            )
+            .into());
+        }
+    };
+    Ok(serde_json::json!({
+        "status": status,
+        "headers": headers,
+        "body": body,
+        "encoding": encoding,
+    }))
 }
 
 /// Resolve a `ctx.fetch` request body to real bytes.

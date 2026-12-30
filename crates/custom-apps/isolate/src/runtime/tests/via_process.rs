@@ -87,5 +87,7 @@ mod limits_and_meters;
 mod read_only;
 #[path = "request.rs"]
 mod request;
+#[path = "sleep.rs"]
+mod sleep;
 #[path = "stores.rs"]
 mod stores;

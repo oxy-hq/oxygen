@@ -28,9 +28,8 @@ export type RestAuth =
     };
 
 /**
- * How the API pages. Every strategy reads its position from the response body:
- * `ctx.fetch` hands a function the status and the body, not the response
- * headers, so a `Link` header cannot be followed.
+ * How the API pages. Every strategy reads its position from the response body,
+ * except `page` with `link: true`, which reads the `Link` response header.
  */
 export type RestPagination =
   | { type: "none" }
@@ -45,6 +44,15 @@ export type RestPagination =
       size?: number;
       /** The first page's number (default 1). */
       start?: number;
+      /**
+       * Read the next page number from the `Link` header's `rel="next"` URL
+       * (GitHub), and stop when there is none, instead of on a short page. A
+       * response without a `Link` header (a server older than January 2027
+       * sends no headers), or a next URL with no later `param`, falls back to
+       * the short-page rule. A next URL on another origin than `baseUrl` stops
+       * the run. The cursor keeps only the number.
+       */
+      link?: boolean;
     }
   | {
       /** `?offset=0&limit=100`, `?offset=100…`, done on a short page. */

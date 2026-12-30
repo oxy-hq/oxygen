@@ -63,6 +63,7 @@ async fn time_to_ready(pool: &Arc<WarmPool>) -> f64 {
             logs: Arc::new(std::sync::Mutex::new(Vec::new())),
             meters: InvocationMeters::start(),
             cpu_tx: None,
+            timeout: std::time::Duration::from_secs(10),
         },
         handle_tx,
         done_tx,

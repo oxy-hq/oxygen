@@ -25,6 +25,7 @@ pub(in crate::runtime) async fn start(invocation: Invocation) -> Result<Started,
         span,
         // The child has its own; a `Terminate` frame sets it.
         cancelled: _,
+        timeout,
     } = invocation;
     let (cpu_tx, cpu_rx) = oneshot::channel();
     let harness = child::Harness {
@@ -48,6 +49,7 @@ pub(in crate::runtime) async fn start(invocation: Invocation) -> Result<Started,
             ctx_json,
             req,
             heap_limit: heap_limit_bytes(),
+            timeout,
             call_tx,
             done_tx,
             logs,

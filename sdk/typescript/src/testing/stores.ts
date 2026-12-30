@@ -372,16 +372,21 @@ export interface StoredObject {
 }
 
 /** What `ctx.fetch` should answer for a URL: a result, or a function of the call. */
-export type FetchAnswer =
-  | { status?: number; body?: string; encoding?: "utf8" | "base64" }
-  | ((
-      url: string,
-      init: RequestInit & { encoding?: "utf8" | "base64" }
-    ) => {
-      status?: number;
-      body?: string;
-      encoding?: "utf8" | "base64";
-    });
+export type FetchAnswer = FetchReply | ((url: string, init: FetchInit) => FetchReply);
+
+type FetchInit = RequestInit & { encoding?: "utf8" | "base64" };
+
+/**
+ * One registered answer. `headers` are given as the upstream would send them
+ * (any case, an array for a repeated header); the function sees them as the
+ * host hands them over (`responseHeaders` in `fetch-rules.ts`).
+ */
+export interface FetchReply {
+  status?: number;
+  body?: string;
+  encoding?: "utf8" | "base64";
+  headers?: Record<string, string | readonly string[]>;
+}
 
 /** The `ctx.fetch` side: answers by URL, and what was received. */
 export class FetchStore {

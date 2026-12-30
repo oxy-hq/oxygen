@@ -183,10 +183,12 @@ async function pull(
       return { records, cursor: endOfRun(plan, cursor), hasMore: false };
     }
     const began = Date.now();
-    const body = await getJson(ctx, config, plan.name, urlFor(plan, cursor, size));
+    const answer = await getJson(ctx, config, plan.name, urlFor(plan, cursor, size), () =>
+      input.timeLeft()
+    );
     budget.slowestMs = Math.max(budget.slowestMs, Date.now() - began);
     budget.requests++;
-    const got = step(plan, cursor, body, size);
+    const got = step(plan, cursor, answer, size);
     const batch = shaped(plan, got.records, partitionOf(plan, cursor));
     for (const record of batch) records.push(record);
     const batchBytes = utf8Length(JSON.stringify(batch));

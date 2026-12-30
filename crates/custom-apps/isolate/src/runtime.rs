@@ -71,6 +71,8 @@ mod read_only;
 mod sandbox;
 /// The engines that run a function in a sandbox child, or choose per org.
 mod sandbox_engine;
+/// `ctx.sleep(ms)`: a wait that never passes the run's deadline.
+mod sleep;
 #[cfg(test)]
 mod snapshot_tests;
 #[cfg(test)]

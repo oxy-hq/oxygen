@@ -33,6 +33,8 @@ pub(super) struct Invocation {
     pub(super) ctx_json: String,
     pub(super) req: FnRequest,
     pub(super) heap_limit: Option<usize>,
+    /// The run's wall-clock timeout, for the child's `ctx.sleep`.
+    pub(super) timeout: Duration,
     /// The broker's channel: every call is serviced there, as today.
     pub(super) call_tx: mpsc::UnboundedSender<HostCall>,
     pub(super) done_tx: oneshot::Sender<Result<FnResponse, RuntimeError>>,
@@ -69,6 +71,7 @@ pub(super) fn start(
         ctx_json,
         req,
         heap_limit,
+        timeout,
         call_tx,
         done_tx,
         logs,
@@ -83,6 +86,7 @@ pub(super) fn start(
         headers: req.headers,
         limits: Limits {
             heap_limit_bytes: heap_limit.map(|n| n as u64),
+            timeout_ms: u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
         },
     });
     // Before the first frame is queued: the child may start on it at once.

@@ -12,6 +12,7 @@ use super::cpu_time::CpuClock;
 use super::engine::{ActiveEngine, IsolateConfig, JsEngine};
 use super::host_call::HostCall;
 use super::ops::{FunctionLogs, OpContext};
+use super::sleep::RunDeadline;
 use super::warm_pool::Job;
 use oxy_custom_apps_runtime::call_trace::InvocationMeters;
 use oxy_custom_apps_runtime::function_ctx::FnRequest;
@@ -107,6 +108,13 @@ pub(super) struct IsolateRun {
     /// Where the isolate thread hands its CPU clock to the broker, which
     /// enforces the CPU-time limit with it (`cpu_time`). `None`: not wanted.
     pub(super) cpu_tx: Option<oneshot::Sender<CpuClock>>,
+    /// The run's wall-clock timeout, which `ctx.sleep` may not pass. The
+    /// deadline is counted from when the invocation is bound: about when the
+    /// broker arms its own timer in this process, and a little after it in a
+    /// sandbox child (the broker arms it once the frames are queued), so the
+    /// isolate's deadline can run late by that gap; `sleep::SLEEP_MARGIN`
+    /// covers it.
+    pub(super) timeout: std::time::Duration,
 }
 
 /// Body that runs on the isolate thread.
@@ -181,6 +189,7 @@ async fn execute_isolate_inner<E: JsEngine>(
         logs,
         meters,
         cpu_tx: _,
+        timeout,
     } = run;
     // The ops read this at call time, not at creation: the isolate does not
     // know whose invocation it serves until here.
@@ -188,6 +197,7 @@ async fn execute_isolate_inner<E: JsEngine>(
         call_tx,
         cancelled,
         logs: FunctionLogs(logs),
+        deadline: Some(RunDeadline::starting_now(timeout)),
     });
 
     let FnRequest {

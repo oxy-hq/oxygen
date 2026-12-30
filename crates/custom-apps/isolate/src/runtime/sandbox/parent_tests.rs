@@ -49,6 +49,7 @@ fn fixture() -> Fixture {
             ctx_json: r#"{"channel":"production"}"#.into(),
             req: FnRequest::from_body(b"the body".to_vec()),
             heap_limit: Some(16 << 20),
+            timeout: Duration::from_secs(10),
             call_tx,
             done_tx,
             logs: logs.clone(),

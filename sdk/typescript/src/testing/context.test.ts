@@ -577,6 +577,7 @@ describe("ctx.fetch", () => {
     expect(await t.ctx.fetch("https://api.example.test/x", { method: "POST", body: "{}" })).toEqual(
       {
         status: 201,
+        headers: {},
         body: "ok",
         encoding: "utf8"
       }

@@ -48,7 +48,7 @@ export {
   type TableChangeInput,
   type TestEvents
 } from "./events";
-export { isSafeOutbound } from "./fetch-rules";
+export { FETCH_HEADER_MAX_BYTES, isSafeOutbound, responseHeaders } from "./fetch-rules";
 export { type FunctionGates, type ManifestLike, readGates, writerSchema } from "./gates";
 export {
   ABSENT_GLOBALS,
@@ -104,8 +104,10 @@ export {
   type SdkUiCopyKind
 } from "./sdkUiCopies";
 export { ZOO_SHA256 } from "./shape-zoo-sha256";
+export type { TestSleep } from "./sleep";
 export {
   type FetchAnswer,
+  type FetchReply,
   FetchStore,
   type ReadResult,
   type StoredObject,

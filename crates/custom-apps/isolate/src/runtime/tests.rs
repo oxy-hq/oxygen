@@ -16,6 +16,7 @@ mod limits_and_meters;
 mod op_units;
 mod read_only;
 mod request;
+mod sleep;
 mod span_targets;
 mod stores;
 mod tasks;

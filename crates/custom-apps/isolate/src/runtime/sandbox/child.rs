@@ -186,6 +186,7 @@ async fn run(
             logs: logs.clone(),
             meters: meters.clone(),
             cpu_tx: harness.cpu_tx,
+            timeout: std::time::Duration::from_millis(start.limits.timeout_ms),
         },
         handle_tx,
         done_tx,
