@@ -227,6 +227,16 @@ timeout (a ceiling; max 300s):
 | **Airway step** | used as an Airway transform | system | 300s |
 | **Pipeline source** | `"pipelineSource": true` | system | 300s |
 
+A pipeline source is called once per page with `{ resource, cursor, limits,
+timeoutSeconds }`, where `timeoutSeconds` is how long the run has. It answers
+`{ records, cursor, hasMore }`. To fail the page without a retry, it answers 200
+with `{ "error": { "code": "...", "message": "..." } }`. A thrown error or a
+non-2xx answer is retried. `definePipelineSource` from `@oxy-hq/sdk/pipelines`
+answers in this shape for you. It hands each handler a `deadline` (and
+`timeLeft()`), set a margin before the run's timeout, to stop paging by; nothing
+interrupts a handler that ignores it. Pass a shorter `timeoutSeconds` (1–300) to
+make the deadline sooner.
+
 The route endpoint (`POST /customer-apps/<org>/<slug>/fn/<name>`) is **POST-only**
 (405 otherwise), rate-limited per `(user, app, function)`, and every invocation
 is audited.

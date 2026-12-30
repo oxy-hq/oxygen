@@ -6,7 +6,6 @@
 // import { githubSource } from "@oxy-hq/sdk/sources";
 //
 // export default definePipelineSource({
-//   timeoutSeconds: 300,
 //   ...githubSource({ tokenEnv: "GITHUB_TOKEN", owner: "acme", repo: "web",
 //                     resources: ["issues", "pull_requests", "commits"] }),
 // });

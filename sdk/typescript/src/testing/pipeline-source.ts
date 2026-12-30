@@ -1,11 +1,13 @@
 // `runPipelineSource`: drive a pipeline source function page by page, as the
 // host's page task does, for a unit test.
 //
-// Each call sends `{ resource, cursor, limits }` (the host's `request_body`),
-// reads the answer the way the host reads it, and carries the cursor into the
-// next call while `hasMore` is true. An answer the host would refuse stops the
-// run with the host's code: `source_failed` (a throw or a non-2xx, which the
-// host retries), `source_page_invalid` (2xx, not a page), `record_not_object`,
+// Each call sends `{ resource, cursor, limits, timeoutSeconds }` (the host's
+// `request_body`), reads the answer the way the host's `parse_page` reads it,
+// and carries the cursor into the next call while `hasMore` is true. An answer
+// the host would refuse stops the run with the host's code: `source_failed` (a
+// throw or a non-2xx, which the host retries), `source_refused_page` (2xx with
+// `error: { code, message }`, the source's own refusal), `source_page_invalid`
+// (2xx, not a page, or an `error` of another shape), `record_not_object`,
 // `page_too_large`, `cursor_too_large` (none retried).
 //
 // ```ts
@@ -45,6 +47,13 @@ export interface RunPipelineSourceOptions {
    * (default: what is sent, else the defaults).
    */
   hostLimits?: Partial<PipelinePageLimits>;
+  /**
+   * The run's timeout the host sends as `timeoutSeconds`. Defaults to 300, what
+   * a pipeline source with no `timeoutSeconds` in `oxy-app.json` gets;
+   * `t.runPipelineSource` defaults it to the test function's own. Pass `null`
+   * to send none, as a host from before it was sent did.
+   */
+  timeoutSeconds?: number | null;
   /** Stop after this many pages even if the source says `hasMore` (default 100). */
   maxPages?: number;
 }
@@ -53,7 +62,7 @@ export interface RunPipelineSourceOptions {
 export interface PulledPage {
   /** The cursor this page was asked for. */
   from: unknown;
-  /** What the host sent: `{ resource, cursor, limits? }`. */
+  /** What the host sent: `{ resource, cursor, limits?, timeoutSeconds? }`. */
   request: Record<string, unknown>;
   records: PipelineRecord[];
   cursor: unknown;
@@ -64,6 +73,7 @@ export interface PulledPage {
 export interface PullRefusal {
   code:
     | "source_failed"
+    | "source_refused_page"
     | "source_page_invalid"
     | "record_not_object"
     | "page_too_large"
@@ -130,7 +140,47 @@ function isPage(body: unknown): body is { records: unknown[]; cursor?: unknown; 
   );
 }
 
-/** Read one answer the way `pull_page` and `check_page` do. */
+/** The host's longest source code (`MAX_SOURCE_CODE_CHARS`) and run-record error (`MAX_ERROR_CHARS`). */
+const MAX_SOURCE_CODE_CHARS = 64;
+const MAX_ERROR_CHARS = 300;
+
+/** `[pipeline:retry]`, which would make the host retry; the host strips it from a refusal. */
+const PIPELINE_RETRY_MARKER = "[pipeline:retry]";
+
+/**
+ * A 2xx answer's `error` as the host's `refusal` reads it: `{ code, message }`
+ * strings, the code non-empty once trimmed, gives `<code>: <message>` (the code
+ * kept to `[A-Za-z0-9_.-]` and 64 characters, the message to one line without
+ * the retry marker, the whole to 300 characters); anything else is `null`.
+ */
+function sourceRefusalMessage(error: unknown): string | null {
+  const e = typeof error === "object" && error !== null ? (error as Record<string, unknown>) : {};
+  if (typeof e.code !== "string" || typeof e.message !== "string") return null;
+  const code = Array.from(e.code.trim())
+    .slice(0, MAX_SOURCE_CODE_CHARS)
+    .map((c) => (/^[A-Za-z0-9_.-]$/.test(c) ? c : "_"))
+    .join("");
+  if (code === "") return null;
+  // Rust's `char::is_control`: U+0000-U+001F and U+007F-U+009F become spaces.
+  let line = Array.from(e.message)
+    .slice(0, MAX_ERROR_CHARS * 2)
+    .map((c) => {
+      const n = c.charCodeAt(0);
+      return n <= 0x1f || (n >= 0x7f && n <= 0x9f) ? " " : c;
+    })
+    .join("");
+  while (line.includes(PIPELINE_RETRY_MARKER)) line = line.split(PIPELINE_RETRY_MARKER).join("");
+  return Array.from(`${code}: ${line.trim()}`).slice(0, MAX_ERROR_CHARS).join("");
+}
+
+/** The answer's `error` when it is not absent or `null`, as `parse_page` reads it first. */
+function errorOf(body: unknown): unknown {
+  return typeof body === "object" && body !== null && !Array.isArray(body)
+    ? ((body as { error?: unknown }).error ?? undefined)
+    : undefined;
+}
+
+/** Read one answer the way `pull_page`, `parse_page` and `check_page` do. */
 async function readAnswer(
   resource: string,
   response: Response,
@@ -150,12 +200,20 @@ async function readAnswer(
   if (response.status < 200 || response.status >= 300) {
     return fail("source_failed", `the source answered ${response.status}`);
   }
+  const error = errorOf(body);
+  if (error !== undefined) {
+    const refused = sourceRefusalMessage(error);
+    return refused === null
+      ? fail(
+          "source_page_invalid",
+          "the source answered with an error that is not { code: string, message: string }"
+        )
+      : fail("source_refused_page", refused);
+  }
   if (!isPage(body)) {
-    const records = (body as { records?: unknown } | null | undefined)?.records;
-    const quoted = typeof records === "string" ? `: ${records}` : "";
     return fail(
       "source_page_invalid",
-      `the source must return { records: [...], cursor, hasMore }; its answer is not a page${quoted}`
+      "the source must return { records: [...], cursor, hasMore }; its answer is not a page"
     );
   }
   const refused = checkPipelinePage(resource, body, limits);
@@ -191,6 +249,7 @@ export async function runPipelineSource(
     ...options.hostLimits
   };
   const maxPages = options.maxPages ?? 100;
+  const timeoutSeconds = options.timeoutSeconds === undefined ? 300 : options.timeoutSeconds;
   const ctx = isTestContext(context) ? context.ctx : context;
 
   const pages: PulledPage[] = [];
@@ -206,6 +265,7 @@ export async function runPipelineSource(
   while (!done && pages.length < maxPages) {
     const request: Record<string, unknown> = { resource, cursor };
     if (sent) request.limits = sent;
+    if (timeoutSeconds !== null) request.timeoutSeconds = timeoutSeconds;
     const req: OxyFunctionRequest = { method: "POST", headers: {}, body: JSON.stringify(request) };
     const answer = await Promise.resolve()
       .then(() => handler(req, ctx))

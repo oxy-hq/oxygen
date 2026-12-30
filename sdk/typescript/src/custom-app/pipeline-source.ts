@@ -1,11 +1,12 @@
 // A pipeline source: the Oxy Function a pipeline pulls its pages from
 // (`"pipelineSource": true` in `oxy-app.json`, run under the `pipeline` trigger).
 //
-// The host calls it once per page with `{ resource, cursor, limits }` and expects
-// `{ records, cursor, hasMore }` back. `definePipelineSource` reads the request,
-// hands the declared resource's handler its cursor, the page limits and a
-// deadline, and checks the page against the limits before answering, so a page
-// the host would refuse is refused here, naming the limit.
+// The host calls it once per page with `{ resource, cursor, limits,
+// timeoutSeconds }` and expects `{ records, cursor, hasMore }` back.
+// `definePipelineSource` reads the request, hands the declared resource's
+// handler its cursor, the page limits and a deadline, and checks the page
+// against the limits before answering, so a page the host would refuse is
+// refused here, naming the limit.
 //
 // Import it from `@oxy-hq/sdk/pipelines`, never a runtime value from the
 // `@oxy-hq/sdk` root: the root pulls in React, which throws `process is not
@@ -15,7 +16,6 @@
 // import { definePipelineSource } from "@oxy-hq/sdk/pipelines";
 //
 // export default definePipelineSource({
-//   timeoutSeconds: 300, // the function's timeoutSeconds in oxy-app.json
 //   resources: {
 //     async issues(ctx, { cursor, limits }) {
 //       const since = (cursor as { since?: string } | null)?.since ?? "";
@@ -31,13 +31,15 @@
 // `source_failed` and retried (five times, backing off to two minutes), which is
 // right for a flaky upstream. A refusal that a retry cannot fix (an undeclared
 // resource, a record that is not an object, a page over a limit, a request that
-// is not a page request) must not be retried, and the only answer the host does
-// not retry is a 2xx body that is not a page (`source_page_invalid`). The host
-// keeps its parse error, not the body, so the refusal puts its message where the
-// parse error quotes it: `{ "records": "<message>", "hasMore": false, "error": … }`.
-// The run record then reads `… invalid type: string "<message>", expected a
-// sequence …`. Throw {@link PipelineSourceError} from a handler for the same
-// treatment; any other throw is retried.
+// is not a page request) is answered 2xx with `{ "error": { "code", "message" } }`:
+// the host fails the page as `source_refused_page` with `<code>: <message>` in
+// the run record, and does not retry it. Throw {@link PipelineSourceError} from a
+// handler for the same treatment; any other throw is retried.
+//
+// THE DEADLINE. The host sends the run's timeout as `timeoutSeconds`: the
+// function's `timeoutSeconds` in `oxy-app.json`, or 300 s for a pipeline source
+// that sets none. The handler's deadline is that, counted from when the call
+// starts, less a margin.
 //
 // Pure TypeScript, no React, and nothing the isolate lacks: no `TextEncoder`
 // (bytes are counted by hand), no timers (the deadline is a timestamp).
@@ -66,15 +68,17 @@ export const DEFAULT_PIPELINE_PAGE_LIMITS: Readonly<PipelinePageLimits> = Object
 });
 
 /**
- * What the host sends a source for one page. `limits` is absent from a host
- * older than the change that sends it; {@link definePipelineSource} fills the
- * defaults in.
+ * What the host sends a source for one page. `limits` and `timeoutSeconds` are
+ * absent from a host older than the change that sends them;
+ * {@link definePipelineSource} fills the defaults in.
  */
 export interface PipelinePageRequest {
   resource: string;
   /** What this source returned as `cursor` last time for this resource, or `null`. */
   cursor: unknown;
   limits?: Partial<PipelinePageLimits>;
+  /** The run's timeout in seconds, counted from when the function starts. */
+  timeoutSeconds?: number;
 }
 
 /** One record: a JSON object. Each becomes a row (nested objects and arrays become child tables). */
@@ -130,9 +134,11 @@ export interface PipelineSourceDefinition {
   // biome-ignore lint/suspicious/noExplicitAny: a handler names its own cursor type
   resources: Record<string, PipelineResourceHandler<any>>;
   /**
-   * The function's `timeoutSeconds` in `oxy-app.json`, which the deadline is
-   * counted from. Defaults to 10, the host's default when the manifest sets
-   * none; the host caps it at 300.
+   * Stop sooner than the host would: a timeout in seconds, a whole number from
+   * 1 to 300, which the deadline is counted from when it is shorter than the
+   * one the host sends. Leave it out to use the host's (`timeoutSeconds` in the
+   * request: the function's `timeoutSeconds` in `oxy-app.json`, or 300 s when
+   * it sets none). Any other value throws from `definePipelineSource`.
    */
   timeoutSeconds?: number;
   /**
@@ -160,17 +166,11 @@ export class PipelineSourceError extends Error {
   }
 }
 
-/** The host's timeout ceiling for any function run, in seconds. */
-const MAX_TIMEOUT_SECONDS = 300;
-/** The host's timeout when a function's manifest entry sets none, in seconds. */
-const DEFAULT_TIMEOUT_SECONDS = 10;
 /**
- * The run record keeps 300 characters of the error, and the host's text comes
- * first: `the source must return { records: [...], cursor, hasMore }; its answer
- * does not parse: invalid type: string "` (109 characters). What is left, less
- * a little for quotes serde escapes, is the message's room.
+ * The host's timeout ceiling for any function run, in seconds, and what a
+ * pipeline source gets when its manifest entry sets none.
  */
-const MAX_MESSAGE_CHARS = 185;
+const MAX_TIMEOUT_SECONDS = 300;
 
 /**
  * Bytes `text` takes in UTF-8, counted without `TextEncoder` (absent in
@@ -342,21 +342,41 @@ function describe(value: unknown): string {
 }
 
 /**
- * The answer for a refusal the host must not retry: 2xx, and not a page, with
- * the message in `records` so the host's parse error quotes it (module docs).
+ * The answer for a refusal the host must not retry: 2xx with `{ error: { code,
+ * message } }`, which the host fails the page with as `source_refused_page`
+ * (module docs). The host trims and caps the text for the run record. A code
+ * that is empty after trimming would make the host drop the message, so it
+ * falls back to `source_refused`.
  */
 export function pipelineRefusal(refusal: PipelinePageRefusal): Response {
-  const text = `${refusal.code}: ${refusal.message}`;
-  const message =
-    text.length > MAX_MESSAGE_CHARS ? `${text.slice(0, MAX_MESSAGE_CHARS - 1)}…` : text;
-  return Response.json({ records: message, hasMore: false, error: refusal });
+  const code =
+    typeof refusal.code === "string" && refusal.code.trim() !== ""
+      ? refusal.code
+      : "source_refused";
+  return Response.json({ error: { code, message: String(refusal.message) } });
 }
 
-function deadlineOf(definition: PipelineSourceDefinition, start: number): number {
-  const seconds = Math.min(
-    positive(definition.timeoutSeconds) ?? DEFAULT_TIMEOUT_SECONDS,
-    MAX_TIMEOUT_SECONDS
+/** An explicit `timeoutSeconds` option, checked once when the source is defined. */
+function explicitTimeout(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  const valid = typeof value === "number" && Number.isInteger(value) && value >= 1;
+  if (valid && value <= MAX_TIMEOUT_SECONDS) return value;
+  throw new TypeError(
+    `definePipelineSource: \`timeoutSeconds\` must be an integer in [1, ${MAX_TIMEOUT_SECONDS}], got ${typeof value === "number" ? value : `a ${typeof value}`}; leave it out to use the host's`
   );
+}
+
+/**
+ * The run's timeout in seconds: the shorter of the option and the request's
+ * `timeoutSeconds`, whichever are given, else the host's 300.
+ */
+function timeoutOf(option: number | undefined, requested: unknown): number {
+  const fromHost = positive(requested);
+  const given = [option, fromHost].filter((s): s is number => s !== undefined);
+  return given.length > 0 ? Math.min(...given, MAX_TIMEOUT_SECONDS) : MAX_TIMEOUT_SECONDS;
+}
+
+function deadlineOf(definition: PipelineSourceDefinition, seconds: number, start: number): number {
   const timeoutMs = seconds * 1000;
   const margin =
     typeof definition.marginMs === "number" && definition.marginMs >= 0
@@ -412,22 +432,24 @@ async function pull(
 
 /**
  * Wrap per-resource page pullers as a pipeline source function's default
- * export (module docs). Each call reads `{ resource, cursor, limits }`, runs
- * that resource's handler, checks its page against the limits and answers
- * `{ records, cursor, hasMore }`.
+ * export (module docs). Each call reads `{ resource, cursor, limits,
+ * timeoutSeconds }`, runs that resource's handler, checks its page against the
+ * limits and answers `{ records, cursor, hasMore }`. Throws when
+ * `timeoutSeconds` is given and is not a whole number from 1 to 300.
  */
 export function definePipelineSource(definition: PipelineSourceDefinition): OxyFunctionHandler {
   const resources = definition.resources;
   const declared = Object.keys(resources);
+  const option = explicitTimeout(definition.timeoutSeconds);
   return async (req, ctx) => {
     const start = Date.now();
     const request = readRequest(req.body);
     if ("code" in request) return pipelineRefusal(request);
-    const { resource, cursor, limits: given } = request;
+    const { resource, cursor, limits: given, timeoutSeconds } = request;
     if (!declared.includes(resource) || typeof resources[resource] !== "function") {
       return pipelineRefusal(unknownResource(resource, declared));
     }
-    const deadline = deadlineOf(definition, start);
+    const deadline = deadlineOf(definition, timeoutOf(option, timeoutSeconds), start);
     const page = await pull(resources[resource], ctx, {
       resource,
       cursor: cursor ?? null,

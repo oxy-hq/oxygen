@@ -56,7 +56,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `RetryableSourceError` for the host's backoff.
 - **`definePipelineSource` for a pipeline source function** (`@oxy-hq/sdk/pipelines`). Give it
   one handler per resource, `(ctx, { resource, cursor, limits, deadline, timeLeft })` returning
-  `{ records, cursor, hasMore }`. It reads the host's `{ resource, cursor, limits }` request
+  `{ records, cursor, hasMore }`. It reads the host's `{ resource, cursor, limits, timeoutSeconds }` request
   (the handler is told the default limits, 5,000 records / 8 MiB / 4 KiB, for any the request
   lacks), and checks the page as the host will before answering: every record a JSON object, the record count,
   the records' bytes and the cursor's bytes within the limits. A page over a limit is refused
@@ -64,16 +64,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the request does not carry is checked at the ceiling (25,000 / 16 MiB / 16 KiB), since the
   pipeline may have raised it; the host has the last word. An
   undeclared resource, a page over a limit, a record that is not an object and a thrown
-  `PipelineSourceError` are answered so the host does not retry them, with the message in the
-  pipeline's run record; any other throw is retried. `deadline` is the function's
-  `timeoutSeconds` (pass the same as `oxy-app.json`'s; default 10, the host's) less a margin of
-  a tenth, 1-30 s: a timestamp, to compare with `Date.now()`.
+  `PipelineSourceError` are answered `200 { error: { code, message } }`, which the host fails the
+  page with as `source_refused_page` and does not retry, `<code>: <message>` in the pipeline's
+  run record; any other throw is retried. `deadline` is the run's timeout as the host sends it
+  (`timeoutSeconds`: the function's in `oxy-app.json`, or 300 s for a pipeline source that sets
+  none), or the `timeoutSeconds` option when that is shorter (a whole number from 1 to 300; any
+  other value throws), less a margin of a tenth, 1-30 s: a timestamp, to compare with
+  `Date.now()`. Needs a host that includes oxy-hq/oxygen-internal#5594: an older one runs a pipeline
+  source for 10 s unless `oxy-app.json` sets `timeoutSeconds`, and records a refusal as
+  `source_page_invalid` without its message.
 - **`runPipelineSource` in `@oxy-hq/sdk/testing`**, and `t.runPipelineSource(handler, options)`
   on `createTestContext`: drives a source page by page as the host does, carrying each page's
   cursor into the next call while `hasMore`, and returns the pages, the records, the cursor the
   host would store and, when a page would be refused, the host's code (`source_failed`,
-  `source_page_invalid`, `page_too_large`, `cursor_too_large`, `record_not_object`). `limits:
-  null` sends none, as an older host did, and `hostLimits` sets what the host enforces. The handler is called directly, not under `t.run`
+  `source_refused_page`, `source_page_invalid`, `page_too_large`, `cursor_too_large`,
+  `record_not_object`). It sends `timeoutSeconds` (the `timeoutSeconds` option; else, on `t`, the test
+  function's `timeoutSeconds` in the manifest; else 300), and reads an answer's `error` as the host does: it wins over a page beside it,
+  `null` is none, and one that is not `{ code, message }` strings is `source_page_invalid`.
+  `limits: null` and `timeoutSeconds: null` send none, as an older host did, and `hostLimits`
+  sets what the host enforces. The handler is called directly, not under `t.run`
   (Node's `Response.json` needs the `Buffer` that `t.run` removes); the pipelines entry is held to
   the isolate's globals by its own test.
 - **Pipelines in the manifest.** `OxyAppManifest` has `pipelines` (`OxyAppPipelineManifest`:
@@ -88,6 +97,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   another trigger or `route: true`, and an `on: { table }` watch on an `_aw_*` table or a
   `replace` resource's table. An unknown key anywhere under `pipelines` is an error, not a
   warning. `checkPipelines` returns the same findings with publish's code.
+
+### Changed
+
+- **`definePipelineSource` uses the host's pipeline source contract from
+  oxy-hq/oxygen-internal#5594; do not deploy a source built with it to a host without #5594.**
+  `timeoutSeconds` no longer defaults to 10: leave it out and the deadline follows the
+  `timeoutSeconds` the host sends (300 s for a source that sets none in `oxy-app.json`); an
+  explicit value outside 1-300 throws from `definePipelineSource` instead of being clamped. A
+  refusal is `200 {"error":{"code","message"}}`, no longer with the message also in a string
+  `records` to make the old host's parse fail; the SDK no longer cuts the message to 185
+  characters (the host keeps 300 of `<code>: <message>`).
 
 ### Fixed
 

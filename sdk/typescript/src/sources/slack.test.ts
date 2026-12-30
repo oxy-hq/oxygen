@@ -22,7 +22,7 @@ function paramsOf(url: string): Record<string, string> {
 
 function setup(config: Parameters<typeof slackSource>[0] = {}) {
   const t = createTestContext(manifest, { function: "pull", env: { SLACK_BOT_TOKEN: "xoxb-1" } });
-  const handler = definePipelineSource({ timeoutSeconds: 300, ...slackSource(config) });
+  const handler = definePipelineSource({ ...slackSource(config) });
   return { t, handler };
 }
 

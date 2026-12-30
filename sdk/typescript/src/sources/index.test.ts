@@ -80,7 +80,6 @@ describe("the sources entry", () => {
           }
         };
         const handler = __fn.pipelines.definePipelineSource({
-          timeoutSeconds: 300,
           ...__fn.sources.githubSource({ owner: "acme", repo: "web", resources: ["issues"] })
         });
         const body = JSON.stringify({ resource: "issues", cursor: null, limits: { recordsPerPage: 2 } });

@@ -5,7 +5,6 @@
 // import { restSource } from "@oxy-hq/sdk/sources";
 //
 // export default definePipelineSource({
-//   timeoutSeconds: 300,
 //   ...restSource({
 //     baseUrl: "https://api.acme.com/v2",
 //     auth: { env: "ACME_TOKEN" },

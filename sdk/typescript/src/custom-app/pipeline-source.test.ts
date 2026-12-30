@@ -27,7 +27,6 @@ const test = () => createTestContext(manifest, { function: "pull-acme" });
 
 /** Two records a page from `{ at }`, three pages in all. */
 const issues = definePipelineSource({
-  timeoutSeconds: 300,
   resources: {
     issues: async (_ctx, { resource, cursor }: PipelinePageInput<{ at: number }>) => {
       const at = cursor?.at ?? 0;
@@ -43,7 +42,6 @@ const issues = definePipelineSource({
 /** A handler that hands back whatever `make` returns, seeing what it was given. */
 function returning(make: (input: PipelinePageInput) => unknown, seen: PipelinePageInput[] = []) {
   return definePipelineSource({
-    timeoutSeconds: 300,
     resources: {
       items: (_ctx, input) => {
         seen.push(input);
@@ -117,7 +115,7 @@ describe("definePipelineSource", () => {
       returning(() => ({ records: rows(25_001), hasMore: false })),
       { resource: "items", limits: null, hostLimits: { recordsPerPage: 25_000 } }
     );
-    expect(over.failure).toMatchObject({ code: "source_page_invalid", retryable: false });
+    expect(over.failure).toMatchObject({ code: "source_refused_page", retryable: false });
     expect(over.failure?.message).toContain("the limit is 25000 (limits.recordsPerPage)");
     expect(enforcedPipelineLimits(undefined)).toEqual(CEILING_PIPELINE_PAGE_LIMITS);
     expect(enforcedPipelineLimits({ pageBytes: 10 })).toEqual({
@@ -126,57 +124,104 @@ describe("definePipelineSource", () => {
     });
   });
 
-  it("gives the handler a deadline a margin before the timeout", async () => {
+  it("counts the deadline from the timeout the host sends, less a margin", async () => {
     const seen: PipelinePageInput[] = [];
+    const handler = returning(() => ({ records: [], hasMore: false }), seen);
     const before = Date.now();
-    await test().runPipelineSource(
-      returning(() => ({ records: [], hasMore: false }), seen),
-      { resource: "items" }
-    );
+    // No timeoutSeconds option: the host's, 300 s by default, less 30 s.
+    const run = await test().runPipelineSource(handler, { resource: "items" });
     const after = Date.now();
+    expect(run.pages[0].request).toMatchObject({ resource: "items", timeoutSeconds: 300 });
     expect(seen[0].deadline).toBeGreaterThanOrEqual(before + 270_000);
     expect(seen[0].deadline).toBeLessThanOrEqual(after + 270_000);
     expect(seen[0].timeLeft()).toBeLessThanOrEqual(270_000);
     expect(seen[0].timeLeft()).toBeGreaterThan(260_000);
+    // A manifest timeoutSeconds of 60 reaches the source in the request: 60 s less 6 s.
+    await test().runPipelineSource(handler, { resource: "items", timeoutSeconds: 60 });
+    expect(seen[1].timeLeft()).toBeLessThanOrEqual(54_000);
+    expect(seen[1].timeLeft()).toBeGreaterThan(53_000);
+    // A host that sends none (before #5594): 300 s, what a current host gives.
+    await test().runPipelineSource(handler, { resource: "items", timeoutSeconds: null });
+    expect(seen[2].timeLeft()).toBeLessThanOrEqual(270_000);
+    expect(seen[2].timeLeft()).toBeGreaterThan(260_000);
+  });
 
-    const short: PipelinePageInput[] = [];
-    const defaulted = definePipelineSource({
-      resources: {
-        items: (_c, input) => {
-          short.push(input);
-          return { records: [], hasMore: false };
+  it("t.runPipelineSource sends the manifest function's timeoutSeconds, as the host does", async () => {
+    const seen: PipelinePageInput[] = [];
+    const handler = returning(() => ({ records: [], hasMore: false }), seen);
+    const t = createTestContext(
+      { ...manifest, functions: { "pull-acme": { pipelineSource: true, timeoutSeconds: 60 } } },
+      { function: "pull-acme" }
+    );
+    const run = await t.runPipelineSource(handler, { resource: "items" });
+    expect(run.pages[0].request.timeoutSeconds).toBe(60);
+    expect(seen[0].timeLeft()).toBeLessThanOrEqual(54_000);
+    const none = createTestContext(
+      { ...manifest, functions: { "pull-acme": { pipelineSource: true } } },
+      { function: "pull-acme" }
+    );
+    const defaulted = await none.runPipelineSource(handler, { resource: "items" });
+    expect(defaulted.pages[0].request.timeoutSeconds).toBe(300);
+  });
+
+  it("stops at the shorter of an explicit timeoutSeconds and the host's", async () => {
+    const seen: PipelinePageInput[] = [];
+    const page = () => ({ records: [], hasMore: false });
+    const explicit = (timeoutSeconds: number) =>
+      definePipelineSource({
+        timeoutSeconds,
+        resources: {
+          items: (_c, input) => {
+            seen.push(input);
+            return page();
+          }
         }
-      }
-    });
-    await test().runPipelineSource(defaulted, { resource: "items" });
-    // No timeoutSeconds: the host's 10 s default, less 1 s.
-    expect(short[0].timeLeft()).toBeLessThanOrEqual(9_000);
-    expect(short[0].timeLeft()).toBeGreaterThan(8_000);
+      });
+    await test().runPipelineSource(explicit(20), { resource: "items" });
+    expect(seen[0].timeLeft()).toBeLessThanOrEqual(18_000);
+    expect(seen[0].timeLeft()).toBeGreaterThan(17_000);
+    await test().runPipelineSource(explicit(300), { resource: "items", timeoutSeconds: 60 });
+    expect(seen[1].timeLeft()).toBeLessThanOrEqual(54_000);
+    expect(seen[1].timeLeft()).toBeGreaterThan(53_000);
+  });
+
+  it("throws when an explicit timeoutSeconds is not a whole number from 1 to 300", () => {
+    for (const bad of [0, -1, 301, 1.5, Number.NaN, "60"]) {
+      expect(() => definePipelineSource({ timeoutSeconds: bad as number, resources: {} })).toThrow(
+        "`timeoutSeconds` must be an integer in [1, 300]"
+      );
+    }
+    expect(() => definePipelineSource({ timeoutSeconds: 1, resources: {} })).not.toThrow();
+    expect(() => definePipelineSource({ timeoutSeconds: 300, resources: {} })).not.toThrow();
   });
 
   it("refuses a resource it has no handler for, without a retry, naming the declared ones", async () => {
     const run = await test().runPipelineSource(issues, { resource: "comments" });
     expect(run.pages).toEqual([]);
     expect(run.failure).toMatchObject({
-      code: "source_page_invalid",
+      code: "source_refused_page",
       retryable: false,
-      status: 200
+      status: 200,
+      message:
+        "resource_unknown: resource `comments` has no handler in definePipelineSource; it declares `issues`"
     });
-    expect(run.failure?.message).toContain(
-      "resource_unknown: resource `comments` has no handler in definePipelineSource; it declares `issues`"
-    );
-    expect(run.failure?.body).toMatchObject({ error: { code: "resource_unknown" } });
+    expect(run.failure?.body).toEqual({
+      error: {
+        code: "resource_unknown",
+        message: "resource `comments` has no handler in definePipelineSource; it declares `issues`"
+      }
+    });
   });
 
-  it("puts the refusal where the host's parse error quotes it", async () => {
+  it("refuses with nothing but { error: { code, message } }, the body the host reads as a refusal", async () => {
     const res = await issues(
       { method: "POST", headers: {}, body: JSON.stringify({ resource: "nope", cursor: null }) },
       test().ctx
     );
-    const raw = await res.text();
-    // `records` first, a string: serde fails on it, `invalid type: string "…"`.
-    expect(raw.startsWith('{"records":"resource_unknown: ')).toBe(true);
-    expect(JSON.parse(raw).records.length).toBeLessThanOrEqual(185);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(
+      '{"error":{"code":"resource_unknown","message":"resource `nope` has no handler in definePipelineSource; it declares `issues`"}}'
+    );
   });
 
   it("refuses a body that is not a page request", async () => {
@@ -193,7 +238,7 @@ describe("definePipelineSource", () => {
         returning(() => ({ records: [{ id: 1 }, bad], hasMore: false })),
         { resource: "items" }
       );
-      expect(run.failure?.code).toBe("source_page_invalid");
+      expect(run.failure?.code).toBe("source_refused_page");
       expect(run.failure?.message).toContain("record_not_object: resource `items`: record 1 is");
     }
   });
@@ -203,13 +248,13 @@ describe("definePipelineSource", () => {
       returning(() => ({ records: [{ n: 1n }], hasMore: false })),
       { resource: "items" }
     );
-    expect(run.failure).toMatchObject({ code: "source_page_invalid", retryable: false });
+    expect(run.failure).toMatchObject({ code: "source_refused_page", retryable: false });
     expect(run.failure?.message).toContain(
       "record_not_object: resource `items`: record 0 is not JSON"
     );
   });
 
-  it("keeps a long refusal inside what the run record holds", async () => {
+  it("sends a long refusal whole, and the host keeps 300 characters of it", async () => {
     const many = definePipelineSource({
       resources: Object.fromEntries(
         Array.from({ length: 40 }, (_, i) => [
@@ -222,12 +267,58 @@ describe("definePipelineSource", () => {
       { method: "POST", headers: {}, body: JSON.stringify({ resource: "nope", cursor: null }) },
       test().ctx
     );
-    const { records } = await res.json();
-    expect(records).toHaveLength(185);
-    expect(records.endsWith("…")).toBe(true);
-    // The host's prefix and serde's `invalid type: string "` leave 191 of the record's 300.
-    const recorded = `the source must return { records: [...], cursor, hasMore }; its answer does not parse: invalid type: string "${records}`;
-    expect(recorded.length).toBeLessThanOrEqual(300);
+    const { error } = await res.json();
+    expect(error.message).toContain("`resource_39`");
+    const run = await test().runPipelineSource(many, { resource: "nope" });
+    expect(run.failure?.code).toBe("source_refused_page");
+    expect(run.failure?.message).toHaveLength(300);
+    expect(run.failure?.message.startsWith("resource_unknown: resource `nope`")).toBe(true);
+  });
+
+  it("reads an answer's error as the host does: it wins over a page, null is none, a bad one is invalid", async () => {
+    const answering = (body: unknown) => async () => Response.json(body);
+    const run = (body: unknown) => test().runPipelineSource(answering(body), { resource: "items" });
+    const beside = await run({
+      records: [{ id: 1 }],
+      cursor: { at: 1 },
+      hasMore: true,
+      error: { code: "partial", message: "upstream cut the page short" }
+    });
+    expect(beside.pages).toEqual([]);
+    expect(beside.failure).toMatchObject({
+      code: "source_refused_page",
+      retryable: false,
+      message: "partial: upstream cut the page short"
+    });
+    expect((await run({ records: [], hasMore: false, error: null })).failure).toBeUndefined();
+    for (const bad of [
+      { error: "nope" },
+      { error: { code: "x" } },
+      { error: { code: "  ", message: "m" } },
+      { records: [], hasMore: false, error: { code: "x", message: 1 } }
+    ]) {
+      expect((await run(bad)).failure).toMatchObject({
+        code: "source_page_invalid",
+        retryable: false
+      });
+    }
+    const marked = await run({
+      error: { code: "bad code/x", message: "line one\nline two [pipeline:retry] end" }
+    });
+    expect(marked.failure?.message).toBe("bad_code_x: line one line two  end");
+  });
+
+  it("refuses with source_refused when a PipelineSourceError's code is empty", async () => {
+    const run = await test().runPipelineSource(
+      returning(() => {
+        throw new PipelineSourceError("gone", " ");
+      }),
+      { resource: "items" }
+    );
+    expect(run.failure).toMatchObject({
+      code: "source_refused_page",
+      message: "source_refused: resource `items`: gone"
+    });
   });
 
   it("refuses a page over recordsPerPage, naming the limit", async () => {
@@ -274,7 +365,8 @@ describe("definePipelineSource", () => {
         returning(() => page),
         { resource: "items" }
       );
-      expect(run.failure?.code).toBe("source_page_invalid");
+      expect(run.failure?.code).toBe("source_refused_page");
+      expect(run.failure?.message).toMatch(/^source_page_invalid: resource `items`: /);
       expect(run.failure?.body).toMatchObject({ error: { code: "source_page_invalid" } });
     }
   });
@@ -298,7 +390,7 @@ describe("definePipelineSource", () => {
       }),
       { resource: "items" }
     );
-    expect(refused.failure).toMatchObject({ code: "source_page_invalid", retryable: false });
+    expect(refused.failure).toMatchObject({ code: "source_refused_page", retryable: false });
     expect(refused.failure?.message).toContain(
       "cursor_stale: resource `items`: the cursor's API version is gone"
     );

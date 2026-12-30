@@ -1155,10 +1155,28 @@ export function createTestContext(
       overrides.set(name, impl);
     },
     run: runWithoutIsolateGlobals,
-    runPipelineSource: (handler, options) => runPipelineSource(handler, ctx, options),
+    // The host sends the function's own timeout: its `timeoutSeconds`, else 300.
+    runPipelineSource: (handler, run) =>
+      runPipelineSource(
+        handler,
+        ctx,
+        run.timeoutSeconds === undefined
+          ? { ...run, timeoutSeconds: sourceTimeout(manifest, options.function) }
+          : run
+      ),
     state,
     gates
   };
+}
+
+/**
+ * The timeout the host gives a pipeline source run of `functionName`: its
+ * manifest `timeoutSeconds`, capped at 300, or 300 when it sets none.
+ */
+function sourceTimeout(manifest: ManifestLike, functionName: string): number {
+  const spec = manifest.functions?.[functionName] as { timeoutSeconds?: unknown } | undefined;
+  const t = spec?.timeoutSeconds;
+  return typeof t === "number" && Number.isInteger(t) && t > 0 ? Math.min(t, 300) : 300;
 }
 
 function headersOf(headers: HeadersInit | undefined): Record<string, string> {

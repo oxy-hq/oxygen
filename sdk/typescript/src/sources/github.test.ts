@@ -23,7 +23,6 @@ function paramsOf(url: string): Record<string, string> {
 function setup(config: Partial<Parameters<typeof githubSource>[0]> = {}) {
   const t = createTestContext(manifest, { function: "pull", env: { GITHUB_TOKEN: "ghp_x" } });
   const handler = definePipelineSource({
-    timeoutSeconds: 300,
     ...githubSource({ owner: "acme", repo: "web", ...config })
   });
   return { t, handler };

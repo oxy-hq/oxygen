@@ -28,7 +28,6 @@ function setup(
     sleep
   });
   const handler = definePipelineSource({
-    timeoutSeconds: 300,
     ...restSource({ baseUrl: BASE, auth: { env: "ACME_TOKEN" }, ...config })
   });
   return { t, handler };
@@ -145,7 +144,7 @@ describe("restSource paging", () => {
     });
     const run = await t.runPipelineSource(handler, { resource: "events" });
     expect(run.records.map((r) => r.id)).toEqual([0]);
-    expect(run.failure?.code).toBe("source_page_invalid");
+    expect(run.failure?.code).toBe("source_refused_page");
     expect(run.failure?.retryable).toBe(false);
     expect(run.failure?.message).toContain("not on https://api.acme.test");
     expect(t.state.fetch.received.map((r) => r.url)).not.toContain("https://evil.test/steal");
@@ -358,7 +357,7 @@ describe("restSource errors", () => {
     const { t, handler } = source();
     t.state.fetch.on(/\/orders/, { status: 401, body: '{"message":"Bad credentials"}' });
     const run = await t.runPipelineSource(handler, { resource: "orders" });
-    expect(run.failure).toMatchObject({ code: "source_page_invalid", retryable: false });
+    expect(run.failure).toMatchObject({ code: "source_refused_page", retryable: false });
     expect(run.failure?.message).toContain("source_unauthorized");
     expect(run.failure?.message).toContain("answered 401");
     expect(JSON.stringify(run.failure)).not.toContain("tok-secret");
