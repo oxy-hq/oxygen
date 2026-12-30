@@ -98,7 +98,13 @@ export interface PipelinePageInput<C = unknown> {
   resource: string;
   /** What this source returned as `cursor` last time for this resource, or `null` on the first page. */
   cursor: C | null;
-  /** The limits this page is checked against, every field filled in. */
+  /**
+   * The limits to size this page by: the request's, with the default
+   * (`DEFAULT_PIPELINE_PAGE_LIMITS`) for any field the host left out. The
+   * returned page is checked against the request's limits, with the ceiling
+   * (`CEILING_PIPELINE_PAGE_LIMITS`) for a missing field, so the host's own
+   * check has the last word.
+   */
   limits: PipelinePageLimits;
   /**
    * When to stop fetching and return what you have, as epoch milliseconds: the
