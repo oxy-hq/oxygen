@@ -10,6 +10,7 @@ manages customer workspace repos.
 - **Customer workspaces** — `list`, `new`, `import`, `doctor`, `update`, `adopt`, `launch`
 - **Your workspace's repository** — `workspace clone`
 - **Custom apps** — `publish`, `init-ci`, `proxy`, `apps`
+- **Before a customer sees it** — `demo`, `model check`, `compare`, `first-user`
 - **Checks** — `checks run`, `checks show`
 - **Sandboxes** — `env`, `fn dev`, `fn call`, `invocations`, `logs`
 - **Inbound mail** — `mail` (address, deliver, held, release, discard)
@@ -52,7 +53,8 @@ oxyc api {workspace}/threads --md           # call it
 ## Global flags
 
 Accepted by every command except `validate`, `guide`, `exit-codes`, `skills`
-and `cache`.
+and `cache`, and those that need no deployment: `demo`, `model check`, `compare`
+and `first-user`.
 
 | Flag | Default | Meaning |
 | --- | --- | --- |
@@ -1631,6 +1633,230 @@ Both need a staff credential: a publish token, a service account's and a sandbox
 agent token are refused before any request (exit `2`). `--json` prints the
 server's plan verbatim.
 
+## Before a customer sees it
+
+Five commands show what an app, or a change to it, does. They run on your
+machine, from the app's directory, with no login and no deployment. The rows are
+made up from the data model in the repository, so none of a customer's data is
+read. **What the repository itself holds is real, and is shown as it is**: a list of
+stores in the app's code, and the words the data model gives for a column (its
+`samples`, or quoted in a description), so a real store can stand beside a made-up
+amount. Look at a picture before you pass it on. The commands are for looking, never
+a gate: staging and the [checks](#checks) decide what goes live.
+
+What leaves the machine is what `first-user` gives to [your own Claude](#an-ai-does-the-customers-job-first-first-user),
+and what npm is asked for: the tools below, and with `compare` the packages of the
+old version, which your app's own install step fetches as it always does.
+
+| Command | Shows | Takes |
+| --- | --- | --- |
+| `oxyc demo` | the whole app, with every button working | seconds |
+| `oxyc demo --press` | what does not work when everything is pressed | one or two minutes, seldom more than five |
+| `oxyc model check` | which screens a data model change breaks, and who reads a number it changes | 2 to 10 seconds |
+| `oxyc compare` | every number that moved, old beside new | about a minute, up to four for a large app |
+| `oxyc first-user` | what an AI trips over when it does the customer's job | 5 minutes, about $2.60 of your Claude plan |
+
+The first run fetches what it needs from npm, once: DuckDB (114 MB), Postgres in
+memory (25 MB), a browser driver (14 MB), the data model engine (2 MB). That takes `npm`,
+also with the standalone `oxyc`. Pictures and walks through an app need a Chromium or
+Google Chrome.
+
+### Open an app on made-up data: `demo`
+
+```bash
+oxyc demo [--app-dir <folder>] [--today <date>] [--port <n>] [--no-open] [--no-build]
+oxyc demo --shots <folder>
+oxyc demo --press [--json]
+```
+
+**`demo`** builds the app and opens it in your browser with its tables and charts
+filled. Every page says "Made-up data".
+
+- **Its own functions run here**, on its own tables (its migrations, in a Postgres
+  in memory), so Save saves until you stop the command. So does what a function
+  adds to Airhouse with `append`, which refuses here what the platform refuses; what
+  it does there with SQL of its own is only told. After a change in the code, start it
+  again.
+- **What was saved shows** where the data model reads the platform's copy of such a table,
+  `oltp_<app>.<table>`: at once here, some time later on the platform. A view with SQL
+  of its own over such a copy is made up whole, and does not change by a save.
+- **The terminal tells as it happens** what a function logs, five lines a call, and
+  every call that fails, with the reason in the platform's words: also one that the
+  function did not wait for.
+- **A sum and a decimal come as text**, as from the platform, so a page that adds two
+  of them without `Number(…)` goes wrong here, too. From ClickHouse both are numbers
+  here, but there the platform sends a decimal as text. Which columns are decimals is a
+  guess.
+- **Nothing leaves the machine.** Email, notifications, automations, AI and calls
+  to other hosts are not made; the terminal says what a function would have sent.
+- **It does not see a slip in SQL for the warehouse**: a table or a column that is
+  not there gets made-up rows, too.
+- **`--shots <folder>`** saves a picture of the screens the app links to, desk and phone:
+  24 at most, or all that the manifest names under `checks.screens`, two of a kind, and it
+  says how many it left. It exits `9` when a call of the app fails, when a screen breaks,
+  stays empty or stands still, or when `oxyc publish` would refuse the app. A call that
+  may have failed only for want of another host, or over a made-up row, is no fault: it is
+  named under the tick, also when the page breaks over it. So is what a screen still waits
+  for, a host that it did not get, and, when nothing else is said of the screen, an error
+  that the page only wrote down. It does not read what a page says: an error box of the
+  app's own gets a tick, with the call behind it named below.
+- **`--press`** has a machine press what can be pressed and fill what can be filled,
+  at a desk and then what only a phone has, and says what does not work, how to get
+  there and why:
+
+```
+Order plan on made-up data: pressed 2 things on 2 screens in 7 s, and found 1 that does not work
+  ✗ /notes › New note = Sample 2 › Save
+      save-note failed: HostError: ctx.oltp: exec: cannot bind a number to parameter $2, which
+      Postgres inferred as `numeric`. Bind it as text and let Postgres cast — write
+      `$2::text::numeric` in the SQL and pass a string. (functions/save-note.ts:8)
+      picture  ~/Library/Caches/oxyc/press/corner-shop-order-plan/press-1.png
+```
+
+  It exits `9` when something does not work, or when `oxyc publish` would refuse the
+  app, and `1` when nothing could be pressed. What only a person can judge stands apart
+  with a `?` and changes no exit code: a box that goes back to what it was, a save that
+  a made-up row may have stopped, a function that says no while the page says nothing, or
+  that was refused something and answers well all the same, a Delete or a Close after which
+  nothing changes that one can see, an answer that never came, an error that the page only
+  wrote down (but not beside a call that failed or a script of another host, which it may
+  be about).
+  "Nothing broken" is not a proof: it sees that a save fails, not that a number is
+  wrong. It presses each thing once. Of the keys it uses only Tab, to leave a field, and
+  Escape, to shut what lies over a thing: what Enter does in a field it does not see. What
+  it left out it names: of things made alike it presses a few, and after five minutes, or as
+  many screens as `--shots` opens, it stops, and only looks once more at what went wrong. It
+  ends with what could not be made up, such as a migration that does not run here: a save
+  may fail for want of it. `--json` holds all of it.
+
+A demo has no rooms (websockets), and lists that an app keeps as JSON, such as the
+questions of a form, stay empty; the terminal names them. A file of the app that itself
+imports from another host does not load here, and counts as broken.
+
+### What a change to the data model breaks: `model check`
+
+```bash
+oxyc model check          # which screens will fail, and which numbers you changed
+oxyc model check --open   # the same as a picture
+```
+
+It holds your folder against `origin/main` and puts what every app asks, read out
+of its source, to both versions with the platform's engine, as it is on npm
+(`airlayer` 0.4.0; the platform itself runs a newer build of it):
+
+```
+Will fail
+  Order plan                                                         apps/order-plan/page/main.js:47
+    asks for `stock_on_hand.units_on_hand`: no such field in `stock_on_hand`
+    did you mean `stock_on_hand.on_hand`?
+
+Reads a number you changed
+  units_sold                                                  semantics/views/item_sales.view.yml:27
+    units_sold, filter  + {{item_sales.is_return}} = false
+    → Order plan · main.js: not touched by this branch
+```
+
+- When `origin/main` has commits that your branch does not have, git puts the two together
+  first, as a merge would. That takes git 2.38 or newer, and leaves your files, your index
+  and your branches as they are.
+- It exits `9` when something that works now will fail, or when the platform would
+  refuse the data model as a whole. What only has to be shipped or run in the right
+  order is said and leaves it at `0`: "Ship the data model first", "Fails until the new
+  build is live", "Fails until new SQL has run".
+- It follows a number into the SQL that fills its table: a changed formula there, and
+  a column that the new SQL leaves out. A file it cannot follow it names.
+- Questions are read out of the source. One put together while the app runs, or by a
+  hook that is handed to a function, may be missed. What it could not read whole it says.
+  `@/...` is the app's `src` or its own folder. Another alias is followed when one file of
+  the app ends like it (`@data/sales` is `src/data/sales.ts`), also when it means a file of
+  that name outside the app. A file that asks and that no import was found to lead to, such
+  as one behind `import.meta.glob`, is named, or the file it asks through is. Not named: one
+  outside the app, and one in a file or folder at the top of the app that nothing else is
+  taken from.
+- An app that moved is known again by its `slug` and `orgSlug`, or without a slug by the
+  name of its folder. With a new one, what fails already is told as new.
+- Not checked: SQL that an app writes itself, what monitors, agents, automations, the
+  metric tree and the world model ask, and the warehouse's own columns and types.
+- `--against <version>`, `--json`.
+
+### See which numbers a change moves: `compare`
+
+```bash
+oxyc compare                    # this folder, against where your branch left origin/main
+oxyc compare v1.4 my-branch     # any two commits, tags or branches
+```
+
+**`compare`** opens the old and the new version of the app beside each other on
+the same made-up data, so a number that differs was moved by the change. It builds
+the app in your folder, as you do, writes nothing else there, and reads a copy of the
+pages: an `oxyc demo` or another `compare` in the same folder does not disturb it.
+
+```
+Order plan
+  Order qty   50 of 54 lower   CS-1021  672 → 540    CS-1009  492 → 372    +48
+  To order                     $67,346 → $55,568
+  117 numbers are the same
+```
+
+- **The report is one HTML file** to attach to the pull request, with what differs marked.
+- **It opens every tab**, also a tab in a tab, and of a list the choice that is on and the
+  first two others. What stands inside a form, lists and tabs, it leaves as it is, and
+  does not say so. A menu it opens only when one version shows something that the other
+  lacks. On a screen with more than 20 views the tabs in its tabs stay shut.
+- **It says what it did not see.** Under `not opened` it counts folds, menus, rows that
+  open, longer lists and next pages, and names the screens where two tabs or lists together
+  may show more, as it presses one at a time: look there first when a number should have
+  moved and none did. It names data that only one version asks for, and changes in a view's
+  own SQL (`oxyc model check` looks at those). It reads words and numbers, also those in a
+  box; a colour, a picture, a tick, a place on the page or the order of rows it does not.
+  A number that stays while a tab changes may be told twice, when its card has a name in one
+  of the tabs only.
+- **Cards with the same tabs** are held against each other by their headings, and without
+  one by their order.
+- **The old version is built with your settings**: the `.env` files that git ignores, beside
+  the app and at the root, are copied to it, in the cache, in a folder that only you can
+  open. An app whose build reads a submodule cannot be compared with an earlier commit.
+- It keeps the three old versions used last. `oxyc cache clear` drops them, with those
+  settings.
+- It exits `0` whether or not something moved, and `9` when the new version stops at a
+  screen that the old one opens, or at a new one. Stopped with Ctrl-C it exits `130`, and
+  leaves no copy of the pages behind. `--json` is for a machine.
+
+### An AI does the customer's job first: `first-user`
+
+```bash
+oxyc first-user --job "You buy the stock for a shop. Decide what to order this week, from whom, and how many."
+```
+
+Your own Claude Code uses the app twice, side by side, as somebody who has never
+seen it. It gets a picture of the screen after every move, and never the code. You get
+at most three points, each with the place on the picture and the AI's own words; a
+second, fresh session has held every point against its picture. What it dropped is in
+the report with the reason, and every step of both runs can be played.
+
+What fails in the app's own code stands first, with the reason and the file. When
+the job was not done, the first line says so, with the AI's own reason: that can
+lie in the made-up rows as well.
+
+**What goes to Claude, as you**: pictures of the screens; in words what a picture does
+not show (up to 40 choices of a list it opens, what a browser box says, the name of a
+file it saves); the job and the app's name; to the second session also the points, the
+app's own tables with all their columns, the names, words and formulas of the data
+model's columns that its code names, what could not be made up, and why a call failed.
+Those two can quote the app's SQL, and what the database or the build says of it. Claude
+Code adds your e-mail address.
+
+- The first `--job` is kept in `first-user.md`. Say what has to get done, not how
+  the app works: the sentence decides where it looks.
+- It has no file to give. A job that cannot begin without one ends after a step or two, for cents.
+- The price at the end holds every session, but not one that was stopped for time: what
+  that one cost is not known. When Claude gives no answer, its own reason is passed on.
+- `--runs 1` to `4`; `--screen desk` or `phone` (in turns without it); `--today 2026-12-08`;
+  `--model`; `--json`.
+- It needs Claude Code 2.1.221 or newer, signed in.
+- It is an AI on made-up rows, not your customer: a person decides. The exit code
+  is `0` with points, too.
+
 ## App events
 
 ```bash
@@ -2957,7 +3183,7 @@ written in `skills/` here; see `internal-docs/platform-skills.md`.
 6  the request was malformed (4xx other than 401/403/404)
 7  unavailable — 5xx, a timeout, or the network failed. Retryable.
 8  refused — the operation would have destroyed or overwritten something
-9  a check ran and the answer was no (`oxyc checks run`, `oxyc checks show`, `oxyc bootstrap verify`, `oxyc looker test`, `oxyc evals run --min-accuracy`, `oxyc validate`; `oxyc promote` when production moved and its check after the promote failed)
+9  a check ran and the answer was no (`oxyc checks run`, `oxyc checks show`, `oxyc bootstrap verify`, `oxyc looker test`, `oxyc evals run --min-accuracy`, `oxyc validate`, `oxyc model check`, `oxyc demo --shots` and `--press`, `oxyc compare` when a screen does not open; `oxyc promote` when production moved and its check after the promote failed)
 ```
 
 `4` almost always means the wrong `--env`. A person logs in again. An agent on

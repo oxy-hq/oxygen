@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 2,
+  "slug": "order-plan",
+  "orgSlug": "corner-shop",
+  "name": "Order plan",
+  "description": "How many of each item to order, from whom, and what it will cost.",
+  "build": {
+    "install": "true",
+    "command": "node build.mjs",
+    "outDir": "out"
+  },
+  "migrations": {
+    "dir": "migrations"
+  },
+  "functions": {
+    "list-notes": {
+      "route": true,
+      "timeoutSeconds": 10,
+      "oltp": { "enabled": true }
+    },
+    "save-note": {
+      "route": true,
+      "timeoutSeconds": 10,
+      "oltp": { "enabled": true }
+    }
+  }
+}

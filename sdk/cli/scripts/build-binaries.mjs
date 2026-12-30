@@ -81,6 +81,9 @@ for (const triple of selected) {
       "build",
       "--compile",
       `--target=${TARGETS[triple]}`,
+      // The tools that a command fetches (`src/local-app/tools.ts`) are packages
+      // on the disk. Without this none of them finds what it depends on.
+      "--compile-autoload-package-json",
       // Strip debug symbols and minify: these ship over the network on every
       // `curl | bash`, and the bundle is the part we control.
       "--minify",

@@ -1,0 +1,44 @@
+name: items
+description: What the shop sells. One row per item.
+datasource: corner_shop
+table: shop.items
+
+entities:
+  - name: item
+    type: primary
+    key: item_number
+  - name: supplier
+    type: foreign
+    key: supplier_id
+
+dimensions:
+  - name: item_number
+    type: string
+    expr: item_number
+    description: The shop's own code for an item.
+    samples: ["CS-1001"]
+  - name: item_name
+    type: string
+    expr: item_name
+  - name: supplier_id
+    type: string
+    expr: supplier_id
+  - name: is_discontinued
+    type: boolean
+    expr: is_discontinued
+    description: No longer bought.
+
+measures:
+  - name: unit_cost
+    type: average
+    expr: unit_cost
+    description: What one unit cost on the latest order, in dollars.
+    synonyms: ["cost per unit"]
+  - name: safety_stock
+    type: sum
+    expr: safety_stock
+    description: Units the shop never wants to go below.
+  - name: pack_size
+    type: max
+    expr: pack_size
+    description: Units in one pack. The supplier sells whole packs.

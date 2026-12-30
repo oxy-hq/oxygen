@@ -1,0 +1,6 @@
+name: order_plan
+description: What to order, from whom and how many.
+base_view: items
+views:
+  - items
+  - suppliers

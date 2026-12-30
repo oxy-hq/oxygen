@@ -1,0 +1,42 @@
+:root {
+  font:
+    14px / 1.4 system-ui,
+    sans-serif;
+  color: #1b1b1f;
+}
+
+body {
+  margin: 0;
+  padding: 16px;
+}
+
+nav a {
+  margin-right: 16px;
+}
+
+table {
+  border-collapse: collapse;
+  margin-top: 16px;
+}
+
+th,
+td {
+  padding: 6px 12px;
+  text-align: left;
+  border-bottom: 1px solid #dcdce2;
+}
+
+td.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.error {
+  color: #b3261e;
+}
+
+@media (max-width: 600px) {
+  .wide {
+    display: none;
+  }
+}

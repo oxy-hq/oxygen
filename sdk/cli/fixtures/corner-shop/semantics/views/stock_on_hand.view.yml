@@ -1,0 +1,27 @@
+name: stock_on_hand
+description: What is on the shelves and in the back room. One row per item per place.
+datasource: corner_shop
+sql: |
+  SELECT item_number, place, SUM(units) AS units_on_hand
+  FROM shop.stock_counts
+  GROUP BY item_number, place
+
+entities:
+  - name: item
+    type: foreign
+    key: item_number
+
+dimensions:
+  - name: item_number
+    type: string
+    expr: item_number
+  - name: place
+    type: string
+    expr: place
+    samples: ["shelf", "back room"]
+
+measures:
+  - name: units_on_hand
+    type: sum
+    expr: units_on_hand
+    description: Units the shop has now.

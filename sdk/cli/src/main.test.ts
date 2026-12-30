@@ -13,7 +13,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -574,7 +574,7 @@ describe("help", () => {
    */
   it("stays short enough to read — discovery is a command, not an epilogue", () => {
     // One line per command; the bound guards against an epilogue, not against a command.
-    expect(oxyc("--help").stdout.split("\n").length).toBeLessThan(75);
+    expect(oxyc("--help").stdout.split("\n").length).toBeLessThan(80);
     expect(oxyc("api", "--help").stdout.split("\n").length).toBeLessThan(90);
   });
 
@@ -603,6 +603,21 @@ describe("cache clear", () => {
     });
     expect(r.status).toBe(ExitCode.OK);
     expect(r.stderr).toMatch(/nothing cached/);
+  });
+
+  it("drops what the commands that run an app keep, and nothing that is not oxyc's", () => {
+    const root = mkdtempSync(join(tmpdir(), "oxyc-cache-"));
+    const kept = ["compare", "first-user", "model-check", "press", "tools"];
+    for (const name of [...kept, "photos"])
+      mkdirSync(join(root, name, "inside"), { recursive: true });
+    const r = spawnSync(process.execPath, [BIN, "cache", "clear"], {
+      encoding: "utf8",
+      env: { ...process.env, OXYC_CACHE_DIR: root, NO_COLOR: "1" },
+      timeout: SPAWN_TIMEOUT_MS
+    });
+    expect(r.stderr).toContain(`cleared: ${kept.join(", ")}`);
+    expect(r.stderr).toMatch(/left alone \(not written by oxyc\): photos$/m);
+    expect(readdirSync(root)).toEqual(["photos"]);
   });
 });
 

@@ -71,6 +71,9 @@ never sent to the server as a literal.
 ## Beyond the API
 
     oxyc validate                  # check the workspace YAML — no network, no token
+    oxyc model check               # which screens a data model change breaks, and who reads a number it changes — no token
+    oxyc demo                      # open a custom app on made-up data, every button working — no token; also compare, first-user
+    oxyc demo --press              # a machine presses everything in that app and says what does not work — no token
     oxyc proxy --env dev           # local app dev against cloud data
     oxyc experiments list          # experiments: draft, price, register, status, interim, abort, result
     oxyc decision publish x.decision.yml  # ship a decision's module to its staging; promote, builds
@@ -98,7 +101,7 @@ serving it, `oxyc compile <branch> --workspace <id> --wait` (exit `9` on file
 failures, `--json` for the `failures` array) — what a customer repo's CI runs. Exit `5` means the workspace has no repository
 yet (connect one in Settings), `6` a failed `git clone`, `8` a non-empty `--dir`.
 
-`oxyc validate` is the one command that works entirely offline. It checks
+`oxyc validate` works entirely offline. It checks
 `config.yml`, `.automation.yml`, `.agentic.yml`, `.agent.test.yml`, `.view.yml`
 and `.topic.yml` against the schemas the Rust types generate, then as the
 runtime does once a file loads: an automation's `database:` and `integration:`

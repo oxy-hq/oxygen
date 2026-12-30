@@ -1,0 +1,5 @@
+name: stock
+description: What the shop has now.
+base_view: stock_on_hand
+views:
+  - stock_on_hand

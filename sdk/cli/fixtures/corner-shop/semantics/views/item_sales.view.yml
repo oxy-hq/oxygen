@@ -1,0 +1,28 @@
+name: item_sales
+description: What was sold. One row per item per day.
+datasource: corner_shop
+table: shop.item_sales
+
+entities:
+  - name: item
+    type: foreign
+    key: item_number
+
+dimensions:
+  - name: item_number
+    type: string
+    expr: item_number
+  - name: sale_date
+    type: date
+    expr: sale_date
+
+measures:
+  - name: units_sold
+    type: sum
+    expr: units
+    description: Units sold.
+    synonyms: ["sold"]
+  - name: net_sales
+    type: sum
+    expr: net_sales
+    description: Sales after discounts, in dollars.

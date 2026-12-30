@@ -5,7 +5,8 @@ export default defineConfig({
   test: {
     // A developer's (or an agent's) own session settings must not answer the
     // confirmations the tests are about; the binaries they spawn inherit this.
-    env: { OXYC_YES: "", OXYC_NO_PROMPT: "" }
+    env: { OXYC_YES: "", OXYC_NO_PROMPT: "" },
+    globalSetup: ["src/testing/own-folders.ts"]
   },
   resolve: {
     alias: {

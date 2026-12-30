@@ -1,0 +1,23 @@
+name: suppliers
+description: Who the shop buys from. One row per supplier.
+datasource: corner_shop
+table: shop.suppliers
+
+entities:
+  - name: supplier
+    type: primary
+    key: supplier_id
+
+dimensions:
+  - name: supplier_id
+    type: string
+    expr: supplier_id
+  - name: supplier_name
+    type: string
+    expr: supplier_name
+
+measures:
+  - name: lead_time_days
+    type: average
+    expr: lead_time_days
+    description: Days from an order to its delivery, on average.

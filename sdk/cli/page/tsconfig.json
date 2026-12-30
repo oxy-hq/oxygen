@@ -1,0 +1,13 @@
+{
+  // The code that runs inside an app's page, not in `oxyc`: the one place in this
+  // package with the DOM's types. `scripts/embed-page-scripts.mjs` turns each
+  // entry into a string the CLI carries (`src/generated/page-scripts.ts`).
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": [],
+    "noEmit": true
+  },
+  "include": ["./**/*.ts"],
+  "exclude": []
+}

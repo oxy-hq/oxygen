@@ -8,6 +8,7 @@
   },
   "files": [
     "README.md",
+    "THIRD-PARTY-LICENSES.md",
     "dist",
     "json-schemas",
     "skills",
@@ -27,7 +28,7 @@
     "url": "https://github.com/oxy-hq/oxygen/issues"
   },
   "scripts": {
-    "codegen": "node scripts/emit-version.mjs && node scripts/sync-schemas.mjs && node scripts/embed-assets.mjs",
+    "codegen": "node scripts/emit-version.mjs && node scripts/sync-schemas.mjs && node scripts/embed-assets.mjs && node scripts/embed-page-scripts.mjs",
     "prebuild": "pnpm run codegen",
     "build": "tsdown",
     "build:watch": "tsdown --watch",
@@ -38,7 +39,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "pretypecheck": "pnpm run codegen",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc -p page"
   },
   "keywords": [
     "oxy",
@@ -59,8 +60,14 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@babel/parser": "7.29.18",
+    "@babel/types": "7.29.18",
+    "@duckdb/node-api": "1.5.6-r.2",
+    "@electric-sql/pglite": "0.5.8",
     "@oxy-hq/sdk": "workspace:*",
     "@types/node": "^26.6.12",
+    "airlayer": "0.4.0",
+    "playwright-core": "1.66.1",
     "tsdown": "^0.23.11",
     "typescript": "^7.1.2",
     "vitest": "^5.1.2"

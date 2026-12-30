@@ -118,7 +118,18 @@ export function writeCache(
 }
 
 /** Everything this CLI writes under the cache root. */
-const KNOWN_CACHES = ["responses", "catalog", "customers", "repos.json"] as const;
+const KNOWN_CACHES = [
+  "responses",
+  "catalog",
+  "customers",
+  "repos.json",
+  // Of the commands that run an app on this machine.
+  "tools",
+  "compare",
+  "first-user",
+  "model-check",
+  "press"
+] as const;
 
 /**
  * Drop EVERY cache this CLI writes, and report what went.

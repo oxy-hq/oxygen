@@ -13,7 +13,7 @@
  * Nothing else in the pipeline looks at the tarball, so this does. It is cheap:
  * `npm pack --dry-run` resolves the file list without writing anything.
  *
- * IT ALSO CHECKS WHAT IS INSIDE TWO OF THOSE FILES, because the file list is
+ * IT ALSO CHECKS WHAT IS INSIDE THE SCRIPTS AND THEIR MAPS, because the file list is
  * not the whole story. This package is public and the repository it is built
  * from is not, and the build shipped both the other way round once: `sourcemap`
  * with no `sourcemapExcludeSources` embedded all 159 source files verbatim in
@@ -41,6 +41,7 @@ const PKG = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..", "sdk", 
  */
 const REQUIRED = [
   "dist/main.mjs",
+  "THIRD-PARTY-LICENSES.md",
   "template/_gitignore",
   "template/.oxyc-managed",
   "template/package.json",
@@ -94,8 +95,11 @@ for (const path of FORBIDDEN) {
 // CI builds immediately before running this, so `dist` is present. A missing
 // bundle is itself worth reporting rather than skipping: it means this check
 // ran against nothing.
-const BUNDLE = join(PKG, "dist", "main.mjs");
-const BUNDLE_MAP = `${BUNDLE}.map`;
+//
+// EVERY script of `dist`, not `main.mjs` alone: a command that is loaded only
+// when it is run (`oxyc mcp`, `oxyc demo`) is a file of its own.
+const DIST = join(PKG, "dist");
+const scripts = existsSync(DIST) ? readdirSync(DIST).filter((f) => f.endsWith(".mjs")) : [];
 
 /** Names that mean nothing to a reader who has the package and not the repo. */
 const INTERNAL = [
@@ -104,15 +108,17 @@ const INTERNAL = [
   { what: "an internal authority name", re: /\b(?:Ring|Cap|Action)::[A-Za-z]+/g }
 ];
 
-if (!existsSync(BUNDLE)) {
+if (!scripts.includes("main.mjs")) {
   problems.push(`dist/main.mjs is missing — build sdk/cli before this check, or it proves nothing`);
-} else {
-  const bundle = readFileSync(BUNDLE, "utf8");
+}
+
+function checkScript(script) {
+  const text = readFileSync(join(DIST, script), "utf8");
   for (const { what, re } of INTERNAL) {
-    const hits = [...new Set(bundle.match(re) ?? [])];
+    const hits = [...new Set(text.match(re) ?? [])];
     if (hits.length > 0) {
       problems.push(
-        `dist/main.mjs names ${what}: ${hits.slice(0, 3).join(", ")}` +
+        `dist/${script} names ${what}: ${hits.slice(0, 3).join(", ")}` +
           `${hits.length > 3 ? ` (+${hits.length - 3} more)` : ""} — ` +
           `state the behaviour instead, or check \`comments\` in tsdown.config.ts`
       );
@@ -120,14 +126,30 @@ if (!existsSync(BUNDLE)) {
   }
 }
 
-if (!existsSync(BUNDLE_MAP)) {
-  problems.push("dist/main.mjs.map is missing — build sdk/cli before this check");
-} else if (JSON.parse(readFileSync(BUNDLE_MAP, "utf8")).sourcesContent !== undefined) {
-  problems.push(
-    "dist/main.mjs.map carries `sourcesContent` — that publishes this repository's " +
-      "source to npm. Set `sourcemapExcludeSources` in tsdown.config.ts; the map still " +
-      "resolves a stack frame to a file and a line without it."
-  );
+/** The packages of others whose code a map says is inside its script. */
+function checkMap(name) {
+  if (!existsSync(join(DIST, name))) {
+    problems.push(`dist/${name} is missing — build sdk/cli before this check`);
+    return [];
+  }
+  const { sources, sourcesContent } = JSON.parse(readFileSync(join(DIST, name), "utf8"));
+  if (sourcesContent !== undefined) {
+    problems.push(
+      `dist/${name} carries \`sourcesContent\` — that publishes this repository's ` +
+        "source to npm. Set `sourcemapExcludeSources` in tsdown.config.ts; the map still " +
+        "resolves a stack frame to a file and a line without it."
+    );
+  }
+  return sources.flatMap((s) => /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(s)?.[1] ?? []);
+}
+
+for (const script of scripts) checkScript(script);
+const bundled = new Set(scripts.flatMap((script) => checkMap(`${script}.map`)));
+const credited = readFileSync(join(PKG, "THIRD-PARTY-LICENSES.md"), "utf8");
+for (const name of bundled) {
+  if (!credited.includes(`## ${name}\n`)) {
+    problems.push(`${name} is inside dist, and its licence is not in THIRD-PARTY-LICENSES.md`);
+  }
 }
 
 // A template that lost most of its files still passes the checks above if the

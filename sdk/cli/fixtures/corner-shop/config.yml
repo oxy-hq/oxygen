@@ -1,0 +1,8 @@
+models: []
+
+databases:
+  - name: corner_shop
+    type: airhouse_managed
+
+defaults:
+  database: corner_shop

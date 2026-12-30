@@ -905,6 +905,30 @@ Two more that read as bugs — `useTrackEvent("oxy-…")` is refused (`400`,
 the prefix is reserved), and a hovered-but-never-opened app records no view —
 are in [references/performance-and-usage.md](references/performance-and-usage.md).
 
+## See what a change does before anyone else
+
+These run on this machine, from the app directory, with no login and no
+deployment. The rows are made up from the data model in the repository: none of
+the customer's data is read. What the repository holds is real and is shown as it is:
+a list of prices or a contract in the app's code, and the data model's own words for a
+column (`samples`, or quoted in a description), so a real store can stand beside a
+made-up amount. Only `first-user` sends anything of the app, to Claude: pictures of its
+screens, the choices of the lists it opens, and for the second look the names, words and
+formulas of the columns that the app's code names, all its own tables with their columns,
+what could not be made up and why a call failed, which can quote its SQL.
+They are for looking, so a number on the page proves nothing about the customer's
+own, and a table or a column misspelt in SQL for the warehouse gets made-up rows too:
+the change still goes through a sandbox and staging.
+
+| When | Run | Then |
+| --- | --- | --- |
+| while you build a screen | `oxyc demo --no-open` | use the address it prints: every page, function and table of the app works, so a Save saves. A call that fails prints one line with the platform's own reason. Start it again after a change in the code |
+| a screen is done | `oxyc demo --press --json` | exit `9`: repair what is in `faults` (`way` is what to press, `what` the reason, `picture` the page after it), and run it again. `doubts` may be wrong or meant so, such as a save that a made-up row may have stopped: open the picture, read `what`, and decide each one. `gaps` is what could not be made up, such as a migration that does not run here: a save may fail for want of it. `notes` are no faults: what an app's own function refuses, and what was left out. It sees that a Save fails, not that a number is wrong, and it never presses Enter in a field |
+| a screen is done | `oxyc demo --shots <folder>` | look at every picture, desk and phone. Exit `9`: one shows an error, stayed empty or stands still. A wrong layout has no exit code |
+| the change touches `semantics/`, the SQL behind a view, or a question in an app | `oxyc model check` | exit `9`: a screen will fail, with file and line, or the platform would refuse the whole data model. Under "Fails until the new build is live" keep the old field until then. Name in the pull request every app under "Reads a number you changed", above all those you did not touch |
+| before the pull request | `oxyc compare` | say in it which numbers moved, and attach the report. One that moved and should not have: find out why first. One that should have and did not: read `not opened` and look at that part in `oxyc demo`; if it did not move there either, the made-up rows have no case for it, so prove it in a sandbox |
+| somebody works with this screen | `oxyc first-user --job "<who it is, what has to get done>" --json` | read `faults` first: calls that failed in the app's own code, with the file. They need no second look. Then at most three points: open the picture of each (`said[].seen[].picture`) before you act on it. Two runs cost about $2.60 of your engineer's Claude plan: once for a finished change, not in a loop |
+
 ## Run a function locally
 
 `oxyc fn dev <name>` runs one handler from your source in-process, in seconds,

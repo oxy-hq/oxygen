@@ -31,6 +31,7 @@ import {
   runAirhouseStatus
 } from "./commands/airhouse.js";
 import { runApi } from "./commands/api.js";
+import { registerAppCare } from "./commands/app-care-cli.js";
 import {
   runAppsBuilds,
   runAppsHealth,
@@ -124,10 +125,11 @@ import { runAdopt, runDoctor, runUpdate } from "./commands/workspace.js";
 import { registerWorkspace } from "./commands/workspace-cli.js";
 import { createContext, type GlobalFlags } from "./context/resolve.js";
 import { VERSION } from "./generated/version.js";
+import { endsRun } from "./sample-data/own-functions-run.js";
 import { assumeYes, setAssumeYes, YES_ENV } from "./ui/confirm.js";
 import * as log from "./ui/log.js";
 import { err } from "./ui/tty.js";
-import { CliError, ExitCode, usageError } from "./util/errors.js";
+import { CliError, ExitCode, type ExitCodeValue, usageError } from "./util/errors.js";
 import { relaunchWithEnvProxy, routeThroughEnvProxy } from "./util/proxy.js";
 import { didYouMeanCommand } from "./util/suggest.js";
 
@@ -1592,6 +1594,7 @@ function buildProgram(): Command {
   registerDecision(program, { withGlobals, globals, collect });
   registerAirdynamic(program, { withGlobals, globals, collect });
   registerPorted(program, { withGlobals, globals, collect });
+  registerAppCare(program);
 
   const preview = program
     .command("preview")
@@ -1848,7 +1851,9 @@ function buildProgram(): Command {
   const cache = program.command("cache").description("the on-disk caches");
   cache
     .command("clear")
-    .description("drop every cache: responses, route catalogs, customer listings, repo scans")
+    .description(
+      "drop every cache: responses, route catalogs, customer listings, repo scans, and what the commands that run an app keep (tools, old versions, reports)"
+    )
     .action(() => {
       const cleared = clearAllCaches();
       // Named rather than a count, because "cleared" alone is what let this
@@ -2251,9 +2256,22 @@ const EXIT_CODE_HELP = `0  success
 7  unavailable — 5xx, a timeout, or the network failed. Retryable.
 8  refused — the operation would have destroyed or overwritten something
 9  a check ran and the answer was no (\`oxyc checks run\`, \`oxyc checks show\`, \`oxyc bootstrap verify\`,
-   \`oxyc looker test\`, \`oxyc evals run --min-accuracy\`, \`oxyc validate\`; \`oxyc promote\` when production
-   moved and its check after the promote failed)
+   \`oxyc looker test\`, \`oxyc evals run --min-accuracy\`, \`oxyc validate\`, \`oxyc model check\`,
+   \`oxyc demo --shots\` and \`--press\`, \`oxyc compare\` when a screen does not open; \`oxyc promote\`
+   when production moved and its check after the promote failed)
 `;
+
+/**
+ * End the program once what it wrote has left it. On a Mac a pipe takes 64 KB at a
+ * time, and `process.exit` drops the rest: `validate --json` came out cut in two.
+ */
+function endWith(code: ExitCodeValue): void {
+  const end = (): never => process.exit(code);
+  // Whoever read it has stopped, as `head` does.
+  process.stdout.once("error", end);
+  // Not a last empty `write`: Bun calls back before what came earlier has left.
+  process.stdout.end(end);
+}
 
 /**
  * Render a failure and pick the exit code.
@@ -2262,7 +2280,7 @@ const EXIT_CODE_HELP = `0  success
  * A tool that prints "ERROR" on stdout and exits 0 is invisible to an agent,
  * which branches on the code alone and will happily carry on with garbage.
  */
-function reportAndExit(cause: unknown): never {
+function reportAndExit(cause: unknown): void {
   if (cause instanceof CliError) {
     log.error(cause.message);
     if (cause.detail) {
@@ -2280,13 +2298,14 @@ function reportAndExit(cause: unknown): never {
     // each one itself so every line keeps the marker. Splitting here made the
     // parameter mean two things depending on the caller.
     if (cause.remedy) log.remedy(cause.remedy);
-    process.exit(cause.code);
+    endWith(cause.code);
+    return;
   }
   log.error((cause as Error)?.message ?? String(cause));
   if (process.env.OXYC_DEBUG && cause instanceof Error && cause.stack) {
     process.stderr.write(`${err.dim(cause.stack)}\n`);
   }
-  process.exit(ExitCode.FAILURE);
+  endWith(ExitCode.FAILURE);
 }
 
 /**
@@ -2374,8 +2393,12 @@ async function main(): Promise<void> {
 // node's default for an unhandled rejection is a warning and exit 0, which is
 // the exact "printed an error, reported success" shape this tool refuses.
 process.on("unhandledRejection", (cause) => {
+  // An app's own function that forgets a promise ends its run, and nothing else.
+  if (endsRun(cause)) return;
   void runExitRevokes().finally(() => reportAndExit(cause));
 });
+// It may still wait for that promise later, and Node would warn of that.
+process.on("rejectionHandled", () => undefined);
 
 // Unconditional. There was an `isEntryPoint()` guard here so that importing
 // this module (which the test did, to reach `didYouMeanCommand`) would not

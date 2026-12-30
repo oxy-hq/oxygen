@@ -328,6 +328,16 @@ pre_aggregations:
 - Neither checks **cross-file** wiring — an entity join that matches nothing,
   a topic naming a view that does not exist, a measure that a twin lacks. Run
   a real query through the topic before calling it done.
+- **`oxyc model check`** does, for what the apps ask. Run it before every pull
+  request that touches `semantics/`, the SQL behind a view, or a question in an
+  app: it holds the folder against `origin/main` and needs no login. Fix all under
+  "The platform will refuse this data model" and "Will fail" (exit `9`). Ship in the
+  order it says; under "Fails until the new build is live" the live app still asks for
+  what you took out, so keep the old field until the new build is live. Name in the
+  pull request every app under "Reads a number you changed", above all those you did
+  not touch, and read yourself the SQL files that it says it did not follow. It does
+  not see column types in the warehouse, SQL that an app writes itself, nor what
+  monitors, agents, automations, the metric tree or the world model ask.
 - **`oxyc sync <database> --workspace <id>`** writes table and column metadata
   to `.databases/`, which is the place to read real column names from. The
   server introspects the warehouse from the DEPLOYED `config.yml` and `oxyc`

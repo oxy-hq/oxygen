@@ -1,0 +1,6 @@
+name: sales
+description: What was sold, by item and by day.
+base_view: item_sales
+views:
+  - item_sales
+  - items

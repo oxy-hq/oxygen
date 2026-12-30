@@ -64,8 +64,10 @@ running the feature.
    card a person sees, per schedule, webhook and mail function. Mark the verdict you
    *expect* for each. The table decides which planes the sandbox needs.
 2. **Unit layer, fast.** `createTestContext` tests for the function logic,
-   and `oxyc fn dev <fn> --watch` while you write it. Keep them; they are
-   not the proof.
+   and `oxyc fn dev <fn> --watch` while you write it. `oxyc demo --press` then
+   presses everything in the whole app on made-up data and says what does not
+   work, and `oxyc demo --shots <folder>` pictures its screens. Keep them; they
+   are not the proof: the rows are made up, and nothing leaves the machine.
 3. **A sandbox shaped for the table.** One sandbox per task, named after it
    (`dev-<short-task>`, at most 12 characters). Create it with the planes the
    rows need. Isolate what you test; leave the rest at its default:
@@ -102,7 +104,9 @@ running the feature.
    with a browser tool, taking screenshots. A card fed by the deployment's
    `/api` (an SDK `useQuery` or semantic query) renders empty under a sandbox
    agent token: mark it **not testable here** and say a person should open the
-   sandbox's `url`, or feed it through a function.
+   sandbox's `url`, or feed it through a function. What it looks like with data in
+   it, `oxyc demo --shots <folder>` shows on made-up rows. Which numbers your change
+   moves, on every screen, `oxyc compare` says against `origin/main`.
 7. **Break it on purpose.** For each check you added, make one change that
    should fail it (a wrong expected value, a write the sandbox holds, a step
    removed) and confirm it fails with the right message. Then undo it. A
@@ -147,6 +151,24 @@ A new app has no OLTP writer yet. Until staff run `oxyc oltp provision --org
 <org> --writer app:<app slug>` and you run `oxyc env reset <app> <env> --plane
 oltp`, no sandbox can serve `ctx.oltp`: every call is **refused** with "has no
 writer for this app yet", even while `env show` says the branch is `ready`.
+
+## Before a person opens it
+
+A table full of **runs** says that every feature works. It does not say that
+somebody can do their job with them. When the change touches what a person sees,
+have an AI try, on made-up data and without a sandbox:
+
+```bash
+oxyc first-user --job "<who it is, and what has to get done this week>" --json
+```
+
+It takes about five minutes and the plan of whoever is signed in to Claude Code
+(about $2.60 at list price, two runs), so run it once for a finished change, not in
+a loop. Read `faults` first: calls that failed in the app's own code, with the file.
+They need no second look. Then open the picture of each of the `points`
+(`said[].seen[].picture`) before you act on it: the AI is not the customer, and a
+point can come from the made-up rows. Hand the points back under the table, each with
+what you did about it or why not.
 
 ## Rules
 
