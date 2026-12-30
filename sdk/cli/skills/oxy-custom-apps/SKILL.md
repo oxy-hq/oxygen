@@ -1003,10 +1003,13 @@ oxyc rollback <org>/<app> --env production --app-env production   # back to the 
 Production only ever serves a build staging has served, and every way of
 moving it — `oxyc promote`, `oxyc rollback`, the console's **Promote draft**
 and **Roll back to…**, a promoting publish — applies the build's pending migrations **before** it moves
-(a failure leaves the old build live). `promote` and `rollback` print the plan
-first and refuse on a blocker: `staging_never_served`, `required_secrets_unset`
-(set the key in production first), `schedule_removal_unconfirmed` (pass
-`--remove-schedule <function>`). Off a terminal pass `--yes`.
+(a failure leaves the old build live). A migration statement there waits at most
+5 s for a table lock, then the move is refused `409` (`55P03`) with nothing in
+that file applied: the table was busy, the SQL is not wrong, so retry the
+promote. `promote` and `rollback` print the plan first and refuse on a blocker:
+`staging_never_served`, `required_secrets_unset` (set the key in production
+first), `schedule_removal_unconfirmed` (pass `--remove-schedule <function>`).
+Neither one turns a paused schedule back on. Off a terminal pass `--yes`.
 `oxyc publish --promote` still works and warns that it is deprecated: it shows
 nobody the plan.
 

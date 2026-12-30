@@ -47,6 +47,9 @@
 //! - Each file runs in its own transaction. A failure part-way leaves earlier
 //!   files applied **and recorded**, which is what the ledger is for: fix the
 //!   file, re-publish, and only the failed one is retried.
+//! - On production a statement waits at most [`PRODUCTION_LOCK_TIMEOUT`] for a
+//!   lock, so a file altering a table the live app is reading fails instead of
+//!   queuing every later query behind it.
 //!
 //! # Known limitations
 //!
@@ -126,7 +129,7 @@ pub(crate) use airhouse_drop::drop_environment_schema;
 pub use airhouse_drop::{AirhouseDrop, DropOutcome, drop_environment_schema_over};
 pub use airhouse_home::AirhouseHome;
 pub(crate) use airhouse_home::schema_owner;
-pub use apply::{PromoteFiles, apply_on_promote};
+pub use apply::{PRODUCTION_LOCK_TIMEOUT, PromoteFiles, apply_on_promote};
 pub(crate) use branch::BRANCH_APPLY_TIMEOUT;
 #[doc(hidden)]
 pub use branch::apply_to_resolved_branch;

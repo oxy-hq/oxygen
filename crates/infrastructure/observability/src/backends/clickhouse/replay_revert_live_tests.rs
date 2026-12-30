@@ -106,12 +106,12 @@ fn connect(database: &str) -> Option<ClickHouseObservabilityStorage> {
 }
 
 /// A storage on a database of its own, with nothing in it yet.
-fn fresh() -> Option<(ClickHouseObservabilityStorage, String)> {
+pub(super) fn fresh() -> Option<(ClickHouseObservabilityStorage, String)> {
     let database = format!("oxy_replay_revert_{}", Uuid::new_v4().simple());
     connect(&database).map(|storage| (storage, database))
 }
 
-async fn on_default(storage: &ClickHouseObservabilityStorage, sql: &str) {
+pub(super) async fn on_default(storage: &ClickHouseObservabilityStorage, sql: &str) {
     storage
         .client()
         .clone()

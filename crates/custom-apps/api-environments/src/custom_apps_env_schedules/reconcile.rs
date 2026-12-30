@@ -459,7 +459,10 @@ async fn owned_of(
 
 /// Make `scope`'s rows exactly `rows`: update the one already there for a
 /// ref, create a missing one, and delete every row whose ref is no longer
-/// wanted. In an environment, where only this module writes rows, a second
+/// wanted. An update keeps the row's `enabled`: a build declares a cadence,
+/// not whether it runs, so a row someone paused in the Jobs list stays paused
+/// across every publish, promote and rollback. A new row starts enabled.
+/// In an environment, where only this module writes rows, a second
 /// row for one ref is deleted too; production's are left as they always
 /// were. A row that cannot be written is a warning; rows that cannot be
 /// **read** are `Err`, and nothing is written — reading "no rows" there would
@@ -484,6 +487,10 @@ async fn apply(
         let result = match found {
             Some(s) => {
                 kept.insert(s.id.as_str());
+                let input = ScheduleInput {
+                    enabled: s.enabled,
+                    ..input
+                };
                 scheduler::update_schedule(db, workspace_id, &s.id, input).await
             }
             None => scheduler::create_schedule(db, workspace_id, input).await,

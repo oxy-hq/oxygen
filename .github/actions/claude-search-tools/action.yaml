@@ -68,6 +68,26 @@ runs:
         command -v jq >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq jq; }
         jq --version
 
+    # Same lesson as jq: the ARC runners carry no Node, and every job that called
+    # this action before its own setup-node died here on `npm: command not found`
+    # (the Monday Sentry triage and code health runs, 7-28 Dec 2026). A job that
+    # has already set up Node keeps the one it chose.
+    - name: Look for npm
+      id: npm
+      shell: bash
+      run: |
+        if command -v npm >/dev/null; then
+          echo "present=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "present=false" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Set up Node if the runner has none
+      if: steps.npm.outputs.present != 'true'
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+      with:
+        node-version: 26
+
     - name: Install ast-grep
       shell: bash
       run: |
@@ -104,9 +124,11 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        # Bootstrap pipx if the image doesn't carry it — same lesson as jq above.
+        # Bootstrap pipx if the image doesn't carry it — same lesson as jq above,
+        # and from apt like jq: the ARC runners' Python is externally managed
+        # (PEP 668), so `pip install --user pipx` is refused there.
         # (`uv tool install` is the local equivalent but needs a setup-uv step.)
-        command -v pipx >/dev/null || python3 -m pip install --user -q pipx
+        command -v pipx >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq pipx; }
         # pipx puts shims in ~/.local/bin, which is not reliably on PATH for
         # LATER steps — and "Build knowledge graph" is a later step, so without
         # this the install succeeds and the build dies on command-not-found.

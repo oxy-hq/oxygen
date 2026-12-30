@@ -10,6 +10,8 @@ mod insight_notes;
 mod latency_cost;
 mod metrics;
 mod org_apps;
+#[cfg(test)]
+mod org_apps_live_tests;
 mod replay_heatmap;
 mod replay_live;
 #[cfg(test)]

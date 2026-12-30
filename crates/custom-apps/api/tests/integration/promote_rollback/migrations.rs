@@ -9,6 +9,7 @@ use entity::workspaces;
 use oxy_custom_apps::app_migrations::ledger::read_ledger;
 use oxy_custom_apps::app_migrations::types::MigrationTarget;
 use oxy_custom_apps::promotion::AuditedBy;
+use oxy_server::custom_apps_environments_door::custom_apps_migrations::PRODUCTION_LOCK_TIMEOUT;
 use oxy_server::custom_apps_publish_door::custom_apps_console_moves::publish_one;
 use oxy_server::custom_apps_publish_door::custom_apps_promote::resolve::PromoteRequest;
 use oxy_server::custom_apps_publish_door::custom_apps_promote::{PromoteError, act};
@@ -23,6 +24,7 @@ use crate::sandbox_publish::{build_pk, bundle, input, noop};
 const ORDERS: &[u8] = b"create table orders (id int primary key);";
 const BROKEN: &[u8] = b"create table broken (;";
 const EXTRA: &[u8] = b"create table extra (id int);";
+const ADD_NOTE: &[u8] = b"alter table orders add column note text;";
 
 /// An app with a provisioned OLTP store in a workspace of its own org.
 struct Migrating {
@@ -165,6 +167,73 @@ async fn a_promote_applies_pending_files_before_the_pointer_and_a_failure_keeps_
     assert_eq!(refused.code(), "migration_failed");
     assert_eq!(app.production().await, Some(first), "the pointer stayed");
     assert_eq!(app.ledger().await, vec!["0001_orders.sql"]);
+    app.store.cleanup().await;
+}
+
+/// A file that alters a table production is reading waits only
+/// `PRODUCTION_LOCK_TIMEOUT` for its lock, rather than queue every later query
+/// behind it: the promote is refused with the timeout explained, nothing is
+/// recorded, and the same promote goes through once the table is free.
+#[tokio::test]
+async fn a_file_waiting_on_a_busy_table_gives_up_and_keeps_the_pointer() {
+    let app = Migrating::new().await;
+    let first = app
+        .draft("m-1", &[("migrations/0001_orders.sql", ORDERS)])
+        .await;
+    app.promote().await.expect("the first promote");
+
+    let conn = oxy_oltp::resolver::resolve_writer_connection_for_org(
+        &app.t.db,
+        app.t.org_id,
+        &app.store.writer,
+    )
+    .await
+    .expect("resolve the app's writer");
+    let reader = oxy_oltp::connect::connect(&conn.dsn, "a long read")
+        .await
+        .expect("a second session");
+    reader
+        .batch_execute("BEGIN; LOCK TABLE orders IN ACCESS SHARE MODE")
+        .await
+        .expect("hold a read lock on orders");
+
+    let second = app
+        .draft(
+            "m-2",
+            &[
+                ("migrations/0001_orders.sql", ORDERS),
+                ("migrations/0002_note.sql", ADD_NOTE),
+            ],
+        )
+        .await;
+    // Bounded, so an apply that waits for ever fails here instead of hanging.
+    let refused = tokio::time::timeout(PRODUCTION_LOCK_TIMEOUT * 3, app.promote())
+        .await
+        .expect("the promote gives up on its own")
+        .expect_err("orders is busy");
+    assert_eq!(refused.code(), "migration_failed", "{refused:?}");
+    assert_eq!(
+        refused.status(),
+        StatusCode::CONFLICT,
+        "a busy table is retried, not the author's fault"
+    );
+    let message = refused.to_string();
+    assert!(
+        message.contains("55P03") && message.contains("gave up waiting for a lock"),
+        "{message}"
+    );
+    assert_eq!(app.production().await, Some(first), "the pointer stayed");
+    assert_eq!(app.ledger().await, vec!["0001_orders.sql"]);
+
+    reader
+        .batch_execute("COMMIT")
+        .await
+        .expect("release orders");
+    app.promote()
+        .await
+        .expect("the same promote, the table free");
+    assert_eq!(app.production().await, Some(second));
+    assert_eq!(app.ledger().await, vec!["0001_orders.sql", "0002_note.sql"]);
     app.store.cleanup().await;
 }
 

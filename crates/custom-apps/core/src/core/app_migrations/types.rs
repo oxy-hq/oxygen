@@ -97,6 +97,15 @@ pub enum MigrationError {
     Busy,
     #[error("migration {filename:?} failed: {message}")]
     Failed { filename: String, message: String },
+    /// A statement waited its `lock_timeout` for a table the live app was
+    /// using and gave up. Not [`MigrationError::Failed`]: the SQL is not
+    /// wrong, nothing in the file was applied, and the same promote retried
+    /// when the table is quieter applies it.
+    #[error(
+        "migration {filename:?} gave up waiting for a lock on a table in use ({message}); \
+         nothing in it was applied — retry when the table is quieter"
+    )]
+    LockTimeout { filename: String, message: String },
     /// An Airhouse migration breaks a rule checked before anything runs: an
     /// object outside the app's schema, or a key, `UNIQUE`, index or foreign key
     /// DuckLake cannot hold.
@@ -153,9 +162,15 @@ impl MigrationError {
     ///
     /// `Infra` joins `Busy` here: a dropped connection or an unreachable store
     /// is transient by nature, and the same bundle republished after it clears
-    /// will apply exactly the files it was going to apply.
+    /// will apply exactly the files it was going to apply. `LockTimeout` is the
+    /// same: the file is right, the table was busy.
     pub fn is_retryable(&self) -> bool {
-        matches!(self, MigrationError::Busy | MigrationError::Infra { .. })
+        matches!(
+            self,
+            MigrationError::Busy
+                | MigrationError::Infra { .. }
+                | MigrationError::LockTimeout { .. }
+        )
     }
 }
 

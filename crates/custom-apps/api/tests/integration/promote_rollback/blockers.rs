@@ -36,6 +36,75 @@ fn codes(body: &Value) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Someone paused production's schedule in the Jobs list. A promote to a
+/// build that still declares it updates the row's cadence and leaves it
+/// paused, and so does a rollback: a build says when, not whether.
+#[tokio::test]
+async fn a_paused_schedule_stays_paused_across_a_promote_and_a_rollback() {
+    let agent = agent().await;
+    let slug = agent.app.slug.clone();
+    let nightly = |cron: &str| {
+        bundle(
+            &slug,
+            &[noop("nightly", json!({ "schedule": cron }))],
+            json!({}),
+            &[],
+        )
+    };
+    let mut first = input(&agent.t, &slug, "nightly-at-0", nightly("0 0 * * *"));
+    first.promote = true;
+    publish(first)
+        .await
+        .expect("a promoted build with a schedule");
+    let row = nightly_row(&agent).await;
+    assert!(row.enabled, "a new schedule starts on");
+    let mut paused = schedule_input(&row);
+    paused.enabled = false;
+    agentic_pipeline::scheduler::update_schedule(&agent.t.db, demo_workspace_id(), &row.id, paused)
+        .await
+        .expect("pause it, as the Jobs list does");
+
+    draft(&agent, "nightly-at-3", nightly("0 3 * * *")).await;
+    let (status, acted) = promote(&agent, "production", json!({ "from": "staging" })).await;
+    assert_eq!(status, StatusCode::OK, "{acted}");
+    let row = nightly_row(&agent).await;
+    assert_eq!(row.cron_expr, "0 3 * * *", "the new build's cadence");
+    assert!(!row.enabled, "the pause survives the promote");
+
+    let (status, plan) = rollback(&agent, "production", json!({})).await;
+    assert_eq!(status, StatusCode::OK, "{plan}");
+    let row = nightly_row(&agent).await;
+    assert_eq!(row.cron_expr, "0 0 * * *", "the target's cadence");
+    assert!(!row.enabled, "the pause survives the rollback");
+}
+
+/// Production's one `nightly` row.
+async fn nightly_row(agent: &Agent) -> agentic_runtime::entity::schedule::Model {
+    let target_ref = format!("{}/nightly", agent.app.id);
+    agentic_pipeline::scheduler::list_schedules(&agent.t.db, demo_workspace_id())
+        .await
+        .expect("read the schedules")
+        .into_iter()
+        .find(|s| s.target_ref == target_ref)
+        .expect("production's nightly row")
+}
+
+/// The row as an update payload, unchanged.
+fn schedule_input(
+    row: &agentic_runtime::entity::schedule::Model,
+) -> agentic_pipeline::scheduler::ScheduleInput {
+    agentic_pipeline::scheduler::ScheduleInput {
+        name: row.name.clone(),
+        target_kind: row.target_kind.clone(),
+        target_ref: row.target_ref.clone(),
+        question: row.question.clone(),
+        variables: row.variables.clone(),
+        cron_expr: row.cron_expr.clone(),
+        timezone: row.timezone.clone(),
+        enabled: row.enabled,
+    }
+}
+
 /// A build declaring a `required` key production holds no value for: the plan
 /// lists it and blocks, the act is refused with the plan's blockers, and once
 /// the key is set in production the promote goes through.

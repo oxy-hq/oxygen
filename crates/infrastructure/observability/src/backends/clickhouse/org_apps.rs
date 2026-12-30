@@ -80,6 +80,11 @@ fn org_window(org_id: &str, days: u32) -> String {
 /// outcome = 'ok')`). A request that failed fast would otherwise pull the
 /// latency tail *down* — an app erroring in 3ms on half its traffic would
 /// report an improving p95 while getting worse.
+///
+/// The summed start-up time is `init_total_ms`, never `init_ms`: ClickHouse
+/// resolves a name to a select alias before a column, so `sum(init_ms) AS
+/// init_ms` puts the `sum` inside `cold_start_p95`'s `quantileIf` and the
+/// whole statement is refused (`ILLEGAL_AGGREGATION`, code 184).
 fn org_totals_sql(org_id: &str, days: u32) -> String {
     format!(
         "SELECT count() AS requests, \
@@ -92,7 +97,7 @@ fn org_totals_sql(org_id: &str, days: u32) -> String {
          quantileIf(0.95)(init_ms, init_ms > 0) AS cold_start_p95, \
          sum(host_calls) AS host_calls, \
          sum(duration_ms) AS wall_ms, \
-         sum(init_ms) AS init_ms \
+         sum(init_ms) AS init_total_ms \
          FROM custom_app_events \
          WHERE {window}",
         window = org_window(org_id, days),
@@ -272,7 +277,7 @@ struct TotalsRow {
     /// isolate ceiling, rather than approximating from a quantile — a p50
     /// times a request count is not the area under the curve.
     wall_ms: u64,
-    init_ms: u64,
+    init_total_ms: u64,
 }
 
 #[derive(Debug, Deserialize, Row)]
@@ -378,7 +383,7 @@ pub(super) async fn get_org_app_traffic(
             p99_ms: r.dur.get(2).copied().unwrap_or_default(),
             cold_start_p95_ms: r.cold_start_p95,
             wall_ms: r.wall_ms,
-            init_ms: r.init_ms,
+            init_ms: r.init_total_ms,
         })
         .unwrap_or_default();
 
@@ -665,7 +670,7 @@ mod tests {
     fn wall_time_is_summed_not_approximated_from_a_quantile() {
         for sql in [org_totals_sql("o", 30), org_days_sql("o", 30)] {
             assert!(sql.contains("sum(duration_ms) AS wall_ms"), "{sql}");
-            assert!(sql.contains("sum(init_ms) AS init_ms"), "{sql}");
+            assert!(sql.contains("sum(init_ms) AS init_"), "{sql}");
         }
         assert!(
             fleet_orgs_sql(&["o".into()], 30, 0).contains("sum(duration_ms) AS wall_ms"),
@@ -682,7 +687,7 @@ mod tests {
     #[test]
     fn summed_start_up_time_covers_every_request_unlike_the_quantile() {
         let sql = org_totals_sql("o", 30);
-        assert!(sql.contains("sum(init_ms) AS init_ms"), "{sql}");
+        assert!(sql.contains("sum(init_ms) AS init_total_ms"), "{sql}");
         assert!(
             sql.contains("quantileIf(0.95)(init_ms, init_ms > 0)"),
             "the cold-start tail stays filtered: {sql}"

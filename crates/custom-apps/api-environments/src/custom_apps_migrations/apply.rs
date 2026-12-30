@@ -9,6 +9,7 @@ use sea_orm::{
     ActiveModelTrait, ActiveValue::Set, ColumnTrait, ConnectionTrait, DatabaseConnection,
     EntityTrait, QueryFilter, TransactionTrait,
 };
+use tokio_postgres::error::SqlState;
 use tracing::{info, instrument, warn};
 use uuid::Uuid;
 
@@ -20,6 +21,25 @@ use oxy_custom_apps_data::oltp_changes::provenance::{self, ChangeSigner, SIGN_SQ
 /// The one target this path applies to. It connects to the app's production
 /// OLTP writer, so recording any other target here would be a lie.
 const TARGET: MigrationTarget = MigrationTarget::Production;
+
+/// How long a statement on production waits for a lock before it gives up.
+///
+/// An `ALTER TABLE` queued behind one long read holds its place in the lock
+/// queue, and every later query on that table waits behind *it*: without a
+/// limit, one migration stalls the live app for as long as that read runs.
+/// Giving up is safe here: each file is its own transaction, so a file that
+/// times out leaves nothing behind and production keeps its previous build.
+/// No `statement_timeout`: a file that holds its locks and backfills for
+/// minutes is a slow migration, not a stuck one.
+pub const PRODUCTION_LOCK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// The production session's limits, set before the apply lock is taken.
+fn session_setup() -> String {
+    format!(
+        "SET lock_timeout = '{}ms'",
+        PRODUCTION_LOCK_TIMEOUT.as_millis()
+    )
+}
 
 /// A stable 64-bit advisory-lock key for one app.
 ///
@@ -130,10 +150,11 @@ pub(super) async fn apply_as(
             filename: String::new(),
             message: format!("the app's OLTP store is not reachable: {e}"),
         })?;
+    let setup = session_setup();
     let dest = Destination {
         conn: &conn,
         target,
-        session_setup: None,
+        session_setup: Some(&setup),
         cut: None,
         signing: files.captures_changes.then_some(ChangeSigning {
             org_id,
@@ -204,8 +225,8 @@ pub(super) struct Destination<'a> {
     /// A writer on the database `target` names.
     pub conn: &'a oxy_oltp::resolver::WriterConnection,
     pub target: MigrationTarget,
-    /// Run on the session before anything else: a branch's lock and statement
-    /// timeouts. `None` for production, which runs exactly as before.
+    /// Run on the session before anything else: production's lock timeout
+    /// ([`PRODUCTION_LOCK_TIMEOUT`]), a branch's lock and statement timeouts.
     pub session_setup: Option<&'a str>,
     /// For a branch, the cut `conn` reaches: each file is recorded only while
     /// the branch is still that cut (`oxy_oltp::branches::still_current`).
@@ -335,14 +356,23 @@ async fn run_one(
     // trip over.
     txn.batch_execute(&m.sql)
         .await
-        .map_err(|e| MigrationError::Failed {
-            filename: m.filename.clone(),
-            message: pg_detail(&e),
-        })?;
+        .map_err(|e| sql_failed(&m.filename, &e))?;
     txn.commit().await.map_err(|e| MigrationError::Infra {
         filename: m.filename.clone(),
         message: format!("committing: {e}"),
     })
+}
+
+/// The file's SQL failed: the author's [`MigrationError::Failed`], unless it
+/// only gave up waiting for a lock (a busy table), which is retried as it is.
+fn sql_failed(filename: &str, e: &tokio_postgres::Error) -> MigrationError {
+    let filename = filename.to_string();
+    let message = pg_detail(e);
+    if e.code() == Some(&SqlState::LOCK_NOT_AVAILABLE) {
+        MigrationError::LockTimeout { filename, message }
+    } else {
+        MigrationError::Failed { filename, message }
+    }
 }
 
 /// Read the file's transaction id ([`TXID_SQL`]), then set who made its

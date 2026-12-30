@@ -380,7 +380,15 @@ mod plan_tests {
         );
         assert!(
             !MigrationError::Busy.is_author_fault() && MigrationError::Busy.is_retryable(),
-            "a contended promote is the one case worth retrying"
+            "a contended promote is worth retrying"
+        );
+        let busy_table = MigrationError::LockTimeout {
+            filename: "x".into(),
+            message: "[55P03]".into(),
+        };
+        assert!(
+            busy_table.is_retryable() && !busy_table.is_author_fault(),
+            "a busy table is not wrong SQL"
         );
         assert!(
             !MigrationError::Db("pool exhausted".into()).is_author_fault(),
