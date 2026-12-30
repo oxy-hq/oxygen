@@ -17,7 +17,7 @@ export const SurveyPanel = ({ app, survey }: { app: CustomApp; survey: SurveySum
       id={`survey-${survey.id}`}
       title={survey.id}
       scope={PRODUCTION_SCOPE}
-      info='The survey by its id in oxy-app.json. A question type is read from its answers: 0–10 is NPS, 1–5 is stars, 1 / 0 is thumbs, anything typed is text.'
+      info='The survey by its id in oxy-app.json, each question summed as the type oxy-app.json gives it. A question the app no longer declares is read from its answers: 6–10, or 0 beside 2–5, is NPS; true / false is thumbs; anything typed is text. Answers that fit more than one type, such as only 1s, are shown as given.'
       actions={
         <span
           className='text-muted-foreground text-xs tabular-nums'

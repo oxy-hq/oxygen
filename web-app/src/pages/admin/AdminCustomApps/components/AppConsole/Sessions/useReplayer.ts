@@ -1,5 +1,6 @@
 import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { type eventWithTime, Replayer, ReplayerEvents } from "rrweb";
+import { firstPageAt, frameOffset } from "./replayFrame";
 import { recordingSpan, type Viewport, viewportOf } from "./timeline";
 
 /** How often the clock reads the player while it plays. */
@@ -100,6 +101,7 @@ export function useReplayer(
   const [skipping, setSkipping] = useState(false);
   const [current, setCurrent] = useState(0);
   const total = useMemo(() => recordingSpan(events).total, [events]);
+  const firstPage = useMemo(() => firstPageAt(events), [events]);
 
   useEffect(() => {
     settings.current = { speed, skipInactive };
@@ -149,12 +151,16 @@ export function useReplayer(
       const replayer = replayerRef.current;
       if (!replayer) return;
       const to = clamp(at, total);
-      // `pause(offset)` shows the frame at `offset` and stays paused; `play` carries on.
-      if (replayer.service.state.matches("playing")) replayer.play(to);
-      else replayer.pause(to);
+      // rrweb is handed the frame that shows `to` itself (`frameOffset`): handed `to`, a
+      // paused player drops what happened at `to` and, at 0:00, keeps the screen it was
+      // on. `pause(offset)` shows that frame and stays paused; `play` carries on from it.
+      // The clock reads `to`.
+      const frame = frameOffset(to, firstPage);
+      if (replayer.service.state.matches("playing")) replayer.play(frame);
+      else replayer.pause(frame);
       setCurrent(to);
     },
-    [total]
+    [total, firstPage]
   );
 
   const toggle = useCallback(() => {
@@ -165,10 +171,12 @@ export function useReplayer(
       setCurrent(clamp(replayer.getCurrentTime(), total));
       return;
     }
-    // From where it stands, or from the start once it has played to the end. Not
-    // `getCurrentTime()`: before the first play it is not yet measured from the start.
-    replayer.play(current >= total ? 0 : current);
-  }, [current, total]);
+    // From where it stands, or from the start once it has played to the end; from the
+    // frame a seek drew there, so rrweb carries on from the page shown rather than
+    // rebuilding it. Not `getCurrentTime()`: before the first play it is not yet
+    // measured from the start.
+    replayer.play(frameOffset(current >= total ? 0 : current, firstPage));
+  }, [current, total, firstPage]);
 
   return { stageRef, wrapper, viewport, playing, skipping, current, total, toggle, seek };
 }

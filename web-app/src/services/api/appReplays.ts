@@ -80,7 +80,8 @@ export interface ReplayRecording {
   lastSeq?: number | null;
 }
 
-/** Someone in the app now: a recording whose last chunk arrived in the last minute. */
+/** Someone in the app now: a page on screen whose last chunk arrived in the last
+ *  fifteen minutes; idle when none came in the last minute. */
 export interface LiveViewer {
   recordingId: string;
   userId: string;
@@ -93,6 +94,10 @@ export interface LiveViewer {
   /** The screen they are on, base path stripped. */
   currentPath: string;
   viewportWidth: number;
+  /** `null` while they are active; otherwise seconds since their page last sent part
+   *  of their session (it sends nothing while nothing changes). Absent from a server
+   *  older than it, which lists active people only. */
+  idleSeconds?: number | null;
 }
 
 /** What a session list is narrowed to; an empty value is no filter. */

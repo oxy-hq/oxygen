@@ -305,12 +305,12 @@ function oxyReplayTransport(ctx) {
    *  from the back-forward cache). */
   function flushUnloading() {
     if (stopped || !online()) return;
-    var room = sendInflight(sendRetries(MAX_UNLOAD_BYTES - keepaliveBytes));
-    if (room < 0) return;
     if (buffer.length) {
       queue.push(buffer);
       buffer = [];
     }
+    var room = sendInflight(sendRetries(MAX_UNLOAD_BYTES - keepaliveBytes));
+    if (room < 0) return;
     while (queue.length && seq <= MAX_SEQ) {
       var json = chunkJson(queue[0], seq);
       var size = bytesOf(json);
@@ -320,6 +320,48 @@ function oxyReplayTransport(ctx) {
       seq += 1;
       room -= size;
     }
+  }
+
+  function isVisibility(event) {
+    return event && event.type === 5 && event.data && event.data.tag === "oxy-visibility";
+  }
+
+  /** The page is hidden or going away: `record` adds what it says at this
+   *  moment (`hidden`, `gone`, the field it left), and everything goes by
+   *  keepalive as `flushUnloading` sends it, in one chunk when it fits. When
+   *  some of what the page held before does not fit the room (a screen change
+   *  in its last seconds can be larger), that used to hold back this moment's
+   *  events with it, and Live kept a person who had left listed as idle for 15
+   *  minutes. They then go alone, under the next `seq`, together with every
+   *  visibility state still queued before them; what stays queued goes the
+   *  normal way (or not at all, from a page that is gone) under a later `seq`,
+   *  with no state of its own to contradict theirs, since Live reads the last
+   *  state in `seq` order. A replay orders events by time. */
+  function lastWords(record) {
+    var start = buffer.length;
+    record();
+    // A full buffer sent meanwhile leaves only what came after it.
+    var words = buffer.length >= start ? buffer.length - start : buffer.length;
+    flushUnloading();
+    var last = queue[queue.length - 1];
+    if (!words || !last || last.length < words || stopped || !online() || seq > MAX_SEQ) return;
+    var states = [];
+    var rest = queue.map(function (events, i) {
+      var held = i === queue.length - 1 ? events.slice(0, events.length - words) : events;
+      return held.filter(function (event) {
+        if (!isVisibility(event)) return true;
+        states.push(event);
+        return false;
+      });
+    });
+    var json = chunkJson(states.concat(last.slice(last.length - words)), seq);
+    var size = bytesOf(json);
+    if (size > MAX_UNLOAD_BYTES - keepaliveBytes) return;
+    queue = rest.filter(function (events) {
+      return events.length > 0;
+    });
+    post(json, false, true, { json: json, size: size, seq: seq, sent: true, tries: 0, timer: null });
+    seq += 1;
   }
 
   function stop() {
@@ -364,6 +406,7 @@ function oxyReplayTransport(ctx) {
     push: push,
     pump: pump,
     flushUnloading: flushUnloading,
+    lastWords: lastWords,
     stop: stop,
     isStopped: function () {
       return stopped;

@@ -66,3 +66,39 @@ export function liveBaseline(events: readonly { timestamp: number }[]): number |
 /** "1 person" / "3 people". */
 export const peopleCount = (n: number): string =>
   `${n.toLocaleString()} ${n === 1 ? "person" : "people"}`;
+
+/**
+ * The person's page is on screen but sent nothing in the last minute. The recorder sends
+ * nothing while nothing changes, so a person reading a screen is idle, not gone; the
+ * server lists them for fifteen minutes after their last chunk. A server older than the
+ * field lists active people only.
+ */
+export const isIdle = (viewer: Pick<LiveViewer, "idleSeconds">): boolean =>
+  typeof viewer.idleSeconds === "number";
+
+/** "Idle 4 min": whole minutes, and at least one (nobody is idle before a minute). */
+export const idleLabel = (seconds: number): string =>
+  `Idle ${Math.max(1, Math.floor(seconds / 60)).toLocaleString()} min`;
+
+/**
+ * How many people the live rows hold, active and idle: a person with two tabs is one
+ * person, and one active tab makes them active, however many others are idle.
+ */
+export function livePeople<T extends Pick<LiveViewer, "idleSeconds" | "userId" | "recordingId">>(
+  viewers: readonly T[]
+): { active: number; idle: number } {
+  const who = (v: T) => v.userId || v.recordingId;
+  const active = new Set(viewers.filter((v) => !isIdle(v)).map(who));
+  const idle = new Set(viewers.filter((v) => isIdle(v) && !active.has(who(v))).map(who));
+  return { active: active.size, idle: idle.size };
+}
+
+/** Active people first, then idle ones, each in the order given (the newest first). */
+export function activeThenIdle<T extends Pick<LiveViewer, "idleSeconds">>(
+  viewers: readonly T[]
+): { active: T[]; idle: T[] } {
+  const active: T[] = [];
+  const idle: T[] = [];
+  for (const v of viewers) (isIdle(v) ? idle : active).push(v);
+  return { active, idle };
+}

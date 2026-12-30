@@ -76,5 +76,8 @@ export const sessionInsightsKeys = {
     environment: string
   ) => ["customApps", "insightNotes", orgSlug, appSlug, kind, key, environment] as const,
   /** The app's survey answers (`oxy-survey` usage events) over `days`. */
-  surveyAnswers: (id: string, days: number) => ["customApps", "surveyAnswers", id, days] as const
+  surveyAnswers: (id: string, days: number) => ["customApps", "surveyAnswers", id, days] as const,
+  /** The production build's own `oxy-app.json`, read from the app's URL. */
+  buildManifest: (id: string, appUrl: string) =>
+    ["customApps", "buildManifest", id, appUrl] as const
 };

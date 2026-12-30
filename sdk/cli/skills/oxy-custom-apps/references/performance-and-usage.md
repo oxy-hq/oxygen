@@ -123,9 +123,12 @@ the app asks**, and `analytics: false` turns it off too:
   `url(...)`s (the rest of it is kept), and a link or an embedded frame keeps
   only its scheme (`tel:`). So an image inside a masked element plays back blank.
 - **Selectors** may use a child combinator (`#cash > .amount`). Up to 32 per
-  list, 200 characters each; one holding `<`, a brace, `;` or a line break is
-  **dropped at publish** (logged), and one the browser cannot parse is skipped
-  in the page: either way, what it meant to hide is then recorded.
+  list, 200 characters each; one holding `<`, a brace, `;` or a line break (or
+  a list written as one string) is **dropped at publish**, and `oxyc publish`
+  prints a warning naming the key, the selector and why (up to 10 per key, then
+  one counting the rest; those past the 32nd share one): fix it and publish
+  again. One the browser cannot parse is skipped in the page without a word.
+  Either way, what it meant to hide is then recorded.
 - Requests are recorded as method, path (no query string), status and duration —
   never headers or bodies. A request your code aborts within 10 s of starting it
   (a superseded search) is recorded as cancelled, not as a failure; one aborted
@@ -183,7 +186,8 @@ the app asks**, and `analytics: false` turns it off too:
 
 The same recording gives the console **heatmaps** (taps and scroll depth per screen,
 split phone / tablet / desk; taps on a fixed bar are counted beside the map, not
-drawn on it), a **live** list of who is in the app (about 20 s behind; a tab in the
+drawn on it), a **live** list of who is in the app (about 20 s behind; someone who
+has changed nothing for a minute is shown idle, for up to 15 minutes; a tab in the
 background is left out), session lengths that leave out the time the app was hidden,
 and session notes and a digest written by the workspace's own model.
 

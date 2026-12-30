@@ -1,6 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { EventOccurrenceRow } from "@/services/api/customApps";
+import { definitionsOf } from "./surveyDefinitions";
 import { formatNps, inferKind, npsOf, surveyRowOf, surveysOf } from "./surveyStats";
+
+/** `oxy-app.json` declaring one survey, its questions typed as given, in that order. */
+const defined = (survey: string, questions: Record<string, string>) =>
+  definitionsOf({
+    schemaVersion: 2,
+    insights: {
+      surveys: [
+        {
+          id: survey,
+          questions: Object.entries(questions).map(([id, type]) => ({ id, type, prompt: id }))
+        }
+      ]
+    }
+  });
 
 let n = 0;
 const row = (
@@ -21,21 +36,35 @@ const answer = (
     at
   );
 
-describe("inferKind", () => {
-  it("reads the widget's scales off the answers", () => {
+describe("inferKind, for a question no definition names", () => {
+  it("names a type only when the answers fit no other", () => {
+    // Past 5, or a 0 beside 2–5: only NPS sends those.
     expect(inferKind([9, 10, 3])).toBe("nps");
     expect(inferKind([0, 2, 4])).toBe("nps");
     expect(inferKind([6, 7, 8])).toBe("nps");
-    expect(inferKind([1, 3, 5, 4])).toBe("stars");
-    expect(inferKind([1, 0, 1])).toBe("thumbs");
+    // true / false: only thumbs (an older widget) sends those.
     expect(inferKind([true, false])).toBe("thumbs");
     expect(inferKind([true, 1, 0])).toBe("thumbs");
+    // Any text: a typed answer or a choice.
     expect(inferKind(["slow photos", "fine"])).toBe("text");
     expect(inferKind([3, "fine"])).toBe("text");
   });
 
-  it("reads all ones as thumbs up, and no answers as nothing", () => {
-    expect(inferKind([1, 1])).toBe("thumbs");
+  it("never reads only 0s and 1s as thumbs: one star, a thumbs up and an NPS of 1 are all 1", () => {
+    expect(inferKind([1])).toBe("values");
+    expect(inferKind([1, 1])).toBe("values");
+    expect(inferKind([0])).toBe("values");
+    expect(inferKind([1, 0, 1])).toBe("values");
+  });
+
+  it("leaves 1–5 untyped too: stars, or an NPS of only detractors", () => {
+    expect(inferKind([1, 3, 5, 4])).toBe("values");
+    expect(inferKind([2])).toBe("values");
+  });
+
+  it("reads answers no scale sends as values, and no answers as nothing", () => {
+    expect(inferKind([true, 5])).toBe("values");
+    expect(inferKind([4.5])).toBe("values");
     expect(inferKind([])).toBeNull();
   });
 });
@@ -105,20 +134,24 @@ describe("surveysOf", () => {
     });
   });
 
-  it("sums each question by its kind", () => {
-    const [survey] = surveysOf([
-      answer({ ease: 5, why: "fine", liked: 1 }, {}, "2026-11-30T09:00:00Z"),
-      answer(
-        { ease: 2, why: "slow photos", liked: 0 },
-        { recordingId: "r-9" },
-        "2026-11-30T11:00:00Z"
-      ),
-      answer({ ease: 2 }, {}, "2026-11-30T10:00:00Z")
-    ]);
+  it("sums each question by its defined kind", () => {
+    const [survey] = surveysOf(
+      [
+        answer({ ease: 5, why: "fine", liked: 1 }, {}, "2026-11-30T09:00:00Z"),
+        answer(
+          { ease: 2, why: "slow photos", liked: 0 },
+          { recordingId: "r-9" },
+          "2026-11-30T11:00:00Z"
+        ),
+        answer({ ease: 2 }, {}, "2026-11-30T10:00:00Z")
+      ],
+      defined("ease", { ease: "stars", why: "text", liked: "thumbs" })
+    );
     expect(survey.shown).toBe(3);
     const ease = survey.questions.find((q) => q.id === "ease");
     expect(ease).toMatchObject({
       kind: "stars",
+      source: "definition",
       answered: 3,
       average: 3,
       distribution: [0, 2, 0, 0, 1]
@@ -158,7 +191,10 @@ describe("surveysOf", () => {
   });
 
   it("keeps the answers a person gave before closing", () => {
-    const [survey] = surveysOf([answer({ ease: 4 }, { dismissed: true }), answer({ ease: 2 })]);
+    const [survey] = surveysOf(
+      [answer({ ease: 4 }, { dismissed: true }), answer({ ease: 2 })],
+      defined("ease", { ease: "stars" })
+    );
     expect(survey.responses).toBe(1);
     expect(survey.questions[0]).toMatchObject({ kind: "stars", answered: 2 });
   });
@@ -171,5 +207,102 @@ describe("surveysOf", () => {
     ]);
     expect(surveys.map((s) => s.id)).toEqual(["a", "b"]);
     expect(surveysOf([])).toEqual([]);
+  });
+});
+
+describe("surveysOf with the survey's definition", () => {
+  const only = (rows: EventOccurrenceRow[], questions: Record<string, string>) =>
+    surveysOf(rows, defined("ease", questions))[0].questions;
+
+  it("reads one star as one star, not a thumbs up", () => {
+    const [q] = only([answer({ ease: 1 })], { ease: "stars" });
+    expect(q).toMatchObject({
+      kind: "stars",
+      source: "definition",
+      answered: 1,
+      average: 1,
+      distribution: [1, 0, 0, 0, 0]
+    });
+  });
+
+  it("reads an NPS answered only 0 and 1 as two detractors", () => {
+    const [q] = only([answer({ ease: 0 }), answer({ ease: 1 })], { ease: "nps" });
+    expect(q).toMatchObject({ kind: "nps", score: -100, detractors: 2, answered: 2 });
+  });
+
+  it("reads thumbs as thumbs, 1 / 0 and an older widget's true / false alike", () => {
+    const [q] = only([answer({ ease: 1 }), answer({ ease: 0 }), answer({ ease: true })], {
+      ease: "thumbs"
+    });
+    expect(q).toMatchObject({ kind: "thumbs", up: 2, answered: 3 });
+  });
+
+  it("lists a choice's answers, like text", () => {
+    const [q] = only([answer({ ease: "Photos" })], { ease: "choice" });
+    expect(q.kind).toBe("text");
+    if (q.kind !== "text") throw new Error("not text");
+    expect(q.answers.map((a) => a.text)).toEqual(["Photos"]);
+  });
+
+  it("reads a text question's answers as typed", () => {
+    const [q] = only([answer({ ease: "fine" }), answer({ ease: "  " })], { ease: "text" });
+    expect(q).toMatchObject({ kind: "text", answered: 1 });
+  });
+
+  it("leaves out an answer the question's type cannot send, given to an earlier version", () => {
+    const [q] = only([answer({ ease: 4 }), answer({ ease: "was text once" })], {
+      ease: "stars"
+    });
+    expect(q).toMatchObject({ kind: "stars", answered: 1, average: 4 });
+  });
+
+  it("reads the answers when none fit the defined type", () => {
+    const [q] = only([answer({ ease: "was text once" })], { ease: "stars" });
+    expect(q).toMatchObject({ kind: "text", source: "answers" });
+  });
+
+  it("asks in the definition's order, then the questions it no longer declares", () => {
+    const questions = only([answer({ old: 1, why: "slow", ease: 9 })], {
+      ease: "nps",
+      why: "text"
+    });
+    expect(questions.map((q) => [q.id, q.kind, q.source])).toEqual([
+      ["ease", "nps", "definition"],
+      ["why", "text", "definition"],
+      ["old", "values", "answers"]
+    ]);
+  });
+
+  it("says a question is still declared when none of its answers fit its type now", () => {
+    // `ease` was NPS, answered 0 twice, and is stars now: no answer fits stars.
+    const [q] = only([answer({ ease: 0 }), answer({ ease: 0 })], { ease: "stars" });
+    expect(q).toMatchObject({ kind: "values", source: "answers", declared: true });
+  });
+
+  it("does not say whether a question is declared when the file could not be read", () => {
+    const [survey] = surveysOf([answer({ ease: 1 })], null);
+    expect(survey.questions[0]).toMatchObject({ kind: "values", declared: null });
+  });
+
+  it("shows a survey the app no longer declares as its answers allow", () => {
+    const [survey] = surveysOf([answer({ ease: 1 })], defined("another", { ease: "stars" }));
+    expect(survey.questions[0]).toMatchObject({
+      kind: "values",
+      source: "answers",
+      counts: [{ value: "1", n: 1 }],
+      declared: false
+    });
+  });
+
+  it("counts each value given, numbers in order, for answers whose type cannot be told", () => {
+    const [survey] = surveysOf([answer({ q: 1 }), answer({ q: 0 }), answer({ q: 1 })]);
+    expect(survey.questions[0]).toMatchObject({
+      kind: "values",
+      answered: 3,
+      counts: [
+        { value: "0", n: 1 },
+        { value: "1", n: 2 }
+      ]
+    });
   });
 });

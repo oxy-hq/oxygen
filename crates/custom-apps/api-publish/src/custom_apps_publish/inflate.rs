@@ -36,6 +36,17 @@ pub(super) struct Inflated {
 
 type Files = Vec<(String, Vec<u8>)>;
 
+/// The bundle's own advisory warnings, never a gate: an oversized card image
+/// only slows the home page, and a `mask`/`block` selector the build drops
+/// hides nothing, which only the author can fix.
+fn bundle_warnings(files: &Files, manifest_json: Option<&serde_json::Value>) -> Vec<String> {
+    let art = oxy_custom_apps::bundle_validation::oversized_art_warning(files, manifest_json);
+    let insights = manifest_json
+        .map(oxy_custom_apps::insights::selector_warnings)
+        .unwrap_or_default();
+    art.into_iter().chain(insights).collect()
+}
+
 /// See the module docs. `input.tarball` is taken: it is not used afterwards.
 pub(super) async fn inflate(
     (db, steps): (&DatabaseConnection, &PublishSteps),
@@ -70,9 +81,7 @@ pub(super) async fn inflate(
         (&files, &fn_specs),
     )
     .await?;
-    // Advisory, never a gate: an oversized card image only slows the home page.
-    let art_warning =
-        oxy_custom_apps::bundle_validation::oversized_art_warning(&files, manifest_json.as_ref());
+    let bundle_warnings = bundle_warnings(&files, manifest_json.as_ref());
     let declared = read_declared(manifest_json.as_ref(), &files, &input.app_slug)?;
     // A pipeline owns its tables: no Airhouse migration may create, alter or
     // drop one (pipelines design §4.2).
@@ -94,7 +103,7 @@ pub(super) async fn inflate(
     .map_err(PublishError::DestinationMapping)?;
     let (files, asset_manifest, seed_entries) =
         with_platform_assets(files, &input.build_id, manifest_json.as_ref()).await?;
-    let warnings = art_warning
+    let warnings = bundle_warnings
         .into_iter()
         .chain(mapping_warning)
         .chain(catalogue_warnings)
@@ -219,4 +228,22 @@ async fn with_platform_assets(
     .await
     .map_err(|e| PublishError::BadTarball(format!("bundle pre-compression task failed: {e}")))?;
     Ok((files, manifest, seed_entries))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A `mask` selector the build drops reaches the publish answer: the
+    /// author is the only one who can fix it. A bundle with nothing to say
+    /// says nothing.
+    #[test]
+    fn bundle_warnings_carry_dropped_insights_selectors() {
+        let manifest = serde_json::json!({ "insights": { "replay": true, "mask": [".total;"] } });
+        let warnings = bundle_warnings(&Vec::new(), Some(&manifest));
+        assert_eq!(warnings.len(), 1, "{warnings:#?}");
+        assert!(warnings[0].contains("insights.mask"), "{}", warnings[0]);
+        assert!(warnings[0].contains(".total;"), "{}", warnings[0]);
+        assert!(bundle_warnings(&Vec::new(), None).is_empty());
+    }
 }

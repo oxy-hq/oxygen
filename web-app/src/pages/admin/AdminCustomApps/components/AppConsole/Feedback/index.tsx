@@ -1,5 +1,6 @@
 import { InfoIcon } from "@phosphor-icons/react";
 import { useMemo } from "react";
+import { useAppBuildManifest } from "@/hooks/api/customApps/useAppBuildManifest";
 import {
   SURVEY_DAYS,
   SURVEY_LIMIT,
@@ -12,6 +13,7 @@ import type { CustomApp } from "@/types/apps";
 import { environmentLabel } from "../../AppDetail/components/Secrets/environmentLabel";
 import { FeedbackEmpty } from "./FeedbackEmpty";
 import { SurveyPanel } from "./SurveyPanel";
+import { definitionsOf } from "./surveyDefinitions";
 import { surveysOf } from "./surveyStats";
 
 /**
@@ -20,10 +22,28 @@ import { surveysOf } from "./surveyStats";
  * so they are read the way the Activity page reads events: production's only, whatever
  * `environment` the console's strip is on. The page says so when the strip is elsewhere,
  * each survey panel is marked Production, and an answer's session opens in production.
+ *
+ * Each question is summed as the type the production build's `oxy-app.json` gives it, so
+ * the page waits for that file as well as the answers: summed first and corrected after,
+ * one star would show as a thumbs up until it arrived.
  */
 export const FeedbackPage = ({ app, environment }: { app: CustomApp; environment: string }) => {
   const answers = useAppSurveyAnswers(app.id);
-  const surveys = useMemo(() => surveysOf(answers.data ?? []), [answers.data]);
+  // `null` when the file could not be read: every question is then read from its
+  // answers (`surveyStats.inferKind`).
+  const manifest = useAppBuildManifest(app);
+  const surveys = useMemo(
+    () =>
+      surveysOf(answers.data ?? [], manifest.data == null ? null : definitionsOf(manifest.data)),
+    [answers.data, manifest.data]
+  );
+  const read = {
+    data: answers.data,
+    isPending: answers.isPending || manifest.isLoading,
+    isError: answers.isError,
+    error: answers.error,
+    refetch: answers.refetch
+  };
   const shown = surveys.reduce((n, s) => n + s.shown, 0);
   const responses = surveys.reduce((n, s) => n + s.responses, 0);
 
@@ -31,7 +51,7 @@ export const FeedbackPage = ({ app, environment }: { app: CustomApp; environment
     <div className='flex flex-col gap-3' data-testid='apps-console-page-feedback'>
       {environment === PRODUCTION ? null : <ProductionOnly environment={environment} />}
       <AdminAsync
-        query={answers}
+        query={read}
         noun="this app's survey answers"
         rows={3}
         isEmpty={() => surveys.length === 0}

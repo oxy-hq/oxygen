@@ -221,3 +221,59 @@ async fn a_windows_digests_are_read_by_their_length() {
     assert_eq!(any.len(), 10);
     on_default(&storage, &format!("DROP DATABASE `{database}`")).await;
 }
+
+/// A person who changes nothing sends no chunk, so a minute's window dropped
+/// them from Live while they still had the page on screen. A page whose last
+/// known state is on screen stays listed for fifteen minutes after its last
+/// chunk, idle with how long, after every active person; hidden and gone
+/// pages stay out, whatever the time, and so does a page quiet for longer.
+#[tokio::test]
+async fn live_keeps_a_quiet_page_on_screen_as_idle_for_fifteen_minutes() {
+    let Some((storage, database)) = booted().await else {
+        return;
+    };
+    let state = |rec: &str, seq, ago_ms, visibility| {
+        let mut chunk = record(rec, seq, ago_ms);
+        chunk.visibility = visibility;
+        chunk
+    };
+    let (shown, hidden, none) = (
+        replay_visibility::VISIBLE,
+        replay_visibility::HIDDEN,
+        replay_visibility::NONE,
+    );
+    let minute = 60_000;
+    insert(
+        &storage,
+        vec![
+            state("rec-active", 0, 10_000, none),
+            state("rec-reading", 0, 4 * minute, none),
+            // Back in view five minutes ago, after a long stretch hidden.
+            state("rec-back", 0, 20 * minute, hidden),
+            state("rec-back", 1, 5 * minute, shown),
+            state("rec-hidden", 0, 6 * minute, none),
+            state("rec-hidden", 1, 5 * minute, hidden),
+            state("rec-long-gone", 0, 16 * minute, none),
+        ],
+    )
+    .await;
+    old_binary_row(&storage, ("rec-old-binary", 0, 180), &[]).await;
+
+    let live = storage.live_replays(APP, "").await.expect("live");
+    let seen: Vec<(&str, Option<u32>)> = live
+        .iter()
+        .map(|r| (r.recording_id.as_str(), r.idle_secs))
+        .collect();
+    let ids: Vec<&str> = seen.iter().map(|(id, _)| *id).collect();
+    assert_eq!(
+        ids,
+        ["rec-active", "rec-old-binary", "rec-reading", "rec-back"],
+        "{seen:?}"
+    );
+    assert_eq!(seen[0].1, None, "active: {seen:?}");
+    let about = |idle: Option<u32>, secs: u32| idle.is_some_and(|s| s.abs_diff(secs) <= 15);
+    assert!(about(seen[1].1, 180), "{seen:?}");
+    assert!(about(seen[2].1, 240), "{seen:?}");
+    assert!(about(seen[3].1, 300), "{seen:?}");
+    on_default(&storage, &format!("DROP DATABASE `{database}`")).await;
+}

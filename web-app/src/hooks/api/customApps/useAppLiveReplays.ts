@@ -11,9 +11,11 @@ export const LIVE_FEED_POLL_MS = 5_000;
 export const LIVE_FEED_QUIET_POLL_MS = 30_000;
 
 /**
- * Who is in the app now: recordings whose last chunk arrived in the last minute. Polled
- * while a component reads it, and paused while the browser tab is hidden (React Query
- * does not refetch on an interval in the background unless asked to).
+ * Who is in the app now: pages on screen whose last chunk arrived in the last fifteen
+ * minutes, the active ones (a chunk in the last minute) first and the idle ones after,
+ * each idle one with its `idleSeconds`. Polled while a component reads it, and paused
+ * while the browser tab is hidden (React Query does not refetch on an interval in the
+ * background unless asked to).
  */
 export const useLiveViewers = (orgSlug: string, appSlug: string, environment: string) =>
   useQuery({

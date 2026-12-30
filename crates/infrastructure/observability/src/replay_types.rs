@@ -373,7 +373,8 @@ pub struct HeatmapScreen {
     pub sessions: u64,
 }
 
-/// Someone in the app now: a recording whose last chunk just arrived.
+/// Someone in the app now: a recording whose page is on screen and whose last
+/// chunk arrived lately (active), or a while ago with nothing since (idle).
 #[derive(Debug, Clone, PartialEq)]
 pub struct LiveReplay {
     pub recording_id: String,
@@ -383,6 +384,10 @@ pub struct LiveReplay {
     pub last_seen_at: String,
     pub current_path: String,
     pub viewport_width: u32,
+    /// `None` while the person is active; otherwise how many seconds since
+    /// their last chunk. The recorder sends nothing while nothing changes, so
+    /// someone reading a screen is idle, not gone.
+    pub idle_secs: Option<u32>,
 }
 
 /// A model-written insight to store: a session's notes, a digest, an answer.

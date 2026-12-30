@@ -1,5 +1,5 @@
 import { PauseIcon, PlayIcon } from "@phosphor-icons/react";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { Slider } from "@/components/ui/shadcn/slider";
 import { cn } from "@/libs/shadcn/utils";
@@ -43,6 +43,7 @@ export const ReplayControls = ({
         total={player.total}
         markers={markers}
         onDrag={setDragging}
+        onRelease={() => setDragging(null)}
         onCommit={(to) => {
           setDragging(null);
           player.seek(to);
@@ -88,43 +89,73 @@ export const ReplayControls = ({
   );
 };
 
-/** The position slider, with each moment's tick above the track in its kind's colour. */
+/**
+ * The position slider, with each moment's tick above the track in its kind's colour.
+ *
+ * Only a pointer drags: while one holds the thumb, its position leads the clock until it
+ * is let go, and letting go hands the clock back to the player (`onRelease`) whether or
+ * not the drag seeks: Radix commits only a value that differs from the one the press
+ * began at, so a drag let go where it began commits nothing. A key moves the position by
+ * its commit alone. Radix calls `onValueCommit` for a key before `onValueChange` (inside
+ * its state update), so a change taken then would hold the thumb, and the clock, at the
+ * key's value while the player moved on.
+ */
 const Scrubber = ({
   at,
   total,
   markers,
   onDrag,
+  onRelease,
   onCommit
 }: {
   at: number;
   total: number;
   markers: Marker[];
   onDrag: (at: number) => void;
+  onRelease: () => void;
   onCommit: (at: number) => void;
-}) => (
-  <div className='relative pt-2.5' data-testid='admin-app-session-scrubber'>
-    <div className='pointer-events-none absolute inset-x-0 top-0 h-2' aria-hidden>
-      {markers.map((m) => (
-        <span
-          key={m.key}
-          className={cn(
-            "-translate-x-1/2 absolute top-0 h-2 w-0.5",
-            ADMIN_TONE[MOMENT_LOOK[m.kind].tone].dot
-          )}
-          style={{ left: `${m.left}%` }}
-          data-testid={`admin-app-session-marker-${m.kind}`}
-        />
-      ))}
+}) => {
+  const held = useRef(false);
+  // Runs before Radix's own pointer-up, which then commits the value if it moved.
+  const release = () => {
+    held.current = false;
+    onRelease();
+  };
+  return (
+    <div className='relative pt-2.5' data-testid='admin-app-session-scrubber'>
+      <div className='pointer-events-none absolute inset-x-0 top-0 h-2' aria-hidden>
+        {markers.map((m) => (
+          <span
+            key={m.key}
+            className={cn(
+              "-translate-x-1/2 absolute top-0 h-2 w-0.5",
+              ADMIN_TONE[MOMENT_LOOK[m.kind].tone].dot
+            )}
+            style={{ left: `${m.left}%` }}
+            data-testid={`admin-app-session-marker-${m.kind}`}
+          />
+        ))}
+      </div>
+      <Slider
+        value={[Math.min(at, Math.max(total, 1))]}
+        min={0}
+        max={Math.max(total, 1)}
+        step={100}
+        disabled={total <= 0}
+        onPointerDown={() => {
+          held.current = true;
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+        onValueChange={([value]) => {
+          if (held.current) onDrag(value);
+        }}
+        onValueCommit={([value]) => {
+          held.current = false;
+          onCommit(value);
+        }}
+        aria-label='Position in the recording'
+      />
     </div>
-    <Slider
-      value={[Math.min(at, Math.max(total, 1))]}
-      min={0}
-      max={Math.max(total, 1)}
-      step={100}
-      disabled={total <= 0}
-      onValueChange={([value]) => onDrag(value)}
-      onValueCommit={([value]) => onCommit(value)}
-      aria-label='Position in the recording'
-    />
-  </div>
-);
+  );
+};

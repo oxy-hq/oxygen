@@ -185,6 +185,97 @@ test("#20 a waiting chunk too large for keepalive does not hold back a closing t
   );
 });
 
+// A screen change in a page's last seconds can be larger than the keepalive room.
+// It used to hold back the page's `hidden` / `gone` with it, so Live kept a person
+// who had left listed as idle for fifteen minutes. That moment's events now go
+// alone, with every visibility state still queued, and nothing sent after them
+// says an older state. A closing tab fires `visibilitychange` first; a page
+// navigated away from fires `pagehide` first.
+const GROW =
+  "<button id='grow'>Grow</button><div id='list'></div><script>grow.onclick = () => { " +
+  "list.innerHTML = Array.from({ length: 1500 }, (_, i) => " +
+  '"<div class=\'row\'>Row " + i + " lorem ipsum</div>").join(""); };</script>';
+
+/** A page navigated away from: `pagehide`, then `visibilitychange`. */
+const navigateAway = (rec: Recording) =>
+  rec.page.evaluate(`
+    window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: false }));
+    Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+    document.dispatchEvent(new Event("visibilitychange"));
+  `);
+
+/** Live's reading: the last visibility state of the chunks kept, in `seq` order. */
+const lastState = (chunks: Chunk[]) => {
+  const bySeq = new Map<number, Chunk>();
+  for (const c of chunks) if (!bySeq.has(c.seq)) bySeq.set(c.seq, c);
+  const states = [...bySeq.values()]
+    .sort((a, b) => a.seq - b.seq)
+    .flatMap((c) =>
+      marks([c])
+        .filter((m) => m.startsWith("oxy-visibility:"))
+        .slice(-1)
+    );
+  return states[states.length - 1];
+};
+
+for (const leave of [
+  { how: "a closing tab", go: close, says: "oxy-visibility:gone" },
+  { how: "a page navigated away from", go: navigateAway, says: "oxy-visibility:hidden" }
+]) {
+  test(`#20 a screen change too large for keepalive does not hold back the state of ${leave.how}`, async ({
+    page
+  }) => {
+    const rec = await openApp(page, { body: GROW });
+    await expect.poll(() => rec.posts.length, { timeout: 15_000 }).toBeGreaterThan(0);
+    await page.click("#grow");
+    const before = rec.posts.length;
+    await leave.go(rec);
+    await settle(rec);
+    // What a page that is really gone gets out: its keepalive requests (the
+    // normal way compresses first, too late for a page that is gone).
+    const after = rec.posts.slice(before);
+    const now = keepalive(after);
+    expect(marks(now)).toContain(leave.says);
+    // The first of them already says the page is away: a later keepalive
+    // request from the same unload does not always arrive.
+    expect(marks(now.slice(0, 1)).some((m) => /^oxy-visibility:(hidden|gone)$/.test(m))).toBe(true);
+    expect(now.some((c) => c.events.some((e) => e.type === 3))).toBe(false);
+    expect(lastState([...rec.posts.slice(0, before), ...now])).toMatch(/:(hidden|gone)$/);
+    // The held screen change still goes the normal way here (the page is not
+    // really gone), under a seq of its own, and says no state.
+    expect(after.some((c) => c.events.some((e) => e.type === 3))).toBe(true);
+    expect(new Set(after.map((c) => c.seq)).size).toBe(after.length);
+    expect(lastState(rec.posts)).toMatch(/:(hidden|gone)$/);
+  });
+}
+
+for (const away of [
+  { how: "hidden (a tab switch)", go: (rec: Recording) => hide(rec.page) },
+  { how: "navigated away from", go: navigateAway }
+]) {
+  test(`#20 shown, changed and ${away.how} within one flush: what goes later says no older state`, async ({
+    page
+  }) => {
+    const rec = await openApp(page, { body: GROW });
+    await expect.poll(() => rec.posts.length, { timeout: 15_000 }).toBeGreaterThan(0);
+    await hide(page);
+    await settle(rec);
+    await show(page);
+    await page.click("#grow");
+    const before = rec.posts.length;
+    await away.go(rec);
+    await settle(rec);
+    const after = rec.posts.slice(before);
+    expect(marks(after)).toEqual(
+      expect.arrayContaining(["oxy-visibility:visible", "oxy-visibility:hidden"])
+    );
+    // The screen change went later, under a higher seq than the hide: had it
+    // kept the earlier `visible`, Live would list the page as on screen.
+    expect(after.some((c) => c.events.some((e) => e.type === 3))).toBe(true);
+    expect(lastState(rec.posts)).toBe("oxy-visibility:hidden");
+  });
+}
+
 test("#20 a closing tab posts a waiting chunk once, not again at pagehide", async ({ page }) => {
   const rec = await openApp(page, { body: MID, respond: (_c, n) => (n === 0 ? 503 : 204) });
   await expect.poll(() => rec.posts.length, { timeout: 15_000 }).toBeGreaterThan(0);

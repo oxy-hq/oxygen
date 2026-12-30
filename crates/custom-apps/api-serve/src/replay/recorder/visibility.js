@@ -4,9 +4,9 @@
 // `oxy-visibility` marks each change, so a session's length can leave out the
 // time nobody could see the app, and Live can leave out a tab in the
 // background: `hidden` when it goes (also at the start, for a page that loads
-// in a background tab), `visible` with `hiddenMs` when it comes back, and
-// `gone` with `hiddenMs` when a hidden page is unloaded or put in the
-// back-forward cache. `gone` restarts the count, so a page restored from that
+// in a background tab, and at `pagehide` for a page still on screen),
+// `visible` with `hiddenMs` when it comes back, and `gone` with `hiddenMs`
+// when a hidden page is unloaded or put in the back-forward cache. `gone` restarts the count, so a page restored from that
 // cache reports the rest of the stretch on `visible`, and each hidden
 // millisecond is counted once.
 //
@@ -31,13 +31,16 @@ function oxyReplayVisibility(ctx) {
 
   function onChange() {
     if (document.visibilityState === "hidden") {
-      if (hiddenSince === null) hidden();
-      // A field still focused is where a person leaving the page left the form.
-      ctx.marks.hidden();
-      ctx.scroll.report();
-      // What fits goes by keepalive at once, and what does not goes the
-      // normal way, which a tab switch lets finish.
-      ctx.transport.flushUnloading();
+      // What fits goes by keepalive at once, this moment's events first of
+      // all, and what does not goes the normal way, which a tab switch lets
+      // finish. A page navigated away from fires `pagehide` before this, and
+      // has no later chance.
+      ctx.transport.lastWords(function () {
+        if (hiddenSince === null) hidden();
+        // A field still focused is where a person leaving the page left the form.
+        ctx.marks.hidden();
+        ctx.scroll.report();
+      });
       ctx.transport.pump();
       return;
     }
@@ -48,11 +51,17 @@ function oxyReplayVisibility(ctx) {
     ctx.marks.shown();
   }
 
+  /** A page navigated away from fires this before `visibilitychange`, and a
+   *  keepalive request sent from that later event does not always arrive
+   *  (seen in 2 of 3 navigations): a page still on screen says `hidden` here,
+   *  in the request that does. */
   function onPageHide() {
-    if (hiddenSince !== null) ctx.custom("oxy-visibility", { state: "gone", hiddenMs: hiddenMs() });
-    ctx.marks.hidden();
-    ctx.scroll.report();
-    ctx.transport.flushUnloading();
+    ctx.transport.lastWords(function () {
+      if (hiddenSince === null) hidden();
+      else ctx.custom("oxy-visibility", { state: "gone", hiddenMs: hiddenMs() });
+      ctx.marks.hidden();
+      ctx.scroll.report();
+    });
   }
 
   function watch() {

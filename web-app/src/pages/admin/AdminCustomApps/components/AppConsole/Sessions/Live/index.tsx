@@ -3,9 +3,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/shadcn/button";
 import { useLiveViewers } from "@/hooks/api/customApps/useAppLiveReplays";
 import { isReplayStoreMissing } from "@/hooks/api/customApps/useAppReplays";
+import { cn } from "@/libs/shadcn/utils";
 import { AdminAsync } from "@/pages/admin/components/AdminAsync";
 import { AdminEmptyState } from "@/pages/admin/components/AdminEmptyState";
 import { AdminKpiStrip } from "@/pages/admin/components/AdminKpiStrip";
+import { ADMIN_TONE } from "@/pages/admin/components/adminTone";
 import type { LiveViewer } from "@/services/api/appReplays";
 import type { CustomApp } from "@/types/apps";
 import { relativeTime } from "../../../AppDetail/components/Activity/relativeTime";
@@ -15,11 +17,21 @@ import { SessionDialog } from "../SessionDialog";
 import { personLabel } from "../SessionList";
 import { ReplayStoreMissing } from "../SessionsEmpty";
 import { LivePlayer } from "./LivePlayer";
-import { LIVE_BEHIND_SECONDS, peopleCount, screensNow } from "./live";
+import {
+  activeThenIdle,
+  idleLabel,
+  isIdle,
+  LIVE_BEHIND_SECONDS,
+  livePeople,
+  peopleCount,
+  screensNow
+} from "./live";
 
 /**
  * Who is in the app now, where they are, and a way to watch one of them. Re-read every
- * ten seconds while this tab is open and the browser tab is visible.
+ * ten seconds while this tab is open and the browser tab is visible. A person whose page
+ * is on screen but sent nothing for a minute is listed as idle, after the active ones, for
+ * up to fifteen minutes; a hidden or closed page is left out.
  */
 export const LiveTab = ({
   app,
@@ -39,7 +51,7 @@ export const LiveTab = ({
         id='live'
         title='In the app now'
         scope={scope}
-        info={`Everyone whose browser sent part of their session in the last minute with the app on screen (a tab in the background is left out), re-read every 10 seconds. What you see is about ${LIVE_BEHIND_SECONDS} seconds behind.`}
+        info={`Everyone with the app on screen, re-read every 10 seconds: active when their browser sent part of their session in the last minute, idle (with how long) when it has sent nothing since, which it does while nothing on the page changes. An idle person is listed for up to 15 minutes; a tab in the background or closed is left out. What you see is about ${LIVE_BEHIND_SECONDS} seconds behind.`}
       >
         {isReplayStoreMissing(viewers.error) ? (
           <div className='-m-3'>
@@ -93,7 +105,7 @@ export const LiveTab = ({
   );
 };
 
-const LiveViewers = ({
+export const LiveViewers = ({
   viewers,
   watching,
   onWatch
@@ -102,6 +114,8 @@ const LiveViewers = ({
   watching: string | null;
   onWatch: (viewer: LiveViewer) => void;
 }) => {
+  const { active, idle } = activeThenIdle(viewers);
+  const people = livePeople(viewers);
   const screens = screensNow(viewers);
   return (
     <div className='flex flex-col gap-3'>
@@ -110,9 +124,17 @@ const LiveViewers = ({
         items={[
           {
             id: "people",
-            label: "In the app now",
-            value: viewers.length.toLocaleString(),
-            caption: `${peopleCount(viewers.length)}, about ${LIVE_BEHIND_SECONDS} s behind`
+            label: "Active now",
+            value: people.active.toLocaleString(),
+            caption: peopleCount(people.active),
+            quiet: people.active === 0
+          },
+          {
+            id: "idle",
+            label: "Idle",
+            value: people.idle.toLocaleString(),
+            caption: `${peopleCount(people.idle)}, quiet over a minute`,
+            quiet: people.idle === 0
           },
           {
             id: "screens",
@@ -135,6 +157,7 @@ const LiveViewers = ({
           <thead>
             <tr className='border-border/60 border-b text-left text-muted-foreground'>
               <th className='px-3 py-2 font-medium'>Person</th>
+              <th className='px-3 py-2 font-medium'>Now</th>
               <th className='px-3 py-2 font-medium'>On</th>
               <th className='px-3 py-2 text-right font-medium'>Since</th>
               <th className='px-3 py-2 text-right font-medium'>Width</th>
@@ -142,13 +165,16 @@ const LiveViewers = ({
             </tr>
           </thead>
           <tbody>
-            {viewers.map((v) => (
+            {[...active, ...idle].map((v) => (
               <tr
                 key={v.recordingId}
                 className='border-border/60 border-b last:border-b-0'
                 data-testid={`admin-app-live-row-${v.recordingId}`}
               >
                 <td className='px-3 py-1.5 font-mono'>{personLabel(v)}</td>
+                <td className='px-3 py-1.5'>
+                  <NowCell viewer={v} />
+                </td>
                 <td className='px-3 py-1.5 font-mono'>{v.currentPath || "/"}</td>
                 <td
                   className='px-3 py-1.5 text-right text-muted-foreground'
@@ -175,5 +201,23 @@ const LiveViewers = ({
         </table>
       </div>
     </div>
+  );
+};
+
+/** Active with an ink dot; idle muted, with how long ("Idle 4 min"). */
+const NowCell = ({ viewer }: { viewer: LiveViewer }) => {
+  const idle = isIdle(viewer);
+  return (
+    <span
+      className={cn("flex items-center gap-1.5", idle && "text-muted-foreground")}
+      title={idle ? `Last sent ${new Date(viewer.lastSeenAt).toLocaleString()}` : undefined}
+      data-testid={`admin-app-live-now-${viewer.recordingId}`}
+    >
+      <span
+        className={cn("size-1.5 shrink-0", idle ? ADMIN_TONE.muted.dot : ADMIN_TONE.ok.dot)}
+        aria-hidden
+      />
+      {idle ? idleLabel(viewer.idleSeconds ?? 0) : "Active"}
+    </span>
   );
 };

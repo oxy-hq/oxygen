@@ -59,6 +59,9 @@ fn live_json(rows: Vec<LiveReplay>, names: &Names) -> Vec<serde_json::Value> {
                 "lastSeenAt": r.last_seen_at,
                 "currentPath": r.current_path,
                 "viewportWidth": r.viewport_width,
+                // `null` while they are active; seconds since their last chunk
+                // once they are idle (`oxy_observability::LiveReplay`).
+                "idleSeconds": r.idle_secs,
             })
         })
         .collect()
@@ -224,12 +227,32 @@ mod tests {
             last_seen_at: String::new(),
             current_path: "/checklists".into(),
             viewport_width: 390,
+            idle_secs: None,
         };
         let json = live_json(vec![live(JADEE), live("not-a-user")], &names());
         assert_eq!(json[0]["userName"], "Jadee Magana");
         assert_eq!(json[0]["userId"], JADEE);
         assert_eq!(json[0]["currentPath"], "/checklists");
         assert_eq!(json[1]["userName"], "");
+    }
+
+    /// The console says "Idle 4 min" from `idleSeconds`, and counts a row
+    /// whose `idleSeconds` is `null` as active.
+    #[test]
+    fn a_live_row_says_whether_its_person_is_idle_and_for_how_long() {
+        let row = |idle_secs| LiveReplay {
+            recording_id: "rec".into(),
+            user_id: "u".into(),
+            user_email: String::new(),
+            started_at: String::new(),
+            last_seen_at: String::new(),
+            current_path: "/".into(),
+            viewport_width: 390,
+            idle_secs,
+        };
+        let json = live_json(vec![row(None), row(Some(240))], &names());
+        assert!(json[0]["idleSeconds"].is_null(), "{}", json[0]);
+        assert_eq!(json[1]["idleSeconds"], 240);
     }
 
     #[test]

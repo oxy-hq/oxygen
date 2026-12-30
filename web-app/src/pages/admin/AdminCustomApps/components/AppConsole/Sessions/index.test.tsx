@@ -215,11 +215,14 @@ describe("Sessions page: recordings", () => {
     expect(screen.getByTestId("admin-app-session-notes").textContent).toContain("1 chunk missing");
     expect(screen.getByTestId("admin-app-session-clock").textContent).toBe("0:00 / 0:04");
 
-    // The error 2 s in: a paused player is moved there and stays paused.
+    // The error 2 s in: a paused player is moved there and stays paused. rrweb is handed
+    // half a millisecond past it, so the frame includes what happened at 2 s itself
+    // (`replayFrame.ts`); the clock reads 0:02.
     fireEvent.click(screen.getByTestId("admin-app-session-moment-error"));
-    expect(player.pause).toHaveBeenCalledWith(2000);
+    expect(player.pause).toHaveBeenCalledWith(2000.5);
+    expect(screen.getByTestId("admin-app-session-clock").textContent).toBe("0:02 / 0:04");
     fireEvent.click(screen.getByTestId("admin-app-session-play"));
-    expect(player.play).toHaveBeenCalledWith(2000);
+    expect(player.play).toHaveBeenCalledWith(2000.5);
 
     // Unmounting destroys the replayer, which takes its iframe out of the stage, and
     // its listeners come off first.
@@ -305,7 +308,7 @@ describe("Sessions page: AI summary in the player", () => {
     expect(AppInsightsAiService.ask).not.toHaveBeenCalled();
     expect(screen.queryByTestId("admin-app-session-ai-ask")).toBeNull();
     fireEvent.click(screen.getByTestId("admin-app-session-ai-note"));
-    expect((Replayer.instances.at(-1) as Replayer).pause).toHaveBeenCalledWith(2000);
+    expect((Replayer.instances.at(-1) as Replayer).pause).toHaveBeenCalledWith(2000.5);
   });
 
   it("offers Try again on a note that failed, and asks for the session again", async () => {
