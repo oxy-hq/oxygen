@@ -1489,7 +1489,22 @@ xxhash-rust = "0.8"
 # no one on an existing path. The existing loads write their metadata to
 # `main` as before, and only the pipelines page executor
 # (`agentic_airway::pages`) calls the new API.
-airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.74", default-features = false, features = [
+#
+# 0.1.75 carries two changes. airway-internal#282: the end-of-load fold of
+# Toast `orders` (and its nested children) reads only the business dates the
+# load touches, where it read the key column of the whole table.
+# airway-internal#283: `sp_api` stops storing a copy per pull of two reports.
+# `vendor_forecasting` merges on (asin, startDate, forecastGenerationDate), so
+# each weekly issue is kept once, and `ledger_detail`, which has no unique key,
+# replaces whole days (`replace_by_parent` on `date`) and is requested one day
+# wider on each side. TWO NEW TRAIT METHODS, both defaulted:
+# `SourceConnector::fold_scope_columns` and `merge_keys`. `BoxedSourceConnector`
+# has to forward both, or each change does nothing and no run fails. No new
+# config field and no new dependency. WHO IT MOVES: every Toast pipeline (the
+# same rows, a smaller read) and every `sp_api` pipeline that names either
+# report. Copies stored before this bump stay until the clean-up that is
+# planned separately, except ledger days that are pulled again.
+airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.75", default-features = false, features = [
   "duckdb",
   "postgres",
 ] }

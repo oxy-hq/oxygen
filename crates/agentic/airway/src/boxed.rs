@@ -92,6 +92,19 @@ impl SourceConnector for BoxedSourceConnector {
         self.0.sort_keys()
     }
 
+    // 0.1.75's two additions, defaulted and masked like the rest. Without
+    // `merge_keys`, a `ReplaceByParent` resource (sp_api's `ledger_detail`)
+    // has nothing to delete by, so it appends a copy of its overlap per pull.
+    // Without `fold_scope_columns`, a Toast `orders` fold reads the key column
+    // of the whole table again. Both runs still succeed.
+    fn merge_keys(&self) -> HashMap<String, Vec<String>> {
+        self.0.merge_keys()
+    }
+
+    fn fold_scope_columns(&self) -> HashMap<String, String> {
+        self.0.fold_scope_columns()
+    }
+
     fn records_load_watermark(&self) -> bool {
         self.0.records_load_watermark()
     }
@@ -280,6 +293,14 @@ mod tests {
             true
         }
 
+        fn merge_keys(&self) -> HashMap<String, Vec<String>> {
+            HashMap::from([("orders".to_string(), vec!["day".to_string()])])
+        }
+
+        fn fold_scope_columns(&self) -> HashMap<String, String> {
+            HashMap::from([("orders".to_string(), "business_date".to_string())])
+        }
+
         fn sandbox_base_url(&self) -> Option<&str> {
             Some(SANDBOX)
         }
@@ -422,6 +443,28 @@ mod tests {
         assert!(
             boxed.records_load_watermark(),
             "`records_load_watermark()` fell through to the trait default"
+        );
+    }
+
+    /// Unforwarded, a resource that replaces whole days appends instead.
+    #[test]
+    fn box_forwards_merge_keys() {
+        let boxed = BoxedSourceConnector(Box::new(DeclaringConnector));
+        assert_eq!(
+            boxed.merge_keys().get("orders"),
+            Some(&vec!["day".to_string()]),
+            "`merge_keys()` fell through to the empty trait default"
+        );
+    }
+
+    /// Unforwarded, a fold reads the whole table instead of the load's dates.
+    #[test]
+    fn box_forwards_fold_scope_columns() {
+        let boxed = BoxedSourceConnector(Box::new(DeclaringConnector));
+        assert_eq!(
+            boxed.fold_scope_columns().get("orders").map(String::as_str),
+            Some("business_date"),
+            "`fold_scope_columns()` fell through to the empty trait default"
         );
     }
 
