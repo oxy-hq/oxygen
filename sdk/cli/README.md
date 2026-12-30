@@ -951,6 +951,61 @@ shows the holder and asks first; with no terminal it refuses (exit `8`) unless
 is released and it exits `6` naming who holds it now. Both need a workspace
 admin; staff act inside a tenant through `oxyc assume`.
 
+## App pipelines
+
+An app pipeline is an `oxy-app.json` `pipelines` entry: pages pulled by the
+app's `pipelineSource` function and loaded into Airhouse. `oxyc pipeline` reads
+its status and runs, resets or rewinds it in one app environment.
+
+```bash
+oxyc pipeline status <org>/<app> [<pipeline>] [--app-env <name>] [--json]
+oxyc pipeline run <org>/<app> <pipeline> [--app-env <name>] [--json]
+oxyc pipeline reset <org>/<app> <pipeline> [--app-env <name>] [--yes] [--json]
+oxyc pipeline rewind <org>/<app> <pipeline> (--cursor <json> | --clear) [--resources a,b] [--force] [--app-env <name>] [--json]
+```
+
+All take `--app-env` (production when left out), `--env` and `--token-env`.
+They need staff or an app admin. A sandbox agent token is refused before any
+request: the server answers it `404` on every pipeline route, its own sandbox's
+included.
+
+**`status`** lists each pipeline the environment's build declares, or one:
+the queued or running runs, the last run that ended (kind, trigger, status,
+start and finish, pages, rows, error), the schedule and its next fire, and per
+resource the disposition, whether a cursor is kept and its size, the epoch,
+the tables it has landed and when its state was last saved. It never shows a
+cursor's value. `--json` prints the server's answer: `{environment, pipelines}`,
+or one pipeline, with camelCase keys.
+
+**`run`** starts what the schedule starts: an incremental run and its first
+page. It is single-flight. While an incremental run is queued or running,
+nothing new starts and `run` prints `already running: run <id>` (exit 0).
+While a reset or rewind is queued or running it is refused,
+`409 control_in_progress` (exit 6).
+
+**`reset`** drops every table the pipeline has landed and clears every
+resource's cursor and state, so the next run pulls everything again. It prints
+the tables it will drop and asks first. With no terminal, or under an agent, it
+refuses (exit 8) unless `--yes`.
+
+**`rewind`** sets the named resources' cursor (every resource when
+`--resources` is left out) to `--cursor <json>`, written as the source writes
+it, or clears it with `--clear`. The next run pulls from there. The server
+refuses a rewind whose re-pull would land rows twice (`409
+rewind_would_duplicate`, exit 6) unless `--force`.
+
+Reset and rewind queue behind any page in flight, and print the request's run id.
+
+| Exit | When |
+| --- | --- |
+| `0` | a status, a new or joined run, a queued reset or rewind |
+| `2` | a bad flag, pipeline name or `--app-env`; a sandbox agent token |
+| `4` | not signed in, or not staff or an app admin |
+| `5` | no such app or pipeline |
+| `6` | the server refused: `control_in_progress`, `rewind_would_duplicate`, `cursor_too_large`, `unknown_resource` |
+| `7` | retryable: the server could not read the pipeline or its state yet |
+| `8` | `reset` not confirmed |
+
 ## Agentic agents
 
 Ask a workspace's agentic agent a question on a deployment, follow and steer

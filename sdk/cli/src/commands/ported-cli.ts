@@ -12,11 +12,13 @@ import { registerEvals } from "./evals-cli.js";
 import type { Wiring } from "./flags-cli.js";
 import { registerLooker } from "./looker.js";
 import { registerMail } from "./mail-cli.js";
+import { registerPipeline } from "./pipeline-cli.js";
 import { registerRun } from "./run-cli.js";
 import { registerSync } from "./sync-cli.js";
 
 export function registerPorted(program: Command, w: Wiring): void {
   registerAirway(program, w);
+  registerPipeline(program, w);
   registerAgentic(program, w);
   registerEvals(program, w);
   registerRun(program, w);
