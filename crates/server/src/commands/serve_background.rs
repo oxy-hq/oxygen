@@ -261,12 +261,18 @@ impl ServeBoot {
         // summary every 60s per workspace, diffs against the previous
         // tick, emits a Slack message on transitions to/from `ok` with
         // a 30-min per-camera cooldown. No-op when no workspace has a
-        // Slack installation.
+        // Slack installation. OXY_CAMERA_ALERTS_SKIP_WORKSPACES leaves
+        // workspaces out of it.
         oxy_cameras::service::alerts::spawn(
             db.clone(),
-            oxy_api_cameras::camera_alerts::sender(),
-            oxy_platform::secrets::PlatformOrgSecretStore::shared(),
-            oxy_api_cameras::airhouse::shared(),
+            oxy_cameras::service::alerts::AlerterDeps {
+                sender: oxy_api_cameras::camera_alerts::sender(),
+                secrets: oxy_platform::secrets::PlatformOrgSecretStore::shared(),
+                airhouse: oxy_api_cameras::airhouse::shared(),
+                skip_workspaces: oxy_surface_core::config::BootConfig::current()
+                    .camera_alerts_skip_workspaces
+                    .clone(),
+            },
             shutdown.clone(),
         );
 

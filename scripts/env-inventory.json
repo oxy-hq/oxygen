@@ -51,6 +51,11 @@
   "OXY_CAMERAS_INGEST_BUFFER_DISABLED": {"kind": "deployment", "default": "unset (buffer on)", "gates": "Cameras: write each ingest batch straight through instead of buffering."},
   "OXY_CAMERAS_INGEST_MAX_FLUSH_ATTEMPTS": {"kind": "deployment", "default": "60", "gates": "Cameras: failed flushes tolerated before a buffer is dropped."},
   "OXY_CAMERAS_TURN_AUTH_SECRET": {"kind": "deployment", "default": "unset (WebRTC off)", "gates": "Cameras: the shared secret that signs TURN credentials; unset reports WebRTC unavailable."},
+  "OXY_CAMERA_ALERTS_SKIP_WORKSPACES": {
+    "kind": "deployment",
+    "default": "unset (every workspace with cameras is checked)",
+    "gates": "Cameras: comma-separated workspace UUIDs the camera health alerter leaves out (no Airhouse read, no alert). An entry that is not a UUID is skipped."
+  },
   "OXY_CAMERA_HEALTH_DECODER_ERROR_LIMIT": {"kind": "deployment", "default": "20", "gates": "Cameras: decoder errors in the window that mark a camera unhealthy."},
   "OXY_CAMERA_HEALTH_FPS_TARGET": {"kind": "deployment", "default": "10.0", "gates": "Cameras: frames per second below which a camera is flagged."},
   "OXY_CAMERA_HEALTH_RECONNECT_LIMIT": {"kind": "deployment", "default": "10", "gates": "Cameras: reconnects in the window that mark a camera unhealthy."},

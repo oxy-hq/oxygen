@@ -34,7 +34,7 @@
 //! `oxy_platform::secrets::PlatformOrgSecretStore`), handed in beside the
 //! sender.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -303,6 +303,10 @@ mod tests {
 // The whole poller is a no-op when no workspace has a Slack
 // installation — `alerts::notify` returns `delivered=false` and the
 // transition is logged but otherwise silent.
+//
+// It still reads every camera workspace's health from Airhouse to find
+// that out, on every serving process. `AlerterDeps::skip_workspaces`
+// leaves a workspace out before that read.
 
 /// Tick cadence. 60s is a good balance: tighter than this and we
 /// hammer the camera_health rollup query for every workspace every
@@ -333,27 +337,42 @@ struct AlertState {
     /// repeats inside `SUMMARIZE_FAILURE_WARN_EVERY` are logged at `debug`.
     last_summarize_warn_at: HashMap<Uuid, Instant>,
     started_at: Option<Instant>,
+    /// Workspaces never checked (`AlerterDeps::skip_workspaces`).
+    skip_workspaces: Vec<Uuid>,
     last_status: HashMap<(Uuid, Uuid), String>,
     last_alert_at: HashMap<(Uuid, Uuid), Instant>,
+}
+
+/// What the alerter loop runs with.
+pub struct AlerterDeps {
+    pub sender: SharedAlertSender,
+    pub secrets: SharedOrgSecretStore,
+    pub airhouse: SharedCameraAirhouse,
+    /// Workspaces the loop leaves out: no Airhouse read, no Slack alert, no
+    /// "Recent alerts" row and no live health event
+    /// (`OXY_CAMERA_ALERTS_SKIP_WORKSPACES`).
+    pub skip_workspaces: Vec<Uuid>,
 }
 
 /// Spawn the alerter on the current Tokio runtime. Same shutdown
 /// contract as `stale::spawn` / `rollouts::spawn` so it exits cleanly
 /// on SIGTERM with the rest of the camera-domain loops.
-pub fn spawn(
-    db: DatabaseConnection,
-    sender: SharedAlertSender,
-    secrets: SharedOrgSecretStore,
-    airhouse: SharedCameraAirhouse,
-    shutdown: CancellationToken,
-) {
+pub fn spawn(db: DatabaseConnection, deps: AlerterDeps, shutdown: CancellationToken) {
+    let AlerterDeps {
+        sender,
+        secrets,
+        airhouse,
+        skip_workspaces,
+    } = deps;
     tokio::spawn(async move {
         info!(
             tick_secs = ALERTER_TICK_INTERVAL.as_secs(),
+            skip_workspaces = ?skip_workspaces,
             "cameras.alerter: started"
         );
         let mut state = AlertState {
             started_at: Some(Instant::now()),
+            skip_workspaces,
             ..Default::default()
         };
         let mut ticker = tokio::time::interval(ALERTER_TICK_INTERVAL);
@@ -393,6 +412,15 @@ fn warn_is_due(
     }
 }
 
+/// The workspaces a pass checks: every one that owns a site, once each, less
+/// the skipped ones.
+fn workspaces_to_check(site_owners: Vec<Uuid>, skip: &[Uuid]) -> HashSet<Uuid> {
+    site_owners
+        .into_iter()
+        .filter(|id| !skip.contains(id))
+        .collect()
+}
+
 /// One pass of the alert detector. Public so tests can drive it
 /// deterministically.
 pub async fn alerter_tick(
@@ -411,18 +439,14 @@ pub async fn alerter_tick(
     // Find every workspace that owns at least one site — the rollup
     // query is cheap per workspace (one indexed scan) but we don't
     // want to fire it for tenants with no fleet at all.
-    let workspace_ids: Vec<Uuid> = sites::Entity::find()
+    let site_owners: Vec<Uuid> = sites::Entity::find()
         .select_only()
         .column(sites::Column::WorkspaceId)
         .into_tuple::<Uuid>()
         .all(db)
-        .await?
-        .into_iter()
-        .collect::<std::collections::HashSet<_>>()
-        .into_iter()
-        .collect();
+        .await?;
 
-    for workspace_id in workspace_ids {
+    for workspace_id in workspaces_to_check(site_owners, &state.skip_workspaces) {
         let summary = match camera_health::summarize_for_workspace(db, airhouse, workspace_id).await
         {
             Ok(rows) => rows,
@@ -707,6 +731,27 @@ mod transition_tests {
         // Operator already got the first signal when ok → degraded.
         // degraded → stale is "still bad," not a new problem.
         assert!(!should_alert_on_transition("degraded", "stale"));
+    }
+}
+
+#[cfg(test)]
+mod skip_workspaces_tests {
+    use super::*;
+
+    #[test]
+    fn a_skipped_workspace_is_not_checked_and_the_others_still_are() {
+        let (skipped, kept) = (Uuid::new_v4(), Uuid::new_v4());
+        let owners = vec![skipped, kept, skipped, kept];
+        assert_eq!(
+            workspaces_to_check(owners, &[skipped]),
+            HashSet::from([kept])
+        );
+    }
+
+    #[test]
+    fn an_empty_list_checks_every_site_owner() {
+        let (a, b) = (Uuid::new_v4(), Uuid::new_v4());
+        assert_eq!(workspaces_to_check(vec![a, b], &[]), HashSet::from([a, b]));
     }
 }
 

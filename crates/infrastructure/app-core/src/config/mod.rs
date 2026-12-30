@@ -30,6 +30,7 @@ pub mod airhouse_pool;
 pub mod anomaly_retention;
 pub mod app_checks;
 pub mod app_invocation_retention;
+pub mod camera_alerts;
 pub mod database;
 pub mod database_direct;
 pub mod decision_retention;
@@ -143,6 +144,10 @@ pub struct BootConfig {
     /// What the Airhouse connection pool may hold open. Permissive: an
     /// unconfigured deployment gets a conservative ceiling rather than none.
     pub airhouse_pool: AirhousePoolConfig,
+    /// `OXY_CAMERA_ALERTS_SKIP_WORKSPACES`: the workspaces the camera health
+    /// alerter leaves out. Lenient: an entry that is not a UUID is skipped
+    /// (`camera_alerts`).
+    pub camera_alerts_skip_workspaces: Vec<uuid::Uuid>,
     /// How the promote checks' runner is started: the GitHub Actions workflow
     /// dispatched for every build that reaches staging. Permissive: unset, no
     /// runner starts and the checks stay queued.
@@ -266,6 +271,7 @@ impl BootConfig {
             function_cpu_limit_ms: function_cpu_limit::parse(var),
             function_sandbox: FunctionSandboxConfig::parse(var),
             airhouse_pool: airhouse_pool::parse(var),
+            camera_alerts_skip_workspaces: camera_alerts::parse(var),
             app_checks: AppChecksConfig::parse(var),
             duckdb: duckdb::parse(var),
             preagg_leftover_sweep: preagg::parse_leftover_sweep(var),
@@ -352,6 +358,7 @@ mod tests {
         let cfg = parse(&[]);
         assert_eq!(cfg.role, RoleSetting::Unset);
         assert!(cfg.internal_orgs.is_empty());
+        assert!(cfg.camera_alerts_skip_workspaces.is_empty());
         assert_eq!(cfg.service_tokens, None);
         assert_eq!(cfg.run_retention.days(), Some(90));
         assert_eq!(cfg.app_invocation_retention_days, 200);
