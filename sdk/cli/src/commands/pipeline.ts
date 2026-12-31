@@ -25,6 +25,12 @@
  * it (`--clear`), so the next run pulls from there. The server refuses one
  * whose re-pull would land rows twice (`409 rewind_would_duplicate`) unless
  * `--force`.
+ *
+ * **Who.** Oxy staff only, for now: the routes sit behind the staff app
+ * console's guards (a platform App Operator grant, not a per-app admin), and
+ * `resolveApp` lists apps through the staff listing. An app's own admins get
+ * these in phase 4 of the design. A `403` from the lookup or a route says so
+ * (`staffOnly`).
  */
 
 import { parseJson, request } from "../api/request.js";
@@ -135,11 +141,46 @@ async function target(
   refuseSandboxToken(
     creds.bearer,
     `use oxyc pipeline ${verb}`,
-    "an app's pipelines are staff's or an app admin's, in every environment — use `oxyc login`"
+    "an app's pipelines need Oxy staff access, in every environment — use `oxyc login`"
   );
-  const { appId } = await resolveApp(creds, app);
+  const { appId } = await staffOnly(() => resolveApp(creds, app));
   const base = `/api/customer-apps/${appId}/environments/${encodeURIComponent(env)}/pipelines`;
   return { base, env, creds };
+}
+
+/** What a `403` from the app lookup or a pipeline route means here. */
+export const STAFF_ONLY_HINT =
+  "`oxyc pipeline` needs Oxy staff access (a platform App Operator grant); an app's own admins can't use it yet.";
+
+/**
+ * Rethrow a BARE `403` (no body) with the cause this command has: it is staff
+ * only. That is how the staff console's guards refuse (`isBareRefusal` in
+ * `apps/resolve.ts`). A `403` that says why in its body, such as a route's
+ * `non_production_refused` to staff who may not open staging, keeps its own
+ * message. The message and exit code (4) stay as they were. Staff acting as a
+ * tenant get the same bare `403` (`block_admin_while_acting`), so the remedy
+ * names that case too.
+ */
+async function staffOnly<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (
+      err instanceof CliError &&
+      err.code === ExitCode.AUTH &&
+      err.message.startsWith("403 ") &&
+      !err.detail
+    ) {
+      throw new CliError(err.message, {
+        code: err.code,
+        hint: STAFF_ONLY_HINT,
+        remedy:
+          "staff in an assume session: end it first (`oxyc assume status`, `oxyc assume end`); " +
+          "anyone else: ask Oxy staff to run it"
+      });
+    }
+    throw err;
+  }
 }
 
 async function call<T>(t: Target, method: string, path: string, body?: unknown): Promise<T> {
@@ -151,7 +192,7 @@ async function call<T>(t: Target, method: string, path: string, body?: unknown):
     bearer: t.creds.bearer,
     headers: t.creds.headers
   });
-  ensureOk(response, t.creds);
+  await staffOnly(async () => ensureOk(response, t.creds));
   const parsed = parseJson(response.body);
   if (parsed === undefined || parsed === null) {
     throw new CliError(`${method} ${t.base}${path} did not return JSON`, {

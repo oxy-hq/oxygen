@@ -20,6 +20,9 @@ const HELP = `
 An app pipeline is an oxy-app.json \`pipelines\` entry. <app> is <org>/<app> or an app id;
 --app-env names the environment (production when left out).
 
+Staff only for now: it needs Oxy staff access (a platform App Operator grant). An app's own
+admins can't use it yet; they get it in phase 4 of the pipelines design.
+
   oxyc pipeline status acme/kept                         every pipeline: runs, schedule, cursors
   oxyc pipeline status acme/kept github --app-env staging   one pipeline
   oxyc pipeline run acme/kept github                     start a run now (or name the live one)
@@ -32,7 +35,7 @@ while a run is queued or running it starts nothing and names that run (exit 0). 
 every table of the pipeline: it asks first, and with no terminal it needs --yes (exit 8 without).
 \`rewind\` is refused when a re-pull would land rows twice, unless --force.
 
-Exit codes: 2 a bad flag or name; 4 not signed in, or not allowed (staff or an app admin);
+Exit codes: 2 a bad flag or name; 4 not signed in, or not allowed (it needs Oxy staff access);
 5 no such app or pipeline; 6 the server refused the request (409 control_in_progress while a
 reset or rewind is queued or running, rewind_would_duplicate, cursor_too_large,
 unknown_resource); 7 retryable (the server could not read the pipeline yet); 8 reset not
@@ -41,7 +44,7 @@ confirmed.`;
 export function registerPipeline(program: Command, w: Wiring): void {
   const pipeline = program
     .command("pipeline")
-    .description("an app's pipelines: status, run now, reset and rewind")
+    .description("an app's pipelines: status, run now, reset and rewind (staff)")
     .addHelpText("after", HELP);
 
   const verb = (spec: string, description: string) =>

@@ -967,9 +967,13 @@ oxyc pipeline rewind <org>/<app> <pipeline> (--cursor <json> | --clear) [--resou
 ```
 
 All take `--app-env` (production when left out), `--env` and `--token-env`.
-They need staff or an app admin. A sandbox agent token is refused before any
-request: the server answers it `404` on every pipeline route, its own sandbox's
-included.
+For now they need Oxy staff access (a platform App Operator grant): the routes
+sit behind the staff app console's guards, and an app's own admins can't use
+them yet. They get them in phase 4 of the pipelines design. A bare `403` (how
+those guards refuse) from the app lookup or a pipeline route says so and exits
+`4`; a `403` whose body says why keeps its own message. A sandbox agent token is
+refused before any request: the server answers it `404` on every pipeline
+route, its own sandbox's included.
 
 **`status`** lists each pipeline the environment's build declares, or one:
 the queued or running runs, the last run that ended (kind, trigger, status,

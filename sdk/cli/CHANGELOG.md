@@ -7,6 +7,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `oxyc pipeline` says it needs Oxy staff access (a platform App Operator grant). Its help and the
+  README said an app's own admins could use it; they can't yet, and get it in a later phase. A bare
+  403 from the app lookup or a pipeline route now says that, and still exits 4.
+
 ## [0.16.0] - 2026-12-30
 
 ### Added

@@ -14,7 +14,8 @@ import {
   runPipelineReset,
   runPipelineRewind,
   runPipelineRun,
-  runPipelineStatus
+  runPipelineStatus,
+  STAFF_ONLY_HINT
 } from "./pipeline.js";
 
 const TARGET = "https://oxy.test";
@@ -442,5 +443,66 @@ describe("oxyc pipeline rewind", () => {
       })
     );
     expect(e.code).toBe(ExitCode.REQUEST);
+  });
+});
+
+describe("oxyc pipeline is staff only", () => {
+  it("names the cause when the app lookup answers a bare 403, and exits 4", async () => {
+    const calls = stubFetch(TARGET, {
+      "GET /api/customer-apps?limit=100&offset=0": () => ({ status: 403, text: "" })
+    });
+    const e = await caught(
+      runPipelineStatus(fakeContext(), "acme/kept", undefined, { json: false })
+    );
+    expect(e.code).toBe(ExitCode.AUTH);
+    expect(e.message).toMatch(/^403 /);
+    expect(e.hint).toBe(
+      "`oxyc pipeline` needs Oxy staff access (a platform App Operator grant); an app's own admins can't use it yet."
+    );
+    expect(e.hint).toBe(STAFF_ONLY_HINT);
+    expect(e.remedy).toContain("oxyc assume end");
+    expect(calls).toHaveLength(1);
+  });
+
+  it("names the cause when a pipeline route answers a bare 403", async () => {
+    stubFetch(TARGET, {
+      ...APPS,
+      [`POST ${PROD}/github/run`]: () => ({ status: 403, text: "" })
+    });
+    const e = await caught(runPipelineRun(fakeContext(), "acme/kept", "github", { json: false }));
+    expect(e.code).toBe(ExitCode.AUTH);
+    expect(e.hint).toBe(STAFF_ONLY_HINT);
+  });
+
+  it("leaves a 403 that says why alone: non_production_refused is not the staff cause", async () => {
+    const STAGING_RUN = `${STAGING}/github/run`;
+    stubFetch(TARGET, {
+      ...APPS,
+      [`POST ${STAGING_RUN}`]: () => ({
+        status: 403,
+        body: {
+          error: "non_production_refused",
+          message:
+            "the staging environment is open to Oxy staff who may open this app's non-production environments"
+        }
+      })
+    });
+    const e = await caught(
+      runPipelineRun(fakeContext(), "acme/kept", "github", { appEnv: "staging", json: false })
+    );
+    expect(e.code).toBe(ExitCode.AUTH);
+    expect(e.hint).not.toBe(STAFF_ONLY_HINT);
+    expect(e.detail).toContain("non_production_refused");
+  });
+
+  it("leaves a 401 as it was: not signed in is not the staff cause", async () => {
+    stubFetch(TARGET, {
+      "GET /api/customer-apps?limit=100&offset=0": () => ({ status: 401, text: "" })
+    });
+    const e = await caught(
+      runPipelineStatus(fakeContext(), "acme/kept", undefined, { json: false })
+    );
+    expect(e.code).toBe(ExitCode.AUTH);
+    expect(e.hint).not.toBe(STAFF_ONLY_HINT);
   });
 });
