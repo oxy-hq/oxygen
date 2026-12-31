@@ -573,8 +573,8 @@ dependencies = [
 
 [[package]]
 name = "airway"
-version = "0.1.75"
-source = "git+https://github.com/oxy-hq/airway-internal.git?tag=0.1.75#fffe58403334fc4228b8d85cffc7619124834d21"
+version = "0.1.76"
+source = "git+https://github.com/oxy-hq/airway-internal.git?tag=0.1.76#0c280c856044cf1845c4a84fc39f050c05dd354a"
 dependencies = [
  "anyhow",
  "arrow 58.4.2",
