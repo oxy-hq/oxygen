@@ -137,7 +137,7 @@ impl OltpProvisioner {
             .await
     }
 
-    fn production_owner_dsn(
+    pub(super) fn production_owner_dsn(
         &self,
         tenant: &oltp_tenants::Model,
     ) -> Result<String, ProvisionerError> {

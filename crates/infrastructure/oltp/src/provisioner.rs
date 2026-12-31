@@ -154,6 +154,21 @@ pub enum ProvisionerError {
         env_name: String,
         branch_id: String,
     },
+    /// An `empty` environment branch whose writer does not own every object
+    /// in its schema, after Oxy tried to hand them over: the connection could
+    /// not act for their owner. Never marked usable.
+    #[error(
+        "org {org_id}'s environment {env_name:?} branch: the writer {writer:?} does not own \
+         everything in schema {schema:?}, and Oxy could not hand it over: {objects}. The \
+         branch's owner cannot act for those owners; the branch is not usable"
+    )]
+    EnvBranchObjectsNotOwned {
+        org_id: Uuid,
+        env_name: String,
+        schema: String,
+        writer: String,
+        objects: String,
+    },
     /// An environment branch id that names the org's shared staging branch.
     /// Never acted on.
     #[error(
@@ -259,6 +274,7 @@ mod branch_state;
 mod branches;
 mod credentials;
 mod env_branch_meta;
+mod env_branch_owners;
 mod env_branches;
 mod env_branches_cap;
 mod env_branches_delete;

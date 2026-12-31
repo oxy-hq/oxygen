@@ -8,14 +8,18 @@
 //! `oltp_branches.rs`) shows what is asked of the provider and what a provider
 //! failure leaves behind. Never a real Neon API.
 
+use std::sync::Arc;
+
 use chrono::{Duration, Utc};
 use entity::custom_app_migrations;
+use oxy_oltp::changes::SEED_BRANCH_STREAM_SQL;
 use oxy_oltp::entity::env_branch_roles::Entity as EnvBranchRoles;
 use oxy_oltp::entity::env_branches::{self, EnvBranchMode, EnvBranchStatus};
 use oxy_oltp::env_branches::EnvBranchKey;
 use oxy_oltp::provider::{BranchInit, ProviderError};
 use oxy_oltp::resolver::{EnvBranchAccept, resolve_env_branch_writer_for_org};
-use oxy_oltp::{GrantLevel, ProvisionerError, WriterRef};
+use oxy_oltp::sql::{PgSqlExecutor, SqlError, TenantSqlExecutor};
+use oxy_oltp::{GrantLevel, OltpProvisioner, ProvisionerError, WriterRef};
 use sea_orm::{
     ActiveModelTrait, ActiveValue, ColumnTrait, DatabaseConnection, EntityTrait, PaginatorTrait,
     QueryFilter,
@@ -306,6 +310,223 @@ async fn an_empty_cut_has_tables_and_no_rows_and_production_s_platform_ledger() 
             .await
             .expect("copy again");
         assert_eq!(meta_rows(&branch_db).await, production_meta, "idempotent");
+    })
+    .await;
+}
+
+/// Each object in `schema` the ownership step covers, as `name=owner`, sorted.
+async fn owners(database: &str, schema: &str) -> Vec<String> {
+    let dsn = dsn_on(database).await;
+    let mut rows = texts(
+        &dsn,
+        &format!(
+            "SELECT c.relname || '=' || pg_get_userbyid(c.relowner) FROM pg_class c \
+             WHERE c.relnamespace = '{schema}'::regnamespace \
+               AND c.relkind IN ('r', 'p', 'v', 'm', 'S') \
+             UNION ALL SELECT p.proname || '=' || pg_get_userbyid(p.proowner) FROM pg_proc p \
+             WHERE p.pronamespace = '{schema}'::regnamespace \
+             UNION ALL SELECT t.typname || '=' || pg_get_userbyid(t.typowner) FROM pg_type t \
+             WHERE t.typnamespace = '{schema}'::regnamespace AND t.typtype = 'e'"
+        ),
+    )
+    .await;
+    rows.sort();
+    rows
+}
+
+/// The real executor, which also runs `script` as the cluster superuser on
+/// each branch database the moment a cut or reset first touches it (the
+/// change-stream seed, the first statement on a new branch). It stands in for
+/// what a Neon schema-only branch is inferred to arrive with: the writer's
+/// objects owned by another role. `TEMPLATE` keeps owners, so `LocalProvider`
+/// alone can never show it.
+struct MisowningExecutor {
+    script: String,
+}
+
+#[async_trait::async_trait]
+impl TenantSqlExecutor for MisowningExecutor {
+    async fn execute_batch(&self, dsn: &str, statements: &[String]) -> Result<(), SqlError> {
+        if statements.first().map(String::as_str) == Some(SEED_BRANCH_STREAM_SQL) {
+            let cfg: tokio_postgres::Config = dsn.parse().expect("a DSN the provisioner built");
+            let database = cfg.get_dbname().expect("a branch DSN names its database");
+            exec(&dsn_on(database).await, &self.script).await;
+        }
+        PgSqlExecutor.execute_batch(dsn, statements).await
+    }
+
+    async fn query_text_rows(
+        &self,
+        dsn: &str,
+        statement: &str,
+    ) -> Result<Vec<Vec<Option<String>>>, SqlError> {
+        PgSqlExecutor.query_text_rows(dsn, statement).await
+    }
+}
+
+/// `fx`'s provisioner, on a [`MisowningExecutor`] running `script`.
+fn misowning(fx: &Fx, script: String) -> OltpProvisioner {
+    OltpProvisioner::new(
+        fx.db.clone(),
+        fx.provider.clone(),
+        Arc::new(MisowningExecutor { script }),
+        "local",
+        oxy_oltp::config::DEFAULT_PG_VERSION,
+    )
+}
+
+/// Production with, beside `orders`, a `serial` table, a free sequence, an
+/// enum and two functions (one taking the enum), all the writer's, and one
+/// function the tenant's owner owns in the writer's schema, as the change
+/// stream's capture functions are. Returns the writer, its role and the
+/// owner's role.
+async fn production_with_every_kind(fx: &Fx) -> (WriterRef, String, String) {
+    let (writer, production) = production_with_orders(fx).await;
+    exec(
+        &production,
+        "CREATE TABLE things (id serial PRIMARY KEY, v text); \
+         CREATE SEQUENCE loose_seq; \
+         CREATE FUNCTION touch() RETURNS int LANGUAGE sql AS 'SELECT 1'; \
+         CREATE TYPE mood AS ENUM ('calm'); \
+         CREATE FUNCTION feel(m mood) RETURNS text LANGUAGE sql AS 'SELECT m::text'",
+    )
+    .await;
+    let tenant = fx.tenant_row().await.expect("tenant");
+    let s = writer.schema_name();
+    exec(
+        &dsn_on(&tenant.database_name).await,
+        &format!(
+            "CREATE FUNCTION {s}._oxy_capture_x() RETURNS int LANGUAGE sql AS 'SELECT 2'; \
+             ALTER FUNCTION {s}._oxy_capture_x() OWNER TO \"{}\"",
+            tenant.owner_role
+        ),
+    )
+    .await;
+    let role = fx.role_rows().await.remove(0).role_name;
+    (writer, role, tenant.owner_role)
+}
+
+/// The writer's objects in `s`, handed to `to`: the shape the cut is given.
+fn hand_over(s: &str, to: &str) -> String {
+    format!(
+        "ALTER TABLE {s}.orders OWNER TO \"{to}\"; ALTER TABLE {s}.things OWNER TO \"{to}\"; \
+         ALTER SEQUENCE {s}.loose_seq OWNER TO \"{to}\"; \
+         ALTER FUNCTION {s}.touch() OWNER TO \"{to}\"; ALTER TYPE {s}.mood OWNER TO \"{to}\"; \
+         ALTER FUNCTION {s}.feel({s}.mood) OWNER TO \"{to}\""
+    )
+}
+
+/// What the writer must be able to do on its branch: write, through its
+/// `serial` too, call its function, use its sequence, change its own table,
+/// and read.
+async fn writer_can_use_its_schema(dsn: &str) {
+    exec(dsn, "INSERT INTO orders VALUES (7, 'mine')").await;
+    exec(dsn, "INSERT INTO things (v) VALUES ('x')").await;
+    assert_eq!(texts(dsn, "SELECT touch()::text").await, ["1"]);
+    assert_eq!(texts(dsn, "SELECT feel('calm')").await, ["calm"]);
+    assert_eq!(texts(dsn, "SELECT nextval('loose_seq')::text").await, ["1"]);
+    exec(dsn, "ALTER TABLE orders ADD COLUMN extra int").await;
+    assert_eq!(notes(dsn).await, ["mine"]);
+}
+
+#[tokio::test]
+async fn an_empty_cut_and_its_reset_give_the_writer_back_what_it_owns_on_production() {
+    with_fx(|fx| async move {
+        let (writer, role, owner) = production_with_every_kind(&fx).await;
+        let s = writer.schema_name();
+        let provisioner = misowning(&fx, hand_over(&s, &owner));
+        let k = key(fx.org_id, Uuid::new_v4());
+        let mut expected: Vec<String> = [
+            "feel",
+            "loose_seq",
+            "mood",
+            "orders",
+            "things",
+            "things_id_seq",
+            "touch",
+        ]
+        .iter()
+        .map(|n| format!("{n}={role}"))
+        .collect();
+        expected.push(format!("_oxy_capture_x={owner}"));
+        expected.sort();
+
+        let row = provisioner
+            .cut_env_branch(&k, EnvBranchMode::Empty, None)
+            .await
+            .expect("cut");
+
+        assert_eq!(row.status, EnvBranchStatus::Migrating);
+        let branch_db = row.database_name.clone().expect("database");
+        assert_eq!(
+            owners(&branch_db, &s).await,
+            expected,
+            "the writer's objects are its own again; the owner's stays the owner's"
+        );
+        writer_can_use_its_schema(&branch_dsn(&fx.db, &k, &writer).await).await;
+
+        // A reset re-cuts schema-only, and arrives mis-owned again.
+        let reset = provisioner.reset_env_branch(&k, None).await.expect("reset");
+        assert_eq!(reset.status, EnvBranchStatus::Migrating);
+        let reset_db = reset.database_name.clone().expect("database");
+        assert_eq!(owners(&reset_db, &s).await, expected);
+        writer_can_use_its_schema(&branch_dsn(&fx.db, &k, &writer).await).await;
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn an_empty_cut_fails_naming_an_object_it_cannot_hand_back() {
+    with_fx(|fx| async move {
+        let (writer, _production) = production_with_orders(&fx).await;
+        let s = writer.schema_name();
+        // A role the tenant's owner cannot act for: the stand-in for a Neon
+        // role the branch owner is not a member of.
+        let stranger = format!("stranger_{}", &fx.org_id.simple().to_string()[..12]);
+        fx.register_role(stranger.clone());
+        exec(
+            &crate::common::admin_url().await,
+            &format!("CREATE ROLE \"{stranger}\" NOLOGIN"),
+        )
+        .await;
+        let provisioner = misowning(
+            &fx,
+            format!("ALTER TABLE {s}.orders OWNER TO \"{stranger}\""),
+        );
+        let k = key(fx.org_id, Uuid::new_v4());
+
+        let out = provisioner
+            .cut_env_branch(&k, EnvBranchMode::Empty, None)
+            .await;
+
+        let row = env_branches::Entity::find()
+            .filter(env_branches::Column::AppId.eq(k.app_id))
+            .one(&fx.db)
+            .await
+            .expect("row")
+            .expect("the cut recorded its row");
+        // Before any assertion: the role cannot be dropped while it owns
+        // something, and cleanup drops it.
+        if let Some(db) = row.database_name.as_deref() {
+            exec(&dsn_on(db).await, &format!("DROP OWNED BY \"{stranger}\"")).await;
+        }
+
+        let err = out.expect_err("a writer that does not own its tables never lands");
+        let ProvisionerError::EnvBranchObjectsNotOwned {
+            schema, objects, ..
+        } = &err
+        else {
+            panic!("expected EnvBranchObjectsNotOwned, got {err:?}");
+        };
+        assert_eq!(schema, &s);
+        assert!(objects.contains("orders"), "{objects}");
+        assert!(objects.contains(&stranger), "{objects}");
+        assert_eq!(row.status, EnvBranchStatus::Failed, "never migrating");
+        let recorded = row.error.unwrap_or_default();
+        assert!(
+            recorded.contains(&stranger),
+            "env show says why: {recorded}"
+        );
     })
     .await;
 }

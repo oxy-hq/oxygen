@@ -66,6 +66,7 @@ pub(crate) fn provisioner_status(
         | P::EnvBranchIsProduction { .. }
         | P::EnvBranchIsStaging { .. }
         | P::EnvBranchStateChanged { .. }
+        | P::EnvBranchObjectsNotOwned { .. }
         | P::ForkOutsideHistory(_)
         | P::EnvBranchCap(_)
         | P::Provider(oxy_oltp::provider::ProviderError::BranchParentMismatch { .. })

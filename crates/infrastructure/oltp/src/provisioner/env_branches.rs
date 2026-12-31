@@ -159,8 +159,9 @@ impl OltpProvisioner {
     }
 
     /// Record the provider's answer, copy the ledger, seed the change stream
-    /// as not capturing (`branch_changes`), mint the credentials, and leave
-    /// the branch `migrating`.
+    /// as not capturing (`branch_changes`), mint the credentials, give an
+    /// `empty` branch's writers their objects back, and leave the branch
+    /// `migrating`. A reset lands here too, so it gets the same steps.
     pub(super) async fn land_cut(
         &self,
         row: rows::Model,
@@ -197,6 +198,12 @@ impl OltpProvisioner {
         // exist on a Neon branch until its credential is minted there.
         self.mint_branch_credentials(tenant, &site).await?;
         self.converge_branch_writers(tenant, &site).await?;
+        // After the grants: a new owner needs `CREATE` on the schema. A
+        // schema-only copy is the one whose objects can arrive owned by
+        // someone other than their writer (`env_branch_owners`).
+        if row.mode == EnvBranchMode::Empty {
+            self.restore_writer_ownership(tenant, key, &site).await?;
+        }
         self.set_env_status(row, EnvBranchStatus::Migrating).await
     }
 }
