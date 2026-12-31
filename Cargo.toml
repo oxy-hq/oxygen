@@ -1514,7 +1514,20 @@ xxhash-rust = "0.8"
 # and no new dependency. WHO IT MOVES: every Airhouse merge (workspace
 # pipelines too): the same rows, staged on disk instead of in memory. The
 # `replacing` fold still uses TEMP tables (a separate fix).
-airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.76", default-features = false, features = [
+#
+# 0.1.77 carries one change. airway-internal#287: the `replacing` fold's
+# working tables (`_aw_fold_{winners,dead_roots,read}_<table>_<load_id>`) are
+# regular tables in the target's own schema, created and dropped inside each
+# slice's transaction, where they were TEMP tables; and the fold's insert names
+# its columns where it used `INSERT ... BY NAME`, which Airhouse's write scope
+# cannot parse and so refused. Both refusals hit a Writer scoped to named
+# schemas, which is how app pipelines load. No trait change, no new config
+# field and no new dependency. WHO IT MOVES: every Airhouse `replacing` fold
+# (workspace pipelines too, Toast included): the same rows, except that a
+# buffered value of a column since dropped from the table's schema is no
+# longer copied. Still TEMP: the `fold_scope_column` tables (Toast-style scoped
+# folds), which fall back to an unscoped fold under a scoped Writer.
+airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.77", default-features = false, features = [
   "duckdb",
   "postgres",
 ] }
