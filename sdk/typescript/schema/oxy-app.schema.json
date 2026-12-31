@@ -10,7 +10,7 @@
       "properties": {
         "pipelines": {
           "$ref": "#/definitions/OxyAppPipelinesManifest",
-          "description": "The manifest's `pipelines`: each pulls pages from a source function (one that declares `\"pipelineSource\": true`) and loads them into the workspace's Airhouse, moving its cursor page by page. Keyed by pipeline name: a lowercase letter then up to 51 lowercase letters, digits or underscores; at most 8.\n\nA source function is started only by its pipeline: it is never served over HTTP (whatever `route` says), and publish refuses it with `schedule`, `webhook`, `on`, `mail`, `task`, `callable`, `check` or `route: true`.\n\nEach resource is a table the pipeline creates and widens itself, so no `airhouseMigrations` statement may create, alter or drop it (a view over it is fine). A `replace` resource's table changes identity every run, so no function may watch it with `on: { table }`; nor may one watch an `_aw_*` table (the pipeline's ledger and fences).\n\nPublish refuses a key it does not know anywhere in this block, a `builtin:` source, `sourceConfig` beside a function source, a destination other than `\"airhouse\"`, a concurrency other than `\"pipeline\"`, a limit above its ceiling, a pipeline with no resources, `merge` without `primaryKey`, `replace_by_parent` without `mergeKey` or `primaryKey`, and `replacing`. `oxyc validate` and the Vite plugin say so first."
+          "description": "The manifest's `pipelines`: each pulls pages from a source function (one that declares `\"pipelineSource\": true`) and loads them into the workspace's Airhouse, moving its cursor page by page. Keyed by pipeline name: a lowercase letter then up to 51 lowercase letters, digits or underscores; at most 8.\n\nA source function is started only by its pipeline: it is never served over HTTP (whatever `route` says), and publish refuses it with `schedule`, `webhook`, `on`, `mail`, `task`, `callable`, `check` or `route: true`.\n\nEach resource is a table the pipeline creates and widens itself, so no `airhouseMigrations` statement may create, alter or drop it (a view over it is fine). A `replace` resource's table changes identity every run, so no function may watch it with `on: { table }`; nor may one watch an `_aw_*` table (the pipeline's ledger and fences).\n\nPublish refuses a key it does not know anywhere in this block, a `builtin:` source, `sourceConfig` beside a function source, a destination other than `\"airhouse\"`, a concurrency other than `\"pipeline\"`, a limit above its ceiling, a pipeline with no resources, `merge` without `primaryKey`, `replace_by_parent` without `mergeKey` or `primaryKey`, `replacing`, and a column `dataType` the page loader does not know (`bigint`: use `big_int`). `oxyc validate` and the Vite plugin say so first."
         },
         "$schema": {
           "type": "string",
@@ -294,12 +294,28 @@
       "type": "object",
       "properties": {
         "dataType": {
-          "type": "string",
-          "description": "The column's type, e.g. `\"bigint\"`, so inference does not guess `varchar` for an id."
+          "$ref": "#/definitions/OxyAppPipelineColumnType",
+          "description": "The column's type, e.g. `\"big_int\"`, so inference does not guess `varchar` for an id. One of `text`, `double`, `bool`, `timestamp`, `date`, `time`, `big_int`, `binary`, `json` or `wei`; publish refuses any other name."
         }
       },
       "additionalProperties": false,
       "description": "A column's hint: the type inference should not guess."
+    },
+    "OxyAppPipelineColumnType": {
+      "type": "string",
+      "enum": [
+        "text",
+        "double",
+        "bool",
+        "timestamp",
+        "date",
+        "time",
+        "big_int",
+        "binary",
+        "json",
+        "wei"
+      ],
+      "description": "A column type the page loader knows: Airway's `DataType` names, as its `serde` reads them (`snake_case`), so `big_int`, not `bigint`. Airway's `decimal` takes a precision and a scale and cannot be named by a string."
     },
     "OxyAppBuildManifest": {
       "type": "object",

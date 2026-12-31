@@ -111,6 +111,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **A pipeline column's `dataType` names only the types the page loader knows.** The manifest's
+  `pipelines.<p>.resources.<r>.columns.<c>.dataType` took any string, and the doc comment's example,
+  `"bigint"`, made a run fail on its first page with `column_type_unknown`: the loader (Airway) spells
+  it `big_int`. The type is now `OxyAppPipelineColumnType` (`text`, `double`, `bool`, `timestamp`,
+  `date`, `time`, `big_int`, `binary`, `json`, `wei`), the schema has it as an enum, and
+  `validateOxyAppManifest` / `checkPipelines` refuse any other name with publish's new code,
+  `pipeline_column_type_unknown`, and the right name for common spellings (`` `bigint` → use
+  `big_int` ``, `string` → `text`, `boolean` → `bool`, …). `PIPELINE_COLUMN_TYPES`,
+  `isPipelineColumnType` and `suggestPipelineColumnType` are exported from `@oxy-hq/sdk/manifest`.
 - A `pipelineSource: true` function counts as an invocation surface, and is never taken for
   HTTP-served: with `route: false` it is no longer refused for having no surface.
 

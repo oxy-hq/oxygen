@@ -8,7 +8,8 @@
 //   own — at most 8 pipelines, the name rules, no `builtin:` source, no
 //   `sourceConfig` beside a function source, `destination` / `concurrency`
 //   only as v1 runs them, limits between 1 and the ceiling, at least one
-//   resource, the keys a disposition needs, no `replacing`.
+//   resource, the keys a disposition needs, no `replacing`, column types the
+//   page loader knows.
 // - `oxy_custom_apps::bundles::pipelines` (`check`): the block against the
 //   app's functions — a source is a declared function that says
 //   `"pipelineSource": true`, a source has no other trigger and no
@@ -43,10 +44,31 @@
 export type OxyAppPipelineDisposition =
   "append" | "replace" | "merge" | "replace_by_parent" | "replacing";
 
+/**
+ * A column type the page loader knows: Airway's `DataType` names, as its
+ * `serde` reads them (`snake_case`), so `big_int`, not `bigint`. Airway's
+ * `decimal` takes a precision and a scale and cannot be named by a string.
+ */
+export type OxyAppPipelineColumnType =
+  | "text"
+  | "double"
+  | "bool"
+  | "timestamp"
+  | "date"
+  | "time"
+  | "big_int"
+  | "binary"
+  | "json"
+  | "wei";
+
 /** A column's hint: the type inference should not guess. */
 export interface OxyAppPipelineColumn {
-  /** The column's type, e.g. `"bigint"`, so inference does not guess `varchar` for an id. */
-  dataType?: string;
+  /**
+   * The column's type, e.g. `"big_int"`, so inference does not guess `varchar`
+   * for an id. One of `text`, `double`, `bool`, `timestamp`, `date`, `time`,
+   * `big_int`, `binary`, `json` or `wei`; publish refuses any other name.
+   */
+  dataType?: OxyAppPipelineColumnType;
 }
 
 /**
@@ -151,7 +173,8 @@ export interface OxyAppPipelinesField {
    * source, `sourceConfig` beside a function source, a destination other than
    * `"airhouse"`, a concurrency other than `"pipeline"`, a limit above its
    * ceiling, a pipeline with no resources, `merge` without `primaryKey`,
-   * `replace_by_parent` without `mergeKey` or `primaryKey`, and `replacing`.
+   * `replace_by_parent` without `mergeKey` or `primaryKey`, `replacing`, and a
+   * column `dataType` the page loader does not know (`bigint`: use `big_int`).
    * `oxyc validate` and the Vite plugin say so first.
    */
   pipelines?: OxyAppPipelinesManifest;
@@ -194,6 +217,7 @@ export type PipelineCheckId =
   | "pipeline_resource_name_invalid"
   | "pipeline_resource_needs_key"
   | "pipeline_replacing_not_supported"
+  | "pipeline_column_type_unknown"
   | "pipeline_source_missing"
   | "pipeline_source_not_marked"
   | "pipeline_source_other_trigger"
@@ -222,6 +246,59 @@ export const PIPELINE_CEILING_LIMITS = {
   pageBytes: 16 * 1024 * 1024,
   cursorBytes: 16 * 1024
 } as const;
+
+/** The column types the page loader knows (`OxyAppPipelineColumnType`), in Airway's order. */
+export const PIPELINE_COLUMN_TYPES: readonly OxyAppPipelineColumnType[] = [
+  "text",
+  "double",
+  "bool",
+  "timestamp",
+  "date",
+  "time",
+  "big_int",
+  "binary",
+  "json",
+  "wei"
+];
+
+/**
+ * Names people write for a type the loader spells another way, keyed
+ * lowercase, and the name to use instead. `decimal` / `numeric` have none: the
+ * loader's decimal needs a precision and a scale.
+ */
+const PIPELINE_COLUMN_TYPE_ALIASES: ReadonlyMap<string, OxyAppPipelineColumnType> = new Map([
+  ["bigint", "big_int"],
+  ["int", "big_int"],
+  ["int8", "big_int"],
+  ["int64", "big_int"],
+  ["integer", "big_int"],
+  ["long", "big_int"],
+  ["string", "text"],
+  ["varchar", "text"],
+  ["float", "double"],
+  ["float8", "double"],
+  ["float64", "double"],
+  ["number", "double"],
+  ["real", "double"],
+  ["boolean", "bool"],
+  ["datetime", "timestamp"],
+  ["timestamptz", "timestamp"],
+  ["bytes", "binary"],
+  ["blob", "binary"],
+  ["jsonb", "json"],
+  ["object", "json"]
+]);
+
+/** Whether `name` is a column type the page loader knows. */
+export const isPipelineColumnType = (name: string): name is OxyAppPipelineColumnType =>
+  (PIPELINE_COLUMN_TYPES as readonly string[]).includes(name);
+
+/** The type to use for an unknown column type `name`, if one is plain. */
+export function suggestPipelineColumnType(name: string): OxyAppPipelineColumnType | undefined {
+  const lower = name.toLowerCase();
+  if (isPipelineColumnType(lower)) return lower;
+  return PIPELINE_COLUMN_TYPE_ALIASES.get(lower);
+}
 
 const BUILTIN_PREFIX = "builtin:";
 /** The keys that start a function some other way than its pipeline. */
@@ -434,6 +511,7 @@ function checkResource(pipeline: string, name: string, r: unknown, add: Add): vo
     );
   }
   if (!isRec(r)) return;
+  checkColumns(at, pipeline, name, r.columns, add);
   const disposition = r.disposition;
   const primaryKey = keyOf(r.primaryKey);
   const mergeKey = keyOf(r.mergeKey);
@@ -461,6 +539,31 @@ function checkResource(pipeline: string, name: string, r: unknown, add: Add): vo
       `${at}.disposition`,
       `Resource ${q(name)} of pipeline ${q(pipeline)} is \`replacing\`, which pipelines do not load yet: its end-of-run fold is not fenced.`,
       `Make ${at} \`merge\` with the same primaryKey and versionColumn.`
+    );
+  }
+}
+
+/** Each column's `dataType` is a name the page loader knows. A non-string is the schema's to say. */
+function checkColumns(
+  at: string,
+  pipeline: string,
+  resource: string,
+  columns: unknown,
+  add: Add
+): void {
+  if (!isRec(columns)) return;
+  for (const [column, c] of Object.entries(columns)) {
+    if (!isRec(c) || typeof c.dataType !== "string" || isPipelineColumnType(c.dataType)) continue;
+    const path = `${at}.columns.${column}.dataType`;
+    const known = PIPELINE_COLUMN_TYPES.join(", ");
+    const suggestion = suggestPipelineColumnType(c.dataType);
+    add(
+      "pipeline_column_type_unknown",
+      path,
+      `Column ${q(column)} of resource ${q(resource)} of pipeline ${q(pipeline)} names type ${q(c.dataType)}, which the page loader does not know. It knows ${known}.`,
+      suggestion === undefined
+        ? `Set ${path} to one of those, or remove it to let the loader infer the type.`
+        : `\`${c.dataType}\` → use \`${suggestion}\`: set ${path} to ${q(suggestion)}.`
     );
   }
 }

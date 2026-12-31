@@ -173,6 +173,7 @@ export type {
   OxyAppOxygenCapability,
   OxyAppPerformanceManifest,
   OxyAppPipelineColumn,
+  OxyAppPipelineColumnType,
   OxyAppPipelineDisposition,
   OxyAppPipelineLimits,
   OxyAppPipelineManifest,

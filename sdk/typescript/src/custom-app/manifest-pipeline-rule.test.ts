@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { checkPipelines, type PipelineCheckId } from "./manifest-pipeline-rule";
+import {
+  checkPipelines,
+  PIPELINE_COLUMN_TYPES,
+  type PipelineCheckId,
+  suggestPipelineColumnType
+} from "./manifest-pipeline-rule";
 import { validateOxyAppManifest } from "./manifest-validate";
 
 type Rec = Record<string, unknown>;
@@ -46,7 +51,12 @@ describe("pipelines", () => {
             sourceConfig: null,
             limits: { recordsPerPage: 25000, pageBytes: 16777216, cursorBytes: 16384 },
             resources: {
-              issues: { disposition: "append", columns: { id: { dataType: "bigint" } } },
+              issues: {
+                disposition: "append",
+                columns: Object.fromEntries(
+                  PIPELINE_COLUMN_TYPES.map((dataType) => [`c_${dataType}`, { dataType }])
+                )
+              },
               snapshot: { disposition: "replace", businessColumn: "day" },
               comments: { disposition: "replace_by_parent", mergeKey: ["issue_id"] },
               labels: { disposition: "replace_by_parent", primaryKey: ["id"] },
@@ -167,6 +177,74 @@ describe("pipelines", () => {
         })
       )
     ).toEqual([["pipeline_replacing_not_supported", "pipelines.github.resources.t.disposition"]]);
+  });
+
+  describe("pipeline_column_type_unknown", () => {
+    const withType = (dataType: unknown) =>
+      base({
+        pipeline: {
+          resources: { issues: { disposition: "append", columns: { id: { dataType } } } }
+        }
+      });
+    const at = "pipelines.github.resources.issues.columns.id.dataType";
+
+    it("accepts exactly the loader's names", () => {
+      // Airway's `DataType` names (serde `snake_case`), as the page loader
+      // parses a column's `dataType`.
+      expect(PIPELINE_COLUMN_TYPES).toEqual([
+        "text",
+        "double",
+        "bool",
+        "timestamp",
+        "date",
+        "time",
+        "big_int",
+        "binary",
+        "json",
+        "wei"
+      ]);
+      for (const t of PIPELINE_COLUMN_TYPES) expect(errors(withType(t)), t).toEqual([]);
+    });
+
+    it("refuses `bigint` with one error that names `big_int`, in place of the schema's", () => {
+      expect(only(withType("bigint"))).toEqual([["pipeline_column_type_unknown", at]]);
+      expect(errors(withType("bigint"))).toEqual([
+        `${at}: Column "id" of resource "issues" of pipeline "github" names type "bigint", which the page loader does not know. It knows text, double, bool, timestamp, date, time, big_int, binary, json, wei. \`bigint\` → use \`big_int\`: set ${at} to "big_int".`
+      ]);
+    });
+
+    it("suggests the loader's name for common aliases and other cases", () => {
+      for (const [given, want] of [
+        ["BIGINT", "big_int"],
+        ["integer", "big_int"],
+        ["int64", "big_int"],
+        ["string", "text"],
+        ["varchar", "text"],
+        ["float", "double"],
+        ["boolean", "bool"],
+        ["datetime", "timestamp"],
+        ["jsonb", "json"],
+        ["Text", "text"]
+      ] as const) {
+        expect(suggestPipelineColumnType(given), given).toBe(want);
+        expect(errors(withType(given))[0], given).toContain(`use \`${want}\``);
+      }
+    });
+
+    it("without a plain alternative, lists the names and says it may be removed", () => {
+      for (const t of ["decimal", "uuid", "toString", ""]) {
+        expect(suggestPipelineColumnType(t), t).toBeUndefined();
+        expect(only(withType(t)), t).toEqual([["pipeline_column_type_unknown", at]]);
+        expect(errors(withType(t))[0], t).toContain(
+          "or remove it to let the loader infer the type"
+        );
+      }
+    });
+
+    it("leaves a non-string to the schema", () => {
+      expect(only(withType(8))).toEqual([]);
+      expect(errors(withType(8))).toHaveLength(1);
+    });
   });
 
   it("pipeline_source_missing", () => {

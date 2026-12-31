@@ -37,6 +37,7 @@ export type {
 export type { OxyAppMailManifest } from "./custom-app/manifest-mail-rule";
 export {
   checkPipelines,
+  isPipelineColumnType,
   isPipelineSource,
   isValidPipelineName,
   isValidPipelineResourceName,
@@ -44,17 +45,20 @@ export {
   MAX_PIPELINES,
   MAX_RESOURCE_NAME_LEN,
   type OxyAppPipelineColumn,
+  type OxyAppPipelineColumnType,
   type OxyAppPipelineDisposition,
   type OxyAppPipelineLimits,
   type OxyAppPipelineManifest,
   type OxyAppPipelineResource,
   type OxyAppPipelinesManifest,
   PIPELINE_CEILING_LIMITS,
+  PIPELINE_COLUMN_TYPES,
   PIPELINE_DEFAULT_LIMITS,
   PIPELINE_NAME_PATTERN,
   type PipelineCheckId,
   type PipelineFinding,
-  RESOURCE_NAME_PATTERN
+  RESOURCE_NAME_PATTERN,
+  suggestPipelineColumnType
 } from "./custom-app/manifest-pipeline-rule";
 export {
   FUNCTION_NAME_PATTERN,

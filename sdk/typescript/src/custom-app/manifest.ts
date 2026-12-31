@@ -24,6 +24,7 @@ import type { OxyAppManifest } from "./manifest-types";
 export type { OxyAppMailManifest } from "./manifest-mail-rule";
 export type {
   OxyAppPipelineColumn,
+  OxyAppPipelineColumnType,
   OxyAppPipelineDisposition,
   OxyAppPipelineLimits,
   OxyAppPipelineManifest,

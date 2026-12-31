@@ -9,6 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
+- `oxyc validate` and `oxyc publish` refuse a pipeline column `dataType` the page loader does not
+  know, and name the right one: `` `bigint` → use `big_int` ``. Before, `bigint` passed validate and
+  the pipeline's first run failed with `column_type_unknown`. The accepted names are `text`,
+  `double`, `bool`, `timestamp`, `date`, `time`, `big_int`, `binary`, `json` and `wei`; the server
+  refuses any other at publish too.
 - `oxyc pipeline` says it needs Oxy staff access (a platform App Operator grant). Its help and the
   README said an app's own admins could use it; they can't yet, and get it in a later phase. A bare
   403 from the app lookup or a pipeline route now says that, and still exits 4.

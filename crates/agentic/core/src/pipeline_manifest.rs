@@ -67,6 +67,69 @@ pub const MAX_PIPELINE_NAME_LEN: usize = 63 - "_aw_fence__".len();
 /// The longest resource name: the `ctx.airhouse.append` table rule.
 pub const MAX_RESOURCE_NAME_LEN: usize = 63;
 
+/// The column types the page loader knows: Airway's `DataType` names as its
+/// `serde` reads a string (`snake_case`), so `big_int`, not `bigint`. Airway's
+/// `decimal` takes a precision and a scale, so no string names it. This crate
+/// does not depend on Airway; `agentic_airway`'s normalize tests fail if the
+/// two drift. The SDK's `PIPELINE_COLUMN_TYPES` is the same list.
+pub const COLUMN_TYPES: [&str; 10] = [
+    "text",
+    "double",
+    "bool",
+    "timestamp",
+    "date",
+    "time",
+    "big_int",
+    "binary",
+    "json",
+    "wei",
+];
+
+/// Names people write for a type the loader spells another way, and the name
+/// to use instead (matched lowercase). The SDK keeps the same table.
+const COLUMN_TYPE_ALIASES: [(&str, &str); 20] = [
+    ("bigint", "big_int"),
+    ("int", "big_int"),
+    ("int8", "big_int"),
+    ("int64", "big_int"),
+    ("integer", "big_int"),
+    ("long", "big_int"),
+    ("string", "text"),
+    ("varchar", "text"),
+    ("float", "double"),
+    ("float8", "double"),
+    ("float64", "double"),
+    ("number", "double"),
+    ("real", "double"),
+    ("boolean", "bool"),
+    ("datetime", "timestamp"),
+    ("timestamptz", "timestamp"),
+    ("bytes", "binary"),
+    ("blob", "binary"),
+    ("jsonb", "json"),
+    ("object", "json"),
+];
+
+/// Whether `name` is a column type the page loader knows.
+pub fn is_column_type(name: &str) -> bool {
+    COLUMN_TYPES.contains(&name)
+}
+
+/// The type to use for an unknown column type `name`, if one is plain.
+pub fn suggest_column_type(name: &str) -> Option<&'static str> {
+    let lower = name.to_lowercase();
+    COLUMN_TYPES
+        .iter()
+        .find(|t| **t == lower)
+        .copied()
+        .or_else(|| {
+            COLUMN_TYPE_ALIASES
+                .iter()
+                .find(|(alias, _)| *alias == lower)
+                .map(|(_, t)| *t)
+        })
+}
+
 /// The three page limits a pipeline may raise (D3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -142,7 +205,9 @@ impl Disposition {
     }
 }
 
-/// A column's hint: the type inference should not guess (§4.2).
+/// A column's hint: the type inference should not guess (§4.2). Publish
+/// refuses a `data_type` not in [`COLUMN_TYPES`]; a stored manifest's is read
+/// as written, and the page loader refuses it (`column_type_unknown`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ColumnSpec {
@@ -503,6 +568,7 @@ fn check_resource(pipeline: &str, name: &str, r: &ResourceSpec) -> Result<(), Pi
             format!("Rename {at}."),
         ));
     }
+    check_columns(pipeline, name, r)?;
     match r.disposition {
         Disposition::Merge | Disposition::Replacing if r.primary_key().is_empty() => {
             Err(PipelineProblem::new(
@@ -539,6 +605,36 @@ fn check_resource(pipeline: &str, name: &str, r: &ResourceSpec) -> Result<(), Pi
         )),
         _ => Ok(()),
     }
+}
+
+/// Each column's `dataType` is one the page loader knows, so a run does not
+/// fail on its first page with `column_type_unknown`.
+fn check_columns(pipeline: &str, name: &str, r: &ResourceSpec) -> Result<(), PipelineProblem> {
+    for (column, spec) in &r.columns {
+        let Some(given) = spec.data_type.as_deref() else {
+            continue;
+        };
+        if is_column_type(given) {
+            continue;
+        }
+        let path = format!("pipelines.{pipeline}.resources.{name}.columns.{column}.dataType");
+        let fix = match suggest_column_type(given) {
+            Some(t) => format!("`{given}` → use `{t}`: set {path} to {t:?}."),
+            None => format!(
+                "Set {path} to one of those, or remove it to let the loader infer the type."
+            ),
+        };
+        return Err(PipelineProblem::new(
+            "pipeline_column_type_unknown",
+            format!(
+                "Column {column:?} of resource {name:?} of pipeline {pipeline:?} names type \
+                 {given:?}, which the page loader does not know. It knows {}.",
+                COLUMN_TYPES.join(", ")
+            ),
+            fix,
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

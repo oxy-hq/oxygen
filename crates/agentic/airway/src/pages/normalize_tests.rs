@@ -1,4 +1,6 @@
-use agentic_core::pipeline_manifest::{ColumnSpec, Disposition, ResourceSpec};
+use agentic_core::pipeline_manifest::{
+    COLUMN_TYPES, ColumnSpec, Disposition, ResourceSpec, is_column_type,
+};
 use airway::types::{DataType, Record, WriteDisposition};
 use serde_json::json;
 
@@ -83,6 +85,58 @@ fn a_replace_roots_children_are_replaced_with_it_and_append_stays_append() {
             .get("_aw_root_key_issue_id")
             .is_none()
     );
+}
+
+/// Publish's list (`agentic_core::pipeline_manifest::COLUMN_TYPES`, and the
+/// SDK's `PIPELINE_COLUMN_TYPES`) is exactly what the loader parses, so a
+/// manifest publish accepts never fails here with `column_type_unknown`.
+#[test]
+fn publish_column_types_are_exactly_the_loaders() {
+    for t in COLUMN_TYPES {
+        assert!(
+            data_type(t).is_some(),
+            "{t} passes publish but the loader refuses it"
+        );
+    }
+    // Every unit variant of Airway's `DataType`, by its own serde name. The
+    // match makes a variant Airway adds a compile error here until it is
+    // listed (and, if a string names it, added to `COLUMN_TYPES`).
+    fn _listed(d: DataType) {
+        match d {
+            DataType::Text
+            | DataType::Double
+            | DataType::Bool
+            | DataType::Timestamp
+            | DataType::Date
+            | DataType::Time
+            | DataType::BigInt
+            | DataType::Binary
+            | DataType::Json
+            | DataType::Wei
+            | DataType::Decimal { .. } => {}
+        }
+    }
+    let every = [
+        DataType::Text,
+        DataType::Double,
+        DataType::Bool,
+        DataType::Timestamp,
+        DataType::Date,
+        DataType::Time,
+        DataType::BigInt,
+        DataType::Binary,
+        DataType::Json,
+        DataType::Wei,
+    ];
+    for d in every {
+        let name = serde_json::to_value(&d).unwrap();
+        let name = name.as_str().unwrap();
+        assert!(is_column_type(name), "{name} loads but publish refuses it");
+    }
+    for refused in ["bigint", "decimal", "varchar", "BIG_INT"] {
+        assert!(data_type(refused).is_none(), "{refused}");
+        assert!(!is_column_type(refused), "{refused}");
+    }
 }
 
 #[test]

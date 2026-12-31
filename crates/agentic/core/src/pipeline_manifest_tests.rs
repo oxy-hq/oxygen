@@ -29,7 +29,7 @@ fn github() -> serde_json::Value {
                     "mergeKey": null,
                     "versionColumn": "updated_at",
                     "businessColumn": "created_at",
-                    "columns": { "id": { "dataType": "bigint" } }
+                    "columns": { "id": { "dataType": "big_int" } }
                 }
             }
         }
@@ -45,7 +45,7 @@ fn the_design_example_parses_and_passes() {
     let issues = &p.resources["issues"];
     assert_eq!(issues.disposition, Disposition::Merge);
     assert_eq!(issues.primary_key(), ["id".to_string()]);
-    assert_eq!(issues.columns["id"].data_type.as_deref(), Some("bigint"));
+    assert_eq!(issues.columns["id"].data_type.as_deref(), Some("big_int"));
     check_pipelines(&parsed).unwrap();
 }
 
@@ -151,6 +151,75 @@ fn keyed_replacing_is_refused_until_its_fold_is_fenced() {
         "r": { "disposition": "replacing", "primaryKey": ["id"] }
     }}});
     assert_eq!(code(v), "pipeline_replacing_not_supported");
+}
+
+fn with_type(data_type: &str) -> serde_json::Value {
+    json!({ "github": { "source": "f", "resources": {
+        "issues": { "disposition": "append", "columns": { "id": { "dataType": data_type } } }
+    }}})
+}
+
+#[test]
+fn every_loader_column_type_passes() {
+    for t in COLUMN_TYPES {
+        check(with_type(t)).unwrap_or_else(|p| panic!("{t}: {p:?}"));
+    }
+}
+
+#[test]
+fn bigint_is_refused_and_named_big_int() {
+    let p = check(with_type("bigint")).expect_err("refused");
+    assert_eq!(p.code, "pipeline_column_type_unknown");
+    assert_eq!(
+        p.message,
+        "Column \"id\" of resource \"issues\" of pipeline \"github\" names type \"bigint\", \
+         which the page loader does not know. It knows text, double, bool, timestamp, date, time, \
+         big_int, binary, json, wei."
+    );
+    let at = "pipelines.github.resources.issues.columns.id.dataType";
+    assert_eq!(
+        p.fix,
+        format!("`bigint` → use `big_int`: set {at} to \"big_int\".")
+    );
+}
+
+#[test]
+fn an_unknown_column_type_suggests_the_loader_name_or_lists_them() {
+    for (given, want) in [
+        ("BIGINT", "big_int"),
+        ("integer", "big_int"),
+        ("string", "text"),
+        ("float", "double"),
+        ("boolean", "bool"),
+        ("datetime", "timestamp"),
+        ("jsonb", "json"),
+        ("Text", "text"),
+    ] {
+        assert_eq!(suggest_column_type(given), Some(want), "{given}");
+        let p = check(with_type(given)).expect_err(given);
+        assert!(
+            p.fix.contains(&format!("use `{want}`")),
+            "{given}: {}",
+            p.fix
+        );
+    }
+    for given in ["decimal", "uuid", ""] {
+        assert_eq!(suggest_column_type(given), None, "{given}");
+        let p = check(with_type(given)).expect_err(given);
+        assert_eq!(p.code, "pipeline_column_type_unknown");
+        assert!(p.fix.contains("or remove it"), "{given}: {}", p.fix);
+    }
+}
+
+#[test]
+fn an_unknown_column_type_parses_and_only_the_check_refuses() {
+    let parsed = parse(with_type("bigint")).unwrap();
+    assert_eq!(
+        parsed["github"].resources["issues"].columns["id"]
+            .data_type
+            .as_deref(),
+        Some("bigint")
+    );
 }
 
 #[test]
