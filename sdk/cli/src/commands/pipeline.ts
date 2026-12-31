@@ -56,6 +56,22 @@ export interface PipelineRun {
   rowsByTable: Record<string, number>;
   errorCode: string | null;
   errorText: string | null;
+  /**
+   * The latest failed attempt of one of the run's pages, retried or not
+   * (`pipeline_status::PageErrorView`). Absent from a server older than it.
+   */
+  lastPageError?: PipelinePageError | null;
+}
+
+/** A run's latest failed page attempt (`pipeline_status::PageErrorView`). */
+export interface PipelinePageError {
+  code: string;
+  /** At most 300 characters, credentials redacted. */
+  message: string | null;
+  resource: string | null;
+  /** The attempt that failed, from 1. */
+  attempt: number | null;
+  at: string;
 }
 
 /** One declared resource (`pipeline_status::ResourceView`). */
@@ -225,6 +241,14 @@ function runLine(run: PipelineRun): string {
   );
 }
 
+/** `  page error: load_failed on issues, attempt 3, at 2026-12-31 10:00:00: …`. */
+function pageErrorLine(e: PipelinePageError): string {
+  const on = e.resource ? ` on ${e.resource}` : "";
+  const attempt = e.attempt ? `, attempt ${e.attempt}` : "";
+  const message = e.message ? `: ${e.message}` : "";
+  return `  page error: ${e.code}${on}${attempt}, at ${when(e.at)}${message}`;
+}
+
 function scheduleLine(s: PipelineStatus["schedule"]): string {
   if (!s) return "none (runs only when asked)";
   const next = s.enabled ? `next ${when(s.nextRunAt)} UTC` : "disabled";
@@ -243,11 +267,15 @@ export function renderStatus(p: PipelineStatus): string {
   const lines = [`${p.name}${p.source ? `  source ${p.source}` : ""}`];
   if (p.problem) lines.push(`  problem: ${p.problem}`);
   lines.push(`  state: ${p.running ? "running" : "idle"}`);
-  for (const run of p.liveRuns) lines.push(`  live: ${runLine(run)}`);
+  for (const run of p.liveRuns) {
+    lines.push(`  live: ${runLine(run)}`);
+    if (run.lastPageError) lines.push(pageErrorLine(run.lastPageError));
+  }
   lines.push(`  last run: ${p.lastRun ? runLine(p.lastRun) : NONE}`);
   if (p.lastRun?.errorCode || p.lastRun?.errorText) {
     lines.push(`  error: ${[p.lastRun.errorCode, p.lastRun.errorText].filter(Boolean).join(": ")}`);
   }
+  if (p.lastRun?.lastPageError) lines.push(pageErrorLine(p.lastRun.lastPageError));
   lines.push(`  schedule: ${scheduleLine(p.schedule)}`);
   lines.push("  resources:");
   for (const r of p.resources) lines.push(resourceLine(r));

@@ -16,11 +16,14 @@
 //! | `notification_deliver` | any failure | an attempt re-claims only the deliveries recorded `failed`; one left `claimed` is never resent |
 //! | `notification_quiet_summary` | any failure | the window is marked summarized before the push, so a second attempt finds nothing held and sends nothing |
 //! | `custom_app_replay_forget` | any failure | every step is a delete of what had arrived by a time: idempotent |
+//! | `pipeline_page` | a failure marked `[pipeline:retry]` (a load, the source's 5xx, a credential mint) | a retried page reads its state again: the page ledger skips a load that committed, and the sequence guard ends a page whose save committed (pipelines design §5.2) |
 //!
 //! The last three declared a policy and wrote that reasoning before anything
 //! honoured it (until 2026-12-21 only `app_function`, `compile_git` and
 //! `airdynamic_score` were listed here), so a push the provider refused ended
-//! the run on its first failure.
+//! the run on its first failure. `pipeline_page` declared its policy in phase
+//! 2c and was listed only on 2026-12-31, after a pilot page that failed to
+//! load once sat `queued` until the stall sweeper ended its run `stalled`.
 //!
 //! **Declared and not honoured**, each undecided
 //! (`internal-docs/worker-fleet.md`), so they still run once:
@@ -29,6 +32,10 @@
 //!   `workspace_preview_runs` row when it fails, and the change check queues
 //!   runs of its own. Whether a second attempt over a closed row is right is
 //!   the preview domain's to decide.
+//! - `pipeline_control`: a reset or rewind carries the page policy and marks
+//!   its transient failures, and each of its steps is safe to run again. Its
+//!   lost request is ended by the stall sweeper (`control_lost`) today;
+//!   whether to retry it is the pipelines design's to decide.
 //! - `decision_run`: its policy retries only "no executor for this kind",
 //!   to land the run on a node that has the decision host. A retry here
 //!   stays with the node driving the run, so it would wait out five backoffs
@@ -42,6 +49,7 @@
 //! every kind (`agentic_core::execution_limit::is_unstopped_timeout`): it may
 //! still be running.
 
+use agentic_core::pipeline_task::PIPELINE_PAGE_KIND;
 use agentic_core::task_kind::{
     AIRDYNAMIC_GATE_SOURCE_TYPE, AIRDYNAMIC_RECORD_SOURCE_TYPE, AIRDYNAMIC_SCORE_SOURCE_TYPE,
     COMPILE_GIT_SOURCE_TYPE, METRIC_MONITOR_BACKFILL_SOURCE_TYPE,
@@ -52,7 +60,7 @@ use oxy_airconductor::transport::DurableTransport;
 /// three below the constants are written out because this crate sits beside
 /// the crates that own them; `oxy-server`'s `queue_retry_names_the_real_kinds`
 /// holds each to its constant.
-pub const QUEUE_RETRIED_KINDS: [&str; 9] = [
+pub const QUEUE_RETRIED_KINDS: [&str; 10] = [
     crate::app_function_task::APP_FUNCTION_KIND,
     COMPILE_GIT_SOURCE_TYPE,
     AIRDYNAMIC_SCORE_SOURCE_TYPE,
@@ -62,6 +70,7 @@ pub const QUEUE_RETRIED_KINDS: [&str; 9] = [
     "notification_deliver",
     "notification_quiet_summary",
     "custom_app_replay_forget",
+    PIPELINE_PAGE_KIND,
 ];
 
 /// The kinds that run at most once by design, so the queue never retries
@@ -110,9 +119,22 @@ mod tests {
             assert!(!retries_failed_root(kind), "{kind:?}");
         }
         // Declared a policy, undecided: see the module docs.
-        for kind in ["preview_compare", "preview_analyze", "decision_run"] {
+        for kind in [
+            "preview_compare",
+            "preview_analyze",
+            "decision_run",
+            "pipeline_control",
+        ] {
             assert!(!retries_failed_root(Some(kind)), "{kind}");
         }
+    }
+
+    /// A pipeline page's retryable failure is retried: its row carries the
+    /// page policy, and before 2026-12-31 nothing honoured it, so the first
+    /// failed load stranded the run until the stall sweeper ended it.
+    #[test]
+    fn a_pipeline_page_is_retried() {
+        assert!(retries_failed_root(Some(PIPELINE_PAGE_KIND)));
     }
 
     /// An at-most-once kind is never retried, and cannot be listed as retried

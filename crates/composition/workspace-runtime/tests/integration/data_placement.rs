@@ -877,7 +877,9 @@ const TABLES: &[(&str, Placement)] = &[
         "pipeline_runs",
         Control(
             "an Airconductor pipeline run's status, counts, position and backfill cursor (a \
-             position, capped by the host at 16 KiB), and an error code with a 300-character line",
+             position, capped by the host at 16 KiB), an error code with a 300-character line, \
+             and its latest failed page attempt: a code, a 300-character line with credentials \
+             redacted, the resource name, the attempt count and when",
         ),
     ),
     ("quickbooks_oauth_states", Control("OAuth CSRF state")),

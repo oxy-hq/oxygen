@@ -8,7 +8,8 @@
 //! | `GET …/{id}/environments/{name}/pipelines/{pipeline}` | one `<status>`; `404 pipeline_not_found` when the build declares no such pipeline |
 //!
 //! A `<status>` ([`PipelineStatus`]) is the pipeline's live runs and its last
-//! ended run (state, start and finish, error), its cron row (next fire), and
+//! ended run (state, start and finish, error, and the latest failed page
+//! attempt: code, line, resource, attempt and when), its cron row (next fire), and
 //! per declared resource whether a cursor is kept and its size. **Never the
 //! cursor**, and nothing else from the app's tenant data: ids, counts, table
 //! names, timestamps and the run's capped error (§10).
@@ -60,6 +61,24 @@ pub struct RunView {
     pub error_code: Option<String>,
     /// At most 300 characters.
     pub error_text: Option<String>,
+    /// The latest failed attempt of one of the run's pages, retried or not.
+    /// A live run whose page keeps failing shows it here before the run
+    /// ends; `error_code` is set only when the run does.
+    pub last_page_error: Option<PageErrorView>,
+}
+
+/// A run's latest failed page attempt.
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PageErrorView {
+    /// The page's code, such as `load_failed` or `source_failed`.
+    pub code: String,
+    /// At most 300 characters, credentials redacted.
+    pub message: Option<String>,
+    pub resource: Option<String>,
+    /// The attempt that failed, from 1.
+    pub attempt: Option<i32>,
+    pub at: DateTime<Utc>,
 }
 
 /// The pipeline's cron row.

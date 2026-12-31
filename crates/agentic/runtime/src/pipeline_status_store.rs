@@ -37,10 +37,41 @@ pub struct RunSummary {
     pub rows_by_table: BTreeMap<String, i64>,
     pub error_code: Option<String>,
     pub error_text: Option<String>,
+    /// The latest failed attempt of one of the run's pages, retried or not.
+    pub last_page_error: Option<PageErrorSummary>,
+}
+
+/// A run's latest failed page attempt (`pipeline_run_store::record_page_error`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageErrorSummary {
+    pub code: String,
+    /// At most 300 characters, credentials redacted.
+    pub text: Option<String>,
+    pub resource: Option<String>,
+    /// From 1; `None` when the page could not read its queue row.
+    pub attempt: Option<i32>,
+    pub at: DateTime<Utc>,
 }
 
 const SUMMARY_COLUMNS: &str = "id, kind, trigger, status, created_at, started_at, finished_at, \
-     pages_done, current_resource, coalesced_fires, rows_by_table, error_code, error_text";
+     pages_done, current_resource, coalesced_fires, rows_by_table, error_code, error_text, \
+     last_page_error_code, last_page_error_text, last_page_error_resource, \
+     last_page_error_attempt, last_page_error_at";
+
+fn page_error(row: &QueryResult) -> Result<Option<PageErrorSummary>, DbErr> {
+    let code: Option<String> = row.try_get("", "last_page_error_code")?;
+    let at: Option<DateTime<Utc>> = row.try_get("", "last_page_error_at")?;
+    let (Some(code), Some(at)) = (code, at) else {
+        return Ok(None);
+    };
+    Ok(Some(PageErrorSummary {
+        code,
+        text: row.try_get("", "last_page_error_text")?,
+        resource: row.try_get("", "last_page_error_resource")?,
+        attempt: row.try_get("", "last_page_error_attempt")?,
+        at,
+    }))
+}
 
 fn summary(row: &QueryResult) -> Result<RunSummary, DbErr> {
     let rows: serde_json::Value = row.try_get("", "rows_by_table")?;
@@ -62,6 +93,7 @@ fn summary(row: &QueryResult) -> Result<RunSummary, DbErr> {
         },
         error_code: row.try_get("", "error_code")?,
         error_text: row.try_get("", "error_text")?,
+        last_page_error: page_error(row)?,
     })
 }
 

@@ -80,9 +80,13 @@ impl PageFailure {
     }
 }
 
+/// The message with its credentials redacted (`oxy_config::redact`), then
+/// cut to [`MAX_FAILURE_CHARS`]. Redacted first: a cut inside a DSN would leave
+/// a password the redactor no longer recognises as one. A destination's error
+/// can carry the connection string it failed on, and this text reaches the
+/// run record, the status route and the queue's failure list.
 fn capped(message: impl std::fmt::Display) -> String {
-    message
-        .to_string()
+    oxy_config::redact::redact_credentials(&message.to_string())
         .chars()
         .take(MAX_FAILURE_CHARS)
         .collect()

@@ -28,6 +28,13 @@ fn a_status_serializes_with_every_key_and_no_cursor() {
             rows_by_table: BTreeMap::from([("issues".into(), 120)]),
             error_code: Some("source_failed".into()),
             error_text: Some("HTTP 502".into()),
+            last_page_error: Some(PageErrorView {
+                code: "source_failed".into(),
+                message: Some("HTTP 502".into()),
+                resource: Some("issues".into()),
+                attempt: Some(6),
+                at,
+            }),
         }),
         schedule: Some(ScheduleView {
             cron: "0 * * * *".into(),
@@ -72,7 +79,14 @@ fn a_status_serializes_with_every_key_and_no_cursor() {
                 "coalescedFires": 0,
                 "rowsByTable": { "issues": 120 },
                 "errorCode": "source_failed",
-                "errorText": "HTTP 502"
+                "errorText": "HTTP 502",
+                "lastPageError": {
+                    "code": "source_failed",
+                    "message": "HTTP 502",
+                    "resource": "issues",
+                    "attempt": 6,
+                    "at": "2026-12-30T08:00:00Z"
+                }
             },
             "schedule": {
                 "cron": "0 * * * *",

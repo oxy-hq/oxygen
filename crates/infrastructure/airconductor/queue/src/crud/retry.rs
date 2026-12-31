@@ -94,6 +94,29 @@ pub async fn retry_state(
     worker_id: &str,
     claim_epoch: Option<i64>,
 ) -> Result<Option<RetryState>, DbErr> {
+    read_retry_state(db, task_id, Some(worker_id), claim_epoch).await
+}
+
+/// Read the retry state of `task_id` while `claim_epoch` holds it claimed,
+/// whichever worker that is. For an executor that has the claim but not its
+/// worker's id: the queue decides with [`RetryState::next_delay`] on the same
+/// row, so an executor that asks it here cannot disagree with the queue about
+/// whether a failure is its last. `None` when the row is not claimed by that
+/// claim.
+pub async fn claimed_retry_state(
+    db: &impl ConnectionTrait,
+    task_id: &str,
+    claim_epoch: Option<i64>,
+) -> Result<Option<RetryState>, DbErr> {
+    read_retry_state(db, task_id, None, claim_epoch).await
+}
+
+async fn read_retry_state(
+    db: &impl ConnectionTrait,
+    task_id: &str,
+    worker_id: Option<&str>,
+    claim_epoch: Option<i64>,
+) -> Result<Option<RetryState>, DbErr> {
     #[derive(FromQueryResult)]
     struct Row {
         policy: Option<serde_json::Value>,
@@ -102,7 +125,8 @@ pub async fn retry_state(
     let row = Row::find_by_statement(Statement::from_sql_and_values(
         DatabaseBackend::Postgres,
         "SELECT policy, retry_attempt FROM agentic_task_queue \
-         WHERE task_id = $1 AND worker_id = $2 AND queue_status = 'claimed' \
+         WHERE task_id = $1 AND ($2::text IS NULL OR worker_id = $2) \
+           AND queue_status = 'claimed' \
            AND ($3::bigint IS NULL OR claim_epoch = $3)",
         [task_id.into(), worker_id.into(), claim_epoch.into()],
     ))

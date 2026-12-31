@@ -16,6 +16,9 @@
 //! - [`commit_page_in`]: the run record's side of a page's state save: its
 //!   progress, the page's `pipeline_pages` row and the next page, on the
 //!   caller's transaction.
+//! - [`record_page_error`]: a page attempt's failure on its run, retried or
+//!   not, so the status shows why a live run is not moving. The next page
+//!   that commits clears it.
 //! - [`end_run`]: a run's last word, written once.
 //!
 //! Nothing here is org data: ids, counts and table names only (§10).
@@ -430,7 +433,9 @@ pub struct PageCommit<'a> {
 }
 
 /// Write the page's progress, its `pipeline_pages` row and its successor, on
-/// the transaction that saves its state (§5.2 step 7). `false` when the run
+/// the transaction that saves its state (§5.2 step 7). A committed page
+/// clears the run's latest page error: a page that failed and then committed
+/// on a retry leaves a run that recovered, and its status shows no error. `false` when the run
 /// is no longer live: the caller rolls the whole transaction back.
 pub async fn commit_page_in(
     txn: &DatabaseTransaction,
@@ -448,7 +453,10 @@ pub async fn commit_page_in(
                      SELECT key AS k, value::text AS v FROM jsonb_each(rows_by_table) \
                      UNION ALL SELECT key, value::text FROM jsonb_each($2::jsonb)) t \
                    GROUP BY k) s), \
-               current_resource = $3, current_chunk = $4, current_page_seq = $5 \
+               current_resource = $3, current_chunk = $4, current_page_seq = $5, \
+               last_page_error_code = NULL, last_page_error_text = NULL, \
+               last_page_error_resource = NULL, last_page_error_attempt = NULL, \
+               last_page_error_at = NULL \
              WHERE id = $1 AND status IN ('queued', 'running')",
             vec![
                 commit.run_id.into(),
@@ -549,6 +557,47 @@ pub(crate) async fn end_run_in<C: ConnectionTrait>(
                 end.status.into(),
                 end.error_code.into(),
                 text.into(),
+            ],
+        ))
+        .await?;
+    Ok(done.rows_affected() > 0)
+}
+
+/// One failed page attempt, as its run keeps it (`last_page_error_*`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageError<'a> {
+    pub code: &'a str,
+    /// Already scrubbed by the page (credentials redacted); capped at 300
+    /// characters when written.
+    pub text: &'a str,
+    pub resource: &'a str,
+    /// The attempt that failed, from 1; `None` when the queue row could not
+    /// be read.
+    pub attempt: Option<u32>,
+}
+
+/// Keep `error` as `run_id`'s latest page error. Written for a live run, and
+/// for a failed one so the page that ended it still says its attempt; a run
+/// that succeeded or was superseded keeps what it had. `true` when written.
+pub async fn record_page_error(
+    db: &DatabaseConnection,
+    run_id: Uuid,
+    error: &PageError<'_>,
+) -> Result<bool, DbErr> {
+    let text: String = error.text.chars().take(300).collect();
+    let attempt = error.attempt.map(|a| i32::try_from(a).unwrap_or(i32::MAX));
+    let done = db
+        .execute_raw(stmt(
+            "UPDATE pipeline_runs SET last_page_error_code = $2, last_page_error_text = $3, \
+               last_page_error_resource = $4, last_page_error_attempt = $5, \
+               last_page_error_at = now() \
+             WHERE id = $1 AND status IN ('queued', 'running', 'failed')",
+            vec![
+                run_id.into(),
+                error.code.into(),
+                text.into(),
+                error.resource.into(),
+                attempt.into(),
             ],
         ))
         .await?;

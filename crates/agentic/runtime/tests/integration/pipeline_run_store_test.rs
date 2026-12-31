@@ -5,7 +5,8 @@
 //! queues the next on the same transaction, a page queued twice is one task,
 //! and a run ends once. Two requests sent together start one run, and the
 //! status read (`pipeline_status_store`) finds the live and last runs and the
-//! cron row.
+//! cron row. A failed page attempt is kept on its run as its latest page
+//! error, and a queued page's row carries a policy the queue retries.
 //!
 //!   cargo nextest run -p agentic-runtime --test integration -E 'test(pipeline_run_store_test)'
 
@@ -14,8 +15,8 @@ use std::collections::BTreeMap;
 use agentic_core::pipeline_task::PipelinePageTask;
 use agentic_core::task_queue::Enqueued;
 use agentic_runtime::pipeline_run_store::{
-    NewRun, PageCommit, PageSeed, Position, RunEnd, RunStart, commit_page_in, end_run, read_run,
-    seed_page_in, start_incremental_run,
+    NewRun, PageCommit, PageError, PageSeed, Position, RunEnd, RunStart, commit_page_in, end_run,
+    read_run, record_page_error, seed_page_in, start_incremental_run,
 };
 use oxy_airconductor::task_queue::DurableTaskQueue;
 use sea_orm::{ConnectionTrait, DatabaseBackend, DatabaseConnection, Statement, TransactionTrait};
@@ -452,4 +453,264 @@ async fn pipeline_run_store_test_status_finds_the_cron_row_by_target() {
     };
     let found = schedule_row(&db, p.workspace_id, staging).await.unwrap();
     assert!(found.is_none());
+}
+
+/// A failed page attempt is kept on its live run, where the status read
+/// finds it (the run's own error stays empty while the page is retried); the
+/// next attempt's failure replaces it; the run's failed end keeps it; a run
+/// that succeeded takes none.
+#[tokio::test(flavor = "multi_thread")]
+async fn pipeline_run_store_test_a_failed_page_attempt_shows_on_its_run() {
+    use agentic_runtime::pipeline_status_store::pipeline_runs;
+
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let p = Pipeline::new();
+    let target = (p.app_id, "production", "github");
+    let run_id = created(&db, &p).await;
+    let first = PageError {
+        code: "load_failed",
+        text: "Destination error: connection reset",
+        resource: "issues",
+        attempt: Some(1),
+    };
+    assert!(record_page_error(&db, run_id, &first).await.unwrap());
+    let runs = pipeline_runs(&db, target).await.unwrap();
+    let live = &runs.live[0];
+    assert_eq!(
+        (live.status.as_str(), live.error_code.as_deref()),
+        ("queued", None)
+    );
+    let shown = live.last_page_error.clone().expect("the page's error");
+    assert_eq!(
+        (
+            shown.code.as_str(),
+            shown.text.as_deref(),
+            shown.resource.as_deref(),
+            shown.attempt
+        ),
+        (
+            "load_failed",
+            Some("Destination error: connection reset"),
+            Some("issues"),
+            Some(1)
+        )
+    );
+
+    let long = "y".repeat(1_000);
+    let sixth = PageError {
+        text: &long,
+        attempt: Some(6),
+        ..first
+    };
+    assert!(record_page_error(&db, run_id, &sixth).await.unwrap());
+    assert!(
+        end_run(&db, run_id, RunEnd::failed("load_failed", "x"))
+            .await
+            .unwrap()
+    );
+    let last = pipeline_runs(&db, target)
+        .await
+        .unwrap()
+        .last
+        .expect("the failed run");
+    let shown = last.last_page_error.expect("kept on the failed run");
+    assert_eq!(shown.attempt, Some(6));
+    assert_eq!(shown.text.map(|t| t.chars().count()), Some(300), "capped");
+    assert_eq!(last.error_code.as_deref(), Some("load_failed"));
+
+    let done = created(&db, &p).await;
+    assert!(end_run(&db, done, RunEnd::succeeded()).await.unwrap());
+    assert!(
+        !record_page_error(&db, done, &first).await.unwrap(),
+        "a succeeded run takes none"
+    );
+}
+
+/// The row a page is queued with carries the page policy, and read under its
+/// claim as the queue reads it, a retryable failure is retried after 5 s and a
+/// refusal is not. Another claim reads nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn pipeline_run_store_test_a_queued_page_carries_a_policy_the_queue_retries() {
+    use oxy_airconductor::crud::claimed_retry_state;
+
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let p = Pipeline::new();
+    let run_id = created(&db, &p).await;
+    let task_id: String = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT q.task_id FROM agentic_task_queue q JOIN agentic_runs r ON r.id = q.run_id \
+              WHERE r.metadata->>'pipeline_run_id' = $1",
+            [run_id.to_string().into()],
+        ))
+        .await
+        .unwrap()
+        .expect("the page's queue row")
+        .try_get("", "task_id")
+        .unwrap();
+    exec(
+        &db,
+        "UPDATE agentic_task_queue SET queue_status = 'claimed', worker_id = 'w1', \
+           claim_epoch = 7, claimed_at = now() WHERE task_id = $1",
+        vec![task_id.clone().into()],
+    )
+    .await;
+    let state = claimed_retry_state(&db, &task_id, Some(7))
+        .await
+        .unwrap()
+        .expect("the claim reads its row");
+    assert_eq!(state.attempts(), 1);
+    assert_eq!(
+        state.next_delay("[pipeline:retry] load_failed: Destination error: x"),
+        Some(std::time::Duration::from_secs(5))
+    );
+    assert_eq!(state.next_delay("state_conflict: x"), None);
+    assert!(
+        claimed_retry_state(&db, &task_id, Some(8))
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+/// A page that fails once and commits on its retry leaves a run that
+/// recovered: the commit clears the page error on the same transaction, so
+/// the status shows none. A rolled-back commit clears nothing.
+#[tokio::test(flavor = "multi_thread")]
+async fn pipeline_run_store_test_a_page_that_commits_on_its_retry_clears_the_error() {
+    use agentic_runtime::pipeline_status_store::pipeline_runs;
+
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let p = Pipeline::new();
+    let target = (p.app_id, "production", "github");
+    let run_id = created(&db, &p).await;
+    let failed_once = PageError {
+        code: "load_failed",
+        text: "Destination error: connection reset",
+        resource: "issues",
+        attempt: Some(1),
+    };
+    assert!(record_page_error(&db, run_id, &failed_once).await.unwrap());
+    let rows = BTreeMap::from([("issues".to_string(), 3_i64)]);
+    let load_id = Uuid::new_v4().to_string();
+    let commit = || PageCommit {
+        run_id,
+        resource: "issues",
+        chunk: 0,
+        page_seq: 1,
+        load_id: &load_id,
+        task_id: None,
+        rows: &rows,
+        position: Position {
+            resource: None,
+            chunk: None,
+            page_seq: 0,
+        },
+        next: None,
+        workspace_id: p.workspace_id,
+        source_function: "pull-github",
+    };
+
+    let txn = db.begin().await.unwrap();
+    assert!(
+        commit_page_in(&txn, &DurableTaskQueue, commit())
+            .await
+            .unwrap()
+    );
+    txn.rollback().await.unwrap();
+    let live = pipeline_runs(&db, target).await.unwrap().live;
+    assert!(
+        live[0].last_page_error.is_some(),
+        "a rolled-back commit clears nothing"
+    );
+
+    let txn = db.begin().await.unwrap();
+    assert!(
+        commit_page_in(&txn, &DurableTaskQueue, commit())
+            .await
+            .unwrap()
+    );
+    txn.commit().await.unwrap();
+    let live = pipeline_runs(&db, target).await.unwrap().live;
+    assert_eq!(live[0].status, "running");
+    assert_eq!(
+        live[0].last_page_error, None,
+        "the retry committed: no error shown"
+    );
+    assert!(end_run(&db, run_id, RunEnd::succeeded()).await.unwrap());
+    let last = pipeline_runs(&db, target)
+        .await
+        .unwrap()
+        .last
+        .expect("the run");
+    assert_eq!(
+        (last.status.as_str(), last.last_page_error),
+        ("succeeded", None)
+    );
+}
+
+/// A page whose token fired asks whether it still holds its row: under the
+/// execution limit the row stays claimed under the attempt's epoch (it
+/// settles); a newer claim of the page, or a Stop that cancels the row, is
+/// not its row any more (it reports cancelled and writes nothing).
+#[tokio::test(flavor = "multi_thread")]
+async fn pipeline_run_store_test_a_stop_is_told_apart_from_the_execution_limit() {
+    use oxy_airconductor::crud::{cancel_queued_task, claimed_retry_state};
+
+    let Some(db) = test_db().await else {
+        eprintln!("skipping: no DB available");
+        return;
+    };
+    let p = Pipeline::new();
+    let run_id = created(&db, &p).await;
+    let task_id: String = db
+        .query_one_raw(Statement::from_sql_and_values(
+            DatabaseBackend::Postgres,
+            "SELECT q.task_id FROM agentic_task_queue q JOIN agentic_runs r ON r.id = q.run_id \
+              WHERE r.metadata->>'pipeline_run_id' = $1",
+            [run_id.to_string().into()],
+        ))
+        .await
+        .unwrap()
+        .expect("the page's queue row")
+        .try_get("", "task_id")
+        .unwrap();
+    let claim = |epoch: i64| {
+        exec(
+            &db,
+            "UPDATE agentic_task_queue SET queue_status = 'claimed', worker_id = 'w1', \
+               claim_epoch = $2, claimed_at = now() WHERE task_id = $1",
+            vec![task_id.clone().into(), epoch.into()],
+        )
+    };
+    let held = |epoch: i64| {
+        let (db, task_id) = (db.clone(), task_id.clone());
+        async move {
+            claimed_retry_state(&db, &task_id, Some(epoch))
+                .await
+                .unwrap()
+                .is_some()
+        }
+    };
+    claim(3).await;
+    assert!(
+        held(3).await,
+        "the limit's stop leaves the row claimed: settle"
+    );
+    claim(4).await;
+    assert!(
+        !held(3).await,
+        "a newer claim took the row: the stale attempt stops"
+    );
+    cancel_queued_task(&db, &task_id).await.unwrap();
+    assert!(!held(4).await, "a Stop cancels the row");
 }

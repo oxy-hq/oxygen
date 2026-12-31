@@ -14,6 +14,24 @@
 //! code and a message the run record also keeps (300 characters). A failure
 //! the policy retries starts with `PIPELINE_RETRY_MARKER`.
 //!
+//! **A failed attempt** ([`PageRun::settle`]), from any step:
+//!
+//! - it is kept on the run as its latest page error (code, line, resource,
+//!   attempt, when), so the status route shows why a live run is not moving;
+//! - a failure that is not retried ends the run with its code;
+//! - a retryable failure leaves the run live for the queue's retry (the page
+//!   policy, `agentic_core::pipeline_task::page_retry_policy`, honoured because
+//!   `agentic_pipeline::recovery` lists `pipeline_page`), unless it is the
+//!   last attempt. The page asks its own queue row, with the queue's own rule
+//!   (`RetryState::next_delay`), and on the last attempt ends the run
+//!   `failed` with the page's code instead of leaving it to the stall
+//!   sweeper.
+//! - an attempt a Stop cut short reports `Cancelled` instead
+//!   ([`AfterAttempt::Stopped`]): no page error, no run end, no retry; so
+//!   does one whose claim was lost or superseded. A token fired by the
+//!   execution limit leaves the row claimed under the attempt: that page
+//!   settles.
+//!
 //! Registered by the root, because it runs the source through the same
 //! function hosts as `app_function`, which a seam cannot carry.
 
@@ -25,13 +43,14 @@ use agentic_airway::pages::run::{
     RunView, run_page,
 };
 use agentic_core::airconductor::ExecutingTask;
-use agentic_core::delegation::{TaskAssignment, TaskOutcome, TaskSpec};
+use agentic_core::delegation::{NO_CLAIM, TaskAssignment, TaskOutcome, TaskSpec};
 use agentic_core::pipeline_manifest::PageLimits;
 use agentic_core::pipeline_task::{PIPELINE_PAGE_KIND, PIPELINE_RETRY_MARKER, PipelinePageTask};
 use agentic_core::task_executor::TaskExecutor;
 use agentic_core::task_queue::TaskQueue;
-use agentic_runtime::pipeline_run_store::{self as store, PageCommit, Position, RunEnd};
+use agentic_runtime::pipeline_run_store::{self as store, PageCommit, PageError, Position, RunEnd};
 use async_trait::async_trait;
+use oxy_airconductor::crud::{RetryState, claimed_retry_state};
 use oxy_api_custom_apps_functions::custom_apps_functions::run_hosts::Hosts;
 use oxy_api_custom_apps_functions::pipeline_source::{
     ResolveError, ResolvedPipeline, SourceFunction, pull_page, resolve_pipeline,
@@ -78,6 +97,7 @@ impl TaskExecutor for PipelinePageExecutor {
             queue: self.queue.clone(),
             task,
             task_id: assignment.task_id.parse().ok(),
+            claim_epoch: (assignment.claim_epoch != NO_CLAIM).then_some(assignment.claim_epoch),
             cancel: cancel.clone(),
         };
         let span = tracing::info_span!(
@@ -126,27 +146,39 @@ struct PageRun {
     queue: Arc<dyn TaskQueue<DatabaseTransaction>>,
     task: PipelinePageTask,
     task_id: Option<Uuid>,
+    /// The claim this attempt runs under; `None` for an unfenced claim.
+    claim_epoch: Option<i64>,
     cancel: CancellationToken,
 }
 
 impl PageRun {
     async fn run(self) -> TaskOutcome {
+        let end = self.attempt().await;
+        let stopped = self.cancel.is_cancelled() && self.lost_its_row().await;
+        match after_attempt(&end, stopped) {
+            AfterAttempt::Stopped => return TaskOutcome::Cancelled,
+            AfterAttempt::Settle(failure) => self.settle(failure).await,
+            AfterAttempt::Report => {}
+        }
+        outcome(end)
+    }
+
+    /// One attempt at the page, every failure returned as `PageEnd::Failed`.
+    async fn attempt(&self) -> PageEnd {
         let t = &self.task;
         let resolved = match resolve_pipeline(&self.db, t.app_id, &t.env, &t.pipeline).await {
             Ok(r) => r,
             // The build no longer runs this pipeline: the run cannot go on.
             Err(ResolveError::Gone(why)) => {
-                return self
-                    .fail(PageFailure::refuse("pipeline_not_in_build", why))
-                    .await;
+                return PageEnd::Failed(PageFailure::refuse("pipeline_not_in_build", why));
             }
             Err(ResolveError::Transient(why)) => {
-                return failed(PageFailure::retry("pipeline_lookup", why));
+                return PageEnd::Failed(PageFailure::retry("pipeline_lookup", why));
             }
         };
         let loader = match loader_for(&resolved).await {
             Ok(l) => l,
-            Err(failure) => return self.fail(failure).await,
+            Err(failure) => return PageEnd::Failed(failure),
         };
         let source = FunctionSource {
             db: self.db.clone(),
@@ -176,27 +208,119 @@ impl PageRun {
             task: t,
             spec: &resolved.spec,
         };
-        outcome(run_page(&deps, &job).await)
+        run_page(&deps, &job).await
     }
-}
 
-impl PageRun {
-    /// Fail the page before `run_page` took it. A failure that is not
-    /// retried ends the run too, with its code, as `run_page` does for its
-    /// own: otherwise the run would stay live with no page queued until the
-    /// next fire found it stalled.
-    async fn fail(&self, failure: PageFailure) -> TaskOutcome {
-        if let Some(end) = run_end_for(&failure) {
-            let _ = store::end_run(&self.db, self.task.run_id, end).await;
+    /// A failed attempt's mark on its run (module docs): its latest page
+    /// error, and its end when nothing will retry the page. `run_page` has
+    /// already ended the run for a failure it does not retry; ending it again
+    /// is a no-op, since a run ends once.
+    async fn settle(&self, failure: &PageFailure) {
+        let state = self.retry_state().await;
+        let error = PageError {
+            code: failure.code,
+            text: &failure.message,
+            resource: &self.task.resource,
+            attempt: state.as_ref().map(RetryState::attempts),
+        };
+        let run_id = self.task.run_id;
+        if let Err(e) = store::record_page_error(&self.db, run_id, &error).await {
+            tracing::warn!(target: "pipelines", %run_id, error = %e,
+                "could not keep the page's error on its run");
         }
-        failed(failure)
+        let last = state.as_ref().is_some_and(|s| is_last_attempt(s, failure));
+        if let Some(end) = run_end_for(failure, last) {
+            let _ = store::end_run(&self.db, run_id, end).await;
+        }
+    }
+
+    /// Whether the fired token cut the attempt off from its row: a Stop
+    /// (the row goes `cancelled`), a newer claim of the page, or a lost claim
+    /// (the row is claimed under another epoch, or queued again). Only the
+    /// worker's execution limit fires the token and leaves the row claimed
+    /// under this attempt's own epoch: that page settles like any failure,
+    /// and the worker reports it as a timeout that still carries the retry
+    /// marker. A Stop marks the row just after the token, so the row is read
+    /// a few times before the attempt counts as still holding it.
+    async fn lost_its_row(&self) -> bool {
+        let Some(task_id) = self.task_id.map(|t| t.to_string()) else {
+            return false;
+        };
+        for _ in 0..STOP_READS {
+            match claimed_retry_state(&self.db, &task_id, self.claim_epoch).await {
+                Ok(Some(_)) => tokio::time::sleep(STOP_READ_EVERY).await,
+                Ok(None) => return true,
+                Err(e) => {
+                    tracing::warn!(target: "pipelines", %task_id, error = %e,
+                        "could not read whether the page still holds its row");
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    /// This attempt's queue row, as the queue reads it to decide a retry.
+    /// `None` when it cannot be read: the run then stays live, and the stall
+    /// sweeper ends it if no retry comes.
+    async fn retry_state(&self) -> Option<RetryState> {
+        let task_id = self.task_id?.to_string();
+        match claimed_retry_state(&self.db, &task_id, self.claim_epoch).await {
+            Ok(state) => state,
+            Err(e) => {
+                tracing::warn!(target: "pipelines", %task_id, error = %e,
+                    "could not read the page's retry state");
+                None
+            }
+        }
     }
 }
 
-/// How a failure before `run_page` ends the run: `None` when the page is
-/// retried, so the run stays live for the retry.
-pub(crate) fn run_end_for(failure: &PageFailure) -> Option<RunEnd> {
-    (!failure.retryable).then(|| RunEnd::failed(failure.code, &failure.message))
+/// How many times, and how often, a page whose token fired reads its row
+/// for a Stop: up to a second, well inside the worker's 30 s stop grace.
+const STOP_READS: u32 = 10;
+const STOP_READ_EVERY: std::time::Duration = std::time::Duration::from_millis(100);
+
+/// What a page does once its attempt returned.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum AfterAttempt<'a> {
+    /// Report the ending as it is.
+    Report,
+    /// A failure: mark the run ([`PageRun::settle`]), then report it.
+    Settle(&'a PageFailure),
+    /// A Stop, or the loss of the claim, reached the attempt (its token fired
+    /// and the row is no longer claimed under this attempt; a token fired by
+    /// the execution limit leaves it claimed, and is not this): report
+    /// `Cancelled`, and leave the run as a Stop always has (live, for the
+    /// stall sweeper). A stale execution writes nothing on the run. A Stop cuts the source
+    /// or the load short, so its failure is the Stop's, not the page's: it is
+    /// not kept as the run's page error, and it never ends the run `failed`.
+    /// Reported as a failure, it would carry the retry marker, and the queue
+    /// could retry a page someone stopped.
+    Stopped,
+}
+
+/// See [`AfterAttempt`]. A page that committed before the Stop reports its
+/// commit: the work is done.
+pub(crate) fn after_attempt(end: &PageEnd, stopped: bool) -> AfterAttempt<'_> {
+    match end {
+        PageEnd::Failed(_) if stopped => AfterAttempt::Stopped,
+        PageEnd::Failed(failure) => AfterAttempt::Settle(failure),
+        _ => AfterAttempt::Report,
+    }
+}
+
+/// Whether the queue gives up on the page after `failure`: it asks the row's
+/// policy what the queue will ask of the outcome's text.
+pub(crate) fn is_last_attempt(state: &RetryState, failure: &PageFailure) -> bool {
+    state.next_delay(&failure_text(failure)).is_none()
+}
+
+/// How a failed attempt ends the run: with the page's code when it is not
+/// retried or was the last attempt, else `None`, so the run stays live for
+/// the retry.
+pub(crate) fn run_end_for(failure: &PageFailure, last_attempt: bool) -> Option<RunEnd> {
+    (!failure.retryable || last_attempt).then(|| RunEnd::failed(failure.code, &failure.message))
 }
 
 /// The task's outcome for a page's ending (module docs).
@@ -218,15 +342,20 @@ pub(crate) fn outcome(end: PageEnd) -> TaskOutcome {
 }
 
 fn failed(failure: PageFailure) -> TaskOutcome {
+    TaskOutcome::Failed(failure_text(&failure))
+}
+
+/// A failure as the task reports it, and as the queue's retry rule reads it.
+fn failure_text(failure: &PageFailure) -> String {
     let PageFailure {
         code,
         message,
         retryable,
     } = failure;
-    if retryable {
-        TaskOutcome::Failed(format!("{PIPELINE_RETRY_MARKER} {code}: {message}"))
+    if *retryable {
+        format!("{PIPELINE_RETRY_MARKER} {code}: {message}")
     } else {
-        TaskOutcome::Failed(format!("{code}: {message}"))
+        format!("{code}: {message}")
     }
 }
 

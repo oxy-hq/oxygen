@@ -17,6 +17,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - `oxyc pipeline` says it needs Oxy staff access (a platform App Operator grant). Its help and the
   README said an app's own admins could use it; they can't yet, and get it in a later phase. A bare
   403 from the app lookup or a pipeline route now says that, and still exits 4.
+- `oxyc pipeline status` shows why a run's page is failing: a `page error:` line under a live run and
+  under the last run, with the code, the resource, the attempt and when, and the error's line
+  (credentials redacted). Before, a run whose page kept failing showed `queued` and nothing else until
+  it ended. A page that then succeeds clears the line. `--json` carries it as `lastPageError` on each run; a server that predates it sends none,
+  and no line is printed.
 
 ## [0.16.0] - 2026-12-30
 

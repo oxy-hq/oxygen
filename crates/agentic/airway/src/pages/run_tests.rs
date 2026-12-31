@@ -73,3 +73,29 @@ fn a_failure_message_is_capped() {
     );
     assert_eq!(PageFailure::refuse("x", "short").message, "short");
 }
+
+/// A destination's error can quote its connection string: the password is
+/// redacted before the cap, so a cut inside the DSN cannot leave it behind.
+#[test]
+fn a_failure_message_never_carries_a_password() {
+    let dsn = "postgresql://loader:s3cr3t-pw@airhouse.internal:5432/tenant";
+    let failure = PageFailure::retry("load_failed", format!("Destination error: {dsn}"));
+    assert!(
+        !failure.message.contains("s3cr3t-pw"),
+        "{}",
+        failure.message
+    );
+    assert!(
+        failure.message.contains("loader:***@airhouse.internal"),
+        "{}",
+        failure.message
+    );
+    let near_cap = format!("{}{dsn}", "x".repeat(MAX_FAILURE_CHARS - 30));
+    let cut = PageFailure::retry("load_failed", near_cap).message;
+    assert!(!cut.contains("s3cr3t"), "{cut}");
+    let keyed = PageFailure::refuse(
+        "load_failed",
+        "connect failed: host=a password=hunter2 user=b",
+    );
+    assert!(!keyed.message.contains("hunter2"), "{}", keyed.message);
+}

@@ -19,7 +19,7 @@ use axum::http::StatusCode;
 use entity::apps;
 use oxy_api_custom_apps_functions::pipeline_source::{ResolveError, served_pipelines};
 use oxy_api_custom_apps_operate::pipeline_status::{
-    CursorView, PipelineStatus, ResourceView, RunView, ScheduleView,
+    CursorView, PageErrorView, PipelineStatus, ResourceView, RunView, ScheduleView,
 };
 use oxy_api_custom_apps_operate::pipelines::ControlRefusal;
 use oxy_surface_core::custom_app_environment::AppEnvironment;
@@ -160,6 +160,13 @@ fn run_view(run: RunSummary) -> RunView {
         rows_by_table: run.rows_by_table,
         error_code: run.error_code,
         error_text: run.error_text,
+        last_page_error: run.last_page_error.map(|e| PageErrorView {
+            code: e.code,
+            message: e.text,
+            resource: e.resource,
+            attempt: e.attempt,
+            at: e.at,
+        }),
     }
 }
 

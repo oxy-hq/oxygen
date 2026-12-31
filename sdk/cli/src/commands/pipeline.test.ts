@@ -187,6 +187,73 @@ describe("oxyc pipeline status", () => {
     expect(text).toContain("  schedule: none (runs only when asked)");
   });
 
+  it("shows a live run's failing page: code, resource, attempt, when and line", () => {
+    const live = {
+      ...GITHUB,
+      running: true,
+      liveRuns: [
+        {
+          ...(GITHUB.lastRun as NonNullable<PipelineStatus["lastRun"]>),
+          status: "queued",
+          startedAt: null,
+          finishedAt: null,
+          pagesDone: 0,
+          rowsByTable: {},
+          errorCode: null,
+          errorText: null,
+          lastPageError: {
+            code: "load_failed",
+            message: "Destination error: connection reset",
+            resource: "issues",
+            attempt: 2,
+            at: "2026-12-31T10:00:05.25Z"
+          }
+        }
+      ]
+    };
+    const lines = renderStatus(live).split("\n");
+    const at = lines.findIndex((l) => l.startsWith("  live: "));
+    expect(lines[at + 1]).toBe(
+      "  page error: load_failed on issues, attempt 2, at 2026-12-31 10:00:05: Destination error: connection reset"
+    );
+  });
+
+  it("shows the attempt that ended the last run beside the run's error", () => {
+    const ended = {
+      ...GITHUB,
+      lastRun: {
+        ...(GITHUB.lastRun as NonNullable<PipelineStatus["lastRun"]>),
+        errorCode: "load_failed",
+        errorText: "Destination error: connection reset",
+        lastPageError: {
+          code: "load_failed",
+          message: "Destination error: connection reset",
+          resource: "issues",
+          attempt: 6,
+          at: "2026-12-31T10:02:40Z"
+        }
+      }
+    };
+    const text = renderStatus(ended);
+    expect(text).toContain("  error: load_failed: Destination error: connection reset\n");
+    expect(text).toContain(
+      "  page error: load_failed on issues, attempt 6, at 2026-12-31 10:02:40: Destination error: connection reset"
+    );
+  });
+
+  it("prints no page error line when the server sends none or predates the field", () => {
+    expect(GITHUB.lastRun).not.toHaveProperty("lastPageError");
+    expect(renderStatus(GITHUB)).not.toContain("page error");
+    const none = {
+      ...GITHUB,
+      lastRun: {
+        ...(GITHUB.lastRun as NonNullable<PipelineStatus["lastRun"]>),
+        lastPageError: null
+      }
+    };
+    expect(renderStatus(none)).not.toContain("page error");
+  });
+
   it("reads one pipeline of the named environment, and --json passes the answer through", async () => {
     const calls = stubFetch(TARGET, {
       ...APPS,

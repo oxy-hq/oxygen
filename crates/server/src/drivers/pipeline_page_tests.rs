@@ -113,14 +113,98 @@ fn pages_land_in_the_apps_schema_or_its_sibling() {
     );
 }
 
-/// A refusal before the page reaches `run_page` (no dataset, the pipeline
-/// gone) ends the run with its own code; a retried one leaves it live.
+/// A refusal ends the run with its own code at any attempt; a retried
+/// failure leaves it live until its last attempt, which ends it with the
+/// page's code instead of leaving it to the stall sweeper.
 #[test]
-fn a_refusal_before_the_page_ends_the_run_with_its_code() {
-    let end = run_end_for(&PageFailure::refuse("no_dataset", "no sibling schema"))
-        .expect("a refusal ends the run");
+fn a_failure_ends_the_run_when_nothing_will_retry_it() {
+    let end = run_end_for(
+        &PageFailure::refuse("no_dataset", "no sibling schema"),
+        false,
+    )
+    .expect("a refusal ends the run");
     assert_eq!(end.status, "failed");
     assert_eq!(end.error_code.as_deref(), Some("no_dataset"));
     assert_eq!(end.error_text.as_deref(), Some("no sibling schema"));
-    assert!(run_end_for(&PageFailure::retry("loader_credential", "x")).is_none());
+    let load = PageFailure::retry("load_failed", "Destination error: x");
+    assert!(run_end_for(&load, false).is_none());
+    let end = run_end_for(&load, true).expect("the last attempt ends the run");
+    assert_eq!(
+        (
+            end.status,
+            end.error_code.as_deref(),
+            end.error_text.as_deref()
+        ),
+        ("failed", Some("load_failed"), Some("Destination error: x"))
+    );
+}
+
+/// The row a page is queued with carries `page_retry_policy`; read as the
+/// queue reads it, a retryable failure is retried five times (6 attempts) with
+/// the policy's backoff, and only the sixth attempt is the last. A refusal is
+/// the last whatever the attempt.
+#[test]
+fn the_last_attempt_is_the_queues_own_answer() {
+    use std::time::Duration;
+    let state = |spent| RetryState {
+        retry: Some(agentic_core::pipeline_task::page_retry_policy()),
+        spent,
+    };
+    let load = PageFailure::retry("load_failed", "Destination error: x");
+    let delays: Vec<_> = (0..5)
+        .map(|spent| state(spent).next_delay(&failure_text(&load)))
+        .collect();
+    assert_eq!(
+        delays,
+        [5, 10, 20, 40, 80].map(|s| Some(Duration::from_secs(s))),
+        "5 s doubling, under the 2 min cap"
+    );
+    for spent in 0..5 {
+        assert!(
+            !is_last_attempt(&state(spent), &load),
+            "attempt {}",
+            spent + 1
+        );
+    }
+    assert!(
+        is_last_attempt(&state(5), &load),
+        "the sixth attempt is the last"
+    );
+    let refused = PageFailure::refuse("state_conflict", "x");
+    assert!(is_last_attempt(&state(0), &refused));
+    let no_policy = RetryState {
+        retry: None,
+        spent: 0,
+    };
+    assert!(is_last_attempt(&no_policy, &load));
+}
+
+/// The queue honours the page policy only for a kind it lists: unlisted, the
+/// pilot's first failed load was final and the run sat `queued` until the
+/// stall sweeper ended it `stalled`.
+#[test]
+fn the_queue_retries_a_failed_page() {
+    assert!(agentic_pipeline::recovery::QUEUE_RETRIED_KINDS.contains(&PIPELINE_PAGE_KIND));
+    assert!(!agentic_pipeline::recovery::AT_MOST_ONCE_KINDS.contains(&PIPELINE_PAGE_KIND));
+}
+
+/// A Stop that cut a page short (the source run or the load fails because
+/// the token fired) is reported `Cancelled`: `settle` is not reached, so no
+/// page error is kept and the run is not ended `failed`, and the outcome
+/// carries no retry marker for the queue to retry. A page that committed
+/// before the Stop still reports its commit; an unstopped failure settles.
+#[test]
+fn a_stopped_page_is_cancelled_not_failed() {
+    let failed = PageEnd::Failed(PageFailure::retry("source_failed", "cancelled"));
+    assert_eq!(after_attempt(&failed, true), AfterAttempt::Stopped);
+    let refused = PageEnd::Failed(PageFailure::refuse("source_page_invalid", "x"));
+    assert_eq!(after_attempt(&refused, true), AfterAttempt::Stopped);
+    let PageEnd::Failed(failure) = &failed else {
+        unreachable!()
+    };
+    // A token the execution limit fired, with no Stop on the row: settles,
+    // so the page keeps its error and its retry marker.
+    assert_eq!(after_attempt(&failed, false), AfterAttempt::Settle(failure));
+    let done = PageEnd::AlreadyPassed;
+    assert_eq!(after_attempt(&done, true), AfterAttempt::Report);
 }
