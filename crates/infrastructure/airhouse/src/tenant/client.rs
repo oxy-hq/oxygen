@@ -48,6 +48,13 @@
 //! driver is gone instead of serving it. Without that check a driverless
 //! handle stayed cached for the process's lifetime and failed every query with
 //! `connection closed` while never attempting to reconnect.
+//!
+//! # Closing
+//!
+//! A client is closed once it is idle or old ([`retire`]), so that it does not
+//! keep an Airhouse instance in memory past that instance's own lifetime.
+
+mod retire;
 
 use std::collections::HashMap;
 use std::future::Future;
@@ -57,6 +64,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use tokio::sync::{Mutex, OnceCell, watch};
+use tokio::task::AbortHandle;
 use tokio_postgres::{Client, NoTls, SimpleQueryMessage};
 use tokio_postgres_rustls::MakeRustlsConnect;
 use uuid::Uuid;
@@ -95,6 +103,16 @@ pub struct TenantClient {
     /// nothing will ever reconnect, and every query on this handle fails with
     /// `connection closed` forever — see [`is_live`](Self::is_live).
     alive: Arc<AtomicBool>,
+    /// Aborted when this handle drops. The driver holds the inner `Client`, so
+    /// nothing else would ever end it or close the connection.
+    driver: AbortHandle,
+    usage: retire::Usage,
+}
+
+impl Drop for TenantClient {
+    fn drop(&mut self) {
+        self.driver.abort();
+    }
 }
 
 impl std::fmt::Debug for TenantClient {
@@ -242,6 +260,7 @@ pub async fn tenant_client(
     ttl: Duration,
     pool: Pool,
 ) -> Result<Arc<TenantClient>, AirhouseError> {
+    retire::ensure_sweeper();
     let key = (workspace_id, role, purpose.as_str());
     let cell = {
         let mut guard = registry().lock().await;
@@ -265,6 +284,15 @@ pub async fn tenant_client(
             );
             guard.remove(&key);
         }
+        // A client in constant use is never idle, so its age is checked here
+        // too. Callers that still hold the old one finish on it.
+        if guard
+            .get(&key)
+            .and_then(|cell| cell.get())
+            .is_some_and(|client| client.usage.is_too_old())
+        {
+            guard.remove(&key);
+        }
         guard
             .entry(key)
             .or_insert_with(|| Arc::new(OnceCell::new()))
@@ -272,13 +300,15 @@ pub async fn tenant_client(
     };
     // On error the cell stays uninitialised, so the next caller retries the
     // connect rather than caching a permanent failure.
-    cell.get_or_try_init(|| async {
-        TenantClient::connect(workspace_id, role, purpose, ttl, pool)
-            .await
-            .map(Arc::new)
-    })
-    .await
-    .cloned()
+    let client = cell
+        .get_or_try_init(|| async {
+            TenantClient::connect(workspace_id, role, purpose, ttl, pool)
+                .await
+                .map(Arc::new)
+        })
+        .await?;
+    client.usage.touch();
+    Ok(Arc::clone(client))
 }
 
 impl TenantClient {
@@ -310,14 +340,19 @@ impl TenantClient {
         let (conn, client) = endpoint.connect().await?;
         let (client_tx, client) = watch::channel(Arc::new(client));
         let alive = Arc::new(AtomicBool::new(true));
-        spawn_driver(DriverCtx {
+        let driver = spawn_driver(DriverCtx {
             conn,
             client_tx,
             alive: Arc::clone(&alive),
             endpoint,
             max_reconnect_attempts: super::max_reconnect_attempts(),
         });
-        Ok(Self { client, alive })
+        Ok(Self {
+            client,
+            alive,
+            driver,
+            usage: retire::Usage::new(),
+        })
     }
 }
 
@@ -432,7 +467,7 @@ impl Drop for AliveGuard {
 /// repeated flaps (connect succeeds but the session drops within
 /// [`MIN_STABLE_UPTIME`]); either way the handle is marked dead and the next
 /// request re-establishes lazily. A connection that stays up resets the count.
-fn spawn_driver(ctx: DriverCtx) {
+fn spawn_driver(ctx: DriverCtx) -> AbortHandle {
     let DriverCtx {
         mut conn,
         client_tx,
@@ -497,7 +532,8 @@ fn spawn_driver(ctx: DriverCtx) {
                 delay = (delay * 2).min(Duration::from_secs(30));
             }
         }
-    });
+    })
+    .abort_handle()
 }
 
 // ── Low-level connection helpers ────────────────────────────────────────────
