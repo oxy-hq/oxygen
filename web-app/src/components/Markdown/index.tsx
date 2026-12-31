@@ -24,6 +24,13 @@ interface MarkdownData {
   onArtifactClick?: (id: string) => void;
 }
 
+/**
+ * Tags that make the browser fetch an address as soon as they are drawn. An answer can
+ * repeat text planted in a customer's data, and an image address can carry query results to
+ * whoever planted it, so an answer draws none, from any host. Charts are ours (`chart`).
+ */
+const FETCHES_ON_SIGHT = new Set(["img", "picture", "source"]);
+
 const sanitizeSchema = {
   ...defaultSchema,
   attributes: {
@@ -34,7 +41,7 @@ const sanitizeSchema = {
     reasoning: []
   },
   tagNames: [
-    ...(defaultSchema.tagNames || []),
+    ...(defaultSchema.tagNames || []).filter((tag) => !FETCHES_ON_SIGHT.has(tag)),
     "chart",
     "artifact",
     "table_virtualized",
