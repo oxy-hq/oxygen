@@ -1527,7 +1527,19 @@ xxhash-rust = "0.8"
 # buffered value of a column since dropped from the table's schema is no
 # longer copied. Still TEMP: the `fold_scope_column` tables (Toast-style scoped
 # folds), which fall back to an unscoped fold under a scoped Writer.
-airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.77", default-features = false, features = [
+#
+# 0.1.78 carries one change. airway-internal#289: every text or JSON value in
+# an Airhouse load is written as `decode(from_hex('<hex of its UTF-8>'))`
+# where it was a quoted literal. Airhouse's metadata-catalog check reads a
+# write's whole text, quoted values included, and refused a load whose data
+# contained `__ducklake_metadata_` (or, when the text could not be lexed,
+# `use`, `set`, `pragma` or `postgres_`), so a page's data could fail it on
+# every retry. Bind parameters would not help: Airhouse binds them back into
+# the text before it checks. No trait change, no new config field and no new
+# dependency. WHO IT MOVES: every Airhouse load (workspace and app pipelines):
+# the same cells, in statements about twice as long per string. Column names
+# still come from source keys as text.
+airway = { git = "https://github.com/oxy-hq/airway-internal.git", tag = "0.1.78", default-features = false, features = [
   "duckdb",
   "postgres",
 ] }
