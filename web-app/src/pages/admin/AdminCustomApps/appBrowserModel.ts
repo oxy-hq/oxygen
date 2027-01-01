@@ -131,4 +131,4 @@ export function scopeFrom(
 }
 
 // The column keyboard's type-ahead moved to the kit with the column browser.
-export { TYPE_AHEAD_MS, typeAheadTarget } from "@/pages/admin/components/ColumnBrowser/typeAhead";
+export { typeAheadTarget } from "@/pages/admin/components/ColumnBrowser/typeAhead";

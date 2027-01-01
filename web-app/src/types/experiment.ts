@@ -237,7 +237,7 @@ export type DecisionParameterValue = number | string | boolean;
 export type DecisionVerdict = "agrees" | "contradicts" | "cannot_tell";
 
 /** A decision's frozen prediction against the measurement. Rendered from `statement`. */
-export interface DecisionCheck {
+interface DecisionCheck {
   decision: string;
   run_id: string;
   candidate: number;

@@ -17,7 +17,7 @@ export const DECISION_RUN_STATUSES = [
 
 export type DecisionRunStatus = (typeof DECISION_RUN_STATUSES)[number];
 
-export type DecisionMode = "evaluate" | "optimize" | "backtest";
+type DecisionMode = "evaluate" | "optimize" | "backtest";
 
 export type ParameterValue = number | string | boolean;
 
@@ -75,7 +75,7 @@ export interface DecisionScore {
 }
 
 /** An `optimize`'s best candidate against the baseline, on the runs list. */
-export interface DecisionSuggestion {
+interface DecisionSuggestion {
   baseline: Record<string, ParameterValue>;
   parameters: Record<string, ParameterValue>;
   vs_baseline: MetricDiff[] | null;
@@ -130,7 +130,7 @@ export interface DecisionCandidate {
 }
 
 /** One metric's total over the scenarios: its mean and quantiles (`p5`, `p50`, …). */
-export interface DecisionMetricSummary {
+interface DecisionMetricSummary {
   mean: number | null;
   quantiles: Record<string, number | null>;
 }
@@ -154,7 +154,7 @@ export interface DecisionInputNote {
 }
 
 /** A causal edge a run used: a `fitted` or `measured` edge carries its `fit`. */
-export interface DecisionEdgeUsed {
+interface DecisionEdgeUsed {
   edge: string;
   source: "assumed" | "fitted" | "measured";
   fit?:
@@ -182,7 +182,7 @@ export interface DecisionEdgeUsed {
  * `additivity_gap` and `vs_baseline` are over every entity, absent for a caller narrowed
  * away from any.
  */
-export interface DecisionPerEntitySuggestion {
+interface DecisionPerEntitySuggestion {
   method: "coordinate_ascent";
   rows: {
     entity: string;
@@ -206,7 +206,7 @@ export interface DecisionPerEntitySuggestion {
   converged: boolean;
 }
 
-export interface ParameterSensitivity {
+interface ParameterSensitivity {
   parameter: string;
   points: [number, number][];
   spread: number | null;
@@ -225,7 +225,7 @@ export interface DecisionSensitivity {
   per_entity?: DecisionPerEntitySuggestion;
 }
 
-export interface DecisionRunSpan {
+interface DecisionRunSpan {
   entities: number | null;
   /** The decision's `entities.key`: what one entity is. */
   entity_key: string;

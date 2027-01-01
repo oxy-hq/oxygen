@@ -35,7 +35,7 @@ type NavIcon = PhosphorIcon | React.ComponentType<{ className?: string }>;
 export type NavGate = "orgAdmin" | "workspaceAdmin" | "staff";
 
 /** The conditions a page, or one part of a page, is shown under. Every one is optional. */
-export interface NavGates {
+interface NavGates {
   /** Omit to show it to every member of the org/workspace. */
   requires?: NavGate;
   /**
@@ -511,7 +511,7 @@ export function gateSatisfied(gate: NavGate | undefined, ctx: NavVisibilityConte
 }
 
 /** Whether the caller clears every condition on a page or a part. */
-export function gatesPass(gates: NavGates, ctx: NavVisibilityContext): boolean {
+function gatesPass(gates: NavGates, ctx: NavVisibilityContext): boolean {
   return (
     gateSatisfied(gates.requires, ctx) &&
     (!gates.requiresFactory || ctx.canUseFactory !== false) &&

@@ -29,7 +29,7 @@ export interface TenantNames {
   org_name: string | null;
 }
 
-export type FindingKind =
+type FindingKind =
   | "source_unavailable"
   | "tenant_unreadable"
   | "compaction_stalled"
@@ -52,7 +52,7 @@ export interface Finding {
   };
 }
 
-export interface FleetSummary {
+interface FleetSummary {
   tenants: number;
   unreadable: number;
   tier: "healthy" | "warning" | "critical" | null;
@@ -96,7 +96,7 @@ export interface SeriesPoint {
   write_lock_wait_max_ms: number | null;
 }
 
-export interface Series {
+interface Series {
   interval_secs: number;
   points: SeriesPoint[];
 }
@@ -115,7 +115,7 @@ export interface FleetHistory {
   points: FleetHistoryPoint[];
 }
 
-export interface TenantHistoryPoint {
+interface TenantHistoryPoint {
   t: string;
   bytes: number;
   rows: number;
@@ -124,7 +124,7 @@ export interface TenantHistoryPoint {
   writes_24h: number | null;
 }
 
-export interface TenantHistory {
+interface TenantHistory {
   interval_secs: number;
   points: TenantHistoryPoint[];
 }
@@ -151,14 +151,14 @@ export interface MonitorOverview {
   findings: Finding[];
 }
 
-export interface TenantStorage {
+interface TenantStorage {
   bytes: number;
   rows: number;
   live_files: number;
   tables: number;
 }
 
-export interface TenantCompaction {
+interface TenantCompaction {
   backlog_files: number;
   backlog_bytes: number;
   small_files: number;
@@ -166,7 +166,7 @@ export interface TenantCompaction {
   snapshot_depth: number | null;
 }
 
-export interface TenantMaintenance {
+interface TenantMaintenance {
   last_run_at: string;
   last_stop_reason: string;
   last_duration_ms: number;
@@ -177,7 +177,7 @@ export interface TenantMaintenance {
   stalled: boolean;
 }
 
-export interface TenantTraffic {
+interface TenantTraffic {
   queries_1h: number;
   failed_1h: number;
   timed_out_1h: number;

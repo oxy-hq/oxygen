@@ -4,7 +4,7 @@ interface DuckDBIconProps {
   height?: number;
 }
 
-export const DuckDBIcon = ({ className, width = 32, height = 32 }: DuckDBIconProps) => {
+const DuckDBIcon = ({ className, width = 32, height = 32 }: DuckDBIconProps) => {
   return (
     <svg
       width={width}

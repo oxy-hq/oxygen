@@ -30,7 +30,7 @@ export type AirhouseConnectionInfo = {
  * paste into DuckDB 2.0 or later and holds the token, which is as secret as
  * the password. Over this connection the credential reads and nothing more.
  */
-export type AirhouseQuackAccess = {
+type AirhouseQuackAccess = {
   host: string;
   port: number;
   token: string;

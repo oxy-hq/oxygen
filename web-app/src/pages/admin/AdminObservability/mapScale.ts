@@ -15,7 +15,7 @@ export type LogDomain = readonly [number, number];
  * the axis down to `$0.000001`: six empty decades under every org that matters. Below a
  * cent an org shares the bottom lane with the unpriced ones, labelled `<$0.01`.
  */
-export const COST_FLOOR_USD = 0.01;
+const COST_FLOOR_USD = 0.01;
 
 /** The bottom lane's label: everything under the floor, unpriced runs included. */
 export const COST_LANE_LABEL = "<$0.01";

@@ -13,7 +13,7 @@ import type { CustomAppSummary } from "@/types/apps";
  */
 const LAUNCH_HANDOFF_KEY = "oxy.launch";
 
-export type LaunchHandoff = {
+type LaunchHandoff = {
   /** The app's root path: the runtime ignores a note for any other app. */
   root: string;
   name: string;

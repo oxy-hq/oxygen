@@ -279,7 +279,7 @@ export interface Fleet {
 }
 
 /** The fleet's headline figures, over every org in scope, not only the rows sent. */
-export interface FleetTotals {
+interface FleetTotals {
   cost_to_serve_usd: number;
   /** `null` when no prior window was read. */
   prior_cost_to_serve_usd: number | null;

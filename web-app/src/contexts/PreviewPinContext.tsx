@@ -54,7 +54,7 @@ export interface PreviewTarget {
  * known whether the viewer may preview). `ready` — pinned and labelled.
  * `unavailable` — pinned to a revision no preview carries.
  */
-export type PreviewPinStatus = "live" | "resolving" | "ready" | "unavailable";
+type PreviewPinStatus = "live" | "resolving" | "ready" | "unavailable";
 
 export interface PreviewPin {
   status: PreviewPinStatus;

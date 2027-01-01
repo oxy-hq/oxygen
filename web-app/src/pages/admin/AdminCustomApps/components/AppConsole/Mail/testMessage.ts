@@ -5,7 +5,7 @@
  * every header value is cleaned of line breaks, so a subject cannot add a header.
  */
 
-export type TestFile = { name: string; type: string; bytes: Uint8Array };
+type TestFile = { name: string; type: string; bytes: Uint8Array };
 
 export type TestMessage = {
   from: string;

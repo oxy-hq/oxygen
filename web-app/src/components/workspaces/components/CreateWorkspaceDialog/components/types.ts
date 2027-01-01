@@ -33,7 +33,7 @@ export type OnboardingStep =
  *   is already built, we just need an LLM key), but always uses DuckDB so
  *   warehouse credentials don't need to be collected.
  */
-export type OnboardingMode = "new" | "github" | "demo";
+type OnboardingMode = "new" | "github" | "demo";
 
 /** Description of a single LLM API key the repo's config.yml references. */
 interface GithubSetupKeyVar {

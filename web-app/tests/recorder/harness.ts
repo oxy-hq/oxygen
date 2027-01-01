@@ -14,9 +14,8 @@ import type { Page, Route } from "@playwright/test";
 const HERE = fileURLToPath(new URL(".", import.meta.url));
 
 /** `crates/custom-apps/api-serve/src`, or the copy `OXY_RECORDER_SRC` names. */
-export const SRC =
-  process.env.OXY_RECORDER_SRC || join(HERE, "../../../crates/custom-apps/api-serve/src");
-export const ORIGIN = "https://app.test";
+const SRC = process.env.OXY_RECORDER_SRC || join(HERE, "../../../crates/custom-apps/api-serve/src");
+const ORIGIN = "https://app.test";
 export const BASE = "/customer-apps/o/a/";
 
 /** A `&str` constant of script.rs, as its string value. */
@@ -27,14 +26,14 @@ function rustStr(rs: string, name: string): string {
 }
 
 /** The part files `RECORDER_PARTS` lists, in its order (empty before the split). */
-export function recorderParts(rs: string): string[] {
+function recorderParts(rs: string): string[] {
   const block = rs.match(/const RECORDER_PARTS:[^=]*=\s*\[([\s\S]*?)\];/);
   if (!block) return [];
   return [...block[1].matchAll(/include_str!\("recorder\/([a-z]+\.js)"\)/g)].map((m) => m[1]);
 }
 
 /** `GET <base>__oxy/replay.js`, byte for byte what `replay::script::script()` builds. */
-export function recorderScript(src = SRC): string {
+function recorderScript(src = SRC): string {
   const dir = join(src, "replay");
   const read = (p: string) => readFileSync(join(dir, p), "utf8");
   const rs = read("script.rs");
@@ -55,8 +54,8 @@ export function recorderScript(src = SRC): string {
   return head + rustStr(rs, "SCOPE_OPEN") + body + rustStr(rs, "SCOPE_CLOSE");
 }
 
-export type Payload = Record<string, unknown>;
-export type RrEvent = { type: number; timestamp: number; data: Payload };
+type Payload = Record<string, unknown>;
+type RrEvent = { type: number; timestamp: number; data: Payload };
 /** One POST to `__oxy/replay`, decoded, with the status the fake server gave it. */
 export type Chunk = {
   v: number;
@@ -70,7 +69,7 @@ export type Chunk = {
   bytes: number;
 };
 
-export type ApiAnswer = { status?: number; body?: string; delayMs?: number; hang?: boolean };
+type ApiAnswer = { status?: number; body?: string; delayMs?: number; hang?: boolean };
 
 export type AppOptions = {
   body?: string;
@@ -166,7 +165,7 @@ const visibilityJs = (state: "hidden" | "visible") =>
   `Object.defineProperty(document, "hidden", { configurable: true, get: () => ${state === "hidden"} });`;
 
 /** Make `document.visibilityState` read `state`, and tell the page. */
-export async function setVisibility(page: Page, state: "hidden" | "visible", fire = true) {
+async function setVisibility(page: Page, state: "hidden" | "visible", fire = true) {
   const event = fire ? 'document.dispatchEvent(new Event("visibilitychange"));' : "";
   await page.evaluate(`${visibilityJs(state)}${event}`);
 }

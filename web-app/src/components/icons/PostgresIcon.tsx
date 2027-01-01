@@ -4,7 +4,7 @@ interface PostgresIconProps {
   height?: number;
 }
 
-export const PostgresIcon = ({ className, width = 32, height = 32 }: PostgresIconProps) => {
+const PostgresIcon = ({ className, width = 32, height = 32 }: PostgresIconProps) => {
   return (
     <svg
       width={width}

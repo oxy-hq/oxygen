@@ -6,10 +6,10 @@ import { formatAge } from "../format";
  * replaces it in about as long, so a page left open stays under this; a console nobody
  * had open is the case that goes over.
  */
-export const OLD_SCAN_SECS = 300;
+const OLD_SCAN_SECS = 300;
 
 /** The scan's age in seconds when it is old enough to say so, else `null`. */
-export function oldScanAge(source: MonitorSource | undefined): number | null {
+function oldScanAge(source: MonitorSource | undefined): number | null {
   const age = source?.state === "ok" ? (source.age_secs ?? null) : null;
   return age !== null && age >= OLD_SCAN_SECS ? age : null;
 }

@@ -27,7 +27,7 @@ function splitKey(key: readonly unknown[]) {
 }
 
 /** `to` narrows `from` to its sessions with problems, and is otherwise the same list. */
-export function narrowsToProblems(from: readonly unknown[], to: readonly unknown[]): boolean {
+function narrowsToProblems(from: readonly unknown[], to: readonly unknown[]): boolean {
   const a = splitKey(from);
   const b = splitKey(to);
   return !a.problems && b.problems && a.rest === b.rest;

@@ -53,7 +53,7 @@ export function publishOwner(token: PublishToken): string {
 }
 
 /** Who holds a row's token, for the search and the Owner column alike. */
-export const rowOwner = (row: TokenRow): string =>
+const rowOwner = (row: TokenRow): string =>
   row.kind === "publish" ? publishOwner(row.token) : row.token.owner.label;
 
 /**
@@ -61,7 +61,7 @@ export const rowOwner = (row: TokenRow): string =>
  * Only a publish token whose name says an issuer minted it groups; a person's tokens never do,
  * however alike their names, because each is a credential someone chose to make.
  */
-export function groupKey(row: TokenRow): string | null {
+function groupKey(row: TokenRow): string | null {
   if (row.kind !== "publish") return null;
   return describeTokenName(row.name).issuer ? `publish:${row.name}` : null;
 }

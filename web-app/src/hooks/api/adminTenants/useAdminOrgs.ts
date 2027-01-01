@@ -94,7 +94,7 @@ export const useAllAdminOrgs = (enabled = true) =>
   });
 
 /** How many orgs a column asks for at a time. */
-export const ORG_COLUMN_PAGE = 100;
+const ORG_COLUMN_PAGE = 100;
 
 export type AdminOrgPagesQuery = Pick<ListOrgsMetaQuery, "search" | "kind" | "filter" | "partner">;
 

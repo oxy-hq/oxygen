@@ -4,7 +4,7 @@ import { AdminAssumeService } from "@/services/api/adminAssume";
 import { accessKeys } from "./accessKeys";
 
 /** The endpoint's page: it takes `limit`/`offset`, newest first. */
-export const ASSUME_PAGE = 100;
+const ASSUME_PAGE = 100;
 
 /** The impersonation log, a page at a time. */
 export const useAssumeHistory = () => {

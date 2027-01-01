@@ -8,7 +8,7 @@
  * comes through.
  */
 
-export type LimitKey = "max_concurrent_queries" | "query_timeout_secs" | "max_result_rows";
+type LimitKey = "max_concurrent_queries" | "query_timeout_secs" | "max_result_rows";
 
 /** One value per limit. `null` is "no override" in an override, and "unlimited" elsewhere. */
 export type LimitValues = Record<LimitKey, number | null>;
@@ -66,7 +66,7 @@ export function formatValue(value: number | null, unit: string): string {
   return value === null ? "unlimited" : `${number.format(value)} ${unit}`;
 }
 
-export type Source = "override" | "default";
+type Source = "override" | "default";
 
 export interface LimitRow {
   spec: LimitSpec;

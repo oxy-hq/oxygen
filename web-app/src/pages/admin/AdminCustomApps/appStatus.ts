@@ -82,10 +82,7 @@ export function statusOf(app: CustomApp, health: HealthIndex | undefined): AppSt
  * Every other verdict, and no verdict at all, gives way — a paused app is not "operational"
  * and not "quiet": its functions refuse everything, whatever its pages are doing.
  */
-export function pausedStatus(
-  status: AppStatus | null,
-  paused: boolean | undefined
-): AppStatus | null {
+function pausedStatus(status: AppStatus | null, paused: boolean | undefined): AppStatus | null {
   if (!paused) return status;
   return status === "down" || status === "degraded" ? status : "paused";
 }

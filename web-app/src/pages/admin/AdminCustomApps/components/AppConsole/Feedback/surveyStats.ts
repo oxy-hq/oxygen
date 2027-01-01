@@ -29,7 +29,7 @@ export type SurveyAnswerRow = {
 export type QuestionKind = "nps" | "stars" | "thumbs" | "text" | "values";
 
 /** Where a question's type came from: the survey's definition, or its answers. */
-export type KindSource = "definition" | "answers";
+type KindSource = "definition" | "answers";
 
 export type TextAnswer = Pick<SurveyAnswerRow, "id" | "at" | "user" | "path" | "recordingId"> & {
   text: string;

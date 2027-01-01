@@ -9,7 +9,7 @@ import { CustomAppsService } from "@/services/api/customApps";
 import type { AppSecretEntry } from "@/types/apps";
 import type { inheritsFrom } from "./secretState";
 
-export const StateBadge = ({
+const StateBadge = ({
   tone,
   title,
   testId,

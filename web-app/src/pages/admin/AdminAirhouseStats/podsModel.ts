@@ -4,7 +4,7 @@ import { niceMax } from "./components/chart/chartModel";
 import { formatBytes, formatPercent } from "./format";
 
 /** A meter takes the warning tone from this share of its limit. */
-export const METER_WARN_FROM = 0.9;
+const METER_WARN_FROM = 0.9;
 
 export interface Meter {
   id: string;

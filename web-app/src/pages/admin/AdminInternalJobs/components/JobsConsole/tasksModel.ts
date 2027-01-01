@@ -51,7 +51,7 @@ export function isFinishedView(param: string | null | undefined): boolean {
 
 export type SinceId = "1h" | "24h" | "7d" | "30d";
 
-export const DEFAULT_SINCE: SinceId = "24h";
+const DEFAULT_SINCE: SinceId = "24h";
 
 export const SINCE_OPTIONS: readonly { id: SinceId; label: string }[] = [
   { id: "1h", label: "Last hour" },
@@ -297,7 +297,7 @@ export const shortId = (id: string): string => id.slice(-8);
 export const shortWorker = (id: string): string => id.split("·")[1] ?? id;
 
 /** The server counts to this many and stops: a total above it means "more than 10,000". */
-export const TOTAL_CAP = 10_000;
+const TOTAL_CAP = 10_000;
 
 /** "50 of 1,836 tasks" once the server counted, "50 of 10,000+ tasks" past the cap, else "50 tasks". */
 export function tasksCaption(shown: number, total: number | null): string {

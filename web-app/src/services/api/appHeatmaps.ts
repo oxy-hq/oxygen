@@ -25,7 +25,7 @@ export interface HeatmapScreen {
 }
 
 /** One cell of the click grid: `x` is a column across the document's width, `y` a row down it. */
-export interface HeatmapCell {
+interface HeatmapCell {
   x: number;
   y: number;
   count: number;
@@ -45,7 +45,7 @@ export interface HeatmapElement {
 }
 
 /** A region of the screen people clicked in: a CSS selector, or empty for the document. */
-export interface HeatmapRegion {
+interface HeatmapRegion {
   scroller: string;
   clicks: number;
 }

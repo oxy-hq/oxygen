@@ -2,7 +2,7 @@ import { cn } from "@/libs/shadcn/utils";
 import type { DecisionInputNote, DecisionRunView } from "@/types/decision";
 
 /** The caveats a note carries, in words; empty when the input is unremarkable. */
-export function caveats(note: DecisionInputNote): string[] {
+function caveats(note: DecisionInputNote): string[] {
   const out: string[] = [];
   if (note.declared_spread) out.push("error is a declared spread, not learned");
   if (note.fitted_without_censoring) out.push("fitted without masking stockout days");

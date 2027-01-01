@@ -31,7 +31,7 @@ import { groupTone } from "./failureGroups";
  * passes 2–4 existed. Only constructs both engines read the same way are used: `\b` here
  * is `\m`/`\M` there, and lookahead is supported by both.
  */
-export const SIGNATURE_MASKS: ReadonlyArray<readonly [RegExp, string]> = [
+const SIGNATURE_MASKS: ReadonlyArray<readonly [RegExp, string]> = [
   [/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g, "…"],
   [/\b([a-z]{2,8})_(?=[A-Za-z0-9]*[A-Z0-9])[A-Za-z0-9]{8,}\b/g, "$1_…"],
   [/"[^" \t\r\n]{1,128}"/g, '"…"'],

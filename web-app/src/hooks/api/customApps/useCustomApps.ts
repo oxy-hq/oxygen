@@ -107,7 +107,7 @@ export const useAdminApps = (pageSize = 50, options: { enabled?: boolean } = {})
  * How many apps the browser asks for at a time. The server's cap, so today's whole
  * registry (about a hundred apps) is still one request; paging starts past it.
  */
-export const ADMIN_APP_BROWSER_PAGE = 200;
+const ADMIN_APP_BROWSER_PAGE = 200;
 
 /**
  * One scope of the registry — every app, or one org's — alphabetically, a page at a

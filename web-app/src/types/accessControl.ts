@@ -17,7 +17,7 @@ export interface CatalogRole {
   capabilities: string[];
 }
 
-export interface CatalogCapability {
+interface CatalogCapability {
   id: string;
   label: string;
   summary: string;
@@ -66,12 +66,12 @@ export interface ExplainResult {
   caveats?: string[];
 }
 
-export interface AccessOrgRef {
+interface AccessOrgRef {
   id: string;
   name: string;
 }
 
-export interface UserPlatformAccess {
+interface UserPlatformAccess {
   role: string;
   role_label?: string;
   scope_all: boolean;
@@ -81,7 +81,7 @@ export interface UserPlatformAccess {
   expired?: boolean;
 }
 
-export interface UserPartnerAccess {
+interface UserPartnerAccess {
   partner_id: string;
   partner_name: string;
   capabilities?: string[];
@@ -90,7 +90,7 @@ export interface UserPartnerAccess {
 
 export type AppVia = "officer" | "direct" | "team" | "open";
 
-export interface UserAppAccess {
+interface UserAppAccess {
   app_id: string;
   name: string;
   slug: string;
@@ -107,7 +107,7 @@ export interface UserWorkspaceAccess {
   source: "org" | "override";
 }
 
-export interface UserPosition {
+interface UserPosition {
   role_id: string;
   name: string;
   scope: string;
@@ -126,14 +126,14 @@ export interface UserOrgAccess {
   apps?: UserAppAccess[];
 }
 
-export interface UserFrontlineAccess {
+interface UserFrontlineAccess {
   org_id: string;
   org_name: string;
   status: string;
   apps?: { app_id: string; name: string }[];
 }
 
-export interface UserTokenSummary {
+interface UserTokenSummary {
   total: number;
   live: number;
   platform?: number;
@@ -141,7 +141,7 @@ export interface UserTokenSummary {
   last_used_at?: string | null;
 }
 
-export interface UserAssumeSession {
+interface UserAssumeSession {
   org_id: string;
   org_name: string;
   started_at: string;
@@ -165,7 +165,7 @@ export interface UserAccess {
   assume?: UserAssumeSession[];
 }
 
-export type AudienceViaKind = AppVia;
+type AudienceViaKind = AppVia;
 
 export interface AudienceVia {
   kind: AudienceViaKind;
@@ -192,7 +192,7 @@ export interface AppAudience {
 }
 
 /** One workspace role a person holds, and whether a row on the workspace raised it. */
-export interface OrgRoleMapWorkspaceRole {
+interface OrgRoleMapWorkspaceRole {
   workspace_id: string;
   role: "owner" | "admin" | "member" | "viewer";
   source: "org" | "override";

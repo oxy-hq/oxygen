@@ -4,7 +4,7 @@ interface SnowflakeIconProps {
   height?: number;
 }
 
-export const SnowflakeIcon = ({ className, width = 32, height = 32 }: SnowflakeIconProps) => {
+const SnowflakeIcon = ({ className, width = 32, height = 32 }: SnowflakeIconProps) => {
   return (
     <svg
       width={width}

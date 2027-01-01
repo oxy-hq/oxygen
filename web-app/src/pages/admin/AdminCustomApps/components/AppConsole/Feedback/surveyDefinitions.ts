@@ -11,7 +11,7 @@ export type DefinedKind = "nps" | "stars" | "thumbs" | "choice" | "text";
 
 const DEFINED_KINDS: readonly string[] = ["nps", "stars", "thumbs", "choice", "text"];
 
-export type DefinedQuestion = { id: string; kind: DefinedKind };
+type DefinedQuestion = { id: string; kind: DefinedKind };
 
 /** Survey id to its questions, in the order the survey asks them. */
 export type SurveyDefinitions = ReadonlyMap<string, readonly DefinedQuestion[]>;

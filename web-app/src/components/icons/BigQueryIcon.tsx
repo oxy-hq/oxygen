@@ -4,7 +4,7 @@ interface BigQueryIconProps {
   height?: number;
 }
 
-export const BigQueryIcon = ({ className, width = 32, height = 32 }: BigQueryIconProps) => {
+const BigQueryIcon = ({ className, width = 32, height = 32 }: BigQueryIconProps) => {
   return (
     <svg
       width={width}

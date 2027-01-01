@@ -14,13 +14,8 @@ import { rageOf } from "./timelineClicks";
 export {
   type Click,
   clicksOf,
-  RAGE_MIN_CLICKS,
-  RAGE_RADIUS_PX,
-  RAGE_WINDOW_MS,
-  type RageBurst,
   rageBursts,
-  rageOf,
-  recorderJudgesRage
+  rageOf
 } from "./timelineClicks";
 
 /** rrweb's `EventType`, the members read here. */
@@ -94,7 +89,7 @@ export function formatClock(ms: number): string {
 }
 
 /** A request that never got an answer (0) or answered 4xx/5xx — the backend's rule. */
-export const isFailedStatus = (status: number): boolean => status === 0 || status >= 400;
+const isFailedStatus = (status: number): boolean => status === 0 || status >= 400;
 
 /**
  * A failed request worth a moment. One the app cancelled on purpose (`cancelled`: the

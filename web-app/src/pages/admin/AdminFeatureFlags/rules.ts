@@ -134,7 +134,7 @@ export function patchFor(
  * and a textual compare told an operator who changed nothing that Save would serve new
  * rules.
  */
-export function sameTargeting(a: Targeting | null, b: Targeting | null): boolean {
+function sameTargeting(a: Targeting | null, b: Targeting | null): boolean {
   if (a === null || b === null) return a === b;
   return canonical(a) === canonical(b);
 }

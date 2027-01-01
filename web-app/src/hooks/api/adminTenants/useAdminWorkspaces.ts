@@ -34,7 +34,7 @@ export const useAdminWorkspacesList = (
   });
 
 /** How many rows the directory page asks for at a time. */
-export const WORKSPACE_PAGE_SIZE = 100;
+const WORKSPACE_PAGE_SIZE = 100;
 
 /**
  * The `/admin/workspaces` directory, a page at a time through the server's `Link`, so a

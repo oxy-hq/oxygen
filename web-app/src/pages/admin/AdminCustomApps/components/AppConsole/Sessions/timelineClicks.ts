@@ -15,9 +15,9 @@ const SOURCE_MOUSE_INTERACTION = 2;
 const INTERACTION_CLICK = 2;
 
 /** Clicks this close in time and space are one burst; three in a burst is a rage click. */
-export const RAGE_WINDOW_MS = 1_000;
-export const RAGE_RADIUS_PX = 32;
-export const RAGE_MIN_CLICKS = 3;
+const RAGE_WINDOW_MS = 1_000;
+const RAGE_RADIUS_PX = 32;
+const RAGE_MIN_CLICKS = 3;
 
 export type Click = { at: number; x: number; y: number };
 
@@ -79,7 +79,7 @@ function recorderEvent(e: ReplayEvent): RecorderEvent | null {
  * so either is enough when the other was in a lost chunk. A recording is one page load,
  * so one recorder made all of it.
  */
-export function recorderJudgesRage(events: readonly ReplayEvent[]): boolean {
+function recorderJudgesRage(events: readonly ReplayEvent[]): boolean {
   for (const e of events) {
     const c = recorderEvent(e);
     if (c?.tag === "oxy-rage") return true;

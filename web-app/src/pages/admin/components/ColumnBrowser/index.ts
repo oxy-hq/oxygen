@@ -4,8 +4,8 @@
  * `PathBar` along the bottom. Tenants, Custom apps, Compiles, Internal jobs, OLTP,
  * Airhouse, Catalog and Observability all are.
  */
-export { ColumnPane, type ColumnRow } from "./ColumnPane";
-export { VIRTUALIZE_AT } from "./columnItems";
-export { PathBar, type PathSegment } from "./PathBar";
-export { type SelectHow, useColumnKeys } from "./useColumnKeys";
+export { ColumnPane } from "./ColumnPane";
+
+export { PathBar } from "./PathBar";
+export type { SelectHow } from "./useColumnKeys";
 export { useRailFocus } from "./useRailFocus";

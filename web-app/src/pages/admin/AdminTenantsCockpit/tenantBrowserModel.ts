@@ -53,7 +53,7 @@ export function orgPageFrom(value: string | null): OrgPageId {
 }
 
 /** An organization list filter; each one reads off a field the drained list carries. */
-export type OrgFilter = "managed" | "direct" | "empty";
+type OrgFilter = "managed" | "direct" | "empty";
 
 /**
  * A user list filter, narrowed on the server before paging: a role is sent as `?role=`, and
@@ -62,7 +62,7 @@ export type OrgFilter = "managed" | "direct" | "empty";
  */
 export type UserFilter = "staff" | "global_admin" | "app_operator" | "no-org";
 
-export const ORG_FILTERS: readonly { id: OrgFilter; label: string; hint: string }[] = [
+const ORG_FILTERS: readonly { id: OrgFilter; label: string; hint: string }[] = [
   { id: "managed", label: "Managed", hint: "Operated by a partner" },
   { id: "direct", label: "Direct", hint: "No partner: Oxy holds the relationship" },
   { id: "empty", label: "Empty", hint: "No members: provisioned but never used" }

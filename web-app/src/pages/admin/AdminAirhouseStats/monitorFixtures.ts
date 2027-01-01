@@ -25,13 +25,13 @@ export const failed = (reason = "Airhouse answered 503: pool timed out"): Monito
 });
 
 /** A source the overview's quick part did not ask. */
-export const pending: MonitorSource = { state: "pending", reason: null };
+const pending: MonitorSource = { state: "pending", reason: null };
 
 const GENERATED_AT = "2026-12-04T18:00:00Z";
 const GIB = 1024 ** 3;
 
 /** Names for a tenant, the way the server joins them. */
-export const names = (id: string, workspace: string | null, org: string | null): TenantNames => ({
+const names = (id: string, workspace: string | null, org: string | null): TenantNames => ({
   tenant_id: id,
   workspace_id: workspace ? `w-${id}` : null,
   workspace_name: workspace,
@@ -68,7 +68,7 @@ const busyMinute = (i: number): MinuteCounts => ({
 });
 
 /** Sixty minutes of traffic, with two silent minutes (no queries, so no percentiles). */
-export function seriesPoints(count = 60, endAt = "2026-12-04T17:59:00Z"): SeriesPoint[] {
+function seriesPoints(count = 60, endAt = "2026-12-04T17:59:00Z"): SeriesPoint[] {
   const end = Date.parse(endAt);
   return Array.from({ length: count }, (_, i) => ({
     t: new Date(end - (count - 1 - i) * 60_000).toISOString(),
@@ -77,7 +77,7 @@ export function seriesPoints(count = 60, endAt = "2026-12-04T17:59:00Z"): Series
   }));
 }
 
-export function historyPoints(count = 30) {
+function historyPoints(count = 30) {
   const end = Date.parse("2026-12-04T00:00:00Z");
   return Array.from({ length: count }, (_, i) => ({
     t: new Date(end - (count - 1 - i) * 86_400_000).toISOString(),
@@ -362,7 +362,7 @@ export const query = (over: Partial<Query> = {}): Query => ({
   ...over
 });
 
-export const statementStat = (over: Partial<StatementStat> = {}): StatementStat => ({
+const statementStat = (over: Partial<StatementStat> = {}): StatementStat => ({
   fingerprint: "9f2c1a7b",
   op: "SELECT",
   statement: SQL_SELECT,

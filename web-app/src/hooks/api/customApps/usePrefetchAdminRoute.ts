@@ -19,7 +19,7 @@ import { fleetHealthOptions } from "./useFleetHealth";
  * chunk.
  */
 /** How long a read stays good enough that hovering again sends nothing. */
-export const PREFETCH_FRESH_MS = 30_000;
+const PREFETCH_FRESH_MS = 30_000;
 
 const PREFETCH: Partial<
   Record<string, (qc: ReturnType<typeof useQueryClient>) => Promise<unknown>[]>

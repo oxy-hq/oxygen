@@ -4,7 +4,7 @@ interface MysqlIconProps {
   height?: number;
 }
 
-export const MysqlIcon = ({ className, width = 32, height = 32 }: MysqlIconProps) => {
+const MysqlIcon = ({ className, width = 32, height = 32 }: MysqlIconProps) => {
   return (
     <svg
       width={width}

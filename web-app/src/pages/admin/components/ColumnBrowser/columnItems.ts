@@ -9,7 +9,7 @@ import { defaultRangeExtractor, type Range } from "@tanstack/react-virtual";
 export const VIRTUALIZE_AT = 100;
 
 /** How close to the bottom, in pixels, a paging column asks for its next page. */
-export const REACH_END_PX = 320;
+const REACH_END_PX = 320;
 
 /** What a column draws, in order: its rows, with a heading before each new group. */
 export type ColumnItem =

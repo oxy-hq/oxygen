@@ -3,7 +3,7 @@ import { NotificationsService } from "@/services/api/notifications";
 import queryKeys from "../queryKey";
 
 /** How many rows the inbox shows. Read and unread alike, newest first. */
-export const INBOX_LIMIT = 50;
+const INBOX_LIMIT = 50;
 
 /**
  * The inbox list. Read it only while the inbox is open: it reads the store of

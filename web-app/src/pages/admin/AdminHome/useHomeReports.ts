@@ -22,12 +22,12 @@ import {
 } from "./findings";
 
 /** One page of compile rows. The all-clear sentence says so when the page comes back full. */
-export const COMPILE_PAGE = 200;
+const COMPILE_PAGE = 200;
 /**
  * One page of each tenant directory. The lists carry no total, so a count that fills the
  * page reads "200+" rather than claiming a fleet size this never saw the end of.
  */
-export const TENANT_PAGE = 200;
+const TENANT_PAGE = 200;
 
 /** A source of the home: whether this grant reaches it, whether it is still loading, its report. */
 type Source = { on: boolean; pending: boolean; report: () => SourceReport };

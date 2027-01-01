@@ -31,7 +31,7 @@ export const KindCell = ({ label }: { label: string }) => (
  * A name cut at the column's width keeps its distinguishing part: an OIDC token leads with the
  * repo and quiets the workflow after it, and the whole name is on hover.
  */
-export const TokenNameText = ({ name, prefix }: { name: string; prefix?: string }) => {
+const TokenNameText = ({ name, prefix }: { name: string; prefix?: string }) => {
   const parts = describeTokenName(name);
   return (
     <span

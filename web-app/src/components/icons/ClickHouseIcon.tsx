@@ -4,7 +4,7 @@ interface ClickHouseIconProps {
   height?: number;
 }
 
-export const ClickHouseIcon = ({ className, width = 32, height = 32 }: ClickHouseIconProps) => {
+const ClickHouseIcon = ({ className, width = 32, height = 32 }: ClickHouseIconProps) => {
   return (
     <svg
       width={width}

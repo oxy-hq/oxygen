@@ -30,7 +30,7 @@ export const PausedMark = ({
 );
 
 /** Who paused it, when, why and for how long. */
-export const PauseFacts = ({ pause, now }: { pause: FunctionPause; now: number }) => (
+const PauseFacts = ({ pause, now }: { pause: FunctionPause; now: number }) => (
   <span className='flex flex-col gap-0.5'>
     <span>
       Paused by {pause.by || "unknown"} on {new Date(pause.at).toLocaleString()}.

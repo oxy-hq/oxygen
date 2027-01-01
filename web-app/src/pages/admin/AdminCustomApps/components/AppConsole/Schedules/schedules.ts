@@ -144,10 +144,10 @@ export function formatInZone(iso: string, timeZone: string): string {
 }
 
 /** How many fires the server reads for a schedule's health (`schedule_health.checked` caps here). */
-export const HEALTH_WINDOW = 20;
+const HEALTH_WINDOW = 20;
 
 /** A run of failures at which the schedule is in trouble, not just unlucky. */
-export const FAILING_AT = 3;
+const FAILING_AT = 3;
 
 export interface FailureRun {
   count: number;

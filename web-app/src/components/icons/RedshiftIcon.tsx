@@ -4,7 +4,7 @@ interface RedshiftIconProps {
   height?: number;
 }
 
-export const RedshiftIcon = ({ className, width = 32, height = 32 }: RedshiftIconProps) => {
+const RedshiftIcon = ({ className, width = 32, height = 32 }: RedshiftIconProps) => {
   return (
     <svg
       width={width}

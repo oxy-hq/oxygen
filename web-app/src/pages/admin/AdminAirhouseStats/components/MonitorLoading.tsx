@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/shadcn/skeleton";
 
 /** How long a read is out before the page says Airhouse is slow. */
-export const SLOW_AFTER_MS = 5000;
+const SLOW_AFTER_MS = 5000;
 
 /** One line that says a read is still out, and of what. */
 export const ReadingNote = ({

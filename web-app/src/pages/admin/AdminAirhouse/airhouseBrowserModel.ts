@@ -12,7 +12,7 @@ import { SEVERITY_ORDER, severityOf } from "./severity";
 /** The key for workspaces whose org the fleet query could not name. */
 export const NO_ORG = "__no_org__";
 
-export function orgKey(row: AirhouseFleetRow): string {
+function orgKey(row: AirhouseFleetRow): string {
   return row.org_id ?? NO_ORG;
 }
 

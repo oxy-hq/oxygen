@@ -9,9 +9,9 @@ import { WINDOWS } from "./windows";
  * every field is read as what it is or not at all.
  */
 
-export type TimedNote = { at: string; atMs: number | null; note: string };
+type TimedNote = { at: string; atMs: number | null; note: string };
 export type SessionNoteBody = { summary: string; notes: TimedNote[] };
-export type DigestFinding = { title: string; detail: string; screen: string; sessions: string[] };
+type DigestFinding = { title: string; detail: string; screen: string; sessions: string[] };
 export type DigestBody = { headline: string; findings: DigestFinding[] };
 export type AskBody = { answer: string; sessions: string[] };
 

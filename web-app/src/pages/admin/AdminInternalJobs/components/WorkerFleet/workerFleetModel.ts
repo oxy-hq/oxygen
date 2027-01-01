@@ -19,7 +19,7 @@ export interface WorkerStatus {
 }
 
 /** A worker with no registry state (an older deployment's rows) is `unregistered`. */
-export const stateOf = (w: Pick<WorkerDto, "state">): WorkerState => w.state ?? "unregistered";
+const stateOf = (w: Pick<WorkerDto, "state">): WorkerState => w.state ?? "unregistered";
 
 /** `3 min ago`: the gap since `iso`, or `null` when it is unknown or in the future. */
 export function agoLabel(iso: string | null | undefined, now: number = Date.now()): string | null {

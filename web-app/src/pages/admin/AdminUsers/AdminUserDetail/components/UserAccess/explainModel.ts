@@ -85,9 +85,9 @@ export const explainBlocker = (
   return null;
 };
 
-export type ExplainSectionId = "necessary" | "sufficient" | "blocked_by" | "holds";
+type ExplainSectionId = "necessary" | "sufficient" | "blocked_by" | "holds";
 
-export interface ExplainSection {
+interface ExplainSection {
   id: ExplainSectionId;
   title: string;
   facts: ExplainFact[];

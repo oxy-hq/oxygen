@@ -9,7 +9,7 @@
  */
 import { readAt } from "../AdminAirhouseStats/format";
 
-export type PodOutcome =
+type PodOutcome =
   | "on"
   | "off"
   | "idle"

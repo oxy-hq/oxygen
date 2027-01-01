@@ -106,7 +106,7 @@ export function evidenceAge(at: string | null | undefined, now = Date.now()): st
 }
 
 /** "3h ago", coarse on purpose: a home line, not a log. */
-export function ago(at: string | null | undefined, now = Date.now()): string | null {
+function ago(at: string | null | undefined, now = Date.now()): string | null {
   if (!at) return null;
   const mins = Math.max(0, Math.round((now - new Date(at).getTime()) / 60_000));
   if (mins < 1) return "just now";

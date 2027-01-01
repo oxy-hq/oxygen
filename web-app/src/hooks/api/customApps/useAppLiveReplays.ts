@@ -4,11 +4,11 @@ import { AppReplaysService } from "@/services/api/appReplays";
 import { sessionInsightsKeys } from "./sessionInsightsKeys";
 
 /** How often the console asks who is in the app. */
-export const LIVE_VIEWERS_POLL_MS = 10_000;
+const LIVE_VIEWERS_POLL_MS = 10_000;
 /** How often a live view asks for the chunks that arrived since its last read. */
-export const LIVE_FEED_POLL_MS = 5_000;
+const LIVE_FEED_POLL_MS = 5_000;
 /** How often it asks once the person has gone quiet: they may come back to the same tab. */
-export const LIVE_FEED_QUIET_POLL_MS = 30_000;
+const LIVE_FEED_QUIET_POLL_MS = 30_000;
 
 /**
  * Who is in the app now: pages on screen whose last chunk arrived in the last fifteen

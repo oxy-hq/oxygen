@@ -138,7 +138,7 @@ function DefaultSetting({ entry }: { entry: CatalogEntry }) {
 }
 
 /** Pick an org (searchable, orgs that already have it left out), then Install. */
-export function InstallIntoOrg({ entry }: { entry: CatalogEntry }) {
+function InstallIntoOrg({ entry }: { entry: CatalogEntry }) {
   const { orgs } = useAdminOrgOptions();
   const actions = useCatalogActions();
   const [orgId, setOrgId] = useState("");

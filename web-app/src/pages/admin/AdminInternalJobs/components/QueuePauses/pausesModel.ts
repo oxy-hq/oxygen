@@ -47,7 +47,7 @@ function appAndPart(p: Pick<QueuePause, "target" | "target_label">): string {
 }
 
 /** Whether a pause is an operator's pause of one app function, mirrored from the app's console. */
-export function isFunctionPause(p: Pick<QueuePause, "scope">): boolean {
+function isFunctionPause(p: Pick<QueuePause, "scope">): boolean {
   return p.scope === "app_function" || p.scope === "app_function_schedule";
 }
 

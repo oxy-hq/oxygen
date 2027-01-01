@@ -902,7 +902,7 @@ export interface CustomDomainsResponse {
 
 /** One bucket of model-call counts. `cost_usd` is null when any priced row's
  *  model has no known price. */
-export interface AppLlmTotal {
+interface AppLlmTotal {
   calls: number;
   failed_calls: number;
   input_tokens: number;

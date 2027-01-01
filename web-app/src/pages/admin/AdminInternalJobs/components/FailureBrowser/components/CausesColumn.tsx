@@ -12,7 +12,7 @@ import {
 import type { FailureSelection } from "../../../useFailureSelection";
 
 /** The row that stands for every cause. */
-export const ALL_CAUSES = "__all__";
+const ALL_CAUSES = "__all__";
 
 /**
  * The first tier: every cause in the window, under its task type, most failures first.

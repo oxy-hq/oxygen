@@ -22,8 +22,6 @@ import { KindCell, PublishTokenRow } from "./PublishTokenRow";
 import { TokenGroupRow } from "./TokenGroupRow";
 import { AREA } from "./tokensArea";
 
-export { AREA };
-
 /** Under this the table scrolls sideways instead of crushing every cell (a phone); the
  *  table is wider than it from a 1280px window up, so there Revoke stays in sight. */
 const MIN_WIDTH = "min-w-240";

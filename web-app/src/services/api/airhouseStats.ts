@@ -15,7 +15,7 @@ export interface StatsSources {
 }
 
 /** Totals over the tenants the caller may see. `null` is "not measured", never zero. */
-export interface StatsFleet {
+interface StatsFleet {
   tenants: number;
   /** Tenants Airhouse could not read. Their numbers are missing from every total. */
   unread: number;
@@ -32,7 +32,7 @@ export interface StatsFleet {
   long_write_lock_waits: number | null;
 }
 
-export interface TenantHealth {
+interface TenantHealth {
   tier: string;
   reasons: string[];
   live_files: number;
@@ -42,7 +42,7 @@ export interface TenantHealth {
   snapshot_depth: number | null;
 }
 
-export interface SchemaUsage {
+interface SchemaUsage {
   schema: string;
   tables: number;
   bytes: number;
@@ -51,7 +51,7 @@ export interface SchemaUsage {
   writes_24h: number;
 }
 
-export interface TableUsage {
+interface TableUsage {
   schema: string;
   table: string;
   bytes: number;
@@ -73,7 +73,7 @@ export interface TenantUsage {
   top_tables: TableUsage[];
 }
 
-export interface TenantCompaction {
+interface TenantCompaction {
   last_run_at: string;
   last_stop_reason: string;
   last_duration_ms: number;

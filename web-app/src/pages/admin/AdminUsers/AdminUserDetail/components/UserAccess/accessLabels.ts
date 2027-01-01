@@ -1,7 +1,7 @@
 import type { AppVia, UserWorkspaceAccess } from "@/types/accessControl";
 
 /** How a person comes to open an app, in the console's words. */
-export const VIA_LABELS: Record<AppVia, string> = {
+const VIA_LABELS: Record<AppVia, string> = {
   officer: "Officer",
   direct: "Direct",
   team: "Team",

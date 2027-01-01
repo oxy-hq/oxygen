@@ -1,4 +1,4 @@
-import { createContext, useContext } from "react";
+import { createContext } from "react";
 
 /**
  * The workspace the org's pages load from (`OrgWorkspace`): the address names
@@ -7,5 +7,3 @@ import { createContext, useContext } from "react";
 const ChosenWorkspaceContext = createContext<string | undefined>(undefined);
 
 export const ChosenWorkspaceProvider = ChosenWorkspaceContext.Provider;
-
-export const useChosenWorkspaceId = (): string | undefined => useContext(ChosenWorkspaceContext);

@@ -32,7 +32,7 @@ export type MailHoldReason =
 export type MailRejectReason =
   "virus" | "held_full" | "rate_limited" | "unreadable" | "no_function";
 
-export type MailVerdict = "pass" | "fail" | "gray" | "not_checked";
+type MailVerdict = "pass" | "fail" | "gray" | "not_checked";
 
 /** What the receiving service said about a message. */
 export type MailVerdicts = Record<"spf" | "dkim" | "dmarc" | "spam" | "virus", MailVerdict>;

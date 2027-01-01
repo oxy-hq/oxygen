@@ -3,8 +3,8 @@ import type { DecisionSearchEntry, DecisionSearchRound } from "@/types/decision"
 import { keptCount, parameterLabel, type SearchTrace, searchIdOf } from "../../../../search";
 
 /** A round's last column has at most this many entries before only the stored ones are drawn. */
-export const MAX_TRACKED = 10;
-export const COLUMN_WIDTH = 280;
+const MAX_TRACKED = 10;
+const COLUMN_WIDTH = 280;
 export const NODE_WIDTH = 220;
 /** A card's rows: rank, score, and one line per parameter (they wrap), plus a gap. */
 export const rowHeight = (parameters: number) => 72 + 18 * Math.max(1, parameters);
@@ -68,7 +68,7 @@ const header = (r: DecisionSearchRound, last: boolean): string => {
   return `${n} → ${last ? "top" : "kept"} ${keptCount(r)}`;
 };
 
-export const candidateNodeId = (round: number, candidate: number) => `c-${round}-${candidate}`;
+const candidateNodeId = (round: number, candidate: number) => `c-${round}-${candidate}`;
 
 /**
  * The search as a graph, one column per round: the tracked candidates placed by their rank

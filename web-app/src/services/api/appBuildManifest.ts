@@ -1,5 +1,5 @@
 /** Past this a read of an app's `oxy-app.json` gives up, and callers go without it. */
-export const BUILD_MANIFEST_TIMEOUT_MS = 5_000;
+const BUILD_MANIFEST_TIMEOUT_MS = 5_000;
 
 /**
  * An app's production build, read from the app itself rather than the API: the

@@ -10,7 +10,7 @@ import { errMessage } from "../errMessage";
 import { sessionInsightsKeys } from "./sessionInsightsKeys";
 
 /** How often a note being written is looked for. */
-export const INSIGHT_POLL_MS = 3_000;
+const INSIGHT_POLL_MS = 3_000;
 
 /**
  * Notes of one kind, newest first: one key's (a recording's, a digest window's, a

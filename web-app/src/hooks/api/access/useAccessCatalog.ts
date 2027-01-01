@@ -16,18 +16,12 @@ export const useAccessCatalog = (enabled = true) =>
   });
 
 /** A role's label from a catalog; the id itself while the catalog is not there. */
-export const roleLabelIn = (catalog: AccessCatalog | undefined, id: string): string =>
+const roleLabelIn = (catalog: AccessCatalog | undefined, id: string): string =>
   catalog?.roles?.find((r) => r.id === id)?.label ?? id;
 
 /** A role's one-line summary from a catalog; empty until it loads. */
-export const roleSummaryIn = (catalog: AccessCatalog | undefined, id: string): string =>
+const roleSummaryIn = (catalog: AccessCatalog | undefined, id: string): string =>
   catalog?.roles?.find((r) => r.id === id)?.summary ?? "";
-
-/** `roleLabelIn` bound to the catalog this component sees. */
-export const useRoleLabel = (enabled = true): ((id: string) => string) => {
-  const { data } = useAccessCatalog(enabled);
-  return (id) => roleLabelIn(data, id);
-};
 
 /** For a callback with no hook (a mutation's toast): whatever the cache already holds. */
 export const roleLabelFromCache = (qc: QueryClient, id: string): string =>

@@ -17,7 +17,7 @@ export type HeatSpot = { x: number; y: number; weight: number };
 export const MIN_ALPHA = 0.15;
 export const MAX_ALPHA = 0.7;
 /** Above this weight a spot is drawn in the hot tone, below it in the warm one. */
-export const HOT_WEIGHT = 0.5;
+const HOT_WEIGHT = 0.5;
 
 /**
  * Where each cell lands on a document `docWidth` × `docHeight`, weighted by the busiest

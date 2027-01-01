@@ -6,7 +6,7 @@ import { shortDuration } from "./format";
 /** A tenant that holds its write lock this long is worth a tag. */
 export const LONG_LOCK_MS = 60_000;
 
-export const SORT_KEYS = ["stored", "waiting", "queries", "p95"] as const;
+const SORT_KEYS = ["stored", "waiting", "queries", "p95"] as const;
 export type SortKey = (typeof SORT_KEYS)[number];
 
 export function parseSort(value: string | null): SortKey | null {

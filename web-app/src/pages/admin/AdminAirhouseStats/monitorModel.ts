@@ -10,14 +10,14 @@ import { formatBytes, formatDuration, formatPercent, formatRate } from "./format
 import { findingPage, type MonitorPageId } from "./monitorPages";
 
 /** Where the failed share of queries starts to read as a problem, and as an emergency. */
-export const FAILED_WARN = 0.02;
-export const FAILED_DANGER = 0.1;
+const FAILED_WARN = 0.02;
+const FAILED_DANGER = 0.1;
 /** A pod's connections count as near the limit from this share. */
 const CONNECTIONS_NEAR = 0.9;
 /** The most findings the overview lists before it says how many more there are. */
-export const FINDINGS_SHOWN = 10;
+const FINDINGS_SHOWN = 10;
 
-export function failedTone(ratio: number | null): AdminKpi["tone"] {
+function failedTone(ratio: number | null): AdminKpi["tone"] {
   if (ratio === null) return undefined;
   if (ratio >= FAILED_DANGER) return "danger";
   return ratio >= FAILED_WARN ? "warn" : undefined;
@@ -31,7 +31,7 @@ const windowQueries = (t: TrafficSummary): number | null =>
  * "+38 GiB in 30 days": the change from the first history point to the last, and the
  * time between them. `undefined` without two points.
  */
-export function storedCaption(history: FleetHistory | null): string | undefined {
+function storedCaption(history: FleetHistory | null): string | undefined {
   const points = history?.points ?? [];
   if (!history || points.length < 2) return undefined;
   const delta = points[points.length - 1].bytes - points[0].bytes;
@@ -113,7 +113,7 @@ const backlogCaption = (files: number | null): string | undefined =>
   files === null ? undefined : `${formatCount(files)} files waiting`;
 
 /** The caption of a number whose source the quick part of the overview did not ask. */
-export const READING_CAPTION = "reading from Airhouse";
+const READING_CAPTION = "reading from Airhouse";
 
 /**
  * The six numbers the overview leads with. `null` is "not measured" and draws as a dash.

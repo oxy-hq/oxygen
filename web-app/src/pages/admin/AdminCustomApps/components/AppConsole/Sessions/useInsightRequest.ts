@@ -5,7 +5,7 @@ import type { CustomApp } from "@/types/apps";
 import { arrivedNote } from "./insightNotes";
 
 /** How long a note is waited for before the page says it is still being written. */
-export const WRITE_WAIT_MS = 120_000;
+const WRITE_WAIT_MS = 120_000;
 
 /** An ask the server took: the key to read its note by, and what was asked. */
 type Asked = {

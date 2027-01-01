@@ -79,7 +79,7 @@ export const choiceFromExpiry = (expiresAt: string | null | undefined): ExpiryCh
   };
 };
 
-export type ExpiryState = "none" | "live" | "expired";
+type ExpiryState = "none" | "live" | "expired";
 
 export interface ExpiryLabel {
   state: ExpiryState;

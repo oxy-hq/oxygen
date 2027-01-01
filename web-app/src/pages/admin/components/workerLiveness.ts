@@ -1,5 +1,4 @@
 import type { WorkerDto } from "@/services/api/internalJobs";
-import type { AdminTone } from "./adminTone";
 
 /**
  * How long a worker may go without claiming before it stops counting as alive.
@@ -23,7 +22,7 @@ export const RETIRED_AFTER_SECS = 6 * 3600;
 export type WorkerLiveness = "active" | "idle" | "stale" | "retired";
 
 /** Classify a worker by the age of its last claim. `null` has never claimed: stale. */
-export function workerLiveness(lastClaimAt: string | null, now = Date.now()): WorkerLiveness {
+function workerLiveness(lastClaimAt: string | null, now = Date.now()): WorkerLiveness {
   if (!lastClaimAt) return "stale";
   const ageSecs = (now - new Date(lastClaimAt).getTime()) / 1_000;
   if (ageSecs < ACTIVE_WITHIN_SECS) return "active";
@@ -148,16 +147,4 @@ export const WORKER_LIVENESS_LABEL: Record<WorkerLiveness, string> = {
   idle: "Idle",
   stale: "Stale",
   retired: "Retired"
-};
-
-/**
- * An idle worker is `warn`, not `danger`: a quiet queue produces idle workers and
- * nothing is wrong. Only a stale one has stopped answering.
- */
-export const WORKER_LIVENESS_TONE: Record<WorkerLiveness, AdminTone> = {
-  active: "ok",
-  idle: "warn",
-  stale: "danger",
-  // An earlier rollout's pod: history, not a problem, so no colour.
-  retired: "muted"
 };

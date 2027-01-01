@@ -46,5 +46,3 @@ export function useAdminList<T>({
   const total = query.data?.pages[0]?.total ?? null;
   return { ...query, items, total };
 }
-
-export type AdminList<T> = ReturnType<typeof useAdminList<T>>;
