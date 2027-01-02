@@ -77,6 +77,58 @@ pub fn entry(
         .metadata(detail)
 }
 
+/// What a read of a pipeline's Airhouse tables asked and returned
+/// (`crate::pipeline_tables`): names, flags, the page and a count, never a
+/// value.
+#[derive(Debug, Clone, Copy)]
+pub struct PipelineRead<'a> {
+    pub pipeline: &'a str,
+    /// The environment's pipeline schema; `None` when the read failed before
+    /// it was known.
+    pub schema: Option<&'a str>,
+    /// Empty: every declared resource.
+    pub resources: &'a [String],
+    pub keys: bool,
+    pub offset: u64,
+    pub limit: u32,
+    /// Key values returned (key pages and duplicate samples).
+    pub values: u64,
+}
+
+/// The row for `read` of `app`'s pipeline tables in `environment`, by
+/// `actor`: the same action and target as a read of its OLTP store, with
+/// `"store": "airhouse"`.
+pub fn pipeline_entry(
+    actor: &RequestActor,
+    app: &apps::Model,
+    environment: &AppEnvironment,
+    read: &PipelineRead<'_>,
+) -> AuditEntry {
+    let environment = environment.name();
+    let detail = json!({
+        "read": "pipeline_tables",
+        "store": "airhouse",
+        "environment": environment,
+        "schema": read.schema,
+        "pipeline": read.pipeline,
+        "resources": read.resources,
+        "keys": read.keys,
+        "offset": read.offset,
+        "limit": read.limit,
+        "values": read.values,
+    });
+    AuditEntry::for_request(actor, DATA_READ)
+        .org(app.org_id)
+        .workspace(app.project_id)
+        .target(
+            "custom_app_environment",
+            format!("{}/{environment}", app.id),
+            format!("{}/{environment}", app.slug),
+        )
+        .environment(environment)
+        .metadata(detail)
+}
+
 /// A read's result, only once its row is written.
 pub fn withhold_unless_recorded<T>(
     read: T,

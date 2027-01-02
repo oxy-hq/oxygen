@@ -17,6 +17,8 @@
 //!   `manual`; a live incremental run is joined. Refused while a reset or
 //!   rewind is live: its commit would supersede the new run.
 //! - **Status**: `crate::custom_apps_pipeline_status`.
+//! - **Tables**: `crate::custom_apps_pipeline_tables`, a read-only read of
+//!   what the pipeline landed in Airhouse.
 
 use std::sync::Arc;
 
@@ -36,6 +38,7 @@ use oxy_api_custom_apps_functions::pipeline_source::{
     ResolveError, ResolvedPipeline, resolve_pipeline,
 };
 use oxy_api_custom_apps_operate::pipeline_status::PipelineStatus;
+use oxy_api_custom_apps_operate::pipeline_tables::{PipelineTables, TablesAsk};
 use oxy_api_custom_apps_operate::pipelines::{
     ControlAccepted, ControlAsk, ControlRefusal, PipelineControls, RunAccepted,
 };
@@ -59,7 +62,7 @@ fn refuse(status: StatusCode, code: &'static str, message: impl Into<String>) ->
 }
 
 /// `pipeline` as the build `env` serves declares it, or the refusal.
-async fn resolve(
+pub(crate) async fn resolve(
     db: &DatabaseConnection,
     app: &apps::Model,
     env: &str,
@@ -233,6 +236,17 @@ impl PipelineControls for QueuedPipelineControls {
     ) -> Result<Vec<PipelineStatus>, ControlRefusal> {
         crate::custom_apps_pipeline_status::status(db, app, environment, pipeline).await
     }
+
+    async fn tables(
+        &self,
+        db: &DatabaseConnection,
+        app: &apps::Model,
+        environment: &AppEnvironment,
+        pipeline: &str,
+        ask: TablesAsk,
+    ) -> Result<PipelineTables, ControlRefusal> {
+        crate::custom_apps_pipeline_tables::tables(db, app, environment, pipeline, ask).await
+    }
 }
 
 fn declared(resolved: &ResolvedPipeline) -> Vec<String> {
@@ -241,7 +255,7 @@ fn declared(resolved: &ResolvedPipeline) -> Vec<String> {
 
 /// The named resources, each declared, or every declared one when none is
 /// named.
-fn named_or_all(
+pub(crate) fn named_or_all(
     resolved: &ResolvedPipeline,
     named: Vec<String>,
 ) -> Result<Vec<String>, ControlRefusal> {

@@ -49,6 +49,13 @@ pub use oxy_sql_rules::app_schema;
 #[cfg(feature = "sql-rules")]
 pub use oxy_sql_rules::{sql_parse, sql_retarget, sql_rules};
 
+/// Which statements in a SQL string write, and which tables a read reads: the
+/// checks the pipeline tables read (`oxy-server`'s
+/// `custom_apps_pipeline_tables`) puts its own statements through before it
+/// sends them on a `pipeline-read` credential.
+#[cfg(feature = "sql-rules")]
+pub use oxy_sql_rules::{read_tables, sql_kind};
+
 /// The rewrite and verifier that keep a workspace preview's Airhouse writes in
 /// the preview's own schemas (the kernel contract's since domain A1), and the
 /// Postgres store of what an overlay holds, which stays here.

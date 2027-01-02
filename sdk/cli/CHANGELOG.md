@@ -7,6 +7,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `oxyc pipeline tables <org>/<app> <pipeline>` reads back what an app pipeline landed in an
+  environment's Airhouse schema (staff). For each table, it shows the rows, distinct keys and
+  duplicated keys, with up to 100 of the duplicated keys. `--keys` adds one page of the root
+  table's distinct key values: at most 10,000, paged with `--offset` and `--limit`. `--json` and
+  `--md` change the output. It takes no SQL. The server builds and checks each statement, runs it
+  on a read-only Airhouse credential, and audits the read. This is how a sandbox such as
+  `dev-<handle>` is compared with production, key by key.
+
 ### Fixed
 
 - `oxyc validate` and `oxyc publish` refuse a pipeline column `dataType` the page loader does not

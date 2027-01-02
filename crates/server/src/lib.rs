@@ -52,6 +52,7 @@ mod custom_apps_environment_seams;
 mod custom_apps_function_runtime;
 mod custom_apps_pipeline_controls;
 mod custom_apps_pipeline_status;
+mod custom_apps_pipeline_tables;
 mod custom_apps_publisher_adapters;
 mod custom_apps_read_plane;
 mod custom_apps_seams;

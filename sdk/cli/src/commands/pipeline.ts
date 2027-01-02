@@ -1,5 +1,5 @@
 /**
- * `oxyc pipeline status | run | reset | rewind` — an app pipeline (an
+ * `oxyc pipeline status | run | reset | rewind | tables` — an app pipeline (an
  * `oxy-app.json` `pipelines` entry) in one app environment
  * (`internal-docs/2026-12-24-airconductor-pipelines-design.md` §8.1).
  *
@@ -8,6 +8,7 @@
  *   POST /api/customer-apps/{id}/environments/{env}/pipelines/{p}/run         → 202 new | 200 joined
  *   POST /api/customer-apps/{id}/environments/{env}/pipelines/{p}/reset       {confirm: p} → 202
  *   POST /api/customer-apps/{id}/environments/{env}/pipelines/{p}/rewind      {resources?, to: {cursor}, force?} → 202
+ *   GET  /api/customer-apps/{id}/environments/{env}/pipelines/{p}/tables?resources=&keys=&offset=&limit=  → <tables>
  *
  * `{env}` is `--app-env`, production when left out. A status never carries a
  * cursor, only whether one is kept and its size.
@@ -25,6 +26,13 @@
  * it (`--clear`), so the next run pulls from there. The server refuses one
  * whose re-pull would land rows twice (`409 rewind_would_duplicate`) unless
  * `--force`.
+ *
+ * **Tables** reads back what the pipeline landed in the environment's
+ * Airhouse schema: per resource table, rows, distinct keys, duplicated keys
+ * and a sample of them, and with `--keys` one page of key values (at most
+ * 10,000; `--offset` pages on). Read-only: the server builds every statement
+ * from the environment's own schema and the resource's recorded tables, on a
+ * read-only credential, and audits the read. No SQL is taken.
  *
  * **Who.** Oxy staff only, for now: the routes sit behind the staff app
  * console's guards (a platform App Operator grant, not a per-app admin), and
@@ -418,4 +426,223 @@ export async function runPipelineRewind(
       ? JSON.stringify(accepted)
       : `rewind of ${which} queued: run ${accepted.runId} (the next run pulls from there)`
   );
+}
+
+// ── tables ─────────────────────────────────────────────────────────────────
+
+/** One page of key values (`pipeline_tables::KeyPage`). */
+export interface PipelineKeyPage {
+  offset: number;
+  limit: number;
+  /** One array per key, one value per key column; `null` is SQL NULL. */
+  values: (string | null)[][];
+  truncated: boolean;
+}
+
+/** One table (`pipeline_tables::TableRead`). */
+export interface PipelineTableRead {
+  schema: string;
+  table: string;
+  kind: "root" | "child" | "raw_buffer";
+  key: string[];
+  missing: boolean;
+  rows: number | null;
+  distinctKeys: number | null;
+  duplicateKeys: number | null;
+  duplicates: { key: (string | null)[]; rows: number }[];
+  duplicatesTruncated: boolean;
+  keys: PipelineKeyPage | null;
+}
+
+/** `GET …/pipelines/{p}/tables` (`pipeline_tables::PipelineTables`). */
+export interface PipelineTables {
+  pipeline: string;
+  environment: string;
+  schema: string;
+  resources: { name: string; disposition: string; tables: PipelineTableRead[] }[];
+}
+
+export interface TablesFlags {
+  appEnv?: string;
+  json: boolean;
+  md?: boolean;
+  resources: string[];
+  keys?: boolean;
+  offset?: string;
+  limit?: string;
+}
+
+/** The server's cap on one page of key values. */
+export const KEY_PAGE_CAP = 10_000;
+
+function wholeNumber(
+  flag: string,
+  value: string | undefined,
+  min: number,
+  max: number
+): number | undefined {
+  if (value === undefined) return undefined;
+  const n = Number(value);
+  if (!/^\d+$/.test(value.trim()) || n < min || n > max) {
+    throw usageError(
+      `${flag} ${JSON.stringify(value)} is not a whole number from ${min} to ${max}`
+    );
+  }
+  return n;
+}
+
+/** `?resources=&keys=&offset=&limit=`, only what was asked. */
+export function tablesQuery(flags: TablesFlags): string {
+  if (flags.json && flags.md) throw usageError("pass --json or --md, not both");
+  const offset = wholeNumber("--offset", flags.offset, 0, Number.MAX_SAFE_INTEGER);
+  const limit = wholeNumber("--limit", flags.limit, 1, KEY_PAGE_CAP);
+  if (!flags.keys && (offset !== undefined || limit !== undefined)) {
+    throw usageError("--offset and --limit page the key values: pass --keys too");
+  }
+  const params = new URLSearchParams();
+  if (flags.resources.length > 0) params.set("resources", flags.resources.join(","));
+  if (flags.keys) params.set("keys", "true");
+  if (offset !== undefined) params.set("offset", String(offset));
+  if (limit !== undefined) params.set("limit", String(limit));
+  const q = params.toString();
+  return q ? `?${q}` : "";
+}
+
+const count = (n: number | null): string => (n === null ? NONE : String(n));
+const keyText = (values: (string | null)[]): string =>
+  values.map((v) => (v === null ? "NULL" : v)).join(", ");
+const keyColumns = (t: PipelineTableRead): string =>
+  t.key.length > 0 ? `(${t.key.join(", ")})` : "none";
+
+function tableLine(t: PipelineTableRead): string {
+  const at = `${t.schema}.${t.table}`;
+  if (t.missing)
+    return `    ${at}  ${t.kind}: missing (the state names it; Airhouse has no such table)`;
+  if (t.kind === "raw_buffer") {
+    return `    ${at}  raw buffer: ${count(t.rows)} rows (every version of a key until the fold; not duplicates)`;
+  }
+  if (t.key.length === 0) return `    ${at}  ${t.kind}, no key: ${count(t.rows)} rows`;
+  return (
+    `    ${at}  ${t.kind}, key ${keyColumns(t)}: ${count(t.rows)} rows, ` +
+    `${count(t.distinctKeys)} distinct keys, ${count(t.duplicateKeys)} duplicated`
+  );
+}
+
+function nextPage(page: PipelineKeyPage): string {
+  return page.truncated ? `, more at --offset ${page.offset + page.values.length}` : "";
+}
+
+/** One table's lines: its counts, its duplicate sample, its key page. */
+function tableLines(table: PipelineTableRead): string[] {
+  const lines = [tableLine(table)];
+  for (const d of table.duplicates)
+    lines.push(`      duplicate (${keyText(d.key)}): ${d.rows} rows`);
+  if (table.duplicatesTruncated) lines.push("      … more duplicated keys than shown");
+  const page = table.keys;
+  if (!page) return lines;
+  lines.push(`      keys from ${page.offset}: ${page.values.length}${nextPage(page)}`);
+  for (const v of page.values) lines.push(`        ${keyText(v)}`);
+  return lines;
+}
+
+/** The answer as lines for a person. */
+export function renderTables(t: PipelineTables): string {
+  const lines = [`${t.pipeline} in ${t.environment} (${t.schema})`];
+  for (const r of t.resources) {
+    lines.push(`  ${r.name} (${r.disposition})`);
+    if (r.tables.length === 0) lines.push("    no tables yet");
+    lines.push(...r.tables.flatMap(tableLines));
+  }
+  return lines.join("\n");
+}
+
+const mdCell = (v: string): string => v.replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ");
+
+function mdTable(header: string[], rows: string[][]): string {
+  return [
+    `| ${header.map(mdCell).join(" | ")} |`,
+    `| ${header.map(() => "---").join(" | ")} |`,
+    ...rows.map((r) => `| ${r.map(mdCell).join(" | ")} |`)
+  ].join("\n");
+}
+
+/** The answer as markdown: a summary table, then each sample and key page. */
+export function renderTablesMarkdown(t: PipelineTables): string {
+  const out = [`## ${t.pipeline} in ${t.environment} (\`${t.schema}\`)`, ""];
+  const all = t.resources.flatMap((r) => r.tables.map((table) => ({ r, table })));
+  out.push(
+    mdTable(
+      [
+        "resource",
+        "disposition",
+        "table",
+        "kind",
+        "key",
+        "rows",
+        "distinct keys",
+        "duplicated keys",
+        "missing"
+      ],
+      all.map(({ r, table }) => [
+        r.name,
+        r.disposition,
+        `${table.schema}.${table.table}`,
+        table.kind,
+        table.key.join(", "),
+        count(table.rows),
+        count(table.distinctKeys),
+        count(table.duplicateKeys),
+        table.missing ? "yes" : "no"
+      ])
+    )
+  );
+  const empty = t.resources.filter((r) => r.tables.length === 0).map((r) => r.name);
+  if (empty.length > 0) out.push("", `No tables yet: ${empty.join(", ")}.`);
+  for (const { table } of all) {
+    const at = `${table.schema}.${table.table}`;
+    if (table.duplicates.length > 0) {
+      const more = table.duplicatesTruncated ? " (more than shown)" : "";
+      out.push("", `### Duplicated keys: \`${at}\`${more}`, "");
+      out.push(
+        mdTable(
+          [...table.key, "rows"],
+          table.duplicates.map((d) => [...d.key.map((v) => v ?? "NULL"), String(d.rows)])
+        )
+      );
+    }
+    if (table.keys) {
+      const page = table.keys;
+      out.push(
+        "",
+        `### Keys: \`${at}\` from ${page.offset}, ${page.values.length} shown${nextPage(page)}`,
+        ""
+      );
+      out.push(
+        mdTable(
+          table.key,
+          page.values.map((v) => v.map((c) => c ?? "NULL"))
+        )
+      );
+    }
+  }
+  return out.join("\n");
+}
+
+/** `oxyc pipeline tables`: what the pipeline landed in Airhouse. */
+export async function runPipelineTables(
+  ctx: Context,
+  app: string,
+  pipeline: string,
+  flags: TablesFlags
+): Promise<void> {
+  checkPipelineName(pipeline);
+  const query = tablesQuery(flags);
+  const t = await target(ctx, "tables", app, flags.appEnv);
+  const tables = await call<PipelineTables>(
+    t,
+    "GET",
+    `${pipelinePath(pipeline, "tables")}${query}`
+  );
+  if (flags.json) return write(JSON.stringify(tables));
+  write(flags.md ? renderTablesMarkdown(tables) : renderTables(tables));
 }

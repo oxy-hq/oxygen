@@ -957,13 +957,15 @@ admin; staff act inside a tenant through `oxyc assume`.
 
 An app pipeline is an `oxy-app.json` `pipelines` entry: pages pulled by the
 app's `pipelineSource` function and loaded into Airhouse. `oxyc pipeline` reads
-its status and runs, resets or rewinds it in one app environment.
+its status, runs, resets or rewinds it, and reads back what it landed, in one
+app environment.
 
 ```bash
 oxyc pipeline status <org>/<app> [<pipeline>] [--app-env <name>] [--json]
 oxyc pipeline run <org>/<app> <pipeline> [--app-env <name>] [--json]
 oxyc pipeline reset <org>/<app> <pipeline> [--app-env <name>] [--yes] [--json]
 oxyc pipeline rewind <org>/<app> <pipeline> (--cursor <json> | --clear) [--resources a,b] [--force] [--app-env <name>] [--json]
+oxyc pipeline tables <org>/<app> <pipeline> [--resources a,b] [--keys [--offset <n>] [--limit <n>]] [--app-env <name>] [--json | --md]
 ```
 
 All take `--app-env` (production when left out), `--env` and `--token-env`.
@@ -1002,14 +1004,36 @@ rewind_would_duplicate`, exit 6) unless `--force`.
 
 Reset and rewind queue behind any page in flight, and print the request's run id.
 
+**`tables`** reads back what the pipeline landed in the environment's Airhouse
+schema (`app_<writer>` in production, `app_<writer>__<env>` elsewhere), for
+each resource (or only `--resources`). For each table the resource's state
+records, it shows the key the duplicate check groups by, the rows, the
+distinct keys, how many keys sit on more than one row, and up to 100 of those
+keys. With `--keys` it also shows one page of the root table's distinct key
+values, in key order: at most 10,000 (`--limit`), from `--offset`. It says when
+more follow and the offset to ask for next. A `replacing` table's buffer in
+`<schema>_raw` shows its rows only: it keeps every version of a key until the
+fold, so repeats there are not duplicates. A table the state names that
+Airhouse does not have is marked missing. `--md` prints markdown tables, and
+`--json` prints the server's answer.
+
+It only reads. It takes no SQL: the server builds each statement from the
+environment's schema and the resource's recorded tables and keys, checks that
+each reads only that environment's schemas, and sends it on a read-only
+Airhouse credential. Each read is audited like an app-data browser read:
+who, the app and environment, the pipeline, the resources and how many values
+came back, never the values. It needs more than the other verbs: not while the
+org has locked Oxy staff out of its workspaces, and outside production, the
+reach to open the app's non-production environments.
+
 | Exit | When |
 | --- | --- |
-| `0` | a status, a new or joined run, a queued reset or rewind |
-| `2` | a bad flag, pipeline name or `--app-env`; a sandbox agent token |
+| `0` | a status, a new or joined run, a queued reset or rewind, a tables read |
+| `2` | a bad flag, pipeline name or `--app-env`; a sandbox agent token; `--limit` outside 1–10,000, `--offset`/`--limit` without `--keys`, or `--json` with `--md` |
 | `4` | not signed in, or not staff or an app admin |
 | `5` | no such app or pipeline |
 | `6` | the server refused: `control_in_progress`, `rewind_would_duplicate`, `cursor_too_large`, `unknown_resource` |
-| `7` | retryable: the server could not read the pipeline or its state yet |
+| `7` | retryable: the server could not read the pipeline or its state yet, or Airhouse (`airhouse_read_failed`) |
 | `8` | `reset` not confirmed |
 
 ## Agentic agents

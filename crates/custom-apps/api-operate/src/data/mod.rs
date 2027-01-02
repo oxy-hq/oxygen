@@ -24,8 +24,8 @@
 //!
 //! Postgres reads only — no workspace filesystem — so FleetOk with the nest.
 
-mod admission;
-mod audit;
+pub(crate) mod admission;
+pub(crate) mod audit;
 mod catalog;
 mod error;
 mod home;

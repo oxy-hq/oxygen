@@ -116,3 +116,36 @@ async fn a_read_only_credential_must_be_a_reader() {
         assert!(matches!(err, BrokerError::ReadOnlyRole(_)), "{err}");
     }
 }
+
+/// Staff reading a pipeline's tables get a Reader that asks for
+/// `read_only` (so `mint` checks the echo), on a pooled connection, with
+/// fresh reads, under its own audit segment.
+#[test]
+fn a_pipeline_read_asks_for_read_only_fresh_reads_and_its_own_segment() {
+    let ws = Uuid::nil();
+    let s = BrokerSubject::System {
+        workspace_id: ws,
+        purpose: SystemPurpose::PipelineRead,
+    };
+    assert!(s.read_only());
+    assert!(s.shared_session());
+    assert!(s.uncached_reads());
+    assert_eq!(s.write_schemas(UserRole::Reader), None);
+    assert_eq!(
+        s.audit_subject(),
+        format!("system:workspace:{ws}:pipeline-read")
+    );
+}
+
+/// A pipeline read is a Reader too, whoever builds the subject.
+#[tokio::test]
+async fn a_pipeline_read_must_be_a_reader() {
+    let (broker, ws) = (broker(), Uuid::new_v4());
+    for role in [UserRole::Writer, UserRole::Admin] {
+        let err = broker
+            .mint_for_system(ws, SystemPurpose::PipelineRead, role, TTL)
+            .await
+            .expect_err("not a reader");
+        assert!(matches!(err, BrokerError::ReadOnlyRole(_)), "{err}");
+    }
+}

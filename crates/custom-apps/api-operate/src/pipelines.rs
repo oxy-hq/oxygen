@@ -8,6 +8,7 @@
 //! | `POST …/{id}/environments/{name}/pipelines/{pipeline}/reset` | `{"confirm": "<pipeline>"}` | queues a reset: every table dropped, every resource's state cleared, the epochs raised |
 //! | `POST …/rewind` | `{"resources"?: [..], "to": {"cursor": <json>}, "force"?: bool}` | queues a rewind of the named resources (every one when absent); `"cursor": null` clears it |
 //! | `POST …/backfill` | `{"from", "to", "period", "resources"?}` | refused for now (below) |
+//! | `GET …/{pipeline}/tables` | query | what the pipeline landed in Airhouse ([`crate::pipeline_tables`]) |
 //!
 //! **Paths.** The note puts these under `/api/apps/{app_id}/envs/{env}/pipelines`.
 //! No such mount exists; the console's `/customer-apps/{id}/environments/{name}`
@@ -207,6 +208,19 @@ pub trait PipelineControls: Send + Sync {
         environment: &AppEnvironment,
         pipeline: Option<&str>,
     ) -> Result<Vec<crate::pipeline_status::PipelineStatus>, ControlRefusal>;
+
+    /// What `pipeline`'s resources landed in the environment's Airhouse
+    /// schema: counts, duplicate keys and, when asked, a page of key values
+    /// (`crate::pipeline_tables`). Read-only; `404 pipeline_not_found`,
+    /// `400 unknown_resource`, `503` when Airhouse cannot be read.
+    async fn tables(
+        &self,
+        db: &DatabaseConnection,
+        app: &apps::Model,
+        environment: &AppEnvironment,
+        pipeline: &str,
+        ask: crate::pipeline_tables::TablesAsk,
+    ) -> Result<crate::pipeline_tables::PipelineTables, ControlRefusal>;
 }
 
 /// A control route's error.
@@ -264,7 +278,9 @@ impl<S: Send + Sync> FromRequestParts<S> for Asker {
 
 /// The routes (pipelines design §8.1): the status reads, then run, reset,
 /// rewind and backfill, each of which queues a task in the pipeline's group,
-/// or refuses. Postgres and the queue — FleetOk.
+/// or refuses. Postgres and the queue — FleetOk. Then the read of what the
+/// pipeline landed (`crate::pipeline_tables`): Postgres and the workspace's
+/// Airhouse, read-only.
 pub fn routes() -> axum::Router<crate::OperateState> {
     axum::Router::new()
         .route(
@@ -274,6 +290,10 @@ pub fn routes() -> axum::Router<crate::OperateState> {
         .route(
             "/{id}/environments/{name}/pipelines/{pipeline}",
             axum::routing::get(crate::pipeline_status::get_pipeline),
+        )
+        .route(
+            "/{id}/environments/{name}/pipelines/{pipeline}/tables",
+            axum::routing::get(crate::pipeline_tables::get_pipeline_tables),
         )
         .route(
             "/{id}/environments/{name}/pipelines/{pipeline}/run",

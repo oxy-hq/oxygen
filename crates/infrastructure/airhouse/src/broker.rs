@@ -279,6 +279,17 @@ pub enum SystemPurpose {
     /// audit segment, so the relay's writes never read as an app's or the
     /// event log's.
     OltpChanges,
+    /// Staff reading what an app environment's pipelines landed: row counts,
+    /// key values and duplicate keys per resource table
+    /// (`oxy_api_custom_apps_operate::pipeline_tables`). Always a Reader with
+    /// the `read_only` claim, refused unless Airhouse echoes it, as
+    /// [`Self::ReadOnlyQuery`] is. A Reader is not schema-scoped (Airhouse
+    /// confines only a Writer), so the statements are built by the host from
+    /// the environment's own schema names, never taken from the caller. Its
+    /// connection is pooled (`shared_session`), and its reads are answered
+    /// fresh (`uncached_reads`), so a count taken right after a load is not
+    /// a pod's cached one.
+    PipelineRead,
 }
 
 impl SystemPurpose {
@@ -298,7 +309,8 @@ impl SystemPurpose {
             | SystemPurpose::TableWatch
             | SystemPurpose::EventLog
             | SystemPurpose::ReadOnlyQuery
-            | SystemPurpose::OltpChanges => self.as_str_tail(),
+            | SystemPurpose::OltpChanges
+            | SystemPurpose::PipelineRead => self.as_str_tail(),
         }
     }
 
@@ -314,6 +326,7 @@ impl SystemPurpose {
             SystemPurpose::EventLog => "event-log",
             SystemPurpose::ReadOnlyQuery => "read-only-query",
             SystemPurpose::OltpChanges => "oltp-changes",
+            SystemPurpose::PipelineRead => "pipeline-read",
             SystemPurpose::Scheduler
             | SystemPurpose::SchemaCrawler
             | SystemPurpose::AgenticBackground
@@ -380,19 +393,22 @@ impl BrokerSubject {
         matches!(
             self,
             BrokerSubject::System {
-                purpose: SystemPurpose::SharedQuery | SystemPurpose::ReadOnlyQuery,
+                purpose: SystemPurpose::SharedQuery
+                    | SystemPurpose::ReadOnlyQuery
+                    | SystemPurpose::PipelineRead,
                 ..
             }
         )
     }
 
     /// Whether a mint for this subject asks for the `read_only` claim:
-    /// [`SystemPurpose::ReadOnlyQuery`] (a react run's queries) and a
-    /// read-only preview Reader (a staff dry run's agent steps).
+    /// [`SystemPurpose::ReadOnlyQuery`] (a react run's queries),
+    /// [`SystemPurpose::PipelineRead`] (staff reading a pipeline's tables) and
+    /// a read-only preview Reader (a staff dry run's agent steps).
     fn read_only(&self) -> bool {
         match self {
             BrokerSubject::System {
-                purpose: SystemPurpose::ReadOnlyQuery,
+                purpose: SystemPurpose::ReadOnlyQuery | SystemPurpose::PipelineRead,
                 ..
             } => true,
             #[cfg(feature = "preview-sql")]
@@ -402,14 +418,16 @@ impl BrokerSubject {
     }
 
     /// Whether a mint for this subject asks Airhouse to answer every read
-    /// fresh (the `uncached_reads` claim). Only [`SystemPurpose::TableWatch`]
+    /// fresh (the `uncached_reads` claim). [`SystemPurpose::TableWatch`]
     /// does: it polls for new snapshots, and a pod's result cache hides a
     /// commit made through another pod until the entry expires.
+    /// [`SystemPurpose::PipelineRead`] does for the same reason: it is read
+    /// right after a load to compare what landed.
     fn uncached_reads(&self) -> bool {
         matches!(
             self,
             BrokerSubject::System {
-                purpose: SystemPurpose::TableWatch,
+                purpose: SystemPurpose::TableWatch | SystemPurpose::PipelineRead,
                 ..
             }
         )

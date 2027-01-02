@@ -56,6 +56,9 @@ pub mod mail;
 pub mod oltp_changes;
 /// An app pipeline's status reads (pipelines design §8.1).
 pub mod pipeline_status;
+/// What an app environment's pipelines landed in Airhouse, read back for
+/// staff (pipelines design §13, phase 5).
+pub mod pipeline_tables;
 /// An app pipeline's run, reset, rewind and backfill routes (pipelines design §8.1).
 pub mod pipelines;
 /// Each function's latest recorded traces, digested: the console's app map.

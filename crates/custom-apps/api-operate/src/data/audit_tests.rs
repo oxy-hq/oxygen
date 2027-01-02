@@ -113,3 +113,43 @@ fn a_read_whose_row_was_not_written_is_withheld() {
     assert_eq!(refused.status, StatusCode::SERVICE_UNAVAILABLE);
     assert_eq!(refused.code, "audit_unavailable");
 }
+
+/// A read of a pipeline's Airhouse tables is the same action and target as
+/// an OLTP read, and its row holds names, flags, the page and a count only.
+#[test]
+fn a_pipeline_tables_read_records_names_and_a_count_never_a_value() {
+    let resources = vec!["issues".to_string()];
+    let read = PipelineRead {
+        pipeline: "github",
+        schema: Some("app_acme__staging"),
+        resources: &resources,
+        keys: true,
+        offset: 0,
+        limit: 10_000,
+        values: 42,
+    };
+    let entry = pipeline_entry(
+        &fixture::actor(None),
+        &app(),
+        &AppEnvironment::Staging,
+        &read,
+    );
+    assert_eq!(entry.action, DATA_READ);
+    assert_eq!(entry.target_type.as_deref(), Some("custom_app_environment"));
+    assert_eq!(entry.target_id, Some(format!("{}/staging", app().id)));
+    assert_eq!(
+        entry.metadata,
+        json!({
+            "read": "pipeline_tables",
+            "store": "airhouse",
+            "environment": "staging",
+            "schema": "app_acme__staging",
+            "pipeline": "github",
+            "resources": ["issues"],
+            "keys": true,
+            "offset": 0,
+            "limit": 10_000,
+            "values": 42,
+        })
+    );
+}
